@@ -1,17 +1,21 @@
 import { terminateControlWords } from "./latex-control-word.js";
 import { guardLatexItems } from "./latex-item-text.js";
 import { htmlCellChange, htmlTablesArePlain, htmlTablesAreUnchanged, insideHtmlTable } from "./markdown-html-table.js";
-import { LIST_TABLE_TRIM, changedListTableCells, fitFixedColumnCell, missingOuterPipes, tableCellRanges } from "./tables.js";
+import { LIST_TABLE_TRIM, cellHasComplexInline, changedListTableCells, fitFixedColumnCell, missingOuterPipes, tableCellRanges } from "./tables.js";
 import { fitPandocGridCellLine } from "./pandoc-tables.js";
 import { structuralChanges } from "./structure.js";
-import { paragraphBoundaryPlan } from "./container-split.js";
+import { escapeProse, paragraphBoundaryPlan } from "./container-split.js";
 import { serialize } from "./core.js";
 import { Mapping } from "prosemirror-transform";
+import { Slice } from "prosemirror-model";
+import { isScriptEscape } from "./typst-script-escapes.js";
 import { applySourceChanges, escapeNativeText, joinChangesAtSameStart, minimalChange, nativeNewline, paragraphStartEscape } from "./native.js";
 import { encodeMetadataTitle, findMetadataTitle, metadataPrefix } from "./metadata-title.js";
 import { markdownMetadataFields, quartoMetadata, replaceQuartoMetadata } from "./quarto-metadata.js";
 import { quartoCaption, replaceQuartoCaption, quartoVisibleTextFields } from "./quarto-caption.js";
 import { projectComments } from "./comments.js";
+import { commandTakesNext } from "./command-follower.js";
+import { escapedCharacter, spellsText, visibleInlineText } from "./escaped-text.js";
 import { subfloatPanels } from "./latex-subfloat.js";
 import { blankParagraphAt, onlyBlankParagraphsDiffer, padBlankParagraph } from "./blank-paragraphs.js";
 
@@ -134,11 +138,13 @@ const FORMATTING_MARKS = new Set(["strong", "em", "em_nested", "link", "kbd", "c
 /**
  * Widen a deletion over the delimiters of every formatting wrapper it empties.
  * Returns null when such a wrapper's delimiters do not touch the deleted source.
+ * The wrapper stays where a command before it would take the text after it.
  */
-function emptiedWrapperRange({ doc, from, to, source, range, format }) {
+function emptiedWrapperRange({ doc, from, to, source, range, format, marks = activeMarks(doc, from, to) }) {
   const neighbours = [doc.resolve(from).nodeBefore, doc.resolve(to).nodeAfter].filter(Boolean);
-  const emptied = activeMarks(doc, from, to).filter(mark => FORMATTING_MARKS.has(mark.type.name) &&
+  const emptied = marks.filter(mark => FORMATTING_MARKS.has(mark.type.name) &&
     !mark.attrs.sourceOpen?.startsWith("\\hypertarget") && !neighbours.some(node => mark.isInSet(node.marks)));
+  if (emptied.length && commandTakesNext(doc, from, to, format)) return range;
   let { from: start, to: end } = range;
   while (emptied.length) {
     const index = emptied.findIndex(mark => source.endsWith(markOpen(mark, format), start) &&
@@ -147,6 +153,58 @@ function emptiedWrapperRange({ doc, from, to, source, range, format }) {
     const [mark] = emptied.splice(index, 1);
     start -= markOpen(mark, format).length;
     end += markClose(mark, format).length;
+  }
+  return { from: start, to: end };
+}
+/**
+ * The edge of an escape maps inside its wrapper. Text edited there without the
+ * wrapper's mark lies past the closing token, or before the opening one.
+ */
+function outsideWrappers({ doc, pos, at, marks, source, format }) {
+  const { nodeBefore, nodeAfter } = doc.resolve(pos);
+  const stays = (mark, other) => marks.some(item => item.type === mark.type) || Boolean(other && mark.isInSet(other.marks));
+  const native = (node, index) => node?.isText ? escapeNativeText([...node.text].at(index), format)
+    : node && escapedCharacter(node, format) != null ? node.attrs.raw ?? node.attrs.value : null;
+  const left = native(nodeBefore, -1), right = native(nodeAfter, 0);
+  if (left && source.endsWith(left, at)) {
+    for (const mark of nativeOrder(nodeBefore.marks).reverse()) {
+      const close = markClose(mark, format);
+      if (stays(mark, nodeAfter) || !source.startsWith(close, at)) break;
+      at += close.length;
+    }
+  } else if (right && source.startsWith(right, at)) {
+    for (const mark of nativeOrder(nodeAfter.marks).reverse()) {
+      const open = markOpen(mark, format);
+      if (stays(mark, nodeBefore) || !source.endsWith(open, at)) break;
+      at -= open.length;
+    }
+  }
+  return at;
+}
+/**
+ * Beside an atom, the edge of styled text maps to the atom, so outside the text's own wrapper.
+ * Move it in, past the tokens of formatting that the edit keeps (`inserted` is null for a deletion).
+ * The map keeps the atom's edge, since typing unstyled text and deleting the atom rely on it.
+ */
+function insideWrappers({ doc, from, to, range, marks, inserted, source, format }) {
+  const { nodeBefore } = doc.resolve(from), { nodeAfter } = doc.resolve(to);
+  const shared = (node, mark) => Boolean(node && mark.isInSet(node.marks));
+  const outer = (node, mark) => node && !node.isText && !shared(node, mark);
+  let { from: start, to: end } = range;
+  if (from === to) {
+    // Typed text belongs with the styled text on its other side when it has that text's marks.
+    for (const mark of nativeOrder(marks)) {
+      const open = markOpen(mark, format), close = markClose(mark, format);
+      if (outer(nodeBefore, mark) && nodeAfter?.isText && shared(nodeAfter, mark) && source.startsWith(open, start)) start += open.length;
+      else if (outer(nodeAfter, mark) && nodeBefore?.isText && shared(nodeBefore, mark) && source.endsWith(close, start)) start -= close.length;
+    }
+    return { from: start, to: start };
+  }
+  for (const mark of nativeOrder(marks)) {
+    if (!shared(nodeBefore, mark) && !shared(nodeAfter, mark) && !FORMATTING_MARKS.has(mark.type.name) || inserted && !mark.isInSet(inserted)) break;
+    const open = markOpen(mark, format), close = markClose(mark, format);
+    if (outer(nodeBefore, mark) && source.startsWith(open, start)) start += open.length;
+    if (outer(nodeAfter, mark) && source.endsWith(close, end)) end -= close.length;
   }
   return { from: start, to: end };
 }
@@ -238,11 +296,15 @@ function inlineTextPlan({ before, after, source, format, map, diff }) {
       text: oldText, format });
     return replacement ? [replacement] : null;
   }
+  const inner = from === beforeTo ? range : insideWrappers({ doc: before.doc, from, to: beforeTo, range, format, source,
+    marks: activeMarks(before.doc, from, beforeTo), inserted: newText ? activeMarks(after.doc, from, afterTo) : null });
+  ({ from: sourceFrom, to: sourceTo } = inner);
+  expected = source.slice(sourceFrom, sourceTo);
   const metadataParent = inlineParent(after.doc, from);
   const quotedTypst = format === "typst" && (metadataParent?.type.name === "metadata_title" ||
     (metadataParent?.type.name === "metadata_field" && metadataParent.attrs.kind !== "abstract"));
   // Only replace native bytes accounted for by the visible selection.
-  if (expected !== (quotedTypst ? encodeMetadataTitle(oldText, { kind: format }) : oldText)) return null;
+  if (quotedTypst ? expected !== encodeMetadataTitle(oldText, { kind: format }) : !spellsText(expected, oldText, format)) return null;
   let insert, spliceFrom = sourceFrom, spliceExpected = expected, pipes = [];
   if (metadataParent?.type?.name === "metadata_title") {
     const info = findMetadataTitle(source, format);
@@ -265,11 +327,12 @@ function inlineTextPlan({ before, after, source, format, map, diff }) {
     }
   } else {
     if (!newText) {
-      ({ from: sourceFrom, to: sourceTo } = emptiedWrapperRange({ doc: before.doc, from, to: beforeTo, source, range, format }) || range);
+      ({ from: sourceFrom, to: sourceTo } = emptiedWrapperRange({ doc: before.doc, from, to: beforeTo, source, range: inner, format }) || inner);
       expected = source.slice(sourceFrom, sourceTo);
       pipes = clearedCellPipes({ doc: before.doc, from, to: beforeTo, source, range: { from: sourceFrom, to: sourceTo } }) || [];
     }
-    const boundary = typstInlineBoundaryChange(after.doc, from, newText, format, source, sourceFrom);
+    const boundary = sourceFrom > range.from ? { prefix: "", removePrevious: 0 }
+      : typstInlineBoundaryChange(after.doc, from, newText, format, source, sourceFrom);
     spliceFrom = sourceFrom - boundary.removePrevious;
     spliceExpected = source.slice(spliceFrom, sourceTo);
     insert = boundary.prefix + escapeNativeText(newText, format);
@@ -322,12 +385,46 @@ function splitParagraphPlan({ oldChanged, newChanged, source, format, map }) {
     ? paragraphStartEscape(source, to, format) : { to, insert: content };
   return [{ from: boundary, to: lead.to, expected: removed + source.slice(to, lead.to), insert: separator + lead.insert }];
 }
+const PROSE_PARENTS = new Set(["container", "blockquote", "bullet_list", "ordered_list", "list_item"]);
+/**
+ * Escape a list, heading or other marker that an edit completed at the start of a paragraph, such as
+ * the space typed after `-`. A start that the source already spelled bare stays as it is.
+ * A blank paragraph has no start yet: its text begins after the newlines that padBlankParagraph added.
+ */
+function escapeCompletedMarker({ before, after, source, format, map, window, changes }) {
+  if (!["typst", "markdown", "quarto"].includes(format) || window.oldChanged.length !== 1 || window.newChanged.length !== 1) return changes;
+  const at = before.doc.content.findDiffStart(after.doc.content);
+  if (at == null) return changes;
+  const $old = before.doc.resolve(at), $new = after.doc.resolve(at);
+  if ($old.parent.type.name !== "paragraph" || $new.parent.type.name !== "paragraph" || $old.start() !== $new.start()) return changes;
+  for (let depth = $old.depth - 1; depth > 0; depth--) if (!PROSE_PARENTS.has($old.node(depth).type.name)) return changes;
+  let start = mapSource(map, $old.start(), $old.parent.firstChild?.marks.length ? -1 : 1);
+  const blank = blankParagraphAt(map, $old.start());
+  if (start == null || changes.some(change => change.from < start) || !blank && paragraphStartEscape(source, start, format).insert) return changes;
+  const result = applySourceChanges(source, changes);
+  if (blank && result != null) start += /^[\r\n]*/.exec(result.slice(start))[0].length;
+  const escape = result == null ? null : paragraphStartEscape(result, start, format);
+  if (!escape?.insert) return changes;
+  // The backslash joins the change it touches, because the app refuses two changes at one offset.
+  const ordered = [...changes].sort((a, b) => a.from - b.from || a.to - b.to);
+  let delta = 0;
+  for (const change of ordered) {
+    const offset = escape.to - change.from - delta, { insert } = change;
+    if (offset < 0) break;
+    if (offset <= insert.length) return ordered.map(item => item === change ? { ...change, insert: `${insert.slice(0, offset)}\\${insert.slice(offset)}` } : item);
+    delta += insert.length - (change.to - change.from);
+  }
+  return [...ordered, { from: escape.to - delta, to: escape.to - delta, expected: "", insert: "\\" }];
+}
 function pendingParagraphPlan({ window, source, format, map, transactions }) {
   const pending = transactions.map(tr => tr.getMeta?.("pendingParagraph")).find(Boolean);
   if (!pending || window.oldChanged.length !== 0 ||
       window.newChanged.length !== 1 || blockType(window.newChanged[0]) !== "paragraph" ||
       window.prefix + window.suffix !== window.oldBlocks.length) return null;
-  const content = serializeOneBlock(window.newChanged[0].node, format).trimEnd();
+  // The blank paragraph has no source, so all its text was typed or pasted as prose.
+  const { node } = window.newChanged[0];
+  const prose = node.type.create(node.attrs, escapeProse(node.content.content, format, true));
+  const content = serializeOneBlock(prose, format).trimEnd();
   if (!content) return null;
   const newline = nativeNewline(source);
   if (pending.before) {
@@ -344,8 +441,11 @@ function pendingParagraphPlan({ window, source, format, map, transactions }) {
   if (window.prefix < 1) return null;
   const previous = window.oldBlocks[window.prefix - 1];
   if (blockType(previous) !== "paragraph" || !mapBlockAt(map, previous)) return null;
-  const boundary = mapSource(map, previous.to - 1, -1);
+  let boundary = mapSource(map, previous.to - 1, -1);
   if (boundary == null || mapVisual(map, boundary, -1) !== previous.to - 1 || source[boundary - 1] === "\\") return null;
+  // Styled text or stars that end the paragraph map inside their wrapper.
+  const closes = nativeOrder(previous.node.lastChild?.marks || []).reverse().map(mark => markClose(mark, format)).join("");
+  if (source.startsWith(closes, boundary)) boundary += closes.length;
   return [{ from: boundary, to: boundary, expected: "", insert: newline.repeat(2) + content }];
 }
 function braceDepth(source) {
@@ -380,17 +480,23 @@ function joinParagraphPlan({ oldChanged, newChanged, source, format, map }) {
   }
   return [{ from: leftEnd, to: rightStart, expected, insert: escapeNativeText(seam, format) }];
 }
-/** Deleting one styled inline atom removes exactly its source; the wrapper's own tokens stay. */
+/** Deleting one styled inline atom removes its source; only the formatting wrappers around a lone escape go too. */
 function styledAtomDeletePlan({ before, after, source, format, map, diff }) {
   const { from, beforeTo, afterTo } = diff;
   if (afterTo !== from || beforeTo !== from + 1) return null;
   const atom = before.doc.nodeAt(from);
-  if (!atom || atom.type.name !== "raw_inline" || !atom.isInline || !atom.marks.length || atom.nodeSize !== 1) return null;
+  if (!atom || !["raw_inline", "literal"].includes(atom.type.name) || !atom.isInline || !atom.marks.length || atom.nodeSize !== 1) return null;
   const sourceFrom = mapSource(map, from, -1), sourceTo = mapSource(map, beforeTo, 1);
   if (sourceFrom == null || sourceTo == null || sourceTo < sourceFrom) return null;
   const expected = source.slice(sourceFrom, sourceTo);
-  if (expected !== atom.attrs.value) return null;
-  return [{ from: sourceFrom, to: sourceTo, expected, insert: "" }];
+  if (expected !== (atom.attrs.raw ?? atom.attrs.value)) return null;
+  const range = { from: sourceFrom, to: sourceTo };
+  const widened = escapedCharacter(atom, format) == null ? null
+    : emptiedWrapperRange({ doc: before.doc, from, to: beforeTo, source, range, format, marks: atom.marks });
+  if (!widened || widened.from === sourceFrom) return [{ ...range, expected, insert: "" }];
+  const boundary = typstInlineBoundaryChange(after.doc, from, "", format, source, widened.from);
+  const start = widened.from - boundary.removePrevious;
+  return [{ from: start, to: widened.to, expected: source.slice(start, widened.to), insert: boundary.prefix }];
 }
 
 /**
@@ -399,7 +505,7 @@ function styledAtomDeletePlan({ before, after, source, format, map, diff }) {
  */
 function styledAtomInsertion({ doc, from, insertedText, insertedMarks, source, format, map, baseFrom }) {
   const $at = doc.resolve(from);
-  const styled = node => node?.type.name === "raw_inline" && node.marks.length > 0;
+  const styled = node => ["raw_inline", "literal"].includes(node?.type.name) && node.marks.length > 0;
   const followsAtom = styled($at.nodeBefore), precedesAtom = styled($at.nodeAfter);
   // At the right edge of styled Typst prose, the two mapped positions
   // straddle the closing bracket. Preserve the inserted text’s actual mark.
@@ -414,16 +520,24 @@ function styledAtomInsertion({ doc, from, insertedText, insertedMarks, source, f
   }
   if (!followsAtom && !precedesAtom) return null;
   const declined = { reason: "styled-atom-boundary" };
-  if (followsAtom && precedesAtom) return declined;
+  const sameMark = (a, b) => a.type === b.type && JSON.stringify(a.attrs) === JSON.stringify(b.attrs);
+  const sameMarks = (a, b) => a.every(mark => b.some(other => sameMark(mark, other))) && b.every(mark => a.some(other => sameMark(mark, other)));
+  if (followsAtom && precedesAtom) {
+    // Only between two escapes of one Typst script: touching source rules out a second wrapper.
+    const left = $at.nodeBefore, right = $at.nodeAfter;
+    const at = mapSource(map, baseFrom, 1);
+    if (format !== "typst" || !isScriptEscape(left) || !isScriptEscape(right) ||
+        !sameMarks(left.marks, right.marks) || !sameMarks(left.marks, insertedMarks) ||
+        at == null || at !== mapSource(map, baseFrom, -1) ||
+        !source.slice(0, at).endsWith(left.attrs.value) || !source.startsWith(right.attrs.value, at)) return declined;
+    return { changes: [{ from: at, to: at, expected: "", insert: escapeNativeText(insertedText, format) }] };
+  }
   const atom = followsAtom ? $at.nodeBefore : $at.nodeAfter;
   const atomFrom = followsAtom ? baseFrom - 1 : baseFrom;
   const sourceFrom = mapSource(map, atomFrom, -1), sourceTo = mapSource(map, atomFrom + 1, 1);
-  if (sourceFrom == null || sourceTo == null || source.slice(sourceFrom, sourceTo) !== atom.attrs.value) return declined;
-  const sameMark = (a, b) => a.type === b.type && JSON.stringify(a.attrs) === JSON.stringify(b.attrs);
+  if (sourceFrom == null || sourceTo == null || source.slice(sourceFrom, sourceTo) !== (atom.attrs.raw ?? atom.attrs.value)) return declined;
   const insert = escapeNativeText(insertedText, format);
-  const inside = atom.marks.every(mark => insertedMarks.some(other => sameMark(mark, other))) &&
-    insertedMarks.every(mark => atom.marks.some(other => sameMark(mark, other)));
-  if (inside) {
+  if (sameMarks(atom.marks, insertedMarks)) {
     const at = followsAtom ? sourceTo : sourceFrom;
     return { changes: [{ from: at, to: at, expected: "", insert }] };
   }
@@ -561,7 +675,7 @@ function sourceChangesForDiff({ before, after, source, format, map, window, tran
     }
   }
   const removedAtom = styledAtomDeletePlan({ before, after, source, format, map, diff });
-  if (removedAtom) return guardLatexItems(source, format, removedAtom);
+  if (removedAtom) return guardLatexItems(source, format, terminated(removedAtom));
   const pending = pendingParagraphPlan({ window, source, format, map, transactions });
   if (pending) return pending;
   const split = splitParagraphPlan({ ...window, source, format, map });
@@ -579,8 +693,10 @@ function sourceChangesForDiff({ before, after, source, format, map, window, tran
   const listExit = listExitPlan({ ...window, source, format, map });
   if (listExit) return listExit;
   if (!htmlTablesAreUnchanged(window)) return null;
-  if (losesParagraphs(window)) return null;
-  const bounded = serializeOwnedBlocks({ ...window, source, format, map });
+  if (losesParagraphs(window) || emptiesNeededWrapper(before.doc, diff, format)) return null;
+  const newChanged = escapeTypedSource({ ...window, after, format, transactions });
+  if (!newChanged) return null;
+  const bounded = serializeOwnedBlocks({ ...window, newChanged, source, format, map });
   if (bounded?.length) return bounded;
   return null;
 }
@@ -782,7 +898,7 @@ function transactionSplices({ before, after, source, format, map, transactions }
       const newParent = inlineParent(tr.doc, step.from);
       const newEndParent = inlineParent(tr.doc, step.from + insertedSize);
       if (!oldParent || oldParent !== oldEndParent || !newParent || newParent !== newEndParent ||
-          !noAtoms(currentDoc, step.from, step.to) || !noAtoms(tr.doc, step.from, step.from + insertedSize)) return null;
+          !noAtoms(tr.doc, step.from, step.from + insertedSize)) return null;
       const assoc = step.from === step.to ? (tr.getMeta?.("sourceAssoc") ?? tr.getMeta?.("nativeAssoc") ?? 1) : null;
       const baseFromResult = inverse.mapResult(step.from, assoc ?? 1);
       const baseToResult = inverse.mapResult(step.to, assoc ?? -1);
@@ -790,21 +906,37 @@ function transactionSplices({ before, after, source, format, map, transactions }
       const baseFrom = baseFromResult.pos, baseTo = baseToResult.pos;
       let range = sourceRangeFor(map, baseFrom, baseTo, assoc);
       if (!range) return null;
+      const oldMarks = activeMarks(currentDoc, step.from, step.to);
+      const newMarks = activeMarks(tr.doc, step.from, step.from + insertedSize);
+      // The range is adjusted in this order, and each edge moves for one reason only:
+      // 1. outsideWrappers passes the tokens of neighbours whose marks the edited text does not have;
+      // 2. emptyCellOffset places text typed into an empty Markdown or Typst cell, which has no neighbours
+      //    (a LaTeX cell's padding is already split in the map);
+      // 3. insideWrappers passes the edited text's own tokens where an atom beside it holds the edge;
+      // 4. emptiedWrapperRange takes in the tokens of the deleted text's own marks;
+      // 5. clearedCellPipes reads the final range and adds separate splices.
+      // The source still spells the batch's first document, so neighbours are read there.
+      const editedMarks = step.from === step.to ? newMarks : activeMarks(before.doc, baseFrom, baseTo);
+      const outside = (pos, at) => outsideWrappers({ doc: before.doc, pos, at, marks: editedMarks, source, format });
+      range = { from: outside(baseFrom, range.from), to: outside(baseTo, range.to) };
       if (step.from === step.to && !insideHtmlTable(currentDoc, step.from)) {
         const at = emptyCellOffset({ doc: currentDoc, pos: step.from, basePos: baseFrom, source, at: range.from, format, map });
         if (at !== range.from) range = { from: at, to: at };
       }
-      const oldText = currentDoc.textBetween(step.from, step.to, "\n", "\ufffc");
+      const edge = range.from;
+      // A batch that also inserts is planned as one net change.
+      if (!insideHtmlTable(currentDoc, step.from) && (step.from === step.to || transactions.length === 1 || transactions.every(item => item.steps.every(({ slice }) => slice && !slice.size)))) {
+        range = insideWrappers({ doc: before.doc, from: baseFrom, to: baseTo, range, marks: editedMarks, inserted: insertedSize ? newMarks : null, source, format });
+      }
+      const oldText = visibleInlineText(currentDoc, step.from, step.to, format);
       const newText = step.slice.content.textBetween(0, step.slice.content.size, "\n", "\ufffc");
       const expected = source.slice(range.from, range.to);
       const html = htmlCellChange(currentDoc, step.from, source, range, oldText, newText);
       // A batch in a cell is planned as one net change, so its pieces are checked together.
-      if (html === null || html && transactions.length > 1 || !html && expected !== oldText || oldText.includes("\ufffc") || newText.includes("\ufffc")) return null;
-      const oldMarks = activeMarks(currentDoc, step.from, step.to);
-      const newMarks = activeMarks(tr.doc, step.from, step.from + insertedSize);
+      if (html === null || html && transactions.length > 1 || !html && !spellsText(expected, oldText, format) || oldText.includes("\ufffc") || newText.includes("\ufffc")) return null;
       let insert;
       if (html) changes.push(html);
-      else if (oldText === newText) {
+      else if (oldText === newText && noAtoms(currentDoc, step.from, step.to)) {
         const change = markedTextPlan({ source, format, map, from: baseFrom, to: baseTo, oldMarks, newMarks, oldText });
         if (change) changes.push(...change);
       } else {
@@ -816,7 +948,9 @@ function transactionSplices({ before, after, source, format, map, transactions }
           range = widened || range;
           changes.push(...(pipes || []));
         }
-        const boundary = typstInlineBoundaryChange(tr.doc, step.from, newText, format, source, range.from);
+        // An opening token already separates the text from an expression before it.
+        const boundary = range.from > edge ? { prefix: "", removePrevious: 0 }
+          : typstInlineBoundaryChange(tr.doc, step.from, newText, format, source, range.from);
         const spliceFrom = range.from - boundary.removePrevious;
         const expectedSplice = source.slice(spliceFrom, range.to);
         insert = boundary.prefix + escapeNativeText(newText, format);
@@ -850,6 +984,16 @@ function transactionSplices({ before, after, source, format, map, transactions }
 function serializeOneBlock(node, format) {
   return serialize({ type: "doc", attrs: { prefix: "", suffix: "", source: null, original: null, format }, content: [asJSON(node)] }, format);
 }
+/** Whether a deletion empties a wrapper that keeps the text after it out of a command. Serializing would drop that wrapper. */
+function emptiesNeededWrapper(doc, { from, beforeTo, afterTo }, format) {
+  if (afterTo !== from || !commandTakesNext(doc, from, beforeTo, format)) return false;
+  const neighbours = [doc.resolve(from).nodeBefore, doc.resolve(beforeTo).nodeAfter].filter(Boolean);
+  let emptied = false;
+  doc.nodesBetween(from, beforeTo, node => {
+    if (node.isInline && node.marks.some(mark => !neighbours.some(other => mark.isInSet(other.marks)))) emptied = true;
+  });
+  return emptied;
+}
 /** The serializers drop paragraphs added to a figure and join those added to a list item. A replaced figure has its own source. */
 function losesParagraphs({ oldChanged, newChanged }) {
   const count = blocks => {
@@ -869,6 +1013,32 @@ function losesParagraphs({ oldChanged, newChanged }) {
   return before.figures.length === after.figures.length && before.figures.some((figure, index) =>
     figure.childCount !== after.figures[index].childCount && figure.attrs.raw === after.figures[index].attrs.raw) ||
     after.items >= before.items && after.extra > before.extra;
+}
+/**
+ * The LaTeX and Typst block renderers take text as native source, so escape what was just typed
+ * before they see it. Returns null when the typed range cannot be located in the new document.
+ * LaTeX cells and plain Typst cells are left alone: serializeCell escapes their text, once.
+ */
+function escapeTypedSource({ newChanged, after, format, transactions }) {
+  if (format !== "latex" && format !== "typst") return newChanged;
+  const steps = (transactions || []).flatMap(tr => tr.steps || []);
+  const special = node => node.isText && escapeNativeText(node.text, format) !== node.text;
+  const maps = (transactions || []).flatMap(tr => tr.mapping?.maps || []);
+  const cellEscapes = pos => {
+    const $pos = after.doc.resolve(pos);
+    return Array.from({ length: $pos.depth }, (_, depth) => $pos.node(depth + 1))
+      .some(node => node.type.name === "table_cell" && (format === "latex" || !cellHasComplexInline(node)));
+  };
+  if (!steps.some((step, index) => step.jsonID === "replace" && !step.slice.openStart && !step.slice.openEnd &&
+      step.slice.content.content.some(special) && !cellEscapes(new Mapping(maps.slice(index + 1)).map(step.from, -1)))) return newChanged;
+  if (steps.length !== 1) return null;
+  const { from, slice } = steps[0];
+  let typed = slice.content;
+  typed.forEach((node, _offset, index) => {
+    if (special(node)) typed = typed.replaceChild(index, after.doc.type.schema.text(escapeNativeText(node.text, format), node.marks));
+  });
+  const doc = after.doc.replace(from, from + slice.size, new Slice(typed, 0, 0));
+  return newChanged.map(block => block.from <= from && from < block.to ? { ...block, node: doc.nodeAt(block.from) } : block);
 }
 function serializeOwnedBlocks({ oldChanged, newChanged, source, format, map }) {
   if (!oldChanged.length || oldChanged.length !== newChanged.length) return null;
@@ -1117,8 +1287,9 @@ export function planTransaction({ before, after, source, format, map, transactio
     }
     return fail("transaction-has-no-safe-native-mapping");
   }
-  if (format === "quarto") changes = trimEmptiedListTableCells({ before, after, source, map, changes, transactions });
   changes = padBlankParagraph({ changes, before, after, map, source, format });
+  changes = escapeCompletedMarker({ before, after, source, format, map, window, changes });
+  if (format === "quarto") changes = trimEmptiedListTableCells({ before, after, source, map, changes, transactions });
   for (const change of changes) {
     const crossed = crossedHiddenComment(change, map.spans || []);
     if (crossed && !figureDeleteOwnsBareLineJoins(change, window, source, map.spans || [])) return hiddenCommentFailure(crossed);

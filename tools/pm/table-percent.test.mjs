@@ -67,8 +67,9 @@ function commit(session, tr) {
   const plan = planTransaction({ before: state, after: next, source, format: "latex", map: createPositionMap(doc, source, "latex"), transactions: [tr] });
   assert.equal(plan.reason, undefined, `edit is planned in ${JSON.stringify(source)}`);
   const committed = { source: plan.source, state: next };
-  const parsed = agree(committed);
+  const parsed = snapshotDoc(committed);
   if (transactionChangesContextDefinition([tr], "latex")) committed.state = next.apply(applyProjectionUpdate(next.tr, parsed).setMeta("addToHistory", false));
+  agree(committed);
   return committed;
 }
 
@@ -148,6 +149,101 @@ for (const [name, build] of Object.entries(kinds)) {
     }
   });
 }
+
+// [place, cell, offset, whether the text is typed without the marks beside it, cell after typing 5%]
+const styledCells = [
+  ["inside bold text", String.raw`\textbf{First} part`, 3, false, String.raw`\textbf{Fir5\%st} part`],
+  ["at the end of a bold cell", String.raw`\textbf{First}`, 5, false, String.raw`\textbf{First5\%}`],
+  ["directly after bold text", String.raw`\textbf{First} part`, 5, true, String.raw`\textbf{First}5\% part`],
+  ["after bold text and prose", String.raw`\textbf{First} part`, 10, false, String.raw`\textbf{First} part5\%`],
+  ["directly after a formula", "$x$ part", 1, true, String.raw`$x$5\% part`],
+  ["beside a formula in a bold cell", String.raw`\textbf{First} $x$part`, 11, false, String.raw`\textbf{First} $x$part5\%`],
+];
+for (const [place, cell, offset, plain, expected] of styledCells) {
+  const source = tabular(rows.replace("First", () => cell)) + after;
+  const result = source.replace(cell, () => expected);
+  const insert = (session, tr, text, at) => {
+    const pos = cellAt(session.state.doc, FIRST).from + at;
+    return plain ? tr.insert(pos, schema.text(text)) : tr.insertText(text, pos);
+  };
+
+  test(`a percent typed ${place} is escaped once and leaves later edits possible`, () => {
+    let session = open(source);
+    session = commit(session, insert(session, session.state.tr, "5", offset));
+    session = commit(session, insert(session, session.state.tr, "%", offset + 1));
+    assert.equal(session.source, result);
+    editElsewhere(session);
+
+    session = open(source);
+    session = commit(session, insert(session, session.state.tr, "5%", offset));
+    assert.equal(session.source, result, "both characters in one step");
+    editElsewhere(session);
+  });
+
+  test(`a percent typed ${place} in two steps is escaped once`, () => {
+    let session = open(source);
+    session = commit(session, insert(session, insert(session, session.state.tr, "5", offset), "%", offset + 1));
+    assert.equal(session.source, result);
+    editElsewhere(session);
+  });
+}
+
+test("a percent stays escaped once when its styled cell is written out again", () => {
+  const cell = String.raw`\textbf{First} $x$part`;
+  const source = tabular(rows.replace("First", () => cell)) + after;
+  // Typing over the formula renders the whole cell, with an earlier unstyled percent still live text.
+  const overFormula = (session, text) => {
+    let from = null;
+    session.state.doc.descendants((node, pos) => { if (node.type.name === "math_inline") from = pos; });
+    return commit(session, session.state.tr.insertText(text, from, from + 1));
+  };
+  for (const [offset, typed, over, expected] of [
+    [11, "5%", "7", String.raw`\textbf{First} 7part5\%`],
+    [3, "5%", "7", String.raw`\textbf{Fir5\%st} 7part`],
+    [null, "", "5%", String.raw`\textbf{First} 5\%part`],
+  ]) {
+    let session = open(source);
+    if (offset != null) session = type(session, FIRST, 0, typed, offset);
+    session = overFormula(session, over);
+    assert.equal(session.source, source.replace(cell, () => expected));
+    editElsewhere(session);
+  }
+});
+
+// [place, cell, offset, size of what is typed over, cell with X for what was typed]
+const specialPlaces = [
+  ["inside bold text", String.raw`\textbf{First} part`, 3, 0, String.raw`\textbf{FirXst} part`],
+  ["at the end of a bold cell", String.raw`\textbf{First}`, 5, 0, String.raw`\textbf{FirstX}`],
+  ["beside a formula", "$x$ part", 1, 0, "$x$X part"],
+  ["over a citation", String.raw`First \cite{one} part`, 6, 1, "First X part"],
+  ["over a citation beside bold text", String.raw`\textbf{First} \cite{one} part`, 6, 1, String.raw`\textbf{First} X part`],
+];
+for (const [place, cell, offset, size, pattern] of specialPlaces) {
+  test(`special characters typed ${place} are escaped once and leave later edits possible`, () => {
+    const source = tabular(rows.replace("First", () => cell)) + after;
+    for (const [char, native] of Object.entries({ "&": "\\&", "_": "\\_", "\\": "\\textbackslash{}", "{": "\\{", "#": "\\#", "$": "\\$", "~": "\\textasciitilde{}", "^": "\\textasciicircum{}" })) {
+      const typeOver = (session, text, at, length) => {
+        const from = cellAt(session.state.doc, FIRST).from + at;
+        return commit(session, session.state.tr.insertText(text, from, from + length));
+      };
+      const result = source.replace(cell, () => pattern.replace("X", () => `a${native}`));
+      const once = typeOver(open(source), `a${char}`, offset, size);
+      assert.equal(once.source, result, `a${char} in one step`);
+      editElsewhere(once);
+      const keys = typeOver(typeOver(open(source), "a", offset, size), char, offset + 1, 0);
+      assert.equal(keys.source, result, `a${char} as two keys`);
+      editElsewhere(keys);
+    }
+  });
+}
+
+test("a brace typed over a citation is escaped although the cell shows a group's braces", () => {
+  const source = tabular(rows.replace("First", "{First} \\cite{one}")) + after;
+  const session = open(source), cell = cellAt(session.state.doc, FIRST);
+  const edited = commit(session, session.state.tr.insertText("{", cell.from + cell.size - 1, cell.from + cell.size));
+  assert.equal(edited.source, source.replace("\\cite{one}", "\\{"));
+  editElsewhere(edited);
+});
 
 test("an environment outside a formula and an unescaped percent keep the table as exact source", () => {
   for (const cell of [String.raw`\begin{minipage}{2cm}a\end{minipage}`, String.raw`\begin{pmatrix} a \end{pmatrix}`,

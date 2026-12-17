@@ -209,6 +209,16 @@ function pastePlan({ before, format, transactions, source, at, opens, closes, na
   return finish({ from, to, expected: source.slice(from, to), insert }, sizes);
 }
 
+/** Escape the text of new prose. Inline objects, and code in Markdown, are native source already. */
+export function escapeProse(nodes, format, opensParagraph = false) {
+  const verbatim = node => (format === "markdown" || format === "quarto") && node.marks.some(mark => mark.type.name === "code");
+  return nodes.map((node, index) => {
+    if (!node.isText || verbatim(node)) return node;
+    const text = escapeNativeText(node.text, format);
+    return node.type.schema.text(opensParagraph && !index && !node.marks.length ? escapeParagraphStart(text, format) : text, node.marks);
+  });
+}
+
 /**
  * Plan a paragraph break (Enter), a paragraph typed after Enter, a paste of
  * several paragraphs, or the join that reverses a break, as one splice. The
@@ -241,11 +251,8 @@ export function paragraphBoundaryPlan({ before, after, source, format, map, wind
     } catch { return declined; }
   };
   const { paragraph } = before.doc.type.schema.nodes;
-  const native = (nodes, opensParagraph = false) => nodes.length ? serializeOneBlock(paragraph.create({ format }, nodes.map((node, index) => {
-    if (!node.isText) return node;
-    const text = escapeNativeText(node.text, format);
-    return node.type.schema.text(opensParagraph && !index && !node.marks.length ? escapeParagraphStart(text, format) : text, node.marks);
-  })), format) : "";
+  const native = (nodes, opensParagraph = false) => nodes.length
+    ? serializeOneBlock(paragraph.create({ format }, escapeProse(nodes, format, opensParagraph)), format) : "";
   const paste = pastePlan({ before, format, transactions, source, at, opens, closes, native, braceDepth, finish });
   if (paste) return paste;
 
@@ -321,7 +328,7 @@ export function paragraphBoundaryPlan({ before, after, source, format, map, wind
   }
 
   if (inserts) {
-    const parts = added.map(node => native(node.content.content, pasted));
+    const parts = added.map(node => native(node.content.content, true));
     const from = at(pos - 1, -1) + closes(wrappers(previous.lastChild)).length;
     if (!parts.every(Boolean) || Number.isNaN(from) || source[from - 1] === "\\") return declined;
     return finish({ from, to: from, expected: "", insert: parts.map(part => separator + part).join("") });

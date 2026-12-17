@@ -7,6 +7,7 @@ import { checkEntity } from "../../../tools/pm/entity-browser.mjs";
 import { checkFixedEnter } from "../../../tools/pm/fixed-enter-browser.mjs";
 import { checkContainers } from "../../../tools/pm/container-browser.mjs";
 import { checkPercent } from "../../../tools/pm/percent-browser.mjs";
+import { checkStars } from "../../../tools/pm/stars-browser.mjs";
 import { checkLeading } from "../../../tools/pm/leading-browser.mjs";
 import { checkLabel } from "../../../tools/pm/label-browser.mjs";
 import { checkQuartoSpace } from "../../../tools/pm/quarto-space-browser.mjs";
@@ -258,6 +259,7 @@ try {
       await checkEntity(page);
       await checkFixedEnter(page);
       await checkPercent(page);
+      await checkStars(page);
       await checkHtmlTable(page);
       await checkLongtable(page);
       await checkEmptyRow(page);

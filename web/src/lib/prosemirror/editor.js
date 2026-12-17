@@ -37,6 +37,7 @@ import { nativeCitation } from "./citations.js";
 import { createSnapshotCache } from "./snapshot.js";
 import { visibleClipboardText } from "./clipboard.js";
 import { scanInlineCode } from "./inline-scanner.js";
+import { toggleStyle } from "./style-toggle.js";
 import { createCompositionBuffer, mapCompositionPosition, rebaseCompositionChanges } from "./composition.js";
 import { transactionChangesContextDefinition, mapSourceOffset, applyProjectionUpdate, sameTextLayout, sourceChangeBetween } from "./context-reconcile.js";
 import { blankParagraphPadding, exposeBlankParagraphs, keepBlankParagraph, pendingBlankStays } from "./blank-paragraphs.js";
@@ -1055,8 +1056,8 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
     return null;
   }
   const commands = {
-    bold: toggleMark(schema.marks.strong),
-    italic: toggleMark(schema.marks.em),
+    bold: toggleStyle(schema.marks.strong, format, toggleMark(schema.marks.strong)),
+    italic: toggleStyle(schema.marks.em, format, toggleMark(schema.marks.em)),
     superscript: scriptMark(schema.marks.superscript, "super", "^"),
     subscript: scriptMark(schema.marks.subscript, "sub", "~"),
     paragraph: setBlockType(schema.nodes.paragraph),

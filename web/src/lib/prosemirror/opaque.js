@@ -69,6 +69,8 @@ function isLatexUnsafe(line, environments = supportedLatexEnvironments) {
     line = line.slice(0, span.from) + " " + line.slice(span.to);
   }
   line = line.replace(/(?<!\\)%[^\n]*$/, "");
+  // The escapes that escapeNativeText spells as commands are prose, also alone on a line.
+  line = line.replace(/(?<!\\)\\text(?:backslash|asciitilde|asciicircum)\{\}/g, "");
   const env = /\\begin\s*\{([^}]+)\}/.exec(line);
   if (env && !environments.has(env[1])) return true;
   // Protect only the five simple legacy font groups. Nested braces remain

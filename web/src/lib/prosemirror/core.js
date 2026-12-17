@@ -15,9 +15,11 @@ import { balancedGroupEnd, scanInlineCode, scanLatexLineBreaks, scanNestedMarkWr
 import { projectComments, restoreComments } from "./comments.js";
 import { styleMarkSpecs, scanStyleInline, typstTextWithAliases } from "./styles.js";
 import { scanTypstScripts } from "./typst-script.js";
+import { holdsTypstEscapes, isTypstEscape, repeatsTypstScript } from "./typst-script-escapes.js";
 import { parseTypstRect, typstLiteralRect } from "./typst-rect.js";
 import { blockquoteNodeSpec } from "./blockquote.js";
 import { scanSymbols } from "./symbols.js";
+import { escapedCharacter } from "./escaped-text.js";
 import { parseLatexLongtable } from "./latex-longtable.js";
 import { latexEnvironment, latexListParts, latexTheoremDeclarations, parseLatexContainer, parseLatexFrame, parseLatexList, parseTypstContainer, typstBlockQuoteArgs, typstContainerDeclarations } from "./advanced.js";
 import { parseTable, serializeTable, tableNodeSpecs } from "./tables.js";
@@ -282,7 +284,8 @@ function parseInline(s, fmt, context = {}, markState = null) {
     if ("markType" in candidate) {
       const inner = parseInline(s.slice(candidate.contentFrom, candidate.contentTo), fmt, context, markState);
       // LaTeX line breaks stay editable inside wrappers; Typst keeps the old text-only rule.
-      const innerOk = item => item.type === "text" || (fmt === "latex" && item.type === "hard_break");
+      // Escapes do too, as typed ones are text in the live document.
+      const innerOk = item => item.type === "text" || (fmt === "latex" && item.type === "hard_break") || escapedCharacter(item, fmt) != null;
       if (!inner.length || inner.some(item => !innerOk(item) || (item.marks || []).some(mark =>
         mark.type === candidate.markType || !["strong", "em", ...(fmt === "latex" ? ["normal"] : [])].includes(mark.type)))) {
         out.push(node("raw_inline", { value: s.slice(candidate.from, candidate.to), format: fmt }));
@@ -311,10 +314,12 @@ function parseInline(s, fmt, context = {}, markState = null) {
       // Splitting a wrapper over several runs would repeat its arguments on save.
       // A box is editable only as one literal text run; its call stays one atom otherwise.
       // Plain runs and named unknown calls may share one style wrapper; the serializer keeps them in one.
+      const escapes = fmt === "typst" && holdsTypstEscapes(candidate.type, inner);
+      const repeated = fmt === "typst" && candidate.from === at && repeatsTypstScript(out, candidate, escapes);
       const sharedRuns = candidate.type === "latex_box"
         ? inner.length > 0 && inner.every(item => !("marks" in item) && ["text", "literal"].includes(item.type))
-        : candidate.type !== "box" && inner.length > 1 && inner.every(item => !("marks" in item) && (item.type === "text" || isNamedCallAtom(item)));
-      if (!sharedRuns && (inner.length !== 1 || !["text", "raw_inline"].includes(inner[0].type) || "marks" in inner[0]
+        : candidate.type !== "box" && inner.length > 1 && inner.every(item => !("marks" in item) && (item.type === "text" || isNamedCallAtom(item) || escapes && isTypstEscape(item)));
+      if (repeated || !sharedRuns && (inner.length !== 1 || !["text", "raw_inline"].includes(inner[0].type) || "marks" in inner[0]
         || (candidate.type === "box" && (!("literalBox" in candidate) || !candidate.literalBox || inner[0].type !== "text")))) {
         out.push(node("raw_inline", { value: s.slice(candidate.from, candidate.to), format: fmt }));
       } else {
@@ -1386,7 +1391,7 @@ function renderBlock(n, fmt) {
     return fmt === "latex" ? `\\begin{${a.environment || "figure"}}${a.options || ""}\n${a.leading || ""}\\includegraphics${a.graphicsOptions || ""}{${a.src}}\n\\caption{${caption}}${a.trailing || ""}${a.label ? `\n\\label{${a.label}}` : ""}\n\\end{${a.environment || "figure"}}` : `#figure(image("${a.src}"), caption: [${caption}])${a.label ? ` <${a.label}>` : ""}`;
   }
   if (n.type === "raw_block") return a.value;
-  if (n.type === "table") return serializeTable(n, fmt, { serializeInline: child => renderInline(child, fmt) }) ?? a.raw ?? "";
+  if (n.type === "table") return serializeTable(n, fmt, { serializeInline: child => renderInline(child, fmt), serializeRun: children => renderInlineChildren(children, fmt) }) ?? a.raw ?? "";
   if (n.type === "quarto_cell") return renderQuartoCell(n);
   // Reuse the item delimiters and indentation when editing existing list text.
   if ((n.type === "ordered_list" || n.type === "bullet_list") && a.raw) {

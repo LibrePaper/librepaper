@@ -1,5 +1,8 @@
 import { isTypstEmptyBoxAtom } from "./typst-content-calls.js";
+import { changesTypstScript } from "./typst-script-escapes.js";
+import { commandTakesNext } from "./command-follower.js";
 import { followsControlWordAtom } from "./latex-control-word.js";
+import { escapeNativeText } from "./native.js";
 import { missingOuterPipes } from "./tables.js";
 import { markdownEntityAt } from "./markdown-inline-source.js";
 const children = doc => {
@@ -120,12 +123,38 @@ function addsOuterPipe(doc, pos) {
   return missing.left && column === 0 || missing.right && column === row.childCount - 1;
 }
 
+/** A style around an inline atom may parse as one opaque atom; plain text keeps its positions. */
+const restylesInlineAtom = (step, doc) => {
+  if (step.jsonID !== "addMark" && step.jsonID !== "removeMark") return false;
+  let atom = false;
+  doc.nodesBetween(step.from, step.to, node => { if (node.isInline && node.isAtom && !node.isText) atom = true; });
+  return atom;
+};
+
+/**
+ * Only \textbf, \emph and \textit on one line stay editable around an escape. Over several lines they show it as
+ * source, and any other wrapper (\underline, \texttt, \textcolor, \href, {\bf ...}) becomes one atom, unlike the live text.
+ */
+const keepsEscapes = mark => /^(?:\\(?:textbf|emph|textit)[ \t]*\{)?$/.test(mark.attrs.sourceOpen || "");
+function locksLatexEscape(doc, from, to) {
+  if (!(to > from)) return false;
+  let found = false;
+  doc.nodesBetween(from, to, (node, pos) => {
+    if (!node.isText || !node.marks.length || node.marks.every(keepsEscapes) && !/[\r\n]/.test(node.text)) return;
+    const changed = node.text.slice(Math.max(0, from - pos), to - pos);
+    if (escapeNativeText(changed, "latex") !== changed) found = true;
+  });
+  return found;
+}
+
 /** Check only transaction-touched nodes, avoiding a document walk per keystroke. */
 export function transactionChangesContextDefinition(transactions, format) {
   if (transactionChangesLatexListStructure(transactions, format)) return true;
   for (const transaction of transactions || []) {
     // Pasted text can read back as symbols, links or other inline objects.
     if (transaction.getMeta?.("paste") && transaction.steps.length) return true;
+    // The atom's remaining source may parse as several nodes.
+    if (transaction.getMeta?.("styleUnwrapped")) return true;
     for (const [index, step] of transaction.steps.entries()) {
       const pos = Number.isInteger(step.from) ? step.from : step.pos;
       if (!Number.isInteger(pos)) continue;
@@ -136,10 +165,14 @@ export function transactionChangesContextDefinition(transactions, format) {
            touchesMarkdownEntity(transaction.doc, transaction.mapping.slice(index).map(step.from, -1),
              transaction.mapping.slice(index).map(step.to, 1)))) return true;
       if (declaration(old, format)) return true;
+      if ((format === "latex" || format === "typst") && restylesInlineAtom(step, doc)) return true;
+      if (format === "latex" && locksLatexEscape(transaction.docs[index + 1] ?? transaction.doc, pos, step.slice ? pos + step.slice.size : step.to)) return true;
       // A break beside a Markdown dash run can turn it from text into one symbol, or back.
       if ((format === "markdown" || format === "quarto") && step.slice?.openStart && step.slice.openEnd &&
           doc.resolve(pos).parent.content.content.some(node => (node.isText ? node.text : node.attrs.raw || "").includes("--"))) return true;
       if (step.to > pos && addsOuterPipe(transaction.docs[index + 1] ?? transaction.doc, pos)) return true;
+      // An emptied wrapper stays between a command and text the command would take.
+      if (step.to > pos && step.slice && !step.slice.size && commandTakesNext(doc, pos, step.to, format)) return true;
       // The source gained a terminator after the command, which the atom owns.
       if (format === "latex" && followsControlWordAtom(transaction.docs[index + 1] ?? transaction.doc, pos)) return true;
       if (format === "latex" && Number.isInteger(step.from) && (changesLatexItems(doc, step) ||
@@ -157,6 +190,7 @@ export function transactionChangesContextDefinition(transactions, format) {
           old?.marks.some(mark => mark.type.name === "link" && mark.attrs.sourceId?.startsWith("markdown-shortcut:"))) return true;
       if (format === "latex" && old?.type.name === "raw_inline" && /^\\[A-Za-z@]+[ \t]+[A-Za-z0-9]$/.test(old.attrs.value)) return true;
       if (format === "typst" && old?.type.name === "raw_inline" && isTypstEmptyBoxAtom(old.attrs.value)) return true;
+      if (format === "typst" && changesTypstScript(step, doc)) return true;
       // Caption edits change the native option text and all subsequent cell offsets.
       if (format === "quarto") {
         if (old?.type.name === "quarto_cell" && transaction.getMeta?.("quartoCellEdit")?.field !== "body") return true;

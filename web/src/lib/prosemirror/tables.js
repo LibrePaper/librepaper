@@ -9,6 +9,7 @@ import { fitPandocGridCellLine, parsePandocTable } from "./pandoc-tables.js";
 import { parseLatexColumnSpec, parseLatexTableStructure } from "./latex-tables.js";
 import { applyTypstGridVlines, parseTypstGridVline } from "./typst-grid-lines.js";
 import { controlWordGap } from "./latex-control-word.js";
+import { escapedCharacter } from "./escaped-text.js";
 
 const textNode = text => text ? { type: "text", text } : null;
 const cellBreak = (source, at) => {
@@ -363,7 +364,7 @@ function parseLatexCellWrapper(raw, parseInline) {
   const { start, end } = trimRange(raw, at + 1, bodyEnd - 1);
   const visible = raw.slice(start, end);
   const content = parseInline(visible, "latex");
-  if (!content.length || content.some(item => !["text", "hard_break", "literal"].includes(item.type))) return null;
+  if (!content.length || content.some(item => !["text", "hard_break", "literal"].includes(item.type) && escapedCharacter(item, "latex") == null)) return null;
   return {
     leading: raw.slice(0, start),
     text: visible,
@@ -869,27 +870,40 @@ const typeName = node => node.type?.name || node.type;
 const nodeChildren = node => typeof node.childCount === "number" && typeof node.child === "function"
   ? Array.from({ length: node.childCount }, (_, i) => node.child(i))
   : node.content || [];
+/** Whether an edited cell is rendered inline by inline, taking its text as native source. */
+export function cellHasComplexInline(cell) {
+  const paragraph = nodeChildren(cell)[0];
+  // A formerly present atom can be deleted, leaving only plain text children.
+  // The visibleText placeholder still proves this cell needs bounded inline
+  // serialization rather than the plain-text diff path.
+  return nodeChildren(paragraph).some(child => typeName(child) !== "text" || child.marks?.length) ||
+    /\\(?:makecell|thead)\b/.test(paragraph.attrs?.leading || "") ||
+    Boolean(cell.attrs?.visibleText?.includes("\ufffc"));
+}
 /**
- * Escape typed characters beside an atom as the planner does. Other special characters that the
- * parsed cell already showed, such as a group's braces, may be source and stay as they are; a bare
- * `%` or `&` never is. Cell separators lie outside the cell, so none can reach this.
+ * Escape what was typed into a LaTeX cell since it was parsed, in this step or an earlier one. This is
+ * the only place that does so; the planner hands such cells over with their live text. Text that the
+ * parsed cell already showed may be source, such as a group's braces, and stays as it is.
  */
-const escapeTypedText = (text, parsed) => [...text].map(char =>
-  "%&".includes(char) || !parsed.includes(char) ? escapeNativeText(char, "latex") : char).join("");
+function escapeTypedCellText(children, parsed) {
+  const shown = child => typeName(child) === "text" ? child.text : "\ufffc";
+  const { from, expected, insert } = minimalChange(parsed, children.map(shown).join(""));
+  let start = 0;
+  return children.map(child => {
+    const offset = start - from;
+    start += shown(child).length;
+    return typeName(child) !== "text" ? child : { ...child, text: child.text.replace(/[\\{}%#&_$~^]/g, (char, index) =>
+      offset + index >= 0 && offset + index < insert.length && !expected.includes(char) ? escapeNativeText(char, "latex") : char) };
+  });
+}
 
 /** Native source for one cell, preserving its spelling until it is edited. */
-export function serializeCell(cell, format, { serializeInline = null } = {}) {
+export function serializeCell(cell, format, { serializeInline = null, serializeRun = null } = {}) {
   if (cell.attrs?.original && fingerprint(cell.toJSON ? cell.toJSON() : cell) === cell.attrs.original) return cell.attrs.raw;
   const paragraph = nodeChildren(cell)[0];
   if (!paragraph || typeName(paragraph) !== "paragraph") return null;
   const children = nodeChildren(paragraph);
-  // A formerly present atom can be deleted, leaving only plain text children.
-  // The visibleText placeholder still proves this cell needs bounded inline
-  // serialization rather than the plain-text diff path.
-  const hasComplexInline = children.some(child => typeName(child) !== "text" || child.marks?.length) ||
-    /\\(?:makecell|thead)\b/.test(paragraph.attrs?.leading || "") ||
-    cell.attrs?.visibleText?.includes("\ufffc");
-  if (hasComplexInline) {
+  if (cellHasComplexInline(cell)) {
     if (typeof serializeInline !== "function") return null;
     const raw = cell.attrs?.raw;
     if (typeof raw !== "string") return null;
@@ -898,11 +912,11 @@ export function serializeCell(cell, format, { serializeInline = null } = {}) {
     const contentEnd = raw.length - trailing.length;
     let rendered;
     try {
-      rendered = children.reduce((result, child, index) => {
-        let part = serializeInline(child, format);
-        if (format === "latex" && typeName(child) === "text") part = child.marks?.length
-          ? part.replace(/(?<!\\)%/g, "\\%") : escapeTypedText(child.text, cell.attrs.visibleText || "");
-        return result + (format === "latex" && index && typeName(children[index - 1]) !== "text" ? controlWordGap(result, part) : "") + part;
+      const native = format === "latex" ? escapeTypedCellText(children, cell.attrs.visibleText || "") : children;
+      // Per-child rendering repeats a wrapper shared by several children, and drops it from an atom.
+      rendered = serializeRun && native.some(child => child.marks?.length) ? serializeRun(native) : native.reduce((result, child, index) => {
+        const part = serializeInline(child, format);
+        return result + (format === "latex" && index && typeName(native[index - 1]) !== "text" ? controlWordGap(result, part) : "") + part;
       }, "");
     } catch {
       return null;

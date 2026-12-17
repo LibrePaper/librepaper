@@ -10,6 +10,8 @@ const clean = n => {
   for (const [key, value] of Object.entries(attrs)) if (value == null || value === "") delete attrs[key];
   for (const [key, value] of Object.entries(attrs)) if (key === "level" && value === 1 || key === "environment" && value === "figure") delete attrs[key];
   if (Object.keys(attrs).length) out.attrs = Object.fromEntries(Object.entries(attrs).sort(([a], [b]) => a.localeCompare(b)));
+  // Styling an atom is an edit too. Sorted, because a schema reorders parsed marks.
+  if (n.marks?.length) out.marks = n.marks.map(m => m.type).sort();
   if (n.content?.length) out.content = n.content.map(clean);
   return out;
 };
@@ -115,14 +117,15 @@ export function escapeNativeText(value, format) {
 /**
  * Escape a marker that would turn already escaped paragraph text into a list, a heading or another block.
  * Dashes before a word stay: `-- text` is an en dash. A Markdown line of three or more is a rule.
+ * Spaces before a marker do not disarm it, but four of them start a Markdown code block.
  */
 export function escapeParagraphStart(value, format) {
   if (format === "markdown" || format === "quarto") return value
-    .replace(/^(?=[-+*:~](?:\s|$)|#{1,6}(?:\s|$)|>|:::|~~~|([-*_])(?:[ \t]*\1){2,}[ \t]*(?:\r?\n|$))/, "\\")
-    .replace(/^(\(?\d+)([.)])(?=\s|$)/, "$1\\$2");
+    .replace(/^( {0,3})(?=[-+*:~](?:\s|$)|#{1,6}(?:\s|$)|>|:::|~~~|([-*_])(?:[ \t]*\2){2,}[ \t]*(?:\r?\n|$))/, "$1\\")
+    .replace(/^( {0,3}\(?\d+)([.)])(?=\s|$)/, "$1\\$2");
   if (format === "typst") return value
-    .replace(/^(?=[-+/](?:\s|$)|\/\/|=+(?:\s|$))/, "\\")
-    .replace(/^(\d+)\.(?=\s|$)/, "$1\\.");
+    .replace(/^([ \t]*)(?=[-+/](?:\s|$)|\/\/|=+(?:\s|$))/, "$1\\")
+    .replace(/^([ \t]*\d+)\.(?=\s|$)/, "$1\\.");
   return value;
 }
 
@@ -145,7 +148,7 @@ export function restoreParagraphStart(paragraph, text, format) {
   const own = (raw || "").slice((leading || "").length).trimStart();
   // Only punctuation can be escaped; before a letter the backslash belonged to a command.
   if ((format === "markdown" || format === "quarto") && /^[!-/:-@[-`{-~]/.test(text) && own.startsWith(`\\${text.slice(0, 2)}`)) return `\\${text}`;
-  const marker = /^\(?\d*\S?[\s\S]?/.exec(text)[0];
+  const marker = /^\(?\d*\S?[\s\S]?/.exec(text.trimStart())[0];
   return own.startsWith(marker) ? text : escapeParagraphStart(text, format);
 }
 

@@ -235,6 +235,18 @@ export const supportedTypstCommands = new Set([
   "strong", "emph", "overline", "upper", "lower", "figure", "cite", "ref", "show", "set", "let", "import", "include", "for", "assumption", "theorem", "proof",
   "lemma", "proposition", "corollary", "definition", "example", "remark", "underline", "strike", "smallcaps", "text", "highlight", "super", "sub",
 ]);
+/** Typst source of the same length with closed raw and same-line math spans covered, so their markers are not read. */
+function coverTypstLiterals(source) {
+  if (!/[*_]/.test(source) || !/[`$]/.test(source)) return source;
+  const cover = length => "`".repeat(length);
+  let text = "", at = 0;
+  for (const span of scanInlineCode(source, "typst")) {
+    if (!span.code) continue;
+    text += source.slice(at, span.from) + cover(span.to - span.from);
+    at = span.to;
+  }
+  return (text + source.slice(at)).replace(/\\[\s\S]|\$(?:\\.|[^$\\\r\n])+\$/g, found => found[0] === "$" ? cover(found.length) : found);
+}
 /** Find bounded strong/emphasis wrappers and keep their native nesting order. */
 export function scanNestedMarkWrappers(source, format) {
   const candidates = [];
@@ -285,20 +297,23 @@ export function scanNestedMarkWrappers(source, format) {
       markType, open: source.slice(match.index, open + 1), close: "]",
     });
   }
+  source = coverTypstLiterals(source);
   const escaped = index => {
     let slashes = 0;
     for (let at = index - 1; at >= 0 && source[at] === "\\"; at--) slashes++;
     return slashes % 2 === 1;
   };
   const word = char => Boolean(char && /[\p{L}\p{N}]/u.test(char));
+  // An escaped marker is text, so it does not make a double marker with the next one.
+  const doubles = (index, marker) => source[index - 1] === marker && !escaped(index - 1);
   for (let at = 0; at < source.length; at++) {
     const marker = source[at];
-    if ((marker !== "*" && marker !== "_") || escaped(at) || source[at - 1] === marker || source[at + 1] === marker) continue;
+    if ((marker !== "*" && marker !== "_") || escaped(at) || doubles(at, marker) || source[at + 1] === marker) continue;
     if (marker === "_" && word(source[at - 1])) continue;
     if (/\s/.test(source[at + 1] || "\0")) continue;
     let close = at + 1;
     for (; close < source.length; close++) {
-      if (source[close] !== marker || escaped(close) || source[close - 1] === marker || source[close + 1] === marker) continue;
+      if (source[close] !== marker || escaped(close) || doubles(close, marker) || source[close + 1] === marker) continue;
       if (marker === "_" && word(source[close + 1])) continue;
       if (/\s/.test(source[close - 1] || "\0")) continue;
       break;
