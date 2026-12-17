@@ -16,15 +16,26 @@ td .pmv2-break { color: var(--color-text-secondary, GrayText); background: none;
 .pmv2-content .pmv2-search-match { background: Highlight; color: HighlightText; scroll-margin-block: 5rem; }
 .pmv2-opaque[role="button"] { cursor: pointer; }
 .pmv2-opaque[role="button"]:focus-visible { outline: 2px solid Highlight; outline-offset: 2px; }
-.pmv2-source-overlay { width: min(52rem, calc(100vw - 3rem)); max-height: calc(100vh - 3rem); box-sizing: border-box; padding: 1rem; border: 1px solid var(--color-border, GrayText); border-radius: .5rem; color: inherit; background: var(--color-raised, Canvas); }
+.pmv2-source-overlay { position: fixed; inset: 0; margin: auto; height: fit-content; width: min(52rem, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); overflow: auto; box-sizing: border-box; padding: 1rem; border: 1px solid var(--color-border, GrayText); border-radius: .5rem; color: inherit; background: var(--color-raised, Canvas); }
 .pmv2-source-overlay::backdrop { background: color-mix(in srgb, var(--color-text, CanvasText) 16%, transparent); }
 .pmv2-source-overlay h2 { font-size: 1rem; margin: 0 0 .75rem; }
-.pmv2-object-source { display: block; width: 100%; min-height: 10rem; max-height: 60vh; box-sizing: border-box; resize: vertical; white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; font: .9rem/1.5 monospace; color: inherit; background: var(--color-background, Canvas); }
-.pmv2-source-actions { display: flex; gap: .5rem; justify-content: flex-end; }
+.pmv2-object-source { display: block; width: 100%; min-height: min(10rem, 35dvh); max-height: 50dvh; box-sizing: border-box; resize: vertical; white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; font: .9rem/1.5 monospace; color: inherit; background: var(--color-background, Canvas); }
+.pmv2-source-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-block-start: .75rem; justify-content: flex-end; }
+.pmv2-source-actions button { min-width: 44px; min-height: 44px; padding: .5rem .75rem; border: 1px solid var(--color-border, GrayText); border-radius: .3rem; color: inherit; background: var(--color-background, Canvas); }
+.pmv2-source-actions [data-pmv2-object="apply"] { background: var(--color-brand, #2b5748); border-color: var(--color-brand, #2b5748); color: var(--color-on-brand, #fff); }
+.pmv2-source-actions [data-pmv2-object="delete"] { color: var(--color-error-text, #b42318); }
+.pmv2-object-source:focus-visible, .pmv2-source-actions button:focus-visible { outline: 2px solid var(--color-focus, Highlight); outline-offset: 2px; }
+@media (max-width: 480px) {
+  .pmv2-source-overlay { width: calc(100vw - 1rem); max-height: calc(100dvh - 1rem); padding: .75rem; }
+  .pmv2-source-actions { justify-content: stretch; }
+  .pmv2-source-actions button { flex: 1 1 0; }
+  .pmv2-source-actions [data-pmv2-object="apply"] { flex-basis: 100%; }
+}
 .pmv2-figure { position: relative; margin: 1.2rem 0; max-width: 100%; }
 .pmv2-figure > img { display: block; max-width: 100%; height: auto; margin: 0 auto .6rem; }
 .pmv2-figure > img[hidden] { display: none; }
-.pmv2-sourced { position: relative; }
+.pmv2-sourced { position: relative; min-width: 0; max-width: 100%; }
+.pmv2-sourced > table { display: block; max-width: 100%; overflow-x: auto; }
 .pmv2-figure-source { position: absolute; inset-inline-start: -1.6rem; top: 0; width: 1.5rem; min-height: 1.5rem; padding: .1rem; border: 0; background: transparent; color: inherit; cursor: pointer; }
 .pmv2-figure-source:focus-visible { outline: 2px solid Highlight; outline-offset: 1px; }
 .pmv2-figure figcaption { min-height: 1.5em; font: var(--lp-caption-font); text-align: left; }

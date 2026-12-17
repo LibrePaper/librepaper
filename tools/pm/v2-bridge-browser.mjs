@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { checkPlainMove } from "./v2-clipboard-browser.mjs";
+import { checkProofing } from "./proofing-browser.mjs";
 
 /** Real app pane, CodeMirror source host, Loro undo and peer updates. */
 export async function checkV2Bridge(page) {
@@ -32,6 +34,7 @@ export async function checkV2Bridge(page) {
     await page.mouse.click(point.x, point.y);
   };
   for (const format of ["latex", "typst", "markdown", "quarto"]) {
+    if (page.context().browser()?.browserType().name() === "chromium") await checkPlainMove(page, format, mount, sourceIs);
     const source = "Alpha beta.\n\nFollowing paragraph.";
     await mount(format, source);
     await caret("Alpha", 5);
@@ -144,4 +147,39 @@ export async function checkV2Bridge(page) {
   await page.evaluate(() => window.editorComponent().stopTracking());
   await page.locator(".pmv2-content").waitFor({ state: "visible" });
   await sourceIs("Alpha beta.\n\nFollowing.");
+  const viewport = page.viewportSize();
+  try {
+    await page.setViewportSize({ width: 320, height: 400 });
+    const headers = Array.from({ length: 10 }, (_, index) => `LongColumn${index}Heading`);
+    const source = `| ${headers.join(" | ")} |\n| ${headers.map(() => "---").join(" | ")} |\n| ${headers.map((_, index) => index === 9 ? "Last" : `Cell${index}`).join(" | ")} |`;
+    await mount("markdown", source);
+    const table = page.locator(".pmv2-content table"), pencil = page.locator(".pmv2-sourced > .pmv2-figure-source");
+    assert.equal(await table.evaluate(node => node.scrollWidth > node.clientWidth + 1), true, "wide table scrolls locally");
+    const withinScreen = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1);
+    assert.equal(await withinScreen(), true, "wide table does not widen the page");
+    await pencil.focus();
+    await page.keyboard.press("Enter");
+    const dialog = page.locator(".pmv2-source-overlay"), input = dialog.locator("textarea");
+    await dialog.waitFor({ state: "visible" });
+    assert.equal(await input.inputValue(), source);
+    assert.equal(await dialog.evaluate(node => {
+      const rect = node.getBoundingClientRect();
+      return rect.left >= 0 && rect.right <= innerWidth && rect.top >= 0 && rect.bottom <= innerHeight &&
+        Math.abs((rect.left + rect.right) / 2 - innerWidth / 2) <= 2 && Math.abs((rect.top + rect.bottom) / 2 - innerHeight / 2) <= 2;
+    }), true, "keyboard-opened dialog is centered within the compact viewport");
+    assert.equal(await input.evaluate(node => { const rect = node.getBoundingClientRect(); return document.activeElement === node && node.matches(":focus-visible") && getComputedStyle(node).outlineStyle !== "none" && rect.width > 0 && rect.height > 0 && rect.top >= 0 && rect.bottom <= innerHeight; }), true, "source textarea has visible keyboard focus");
+    await page.keyboard.press("Escape");
+    await dialog.waitFor({ state: "hidden" });
+    await sourceIs(source);
+    await table.locator("td").filter({ hasText: /^Last$/ }).scrollIntoViewIfNeeded();
+    await caret("Last", 4);
+    await page.keyboard.type("X");
+    await sourceIs(source.replace("Last", "LastX"));
+    assert.equal(await withinScreen(), true, "last-cell editing keeps overflow local");
+    await page.keyboard.press("Control+z");
+    await sourceIs(source);
+  } finally { await page.setViewportSize(viewport); }
+  await checkProofing(page);
+  assert.equal(await page.locator(".pmv2-content").count(), 1, "proofing interactions retain V2");
+
 }
