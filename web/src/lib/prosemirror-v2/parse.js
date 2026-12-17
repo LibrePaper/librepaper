@@ -458,7 +458,12 @@ export function parseDocument(source, format) {
       // A comment alone on its line is widened to the line start, which is before any indentation.
       const hiddenEnd = comments.get(at) ?? comments.get(start);
       if (!line || hiddenEnd >= end) {
-        if (!line && !body && lineEnd === to && /[ \t]/.test(source.slice(at, lineEnd))) result.push(prose(at, lineEnd));
+        const trailingList = format === "latex" ? result.at(-1)?.children?.at(-1)?.kind === "item"
+          : format === "typst" && result.at(-1)?.kind === "item";
+        if (!line && !body && lineEnd === to && trailingList && source[at - 1] === "\n") {
+          const caret = at + /^[ \t]*/.exec(source.slice(at, lineEnd))[0].length;
+          result.push({ ...prose(caret, caret), to: lineEnd });
+        } else if (!line && !body && lineEnd === to && /[ \t]/.test(source.slice(at, lineEnd))) result.push(prose(at, lineEnd));
         at = Math.max(lineEnd, hiddenEnd || 0); continue;
       }
       if (format === "typst" && source[start] === "$" && /\s/.test(source[start + 1] || "")) {

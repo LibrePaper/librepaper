@@ -280,27 +280,36 @@ function leaveEmptyItem(snapshot, context, field) {
   const markerFrom = field.from - field.marker.length, lineFrom = source.lastIndexOf("\n", markerFrom - 1) + 1;
   let removeTo = field.from, at = lineFrom;
   if (source.slice(lineFrom, markerFrom).trim() || source.slice(markerFrom, field.from) !== field.marker) return null;
+  const parent = ancestors.at(-1), listParent = ancestors.at(-2);
+  const nestedLatex = format === "latex" && listParent && !listParent.role && !listParent.documentBody &&
+    listParent.children.at(-1) === parent && ancestors.every(item => item.kind === "container") &&
+    /^\r?\n[ \t]*\\end\{[A-Za-z*]+\}$/.test(source.slice(parent.to, listParent.to));
+  const nestedTypst = format === "typst" && ancestors.length === 1 && parent.role === "text" &&
+    /^#block\b/.test(source.slice(parent.from)) && siblings.at(-1) === block &&
+    /^\r?\n[ \t]*\]$/.test(source.slice(field.from, parent.to));
   if (format === "latex") {
     const list = ancestors.at(-1), name = list && /^\\begin\{(itemize|enumerate)\}/.exec(source.slice(list.from));
-    if (!name || siblings.at(-1) !== block || ancestors.length > 2 ||
-        ancestors.length === 2 && ancestors[0].documentBody !== true) return null;
+    if (!name || siblings.at(-1) !== block || !nestedLatex && (ancestors.length > 2 ||
+        ancestors.length === 2 && ancestors[0].documentBody !== true)) return null;
     const close = `\\end{${name[1]}}`, end = list.to - close.length;
     if (!source.startsWith(close, end) || source.slice(field.from, end).trim()) return null;
     removeTo = end - /[ \t]*$/.exec(source.slice(field.from, end))[0].length;
     at = list.to;
-  } else if (ancestors.length || indentation(source, block) ||
+  } else if (!nestedTypst && (ancestors.length || indentation(source, block)) ||
       !/^(?:[-+*]|[1-9]\d*[.)])[ \t]+$/.test(field.marker) || siblings[index + 1]?.kind === "item" ||
       siblings[index + 1]?.role === "item-continuation" || source.slice(field.from, block.to).trim()) return null;
   const gapFrom = format === "latex" ? at : field.from;
   const gap = /^(?:\r?\n)*/.exec(source.slice(gapFrom))[0];
   const needed = gapFrom + gap.length < source.length ? 4 : 2;
   const missing = needed - (format === "latex" ? 0 : 1) - gap.split("\n").length + 1;
-  const insert = newline.repeat(Math.max(0, missing));
-  const changes = [{ from: lineFrom, to: removeTo, expected: source.slice(lineFrom, removeTo), insert: format === "latex" ? "" : insert }];
+  const insert = nestedLatex ? newline : nestedTypst ? "" : newline.repeat(Math.max(0, missing));
+  const removeFrom = nestedTypst ? markerFrom : lineFrom;
+  const changes = [{ from: removeFrom, to: removeTo, expected: source.slice(removeFrom, removeTo), insert: format === "latex" ? "" : insert }];
   if (format === "latex" && insert) changes.push({ from: gapFrom, to: gapFrom, expected: "", insert });
   let next = source;
   for (const change of [...changes].reverse()) next = next.slice(0, change.from) + change.insert + next.slice(change.to);
-  const caret = format === "latex" ? gapFrom - (removeTo - lineFrom) + newline.length * 2 : lineFrom + newline.length;
+  const caret = format === "latex" ? gapFrom - (removeTo - lineFrom) + newline.length * (nestedLatex ? 1 : 2)
+    : nestedTypst ? markerFrom : lineFrom + newline.length;
   const fresh = parseDocument(next, format);
   return fresh.fields.some(item => item.kind === "prose" && !item.gap && item.from === caret && item.to === caret)
     ? { source: next, changes, caret } : null;

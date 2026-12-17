@@ -177,7 +177,7 @@ try {
     });
     await requireV2(page, peer);
     console.log(format, "peer writing passed");
-    if (!v2Review && nativeWriting) await checkWriting(page, deployment, format, snapshot);
+    if (nativeWriting) await checkWriting(page, deployment, format, snapshot, v2Review, reviewUrl);
     await checkReaderComments(page, deployment, format, v2Review, reviewUrl);
     await requireV2(page);
     console.log(format, "hidden comments passed");
