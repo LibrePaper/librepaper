@@ -64,6 +64,12 @@ Comparing [Markdown before](benchmarks/d9b206a70-styles.jsonl) and [all four for
 
 At `5147fee67`, 3,665 ProseMirror tests passed with 40,000 seeded sequences. Type checks and the full Chromium Visual test passed. The new snapshot tests compare several interior edits in bold and italic words to fresh parses and position maps in all four formats. Complex nested marks and ambiguous punctuation retain the conservative path.
 
+### Dense review and comment positions
+
+Before `1b5392266`, inserting “Reviewer ” before “Editable” in the [two-session test](peers-browser-cases.mjs) moved the comment onto “Reviewer” on both clients in every format. Checking only that the underline existed missed this. The test now checks the exact comment and highlight text after tracked edits, undo and restoring annotations. It passed in Chromium, Firefox and WebKit. The full Chromium Visual test and the signed-in Reader review, tracking, suggestion and preview scenarios passed in all four formats. The focused unit tests and type checks passed.
+
+The [100-comment diagnostic](benchmarks/1b5392266-comments.jsonl) uses `MIRROR=/path/to/wasm-latex/mirror node tools/pm/workload-styles.mjs --comments 100 --trials 1`. Each trial installs annotations once. One covers “Stable” before the edit and 99 cover specific occurrences of “repeated” across the book. Outside timed samples the test checks all 100 texts and positions after every insertion, undo and redo. All twelve cases passed without sampled geometry shifts. Median main-thread work varied from 11.1 to 13.0 ms across cases. The highest p95 was 18.1 ms. This remains above budget. The fixture exercises the mounted editor with supplied ranges and does not measure the cost of resolving 100 threads in the Reader.
+
 ## Open gates
 
 - The [seeded planner run](planner.test.mjs) covers disjoint remote edits in ProseMirror history. The separate same-position tests above cover insertions. They do not establish convergence for arbitrary overlapping replacements.
