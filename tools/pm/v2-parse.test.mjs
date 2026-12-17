@@ -1,11 +1,6 @@
+import "./v2-native-core.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
-import { registerHooks } from "node:module";
-const hook = registerHooks({ resolve(name, context, next) {
-  if (/^(?:prosemirror-|@codemirror\/)/.test(name) || /\/prosemirror\/(?:core|markdown|positions)\.js$/.test(name)) throw new Error(`Forbidden parser dependency: ${name}`);
-  return next(name, context);
-} });
-test.after(() => hook.deregister());
 const { parseDocument } = await import("../../web/src/lib/prosemirror-v2/parse.js");
 
 const styled = {

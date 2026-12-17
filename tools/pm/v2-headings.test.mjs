@@ -1,7 +1,8 @@
+import "./v2-native-core.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
-import { parseDocument } from "../../web/src/lib/prosemirror-v2/parse.js";
-import { planHeading, headingState, maxHeadingLevel } from "../../web/src/lib/prosemirror-v2/headings.js";
+const { parseDocument } = await import("../../web/src/lib/prosemirror-v2/parse.js");
+const { planHeading, headingState, maxHeadingLevel } = await import("../../web/src/lib/prosemirror-v2/headings.js");
 
 for (const format of ["latex", "typst", "markdown", "quarto"]) {
   test(`${format}: paragraph and heading conversion preserves body and native caret`, () => {

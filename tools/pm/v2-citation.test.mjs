@@ -1,8 +1,9 @@
+import "./v2-native-core.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
-import { parseDocument } from "../../web/src/lib/prosemirror-v2/parse.js";
-import { planCitation } from "../../web/src/lib/prosemirror-v2/citations.js";
-import { planEdit } from "../../web/src/lib/prosemirror-v2/model.js";
+const { parseDocument } = await import("../../web/src/lib/prosemirror-v2/parse.js");
+const { planCitation } = await import("../../web/src/lib/prosemirror-v2/citations.js");
+const { planEdit } = await import("../../web/src/lib/prosemirror-v2/model.js");
 
 for (const [format, syntax] of [["latex", "\\cite{smith2020}"], ["typst", "#cite(<smith2020>)"], ["markdown", "[@smith2020]"], ["quarto", "[@smith2020]"]]) {
   test(`${format}: exact citation insertion and following edit`, () => {

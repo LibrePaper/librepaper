@@ -97,6 +97,11 @@ const externalDelta = externalChanges.reduce((total, item) => total + item.added
 const currentV1 = summary(production.filter(path => path.startsWith(v1) && javascript(path) && handwritten(path)));
 const currentV2 = summary(v2Files);
 const retained = summary(legacy);
+const draftComparison = `${v1}draft-comparison.js`;
+load(draftComparison);
+const retirementRetained = summary(new Set([...legacy, ...reachable([draftComparison])].filter(path => path.startsWith(v1))));
+const retirementFootprint = currentV2.lines + retirementRetained.lines + externalDelta;
+
 console.log(JSON.stringify({
   method: "Physical lines including comments/blanks; complete imported JS modules; literal static + dynamic imports parsed with TypeScript AST. No tree-shaking, gzip, runtime execution, package code, CSS, generated code or WASM size measured.",
   baseline,
@@ -113,6 +118,16 @@ console.log(JSON.stringify({
     outsideProductionDelta: externalDelta,
     actualCombinedDelta: currentV1.lines + currentV2.lines + externalDelta - baseline.handwritten,
     caveat: "Current V1 remains present: reachable replacement footprint is not achieved deletion. External diffs are whole-file changes since baseline, may include unrelated work, and are reported rather than silently attributed to V2. Reachability follows every literal import edge, including conditional paths; no legacy fallback edges are omitted." },
+  projectedRetirement: {
+    achieved: false,
+    condition: "Hypothetical only: requires eliminating all V1 editor fallback, including Org and draft recovery; no such deletion is claimed. Whole V2 and retained V1 modules are counted, plus all outside production delta, including unrelated changes. Existing outside shared modules remain in the baseline outside scope.",
+    wholeV2: currentV2, retainedV1: retirementRetained,
+    directPaneDependency: draftComparison, outsideProductionDelta: externalDelta,
+    handwrittenFootprint: retirementFootprint,
+    hypotheticalSavings: baseline.handwritten - retirementFootprint,
+    minimumSavingsTarget: 10000,
+    hypotheticalTargetMet: baseline.handwritten - retirementFootprint >= 10000,
+  },
   generatedExcluded: [...generated].map(([path, count]) => ({ path, lines: count })),
   externalPackages: [...packages].sort(), unresolved,
 }, null, 2));

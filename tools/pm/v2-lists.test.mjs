@@ -1,8 +1,9 @@
+import "./v2-native-core.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
-import { parseDocument } from "../../web/src/lib/prosemirror-v2/parse.js";
-import { planList } from "../../web/src/lib/prosemirror-v2/lists.js";
-import { planEdit } from "../../web/src/lib/prosemirror-v2/model.js";
+const { parseDocument } = await import("../../web/src/lib/prosemirror-v2/parse.js");
+const { planList } = await import("../../web/src/lib/prosemirror-v2/lists.js");
+const { planEdit } = await import("../../web/src/lib/prosemirror-v2/model.js");
 
 for (const format of ["latex", "typst", "markdown", "quarto"]) {
   for (const kind of ["bullet", "ordered"]) {

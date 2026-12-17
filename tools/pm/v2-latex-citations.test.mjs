@@ -1,12 +1,8 @@
+import "./v2-native-core.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { registerHooks } from "node:module";
-registerHooks({ resolve(specifier, context, next) {
-  if (/^(?:prosemirror-|@codemirror\/)/.test(specifier)) throw new Error(`Native citation command imported ${specifier}`);
-  return next(specifier, context);
-} });
 const { parseDocument } = await import("../../web/src/lib/prosemirror-v2/parse.js");
 const { planEdit } = await import("../../web/src/lib/prosemirror-v2/model.js");
 const { sourceRange } = await import("../../web/src/lib/prosemirror-v2/clipboard.js");

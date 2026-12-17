@@ -1,10 +1,6 @@
+import "./v2-native-core.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
-import { registerHooks } from "node:module";
-registerHooks({ resolve(specifier, context, next) {
-  if (/^(?:prosemirror-|@codemirror\/)/.test(specifier)) throw new Error(`Native Vim block imported ${specifier}`);
-  return next(specifier, context);
-} });
 const { parseDocument } = await import("../../web/src/lib/prosemirror-v2/parse.js");
 const { planEdit } = await import("../../web/src/lib/prosemirror-v2/model.js");
 const { planVimBlock } = await import("../../web/src/lib/prosemirror-v2/vim-block.js");

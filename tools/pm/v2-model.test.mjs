@@ -1,7 +1,8 @@
+import "./v2-native-core.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
-import { parseDocument } from "../../web/src/lib/prosemirror-v2/parse.js";
-import { planEdit } from "../../web/src/lib/prosemirror-v2/model.js";
+const { parseDocument } = await import("../../web/src/lib/prosemirror-v2/parse.js");
+const { planEdit } = await import("../../web/src/lib/prosemirror-v2/model.js");
 
 const formats = ["latex", "typst", "markdown", "quarto"];
 const field = (snapshot, text) => snapshot.fields.find(item => item.text === text);

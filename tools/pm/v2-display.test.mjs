@@ -1,7 +1,8 @@
+import "./v2-native-core.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
-import { parseDocument } from "../../web/src/lib/prosemirror-v2/parse.js";
-import { planDisplayMath } from "../../web/src/lib/prosemirror-v2/display.js";
+const { parseDocument } = await import("../../web/src/lib/prosemirror-v2/parse.js");
+const { planDisplayMath } = await import("../../web/src/lib/prosemirror-v2/display.js");
 
 const equation = (format, nl = "\n") => format === "latex" ? `\\begin{equation}${nl}x${nl}\\end{equation}`
   : [format === "typst" ? "$" : "$$", "x", format === "typst" ? "$" : "$$"].join(nl);
