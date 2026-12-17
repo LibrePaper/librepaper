@@ -10,7 +10,7 @@ import { ReplaceStep } from "prosemirror-transform";
 import { m } from "../paraglide/messages.js";
 import { parseDocument } from "./parse.js";
 import { planEdit, planParagraph, planSpan, planParagraphSpan } from "./model.js";
-import { sourceRange, createRichClipboard, richClipboardType, planStyledPaste } from "./clipboard.js";
+import { sourceRange, createRichClipboard, richClipboardType, planStyledPaste, pasteText } from "./clipboard.js";
 import { createSourceOverlay } from "./overlay.js";
 import { renderObject } from "./render.js";
 import { createSearch } from "./search.js";
@@ -431,6 +431,9 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
       // An image or an empty clipboard is not a request to delete a selection.
       if (!text) return true;
       const { from, to } = view.state.selection, field = fieldFor(from, to), range = field && ranges.get(field.id);
+      const normalized = pasteText(snapshot, field, text);
+      if (normalized == null) return true;
+      if (normalized !== text) { replace(from, to, normalized, null, true); return true; }
       const localFrom = field && nativeLocal(field, from - range.from), localTo = field && nativeLocal(field, to - range.from);
       let plan = field && richClipboard.paste(snapshot, field, localFrom, localTo, text, data.getData(richClipboardType));
       if (!plan && field && data.getData("text/html") && slice?.content) {

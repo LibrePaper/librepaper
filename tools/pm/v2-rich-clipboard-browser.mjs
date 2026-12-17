@@ -168,4 +168,41 @@ export async function checkV2RichClipboard(page) {
     await sourceIs(typed.slice(0, following) + "Y" + typed.slice(following));
   }
 
+  for (const format of ["latex", "typst", "markdown", "quarto"]) for (const cell of [true, false]) {
+    const table = format === "latex" ? String.raw`\begin{tabular}{ll}
+Target & Target \\
+Other & Value \\
+\end{tabular}`
+      : format === "typst" ? "#table(columns: 2, [Target], [Target], [Other], [Value])" : "|Target|Target|\n|---|---|\n|Other|Value|";
+    const list = format === "latex" ? "\\begin{itemize}\n\\item Target\n\\item Other\n\\end{itemize}" : "- Target\n- Other";
+    const source = `${cell ? table : list}\n\nFollowing.`, at = source.lastIndexOf("Target");
+    await page.evaluate(({ format, source }) => window.pmV2Demo.mount(format, source), { format, source });
+    await select(at, at + 6);
+    await page.evaluate(() => navigator.clipboard.writeText(" \n\t\n "));
+    await page.keyboard.press(`${modifier}+v`);
+    await sourceIs(source);
+    assert.equal(await page.evaluate(() => {
+      const view = window.pmV2Demo.editor.view, { from, to } = view.state.selection;
+      return view.state.doc.textBetween(from, to);
+    }), "Target", `${format} ${cell ? "cell" : "item"}: whitespace-only multiline paste preserves selected text`);
+    await page.evaluate(() => navigator.clipboard.writeText("  one\ntwo\n\nthree "));
+    await page.keyboard.press(`${modifier}+v`);
+    const replacement = "one two three", pasted = source.slice(0, at) + replacement + source.slice(at + 6);
+    await sourceIs(pasted);
+    await caretIs(at + replacement.length);
+    await page.keyboard.type("X");
+    const typed = source.slice(0, at) + replacement + "X" + source.slice(at + 6);
+    await sourceIs(typed);
+    await caretIs(at + replacement.length + 1);
+    await page.keyboard.press(`${modifier}+z`);
+    await sourceIs(pasted);
+    await page.keyboard.press(`${modifier}+z`);
+    await sourceIs(source);
+    const other = source.indexOf("Other") + 5;
+    await select(other);
+    await page.keyboard.type("Y");
+    await sourceIs(source.slice(0, other) + "Y" + source.slice(other));
+    await caretIs(other + 1);
+  }
+
 }

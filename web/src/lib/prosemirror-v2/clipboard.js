@@ -2,10 +2,20 @@ import { escapeAt } from "./escapes.js";
 import { styleDelimiter } from "./styles.js";
 import { parseDocument } from "./parse.js";
 import { planEdit } from "./model.js";
-import { nativeField } from "./field-spelling.js";
+import { nativeField, spelling } from "./field-spelling.js";
 import { projectComments } from "../prosemirror/comments.js";
 
 const ownedItems = blocks => blocks.flatMap(block => [block, ...(block.inline || []), ...ownedItems(block.children || [])]);
+
+/** Multiline clipboard text in a native single-line owner; null refuses an empty normalization. */
+export function pasteText(snapshot, field, text) {
+  if (!field || !/[\r\n]/.test(text) || !["native", "fixed"].includes(spelling(field))) return text;
+  const captionOwner = blocks => blocks.some(block => block.from <= field.from && block.to >= field.to && (
+    block.caption && block.inline?.includes(field) || block.role === "figure" && block.children?.length === 1 &&
+    block.children[0].kind === "prose" && block.children[0].inline?.includes(field) || block.children && captionOwner(block.children)));
+  const oneLine = ["cell", "item", "heading"].includes(field.kind) || field.kind === "prose" && captionOwner(snapshot.blocks);
+  return oneLine ? text.split(/\r\n?|\n/).map(line => line.trim()).filter(Boolean).join(" ") || null : text;
+}
 
 /**
  * The one contiguous native range behind a visual selection, or null.
