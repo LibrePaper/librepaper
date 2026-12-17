@@ -1,19 +1,4 @@
-function balancedEnd(source, start, open, close) {
-  if (source[start] !== open) return null;
-  let depth = 0, quote = null;
-  for (let at = start; at < source.length; at++) {
-    const char = source[at];
-    if (char === "\\") { at++; continue; }
-    if (quote) { if (char === quote) quote = null; continue; }
-    if (char === '"') { quote = char; continue; }
-    if (char === open) depth++;
-    else if (char === close) {
-      depth--;
-      if (depth === 0) return at + 1;
-    }
-  }
-  return null;
-}
+import { balancedGroupEnd } from "./inline-scanner.js";
 
 function splitArgs(source) {
   const args = [];
@@ -50,7 +35,7 @@ export function scanTypstTableSpanCell(source, from, to, imported = false) {
   let at = start;
   while (/[ \t]/.test(raw[at] || "")) at++;
   if (raw[at] !== "(") return null;
-  const argsEnd = balancedEnd(raw, at, "(", ")");
+  const argsEnd = balancedGroupEnd(raw, at, "(", ")");
   if (argsEnd == null) return null;
   const values = splitArgs(raw.slice(at + 1, argsEnd - 1));
   if (!values?.length) return null;
@@ -112,7 +97,7 @@ export function scanTypstTableSpanCell(source, from, to, imported = false) {
     at = argsEnd;
     while (/[ \t\r\n]/.test(raw[at] || "")) at++;
     if (raw[at] !== "[") return null;
-    const bodyEnd = balancedEnd(raw, at, "[", "]");
+    const bodyEnd = balancedGroupEnd(raw, at, "[", "]");
     if (bodyEnd == null || raw.slice(bodyEnd).trim()) return null;
     contentFrom = from + at + 1;
     contentTo = from + bodyEnd - 1;
