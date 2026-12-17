@@ -1,20 +1,13 @@
+import { latexLayoutRange } from "./latex-layout-paragraph.js";
 import { balancedGroupEnd } from "./inline-scanner.js";
 import { latexEnvironment } from "./advanced.js";
 import { fingerprint } from "./native.js";
 import { parseLatexHeading } from "./headings.js";
 
-const trimRange = (source, from, to) => {
-  let start = from, end = to;
-  while (start < end && /\s/.test(source[start])) start++;
-  const layoutTail = /(?:\r?\n[ \t]*)+$/.exec(source.slice(start, end))?.[0] || "";
-  end -= layoutTail.length;
-  return [start, end];
-};
-
 const safeProse = source => !/\\(?:begin|includegraphics|input|include|write18|verb|lstinline)\b|\\(?:includegraphics|input)\s*\{/.test(source);
 
 function paragraph(source, from, to, parseInline, parseHeading = false) {
-  const [start, end] = trimRange(source, from, to);
+  const { from: start, to: end } = latexLayoutRange(source, from, to);
   const raw = source.slice(start, end);
   const heading = parseHeading ? parseLatexHeading(raw) : null;
   const attrs = heading ? {

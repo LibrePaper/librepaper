@@ -12,7 +12,7 @@ import { parseTypstTheoremFigure } from "./typst-theorem-figure.js";
 import { parseTypstGridCells, parseTypstStackHorizontal, parseTypstTitleBlock, parseTypstSubfiguresGrid } from "./typst-grid-structures.js";
 import { parseTypstGeometry } from "./typst-geometry.js";
 import { findLinkCandidates, literalLatexLinkLabel } from "./links.js";
-import { fingerprint, joinBlocks, restoreParagraphStart } from "./native.js";
+import { fingerprint, joinBlocks, restoreParagraphStart, rewriteSourceRanges } from "./native.js";
 import { parseMarkdown, parseMarkdownInlineOwnership, serializeMarkdown } from "./markdown.js";
 import { protect } from "./opaque.js";
 import { balancedGroupEnd, coverTypstLinks, scanInlineCode, scanLatexLineBreaks, scanNestedMarkWrappers, scanUnknownInline, supportedLatexCommands, supportedTypstCommands } from "./inline-scanner.js";
@@ -1273,37 +1273,30 @@ function renderBlock(n, fmt) {
     if (fmt === "typst" && a.environment?.startsWith("typst-list-")) return serializeTypstList(n, renderBlock);
     if (fmt === "latex" && typeof a.raw === "string" && Array.isArray(a.sourceRanges)) {
       if (children.length !== a.sourceRanges.length || children.some(child => !["paragraph", "heading", "table"].includes(child.type))) return a.raw;
-      let result = a.raw;
-      for (let index = children.length - 1; index >= 0; index--) {
-        const [from, to] = a.sourceRanges[index] || [];
-        if (!Number.isInteger(from) || !Number.isInteger(to) || from < 0 || to < from || to > result.length || result.slice(from, to) !== children[index].attrs?.raw) return a.raw;
+      return rewriteSourceRanges(a.raw, a.sourceRanges, (index, source) => {
         const replacement = renderBlock(children[index], fmt);
-        const guard = replacement === children[index].attrs.raw ? "" : latexItemGuard(result.slice(0, from), replacement);
-        if (guard == null) return a.raw;
-        result = result.slice(0, from) + guard + replacement + result.slice(to);
-      }
-      return result;
+        const guard = replacement === children[index].attrs.raw ? "" : latexItemGuard(source.slice(0, a.sourceRanges[index][0]), replacement);
+        return guard == null ? null : guard + replacement;
+      }, (range, index, source) => {
+        const [from, to] = range || [];
+        return Number.isInteger(from) && Number.isInteger(to) && from >= 0 && to >= from &&
+          to <= source.length && source.slice(from, to) === children[index].attrs?.raw;
+      });
     }
     if (fmt === "typst" && a.environment === "typst-subfigures-grid" && typeof a.raw === "string") {
       if (children.some(child => child.type !== "figure") || !Array.isArray(a.figureRanges)) return a.raw;
-      let source = a.raw;
+      const source = a.raw;
       const ranges = a.figureRanges.filter(Array.isArray);
       const mapped = [];
       for (const range of ranges) {
-        if (!Array.isArray(range)) continue;
         if (range[0] < 0 || range[1] < range[0] || range[1] > source.length) return a.raw;
         const original = source.slice(range[0], range[1]);
         const index = children.length === ranges.length ? mapped.length : children.findIndex((child, childIndex) => !mapped.includes(childIndex) && child.attrs?.raw === original);
         mapped.push(index);
       }
       if (mapped.filter(index => index >= 0).length !== children.length) return a.raw;
-      for (let index = ranges.length - 1; index >= 0; index--) {
-        const range = ranges[index], childIndex = mapped[index];
-        if (!Array.isArray(range)) continue;
-        const replacement = childIndex < 0 ? "" : renderBlock(children[childIndex], fmt);
-        source = source.slice(0, range[0]) + replacement + source.slice(range[1]);
-      }
-      return source;
+      return rewriteSourceRanges(source, ranges, index =>
+        mapped[index] < 0 ? "" : renderBlock(children[mapped[index]], fmt));
     }
     if (fmt === "latex" && a.environment === "ifthenelse" && a.raw?.trimStart().startsWith("\\ifthenelse")) {
       if (children.length !== 2 || children.some(child => child.type !== "paragraph")) throw new Error("Invalid conditional branches");
@@ -1338,9 +1331,7 @@ function renderBlock(n, fmt) {
         if (insert !== original) replacements.push({ from, to: from + original.length, insert });
         cursor = from + original.length;
       }
-      let result = a.raw;
-      for (const edit of replacements.reverse()) result = result.slice(0, edit.from) + edit.insert + result.slice(edit.to);
-      return result;
+      return rewriteSourceRanges(a.raw, replacements);
     }
     if (fmt === "latex" && /^table\*?$/.test(a.environment || "") && typeof a.raw === "string") {
       const range = latexEnvironment(a.raw, a.raw.match(/^\s*/)?.[0].length || 0);
@@ -1357,9 +1348,7 @@ function renderBlock(n, fmt) {
         if (insert !== original) edits.push({ from, to: from + original.length, insert });
         cursor = from + original.length;
       }
-      let result = a.raw;
-      for (const edit of edits.reverse()) result = result.slice(0, edit.from) + edit.insert + result.slice(edit.to);
-      return result;
+      return rewriteSourceRanges(a.raw, edits);
     }
     // A drawn figure has exactly its two paragraphs; any other shape keeps the source.
     if (fmt === "latex" && a.environment === "figure" && typeof a.raw === "string" &&
@@ -1470,24 +1459,17 @@ function renderBlock(n, fmt) {
     const caption = renderInlineChildren(children[0]?.content || [], fmt);
     if (fmt === "latex" && a.figureLayout && typeof a.raw === "string" && Array.isArray(a.captionRanges)) {
       if (a.captionRanges.length !== children.length) return a.raw;
-      let result = a.raw;
-      for (let index = a.captionRanges.length - 1; index >= 0; index--) {
-        const range = a.captionRanges[index];
-        if (!Array.isArray(range) || !Number.isInteger(range[0]) || !Number.isInteger(range[1]) || range[0] < 0 || range[1] < range[0] || range[1] > a.raw.length) return a.raw;
-        result = result.slice(0, range[0]) + renderInlineChildren(children[index].content || [], fmt) + result.slice(range[1]);
-      }
-      return result;
+      return rewriteSourceRanges(a.raw, a.captionRanges,
+        index => renderInlineChildren(children[index].content || [], fmt),
+        range => Array.isArray(range) && Number.isInteger(range[0]) && Number.isInteger(range[1]) &&
+          range[0] >= 0 && range[1] >= range[0] && range[1] <= a.raw.length);
     }
     if (a.raw && fmt === "latex") {
       const captions = parseLatexSubfigureCaptions(a.raw);
       if (captions) {
         if (children.length !== captions.length) throw new Error("Cannot change the number of subcaptions");
-        let raw = a.raw;
-        for (let i = captions.length - 1; i >= 0; i--) {
-          const { from, to } = captions[i];
-          raw = raw.slice(0, from) + renderInlineChildren(children[i].content || [], fmt) + raw.slice(to);
-        }
-        return raw;
+        return rewriteSourceRanges(a.raw, captions,
+          index => renderInlineChildren(children[index].content || [], fmt));
       }
       let raw = replaceBracedCaption(a.raw, /\\caption(?:\[[^\]]*\])?\s*\{/, "{", caption + (a.labelInsideCaption ? a.labelSource || `\\label{${a.label}}` : ""));
       const range = figureNoteRange(raw);

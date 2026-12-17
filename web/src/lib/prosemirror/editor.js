@@ -1380,6 +1380,11 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
     }) : 0;
   }
 
+  const planNativeChange = (before, after, source, transactions) => {
+    try { return planTransaction({ before, after, source, format, map: getSnapshot(source).map, transactions }); }
+    catch { return { reason: "planner-failed" }; }
+  };
+
   const submitNativePlan = (plan, baseSource, isolateUndo = false) => {
     try { return onChange({ ...plan, baseSource, isolateUndo }) === true; }
     catch { return false; }
@@ -1388,7 +1393,11 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
   // Ordinary input and completed, non-rebased composition share the same
   // accepted-source transition. Rebased composition still restores its caret
   // against the current remote source separately below.
-  const finishNativeCommit = ({ baseSource, plan, before, state, transactions, place, clearRecovery = false }) => {
+  const commitNativePlan = ({ baseSource, plan, before, state, transactions, place, clearRecovery = false, isolateUndo = false }) => {
+    if (!submitNativePlan(plan, baseSource, isolateUndo)) {
+      retainRejectedDraft(state, "source-changed");
+      return;
+    }
     const advancedSnapshot = snapshots.advancePlainWordEdit({
       source: baseSource, plan, beforeDoc: before.doc, afterDoc: state.doc, format, transactions,
     });
@@ -1456,17 +1465,7 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
       pendingTransactions = [];
       if (withdrawn) view.updateState(state = withdrawn.state);
     }
-    let plan;
-    try {
-      plan = planTransaction({
-        before: session.state,
-        after: state,
-        source: session.source,
-        format,
-        map: getSnapshot(session.source).map,
-        transactions: completedTransactions,
-      });
-    } catch { plan = { reason: "planner-failed" }; }
+    const plan = planNativeChange(session.state, state, session.source, completedTransactions);
     compositionTransactions = [];
     if (plan.reason) {
       retainRejectedDraft(state, plan.reason, plan, session.source);
@@ -1474,11 +1473,7 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
       return;
     }
     if (!sourceChanged) {
-      if (!submitNativePlan(plan, session.source)) {
-        retainRejectedDraft(state, "source-changed");
-        return;
-      }
-      finishNativeCommit({ baseSource: session.source, plan, before: session.state, state,
+      commitNativePlan({ baseSource: session.source, plan, before: session.state, state,
         transactions: completedTransactions, place: emptied.place });
       return;
     }
@@ -1541,15 +1536,9 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
         const baseSource = draft;
         const transactionsToCommit = pendingTransactions.slice();
         const waiting = waitAgain(pendingTransactions, state), afterList = typeof pendingTransactions[0]?.getMeta("pendingParagraph")?.leftFrom === "string";
-        let plan;
-        try {
-          const snapshot = getSnapshot(baseSource);
-          // Spaces after a list could read back as part of its last item.
-          plan = waiting && afterList ? { reason: "no-text-yet" }
-            : planTransaction({ before: committedState, after: state, source: baseSource, format, map: snapshot.map, transactions: transactionsToCommit });
-        } catch {
-          plan = { reason: "planner-failed" };
-        }
+        // Spaces after a list could read back as part of its last item.
+        const plan = waiting && afterList ? { reason: "no-text-yet" }
+          : planNativeChange(committedState, state, baseSource, transactionsToCommit);
         if (plan.reason && waiting) {
           const spaces = state.selection.$from.parent.textContent;
           view.updateState(waiting);
@@ -1564,12 +1553,9 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
         } else if (plan.reason) {
           retainRejectedDraft(state, plan.reason, plan, baseSource);
         } else {
-          if (!submitNativePlan(plan, baseSource, tr.getMeta("isolateUndo"))) {
-            retainRejectedDraft(state, "source-changed");
-          } else {
-            finishNativeCommit({ baseSource, plan, before: committedState, state,
-              transactions: transactionsToCommit, place: emptied.place, clearRecovery: true });
-          }
+          commitNativePlan({ baseSource, plan, before: committedState, state,
+            transactions: transactionsToCommit, place: emptied.place, clearRecovery: true,
+            isolateUndo: tr.getMeta("isolateUndo") });
         }
       } else if (!changed && !pendingTransactions.length && !updating) {
         committedState = state;

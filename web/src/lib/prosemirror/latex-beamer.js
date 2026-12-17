@@ -1,3 +1,4 @@
+import { latexLayoutParagraph, latexLayoutRange } from "./latex-layout-paragraph.js";
 import { latexEnvironment } from "./advanced.js";
 import { balancedGroupEnd } from "./inline-scanner.js";
 
@@ -7,22 +8,15 @@ function group(source, at) {
   const to = balancedGroupEnd(source, at, "{", "}");
   return to == null ? null : { from: at + 1, to: to - 1, end: to };
 }
-function paragraph(source, range, parseInline) {
-  const raw = source.slice(range.from, range.to);
-  return { type: "paragraph", attrs: { raw, format: "latex", layoutLabel: range.label || "" }, content: parseInline(raw) };
-}
 function trimmedRange(source, from, to) {
-  let start = from, end = to;
-  while (start < end && /\s/.test(source[start])) start++;
-  const layoutTail = /(?:\r?\n[ \t]*)+$/.exec(source.slice(start, end))?.[0] || "";
-  end -= layoutTail.length;
-  return start < end ? { from: start, to: end } : null;
+  const range = latexLayoutRange(source, from, to);
+  return range.from < range.to ? range : null;
 }
 function layout(source, ranges, parseInline, environment) {
   return {
     type: "container",
     attrs: { environment: `latex-layout-${environment}`, raw: source, format: "latex", sourceRanges: ranges.map(({ from, to }) => [from, to]) },
-    content: ranges.map(range => paragraph(source, range, parseInline)),
+    content: ranges.map(range => latexLayoutParagraph(source.slice(range.from, range.to), parseInline, { layoutLabel: range.label || "" })),
   };
 }
 

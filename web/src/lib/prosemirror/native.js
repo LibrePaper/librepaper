@@ -248,3 +248,18 @@ export function minimalChange(before, after, offset = 0) {
   const to = offset + before.length - suffix;
   return { from, to, expected: before.slice(prefix, before.length - suffix), insert: after.slice(prefix, after.length - suffix) };
 }
+
+/** Rewrite fixed native ranges from right to left, retaining source on rejection. */
+export function rewriteSourceRanges(source, ranges, render = null, validate = null) {
+  let result = source;
+  for (let index = ranges.length - 1; index >= 0; index--) {
+    const range = ranges[index];
+    if (validate && !validate(range, index, result)) return source;
+    const from = Array.isArray(range) ? range[0] : range.from;
+    const to = Array.isArray(range) ? range[1] : range.to;
+    const replacement = render ? render(index, result) : range.insert;
+    if (replacement == null) return source;
+    result = result.slice(0, from) + replacement + result.slice(to);
+  }
+  return result;
+}

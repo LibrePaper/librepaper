@@ -464,6 +464,48 @@ function createLiteralPositionMap(doc, source, format = doc.attrs?.format || "la
     return true;
   };
 
+  const mapRangedBlocks = (block, pmPos, rawStart, raw, ranges, mode) => {
+    if (ranges.length !== block.childCount) return false;
+    let visual = pmPos + 1, cursor = 0;
+    for (let index = 0; index < ranges.length; index++) {
+      const range = ranges[index], child = block.child(index), childRaw = rawOf(child);
+      const from = mode === "list" ? range?.from : range?.[0];
+      const to = mode === "list" ? range?.to : range?.[1];
+      if (!Number.isInteger(from) || !Number.isInteger(to) || to < from || raw.slice(from, to) !== childRaw) return false;
+      if (mode === "layout" && (!Array.isArray(range) || range.length !== 2 ||
+          !["paragraph", "heading", "table"].includes(child.type.name) || from < cursor || to > raw.length)) return false;
+      if (mode === "list" && (from < cursor || to > raw.length || typeof childRaw !== "string")) return false;
+      if (mode === "grid" && child.type.name !== "figure") return false;
+      if (from > cursor) sourceOnlyHidden(visual, rawStart + cursor, rawStart + from);
+      add(visual, rawStart + from, -1);
+      add(visual + child.nodeSize, rawStart + to, 1);
+      const ok = mapBlockContent(child, visual, rawStart + from, childRaw, rawStart + from, rawStart + to);
+      if (!ok && !(mode === "list" && ["raw_block", "math_display"].includes(child.type.name))) return false;
+      cursor = to;
+      visual += child.nodeSize;
+    }
+    if (mode === "list" || cursor < raw.length) sourceOnlyHidden(visual, rawStart + cursor, rawStart + raw.length);
+    return true;
+  };
+  const mapCaptionChildren = (block, pmPos, rawStart, raw, ranges, layout = false) => {
+    if (ranges.length !== block.childCount) return false;
+    let childPos = pmPos + 1, cursor = 0;
+    for (let index = 0; index < ranges.length; index++) {
+      const range = ranges[index], child = block.child(index);
+      const from = layout ? range?.[0] : range.from, to = layout ? range?.[1] : range.to;
+      if (layout && (!Array.isArray(range) || !Number.isInteger(from) || !Number.isInteger(to) ||
+          from < cursor || to < from || to > raw.length || child.type.name !== "paragraph")) return false;
+      sourceOnlyHidden(childPos + 1, rawStart + cursor, rawStart + from);
+      if (!mapInlineChildren(child, childPos, rawStart + from, rawStart + to)) return false;
+      // Empty layout captions own their offset ahead of the following hidden source.
+      if (layout && !child.childCount) sourcePoints.push({ source: rawStart + from, visual: childPos + 1, association: -2 });
+      cursor = to;
+      childPos += child.nodeSize;
+    }
+    sourceOnlyHidden(layout ? childPos : childPos - 1, rawStart + cursor, rawStart + raw.length);
+    return true;
+  };
+
   const mapBlockContent = (block, pmPos, rawStart, raw, start, end) => {
     const type = block.type.name;
     const attrs = block.attrs || {};
@@ -494,36 +536,10 @@ function createLiteralPositionMap(doc, source, format = doc.attrs?.format || "la
     }
     if (type === "figure") {
       if (format === "latex" && attrs.figureLayout && Array.isArray(attrs.captionRanges)) {
-        if (attrs.captionRanges.length !== block.childCount) return false;
-        let childPos = pmPos + 1, cursor = 0;
-        for (let index = 0; index < attrs.captionRanges.length; index++) {
-          const range = attrs.captionRanges[index], child = block.child(index);
-          if (!Array.isArray(range) || !Number.isInteger(range[0]) || !Number.isInteger(range[1]) || range[0] < cursor || range[1] < range[0] || range[1] > raw.length || child.type.name !== "paragraph") return false;
-          sourceOnlyHidden(childPos + 1, rawStart + cursor, rawStart + range[0]);
-          if (!mapInlineChildren(child, childPos, rawStart + range[0], rawStart + range[1])) return false;
-          // An empty caption owns its offset ahead of the hidden source that follows it.
-          if (!child.childCount) sourcePoints.push({ source: rawStart + range[0], visual: childPos + 1, association: -2 });
-          cursor = range[1];
-          childPos += child.nodeSize;
-        }
-        sourceOnlyHidden(pmPos + block.nodeSize - 1, rawStart + cursor, rawStart + raw.length);
-        return true;
+        return mapCaptionChildren(block, pmPos, rawStart, raw, attrs.captionRanges, true);
       }
       const captions = format === "latex" && parseLatexSubfigureCaptions(raw);
-      if (captions) {
-        if (captions.length !== block.childCount) return false;
-        let childPos = pmPos + 1, cursor = rawStart;
-        for (let i = 0; i < captions.length; i++) {
-          const { from, to } = captions[i];
-          const paragraph = block.child(i);
-          sourceOnlyHidden(childPos + 1, cursor, rawStart + from);
-          if (!mapInlineChildren(paragraph, childPos, rawStart + from, rawStart + to)) return false;
-          cursor = rawStart + to;
-          childPos += paragraph.nodeSize;
-        }
-        sourceOnlyHidden(childPos - 1, cursor, rawStart + raw.length);
-        return true;
-      }
+      if (captions) return mapCaptionChildren(block, pmPos, rawStart, raw, captions);
       const range = figureCaptionRange(raw, format);
       if (!range || block.childCount === 0) return false;
       const caption = block.child(0);
@@ -546,59 +562,13 @@ function createLiteralPositionMap(doc, source, format = doc.attrs?.format || "la
     }
     if (type === "container") {
       if ((format === "latex" || ((format === "markdown" || format === "quarto") && attrs.environment === "markdown-description-list")) && Array.isArray(attrs.sourceRanges)) {
-        if (attrs.sourceRanges.length !== block.childCount) return false;
-        let visual = pmPos + 1, sourceCursor = 0;
-        for (let index = 0; index < attrs.sourceRanges.length; index++) {
-          const range = attrs.sourceRanges[index], child = block.child(index);
-          if (!["paragraph", "heading", "table"].includes(child.type.name) || !Array.isArray(range) || range.length !== 2 ||
-              !Number.isInteger(range[0]) || !Number.isInteger(range[1]) || range[0] < sourceCursor ||
-              range[1] < range[0] || range[1] > raw.length || raw.slice(range[0], range[1]) !== rawOf(child)) return false;
-          if (range[0] > sourceCursor) sourceOnlyHidden(visual, rawStart + sourceCursor, rawStart + range[0]);
-          add(visual, rawStart + range[0], -1);
-          add(visual + child.nodeSize, rawStart + range[1], 1);
-          if (!mapBlockContent(child, visual, rawStart + range[0], rawOf(child), rawStart + range[0], rawStart + range[1])) return false;
-          sourceCursor = range[1];
-          visual += child.nodeSize;
-        }
-        if (sourceCursor < raw.length) sourceOnlyHidden(visual, rawStart + sourceCursor, rawStart + raw.length);
-        return true;
+        return mapRangedBlocks(block, pmPos, rawStart, raw, attrs.sourceRanges, "layout");
       }
       if (format === "typst" && attrs.environment?.startsWith("typst-list-") && Array.isArray(attrs.listRanges)) {
-        if (attrs.listRanges.length !== block.childCount) return false;
-        let visual = pmPos + 1, cursor = 0;
-        for (let index = 0; index < attrs.listRanges.length; index++) {
-          const range = attrs.listRanges[index], child = block.child(index);
-          if (!Number.isInteger(range.from) || !Number.isInteger(range.to) || range.from < cursor || range.to < range.from || range.to > raw.length) return false;
-          const childRaw = rawOf(child);
-          if (typeof childRaw !== "string" || raw.slice(range.from, range.to) !== childRaw) return false;
-          if (range.from > cursor) sourceOnlyHidden(visual, rawStart + cursor, rawStart + range.from);
-          add(visual, rawStart + range.from, -1);
-          add(visual + child.nodeSize, rawStart + range.to, 1);
-          const ok = mapBlockContent(child, visual, rawStart + range.from, childRaw, rawStart + range.from, rawStart + range.to);
-          if (!ok && child.type.name !== "raw_block" && child.type.name !== "math_display") return false;
-          cursor = range.to;
-          visual += child.nodeSize;
-        }
-        sourceOnlyHidden(visual, rawStart + cursor, rawStart + raw.length);
-        return true;
+        return mapRangedBlocks(block, pmPos, rawStart, raw, attrs.listRanges, "list");
       }
       if (format === "typst" && attrs.environment === "typst-subfigures-grid" && Array.isArray(attrs.figureRanges)) {
-        const ranges = attrs.figureRanges.filter(Array.isArray);
-        if (ranges.length !== block.childCount) return false;
-        let visual = pmPos + 1, sourceCursor = 0;
-        for (let index = 0; index < ranges.length; index++) {
-          const [from, to] = ranges[index], child = block.child(index), childRaw = rawOf(child);
-          if (child.type.name !== "figure" || !Number.isInteger(from) || !Number.isInteger(to) || to < from ||
-              raw.slice(from, to) !== childRaw) return false;
-          if (from > sourceCursor) sourceOnlyHidden(visual, rawStart + sourceCursor, rawStart + from);
-          add(visual, rawStart + from, -1);
-          add(visual + child.nodeSize, rawStart + to, 1);
-          if (!mapBlockContent(child, visual, rawStart + from, childRaw, rawStart + from, rawStart + to)) return false;
-          sourceCursor = to;
-          visual += child.nodeSize;
-        }
-        if (sourceCursor < raw.length) sourceOnlyHidden(visual, rawStart + sourceCursor, rawStart + raw.length);
-        return true;
+        return mapRangedBlocks(block, pmPos, rawStart, raw, attrs.figureRanges.filter(Array.isArray), "grid");
       }
       if (format === "latex" && /^table\*?$/.test(attrs.environment || "")) {
         return mapLatexTableFloat(block, pmPos, rawStart, raw);

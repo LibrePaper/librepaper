@@ -1,3 +1,4 @@
+import { latexLayoutParagraph } from "./latex-layout-paragraph.js";
 import { latexEnvironment, parseLatexContainer } from "./advanced.js";
 import { balancedGroupEnd } from "./inline-scanner.js";
 import { fingerprint } from "./native.js";
@@ -20,11 +21,8 @@ export function parseLatexLetter(source, parseBlocks, parseInline) {
   const recipientLeading = recipientRaw.match(/^\s*/)?.[0] || "";
   const recipientTrailing = recipientRaw.match(/\s*$/)?.[0] || "";
   const content = parseBlocks(source.slice(addressEnd, range.closeStart));
-  content.unshift({
-    type: "paragraph",
-    attrs: { raw: recipientRaw, format: "latex", leading: recipientLeading, trailing: recipientTrailing },
-    content: parseInline(recipientRaw.slice(recipientLeading.length, recipientRaw.length - recipientTrailing.length || recipientRaw.length)),
-  });
+  content.unshift(latexLayoutParagraph(recipientRaw, parseInline,
+    { leading: recipientLeading, trailing: recipientTrailing }));
   return {
     type: "container",
     attrs: {
@@ -69,12 +67,9 @@ export function parseLatexFrontmatter(source, parseBlocks, parseInline) {
   const gap = source.slice(titleEnd, abstractStart);
   const titleTrailing = `}${gap.trim() ? "" : gap}`;
   const titleRaw = source.slice(titleFrom, titleEnd + (gap.trim() ? 0 : gap.length));
-  const titleNode = {
-    type: "paragraph",
-    attrs: { raw: titleRaw, format: "latex", leading: source.slice(titleFrom, open + 1), trailing: titleTrailing },
-    content: parseInline(source.slice(open + 1, titleEnd - 1)),
-  };
-  titleNode.attrs.original = fingerprint(titleNode);
+  const titleNode = latexLayoutParagraph(titleRaw, parseInline,
+    { leading: source.slice(titleFrom, open + 1), trailing: titleTrailing });
+  Object.assign(titleNode.attrs, { original: fingerprint(titleNode) });
   children.push(titleNode);
   if (gap.trim()) children.push(...parseBlocks(gap));
   const abstractRaw = source.slice(abstractStart, abstractRange.end);
@@ -149,11 +144,7 @@ export function parseLatexCvEntry(source, parseInline) {
       environment: "cventry", title, raw: source, format: "latex",
       bodyStart: range.bodyStart, bodyEnd: range.bodyEnd,
     },
-    content: [{
-      type: "paragraph",
-      attrs: { raw, format: "latex", leading: bodyLeading, trailing: bodyTrailing },
-      content: parseInline(raw.slice(bodyLeading.length, raw.length - bodyTrailing.length)),
-    }],
+    content: [latexLayoutParagraph(raw, parseInline, { leading: bodyLeading, trailing: bodyTrailing })],
   };
 }
 
@@ -175,20 +166,13 @@ export function parseLatexClassParagraph(source, parseInline) {
     const trailing = source.match(/\s*$/)?.[0] || "";
     const end = source.length - trailing.length;
     if (end <= open) return null;
-    return {
-      type: "paragraph",
-      attrs: { raw: source, format: "latex", leading: source.slice(0, open), trailing },
-      content: parseInline(source.slice(open, end)),
-    };
+    return latexLayoutParagraph(source, parseInline, { leading: source.slice(0, open), trailing });
   }
   if (source[open] !== "{") return null;
   const end = balancedGroupEnd(source, open, "{", "}");
   if (end == null || source.slice(end).trim()) return null;
-  return {
-    type: "paragraph",
-    attrs: { raw: source, format: "latex", leading: source.slice(0, open + 1), trailing: source.slice(end - 1) },
-    content: parseInline(source.slice(open + 1, end - 1)),
-  };
+  return latexLayoutParagraph(source, parseInline,
+    { leading: source.slice(0, open + 1), trailing: source.slice(end - 1) });
 }
 
 /** Parse the bounded moderncv two-field item with both fields directly editable. */
@@ -262,11 +246,7 @@ export function parseLatexCvListItem(source, parseInline) {
   const value = source.slice(open + 1, end - 1);
   if (!value.trim()) return null;
   const trailing = source.slice(end - 1);
-  return {
-    type: "paragraph",
-    attrs: { raw: source, format: "latex", leading: source.slice(0, open + 1), trailing },
-    content: parseInline(value),
-  };
+  return latexLayoutParagraph(source, parseInline, { leading: source.slice(0, open + 1), trailing });
 }
 
 /** Find a simple run-in paragraph heading and its source wrapper. */
@@ -318,30 +298,21 @@ export function parseLatexBodyClassField(source, parseInline) {
   const value = source.slice(at + 1, end - 1);
   if (command[1] === "author") {
     const inner = /^([ \t]*\\IEEEauthorblockN[ \t]*\{)([^{}\\%$]+)(\}[ \t]*)$/.exec(value);
-    if (inner) return {
-      type: "paragraph",
-      attrs: { raw: source, format: "latex", leading: source.slice(0, at + 1) + inner[1], trailing: inner[3] + source.slice(end - 1) },
-      content: parseInline(inner[2]),
-    };
+    if (inner) return latexLayoutParagraph(source, parseInline,
+      { leading: source.slice(0, at + 1) + inner[1], trailing: inner[3] + source.slice(end - 1) });
     const decoration = /\\inst\s*\{\s*\d+\s*\}[ \t]*$/.exec(value);
     if (decoration) {
       const visible = value.slice(0, decoration.index);
       if (!visible.trim() || /[\\{}%$]/.test(visible)) return null;
       const visibleLeading = visible.match(/^\s*/)?.[0] || "";
       const visibleTrailing = visible.match(/\s*$/)?.[0] || "";
-      return {
-        type: "paragraph",
-        attrs: { raw: source, format: "latex", leading: source.slice(0, at + 1) + visibleLeading, trailing: visibleTrailing + value.slice(decoration.index) + source.slice(end - 1) },
-        content: parseInline(visible.slice(visibleLeading.length, visible.length - visibleTrailing.length)),
-      };
+      return latexLayoutParagraph(source, parseInline,
+        { leading: source.slice(0, at + 1) + visibleLeading, trailing: visibleTrailing + value.slice(decoration.index) + source.slice(end - 1) });
     }
   }
   if (/[\\{}%$]/.test(value)) return null;
   const valueLeading = value.match(/^\s*/)?.[0] || "";
   const valueTrailing = value.length > valueLeading.length ? value.match(/\s*$/)?.[0] || "" : "";
-  return {
-    type: "paragraph",
-    attrs: { raw: source, format: "latex", leading: source.slice(0, at + 1) + valueLeading, trailing: valueTrailing + source.slice(end - 1) },
-    content: parseInline(value.slice(valueLeading.length, value.length - valueTrailing.length)),
-  };
+  return latexLayoutParagraph(source, parseInline,
+    { leading: source.slice(0, at + 1) + valueLeading, trailing: valueTrailing + source.slice(end - 1) });
 }

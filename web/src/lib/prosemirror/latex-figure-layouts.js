@@ -1,3 +1,4 @@
+import { latexLayoutParagraph } from "./latex-layout-paragraph.js";
 import { latexEnvironment } from "./advanced.js";
 import { balancedGroupEnd } from "./inline-scanner.js";
 import { parseSubfloatFigure } from "./latex-subfloat.js";
@@ -75,15 +76,6 @@ function graphicSpan(source, from, to) {
   return { from: commandFrom, to: file.to, src: file.value.trim(), width: cssWidth(width), widthSource: width };
 }
 
-function paragraph(source, range, parseInline) {
-  const text = source.slice(range.from, range.to);
-  return {
-    type: "paragraph",
-    attrs: { raw: text, format: "latex", leading: "", trailing: "" },
-    content: text ? parseInline(text) : [],
-  };
-}
-
 function makeFigure(source, layout, ranges, images, parseInline, environment, columnWidths = [], imageWidths = [], extraAttrs = {}) {
   const ordered = ranges.slice().sort((a, b) => a.from - b.from);
   return {
@@ -100,7 +92,7 @@ function makeFigure(source, layout, ranges, images, parseInline, environment, co
       captionRanges: ordered.map(({ from, to }) => [from, to]),
       ...extraAttrs,
     },
-    content: ordered.map(range => paragraph(source, range, parseInline)),
+    content: ordered.map(range => latexLayoutParagraph(source.slice(range.from, range.to), parseInline, { leading: "", trailing: "" })),
   };
 }
 

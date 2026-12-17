@@ -292,6 +292,34 @@ function wrapperChange({ source, from, to, oldMarks, newMarks, text, format }) {
   const close = [...added].reverse().map(mark => markClose(mark, format)).join("");
   return { from: start, to: end, expected: source.slice(start, end), insert: `${open}${inside}${close}` };
 }
+function wrapUncoveredText(insert, marks, covered, format) {
+  const uncovered = nativeOrder(marks).filter(mark => !covered.some(existing => existing.type.name === mark.type.name));
+  return uncovered.length
+    ? uncovered.map(mark => markOpen(mark, format)).join("") + insert + [...uncovered].reverse().map(mark => markClose(mark, format)).join("")
+    : insert;
+}
+function nativeTextSplice({ doc, nextDoc, from, to, range, edge, text, marks, source, format, useCoveredRange = false, batch = false }) {
+  let pipes = [];
+  if (!text) {
+    const widened = emptiedWrapperRange({ doc, from, to, source, range, format });
+    const cleared = clearedCellPipes({ doc, from, to, source, range: widened || range });
+    // Earlier deletions can hold the rest of a wrapper or cell; plan the net change instead.
+    if (batch && (!widened || !cleared)) return null;
+    range = widened || range;
+    pipes = cleared || [];
+  }
+  // An opening token already separates text from an expression before it.
+  const boundary = range.from > edge ? { prefix: "", removePrevious: 0 }
+    : typstInlineBoundaryChange(nextDoc, from, text, format, source, range.from);
+  const spliceFrom = range.from - boundary.removePrevious;
+  let insert = boundary.prefix + escapeNativeText(text, format, source.slice(0, spliceFrom));
+  if ((format === "markdown" || format === "quarto") && marks.some(mark =>
+    mark.attrs?.sourceOpen === "~" || mark.attrs?.sourceOpen === "^")) insert = insert.replaceAll(" ", "\\ ");
+  const covered = (useCoveredRange && range.covered) || [...activeMarks(doc, from, to), ...activeMarks(doc, Math.max(0, from - 1), from),
+    ...activeMarks(doc, to, Math.min(doc.content.size, to + 1))];
+  insert = wrapUncoveredText(insert, marks, covered, format);
+  return { splice: { from: spliceFrom, to: range.to, expected: source.slice(spliceFrom, range.to), insert }, pipes };
+}
 function inlineTextPlan({ before, after, source, format, map, diff }) {
   const { from, beforeTo, afterTo } = diff;
   if (inlineParent(before.doc, from) !== inlineParent(before.doc, beforeTo) ||
@@ -328,7 +356,7 @@ function inlineTextPlan({ before, after, source, format, map, diff }) {
     "nested" in (quartoMetadata(source)[metadataParent.attrs.fieldIndex] ?? {});
   // Only replace native bytes accounted for by the visible selection.
   if (quotedTypst ? expected !== encodeMetadataTitle(oldText, { kind: format }) : proseTypst ? decodeTypstProse(expected, 0)?.value !== oldText : !spellsText(expected, oldText, format, source.slice(0, sourceFrom)) && !escapedYaml()) return null;
-  let insert, spliceFrom = sourceFrom, spliceExpected = expected, pipes = [];
+  let insert;
   if (metadataParent?.type?.name === "metadata_title") {
     const info = findMetadataTitle(source, format);
     insert = info ? encodeMetadataTitle(newText, info) : null;
@@ -349,27 +377,15 @@ function inlineTextPlan({ before, after, source, format, map, diff }) {
       if (insert == null) return null;
     }
   } else {
-    if (!newText) {
-      ({ from: sourceFrom, to: sourceTo } = emptiedWrapperRange({ doc: before.doc, from, to: beforeTo, source, range: inner, format }) || inner);
-      expected = source.slice(sourceFrom, sourceTo);
-      pipes = clearedCellPipes({ doc: before.doc, from, to: beforeTo, source, range: { from: sourceFrom, to: sourceTo } }) || [];
-    }
-    const boundary = sourceFrom > range.from ? { prefix: "", removePrevious: 0 }
-      : typstInlineBoundaryChange(after.doc, from, newText, format, source, sourceFrom);
-    spliceFrom = sourceFrom - boundary.removePrevious;
-    spliceExpected = source.slice(spliceFrom, sourceTo);
-    insert = boundary.prefix + escapeNativeText(newText, format, source.slice(0, spliceFrom));
-    if ((format === "markdown" || format === "quarto") && activeMarks(after.doc, from, afterTo).some(mark =>
-      mark.attrs?.sourceOpen === "~" || mark.attrs?.sourceOpen === "^")) insert = insert.replaceAll(" ", "\\ ");
+    const change = nativeTextSplice({ doc: before.doc, nextDoc: after.doc, from, to: beforeTo,
+      range: inner, edge: range.from, text: newText, marks: activeMarks(after.doc, from, afterTo), source, format });
+    return change ? [change.splice, ...change.pipes] : null;
   }
   const marks = activeMarks(after.doc, from, afterTo);
   const beforeMarks = [...activeMarks(before.doc, from, beforeTo), ...activeMarks(before.doc, Math.max(0, from - 1), from)];
   const afterMarks = activeMarks(before.doc, beforeTo, Math.min(before.doc.content.size, beforeTo + 1));
-  const uncovered = nativeOrder(marks).filter(mark => ![...beforeMarks, ...afterMarks].some(existing => existing.type.name === mark.type.name));
-  if (uncovered.length) {
-    insert = uncovered.map(mark => markOpen(mark, format)).join("") + insert + [...uncovered].reverse().map(mark => markClose(mark, format)).join("");
-  }
-  return [{ from: spliceFrom, to: sourceTo, expected: spliceExpected, insert }, ...pipes];
+  insert = wrapUncoveredText(insert, marks, [...beforeMarks, ...afterMarks], format);
+  return [{ from: sourceFrom, to: sourceTo, expected, insert }];
 }
 const blockType = block => block?.node?.type?.name || block?.node?.type;
 function mapBlockAt(map, block) {
@@ -1139,34 +1155,16 @@ function transactionSplices({ before, after, source, format, map, transactions, 
       if (html === null || html && transactions.length > 1 || !html && !spellsText(expected, oldText, format, source.slice(0, range.from)) || oldText.includes("\ufffc") || newText.includes("\ufffc")) return null;
       const styled = !plain && !html && currentDoc === before.doc
         ? styledRunsChange({ before, after, tr, step, range, source, format, map, from: baseFrom, to: baseTo }) : null;
-      let insert;
       if (html) changes.push(html);
       else if (styled) changes.push(styled);
       else if (oldText === newText && noAtoms(currentDoc, step.from, step.to)) {
         const change = markedTextPlan({ source, format, map, from: baseFrom, to: baseTo, oldMarks, newMarks, oldText });
         if (change) changes.push(...change);
       } else {
-        if (!newText) {
-          const widened = emptiedWrapperRange({ doc: currentDoc, from: step.from, to: step.to, source, range, format });
-          const pipes = clearedCellPipes({ doc: currentDoc, from: step.from, to: step.to, source, range: widened || range });
-          // Earlier deletions in this batch may hold the rest of the wrapper or cell; plan the net change instead.
-          if ((!widened || !pipes) && transactions.length > 1) return null;
-          range = widened || range;
-          changes.push(...(pipes || []));
-        }
-        // An opening token already separates the text from an expression before it.
-        const boundary = range.from > edge ? { prefix: "", removePrevious: 0 }
-          : typstInlineBoundaryChange(tr.doc, step.from, newText, format, source, range.from);
-        const spliceFrom = range.from - boundary.removePrevious;
-        const expectedSplice = source.slice(spliceFrom, range.to);
-        insert = boundary.prefix + escapeNativeText(newText, format, source.slice(0, spliceFrom));
-        if ((format === "markdown" || format === "quarto") && newMarks.some(mark =>
-          mark.attrs?.sourceOpen === "~" || mark.attrs?.sourceOpen === "^")) insert = insert.replaceAll(" ", "\\ ");
-        const beforeMarks = activeMarks(currentDoc, Math.max(0, step.from - 1), step.from);
-        const afterMarks = activeMarks(currentDoc, step.to, Math.min(currentDoc.content.size, step.to + 1));
-        const uncovered = nativeOrder(newMarks).filter(mark => !(range.covered || [...oldMarks, ...beforeMarks, ...afterMarks]).some(existing => existing.type.name === mark.type.name));
-        if (uncovered.length) insert = uncovered.map(mark => markOpen(mark, format)).join("") + insert + [...uncovered].reverse().map(mark => markClose(mark, format)).join("");
-        changes.push({ from: spliceFrom, to: range.to, expected: expectedSplice, insert });
+        const change = nativeTextSplice({ doc: currentDoc, nextDoc: tr.doc, from: step.from, to: step.to,
+          range, edge, text: newText, marks: newMarks, source, format, useCoveredRange: true, batch: transactions.length > 1 });
+        if (!change) return null;
+        changes.push(...change.pipes, change.splice);
       }
     } else if ((stepName === "addMark" || stepName === "removeMark") && step.mark && !insideHtmlTable(currentDoc, step.from)) {
       const baseFrom = inverse.map(step.from, 1), baseTo = inverse.map(step.to, -1);
