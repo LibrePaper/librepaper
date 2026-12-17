@@ -83,9 +83,8 @@
   objects: [{text: '\pkg', nth: 1}, {text: '\pkg', nth: 2}]
 
 - id: latex.inline.todonotes
-  type: [The, model, is, not, yet, estimated.]
-  objects: ['\todo{Add the 2019 series.}']
-  hidden: []
+  type: [The, model, is, not, yet, estimated., Add, the, '2019', series.]
+  hidden: ['\todo{', '}']
 
 - id: latex.inline.path
   type: [Store, the, file]

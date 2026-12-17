@@ -1,3 +1,4 @@
+import { isAuthorNote } from "./latex-author-notes.js";
 import { encodeTypstProse, decodeTypstProse, typstFrontmatter } from "./typst-frontmatter.js";
 import { terminateControlWords } from "./latex-control-word.js";
 import { guardLatexItems } from "./latex-item-text.js";
@@ -144,6 +145,7 @@ const inAlignedGrid = $pos => $pos.depth > 3 && hasGridAlignment($pos.node(-3));
 // Wrappers that only format their text. Others carry structure (CV fields, boxes, anchors) and stay when emptied.
 const FORMATTING_MARKS = new Set(["strong", "em", "em_nested", "link", "kbd", "code", "underline", "strike", "smallcaps",
   "overline", "highlight", "subscript", "superscript", "roman", "normal", "sans", "slanted", "upright", "medium", "latex_declaration_group"]);
+const formattingMark = mark => FORMATTING_MARKS.has(mark.type.name) || isAuthorNote(mark);
 /**
  * Widen a deletion over the delimiters of every formatting wrapper it empties.
  * Returns null when such a wrapper's delimiters do not touch the deleted source.
@@ -151,7 +153,7 @@ const FORMATTING_MARKS = new Set(["strong", "em", "em_nested", "link", "kbd", "c
  */
 function emptiedWrapperRange({ doc, from, to, source, range, format, marks = activeMarks(doc, from, to) }) {
   const neighbours = [doc.resolve(from).nodeBefore, doc.resolve(to).nodeAfter].filter(Boolean);
-  const emptied = marks.filter(mark => FORMATTING_MARKS.has(mark.type.name) &&
+  const emptied = marks.filter(mark => formattingMark(mark) &&
     !/^(?:epigraph|lettrine)-/.test(mark.attrs.variant || "") &&
     !mark.attrs.sourceOpen?.startsWith("\\hypertarget") && !neighbours.some(node => mark.isInSet(node.marks)));
   if (emptied.length && commandTakesNext(doc, from, to, format)) return range;
@@ -219,7 +221,7 @@ function insideWrappers({ doc, from, to, range, marks, inserted, source, format 
     return { from: start, to: start, covered };
   }
   for (const mark of nativeOrder(marks)) {
-    if (!shared(nodeBefore, mark) && !shared(nodeAfter, mark) && !FORMATTING_MARKS.has(mark.type.name) || inserted && !mark.isInSet(inserted)) break;
+    if (!shared(nodeBefore, mark) && !shared(nodeAfter, mark) && !formattingMark(mark) || inserted && !mark.isInSet(inserted)) break;
     const open = markOpen(mark, format), close = markClose(mark, format);
     if (outer(nodeBefore, mark) && source.startsWith(open, start)) start += open.length;
     if (outer(nodeAfter, mark) && source.endsWith(close, end)) end -= close.length;

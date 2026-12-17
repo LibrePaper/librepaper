@@ -1,3 +1,4 @@
+import { latexAuthorNoteOverrides } from "./latex-author-notes.js";
 import { latexItemGuard } from "./latex-item-text.js";
 import { markdownOrderedListAttributes } from "./markdown-lists.js";
 import { figureNoteRange } from "./latex-figure.js";
@@ -191,6 +192,10 @@ function parseInline(s, fmt, context = {}, markState = null) {
   const candidates = [
     ...declarationGroups,
     ...(fmt === "latex" ? latexDelimitedCallAtoms(s, context.latexDelimited).map(atom => ({ ...atom, raw: true })) : []),
+    ...(fmt === "latex" && context.latexAuthorNoteLiteral ? Array.from(s.matchAll(/\\(textbackslash|textasciitilde|textasciicircum)\{\}/g), match => ({
+      from: match.index, to: match.index + match[0].length, literal: match[0],
+      value: ({ textbackslash: "\\", textasciitilde: "~", textasciicircum: "^" })[match[1]],
+    })) : []),
     ...(fmt === "latex" ? Array.from(s.matchAll(/\\([%$&_#{}])/g), match => ({ from: match.index, to: match.index + match[0].length, literal: match[0], value: match[1] })) : []),
     ...(fmt === "latex" ? Array.from(s.matchAll(/\\begin\{math\}([\s\S]*?)\\end\{math\}/g), match => ({ from: match.index, to: match.index + match[0].length, latexMath: true, value: match[1], raw: match[0] })) : []),
     ...(fmt === "latex" ? scanLatexInlineMath(s) : []),
@@ -365,16 +370,19 @@ function parseInline(s, fmt, context = {}, markState = null) {
     }
     if ("type" in candidate) {
       const value = s.slice(candidate.contentFrom, candidate.contentTo);
-      const inner = parseInline(value, fmt, context);
+      const noteContext = "authorNote" in candidate && candidate.authorNote
+        ? { ...context, latexAuthorNoteLiteral: true } : context;
+      const inner = parseInline(value, fmt, noteContext);
       // Splitting a wrapper over several runs would repeat its arguments on save.
       // A box is editable only as one literal text run; its call stays one atom otherwise.
       // Plain runs and named unknown calls may share one style wrapper; the serializer keeps them in one.
+      const noteEscape = item => "authorNote" in candidate && candidate.authorNote && escapedCharacter(item, fmt) != null;
       const escapes = fmt === "typst" && holdsTypstEscapes(candidate.type, inner);
       const repeated = fmt === "typst" && candidate.from === at && repeatsTypstScript(out, candidate, escapes);
       const sharedRuns = candidate.type === "latex_box"
         ? inner.length > 0 && inner.every(item => !("marks" in item) && ["text", "literal"].includes(item.type))
-        : candidate.type !== "box" && inner.length > 1 && inner.every(item => !("marks" in item) && (item.type === "text" || isNamedCallAtom(item) || escapes && isTypstEscape(item)));
-      if (repeated || !sharedRuns && (inner.length !== 1 || !["text", "raw_inline"].includes(inner[0].type) || "marks" in inner[0]
+        : candidate.type !== "box" && inner.length > 1 && inner.every(item => !("marks" in item) && (item.type === "text" || isNamedCallAtom(item) || noteEscape(item) || escapes && isTypstEscape(item)));
+      if (repeated || !sharedRuns && (inner.length !== 1 || (!["text", "raw_inline"].includes(inner[0].type) && !noteEscape(inner[0])) || "marks" in inner[0]
         || (candidate.type === "box" && (!("literalBox" in candidate) || !candidate.literalBox || inner[0].type !== "text")))) {
         out.push(node("raw_inline", { value: s.slice(candidate.from, candidate.to), format: fmt }));
       } else {
@@ -1114,6 +1122,7 @@ export function parse(source, format = "latex") {
     latexDelimited: format === "latex" ? latexDelimitedDeclarations(source) : undefined,
     latexTokens: format === "latex" ? latexTokenDeclarations(source) : undefined,
     latexMacros: format === "latex" ? latexCommandDeclarations(source) : undefined,
+    latexAuthorNoteOverrides: format === "latex" ? latexAuthorNoteOverrides(source) : new Set(),
     latexOtherLanguages: format === "latex" ? latexOtherLanguageDeclarations(source) : new Set(),
     latexBookLike: format === "latex" ? latexBookLike(source) : false,
   };

@@ -1,3 +1,4 @@
+import { isAuthorNote, scanLatexAuthorNotes } from "./latex-author-notes.js";
 import { scanTypstLiteralLayout } from "./typst-literal-layout.js";
 import { markupGroupEnd } from "./typst-content-calls.js";
 import { balancedGroupEnd } from "./inline-scanner.js";
@@ -125,7 +126,9 @@ export const styleMarkSpecs = {
     attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" }, sourceId: { default: null }, args: { default: "" } },
     toDOM(mark) {
       const style = safeTextStyle(mark.attrs.args);
-      return ["span", { class: "pm-text-style", lang: safeTextLang(mark.attrs.args) || undefined, style: Object.entries(style).map(([key, value]) => `${key.replace(/[A-Z]/g, c => `-${c.toLowerCase()}`)}:${value}`).join(";") }, 0];
+      const authorNote = isAuthorNote(mark);
+      if (authorNote) { style.textDecorationLine = "underline"; style.textDecorationStyle = "dotted"; }
+      return ["span", { class: `pm-text-style${authorNote ? " pm-author-note" : ""}`, lang: safeTextLang(mark.attrs.args) || undefined, style: Object.entries(style).map(([key, value]) => `${key.replace(/[A-Z]/g, c => `-${c.toLowerCase()}`)}:${value}`).join(";") }, 0];
     },
   },
   box: {
@@ -215,6 +218,7 @@ const escapedAt = (source, index) => {
 export function scanStyleInline(source, format, context = {}) {
   const found = [];
   if (format === "latex") {
+    found.push(...scanLatexAuthorNotes(source, context.latexAuthorNoteOverrides));
     // Each argument owns its original delimiters, so edits retain native spelling.
     for (const match of source.matchAll(/\\(added|deleted|lettrine|epigraph|IEEEPARstart|uppercase|lowercase|beamerbutton|so|MakeUppercase)(?![A-Za-z@])[ \t]*/g)) {
       if (escapedAt(source, match.index)) continue;

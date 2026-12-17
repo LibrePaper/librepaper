@@ -36608,15 +36608,29 @@
       {
         "text": "estimated.",
         "at": 101
-      }
-    ],
-    "objects": [
+      },
       {
-        "text": "\\todo{Add the 2019 series.}",
-        "at": 111
+        "text": "Add",
+        "at": 117
+      },
+      {
+        "text": "the",
+        "at": 121
+      },
+      {
+        "text": "2019",
+        "at": 125
+      },
+      {
+        "text": "series.",
+        "at": 130
       }
     ],
-    "hidden": [],
+    "objects": [],
+    "hidden": [
+      "\\todo{",
+      "}"
+    ],
     "note": null,
     "beside": true
   },

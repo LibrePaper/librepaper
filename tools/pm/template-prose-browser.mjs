@@ -24,6 +24,31 @@ export async function checkTemplateProse(page) {
     assert.ok(await page.evaluate(({needle, offset}) => window.caretAt(needle, offset), {needle, offset}));
     await page.keyboard.type(text);
   };
+  const emptyNoteSource = "Before \\todo[inline]{Review} after.\n\nFollowing.";
+  await mount("latex", emptyNoteSource);
+  await editor.locator("p").filter({ hasText: "Review" }).waitFor({ state: "visible" });
+  assert.ok(await page.evaluate(() => window.caretAt("Review", 6)));
+  for (let index = 0; index < 6; index++) await page.keyboard.press("Backspace");
+  await sourceIs("Before  after.\n\nFollowing.");
+  // Backspace retains the active mark for immediate retyping at this caret.
+  await page.keyboard.type("z");
+  const refilledNote = emptyNoteSource.replace("Review", "z");
+  await sourceIs(refilledNote);
+  await insert("Following", "X");
+  await sourceIs(refilledNote.replace("Following", "FollowingX"));
+
+  await mount("latex", emptyNoteSource);
+  await editor.locator("p").filter({ hasText: "Review" }).waitFor({ state: "visible" });
+  await insertAt("Review", 3, "\\");
+  const escapedNote = emptyNoteSource.replace("Review", "Rev\\textbackslash{}iew");
+  await sourceIs(escapedNote);
+  // Continue at the browser's live caret after the newly escaped character.
+  await page.keyboard.type("z");
+  const continuedNote = emptyNoteSource.replace("Review", "Rev\\textbackslash{}ziew");
+  await sourceIs(continuedNote);
+  await insert("Following", "X");
+  await sourceIs(continuedNote.replace("Following", "FollowingX"));
+
   let linked = String.raw`\documentclass{article}
 \begin{document}
 \href{https://example.test/manual}{Read \emph{Manual} and \textbf{Results}}
@@ -48,6 +73,18 @@ Following linked paragraph.
   await insert("Following linked", " revised");
   await sourceIs(linked.replace("Following linked", "Following linked revised"));
   await undo(linked);
+
+  const noteSource = linked.replace("\n\nFollowing linked paragraph.", "\n\n\\todo[inline]{Review wording}\n\nFollowing linked paragraph.");
+  await mount("latex", noteSource);
+  await insertAt("Review wording", 6, " 50%");
+  const noted = noteSource.replace("Review wording", "Review 50\\% wording");
+  await sourceIs(noted);
+  await page.waitForTimeout(1100); // Keep the adjacent prose edit a separate undo group.
+  await insert("Following linked", " checked");
+  await sourceIs(noted.replace("Following linked", "Following linked checked"));
+  await undo(noted);
+  assert.equal((await editor.textContent()).includes("Review 50% wording"), true, "note remains editable prose after adjacent undo");
+  assert.equal(await page.evaluate(() => window.currentText()), noted, "note options, escaped percent and neighboring link stay exact");
 
   let variants = String.raw`#show: paper.with(
   authors: ("Ada", [Bert], (name: [Cora], affiliation: [North \# lab]),),

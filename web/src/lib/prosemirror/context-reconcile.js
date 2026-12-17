@@ -1,3 +1,4 @@
+import { latexAuthorNoteOverrides } from "./latex-author-notes.js";
 import { changesTypstRotatedLabel } from "./typst-rotate-cells.js";
 import { isTypstEmptyBoxAtom } from "./typst-content-calls.js";
 import { changesTypstScript } from "./typst-script-escapes.js";
@@ -103,8 +104,9 @@ const declaration = (node, format) => {
   if (format === "latex") {
     let found = false;
     const inspect = child => {
-      if (["raw_inline", "raw_block"].includes(child?.type?.name) &&
-          /^\s*\\NewDocumentCommand\b/.test(String(child.attrs?.value || ""))) found = true;
+      if (!["raw_inline", "raw_block"].includes(child?.type?.name)) return;
+      const raw = String(child.attrs?.value || "");
+      if (/^\s*\\NewDocumentCommand\b/.test(raw) || latexAuthorNoteOverrides(raw).size) found = true;
     };
     inspect(node);
     node?.descendants?.(inspect);
