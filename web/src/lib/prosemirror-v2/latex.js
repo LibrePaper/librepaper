@@ -103,6 +103,15 @@ export const inlineObjects = new Set(["LaTeX", "LaTeXe", "TeX", "LuaLaTeX", "XeL
   "ref", "pageref", "eqref", "autoref", "cref", "Cref", "zcref", "Zcref", "cpageref", "Cpageref", "vref", "Vref"]);
 const textCommands = new Set(["textbf", "emph", "textit", "textsc", "textrm", "textsf", "texttt", "textnormal", "textup", "textmd", "textsl", "underline", "enquote", "textsuperscript", "textsubscript", "alert", "beamerbutton", "todo", "TODO", "fixme", "FIXME", "placeholder"]);
 const linkCommands = new Set(["href", "hyperlink"]);
+/** Literal body scanner; callers retain their additional forbidden native characters. */
+export function latexLiteralBody(source, from, to, extra) {
+  for (let at = from; at < to; at++) {
+    const escaped = escapeAt(source, at, "latex");
+    if (escaped && escaped.to <= to) at = escaped.to - 1;
+    else if ("\\{}$%#&^~".includes(source[at]) || extra.includes(source[at])) return false;
+  }
+  return true;
+}
 // Number of protected mandatory arguments before the literal text argument.
 const textShapes = new Map(/** @type {[string, number][]} */ ([
   ...["MakeUppercase", "MakeLowercase", "uppercase", "lowercase", "uline", "uuline", "uwave", "sout", "xout", "dashuline", "dotuline", "ul", "st", "hl", "so", "textquote"].map(name => [name, 0]),
@@ -131,11 +140,7 @@ export function latexTextArgument(source, at, limit, macros, closeGroup = null) 
   if (source[cursor] !== "{") return null;
   const end = closeGroup ? closeGroup(cursor) : group(source, cursor);
   if (end == null || end > limit) return null;
-  if (textShapes.has(name)) for (let scan = cursor + 1; scan < end - 1; scan++) {
-    const escaped = escapeAt(source, scan, "latex");
-    if (escaped && escaped.to <= end - 1) scan = escaped.to - 1;
-    else if (/[\\{}$%#&^~\r\n]/.test(source[scan])) return null;
-  }
+  if (textShapes.has(name) && !latexLiteralBody(source, cursor + 1, end - 1, "\r\n")) return null;
   return { to: end, bodyFrom: cursor + 1, bodyTo: end - 1,
     mark: overlay != null ? null : styleMark("latex", "\\" + name + "{") };
 }

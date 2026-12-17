@@ -254,7 +254,7 @@ export function parseDocument(source, format) {
   }
   const latexRows = env => latexTableRows(source, env, { split, endGroup: textGroupEnd, comments, macros });
   const latexTable = (from, to, rows) => ({ kind: "table", from, to, children: rows.map(row =>
-    ({ kind: "row", from: row[0].from, to: row.at(-1).to, children: row.map(cell => ({ kind: "cell", from: cell.from, to: cell.to,
+    ({ kind: "row", from: row[0].from, to: row.at(-1).to, children: row.map(cell => ({ kind: "cell", from: cell.from, to: cell.to, ...(cell.colspan ? { colspan: cell.colspan } : {}),
       inline: latexCell(cell) })) })) });
   const resizedAt = (at, limit) => customTables || macros.has("\\resizebox") ? null : latexResizedTable(source, at, limit, comments, latexRows);
   /** A table float whose editable parts are its caption, cells and notes, or one protected object. */

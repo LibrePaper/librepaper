@@ -59,7 +59,8 @@ Income & 51.7 \\
   const edited = change(source, "Age", "Years");
   change(edited, "Income", "Salary");
   const text = parseDocument(edited, "latex").fields.map(field => field.text).join("");
-  for (const syntax of ["endfirsthead", "endhead", "endfoot", "endlastfoot", "Continued"]) assert.equal(text.includes(syntax), false);
+  for (const syntax of ["endfirsthead", "endhead", "endfoot", "endlastfoot", "multicolumn"]) assert.equal(text.includes(syntax), false);
+  change(edited, "Continued", "More");
 });
 
 test("comments and escaped cell separators never become extra cells", () => {

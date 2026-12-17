@@ -1,4 +1,4 @@
-import { shadowed } from "./latex.js";
+import { shadowed, latexLiteralBody } from "./latex.js";
 
 // Source-backed cells only: no width evaluation, span expansion or TeX execution.
 const widths = new Set(["tabular*", "tabularx", "tabulary"]);
@@ -47,10 +47,24 @@ export function latexTableRows(source, env, { split, endGroup, comments, macros 
     }
     return { from: a, to: b, lines, extents: [{ from: a, to: b, bodyFrom, bodyTo }] };
   };
+  let customColumns;
+  const spanning = (a, b) => {
+    const call = /^\\multicolumn\{([1-9]\d{0,2})\}\{\|*[lcr]\|*\}\{/.exec(source.slice(a, b));
+    if (!call || shadowed(source, "\\multicolumn", macros) || (customColumns ??= /\\(?:new|renew)columntype\s*\{[lcr]\}/.test(source))) return null;
+    let bodyFrom = a + call[0].length, bodyTo = b - 1;
+    if (endGroup(bodyFrom - 1) !== b) return null;
+    while (source[bodyFrom] === "{" && endGroup(bodyFrom) === bodyTo) { bodyFrom++; bodyTo--; }
+    if (!latexLiteralBody(source, bodyFrom, bodyTo, "_")) return null;
+    return { from: a, to: b, colspan: Number(call[1]), extents: [{ from: a, to: b, bodyFrom, bodyTo }],
+      lines: [{ from: bodyFrom, to: bodyTo, bracket: "" }] };
+  };
   gap();
   if (source[cursor] === "[" && !argument("[")) return null;
   if (widths.has(env.environment) && !argument("{")) return null;
+  gap();
+  const columnsFrom = cursor;
   if (!argument("{")) return null;
+  const columns = source.slice(columnsFrom + 1, cursor - 1), fixedColumns = /^[lcr| \t]+$/.test(columns) ? (columns.match(/[lcr]/g) || []).length : 0;
   // Nested environments require their own row scanner; never split their rows here.
   if (/\\begin\s*\{/.test(source.slice(cursor, env.closeStart))) return null;
   const bodyFrom = cursor;
@@ -81,14 +95,17 @@ export function latexTableRows(source, env, { split, endGroup, comments, macros 
     if (cursor >= to || !source.slice(cursor, to).trim()) continue;
     const cells = split(cursor, to, "&");
     if (!cells) return null;
-    result.push(cells.map(([a, b], index) => {
+    const row = cells.map(([a, b], index) => {
       while (a < b && /\s/.test(source[a])) a++;
       while (b > a && /\s/.test(source[b - 1])) b--;
       // A complete grouping brace in a cell is a literal text envelope (e.g. S headers).
       const grouped = source[a] === "{" && endGroup(a) === b;
-      return stacked(a, b) ?? { from: a, to: b, extents: [],
-        lines: [{ from: a + (grouped ? 1 : 0), to: b - (grouped ? 1 : 0), bracket: index || grouped ? "" : bracket }] };
-    }));
+      return { span: fixedColumns ? spanning(a, b) : null, cell: stacked(a, b) ?? { from: a, to: b, extents: [],
+        lines: [{ from: a + (grouped ? 1 : 0), to: b - (grouped ? 1 : 0), bracket: index || grouped ? "" : bracket }] } };
+    });
+    const proven = row.some(({ span }) => span) && row.reduce((sum, { span }) => sum + (span?.colspan || 1), 0) === fixedColumns &&
+      row.every(({ span, cell }) => span || latexLiteralBody(source, cell.from, cell.to, "_"));
+    result.push(row.map(({ span, cell }) => proven && span ? span : cell));
   }
   return result.length ? result : null;
 }
