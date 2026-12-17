@@ -23,11 +23,24 @@ const columns = text => { let width = 0; for (const char of text) width += char 
 /** Native-only projection. Every field is an exact, undecoded source slice. */
 export function parseDocument(source, format) {
   if (typeof source !== "string" || !formats.has(format)) throw new TypeError("Unsupported native document");
-  const fields = [], comments = new Map(projectComments(source, format).spans.map(span => [span.from, span.to]));
+  const possibleComment = format === "latex" ? source.includes("%") || source.includes("\\iffalse")
+    : format === "typst" ? source.includes("//") || source.includes("/*") : source.includes("<!--");
+  const commentSpans = possibleComment ? projectComments(source, format).spans : [];
+  const fields = [], comments = new Map(commentSpans.map(span => [span.from, span.to]));
   const macros = new Map(), markdown = format === "markdown" || format === "quarto";
+  // Ordered, disjoint comment intervals: seek the first overlap, not every prior span.
+  const commentIndex = (from, to) => {
+    let low = 0, high = commentSpans.length;
+    while (low < high) {
+      const middle = (low + high) >>> 1;
+      if (commentSpans[middle].to <= from) low = middle + 1;
+      else high = middle;
+    }
+    return from < to && commentSpans[low]?.from < to ? low : commentSpans.length;
+  };
   const textGroupEnd = at => markedGroupEnd(at, source.length);
   if (format === "latex") for (const match of source.matchAll(/\\(?:newcommand|renewcommand|providecommand|(?:New|Renew|Provide)DocumentCommand)(?![A-Za-z@])/g)) {
-    if ([...comments].some(([from, to]) => from <= match.index && match.index < to)) continue;
+    if (commentIndex(match.index, match.index + 1) < commentSpans.length) continue;
     const declaration = latexDeclaration(source, match.index);
     if (declaration) macros.set(declaration.name, declaration.arity);
   }
@@ -36,7 +49,10 @@ export function parseDocument(source, format) {
   const customTables = format === "latex" && /\\(?:(?:re)?newenvironment|(?:New|Renew|Provide|Declare)DocumentEnvironment)\*?\s*\{(?:table|tabular[xy]?|threeparttable|tablenotes)\*?\}/.test(source);
   const opaque = (from, to) => {
     let text = "", cursor = from;
-    for (const [start, end] of comments) if (start < to && end > from) { text += source.slice(cursor, Math.max(cursor, start)); cursor = Math.max(cursor, Math.min(to, end)); }
+    for (let index = commentIndex(from, to); index < commentSpans.length && commentSpans[index].from < to; index++) {
+      const { from: start, to: end } = commentSpans[index];
+      text += source.slice(cursor, Math.max(cursor, start)); cursor = Math.max(cursor, Math.min(to, end));
+    }
     return { kind: "opaque", from, to, text: text + source.slice(cursor, to) };
   };
   let captionQuote = ""; // Set only while projecting a quoted cell caption.
