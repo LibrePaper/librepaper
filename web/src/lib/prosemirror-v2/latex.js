@@ -5,7 +5,7 @@ const space = (source, at) => { while (/\s/.test(source[at] || "")) at++; return
 const group = (source, at) => balancedGroupEnd(source, at, source[at], source[at] === "[" ? "]" : "}");
 /** Bounded declaration ownership; definitions are never executed. */
 export function latexDeclaration(source, at) {
-  const match = /^\\(newenvironment|renewenvironment|NewDocumentEnvironment|newcommand|renewcommand|providecommand|NewDocumentCommand|RenewDocumentCommand)\*?(?![A-Za-z@])/.exec(source.slice(at));
+  const match = /^\\(newenvironment|renewenvironment|(?:New|Renew|Provide)DocumentEnvironment|newcommand|renewcommand|providecommand|(?:New|Renew|Provide)DocumentCommand)\*?(?![A-Za-z@])/.exec(source.slice(at));
   if (!match) return null;
   let cursor = space(source, at + match[0].length), name;
   if (source[cursor] === "{") {

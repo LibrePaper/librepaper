@@ -24,7 +24,7 @@ export function parseDocument(source, format) {
   const fields = [], comments = new Map(projectComments(source, format).spans.map(span => [span.from, span.to]));
   const macros = new Map();
   const textGroupEnd = at => markedGroupEnd(at, source.length);
-  if (format === "latex") for (const match of source.matchAll(/\\(?:newcommand|renewcommand|providecommand|NewDocumentCommand|RenewDocumentCommand)(?![A-Za-z@])/g)) {
+  if (format === "latex") for (const match of source.matchAll(/\\(?:newcommand|renewcommand|providecommand|(?:New|Renew|Provide)DocumentCommand)(?![A-Za-z@])/g)) {
     if ([...comments].some(([from, to]) => from <= match.index && match.index < to)) continue;
     const declaration = latexDeclaration(source, match.index);
     if (declaration) macros.set(declaration.name, declaration.arity);
@@ -429,7 +429,7 @@ export function parseDocument(source, format) {
         at = typstTable.to; continue;
       }
       if (format === "latex") {
-        const declaration = /^\\(?:new|renew|provide|NewDocument|RenewDocument)/.test(line) ? latexDeclaration(source, start) : null;
+        const declaration = /^\\(?:new|renew|provide|NewDocument|RenewDocument|ProvideDocument)/.test(line) ? latexDeclaration(source, start) : null;
         const groupEnd = /^\\begingroup\b/.test(line) ? latexOpaqueEnd(source, start, to, macros) : null;
         const finish = declaration?.to ?? groupEnd;
         if (finish != null && finish <= to) { result.push(opaque(at, finish)); at = finish; continue; }

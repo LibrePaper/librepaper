@@ -59,9 +59,13 @@ function imageOrLink(source, at, limit) {
   if (source[open] !== "[") return null;
   const labelEnd = group(source, open, limit, "[", "]");
   if (labelEnd == null) return null;
-  let end = labelEnd;
+  let end = labelEnd, generated = source.slice(open + 1, labelEnd - 1).includes("{{<");
   if (source[end] === "(") {
-    end = targetEnd(source, end, limit);
+    const rawEnd = group(source, end, limit, "(", ")");
+    generated ||= rawEnd != null && source.slice(end, rawEnd).includes("{{<");
+    // Shortcode expansion can supply a destination: its spaces are native
+    // program syntax, not proof that this is ordinary invalid-link prose.
+    end = generated ? rawEnd : targetEnd(source, end, limit);
     // A literal opening keeps invalid link-looking prose out of the generic
     // bracket-object fallback without hiding its label or destination text.
     if (end == null) return { to: at + 1, image: false, value: source[at] };
@@ -70,7 +74,7 @@ function imageOrLink(source, at, limit) {
   else return null;
   if (end == null) return null;
   if (source[end] === "{") end = group(source, end, limit, "{", "}");
-  return end == null ? null : { to: end, image, bodyFrom: open + 1, bodyTo: labelEnd - 1 };
+  return end == null ? null : { to: end, image, generated, bodyFrom: open + 1, bodyTo: labelEnd - 1 };
 }
 
 /** Native inline objects and literal labels; no document parser or editor types. */
@@ -78,7 +82,7 @@ export function markdownInlineAt(source, at, limit) {
   const rest = source.slice(at, limit);
   if (source[at] === "]") return { to: at + 1, value: "]" };
   const link = imageOrLink(source, at, limit);
-  if (link) return link.value != null ? { to: link.to, value: link.value } : link.image ? { to: link.to } : link;
+  if (link) return link.value != null ? { to: link.to, value: link.value } : (link.image || link.generated) ? { to: link.to } : link;
   if (source.startsWith("^[", at)) { const end = group(source, at + 1, limit, "[", "]"); if (end) return { to: end }; }
   const example = /^\(@[\w:-]+\)/.exec(rest), cite = /^@\{[^{}\r\n]+\}/.exec(rest);
   if (example || cite) return { to: at + (example || cite)[0].length };
