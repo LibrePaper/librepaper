@@ -1,0 +1,112 @@
+import assert from "node:assert/strict";
+
+const stats = values => {
+  const sorted = [...values].sort((a, b) => a - b);
+  const percentile = q => Math.round(sorted[Math.ceil(q * sorted.length) - 1] * 100) / 100;
+  return { count: sorted.length, p50: percentile(0.5), p95: percentile(0.95) };
+};
+function documentFor(format) {
+  const open = format === "latex" ? "\\documentclass{article}\n\\begin{document}\n\n" : "";
+  const close = format === "latex" ? "\n\\end{document}\n" : "\n";
+  let source = open, units = 0;
+  while (source.length + close.length < 102400) {
+    const n = ++units, bold = format === "latex" ? "\\textbf{bold words}" : format === "typst" ? "*bold words*" : "**bold words**";
+    source += `Paragraph ${n} opens here with prose${n % 20 === 0 ? ", math $x^2 + y$" : ""} and ${bold} text that keeps going. This section describes a repeatable observation and the details that support it.\n\n`;
+    source += `Plain ${n} stays here as ordinary text. Additional sentences explain the observation in familiar language. The measurements are described carefully so the next paragraph can develop their meaning.\n\n`;
+  }
+  return { source: source + close, units, formulas: Math.floor(units / 20), middle: Math.max(20, Math.floor(units / 40) * 20) };
+}
+
+/** Opt-in real app Editor/CodeMirror/Loro host, not the standalone demo. */
+export async function checkV2AppBench(page) {
+  const originalUrl = await page.evaluate(() => location.href), results = [];
+  await page.evaluate(() => {
+    const url = new URL(location.href); url.searchParams.set("visual", "v2"); history.replaceState(null, "", url);
+  });
+  const exact = async expected => {
+    await page.waitForFunction(value => window.currentText() === value, expected);
+    assert.equal(await page.evaluate(() => window.currentText()), expected);
+    assert.equal(await page.locator(".pmv2-content").count(), 1);
+  };
+  try {
+    for (const format of ["latex", "typst", "markdown", "quarto"]) {
+      const doc = documentFor(format);
+      for (const kind of ["plain-interior", "rich-marker"]) {
+        await page.evaluate(({ format, source }) => window.mountCustomPaper(format, source, "default"), { format, source: doc.source });
+        await page.locator(".pmv2-content").waitFor({ state: "visible" });
+        await page.waitForFunction(count => document.querySelectorAll(".pmv2-rendered-math").length === count, doc.formulas, { timeout: 300000 });
+        const marker = kind === "plain-interior" ? `Plain ${doc.middle} stays here as ordinary` : `Paragraph ${doc.middle} opens`;
+        const offset = kind === "plain-interior" ? marker.length - 4 : marker.length;
+        const point = await page.evaluate(async ({ marker, offset }) => {
+          await document.fonts.ready;
+          const view = document.querySelector(".pm-paper").pmV2.view;
+          let pos = null;
+          view.state.doc.descendants((node, at) => { if (pos == null && node.isText && node.text.includes(marker)) pos = at + node.text.indexOf(marker) + offset; });
+          if (pos == null) throw new Error("App benchmark target missing");
+          const { node } = view.domAtPos(pos), element = node.nodeType === 3 ? node.parentElement : node;
+          element.scrollIntoView({ block: "center" });
+          let previous = "", stable = 0;
+          for (let frame = 0; stable < 3 && frame < 120; frame++) {
+            await new Promise(resolve => requestAnimationFrame(resolve));
+            const rect = element.getBoundingClientRect(), value = `${rect.top}/${rect.height}`;
+            stable = value === previous ? stable + 1 : 0; previous = value;
+          }
+          if (stable < 3) throw new Error("App benchmark target did not settle");
+          const rect = view.coordsAtPos(pos); return { x: rect.left, y: (rect.top + rect.bottom) / 2 };
+        }, { marker, offset });
+        await page.mouse.click(point.x, point.y);
+        let expected = doc.source, caret = expected.indexOf(marker) + offset;
+        await page.keyboard.type("w");
+        await exact(expected.slice(0, caret) + "w" + expected.slice(caret));
+        await page.keyboard.press("Backspace");
+        await exact(expected);
+        await page.evaluate(() => {
+          const view = document.querySelector(".pm-paper").pmV2.view, original = view.props.handleTextInput;
+          if (!original) throw new Error("V2 input handler missing");
+          const probe = { current: null, original, view };
+          probe.listener = event => {
+            if (event.key.length !== 1 || event.ctrlKey || event.metaKey || event.altKey) return;
+            const record = { start: performance.now(), handlerMs: 0, calls: 0 };
+            probe.current = record;
+            record.done = new Promise(resolve => requestAnimationFrame(() => {
+              const channel = new MessageChannel();
+              channel.port1.onmessage = () => { channel.port1.close(); channel.port2.close(); resolve(performance.now() - record.start); };
+              channel.port2.postMessage(null);
+            }));
+          };
+          view.setProps({ handleTextInput(...args) {
+            const start = performance.now();
+            try { return original(...args); }
+            finally { if (probe.current) { probe.current.handlerMs += performance.now() - start; probe.current.calls++; } }
+          } });
+          window.addEventListener("keydown", probe.listener, true);
+          window.__v2AppBench = probe;
+        });
+        const frame = [], handler = [];
+        try {
+          for (let sample = 0; sample < 30; sample++) {
+            await page.keyboard.type("x");
+            const timing = await page.evaluate(async () => {
+              const record = window.__v2AppBench.current;
+              if (!record) throw new Error("App benchmark keydown missing");
+              const frameMs = await record.done;
+              return { frameMs, handlerMs: record.handlerMs, calls: record.calls };
+            });
+            expected = expected.slice(0, caret) + "x" + expected.slice(caret); caret++;
+            await exact(expected);
+            assert.equal(timing.calls, 1, "one native text handler measures the synchronous local edit");
+            frame.push(timing.frameMs); handler.push(timing.handlerMs);
+          }
+        } finally {
+          await page.evaluate(() => {
+            const probe = window.__v2AppBench;
+            if (probe) { window.removeEventListener("keydown", probe.listener, true); probe.view.setProps({ handleTextInput: probe.original }); delete window.__v2AppBench; }
+          });
+        }
+        results.push({ format, kind, characters: doc.source.length, frame: stats(frame), inputHandler: stats(handler) });
+      }
+    }
+  } finally { await page.evaluate(url => history.replaceState(null, "", url), originalUrl); }
+  console.log(JSON.stringify({ v2AppBench: results, method: "Real app Loro/CodeMirror host; 30 checked ASCII keys after warmup. Frame: capture keydown to RAF+task. Input handler: synchronous V2 handleTextInput including guarded source/host commit and projection, excluding earlier browser events and later layout/paint. Correctness reads outside timing; input instrumentation adds overhead. Nearest-rank percentiles; synthetic mostly-prose ASCII documents." }));
+  return results;
+}
