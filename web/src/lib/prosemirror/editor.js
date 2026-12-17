@@ -401,10 +401,21 @@ function tableNodeView({ node, view, getPos, actionLabel, openFrame }) {
   const table = document.createElement("table");
   table.className = node.attrs.environment === "typst-grid" ? "pm-table-grid pm-layout-grid" : "pm-table-grid";
   if (node.attrs.environment === "typst-grid") table.setAttribute("role", "presentation");
+  const updateSpacing = attrs => {
+    if (attrs.latexArrayStretch) table.style.setProperty("--pm-array-stretch", attrs.latexArrayStretch);
+    else table.style.removeProperty("--pm-array-stretch");
+    if (attrs.latexTabColSep) table.style.setProperty("--pm-tab-col-sep", attrs.latexTabColSep);
+    else table.style.removeProperty("--pm-tab-col-sep");
+  };
+  updateSpacing(node.attrs);
   const body = document.createElement("tbody");
   table.append(body);
   dom.append(createFrameAction(actionLabel, () => openFrame?.(getPos())), table);
-  return { dom, contentDOM: body, update: next => next.type === node.type && next.attrs.raw === node.attrs.raw };
+  return { dom, contentDOM: body, update: next => {
+    if (next.type !== node.type || next.attrs.raw !== node.attrs.raw) return false;
+    updateSpacing(next.attrs);
+    return true;
+  } };
 }
 
 function containerNodeView({ node, view, getPos, label, actionLabel, format, openFrame }) {

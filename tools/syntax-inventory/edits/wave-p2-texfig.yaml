@@ -192,3 +192,11 @@
   type: ['Study', 'Effect', 'Smith', '0.42', 'Jones', '0.37']
   objects: ['\cite{smith2020}', '\cite{jones2019}']
   hidden: ['\begin{tabular}{lc}', '\hline', '\\', '\end{tabular}']
+
+- id: latex.table.arraystretch
+  type: ['Model', 'N', 'OLS', '1200']
+  hidden: ['\renewcommand{\arraystretch}{1.4}', '\begin{tabular}{lr}', '\end{tabular}']
+
+- id: latex.table.tabcolsep
+  type: ['Model', 'Coef.', 'SE', 'OLS', '0.42', '0.05']
+  hidden: ['\setlength{\tabcolsep}{2pt}', '\begin{tabular}{lcr}', '\end{tabular}']

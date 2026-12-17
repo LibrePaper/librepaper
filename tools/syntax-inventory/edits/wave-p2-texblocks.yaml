@@ -195,3 +195,13 @@
 - id: latex.code.lstinline-braces
   type: [The formula is, in this example.]
   objects: ['\lstinline{y ~ x + z}']
+
+- id: latex.theorem.citation-in-title
+  type: [The bound of, is sharp.]
+  hidden: ['\begin{theorem}[', ']', '\end{theorem}']
+  objects: ['\cite{smith2020}', '\cite[Section~3]{jones2019}']
+
+- id: latex.theorem.nested-list-in-theorem
+  type: [The following are equivalent:, is invertible;, is not an eigenvalue of]
+  hidden: ['\begin{theorem}', '\end{theorem}', '\begin{enumerate}', '\item', '\end{enumerate}']
+  objects: [{text: '$A$', nth: 1}, {text: '$A$', nth: 2}, '$\det A \neq 0$', '$0$']

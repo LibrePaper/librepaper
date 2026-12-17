@@ -460,7 +460,8 @@ function block(s, fmt, context = { theorems: new Map(), typstContainers: new Map
     const contentNode = parseTypstContentCall(s, contentHelpers) || parseTypstScope(s, contentHelpers);
     if (contentNode) return contentNode;
   }
-  if (/^\s*\\begin\{(?:tabular|tabular\*|tabularx|longtable)\}/.test(s) || fmt === "typst" && /^\s*#(?:table|grid)\s*\(/.test(s)) {
+  if (fmt === "latex" && /^\s*\{\s*\\(?:renewcommand|setlength)\b/.test(s) && /\\begin\{tabular/.test(s) ||
+      /^\s*\\begin\{(?:tabular|tabular\*|tabularx|longtable)\}/.test(s) || fmt === "typst" && /^\s*#(?:table|grid)\s*\(/.test(s)) {
     const table = parseTable(s, fmt, { parseInline: value => parseInline(value, fmt, context) });
     if (table) return table;
     return node("raw_block", { value: s, format: fmt });

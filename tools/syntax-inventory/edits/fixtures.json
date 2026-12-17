@@ -23349,6 +23349,90 @@
     "beside": true
   },
   {
+    "id": "latex.theorem.citation-in-title",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\usepackage{amsthm}\n\\newtheorem{theorem}{Theorem} \\newtheorem{lemma}{Lemma}\n\\begin{document}\n\nBefore stays.\n\n\\begin{theorem}[\\cite{smith2020}]\n  The bound of \\cite[Section~3]{jones2019} is sharp.\n\\end{theorem}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{theorem}[\\cite{smith2020}]\n  The bound of \\cite[Section~3]{jones2019} is sharp.\n\\end{theorem}",
+    "offset": 133,
+    "type": [
+      {
+        "text": "The bound of",
+        "at": 169
+      },
+      {
+        "text": "is sharp.",
+        "at": 210
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\cite{smith2020}",
+        "at": 149
+      },
+      {
+        "text": "\\cite[Section~3]{jones2019}",
+        "at": 182
+      }
+    ],
+    "hidden": [
+      "\\begin{theorem}[",
+      "]",
+      "\\end{theorem}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.theorem.nested-list-in-theorem",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\usepackage{amsthm}\n\\newtheorem{theorem}{Theorem}\n\\begin{document}\n\nBefore stays.\n\n\\begin{theorem}\n  The following are equivalent:\n  \\begin{enumerate}\n    \\item $A$ is invertible;\n    \\item $\\det A \\neq 0$;\n    \\item $0$ is not an eigenvalue of $A$.\n  \\end{enumerate}\n\\end{theorem}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{theorem}\n  The following are equivalent:\n  \\begin{enumerate}\n    \\item $A$ is invertible;\n    \\item $\\det A \\neq 0$;\n    \\item $0$ is not an eigenvalue of $A$.\n  \\end{enumerate}\n\\end{theorem}",
+    "offset": 107,
+    "type": [
+      {
+        "text": "The following are equivalent:",
+        "at": 125
+      },
+      {
+        "text": "is invertible;",
+        "at": 189
+      },
+      {
+        "text": "is not an eigenvalue of",
+        "at": 245
+      }
+    ],
+    "objects": [
+      {
+        "text": "$A$",
+        "at": 185
+      },
+      {
+        "text": "$A$",
+        "at": 269
+      },
+      {
+        "text": "$\\det A \\neq 0$",
+        "at": 214
+      },
+      {
+        "text": "$0$",
+        "at": 241
+      }
+    ],
+    "hidden": [
+      "\\begin{theorem}",
+      "\\end{theorem}",
+      "\\begin{enumerate}",
+      "\\item",
+      "\\end{enumerate}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
     "id": "latex.figure.caption-before-image",
     "format": "latex",
     "context": "block",
@@ -24462,6 +24546,82 @@
       "\\begin{tabular}{lc}",
       "\\hline",
       "\\\\",
+      "\\end{tabular}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.table.arraystretch",
+    "format": "latex",
+    "context": "table",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\n{\\renewcommand{\\arraystretch}{1.4}\n\\begin{tabular}{lr}\n\\hline\nModel & N \\\\\n\\hline\nOLS & 1200 \\\\\n\\hline\n\\end{tabular}}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "{\\renewcommand{\\arraystretch}{1.4}\n\\begin{tabular}{lr}\n\\hline\nModel & N \\\\\n\\hline\nOLS & 1200 \\\\\n\\hline\n\\end{tabular}}",
+    "offset": 57,
+    "type": [
+      {
+        "text": "Model",
+        "at": 119
+      },
+      {
+        "text": "N",
+        "at": 127
+      },
+      {
+        "text": "OLS",
+        "at": 139
+      },
+      {
+        "text": "1200",
+        "at": 145
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\renewcommand{\\arraystretch}{1.4}",
+      "\\begin{tabular}{lr}",
+      "\\end{tabular}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.table.tabcolsep",
+    "format": "latex",
+    "context": "table",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\n{\\setlength{\\tabcolsep}{2pt}\n\\begin{tabular}{lcr}\n\\hline\nModel & Coef. & SE \\\\\n\\hline\nOLS & 0.42 & 0.05 \\\\\n\\hline\n\\end{tabular}}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "{\\setlength{\\tabcolsep}{2pt}\n\\begin{tabular}{lcr}\n\\hline\nModel & Coef. & SE \\\\\n\\hline\nOLS & 0.42 & 0.05 \\\\\n\\hline\n\\end{tabular}}",
+    "offset": 57,
+    "type": [
+      {
+        "text": "Model",
+        "at": 114
+      },
+      {
+        "text": "Coef.",
+        "at": 122
+      },
+      {
+        "text": "SE",
+        "at": 130
+      },
+      {
+        "text": "OLS",
+        "at": 143
+      },
+      {
+        "text": "0.42",
+        "at": 149
+      },
+      {
+        "text": "0.05",
+        "at": 156
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\setlength{\\tabcolsep}{2pt}",
+      "\\begin{tabular}{lcr}",
       "\\end{tabular}"
     ],
     "note": null,

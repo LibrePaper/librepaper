@@ -19,6 +19,10 @@ function captionSpan(source, from, to) {
 }
 
 function tableSpan(source, from, to) {
+  if (source[from] === "{") {
+    const end = balancedGroupEnd(source, from, "{", "}");
+    return end != null && end <= to ? { start: from, end } : null;
+  }
   const resizebox = /^\\resizebox\b/.exec(source.slice(from, to));
   if (resizebox) {
     let at = from + resizebox[0].length;
@@ -35,7 +39,8 @@ function tableSpan(source, from, to) {
   if (!match) return null;
   const start = from + match.index;
   const range = latexEnvironment(source, start);
-  return range && range.end <= to ? { start: range.start, end: range.end } : null;
+  if (!range || range.end > to) return null;
+  return { start: range.start, end: range.end };
 }
 
 /** Parse the deliberately common table-float subset without rewriting wrapper bytes. */
@@ -48,7 +53,7 @@ export function parseLatexTableFloat(source, parseInline) {
   const bodyStart = range.openEnd + (/^\[[^\]\r\n]*\]/.exec(source.slice(range.openEnd))?.[0].length || 0);
   const bodyEnd = range.closeStart;
   const body = source.slice(bodyStart, bodyEnd);
-  const tabularMatch = /\\resizebox\b|\\begin\{(?:tabularx?|tabular\*)\}/.exec(body);
+  const tabularMatch = /\{\s*\\(?:renewcommand|setlength)\b|\\resizebox\b|\\begin\{(?:tabularx?|tabular\*)\}/.exec(body);
   if (!tabularMatch) return null;
   const tabularStart = bodyStart + tabularMatch.index;
   const tabularRange = tableSpan(source, tabularStart, bodyEnd);

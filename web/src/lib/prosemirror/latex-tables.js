@@ -26,6 +26,34 @@ function validWidth(value) {
   return /^(?:(?:\d+(?:\.\d+)?|\.\d+)(?:\\(?:linewidth|textwidth|columnwidth|hsize)|(?:pt|mm|cm|in|em|ex))|\\(?:linewidth|textwidth|columnwidth|hsize))$/.test(value.trim());
 }
 
+function tableSpacingSettings(prefix) {
+  let at = 0, count = 0;
+  const settings = {};
+  while (at < prefix.length) {
+    while (/[ \t\r\n]/.test(prefix[at] || "")) at++;
+    if (at >= prefix.length) break;
+    const command = /^\\(renewcommand|setlength)\b[ \t]*/.exec(prefix.slice(at));
+    if (!command) return null;
+    at += command[0].length;
+    const name = group(prefix, at);
+    if (!name) return null;
+    at = name.to;
+    const value = group(prefix, at);
+    if (!value) return null;
+    at = value.to;
+    const key = name.value.trim(), raw = value.value.trim();
+    if (command[1] === "renewcommand" && key === "\\arraystretch" && /^(?:\d+(?:\.\d+)?|\.\d+)$/.test(raw)) {
+      const number = Number(raw);
+      if (number <= 0 || number > 5) return null;
+      settings.latexArrayStretch = raw;
+    } else if (command[1] === "setlength" && key === "\\tabcolsep" && /^(?:\d+(?:\.\d+)?|\.\d+)(?:pt|pc|in|cm|mm|em|ex)$/.test(raw)) {
+      settings.latexTabColSep = raw;
+    } else return null;
+    count++;
+  }
+  return count ? settings : null;
+}
+
 /** Count supported LaTeX columns without changing the native column specification. */
 export function parseLatexColumnSpec(spec) {
   if (typeof spec !== "string" || !spec) return null;
@@ -129,7 +157,7 @@ function tableEnvironment(source, start, limit) {
 export function parseLatexTableStructure(source) {
   if (typeof source !== "string") return null;
   const leading = source.match(/^\s*/)?.[0].length || 0;
-  let tableLimit = source.length, wrapper = null, tableSearch = leading;
+  let tableLimit = source.length, wrapper = null, tableSearch = leading, groupSettings = false, spacing = {};
   if (/^\\resizebox\b/.test(source.slice(leading))) {
     let at = leading + "\\resizebox".length;
     const width = group(source, at); if (!width) return null;
@@ -140,16 +168,27 @@ export function parseLatexTableStructure(source) {
     tableLimit = body.to - 1;
     wrapper = { from: leading, to: body.to };
     tableSearch = body.from + 1;
+  } else if (source[leading] === "{") {
+    const outer = group(source, leading);
+    if (!outer || source.slice(outer.to).trim()) return null;
+    wrapper = { from: leading, to: outer.to };
+    tableLimit = outer.to - 1;
+    tableSearch = outer.from + 1;
+    groupSettings = true;
   }
   const search = /\\begin\{(?:tabularx?|tabular\*)\}/g;
   search.lastIndex = tableSearch;
   const match = search.exec(source);
   if (!match || match.index >= tableLimit) return null;
-  if (source.slice(tableSearch, match.index).replace(/%[^\r\n]*/g, "").trim()) return null;
+  const beforeTable = source.slice(tableSearch, match.index);
+  if (groupSettings) {
+    spacing = tableSpacingSettings(beforeTable);
+    if (!spacing) return null;
+  } else if (beforeTable.replace(/%[^\r\n]*/g, "").trim()) return null;
   const table = tableEnvironment(source, match.index, tableLimit);
   if (!table) return null;
   const after = source.slice(table.end, tableLimit).replace(/%[^\r\n]*/g, "");
   if (after.trim()) return null;
   if (!wrapper && source.slice(table.end).trim()) return null;
-  return { ...table, wrapper, sourceStart: leading, sourceEnd: wrapper?.to ?? table.end };
+  return { ...table, wrapper, spacing, sourceStart: leading, sourceEnd: wrapper?.to ?? table.end };
 }

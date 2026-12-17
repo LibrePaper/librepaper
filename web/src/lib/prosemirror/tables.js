@@ -370,6 +370,8 @@ function parseLatexTable(raw, format, parseInline, base) {
   }
   return tableNode(raw, format, parsedRows, {
     environment: structure.environment, columnSpec: structure.columnSpec, openEnd: structure.openEnd, closeStart: structure.closeStart,
+    ...(structure.spacing?.latexArrayStretch ? { latexArrayStretch: structure.spacing.latexArrayStretch } : {}),
+    ...(structure.spacing?.latexTabColSep ? { latexTabColSep: structure.spacing.latexTabColSep } : {}),
   });
 }
 
@@ -918,11 +920,20 @@ export const tableNodeSpecs = {
       separator: { default: "" }, separatorFrom: { default: null }, separatorTo: { default: null },
       rowEnding: { default: "\n" }, outerPipes: { default: false }, columnSpec: { default: "" },
       openEnd: { default: null }, closeStart: { default: null }, columns: { default: null },
+      latexArrayStretch: { default: null }, latexTabColSep: { default: null },
       align: { default: [] }, callOpen: { default: null }, callClose: { default: null },
     },
-    toDOM: node => node.attrs.environment === "typst-grid"
-      ? ["table", { class: "pm-table-grid pm-layout-grid", role: "presentation" }, ["tbody", 0]]
-      : ["table", { class: "pm-table-grid" }, ["tbody", 0]],
+    toDOM: node => {
+      const settings = {
+        ...(node.attrs.latexArrayStretch || node.attrs.latexTabColSep ? { style: [
+          ...(node.attrs.latexArrayStretch ? [`--pm-array-stretch:${node.attrs.latexArrayStretch}`] : []),
+          ...(node.attrs.latexTabColSep ? [`--pm-tab-col-sep:${node.attrs.latexTabColSep}`] : []),
+        ].join(";") } : {}),
+      };
+      return node.attrs.environment === "typst-grid"
+        ? ["table", { class: "pm-table-grid pm-layout-grid", role: "presentation", ...settings }, ["tbody", 0]]
+        : ["table", { class: "pm-table-grid", ...settings }, ["tbody", 0]];
+    },
   },
   table_row: {
     content: "table_cell+", attrs: { raw: { default: "" }, header: { default: false }, ruleAfter: { default: null }, ruleBefore: { default: null }, ruleAfterWidth: { default: null }, ruleBeforeWidth: { default: null }, footer: { default: null } },

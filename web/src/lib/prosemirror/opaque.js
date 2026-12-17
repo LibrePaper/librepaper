@@ -11,6 +11,7 @@ import { scanTypstScripts } from "./typst-script.js";
 import { scanStyleInline, typstLiteralBoxSpans } from "./styles.js";
 import { scanTypstInlineObjects, typstContentCall, typstScope } from "./typst-content-calls.js";
 import { findLinkCandidates } from "./links.js";
+import { parseLatexTableStructure } from "./latex-tables.js";
 
 // Keep constructs outside the small visual grammar as exact native-source
 // blocks. Classification happens on complete lines so command arguments are
@@ -337,7 +338,8 @@ export function protect(source, format, { environments = new Map(), typstContain
       // line once we know the expression never closes.
       if (depth > 0 && firstBlank >= 0) i = firstBlank;
       if (i > start) text = source.slice(offsets[start], offsets[i] + lines[i].length);
-      append(depth !== 0 || (latex ? isLatexUnsafe(text) : isTypstUnsafe(text, typstContainers, typstQuoteBlock)), text, firstBlank >= 0);
+      const structuredTable = latex && parseLatexTableStructure(text);
+      append(depth !== 0 || (latex ? !structuredTable && isLatexUnsafe(text) : isTypstUnsafe(text, typstContainers, typstQuoteBlock)), text, firstBlank >= 0 || Boolean(structuredTable));
     } else append(false, text);
   }
   return chunks;

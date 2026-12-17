@@ -15,7 +15,7 @@
 .ProseMirror .pm-table-grid th,
 .ProseMirror .pm-table-grid td {
   min-width: 3.5rem;
-  padding: .4rem .55rem;
+  padding: calc(.4rem * var(--pm-array-stretch, 1)) var(--pm-tab-col-sep, .55rem);
   border: 0;
   border-bottom: 1px solid var(--color-border);
   text-align: left;

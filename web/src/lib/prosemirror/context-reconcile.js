@@ -70,6 +70,10 @@ export function transactionChangesContextDefinition(transactions, format) {
       const doc = transaction.docs[index];
       const old = doc.nodeAt(pos);
       if (declaration(old, format)) return true;
+      // Removing a leading atom can leave an empty optional title or move
+      // the next space into a LaTeX list marker. Preserve the source splice.
+      if (format === "latex" && old?.isInline && old.isAtom && step.to > pos &&
+          !step.slice?.content?.size && doc.resolve(pos).parentOffset === 0) return true;
       // A narrative locator is only special while it follows its citation.
       // Reparse after the citation atom changes so a detached [locator] becomes
       // ordinary source text instead of retaining a stale hidden-wrapper mark.
