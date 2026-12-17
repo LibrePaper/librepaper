@@ -217,6 +217,12 @@ The [baseline](benchmarks/ef7010d4d-book.jsonl) and [source reuse run](benchmark
 
 Reusing the immutable CodeMirror document string avoids repeated conversions during validation. The median differences are small and the second revision also includes parser changes, so these runs cannot establish a causal speedup. All formats missed the 8 ms median target. Typst also missed 16 ms at p95. All four met the 50 ms paint target with zero sampled block movement.
 
+### Hidden Typst parser
+
+A [focused Chromium comparison](benchmarks/e320c2baf-typst-book.json) used the ProseMirror host and `runTrial` with the same synthetic Typst book before and after suspending the hidden CodeMirror language. Each revision used one browser with five fresh pages at 1280 × 900, ten warmup letters and twenty measured letters per page. This diagnostic used sequential batches without the legacy editor. It supplements the paired runs above.
+
+Median estimated work fell from 12.9 to 10.9 ms and p95 from 17.6 to 15.8 ms. The paint proxy p95 was 30.8 ms after the change. All ten trials preserved exact source, undo and redo with zero sampled scroll or block movement. The median still exceeds 8 ms. The integrated Chromium test also checks that undo stops at a mode switch in both directions and that Typst highlighting returns in Source, including on a cached file.
+
 Run `LIBREPAPER_PM_MATH_LAYOUT=1 node web/tests/browser/prosemirror-browser.mjs` for [equation layout](math-layout-browser.mjs), or set `LIBREPAPER_PM_PROOFING=1` instead for [browser proofing preferences](proofing-browser.mjs). Each passed in all four formats on Chromium, Firefox and WebKit. The equation check compares tall fractions with containment disabled and enabled, reaches both ends of an overflowing expression, opens and cancels the overlay by keyboard and verifies that adjacent typing keeps the same rendering. The proofing check changes the setting without replacing the editor and exercises undo and redo. It covers native spellcheck. The separate Harper browser test exercises the source editor.
 
 ## Reproducing evidence
