@@ -1,5 +1,6 @@
 import { EditorState, Plugin, PluginKey, Selection, TextSelection } from "prosemirror-state";
 import { Mapping } from "prosemirror-transform";
+import { isBlankText } from "./native.js";
 import { fitPastedBlocks, takesParagraphs } from "./container-split.js";
 import { applyProjectionUpdate, sameTextLayout } from "./context-reconcile.js";
 import { leavesRow, takesRowBeside } from "./typst-lists.js";
@@ -51,6 +52,8 @@ const isTypstList = node => Boolean(node?.attrs.environment?.startsWith("typst-l
 function emptyPending(view, pending) {
   if (!pending || !Number.isInteger(pending.pos)) return null;
   const node = view.state.doc.nodeAt(pending.pos);
+  // The list button has put the paragraph into a list, which has its own keys.
+  if (node && view.state.doc.resolve(pending.pos).parent.type.name === "list_item") return null;
   return node?.type.name === "paragraph" && node.content.size === 0 ? node : null;
 }
 function startPending(view, format, block, before = false) {
@@ -228,6 +231,16 @@ function joinAt(view, current, direction) {
   return true;
 }
 
+/** An empty Markdown item, which a list command nests in the item above. The other formats have no source for that. */
+const isEmptyMarkdownItem = ({ doc, selection: { $from } }) => ["markdown", "quarto"].includes(doc.attrs.format) &&
+  ["bullet_list", "ordered_list"].includes($from.node(1).type.name) && $from.node(-1).type.name === "list_item" && $from.index(-1) === 0;
+/** A list or heading command. A container has no source for an empty list or heading, so an empty paragraph there stays. */
+export const blockCommand = command => (state, dispatch, view) => {
+  const { empty, $from } = state.selection;
+  if (empty && $from.depth > 1 && $from.parent.type.name === "paragraph" && !$from.parent.content.size && !isEmptyMarkdownItem(state)) return false;
+  return command(state, dispatch, view);
+};
+
 /** Handle paragraph split, pending end Enter, and safe same-parent joins. */
 export function paragraphKeys({ format }) {
   return new Plugin({
@@ -243,6 +256,17 @@ export function paragraphKeys({ format }) {
       },
     },
     appendTransaction(transactions, oldState, newState) {
+      const { $head } = newState.selection, title = $head.parent;
+      const heading = title.type.name === "heading" && $head.depth === 1, list = $head.depth === 3 ? $head.node(1) : null;
+      // A list without source of its own, which the list button made or undo kept.
+      const item = ["bullet_list", "ordered_list"].includes(list?.type.name) && isBlankText(list.attrs.raw ?? "") && list.childCount === 1 && $head.node(2).childCount === 1;
+      const spaces = title.content.size === title.textContent.length ? /^\s*/.exec(title.textContent)[0].length : 0;
+      const only = spaces === title.content.size;
+      // Spaces are no title and no item. Without this, they would stay in the view only and block other edits.
+      if (spaces && (heading && only || item && (only || !oldState.selection.$head.parent.content.size)) &&
+          transactions.some(tr => tr.docChanged) && !transactions.some(tr => tr.getMeta("addToHistory") === false)) {
+        return newState.tr.delete($head.start(), $head.start() + spaces);
+      }
       const pending = pendingKey.getState(oldState);
       if (!pending || transactions.some(tr => tr.getMeta(META))) return null;
       if (!transactions.some(tr => tr.docChanged)) return null;

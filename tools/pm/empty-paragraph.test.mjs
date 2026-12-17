@@ -2,10 +2,12 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import test from "node:test";
 import { Fragment, Schema, Slice } from "prosemirror-model";
-import { EditorState, TextSelection } from "prosemirror-state";
+import { EditorState, Selection, TextSelection } from "prosemirror-state";
+import { Mapping } from "prosemirror-transform";
 import { exposeBlankParagraphs, keepBlankParagraph, pendingBlankStays } from "../../web/src/lib/prosemirror/blank-paragraphs.js";
-import { applyProjectionUpdate, mapSourceOffset, sameTextLayout, sourceChangeBetween, transactionChangesContextDefinition } from "../../web/src/lib/prosemirror/context-reconcile.js";
+import { applyProjectionUpdate, fillsBlankList, keptPlace, mapSourceOffset, sameTextLayout, sourceChangeBetween, transactionChangesContextDefinition } from "../../web/src/lib/prosemirror/context-reconcile.js";
 import { markSpecs, nodeSpecs, parse } from "../../web/src/lib/prosemirror/core.js";
+import { visibleInlineText } from "../../web/src/lib/prosemirror/escaped-text.js";
 import { latexSourceSnapshot } from "../../web/src/lib/prosemirror/latex-item-spaces.js";
 import { exposeCommittedItemSpaces } from "../../web/src/lib/prosemirror/latex-item-text.js";
 import { paragraphKeys } from "../../web/src/lib/prosemirror/paragraphs.js";
@@ -94,19 +96,38 @@ class Session {
     const plan = planTransaction({ before: committed, after: state, source, format, map: this.snapshots.get(source).map, transactions: pending });
     assert.equal(plan.reason, undefined, `the planner declined an edit of ${JSON.stringify(source)}`);
     assert.equal(applyAsFromVisual(source, plan), plan.source, `the host refused an edit of ${JSON.stringify(source)}`);
-    this.snapshots.advancePlainWordEdit({ source, plan, beforeDoc: committed.doc, afterDoc: state.doc, format });
+    this.snapshots.advancePlainWordEdit({ source, plan, beforeDoc: committed.doc, afterDoc: state.doc, format, transactions: pending });
     this.plan = plan;
     this.source = plan.source;
     this.committed = state;
     this.pending = [];
     if (plan.source === source) this.snapshots.clear();
-    if (transactionChangesContextDefinition(transactions, format)) this.refresh();
+    if (transactionChangesContextDefinition(pending, format)) this.refresh(source, plan.changes, pending);
   }
-  refresh() {
-    const { doc } = this.snapshots.get(this.source), { anchor, head } = this.state.selection;
-    assert.equal(sameTextLayout(this.state.doc, doc), true, "the refresh keeps every paragraph");
-    const transaction = applyProjectionUpdate(this.state.tr, doc);
-    this.state = this.state.apply(transaction.setSelection(TextSelection.create(transaction.doc, anchor, head)));
+  /** reconcileAfterCommit, for a text selection. */
+  refresh(sourceForMap, changes, transactions) {
+    const { state, format, source } = this, { doc, map: nextMap } = this.snapshots.get(source), { selection } = state;
+    // A typed or pasted character that is saved escaped reads back as one inline object in LaTeX and Typst.
+    const shown = node => visibleInlineText(node, 0, node.content.size, format);
+    assert.equal(shown(state.doc), shown(doc), "the refresh keeps every paragraph");
+    assert.equal(state.doc.content.size, doc.content.size, "the refresh keeps every position");
+    const aligned = fillsBlankList(transactions) ? state.doc.content.size === doc.content.size
+      : (format === "latex" || !selection.$head.parent.content.size) && sameTextLayout(state.doc, doc);
+    const transaction = applyProjectionUpdate(state.tr, doc);
+    if (!transaction.docChanged) return;
+    const { map } = this.snapshots.get(sourceForMap), mapping = new Mapping();
+    for (const { mapping: own } of transactions) mapping.appendMapping(own);
+    const inverse = mapping.invert();
+    const toVisual = (offset, assoc) => offset == null ? null : nextMap.toVisual(offset, assoc) ??
+      (source[offset - 1] === "\\" ? nextMap.toVisual(offset - 1, assoc) : null);
+    const place = (pos, assoc) => (aligned ? pos : format === "typst" || format === "latex" ? keptPlace(state.doc, doc, pos, format) : null) ??
+      toVisual(mapSourceOffset(map.toSource(inverse.map(pos, assoc), assoc), changes, assoc), assoc);
+    const { anchor, head, empty } = selection;
+    const nextAnchor = place(anchor, empty || anchor > head ? 1 : -1), nextHead = place(head, empty || head >= anchor ? 1 : -1);
+    transaction.setSelection(nextAnchor != null && nextHead != null
+      ? TextSelection.between(transaction.doc.resolve(nextAnchor), transaction.doc.resolve(nextHead))
+      : Selection.near(transaction.doc.resolve(Math.min(selection.from, transaction.doc.content.size))));
+    this.state = state.apply(transaction.setMeta("addToHistory", false));
     this.committed = this.state;
   }
   /** Undo, redo and remote edits replace the source. */
@@ -446,6 +467,259 @@ test("Vim p between a heading and the text on its next line keeps that text apar
   press("p");
   assert.equal(session.source, "= One\n\nX\n\nThird");
   session.typeAfter("Third", "!", () => "= One\n\nX\n\nThird!");
+});
+
+const marked = {
+  markdown: text => `## ${text}`, quarto: text => `## ${text}`, latex: text => `\\subsection{${text}}`, typst: text => `== ${text}`,
+};
+// Choose Heading 2, as the toolbar command does, or go back to a paragraph.
+function restyle(session, level = 2) {
+  const { tr, selection: { $from } } = session.state;
+  const attrs = { level, ...(session.format === "latex" ? { command: "subsection" } : {}) };
+  session.dispatch(level ? tr.setBlockType($from.pos, $from.pos, schema.nodes.heading, attrs) : tr.setBlockType($from.pos, $from.pos, schema.nodes.paragraph));
+}
+const style = session => session.state.selection.$head.parent.type.name;
+
+each("a heading chosen in a blank paragraph is written with its first character", (format, page) => {
+  const heading = text => marked[format](text);
+  const emptied = new Session(page(three("Second")), format);
+  emptied.remove("Second");
+  const entered = new Session(page("First\n\nThird"), format);
+  entered.caret(entered.find("First") + 5);
+  entered.key("Enter");
+  for (const [session, blank] of [[emptied, (first, third) => three("", first, third)], [entered, (first, third) => `${first}\n\n${third}`]]) {
+    restyle(session);
+    assert.equal(session.source, page(blank("First", "Third")), "a heading without a title is not written");
+    session.typeAfter("Third", "!", () => page(blank("First", "Third!")));
+    session.caret(session.find("Third") - 2);
+    assert.equal(style(session), "heading");
+    session.type("Title", typed => page(three(heading(typed), "First", "Third!")));
+    session.typeAfter("First", "ab", typed => page(three(heading("Title"), `First${typed}`, "Third!")));
+    session.typeAfter("Title", " two", typed => page(three(heading(`Title${typed}`), "Firstab", "Third!")));
+    session.typeAfter("Third!", "?", () => page(three(heading("Title two"), "Firstab", "Third!?")));
+  }
+});
+
+each("a blank heading can become a paragraph again", (format, page) => {
+  const session = new Session(page("First\n\nThird"), format);
+  session.caret(session.find("First") + 5);
+  session.key("Enter");
+  restyle(session);
+  restyle(session, 0);
+  assert.equal(style(session), "paragraph");
+  session.type("New", typed => page(three(typed)));
+  session.typeAfter("Third", "!", () => page(three("New", "First", "Third!")));
+});
+
+each("a heading that loses its title leaves other blocks editable", (format, page) => {
+  const heading = text => marked[format](text);
+  const session = new Session(page(three(heading("Ab"))), format);
+  const from = session.find("Ab");
+  session.caret(from + 2);
+  session.dispatch(session.state.tr.delete(from + 1, from + 2));
+  assert.equal(session.source, page(three(heading("A"))));
+  session.dispatch(session.state.tr.delete(from, from + 1));
+  const empty = format === "latex" ? heading("") : "";
+  assert.equal(session.source, page(three(empty)));
+  session.typeAfter("Third", "!", () => page(three(empty, "First", "Third!")));
+  session.caret(session.find("Third") - 2);
+  session.type("New", typed => page(three(heading(typed), "First", "Third!")));
+});
+
+each("a space typed first in a blank heading changes nothing", (format, page) => {
+  const heading = text => marked[format](text);
+  const session = new Session(page(three("Second")), format);
+  session.remove("Second");
+  restyle(session);
+  session.type(" ", () => page(three("")));
+  session.typeAfter("Third", "!", () => page(three("", "First", "Third!")));
+  session.caret(session.find("Third") - 2);
+  session.type(" ", () => page(three("", "First", "Third!")));
+  session.type("Title", typed => page(three(heading(typed), "First", "Third!")));
+  session.typeAfter("First", "!", () => page(three(heading("Title"), "First!", "Third!")));
+});
+
+each("a heading without its first word, then with only a space, leaves other blocks editable", (format, page) => {
+  const heading = text => marked[format](text);
+  const session = new Session(page(three(heading("A b"))), format);
+  const from = session.find("A b");
+  session.caret(from);
+  session.dispatch(session.state.tr.delete(from, from + 1));
+  assert.equal(session.source, page(three(heading(" b"))));
+  session.typeAfter("Third", "!", () => page(three(heading(" b"), "First", "Third!")));
+  session.caret(from);
+  session.type("Cd", typed => page(three(heading(`${typed} b`), "First", "Third!")));
+  session.dispatch(session.state.tr.delete(from, from + 2));
+  session.caret(from + 2);
+  session.dispatch(session.state.tr.delete(from + 1, from + 2));
+  const empty = format === "latex" ? heading("") : "";
+  assert.equal(session.source, page(three(empty, "First", "Third!")));
+  session.typeAfter("First", "!", () => page(three(empty, "First!", "Third!")));
+  session.caret(from + 1);
+  session.type("New", typed => page(three(heading(typed), "First!", "Third!")));
+});
+
+each("text and paragraphs pasted into a blank heading are written", (format, page) => {
+  const heading = text => marked[format](text);
+  for (const texts of [["_one"], [" one"], ...(format === "latex" ? [] : [["one", "two"], ["one", "- two", "three"]])]) {
+    const session = new Session(page(three("Second")), format);
+    session.remove("Second");
+    restyle(session);
+    const rows = texts.map(text => schema.nodes.paragraph.create({ format }, schema.text(text)));
+    session.dispatch(session.state.tr.replaceSelection(new Slice(Fragment.from(rows), 1, 1)).setMeta("paste", true));
+    const [title, ...rest] = texts.map(text => text.replace("_", "\\_").replace("- ", "\\- "));
+    const body = [heading(title), ...rest].join("\n\n");
+    assert.equal(session.source, page(three(body)));
+    const { $head } = session.state.selection;
+    assert.equal(`${$head.parent.type.name}:${$head.parentOffset}`, `${texts.length > 1 ? "paragraph" : "heading"}:${texts.at(-1).length}`, "the caret stays after the pasted text");
+    session.typeAfter("Third", "!", () => page(three(body, "First", "Third!")));
+    session.typeAfter("First", "!", () => page(three(body, "First!", "Third!")));
+    session.typeAfter(/[a-z]+$/.exec(texts.at(-1))[0], "X", () => page(three(rest.length ? `${body}X` : heading(`${title}X`), "First!", "Third!")));
+  }
+});
+
+each("a special first character or marker in a blank heading stays text", (format, page) => {
+  const native = text => marked[format](text.replace(format === "latex" ? /[#_]/g : /[#_*[]/g, "\\$&"));
+  for (const text of ["*a", "#a", "_a", "[a", "# x", "- x", "+ x", "= x", "1. x", "a # b"]) {
+    const session = new Session(page(three("Second")), format);
+    session.remove("Second");
+    restyle(session);
+    session.type(text, typed => page(three(native(typed))));
+    session.typeAfter("Third", "!", () => page(three(native(text), "First", "Third!")));
+  }
+});
+
+for (const [format, headings] of Object.entries({
+  markdown: [["## Title", " {#sec-a}"], ["## Title", " ##"], ["## Title", " ## {#sec-a}"]],
+  quarto: [["## Title", " {#sec-a}"], ["## Title", " ##"]],
+  typst: [["== Title", " <sec-a>"], ["== Title", "\n<sec-a>"]],
+})) {
+  test(`${format}: a space typed at the end of a title, before its attributes or label, does not block edits`, () => {
+    for (const [title, suffix] of headings) {
+      const page = (typed, third = "Third") => wrap[format](three(`${title}${typed}${suffix}`, "First", third));
+      const session = new Session(page(""), format);
+      session.typeAfter("Title", " ", typed => page(typed));
+      session.typeAfter("Third", "!", () => page(" ", "Third!"));
+      session.typeAfter("Title ", "two", typed => page(` ${typed}`, "Third!"));
+      session.typeAfter("Third!", "?", () => page(" two", "Third!?"));
+    }
+  });
+}
+
+for (const [format, headings] of Object.entries({
+  markdown: [["## ", " {#sec-a}"], ["## ", " ##"], ["## ", " ## {#sec-a}"]],
+  quarto: [["## ", " {#sec-a}"], ["## ", " ##"]],
+  typst: [["== ", " <sec-a>"], ["== ", "\n<sec-a>"]],
+  latex: [["\\subsection{", "}\\label{sec-a}"], ["\\subsection{", "}\n\\label{sec-a}"]],
+})) {
+  const inTitle = session => {
+    let at = null;
+    session.state.doc.descendants((node, pos) => { if (node.type.name === "heading" && !node.childCount) at = pos + 1; });
+    assert.notEqual(at, null, "missing a heading without a title");
+    session.caret(at);
+  };
+  test(`${format}: a title before an id, a label or closing marks can be deleted and typed again`, () => {
+    for (const [open, close] of headings) {
+      const page = (title, third = "Third") => wrap[format](three(open + title + close, "First", third));
+      const session = new Session(page("Title"), format);
+      session.remove("Title");
+      assert.equal(session.source, page(""));
+      session.typeAfter("Third", "!", () => page("", "Third!"));
+      inTitle(session);
+      session.type("New", typed => page(typed, "Third!"));
+      session.setSource(page("", "Third!"));
+      session.type("Other", typed => page(typed, "Third!"));
+      session.typeAfter("Third!", "?", () => page("Other", "Third!?"));
+
+      const reopened = new Session(page(""), format);
+      inTitle(reopened);
+      reopened.type("New one", typed => page(typed));
+      reopened.typeAfter("Third", "!", () => page("New one", "Third!"));
+    }
+  });
+
+  test(`${format}: a whole title before an id, a label or closing marks can be replaced by typing`, () => {
+    for (const [open, close] of headings) {
+      const page = (title, third = "Third") => wrap[format](three(open + title + close, "First", third));
+      for (const [key, title] of [["N", "N"], ["#", "\\#"], [" ", ""]]) {
+        const session = new Session(page("Title"), format), from = session.find("Title");
+        // Typing replaces what the user has selected, so the caret ends up in the title.
+        session.dispatch(session.state.tr.setSelection(TextSelection.create(session.state.doc, from, from + "Title".length)));
+        session.dispatch(session.state.tr.insertText(key));
+        assert.equal(session.source, page(title));
+        session.typeAfter("Third", "!", () => page(title, "Third!"));
+      }
+    }
+  });
+}
+
+test("text right after the label of a Typst heading without a title stays a paragraph", () => {
+  for (const source of ["Text\n== \n<sec-a>\nBody", "Text\n== <sec-a>\nBody"]) {
+    assert.equal(parse(source, "typst").content.map(node => node.type).join(), "paragraph,heading,paragraph");
+  }
+});
+
+test("the first text of a title gets a space before an id, a label or closing marks", () => {
+  for (const [format, open, close] of [["markdown", "## ", "{#sec-a}"], ["markdown", "## ", "##"], ["quarto", "## ", "{#sec-a}"], ["typst", "== ", "<sec-a>"]]) {
+    const page = (title, third = "Third") => wrap[format](three(open + title + close, "First", third));
+    const session = new Session(page(""), format);
+    session.typeAfter("Third", "!", () => page("", "Third!"));
+    session.caret(session.find("First") + "First".length + 2);
+    session.type("New", typed => page(`${typed} `, "Third!"));
+    session.typeAfter("First", "?", () => page("New ", "Third!").replace("First", "First?"));
+  }
+});
+
+each("Vim d d and p work beside a blank heading", (format, page) => {
+  const heading = text => marked[format](text);
+  const session = new Session(page(three("X")), format), press = vimKeys(session);
+  session.caret(session.find("X"));
+  press("d", "d");
+  session.caret(session.find("First"));
+  press("A", "Enter", "Escape");
+  session.caret(session.find("Third") - 2);
+  restyle(session);
+  press("p");
+  assert.equal(session.source, page(three("X")));
+  session.caret(session.find("X") - 2);
+  assert.equal(style(session), "heading");
+  session.type("New", typed => page(three(`${heading(typed)}\n\nX`)));
+  session.typeAfter("Third", "!", () => page(three(`${heading("New")}\n\nX`, "First", "Third!")));
+
+  const blank = new Session(page("First\n\nThird"), format), keys = vimKeys(blank);
+  blank.caret(blank.find("First"));
+  keys("A", "Enter", "Escape");
+  blank.caret(blank.find("Third") - 2);
+  restyle(blank);
+  keys("d", "d");
+  blank.typeAfter("Third", "!", () => page("First\n\nThird!"));
+});
+
+each("undo and a remote edit keep a blank heading", (format, page) => {
+  const heading = text => marked[format](text);
+  const session = new Session(page(three("Second")), format);
+  session.remove("Second");
+  restyle(session);
+  session.setSource(page(three("", "Remote First")));
+  assert.equal(style(session), "heading");
+  session.type("New", typed => page(three(heading(typed), "Remote First")));
+  session.setSource(page(three("", "Remote First")));
+  assert.equal(style(session), "heading");
+  session.type("Other", typed => page(three(heading(typed), "Remote First")));
+});
+
+test("Vim p after a trailing no-break space leaves the space in its paragraph", () => {
+  for (const format of ["markdown", "quarto"]) {
+    const page = body => wrap[format](`First\u00a0\n\n${body}`);
+    const session = new Session(page("X\n\nThird"), format), press = vimKeys(session);
+    session.caret(session.find("X"));
+    press("d", "d");
+    assert.equal(session.source, page("Third"));
+    session.caret(session.find("First"));
+    press("p");
+    assert.equal(session.source, page("X\n\nThird"));
+    session.typeAfter("Third", "!", () => page("X\n\nThird!"));
+  }
 });
 
 test("text typed after a hidden comment without a line ending stays out of it", () => {

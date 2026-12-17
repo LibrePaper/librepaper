@@ -5,7 +5,7 @@ import { commandTakesNext } from "./command-follower.js";
 import { followsControlWordAtom } from "./latex-control-word.js";
 import { opensWithStar, startsTexLine } from "./latex-row-guard.js";
 import { visibleInlineText } from "./escaped-text.js";
-import { escapeNativeText, escapeParagraphStart } from "./native.js";
+import { escapeNativeText, escapeParagraphStart, isBlankText } from "./native.js";
 import { missingOuterPipes } from "./tables.js";
 import { markdownEntityAt } from "./markdown-inline-source.js";
 const children = doc => {
@@ -205,9 +205,19 @@ export function keptPlace(before, after, pos, format) {
     ? start + Math.max(0, $pos.parentOffset - blanks) : null;
 }
 
+/** Whether the edit fills a list that had no source, so that the live list needs the new source. Positions stay. */
+export function fillsBlankList(transactions) {
+  return (transactions || []).some(transaction => transaction.steps.some((step, index) => {
+    if (!step.slice?.size || !Number.isInteger(step.from)) return false;
+    const $from = transaction.docs[index].resolve(step.from), list = $from.depth ? $from.node(1) : null;
+    // One item with one empty paragraph.
+    return ["bullet_list", "ordered_list"].includes(list?.type.name) && list.content.size === 4 && isBlankText(list.attrs.raw ?? "");
+  }));
+}
+
 /** Check only transaction-touched nodes, avoiding a document walk per keystroke. */
 export function transactionChangesContextDefinition(transactions, format) {
-  if (transactionChangesLatexListStructure(transactions, format)) return true;
+  if (transactionChangesLatexListStructure(transactions, format) || fillsBlankList(transactions)) return true;
   for (const transaction of transactions || []) {
     // Pasted text can read back as symbols, links or other inline objects.
     if (transaction.getMeta?.("paste") && transaction.steps.length) return true;

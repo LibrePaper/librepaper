@@ -2,7 +2,7 @@ import { blankParagraphPadding } from "./blank-paragraphs.js";
 import { escapeProse } from "./container-split.js";
 import { serialize } from "./core.js";
 import { latexHeadingCommandForLevel, parseTypstHeading } from "./headings.js";
-import { blankStart, escapeNativeText, isBlankText, minimalChange, nativeNewline } from "./native.js";
+import { blankEnd, blankStart, escapeNativeText, isBlankText, minimalChange, nativeNewline } from "./native.js";
 import { typstListEnd } from "./typst-lists.js";
 import { Slice } from "prosemirror-model";
 
@@ -232,7 +232,7 @@ function vimPaste({ before, after, source, map, transactions }) {
   if (!payload) return null;
   const blank = blankParagraphPadding(map, oldBlocks[targetIndex].from + 1, source, format);
   if (blank) return oneSplice(blank.offset, blank.offset, "", blank.before + payload + blank.after, map.spans || []);
-  const at = target.start + source.slice(target.start, target.end).trimEnd().length, rest = source.slice(at);
+  const at = target.end - blankEnd(source.slice(target.start, target.end)).length, rest = source.slice(at);
   // A blank line before the next block, or a line ending before the end of the environment.
   const followed = oldBlocks.slice(targetIndex + 1).some(({ node }) => node.isAtom || node.content.size);
   const needed = followed ? 2 : Number(!isBlankText(rest));

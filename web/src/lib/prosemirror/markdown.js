@@ -887,20 +887,24 @@ function parseBlock(raw, format, context, blockKind = "normal") {
       node("paragraph", {}, inline(image[1], format, context)),
     ]), raw, format, lead, trail);
     const setext = /^([^\r\n]+)(\r?\n)([ \t]{0,3}(=+|-+)[ \t]*)$/.exec(body);
-    if (setext) return withSource(node("heading", {
+    // `- One` with an empty item `- ` below it is a list, not an underlined title.
+    const emptyItem = setext && markdownListMarker(setext[1]) && markdownListMarker(setext[3]);
+    if (setext && !emptyItem) return withSource(node("heading", {
       level: setext[4][0] === "=" ? 1 : 2, command: "setext", format,
     }, inline(setext[1], format, context)), raw, format, lead, trail);
     const heading = /^(#{1,6})([ \t]+)([\s\S]*)$/.exec(body);
     if (heading) {
       let title = heading[3];
       let suffix = "";
-      const attrBlock = /([ \t]+\{[^{}\r\n]+\})$/.exec(title);
+      const attrBlock = /((?:^|[ \t]+)\{[^{}\r\n]+\})$/.exec(title);
       if (attrBlock && (validCaptionAttributes(attrBlock[1].trim()) || attrBlock[1].trim() === "{-}")) {
         suffix = attrBlock[1];
         title = title.slice(0, -suffix.length);
       }
-      const closing = /([ \t]+#+[ \t]*)$/.exec(title);
+      const closing = /((?:^|[ \t]+)#+[ \t]*)$/.exec(title);
       if (closing) { suffix = closing[1] + (suffix ? suffix : ""); title = title.slice(0, closing.index); }
+      // Without a title, one space belongs to the marker and the others to what follows.
+      if (!title) suffix = heading[2].slice(1) + suffix;
       return withSource(node("heading", { level: heading[1].length, optional: suffix, format }, inline(title, format, context)), raw, format, lead, trail);
     }
   } else {
@@ -1247,7 +1251,11 @@ function renderBlock(value, format) {
       return `${marker}${body}${item.attrs?.trailing || ""}`;
     }).join(attrs.raw?.includes("\r\n") ? "\r\n" : "\n");
   } else rendered = children.map(child => renderBlock(child, format)).join("\n\n");
-  return `${attrs.leading ?? attrs.raw?.match(/^\s*/)?.[0] ?? ""}${rendered}${attrs.trailing ?? attrs.raw?.match(/\s*$/)?.[0] ?? ""}`;
+  // The schema keeps no `trailing` for a list. As in parseBlock, spaces at the end of its last row belong to that item.
+  const rows = ["bullet_list", "ordered_list"].includes(value.type) && (format === "markdown" || format === "quarto") &&
+    !children.some(item => item.content?.[1]?.type === "table");
+  const trailing = attrs.trailing ?? (rows && attrs.raw ? listTrail(attrs.raw, true) : attrs.raw?.match(/\s*$/)?.[0] ?? "");
+  return `${attrs.leading ?? attrs.raw?.match(/^\s*/)?.[0] ?? ""}${rendered}${trailing}`;
 }
 
 export function serializeMarkdown(doc, format = doc.attrs?.format || "markdown") {

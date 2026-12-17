@@ -20,7 +20,7 @@ import { typstRectFigure, parse, serialize, nodeSpecs, markSpecs } from "./core.
 import { typstFigureShape } from "./typst-figure-shape.js";
 import { createPositionMap } from "./positions.js";
 import { planTransaction } from "./planner.js";
-import { paragraphKeys, resumePending, splitPendingDrop, withdrawPending } from "./paragraphs.js";
+import { blockCommand, paragraphKeys, resumePending, splitPendingDrop, withdrawPending } from "./paragraphs.js";
 import { tableNavigationPlugin } from "./tables.js";
 import { htmlTablePlugin } from "./markdown-html-table.js";
 import { visualVim } from "./vim.js";
@@ -40,7 +40,7 @@ import { visibleClipboardText } from "./clipboard.js";
 import { scanInlineCode } from "./inline-scanner.js";
 import { toggleStyle } from "./style-toggle.js";
 import { createCompositionBuffer, mapCompositionPosition, rebaseCompositionChanges } from "./composition.js";
-import { transactionChangesContextDefinition, mapSourceOffset, applyProjectionUpdate, keptPlace, sameTextLayout, sourceChangeBetween } from "./context-reconcile.js";
+import { fillsBlankList, transactionChangesContextDefinition, mapSourceOffset, applyProjectionUpdate, keptPlace, sameTextLayout, sourceChangeBetween } from "./context-reconcile.js";
 import { blankParagraphAt, blankParagraphPadding, exposeBlankParagraphs, keepBlankParagraph, pendingBlankStays } from "./blank-paragraphs.js";
 import { exposeCommittedTableSpaces } from "./table-spaces.js";
 import { exposeCommittedItemSpaces } from "./latex-item-text.js";
@@ -1056,7 +1056,7 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
       if (block.attrs.level === level && (format !== "latex" || block.attrs.command === command)) return true;
       Object.assign(attrs, block.attrs, { level, ...(format === "latex" ? { command, bookLike: bookLike || null } : {}) });
     }
-    return setBlockType(schema.nodes.heading, attrs)(state, dispatch, view);
+    return blockCommand(setBlockType(schema.nodes.heading, attrs))(state, dispatch, view);
   };
   const undoCommand = onUndo ? (_state, _dispatch, _view) => { onUndo(); return true; } : undo;
   const redoCommand = onRedo ? (_state, _dispatch, _view) => { onRedo(); return true; } : redo;
@@ -1087,8 +1087,8 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
     h4: heading(4),
     h5: heading(5),
     h6: heading(6),
-    bullet: wrapInList(schema.nodes.bullet_list),
-    ordered: wrapInList(schema.nodes.ordered_list),
+    bullet: blockCommand(wrapInList(schema.nodes.bullet_list)),
+    ordered: blockCommand(wrapInList(schema.nodes.ordered_list)),
     undo: undoCommand,
     redo: redoCommand,
     math: insertAtom("math_inline", "x"),
@@ -1162,7 +1162,8 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
                 const leading = /^[ \t]+(?=[+-][ \t])/.exec(marker)?.[0];
                 if (leading) tr.setNodeMarkup(pos.before(), undefined, { ...pos.parent.attrs, leading });
               }
-              tr.setMeta("pendingParagraph", { action: "create", format });
+              // A list that is not in the source yet becomes a blank paragraph at once.
+              if (!blankParagraphAt(getSnapshot(draft).map, state.selection.head)) tr.setMeta("pendingParagraph", { action: "create", format });
               dispatch?.(tr);
             }, view)) return true;
           }
@@ -1238,7 +1239,7 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
     const currentState = view.state;
     const snapshot = getSnapshot(nextSource);
     // The live caret is already right when the new source shows the same text.
-    const aligned = (format === "latex" || !currentState.selection.$head.parent.content.size) && sameTextLayout(currentState.doc, snapshot.doc);
+    const aligned = fillsBlankList(transactions) ? currentState.doc.content.size === snapshot.doc.content.size : (format === "latex" || !currentState.selection.$head.parent.content.size) && sameTextLayout(currentState.doc, snapshot.doc);
     const tr = applyProjectionUpdate(currentState.tr, snapshot.doc);
     if (!tr.docChanged) return;
     const map = getSnapshot(sourceForMap).map;
@@ -1261,8 +1262,8 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
     // A break can leave the caret between a new escape's backslash and its character, which is no visual position.
     const toVisual = (offset, assoc) => offset == null ? null : nextMap.toVisual(offset, assoc) ??
       (nextSource[offset - 1] === "\\" ? nextMap.toVisual(offset - 1, assoc) : null);
-    // The splice for a new Typst list row can sit beside the typed text, so an unchanged place wins over the mapped offset.
-    const kept = pos => aligned ? pos : format === "typst" ? keptPlace(currentState.doc, snapshot.doc, pos, format) : null;
+    // The splice for a new Typst list row or a LaTeX heading reaches past the typed text, so an unchanged place wins over the mapped offset.
+    const kept = pos => aligned ? pos : format === "typst" || format === "latex" ? keptPlace(currentState.doc, snapshot.doc, pos, format) : null;
     const visualAnchor = kept(selection.anchor) ?? toVisual(sourceAnchor, anchorAssoc);
     const visualHead = kept(selection.head) ?? toVisual(sourceHead, headAssoc);
 

@@ -171,12 +171,13 @@ export function parseTypstHeading(raw, headingOffset = 0) {
   // A label alone on the line after the heading still belongs to it.
   const nextLine = labelMatch ? null : /^(\r?\n)[ \t]*(<[^<>\s]+>)[ \t]*(?=\r?\n|$)/.exec(raw.slice(headerEnd));
   const titleText = (labelMatch ? body.slice(0, labelMatch.index) : body).replace(/[ \t]+$/, "");
-  const titleEnd = contentStart + titleText.length;
-  const suffix = body.slice(titleText.length) + raw.slice(headerEnd);
+  // Without a title, one space belongs to the marker and the others to what follows.
+  const separator = titleText ? prefix[3] : prefix[3][0];
+  const titleStart = contentStart - prefix[3].length + separator.length, titleEnd = titleStart + titleText.length;
   return {
-    level: prefix[2].length + (Number(headingOffset) || 0), levelOffset: Number(headingOffset) || 0, levelMode: "marker", titleStart: contentStart, titleEnd,
-    label: labelMatch?.[1] || nextLine?.[2] || "", suffix,
-    marker: prefix[2], separator: prefix[3],
+    level: prefix[2].length + (Number(headingOffset) || 0), levelOffset: Number(headingOffset) || 0, levelMode: "marker", titleStart, titleEnd,
+    label: labelMatch?.[1] || nextLine?.[2] || "", suffix: raw.slice(titleEnd),
+    marker: prefix[2], separator,
   };
 }
 

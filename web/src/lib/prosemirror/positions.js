@@ -117,12 +117,16 @@ function graphemeBoundaries(value) {
 function inlineRange(block, raw, format) {
   const type = block.type.name;
   const attrs = block.attrs;
-  if (type === "paragraph") {
+  if (type === "paragraph" || type === "heading" && isBlankText(raw)) {
     const lead = attrs.leading ?? raw.match(/^\s*/)?.[0] ?? "";
     const trail = attrs.trailing ?? raw.match(/\s*$/)?.[0] ?? "";
     return [lead.length, Math.max(lead.length, raw.length - trail.length)];
   }
   if (type === "heading") {
+    // The view shows the spaces at the ends of a title, so that words there can follow or go.
+    const spaces = attrs.optional ? "" : /[ \t]*$/.exec(block.lastChild?.text || "")[0];
+    const first = /^[ \t]*/.exec(block.firstChild?.text || "")[0].length;
+    const withSpaces = at => raw.startsWith(spaces, at) ? at + spaces.length : at;
     if ((format === "markdown" || format === "quarto") && attrs.command === "setext") {
       const titleEnd = raw.search(/\r?\n/);
       const leading = attrs.leading || "";
@@ -134,13 +138,13 @@ function inlineRange(block, raw, format) {
     }
     if (format === "typst") {
       const parsed = parseTypstHeading(raw);
-      return parsed ? [parsed.titleStart, parsed.titleEnd] : null;
+      return !parsed ? null : parsed.call ? [parsed.titleStart, parsed.titleEnd] : [parsed.titleStart - first, withSpaces(parsed.titleEnd)];
     }
     const prefix = format === "org" ? /^\s*\*+[ \t]+/ : format === "typst" ? /^\s*=+[ \t]+/ : /^\s*#{1,6}[ \t]+/;
     const match = prefix.exec(raw);
     if (!match) return null;
     let end = raw.length;
-    if (format === "markdown" || format === "quarto") end = raw.replace(/[ \t\r\n]+$/, "").length;
+    if (format === "markdown" || format === "quarto") end = withSpaces(raw.replace(/[ \t\r\n]+$/, "").length);
     if (format === "typst") end = raw.replace(/[ \t\r\n]+$/, "").length;
     if (format === "markdown" || format === "quarto") {
       const suffix = attrs.optional;
@@ -150,7 +154,7 @@ function inlineRange(block, raw, format) {
         if (closing) end = match[0].length + closing.index;
       }
     }
-    return [match[0].length, end];
+    return [Math.min(match[0].length - first, end), end];
   }
   return null;
 }
@@ -452,7 +456,9 @@ function createLiteralPositionMap(doc, source, format = doc.attrs?.format || "la
     const attrs = block.attrs || {};
     if (type === "raw_block" && block.childCount) return format === "quarto" && mapQuartoCaptionAtom(block, pmPos, rawStart, raw);
     if (type === "blockquote") return mapBlockquote(block, pmPos, rawStart, raw);
-    if (type === "paragraph") {
+    // A list made from a blank paragraph has no source before its first text.
+    if (["bullet_list", "ordered_list"].includes(type) && isBlankText(raw)) return mapBlockContent(block.firstChild.firstChild, pmPos + 2, rawStart, raw, start, end);
+    if (type === "paragraph" || type === "heading" && isBlankText(raw)) {
       const range = inlineRange(block, raw, format);
       if (!range || !mapInlineChildren(block, pmPos, rawStart + range[0], rawStart + range[1])) return false;
       // The caret's place in a blank paragraph wins over block boundaries at the same offset, but not over a neighbour's text.

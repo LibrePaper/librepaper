@@ -75,6 +75,42 @@ export async function checkEmptyParagraph(page) {
     await page.keyboard.type("!");
     assert.equal(await text(), paper(three("", "First", "Third!")), `${format}: editing goes on after removing it`);
 
+    // Choose Heading 2 in an emptied paragraph, then in one that Enter just opened.
+    const chooseStyle = value => page.getByRole("combobox", { name: "Block style" }).selectOption(value);
+    const markers = { latex: title => `\\subsection{${title}}`, typst: title => `== ${title}` };
+    const heading = markers[format] ?? (title => `## ${title}`);
+    const inBlankHeading = () => page.evaluate(() => {
+      const { $head, empty } = document.querySelector(".pm-paper").pmEditor.state.selection;
+      return empty && $head.parent.type.name === "heading" && $head.parent.content.size === 0;
+    });
+    await empty();
+    await chooseStyle("h2");
+    assert.equal(await text(), paper(three("")), `${format}: a heading without a title is not written`);
+    await caret("Third", 5);
+    await page.keyboard.type("!");
+    assert.equal(await text(), paper(three("", "First", "Third!")), `${format}: a blank heading does not block another edit`);
+    await page.waitForTimeout(1100);
+    await page.locator(".pm-paper .ProseMirror h2").click();
+    assert.equal(await inBlankHeading(), true, `${format}: a click puts the caret in the blank heading`);
+    await page.keyboard.type("My title");
+    assert.equal(await text(), paper(three(heading("My title"), "First", "Third!")), `${format}: the heading is written with its title`);
+    await page.keyboard.press("Control+z");
+    assert.equal(await text(), paper(three("", "First", "Third!")), `${format}: undo removes the heading`);
+    assert.equal(await inBlankHeading(), true, `${format}: undo leaves the caret in the blank heading`);
+    await page.keyboard.type("Other");
+    assert.equal(await text(), paper(three(heading("Other"), "First", "Third!")), `${format}: a title after undo writes the heading again`);
+
+    await open("First\n\nThird");
+    await caret("First", 5);
+    await page.keyboard.press("Enter");
+    await chooseStyle("h2");
+    await chooseStyle("paragraph");
+    assert.equal(await inBlank(), true, `${format}: a blank heading becomes a paragraph again`);
+    await chooseStyle("h2");
+    assert.equal(await inBlankHeading(), true, `${format}: the paragraph from Enter becomes a blank heading`);
+    await page.keyboard.type("Title");
+    assert.equal(await text(), paper(three(heading("Title"))), `${format}: the heading after Enter gets its blank lines`);
+
     // Enter at the end of a paragraph, then an edit elsewhere before any text.
     await open("First\n\nThird");
     await caret("First", 5);

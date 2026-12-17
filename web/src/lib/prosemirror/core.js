@@ -57,7 +57,7 @@ export const nodeSpecs = {
     const markers = Array.from({ length: node.childCount }, (_, index) => node.child(index).attrs.raw || "");
     const attrs = ["markdown", "quarto"].includes(node.attrs.format) ? markdownOrderedListAttributes(markers) : {};
     if (alpha) attrs.class = "pm-latex-enum-alpha";
-    if (node.attrs.format === "latex" && Number.isSafeInteger(node.attrs.displayStart) && node.attrs.displayStart > 1) attrs.start = node.attrs.displayStart;
+    if (["latex", "typst"].includes(node.attrs.format) && Number.isSafeInteger(node.attrs.displayStart) && node.attrs.displayStart > 1) attrs.start = node.attrs.displayStart;
     if (node.attrs.format === "latex" && node.attrs.compact) attrs.class = [attrs.class, "pm-latex-list-nosep"].filter(Boolean).join(" ");
     return ["ol", attrs, 0];
   } },
@@ -498,7 +498,8 @@ function block(s, fmt, context = { theorems: new Map(), typstContainers: new Map
     // A resized image, formula or text is not a table and stays with the branches below.
     if (!resizebox) return node("raw_block", { value: s, format: fmt });
   }
-  if (fmt === "typst" && /^[+-]\s/.test(trim)) {
+  // A marker alone is an empty item when a space follows it in `s`. The rows below check that.
+  if (fmt === "typst" && /^[+-](?:\s|$)/.test(trim)) {
     const lines = s.split(/\r?\n/);
     const rows = lines.map(line => ({ line, match: /^([ \t]*)([+-])([ \t]+)(.*)$/.exec(line) }));
     const items = rows.filter(row => row.match);
@@ -719,7 +720,9 @@ function splitBlocks(source, fmt, context = { theorems: new Map(), typstContaine
     const metadataLine = fmt === "latex" && /^\\(?:title|author|date|keywords|address|affiliation|affil|institute|curraddr|email|ead|cortext|authornote|phone|homepage|IEEEauthorblockN|IEEEauthorblockA)\b/.test(t);
     const boundary = fmt === "latex"
       ? latexHeadingBoundary(t) || cvEntryRange(line) || metadataLine || /^\\(?:opening|closing|question|part|choice|CorrectChoice|encl|cc|cvitemwithcomment|cvlistitem)\b/.test(t) || parseLatexBodyClassField(line, () => []) || /^\\begin\{(?:frame|algorithm|letter|frontmatter|questions|parts|choices|oneparchoices|solution|IEEEkeywords|abstract|keyword|keywords|appendices|refsection|theorem|proof|lemma|proposition|corollary|definition|example|assumption|equation\*?|align\*?|gather\*?|figure\*?|wrapfigure|marginfigure|table\*?|enumerate|itemize|center|flushleft|flushright|quote|quotation|multicols|description|spacing|landscape|verse|otherlanguage|threeparttable|tcolorbox|tabular\*?|longtable)\}/.test(t) || [...(context.theorems?.keys?.() || [])].some(name => t.startsWith(`\\begin{${name}}`))
-      : /^(?:=+\s|#(?:set|show|let|import|include|for|list|enum|stack|align|block|columns|par|assumption|theorem|proof|lemma|proposition|corollary|definition|example|remark|figure|table|grid|page|pad|rect|square|circle)\b)/.test(t) || typstBlockQuoteArgs(t) != null || Boolean(parseTypstHeadingCall(t)) || typstLiteralRect(t) != null;
+      // A heading that lost its title keeps the label on its next line.
+      : /^[ \t]*=+[ \t]+\r?\n$/.test(line) && /^[ \t]*<[^<>\s]+>[ \t]*\r?\n?$/.test(lines[lineIndex + 1] || "") ||
+        /^(?:=+\s|#(?:set|show|let|import|include|for|list|enum|stack|align|block|columns|par|assumption|theorem|proof|lemma|proposition|corollary|definition|example|remark|figure|table|grid|page|pad|rect|square|circle)\b)/.test(t) || typstBlockQuoteArgs(t) != null || Boolean(parseTypstHeadingCall(t)) || typstLiteralRect(t) != null;
     if (!env && !typst && !typstCallDepth && pending.trim()) {
       const marker = str => /^([+-]|\d+\.|\/)\s/.exec(str.trimStart())?.[1];
       const pendingIsTypstList = /^\s*(?:[-+]\s|\d+\.\s|\/\s)/.test(pending);

@@ -18,7 +18,7 @@ import { projectComments } from "./comments.js";
 import { commandTakesNext } from "./command-follower.js";
 import { escapedCharacter, spellsText, visibleInlineText } from "./escaped-text.js";
 import { subfloatPanels } from "./latex-subfloat.js";
-import { blankParagraphAt, onlyBlankParagraphsDiffer, padBlankParagraph } from "./blank-paragraphs.js";
+import { blankHeadingPlan, blankParagraphAt, onlyBlankParagraphsDiffer, padBlankParagraph } from "./blank-paragraphs.js";
 
 const fail = reason => ({ reason });
 const hiddenCommentFailure = span => ({ reason: "transaction-crosses-hidden-comment", from: span.from, to: span.to });
@@ -401,6 +401,7 @@ const PROSE_PARENTS = new Set(["container", "blockquote", "bullet_list", "ordere
  * Escape a list, heading or other marker that an edit completed at the start of a paragraph, such as
  * the space typed after `-`. A start that the source already spelled bare stays as it is.
  * A blank paragraph has no start yet: its text begins after the newlines that padBlankParagraph added.
+ * A blank list starts with its own marker, and blankHeadingPlan escaped its text.
  */
 function escapeCompletedMarker({ before, after, source, format, map, window, changes }) {
   if (!["typst", "markdown", "quarto"].includes(format) || window.oldChanged.length !== 1 || window.newChanged.length !== 1) return changes;
@@ -411,6 +412,7 @@ function escapeCompletedMarker({ before, after, source, format, map, window, cha
   for (let depth = $old.depth - 1; depth > 0; depth--) if (!PROSE_PARENTS.has($old.node(depth).type.name)) return changes;
   let start = mapSource(map, $old.start(), $old.parent.firstChild?.marks.length ? -1 : 1);
   const blank = blankParagraphAt(map, $old.start());
+  if (blank && !blank.nested && $old.depth > 1) return changes;
   if (start == null || changes.some(change => change.from < start) || !blank && paragraphStartEscape(source, start, format).insert) return changes;
   const result = applySourceChanges(source, changes);
   if (blank && result != null) start += /^[\r\n]*/.exec(result.slice(start))[0].length;
@@ -645,6 +647,8 @@ function fitFixedWidthCell(changes, pos, source, map) {
 
 function sourceChangesForDiff({ before, after, source, format, map, window, transactions }) {
   if (!htmlTablesArePlain(window.newChanged)) return null;
+  const blankHeading = blankHeadingPlan({ window, map, source, format, serializeBlock: (node, attrs) => serializeNewBlock(node, attrs, format) });
+  if (blankHeading) return blankHeading;
   const mathDisplay = mathDisplayPlan({ window, source, format, map });
   if (mathDisplay) return mathDisplay;
   const shortcut = markdownShortcutStepPlan({ before, after, source, format, map, transactions });
@@ -1097,6 +1101,13 @@ function neededWrapperPlan({ before, source, format, map, diff: { from, beforeTo
   for (const open of emptied(first).reverse().map(mark => markOpen(mark, format))) if (source.endsWith(open, start)) start -= open.length;
   for (const close of emptied(last).reverse().map(mark => markClose(mark, format))) if (source.startsWith(close, end)) end += close.length;
   return start < end ? [{ from: start, to: end, expected: source.slice(start, end), insert: markOpen(kept, format) + markClose(kept, format) }] : null;
+}
+/** Native source for a block that has none yet: its typed text is escaped. */
+const serializeNewBlock = (node, attrs, format) => serializeOneBlock(newBlock(node, attrs, format), format);
+function newBlock(node, attrs, format) {
+  const content = node.isTextblock ? escapeProse(node.content.content, format, node.type.name === "paragraph")
+    : node.content.content.map(child => newBlock(child, {}, format));
+  return node.type.create({ ...attrs, format }, content);
 }
 /** The serializers drop paragraphs added to a figure and join those added to a list item. A replaced figure has its own source. */
 function losesParagraphs({ oldChanged, newChanged }) {
