@@ -36650,6 +36650,638 @@
     "beside": true
   },
   {
+    "id": "latex.macro.def-delimited",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\n\\def\\splitpair#1|#2\\end{Left: #1; right: #2}\n\\splitpair alpha|beta\\end\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\def\\splitpair#1|#2\\end{Left: #1; right: #2}\n\\splitpair alpha|beta\\end",
+    "offset": 57,
+    "type": [],
+    "objects": [
+      {
+        "text": "\\def\\splitpair#1|#2\\end{Left: #1; right: #2}",
+        "at": 57
+      }
+    ],
+    "hidden": [
+      "\\splitpair alpha|beta\\end"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.macro.protect",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\n\\newcommand{\\dagnote}{\\footnote{Preliminary data only.}}\n\\section{Findings\\protect\\dagnote}\nThe heading carries a note.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\newcommand{\\dagnote}{\\footnote{Preliminary data only.}}\n\\section{Findings\\protect\\dagnote}\nThe heading carries a note.",
+    "offset": 57,
+    "type": [
+      {
+        "text": "Findings",
+        "at": 123
+      },
+      {
+        "text": "The heading carries a note.",
+        "at": 149
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\newcommand{\\dagnote}{\\footnote{Preliminary data only.}}",
+        "at": 57
+      }
+    ],
+    "hidden": [
+      "\\section{",
+      "\\protect\\dagnote}",
+      "\\dagnote"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.text.comment-include-exclude",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\usepackage{comment}\n\\begin{document}\n\nBefore stays.\n\n\\includecomment{draft}\n\\begin{draft}\nThis paragraph prints because the block is included.\n\\end{draft}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\includecomment{draft}\n\\begin{draft}\nThis paragraph prints because the block is included.\n\\end{draft}",
+    "offset": 78,
+    "type": [],
+    "objects": [
+      {
+        "text": "\\begin{draft}\nThis paragraph prints because the block is included.\n\\end{draft}",
+        "at": 101
+      }
+    ],
+    "hidden": [
+      "\\includecomment{draft}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.graphics.newtcolorbox",
+    "format": "latex",
+    "context": "preamble",
+    "source": "\\documentclass{article}\n\\usepackage{tcolorbox}\n\\newtcolorbox{keybox}[1][]{colback=gray!10, colframe=black, title={#1}}\n\n\\begin{document}\n\nBefore stays.\n\n\\begin{keybox}[Definition]\n  A regression coefficient measures the change in the mean outcome per unit change in the regressor.\n\\end{keybox}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\newtcolorbox{keybox}[1][]{colback=gray!10, colframe=black, title={#1}}",
+    "offset": 47,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "\\newtcolorbox{keybox}[1][]{colback=gray!10, colframe=black, title={#1}}"
+    ],
+    "note": "Keep the custom declaration as source.",
+    "beside": true
+  },
+  {
+    "id": "latex.graphics.rotatebox",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\usepackage{graphicx}\n\\begin{document}\n\nBefore stays.\n\n\\rotatebox{90}{Turnout (percent)}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\rotatebox{90}{Turnout (percent)}",
+    "offset": 79,
+    "type": [],
+    "objects": [
+      {
+        "text": "\\rotatebox{90}{Turnout (percent)}",
+        "at": 79
+      }
+    ],
+    "hidden": [
+      "\\rotatebox{90}",
+      "Turnout (percent)"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.figure.subref-subfig",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\usepackage{graphicx}\n\\usepackage{subfig}\n\\begin{document}\n\nBefore stays.\n\n\\begin{figure}[htbp]\n  \\centering\n  \\subfloat[Left panel\\label{fig:sfleft}]{\\includegraphics[width=0.45\\linewidth]{figure.png}}\n  \\hfill\n  \\subfloat[Right panel\\label{fig:sfright}]{\\includegraphics[width=0.45\\linewidth]{figure.png}}\n  \\caption{Two panels with subfig labels.}\n  \\label{fig:sfboth}\n\\end{figure}\n\nThe left panel is~\\subref{fig:sfleft} and the whole figure is~\\ref{fig:sfboth}.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{figure}[htbp]\n  \\centering\n  \\subfloat[Left panel\\label{fig:sfleft}]{\\includegraphics[width=0.45\\linewidth]{figure.png}}\n  \\hfill\n  \\subfloat[Right panel\\label{fig:sfright}]{\\includegraphics[width=0.45\\linewidth]{figure.png}}\n  \\caption{Two panels with subfig labels.}\n  \\label{fig:sfboth}\n\\end{figure}\n\nThe left panel is~\\subref{fig:sfleft} and the whole figure is~\\ref{fig:sfboth}.",
+    "offset": 99,
+    "type": [
+      {
+        "text": "Two panels with subfig labels.",
+        "at": 343
+      },
+      {
+        "text": "The left panel is",
+        "at": 410
+      },
+      {
+        "text": "and the whole figure is",
+        "at": 448
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\subref{fig:sfleft}",
+        "at": 428
+      },
+      {
+        "text": "\\ref{fig:sfboth}",
+        "at": 472
+      }
+    ],
+    "hidden": [
+      "\\begin{figure}[htbp]",
+      "\\subfloat",
+      "\\caption",
+      "\\label",
+      "\\end{figure}",
+      "fig:sfleft",
+      "fig:sfright",
+      "fig:sfboth"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.structure.heading-short-title",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\n\\section[Intro]{Introduction to the study of rainfall and crops}\nRainfall shapes harvests in many regions.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\section[Intro]{Introduction to the study of rainfall and crops}\nRainfall shapes harvests in many regions.",
+    "offset": 57,
+    "type": [
+      {
+        "text": "Introduction to the study of rainfall and crops",
+        "at": 73
+      },
+      {
+        "text": "Rainfall shapes harvests in many regions.",
+        "at": 122
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\section[",
+      "]{"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.table.tnote-marker",
+    "format": "latex",
+    "context": "table",
+    "source": "\\documentclass{article}\n\\usepackage{booktabs}\n\\usepackage{threeparttable}\n\\begin{document}\n\nBefore stays.\n\n\\begin{table}[htbp]\n  \\centering\n  \\begin{threeparttable}\n    \\caption{Income by region\\tnote{a}}\n    \\begin{tabular}{lr}\n      \\toprule\n      Region & Income \\\\\n      \\midrule\n      North\\tnote{b} & 51.2 \\\\\n      South & 47.8 \\\\\n      \\bottomrule\n    \\end{tabular}\n    \\begin{tablenotes}\n      \\item[a] Income in thousands of dollars.\n      \\item[b] Includes the metropolitan area.\n    \\end{tablenotes}\n  \\end{threeparttable}\n\\end{table}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{table}[htbp]\n  \\centering\n  \\begin{threeparttable}\n    \\caption{Income by region\\tnote{a}}\n    \\begin{tabular}{lr}\n      \\toprule\n      Region & Income \\\\\n      \\midrule\n      North\\tnote{b} & 51.2 \\\\\n      South & 47.8 \\\\\n      \\bottomrule\n    \\end{tabular}\n    \\begin{tablenotes}\n      \\item[a] Income in thousands of dollars.\n      \\item[b] Includes the metropolitan area.\n    \\end{tablenotes}\n  \\end{threeparttable}\n\\end{table}",
+    "offset": 107,
+    "type": [
+      {
+        "text": "Region",
+        "at": 250
+      },
+      {
+        "text": "Income",
+        "at": 259
+      },
+      {
+        "text": "North",
+        "at": 290
+      },
+      {
+        "text": "South",
+        "at": 321
+      },
+      {
+        "text": "Income in thousands of dollars.",
+        "at": 411
+      },
+      {
+        "text": "Includes the metropolitan area.",
+        "at": 458
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\tnote{a}",
+        "at": 194
+      },
+      {
+        "text": "\\tnote{b}",
+        "at": 295
+      }
+    ],
+    "hidden": [
+      "\\begin{threeparttable}",
+      "\\begin{tablenotes}",
+      "\\end{threeparttable}",
+      "\\end{tablenotes}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.link.image-inside",
+    "format": "markdown",
+    "context": "inline",
+    "source": "Before stays.\n\nClick [![Logo](logo.png)](https://pandoc.org) to visit.\n\nAfter stays.\n",
+    "example": "Click [![Logo](logo.png)](https://pandoc.org) to visit.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Click",
+        "at": 15
+      },
+      {
+        "text": "to visit.",
+        "at": 61
+      }
+    ],
+    "objects": [
+      {
+        "text": "[![Logo](logo.png)](https://pandoc.org)",
+        "at": 21
+      }
+    ],
+    "hidden": [
+      "[!",
+      "](logo.png)](https://pandoc.org)"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.image.identifier-class",
+    "format": "markdown",
+    "context": "inline",
+    "source": "Before stays.\n\nThe badge ![Badge](badge.png){#logo .inline} is small.\n\nAfter stays.\n",
+    "example": "The badge ![Badge](badge.png){#logo .inline} is small.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "The badge",
+        "at": 15
+      },
+      {
+        "text": "is small.",
+        "at": 60
+      }
+    ],
+    "objects": [
+      {
+        "text": "![Badge](badge.png){#logo .inline}",
+        "at": 25
+      }
+    ],
+    "hidden": [
+      "![",
+      "](badge.png)",
+      "{#logo .inline}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.code.annotation-marker",
+    "format": "quarto",
+    "context": "block",
+    "source": "Before stays.\n\n```python\nimport pandas as pd  # <1>\ndf = pd.read_csv(\"data.csv\")  # <2>\n```\n\n1. Load the library.\n2. Read the data file.\n\nAfter stays.\n",
+    "example": "```python\nimport pandas as pd  # <1>\ndf = pd.read_csv(\"data.csv\")  # <2>\n```\n\n1. Load the library.\n2. Read the data file.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Load the library.",
+        "at": 96
+      },
+      {
+        "text": "Read the data file.",
+        "at": 117
+      }
+    ],
+    "objects": [
+      {
+        "text": "```python\nimport pandas as pd  # <1>\ndf = pd.read_csv(\"data.csv\")  # <2>\n```",
+        "at": 15
+      }
+    ],
+    "hidden": [
+      "# <1>",
+      "# <2>"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.metadata.params",
+    "format": "quarto",
+    "context": "metadata",
+    "source": "---\nparams:\n  year: 2024\n  region: \"North\"\n---\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "---\nparams:\n  year: 2024\n  region: \"North\"\n---",
+    "offset": 0,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "---",
+      "params:",
+      "year: 2024",
+      "region: \"North\""
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.graphics.line-start-end",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\n#box(width: 4cm, height: 2cm)[\n  #line(start: (0pt, 0pt), end: (4cm, 2cm), stroke: 1pt + blue)\n]\n\nAfter stays.\n",
+    "example": "#box(width: 4cm, height: 2cm)[\n  #line(start: (0pt, 0pt), end: (4cm, 2cm), stroke: 1pt + blue)\n]",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "#box(width: 4cm, height: 2cm)[\n  #line(start: (0pt, 0pt), end: (4cm, 2cm), stroke: 1pt + blue)\n]",
+        "at": 15
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.link.show-rule",
+    "format": "typst",
+    "context": "preamble",
+    "source": "#show link: underline\nhttps://example.com is now underlined.\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "#show link: underline\nhttps://example.com is now underlined.",
+    "offset": 0,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "#show link: underline"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.layout.move",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\n#rect(inset: 0pt, fill: gray, move(\n  dx: 4pt, dy: 6pt,\n  rect(inset: 8pt, fill: white)[Shifted],\n))\n\nAfter stays.\n",
+    "example": "#rect(inset: 0pt, fill: gray, move(\n  dx: 4pt, dy: 6pt,\n  rect(inset: 8pt, fill: white)[Shifted],\n))",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "#rect(inset: 0pt, fill: gray, move(\n  dx: 4pt, dy: 6pt,\n  rect(inset: 8pt, fill: white)[Shifted],\n))",
+        "at": 15
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.layout.scale-factor",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\nA#box(scale(75%)[A])A\n\nAfter stays.\n",
+    "example": "A#box(scale(75%)[A])A",
+    "offset": 15,
+    "type": [
+      {
+        "text": "A",
+        "at": 15
+      },
+      {
+        "text": "A",
+        "at": 35
+      }
+    ],
+    "objects": [
+      {
+        "text": "#box(scale(75%)[A])",
+        "at": 16
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.layout.layout-size",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\n#layout(size => [\n  Available width: #size.width\n])\n\nAfter stays.\n",
+    "example": "#layout(size => [\n  Available width: #size.width\n])",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "#layout(size => [\n  Available width: #size.width\n])",
+        "at": 15
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.list.with-figure-item",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\n- The plot below shows the trend.\n  #figure(\n    image(\"figure.png\", width: 50%),\n    caption: [Trend over time.],\n  )\n- Next item.\n\nAfter stays.\n",
+    "example": "- The plot below shows the trend.\n  #figure(\n    image(\"figure.png\", width: 50%),\n    caption: [Trend over time.],\n  )\n- Next item.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "The plot below shows the trend.",
+        "at": 17
+      },
+      {
+        "text": "Trend over time.",
+        "at": 111
+      },
+      {
+        "text": "Next item.",
+        "at": 136
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#figure(",
+      "image(\"figure.png\", width: 50%)",
+      "caption: [",
+      "],",
+      ")"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.math.theorem-function",
+    "format": "typst",
+    "context": "preamble",
+    "source": "#let thm(name, body) = block(\n  inset: 0.6em,\n  stroke: 0.5pt,\n  width: 100%,\n)[*#name.* #body]\n\n#thm(\"Lemma\", [If $x <= y$ then $e^x <= e^y$.])\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "#thm(\"Lemma\", [If $x <= y$ then $e^x <= e^y$.])",
+    "offset": 97,
+    "type": [],
+    "objects": [
+      {
+        "text": "#thm(\"Lemma\", [If $x <= y$ then $e^x <= e^y$.])",
+        "at": 97
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.image.fit",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\n#box(width: 4cm, height: 2cm, clip: true)[\n  #image(\"figure.png\", width: 100%, height: 100%, fit: \"cover\")\n]\n\nAfter stays.\n",
+    "example": "#box(width: 4cm, height: 2cm, clip: true)[\n  #image(\"figure.png\", width: 100%, height: 100%, fit: \"cover\")\n]",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "#box(width: 4cm, height: 2cm, clip: true)[\n  #image(\"figure.png\", width: 100%, height: 100%, fit: \"cover\")\n]",
+        "at": 15
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.table.cell-rowspan-rotated",
+    "format": "typst",
+    "context": "table",
+    "source": "Before stays.\n\n#table(\n  columns: 4,\n  table.cell(\n    rowspan: 3,\n    align: horizon,\n    rotate(-90deg, reflow: true)[*Units*],\n  ),\n  [0.2], [104], [5],\n  [3.2], [108], [4],\n  [1.6], [84], [1],\n)\n\nAfter stays.\n",
+    "example": "#table(\n  columns: 4,\n  table.cell(\n    rowspan: 3,\n    align: horizon,\n    rotate(-90deg, reflow: true)[*Units*],\n  ),\n  [0.2], [104], [5],\n  [3.2], [108], [4],\n  [1.6], [84], [1],\n)",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Units",
+        "at": 121
+      },
+      {
+        "text": "0.2",
+        "at": 138
+      },
+      {
+        "text": "104",
+        "at": 145
+      },
+      {
+        "text": "5",
+        "at": 152
+      },
+      {
+        "text": "3.2",
+        "at": 159
+      },
+      {
+        "text": "108",
+        "at": 166
+      },
+      {
+        "text": "4",
+        "at": 173
+      },
+      {
+        "text": "1.6",
+        "at": 180
+      },
+      {
+        "text": "84",
+        "at": 187
+      },
+      {
+        "text": "1",
+        "at": 193
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "table.cell(",
+      "rowspan: 3,",
+      "align: horizon,",
+      "rotate(-90deg, reflow: true)[",
+      "]",
+      "["
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.table.rotated-header",
+    "format": "typst",
+    "context": "table",
+    "source": "Before stays.\n\n#table(\n  columns: 3,\n  table.header(\n    [Name],\n    table.cell(align: bottom + center, rotate(-90deg, reflow: true)[Score]),\n    [Note],\n  ),\n  [Ada], [9], [Strong],\n)\n\nAfter stays.\n",
+    "example": "#table(\n  columns: 3,\n  table.header(\n    [Name],\n    table.cell(align: bottom + center, rotate(-90deg, reflow: true)[Score]),\n    [Note],\n  ),\n  [Ada], [9], [Strong],\n)",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Name",
+        "at": 58
+      },
+      {
+        "text": "Score",
+        "at": 133
+      },
+      {
+        "text": "Note",
+        "at": 147
+      },
+      {
+        "text": "Ada",
+        "at": 162
+      },
+      {
+        "text": "9",
+        "at": 169
+      },
+      {
+        "text": "Strong",
+        "at": 174
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "table.header(",
+      "table.cell(align: bottom + center, rotate(-90deg, reflow: true)[",
+      "])",
+      "[",
+      "]"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.table.regression-stars",
+    "format": "typst",
+    "context": "table",
+    "source": "Before stays.\n\n#table(\n  columns: 2,\n  stroke: none,\n  [Income], [0.52#super[\\*\\*\\*]],\n  [], [(0.09)],\n)\n\nAfter stays.\n",
+    "example": "#table(\n  columns: 2,\n  stroke: none,\n  [Income], [0.52#super[\\*\\*\\*]],\n  [], [(0.09)],\n)",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Income",
+        "at": 56
+      },
+      {
+        "text": "0.52",
+        "at": 66
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#super[",
+      "\\*\\*\\*",
+      "]"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
     "id": "latex.beamer.framesubtitle",
     "format": "latex",
     "context": "block",

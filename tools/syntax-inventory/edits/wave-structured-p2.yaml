@@ -1,0 +1,103 @@
+- id: latex.macro.def-delimited
+  objects: ['\def\splitpair#1|#2\end{Left: #1; right: #2}']
+  hidden: ['\splitpair alpha|beta\end']
+
+- id: latex.macro.protect
+  objects: ['\newcommand{\dagnote}{\footnote{Preliminary data only.}}']
+  hidden: ['\section{', '\protect\dagnote}', '\dagnote']
+  type: ['Findings', 'The heading carries a note.']
+
+- id: latex.text.comment-include-exclude
+  objects:
+    - |-
+      \begin{draft}
+      This paragraph prints because the block is included.
+      \end{draft}
+  hidden: ['\includecomment{draft}']
+
+- id: latex.graphics.newtcolorbox
+  hidden: ['\newtcolorbox{keybox}[1][]{colback=gray!10, colframe=black, title={#1}}']
+  note: Keep the custom declaration as source.
+
+- id: latex.graphics.rotatebox
+  objects: ['$whole']
+  hidden: ['\rotatebox{90}', 'Turnout (percent)']
+
+- id: latex.figure.subref-subfig
+  type: ['Two panels with subfig labels.', 'The left panel is', 'and the whole figure is']
+  objects: ['\subref{fig:sfleft}', '\ref{fig:sfboth}']
+  hidden: ['\begin{figure}[htbp]', '\subfloat', '\caption', '\label', '\end{figure}', 'fig:sfleft', 'fig:sfright', 'fig:sfboth']
+
+- id: latex.structure.heading-short-title
+  type: ['Introduction to the study of rainfall and crops', 'Rainfall shapes harvests in many regions.']
+  hidden: ['\section[', ']{']
+
+- id: latex.table.tnote-marker
+  type: ['Region', {text: 'Income', nth: 2}, 'North', 'South', 'Income in thousands of dollars.', 'Includes the metropolitan area.']
+  objects: ['\tnote{a}', '\tnote{b}']
+  hidden: ['\begin{threeparttable}', '\begin{tablenotes}', '\end{threeparttable}', '\end{tablenotes}']
+
+- id: markdown.link.image-inside
+  type: [Click, to visit.]
+  objects: ['[![Logo](logo.png)](https://pandoc.org)']
+  hidden: ['[!', '](logo.png)](https://pandoc.org)']
+
+- id: markdown.image.identifier-class
+  type: ['The badge', 'is small.']
+  objects: ['![Badge](badge.png){#logo .inline}']
+  hidden: ['![', '](badge.png)', '{#logo .inline}']
+
+- id: quarto.code.annotation-marker
+  objects:
+    - |-
+      ```python
+      import pandas as pd  # <1>
+      df = pd.read_csv("data.csv")  # <2>
+      ```
+  type: ['Load the library.', 'Read the data file.']
+  hidden: ['# <1>', '# <2>']
+
+- id: quarto.metadata.params
+  hidden: ['---', 'params:', 'year: 2024', 'region: "North"']
+
+- id: typst.graphics.line-start-end
+  objects:
+    - |-
+      #box(width: 4cm, height: 2cm)[
+        #line(start: (0pt, 0pt), end: (4cm, 2cm), stroke: 1pt + blue)
+      ]
+
+- id: typst.link.show-rule
+  hidden: ['#show link: underline']
+
+- id: typst.layout.move
+  objects: ['$whole']
+
+- id: typst.layout.scale-factor
+  type: [{text: A, nth: 1}, {text: A, nth: 3}]
+  objects: ['#box(scale(75%)[A])']
+
+- id: typst.layout.layout-size
+  objects: ['$whole']
+
+- id: typst.list.with-figure-item
+  type: ['The plot below shows the trend.', 'Trend over time.', 'Next item.']
+  hidden: ['#figure(', 'image("figure.png", width: 50%)', 'caption: [', '],', ')']
+
+- id: typst.math.theorem-function
+  objects: ['$whole']
+
+- id: typst.image.fit
+  objects: ['$whole']
+
+- id: typst.table.cell-rowspan-rotated
+  type: [Units, '0.2', '104', '5', '3.2', '108', {text: '4', nth: 3}, '1.6', '84', {text: '1', nth: 4}]
+  hidden: ['table.cell(', 'rowspan: 3,', 'align: horizon,', 'rotate(-90deg, reflow: true)[', ']', '[']
+
+- id: typst.table.rotated-header
+  type: [Name, Score, Note, Ada, {text: '9', nth: 2}, Strong]
+  hidden: ['table.header(', 'table.cell(align: bottom + center, rotate(-90deg, reflow: true)[', '])', '[', ']']
+
+- id: typst.table.regression-stars
+  type: [Income, '0.52']
+  hidden: ['#super[', '\*\*\*', ']']
