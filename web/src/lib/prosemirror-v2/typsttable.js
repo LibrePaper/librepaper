@@ -1,0 +1,191 @@
+import { balancedGroupEnd, typstLinks } from "../prosemirror/inline-scanner.js";
+
+const closers = { "(": ")", "[": "]", "{": "}", "$": "$" };
+// These embed an expression whose end brackets alone do not show.
+const statement = /(?:let|set|show|if|for|while|context|import|include|return|break|continue)(?![\p{L}\p{N}_-])/uy;
+const identifier = /[\p{L}_][\p{L}\p{N}_-]*/uy;
+const label = /<[\p{L}_][\w:.-]*>/uy;
+const track = /^(?:auto|(?:\d+(?:\.\d+)?|\.\d+)(?:fr|pt|mm|cm|in|em|%))$/;
+const list = /^(?:[ \t]*[-+] (?:\\[^\r\n]|\/(?![/*])|[^\\/$`#[\]\r\n])*(?:\r?\n|$))+$/;
+const endOf = (pattern, text, at) => { pattern.lastIndex = at; return pattern.test(text) ? pattern.lastIndex : null; };
+
+/**
+ * A `#table(...)` or `#grid(...)` call starting at `start`, or null when there is none or its end is unsure.
+ * `rows` is null when the layout is computed. A cell is `text`, a `list` of one-line items, or protected `code`.
+ * `comments` maps the start of each native comment to its end.
+ */
+export function typstTableAt(source, start, limit, comments) {
+  const head = /^#(table|grid)(?=\()/.exec(source.slice(start, start + 7));
+  if (!head) return null;
+  const family = head[1];
+  // Set when the inline projection would find other ends than this scanner does.
+  let unclear = false;
+
+  /** End of the token at `at` inside a `(`, `{`, `[` or `$` group, or null. */
+  function tokenEnd(at, mode) {
+    const char = source[at], code = mode === "(" || mode === "{";
+    if (comments.has(at)) return comments.get(at);
+    if (mode === "[" && char === "h" && /^https?:\/\//.test(source.slice(at, at + 8))) {
+      const line = source.indexOf("\n", at);
+      return at + typstLinks(source.slice(at, line < 0 ? limit : line))[0].to;
+    }
+    if (source.startsWith("//", at) || source.startsWith("/*", at)) return null;
+    if (!code && char === "\\") return at + 2;
+    if (mode !== "[" && char === '"') {
+      for (let end = at + 1; end < limit; end++) {
+        if (source[end] === "\\") end++;
+        else if (source[end] === '"') return end + 1;
+      }
+      return null;
+    }
+    if (mode !== "$" && char === "`") {
+      const ticks = endOf(/`+/y, source, at) - at;
+      if (ticks > 1) unclear = true;
+      if (ticks === 2) return at + 2;
+      const close = source.indexOf("`".repeat(ticks), at + ticks);
+      return close < 0 ? null : close + ticks;
+    }
+    if (mode !== "$" && char === "$") {
+      const end = groupEnd(at);
+      if (end != null && source.indexOf("$", at + 1) !== end - 1) unclear = true;
+      return end;
+    }
+    if (code) return /[)\]}#]/.test(char) ? null : closers[char] ? groupEnd(at) : at + 1;
+    if (char === "#") return expressionEnd(at + 1);
+    if (mode === "[" && char === "[") return nestedEnd(at);
+    if (mode === "[" && char === "<" && endOf(label, source, at)) unclear = true;
+    return at + 1;
+  }
+  function groupEnd(from) {
+    const mode = source[from];
+    for (let at = from + 1; at != null && at < limit; at = tokenEnd(at, mode)) {
+      if (source[at] === closers[mode]) return at + 1;
+    }
+    return null;
+  }
+  function nestedEnd(at) {
+    const end = groupEnd(at), rough = balancedGroupEnd(source, at, source[at], closers[source[at]]);
+    if (rough != null && rough < end) unclear = true;
+    return end;
+  }
+  /** End of the embedded expression after a `#` in content or math. */
+  function expressionEnd(from) {
+    if (endOf(statement, source, from)) return null;
+    let at = endOf(identifier, source, from);
+    if (!at || !/^[A-Za-z_][\w-]*$/.test(source.slice(from, at))) unclear = true;
+    at ??= /[([{"$]/.test(source[from] || "") ? tokenEnd(from, "(") : from;
+    while (at != null && at < limit) {
+      const member = source[at] === "." ? endOf(identifier, source, at + 1) : null;
+      if (member) at = member;
+      else if (source[at] === "(" || source[at] === "[") at = nestedEnd(at);
+      else break;
+    }
+    return at;
+  }
+  /** Trimmed ranges between the commas of a `(` group. An empty place is null. */
+  function split(open) {
+    const parts = [];
+    let first = null, last = null;
+    for (let at = open + 1; at != null && at < limit;) {
+      const char = source[at], comment = comments.has(at);
+      if (!comment && (char === "," || char === ")")) {
+        parts.push(first == null ? null : [first, last]);
+        if (char === ")") return { to: at + 1, parts };
+        first = null; at++; continue;
+      }
+      const next = tokenEnd(at, "(");
+      if (!comment && !/\s/.test(char)) { first ??= at; last = next; }
+      at = next;
+    }
+    return null;
+  }
+  /** Arguments in parentheses, then trailing content blocks. */
+  function call(at) {
+    const args = [];
+    if (source[at] === "(") {
+      const group = split(at);
+      if (!group) return null;
+      args.push(...group.parts);
+      if (args.at(-1) === null) args.pop();
+      at = group.to;
+    }
+    while (source[at] === "[") {
+      const end = groupEnd(at);
+      if (end == null) return null;
+      args.push([at, end]); at = end;
+    }
+    return { to: at, args };
+  }
+  function columnCount(from, to) {
+    while (/\s/.test(source[from])) from++;
+    const text = source.slice(from, to);
+    if (/^[1-9]\d*$/.test(text)) return Number(text);
+    if (track.test(text)) return 1;
+    const group = source[from] === "(" ? split(from) : null;
+    if (group?.to !== to) return null;
+    const parts = group.parts;
+    // `(2)` is a plain number, `(auto,)` is an array of one.
+    if (parts.length === 1) return parts[0] && columnCount(...parts[0]);
+    if (parts.at(-1) === null) parts.pop();
+    return parts.length && parts.every(part => part && track.test(source.slice(...part))) ? parts.length : null;
+  }
+  function literalCell(from, to) {
+    const inside = source.slice(from + 1, to - 1);
+    // Line breaks and indentation next to the brackets are layout. Spaces on the text's own line stay editable.
+    const lead = /^\s*\n[ \t]*(?![\s/])/.exec(inside)?.[0].length ?? 0;
+    const tail = /(?:\r?\n[ \t]*)+$/.exec(inside.slice(lead))?.[0].length ?? 0;
+    const body = [from + 1 + lead, to - 1 - tail];
+    return { from, to, body, kind: unclear ? "code" : list.test(source.slice(...body)) ? "list" : "text" };
+  }
+  /** Cells in source order, or null when one may take other than one place. */
+  function layout(args, nested) {
+    const cells = [], edges = [];
+    let columns = null;
+    for (const arg of args) {
+      if (!arg) return null;
+      const [from, to] = arg, text = source.slice(from, to);
+      const named = /^([\p{L}_][\p{L}\p{N}_-]*)\s*:/u.exec(text);
+      if (named) {
+        if (nested || named[1] !== "columns") continue;
+        if (columns != null) return null;
+        columns = columnCount(from + named[0].length, to);
+        if (columns == null) return null;
+        continue;
+      }
+      const element = /^(table|grid)\.([\w-]+)/.exec(text);
+      if (element) {
+        const inner = call(from + element[0].length), name = element[2];
+        if (element[1] !== family || inner?.to !== to) return null;
+        if (name === "hline" || name === "vline") continue;
+        if (name === "cell") {
+          if (inner.args.some(item => !item || /^(?:\.\.|(?:colspan|rowspan|x|y)\s*:)/.test(source.slice(...item)))) return null;
+          cells.push({ from, to, body: arg, kind: "code" });
+          continue;
+        }
+        const group = !nested && (name === "header" || name === "footer") ? layout(inner.args, true) : null;
+        if (!group) return null;
+        edges.push(cells.length, cells.length + group.cells.length);
+        cells.push(...group.cells);
+        continue;
+      }
+      unclear = false;
+      if (text[0] === "[" && groupEnd(from) === to) { cells.push(literalCell(from, to)); continue; }
+      // A spread, an array, or an element imported from `table`.
+      if (/^(?:\.\.|\(|(?:cell|header|footer|hline|vline)(?![\w-]))/.test(text)) return null;
+      cells.push({ from, to, body: arg, kind: "code" });
+    }
+    return { cells, edges, columns };
+  }
+
+  const table = call(start + head[0].length);
+  // `#table(...).field` is a program, not a table.
+  if (!table || table.to > limit || source[table.to] === "." && endOf(identifier, source, table.to + 1)) return null;
+  const named = endOf(/[ \t]*<[\p{L}_][\w:.-]*>/uy, source, table.to);
+  const to = named && named <= limit ? named : table.to;
+  const found = layout(table.args, false), columns = found?.columns;
+  // Headers and footers hold whole rows, and so does the table.
+  if (!columns || !found.cells.length || [...found.edges, found.cells.length].some(edge => edge % columns)) return { to, rows: null };
+  const rows = [];
+  for (let at = 0; at < found.cells.length; at += columns) rows.push(found.cells.slice(at, at + columns));
+  return { to, rows };
+}

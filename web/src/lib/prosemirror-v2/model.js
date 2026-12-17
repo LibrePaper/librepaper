@@ -32,7 +32,7 @@ function encode(text, format, source, from, to, kind, preserveMarker = true) {
   if ((format === "markdown" || format === "quarto") && insert.endsWith("!") && source[to] === "[" &&
       markdownInlineAt(source, to, source.length)?.bodyFrom != null) insert = insert.slice(0, -1) + "\\!";
   if (format === "typst") {
-    insert = insert.replace(/\/(?=[/*])/g, "\\/");
+    insert = insert.replace(/\/(?=[/*])/g, "\\/").replace(/`/g, "\\`");
     if (before.endsWith("/") && insert.startsWith("/")) insert = "\\" + insert;
     if (insert.endsWith("/") && /[/*]/.test(source[to] || "")) insert = insert.slice(0, -1) + "\\/";
   }
@@ -165,6 +165,8 @@ function planChange(snapshot, op) {
   const from = field.from + localFrom, to = field.from + localTo;
   if (op.kind === "replace") {
     if (!validText(op.text)) return null;
+    // At the start of some LaTeX environments, TeX would read this "[" as an argument.
+    if (field.bracket && /^\s*\[/.test(field.text.slice(0, localFrom) + op.text + field.text.slice(localTo))) return null;
     if (/[\r\n]/.test(op.text)) return paste(snapshot, field, from, to, op.text);
     if (field.yaml || field.codec === "typst-string") {
       const insert = field.yaml ? encodeYamlEdit(source, field, from, to, op.text) : encodeTypstString(op.text);

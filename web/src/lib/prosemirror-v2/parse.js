@@ -1,3 +1,4 @@
+import { typstTableAt } from "./typsttable.js";
 import { typstStringRuns } from "./typst-string.js";
 import { captionEscape, cellCaptions } from "./cells.js";
 import { yamlFrontMatter } from "./yaml.js";
@@ -7,11 +8,10 @@ import { typstTokenAt, typstTextBlockAt } from "./typst.js";
 import { escapeAt } from "./escapes.js";
 import { fixedTableAt } from "./fixed.js";
 import { balancedGroupEnd } from "../prosemirror/inline-scanner.js";
-import { latexEnvironment } from "../prosemirror/advanced.js";
+import { environmentAt, inlineCodeEnd, proseChildren, proseEnvironments } from "./latexenv.js";
 import { projectComments } from "../prosemirror/comments.js";
 
 const formats = new Set(["latex", "typst", "markdown", "quarto"]);
-const containers = new Set(["theorem", "lemma", "proof", "quote", "quotation", "abstract", "document"]);
 const groups = { "{": "}", "[": "]", "(": ")" };
 
 /** Native-only projection. Every field is an exact, undecoded source slice. */
@@ -26,6 +26,7 @@ export function parseDocument(source, format) {
     if (declaration) macros.set(declaration.name, declaration.arity);
   }
 
+  const environments = format === "latex" ? proseEnvironments(source, comments) : null;
   const opaque = (from, to) => {
     let text = "", cursor = from;
     for (const [start, end] of comments) if (start < to && end > from) { text += source.slice(cursor, Math.max(cursor, start)); cursor = Math.max(cursor, Math.min(to, end)); }
@@ -127,6 +128,8 @@ export function parseDocument(source, format) {
         if (native) return native;
       }
       if (format === "latex" && char === "\\") {
+        const code = source.startsWith("\\mintinline", at) && inlineCodeEnd(source, at, to);
+        if (code) return { to: code };
         const argument = latexTextArgument(source, at, to, macros, textGroupEnd);
         if (argument) return { ...argument, hidden: argument.bodyFrom == null };
       }
@@ -184,7 +187,7 @@ export function parseDocument(source, format) {
   }
   function prose(from, to, kind = "prose", extra = {}) {
     let start = from;
-    while (start < to && /[\r\n]/.test(source[start])) start++;
+    while (format === "latex" && start < to && /[\r\n]/.test(source[start])) start++;
     let end = Math.max(start, to - (/\r?\n$/.exec(source.slice(start, to))?.[0].length || 0));
     if ((format === "markdown" || format === "quarto") && source[to - 1] === "\n") end -= / {2,}$/.exec(source.slice(start, end))?.[0].length || 0;
     return { kind, from, to, ...extra, inline: inline(start, end, kind, [], extra.marker) };
@@ -330,21 +333,12 @@ export function parseDocument(source, format) {
           at = finish; continue;
         }
       }
-      if (format === "typst" && line.startsWith("#table(")) {
-        const finish = endGroup(start + 6), args = finish != null && finish <= to ? split(start + 7, finish - 1, ",") : null;
-        const columns = args?.length ? /^columns\s*:\s*([1-9]\d*)$/.exec(source.slice(...trim(...args[0]))) : null;
-        const cells = args?.slice(1).filter(([a, b]) => source.slice(a, b).trim()).map(range => trim(...range));
-        if (columns && Number(columns[1]) <= 32 && cells.length && cells.length % Number(columns[1]) === 0 &&
-            cells.every(([a, b]) => source[a] === "[" && endGroup(a) === b)) {
-          const rows = [];
-          for (let index = 0; index < cells.length; index += Number(columns[1])) {
-            const row = cells.slice(index, index + Number(columns[1]));
-            rows.push({ kind: "row", from: row[0][0], to: row.at(-1)[1], children: row.map(([a, b]) =>
-              ({ kind: "cell", from: a, to: b, inline: inline(a + 1, b - 1, "cell") })) });
-          }
-          result.push({ kind: "table", from: at, to: finish, children: rows }); at = finish; continue;
-        }
-        if (finish && finish <= to) { result.push(opaque(at, finish)); at = finish; continue; }
+      const typstTable = format === "typst" ? typstTableAt(source, start, to, comments) : null;
+      if (typstTable) {
+        result.push(!typstTable.rows ? opaque(at, typstTable.to) : { kind: "table", from: at, to: typstTable.to, children: typstTable.rows.map(row =>
+          ({ kind: "row", from: row[0].from, to: row.at(-1).to, children: row.map(({ from, to, body, kind }) => ({ kind: "cell", from, to,
+            ...(kind === "list" ? { children: blocks(...body) } : { inline: kind === "code" ? [opaque(...body)] : inline(...body, "cell") }) })) })) });
+        at = typstTable.to; continue;
       }
       if (format === "latex") {
         const declaration = /^\\(?:new|renew|provide|NewDocument|RenewDocument)/.test(line) ? latexDeclaration(source, start) : null;
@@ -353,12 +347,13 @@ export function parseDocument(source, format) {
         if (finish != null && finish <= to) { result.push(opaque(at, finish)); at = finish; continue; }
       }
       if (format === "latex" && line.startsWith("\\begin{")) {
-        const env = latexEnvironment(source, start);
-        if (!env || env.end > to) { result.push(opaque(at, lineEnd)); at = lineEnd; continue; }
+        const env = environmentAt(source, start, to);
+        if (!env?.environment) { const finish = env?.end ?? lineEnd; result.push(opaque(at, finish)); at = finish; continue; }
         let body = env.openEnd;
         if (source[body] === "[") body = endGroup(body) ?? env.closeStart;
-        if (containers.has(env.environment)) {
-          result.push({ kind: "container", from: at, to: env.end, children: blocks(body, env.closeStart) });
+        if (environments.has(env.environment)) {
+          const children = proseChildren(source, env, { fields, comments, environments, blocks, prose });
+          result.push(children ? { kind: "container", from: at, to: env.end, children } : opaque(at, env.end));
         } else if (/^(itemize|enumerate)$/.test(env.environment)) {
           const items = [...source.slice(body, env.closeStart).matchAll(/\\item(?![A-Za-z@])[ \t]*/g)];
           if (!items.length || source.slice(body, body + items[0].index).trim()) result.push(opaque(at, env.end));

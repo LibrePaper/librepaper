@@ -3,7 +3,7 @@ const latexCommands = new Map([
 ]);
 const latexCharacters = new Set("{}%#&_$");
 // Includes paragraph-start guards and the slash guards used by the V2 codec.
-const typstCharacters = new Set("\\{}#*_$[]@/-+.=");
+const typstCharacters = new Set("\\{}#*_$[]@/-+.=`");
 const markdownPunctuation = /^[!-/:-@[-`{-~]$/;
 
 /** One native escape at a token boundary; unknown commands remain protected. */

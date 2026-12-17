@@ -48,6 +48,7 @@ const visualLocal = (field, offset) => field.value == null ? offset
   : offset <= 0 ? 0 : visibleText(field).length;
 
 function projection(snapshot) {
+  const context = [];
   const inline = block => {
     const fields = block.inline || snapshot.fields.filter(field => field.from >= block.from && field.to <= block.to);
     const content = fields.flatMap(field => field.kind === "opaque"
@@ -62,7 +63,11 @@ function projection(snapshot) {
       return block.kind === "heading" ? schema.nodes.heading.create({ level: block.level || 1, emptyId }, content)
         : schema.nodes.paragraph.create({ kind: block.kind, emptyId }, content);
     }
-    if (block.kind === "opaque") return schema.nodes.opaque.create({ text: block.text ?? snapshot.source.slice(block.from, block.to), from: block.from, to: block.to });
+    if (block.kind === "opaque") {
+      const text = block.text ?? snapshot.source.slice(block.from, block.to);
+      if (snapshot.format === "typst" && /^\s*#(?:set|let|show|import|include)\b/.test(text)) context.push(text);
+      return schema.nodes.opaque.create({ text, from: block.from, to: block.to });
+    }
     if (block.kind === "cell" && !block.children?.length) {
       const { content, emptyId } = inline(block);
       return schema.nodes.cell.create(null, schema.nodes.paragraph.create({ emptyId }, content));
@@ -84,7 +89,7 @@ function projection(snapshot) {
       ranges.set(id, { from: previous?.from ?? pos, to: pos + node.nodeSize });
     } else if (node.isTextblock && node.attrs.emptyId != null) ranges.set(node.attrs.emptyId, { from: pos + 1, to: pos + 1 });
   });
-  return { doc, ranges };
+  return { doc, ranges, context: context.join("\0") };
 }
 
 /** Lazily own the same native Typst compiler used by V1 previews. */
@@ -127,7 +132,9 @@ export function createNativeMathRenderer(project = null, getSource = () => "") {
  */
 export function createEditor(host, { source = "", format = "markdown", onChange = () => false,
   onUndo = () => false, onRedo = () => false, onSelection = () => {}, renderTypst, resolveImage } = {}) {
-  let snapshot, ranges, view, overlay;
+  let snapshot, ranges, view, overlay, renderContext = "";
+  /** @type {Set<() => void>} */
+  const objectRefreshers = new Set();
   const nativeMath = format === "typst" && !renderTypst ? createNativeMathRenderer(null, () => source) : null;
   const renderNative = renderTypst ?? nativeMath?.render;
   const fieldFor = (from, to = from) => snapshot.fields.find(field => {
@@ -190,9 +197,15 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     snapshot = parseDocument(source, format);
     const projected = projection(snapshot);
     ranges = projected.ranges;
+    const contextChanged = renderContext !== projected.context;
+    renderContext = projected.context;
     const state = EditorState.create({ schema, doc: projected.doc, plugins: plugins(),
       selection: transactionSelection(projected.doc, transaction) ?? selectionFor(projected.doc, caret ?? previous ?? 0) });
-    if (view) { view.updateState(state); notify(); }
+    if (view) {
+      view.updateState(state);
+      if (contextChanged) for (const refresh of objectRefreshers) refresh();
+      notify();
+    }
     return state;
   }
   const guarded = plan => {
@@ -280,9 +293,29 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     });
     // Presentation uses the parser's comment-filtered spelling. The overlay
     // still owns the complete, untouched native from/to range.
-    const cleanup = renderObject(dom, { source: node.attrs.text, format,
+    let renderedText = node.attrs.text, renderedFormat = format, renderedContext = renderContext;
+    const render = () => renderObject(dom, { source: node.attrs.text, format,
       inline: node.type === schema.nodes.inline_opaque }, { renderTypst: renderNative });
-    return { dom, destroy: cleanup, stopEvent: event => event.type === "click" || event.type === "keydown" };
+    let cleanup = render();
+    const refresh = () => {
+      if (node.attrs.text === renderedText && format === renderedFormat && renderContext === renderedContext) return;
+      renderedText = node.attrs.text;
+      renderedFormat = format;
+      renderedContext = renderContext;
+      cleanup = render();
+    };
+    objectRefreshers.add(refresh);
+    return {
+      dom,
+      update(next) {
+        if (next.type !== node.type) return false;
+        node = next; // Overlay ownership follows the current native offsets.
+        refresh();
+        return true;
+      },
+      destroy() { objectRefreshers.delete(refresh); cleanup(); },
+      stopEvent: event => event.type === "click" || event.type === "keydown",
+    };
   };
   const plugins = () => [keymap({
     "Mod-z": () => onUndo() === true, "Mod-Shift-z": () => onRedo() === true, "Mod-y": () => onRedo() === true,
