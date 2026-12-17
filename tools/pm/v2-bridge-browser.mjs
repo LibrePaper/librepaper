@@ -53,7 +53,24 @@ export async function checkV2Bridge(page) {
     // Unsupported toolbar commands are visibly disabled, rather than applied
     // through an unimplemented V2 compatibility method.
     assert.equal(await page.locator("[data-pm-insert-citation]").isDisabled(), true);
-    assert.equal(await page.locator(".pm-heading-control select").isDisabled(), true);
+    const headingMenu = page.locator(".pm-heading-control select");
+    assert.equal(await headingMenu.isDisabled(), false);
+    assert.equal(await headingMenu.locator('option[value="h4"]').count(), format === "latex" ? 0 : 1);
+    await headingMenu.selectOption("h2");
+    const line = remote.split("\n")[0];
+    const titled = format === "latex" ? remote.replace(line, `\\subsection{${line}}`)
+      : remote.replace(line, `${format === "typst" ? "==" : "##"} ${line}`);
+    await sourceIs(titled);
+    await page.keyboard.type("K");
+    await sourceIs(titled.replace("AlphaX", "AlphaXK"));
+    await page.keyboard.press("Control+z");
+    await sourceIs(titled);
+    await headingMenu.selectOption("paragraph");
+    await sourceIs(remote);
+    await page.keyboard.press("Control+z");
+    await sourceIs(titled);
+    await page.keyboard.press("Control+z");
+    await sourceIs(remote);
     await page.evaluate(() => window.editorComponent().$set({ editable: false }));
     await page.locator(".pmv2-content").waitFor({ state: "detached" });
     assert.equal(await page.locator(".pm-paper").count(), 0, "read-only mode removes the editable pane");

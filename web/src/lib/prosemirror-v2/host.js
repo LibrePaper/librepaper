@@ -1,4 +1,5 @@
-import { createEditor } from "./view.js";
+import { planHeading, headingState, maxHeadingLevel } from "./headings.js";
+import { createEditor, createNativeMathRenderer } from "./view.js";
 
 // Map positions by explicit remote changes, or one guarded textual delta.
 // Equal text elsewhere never establishes identity.
@@ -23,20 +24,28 @@ export function mapHostSelection(before, after, selection, changes = null) {
 }
 
 /** Adapt only actual V2 capabilities to the app's native source/undo host. */
-export function createAppEditor(host, { source, format, onChange, onUndo, onRedo, onSelect, initialSourceSelection }) {
-  const editor = createEditor(host, { source, format, onChange, onUndo, onRedo,
-    onSelection(selection) { onSelect?.({ ...selection, level: 0, maxHeading: 6 }); } });
+export function createAppEditor(host, { source, format, onChange, onUndo, onRedo, onSelect, initialSourceSelection, project = null }) {
+  const nativeMath = format === "typst" ? createNativeMathRenderer(project, () => editor.getSource()) : null;
+  const editor = createEditor(host, { source, format, onChange, onUndo, onRedo, renderTypst: nativeMath?.render,
+    onSelection(selection) { onSelect?.({ ...selection, ...headingState(host.pmV2?.getSnapshot(), selection), maxHeading: maxHeadingLevel(format) }); } });
   const sync = (next, changes = null) => {
     const selection = mapHostSelection(editor.getSource(), next, editor.getSourceSelection(), changes);
     editor.setSource(next, format, selection);
   };
   if (initialSourceSelection) editor.selectSource(initialSourceSelection.anchor, initialSourceSelection.head, false);
+  const initial = editor.getSourceSelection();
+  onSelect?.({ ...initial, ...headingState(editor.getSnapshot(), initial), maxHeading: maxHeadingLevel(format) });
   return {
-    view: editor.view, focus: editor.focus, destroy: editor.destroy, getSource: editor.getSource,
+    view: editor.view, focus: editor.focus, destroy() { editor.destroy(); nativeMath?.destroy(); }, getSource: editor.getSource,
     getSourceSelection: editor.getSourceSelection, selectSource: editor.selectSource, setSource: sync,
     command(name) {
       if (name === "undo") return onUndo() === true;
       if (name === "redo") return onRedo() === true;
+      if (name === "paragraph" || /^h[1-6]$/.test(name)) {
+        const accepted = editor.applyPlan(planHeading(editor.getSnapshot(), editor.getSourceSelection(), name === "paragraph" ? 0 : Number(name.slice(1))));
+        if (accepted) editor.focus();
+        return accepted;
+      }
       if (name === "bold" || name === "italic") return editor.toggleMark(name === "bold" ? "strong" : "em");
       return false;
     },

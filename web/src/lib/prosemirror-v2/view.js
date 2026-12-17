@@ -7,6 +7,8 @@ import { m } from "../paraglide/messages.js";
 import { parseDocument } from "./parse.js";
 import { planEdit } from "./model.js";
 import { createSourceOverlay } from "./overlay.js";
+import { renderObject } from "./render.js";
+import { loadTypst } from "../prosemirror/engines.js";
 import "./view.css";
 
 const segmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
@@ -79,6 +81,27 @@ function projection(snapshot) {
   return { doc, ranges };
 }
 
+/** Lazily own the same native Typst compiler used by V1 previews. */
+export function createNativeMathRenderer(project = null, getSource = () => "") {
+  let pending, owned, destroyed = false;
+  return {
+    async render(source, { signal }) {
+      pending ??= loadTypst(project).then(renderer => {
+        if (destroyed) { renderer.destroy(); return null; }
+        owned = renderer;
+        return renderer;
+      });
+      const renderer = await pending;
+      if (!renderer || destroyed || signal.aborted) return null;
+      const files = project?.() ?? { main: "main.typ", texts: { "main.typ": getSource() }, assets: {} };
+      await renderer.prepare(files, "", () => {});
+      if (destroyed || signal.aborted) return null;
+      return renderer.render(source);
+    },
+    destroy() { destroyed = true; owned?.destroy(); owned = null; },
+  };
+}
+
 /**
  * @typedef {Object} EditorOptions
  * @property {string} [source]
@@ -86,6 +109,7 @@ function projection(snapshot) {
  * @property {(plan: NonNullable<ReturnType<typeof planEdit>> & {baseSource: string, isolateUndo?: boolean}) => boolean} [onChange]
  * @property {() => boolean} [onUndo]
  * @property {() => boolean} [onRedo]
+ * @property {(source: string, options: {inline: boolean, signal: AbortSignal}) => string | null | Promise<string | null>} [renderTypst]
  * @property {(selection: {anchor: number | null, head: number | null, from: number | null, to: number | null}) => void} [onSelection]
  */
 
@@ -95,8 +119,10 @@ function projection(snapshot) {
  * @param {EditorOptions} options
  */
 export function createEditor(host, { source = "", format = "markdown", onChange = () => false,
-  onUndo = () => false, onRedo = () => false, onSelection = () => {} } = {}) {
+  onUndo = () => false, onRedo = () => false, onSelection = () => {}, renderTypst } = {}) {
   let snapshot, ranges, view, overlay;
+  const nativeMath = format === "typst" && !renderTypst ? createNativeMathRenderer(null, () => source) : null;
+  const renderNative = renderTypst ?? nativeMath?.render;
   const fieldFor = (from, to = from) => snapshot.fields.find(field => {
     const range = ranges.get(field.id);
     return range && from >= range.from && to <= range.to;
@@ -212,7 +238,11 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     dom.addEventListener("keydown", event => {
       if (event instanceof KeyboardEvent && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); event.stopPropagation(); open(); }
     });
-    return { dom, stopEvent: event => event.type === "click" || event.type === "keydown" };
+    // Presentation uses the parser's comment-filtered spelling. The overlay
+    // still owns the complete, untouched native from/to range.
+    const cleanup = renderObject(dom, { source: node.attrs.text, format,
+      inline: node.type === schema.nodes.inline_opaque }, { renderTypst: renderNative });
+    return { dom, destroy: cleanup, stopEvent: event => event.type === "click" || event.type === "keydown" };
   };
   const plugins = () => [keymap({
     "Mod-z": () => onUndo() === true, "Mod-Shift-z": () => onRedo() === true, "Mod-y": () => onRedo() === true,
@@ -253,12 +283,12 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     },
   });
   host.pmV2 = { view, getSnapshot: () => snapshot };
-  return { view, getSource: () => source, getSourceSelection, setSource, toggleMark, focus: () => view.focus(),
+  return { view, getSnapshot: () => snapshot, applyPlan: plan => commit(plan, true), getSource: () => source, getSourceSelection, setSource, toggleMark, focus: () => view.focus(),
     selectSource(anchor, head = anchor, focus = true) {
       if (!Number.isInteger(anchor) || !Number.isInteger(head)) return false;
       view.dispatch(view.state.tr.setSelection(selectionFor(view.state.doc, { anchor, head })));
       if (focus) view.focus();
       return true;
     },
-    destroy() { overlay.destroy(); delete host.pmV2; view.destroy(); } };
+    destroy() { overlay.destroy(); delete host.pmV2; view.destroy(); nativeMath?.destroy(); } };
 }

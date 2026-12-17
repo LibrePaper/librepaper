@@ -1,0 +1,62 @@
+import { projectComments } from "../prosemirror/comments.js";
+
+export const maxHeadingLevel = format => format === "latex" ? 3 : 6;
+function ownerAt(blocks, selection) {
+  for (let index = 0; index < (blocks || []).length; index++) {
+    const block = blocks[index], next = blocks[index + 1];
+    const contains = offset => offset >= block.from && (offset < block.to || offset === block.to && next?.from !== offset);
+    if (!contains(selection.anchor) || !contains(selection.head)) continue;
+    const nested = block.children && ownerAt(block.children, selection);
+    if (nested) return nested;
+    if (block.kind === "prose" || block.kind === "heading") return block;
+  }
+  return null;
+}
+export function headingState(snapshot, selection) {
+  const block = selection && ownerAt(snapshot?.blocks, selection);
+  return { level: block?.kind === "heading" ? block.level : 0, maxHeading: maxHeadingLevel(snapshot?.format) };
+}
+/** Change only the native heading envelope; the inline body keeps every byte. */
+export function planHeading(snapshot, selection, level) {
+  if (!snapshot || typeof snapshot.source !== "string" || !selection || !Number.isInteger(selection.anchor) || !Number.isInteger(selection.head) ||
+      !Number.isInteger(level) || level < 0 || level > maxHeadingLevel(snapshot.format)) return null;
+  const { source, format } = snapshot, block = ownerAt(snapshot.blocks, selection);
+  if (!block || !block.inline?.length || !["latex", "typst", "markdown", "quarto"].includes(format)) return null;
+  const raw = source.slice(block.from, block.to), lead = /^[ \t]*/.exec(raw)[0].length;
+  const end = raw.length - /[ \t\r\n]*$/.exec(raw)[0].length;
+  let bodyFrom = lead, bodyTo = end, prefix = "", close = "";
+  if (block.kind === "heading") {
+    if (format === "latex") {
+      const heading = /^\\(section|subsection|subsubsection)(\*?)\{/.exec(raw.slice(lead));
+      if (!heading || raw[end - 1] !== "}") return null;
+      bodyFrom += heading[0].length; bodyTo--;
+      if (level) prefix = `\\${["section", "subsection", "subsubsection"][level - 1]}${heading[2]}{`, close = "}";
+    } else {
+      const heading = /^(=+|#+)([ \t]+)/.exec(raw.slice(lead));
+      if (!heading) return null;
+      bodyFrom += heading[0].length;
+      if (level) prefix = (format === "typst" ? "=" : "#").repeat(level) + heading[2];
+    }
+  } else if (level) {
+    prefix = format === "latex" ? `\\${["section", "subsection", "subsubsection"][level - 1]}{`
+      : (format === "typst" ? "=" : "#").repeat(level) + " ";
+    close = format === "latex" ? "}" : "";
+  }
+  const bodyStart = block.from + bodyFrom, bodyEnd = block.from + bodyTo;
+  if (selection.anchor < bodyStart || selection.anchor > bodyEnd || selection.head < bodyStart || selection.head > bodyEnd) return null;
+  if (format === "latex" && level && block.kind === "prose" &&
+      projectComments(raw, format).spans.some(span => span.from <= bodyTo && span.to >= bodyTo)) return null;
+  const prefixFrom = block.from + lead, prefixTo = block.from + bodyFrom, bodyFinish = block.from + bodyTo;
+  const changes = [];
+  const add = (from, to, insert) => { if (source.slice(from, to) !== insert) changes.push({ from, to, expected: source.slice(from, to), insert }); };
+  add(prefixFrom, prefixTo, prefix);
+  if (format === "latex") add(bodyFinish, block.from + end, close);
+  if (!changes.length) return null;
+  if (changes.length === 2 && changes[0].from === changes[0].to && changes[1].from === changes[0].from) {
+    changes[0].insert += changes.pop().insert;
+  }
+  let next = source;
+  for (const change of [...changes].reverse()) next = next.slice(0, change.from) + change.insert + next.slice(change.to);
+  const caret = { anchor: prefixFrom + prefix.length + selection.anchor - bodyStart, head: prefixFrom + prefix.length + selection.head - bodyStart };
+  return { changes, source: next, caret };
+}

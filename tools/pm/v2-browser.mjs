@@ -30,6 +30,38 @@ export async function checkV2(page) {
       await page.keyboard.press("Backspace");
       await expectSource(body);
     }
+    const comment = format === "latex" ? "% HIDDEN-NATIVE-ONLY" : format === "typst" ? "// HIDDEN-NATIVE-ONLY" : "<!-- HIDDEN-NATIVE-ONLY -->";
+    const displayMath = format === "typst" ? "$ x^2 $" : "$$x^2$$";
+    const mathSource = `Before $x^2$ after.\n\n${comment}\n\n${displayMath}\n\nFollowing.`;
+    await mount(format, mathSource);
+    const rendered = page.locator(".pmv2-rendered-math");
+    await page.waitForFunction(() => document.querySelectorAll(".pmv2-rendered-math").length === 2);
+    assert.equal(await page.locator(".pmv2-rendered-display").count(), 1);
+    assert.equal(await page.locator(".pmv2-content").evaluate(element => element.textContent.includes("HIDDEN-NATIVE-ONLY")), false);
+    if (format === "typst") assert.equal(await rendered.locator("math").count(), 2);
+    else assert.equal(await rendered.locator(".katex").count(), 2);
+    await expectSource(mathSource);
+    await rendered.first().click();
+    const mathOverlay = page.locator(".pmv2-source-overlay");
+    assert.equal(await mathOverlay.locator("textarea").inputValue(), "$x^2$");
+    await mathOverlay.locator("textarea").fill("$x^3$");
+    await mathOverlay.locator('[data-pmv2-object="apply"]').click();
+    const revisedMath = mathSource.replace("$x^2$", "$x^3$");
+    await expectSource(revisedMath);
+    await page.waitForFunction(() => document.querySelectorAll(".pmv2-rendered-math").length === 2);
+    await rendered.first().click();
+    assert.equal(await mathOverlay.locator("textarea").inputValue(), "$x^3$");
+    await mathOverlay.locator('[data-pmv2-object="cancel"]').click();
+    await expectSource(revisedMath);
+    if (format === "latex") {
+      const bracketMath = "Before.\n\n\\[x^2\\]\n\nAfter.";
+      await mount(format, bracketMath);
+      await page.locator(".pmv2-rendered-display .katex").waitFor({ state: "visible" });
+      await page.locator(".pmv2-rendered-display").click();
+      assert.equal(await mathOverlay.locator("textarea").inputValue(), String.raw`\[x^2\]`);
+      await mathOverlay.locator('[data-pmv2-object="cancel"]').click();
+      await expectSource(bracketMath);
+    }
     const initial = wrap("Alpha beta.\n\nGamma delta.");
     await mount(format, initial);
     await select(initial.indexOf("beta") + 2);

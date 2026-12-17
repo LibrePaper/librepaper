@@ -48,6 +48,14 @@ export function parseDocument(source, format) {
     }
     return -1;
   }
+  function mathEnd(from, to, token) {
+    for (let at = from; at < to; at++) {
+      if (comments.has(at)) { at = comments.get(at) - 1; continue; }
+      if (source.startsWith(token, at)) return at + token.length;
+      if (source[at] === "\\") at++;
+    }
+    return null;
+  }
   function inline(from, to, kind, marks = [], marker, wrappers = []) {
     const result = [];
     const literal = (start, end, empty = false, value = null) => {
@@ -60,6 +68,12 @@ export function parseDocument(source, format) {
     };
     let at = from, plain = from;
     while (at < to) {
+      if (format === "latex" && source.startsWith("\\(", at)) {
+        const end = mathEnd(at + 2, to, "\\)");
+        if (end != null) {
+          literal(plain, at); result.push(opaque(at, end)); at = plain = end; continue;
+        }
+      }
       if (comments.has(at)) { literal(plain, at); at = Math.min(to, comments.get(at)); plain = at; continue; }
       const escaped = escapeAt(source, at, format);
       if (escaped && escaped.to <= to) {
@@ -175,6 +189,17 @@ export function parseDocument(source, format) {
       if (!line || comments.has(start) && comments.get(start) >= end) {
         if (!line && lineEnd === to && /[ \t]/.test(source.slice(at, lineEnd))) result.push(prose(at, lineEnd));
         at = Math.max(lineEnd, comments.get(start) || 0); continue;
+      }
+      if (line.startsWith("$$") && line.length > 4 && mathEnd(start + 2, end, "$$") === end ||
+          format === "typst" && /^\$[ \t]/.test(line) && /[ \t]\$$/.test(line) && mathEnd(start + 1, end, "$") === end) {
+        result.push(opaque(at, end)); at = end; continue;
+      }
+      if (format === "latex" && line.startsWith("\\[")) {
+        const finish = mathEnd(start + 2, to, "\\]");
+        const after = finish == null ? -1 : source.indexOf("\n", finish);
+        if (finish != null && !source.slice(finish, after < 0 ? to : Math.min(after, to)).trim()) {
+          result.push(opaque(at, finish)); at = finish; continue;
+        }
       }
       if (/^\${1,2}$/.test(line)) {
         const close = line === "$" ? /^\$[ \t]*$/gm : /^\$\$[ \t]*$/gm; close.lastIndex = lineEnd;

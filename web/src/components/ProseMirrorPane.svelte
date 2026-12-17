@@ -322,11 +322,11 @@
 <div class="pm-app-pane" spellcheck={spellcheck ? "true" : "false"}>
   <div class="pm-app-toolbar" role="toolbar" aria-label={m.pm_formatting()}>
     <label class="pm-heading-control">
-      <select disabled={v2Active} aria-label={m.pm_heading_level()} value={blockStyle} onchange={event => editor?.command(event.currentTarget.value)}>
+      <select aria-label={m.pm_heading_level()} value={blockStyle} onchange={event => editor?.command(event.currentTarget.value)}>
         <option value="paragraph">{m.pm_paragraph()}</option>
         <option value="h1">{m.pm_heading1()}</option><option value="h2">{m.pm_heading2()}</option>
-        <option value="h3">{m.pm_heading3()}</option><option value="h4">{m.pm_heading4()}</option>
-        <option value="h5">{m.pm_heading5()}</option>{#if maxHeading >= 6}<option value="h6">{m.pm_heading6()}</option>{/if}
+        <option value="h3">{m.pm_heading3()}</option>{#if maxHeading >= 4}<option value="h4">{m.pm_heading4()}</option>{/if}
+        {#if maxHeading >= 5}<option value="h5">{m.pm_heading5()}</option>{/if}{#if maxHeading >= 6}<option value="h6">{m.pm_heading6()}</option>{/if}
       </select>
     </label>
     {#each toolbar as [command, label, icon]}
