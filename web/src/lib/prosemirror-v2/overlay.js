@@ -1,3 +1,4 @@
+import { changedMiddle } from "./graphemes.js";
 import { m } from "../paraglide/messages.js";
 
 /** Source editing owns one exact parser range from one immutable base. */
@@ -45,10 +46,7 @@ export function createSourceOverlay({ host, readSource, replace, onClose, onDraf
     // Textareas normalize CRLF. Retain untouched native line endings and only
     // translate the newly authored middle back to this object's line ending.
     const original = owner.expected.replace(/\r\n?/g, "\n");
-    let from = 0, suffix = 0;
-    while (from < original.length && from < text.length && original[from] === text[from]) from++;
-    while (suffix < original.length - from && suffix < text.length - from &&
-      original[original.length - suffix - 1] === text[text.length - suffix - 1]) suffix++;
+    const change = changedMiddle(original, text);
     const nativeOffset = offset => {
       let at = 0, visible = 0;
       while (visible < offset) {
@@ -58,13 +56,12 @@ export function createSourceOverlay({ host, readSource, replace, onClose, onDraf
       return at;
     };
     const newline = owner.expected.includes("\r\n") ? "\r\n" : owner.expected.includes("\r") ? "\r" : "\n";
-    const next = owner.expected.slice(0, nativeOffset(from)) +
-      text.slice(from, text.length - suffix).replace(/\n/g, newline) +
-      owner.expected.slice(nativeOffset(original.length - suffix));
-    let accepted = next === owner.expected;
+    const start = nativeOffset(change.from), end = nativeOffset(change.to);
+    const insert = change.insert.replace(/\n/g, newline);
+    let accepted = start === end && !insert;
     if (!accepted) {
       committing = true;
-      try { accepted = replace(owner, next); } finally { committing = false; }
+      try { accepted = replace(owner, { from: owner.from + start, to: owner.from + end, expected: owner.expected.slice(start, end), insert }); } finally { committing = false; }
     }
     if (accepted) close();
     else { sourceChanged(readSource()); if (!owner.stale) status.textContent = m.pm_source_invalid(); }

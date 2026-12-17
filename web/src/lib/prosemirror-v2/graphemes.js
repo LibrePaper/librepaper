@@ -10,3 +10,22 @@ export function snap(text, offset, side = 1) {
   if (!part) return side < 0 ? 0 : text.length;
   return part.index === offset || side < 0 ? part.index : part.index + part.segment.length;
 }
+
+/** The smallest shared middle whose boundaries are whole clusters in both strings. */
+export function changedMiddle(before, after) {
+  let from = 0, suffix = 0;
+  while (from < before.length && from < after.length && before[from] === after[from]) from++;
+  for (;;) {
+    const boundary = Math.min(snap(before, from, -1), snap(after, from, -1));
+    if (boundary === from) break;
+    from = boundary;
+  }
+  while (suffix < before.length - from && suffix < after.length - from &&
+    before[before.length - suffix - 1] === after[after.length - suffix - 1]) suffix++;
+  for (;;) {
+    const shared = Math.min(before.length - snap(before, before.length - suffix), after.length - snap(after, after.length - suffix));
+    if (shared === suffix) break;
+    suffix = shared;
+  }
+  return { from, to: before.length - suffix, insert: after.slice(from, after.length - suffix) };
+}

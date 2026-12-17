@@ -1,4 +1,4 @@
-import { edge, snap } from "./graphemes.js";
+import { snap, changedMiddle } from "./graphemes.js";
 import { planVimBlock } from "./vim-block.js";
 import { planDisplayMath } from "./display.js";
 import { createReviewPlugin, updateReview } from "./review.js";
@@ -428,11 +428,11 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
   };
   const toggleMark = mark => formatAction(changeMark(mark));
   overlay = createSourceOverlay({ host, onDraft: retainDraft, readSource: () => source, onClose: () => view.focus(),
-    replace(owner, text) {
+    replace(owner, change) {
       if (source !== owner.baseSource || source.slice(owner.from, owner.to) !== owner.expected) return false;
-      const next = source.slice(0, owner.from) + text + source.slice(owner.to);
-      return commit({ source: next, changes: [{ from: owner.from, to: owner.to, expected: owner.expected, insert: text }],
-        caret: owner.from + text.length }, true);
+      const next = source.slice(0, change.from) + change.insert + source.slice(change.to);
+      return commit({ source: next, changes: [change],
+        caret: owner.to + change.insert.length - (change.to - change.from) }, true);
     },
   });
   // An equal node keeps its view without update(), so look the range up when used.
@@ -676,12 +676,8 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
           if (plain && view.state.doc.resolve(step.from).sameParent(view.state.doc.resolve(step.to))) {
             const before = view.state.doc.textBetween(step.from, step.to, "", "\ufffc");
             const after = step.slice.content.textBetween(0, step.slice.content.size);
-            let start = 0, end = 0;
-            while (start < before.length && start < after.length && before[start] === after[start]) start++;
-            while (start && (!edge(before, start) || !edge(after, start))) start--;
-            while (end < before.length - start && end < after.length - start && before[before.length - 1 - end] === after[after.length - 1 - end]) end++;
-            while (end && (!edge(before, before.length - end) || !edge(after, after.length - end))) end--;
-            if (replace(step.from + start, step.to - end, after.slice(start, after.length - end), transaction)) return;
+            const change = changedMiddle(before, after);
+            if (replace(step.from + change.from, step.from + change.to, change.insert, transaction)) return;
           }
         }
       }

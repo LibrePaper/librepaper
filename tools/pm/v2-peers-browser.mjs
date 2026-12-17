@@ -55,11 +55,12 @@ async function checkFormat(page, format) {
   /** What one V2 pane must show for an exact native source. */
   const shown = source => {
     const marked = ["target", "tarXget", "漢字"].filter(word => source.includes(bold(word)));
+    const inline = ["AkeptB", "Akept", "keptB", "kept"].map(word => native.inline.replace("kept", word)).find(value => source.includes(value));
     return { source, v2: true, editorSource: source,
     paragraphs: source.slice(open.length, source.length - close.length).split("\n\n")
       .filter(part => part !== native.comment && part !== native.block)
-      .map(part => marked.reduce((text, word) => text.replace(bold(word), word), part.replace(native.inline, "\ufffc"))),
-    objects: [...(native.preamble ?? []), native.inline, native.block],
+      .map(part => marked.reduce((text, word) => text.replace(bold(word), word), part.replace(inline, "\ufffc"))),
+    objects: [...(native.preamble ?? []), inline, native.block],
     strong: marked,
     commentVisible: false, trackedChanges: 0 };
   };
@@ -285,6 +286,32 @@ async function checkFormat(page, format) {
     await undo("right", right, "remote edits preserve the other author's styled prose");
     await redo("right", right, "remote edits preserve the other author's styled prose");
   }, pendingSource());
+
+  // Separate source-dialog insertions merge within one protected native owner.
+  await withPeers(async () => {
+    const at = word => build().replace(native.inline, native.inline.replace("kept", word));
+    const changeObject = async (side, word) => {
+      await page.locator(`[data-peer="${side}"] .pmv2-opaque`).filter({ hasText: native.inline }).click();
+      const dialog = page.locator(".pmv2-source-overlay[open]"), input = dialog.locator("textarea");
+      await dialog.waitFor({ state: "visible" });
+      assert.equal(await input.inputValue(), native.inline, `${format}: ${side} opens the original exact object`);
+      await input.fill(native.inline.replace("kept", word));
+      await dialog.locator('[data-pmv2-object="apply"]').click();
+      await dialog.waitFor({ state: "hidden" });
+    };
+    await delay();
+    await changeObject("left", "Akept");
+    await changeObject("right", "keptB");
+    await expectSides(at("Akept"), at("keptB"), "disconnected source dialogs each retain one exact protected object");
+    await reconnect();
+    await expectBoth(at("AkeptB"), "source-dialog insertions converge inside the same protected object");
+    for (const side of ["left", "right"]) assert.equal(await page.locator(`[data-peer="${side}"] .pmv2-opaque`).allTextContents()
+      .then(values => values.filter(value => value.trim() === native.inline.replace("kept", "AkeptB")).length), 1);
+    await undo("left", [at("AkeptB"), at("keptB")], "its source prefix while retaining the peer suffix");
+    await undo("right", [at("keptB"), at("kept")], "its source suffix");
+    await redo("left", [at("Akept"), at("kept")], "its source prefix alone");
+    await redo("right", [at("AkeptB"), at("Akept")], "its source suffix beside restored prefix");
+  });
 
   // Connected editing, then each author's own history.
   await withPeers(async () => {

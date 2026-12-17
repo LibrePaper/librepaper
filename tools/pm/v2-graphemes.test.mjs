@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { edge, snap } from "../../web/src/lib/prosemirror-v2/graphemes.js";
+import { changedMiddle, edge, snap } from "../../web/src/lib/prosemirror-v2/graphemes.js";
 
 for (const cluster of ["e\u0301", "🇨🇦", "👩🏽‍💻", "👨‍👩‍👧‍👦", "\r\n"]) test(`whole-cluster boundaries: ${JSON.stringify(cluster)}`, () => {
   const text = `A${cluster}Z`, left = 1, right = 1 + cluster.length;
@@ -36,4 +36,33 @@ test("long non-ASCII text retains precise boundaries near its end", () => {
     assert.equal(snap(text, offset, -1), prefix.length);
     assert.equal(snap(text, offset), text.length);
   }
+});
+
+for (const [before, after, from, to, insert] of [
+  ["abc", "abXc", 2, 2, "X"],
+  ["abXc", "abc", 2, 3, ""],
+  ["old", "NEW", 0, 3, "NEW"],
+  ["", "🙂", 0, 0, "🙂"],
+  ["🙂", "", 0, 2, ""],
+  ["A😀Z", "A😁Z", 1, 3, "😁"],
+  ["A👍🏻Z", "A👍🏽Z", 1, 5, "👍🏽"],
+  ["A👩‍💻Z", "A👩‍🔬Z", 1, 6, "👩‍🔬"],
+  ["👩💻", "👩‍💻", 0, 4, "👩‍💻"],
+  ["Ae\u0301Z", "Ae\u0300Z", 1, 3, "e\u0300"],
+  ["Ae\u0301Z", "AeZ", 1, 3, "e"],
+  ["AeZ", "Ae\u0301Z", 1, 2, "e\u0301"],
+  ["a e\u0301 end", "a o\u0301 end", 2, 4, "o\u0301"],
+  ["a\r\nb", "a\nb", 1, 3, "\n"],
+  ["a\nb", "a\r\nb", 1, 2, "\r\n"],
+  ["a\r\nb", "a\r\nXb", 3, 3, "X"],
+]) test(`changed middle aligns both texts: ${JSON.stringify([before, after])}`, () => {
+  const change = changedMiddle(before, after);
+  assert.deepEqual(change, { from, to, insert });
+  assert.equal(before.slice(0, change.from) + change.insert + before.slice(change.to), after);
+  assert.equal(edge(before, change.from), true);
+  assert.equal(edge(before, change.to), true);
+  assert.equal(edge(after, change.from), true);
+  assert.equal(edge(after, change.from + change.insert.length), true);
+  assert.equal(before.slice(0, from), after.slice(0, from), "untouched prefix is exact");
+  assert.equal(before.slice(to), after.slice(from + insert.length), "untouched suffix is exact");
 });
