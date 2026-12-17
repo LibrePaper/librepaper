@@ -98,5 +98,11 @@ export function yamlFrontMatter(source, close) {
 /** Spell typed text in the value's own style, or refuse if it would read back differently. */
 export function encodeYamlEdit(source, { yaml }, from, to, text) {
   const insert = yaml.style === "double" ? text.replace(/["\\]/g, "\\$&") : yaml.style === "single" ? text.replace(/'/g, "''") : text;
-  return literal(yaml.style, source.slice(yaml.from, from) + insert + source.slice(to, yaml.to)) ? insert : null;
+  const value = source.slice(yaml.from, from) + insert + source.slice(to, yaml.to);
+  if (literal(yaml.style, value)) return { from, to, insert, caret: from + insert.length };
+  if (yaml.style !== "plain" || control.test(value)) return null;
+  // Promote the whole scalar, leaving the key, separators and inline comment untouched.
+  const quote = text => text.replace(/["\\]/g, "\\$&");
+  return { from: yaml.from, to: yaml.to, insert: '"' + quote(value) + '"',
+    caret: yaml.from + 1 + quote(source.slice(yaml.from, from) + text).length };
 }

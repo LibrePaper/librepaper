@@ -81,13 +81,15 @@ test("quoted values can be cleared and refilled", () => {
     assert.equal(edit(cleared, "", "New").source, front(`title: ${quote}New${quote}`));
   }
 });
-test("plain values refuse text that YAML reads differently", () => {
+test("plain values quote text that YAML reads differently", () => {
   for (const line of ["title: Old", "author:\n  - Old", "author:\n- Old"]) {
     const source = front(line);
-    for (const text of ["", "  ", "a: b", "a:", "a #b", "#a", "- a", "-a", "*a*", "&a", "!a", "[a]", "{a}", "|", "> a", "'a'", '"a"', "%a", "@a", "`a`",
-      "null", "~", "True", "no", "Off", "N", "2020", "-1.5", "1e3", "0x1F", "12:30", "2024-01-15", ".5", ".inf", "a\tb", "a\u0085b", "a\u2028b", "a\nb"])
+    for (const text of ["", "  ", "a: b", "a:", "a #b", "#a", "- a", "-a", "&a", "!a", "[a]", "{a}", "|", "> a", "'a'", '"a"', "%a", "@a",
+      "null", "~", "True", "no", "Off", "N", "2020", "-1.5", "1e3", "0x1F", "12:30", "2024-01-15", ".5", ".inf"])
+      assert.equal(edit(source, "Old", text).source, source.replace("Old", JSON.stringify(text)), JSON.stringify(text));
+    for (const text of ["a\tb", "a\u0085b", "a\u2028b", "a\nb"])
       assert.equal(edit(source, "Old", text), null, JSON.stringify(text));
-    for (const text of ["a:b", "C#", "It's \"fine\"", "a *b* \\c", "Été 2020", "2020 census", "none"])
+    for (const text of ["a:b", "C#", "It's \"fine\"", "Été 2020", "2020 census", "none"])
       assert.equal(edit(source, "Old", text).source, source.replace("Old", text));
   }
 });
@@ -137,4 +139,35 @@ test("malformed, ambiguous or unsupported front matter stays one object", () => 
   for (const id of ["quarto.metadata.author-list", "quarto.metadata.author-detail", "markdown.metadata.yaml-bibliography"]) protectedWhole(fixture(id));
   protectedWhole("---\ntitle: A\n\nBody");
   for (const format of ["latex", "typst"]) assert.equal(metadata(parseDocument(front("title: A"), format)).length, 0);
+});
+
+test("plain scalar promotion preserves comments, caret and a second edit", () => {
+  for (const format of ["markdown", "quarto"]) for (const key of ["title", "author"]) {
+    const source = front(`${key}: Old # retained`);
+    const cleared = edit(source, "Old", "", format);
+    assert.equal(cleared.source, front(`${key}: "" # retained`));
+    assert.equal(cleared.caret, cleared.source.indexOf('""') + 1);
+    const refill = edit(cleared.source, "", "A: B", format);
+    assert.equal(refill.source, front(`${key}: "A: B" # retained`));
+    assert.equal(refill.caret, refill.source.indexOf('" # retained'));
+    assert.equal(edit(refill.source, "B", "C", format).source, front(`${key}: "A: C" # retained`));
+    const promoted = edit(source, "Old", 'A: "B"', format);
+    assert.equal(promoted.source, front(`${key}: ${JSON.stringify('A: "B"')} # retained`));
+    assert.equal(promoted.caret, promoted.source.indexOf('" # retained'));
+  }
+});
+test("Markdown metadata projects emphasis and protects code with native escapes", () => {
+  const source = fixture("markdown.metadata.yaml-markdown-value");
+  const parsed = parseDocument(source, "markdown");
+  const styled = metadata(parsed).find(field => field.text === "styled");
+  assert.ok(styled);
+  assert.deepEqual(styled.marks, ["em"]);
+  assert.equal(metadata(parsed).some(field => field.text.includes("`code`")), false);
+  assert.equal(edit(source, "styled", "new").source, source.replace("styled", "new"));
+  const initial = front('title: "Old"');
+  const first = edit(initial, "Old", 'a "b" \\c *d* e: f # g');
+  const second = edit(first.source, "d", "word");
+  assert.equal(second.source, first.source.replace("*d*", "*word*"));
+  assert.equal(metadata(parseDocument(second.source, "quarto")).find(field => field.text === "word").marks[0], "em");
+  assert.equal(edit(second.source, "word", "next").source, second.source.replace("*word*", "*next*"));
 });

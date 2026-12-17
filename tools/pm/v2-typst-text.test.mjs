@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { parseDocument } from "../../web/src/lib/prosemirror-v2/parse.js";
+import { planHeading } from "../../web/src/lib/prosemirror-v2/headings.js";
 import { planEdit } from "../../web/src/lib/prosemirror-v2/model.js";
 import { encodeTypstString, typstStringRuns } from "../../web/src/lib/prosemirror-v2/typst-string.js";
 const visible = parsed => parsed.fields.map(field => field.value ?? field.text).join("");
@@ -63,4 +64,13 @@ test("quoted literal codec protects malformed strings and structural operations"
   const parsed = parseDocument('#text("Body")', "typst"), field = parsed.fields[0];
   assert.equal(planEdit(parsed, { kind: "mark", id: field.id, from: 0, to: 4, mark: "strong" }), null);
   assert.equal(planEdit(parsed, { kind: "replace", id: field.id, from: 0, to: 4, text: "new\nparagraph" }), null);
+});
+
+test("quoted Typst titles reject heading conversion and structural edits", () => {
+  for (const source of ['#show: paper.with(title: "Rain")\n\nFollowing.', '#text("Rain")\n\nFollowing.']) {
+    const parsed = parseDocument(source, "typst"), field = parsed.fields.find(field => field.codec === "typst-string");
+    assert.ok(field);
+    for (const level of [0, 1, 2]) assert.equal(planHeading(parsed, { anchor: field.from + 1, head: field.from + 1 }, level), null);
+    for (const kind of ["split", "mark"]) assert.equal(planEdit(parsed, { kind, id: field.id, from: 1, to: 2, mark: "strong" }), null);
+  }
 });

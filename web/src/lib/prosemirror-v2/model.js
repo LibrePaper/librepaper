@@ -161,7 +161,8 @@ function planChange(snapshot, op) {
   if (op.kind !== "join" && (!edge(field.text, localFrom) || !edge(field.text, localTo) || localTo < localFrom)) return null;
   if (field.value != null && op.kind !== "join" &&
       (localFrom !== 0 && localFrom !== field.text.length || localTo !== 0 && localTo !== field.text.length)) return null;
-  if (field.codec === "typst-string" && (format !== "typst" || op.kind !== "replace" || /[\r\n]/.test(op.text))) return null;
+  if ((field.yaml || field.codec) && (op.kind !== "replace" || /[\r\n]/.test(op.text))) return null;
+  if (field.codec && (field.codec !== "typst-string" || format !== "typst")) return null;
   const from = field.from + localFrom, to = field.from + localTo;
   if (op.kind === "replace") {
     if (!validText(op.text)) return null;
@@ -169,8 +170,10 @@ function planChange(snapshot, op) {
     if (field.bracket && /^\s*\[/.test(field.text.slice(0, localFrom) + op.text + field.text.slice(localTo))) return null;
     if (/[\r\n]/.test(op.text)) return paste(snapshot, field, from, to, op.text);
     if (field.yaml || field.codec === "typst-string") {
-      const insert = field.yaml ? encodeYamlEdit(source, field, from, to, op.text) : encodeTypstString(op.text);
-      return insert == null ? null : finish(source, from, to, insert);
+      const insert = field.yaml ? null : encodeTypstString(op.text);
+      const encoded = field.yaml ? encodeYamlEdit(source, field, from, to, op.text)
+        : insert == null ? null : { from, to, insert, caret: from + insert.length };
+      return encoded && finish(source, encoded.from, encoded.to, encoded.insert, encoded.caret);
     }
     if (!op.text && localFrom === 0 && localTo === field.text.length && marks.length) {
       if (field.fixed || field.caption || field.yaml) return null;

@@ -3,7 +3,7 @@ import { typstStringRuns } from "./typst-string.js";
 import { captionEscape, cellCaptions } from "./cells.js";
 import { yamlFrontMatter } from "./yaml.js";
 import { latexDeclaration, latexOpaqueEnd, latexTextArgument, latexInlineStart } from "./latex.js";
-import { markdownInlineAt, markdownBlockAt } from "./markdown-native.js";
+import { markdownInlineAt, markdownBlockAt, markdownTableDivider } from "./markdown-native.js";
 import { typstTokenAt, typstTextBlockAt } from "./typst.js";
 import { escapeAt } from "./escapes.js";
 import { fixedTableAt } from "./fixed.js";
@@ -177,12 +177,20 @@ export function parseDocument(source, format) {
     literal(plain, to, from === to);
     return result;
   }
-  function yamlInline({ parts, yaml }) {
+  function scalarInline(parts, extra) {
     return parts.map(part => {
-      const field = { id: `f${fields.length}`, ...part, text: source.slice(part.from, part.to), marks: [], wrappers: [], kind: "cell", yaml };
+      const field = { id: `f${fields.length}`, ...part, text: source.slice(part.from, part.to), marks: [], wrappers: [], ...extra };
       Object.defineProperty(field, "source", { value: source });
       fields.push(field);
       return field;
+    });
+  }
+  function yamlInline({ parts, yaml }) {
+    return parts.flatMap(part => {
+      if (part.value != null) return scalarInline([part], { kind: "cell", yaml });
+      const content = inline(part.from, part.to, "cell");
+      for (const field of content) if (field.id) field.yaml = yaml;
+      return content;
     });
   }
   function prose(from, to, kind = "prose", extra = {}) {
@@ -318,8 +326,7 @@ export function parseDocument(source, format) {
         const rowParts = (a, b) => { const row = split(a, b, "|"); if (!row) return null; if (source[a] === "|") row.shift(); if (source[b - 1] === "|") row.pop(); return row; };
         const dividerEnd = source.indexOf("\n", lineEnd), dividerTo = dividerEnd < 0 ? to : Math.min(to, dividerEnd + 1);
         const divider = source.slice(lineEnd, dividerTo).trim();
-        const separators = divider.replace(/^\|/, "").replace(/\|$/, "").split("|");
-        if (separators.every(cell => /^[ \t]*:?-{3,}:?[ \t]*$/.test(cell))) {
+        if (markdownTableDivider(divider)) {
           const rows = [rowParts(start, end)]; let finish = dividerTo;
           while (finish < to) {
             const next = source.indexOf("\n", finish), stop = next < 0 ? to : Math.min(to, next + 1), [a, b] = trim(finish, stop);
@@ -377,13 +384,7 @@ export function parseDocument(source, format) {
             const body = blocks(part.from, part.to);
             return body.length ? body : [prose(part.from, part.to)];
           }
-          const content = part.codec ? typstStringRuns(source, part.from, part.to).map(run => {
-            const field = { id: `f${fields.length}`, from: run.from, to: run.to, text: source.slice(run.from, run.to),
-              marks: [], wrappers: [], kind: part.kind, codec: part.codec, ...(run.value != null ? { value: run.value } : {}) };
-            Object.defineProperty(field, "source", { value: source });
-            fields.push(field);
-            return field;
-          }) : inline(part.from, part.to, part.kind, part.mark ? [part.mark] : [], undefined, part.wrapper ? [part.wrapper] : []);
+          const content = part.codec ? scalarInline(typstStringRuns(source, part.from, part.to), { kind: part.kind, codec: part.codec }) : inline(part.from, part.to, part.kind, part.mark ? [part.mark] : [], undefined, part.wrapper ? [part.wrapper] : []);
           return [{ kind: part.kind, from: part.from, to: part.to, ...(part.kind === "heading" ? { level: 1 } : {}), inline: content }];
         });
         result.push({ kind: "container", role: typstText.role, from: at, to: typstText.to, children });
@@ -401,7 +402,7 @@ export function parseDocument(source, format) {
         const found = close.exec(source);
         if (found && found.index < to) { result.push({ kind: "container", from: at, to: found.index + found[0].length, children: blocks(lineEnd, found.index) }); at = found.index + found[0].length; continue; }
       }
-      const nativeBlock = format === "markdown" || format === "quarto" ? markdownBlockAt(source, at, to, continuation) : null;
+      const nativeBlock = format === "markdown" || format === "quarto" ? markdownBlockAt(source, at, to, continuation, previous?.kind === "table") : null;
       if (nativeBlock) {
         if (nativeBlock.kind === "opaque") result.push(opaque(at, nativeBlock.to));
         else {

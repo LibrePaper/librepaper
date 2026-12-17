@@ -109,14 +109,29 @@ export function markdownInlineAt(source, at, limit) {
   return null;
 }
 
+const listMarker = /^(?:[-+*]|(?:\(?)(?:\d+|[A-Za-z]|[ivxlcdmIVXLCDM]+|#)[.)])[ \t]+/;
+export const markdownTableDivider = text => text.trim().replace(/^\|/, "").replace(/\|$/, "").split("|")
+  .every(cell => /^[ \t]*:?-{3,}:?[ \t]*$/.test(cell));
+function followedByTable(source, at, limit) {
+  let line = lineAt(source, at, limit);
+  while (at < limit && !line.text.trim()) { at = line.to; line = lineAt(source, at, limit); }
+  return line.text.includes("|") && line.to < limit && markdownTableDivider(lineAt(source, line.to, limit).text);
+}
+
 /** Bounded structural prefixes with independently owned literal bodies. */
-export function markdownBlockAt(source, at, limit, continuation = false) {
+export function markdownBlockAt(source, at, limit, continuation = false, afterTable = false) {
   const line = lineAt(source, at, limit), text = line.text;
   const opaque = to => ({ kind: "opaque", to });
   if (continuation && /^(?: {4}|\t)/.test(text)) {
     const indent = /^[ \t]+/.exec(text)[0];
-    return { kind: "prose", role: "item-continuation", to: line.to, bodyFrom: at + indent.length, bodyTo: at + text.length };
+    const nested = listMarker.exec(text.slice(indent.length)), marker = nested ? indent + nested[0] : null;
+    return { kind: nested ? "item" : "prose", role: "item-continuation", ...(marker ? { marker } : {}),
+      to: line.to, bodyFrom: at + indent.length + (nested?.[0].length || 0), bodyTo: at + text.length };
   }
+  const caption = /^ {0,3}(?:Table:[ \t]*|:[ \t]+)/.exec(text);
+  if (caption && (afterTable || followedByTable(source, line.to, limit))) return {
+    kind: "prose", role: "table-caption", to: line.to, bodyFrom: at + caption[0].length, bodyTo: at + text.length,
+  };
   const note = /^ {0,3}\[\^[^\]\r\n]+\]:[ \t]*/.exec(text);
   if (note) {
     const parts = [{ bodyFrom: at + note[0].length, bodyTo: at + text.length }];
@@ -165,7 +180,7 @@ export function markdownBlockAt(source, at, limit, continuation = false) {
   if (quote && /^(?: {4}|\t)/.test(text.slice(quote[0].length))) return opaque(line.to);
   const marker = /^ {0,3}(?:>|\||%|[:~]|[-+*]|(?:\(?)(?:\d+|[A-Za-z]|[ivxlcdmIVXLCDM]+|#)[.)]|\(@[\w:-]+\))[ \t]+/.exec(text);
   if (quote) {
-    const nested = /^(?:[-+*]|(?:\(?)(?:\d+|[A-Za-z]|[ivxlcdmIVXLCDM]+|#)[.)])[ \t]+/.exec(text.slice(quote[0].length));
+    const nested = listMarker.exec(text.slice(quote[0].length));
     if (nested) return { kind: "item", marker: quote[0] + nested[0], to: line.to, bodyFrom: at + quote[0].length + nested[0].length, bodyTo: at + text.length };
   }
   if (marker) return { kind: /^ {0,3}(?:>|\||%)/.test(marker[0]) ? "prose" : "item", marker: marker[0], to: line.to, bodyFrom: at + marker[0].length, bodyTo: at + text.length };
