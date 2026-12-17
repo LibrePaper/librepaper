@@ -13,7 +13,7 @@ import { displayWidth } from "../pipe-tables.js";
 import { listTrail } from "./markdown-lists.js";
 import { structuralChanges } from "./structure.js";
 import { escapeProse, paragraphBoundaryPlan } from "./container-split.js";
-import { parse, serialize } from "./core.js";
+import { parse, serialize, renderInlineChildren } from "./core.js";
 import { Mapping } from "prosemirror-transform";
 import { Slice } from "prosemirror-model";
 import { inScript, isScriptEscape } from "./typst-script-escapes.js";
@@ -967,14 +967,18 @@ function styledRunsChange({ before, after, tr, step, range, source, format, map,
       return bold && (bold.first !== first || bold.last !== last);
     }));
   };
-  const spell = (mark, sourceOrder, index) => mark.type.create({ ...mark.attrs, sourceOrder,
-    ...(underscored(mark, index) ? { sourceOpen: "_", sourceClose: "_" } : {}) });
+  const spell = (mark, sourceOrder, index) => ({ type: mark.type.name, attrs: { ...mark.attrs, sourceOrder,
+    ...(underscored(mark, index) ? { sourceOpen: "_", sourceClose: "_" } : {}) } });
   const content = runs.flatMap((run, index) => {
     const marks = [...own[index]].sort((a, b) => span(b, index).size - span(a, index).size);
     const within = neighbours => marks.map((mark, order) => neighbours.every(at => shares(mark, at)) ? spell(mark, order, index) : null).filter(Boolean);
     const [, lead, text, trail] = /^(\s*)([\s\S]*?)(\s*)$/.exec(run.text);
-    return [[lead, within(text ? [index - 1] : [index - 1, index + 1])], [text, within([])], [trail, within([index + 1])]]
-      .filter(([value]) => value).map(([value, styles]) => schema.text(value, styles));
+    const parts = /** @type {Array<[string, any[]]>} */ ([[lead, within(text ? [index - 1] : [index - 1, index + 1])], [text, within([])], [trail, within([index + 1])]]);
+    return parts.filter(([value]) => value).map(([value, styles]) => ({
+      type: "text", marks: styles,
+      text: (format === "markdown" || format === "quarto") && styles.some(mark => mark.type === "code")
+        ? value : escapeNativeText(value, format, ""),
+    }));
   });
   const outside = (pos, at) => wrapperBoundary({ doc, from: pos, range: { from: at, to: at }, marks: kept, source, format, map, outside: true }).from;
   const text = step.slice.content.textBetween(0, step.slice.content.size);
@@ -988,8 +992,9 @@ function styledRunsChange({ before, after, tr, step, range, source, format, map,
   if (closing.length && source.endsWith(markOpen(closing[0], format), spliceFrom) ||
       opening.length && source.startsWith(markClose(opening.at(-1), format), spliceTo)) return null;
   const closes = closing.map(mark => markClose(mark, format)).join(""), opens = opening.map(mark => markOpen(mark, format)).join("");
-  // The letter in front keeps the serializer from escaping a marker, which escapeCompletedMarker does.
-  const native = serializeOneBlock(schema.nodes.paragraph.create({ format }, [schema.text("x"), ...escapeProse(content, format)]), format).slice(1);
+  // Inline output leaves paragraph-start marker protection to escapeCompletedMarker.
+  const native = format === "markdown" || format === "quarto" || format === "org"
+    ? inlineChildrenOut(content, format) : renderInlineChildren(content, format);
   const splice = (at, until, insert) => ({ from: at, to: until, expected: source.slice(at, until), insert });
   const change = splice(spliceFrom, spliceTo, closes + source.slice(spliceFrom, start) + prefix + native + source.slice(end, spliceTo) + opens);
   if (format === "latex") return change;

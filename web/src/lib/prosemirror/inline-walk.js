@@ -1,4 +1,4 @@
-import { textWrappers, sameTextWrapper } from "./wrappers.js";
+import { textWrappers, inlineWrapperTransition } from "./wrappers.js";
 import { markdownTextSourceOffsets } from "./native.js";
 
 const typeOf = node => node.type.name ?? node.type;
@@ -17,29 +17,20 @@ export function inlineAtomSource(item, format) {
 export function walkInline(content, source, start, end, format, sink, metadataOffsets = null) {
   const array = Array.isArray(content);
   const count = array ? content.length : content.childCount;
-  let visual = 0, cursor = start, active = [];
+  let visual = 0, cursor = start;
   const hiddenToken = token => {
     if (!token || !source.startsWith(token, cursor)) return false;
     sink.hidden(visual, cursor, cursor + token.length);
     cursor += token.length;
     return true;
   };
-  const transition = desired => {
-    let common = 0;
-    while (common < active.length && common < desired.length && sameTextWrapper(active[common], desired[common])) common++;
-    for (let i = active.length - 1; i >= common; i--) {
-      const wrapper = active[i];
-      if (!hiddenToken(wrapper.close)) return false;
-      sink.wrapper?.(wrapper.visualFrom, visual, wrapper.nativeFrom, cursor, wrapper.open, wrapper.close);
-    }
-    active = active.slice(0, common);
-    for (let i = common; i < desired.length; i++) {
-      const nativeFrom = cursor;
-      if (!hiddenToken(desired[i].open)) return false;
-      active.push({ ...desired[i], nativeFrom, visualFrom: visual });
-    }
-    return true;
-  };
+  const transition = inlineWrapperTransition(wrapper => {
+    const nativeFrom = cursor;
+    return hiddenToken(wrapper.open) ? { ...wrapper, nativeFrom, visualFrom: visual } : false;
+  }, wrapper => {
+    if (!hiddenToken(wrapper.close)) return false;
+    sink.wrapper?.(wrapper.visualFrom, visual, wrapper.nativeFrom, cursor, wrapper.open, wrapper.close);
+  });
   for (let index = 0; index < count; index++) {
     const child = array ? content[index] : content.child(index);
     const text = isText(child);

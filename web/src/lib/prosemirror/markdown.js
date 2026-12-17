@@ -1,3 +1,4 @@
+import { inlineWrapperTransition, nativeOrder } from "./wrappers.js";
 import { rememberInlineOwnership } from "./block-ownership.js";
 import { describeInline } from "./ownership.js";
 import { parseMarkdownHtmlTable } from "./markdown-html-table.js";
@@ -1107,9 +1108,10 @@ export function inlineChildrenOut(values, format) {
     if (value.type !== "text") return inlineOut(value, format);
     return (value.marks || []).reduce((result, mark) => applyInlineMark(result, mark, format), nativeLabelText(value));
   }).join("");
-  let result = "", active = [];
-  const closeTo = count => { while (active.length > count) result += active.pop().close; };
-  const wrappers = value => (value.marks || []).map((mark, index) => {
+  let result = "";
+  const transition = inlineWrapperTransition(wrapper => { result += wrapper.open; return wrapper; },
+    wrapper => { result += wrapper.close; });
+  const wrappers = value => nativeOrder(value.marks || []).map(mark => {
     const defaultDelimiter = mark.type === "strong" ? (format === "org" ? "*" : "**") : (format === "org" ? "/" : "*");
     const shortcutLabel = mark.type === "link" && /^markdown-shortcut:/.test(mark.attrs?.sourceId || "")
       ? mark.attrs.sourceId.slice("markdown-shortcut:".length) : null;
@@ -1120,40 +1122,29 @@ export function inlineChildrenOut(values, format) {
         ? `][${shortcutLabel}]`
         : mark.attrs?.sourceClose || defaultDelimiter,
       id: mark.attrs?.sourceId ?? null,
-      order: mark.attrs?.sourceOrder ?? index,
     };
-  }).sort((a, b) => a.order - b.order);
-  const sameWrapper = (left, right) => left.id != null || right.id != null
-    ? left.id != null && left.id === right.id
-    : left.type === right.type && left.open === right.open && left.close === right.close;
+  });
   for (let index = 0; index < values.length;) {
     const value = values[index];
     if (value.type === "text") {
       if ((value.marks || []).some(mark => !mark.attrs?.sourceOpen && !["strong", "em", "em_nested"].includes(mark.type))) {
-        closeTo(0);
+        transition([]);
         let rendered = nativeLabelText(value);
         for (const mark of value.marks || []) rendered = applyInlineMark(rendered, mark, format);
         result += rendered;
         index++;
         continue;
       }
-      const desired = wrappers(value);
-      let common = 0;
-      while (common < active.length && common < desired.length && sameWrapper(active[common], desired[common])) common++;
-      closeTo(common);
-      for (let mark = common; mark < desired.length; mark++) {
-        result += desired[mark].open;
-        active.push(desired[mark]);
-      }
+      transition(wrappers(value));
       result += nativeLabelText(value);
       index++;
     } else {
-      closeTo(0);
+      transition([]);
       result += inlineOut(value, format);
       index++;
     }
   }
-  closeTo(0);
+  transition([]);
   return result;
 }
 

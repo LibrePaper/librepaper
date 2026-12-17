@@ -194,3 +194,27 @@ test("Markdown italic uses an underscore only where bold covers other text", () 
     check(at, session => session.paste(["a", ["b", "strong", "em"], "c "]), `One a***b***c two.${tail}`, "b", `${format} the same text`);
   }
 });
+
+for (const format of formats) {
+  test(`${format}: marker context and shared pasted wrappers survive a second edit`, () => {
+    const runs = ["- ", ["lead "], ["core", "strong", "em"], [" tail"], " "];
+    const shared = format === "latex" ? String.raw`\textbf{lead \emph{core} tail}`
+      : format === "typst" ? "*lead _core_ tail*" : "**lead _core_ tail**";
+    for (const start of [false, true]) {
+      const open = () => new Session(`Anchor remains.${tail}`, format)
+        .select(start ? "Anchor" : "remains", 0);
+      const marker = start && format !== "latex" ? "\\- " : "- ";
+      const inserted = marker + shared + " ";
+      const expected = start ? `${inserted}Anchor remains.${tail}` : `Anchor ${inserted}remains.${tail}`;
+      const label = `${format}: marker ${start ? "at paragraph start" : "inside prose"}`;
+      check(open, session => session.paste(runs), expected, "lead |core| tail", label);
+      const session = open().paste(runs);
+      // Reopening forces the second ordinary edit to use newly parsed marks
+      // and native bounds rather than the pasted transaction's document.
+      session.open();
+      session.select("remains", 3).dispatch(session.state.tr.insertText("X"));
+      assert.equal(session.source, expected.replace("remains", "remXains"), `${label}: ordinary edit after reparse`);
+      assert.equal(session.bold, "lead |core| tail", `${label}: adjacent runs retain their shared outer wrapper`);
+    }
+  });
+}

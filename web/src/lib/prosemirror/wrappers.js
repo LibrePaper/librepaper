@@ -20,6 +20,23 @@ export const sameTextWrapper = (a, b) => a.id != null || b.id != null
   ? a.id != null && a.id === b.id
   : a.type === b.type && a.open === b.open && a.close === b.close;
 
+/** Share wrapper identity and stack transitions; consumers own token effects. */
+export function inlineWrapperTransition(open, close) {
+  const active = [];
+  return desired => {
+    let common = 0;
+    while (common < active.length && common < desired.length && sameTextWrapper(active[common], desired[common])) common++;
+    for (let index = active.length - 1; index >= common; index--) if (close(active[index]) === false) return false;
+    active.length = common;
+    for (let index = common; index < desired.length; index++) {
+      const wrapper = open(desired[index]);
+      if (wrapper === false) return false;
+      active.push(wrapper);
+    }
+    return true;
+  };
+}
+
 // Adapters can override the empty behavior of a particular wrapper.
 const formatting = new Set(["strong", "em", "em_nested", "link", "kbd", "code", "underline", "strike", "smallcaps",
     "overline", "highlight", "subscript", "superscript", "roman", "normal", "sans", "slanted", "upright", "medium", "latex_declaration_group"]);

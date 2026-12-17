@@ -1,5 +1,5 @@
 import { rememberInlineOwnership, inlineOwnershipOf } from "./block-ownership.js";
-import { textWrappers, sameTextWrapper } from "./wrappers.js";
+import { textWrappers, inlineWrapperTransition } from "./wrappers.js";
 import { describeInline } from "./ownership.js";
 import { latexAuthorNoteOverrides } from "./latex-author-notes.js";
 import { latexItemGuard } from "./latex-item-text.js";
@@ -1201,18 +1201,15 @@ function typstInlineBoundary(previous, next, fmt) {
   if (previous.type === "citation" && previous.attrs?.raw?.startsWith("@")) return "\\";
   return "";
 }
-function renderInlineChildren(children, fmt) {
-  let result = "", active = [];
-  const closeTo = count => { while (active.length > count) result += active.pop().close; };
+export function renderInlineChildren(children, fmt) {
+  let result = "";
+  const transition = inlineWrapperTransition(wrapper => { result += wrapper.open; return wrapper; },
+    wrapper => { result += wrapper.close; });
   const list = children || [];
   for (let index = 0; index < list.length; index++) {
     const child = list[index];
     result += typstInlineBoundary(list[index - 1], child, fmt);
-    const desired = textWrappers(child, fmt);
-    let common = 0;
-    while (common < active.length && common < desired.length && sameTextWrapper(active[common], desired[common])) common++;
-    closeTo(common);
-    for (let i = common; i < desired.length; i++) { result += desired[i].open; active.push(desired[i]); }
+    transition(textWrappers(child, fmt));
     if (child.type === "text") {
       if (fmt === "latex" && index && list[index - 1].type !== "text") result += controlWordGap(result, child.text);
       result += child.text;
@@ -1223,7 +1220,7 @@ function renderInlineChildren(children, fmt) {
         : plain(child);
     }
   }
-  closeTo(0);
+  transition([]);
   return result;
 }
 function renderInline(n, fmt) {
