@@ -365,3 +365,43 @@ test("unproven pieces have no range", () => {
     assert.equal(sourceRange(snapshot, refused), null, JSON.stringify(refused));
   }
 });
+
+for (const format of ["latex", "typst", "markdown", "quarto"]) {
+  for (const newline of ["\n", "\r\n"]) test(`${format}: figure copy closes only crossed structural edges (${newline.length})`, () => {
+    const native = format === "latex" ? String.raw`\begin{figure}[ht]
+\centering
+\includegraphics[width=.5\linewidth]{plot.png}
+\caption{Caption words.}
+\label{fig:copy}
+\end{figure}` : format === "typst" ? '#figure(image("plot.png", width: 50%), caption: [Caption words.]) <fig-copy>'
+      : '![Caption words.](plot.png){#fig-copy width="50%"}';
+    const figure = native.replaceAll("\n", newline), gap = newline.repeat(2);
+    const snapshot = parseDocument(`Before.${gap}${figure}${gap}After text.`, format);
+    assert.equal(snapshot.blocks.some(block => block.role === "figure"), true, "fixture exposes a real figure caption");
+    copies(snapshot, [
+      ["Caption", "words.", "Caption words."], ["words", "words", "words"],
+      ["fore", "Caption", `fore.${gap}${figure}`],
+      ["words", "After", `${figure}${gap}After`],
+      ["fore", "After", `fore.${gap}${figure}${gap}After`],
+    ]);
+  });
+}
+
+for (const newline of ["\n", "\r\n"]) {
+  for (const captionFirst of [true, false]) test(`latex: table-float copy distinguishes caption, cells and float (${newline.length}, ${captionFirst})`, () => {
+    const table = String.raw`\begin{tabular}{ll}
+Planet & Value \\
+Mercury & 57.9 \\
+\end{tabular}`.replaceAll("\n", newline);
+    const caption = "\\caption{Caption words.}" + newline + "\\label{tab:copy}";
+    const body = captionFirst ? caption + newline + table : table + newline + caption;
+    const floating = "\\begin{table}[ht]" + newline + "\\centering" + newline + body + newline + "\\end{table}";
+    const gap = newline.repeat(2), snapshot = parseDocument(`Before.${gap}${floating}${gap}After.`, "latex");
+    assert.equal(snapshot.blocks.some(block => block.role === "table-float"), true, "fixture exposes a real table float");
+    copies(snapshot, [
+      ["Caption", "words.", "Caption words."], ["ercury", "ercury", "ercury"], ["Mercury", "Mercury", "Mercury"],
+      ["Planet", "57.9", table],
+      captionFirst ? ["words", "Mercury", floating] : ["Mercury", "Caption", floating],
+    ]);
+  });
+}

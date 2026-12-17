@@ -262,6 +262,31 @@ Mercury & 57.9 \\
       assert.equal(await page.locator(".pmv2-content").textContent(), tableVisible, `${label} leaves projection unchanged`);
     }
 
+    if (format === "latex" || format === "markdown") {
+      const figure = format === "latex" ? String.raw`\begin{figure}
+\includegraphics{plot.png}
+\caption{Old view}
+\end{figure}` : "![Old view](plot.png)";
+      const figureSource = `Before prose.\n\n${figure}\n\nAfter.`;
+      await mount(format, figureSource);
+      const range = [figureSource.indexOf("prose"), figureSource.indexOf("Old") + 3];
+      const expected = `prose.\n\n${figure}`;
+      for (const reverse of [false, true]) {
+        const selected = reverse ? [...range].reverse() : range, label = `${format}: prose/figure boundary ${reverse ? "backward" : "forward"}`;
+        await seed();
+        assert.equal(await select(...selected), true);
+        await press("c", "copy", label);
+        await clipboardIs(expected, `${label}: exact prose plus complete native figure without extra newlines`);
+        await sourceIs(figureSource, `${label}: copying leaves exact source`);
+        await seed();
+        assert.equal(await select(...selected), true);
+        await press("x", "cut", label);
+        await clipboardIs(sentinel, `${label}: refused cut keeps clipboard`);
+        await sourceIs(figureSource, `${label}: refused cut keeps source`);
+        assert.equal(await page.locator(".pmv2-content figure figcaption").textContent(), "Old view");
+      }
+    }
+
     if (format !== "markdown" && format !== "quarto") continue;
     // These cases need the parser that projects link labels as fields with
     // a link extent, and its guard against emptying a label.

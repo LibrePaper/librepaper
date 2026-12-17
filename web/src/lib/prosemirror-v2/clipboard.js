@@ -68,7 +68,7 @@ export function sourceRange({ source, fields, blocks, format }, pieces) {
   }
   if (from < 0) return null;
   const extents = items.flatMap(item => item.extents || []);
-  const containers = items.filter(item => item.kind === "table" || format === "latex" && item.kind === "container" &&
+  const containers = items.filter(item => item.kind === "table" || item.role === "figure" || item.role === "table-float" || format === "latex" && item.kind === "container" &&
     item.children?.length && item.children.every(child => child.kind === "item"));
   const holdsCell = cell => {
     if (cell.kind !== "cell" || from < cell.from || to > cell.to) return false;
@@ -82,7 +82,7 @@ export function sourceRange({ source, fields, blocks, format }, pieces) {
   for (let grown = true; grown;) {
     grown = false;
     for (const owner of containers) {
-      const lineEnd = (format === "markdown" || format === "quarto") && source[owner.to - 1] === "\n";
+      const lineEnd = owner.kind === "table" && (format === "markdown" || format === "quarto") && source[owner.to - 1] === "\n";
       const end = owner.to - (lineEnd ? source[owner.to - 2] === "\r" ? 2 : 1 : 0);
       if (to <= owner.from || from >= end || from <= owner.from && to >= end ||
           !inverted.has(owner) && owner.children?.some(child => owner.kind === "table"
