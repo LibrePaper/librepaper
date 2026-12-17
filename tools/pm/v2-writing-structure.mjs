@@ -38,7 +38,14 @@ export async function checkStructure(page, root) {
         assert.ok(point, `${file}: ${anchor} is editable structural prose`);
         await page.mouse.click(point.x, point.y);
         await page.waitForFunction(pos => document.querySelector(".pm-paper").pmV2.view.state.selection.empty && document.querySelector(".pm-paper").pmV2.view.state.selection.head === pos, point.pos)
-          .catch(error => { throw new Error(`${file}: caret did not land in ${anchor}`, { cause: error }); });
+          .catch(async error => {
+            const diagnostic = await page.evaluate(({ x, y, pos }) => {
+              const view = document.querySelector(".pm-paper").pmV2.view;
+              return { x, y, pos, hit: view.posAtCoords({ left: x, top: y })?.pos,
+                caret: view.state.selection.head, bounds: view.coordsAtPos(pos) };
+            }, point);
+            throw new Error(`${file}: caret did not land in ${anchor} ${JSON.stringify(diagnostic)}`, { cause: error });
+          });
         await page.keyboard.type("X");
         const at = source.indexOf(anchor) + offset;
         await exact(source.slice(0, at) + "X" + source.slice(at)).catch(error => { throw new Error(`${file}: native edit failed in ${anchor}`, { cause: error }); });

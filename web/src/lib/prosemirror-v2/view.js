@@ -301,7 +301,7 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     return true;
   };
   const edit = op => commit(planEdit(snapshot, op), op.kind !== "replace");
-  const replace = (from, to, text, transaction = null, isolateUndo = false) => {
+  const replace = (from, to, text, transaction = null, isolateUndo = text === "" && !view.state.selection.empty) => {
     if (from < to && snapshot.commentSpans?.length) {
       const start = edgeAt(from, 1), end = edgeAt(to, -1), spans = snapshot.commentSpans;
       if (Number.isInteger(start) && Number.isInteger(end) && start < end) {

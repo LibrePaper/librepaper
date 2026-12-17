@@ -37,6 +37,19 @@ export async function checkV2Bridge(page) {
     if (page.context().browser()?.browserType().name() === "chromium") await checkPlainMove(page, format, mount, sourceIs);
     const source = "Alpha beta.\n\nFollowing paragraph.";
     await mount(format, source);
+    await caret("Alpha", 0);
+    await page.keyboard.press("Home");
+    await page.keyboard.press("Shift+End");
+    await page.keyboard.press("Backspace");
+    await sourceIs("\n\nFollowing paragraph.");
+    await caret("Following paragraph", "Following paragraph.".length);
+    await page.keyboard.type("X");
+    await sourceIs("\n\nFollowing paragraph.X");
+    await page.keyboard.press("Control+z");
+    await sourceIs("\n\nFollowing paragraph.");
+    await page.keyboard.press("Control+z");
+    await sourceIs(source);
+
     await caret("Alpha", 5);
     await page.keyboard.type("X");
     const local = source.replace("Alpha", "AlphaX");
