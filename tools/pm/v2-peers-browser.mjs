@@ -1,0 +1,316 @@
+import assert from "node:assert/strict";
+
+const HIDDEN = "hidden note";
+const formats = {
+  latex: { ext: "tex", comment: `% ${HIDDEN}`, inline: String.raw`\unknown{kept}`, bold: String.raw`\textbf{target}`,
+    block: "\\begin{verbatim}\nkept block\n\\end{verbatim}", open: "\\documentclass{article}\n\\begin{document}\n", close: "\n\\end{document}",
+    preamble: ["\\documentclass{article}"] },
+  typst: { ext: "typ", comment: `// ${HIDDEN}`, inline: "#unknown(kept)", bold: "*target*", block: "```text\nkept block\n```" },
+  markdown: { ext: "md", comment: `<!-- ${HIDDEN} -->`, inline: "`kept`", bold: "**target**", block: "```text\nkept block\n```" },
+  quarto: { ext: "qmd", comment: `<!-- ${HIDDEN} -->`, inline: "`kept`", bold: "**target**", block: "```text\nkept block\n```" },
+};
+
+/** Two V2 app Editors on two real Loro sessions: convergence, carets and per-author undo. */
+export async function checkV2Peers(page) {
+  const originalUrl = await page.evaluate(() => location.href);
+  await page.evaluate(() => {
+    const url = new URL(location.href);
+    url.searchParams.set("visual", "v2");
+    history.replaceState(null, "", url);
+    window.readV2Peer = side => {
+      const pane = document.querySelector(`[data-peer="${side}"] .pm-paper`);
+      const root = pane?.querySelector(".pmv2-content");
+      if (!root || !pane.pmV2) return { source: window.peerText(side), v2: false };
+      return {
+        source: window.peerText(side), v2: true, editorSource: pane.pmV2.getSnapshot().source,
+        paragraphs: [...root.querySelectorAll("p")].map(node => {
+          const copy = node.cloneNode(true);
+          for (const object of copy.querySelectorAll(".pmv2-opaque")) object.replaceWith("\ufffc");
+          return copy.textContent;
+        }),
+        objects: [...root.querySelectorAll(".pmv2-opaque")].map(node => node.textContent.trim()),
+        strong: [...root.querySelectorAll("strong")].map(node => node.textContent),
+        commentVisible: root.textContent.includes("hidden note"),
+        trackedChanges: window.peerChanges(side).length,
+      };
+    };
+  });
+  try {
+    for (const format of Object.keys(formats)) await checkFormat(page, format);
+  } finally {
+    await page.evaluate(url => {
+      delete window.readV2Peer;
+      history.replaceState(null, "", url);
+    }, originalUrl);
+  }
+}
+
+async function checkFormat(page, format) {
+  const native = formats[format];
+  const open = native.open ?? "", close = native.close ?? "";
+  const build = ({ alpha = "Alpha target.", beta = "Beta", gamma = "Gamma target." } = {}) =>
+    open + [alpha, native.comment, `${beta} ${native.inline} stays.`, gamma, native.block].join("\n\n") + close;
+
+  /** What one V2 pane must show for an exact native source. */
+  const shown = source => ({
+    source, v2: true, editorSource: source,
+    paragraphs: source.slice(open.length, source.length - close.length).split("\n\n")
+      .filter(part => part !== native.comment && part !== native.block)
+      .map(part => part.replace(native.inline, "\ufffc").replace(native.bold, "target")),
+    objects: [...(native.preamble ?? []), native.inline, native.block],
+    strong: source.includes(native.bold) ? ["target"] : [],
+    commentVisible: false, trackedChanges: 0,
+  });
+  const expectSides = async (left, right, step) => {
+    const expected = { left: shown(left), right: shown(right) };
+    try {
+      await page.waitForFunction(value => JSON.stringify({ left: window.readV2Peer("left"), right: window.readV2Peer("right") }) === value,
+        JSON.stringify(expected));
+    } catch (error) {
+      const actual = await page.evaluate(() => ({ left: window.readV2Peer("left"), right: window.readV2Peer("right") }));
+      assert.deepEqual(actual, expected, `${format}: ${step}`);
+      throw error;
+    }
+  };
+  const expectBoth = (source, step) => expectSides(source, source, step);
+
+  const focus = async side => {
+    assert.equal(await page.evaluate(side => {
+      const view = document.querySelector(`[data-peer="${side}"] .pm-paper`).pmV2.view;
+      view.focus();
+      return view.hasFocus();
+    }, side), true, `${format}: ${side} takes focus`);
+  };
+  const caret = async (side, text, offset) => {
+    const point = await page.evaluate(({ side, text, offset }) => {
+      const view = document.querySelector(`[data-peer="${side}"] .pm-paper`)?.pmV2?.view;
+      let position = null;
+      view?.state.doc.descendants((node, at) => {
+        if (position == null && node.isText && node.text.includes(text)) position = at + node.text.indexOf(text) + offset;
+      });
+      if (position == null) return null;
+      const { node } = view.domAtPos(position);
+      (node.nodeType === Node.TEXT_NODE ? node.parentElement : node).scrollIntoView({ block: "center", inline: "nearest" });
+      const bounds = view.coordsAtPos(position);
+      return { position, x: bounds.left, y: (bounds.top + bounds.bottom) / 2 };
+    }, { side, text, offset });
+    assert.ok(point, `${format}: ${side} shows ${JSON.stringify(text)}`);
+    await page.mouse.click(point.x, point.y);
+    await page.waitForFunction(({ side, position }) => {
+      const { view } = document.querySelector(`[data-peer="${side}"] .pm-paper`).pmV2;
+      return view.hasFocus() && view.state.selection.empty && view.state.selection.from === position;
+    }, { side, position: point.position });
+  };
+  const delay = () => page.evaluate(() => window.peerDelayUpdates());
+  const reconnect = async () => assert.deepEqual(
+    await page.evaluate(() => [...new Set(window.peerReconnect())].sort()), ["left", "right"], `${format}: both sides had buffered updates`);
+
+  /**
+   * Walk one author's history through `states` (current source first). A typing
+   * burst can be one undo item or several: a remote update always closes it,
+   * and so does Loro's one second merge interval on a slow machine. Each press
+   * must therefore advance to some later state, and never reach any other text.
+   * With only two states, exactly one press is made.
+   */
+  const walk = async (side, key, states, step) => {
+    await focus(side);
+    for (let at = 0; at < states.length - 1;) {
+      await page.keyboard.press(key);
+      const allowed = states.slice(at + 1);
+      try {
+        await page.waitForFunction(allowed => {
+          const source = window.peerText("left");
+          return source === window.peerText("right") && allowed.includes(source);
+        }, allowed);
+      } catch (error) {
+        const actual = await page.evaluate(() => ({ left: window.peerText("left"), right: window.peerText("right") }));
+        throw new Error(`${format}: ${step}: ${JSON.stringify(actual)} is not one of ${JSON.stringify(allowed)}`, { cause: error });
+      }
+      const source = await page.evaluate(() => window.peerText("left"));
+      at = states.indexOf(source);
+      assert.ok(at > 0, `${format}: ${step}: source stays in this author's history`);
+      await expectBoth(source, step);
+    }
+  };
+  const undo = (side, states, step) => walk(side, "Control+z", states, `${side} undoes ${step}`);
+  const redo = (side, states, step) => walk(side, "Control+Shift+z", [...states].reverse(), `${side} redoes ${step}`);
+
+  const withPeers = async scenario => {
+    const source = build();
+    try {
+      // The app turns V2 off while annotation verbs are offered, and the
+      // harness offers them by default, so this option must reach the Editors.
+      await page.evaluate(spec => window.mountPeerPapers(spec), { format, ext: native.ext, source, untracked: true, annotating: false });
+      await page.waitForFunction(() => ["left", "right"].every(side => {
+        const pane = document.querySelector(`[data-peer="${side}"] .pm-paper`);
+        return pane?.pmV2 || pane?.pmEditor;
+      }));
+      for (const side of ["left", "right"]) {
+        assert.equal(await page.evaluate(side => Boolean(document.querySelector(`[data-peer="${side}"] .pm-paper`).pmV2), side), true,
+          `${format}: ${side} fell back to V1 (mountPeerPapers must pass annotating: false to both Editors)`);
+        await page.locator(`[data-peer="${side}"] .pmv2-content`).waitFor({ state: "visible" });
+      }
+      await expectBoth(source, "initial document");
+      await scenario();
+    } finally {
+      await page.evaluate(() => window.disposePeerPapers());
+    }
+  };
+
+  // Connected editing, then each author's own history.
+  await withPeers(async () => {
+    const at = (l, m, r, s) => build({ alpha: `Alpha${l} target.${s}`, beta: `Beta${m}`, gamma: `Gamma${r} target.` });
+    await caret("right", "Gamma", 5);
+    await page.keyboard.type("R");
+    await expectBoth(at("", "", "R", ""), "right types in the last paragraph");
+    // Left has no history yet. Its undo must not take back the right author's
+    // edit. The next exact source proves that nothing arrived late either.
+    await focus("left");
+    await page.keyboard.press("Control+z");
+    await caret("left", "Alpha", 5);
+    await page.keyboard.type("L");
+    await expectBoth(at("L", "", "R", ""), "left types in the first paragraph after an empty undo");
+    await caret("right", "target.", 7);
+    await page.keyboard.type("S");
+    await expectBoth(at("L", "", "R", "S"), "right types in the paragraph left edited");
+    await caret("left", "Beta", 4);
+    await page.keyboard.type("M");
+    await expectBoth(at("L", "M", "R", "S"), "left types before an inline object");
+
+    const left = [at("L", "M", "R", "S"), at("L", "", "R", "S"), at("", "", "R", "S")];
+    await undo("left", left, "live edits");
+    const right = [at("", "", "R", "S"), at("", "", "R", ""), at("", "", "", "")];
+    await undo("right", right, "live edits");
+    await redo("right", right, "live edits");
+    await redo("left", left, "live edits");
+  });
+
+  // Concurrent bursts at the same position. Either order is valid.
+  await withPeers(async () => {
+    const at = text => build({ alpha: `Alpha${text} target.` });
+    await delay();
+    await caret("left", "Alpha", 5);
+    await page.keyboard.type("LM");
+    await expectSides(at("LM"), at(""), "left types while disconnected");
+    await caret("right", "Alpha", 5);
+    await page.keyboard.type("RS");
+    await expectSides(at("LM"), at("RS"), "right types at the same position while disconnected");
+    await reconnect();
+    const orders = [at("LMRS"), at("RSLM")];
+    await page.waitForFunction(() => window.peerText("left") === window.peerText("right"));
+    const converged = await page.evaluate(() => window.peerText("left"));
+    assert.ok(orders.includes(converged), `${format}: each insertion survives once: ${converged}`);
+    await expectBoth(converged, "same position converges");
+    const pair = (left, right) => at(converged === orders[0] ? left + right : right + left);
+    const left = ["LM", "L", ""].map(text => pair(text, "RS"));
+    await undo("left", left, "the same position burst");
+    await redo("left", left, "the same position burst");
+    const right = ["RS", "R", ""].map(text => pair("LM", text));
+    await undo("right", right, "the same position burst");
+    await redo("right", right, "the same position burst");
+  });
+
+  // Several concurrent edits at different positions, some in one paragraph.
+  await withPeers(async () => {
+    const at = (lm, n, rs, t) => build({ alpha: `Alpha${lm} target.${t}`, beta: `Beta${rs}`, gamma: `Gamma${n} target.` });
+    await delay();
+    await caret("left", "Alpha", 5);
+    await page.keyboard.type("LM");
+    await caret("left", "Gamma", 5);
+    await page.keyboard.type("N");
+    await caret("right", "Beta", 4);
+    await page.keyboard.type("RS");
+    await caret("right", "target.", 7);
+    await page.keyboard.type("T");
+    await expectSides(at("LM", "N", "", ""), at("", "", "RS", "T"), "both sides type while disconnected");
+    await reconnect();
+    await expectBoth(at("LM", "N", "RS", "T"), "different positions converge");
+    const left = [["LM", "N"], ["LM", ""], ["L", ""], ["", ""]].map(([lm, n]) => at(lm, n, "RS", "T"));
+    await undo("left", left, "different positions");
+    await redo("left", left, "different positions");
+    const right = [["RS", "T"], ["RS", ""], ["R", ""], ["", ""]].map(([rs, t]) => at("LM", "N", rs, t));
+    await undo("right", right, "different positions");
+    await redo("right", right, "different positions");
+  });
+
+  // A caret follows its text when a remote insertion lands before it. No caret
+  // is placed again after a remote update; only keyboard focus moves.
+  await withPeers(async () => {
+    const at = (r, x, w) => build({ alpha: `Alpha${r} target${x}.`, gamma: `Gamma${w} target.` });
+    await delay();
+    await caret("right", "Alpha", 5);
+    await page.keyboard.type("R");
+    await caret("left", "target", 6);
+    await page.keyboard.type("X");
+    await expectSides(at("", "X", ""), at("R", "", ""), "one paragraph edited on both sides while disconnected");
+    await reconnect();
+    await expectBoth(at("R", "X", ""), "remote insertion before the focused caret");
+    await page.keyboard.type("Y");
+    await expectBoth(at("R", "XY", ""), "left continues at its caret");
+    await focus("right");
+    await page.keyboard.type("S");
+    await expectBoth(at("RS", "XY", ""), "right continues before a remote insertion");
+    await focus("left");
+    await page.keyboard.type("Z");
+    await expectBoth(at("RS", "XYZ", ""), "left continues after losing and regaining focus");
+    await caret("left", "Gamma", 5);
+    await focus("right");
+    await page.keyboard.type("T");
+    await expectBoth(at("RST", "XYZ", ""), "remote insertion in an earlier paragraph");
+    await focus("left");
+    await page.keyboard.type("W");
+    await expectBoth(at("RST", "XYZ", "W"), "left continues in the later paragraph");
+    const left = [["XYZ", "W"], ["XYZ", ""], ["XY", ""], ["X", ""], ["", ""]].map(([x, w]) => at("RST", x, w));
+    await undo("left", left, "a burst split by remote updates");
+    await redo("left", left, "a burst split by remote updates");
+    const right = ["RST", "RS", "R", ""].map(r => at(r, "XYZ", "W"));
+    await undo("right", right, "a burst split by remote updates");
+    await redo("right", right, "a burst split by remote updates");
+  });
+
+  // A paragraph split is one isolated undo item beside concurrent typing.
+  await withPeers(async () => {
+    const at = (alpha, r) => build({ alpha, beta: `Beta${r}` });
+    const whole = "Alpha target.", split = "Al\n\npha target.", typed = "Al\n\nNpha target.";
+    await delay();
+    await caret("left", "Alpha", 2);
+    await page.keyboard.press("Enter");
+    await caret("right", "Beta", 4);
+    await page.keyboard.type("R");
+    await expectSides(at(split, ""), at(whole, "R"), "split beside typing while disconnected");
+    await reconnect();
+    await expectBoth(at(split, "R"), "split converges");
+    await focus("left");
+    await page.keyboard.type("N");
+    await expectBoth(at(typed, "R"), "left continues in the new paragraph");
+    await undo("left", [at(typed, "R"), at(split, "R")], "typing after the split");
+    await undo("left", [at(split, "R"), at(whole, "R")], "the split");
+    await redo("left", [at(split, "R"), at(whole, "R")], "the split");
+    await undo("right", [at(split, "R"), at(split, "")], "typing beside the split");
+    await redo("right", [at(split, "R"), at(split, "")], "typing beside the split");
+  });
+
+  // Bold on one side, typing outside it in the same paragraph on the other.
+  await withPeers(async () => {
+    const at = (r, word) => build({ alpha: `Alpha${r} ${word}.` });
+    await delay();
+    await caret("left", "target", 0);
+    for (let index = 0; index < "target".length; index++) await page.keyboard.press("Shift+ArrowRight");
+    await page.waitForFunction(() => {
+      const { state } = document.querySelector('[data-peer="left"] .pm-paper').pmV2.view;
+      return state.doc.textBetween(state.selection.from, state.selection.to) === "target";
+    });
+    await page.keyboard.press("Control+b");
+    await caret("right", "Alpha", 5);
+    await page.keyboard.type("R");
+    await expectSides(at("", native.bold), at("R", "target"), "bold beside typing while disconnected");
+    await reconnect();
+    await expectBoth(at("R", native.bold), "bold converges");
+    const left = [at("R", native.bold), at("R", "target")];
+    await undo("left", left, "bold");
+    await redo("left", left, "bold");
+    const right = [at("R", native.bold), at("", native.bold)];
+    await undo("right", right, "typing beside bold");
+    await redo("right", right, "typing beside bold");
+  });
+}

@@ -1,3 +1,4 @@
+import { checkV2Peers } from "../../../tools/pm/v2-peers-browser.mjs";
 import { checkV2Figure } from "../../../tools/pm/v2-figure-browser.mjs";
 import { checkV2Bridge } from "../../../tools/pm/v2-bridge-browser.mjs";
 import { checkConcurrentPeer } from "../../../tools/pm/concurrent-peer.mjs";
@@ -245,7 +246,7 @@ const pageSource = [
     for (const side of ["left","right"]) {
       const host=document.createElement("main"); host.dataset.peer=side; host.style.cssText="width:48vw; min-height:70vh; display:inline-block; vertical-align:top;"; document.body.append(host);
       pair[side].host=host;
-      pair[side].component=createClassComponent({component:Editor,target:host,props:{session:pair[side].session,format:spec.format,file:pair.file,keys:"default",visual:true,imageUrl:async()=>"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='50'/%3E",editable:true,tracking:!spec.untracked&&side==="left",suggestOnly:!spec.untracked&&side==="right",me:side==="left"?{who:"reviewer",author:"Reviewer"}:{who:"writer",author:"Writer"},annotating:true,oncomment:id=>pair.events[side].push(["comment",id]),onchangeselect:id=>pair.events[side].push(["change",id]),onannotate:(verb,selection)=>pair.events[side].push([verb,selection])}});
+      pair[side].component=createClassComponent({component:Editor,target:host,props:{session:pair[side].session,format:spec.format,file:pair.file,keys:"default",visual:true,imageUrl:async()=>"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='50'/%3E",editable:true,tracking:!spec.untracked&&side==="left",suggestOnly:!spec.untracked&&side==="right",me:side==="left"?{who:"reviewer",author:"Reviewer"}:{who:"writer",author:"Writer"},annotating:spec.annotating ?? true,oncomment:id=>pair.events[side].push(["comment",id]),onchangeselect:id=>pair.events[side].push(["change",id]),onannotate:(verb,selection)=>pair.events[side].push([verb,selection])}});
     }
     await tick(); peerCurrent=pair; return spec.source;
   };`,
@@ -327,7 +328,7 @@ try {
     if (engineName === "chromium") await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin: `http://127.0.0.1:${address.port}` });
     // Opt-in section 8 harness: set LIBREPAPER_PM_PERF=1 and optionally
     // LIBREPAPER_PM_PERF_FORMATS / LIBREPAPER_PM_PERF_WORKLOADS to comma lists.
-    if (process.env.LIBREPAPER_PM_V2 === "1") { await checkV2Bridge(page); await checkV2Figure(page); }
+    if (process.env.LIBREPAPER_PM_V2 === "1") { await checkV2Bridge(page); await checkV2Figure(page); await checkV2Peers(page); }
     else if (process.env.LIBREPAPER_PM_CONCURRENT_PEER === "1") await checkConcurrentPeer(page);
     else if (process.env.LIBREPAPER_PM_MATH_LAYOUT === "1") await checkMathLayout(page);
     else if (process.env.LIBREPAPER_PM_PROOFING === "1") await checkProofing(page);
