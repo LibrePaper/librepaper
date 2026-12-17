@@ -330,7 +330,9 @@ function pendingParagraphPlan({ window, source, format, map, transactions }) {
     const entry = mapBlockAt(map, following);
     if (!entry || !Number.isInteger(entry.start)) return null;
     const boundary = entry.start;
-    if (mapVisual(map, boundary, -1) !== following.from || source[boundary - 1] === "\\") return null;
+    const mappedStart = mapVisual(map, boundary, -1);
+    const followsEntryStart = mappedStart === following.from + 1 && mapSource(map, mappedStart, -1) === boundary;
+    if ((mappedStart !== following.from && !followsEntryStart) || source[boundary - 1] === "\\") return null;
     return [{ from: boundary, to: boundary, expected: "", insert: content + newline.repeat(2) }];
   }
   if (window.prefix < 1) return null;

@@ -124,3 +124,19 @@ Second.
     assert.equal(result.source, expected, `${format}: typed content precedes the complete native wrapper`);
   }
 });
+
+test("pending paragraph after a heading inserts before plain Markdown and Quarto prose", () => {
+  for (const [format, source, expected] of [
+    ["markdown", "# Heading\n\nFirst paragraph.\n\nAfter.", "# Heading\n\nX\n\nFirst paragraph.\n\nAfter."],
+    ["quarto", "---\ntitle: Sample\n---\n\n# Heading\n\nFirst paragraph.\n\nAfter.", "---\ntitle: Sample\n---\n\n# Heading\n\nX\n\nFirst paragraph.\n\nAfter."],
+  ]) {
+    const before = EditorState.create({ schema, doc: docFor(source, format) });
+    const boundary = textPosition(before.doc, "First paragraph.");
+    const pending = before.tr.insert(boundary - 1, schema.nodes.paragraph.create({ format })).setMeta("pendingParagraph", { before: true });
+    const intermediate = before.apply(pending);
+    const typed = intermediate.tr.insertText("X", boundary);
+    const after = intermediate.apply(typed);
+    const result = plan(source, format, before, after, [pending, typed]);
+    assert.equal(result.source, expected, `${format} after heading`);
+  }
+});

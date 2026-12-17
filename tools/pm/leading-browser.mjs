@@ -27,4 +27,16 @@ export async function checkLeading(page) {
     await page.keyboard.type(" Y");
     assert.equal(await page.evaluate(() => window.currentText()), afterY, `${format} retyping restores exact source`);
   }
+  for (const [format, source, prefix] of [
+    ["markdown", "# Heading\n\nFirst paragraph.\n\nAfter.", "# Heading\n\n"],
+    ["quarto", "---\ntitle: Sample\n---\n\n# Heading\n\nFirst paragraph.\n\nAfter.", "---\ntitle: Sample\n---\n\n# Heading\n\n"],
+  ]) {
+    await page.evaluate(([name, value]) => window.mountCustomPaper(name, value), [format, source]);
+    await page.locator(".ProseMirror").waitFor({ state: "visible" });
+    assert(await page.evaluate(() => window.caretAt("First paragraph.")), `${format} caret is placed before plain prose`);
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("X");
+    const afterX = `${prefix}X\n\nFirst paragraph.\n\nAfter.`;
+    assert.equal(await page.evaluate(() => window.currentText()), afterX, `${format} pending paragraph appears after heading`);
+  }
 }
