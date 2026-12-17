@@ -169,7 +169,8 @@ export function listItems(source, from, to, environments, prose, labels = /** @t
       for (const field of literalLabel) field.option = true;
       if (literalLabel.length) literalLabel.at(-1).optionEnd = true;
     }
-    const block = { ...prose(body, limit, "item", { marker: source.slice(from + item.index, body) }), from: from + item.index };
+    const contentTo = /^[ \t\r\n]*$/.test(source.slice(body, limit)) ? body : limit;
+    const block = { ...prose(body, contentTo, "item", { marker: source.slice(from + item.index, body) }), from: from + item.index, to: limit };
     guard(block.inline[0], beamer ? [["[", at], ["<", at]] : [["[", body]]);
     if (label) {
       // A new description item needs a new label, not a copy of this one.

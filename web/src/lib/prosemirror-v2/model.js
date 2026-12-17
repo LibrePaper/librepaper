@@ -254,6 +254,39 @@ function splitsBrackets(source, plan) {
   for (const bracket of source.slice(plan.changes[0].from, plan.changes.at(-1).to).replace(/\\./gs, "").replace(/[^[\]]/g, "")) if ((depth += bracket === "[" ? 1 : -1) < 0) return true;
   return depth !== 0;
 }
+function leaveEmptyItem(snapshot, context, field) {
+  const { source, format } = snapshot, { block, ancestors, siblings, index } = context;
+  if (field.text !== "" || field.extents.length || index === 0 || siblings[index - 1].kind !== "item") return null;
+  const newline = source.includes("\r\n") ? "\r\n" : "\n";
+  const markerFrom = field.from - field.marker.length, lineFrom = source.lastIndexOf("\n", markerFrom - 1) + 1;
+  let removeTo = field.from, at = lineFrom;
+  if (source.slice(lineFrom, markerFrom).trim() || source.slice(markerFrom, field.from) !== field.marker) return null;
+  if (format === "latex") {
+    const list = ancestors.at(-1), name = list && /^\\begin\{(itemize|enumerate)\}/.exec(source.slice(list.from));
+    if (!name || siblings.at(-1) !== block || ancestors.length > 2 ||
+        ancestors.length === 2 && !source.startsWith("\\begin{document}", ancestors[0].from)) return null;
+    const close = `\\end{${name[1]}}`, end = list.to - close.length;
+    if (!source.startsWith(close, end) || source.slice(field.from, end).trim()) return null;
+    removeTo = end - /[ \t]*$/.exec(source.slice(field.from, end))[0].length;
+    at = list.to;
+  } else if (ancestors.length || indentation(source, block) ||
+      !/^(?:[-+*]|[1-9]\d*[.)])[ \t]+$/.test(field.marker) || siblings[index + 1]?.kind === "item" ||
+      siblings[index + 1]?.role === "item-continuation" || source.slice(field.from, block.to).trim()) return null;
+  const gapFrom = format === "latex" ? at : field.from;
+  const gap = /^(?:\r?\n)*/.exec(source.slice(gapFrom))[0];
+  const needed = gapFrom + gap.length < source.length ? 4 : 2;
+  const missing = needed - (format === "latex" ? 0 : 1) - gap.split("\n").length + 1;
+  const insert = newline.repeat(Math.max(0, missing));
+  const changes = [{ from: lineFrom, to: removeTo, expected: source.slice(lineFrom, removeTo), insert: format === "latex" ? "" : insert }];
+  if (format === "latex" && insert) changes.push({ from: gapFrom, to: gapFrom, expected: "", insert });
+  let next = source;
+  for (const change of [...changes].reverse()) next = next.slice(0, change.from) + change.insert + next.slice(change.to);
+  const caret = format === "latex" ? gapFrom - (removeTo - lineFrom) + newline.length * 2 : lineFrom + newline.length;
+  const fresh = parseDocument(next, format);
+  return fresh.fields.some(item => item.kind === "prose" && !item.gap && item.from === caret && item.to === caret)
+    ? { source: next, changes, caret } : null;
+}
+
 function splitItemMarker(source, format, context, field) {
   if (format === "latex") return field.marker;
   if (/^[ \t]*\//.test(field.marker)) return null;
@@ -381,6 +414,7 @@ function planChange(snapshot, op) {
   if (op.kind === "split") {
     if (context.block.kind !== "item" || field.kind !== "item" || typeof field.marker !== "string" || !field.marker ||
         field.bracket?.includes(field.text.slice(localFrom).trimStart()[0])) return null;
+    if (!field.text) return leaveEmptyItem(snapshot, context, field);
     const markerFrom = field.from - field.marker.length;
     const lineFrom = source.lastIndexOf("\n", markerFrom - 1) + 1;
     const indent = source.slice(lineFrom, markerFrom);

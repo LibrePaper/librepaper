@@ -108,4 +108,57 @@ export async function checkV2Lists(page) {
     assert.equal(await page.locator(".pmv2-content").count(), 1);
   }
 
+  const caretIs = async (native, kind, text, offset) => {
+    const actual = await page.evaluate(({ native, kind, text, offset }) => {
+      const pane = document.querySelector(".pm-paper"), selection = pane.pmV2.view.state.selection;
+      return { empty: selection.empty, kind: selection.$from.parent.attrs.kind,
+        text: selection.$from.parent.textContent, offset: selection.$from.parentOffset,
+        nativeOwner: pane.pmV2.getSnapshot().fields.some(field => field.kind === kind && field.text === text && field.from + offset === native) };
+    }, { native, kind, text, offset });
+    assert.deepEqual(actual, { empty: true, kind, text, offset, nativeOwner: true });
+  };
+  const items = page.locator('.pmv2-content [data-kind="item"]');
+  for (const format of ["latex", "markdown", "quarto", "typst"]) {
+    const list = format === "latex" ? "\\begin{itemize}\n\\item One\n\\end{itemize}" : "- One";
+    const source = `${list}\n\nFollowing.`;
+    await page.evaluate(({ format, source }) => window.mountCustomPaper(format, source), { format, source });
+    await page.locator(".pmv2-content").waitFor({ state: "visible" });
+    await caretAt("One", 3);
+    await page.keyboard.press("Enter");
+    const entered = source.replace(format === "latex" ? "\\item One" : "- One", format === "latex" ? "\\item One\n\\item " : "- One\n- ");
+    const emptyItemAt = format === "latex" ? entered.lastIndexOf("\\item ") + 6 : entered.indexOf("\n- ") + 3;
+    await sourceIs(entered);
+    assert.equal(await items.count(), 2);
+    assert.equal(await items.last().textContent(), "");
+    await caretIs(emptyItemAt, "item", "", 0);
+    await page.keyboard.press("Enter");
+    const exited = `${list}\n\n\n\nFollowing.`, emptyProseAt = list.length + 2;
+    await sourceIs(exited);
+    assert.equal(await items.count(), 1);
+    assert.equal(await items.first().textContent(), "One");
+    await caretIs(emptyProseAt, "prose", "", 0);
+    await page.keyboard.type("New");
+    const typed = `${list}\n\nNew\n\nFollowing.`;
+    await sourceIs(typed);
+    await caretIs(emptyProseAt + 3, "prose", "New", 3);
+    assert.equal(await items.count(), 1, "New is a normal paragraph after the surviving item");
+    await page.keyboard.press(`${modifier}+z`);
+    await sourceIs(exited);
+    await caretIs(emptyProseAt, "prose", "", 0);
+    await page.keyboard.press(`${modifier}+z`);
+    await sourceIs(entered);
+    assert.equal(await items.count(), 2);
+    await page.keyboard.press(`${modifier}+Shift+z`);
+    await sourceIs(exited);
+    await page.keyboard.press(`${modifier}+Shift+z`);
+    await sourceIs(typed);
+    await caretAt("Following", 9);
+    await page.keyboard.type("X");
+    const continued = typed.replace("Following", "FollowingX");
+    await sourceIs(continued);
+    await caretIs(continued.indexOf("FollowingX") + 10, "prose", "FollowingX.", 10);
+    assert.equal(await items.count(), 1);
+    assert.equal(await page.locator(".pmv2-content").count(), 1);
+  }
+
 }
