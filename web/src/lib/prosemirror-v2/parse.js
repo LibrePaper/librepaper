@@ -146,14 +146,14 @@ export function parseDocument(source, format) {
     const result = [];
     const literal = (start, end, empty = false, value = null) => {
       if (start === end && !empty) return;
-      const field = { id: `f${fields.length}`, from: start, to: end, text: source.slice(start, end), marks: [...marks], extents: [...extents], kind,
+      const field = { id: `f${fields.length}`, from: start, to: end, text: source.slice(start, end), marks, extents, kind,
         ...(marker ? { marker } : {}), ...(value != null ? { value } : {}) };
       Object.defineProperty(field, "source", { value: source });
       fields.push(field);
       result.push(field);
     };
     let at = from, plain = from;
-    const closers = new Set(); // Typst: the `]` that close brackets read as text.
+    let closers; // Typst: the `]` that close brackets read as text.
     const specials = "$`\\" + (format === "latex" ? "{}%&#^~" : format === "typst" ? "#@[]{}" : "[]<>@{}");
     const emit = token => {
       literal(plain, at);
@@ -216,9 +216,9 @@ export function parseDocument(source, format) {
       }
       if (format === "typst" && (char === "[" || char === "]")) {
         // Balanced brackets are text. Only a bracket that closes one stays an object, and `[a](b)` stays one.
-        if (closers.delete(at)) return null;
+        if (closers?.delete(at)) return null;
         const end = char === "[" ? endGroup(at) : null;
-        if (end != null && end <= to && source[end] !== "(") { closers.add(end - 1); return null; }
+        if (end != null && end <= to && source[end] !== "(") { (closers ??= new Set()).add(end - 1); return null; }
       }
       const command = format === "typst" && char === "#" ? /^#(strong|emph|super|sub)\[/.exec(source.slice(at, to)) : null;
       let delimiter = format === "latex" ? null : char === "*" && markdown && source[at + 1] === "*" ? "**"
