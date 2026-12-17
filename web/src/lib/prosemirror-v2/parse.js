@@ -3,7 +3,7 @@ import { typstTableAt } from "./typsttable.js";
 import { typstStringRuns } from "./typst-string.js";
 import { captionEscape, cellCaptions } from "./cells.js";
 import { yamlFrontMatter } from "./yaml.js";
-import { latexDeclaration, latexOpaqueEnd, latexTextArgument, latexInlineStart } from "./latex.js";
+import { latexDeclaration, latexOpaqueEnd, latexTextArgument, latexInlineStart, latexFrontBlock } from "./latex.js";
 import { markdownInlineAt, markdownBlockAt, markdownTableDivider } from "./markdown-native.js";
 import { typstTokenAt, typstTextBlockAt } from "./typst.js";
 import { escapeAt } from "./escapes.js";
@@ -353,6 +353,13 @@ export function parseDocument(source, format) {
         const groupEnd = /^\\begingroup\b/.test(line) ? latexOpaqueEnd(source, start, to, macros) : null;
         const finish = declaration?.to ?? groupEnd;
         if (finish != null && finish <= to) { result.push(opaque(at, finish)); at = finish; continue; }
+      }
+      const front = format === "latex" ? latexFrontBlock(source, start, to, macros, textGroupEnd) : null;
+      if (front) {
+        const children = front.parts.map(part => ({ kind: front.heading ? "heading" : "metadata", from: part.from, to: part.to,
+          ...(front.heading ? { level: 1 } : {}), inline: inline(part.from, part.to, "cell") }));
+        result.push({ kind: "container", from: at, to: front.to, children });
+        at = front.to; continue;
       }
       if (format === "latex" && line.startsWith("\\begin{")) {
         const env = environmentAt(source, start, to);

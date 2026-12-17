@@ -5,12 +5,12 @@ import { latexCodeEnvironmentPattern, latexEnvironment } from "../prosemirror/ad
 // finds after a line end, "a" an optional [...] only when it touches what precedes it.
 const theorems = ["theorem", "lemma", "proof", "proposition", "corollary", "definition", "remark", "example", "claim", "conjecture", "assumption"];
 const shapes = new Map(/** @type {[string, string][]} */ ([
-  ...["center", "flushleft", "flushright", "verse", "landscape", "fullwidth", "acknowledgments", "appendices"].map(name => [name, ""]),
+  ...["center", "flushleft", "flushright", "verse", "landscape", "fullwidth", "acknowledgments", "appendices", "frontmatter", "keyword", "IEEEkeywords"].map(name => [name, ""]),
   ...["document", "abstract", "quote", "quotation", "ltgexample", "LTXexample"].map(name => [name, "a"]),
   ...theorems.flatMap(name => [[name, "o"], [`${name}*`, "o"]]),
   ["refsection", "o"], ["mdframed", "o"], ["tcolorbox", "o"],
   ["minipage", "ooom"], ["multicols", "moo"], ["multicols*", "moo"],
-  ["spacing", "m"], ["otherlanguage", "om"], ["adjustwidth", "mm"], ["adjustwidth*", "mm"],
+  ["letter", "m"], ["spacing", "m"], ["otherlanguage", "om"], ["adjustwidth", "mm"], ["adjustwidth*", "mm"],
 ]));
 // These were containers before this module and stay so, whatever they hold.
 const established = new Set(["theorem", "lemma", "proof", "quote", "quotation", "abstract", "document"]);

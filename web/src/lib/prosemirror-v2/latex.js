@@ -113,3 +113,46 @@ export function latexInlineStart(source, at, limit, macros, closeGroup = null) {
   if (argument) return argument.to;
   return /^\\(?:verb|Verb|lstinline)\*?(?![A-Za-z@])/.test(source.slice(at, limit)) ? latexOpaqueEnd(source, at, limit, macros) : null;
 }
+
+// Only literal argument positions are projected. Optional labels, short titles,
+// variable names and class-specific control arguments remain native.
+const frontArguments = new Map(/** @type {[string, string][]} */ ([
+  ...["title", "subtitle", "author", "affiliation", "affil", "institute", "keywords", "subject", "dedicatory", "thanks", "authornote", "cortext", "titlerunning", "authorrunning", "date", "opening", "closing", "encl", "cc", "frametitle", "framesubtitle", "cvlistitem"].map(name => [name, "t"]),
+  ["address", "t"], ["name", "tt"], ["cvitem", "tt"], ["cvitemwithcomment", "ttt"], ["cventry", "tttttt"],
+  ["setkomavar", "mt"],
+  ...["part", "chapter", "section", "subsection", "subsubsection", "paragraph", "subparagraph", "addsec", "addchap"].map(name => [name, "t"]),
+]));
+const frontHeadings = new Set(["part", "chapter", "section", "subsection", "subsubsection", "paragraph", "subparagraph", "addsec", "addchap"]);
+/** A known text-bearing call, bounded by the parser's comment-aware group scanner. */
+export function latexFrontBlock(source, at, limit, macros, closeGroup) {
+  const command = /^\\([A-Za-z@]+)\*?/.exec(source.slice(at, limit));
+  const shape = command && !macros.has("\\" + command[1]) && frontArguments.get(command[1]);
+  if (!shape) return null;
+  // Preserve the established ordinary heading block path.
+  if (["section", "subsection", "subsubsection"].includes(command[1]) && source[at + command[0].length] === "{") return null;
+  let cursor = at + command[0].length;
+  const parts = [];
+  const next = () => {
+    cursor = space(source, cursor);
+    if (source[cursor] !== "[" && source[cursor] !== "{") return null;
+    const from = cursor, end = closeGroup(cursor);
+    if (end == null || end > limit) return null;
+    cursor = end;
+    return { from: from + 1, to: end - 1 };
+  };
+  cursor = space(source, cursor);
+  if (source[cursor] === "[" && !next()) return null;
+  for (const kind of shape) {
+    cursor = space(source, cursor);
+    if (source[cursor] !== "{") return null;
+    const part = next();
+    if (!part) return null;
+    if (kind === "t") parts.push(part);
+  }
+  if (command[1] === "address") for (let index = 0; index < 2; index++) {
+    const nextAt = space(source, cursor);
+    if (source[nextAt] !== "{") break;
+    const part = next(); if (!part) return null; parts.push(part);
+  }
+  return { to: cursor, heading: frontHeadings.has(command[1]), parts };
+}
