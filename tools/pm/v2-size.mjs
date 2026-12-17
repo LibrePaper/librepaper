@@ -57,25 +57,21 @@ function load(path) {
 }
 const v2Files = production.filter(path => path.startsWith(v2) && javascript(path) && handwritten(path));
 for (const path of v2Files) load(path);
-function reachable(roots, omitReviewFallback = false) {
+function reachable(roots) {
   const found = new Set(), queue = [...roots];
   for (let index = 0; index < queue.length; index++) {
     const path = queue[index];
     if (found.has(path)) continue;
     found.add(path);
-    for (const next of graph.get(path) || []) {
-      if (omitReviewFallback && path === `${v1}review.js` && ["core.js", "positions.js"].some(name => next === v1 + name)) continue;
-      queue.push(next);
-    }
+    for (const next of graph.get(path) || []) queue.push(next);
   }
   return found;
 }
-const actual = reachable([`${v2}host.js`]), hypothetical = reachable([`${v2}host.js`], true);
+const actual = reachable([`${v2}host.js`]);
 const summary = paths => { const names = [...paths].sort(); return { files: names.length, lines: names.reduce((total, path) => total + lines(read(path)), 0), paths: names }; };
 const legacy = [...actual].filter(path => path.startsWith(v1));
-const fallbackOnly = [...actual].filter(path => !hypothetical.has(path));
 const edges = v2Files.flatMap(from => (graph.get(from) || []).filter(to => to.startsWith(v1)).map(to => ({ from, to })));
-const intended = new Set(["inline-scanner.js", "markdown-inline-source.js", "comments.js", "native.js", "advanced.js", "figure-width.js", "caret-boundary.js", "citations.js", "vim.js", "engines.js", "review.js"]);
+const intended = new Set(["inline-scanner.js", "markdown-inline-source.js", "comments.js", "native.js", "advanced.js", "figure-width.js", "caret-boundary.js", "citations.js", "vim.js", "engines.js"]);
 const unexpected = legacy.filter(path => !intended.has(path.slice(v1.length))).sort();
 const provenance = new Map([[`${v2}host.js`, []]]), queue = [`${v2}host.js`];
 for (let index = 0; index < queue.length; index++) {
@@ -109,19 +105,14 @@ console.log(JSON.stringify({
   retainedV1: retained,
   outsideDirectoryReachableJS: summary([...actual].filter(path => !path.startsWith(v1) && !path.startsWith(v2))),
   directLegacyEdges: edges,
-  unintendedLegacyDependencies: { policy: "All transitive V1 modules beyond the explicitly reused shared scanner/codec/Vim/renderer/review helpers; inspect direct edges separately because shared helpers may themselves retain unrelated functions.", paths: unexpected.map(path => ({ path, chain: [...(provenance.get(path) || []), path] })) },
-  reviewFallback: { actualEdges: (graph.get(`${v1}review.js`) || []).filter(path => ["core.js", "positions.js"].some(name => path === v1 + name)),
-    exclusiveStaticReachability: summary(fallbackOnly),
-    hypotheticalWithoutFallbackEdges: summary([...hypothetical].filter(path => path.startsWith(v1))),
-    limitation: "Counterfactual static-source estimate only. The fallback imports exist today even when the cached V2 map prevents calls. Not measured bundle savings; removing these edges may leave shared dependencies reachable elsewhere." },
+  unintendedLegacyDependencies: { policy: "All transitive V1 modules beyond the explicitly reused shared scanner/codec/Vim/renderer helpers; inspect direct edges separately because shared helpers may themselves retain unrelated functions.", paths: unexpected.map(path => ({ path, chain: [...(provenance.get(path) || []), path] })) },
   productionAdaptersOutsideDirectories: adapters,
   allOutsideProductionChanges: externalChanges,
   accounting: {
     actualDirectoryHandwrittenDelta: currentV1.lines + currentV2.lines - baseline.handwritten,
     outsideProductionDelta: externalDelta,
     actualCombinedDelta: currentV1.lines + currentV2.lines + externalDelta - baseline.handwritten,
-    hypotheticalReplacementFootprint: currentV2.lines + retained.lines + adapters.reduce((total, item) => total + item.added - item.removed, 0),
-    caveat: "Current V1 remains present: reachable replacement footprint is not achieved deletion. External diffs are whole-file changes since baseline, may include unrelated work, and are reported rather than silently attributed to V2. Host adapters may still import V1 for explicitly retained fallback modes." },
+    caveat: "Current V1 remains present: reachable replacement footprint is not achieved deletion. External diffs are whole-file changes since baseline, may include unrelated work, and are reported rather than silently attributed to V2. Reachability follows every literal import edge, including conditional paths; no legacy fallback edges are omitted." },
   generatedExcluded: [...generated].map(([path, count]) => ({ path, lines: count })),
   externalPackages: [...packages].sort(), unresolved,
 }, null, 2));

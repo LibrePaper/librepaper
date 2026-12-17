@@ -1,5 +1,5 @@
 import { planDisplayMath } from "./display.js";
-import { createReviewPlugin, updateReview } from "../prosemirror/review.js";
+import { createReviewPlugin, updateReview } from "./review.js";
 import { reviewMap, fitReview, shiftAuthors } from "./review-map.js";
 import { visualVim } from "../prosemirror/vim.js";
 import { schema, projection, visibleText } from "./projection.js";
