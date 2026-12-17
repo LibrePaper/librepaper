@@ -307,55 +307,68 @@ function tableEntries(table, raw, pmPos = null) {
   return { entries, ordered };
 }
 
-/** Exact native prose owners from parsed JSON; unsupported fields are omitted. */
-export function* proseFields(doc, source, format) {
-  const projection = projectComments(source, format), text = projection.text;
-  const sink = { hidden() {}, text() {}, atom() {} };
-  function* field(node, from, to, path, offsets = null) {
-    if (from >= to || !walkInline(node.content || [], text, from, to, format, sink, offsets)) return;
+// Ordinals select owners; endpoint policies remain with each consumer.
+function walkChildOwners(parent, source, start, end, format, visit, first = 0, ranges = null) {
+  let cursor = start;
+  for (const [index, child] of childrenOf(parent).entries()) {
+    if (index < first || typeOf(parent) === "doc" && ["metadata_title", "metadata_field"].includes(typeOf(child))) continue;
+    const raw = rawOf(child);
+    const empty = typeOf(child) === "paragraph" && !childrenOf(child).length && raw == null;
+    const range = empty ? [cursor, cursor] : ranges ? ranges[index] : childSourceRange(source, cursor, child, end, format);
+    if (!range || range.length !== 2 || !range.every(Number.isInteger) || range[0] < cursor || range[1] < range[0] ||
+        range[1] > end || !empty && source.slice(...range) !== raw) return null;
+    if (visit(child, range[0], range[1], index, cursor, empty) === false) return null;
+    cursor = range[1];
+  }
+  return cursor;
+}
+
+function walkProseOwners(node, source, start, end, format, emit, path = []) {
+  const raw = source.slice(start, end), type = typeOf(node);
+  if (type === "paragraph") {
+    const range = inlineRange(node, raw, format);
+    if (range) emit(node, start + range[0], start + range[1], path);
+    return;
+  }
+  if (type === "table") {
+    if (/^markdown-(?:html|simple|multiline|grid)-table$/.test(node.attrs.environment)) return;
+    const table = tableEntries(node, raw);
+    if (table) for (const { paragraph, from, to, rowIndex, cellIndex } of table.entries) {
+      const attrs = paragraph.attrs || {};
+      emit(paragraph, start + from + (attrs.leading || "").length,
+        start + to - (attrs.trailing || "").length, [...path, rowIndex, cellIndex, 0]);
+    }
+    return;
+  }
+  if (!["doc", "container", "blockquote"].includes(type)) return;
+  const ranges = node.attrs?.sourceRanges?.map(range => range?.map(at => start + at));
+  const body = type === "container" && !ranges ? containerRange(node, raw, format) : [0, end - start];
+  if (!body) return;
+  const from = type === "doc" ? Math.min((node.attrs?.prefix || "").length, end) : start + body[0];
+  walkChildOwners(node, source, from, start + body[1], format,
+    (child, from, to, index) => walkProseOwners(child, source, from, to, format, emit, [...path, index]), 0, ranges);
+}
+
+/** Exact native prose owners and captured inline runs from parsed JSON. */
+export function proseFields(doc, source, format) {
+  const projection = projectComments(source, format), text = projection.text, fields = [];
+  walkProseOwners(doc, text, 0, text.length, format, (node, from, to, path) => {
     const start = projection.toNative(from, 1), end = projection.toNative(to, -1);
-    if (!Number.isInteger(start) || !Number.isInteger(end) || start > end ||
+    if (from >= to || !Number.isInteger(start) || !Number.isInteger(end) || start > end ||
         source.slice(start, end) !== text.slice(from, to)) return;
-    yield { node, from: start, to: end, path };
-  }
-  function* visit(node, start, end, path) {
-    const raw = text.slice(start, end), type = typeOf(node), children = childrenOf(node);
-    if (type === "paragraph") {
-      const range = inlineRange(node, raw, format);
-      if (range) yield* field(node, start + range[0], start + range[1], path);
-      return;
-    }
-    if (type === "table") {
-      if (/^markdown-(?:html|simple|multiline|grid)-table$/.test(node.attrs.environment)) return;
-      const table = tableEntries(node, raw);
-      if (!table) return;
-      for (const { paragraph, from, to, rowIndex, cellIndex } of table.entries) {
-        const attrs = paragraph.attrs || {};
-        yield* field(paragraph, start + from + (attrs.leading || "").length,
-          start + to - (attrs.trailing || "").length, [...path, rowIndex, cellIndex, 0]);
-      }
-      return;
-    }
-    if (type !== "doc" && type !== "container" && type !== "blockquote") return;
-    const ranges = node.attrs?.sourceRanges;
-    let cursor = start, limit = end;
-    if (type === "doc") cursor = Math.min((node.attrs?.prefix || "").length, end);
-    else if (type === "container" && !ranges) {
-      const body = containerRange(node, raw, format);
-      if (!body) return;
-      cursor += body[0];
-      limit = start + body[1];
-    }
-    for (const [index, child] of children.entries()) {
-      if (["metadata_title", "metadata_field"].includes(typeOf(child))) continue;
-      const range = ranges ? ranges[index]?.map(at => start + at) : childSourceRange(text, cursor, child, limit, format);
-      if (!range || range.length !== 2 || !range.every(Number.isInteger) || range[0] < cursor || range[1] < range[0] ||
-          range[1] > limit || text.slice(...range) !== rawOf(child)) return;
-      yield* visit(child, range[0], range[1], [...path, index]);
-      cursor = range[1];
-    }
-  }
-  yield* visit(doc, 0, text.length, []);
+    const runs = [], content = node.content || [];
+    let index = 0;
+    const ok = walkInline(content, text, from, to, format, {
+      hidden() {},
+      atom() { index++; },
+      text(value, visual, runStart, runEnd, offsets) {
+        runs.push({ value, visual, start: start + runStart - from, end: start + runEnd - from,
+          offsets, marks: content[index++].marks || [] });
+      },
+    });
+    if (ok) fields.push({ node, from: start, to: end, path, runs, source });
+  });
+  return fields;
 }
 
 function createLiteralPositionMap(doc, source, format = doc.attrs?.format || "latex", onInline = null) {
@@ -449,35 +462,28 @@ function createLiteralPositionMap(doc, source, format = doc.attrs?.format || "la
 
   const mapBlockquote = (block, pmPos, rawStart, raw) => {
     let visual = pmPos + 1;
-    let sourceCursor = rawStart;
-    for (let index = 0; index < block.childCount; index++) {
-      const child = block.child(index);
+    const cursor = walkChildOwners(block, source, rawStart, rawStart + raw.length, format, (child, at, to, _index, before, empty) => {
+      if (empty) return false;
       const childRaw = rawOf(child);
-      if (typeof childRaw !== "string") return false;
-      const at = locateSequential(source, sourceCursor, childRaw, format);
-      if (at == null || at + childRaw.length > rawStart + raw.length) return false;
-      if (at > sourceCursor) hidden(visual, sourceCursor, at);
+      if (at > before) hidden(visual, before, at);
       add(visual, at, -1);
-      add(visual + child.nodeSize, at + childRaw.length, 1);
+      add(visual + child.nodeSize, to, 1);
       if (child.type.name === "blockquote") {
         if (!mapBlockquote(child, visual, at, childRaw)) return false;
       } else if (child.type.name === "paragraph") {
         const range = inlineRange(child, childRaw, format);
         if (!range) return false;
-        // The prose edge owns the caret, so typing there stays inside the quote marker.
         sourceOnlyHidden(visual + 1, at, at + range[0]);
         if (!mapInlineChildren(child, visual, at + range[0], at + range[1])) return false;
-        sourceOnlyHidden(visual + child.nodeSize - 1, at + range[1], at + childRaw.length);
-      } else if (child.type.name === "raw_block") {
-        sourceOnlyHidden(visual, at, at + childRaw.length);
-      } else if (child.type.name === "ordered_list" || child.type.name === "bullet_list") {
-        const consumed = mapQuoteList(child, visual, at, childRaw);
-        if (consumed !== childRaw.length) return false;
+        sourceOnlyHidden(visual + child.nodeSize - 1, at + range[1], to);
+      } else if (child.type.name === "raw_block") sourceOnlyHidden(visual, at, to);
+      else if (child.type.name === "ordered_list" || child.type.name === "bullet_list") {
+        if (mapQuoteList(child, visual, at, childRaw) !== childRaw.length) return false;
       } else return false;
-      sourceCursor = at + childRaw.length;
       visual += child.nodeSize;
-    }
-    hidden(pmPos + block.nodeSize - 1, sourceCursor, rawStart + raw.length);
+    });
+    if (cursor == null) return false;
+    hidden(pmPos + block.nodeSize - 1, cursor, rawStart + raw.length);
     return true;
   };
 
@@ -686,27 +692,19 @@ function createLiteralPositionMap(doc, source, format = doc.attrs?.format || "la
 
   const mapBlockChildren = (parent, parentPos, start, end, first = 0) => {
     let visual = parentPos + 1;
-    let sourceCursor = start;
-    for (let i = first; i < parent.childCount; i++) {
-      const child = parent.child(i);
-      const raw = rawOf(child);
-      if (child.type.name === "paragraph" && child.childCount === 0 && raw == null) {
-        add(visual + 1, sourceCursor, 0);
-        visual += child.nodeSize;
-        continue;
+    const cursor = walkChildOwners(parent, source, start, end, format, (child, at, to, _index, before, empty) => {
+      if (empty) add(visual + 1, at, 0);
+      else {
+        if (at > before) hidden(visual, before, at);
+        add(visual, at, -1);
+        add(visual + child.nodeSize, to, 1);
+        if (!mapBlockContent(child, visual, at, rawOf(child), at, to) &&
+            child.type.name !== "raw_block" && child.type.name !== "math_display") return false;
       }
-      const range = childSourceRange(source, sourceCursor, child, end, format);
-      if (!range) return false;
-      const [at] = range;
-      if (at > sourceCursor) hidden(visual, sourceCursor, at);
-      add(visual, at, -1);
-      add(visual + child.nodeSize, at + raw.length, 1);
-      const ok = mapBlockContent(child, visual, at, raw, at, at + raw.length);
-      if (!ok && child.type.name !== "raw_block" && child.type.name !== "math_display") return false;
-      sourceCursor = at + raw.length;
       visual += child.nodeSize;
-    }
-    if (sourceCursor <= end) sourceOnlyHidden(visual, sourceCursor, end);
+    }, first);
+    if (cursor == null) return false;
+    if (cursor <= end) sourceOnlyHidden(visual, cursor, end);
     return true;
   };
 

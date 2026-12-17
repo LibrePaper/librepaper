@@ -4,7 +4,6 @@ import { markdownMetadataFields, quartoMetadata, replaceQuartoMetadata } from ".
 import { findLatexMetadataFields } from "./latex-metadata.js";
 import { spellsText } from "./escaped-text.js";
 import { minimalChange, escapeNativeText } from "./native.js";
-import { walkInline } from "./inline-walk.js";
 import { wrapUncoveredText } from "./wrappers.js";
 
 /** Resolve native metadata only when requested; offsets address the supplied source. */
@@ -83,30 +82,30 @@ const clusterEdge = (text, offset) => {
   return false;
 };
 
-/** Replace a single literal run in a parsed JSON paragraph, using local visual offsets. */
+/** Replace one parser-owned literal run, using local visual UTF-16 offsets. */
 export function replaceText({ source, format, field, from, to, oldText, text }) {
-  const node = field?.node, content = node?.content || [];
-  if (typeof source !== "string" || !["latex", "typst", "markdown", "quarto"].includes(format) ||
-      node?.type !== "paragraph" || !Number.isInteger(field.from) || !Number.isInteger(field.to) ||
-      field.from < 0 || field.to < field.from || field.to > source.length || !Number.isInteger(from) || !Number.isInteger(to) ||
-      from < 0 || to < from || typeof oldText !== "string" || typeof text !== "string" || /[\r\n]/.test(text)) return null;
-  let candidate = /** @type {{from:number,to:number,marks:any[],original:string,value:string}|null} */ (null), matches = 0, childIndex = 0;
-  const ok = walkInline(content, source, field.from, field.to, format, {
-    hidden() {},
-    atom() { childIndex++; },
-    text(value, visual, start, end, offsets) {
-      const marks = content[childIndex++].marks || [];
-      if (from < visual || to > visual + value.length) return;
-      if (matches++) return;
-      const a = from - visual, b = to - visual;
-      if (offsets || !clusterEdge(value, a) || !clusterEdge(value, b) || value.slice(a, b) !== oldText) return;
-      candidate = { from: start + a, to: start + b, marks, original: value, value: value.slice(0, a) + text + value.slice(b) };
-    },
-  });
-  if (!ok || !candidate || matches !== 1 || !text && candidate.marks.length && oldText === candidate.original) return null;
+  if (typeof source !== "string" || source !== field?.source || !["latex", "typst", "markdown", "quarto"].includes(format) ||
+      field.node?.type !== "paragraph" || !Array.isArray(field.runs) ||
+      !Number.isInteger(field.from) || !Number.isInteger(field.to) || field.from < 0 || field.to < field.from || field.to > source.length ||
+      !Number.isInteger(from) || !Number.isInteger(to) || from < 0 || to < from ||
+      typeof oldText !== "string" || typeof text !== "string" || /[\r\n]/.test(text)) return null;
+  /** @type {{value:string, visual:number, start:number, end:number, offsets?:Array<number|null>|null, marks?:any[]}|null} */
+  let candidate = null;
+  let matches = 0;
+  for (const run of field.runs) {
+    if (from >= run.visual && to <= run.visual + run.value.length) { candidate = run; matches++; }
+  }
+  if (!candidate || matches !== 1 || candidate.offsets ||
+      ![candidate.visual, candidate.start, candidate.end].every(Number.isInteger) ||
+      candidate.start < field.from || candidate.end > field.to || candidate.end - candidate.start !== candidate.value.length ||
+      source.slice(candidate.start, candidate.end) !== candidate.value) return null;
+  const a = from - candidate.visual, b = to - candidate.visual, marks = candidate.marks || [];
+  if (!clusterEdge(candidate.value, a) || !clusterEdge(candidate.value, b) || candidate.value.slice(a, b) !== oldText ||
+      !text && marks.length && oldText === candidate.value) return null;
+  const value = candidate.value.slice(0, a) + text + candidate.value.slice(b);
   // These forms need structural/table context not supplied by this literal operation.
-  if (format === "typst" && (/[/`~<>]/.test(text) || /(?:^|\n)[ \t]*(?:[+=-](?:[ \t]|$)|\d+\.[ \t])/.test(candidate.value))) return null;
-  if ((format === "markdown" || format === "quarto") && /^(?: {4}|\t| {0,3}(?:[-+][ \t]|\d+[.)][ \t]|:{3}|~{3}))/.test(candidate.value)) return null;
-  return replaceNativeText({ source, format, from: candidate.from, to: candidate.to, expected: oldText,
-    text, marks: candidate.marks, covered: candidate.marks });
+  if (format === "typst" && (/[/`~<>]/.test(text) || /(?:^|\n)[ \t]*(?:[+=-](?:[ \t]|$)|\d+\.[ \t])/.test(value))) return null;
+  if ((format === "markdown" || format === "quarto") && /^(?: {4}|\t| {0,3}(?:[-+][ \t]|\d+[.)][ \t]|:{3}|~{3}))/.test(value)) return null;
+  return replaceNativeText({ source, format, from: candidate.start + a, to: candidate.start + b, expected: oldText,
+    text, marks, covered: marks });
 }

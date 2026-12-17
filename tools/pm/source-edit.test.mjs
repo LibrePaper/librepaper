@@ -190,6 +190,26 @@ for (const format of ["latex", "typst", "markdown", "quarto"]) {
       assert.equal(source.slice(field.from, field.to), styled, "paragraph native bounds include its inline delimiters");
       const from = literal.indexOf("word");
       const native = source.indexOf("word", source.indexOf("word") + 4);
+      const value = "word é 😀";
+      const runs = field.runs.filter(run => run.value === value);
+      assert.equal(runs.length, 1, "nested literal subrun is independently described");
+      const parsedRun = field.node.content.find(node => node.type === "text" && node.text === value);
+      assert.equal(Boolean(parsedRun), true);
+      assert.deepEqual(runs[0], { value, visual: from, start: native, end: native + value.length,
+        offsets: null, marks: parsedRun.marks });
+      assert.deepEqual(runs[0].marks.map(mark => mark.type).sort(), ["em", "strong"],
+        "run retains both nested formatting marks as JSON");
+      for (const run of field.runs) {
+        assert.equal(run.start >= field.from && run.end <= field.to && run.end >= run.start, true);
+        assert.equal(source.slice(run.start, run.end), run.value, "literal run has exact absolute native bounds");
+        assert.equal(literal.slice(run.visual, run.visual + run.value.length), run.value,
+          "visual run offsets are paragraph-local UTF-16");
+      }
+      const insertion = { source, format, field, from: from + 2, to: from + 2, oldText: "", text: "X" };
+      assert.deepEqual(replaceText(insertion), { from: native + 2, to: native + 2, expected: "", insert: "X" });
+      const changedRun = source.slice(0, native + 3) + "m" + source.slice(native + 4);
+      assert.equal(replaceText({ ...insertion, source: changedRun }), null,
+        "insertion rejects a same-length stale run even when its own byte guard is empty");
       const request = { source, format, field, from, to: from + 4, oldText: "word", text: "words" };
       assert.equal(replaceText({ ...request, oldText: "stale" }), null);
       const staleSource = source.slice(0, native) + "worm" + source.slice(native + 4);

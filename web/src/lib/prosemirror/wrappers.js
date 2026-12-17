@@ -1,15 +1,20 @@
+const markType = mark => mark.type.name ?? mark.type;
+const orderedMarks = marks => marks.map((mark, index) => ({ mark, order: mark.attrs?.sourceOrder ?? index }))
+  .sort((a, b) => a.order - b.order);
+function wrapperToken(mark, format, closing, planner = false) {
+  const written = closing ? mark.attrs?.sourceClose : mark.attrs?.sourceOpen;
+  if (written) return written;
+  const strong = markType(mark) === "strong";
+  if (format === "latex") return closing ? "}" : strong ? "\\textbf{" : "\\emph{";
+  return planner && format !== "typst" ? strong ? "**" : "*" : strong ? "*" : "_";
+}
+
 /** Original wrapper identity/order, shared by JSON serialization and PM mapping. */
 export function textWrappers(node, format) {
-  return (node.marks || []).map((mark, index) => {
-    const type = mark.type.name ?? mark.type;
-    return {
-      type,
-      open: mark.attrs?.sourceOpen || (format === "latex" ? type === "strong" ? "\\textbf{" : "\\emph{" : type === "strong" ? "*" : "_"),
-      close: mark.attrs?.sourceClose || (format === "latex" ? "}" : type === "strong" ? "*" : "_"),
-      id: mark.attrs?.sourceId ?? null,
-      order: mark.attrs?.sourceOrder ?? index,
-    };
-  }).sort((a, b) => a.order - b.order);
+  return orderedMarks(node.marks || []).map(({ mark, order }) => ({
+    type: markType(mark), open: wrapperToken(mark, format, false), close: wrapperToken(mark, format, true),
+    id: mark.attrs?.sourceId ?? null, order,
+  }));
 }
 export const sameTextWrapper = (a, b) => a.id != null || b.id != null
   ? a.id != null && a.id === b.id
@@ -22,18 +27,10 @@ export const formattingKind = mark => formatting.has(mark.type.name);
 export const formattingMark = mark => formattingKind(mark) || mark.attrs.emptyPolicy === "remove";
 export const removesEmptyWrapper = mark => formattingMark(mark) && mark.attrs.emptyPolicy !== "keep";
 
-// Planner spelling defaults differ from parser-owned textWrappers defaults.
-const markType = mark => mark.type.name ?? mark.type;
-export const markOpen = (mark, format) => mark.attrs?.sourceOpen || (format === "latex"
-  ? markType(mark) === "strong" ? "\\textbf{" : "\\emph{"
-  : format === "typst" ? markType(mark) === "strong" ? "*" : "_"
-    : markType(mark) === "strong" ? "**" : "*");
-export const markClose = (mark, format) => mark.attrs?.sourceClose || (format === "latex"
-  ? "}"
-  : format === "typst" ? markType(mark) === "strong" ? "*" : "_"
-    : markType(mark) === "strong" ? "**" : "*");
-export const nativeOrder = marks => marks.map((mark, index) => ({ mark, order: mark.attrs?.sourceOrder ?? index }))
-  .sort((a, b) => a.order - b.order).map(({ mark }) => mark);
+// Keep the planner's Markdown defaults distinct from the parser's defaults.
+export const markOpen = (mark, format) => wrapperToken(mark, format, false, true);
+export const markClose = (mark, format) => wrapperToken(mark, format, true, true);
+export const nativeOrder = marks => orderedMarks(marks).map(({ mark }) => mark);
 export function wrapUncoveredText(insert, marks, covered, format) {
   const uncovered = nativeOrder(marks).filter(mark => !covered.some(existing => markType(existing) === markType(mark)));
   return uncovered.length
