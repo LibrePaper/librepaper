@@ -2,6 +2,15 @@ import { fingerprint, pairCommittedChildren } from "./native.js";
 import { cellNode, rowNode } from "./tables.js";
 
 /**
+ * Shown text in which an escaped character such as `\%` reads the same typed or parsed.
+ * Other atoms are one placeholder, also a blank one such as `\ ` or `~`, which is not a typed space.
+ */
+const shownText = children => (children || []).map(child => {
+  const type = child.type.name || child.type;
+  return type === "text" ? child.text : type === "literal" && /^\S$/.test(child.attrs.value) ? child.attrs.value : "\ufffc";
+}).join("");
+
+/**
  * Reconcile a cell that the parser cannot split on its own: one holding only
  * spaces, an emptied LaTeX cell, or a LaTeX row's first cell, whose leading
  * blanks the parser skips as indentation.
@@ -15,10 +24,10 @@ import { cellNode, rowNode } from "./tables.js";
 function reconcileCell(table, cell, live) {
   const paragraph = cell.content?.[0], shown = live.firstChild;
   if (!paragraph || shown?.type.name !== "paragraph") return;
-  const visible = shown.textContent;
+  const visible = shownText(shown.content.content);
   const left = /^[ \t]*/.exec(visible)[0];
   // An atom or line break has no text, so positions would not line up.
-  if (shown.content.size !== visible.length) return;
+  if (visible.includes("\ufffc")) return;
   if (!left && (visible || table.attrs.format !== "latex")) return;
   const blank = left === visible;
   if (blank && paragraph.content?.length) return;
@@ -86,8 +95,8 @@ export function exposeCommittedTableSpaces(node, live) {
   if (node.type === "table_cell") {
     const paragraph = node.content?.[0];
     if (!paragraph || !live.firstChild) return;
-    const parsed = (paragraph.content || []).map(child => child.text || "").join("");
-    const visible = live.firstChild.textContent;
+    const parsed = shownText(paragraph.content);
+    const visible = shownText(live.firstChild.content.content);
     if (visible === parsed || !visible.trim()) return;
     const left = /^[ \t]*/.exec(visible)[0], right = /[ \t]*$/.exec(visible)[0];
     if (left + parsed + right !== visible) return;

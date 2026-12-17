@@ -166,6 +166,38 @@ function parsePipeTable(raw, format, parseInline, base) {
   });
 }
 
+const mathEnvironment = /^\\(begin|end)\s*\{(?:[pbBvV]?matrix|smallmatrix|cases|array|aligned|gathered|split)\*?\}/;
+
+/**
+ * Whether a table body holds a construct the cells cannot show: an unescaped `%`,
+ * a row end with a length, or an environment outside an inline formula. Inside
+ * braces or a formula's environment, `\\[2pt]` is not a row end.
+ */
+function hasUnsupportedTexBody(body) {
+  let depth = 0, math = false, environments = false;
+  for (let i = 0; i < body.length; i++) {
+    const char = body[i];
+    if (char === "%") return true;
+    if (char === "{") depth++;
+    else if (char === "}") depth--;
+    else if (char === "$") {
+      if (body[i + 1] === "$") i++;
+      else math = !math;
+    } else if (char === "\\") {
+      if (body[i + 1] === "\\" && depth === 0 && /^\s*\[/.test(body.slice(i + 2))) return true;
+      if (/^\\(?:begin|end)\s*\{/.test(body.slice(i, i + 20))) {
+        const environment = math && mathEnvironment.exec(body.slice(i));
+        if (!environment) return true;
+        environments = true;
+        depth += environment[1] === "begin" ? 1 : -1;
+        i += environment[0].length - 1;
+      } else i++;
+    }
+  }
+  // An unclosed formula is not an atom, so its environment would leak out as text.
+  return math && environments;
+}
+
 function splitTexCells(source, start, end) {
   const rows = [];
   let rowStart = start, cellStart = start, depth = 0, escaped = false;
@@ -215,7 +247,15 @@ function splitTexCells(source, start, end) {
         i++;
         rowStart = cellStart = skipRules(i + 1);
         i = rowStart - 1;
-      } else escaped = true;
+      } else {
+        // The `&` and `\\` of a formula's own environment belong to the formula.
+        const environment = mathEnvironment.exec(source.slice(i, i + 40));
+        if (environment) {
+          depth += environment[1] === "begin" ? 1 : -1;
+          if (depth < 0) return null;
+          i += environment[0].length - 1;
+        } else escaped = true;
+      }
       continue;
     }
     if (char === "{") depth++;
@@ -342,7 +382,7 @@ function parseLatexTable(raw, format, parseInline, base) {
   const tableBody = raw.slice(base || structure.bodyStart, structure.closeStart);
   // The star of a `\\*` row end would otherwise start the next cell.
   if (longtable && /\\\\\s*\*/.test(tableBody)) return null;
-  if (/%/.test(tableBody) || /\\\\\s*\[/.test(tableBody) || /\\(?:begin|end)\s*\{[^{}]+\}/.test(tableBody)) return null;
+  if (hasUnsupportedTexBody(tableBody)) return null;
   const columnAlignments = structure.columnAlignments || parseLatexColumnSpec(structure.columnSpec);
   if (!columnAlignments) return null;
   const rows = longtable ? parseLongtableRows(raw, base || structure.bodyStart, structure.closeStart, splitTexCells) : splitTexCells(raw, structure.bodyStart, structure.closeStart);
@@ -829,6 +869,14 @@ const typeName = node => node.type?.name || node.type;
 const nodeChildren = node => typeof node.childCount === "number" && typeof node.child === "function"
   ? Array.from({ length: node.childCount }, (_, i) => node.child(i))
   : node.content || [];
+/**
+ * Escape typed characters beside an atom as the planner does. Other special characters that the
+ * parsed cell already showed, such as a group's braces, may be source and stay as they are; a bare
+ * `%` or `&` never is. Cell separators lie outside the cell, so none can reach this.
+ */
+const escapeTypedText = (text, parsed) => [...text].map(char =>
+  "%&".includes(char) || !parsed.includes(char) ? escapeNativeText(char, "latex") : char).join("");
+
 /** Native source for one cell, preserving its spelling until it is edited. */
 export function serializeCell(cell, format, { serializeInline = null } = {}) {
   if (cell.attrs?.original && fingerprint(cell.toJSON ? cell.toJSON() : cell) === cell.attrs.original) return cell.attrs.raw;
@@ -851,7 +899,9 @@ export function serializeCell(cell, format, { serializeInline = null } = {}) {
     let rendered;
     try {
       rendered = children.reduce((result, child, index) => {
-        const part = serializeInline(child, format);
+        let part = serializeInline(child, format);
+        if (format === "latex" && typeName(child) === "text") part = child.marks?.length
+          ? part.replace(/(?<!\\)%/g, "\\%") : escapeTypedText(child.text, cell.attrs.visibleText || "");
         return result + (format === "latex" && index && typeName(children[index - 1]) !== "text" ? controlWordGap(result, part) : "") + part;
       }, "");
     } catch {
