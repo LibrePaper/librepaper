@@ -1,4 +1,6 @@
+import { rememberInlineOwnership, inlineOwnershipOf } from "./block-ownership.js";
 import { textWrappers, sameTextWrapper } from "./wrappers.js";
+import { inlineSize, recordOwnership } from "./ownership.js";
 import { latexAuthorNoteOverrides } from "./latex-author-notes.js";
 import { latexItemGuard } from "./latex-item-text.js";
 import { markdownOrderedListAttributes } from "./markdown-lists.js";
@@ -11,7 +13,7 @@ import { parseTypstGridCells, parseTypstStackHorizontal, parseTypstTitleBlock, p
 import { parseTypstGeometry } from "./typst-geometry.js";
 import { findLinkCandidates, literalLatexLinkLabel } from "./links.js";
 import { fingerprint, joinBlocks, restoreParagraphStart } from "./native.js";
-import { parseMarkdown, serializeMarkdown } from "./markdown.js";
+import { parseMarkdown, parseMarkdownInlineOwnership, serializeMarkdown } from "./markdown.js";
 import { protect } from "./opaque.js";
 import { balancedGroupEnd, coverTypstLinks, scanInlineCode, scanLatexLineBreaks, scanNestedMarkWrappers, scanUnknownInline, supportedLatexCommands, supportedTypstCommands } from "./inline-scanner.js";
 import { projectComments, restoreComments } from "./comments.js";
@@ -162,7 +164,8 @@ function withOriginal(n, raw, fmt) {
   n.attrs.original = fingerprint(n);
   return n;
 }
-function parseInline(s, fmt, context = {}, markState = null) {
+function parseInline(s, fmt, context = {}, markState = null, ownership = null) {
+  if (!ownership && context.inlineOwnership) ownership = [];
   markState ||= { sequence: 0 };
   const out = [];
   const re = fmt === "latex"
@@ -224,10 +227,14 @@ function parseInline(s, fmt, context = {}, markState = null) {
     ...scanStyleInline(s, fmt, context),
     ...scanUnknownInline(plain, fmt, known).map(raw => ({ ...raw, value: s.slice(raw.from, raw.to), raw: true })),
   ].sort((a, b) => a.from - b.from);
+  let visual = 0;
+  const ownText = ownership && ((from, to) => {
+    if (from === to) return;
+    ownership.push({ kind: "text", sourceFrom: from, sourceTo: to, visualFrom: visual, visualTo: visual + to - from });
+    visual += to - from;
+  });
   let at = 0;
-  for (const candidate of candidates) {
-    if (candidate.from < at) continue;
-    if (candidate.from > at) out.push(textNode(s.slice(at, candidate.from)));
+  const emitCandidate = candidate => {
     if ("declarationGroup" in candidate) {
       const inner = parseInline(s.slice(candidate.contentFrom, candidate.contentTo), fmt, context);
       if (!inner.length) out.push(node("raw_inline", { value: s.slice(candidate.from, candidate.to), format: fmt }));
@@ -237,36 +244,30 @@ function parseInline(s, fmt, context = {}, markState = null) {
         out.push({ ...item, marks: [...marks, ...(item.marks || [])] });
       }
       markState.sequence++;
-      at = candidate.to;
-      continue;
+      return;
     }
     if ("latexMath" in candidate) {
       out.push(node("math_inline", { value: candidate.value, originalValue: candidate.value, raw: candidate.raw, format: fmt }));
-      at = candidate.to;
-      continue;
+      return;
     }
     if ("script" in candidate) {
       out.push(node("raw_inline", { value: candidate.value, format: fmt }));
-      at = candidate.to;
-      continue;
+      return;
     }
     if ("typstBareUrl" in candidate) {
       out.push(node("raw_inline", { value: candidate.value, format: fmt }));
-      at = candidate.to;
-      continue;
+      return;
     }
     if ("typstCitation" in candidate) {
       out.push(node("citation", {
         value: candidate.key, originalValue: candidate.key,
         locator: candidate.locator, raw: candidate.value, format: fmt,
       }));
-      at = candidate.to;
-      continue;
+      return;
     }
     if ("inlineObjectAtom" in candidate) {
       out.push(node("raw_inline", { value: candidate.value, format: fmt }));
-      at = candidate.to;
-      continue;
+      return;
     }
     if ("inlineObjectWrapper" in candidate) {
       const inner = parseInline(s.slice(candidate.bodyFrom, candidate.bodyTo), fmt, context, markState);
@@ -290,33 +291,27 @@ function parseInline(s, fmt, context = {}, markState = null) {
           out.push({ ...item, marks });
         }
       }
-      at = candidate.to;
-      continue;
+      return;
     }
     if ("hardBreak" in candidate) {
       out.push(node("hard_break", { raw: candidate.value, format: fmt }));
-      at = candidate.to;
-      continue;
+      return;
     }
     if ("literal" in candidate) {
       out.push(node("literal", { value: candidate.value, raw: candidate.literal, format: fmt }));
-      at = candidate.to;
-      continue;
+      return;
     }
     if ("rawInline" in candidate) {
       out.push(node("raw_inline", { value: candidate.value, format: fmt }));
-      at = candidate.to;
-      continue;
+      return;
     }
     if ("symbol" in candidate) {
       out.push(node("literal", { value: candidate.value, raw: candidate.rawSymbol, format: fmt }));
-      at = candidate.to;
-      continue;
+      return;
     }
     if ("raw" in candidate) {
       out.push(node("raw_inline", { value: candidate.value, format: fmt }));
-      at = candidate.to;
-      continue;
+      return;
     }
     if ("destination" in candidate) {
       const { destination, title, sourceOpen, sourceClose } = candidate;
@@ -335,11 +330,11 @@ function parseInline(s, fmt, context = {}, markState = null) {
           }))] });
         }
       } else out.push(node("raw_inline", { value: candidate.value, format: fmt }));
-      at = candidate.to;
-      continue;
+      return;
     }
     if ("markType" in candidate) {
-      const inner = parseInline(s.slice(candidate.contentFrom, candidate.contentTo), fmt, context, markState);
+      const childOwnership = ownership ? [] : null;
+      const inner = parseInline(s.slice(candidate.contentFrom, candidate.contentTo), fmt, context, markState, childOwnership);
       // LaTeX line breaks stay editable inside wrappers; Typst keeps the old text-only rule.
       // Escapes do too, as typed ones are text in the live document.
       const innerOk = item => item.type === "text" || (fmt === "latex" && item.type === "hard_break") || escapedCharacter(item, fmt) != null;
@@ -365,9 +360,9 @@ function parseInline(s, fmt, context = {}, markState = null) {
           marks.sort((a, b) => (a.attrs?.sourceOrder ?? 0) - (b.attrs?.sourceOrder ?? 0));
           out.push(item.type === "text" ? { type: "text", text: item.text, marks } : { ...item, marks });
         }
+        if (ownership) return { bodyFrom: candidate.contentFrom, bodyTo: candidate.contentTo, children: childOwnership };
       }
-      at = candidate.to;
-      continue;
+      return;
     }
     if ("type" in candidate) {
       const value = s.slice(candidate.contentFrom, candidate.contentTo);
@@ -399,8 +394,7 @@ function parseInline(s, fmt, context = {}, markState = null) {
         };
         for (const item of sharedRuns ? inner : [inner[0]]) out.push({ ...item, marks: [{ type: candidate.type, attrs }] });
       }
-      at = candidate.to;
-      continue;
+      return;
     }
     const m = candidate.match;
     if (fmt === "latex" && m[4] || fmt === "typst" && m[3]) {
@@ -419,11 +413,37 @@ function parseInline(s, fmt, context = {}, markState = null) {
       const open = fmt === "latex" ? (legacy ? m[0].slice(0, -value.length - (m[0].endsWith("\\/") ? 3 : 1)) : m[1] !== undefined ? "\\textbf{" : m[2] !== undefined ? "\\emph{" : "\\textit{") : (m[1] !== undefined ? "#strong[" : m[2] !== undefined ? "#emph[" : m[5] !== undefined ? "*" : "_");
       const close = legacy ? (m[0].endsWith("\\/") ? "}\\/" : "}") : open.endsWith("{") ? "}" : open === "*" || open === "_" ? open : "]";
       if (value) out.push({ type: "text", text: value, marks: [{ type: strong ? "strong" : "em", attrs: { sourceOpen: open, sourceClose: close } }] });
+      if (ownership) return { bodyFrom: candidate.from + open.length, bodyTo: candidate.to - close.length,
+        children: value ? [{ kind: "text", sourceFrom: 0, sourceTo: value.length, visualFrom: 0, visualTo: value.length }] : [] };
+    }
+  };
+  for (const candidate of candidates) {
+    if (candidate.from < at) continue;
+    if (candidate.from > at) { out.push(textNode(s.slice(at, candidate.from))); if (ownership) ownText(at, candidate.from); }
+    const ownershipStart = out.length;
+    const proof = emitCandidate(candidate);
+    if (ownership) {
+      const size = inlineSize(out, ownershipStart);
+      recordOwnership(ownership, { sourceFrom: candidate.from, sourceTo: candidate.to,
+        visualFrom: visual, visualTo: visual + size,
+        kind: out.length === ownershipStart + 1 && out[ownershipStart].type !== "text" ? "atom" : "opaque", ...proof });
+      visual += size;
     }
     at = candidate.to;
   }
-  if (at < s.length) out.push(textNode(s.slice(at)));
-  return out.filter(Boolean);
+  if (at < s.length) { out.push(textNode(s.slice(at))); if (ownership) ownText(at, s.length); }
+  const content = out.filter(Boolean);
+  if (context.inlineOwnership) rememberInlineOwnership(context.inlineOwnership, content, s.length, ownership);
+  return content;
+}
+
+/** Experimental parser-owned relative spans; production routing is unchanged. */
+export function parseInlineOwnership(source, format, context = {}) {
+  if (format === "markdown" || format === "quarto") return parseMarkdownInlineOwnership(source, format, context);
+  if (!["latex", "typst"].includes(format)) throw new TypeError("Inline ownership slice supports LaTeX and Typst");
+  const runs = [];
+  const content = parseInline(source, format, context, null, runs);
+  return { content, runs, sourceLength: source.length, visualLength: inlineSize(content) };
 }
 
 function bracedCaption(source, pattern, opener) {
@@ -1102,11 +1122,11 @@ function updateTypstTableImports(context, text) {
       /^#import\s+[^\n]*:\s*[^\n]*\b(?:cell|header|table)\b/.test(value)) context.typstTableImports = false;
 }
 
-export function parse(source, format = "latex") {
+export function parse(source, format = "latex", inlineOwnership = null) {
   const nativeSource = source;
   source = projectComments(source, format).text;
   if (["markdown", "quarto", "org"].includes(format)) {
-    const doc = parseMarkdown(source, format);
+    const doc = parseMarkdown(source, format, inlineOwnership);
     doc.attrs.source = nativeSource;
     doc.attrs.original = fingerprint(doc);
     return doc;
@@ -1128,6 +1148,7 @@ export function parse(source, format = "latex") {
     latexOtherLanguages: format === "latex" ? latexOtherLanguageDeclarations(source) : new Set(),
     latexBookLike: format === "latex" ? latexBookLike(source) : false,
   };
+  if (inlineOwnership) context.inlineOwnership = inlineOwnership;
   const start = format === "latex" ? source.search(/\\begin\{document\}/) : -1;
   const settings = format === "typst" ? typstSetupEnd(source) : -1;
   const bodyStart = start < 0 ? Math.max(0, settings) : start + /^\\begin\{document\}(?:\r?\n)?/.exec(source.slice(start))[0].length;
@@ -1172,6 +1193,13 @@ export function parse(source, format = "latex") {
   const doc = node("doc", { prefix: source.slice(0, bodyStart) + leading, suffix: source.slice(bodyEnd), source: nativeSource, format, ...(context.latexBookLike ? { latexBookLike: true } : {}) }, blocks);
   doc.attrs.original = fingerprint(doc);
   return doc;
+}
+
+/** Opt-in diagnostics through the real block parser, with no persisted attrs. */
+export function parseWithOwnership(source, format = "latex") {
+  const owners = new WeakMap();
+  const doc = parse(source, format, owners);
+  return { doc, ownershipOf: nodeOrArray => inlineOwnershipOf(owners, nodeOrArray) };
 }
 
 function plain(n) { return n.type === "text" ? n.text : n.type === "literal" ? n.attrs.value : (n.content || []).map(plain).join(""); }

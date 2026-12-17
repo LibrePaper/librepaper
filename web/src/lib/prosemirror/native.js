@@ -169,25 +169,32 @@ export function decodeMarkdownEscapes(value) {
 }
 
 /** Decode escaped punctuation and bounded HTML references without a browser DOM. */
-export function decodeMarkdownInline(value) {
-  if (!value.includes("&")) return decodeMarkdownEscapes(value);
-  let result = "";
+export function decodeMarkdownInline(value, onRun = null) {
+  if (!onRun && !value.includes("&")) return decodeMarkdownEscapes(value);
+  let result = "", literalStart = 0, literalVisual = 0;
+  const flush = end => {
+    if (onRun && end > literalStart) onRun({from:literalStart,to:end,visualFrom:literalVisual,visualTo:result.length,decoded:false});
+  };
   for (let at = 0; at < value.length;) {
+    let decoded = null, length = 0;
     if (value[at] === "\\" && at + 1 < value.length) {
       const pair = value.slice(at, at + 2);
-      const decoded = decodeMarkdownEscapes(pair);
-      if (decoded !== pair) {
-        result += decoded;
-        at += 2;
-        continue;
-      }
+      const escape = decodeMarkdownEscapes(pair);
+      if (escape !== pair) { decoded = escape; length = 2; }
     }
-    const entity = value[at] === "&" ? markdownEntityAt(value, at) : null;
-    if (entity) {
-      result += entity.value;
-      at += entity.raw.length;
+    const entity = decoded == null && value[at] === "&" ? markdownEntityAt(value, at) : null;
+    if (entity) { decoded = entity.value; length = entity.raw.length; }
+    if (decoded != null) {
+      flush(at);
+      const visualFrom = result.length;
+      result += decoded;
+      onRun?.({from:at,to:at+length,visualFrom,visualTo:result.length,decoded:true});
+      at += length;
+      literalStart = at;
+      literalVisual = result.length;
     } else result += value[at++];
   }
+  flush(value.length);
   return result;
 }
 

@@ -1,3 +1,5 @@
+import { rememberInlineOwnership } from "./block-ownership.js";
+import { inlineSize, shiftOwnership, recordOwnership } from "./ownership.js";
 import { parseMarkdownHtmlTable } from "./markdown-html-table.js";
 import { normalizeReferenceLabel, parseLinkAt, parseReferenceDefinition, parseReferenceLinkAt } from "./links.js";
 import { ATOM_PLACE, decodeMarkdownInline, fingerprint, joinBlocks, markdownTextSourceOffsets, restoreParagraphStart } from "./native.js";
@@ -35,14 +37,43 @@ const withSource = (value, raw, format, leading = "", trailing = "") => {
 };
 const text = (value, format = null) => value ? { type: "text", text: format === "markdown" || format === "quarto" ? decodeMarkdownInline(value) : value } : null;
 
-function inline(source, format, context = {}) {
+function inline(source, format, context = {}, ownership = null) {
+  if (!ownership && context.inlineOwnership) ownership = { runs: [] };
+  const owners = ownership ? new WeakMap() : null;
+  const owned = (value, from, to, contentFrom = from, contentTo = to) => {
+    if (!value || !owners) return value;
+    const size = value.type === "text" ? value.text.length : 1;
+    const literal = value.type === "text" && source.slice(contentFrom, contentTo) === value.text;
+    const runs = [];
+    const kind = value.type === "text" ? literal ? "text" : "opaque" : "atom";
+    let children = null;
+    if (value.type === "text" && !literal && ["markdown", "quarto"].includes(format)) {
+      const pieces = [];
+      const decoded = decodeMarkdownInline(source.slice(contentFrom, contentTo), run => pieces.push({
+        kind: run.decoded ? "opaque" : "text", sourceFrom:run.from,sourceTo:run.to,visualFrom:run.visualFrom,visualTo:run.visualTo,
+      }));
+      if (decoded === value.text) children = pieces;
+    }
+    recordOwnership(runs, {sourceFrom:from, sourceTo:to, visualFrom:0, visualTo:size, kind,
+      ...(children || contentFrom !== from || contentTo !== to ? {bodyFrom:contentFrom, bodyTo:contentTo,
+        children:children || [{kind,sourceFrom:0,sourceTo:contentTo-contentFrom,visualFrom:0,visualTo:size}]} : {})});
+    owners.set(value,runs);
+    return value;
+  };
+  const carry = (original, next) => { if (owners?.has(original)) owners.set(next,owners.get(original)); return next; };
+  const wrapOwned = (items, from, openEnd, closeStart, to) => {
+    if (!owners || !items.length || items.some(item=>!owners.has(item))) return;
+    const first=items[0],last=items.at(-1),size=last.type === "text" ? last.text.length : 1;
+    owners.set(first,[{kind:"hidden",sourceFrom:from,sourceTo:openEnd,visualFrom:0,visualTo:0},...owners.get(first)]);
+    owners.set(last,[...owners.get(last),{kind:"hidden",sourceFrom:closeStart,sourceTo:to,visualFrom:size,visualTo:size}]);
+  };
   let spanSequence = 0;
   const pattern = format === "org"
     ? /\$([^$\n]+)\$|\*\*([^*]+)\*\*|\*([^*\n]+)\*|\/([^/\n]+)\//g
     : /\$([^$\s](?:[^$\n]*?[^$\s])?)\$(?!\d)|(-{2,}|\\ |(?:\\| {2,})\r?\n)|\*\*([^*]+)\*\*|__([^_]+)__|\*([^*\n]+)\*|_([^_\n]+)_/g;
   const result = [];
   const rawInline = (value) => node("raw_inline", { value, format });
-  const inlineMarkupBasic = (plain, validPairs = null) => {
+  const inlineMarkupBasic = (plain, validPairs = null, base = 0) => {
     const items = [];
     let cursor = 0;
     // Mask escaped emphasis delimiters without shifting indices. Read the
@@ -59,10 +90,10 @@ function inline(source, format, context = {}) {
     }
     for (const match of scan.matchAll(pattern)) {
       const start = match.index;
-      if (start > cursor) items.push(text(plain.slice(cursor, start), format));
+      if (start > cursor) items.push(owned(text(plain.slice(cursor, start), format), base + cursor, base + start));
       if (match[1] !== undefined) {
         const value = plain.slice(start + 1, start + match[0].length - 1);
-        items.push(node("math_inline", { value, originalValue: value, format }));
+        items.push(owned(node("math_inline", { value, originalValue: value, format }), base + start, base + start + match[0].length));
       } else if (format !== "org" && match[2] !== undefined) {
         const run = plain.slice(start, start + match[2].length);
         if (run !== match[2]) items.push(text(run, format));
@@ -78,11 +109,11 @@ function inline(source, format, context = {}) {
         const strong = format === "org" ? slot !== 4 : slot === 3 || slot === 4;
         const open = match[0].slice(0, (match[0].length - match[slot].length)/2);
         const inner = plain.slice(start + open.length, start + match[0].length - open.length);
-        items.push({ ...text(inner, format), marks: [{ type: strong ? "strong" : "em", attrs: { sourceOpen: open, sourceClose: open } }] });
+        items.push(owned({ ...text(inner, format), marks: [{ type: strong ? "strong" : "em", attrs: { sourceOpen: open, sourceClose: open } }] }, base + start, base + start + match[0].length, base + start + open.length, base + start + match[0].length - open.length));
       }
       cursor = start + match[0].length;
     }
-    if (cursor < plain.length) items.push(text(plain.slice(cursor), format));
+    if (cursor < plain.length) items.push(owned(text(plain.slice(cursor), format), base + cursor, base + plain.length));
     return items.filter(Boolean);
   };
   const emphasisPairs = plain => {
@@ -132,14 +163,14 @@ function inline(source, format, context = {}) {
     }
     return found.filter(pair => pair.to != null).sort((a, b) => a.from - b.from || b.to - a.to);
   };
-  const inlineMarkup = plain => {
-    if (format === "org" || !/[*_]/.test(plain)) return inlineMarkupBasic(plain);
+  const inlineMarkup = (plain, base = 0) => {
+    if (format === "org" || !/[*_]/.test(plain)) return inlineMarkupBasic(plain, null, base);
     const pairs = emphasisPairs(plain);
     // The fallback regex cannot tell an unmatched opener from a closer, so
     // it may turn malformed text such as `*bold stuff *blah blah` into a mark.
     // Keep malformed delimiter runs literal while still parsing other inline
     // syntax such as math in the same text range.
-    if (!pairs.length) return inlineMarkupBasic(plain, pairs);
+    if (!pairs.length) return inlineMarkupBasic(plain, pairs, base);
     let furthest = -1, nested = false;
     const outer = [];
     for (const pair of pairs) {
@@ -150,19 +181,20 @@ function inline(source, format, context = {}) {
         furthest = pair.to;
       }
     }
-    if (!nested) return inlineMarkupBasic(plain, pairs);
+    if (!nested) return inlineMarkupBasic(plain, pairs, base);
     const items = [];
     let cursor = 0;
     for (const pair of outer) {
       if (pair.from < cursor) continue;
-      items.push(...inlineMarkupBasic(plain.slice(cursor, pair.from), []));
+      items.push(...inlineMarkupBasic(plain.slice(cursor, pair.from), [], base + cursor));
       const original = plain.slice(pair.from, pair.to);
-      const inner = inlineMarkup(plain.slice(pair.openEnd, pair.closeStart));
+      const inner = inlineMarkup(plain.slice(pair.openEnd, pair.closeStart), base + pair.openEnd);
       if (!inner.length || inner.some(item => item.type !== "text" || (item.marks || []).some(mark =>
         !["strong", "em", "em_nested"].includes(mark.type) ||
         pair.type === "combined" || mark.type === pair.type && pair.type !== "em" || mark.type === "em_nested" && pair.type === "em"))) {
-        items.push(rawInline(original));
+        items.push(owned(rawInline(original), base + pair.from, base + pair.to));
       } else if (pair.type === "combined") {
+        wrapOwned(inner, base + pair.from, base + pair.openEnd, base + pair.closeStart, base + pair.to);
         const sourceId = `markdown-emphasis-${++spanSequence}`;
         for (const item of inner) {
           const marks = (item.marks || []).map((mark, index) => ({
@@ -172,9 +204,10 @@ function inline(source, format, context = {}) {
             { type: "strong", attrs: { sourceOpen: pair.delimiter.slice(0, 2), sourceClose: pair.delimiter.slice(0, 2), sourceId: `${sourceId}-strong`, sourceOrder: 0 } },
             { type: "em", attrs: { sourceOpen: pair.delimiter[2], sourceClose: pair.delimiter[2], sourceId: `${sourceId}-em`, sourceOrder: 1 } },
           );
-          items.push({ ...item, marks: marks.sort((a, b) => a.attrs.sourceOrder - b.attrs.sourceOrder) });
+          items.push(carry(item, { ...item, marks: marks.sort((a, b) => a.attrs.sourceOrder - b.attrs.sourceOrder) }));
         }
       } else {
+        wrapOwned(inner, base + pair.from, base + pair.openEnd, base + pair.closeStart, base + pair.to);
         const sourceId = `markdown-emphasis-${++spanSequence}`;
         for (const item of inner) {
           const marks = (item.marks || []).map((mark, index) => ({
@@ -184,21 +217,21 @@ function inline(source, format, context = {}) {
           }));
           marks.push({ type: pair.type, attrs: { sourceOpen: pair.delimiter, sourceClose: pair.delimiter, sourceId, sourceOrder: 0 } });
           marks.sort((a, b) => (a.attrs?.sourceOrder ?? 0) - (b.attrs?.sourceOrder ?? 0));
-          items.push({ ...item, marks });
+          items.push(carry(item, { ...item, marks }));
         }
       }
       cursor = pair.to;
     }
-    items.push(...inlineMarkupBasic(plain.slice(cursor), []));
+    items.push(...inlineMarkupBasic(plain.slice(cursor), [], base + cursor));
     return items.filter(Boolean);
   };
-  const inlineStyles = (plain) => {
+  const inlineStyles = (plain, base = 0) => {
     const styled = /\[([^\[\]\n]+)\](\{[^{}\n]*\})|~~(\S(?:[^\n]*?\S)?)~~|\^((?:\\ |[^\s^])+?)\^|~((?:\\ |[^~\s])+?)~|(?<!=)==([^=\s](?:[^=\r\n]*?[^=\s])?)==(?!=)/g;
     const items = [];
     let cursor = 0;
     for (const match of plain.matchAll(styled)) {
       const start = match.index;
-      if (start > cursor) items.push(...inlineMarkup(plain.slice(cursor, start)));
+      if (start > cursor) items.push(...inlineMarkup(plain.slice(cursor, start), base + cursor));
       const [, span, attributes, strike, sup, sub, highlight] = match;
       const content = span ?? strike ?? sup ?? sub ?? highlight;
       const open = span ? "[" : strike ? "~~" : sup ? "^" : highlight ? "==" : "~";
@@ -217,7 +250,7 @@ function inline(source, format, context = {}) {
       }
       cursor = start + match[0].length;
     }
-    if (cursor < plain.length) items.push(...inlineMarkup(plain.slice(cursor)));
+    if (cursor < plain.length) items.push(...inlineMarkup(plain.slice(cursor), base + cursor));
     return items.filter(Boolean);
   };
   if (format === "org") return inlineMarkup(source);
@@ -373,7 +406,7 @@ function inline(source, format, context = {}) {
     if (nativeSpan) {
       const close = source.indexOf("</span>", i + nativeSpan[0].length);
       if (close >= 0 && !/[\r\n]/.test(source.slice(i, close))) {
-        result.push(...inlineStyles(source.slice(plainStart, i)));
+        result.push(...inlineStyles(source.slice(plainStart, i), plainStart));
         const content = source.slice(i + nativeSpan[0].length, close);
         const children = inline(content, format, { ...context, plainLatex: true });
         if (children.length && !content.includes("<") && children.every(item => item.type === "text")) {
@@ -393,7 +426,7 @@ function inline(source, format, context = {}) {
     const code = (format === "markdown" || format === "quarto") && source[i] === "`" && !escaped(source, i)
       ? /^(\`+)(?!`)([^\r\n]*?)\1(\{[^{}\r\n]*\})?/.exec(source.slice(i)) : null;
     if (code && code[2].length && code[3] && /^\{(?:[.#]|[A-Za-z_][\w-]*\s*=)/.test(code[3])) {
-      result.push(...inlineStyles(source.slice(plainStart, i)));
+      result.push(...inlineStyles(source.slice(plainStart, i), plainStart));
       const mark = { type: "code", attrs: { sourceOpen: code[1], sourceClose: code[1] + (code[3] || ""),
         sourceId: `markdown-code-${++spanSequence}` } };
       const item = code[2] ? { type: "text", text: code[2] } : null;
@@ -405,7 +438,7 @@ function inline(source, format, context = {}) {
     const kbd = (format === "markdown" || format === "quarto") && source[i] === "<" && !escaped(source, i)
       ? /^(<kbd>)([^<>\r\n]+)(<\/kbd>)/i.exec(source.slice(i)) : null;
     if (kbd) {
-      result.push(...inlineStyles(source.slice(plainStart, i)));
+      result.push(...inlineStyles(source.slice(plainStart, i), plainStart));
       const item = text(kbd[2], format);
       if (item) result.push({ ...item, marks: [{ type: "kbd", attrs: {
         sourceOpen: kbd[1], sourceClose: kbd[3],
@@ -419,8 +452,8 @@ function inline(source, format, context = {}) {
       ? /^<(?:https?:\/\/[^<>\s]+|mailto:[^<>\s]+|[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?)>/.exec(source.slice(i))?.[0]
       : null;
     if (autolink) {
-      result.push(...inlineStyles(source.slice(plainStart, i)));
-      result.push(rawInline(autolink));
+      result.push(...inlineStyles(source.slice(plainStart, i), plainStart));
+      result.push(owned(rawInline(autolink), i, i + autolink.length));
       i += autolink.length;
       plainStart = i;
       continue;
@@ -428,7 +461,7 @@ function inline(source, format, context = {}) {
     const inlineFootnoteEndAt = source.startsWith("^[", i) && !escaped(source, i) && (format === "markdown" || format === "quarto")
       ? inlineFootnoteEnd(source, i) : -1;
     if (inlineFootnoteEndAt > 0) {
-      result.push(...inlineStyles(source.slice(plainStart, i)));
+      result.push(...inlineStyles(source.slice(plainStart, i), plainStart));
       result.push(rawInline(source.slice(i, inlineFootnoteEndAt)));
       i = inlineFootnoteEndAt;
       plainStart = i;
@@ -438,11 +471,11 @@ function inline(source, format, context = {}) {
         !/[\p{L}\p{N}_]/u.test(source[i - 1] || "")) {
       const citation = citationAt(source, i);
       if (citation) {
-        result.push(...inlineStyles(source.slice(plainStart, i)));
-        result.push(node("citation", {
+        result.push(...inlineStyles(source.slice(plainStart, i), plainStart));
+        result.push(owned(node("citation", {
           value: citation.key, originalValue: citation.key, raw: citation.raw, format,
           ...(citation.braced ? {} : { narrative: true }),
-        }));
+        }), i, i + citation.raw.length));
         i += citation.raw.length;
         const locator = citation.locator;
         if (locator) {
@@ -460,7 +493,7 @@ function inline(source, format, context = {}) {
     const footnote = source[i] === "[" && source[i - 1] !== "!" && (format === "markdown" || format === "quarto") && !escaped(source, i)
       ? /^\[\^([^\]\r\n]+)\]/.exec(source.slice(i)) : null;
     if (footnote && source[i + footnote[0].length] !== "(") {
-      result.push(...inlineStyles(source.slice(plainStart, i)));
+      result.push(...inlineStyles(source.slice(plainStart, i), plainStart));
       const label = footnote[1];
       result.push(node("literal", { value: label, raw: footnote[0], format }));
       i += footnote[0].length;
@@ -485,7 +518,7 @@ function inline(source, format, context = {}) {
     }
     const referenceLink = reference || shortcut;
     if (referenceLink) {
-      result.push(...inlineStyles(source.slice(plainStart, i)));
+      result.push(...inlineStyles(source.slice(plainStart, i), plainStart));
       if (referenceLink.editable) result.push({ type: "text", text: referenceLink.text, marks: [{ type: "link", attrs: {
         destination: referenceLink.destination, title: referenceLink.title,
         sourceOpen: referenceLink.sourceOpen, sourceClose: referenceLink.sourceClose,
@@ -500,13 +533,13 @@ function inline(source, format, context = {}) {
     const atomEnd = !context.plainLatex && (source[i] === "[" || source[i] === "!" && source[i + 1] === "[") && !escaped(source, i)
       ? referenceAtomEnd(source, i, bracketEnd(source, source[i] === "!" ? i + 1 : i), context, value => inline(value, format, { ...context, plainLatex: true })) : -1;
     if (atomEnd > 0) {
-      result.push(...inlineStyles(source.slice(plainStart, i)), rawInline(source.slice(i, atomEnd)));
+      result.push(...inlineStyles(source.slice(plainStart, i), plainStart), rawInline(source.slice(i, atomEnd)));
       i = plainStart = atomEnd;
       continue;
     }
     const link = source[i] === "[" && !escaped(source, i) && parseLinkAt(source, i, format);
     if (link) {
-      result.push(...inlineStyles(source.slice(plainStart, i)));
+      result.push(...inlineStyles(source.slice(plainStart, i), plainStart));
       if (link.editable) result.push({ type: "text", text: link.text, marks: [{ type: "link", attrs: {
         destination: link.destination, title: link.title,
         sourceOpen: link.sourceOpen, sourceClose: link.sourceClose,
@@ -540,13 +573,44 @@ function inline(source, format, context = {}) {
       i += raw.length;
       continue;
     }
-    result.push(...inlineStyles(source.slice(plainStart, i)));
-    result.push(rawInline(raw));
+    result.push(...inlineStyles(source.slice(plainStart, i), plainStart));
+    result.push(owned(rawInline(raw), i, i + raw.length));
     i += raw.length;
     plainStart = i;
   }
-  if (plainStart < source.length) result.push(...inlineStyles(source.slice(plainStart)));
+  if (plainStart < source.length) result.push(...inlineStyles(source.slice(plainStart), plainStart));
+  if (ownership) {
+    const runs = [];
+    let visual = 0, native = 0;
+    for (let index=0;index<result.length;) {
+      const item=result[index], known=owners.get(item);
+      if (known) {
+        runs.push(...shiftOwnership(known, 0, visual));
+        native=known.at(-1).sourceTo;
+        visual+=item.type === "text" ? item.text.length : 1;
+        index++;
+      } else {
+        const start=visual;
+        while(index<result.length&&!owners.has(result[index])) {
+          visual+=result[index].type === "text" ? result[index].text.length : 1;
+          index++;
+        }
+        const end=index<result.length ? owners.get(result[index])[0].sourceFrom : source.length;
+        runs.push({kind:"opaque",sourceFrom:native,sourceTo:end,visualFrom:start,visualTo:visual});
+        native=end;
+      }
+    }
+    ownership.runs=runs;
+    if (context.inlineOwnership) rememberInlineOwnership(context.inlineOwnership, result, source.length, runs);
+  }
   return result;
+}
+
+/** Diagnostic parser ownership only; production position mapping is unchanged. */
+export function parseMarkdownInlineOwnership(source, format = "markdown", context = {}) {
+  const ownership={runs:[]};
+  const content=inline(source,format,context,ownership);
+  return {content,runs:ownership.runs,sourceLength:source.length,visualLength:inlineSize(content)};
 }
 
 function linesWithOffsets(source) {
@@ -1019,7 +1083,7 @@ function attachTableCaptions(blocks, format, context) {
   return blocks;
 }
 
-export function parseMarkdown(source, format = "markdown") {
+export function parseMarkdown(source, format = "markdown", inlineOwnership = null) {
   if (!["markdown", "quarto", "org"].includes(format)) throw new Error(`Unsupported format ${format}`);
   let prefix = "";
   let body = source;
@@ -1050,6 +1114,7 @@ export function parseMarkdown(source, format = "markdown") {
   }
   const context = { cellIndex: 0, referenceDefinitions,
     exampleLabels: exampleLabels(rawBlocks.filter((_raw, index) => blockKinds[index] === "normal")) };
+  if (inlineOwnership) context.inlineOwnership = inlineOwnership;
   const blocks = attachTableCaptions(
     parseWithHeadings(rawBlocks, context, (raw, index) => parseBlock(raw, format, context, blockKinds[index])).filter(Boolean),
     format, context,
