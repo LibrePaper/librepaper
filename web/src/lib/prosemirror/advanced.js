@@ -1,4 +1,3 @@
-import { liftListItem, sinkListItem, splitListItem } from "prosemirror-schema-list";
 import { balancedGroupEnd } from "./inline-scanner.js";
 import { fingerprint } from "./native.js";
 import { latexItemLabelOpen, latexItemSeparator } from "./latex-item-text.js";
@@ -598,13 +597,4 @@ export function parseTypstContainer(source, parseBlocks, declarations = new Map(
   }
   const content = parseBlocks(body);
   return { type: "container", attrs: { environment, title, args, raw: source, format: "typst", bodyStart, bodyEnd }, content: content.length ? content : [{ type: "paragraph", content: [] }] };
-}
-
-/** Commands shared by list menus and keyboard handling. */
-export function listStructureCommands(schema) {
-  const item = schema.nodes.list_item;
-  if (!item) return {};
-  const split = splitListItem(item);
-  const lift = liftListItem(item);
-  return { enter: split, exit: lift, lift, sink: sinkListItem(item) };
 }

@@ -1,15 +1,12 @@
 import { walkInline } from "./inline-walk.js";
 import { figureNoteRange, parseLatexSubfigureCaptions } from "./latex-figure.js";
-import { markdownMetadataFields, quartoMetadata } from "./quarto-metadata.js";
-import { typstFrontmatter } from "./typst-frontmatter.js";
 import { htmlTextSourceOffsets } from "./markdown-html-table.js";
 import { balancedGroupEnd as findBalanced } from "./inline-scanner.js";
 import { projectComments, advanceCommentProjection } from "./comments.js";
 import { latexListParts } from "./advanced.js";
 import { parseQuartoCallout } from "./callouts.js";
 import { parseLatexHeading, parseTypstHeading } from "./headings.js";
-import { findMetadataTitle, metadataPrefix } from "./metadata-title.js";
-import { findLatexMetadataFields } from "./latex-metadata.js";
+import { metadataFieldsFor } from "./source-edit.js";
 import { listTrail, parseNestedListTree } from "./markdown-lists.js";
 import { isBlankText } from "./native.js";
 import { quartoCaption, quartoVisibleTextFields } from "./quarto-caption.js";
@@ -888,7 +885,7 @@ function createLiteralPositionMap(doc, source, format = doc.attrs?.format || "la
     return true;
   };
 
-  let fields;
+  const metadataField = metadataFieldsFor(source, format);
   const docPrefix = doc.attrs?.prefix || "";
   let sourceCursor = Math.min(docPrefix.length, source.length);
   let pmPos = 0;
@@ -896,9 +893,7 @@ function createLiteralPositionMap(doc, source, format = doc.attrs?.format || "la
   for (let i = 0; i < doc.childCount; i++) {
     const block = doc.child(i);
     if (block.type.name === "metadata_title" || block.type.name === "metadata_field") {
-      const prefix = metadataPrefix(source, format);
-      const info = block.type.name === "metadata_title" ? findMetadataTitle(prefix, format)
-        : (fields ??= format === "latex" ? findLatexMetadataFields(prefix) : format === "quarto" ? quartoMetadata(prefix) : format === "markdown" ? markdownMetadataFields(prefix) : typstFrontmatter(prefix))[block.attrs.fieldIndex];
+      const info = metadataField(block.type.name, block.attrs);
       const end = pmPos + sizeOf(block);
       let ok = false;
       if (info && info.value === block.attrs.originalValue && (info.offsets || source.slice(info.from, info.to) === info.value)) {

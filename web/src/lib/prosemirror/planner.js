@@ -1,10 +1,13 @@
 import { formattingKind, formattingMark, removesEmptyWrapper } from "./wrappers.js";
-import { encodeTypstProse, decodeTypstProse, typstFrontmatter } from "./typst-frontmatter.js";
+import { replaceField, metadataFieldsFor } from "./source-edit.js";
+import { replaceMetadataTitle } from "./metadata-title.js";
+import { inlineChildrenOut } from "./markdown.js";
 import { terminateControlWords } from "./latex-control-word.js";
 import { guardLatexItems } from "./latex-item-text.js";
 import { guardLatexRows } from "./latex-row-guard.js";
 import { htmlCellChange, htmlTablesArePlain, htmlTablesAreUnchanged, insideHtmlTable } from "./markdown-html-table.js";
-import { LIST_TABLE_TRIM, cellHasComplexInline, changedListTableCells, fitFixedColumnCell, missingOuterPipes, tableCellRanges } from "./tables.js";
+import { changedListTableCells, LIST_TABLE_TRIM } from "./table-plugins.js";
+import { cellHasComplexInline, fitFixedColumnCell, missingOuterPipes, tableCellRanges } from "./tables.js";
 import { fitPandocGridCellLine } from "./pandoc-tables.js";
 import { displayWidth } from "../pipe-tables.js";
 import { listTrail } from "./markdown-lists.js";
@@ -15,8 +18,6 @@ import { Mapping } from "prosemirror-transform";
 import { Slice } from "prosemirror-model";
 import { inScript, isScriptEscape } from "./typst-script-escapes.js";
 import { applySourceChanges, escapeNativeText, joinChangesAtSameStart, minimalChange, nativeNewline, paragraphStartEscape } from "./native.js";
-import { encodeMetadataTitle, findMetadataTitle, metadataPrefix } from "./metadata-title.js";
-import { markdownMetadataFields, quartoMetadata, replaceQuartoMetadata } from "./quarto-metadata.js";
 import { quartoCaption, replaceQuartoCaption, quartoVisibleTextFields, spellQuartoVisibleText } from "./quarto-caption.js";
 import { projectComments } from "./comments.js";
 import { scanInlineCode, typstLinks } from "./inline-scanner.js";
@@ -355,44 +356,13 @@ function nativeTextSplice({ doc, nextDoc, from, to, range, edge, text, marks, so
   return { splice: { from: spliceFrom, to: range.to, expected: source.slice(spliceFrom, range.to), insert }, pipes };
 }
 function replaceFieldPlan({ metadataParent, oldText, newText, range, marks, doc, from, to, source, format }) {
-  const { from: sourceFrom, to: sourceTo } = range;
-  const expected = source.slice(sourceFrom, sourceTo);
-  const typstField = format === "typst" && metadataParent?.type.name === "metadata_field"
-    ? typstFrontmatter(metadataPrefix(source, format))[metadataParent.attrs.fieldIndex] : null;
-  const bracketTypst = (format !== "typst" && metadataParent?.attrs.kind === "abstract") || typstField?.encoding === "prose";
-  const quotedTypst = format === "typst" && (metadataParent?.type.name === "metadata_title" && findMetadataTitle(source, format)?.kind !== "typst-content" ||
-    (metadataParent?.type.name === "metadata_field" && !bracketTypst));
-  const proseTypst = format === "typst" && metadataParent && !quotedTypst && ["metadata_title", "metadata_field"].includes(metadataParent.type.name);
-  // A nested Quarto value can spell one character with two, and is written again as a whole below.
-  const escapedYaml = () => format === "quarto" && metadataParent?.type.name === "metadata_field" &&
-    "nested" in (quartoMetadata(source)[metadataParent.attrs.fieldIndex] ?? {});
-  // Only replace native bytes accounted for by the visible selection.
-  if (quotedTypst ? expected !== encodeMetadataTitle(oldText, { kind: format }) : proseTypst ? decodeTypstProse(expected, 0)?.value !== oldText : !spellsText(expected, oldText, format, source.slice(0, sourceFrom)) && !escapedYaml()) return null;
-  let insert;
-  if (metadataParent?.type?.name === "metadata_title") {
-    const info = findMetadataTitle(source, format);
-    insert = info ? encodeMetadataTitle(newText, info) : null;
-    if (insert == null) return null;
-  } else if (metadataParent?.type?.name === "metadata_field") {
-    if (format === "quarto" || format === "markdown") {
-      const field = (format === "quarto" ? quartoMetadata(source) : markdownMetadataFields(source))[metadataParent.attrs.fieldIndex];
-      if (!field) return null;
-      const next = replaceQuartoMetadata(source, field, metadataParent.textContent);
-      if (next == null) return null;
-      return [minimalChange(source, next)];
-    }
-    if (bracketTypst) {
-      if (format !== "typst" && /[\[\]#\r\n]/.test(newText)) return null;
-      insert = format === "typst" ? encodeTypstProse(newText) : newText;
-    } else {
-      insert = encodeMetadataTitle(newText, { kind: format });
-      if (insert == null) return null;
-    }
-  }
+  const change = replaceField({ source, format, field: { type: metadataParent.type.name, attrs: metadataParent.attrs },
+    from: range.from, to: range.to, oldText, text: newText, value: metadataParent.textContent });
+  if (!change) return null;
+  if (metadataParent.type.name === "metadata_field" && (format === "markdown" || format === "quarto")) return [change];
   const covered = [...activeMarks(doc, from, to), ...activeMarks(doc, Math.max(0, from - 1), from),
     ...activeMarks(doc, to, Math.min(doc.content.size, to + 1))];
-  insert = wrapUncoveredText(insert, marks, covered, format);
-  return [{ from: sourceFrom, to: sourceTo, expected, insert }];
+  return [{ ...change, insert: wrapUncoveredText(change.insert, marks, covered, format) }];
 }
 // Base ranges address the snapshot's native map; live ranges address this edit's
 // documents. A diff has identical base/live ranges but no transaction edge authority.
@@ -1215,17 +1185,14 @@ function serializeOwnedBlocks({ oldChanged, newChanged, source, format, map }) {
   if (!oldChanged.length || oldChanged.length !== newChanged.length) return null;
   if (oldChanged.some(block => block.node.type?.name === "metadata_title")) {
     if (!["markdown", "quarto"].includes(format) || oldChanged.length !== 1 || newChanged.length !== 1 || newChanged[0].node.type?.name !== "metadata_title") return null;
-    const prefix = metadataPrefix(source, format);
-    const info = findMetadataTitle(prefix, format);
+    const info = metadataFieldsFor(source, format)("metadata_title");
     if (!info) return null;
-    const title = asJSON(newChanged[0].node);
-    title.attrs = { ...title.attrs, originalValue: info.value };
-    const updated = { type: "doc", attrs: { prefix, suffix: "", source: null, original: null, format }, content: [title] };
     try {
-      const nextPrefix = serialize(updated, format);
-      if (typeof nextPrefix !== "string") return null;
-      if (nextPrefix === prefix) return [];
-      const change = minimalChange(prefix, nextPrefix);
+      const value = inlineChildrenOut(asJSON(newChanged[0].node).content || [], format);
+      const next = replaceMetadataTitle(source, format, value, info.value);
+      if (typeof next !== "string") return null;
+      if (next === source) return [];
+      const change = minimalChange(source, next);
       if (change.from < info.from || change.to > info.to) return null;
       return [change];
     } catch {

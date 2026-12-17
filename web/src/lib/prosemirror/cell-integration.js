@@ -1,4 +1,4 @@
-import { quartoCellNodeView } from "./cells.js";
+import { quartoCellNodeView } from "./cell-node-view.js";
 
 /** Bind cell NodeViews to the active source, project, result snapshot and labels. */
 export function createQuartoCellIntegration({ labels = {}, project = null, quartoResults = null, resultsRevision = "", source = () => "", path = () => "main.qmd", editable = true, openSource = () => {} } = {}) {

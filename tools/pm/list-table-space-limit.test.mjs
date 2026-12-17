@@ -7,7 +7,7 @@ import { markSpecs, nodeSpecs, parse } from "../../web/src/lib/prosemirror/core.
 import { createPositionMap } from "../../web/src/lib/prosemirror/positions.js";
 import { planTransaction } from "../../web/src/lib/prosemirror/planner.js";
 import { exposeCommittedTableSpaces } from "../../web/src/lib/prosemirror/table-spaces.js";
-import { tableNavigationPlugin } from "../../web/src/lib/prosemirror/tables.js";
+import { tableNavigationPlugin } from "../../web/src/lib/prosemirror/table-plugins.js";
 
 const schema = new Schema({ nodes: nodeSpecs, marks: markSpecs });
 

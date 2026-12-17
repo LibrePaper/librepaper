@@ -1,4 +1,3 @@
-import { Plugin } from "prosemirror-state";
 import { fingerprint, minimalChange } from "./native.js";
 
 // Literal HTML tables in Markdown and Quarto. Only <table>, <thead>, <tbody>,
@@ -301,7 +300,7 @@ export function htmlCellChange(doc, pos, source, { from, to }, oldText, newText)
   return { from, to, expected, insert };
 }
 
-const collectHtmlTables = tables => node => {
+export const collectHtmlTables = tables => node => {
   if (node.attrs.environment !== ENVIRONMENT) return !node.isTextblock;
   tables.push(node);
   return false;
@@ -325,56 +324,4 @@ export function htmlTablesArePlain(blocks) {
 export function htmlTablesAreUnchanged({ oldChanged, newChanged }) {
   const before = htmlTables(oldChanged);
   return htmlTables(newChanged).every(table => before.some(old => old.eq(table)));
-}
-
-// Positions in the final document that a transaction's steps changed.
-function changedRanges(tr) {
-  const ranges = [];
-  tr.steps.forEach((step, index) => {
-    const later = tr.mapping.slice(index + 1);
-    const add = (from, to) => ranges.push([later.map(from, -1), later.map(to, 1)]);
-    let moved = false;
-    step.getMap().forEach((_from, _to, from, to) => { moved = true; add(from, to); });
-    // Mark steps have an empty map.
-    if (!moved && Number.isInteger(step.from) && Number.isInteger(step.to)) add(step.from, step.to);
-  });
-  return ranges;
-}
-
-/**
- * Formatting has no source form in a literal HTML cell. Pasted content becomes one
- * line of plain text, and a command that would add formatting does nothing, so no
- * declined edit is left pending.
- */
-export function htmlTablePlugin() {
-  // ProseMirror calls transformPasted for drops too, without the drop position.
-  let dropPos = null;
-  return new Plugin({
-    filterTransaction(tr) {
-      if (tr.storedMarks?.length && insideHtmlTable(tr.doc, tr.selection.from)) return false;
-      return changedRanges(tr).every(([from, to]) => {
-        const tables = [];
-        tr.doc.nodesBetween(from, to, collectHtmlTables(tables));
-        return htmlTablesArePlain(tables.map(node => ({ node })));
-      });
-    },
-    props: {
-      handleDOMEvents: {
-        drop(view, event) {
-          dropPos = view.posAtCoords({ left: event.clientX, top: event.clientY })?.pos ?? null;
-          // The drop is handled synchronously, so a later paste uses the caret again.
-          queueMicrotask(() => { dropPos = null; });
-          return false;
-        },
-      },
-      transformPasted(slice, view) {
-        const { doc, selection } = view.state;
-        if (!insideHtmlTable(doc, dropPos ?? selection.from)) return slice;
-        const text = slice.content.textBetween(0, slice.content.size, "\n", node => String(node.attrs.value ?? " "));
-        const line = /[\r\n]/.test(text) ? text.split(/[\r\n]+/).map(part => part.trim()).filter(Boolean).join(" ") : text;
-        const { schema } = doc.type;
-        return schema.nodes.paragraph.create(null, line ? schema.text(line) : null).slice(0);
-      },
-    },
-  });
 }

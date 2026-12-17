@@ -5,8 +5,8 @@ import { EditorState, TextSelection } from "prosemirror-state";
 import { markSpecs, nodeSpecs, parse, serialize } from "../../web/src/lib/prosemirror/core.js";
 import { createPositionMap } from "../../web/src/lib/prosemirror/positions.js";
 import { planTransaction } from "../../web/src/lib/prosemirror/planner.js";
-import { htmlCellChange, htmlTablePlugin } from "../../web/src/lib/prosemirror/markdown-html-table.js";
-import { tableNavigationPlugin } from "../../web/src/lib/prosemirror/tables.js";
+import { htmlCellChange } from "../../web/src/lib/prosemirror/markdown-html-table.js";
+import { tableNavigationPlugin, htmlTablePlugin } from "../../web/src/lib/prosemirror/table-plugins.js";
 
 const schema = new Schema({ nodes: nodeSpecs, marks: markSpecs });
 

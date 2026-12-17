@@ -1100,7 +1100,7 @@ function nativeLabelText(value) {
     ? value.text.replace(/[\\|\[\]]/g, char => "\\" + char) : value.text;
 }
 
-function inlineChildrenOut(values, format) {
+export function inlineChildrenOut(values, format) {
   const orderedMarks = (values || []).some(value => value.type === "text" && (value.marks || []).some(mark =>
     mark.attrs?.sourceId != null || mark.attrs?.sourceOrder != null));
   if (!orderedMarks) return (values || []).map(value => {
