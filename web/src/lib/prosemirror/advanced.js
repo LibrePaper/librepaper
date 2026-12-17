@@ -267,7 +267,10 @@ export function parseLatexContainer(source, declarations, parseBlocks) {
   let labelPrefix = "";
   const labelPrefixMatch = /^(?:\s*\\label\s*\{[^{}]*\})+/.exec(source.slice(at, range.closeStart));
   if (labelPrefixMatch) { labelPrefix = labelPrefixMatch[0]; at += labelPrefix.length; }
-  else at = Math.max(at, titleAt);
+  // The body envelope retains opening whitespace even when parseBlocks does
+  // not receive it. Labels and an explicit title belong to the wrapper.
+  const bodyStart = at;
+  if (!labelPrefixMatch) at = Math.max(at, titleAt);
   const prefixLabel = /\\label\s*\{([^{}]*)\}/.exec(labelPrefix)?.[1] || "";
   const bodySource = source.slice(at, range.closeStart);
   // These tutorial environments display source examples. Their prose remains
@@ -281,7 +284,7 @@ export function parseLatexContainer(source, declarations, parseBlocks) {
   return {
     type: "container",
     attrs: {
-      environment, title, args: declaration?.optionalTitle ? declaration.defaultTitle : "", label: labelMatch?.[1] || prefixLabel, labelPrefix, tail, raw: source, format: "latex",
+      environment, title, args: declaration?.optionalTitle ? declaration.defaultTitle : "", label: labelMatch?.[1] || prefixLabel, labelPrefix, tail, raw: source, format: "latex", bodyStart, bodyEnd: range.closeStart,
       ...(declaration?.optionalTitle ? { titleMode: source[titleAt] === "[" ? "optional-title" : "optional-default" } : {}),
       ...(untitled ? { titleMode: "none" } : {}),
     },

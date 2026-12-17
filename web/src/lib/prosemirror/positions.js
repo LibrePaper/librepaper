@@ -5,7 +5,7 @@ import { typstFrontmatter } from "./typst-frontmatter.js";
 import { htmlTextSourceOffsets } from "./markdown-html-table.js";
 import { balancedGroupEnd as findBalanced } from "./inline-scanner.js";
 import { projectComments, advanceCommentProjection } from "./comments.js";
-import { latexEnvironment, latexListParts } from "./advanced.js";
+import { latexListParts } from "./advanced.js";
 import { parseQuartoCallout } from "./callouts.js";
 import { parseLatexHeading, parseTypstHeading } from "./headings.js";
 import { findMetadataTitle, metadataPrefix } from "./metadata-title.js";
@@ -188,61 +188,16 @@ function inlineRange(block, raw, format) {
 }
 
 function containerRange(block, raw, format) {
-  if ((format === "quarto" && block.attrs.environment?.startsWith("quarto-")) ||
-      (format === "markdown" && block.attrs.environment === "markdown-div") ||
-      ((format === "markdown" || format === "quarto") && block.attrs.environment === "native-div")) {
-    const bodyStart = block.attrs.bodyStart;
-    const bodyEnd = block.attrs.bodyEnd;
-    if (!Number.isInteger(bodyStart) || !Number.isInteger(bodyEnd) || bodyStart < 0 || bodyEnd < bodyStart || bodyEnd > raw.length) return null;
+  const { bodyStart, bodyEnd, environment } = block.attrs;
+  if (!Number.isInteger(bodyStart) || !Number.isInteger(bodyEnd) || bodyStart < 0 || bodyEnd < bodyStart || bodyEnd > raw.length) return null;
+  if ((format === "quarto" && environment?.startsWith("quarto-")) ||
+      (format === "markdown" && environment === "markdown-div") ||
+      ((format === "markdown" || format === "quarto") && environment === "native-div")) {
     const bounds = nativeDivBodyBounds(raw.slice(bodyStart, bodyEnd));
     // The one paragraph of an empty div owns the whole blank body.
-    if (bounds.start >= bounds.end) return [bodyStart, bodyEnd];
-    return [bodyStart + bounds.start, bodyStart + bounds.end];
+    return bounds.start >= bounds.end ? [bodyStart, bodyEnd] : [bodyStart + bounds.start, bodyStart + bounds.end];
   }
-  if (format === "latex") {
-    const env = block.attrs.environment;
-    if (env === "cventry") {
-      const bodyStart = block.attrs.bodyStart, bodyEnd = block.attrs.bodyEnd;
-      return Number.isInteger(bodyStart) && Number.isInteger(bodyEnd) && bodyStart >= 0 && bodyEnd >= bodyStart && bodyEnd <= raw.length
-        ? [bodyStart, bodyEnd] : null;
-    }
-    const leading = raw.match(/^\s*/)?.[0].length || 0;
-    const range = latexEnvironment(raw, leading);
-    if (!range || range.environment !== env || raw.slice(range.end).trim()) return null;
-    if (env === "frame" || block.attrs.frameTitle || env === "letter" || ["tcolorbox", "mdframed", "fullwidth"].includes(env)) {
-      const bodyStart = block.attrs.bodyStart, bodyEnd = block.attrs.bodyEnd;
-      return Number.isInteger(bodyStart) && Number.isInteger(bodyEnd) && bodyStart >= range.openEnd && bodyEnd === range.closeStart && bodyStart <= bodyEnd
-        ? [bodyStart, bodyEnd] : null;
-    }
-    let at = range.openEnd;
-    if (raw[at] === "[") { const end = findBalanced(raw, at, "[", "]"); if (end == null) return null; at = end; }
-    const labelPrefix = /^(?:\s*\\label\s*\{[^{}]*\})+/.exec(raw.slice(at, range.closeStart));
-    if (labelPrefix) at += labelPrefix[0].length;
-    return [at, range.closeStart];
-  }
-  if (format === "typst") {
-    if (Number.isInteger(block.attrs.bodyStart) && Number.isInteger(block.attrs.bodyEnd) &&
-        block.attrs.bodyStart >= 0 && block.attrs.bodyEnd >= block.attrs.bodyStart && block.attrs.bodyEnd <= raw.length) {
-      return [block.attrs.bodyStart, block.attrs.bodyEnd];
-    }
-    const openCall = /^\s*#([A-Za-z_][\w-]*)\b/.exec(raw);
-    if (!openCall) return null;
-    let start = openCall[0].length;
-    while (/[ \t\r\n]/.test(raw[start] || "")) start++;
-    if (raw[start] === "(") { const end = findBalanced(raw, start, "(", ")"); if (end == null) return null; start = end; }
-    while (/[ \t\r\n]/.test(raw[start] || "")) start++;
-    if (start < 0) return null;
-    if (raw[start] !== "[") return null;
-    const firstEnd = findBalanced(raw, start, "[", "]");
-    if (firstEnd == null) return null;
-    if (openCall[1] === "block") return [start + 1, firstEnd - 1];
-    start = firstEnd;
-    while (/[ \t\r\n]/.test(raw[start] || "")) start++;
-    if (raw[start] !== "[") return null;
-    const bodyEnd = findBalanced(raw, start, "[", "]");
-    return bodyEnd == null ? null : [start + 1, bodyEnd - 1];
-  }
-  return null;
+  return format === "latex" || format === "typst" ? [bodyStart, bodyEnd] : null;
 }
 
 function figureCaptionRange(raw, format) {

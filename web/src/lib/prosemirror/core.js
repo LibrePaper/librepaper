@@ -12,7 +12,7 @@ import { parseTypstTheoremFigure } from "./typst-theorem-figure.js";
 import { parseTypstGridCells, parseTypstStackHorizontal, parseTypstTitleBlock, parseTypstSubfiguresGrid } from "./typst-grid-structures.js";
 import { parseTypstGeometry } from "./typst-geometry.js";
 import { findLinkCandidates, literalLatexLinkLabel } from "./links.js";
-import { fingerprint, joinBlocks, restoreParagraphStart, rewriteSourceRanges } from "./native.js";
+import { fingerprint, joinBlocks, restoreParagraphStart, rewriteSourceRanges, replaceSourceRange } from "./native.js";
 import { parseMarkdown, parseMarkdownInlineOwnership, serializeMarkdown } from "./markdown.js";
 import { protect } from "./opaque.js";
 import { balancedGroupEnd, coverTypstLinks, scanInlineCode, scanLatexLineBreaks, scanNestedMarkWrappers, scanUnknownInline, supportedLatexCommands, supportedTypstCommands } from "./inline-scanner.js";
@@ -1253,6 +1253,16 @@ function renderInline(n, fmt) {
   }
   return renderInlineChildren(n.content || [], fmt);
 }
+function latexContainerBodyRange(attrs) {
+  if (typeof attrs.raw === "string" && Number.isInteger(attrs.bodyStart) && Number.isInteger(attrs.bodyEnd) &&
+      attrs.bodyStart >= 0 && attrs.bodyEnd >= attrs.bodyStart && attrs.bodyEnd <= attrs.raw.length) {
+    return { openEnd: attrs.bodyStart, closeStart: attrs.bodyEnd, owned: true };
+  }
+  return attrs.raw ? latexEnvironment(attrs.raw, attrs.raw.match(/^\s*/)?.[0].length || 0) : null;
+}
+function renderContainerBody(attrs, children, fmt, from = attrs.bodyStart, to = attrs.bodyEnd) {
+  return replaceSourceRange(attrs.raw, from, to, children.map(child => renderBlock(child, fmt)).join(""));
+}
 function renderBlock(n, fmt) {
   const a = n.attrs || {};
   const children = n.content || [];
@@ -1308,16 +1318,17 @@ function renderBlock(n, fmt) {
       const [table, caption] = children;
       const tableText = children.length === 2 && table?.type === "table" && caption?.type === "paragraph" ? renderBlock(table, fmt) : null;
       if (tableText == null) return a.raw;
-      return a.raw.slice(0, a.bodyStart) + tableText + renderBlock(caption, fmt) + a.raw.slice(a.bodyEnd);
+      return replaceSourceRange(a.raw, a.bodyStart, a.bodyEnd, tableText + renderBlock(caption, fmt));
     }
     // A split or emptied description would add blank lines inside one LaTeX argument, so keep the source.
     if (fmt === "latex" && a.environment === "cventry" && typeof a.raw === "string" &&
         Number.isInteger(a.bodyStart) && Number.isInteger(a.bodyEnd)) {
       if (children.length !== 1 || children[0].type !== "paragraph") return a.raw;
-      return a.raw.slice(0, a.bodyStart) + renderBlock(children[0], fmt) + a.raw.slice(a.bodyEnd);
+      return renderContainerBody(a, children, fmt);
     }
-    if (fmt === "latex" && ["parts", "choices", "oneparchoices", "solution", "IEEEkeywords"].includes(a.environment) && typeof a.raw === "string") {
-      const range = latexEnvironment(a.raw, a.raw.match(/^\s*/)?.[0].length || 0);
+    if (fmt === "latex" && typeof a.raw === "string" &&
+        (["parts", "choices", "oneparchoices", "solution", "IEEEkeywords"].includes(a.environment) || /^table\*?$/.test(a.environment || ""))) {
+      const range = latexContainerBodyRange(a);
       if (!range) return a.raw;
       const replacements = [];
       let cursor = range.openEnd;
@@ -1333,28 +1344,11 @@ function renderBlock(n, fmt) {
       }
       return rewriteSourceRanges(a.raw, replacements);
     }
-    if (fmt === "latex" && /^table\*?$/.test(a.environment || "") && typeof a.raw === "string") {
-      const range = latexEnvironment(a.raw, a.raw.match(/^\s*/)?.[0].length || 0);
-      if (!range) return a.raw;
-      const edits = [];
-      let cursor = range.openEnd;
-      for (const child of children) {
-        const original = child.attrs?.raw ?? (child.type === "raw_block" ? child.attrs?.value : null);
-        if (typeof original !== "string" || !original) return a.raw;
-        const from = a.raw.indexOf(original, cursor);
-        if (from < 0 || from + original.length > range.closeStart) return a.raw;
-        const insert = renderBlock(child, fmt);
-        if (typeof insert !== "string") return a.raw;
-        if (insert !== original) edits.push({ from, to: from + original.length, insert });
-        cursor = from + original.length;
-      }
-      return rewriteSourceRanges(a.raw, edits);
-    }
     // A drawn figure has exactly its two paragraphs; any other shape keeps the source.
     if (fmt === "latex" && a.environment === "figure" && typeof a.raw === "string" &&
         Number.isInteger(a.bodyStart) && Number.isInteger(a.bodyEnd)) {
       if (children.length !== 2 || children.some(child => child.type !== "paragraph")) return a.raw;
-      return a.raw.slice(0, a.bodyStart) + children.map(child => renderBlock(child, fmt)).join("") + a.raw.slice(a.bodyEnd);
+      return renderContainerBody(a, children, fmt);
     }
     // Only the body is rebuilt; the options and the surrounding whitespace keep their source.
     if (fmt === "latex" && ["tcolorbox", "mdframed", "fullwidth"].includes(a.environment) && typeof a.raw === "string" && Number.isInteger(a.bodyStart) && Number.isInteger(a.bodyEnd)) {
@@ -1362,17 +1356,18 @@ function renderBlock(n, fmt) {
       const lead = /^\s*/.exec(original)[0];
       const trail = original.slice(lead.length).match(/\s*$/)[0];
       const newline = a.raw.includes("\r\n") ? "\r\n" : "\n";
-      return a.raw.slice(0, a.bodyStart) + lead + joinBlocks(renderBlock, children, fmt, newline).trim() + trail + a.raw.slice(a.bodyEnd);
+      return replaceSourceRange(a.raw, a.bodyStart, a.bodyEnd, lead + joinBlocks(renderBlock, children, fmt, newline).trim() + trail);
     }
     if (fmt === "latex" && a.environment === "frontmatter" && typeof a.raw === "string" &&
         Number.isInteger(a.bodyStart) && Number.isInteger(a.bodyEnd)) {
-      return a.raw.slice(0, a.bodyStart) + children.map(child => renderBlock(child, fmt)).join("") + a.raw.slice(a.bodyEnd);
+      return renderContainerBody(a, children, fmt);
     }
     if (fmt === "latex" && a.environment === "questions" && typeof a.raw === "string") {
-      const leading = a.raw.match(/^\s*/)?.[0].length || 0;
-      const range = latexEnvironment(a.raw, leading);
+      const range = latexContainerBodyRange(a);
       if (!range) return a.raw;
-      return a.raw.slice(0, range.openEnd) + children.map(child => renderBlock(child, fmt)).join("") + a.raw.slice(range.closeStart);
+      // Questions historically rebuild everything after the opening command.
+      const openingEnd = /^\s*\\begin\{[^{}]+\}/.exec(a.raw)?.[0].length ?? range.openEnd;
+      return renderContainerBody(a, children, fmt, openingEnd, range.closeStart);
     }
     if (fmt === "latex" && (a.environment === "frame" || a.frameTitle) && typeof a.raw === "string") {
       const hasTitle = a.frameTitle && children[0]?.type === "heading" && children[0]?.attrs?.command === "frame-title";
@@ -1387,7 +1382,7 @@ function renderBlock(n, fmt) {
         const trailing = trimmed ? originalBody.slice(leading.length + trimmed.length) : "";
         const body = joinBlocks(renderBlock, bodyChildren, fmt, result.includes("\r\n") ? "\r\n" : "\n").trim();
         const replacement = leading + body + trailing;
-        result = result.slice(0, bodyStart) + replacement + result.slice(bodyEnd);
+        result = replaceSourceRange(result, bodyStart, bodyEnd, replacement);
       }
       if (hasTitle && Number.isInteger(a.titleFrom) && Number.isInteger(a.titleTo)) {
         const title = renderInlineChildren(children[0].content || [], fmt);
@@ -1405,7 +1400,7 @@ function renderBlock(n, fmt) {
         if (body && !/(?:\r?\n)$/.test(body) && !/^(?:\r?\n)/.test(part)) body += newline;
         body += part;
       }
-      result = result.slice(0, a.bodyStart) + body + result.slice(a.bodyEnd);
+      result = replaceSourceRange(result, a.bodyStart, a.bodyEnd, body);
       const recipient = children[0] ? renderBlock(children[0], fmt) : "";
       if (result.slice(a.recipientFrom, a.recipientTo) !== recipient) {
         result = result.slice(0, a.recipientFrom) + recipient + result.slice(a.recipientTo);
@@ -1419,16 +1414,25 @@ function renderBlock(n, fmt) {
       const groups = scanContentCall(a.raw)?.contents.length;
       if (groups > 1) {
         if (children.length !== groups || children.some(child => child.type !== "paragraph")) return a.raw;
-        return a.raw.slice(0, a.bodyStart) + children.map(child => renderBlock(child, fmt)).join("") + a.raw.slice(a.bodyEnd);
+        return renderContainerBody(a, children, fmt);
       }
     }
     const body = fmt === "typst"
       ? children.map(x => renderBlock(x, fmt).trim()).join("\n")
       : joinBlocks(renderBlock, children, fmt).trim();
     if (fmt === "latex") {
-      const range = a.raw ? latexEnvironment(a.raw, a.raw.match(/^\s*/)?.[0].length || 0) : null;
+      const range = latexContainerBodyRange(a);
       let bodyStart = range?.openEnd ?? 0;
-      if (a.raw?.[bodyStart] === "[") { const titleEnd = balancedGroupEnd(a.raw, bodyStart, "[", "]"); if (titleEnd != null) bodyStart = titleEnd; }
+      if (range?.owned) {
+        // The stored body starts after prefix labels. Reattach them for the
+        // existing wrapper spelling, including its whitespace conventions.
+        bodyStart -= a.labelPrefix?.length || 0;
+        const openingEnd = /^\s*\\begin\{[^{}]+\}/.exec(a.raw)?.[0].length;
+        if (openingEnd != null && /^\s+\[/.test(a.raw.slice(openingEnd, bodyStart))) bodyStart = openingEnd;
+      } else if (a.raw?.[bodyStart] === "[") {
+        const titleEnd = balancedGroupEnd(a.raw, bodyStart, "[", "]");
+        if (titleEnd != null) bodyStart = titleEnd;
+      }
       let originalBody = range ? a.raw.slice(bodyStart, range.closeStart) : "\n";
       if (a.tail && originalBody.endsWith(a.tail)) originalBody = originalBody.slice(0, -a.tail.length);
       const labelPrefix = a.labelPrefix && originalBody.startsWith(a.labelPrefix) ? a.labelPrefix : "";
@@ -1447,7 +1451,7 @@ function renderBlock(n, fmt) {
         const trailing = removedEmptyListItem ? newline : /(?:\r?\n)+$/.exec(originalBody)?.[0] || "";
         body = leading + body.replace(/^(?:\r?\n)+|(?:\r?\n)+$/g, "") + trailing;
       }
-      return a.raw.slice(0, a.bodyStart) + body + a.raw.slice(a.bodyEnd);
+      return replaceSourceRange(a.raw, a.bodyStart, a.bodyEnd, body);
     }
     return `${a.leading || ""}#${a.environment}[${a.title || ""}][\n${body}\n]${a.trailing || ""}`;
   }

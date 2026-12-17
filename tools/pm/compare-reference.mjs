@@ -15,9 +15,10 @@ async function adapter(root) {
     load("core.js"), load("positions.js"), load("planner.js"),
     dependency("prosemirror-model"), dependency("prosemirror-state"), dependency("prosemirror-transform"),
   ]);
+  const advanced = await load("advanced.js"), native = await load("native.js");
   const schema = new Schema({ nodes: core.nodeSpecs, marks: core.markSpecs });
   return {
-    core,
+    core, advanced, fingerprint: native.fingerprint,
     read(source, format, owned = false) {
       const parsed = owned ? core.parseWithOwnership(source, format) : null;
       const json = parsed ? parsed.doc : core.parse(source, format);
@@ -82,7 +83,7 @@ async function adapter(root) {
       const compatible = JSON.stringify(shape(after.doc)) === JSON.stringify(shape(fresh));
       const afterMap = positions.createPositionMap(fresh, plan.source, format);
       return { changes: plan.changes, source: plan.source,
-        before: comparable(before.doc.toJSON()), after: comparable(after.doc.toJSON()),
+        before: comparable(before.doc.toJSON(), true), after: comparable(after.doc.toJSON(), true),
         visualSelection: { from: after.selection.from, to: after.selection.to },
         selection: compatible ? { from: afterMap.toSource(after.selection.from, 1), to: afterMap.toSource(after.selection.to, -1) }
           : { from: null, to: null } };
@@ -101,18 +102,71 @@ async function adapter(root) {
   };
 }
 
+// Exact fingerprint subtrees whose only approved addition is a proven body range.
+const addedBounds = new Set(), addedOwners = new Set();
+const ownerKey = attrs => JSON.stringify([attrs?.raw, attrs?.environment, attrs?.bodyStart, attrs?.bodyEnd]);
+function proveBounds(current, frozen, reference, label) {
+  if (!current || !frozen || current.type !== frozen.type) return;
+  const a = current.attrs, b = frozen.attrs;
+  if (current.type === "container" && a?.format === "latex" && b?.bodyStart == null &&
+      Number.isInteger(a.bodyStart) && Number.isInteger(a.bodyEnd)) {
+    assert.equal(a.raw, b.raw, `${label}: body owner source`);
+    const range = reference.advanced.latexEnvironment(b.raw, /^\s*/.exec(b.raw)[0].length);
+    assert.equal(range?.environment, b.environment, `${label}: body environment`);
+    let start = range.openEnd, titleAt = start;
+    if (b.environment !== "questions") while (/[ \t\r\n]/.test(b.raw[titleAt] || "")) titleAt++;
+    if (b.raw[titleAt] === "[") {
+      start = reference.advanced.optionalLabelEnd(b.raw, titleAt);
+      assert.equal(Number.isInteger(start), true, `${label}: optional title end`);
+    }
+    if (b.labelPrefix) {
+      assert.equal(b.raw.slice(start, start + b.labelPrefix.length), b.labelPrefix, `${label}: label prefix`);
+      start += b.labelPrefix.length;
+    }
+    assert.equal(a.bodyStart, start, `${label}: parser-owned body start`);
+    assert.equal(a.bodyEnd, range.closeStart, `${label}: parser-owned body end`);
+    const clean = JSON.parse(reference.fingerprint(frozen));
+    clean.attrs = { ...clean.attrs, bodyStart: start, bodyEnd: range.closeStart };
+    addedBounds.add(boundsKey(clean));
+    addedOwners.add(ownerKey(a));
+  }
+  for (let index = 0; index < (current.content?.length || 0); index++) {
+    proveBounds(current.content[index], frozen.content?.[index], reference, `${label}/${index}`);
+  }
+}
+function boundsKey(node) {
+  const { bodyStart, bodyEnd, ...attrs } = node.attrs || {};
+  return JSON.stringify([bodyStart, bodyEnd, { ...node, attrs }]);
+}
+function comparablePair(current, frozen, reference, label) {
+  proveBounds(current, frozen, reference, label);
+  return [comparable(current), comparable(frozen)];
+}
+
 // Only the schema-added mark policy is irrelevant to parser equivalence.
-function comparable(value) {
-  if (Array.isArray(value)) return value.map(comparable);
+function comparable(value, pmProjection = false) {
+  if (Array.isArray(value)) return value.map(item => comparable(item, pmProjection));
   if (!value || typeof value !== "object") return value;
   const result = {};
   for (const [key, item] of Object.entries(value)) {
     if (key === "marks") result[key] = item.map(mark => {
-      const copy = comparable(mark);
+      const copy = comparable(mark, pmProjection);
       if (copy.attrs) delete copy.attrs.emptyPolicy;
       return copy;
     });
-    else result[key] = comparable(item);
+    else if ((key === "original" || key === "bodyOriginal") && typeof item === "string" && item.startsWith("{")) {
+      result[key] = JSON.stringify(comparable(JSON.parse(item)));
+    } else result[key] = comparable(item, pmProjection);
+  }
+  if (result.type === "container" && (addedOwners.has(ownerKey(result.attrs)) || addedBounds.has(boundsKey(result)))) {
+    if (pmProjection) {
+      result.attrs.bodyStart = null;
+      result.attrs.bodyEnd = null;
+    } else {
+      delete result.attrs.bodyStart;
+      delete result.attrs.bodyEnd;
+    }
+    if (!Object.keys(result.attrs).length) delete result.attrs;
   }
   return result;
 }
@@ -130,6 +184,8 @@ async function main() {
   const skip = reason => { counts.skips[reason] = (counts.skips[reason] || 0) + 1; };
   for (const fixture of fixtures) {
     const { id, source, format } = fixture;
+    addedBounds.clear();
+    addedOwners.clear();
     const ordinary = current.read(source, format), b = frozen.read(source, format);
     const owned = current.read(source, format, true);
     assert.equal(Number.isInteger(owned.map.ownedCount) && owned.map.ownedCount >= 0, true, `${id}: invalid owned count`);
@@ -139,7 +195,7 @@ async function main() {
     for (const [variant, a] of [["ordinary", ordinary], ["owned", owned]]) {
       const label = `${id}/${variant}`;
       counts.variantComparisons++;
-      assert.deepEqual(comparable(a.json), comparable(b.json), `${label}: parse`);
+      assert.deepEqual(...comparablePair(a.json, b.json, frozen, `${label}: parse`), `${label}: parse`);
       const written = current.core.serialize(a.json, format);
       const referenceWritten = frozen.core.serialize(b.json, format);
       assert.equal(written, referenceWritten, `${label}: serialization`);
@@ -191,7 +247,7 @@ async function main() {
             if (blocked) { skipped("previous-operation-unavailable"); continue; }
             const leftBefore = current.read(liveSource, format, variant === "owned");
             const rightBefore = frozen.read(liveSource, format);
-            assert.deepEqual(comparable(leftBefore.json), comparable(rightBefore.json), `${label}: before reparse`);
+            assert.deepEqual(...comparablePair(leftBefore.json, rightBefore.json, frozen, `${label}: before reparse`), `${label}: before reparse`);
             const run = (implementation, before, name) => {
               try {
                 return implementation.operation(before, liveSource, format, selection, operation);
@@ -212,7 +268,7 @@ async function main() {
             liveSource = left.source;
             const next = current.read(liveSource, format, variant === "owned");
             const referenceNext = frozen.read(liveSource, format);
-            assert.deepEqual(comparable(next.json), comparable(referenceNext.json), `${label}: after reparse`);
+            assert.deepEqual(...comparablePair(next.json, referenceNext.json, frozen, `${label}: after reparse`), `${label}: after reparse`);
             assert.equal(current.core.serialize(next.json, format), frozen.core.serialize(referenceNext.json, format), `${label}: after serialization`);
             if (!Number.isInteger(left.selection.from) || !Number.isInteger(left.selection.to)) {
               skipped("continued-selection-unmapped");

@@ -249,6 +249,8 @@ export function minimalChange(before, after, offset = 0) {
   return { from, to, expected: before.slice(prefix, before.length - suffix), insert: after.slice(prefix, after.length - suffix) };
 }
 
+export const replaceSourceRange = (source, from, to, replacement) => source.slice(0, from) + replacement + source.slice(to);
+
 /** Rewrite fixed native ranges from right to left, retaining source on rejection. */
 export function rewriteSourceRanges(source, ranges, render = null, validate = null) {
   let result = source;
@@ -259,7 +261,7 @@ export function rewriteSourceRanges(source, ranges, render = null, validate = nu
     const to = Array.isArray(range) ? range[1] : range.to;
     const replacement = render ? render(index, result) : range.insert;
     if (replacement == null) return source;
-    result = result.slice(0, from) + replacement + result.slice(to);
+    result = replaceSourceRange(result, from, to, replacement);
   }
   return result;
 }

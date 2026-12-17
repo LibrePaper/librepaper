@@ -296,78 +296,71 @@ function splitTexCells(source, start, end, tabularray = false) {
   return rows;
 }
 
-function parseLatexMulticolumn(raw) {
+// Group coordinates retain the command's exact native spelling, including gaps.
+function latexCellCommand(raw, pattern, count, optional = false) {
   let at = /^[ \t]*/.exec(raw)[0].length;
-  const command = /^\\multicolumn\b/.exec(raw.slice(at));
+  const command = pattern.exec(raw.slice(at));
   if (!command) return null;
   at += command[0].length;
-  const group = () => {
+  let option = "";
+  if (optional) {
+    while (/[ \t]/.test(raw[at] || "")) at++;
+    if (raw[at] === "[") {
+      const end = balancedEnd(raw, at, "[", "]");
+      if (end == null) return null;
+      option = raw.slice(at, end);
+      at = end;
+    }
+  }
+  const groups = [];
+  for (let index = 0; index < count; index++) {
     while (/[ \t\r\n]/.test(raw[at] || "")) at++;
     if (raw[at] !== "{") return null;
     const end = balancedEnd(raw, at, "{", "}");
     if (end == null) return null;
-    const result = { from: at, to: end, text: raw.slice(at + 1, end - 1) };
+    groups.push({ from: at, to: end, text: raw.slice(at + 1, end - 1) });
     at = end;
-    return result;
+  }
+  return raw.slice(at).trim() ? null : { name: command[1], option, groups };
+}
+
+function latexGroupMapping(raw, group, trailingAfterLeading = false) {
+  const leading = /^[ \t]*/.exec(group.text)[0];
+  // Multicolumn historically excludes leading padding when finding trailing
+  // padding; multirow retains both for an entirely blank argument.
+  const trailing = /[ \t]*$/.exec(trailingAfterLeading ? group.text.slice(leading.length) : group.text)[0];
+  return {
+    leading: raw.slice(0, group.from + 1) + leading,
+    text: group.text.slice(leading.length, group.text.length - trailing.length || group.text.length),
+    trailing: trailing + raw.slice(group.to - 1),
   };
-  const spanGroup = group();
-  const alignmentGroup = group();
-  const contentGroup = group();
-  if (!spanGroup || !alignmentGroup || !contentGroup || raw.slice(at).trim()) return null;
-  const colspan = Number(spanGroup.text.trim());
+}
+
+function parseLatexMulticolumn(raw) {
+  const parsed = latexCellCommand(raw, /^\\multicolumn\b/, 3);
+  if (!parsed) return null;
+  const [span, alignmentGroup, content] = parsed.groups;
+  const colspan = Number(span.text.trim());
   const alignmentSpec = alignmentGroup.text.trim();
   if (!Number.isInteger(colspan) || colspan < 1 || !/^\|*[lcr]\|*$/.test(alignmentSpec)) return null;
   const alignmentColumn = [...alignmentSpec].find(char => /[lcr]/.test(char));
-  const alignment = ({ l: "left", c: "center", r: "right" })[alignmentColumn];
-  const contentLeading = /^[ \t]*/.exec(contentGroup.text)[0];
-  const contentTrailing = /[ \t]*$/.exec(contentGroup.text.slice(contentLeading.length))[0];
-  const visible = contentGroup.text.slice(contentLeading.length, contentGroup.text.length - contentTrailing.length || contentGroup.text.length);
   return {
     colspan,
-    alignment,
-    mapping: {
-      leading: raw.slice(0, contentGroup.from + 1) + contentLeading,
-      text: visible,
-      trailing: contentTrailing + raw.slice(contentGroup.to - 1),
-    },
+    alignment: ({ l: "left", c: "center", r: "right" })[alignmentColumn],
+    mapping: latexGroupMapping(raw, content, true),
   };
 }
 
 function parseLatexMultirow(raw) {
-  let at = /^[ \t]*/.exec(raw)[0].length;
-  const command = /^\\multirow\b/.exec(raw.slice(at));
-  if (!command) return null;
-  at += command[0].length;
-  while (/[ \t]/.test(raw[at] || "")) at++;
-  let vertical = "";
-  if (raw[at] === "[") {
-    const end = balancedEnd(raw, at, "[", "]");
-    if (end == null) return null;
-    vertical = raw.slice(at, end);
-    at = end;
-  }
-  const group = () => {
-    while (/[ \t\r\n]/.test(raw[at] || "")) at++;
-    if (raw[at] !== "{") return null;
-    const end = balancedEnd(raw, at, "{", "}");
-    if (end == null) return null;
-    const item = { from: at, to: end, value: raw.slice(at + 1, end - 1) };
-    at = end;
-    return item;
-  };
-  const rows = group(), width = group(), content = group();
-  if (!rows || !/^\d+$/.test(rows.value.trim()) || Number(rows.value.trim()) < 1 || !width || !(width.value.trim() === "*" || /^\d+(?:\.\d+)?(?:pt|mm|cm|in|em|ex)$/.test(width.value.trim())) || !content || raw.slice(at).trim()) return null;
-  const leading = /^[ \t]*/.exec(content.value)[0];
-  const trailing = /[ \t]*$/.exec(content.value)[0];
-  const visible = content.value.slice(leading.length, content.value.length - trailing.length || content.value.length);
+  const parsed = latexCellCommand(raw, /^\\multirow\b/, 3, true);
+  if (!parsed) return null;
+  const [rows, width, content] = parsed.groups;
+  if (!/^\d+$/.test(rows.text.trim()) || Number(rows.text.trim()) < 1 ||
+      !(width.text.trim() === "*" || /^\d+(?:\.\d+)?(?:pt|mm|cm|in|em|ex)$/.test(width.text.trim()))) return null;
   return {
-    rowspan: Number(rows.value.trim()),
-    mapping: {
-      leading: raw.slice(0, content.from + 1) + leading,
-      text: visible,
-      trailing: trailing + raw.slice(content.to - 1),
-    },
-    vertical,
+    rowspan: Number(rows.text.trim()),
+    mapping: latexGroupMapping(raw, content),
+    vertical: parsed.option,
   };
 }
 
@@ -382,24 +375,10 @@ function parseLatexCellWrapper(raw, parseInline) {
     if (content.some(item => !["text", "hard_break"].includes(item.type) && escapedCharacter(item, "latex") == null)) return null;
     return { leading: raw.slice(0, start), trailing: raw.slice(end), text, content };
   }
-  const leading = /^[ \t]*/.exec(raw)[0];
-  let at = leading.length;
-  const command = /^\\(makecell|thead)\b/.exec(raw.slice(at));
-  if (!command) return null;
-  const name = command[1];
-  at += command[0].length;
-  while (/[ \t]/.test(raw[at] || "")) at++;
-  if (raw[at] === "[") {
-    if (name !== "makecell") return null;
-    const end = balancedEnd(raw, at, "[", "]");
-    if (end == null || !/^[clr]$/.test(raw.slice(at + 1, end - 1).trim())) return null;
-    at = end;
-  }
-  while (/[ \t\r\n]/.test(raw[at] || "")) at++;
-  if (raw[at] !== "{") return null;
-  const bodyEnd = balancedEnd(raw, at, "{", "}");
-  if (bodyEnd == null || raw.slice(bodyEnd).trim()) return null;
-  const { start, end } = trimRange(raw, at + 1, bodyEnd - 1);
+  const parsed = latexCellCommand(raw, /^\\(makecell|thead)\b/, 1, true);
+  if (!parsed || parsed.option && (parsed.name !== "makecell" || !/^[clr]$/.test(parsed.option.slice(1, -1).trim()))) return null;
+  const body = parsed.groups[0];
+  const { start, end } = trimRange(raw, body.from + 1, body.to - 1);
   const visible = raw.slice(start, end);
   const content = parseInline(visible, "latex");
   if (!content.length || content.some(item => !["text", "hard_break", "literal"].includes(item.type) && escapedCharacter(item, "latex") == null)) return null;
