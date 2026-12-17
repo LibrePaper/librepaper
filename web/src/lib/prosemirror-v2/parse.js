@@ -237,19 +237,22 @@ export function parseDocument(source, format) {
     for (let at = from; at < to; at++) {
       if (comments.has(at)) { at = comments.get(at) - 1; continue; }
       // Only braces group in a LaTeX table: "[" and "(" are ordinary characters of a cell.
-      if (groups[source[at]] && (format !== "latex" || source[at] === "{")) { const end = endGroup(at); if (end == null || end > to) return null; at = end - 1; }
+      if (groups[source[at]] && (format !== "latex" || source[at] === "{")) { const end = format === "latex" ? textGroupEnd(at) : endGroup(at); if (end == null || end > to) return null; at = end - 1; }
       else if (source.startsWith(token, at)) { parts.push([start, at]); at += token.length - 1; start = at + 1; }
       else if (source[at] === "\\") at++;
     }
     parts.push([start, to]);
     return parts;
   }
-  function latexCell({ bodyFrom, bodyTo, bracket }) {
-    const content = inline(bodyFrom, bodyTo, "cell"), first = content[0];
-    if (bracket && first?.id && first.from === bodyFrom) first.bracket = bracket;
-    return content;
+  /** One line, or the lines of a \makecell with the separators between them as objects. */
+  function latexCell({ lines, extents }) {
+    return lines.flatMap((line, index) => {
+      const content = inline(line.from, line.to, "cell", [], undefined, extents), first = content[0];
+      if (line.bracket && first?.id && first.from === line.from) first.bracket = line.bracket;
+      return index ? [{ ...opaque(...trim(line.after, line.from)), extents }, ...content] : content;
+    });
   }
-  const latexRows = env => latexTableRows(source, env, { split, endGroup, comments });
+  const latexRows = env => latexTableRows(source, env, { split, endGroup: textGroupEnd, comments, macros });
   const latexTable = (from, to, rows) => ({ kind: "table", from, to, children: rows.map(row =>
     ({ kind: "row", from: row[0].from, to: row.at(-1).to, children: row.map(cell => ({ kind: "cell", from: cell.from, to: cell.to,
       inline: latexCell(cell) })) })) });

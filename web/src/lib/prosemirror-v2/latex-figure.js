@@ -120,7 +120,7 @@ export function latexFigureCaption(source, env, comments = new Map(), relaxed = 
 function latexTableAt(source, at, limit, rowsOf) {
   if (!/^\\begin\{tabular[*xy]?\}/.test(source.slice(at, limit))) return null;
   const table = environmentAt(source, at, limit);
-  if (!table?.environment || /\\makecell(?![A-Za-z@])/.test(source.slice(at, table.end))) return null;
+  if (!table?.environment) return null;
   const rows = rowsOf(table);
   return rows && { from: at, to: table.end, rows };
 }

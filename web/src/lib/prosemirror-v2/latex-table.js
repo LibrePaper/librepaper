@@ -1,7 +1,9 @@
+import { shadowed } from "./latex.js";
+
 // Source-backed cells only: no width evaluation, span expansion or TeX execution.
 const widths = new Set(["tabular*", "tabularx", "tabulary"]);
 const families = new Set(["tabular", ...widths, "longtable"]);
-export function latexTableRows(source, env, { split, endGroup, comments }) {
+export function latexTableRows(source, env, { split, endGroup, comments, macros }) {
   if (!families.has(env.environment)) return undefined;
   let cursor = env.openEnd, limit = env.closeStart;
   const gap = () => {
@@ -19,6 +21,32 @@ export function latexTableRows(source, env, { split, endGroup, comments }) {
     cursor = end;
     return true;
   };
+  // After \\ TeX looks past blanks and line ends for a star, then for a vertical space. Both belong to
+  // the separator, so the text after it may not start with an opener still looked for. Null when unclosed.
+  const separator = () => {
+    gap();
+    const star = source[cursor] === "*";
+    if (star) { cursor++; gap(); }
+    if (source[cursor] !== "[") return star ? "[" : "*[";
+    return argument("[") ? "" : null;
+  };
+  /** The lines of a cell that is exactly one \makecell or \thead, or null. */
+  const stacked = (a, b) => {
+    const call = /^\\(makecell|thead)\*?(?:\[[A-Za-z]*\])?\{/.exec(source.slice(a, b)), bodyFrom = a + (call?.[0].length ?? 0), bodyTo = b - 1;
+    if (!call || endGroup(bodyFrom - 1) !== b || shadowed(source, "\\" + call[1], macros) ||
+        /\n[ \t]*\r?\n/.test(source.slice(bodyFrom, bodyTo)) || split(bodyFrom, bodyTo, "&")?.length !== 1) return null;
+    const lines = [];
+    for (const [from, to] of split(bodyFrom, bodyTo, "\\\\")) {
+      cursor = from; limit = to;
+      const bracket = lines.length ? separator() : "";
+      if (bracket == null) return null;
+      gap();
+      // Blanks before the next separator stay text, but a line end and its indentation are layout.
+      const layout = /\s*\n\s*$/.exec(source.slice(cursor, to))?.[0].length ?? 0;
+      lines.push({ from: cursor, to: to - layout, bracket, after: from - 2 });
+    }
+    return { from: a, to: b, lines, extents: [{ from: a, to: b, bodyFrom, bodyTo }] };
+  };
   gap();
   if (source[cursor] === "[" && !argument("[")) return null;
   if (widths.has(env.environment) && !argument("{")) return null;
@@ -31,15 +59,8 @@ export function latexTableRows(source, env, { split, endGroup, comments }) {
   const result = [];
   for (const [from, to] of rows) {
     cursor = from; limit = to;
-    // After \\ TeX looks past blanks and line ends for a star, then for a vertical space.
-    // Both belong to the separator, so the first cell may not start with an opener still looked for.
-    let bracket = "";
-    if (from !== bodyFrom) {
-      gap();
-      bracket = source[cursor] === "*" ? "[" : "*[";
-      if (bracket === "[") { cursor++; gap(); }
-      if (source[cursor] === "[") { if (!argument("[")) return null; bracket = ""; }
-    }
+    let bracket = from === bodyFrom ? "" : separator();
+    if (bracket == null) return null;
     // Rules and longtable page-boundary markers are hidden structural prefixes.
     for (;;) {
       gap();
@@ -65,7 +86,8 @@ export function latexTableRows(source, env, { split, endGroup, comments }) {
       while (b > a && /\s/.test(source[b - 1])) b--;
       // A complete grouping brace in a cell is a literal text envelope (e.g. S headers).
       const grouped = source[a] === "{" && endGroup(a) === b;
-      return { from: a, to: b, bodyFrom: a + (grouped ? 1 : 0), bodyTo: b - (grouped ? 1 : 0), bracket: index || grouped ? "" : bracket };
+      return stacked(a, b) ?? { from: a, to: b, extents: [],
+        lines: [{ from: a + (grouped ? 1 : 0), to: b - (grouped ? 1 : 0), bracket: index || grouped ? "" : bracket }] };
     }));
   }
   return result.length ? result : null;

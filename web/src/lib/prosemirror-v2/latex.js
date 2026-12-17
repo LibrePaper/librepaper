@@ -92,7 +92,7 @@ export function latexOpaqueEnd(source, at, limit, macros) {
 
 // The parse-local macro map also keys this once-per-snapshot primitive override scan.
 const primitiveOverrides = new WeakMap();
-function shadowed(source, name, macros) {
+export function shadowed(source, name, macros) {
   if (!primitiveOverrides.has(macros)) primitiveOverrides.set(macros, new Set([...source.matchAll(/\\(?:def|gdef|edef|xdef|let)\s*(\\[A-Za-z@]+)/g)].map(match => match[1])));
   return macros.has(name) || primitiveOverrides.get(macros).has(name);
 }

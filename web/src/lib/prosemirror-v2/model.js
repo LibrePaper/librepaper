@@ -326,8 +326,8 @@ function planChange(snapshot, op) {
       if (codec === "native" || codec === "option") return finish(source, start, end, "");
       from = start; to = end;
     }
-    // Emptying the guarded field must not move a following "[" to the start either.
-    if (field.bracket && !op.text && localFrom === 0 && localTo === field.text.length && /^\s*\[/.test(source.slice(to))) return null;
+    // Emptying the guarded field must not move a following opener to the start either.
+    if (!op.text && localFrom === 0 && localTo === field.text.length && field.bracket?.includes(source.slice(to).trimStart()[0])) return null;
     const encoded = spellEdit(snapshot, field, codec, op.text, from, to);
     return encoded ? finish(source, encoded.from, encoded.to, encoded.insert, encoded.caret) : null;
   }
