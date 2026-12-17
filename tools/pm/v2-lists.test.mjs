@@ -36,7 +36,8 @@ for (const format of ["latex", "typst", "markdown", "quarto"]) {
   }
   test(`${format}: unsafe or existing structural selections decline`, () => {
     const comment = format === "latex" ? "% hidden\n" : format === "typst" ? "/* hidden */" : "<!-- hidden -->";
-    for (const source of [`Before ${comment}after.`, "First.\ncontinued.", format === "latex" ? "\\begin{itemize}\n\\item Existing.\n\\end{itemize}" : "- Existing."]) {
+    for (const source of [`Before ${comment}after.`, "First.\ncontinued.",
+      format === "latex" ? "\\begin{itemize}\n\\item Existing.\n\\end{itemize}" : "- Existing.", format === "latex" ? "\\begin{itemize}\n\\item Parent.\n\\begin{itemize}\n\\item Nested.\n\\end{itemize}\n\\end{itemize}" : "- Parent.\n  - Nested."]) {
       const snapshot = parseDocument(source, format);
       assert.equal(planList(snapshot, { anchor: 0, head: source.length }, "bullet") === null, true);
     }
@@ -64,3 +65,40 @@ test("latex: ordinary bracket-leading prose cannot become an optional item label
     assert.equal(planList(snapshot, { anchor: 4, head: 4 }, kind) === null, true);
   }
 });
+
+for (const format of ["latex", "typst", "markdown", "quarto"]) {
+  for (const kind of ["bullet", "ordered"]) for (const newline of ["\n", "\r\n"]) {
+    test(`${format}/${kind}: toggling native lists restores prose and selection (${newline.length})`, () => {
+      const bold = format === "latex" ? "\\textbf{Same}" : format === "typst" ? "#strong[Same]" : "**Same**";
+      const italic = format === "latex" ? "\\emph{Other}" : format === "typst" ? "_Other_" : "*Other*";
+      for (const shape of ["caret", "full", "inside"]) for (const reversed of [false, true]) {
+        const several = shape !== "caret";
+        const body = `First ${bold} after.` + (several ? newline.repeat(2) + `Second ${italic} text.` : "");
+        const source = "Earlier." + newline.repeat(2) + body + newline.repeat(2) + "Outside.";
+        const from = source.indexOf("First") + (shape === "full" ? 0 : 2);
+        const to = shape === "inside" ? source.indexOf("Second") + 3 : several ? source.indexOf("Outside.") - newline.length * 2 : from;
+        const selection = reversed ? { anchor: to, head: from } : { anchor: from, head: to };
+        const wrapped = planList(parseDocument(source, format), selection, kind);
+        assert.equal(wrapped !== null, true);
+        const unwrapped = planList(parseDocument(wrapped.source, format), wrapped.caret, kind);
+        assert.equal(unwrapped?.source, source, "same command restores exact inline spelling and separators");
+        assert.deepEqual(unwrapped?.caret, selection, "native selection direction and offsets round-trip");
+        let written = wrapped.source;
+        for (const change of [...unwrapped.changes].reverse()) {
+          assert.equal(written.slice(change.from, change.to), change.expected);
+          assert.equal(change.insert, "", "unwrap only removes list syntax");
+          assert.equal(/First|Second|Same|Other|Earlier|Outside/.test(change.expected), false, "retained prose is outside every splice");
+          written = written.slice(0, change.from) + change.insert + written.slice(change.to);
+        }
+        assert.equal(written, source);
+      }
+    });
+    test(`${format}/${kind}: partial multi-item selection cannot toggle the list (${newline.length})`, () => {
+      const source = `First.${newline.repeat(2)}Second.`, wrapped = planList(parseDocument(source, format), { anchor: 0, head: source.length }, kind);
+      assert.equal(wrapped !== null, true);
+      const from = wrapped.source.indexOf("First"), to = from + "First.".length;
+      for (const selection of [{ anchor: from, head: to }, { anchor: to, head: from }])
+        assert.equal(planList(parseDocument(wrapped.source, format), selection, kind) === null, true);
+    });
+  }
+}

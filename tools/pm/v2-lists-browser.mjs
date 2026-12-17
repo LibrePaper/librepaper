@@ -34,6 +34,29 @@ export async function checkV2Lists(page) {
       const expected = (format === "latex" ? `\\begin{${environment}}\n` : "") + marker + body +
         (format === "latex" ? `\n\\end{${environment}}` : "") + "\n\nFollowing.";
       await sourceIs(expected);
+      await button.click();
+      await sourceIs(source);
+      assert.deepEqual(await page.evaluate(() => {
+        const { view } = document.querySelector(".pm-paper").pmV2;
+        return { focused: view.hasFocus(), offset: view.state.selection.$head.parentOffset, empty: view.state.selection.empty };
+      }), { focused: true, offset: 3, empty: true }, `${format}: unwrap preserves visible caret and focus`);
+      await page.keyboard.type("Y");
+      await sourceIs(source.replace("Before", "BefYore"));
+      await page.keyboard.press(`${modifier}+z`);
+      await sourceIs(source);
+      await page.keyboard.press(`${modifier}+z`);
+      await sourceIs(expected);
+      await page.keyboard.press(`${modifier}+Shift+z`);
+      await sourceIs(source);
+      // Restore the independently known prose caret before reapplying the list.
+      await page.mouse.click(point.x, point.y);
+      await button.click();
+      await sourceIs(expected);
+      assert.deepEqual(await page.evaluate(() => {
+        const pane = document.querySelector(".pm-paper"), { view } = pane.pmV2;
+        return { focused: view.hasFocus(), offset: view.state.selection.$head.parentOffset,
+          native: pane.pmV2.getSnapshot().fields.find(field => field.text.startsWith("Before")).from + view.state.selection.$head.parentOffset };
+      }), { focused: true, offset: 3, native: expected.indexOf("Before") + 3 }, `${format}: reapply preserves the prose insertion point`);
       await page.keyboard.type("X");
       await sourceIs(expected.replace("Before", "BefXore"));
       await page.keyboard.press(`${modifier}+z`);

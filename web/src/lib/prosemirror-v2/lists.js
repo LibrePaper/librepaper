@@ -1,18 +1,21 @@
+import { parseDocument } from "./parse.js";
 import { nativeField } from "./field-spelling.js";
 import { projectComments } from "../prosemirror/comments.js";
 
 /** Wrap ordinary sibling paragraphs with native list markers, without rendering inline text. */
-export function planList(snapshot, selection, kind) {
+export const planList = (snapshot, selection, kind) => plan(snapshot, selection, kind, true);
+
+function plan(snapshot, selection, kind, allowUnwrap) {
   if (!snapshot || !selection || !["bullet", "ordered"].includes(kind) ||
       !["latex", "typst", "markdown", "quarto"].includes(snapshot.format)) return null;
   const { source, format } = snapshot;
   const { anchor, head } = selection;
   if (![anchor, head].every(Number.isInteger) || Math.min(anchor, head) < 0 || Math.max(anchor, head) > source.length) return null;
   const from = Math.min(anchor, head), to = Math.max(anchor, head);
-  function find(blocks) {
+  function find(blocks, parent = null) {
     for (const block of blocks) {
       if (block.from > from || block.to < to) continue;
-      if (block.children) return block.kind === "container" && !block.role ? find(block.children) : null;
+      if (block.children) return block.kind === "container" && !block.role ? find(block.children, block) : null;
     }
     const owner = from === to ? blocks.find(block => block.from <= from && block.to > from) ??
       blocks.findLast(block => block.to === from) : null;
@@ -22,10 +25,40 @@ export function planList(snapshot, selection, kind) {
     const separated = (left, right) => !left || !right || !["prose", "item"].includes(left.kind) ||
       !["prose", "item"].includes(right.kind) || /\r?\n[ \t]*\r?\n/.test(source.slice(left.to - 2, right.from));
     if (!separated(blocks[first - 1], selected[0]) || !separated(selected.at(-1), blocks[last + 1])) return null;
-    return selected;
+    return { blocks: selected, parent, siblings: blocks, first, last };
   }
-  const blocks = find(snapshot.blocks);
-  if (!blocks || blocks.some(block => block.kind !== "prose" || block.caption || !block.inline?.length ||
+  const found = find(snapshot.blocks);
+  if (!found) return null;
+  const { blocks, parent, siblings, first, last } = found;
+  if (allowUnwrap && blocks.length && blocks.every(block => block.kind === "item")) {
+    if (siblings[first - 1]?.kind === "item" || siblings[last + 1]?.kind === "item" ||
+        parent && parent.children.length !== blocks.length || blocks.some(block => !block.marker || !block.inline?.length || block.inline.some(field => !nativeField(field)))) return null;
+    const bodyEnd = block => {
+      const field = block.inline.at(-1);
+      return (field.extents || []).reduce((end, extent) => Math.max(end, extent.to), field.to);
+    };
+    if (from < blocks[0].from + blocks[0].marker.length || to > bodyEnd(blocks.at(-1))) return null;
+    const changes = blocks.map(block => ({ from: block.from, to: block.from + block.marker.length, expected: block.marker, insert: "" }));
+    if (format === "latex") {
+      if (!parent) return null;
+      changes[0].from = parent.from;
+      changes[0].expected = source.slice(parent.from, changes[0].to);
+      const end = bodyEnd(blocks.at(-1));
+      changes.push({ from: end, to: parent.to, expected: source.slice(end, parent.to), insert: "" });
+    }
+    let next = source;
+    for (const change of [...changes].reverse()) next = next.slice(0, change.from) + next.slice(change.to);
+    const map = offset => offset - changes.reduce((sum, change) => sum + Math.max(0, Math.min(offset, change.to) - change.from), 0);
+    const caret = { anchor: map(anchor), head: map(head) };
+    const proof = plan(parseDocument(next, format), caret, kind, false);
+    return proof?.source === source ? { source: next, changes, caret } : null;
+  }
+  return wrapParagraphs(snapshot, selection, kind, blocks);
+}
+
+function wrapParagraphs(snapshot, selection, kind, blocks) {
+  const { source, format } = snapshot, { anchor, head } = selection;
+  if (!blocks?.length || blocks.some(block => block.kind !== "prose" || block.caption || !block.inline?.length ||
       block.inline.some(field => !nativeField(field)))) return null;
   const newline = source.includes("\r\n") ? "\r\n" : "\n", changes = [];
   const environment = kind === "bullet" ? "itemize" : "enumerate";
