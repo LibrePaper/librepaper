@@ -373,7 +373,12 @@ export async function checkLongSession(page, {
           await bounded(page.keyboard.press("Control+Shift+z"), `checkpoint-${index}-redo`);
           await assertSource(next, `checkpoint redo after ${undoneState.insertedChars} retained characters`);
         }
-        if (index % 12 === 0 || index === operations) record.retention.push(await sampleSessionRetention(page, index));
+        if (index % 12 === 0 || index === operations) {
+          const snapshot = await sampleSessionRetention(page, index);
+          if (!Number.isSafeInteger(snapshot.domNodes) || snapshot.domNodes < 1) throw new Error(`edit operation ${index}: invalid DOM-node retention snapshot`);
+          if (snapshot.heap != null && (!Number.isFinite(snapshot.heap) || snapshot.heap < 0)) throw new Error(`edit operation ${index}: invalid heap retention snapshot`);
+          record.retention.push(snapshot);
+        }
       }
       record.phases.editAndCheckMs = Number((performance.now() - editStarted).toFixed(3));
       phase = "final-fidelity";
@@ -438,6 +443,14 @@ export async function checkLongSession(page, {
       try { record.peakHeapBytes = await page.evaluate(() => window.__pmMemoryProbe?.stop() ?? null); } catch {}
       try { await page.evaluate(() => window.__pmPerfCapture?.stop()); } catch {}
     }
+    const snapshots = record.retention;
+    const heaps = snapshots.map(snapshot => snapshot.heap).filter(Number.isFinite);
+    const domCounts = snapshots.map(snapshot => snapshot.domNodes).filter(Number.isSafeInteger);
+    record.retentionSummary = {
+      samples: snapshots.length,
+      peakHeapBytes: heaps.length ? Math.max(...heaps) : null,
+      domNodes: domCounts.length ? { first: domCounts[0], last: domCounts.at(-1), peak: Math.max(...domCounts) } : null,
+    };
     console.log(`PM_LONG_SESSION ${JSON.stringify(record)}`);
   }
   report.finishedAt = new Date().toISOString();
@@ -464,6 +477,9 @@ export function longSessionFilters(env = process.env) {
   const formats = env.LIBREPAPER_PM_LONG_SESSION_FORMATS
     ? env.LIBREPAPER_PM_LONG_SESSION_FORMATS.split(",").map(value => value.trim()) : FORMATS;
   if (formats.some(format => !FORMATS.includes(format))) throw new Error("Unsupported LIBREPAPER_PM_LONG_SESSION_FORMATS selection");
-  return { formats, operations: Math.max(1, Number(env.LIBREPAPER_PM_LONG_SESSION_OPERATIONS) || 48),
+  const requestedOperations = env.LIBREPAPER_PM_LONG_SESSION_OPERATIONS;
+  const operations = requestedOperations == null || requestedOperations === "" ? 48 : Number(requestedOperations);
+  if (!Number.isSafeInteger(operations) || operations < 1) throw new Error("LIBREPAPER_PM_LONG_SESSION_OPERATIONS must be a positive integer");
+  return { formats, operations,
     timeoutMs: Math.max(1000, Number(env.LIBREPAPER_PM_PERF_TIMEOUT_MS) || 120000) };
 }

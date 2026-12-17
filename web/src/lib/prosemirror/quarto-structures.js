@@ -126,7 +126,17 @@ function opening(line) {
     layoutNcol: Number(columns?.[1] || columns?.[2] || columns?.[3]) || null,
     layoutNrow: Number(layoutValues.get("layout-nrow")) || null,
     layoutArray: layoutValues.has("layout") ? parseLayoutArray(layoutValues.get("layout")) : null,
+    title: card ? cardTitle(tokens) : "",
   };
+}
+
+// The display title of a card: the decoded title attribute, or "" when absent, empty or repeated.
+function cardTitle(tokens) {
+  const found = tokens.map(token => /^title=(?:"((?:\\.|[^"\\])*)"|'((?:\\.|[^'\\])*)'|([^\s"'=]+))$/.exec(token)).filter(Boolean);
+  if (found.length !== 1) return "";
+  const [, double, single, bare] = found[0];
+  if (bare !== undefined) return bare;
+  return (double ?? single).replace(/\\(["'\\])/g, "$1");
 }
 
 function parseLayoutArray(value) {
@@ -196,7 +206,7 @@ export function parseQuartoDiv(raw, parseBody) {
       layoutNcol: head.layoutNcol,
       layoutNrow: head.layoutNrow,
       layoutArray: head.layoutArray,
-      title: head.kind === "theorem" ? head.label : head.kind,
+      title: head.kind === "card" ? head.title : head.kind === "theorem" ? head.label : head.kind,
       bodyStart,
       bodyEnd,
       leading: raw.match(/^\s*/)?.[0] || "",

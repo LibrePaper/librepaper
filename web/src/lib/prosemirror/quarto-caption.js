@@ -36,7 +36,7 @@ function parseListingHeader(line, lineOffset) {
   return found;
 }
 
-const editableOptionKeys = new Set(["fig-cap", "tbl-cap", "lst-cap", "fig-subcap", "code-summary", "filename"]);
+const editableOptionKeys = new Set(["fig-cap", "tbl-cap", "lst-cap", "fig-subcap", "code-summary", "filename", "title"]);
 const prefixes = ["#|", "//|", "%%|"];
 const rawLines = source => {
   const out = [];

@@ -21321,6 +21321,68 @@
     "beside": true
   },
   {
+    "id": "quarto.dashboard.card",
+    "format": "quarto",
+    "context": "block",
+    "source": "Before stays.\n\n### Sales {.card}\n\n```{python}\n#| title: \"Totals\"\nprint(total)\n```\n\nAfter stays.\n",
+    "example": "### Sales {.card}\n\n```{python}\n#| title: \"Totals\"\nprint(total)\n```",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Sales",
+        "at": 19
+      },
+      {
+        "text": "Totals",
+        "at": 57
+      }
+    ],
+    "objects": [
+      {
+        "text": "```{python}\n#| title: \"Totals\"\nprint(total)\n```",
+        "at": 34
+      }
+    ],
+    "hidden": [
+      "### ",
+      "{.card}",
+      "```{python}",
+      "#| title:",
+      "```"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.dashboard.valuebox",
+    "format": "quarto",
+    "context": "cell",
+    "source": "Before stays.\n\n```{r}\n#| title: \"Revenue\"\n#| content: valuebox\n#| color: success\npaste0(\"$\", format(total, big.mark = \",\"))\n```\n\nAfter stays.\n",
+    "example": "```{r}\n#| title: \"Revenue\"\n#| content: valuebox\n#| color: success\npaste0(\"$\", format(total, big.mark = \",\"))\n```",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Revenue",
+        "at": 33
+      }
+    ],
+    "objects": [
+      {
+        "text": "```{r}\n#| title: \"Revenue\"\n#| content: valuebox\n#| color: success\npaste0(\"$\", format(total, big.mark = \",\"))\n```",
+        "at": 15
+      }
+    ],
+    "hidden": [
+      "```{r}",
+      "#| title:",
+      "#| content: valuebox",
+      "#| color: success",
+      "```"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
     "id": "quarto.page.landscape",
     "format": "quarto",
     "context": "block",

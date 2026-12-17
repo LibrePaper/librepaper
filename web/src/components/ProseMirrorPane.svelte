@@ -35,7 +35,7 @@
   let labels = {
     document: m.pm_document(), editMath: m.pm_edit_math(),
     apply: m.pm_apply(), cancel: m.pm_cancel(), discard: m.pm_discard(), delete: m.common_delete(), editCitation: m.pm_edit_citation(),
-    editSource: m.pm_edit_source(), figure: m.pm_figure(),
+    editSource: m.pm_edit_source(), figure: m.pm_figure(), card: m.pm_card(),
     cellFenceOptions: m.pm_cell_fence_options(), cellOptions: m.pm_cell_options(),
     cellSource: m.pm_cell_source(), cellOutput: m.pm_cell_output(), staleOutput: m.quarto_output_stale(),
   };

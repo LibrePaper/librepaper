@@ -3796,6 +3796,7 @@
   "pm_citation_insert_failed": "Impossible d’insérer cette citation ici",
   "pm_edit_source": "Modifier la source",
   "pm_figure": "Figure",
+  "pm_card": "Carte",
   "pm_saved": "Enregistré localement",
   "pm_local_draft": "Brouillon local",
   "pm_source_outdated": "Le document visuel a changé. Appliquez ou abandonnez ce brouillon avant de continuer.",

@@ -141,3 +141,25 @@
 - id: quarto.revealjs.incremental-div
   type: ['Eat spaghetti', 'Drink coffee']
   hidden: ['::: {.nonincremental}', '- ', ':::']
+
+- id: quarto.dashboard.card
+  type: [Sales, Totals]
+  objects:
+    - |-
+      ```{python}
+      #| title: "Totals"
+      print(total)
+      ```
+  hidden: ['### ', '{.card}', '```{python}', '#| title:', '```']
+
+- id: quarto.dashboard.valuebox
+  type: [Revenue]
+  objects:
+    - |-
+      ```{r}
+      #| title: "Revenue"
+      #| content: valuebox
+      #| color: success
+      paste0("$", format(total, big.mark = ","))
+      ```
+  hidden: ['```{r}', '#| title:', '#| content: valuebox', '#| color: success', '```']

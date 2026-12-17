@@ -233,14 +233,14 @@ test("divs without the card class keep their raw fallback", () => {
   }
 });
 
-test("the Totals cell option is not prose and stays exact when the heading changes", () => {
+test("the Totals cell option is editable and stays exact when the heading changes", () => {
   const cell = "```{python}\n#| title: \"Totals\"\nprint(total)\n```\n";
   const source = `### Sales {.card}\n\n${cell}`;
   const doc = schema.nodeFromJSON(parse(source, "quarto"));
   assert.equal(doc.child(1).type.name, "quarto_cell");
-  assert.equal(doc.child(1).childCount, 0);
+  assert.equal(doc.child(1).childCount, 1);
   assert.equal(doc.child(1).attrs.optionSource, "#| title: \"Totals\"\n");
-  assert.equal(doc.textContent.includes("Totals"), false);
+  assert.equal(doc.textContent.includes("Totals"), true);
   assert.equal(editText(source, "Sales", "Revenue"), `### Revenue {.card}\n\n${cell}`);
 });
 

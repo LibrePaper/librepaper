@@ -77,6 +77,7 @@ function labelsFor(labels) {
     editSource: labels.editSource ?? "",
     figure: labels.figure ?? "",
     containerTitle: labels.containerTitle ?? "",
+    card: labels.card ?? "",
     cellFenceOptions: labels.cellFenceOptions ?? "",
     cellOptions: labels.cellOptions ?? "",
     cellSource: labels.cellSource ?? "",
@@ -418,7 +419,7 @@ function tableNodeView({ node, view, getPos, actionLabel, openFrame }) {
   } };
 }
 
-function containerNodeView({ node, view, getPos, label, actionLabel, format, openFrame }) {
+function containerNodeView({ node, view, getPos, label, cardLabel = "", actionLabel, format, openFrame }) {
   const dom = document.createElement("section");
   dom.className = "pm-container";
   const title = document.createElement("input");
@@ -486,6 +487,13 @@ function containerNodeView({ node, view, getPos, label, actionLabel, format, ope
       dom.dataset.layoutNcol = String(current.attrs.layoutNcol);
     } else delete dom.dataset.layoutNcol;
     if (format === "latex" && environment === "cventry") kind.textContent = String(current.attrs.title || environment);
+    if (format === "quarto" && environment === "quarto-card") {
+      // The card title is display-only: the header and the hidden input show it, never the raw environment name.
+      const text = String(current.attrs.title || cardLabel);
+      kind.textContent = text;
+      title.setAttribute("aria-label", text);
+      title.placeholder = text;
+    }
     heading.hidden = layout || latexLayout;
     if ((layout || latexLayout) && frameAction.parentNode === heading) dom.insertBefore(frameAction, heading);
     else if (!layout && !latexLayout && frameAction.parentNode === dom) heading.insertBefore(frameAction, kind);
@@ -721,11 +729,17 @@ function makeFrameSourceEditor(view, labels, { getSource, getSnapshot, format, o
     }
     if (current.dialog.open) current.dialog.close();
     current.dialog.remove();
-    if (restore && current.restoreContext) restoreEditorContext(view, current.restoreContext);
+    if (restore && current.restoreContext) {
+      restoreEditorContext(view, current.restoreContext);
+      if (current.keyboardOpener?.isConnected) current.keyboardOpener.focus({ preventScroll: true });
+    }
     return true;
   };
   const openAt = (pos, recovered = null) => {
     if (active || !Number.isInteger(pos)) return false;
+    const keyboardOpener = !recovered && document.activeElement?.matches?.(".pm-frame-action:focus-visible")
+      ? document.activeElement
+      : null;
     const restoreContext = captureEditorContext(view);
     const source = getSource();
     const originalNode = pos >= 0 && pos < view.state.doc.content.size ? view.state.doc.nodeAt(pos) : null;
@@ -815,7 +829,7 @@ function makeFrameSourceEditor(view, labels, { getSource, getSnapshot, format, o
       if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) { event.preventDefault(); commit(); }
     });
     dialog.addEventListener("close", () => { if (active?.dialog === dialog) active = null; });
-    active = { dialog, input, initialValue: normalizedOriginal, baseSource, owner: ownerIdentity, recovered: Boolean(recovered), committed: false, restoreContext };
+    active = { dialog, input, initialValue: normalizedOriginal, baseSource, owner: ownerIdentity, recovered: Boolean(recovered), committed: false, restoreContext, keyboardOpener };
     const updateCancelLabel = () => { cancel.textContent = input.value !== normalizedOriginal ? labels.discard : labels.cancel; };
     input.addEventListener("input", updateCancelLabel);
     updateCancelLabel();
@@ -1497,7 +1511,7 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
         } : null,
       }),
       table: (node, view, getPos) => tableNodeView({ node, view, getPos, actionLabel: text.editSource, openFrame: pos => frameEditor.open(pos) }),
-      container: (node, view, getPos) => containerNodeView({ node, view, getPos, label: text.containerTitle, actionLabel: text.editSource, format, openFrame: pos => frameEditor.open(pos) }),
+      container: (node, view, getPos) => containerNodeView({ node, view, getPos, label: text.containerTitle, cardLabel: text.card, actionLabel: text.editSource, format, openFrame: pos => frameEditor.open(pos) }),
     },
     handleKeyDown(_view, event) {
       if (event.key === "Escape" && objectEditor.close()) return true;

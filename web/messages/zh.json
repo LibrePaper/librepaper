@@ -3781,6 +3781,7 @@
   "pm_citation_insert_failed": "无法在此处插入引用",
   "pm_edit_source": "编辑源代码",
   "pm_figure": "图",
+  "pm_card": "卡片",
   "pm_saved": "已保存在本地",
   "pm_local_draft": "本地草稿",
   "pm_source_outdated": "可视文档已更改。请先应用或丢弃此源代码草稿，然后再继续。",

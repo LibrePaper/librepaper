@@ -3781,6 +3781,7 @@
   "pm_citation_insert_failed": "ここに引用を挿入できませんでした",
   "pm_edit_source": "ソースを編集",
   "pm_figure": "図",
+  "pm_card": "カード",
   "pm_saved": "ローカルに保存済み",
   "pm_local_draft": "ローカル下書き",
   "pm_source_outdated": "ビジュアル文書が変更されました。続行する前にソースの下書きを適用または破棄してください。",

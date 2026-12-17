@@ -37,6 +37,7 @@ export async function runCases(page) {
     assert((await dialog.getAttribute("aria-label"))?.trim(), `${format}: source dialog has an accessible name`);
     await page.keyboard.press("Escape");
     await dialog.waitFor({ state: "detached" });
+    assert(await page.evaluate(() => document.activeElement?.matches(".pm-figure .pm-frame-action")), `${format}: Escape returns focus to the figure edit control`);
     assert.equal(await page.evaluate(() => window.currentText()), body, `${format}: keyboard inspection preserves source`);
   }
 

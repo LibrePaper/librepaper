@@ -434,6 +434,7 @@ on top of the outer frame's pencil. */
 .pm-env-heading { display: flex; gap: .8rem; align-items: baseline; }
 .pm-env-heading span { font: 600 .76rem Inter, sans-serif; color: var(--color-brand); text-transform: uppercase; letter-spacing: .05em; }
 .pm-paper .pm-content .pm-container-title { min-width: 0; }
+.pm-quarto-card > .pm-env-heading > span { flex-shrink: 1; min-width: 0; overflow-wrap: anywhere; }
 .pm-env-heading span { flex-shrink: 0; }
 .pm-paper .pm-content .pm-raw-block { display:block; white-space:normal; cursor:pointer; font:inherit; }
 .pm-paper .pm-content .pm-raw-source { display:block; white-space:pre-wrap; overflow-wrap:anywhere; margin:0; font: .82em/1.5 ui-monospace,monospace; }

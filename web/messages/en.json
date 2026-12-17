@@ -3796,6 +3796,7 @@
   "pm_citation_insert_failed": "Could not insert this citation here",
   "pm_edit_source": "Edit source",
   "pm_figure": "Figure",
+  "pm_card": "Card",
   "pm_saved": "Saved locally",
   "pm_local_draft": "Local draft",
   "pm_source_outdated": "Visual document changed; apply or discard this source draft before continuing.",

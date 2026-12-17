@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 
 const typst = `#grid(columns: 2, [Alpha], [Beta], grid.vline(x: 1, stroke: 2pt), [Gamma], [Delta])`;
 const quarto = `::: {.list-table}\n\n- - Fruit\n  - Price\n\n- - Apple\n  - 1.20\n:::\n`;
+const quartoCardCell = `::: {.card title="Analysis notes"}\n\n\`\`\`{r}\n#| title: "Cell summary"\n#| echo: false\nmean(c(1, 2, 3))\n\`\`\`\n\nCard body.\n\n:::\n`;
 
 export async function checkGridEditing(page) {
   await page.evaluate(source => window.mountCustomPaper("typst", source), typst);
@@ -34,4 +35,23 @@ export async function checkGridEditing(page) {
   assert.equal(await page.evaluate(() => window.currentText()), editedQuarto, "typing edits a Quarto list-table cell");
   await page.keyboard.press("Control+z");
   assert.equal(await page.evaluate(() => window.currentText()), quarto, "undo restores exact Quarto list-table source");
+
+  await page.evaluate(source => window.mountCustomPaper("quarto", source), quartoCardCell);
+  const card = page.locator(".ProseMirror .pm-quarto-card");
+  await card.waitFor({ state: "visible" });
+  const title = card.locator(":scope > .pm-env-heading > span");
+  await title.waitFor({ state: "visible" });
+  assert.equal(await title.textContent(), "Analysis notes", "the card title is a visible header in Visual DOM");
+  const cardText = await card.innerText();
+  assert.doesNotMatch(cardText, /title=|echo:|\{r\}/, "card source attributes stay hidden from the Visual DOM");
+  const caption = card.locator(".pm-quarto-cell-caption");
+  await caption.waitFor({ state: "visible" });
+  assert.equal(await caption.textContent(), "Cell summary", "the executable cell title is a visible editable caption");
+  await caption.click();
+  await page.keyboard.press("End");
+  await page.keyboard.type("!");
+  const editedCell = quartoCardCell.replace("Cell summary", "Cell summary!");
+  assert.equal(await page.evaluate(() => window.currentText()), editedCell, "typing in the executable cell caption updates exact Quarto source");
+  await page.keyboard.press("Control+z");
+  assert.equal(await page.evaluate(() => window.currentText()), quartoCardCell, "undo restores the exact card and executable cell source");
 }

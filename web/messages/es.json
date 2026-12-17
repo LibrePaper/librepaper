@@ -3796,6 +3796,7 @@
   "pm_citation_insert_failed": "No se pudo insertar esta cita aquí",
   "pm_edit_source": "Editar código fuente",
   "pm_figure": "Figura",
+  "pm_card": "Tarjeta",
   "pm_saved": "Guardado localmente",
   "pm_local_draft": "Borrador local",
   "pm_source_outdated": "El documento visual cambió. Aplica o descarta este borrador antes de continuar.",
