@@ -153,7 +153,14 @@ export function markdownInlineAt(source, at, limit) {
   if (source[at] === "]") return { to: at + 1, value: "]" };
   const link = imageOrLink(source, at, limit);
   if (link) return link.value != null ? { to: link.to, value: link.value } : (link.image || link.generated) ? { to: link.to } : link;
-  if (source.startsWith("^[", at)) { const end = group(source, at + 1, limit, "[", "]"); if (end) return { to: end }; }
+  if (source.startsWith("^[", at)) {
+    const end = group(source, at + 1, limit, "[", "]");
+    if (end) {
+      const body = source.slice(at + 2, end - 1);
+      if (source[end] === "{" || body.includes("^[") || !body.trim()) return { to: end };
+      return { to: end, bodyFrom: at + 2, bodyTo: end - 1, note: true };
+    }
+  }
   if (source[at] === "@" && source[at + 1] !== "{") {
     let to = markdownCitationEnd(source, at, limit);
     if (to != null) {

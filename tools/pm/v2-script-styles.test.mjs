@@ -40,11 +40,15 @@ for (const format of ["latex", "typst", "markdown", "quarto"]) for (const mark o
       `Before ${open}same${close} and ${open}next${close} after.`);
   });
 }
-for (const format of ["markdown", "quarto"]) test(`${format}: scripts refuse invalid spaces and protect footnotes`, () => {
+for (const format of ["markdown", "quarto"]) test(`${format}: scripts refuse invalid spaces while literal footnotes stay editable`, () => {
   let snapshot = parseDocument("Two words.", format);
   assert.equal(planEdit(snapshot, { kind: "mark", id: snapshot.fields[0].id, from: 0, to: 9, mark: "superscript" }), null);
   snapshot = parseDocument("Before ^two words^ and ^[footnote] after.", format);
-  assert.equal(snapshot.fields.some(field => field.text.includes("two words") || field.text.includes("footnote")), false);
+  assert.equal(snapshot.fields.some(field => field.text.includes("two words")), false);
+  const note = snapshot.fields.find(field => field.text === "footnote");
+  assert.ok(note);
+  assert.ok(note.extents.some(extent => extent.note === true));
+  assert.equal(planEdit(snapshot, { kind: "replace", id: note.id, from: 0, to: 8, text: "remark" })?.source, "Before ^two words^ and ^[remark] after.");
   snapshot = parseDocument("H~2~O", format);
   const field = snapshot.fields.find(field => field.text === "2");
   assert.equal(planEdit(snapshot, { kind: "replace", id: field.id, from: 1, to: 1, text: " " })?.source, String.raw`H~2\ ~O`);

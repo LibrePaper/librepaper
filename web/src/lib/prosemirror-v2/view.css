@@ -66,3 +66,5 @@ td .pmv2-break { color: var(--color-text-secondary, GrayText); background: none;
 .pm-paper .pm-content.pmv2-content h1.pmv2-document-title { margin: 0 0 .4rem; padding: 0; border: 0; }
 .pmv2-content section:has(> .pmv2-document-title) { margin: 0 0 2rem; padding: 0 0 1.5rem; border-inline-start: 0; border-bottom: 1px solid var(--pm-rule); }
 .pm-paper .pm-content .pmv2-figure:has(img[style*="%"]) .pm-caption { text-align: center; }
+
+.pmv2-content .pmv2-inline-note { font-size: .9em; background: color-mix(in srgb, currentColor 9%, transparent); border-block-end: 1px dotted currentColor; border-radius: .15em; }

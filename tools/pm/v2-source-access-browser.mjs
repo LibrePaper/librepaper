@@ -115,6 +115,34 @@ export async function checkV2SourceAccess(page) {
     assert.equal(await pencil.count(), 1, `${label}: undo brings the pencil back`);
   }
 
+  for (const format of ["markdown", "quarto", "latex"]) {
+    const body = "Before ^[Review **carefully** and $x$.] after.\n\nFollowing.";
+    const wrap = text => format === "latex" ? `\\begin{markdown}\n${text}\n\\end{markdown}` : text;
+    const source = wrap(body), middle = source.indexOf("Review") + 3;
+    await mount(format, source);
+    const notes = page.locator(".pmv2-inline-note");
+    assert.equal(await notes.count() > 0, true, `${format}: inline note is visually distinguished`);
+    const noteText = await notes.allTextContents().then(text => text.join(""));
+    assert.equal(noteText.includes("Review carefully and "), true, `${format}: note prose stays visible`);
+    assert.equal(await page.locator(".pmv2-inline-note .pmv2-opaque").count(), 1, `${format}: note object shares the note mark`);
+    assert.equal(await page.locator(".pmv2-content").innerText().then(text => text.includes("^[")), false, `${format}: note delimiters stay hidden`);
+    await select(middle);
+    assert.deepEqual(await page.evaluate(() => window.pmV2Demo.editor.getSourceSelection()), { anchor: middle, head: middle }, `${format}: note caret`);
+    await page.keyboard.type("XY");
+    const typed = source.slice(0, middle) + "XY" + source.slice(middle);
+    await sourceIs(typed, `${format}: middle note typing preserves syntax`);
+    assert.deepEqual(await page.evaluate(() => window.pmV2Demo.editor.getSourceSelection()), { anchor: middle + 2, head: middle + 2 }, `${format}: note caret advances`);
+    await press(`${modifier}+z`);
+    await sourceIs(source.slice(0, middle) + "X" + source.slice(middle), `${format}: undo the second letter`);
+    await press(`${modifier}+z`);
+    await sourceIs(source, `${format}: undo note typing`);
+    const later = source.indexOf("Following") + "Following".length;
+    await select(later);
+    await page.keyboard.type("Z");
+    await sourceIs(source.slice(0, later) + "Z" + source.slice(later), `${format}: later prose stays editable`);
+    assert.equal(await notes.allTextContents().then(text => text.join("")), noteText, `${format}: later text stays outside the note`);
+  }
+
   // Source that no longer closes becomes one protected object, and nothing is lost.
   for (const [format, block, broken] of [["quarto", front, front.slice(0, -4)], ["latex", float, float.slice(0, -"\n\\end{table}".length)]]) {
     const source = `${block}\n\nAfter.`, damaged = `${broken}\n\nAfter.`;

@@ -143,7 +143,7 @@ export function parseDocument(source, format) {
         const mark = token.mark;
         const nextMarks = mark && !marks.includes(mark) ? [...marks, mark] : marks;
         const link = token.image === false;
-        const extent = { ...(mark ? { mark } : link ? { link } : {}), from: at, to: token.to, bodyFrom: token.bodyFrom, bodyTo: token.bodyTo };
+        const extent = { ...(mark ? { mark } : link ? { link } : token.note ? { note: true } : {}), from: at, to: token.to, bodyFrom: token.bodyFrom, bodyTo: token.bodyTo };
         // A link inside a link label is part of the outer one.
         const nextExtents = link && extents.some(outer => outer.link) ? extents : [...extents, extent];
         for (const child of inline(token.bodyFrom, token.bodyTo, kind, nextMarks, marker, nextExtents)) result.push(child);

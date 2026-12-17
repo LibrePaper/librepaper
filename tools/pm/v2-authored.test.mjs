@@ -224,3 +224,12 @@ test("labels embedded in the leading caption remain protected", () => {
   assert.deepEqual(spans(source, "latex"), ["nested", "Visible title"]);
   assert.equal(classify({ source, format: "latex", target: { from: 0, to: source.length }, fields: [field(source, "Hidden label")], owners: [], edit: () => null, reparse: () => [] }).status, "exposed");
 });
+
+test("literal inline notes prove unambiguous prose without delimiters or native objects", () => {
+  for (const format of ["markdown", "quarto"]) {
+    assert.deepEqual(spans("^[Plain, @key with `code` and $x$.]", format),
+      ["footnote", "Plain, ", " with ", " and ", "."]);
+    for (const text of ["^[]", "^[Unclosed", "^[Text]{#id}", "^[Nested [unclear]]", "^[a\nb]", "^[**Bold**]", "^[_soft_]"]) assert.equal(authored(text, format), null, text);
+    assert.deepEqual(spans("^[`code` @key]", format), ["footnote", " "]);
+  }
+});

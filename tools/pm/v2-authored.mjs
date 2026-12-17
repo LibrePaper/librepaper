@@ -251,6 +251,9 @@ export function authored(text, language, before = "") {
       return to == null ? [] : [inner({ from, to })];
     }) });
   }
+  // Unstyled, complete inline notes only; nested brackets and emphasis are unproven.
+  if (/^\^\[(?:\\[^]|[^\[\]\\\r\n*_])+\]$/.test(text))
+    return known({ category: "footnote", ranges: [{ from: 2, to: text.length - 1 }] });
   const note = /^\[\^[^\]\n]+\]:[ \t]*/.exec(text);
   if (note) return known({ category: "footnote", ranges: [{ from: note[0].length, to: text.length }] });
   const label = /^!?\[((?:\\[^]|[^[\]\\]|\[(?:\\[^]|[^[\]\\])*\])*)\](?=[([])/.exec(text), from = text.indexOf("[") + 1;

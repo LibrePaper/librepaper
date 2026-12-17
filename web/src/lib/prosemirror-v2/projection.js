@@ -28,6 +28,7 @@ export const schema = new Schema({
     text: { group: "inline" },
   },
   marks: {
+    inline_note: { inclusive: false, toDOM: () => ["span", { class: "pmv2-inline-note" }, 0] },
     option_end: { toDOM: () => ["span", { class: "pmv2-option-end" }, 0] },
     strong: { parseDOM: [{ tag: "strong" }, { tag: "b", getAttrs: node => node.style.fontWeight !== "normal" && null },
       { style: "font-weight", getAttrs: value => /^(?:bold(?:er)?|[5-9]\d{2,})$/.test(value) && null }], toDOM: () => ["strong", 0] },
@@ -53,13 +54,14 @@ export function projection(snapshot) {
     const content = [];
     let pos = start;
     for (const field of fields) {
+      const presentation = [...(field.optionEnd ? ["option_end"] : []), ...(field.extents?.some(extent => extent.note === true) ? ["inline_note"] : [])];
       if (field.kind === "opaque") {
-        content.push(schema.nodes.inline_opaque.create({ text: field.text ?? snapshot.source.slice(field.from, field.to), owner: own(field) }, null, field.optionEnd ? [schema.marks.option_end.create()] : []));
+        content.push(schema.nodes.inline_opaque.create({ text: field.text ?? snapshot.source.slice(field.from, field.to), owner: own(field) }, null, presentation.map(mark => schema.marks[mark].create())));
         pos++;
       } else {
         const text = visibleText(field);
         ranges.set(field.id, { from: pos, to: pos + text.length });
-        if (text) content.push(schema.text(text, [...(field.marks || []), ...(field.optionEnd ? ["option_end"] : [])].map(mark => schema.marks[mark]?.create()).filter(Boolean)));
+        if (text) content.push(schema.text(text, [...(field.marks || []), ...presentation].map(mark => schema.marks[mark]?.create()).filter(Boolean)));
         pos += text.length;
       }
     }
