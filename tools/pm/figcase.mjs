@@ -68,7 +68,23 @@ export async function runCases(page) {
     });
     await runStep("c escape cancel", async () => { await page.keyboard.press("Escape"); await closed(); });
     await runStep("d click discard", async () => {
-      await action.click(); const input = dialog.locator("textarea"); await input.fill((await input.inputValue()).replace("Second caption.", "Discarded caption."));
+      const editorFocused = () => page.evaluate(() => document.activeElement?.matches(".pm-paper .ProseMirror"));
+      const focusedBefore = await editorFocused();
+      const point = await action.boundingBox();
+      assert.ok(point, "the restored frame action has a mouse target");
+      await page.mouse.move(point.x + point.width / 2, point.y + point.height / 2);
+      await page.mouse.down();
+      try {
+        await frames(2);
+        assert.equal(await editorFocused(), focusedBefore,
+          "holding mousedown on the frame action does not refocus the contenteditable");
+        const held = await action.boundingBox();
+        assert.ok(held, "the frame action remains mounted while the mouse is held");
+        assert.ok(Math.abs(held.y - point.y) <= 1, "mousedown keeps the frame action under the pointer");
+      } finally {
+        await page.mouse.up();
+      }
+      const input = dialog.locator("textarea"); await input.fill((await input.inputValue()).replace("Second caption.", "Discarded caption."));
       await dialog.getByRole("button", { name: "Discard draft" }).click(); await closed();
     });
     if ((await page.evaluate(() => window.currentText())) !== source || (await page.locator(".pm-app-recovery").count()) !== 0) failures.push(`${format} after c and d: source changed or recovery draft kept`);

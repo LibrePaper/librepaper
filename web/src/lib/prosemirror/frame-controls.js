@@ -16,6 +16,12 @@ export function createFrameAction(label, onOpen) {
   button.title = label;
   let spaceDown = false;
   button.addEventListener("pointerdown", event => event.stopPropagation());
+  // WebKit otherwise moves focus and the native selection into the enclosing
+  // contenteditable before mouseup, scrolling the action away from the pointer.
+  button.addEventListener("mousedown", event => {
+    event.preventDefault();
+    event.stopPropagation();
+  });
   button.addEventListener("keydown", event => {
     if (event.key === "Enter") {
       event.preventDefault();

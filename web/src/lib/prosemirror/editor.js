@@ -1,3 +1,4 @@
+import { projectComments } from "./comments.js";
 import { iconElement } from "../icons.js";
 import katex from "katex";
 import "katex/dist/katex.min.css";
@@ -115,6 +116,12 @@ function mathNodeView({ node, view, getPos, label, actionLabel = label, display 
     const attr = expressionAttr(current.attrs);
     let source = attr ? String(current.attrs[attr] ?? "") : "";
     if (display && current.attrs.format === "latex") source = source.replace(/\\label\s*\{[^{}]*\}/g, "");
+    // Keep the localized action name stable for keyboard and voice controls.
+    // Its AX description supplies the expression that the action operates on.
+    const commentFormat = current.attrs.format === "typst" ? "typst" : "latex";
+    const expression = projectComments(source, commentFormat).text.replace(/\s+/g, " ").trim();
+    if (expression) content.setAttribute("aria-description", expression);
+    else content.removeAttribute("aria-description");
     if (current.attrs.format === "typst") {
       const revision = ++renderRevision;
       if (!content.querySelector("math")) content.textContent = source;
