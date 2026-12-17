@@ -189,6 +189,21 @@ All 120 ProseMirror trials preserved source and history with zero sampled moveme
 | Markdown equations | 10.0 | 13.7 |
 | Quarto equations | 10.0 | 14.3 |
 
+### Display equation follow-up
+
+The [300-equation rerun](benchmarks/7f1792ba0-equations.jsonl) on `7f1792ba0` used the pinned release and the same paired protocol. Reproduce with `PM_COMPARE_WORKLOADS=hundreds-equations` and the mirror setting above. All 40 trials passed the strict checks. Chromium traces on the Markdown workload had attributed about 2 ms per letter to painting. Isolating paint to each equation’s scrollable box brought that part to about 0.4 ms in diagnostic runs. The paired measurements below also include the preview and proofing changes between revisions.
+
+| Format | Legacy median (ms) | PM median (ms) | PM p95 (ms) | PM paint proxy p95 (ms) |
+| --- | ---: | ---: | ---: | ---: |
+| LaTeX | 6.8 | 9.1 | 12.9 | 30.3 |
+| Typst | 11.4 | 7.0 | 9.4 | 30.8 |
+| Markdown | 10.7 | 8.4 | 11.8 | 30.4 |
+| Quarto | 12.7 | 8.3 | 11.9 | 30.1 |
+
+Only Typst passed the 8 ms median target in this workload. The book measurements above still need a rerun after these changes.
+
+Run `LIBREPAPER_PM_MATH_LAYOUT=1 node web/tests/browser/prosemirror-browser.mjs` for [equation layout](math-layout-browser.mjs), or set `LIBREPAPER_PM_PROOFING=1` instead for [browser proofing preferences](proofing-browser.mjs). Each passed in all four formats on Chromium, Firefox and WebKit. The equation check compares tall fractions with containment disabled and enabled, reaches both ends of an overflowing expression, opens and cancels the overlay by keyboard and verifies that adjacent typing keeps the same rendering. The proofing check changes the setting without replacing the editor and exercises undo and redo. It covers native spellcheck. The separate Harper browser test exercises the source editor.
+
 ## Reproducing evidence
 
 Run the standalone parser/planner suite from the repository root.
