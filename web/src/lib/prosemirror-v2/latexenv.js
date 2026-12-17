@@ -8,7 +8,7 @@ import { overlayEnd } from "./latex.js";
 // "d" is an optional Beamer overlay <...>. "t" is a mandatory title {...}, "T" an optional one.
 const theorems = ["theorem", "lemma", "proof", "proposition", "corollary", "definition", "remark", "example", "claim", "conjecture", "assumption"];
 const shapes = new Map(/** @type {[string, string][]} */ ([
-  ...["center", "flushleft", "flushright", "verse", "landscape", "fullwidth", "acknowledgments", "appendices", "frontmatter", "keyword", "IEEEkeywords"].map(name => [name, ""]),
+  ...["center", "flushleft", "flushright", "verse", "landscape", "fullwidth", "acknowledgments", "appendices", "frontmatter", "keyword", "IEEEkeywords", "mindflow"].map(name => [name, ""]),
   ...["document", "abstract", "quote", "quotation", "ltgexample", "LTXexample"].map(name => [name, "a"]),
   ...theorems.flatMap(name => [[name, "o"], [`${name}*`, "o"]]),
   ["refsection", "o"], ["mdframed", "o"], ["tcolorbox", "o"],
