@@ -174,6 +174,11 @@ export function createPreviews(format, {project = null} = {}) {
       if (format !== "latex" && format !== "typst") return;
       clearTimeout(timer);
       const mine = ++revision;
+      if (destroyed) return;
+      if (!expected.length) {
+        onUpdate(new Map());
+        return;
+      }
       timer = setTimeout(() => render(source, onUpdate, mine, expected), 100);
     },
     destroy() {

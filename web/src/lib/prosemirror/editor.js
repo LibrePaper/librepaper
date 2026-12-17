@@ -968,6 +968,7 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
   let previewGeneration = 0;
   const displayed = new WeakMap();
   const refreshPreviews = nativeSource => {
+    if (format !== "latex" && format !== "typst") return;
     const mine = ++previewGeneration;
     const atoms = surface.querySelectorAll(".pm-raw-block");
     const expected = Array.from(atoms, atom => atom.querySelector(".pm-raw-source").textContent);
