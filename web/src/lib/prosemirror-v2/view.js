@@ -208,6 +208,7 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
   };
   const selectionFor = (doc, value) => {
     if (value && typeof value === "object") {
+      if (value.anchor === value.head) return selectionAt(doc, value.anchor);
       const from = Math.min(value.anchor, value.head), to = Math.max(value.anchor, value.head);
       const { map } = lookupReview(), range = from < to && map.fit(from, to);
       const start = range ? map.toVisual(range.from, 1) : null, end = range ? map.toVisual(range.to, -1) : null;
