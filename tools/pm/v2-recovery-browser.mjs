@@ -103,7 +103,33 @@ export async function checkV2Recovery(page) {
       await recovery.locator(".pm-draft-comparison summary").click();
       assert.equal(await recovery.locator(".pm-draft-comparison textarea").first().inputValue(), "$x+1$");
       assert.equal(await recovery.locator(".pm-draft-comparison textarea").last().inputValue(), remote);
-      await recovery.getByRole("button", { name: "Discard draft", exact: true }).click();
+      if (format === "markdown") {
+        const viewport = page.viewportSize();
+        try {
+          await page.setViewportSize({ width: 320, height: 400 });
+          const fit = await recovery.evaluate(panel => {
+            const box = panel.getBoundingClientRect(), paper = document.querySelector(".pm-app-scroll");
+            const toolbarBottom = Math.max(...[...document.querySelectorAll(".pm-app-toolbar button, .pm-app-toolbar select")].map(node => node.getBoundingClientRect().bottom));
+            return { top: box.top, toolbarBottom, overflow: getComputedStyle(panel).overflowY,
+              scrollable: panel.scrollHeight > panel.clientHeight, paperHeight: paper.getBoundingClientRect().height, paperTop: paper.scrollTop };
+          });
+          assert(fit.top >= fit.toolbarBottom - 1, `recovery starts below all wrapped toolbar controls: ${JSON.stringify(fit)}`);
+          assert(fit.paperHeight >= 80, `expanded comparison leaves usable paper: ${JSON.stringify(fit)}`);
+          assert(["auto", "scroll"].includes(fit.overflow) && fit.scrollable, "recovery owns its overflow");
+          await recovery.evaluate(panel => { panel.scrollTop = 0; });
+          await recovery.hover();
+          await page.mouse.wheel(0, 600);
+          await page.waitForFunction(() => document.querySelector(".pm-app-recovery").scrollTop > 0);
+          assert.equal(await page.locator(".pm-app-scroll").evaluate(paper => paper.scrollTop), fit.paperTop, "recovery scrolling leaves paper position unchanged");
+          const discard = recovery.getByRole("button", { name: "Discard draft", exact: true });
+          await discard.scrollIntoViewIfNeeded();
+          assert.equal(await discard.evaluate(button => {
+            const box = button.getBoundingClientRect(), panel = button.closest(".pm-app-recovery").getBoundingClientRect();
+            return box.left >= 0 && box.right <= innerWidth && box.top >= panel.top && box.bottom <= Math.min(panel.bottom, innerHeight) + 1;
+          }), true, "last recovery action stays reachable inside the viewport");
+          await discard.click();
+        } finally { if (viewport) await page.setViewportSize(viewport); }
+      } else await recovery.getByRole("button", { name: "Discard draft", exact: true }).click();
       await recovery.waitFor({ state: "detached" });
       await exact(remote);
       await openOther(remote);
@@ -124,6 +150,50 @@ export async function checkV2Recovery(page) {
       assert.equal(await recovery.getByRole("button", { name: "Resume edit", exact: true }).count(), 0);
       await recovery.getByRole("button", { name: "Discard draft", exact: true }).click();
       await exact("Peer " + remote);
+
+      await page.evaluate(({ format, source }) => window.mountCustomPaper(format, source, "default"), { format, source });
+      await page.locator(".pmv2-content").waitFor({ state: "visible" });
+      const mode = async visual => {
+        await page.evaluate(visual => window.editorComponent().$set({ visual }), visual);
+        await page.locator(visual ? ".pmv2-content" : ".editorhost .cm-content").waitFor({ state: "visible" });
+      };
+      const sourceAlert = page.locator('details[role="alert"]').filter({ has: page.locator("textarea") });
+      await open();
+      await dialog.locator("textarea").fill("$x+4$");
+      await dialog.locator("textarea").evaluate(input => input.setSelectionRange(2, 4));
+      await mode(false);
+      await sourceAlert.waitFor({ state: "visible" });
+      assert.equal(await sourceAlert.locator("textarea").inputValue(), "$x+4$", `${format}: Source mode exposes retained draft`);
+      assert.equal(await page.evaluate(() => window.currentText()), source, `${format}: mode switch writes no native source`);
+      assert.equal(await page.locator(".pmv2-content").count(), 0);
+      await mode(true);
+      await exact(source);
+      await recovery.getByRole("button", { name: "Resume edit", exact: true }).click();
+      await dialog.waitFor({ state: "visible" });
+      assert.equal(await dialog.locator("textarea").inputValue(), "$x+4$");
+      assert.deepEqual(await dialog.locator("textarea").evaluate(input => [input.selectionStart, input.selectionEnd]), [2, 4], `${format}: resume restores draft selection`);
+      await dialog.locator('[data-pmv2-object="apply"]').click();
+      await exact(source.replace("$x+1$", "$x+4$"));
+      await page.keyboard.press("Control+z");
+      await exact(source);
+
+      await open();
+      await dialog.locator("textarea").fill("$x+5$");
+      await mode(false);
+      await sourceAlert.waitFor({ state: "visible" });
+      await page.evaluate(() => window.remoteInsert("Source peer ", 0));
+      const sourceRemote = "Source peer " + source;
+      await page.waitForFunction(expected => window.currentText() === expected, sourceRemote);
+      assert.equal(await sourceAlert.locator("textarea").inputValue(), "$x+5$");
+      await mode(true);
+      await exact(sourceRemote);
+      await recovery.waitFor({ state: "visible" });
+      await page.waitForFunction(() => ![...document.querySelectorAll(".pm-app-recovery button")].some(button => button.textContent === "Resume edit"));
+      assert.equal(await recovery.locator("textarea").first().inputValue(), "$x+5$", `${format}: source-side remote keeps stale draft readable`);
+      await recovery.locator(".pm-draft-comparison summary").click();
+      assert.equal(await recovery.locator(".pm-draft-comparison textarea").last().inputValue(), sourceRemote);
+      await recovery.getByRole("button", { name: "Discard draft", exact: true }).click();
+      await exact(sourceRemote);
     }
   } finally { await page.evaluate(url => history.replaceState(null, "", url), originalUrl); }
 }

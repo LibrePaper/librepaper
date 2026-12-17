@@ -333,7 +333,7 @@
   });
 </script>
 
-<div class="pm-app-pane" spellcheck={spellcheck ? "true" : "false"}>
+<div class="pm-app-pane" class:pm-app-v2={v2Active} spellcheck={spellcheck ? "true" : "false"}>
   <div class="pm-app-toolbar" role="toolbar" aria-label={m.pm_formatting()}>
     <label class="pm-heading-control">
       <select aria-label={m.pm_heading_level()} value={blockStyle} onchange={event => editor?.command(event.currentTarget.value)}>
@@ -475,6 +475,12 @@
   .pm-app-recovery textarea { display:block; width:100%; max-height:9rem; margin-top:.4rem; padding:.4rem; resize:vertical; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; font:.8rem/1.4 ui-monospace,monospace; }
   .pm-app-recovery-actions { display:flex; gap:.4rem; margin-top:.4rem; }
   .pm-app-recovery-actions button { min-height:1.8rem; padding:.25rem .55rem; border:1px solid var(--color-border); border-radius:.3rem; background:var(--color-raised); color:var(--color-text); cursor:pointer; }
+  .pm-app-v2 { min-width:0; }
+  .pm-app-v2 .pm-app-toolbar { flex:0 0 auto; }
+  .pm-app-v2 .pm-app-recovery { flex:0 1 auto; min-height:0; max-height:40%; min-width:0; box-sizing:border-box; overflow:auto; overflow-wrap:anywhere; }
+  .pm-app-v2 .pm-app-recovery textarea { box-sizing:border-box; min-width:0; max-width:100%; }
+  .pm-app-v2 .pm-app-recovery-actions { flex-wrap:wrap; }
+  .pm-app-v2 .pm-app-scroll { min-height:min(8rem, 30%); min-width:0; }
   .pm-app-scroll { min-height:0; flex:1; overflow:auto; container-type:inline-size; }
   .pm-app-page { box-sizing:border-box; width:min(100%, 54rem); min-height:100%; margin:0 auto; padding:2rem 40px; background:var(--color-raised); box-shadow:0 2px 16px color-mix(in srgb,var(--color-text) 7%,transparent); }
   :global(.pm-typst-list-item) { position:relative; }
