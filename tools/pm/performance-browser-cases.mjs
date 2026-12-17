@@ -146,6 +146,15 @@ async function stopLayoutProbe(page) {
   return page.evaluate(() => window.__pmLayoutProbe?.stop() || null);
 }
 
+async function sampleSessionRetention(page, operation) {
+  return page.evaluate(operation => {
+    const pm = document.querySelector(".pm-paper").pmEditor;
+    const history = pm.state.plugins.map(plugin => plugin.getState(pm.state)).find(value => value?.done && value?.undone && Number.isInteger(value.done.eventCount));
+    return { operation, heap: performance.memory?.usedJSHeapSize ?? null, domNodes: document.querySelectorAll("*").length,
+      history: history ? { undo: history.done.eventCount, redo: history.undone.eventCount } : null };
+  }, operation);
+}
+
 /** Run the section 8 performance corpus in the existing browser entry harness. */
 export async function checkPerformance(page, {
   formats = FORMATS,
@@ -268,6 +277,174 @@ export async function checkPerformance(page, {
   return report;
 }
 
+/**
+ * Exercise repeated independent edits, history replay, exact native-source
+ * fidelity, and observable history/heap retention on a long document.
+ */
+export async function checkLongSession(page, {
+  formats = FORMATS,
+  operations = 48,
+  timeoutMs = 120000,
+} = {}) {
+  const report = { benchmark: "prosemirror-long-session", startedAt: new Date().toISOString(), operations, workload: "long-chapter-paragraphs", records: [] };
+  for (const format of formats) {
+    const heading = format === "latex" ? "\\section{Long-session reliability}"
+      : format === "typst" ? "= Long-session reliability" : "# Long-session reliability";
+    const paragraphs = [heading, "Stable unaffected paragraph for exact-source drift checks.",
+      ...Array.from({ length: Math.max(1531, operations) }, (_, index) => `Chapter line ${index + 1}: a separate paragraph retains a unique editing target during the session.`)];
+    const source = sourceFor(format, paragraphs.join("\n\n"));
+    const record = { format, sourceChars: source.length, status: "ok", phases: {}, history: [], retention: [] };
+    report.records.push(record);
+    let phase = "mount", operation = null;
+    const bounded = (promise, phase) => timed(Promise.resolve().then(() => promise), timeoutMs, `${format}/${phase}`);
+    const currentSource = () => bounded(page.evaluate(() => window.currentText()), `${phase}-read-source`);
+    const mismatchDetails = (wanted, actual, context) => {
+      let offset = 0;
+      while (offset < Math.min(actual.length, wanted.length) && actual[offset] === wanted[offset]) offset++;
+      return `${phase} operation ${operation ?? "n/a"} ${context}: source mismatch at offset ${offset}; expected ${wanted.length} chars, got ${actual.length}; expected …${wanted.slice(Math.max(0, offset - 35), offset + 65)}…; actual …${actual.slice(Math.max(0, offset - 35), offset + 65)}…`;
+    };
+    const assertSource = async (wanted, context) => {
+      const actual = await currentSource();
+      if (actual === wanted) return;
+      throw new Error(mismatchDetails(wanted, actual, context));
+    };
+    try {
+      const mountStart = performance.now();
+      await bounded(page.evaluate(async ({ format, source }) => {
+        await window.mountCustomPaper(format, source);
+        const start = performance.now();
+        while (!document.querySelector(".pm-paper")?.pmEditor) {
+          if (performance.now() - start > 30000) throw new Error("editor mount timed out");
+          await new Promise(resolve => requestAnimationFrame(resolve));
+        }
+      }, { format, source }), "mount");
+      record.phases.mountMs = Number((performance.now() - mountStart).toFixed(3));
+      await installCapture(page);
+      await startMemoryProbe(page);
+      record.retention.push(await sampleSessionRetention(page, 0));
+
+      const edits = [];
+      const fullSnapshots = [source];
+      const cumulativeChars = [0];
+      const makeState = (completed, partialChars = 0) => {
+        const base = fullSnapshots[completed];
+        if (!partialChars) return base;
+        const edit = edits[completed];
+        return base.replace(edit.needle, edit.needle + edit.token.slice(0, partialChars));
+      };
+      const decodeState = actual => {
+        const insertedChars = actual.length - source.length;
+        let completed = cumulativeChars.length - 1;
+        while (completed > 0 && cumulativeChars[completed] > insertedChars) completed--;
+        const partialChars = insertedChars - cumulativeChars[completed];
+        if (partialChars < 0 || completed === edits.length && partialChars !== 0 ||
+            completed < edits.length && partialChars > edits[completed].token.length) return null;
+        return actual === makeState(completed, partialChars) ? { completed, partialChars, insertedChars } : null;
+      };
+      const editStarted = performance.now();
+      for (let index = 1; index <= operations; index++) {
+        phase = "edit";
+        operation = index;
+        const needle = `Chapter line ${index}:`;
+        const token = ` session-${String(index).padStart(3, "0")}`;
+        const before = fullSnapshots.at(-1);
+        const count = before.split(needle).length - 1;
+        if (count !== 1) throw new Error(`edit operation ${index}: expected one ${JSON.stringify(needle)}, found ${count}`);
+        const located = await bounded(page.evaluate(({ needle, offset }) => window.caretAt(needle, offset), { needle, offset: needle.length }), `edit-${index}-caret`);
+        if (!located) throw new Error(`edit operation ${index}: caret target is unavailable: ${needle}`);
+        const next = before.replace(needle, needle + token);
+        await bounded(page.keyboard.type(token, { delay: 0 }), `edit-${index}-input`);
+        await assertSource(next, "typing");
+        edits.push({ needle, token });
+        fullSnapshots.push(next);
+        cumulativeChars.push(cumulativeChars.at(-1) + token.length);
+
+        if (index % 12 === 0) {
+          phase = "checkpoint-undo";
+          await bounded(page.keyboard.press("Control+z"), `checkpoint-${index}-undo`);
+          const rolledBack = await currentSource();
+          const undoneState = decodeState(rolledBack);
+          if (!undoneState || undoneState.insertedChars >= cumulativeChars[index]) {
+            throw new Error(mismatchDetails(makeState(index - 1), rolledBack, "checkpoint undo landed outside the saved edit stream"));
+          }
+          record.history.push({ phase: "checkpoint", direction: "undo", fromChars: cumulativeChars[index], toChars: undoneState.insertedChars,
+            completedEdits: undoneState.completed, partialChars: undoneState.partialChars });
+          phase = "checkpoint-redo";
+          await bounded(page.keyboard.press("Control+Shift+z"), `checkpoint-${index}-redo`);
+          await assertSource(next, `checkpoint redo after ${undoneState.insertedChars} retained characters`);
+        }
+        if (index % 12 === 0 || index === operations) record.retention.push(await sampleSessionRetention(page, index));
+      }
+      record.phases.editAndCheckMs = Number((performance.now() - editStarted).toFixed(3));
+      phase = "final-fidelity";
+      operation = operations;
+      await assertSource(fullSnapshots.at(-1), "after repeated edits");
+
+      const undoStarted = performance.now();
+      let currentChars = cumulativeChars.at(-1);
+      while (currentChars > 0) {
+        phase = "undo-all";
+        operation = `${currentChars}-chars`;
+        await bounded(page.keyboard.press("Control+z"), `undo-${currentChars}-chars`);
+        const actual = await currentSource();
+        const priorState = decodeState(actual);
+        if (!priorState || priorState.insertedChars >= currentChars) {
+          throw new Error(mismatchDetails(makeState(operations - 1), actual, "undo did not land on an earlier exact partial-token state"));
+        }
+        record.history.push({ phase: "full-session", direction: "undo", fromChars: currentChars, toChars: priorState.insertedChars,
+          completedEdits: priorState.completed, partialChars: priorState.partialChars });
+        currentChars = priorState.insertedChars;
+      }
+      record.phases.undoAllMs = Number((performance.now() - undoStarted).toFixed(3));
+      operation = 0;
+      await assertSource(source, "after complete undo");
+      const afterUndo = await sampleSessionRetention(page, "all-undone");
+      record.retention.push(afterUndo);
+
+      const redoStarted = performance.now();
+      currentChars = 0;
+      while (currentChars < cumulativeChars.at(-1)) {
+        phase = "redo-all";
+        operation = `${currentChars}-chars`;
+        await bounded(page.keyboard.press("Control+Shift+z"), `redo-${currentChars}-chars`);
+        const actual = await currentSource();
+        const nextState = decodeState(actual);
+        if (!nextState || nextState.insertedChars <= currentChars) {
+          const nextCompleted = cumulativeChars.findIndex(count => count > currentChars);
+          const wanted = nextCompleted < 0 ? fullSnapshots.at(-1) : makeState(nextCompleted);
+          throw new Error(mismatchDetails(wanted, actual, "redo did not land on a later exact partial-token state"));
+        }
+        record.history.push({ phase: "full-session", direction: "redo", fromChars: currentChars, toChars: nextState.insertedChars,
+          completedEdits: nextState.completed, partialChars: nextState.partialChars });
+        currentChars = nextState.insertedChars;
+      }
+      record.phases.redoAllMs = Number((performance.now() - redoStarted).toFixed(3));
+      operation = operations;
+      const expected = fullSnapshots.at(-1);
+      await assertSource(expected, "after complete redo");
+      const afterRedo = await sampleSessionRetention(page, "all-redone");
+      record.retention.push(afterRedo);
+      const captured = await page.evaluate(() => window.__pmPerfCapture.read());
+      if (!captured.syncMs.length || !captured.inputToPaintMs.length) throw new Error("dispatch capture returned no sync or input-to-paint samples");
+      record.phases.dispatchSync = summarize(captured.syncMs);
+      record.phases.inputToPaint = summarize(captured.inputToPaintMs);
+      record.peakHeapBytes = await page.evaluate(() => window.__pmMemoryProbe?.stop() ?? null);
+      await page.evaluate(() => window.__pmPerfCapture.stop());
+    } catch (error) {
+      record.status = "failed";
+      record.failedPhase = phase;
+      record.failedOperation = operation;
+      record.error = String(error?.message || error);
+      try { record.peakHeapBytes = await page.evaluate(() => window.__pmMemoryProbe?.stop() ?? null); } catch {}
+      try { await page.evaluate(() => window.__pmPerfCapture?.stop()); } catch {}
+    }
+    console.log(`PM_LONG_SESSION ${JSON.stringify(record)}`);
+  }
+  report.finishedAt = new Date().toISOString();
+  console.log(`PM_LONG_SESSION_REPORT ${JSON.stringify(report)}`);
+  return report;
+}
+
 export function performanceFilters(env = process.env) {
   const parse = (key, supported) => {
     if (!env[key]) return supported;
@@ -281,4 +458,12 @@ export function performanceFilters(env = process.env) {
     timeoutMs: Math.max(1000, Number(env.LIBREPAPER_PM_PERF_TIMEOUT_MS) || 120000),
     warmTrials: Math.max(1, Number(env.LIBREPAPER_PM_PERF_WARM_TRIALS) || 5),
   };
+}
+
+export function longSessionFilters(env = process.env) {
+  const formats = env.LIBREPAPER_PM_LONG_SESSION_FORMATS
+    ? env.LIBREPAPER_PM_LONG_SESSION_FORMATS.split(",").map(value => value.trim()) : FORMATS;
+  if (formats.some(format => !FORMATS.includes(format))) throw new Error("Unsupported LIBREPAPER_PM_LONG_SESSION_FORMATS selection");
+  return { formats, operations: Math.max(1, Number(env.LIBREPAPER_PM_LONG_SESSION_OPERATIONS) || 48),
+    timeoutMs: Math.max(1000, Number(env.LIBREPAPER_PM_PERF_TIMEOUT_MS) || 120000) };
 }

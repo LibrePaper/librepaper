@@ -2,6 +2,14 @@
 
 This is an evidence summary for the implementation checklist and decision gates in [§8 and §9 of the visual editor spec](../../SPEC-visual-editor.md). Passing a focused test demonstrates that behavior in its fixture. Each rollout gate needs separate evidence per format.
 
+## LaTeX support cutoff policy
+
+Prioritize direct editing of prose, common styles, citations, captions, theorem bodies, list items and literal table cells. Complex structures such as long tables and subfigures merit structured editing when each edit maps to an unambiguous native range. Keep the surrounding package options intact.
+
+Stop at macro execution, generated content and arbitrary drawing or layout programs. Examples include delimited macro definitions, `\edef`, `\foreach` and TikZ. Keep declarations and comments out of prose. For visible objects, show a compiler rendering when it maps reliably to the object, with a single-click wrapped source editor. Otherwise keep a wrapped source fallback. Never write generated output back as source.
+
+This is the target policy. Continue checking every inventory example for exact round trips and edits on either side. Require focused edit, undo and reparse evidence before claiming direct support. Record broken fallback, lost source and mapping errors as failures at every priority.
+
 ## Evidence so far
 
 - The standalone ProseMirror test suite covers parsing, native source round trips, mapping and transaction planning, comments, structures, lists, tables, styles, Typst equations and snapshots. The suite is listed in [`tools/pm/package.json`](package.json), with focused cases such as [`planner.test.mjs`](planner.test.mjs), [`fidelity.test.mjs`](fidelity.test.mjs), and [`snapshot.test.mjs`](snapshot.test.mjs). The planner file contains an optional seeded sequence test. The default suite skips it.
@@ -108,6 +116,23 @@ node web/tests/browser/prosemirror-browser.mjs
 ```
 
 Other workload names are `long-chapter-1531`, `book-sized`, `citation-heavy`, and `hundreds-equations`. `LIBREPAPER_PM_PERF_TIMEOUT_MS` sets the per-phase timeout. `LIBREPAPER_PM_PERF_WARM_TRIALS` overrides the default five trials.
+
+The first Chromium run on application code `f76fcb151` typed 576 characters across 48 paragraphs per format. Every checkpoint, complete undo and complete redo preserved the expected source, including mid-word undo boundaries. Sampled DOM counts stayed constant. This short automated workload does not establish memory stability or overnight reliability.
+
+| Format | Synchronous dispatch median / p95 (ms) | Approximate input-to-paint p95 (ms) |
+|---|---:|---:|
+| LaTeX | 22.4 / 29.5 | 53.8 |
+| Typst | 17.7 / 27.7 | 45.0 |
+| Markdown | 20.3 / 28.1 | 50.4 |
+| Quarto | 21.6 / 28.4 | 52.2 |
+
+These dispatch samples include history replay. All four missed the latency targets on this workload.
+
+For a repeatable long editing session across all four formats, use `LIBREPAPER_PM_LONG_SESSION=1`. Each format mounts a 1,531-paragraph chapter with one unique edit target per paragraph, makes 48 edits, checks exact native text after every edit, periodically checks undo/redo, then undoes and redoes the complete session. The report includes phase timings, dispatch and input-to-paint samples, heap samples when the browser exposes them, DOM node counts, and ProseMirror history depths when available. Set `LIBREPAPER_PM_LONG_SESSION_FORMATS` to a comma-separated format subset or `LIBREPAPER_PM_LONG_SESSION_OPERATIONS` to change the edit count. The fixture grows to provide at least 1,531 distinct paragraph targets. This is an opt-in diagnostic; heap availability varies by browser.
+
+```sh
+LIBREPAPER_PM_LONG_SESSION=1 node web/tests/browser/prosemirror-browser.mjs
+```
 
 The real-server Reader test needs a built server, Chromium, a disposable PostgreSQL database configured through `LIBREPAPER_TEST_POSTGRES_URL`, and a local pinned LaTeX mirror (or `MIRROR`).
 

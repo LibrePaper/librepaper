@@ -37,7 +37,7 @@ import { checkReview } from "../../../tools/pm/review-browser-cases.mjs";
 import { checkHiddenLanguageMode } from "../../../tools/pm/hidden-language-browser-cases.mjs";
 import { checkParagraphs } from "../../../tools/pm/paragraph-browser-cases.mjs";
 import { checkLinkedNavigation } from "../../../tools/pm/linked-navigation-browser-cases.mjs";
-import { checkPerformance, performanceFilters } from "../../../tools/pm/performance-browser-cases.mjs";
+import { checkLongSession, checkPerformance, longSessionFilters, performanceFilters } from "../../../tools/pm/performance-browser-cases.mjs";
 import assert from "node:assert/strict";
 import { build } from "vite";
 import { svelte } from "@sveltejs/vite-plugin-svelte";
@@ -257,6 +257,9 @@ try {
       await run_a11ycheck(page);
       await runPunctuation(page);
       await runTitlePresentation(page);
+    } else if (process.env.LIBREPAPER_PM_LONG_SESSION === "1") {
+      const report = await checkLongSession(page, longSessionFilters());
+      if (report.records.some(record => record.status !== "ok")) process.exitCode = 1;
     } else if (process.env.LIBREPAPER_PM_PERF === "1") {
       const report = await checkPerformance(page, performanceFilters());
       if (report.records.some(record => record.status !== "ok")) process.exitCode = 1;
