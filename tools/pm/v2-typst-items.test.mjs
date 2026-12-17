@@ -50,8 +50,25 @@ test("named arguments keep their bytes", () => {
   }
 });
 
+test("literal enum and list content arguments edit and copy exactly", () => {
+  for (const call of ["#enum([Skipping], [Ahead])", "#enum(start: 3, [Skipping], [Ahead])", "#list([Skipping], [Ahead])"]) for (const newline of newlines) {
+    const source = native(`Before.\n\n${call}\n\nAfter.`, newline), snapshot = parse(source);
+    assert.deepEqual(visible(snapshot), ["Before.", "Skipping", "Ahead", "After."]);
+    const first = snapshot.fields.find(field => field.text === "Skipping"), second = snapshot.fields.find(field => field.text === "Ahead");
+    const selected = sourceRange(snapshot, [{ id: first.id, from: 0, to: 8 }]);
+    assert.equal(source.slice(selected.from, selected.to), "Skipping");
+    const crossing = sourceRange(snapshot, [{ id: first.id, from: 2, to: 8 }, { id: second.id, from: 0, to: 3 }]);
+    assert.equal(source.slice(crossing.from, crossing.to), "[Skipping], [Ahead]");
+    const edited = replace(source, "Skipping", "Walking");
+    assert.equal(edited?.source, source.replace("[Skipping]", "[Walking]"));
+    const next = replace(edited.source, "Ahead", "Onward");
+    assert.equal(next?.source, source.replace("[Skipping]", "[Walking]").replace("[Ahead]", "[Onward]"));
+    assert.equal(replace(next.source, "After", "Following").source, next.source.replace("After.", "Following."));
+  }
+});
+
 test("anything not proven keeps the whole call protected", () => {
-  for (const call of ["#enum([Skipping], [Ahead])", "#enum(start: 3, [Skipping], [Ahead])", '#list(list.item("x"))', "#list(..items)", "#list(items.map(x => x))",
+  for (const call of ['#list(list.item("x"))', "#list(..items)", "#list(items.map(x => x))", "#list([#line(length: 1cm)])", "#enum([A], computed)", "#terms([A], [B])",
     "#terms(terms.item[A])", "#terms(terms.item[A][B][C])", "#enum(enum.item(1)[A][B])", "#list(list.item[A].x)", "#list(list.item[A](x))", "#list(list.item[A])[B]", "#enum(enum.item[A])(x)", "#enum(enum.item[A]).x",
     "#enum(list.item[A])", "#list(list.item(1)[A])", "#list(list.item[#line(length: 1cm)])", "#list(list.itemx[A])"]) for (const newline of newlines) {
     const snapshot = parse(native(`Before.\n\n${call}\n\nAfter.`, newline));

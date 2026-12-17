@@ -147,8 +147,8 @@ const itemCalls = new Set(["terms", "enum", "list"]);
 /** Content bodies of one `family.item[..]` argument, or null unless it is exactly that call: the number of an enum item stays code. */
 function itemBodies(source, a, b, family, comments) {
   const head = new RegExp(`^${family}\\.item(?![\\w-])`).exec(source.slice(a, b));
-  if (!head) return null;
-  let at = a + head[0].length;
+  if (!head && (family === "terms" || source[a] !== "[")) return null;
+  let at = a + (head?.[0].length ?? 0);
   if (family === "enum" && source[at] === "(") at = groupEnd(source, at, b, comments) ?? b;
   const bodies = [];
   for (let end; source[at] === "[" && (end = groupEnd(source, at, b, comments)) != null; at = end) bodies.push([at + 1, end - 1]);
