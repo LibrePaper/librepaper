@@ -4,6 +4,7 @@ import { guardLatexRows } from "./latex-row-guard.js";
 import { htmlCellChange, htmlTablesArePlain, htmlTablesAreUnchanged, insideHtmlTable } from "./markdown-html-table.js";
 import { LIST_TABLE_TRIM, cellHasComplexInline, changedListTableCells, fitFixedColumnCell, missingOuterPipes, tableCellRanges } from "./tables.js";
 import { fitPandocGridCellLine } from "./pandoc-tables.js";
+import { listTrail } from "./markdown-lists.js";
 import { structuralChanges } from "./structure.js";
 import { escapeProse, paragraphBoundaryPlan } from "./container-split.js";
 import { parse, serialize } from "./core.js";
@@ -144,6 +145,7 @@ const FORMATTING_MARKS = new Set(["strong", "em", "em_nested", "link", "kbd", "c
 function emptiedWrapperRange({ doc, from, to, source, range, format, marks = activeMarks(doc, from, to) }) {
   const neighbours = [doc.resolve(from).nodeBefore, doc.resolve(to).nodeAfter].filter(Boolean);
   const emptied = marks.filter(mark => FORMATTING_MARKS.has(mark.type.name) &&
+    !/^(?:epigraph|lettrine)-/.test(mark.attrs.variant || "") &&
     !mark.attrs.sourceOpen?.startsWith("\\hypertarget") && !neighbours.some(node => mark.isInSet(node.marks)));
   if (emptied.length && commandTakesNext(doc, from, to, format)) return range;
   let { from: start, to: end } = range;
@@ -1254,9 +1256,9 @@ function listExitPlan({ oldChanged, newChanged, source, format, map }) {
   const newline = nativeNewline(source);
   let projected;
   if (format === "markdown" || format === "quarto") {
-    const listText = serializeOneBlock(nextList, format).replace(/[ \t]*(?:\r?\n)*$/, "");
+    const list = serializeOneBlock(nextList, format), listText = list.slice(0, list.length - listTrail(list, true).length);
     const paragraphText = serializeOneBlock(paragraph, format).replace(/^(?:\r?\n)+|(?:\r?\n)+$/g, "");
-    const terminal = /(?:\r?\n)+$/.exec(oldSource)?.[0] || "";
+    const terminal = listTrail(oldSource, true);
     projected = `${listText}${newline}${newline}${paragraphText}${terminal}`;
   } else {
     projected = serialize({

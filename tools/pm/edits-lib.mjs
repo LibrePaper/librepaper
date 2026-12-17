@@ -340,6 +340,17 @@ function checksFor(f) {
         const at = start + index + 1;
         return edit(ctx, tr => tr.setNodeMarkup(found.pos, undefined, { ...found.node.attrs, [attr]: value.replace(core, "\\#") }), splice(f.source, at, at + 1, "#"));
       }
+      if (f.format === "latex" && found.node.type.name === "raw_inline" && core === "\\-") {
+        // A discretionary hyphen has no payload: edit it to a valid escaped glyph.
+        const expected = splice(f.source, start + index, start + index + core.length, "\\%");
+        const updatedDoc = docFor(expected, f.format);
+        const updatedNode = updatedDoc.nodeAt(found.pos);
+        if (updatedNode?.type.name !== "literal" || updatedNode.attrs.raw !== "\\%" ||
+            serialize(updatedDoc.toJSON(), f.format) !== expected) {
+          fail("wrong-source", "the edited discretionary hyphen is not an exact native inline glyph");
+        }
+        return edit(ctx, tr => tr.replaceWith(found.pos, found.pos + found.node.nodeSize, updatedNode), expected);
+      }
       const offset = markerOffset(core);
       const at = start + index + offset;
       const updated = hiddenTypstSeparator

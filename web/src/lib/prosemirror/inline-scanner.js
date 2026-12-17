@@ -43,6 +43,36 @@ export function scanInlineCode(source, format) {
     return slashes % 2 === 1;
   };
   if (format === "latex") {
+    // Native inline objects must end before the surrounding prose resumes.
+    for (const match of source.matchAll(/\\-|\\tikz(?![A-Za-z@])/g)) {
+      if (escaped(match.index)) continue;
+      if (match[0] === "\\-") {
+        spans.push({ from: match.index, to: match.index + 2, value: match[0], visible: "\u00ad" });
+        continue;
+      }
+      let at = match.index + match[0].length;
+      while (/[ \t]/.test(source[at] || "")) at++;
+      if (source[at] === "[") {
+        const end = balancedGroupEnd(source, at, "[", "]");
+        if (end == null) continue;
+        at = end;
+        while (/[ \t]/.test(source[at] || "")) at++;
+      }
+      let end = null;
+      if (source[at] === "{") end = balancedGroupEnd(source, at, "{", "}");
+      else if (/^\\(?:draw|path|fill|filldraw|node)(?![A-Za-z@])/.test(source.slice(at))) {
+        for (; at < source.length; at++) {
+          if (source[at] === "\\") { at++; continue; }
+          if (source[at] === "%" || /[\r\n]/.test(source[at])) break;
+          if (source[at] === "{" || source[at] === "[") {
+            const close = balancedGroupEnd(source, at, source[at], source[at] === "{" ? "}" : "]");
+            if (close == null) break;
+            at = close - 1;
+          } else if (source[at] === ";") { end = at + 1; break; }
+        }
+      }
+      if (end != null) spans.push({ from: match.index, to: end, value: source.slice(match.index, end) });
+    }
     for (const match of source.matchAll(/\\lstinline(?![A-Za-z@])(\*)?/g)) {
       if (escaped(match.index)) continue;
       let at = match.index + match[0].length;

@@ -164,12 +164,13 @@ function parseInline(s, fmt, context = {}, markState = null) {
   const out = [];
   const re = fmt === "latex"
     ? /\\textbf\{([^{}]*)\}|\\emph\{([^{}]*)\}|\\textit\{([^{}]*)\}|\\(citep|citet|citeauthor|citeyear|citealt|citealp|parencite|textcite|autocite|smartcite|cite|cref|Cref|vref|Vref|eqref|ref|pageref|autoref)\*?(?:\[[^\]]*\]){0,2}\s*\{([^{}]*)\}|\\\(([^\n]*?)\\\)|\{\\(bf|it|em|bfseries|itshape)\s+([^{}]*)\}/g
-    : /#strong\[([^\]]*)\]|#emph\[([^\]]*)\]|#(cite|ref)\(([^()]*)\)|\*([^*\n]+)\*|_([^_\n]+)_|\$([^$\n]+)\$/g;
+    : /#strong\[([^\]]*)\]|#emph\[([^\]]*)\]|#(cite|ref)\(([^()]*)\)|\*([^*\n]+)\*|_([^_\n]+)_|\$([^$\n]+)\$(?:[ \t]*(?:\r?\n[ \t]*)?<[^<>\r\n]+>)?/g;
   const typstCustomContainers = new Set(["assumption", "theorem", "proof", "lemma", "proposition", "corollary", "definition", "example", "remark"]);
   const known = fmt === "latex" ? supportedLatexCommands : new Set([...supportedTypstCommands].filter(name => !typstCustomContainers.has(name) || context.typstContainers?.has(name)));
   const runinHeading = fmt === "latex" ? scanLatexRuninHeading(s) : null;
   const candidates = [
     ...(fmt === "latex" ? Array.from(s.matchAll(/\\([%$&_#{}])/g), match => ({ from: match.index, to: match.index + match[0].length, literal: match[0], value: match[1] })) : []),
+    ...(fmt === "latex" ? Array.from(s.matchAll(/\\begin\{math\}([\s\S]*?)\\end\{math\}/g), match => ({ from: match.index, to: match.index + match[0].length, latexMath: true, value: match[1], raw: match[0] })) : []),
     ...(fmt === "latex" ? scanLatexInlineMath(s) : []),
     ...(fmt === "latex" ? scanLatexLineBreaks(s) : []),
     ...(fmt === "latex" ? [...scanLatexSidenotes(s), ...(runinHeading ? [runinHeading] : [])] : []),
@@ -806,7 +807,7 @@ function typstDisplayRanges(source) {
     const math = source.slice(open + 1, close);
     if (/^\s/.test(math) && /\s$/.test(math) && math.trim()) {
       let end = close + 1, label = "";
-      const suffix = /^[ \t]*<([^<>\r\n]+)>/.exec(source.slice(end));
+      const suffix = /^[ \t]*(?:\r?\n[ \t]*)?<([^<>\r\n]+)>/.exec(source.slice(end));
       if (suffix) { end += suffix[0].length; label = suffix[1]; }
       ranges.push({ from: open, to: end, value: math.trim(), label });
     }
@@ -1146,7 +1147,9 @@ function renderInline(n, fmt) {
   if (n.type === "text") return renderInlineChildren([n], fmt);
   if (n.type === "math_inline") {
     if (n.attrs.raw && n.attrs.value === n.attrs.originalValue) return n.attrs.raw;
+    if (n.attrs.raw?.startsWith("\\begin{math}")) return `\\begin{math}${n.attrs.value}\\end{math}`;
     if (n.attrs.raw?.startsWith("\\(")) return `\\(${n.attrs.value}\\)`;
+    if (fmt === "typst" && n.attrs.raw?.startsWith("$")) return n.attrs.raw.replace(/^\$[^$]*\$/, () => `$${n.attrs.value}$`);
     if (n.attrs.raw?.startsWith("$")) return `${n.attrs.raw.startsWith("$$") ? "$$" : "$"}${n.attrs.value}${n.attrs.raw.endsWith("$$") ? "$$" : "$"}`;
     return `$${n.attrs.value}$`;
   }

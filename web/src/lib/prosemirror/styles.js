@@ -104,7 +104,7 @@ export const styleMarkSpecs = {
   superscript: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" } }, toDOM: () => ["sup", 0] },
   span: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" }, sourceId: { default: null }, attributes: { default: "" } }, toDOM: () => ["span", { class: "pm-span" }, 0] },
   roman: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" } }, toDOM: () => ["span", { class: "pm-roman" }, 0] },
-  normal: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" }, sourceId: { default: null } }, toDOM: () => ["span", { class: "pm-normal" }, 0] },
+  normal: { attrs: { variant: { default: null }, sourceOpen: { default: "" }, sourceClose: { default: "" }, sourceId: { default: null } }, toDOM: mark => ["span", { class: "pm-normal", ...(mark.attrs.variant?.startsWith("epigraph-") ? { style: mark.attrs.variant === "epigraph-author" ? "display:block;text-align:end" : "display:block" } : {}) }, 0] },
   sans: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" } }, toDOM: () => ["span", { class: "pm-sans" }, 0] },
   slanted: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" } }, toDOM: () => ["span", { class: "pm-slanted" }, 0] },
   upright: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" } }, toDOM: () => ["span", { class: "pm-upright" }, 0] },
@@ -206,6 +206,35 @@ const escapedAt = (source, index) => {
 export function scanStyleInline(source, format, context = {}) {
   const found = [];
   if (format === "latex") {
+    // Each argument owns its original delimiters, so edits retain native spelling.
+    for (const match of source.matchAll(/\\(added|deleted|lettrine|epigraph)(?![A-Za-z@])[ \t]*/g)) {
+      if (escapedAt(source, match.index)) continue;
+      let cursor = match.index + match[0].length;
+      if (source[cursor] === "[") {
+        const end = balancedGroupEnd(source, cursor, "[", "]");
+        if (end == null) continue;
+        cursor = end;
+        while (/[ \t]/.test(source[cursor] || "")) cursor++;
+      }
+      const args = [], count = ["lettrine", "epigraph"].includes(match[1]) ? 2 : 1;
+      for (let n = 0; n < count; n++) {
+        if (source[cursor] !== "{") break;
+        const end = balancedGroupEnd(source, cursor, "{", "}");
+        if (end == null) break;
+        args.push({ open: cursor, end });
+        cursor = end;
+        while (/[ \t]/.test(source[cursor] || "")) cursor++;
+      }
+      if (args.length !== count || /[\r\n]/.test(source.slice(match.index, args.at(-1).end))) continue;
+      for (let n = 0; n < args.length; n++) {
+        const arg = args[n], from = n ? args[n - 1].end : match.index;
+        found.push({ from, to: arg.end, contentFrom: arg.open + 1, contentTo: arg.end - 1,
+          textWrapper: true,
+          type: match[1] === "deleted" ? "strike" : match[1] === "added" ? "underline" : "normal",
+          open: source.slice(from, arg.open + 1), close: "}",
+          ...(["epigraph", "lettrine"].includes(match[1]) ? { variant: `${match[1]}-${n ? "author" : "text"}` } : {}) });
+      }
+    }
     const boxes = /\\(fbox|framebox|colorbox|fcolorbox|scalebox|raisebox|parbox)(?![A-Za-z@])[ \t]*/g;
     for (const match of source.matchAll(boxes)) {
       if (escapedAt(source, match.index)) continue;

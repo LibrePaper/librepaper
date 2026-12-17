@@ -1,0 +1,27 @@
+- id: latex.text.changes-markup
+  type: ['The sample', 'was extended', 'to 2019 and', 'old text', 'is removed.']
+  hidden: ['\added{', '}', '\deleted{']
+
+- id: latex.text.tabularnewline
+  type: ['Year', 'Yield', '2019', '3.2']
+  hidden: ['\tabularnewline', '\\']
+
+- id: latex.text.lettrine
+  type: ['R', 'ainfall', 'shapes harvests in many regions.']
+  hidden: ['\lettrine{', '}{']
+
+- id: latex.layout.discretionary-hyphen
+  type: ['Hyphen', 'ation and mul', 'ple words may break at these points.']
+  objects: [{text: '\-', nth: 1}]
+
+- id: latex.graphics.tikz-inline
+  type: ['The arrow', 'marks the direction of effect.']
+  objects: ['\tikz \draw[->] (0,0) -- (0.6,0);']
+
+- id: latex.paragraphs-lists.epigraph
+  type: ['Rain makes the crops grow.', 'Old saying', 'Rainfall shapes harvests in many regions.']
+  hidden: ['\epigraph{', '}{', '}']
+
+- id: latex.table.regression-panels
+  type: [{text: 'Treatment', nth: 1}, 'Full sample', '0.42', 'Controls', 'Fixed effects', 'Panel B: Subsample']
+  hidden: ['\toprule', '\midrule', '\bottomrule', '\multicolumn{4}{l}{', '\addlinespace', '\\']

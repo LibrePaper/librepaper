@@ -433,6 +433,75 @@ for (const format of ["markdown", "quarto"]) {
   });
 }
 
+for (const format of ["markdown", "quarto"]) {
+  test(`${format}: a last item before a line of spaces can be emptied and filled`, () => {
+    for (const list of ["- One\n- ", "- ", "1. One\n2. ", "(1) One\n(2) ", "(1) ", "- One\n  - "]) {
+      for (const rest of ["\n\nThird", "\n  \nThird", "\n\t\n  \nThird", "\n  "]) for (const newline of ["\n", "\r\n"]) {
+        const page = (item, first = "First") => wrap[format](`${first}\n\n${list}${item}${rest}`.replaceAll("\n", newline));
+        const session = new Session(page("Two"), format), from = session.find("Two");
+        const intoEmptyItem = () => {
+          let empty = null;
+          session.state.doc.descendants((node, pos, parent) => { if (parent.type.name === "list_item" && node.isTextblock && !node.content.size) empty = pos + 1; });
+          assert.notEqual(empty, null, `${JSON.stringify(session.source)} has an empty item`);
+          session.caret(empty);
+        };
+        session.caret(from);
+        session.dispatch(session.state.tr.delete(from, from + "Two".length));
+        assert.equal(session.source, page(""));
+        session.typeAfter("First", "!", () => page("", "First!"));
+        if (rest.includes("Third")) {
+          session.typeAfter("Third", "?", () => page("", "First!").replace("Third", "Third?"));
+          session.setSource(page("", "First!"), false);
+        }
+        intoEmptyItem();
+        session.type("New", typed => page(typed, "First!"));
+        session.setSource(page("", "First!"), false);
+        intoEmptyItem();
+        session.type("Last", typed => page(typed, "First!"));
+        session.setSource(page("Two"), false);
+        session.typeAfter("Two", "x", () => page("Twox"));
+      }
+    }
+  });
+
+  test(`${format}: Enter in an empty last item before a line of spaces leaves the list`, () => {
+    // The list, what stays of it, and what comes before the new text. Enter in a nested item moves it one level out.
+    for (const [list, left, lead = "\n\n"] of [
+      ["- One\n- ", "- One"], ["1. One\n2. ", "1. One"], ["(1) One\n(2) ", "(1) One"], ["- One\n  - Two\n- ", "- One\n  - Two"],
+      ["- One\n- \n- ", "- One\n- "], ["- One  \n- ", "- One  "], ["- One\n  - ", "- One", "\n- "],
+    ]) {
+      for (const rest of ["\n\n", "\n  \n", "\n\t\n  \n"]) for (const newline of ["\n", "\r\n"]) {
+        const write = body => wrap[format](body.replaceAll("\n", newline)), before = write(`${list}${rest}Third`);
+        const page = (text, third = "Third") => write(`${left}${lead}${text}${rest}${third}`);
+        const session = new Session(before, format);
+        for (let round = 0; round < 2; round++) {
+          let empty = null;
+          session.state.doc.descendants((node, pos, parent) => { if (parent.type.name === "list_item" && node.isTextblock && !node.content.size) empty = pos + 1; });
+          assert.notEqual(empty, null, `${JSON.stringify(before)} has an empty item`);
+          session.caret(empty);
+          session.enter();
+          assert.equal(session.source, before);
+          assert.equal(session.path, lead === "\n- " ? "bullet_list list_item paragraph" : "paragraph");
+          session.type("xy", typed => page(typed));
+          session.typeAfter("Third", "!?", typed => page("xy", `Third${typed}`));
+          session.typeAfter("xy", "z", () => page("xyz", "Third!?"));
+          session.setSource(before, false);
+        }
+      }
+    }
+  });
+
+  test(`${format}: blank lines after an empty item do not take the next block`, () => {
+    for (const [source, types] of [
+      ["- One\n- \n  \n  more", "bullet_list,paragraph"], ["- One\n- \n  \n  - Two", "bullet_list,bullet_list"], ["(1) One\n(2) \n\t\nThird", "ordered_list,paragraph"],
+    ]) {
+      const { content } = parse(source, format);
+      assert.equal(content.map(node => node.type).join(), types, source);
+      assert.equal(content.map(node => node.attrs.raw).join(""), source);
+    }
+  });
+}
+
 test("a line of dashes below text still makes a heading", () => {
   for (const source of ["Title\n-", "Title\n---", "Title\n==="]) assert.equal(parse(source, "markdown").content[0].type, "heading", source);
 });

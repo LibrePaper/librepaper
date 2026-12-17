@@ -230,6 +230,16 @@ export function transactionChangesContextDefinition(transactions, format) {
       if (!Number.isInteger(pos)) continue;
       const doc = transaction.docs[index];
       const old = doc.nodeAt(pos);
+      // Removing a paragraph's last inline atom leaves only its native blank
+      // lines, which a preceding source block owns after parsing. Reconcile
+      // that ownership before subsequent edits and history transactions.
+      if (step.slice && !step.slice.size && step.to > pos) {
+        const $from = doc.resolve(pos);
+        if ($from.parent.isTextblock && $from.parentOffset === 0 &&
+            step.to - pos === $from.parent.content.size &&
+            $from.parent.content.content.some(node => node.isInline && node.isAtom && !node.isText) &&
+            $from.depth === 1 && doc.maybeChild($from.index(0) - 1)?.type.name === "raw_block") return true;
+      }
       if ((format === "markdown" || format === "quarto") && Number.isInteger(step.from) &&
           (touchesMarkdownEntity(doc, step.from, step.to) ||
            touchesMarkdownEntity(transaction.doc, transaction.mapping.slice(index).map(step.from, -1),

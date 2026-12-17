@@ -8,6 +8,7 @@ import { checkFixedEnter } from "../../../tools/pm/fixed-enter-browser.mjs";
 import { checkContainers } from "../../../tools/pm/container-browser.mjs";
 import { checkPercent } from "../../../tools/pm/percent-browser.mjs";
 import { checkStars } from "../../../tools/pm/stars-browser.mjs";
+import { checkListSpaces } from "../../../tools/pm/list-spaces-browser.mjs";
 import { checkTypfig } from "../../../tools/pm/typfig-browser.mjs";
 import { checkTypkeys, checkTypstMiddleRow } from "../../../tools/pm/typkeys-browser.mjs";
 import { checkRowGuard } from "../../../tools/pm/row-guard-browser.mjs";
@@ -283,6 +284,7 @@ try {
       await checkLongtable(page);
       await checkEmptyRow(page);
       await checkEmptyParagraph(page);
+      if (engineName === "chromium") await checkListSpaces(page);
       await checkThreepart(page);
       await checkSubfloat(page);
       await checkTableSpaces(page);

@@ -63,6 +63,9 @@ function isLatexUnsafe(line, environments = supportedLatexEnvironments) {
   for (const box of scanStyleInline(line, "latex").filter(span => span.type === "latex_box").reverse()) {
     line = line.slice(0, box.from) + line.slice(box.contentFrom, box.contentTo) + line.slice(box.to);
   }
+  for (const span of scanStyleInline(line, "latex").filter(span => "textWrapper" in span && span.textWrapper).reverse()) {
+    line = line.slice(0, span.from) + line.slice(span.contentFrom, span.contentTo) + line.slice(span.to);
+  }
   // A moderncv entry is safe when its editable description is; the fields are shown as structure.
   const entry = cvEntryRange(line);
   if (entry) return isLatexUnsafe(line.slice(entry.bodyStart, entry.bodyEnd), environments);
@@ -72,8 +75,6 @@ function isLatexUnsafe(line, environments = supportedLatexEnvironments) {
   line = line.replace(/(?<!\\)%[^\n]*$/, "");
   // The escapes that escapeNativeText spells as commands are prose, also alone on a line.
   line = line.replace(/(?<!\\)\\text(?:backslash|asciitilde|asciicircum)\{\}/g, "");
-  const env = /\\begin\s*\{([^}]+)\}/.exec(line);
-  if (env && !environments.has(env[1])) return true;
   // Protect only the five simple legacy font groups. Nested braces remain
   // ambiguous and therefore stay in a source block.
   // Commands inside math are package syntax, not prose macros. Keep inline
@@ -83,7 +84,10 @@ function isLatexUnsafe(line, environments = supportedLatexEnvironments) {
   const outsideMath = line
     .replace(/\$\$?[\s\S]*?\$\$?/g, " ")
     .replace(/\\\([\s\S]*?\\\)/g, " ")
-    .replace(/\\\[[\s\S]*?\\\]/g, " ");
+    .replace(/\\\[[\s\S]*?\\\]/g, " ")
+    .replace(/\\begin\{math\}[\s\S]*?\\end\{math\}/g, " ");
+  const env = /\\begin\s*\{([^}]+)\}/.exec(outsideMath);
+  if (env && !environments.has(env[1])) return true;
   const withoutLegacy = outsideMath.replace(/\{\\(?:bf|it|em|bfseries|itshape)\s+([^{}]*)\}/g, " ");
   if (withoutLegacy !== outsideMath && /\{\\(?:bf|it|em|bfseries|itshape)\s+[^{}]*\{/.test(outsideMath)) return true;
   let unsupported = false;

@@ -210,9 +210,14 @@ function splitTexCells(source, start, end) {
     while (at < end) {
       const whitespace = /^[ \t\r\n]*/.exec(source.slice(at))[0].length;
       const afterSpace = at + whitespace;
-      const rule = /^\\(?:hline|toprule|midrule|bottomrule|cline|cmidrule)\b/.exec(source.slice(afterSpace));
+      const rule = /^\\(?:hline|toprule|midrule|bottomrule|addlinespace|cline|cmidrule)\b/.exec(source.slice(afterSpace));
       if (!rule) return afterSpace;
       at = afterSpace + rule[0].length;
+      if (rule[0] === "\\addlinespace" && source[at] === "[") {
+        const optionEnd = balancedEnd(source, at, "[", "]");
+        if (optionEnd == null || optionEnd > end) return afterSpace;
+        at = optionEnd;
+      }
       // `\cline{...}` and booktabs' `\cmidrule(lr){...}` are structural
       // row separators. Keep them in the untouched source between cells,
       // while accepting their full spelling here so adjacent cells remain
@@ -245,10 +250,11 @@ function splitTexCells(source, start, end) {
     const char = source[i];
     if (escaped) { escaped = false; continue; }
     if (char === "\\") {
-      if (source[i + 1] === "\\" && depth === 0) {
+      const rowEnd = /^(?:\\\\|\\tabularnewline\b)\*?/.exec(source.slice(i));
+      if (rowEnd && depth === 0) {
         finishRow(i, true);
         // The star of `\\*` belongs to the row end, not to the next cell.
-        i += source[i + 2] === "*" ? 2 : 1;
+        i += rowEnd[0].length - 1;
         rowStart = cellStart = skipRules(i + 1);
         i = rowStart - 1;
       } else {
@@ -377,7 +383,6 @@ function parseLatexCellWrapper(raw, parseInline) {
 }
 
 function parseLatexTable(raw, format, parseInline, base) {
-  if (/\\tabularnewline\b/.test(raw)) return null;
   const structure = parseLatexTableStructure(raw);
   if (!structure) return null;
   const longtable = structure.environment === "longtable";

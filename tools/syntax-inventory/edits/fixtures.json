@@ -5184,6 +5184,239 @@
     "beside": true
   },
   {
+    "id": "latex.text.changes-markup",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\usepackage{changes}\n\\begin{document}\n\nBefore stays.\n\nThe sample \\added{was extended} to 2019 and \\deleted{old text} is removed.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "The sample \\added{was extended} to 2019 and \\deleted{old text} is removed.",
+    "offset": 78,
+    "type": [
+      {
+        "text": "The sample",
+        "at": 78
+      },
+      {
+        "text": "was extended",
+        "at": 96
+      },
+      {
+        "text": "to 2019 and",
+        "at": 110
+      },
+      {
+        "text": "old text",
+        "at": 131
+      },
+      {
+        "text": "is removed.",
+        "at": 141
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\added{",
+      "}",
+      "\\deleted{"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.text.tabularnewline",
+    "format": "latex",
+    "context": "table",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\n\\begin{tabular}{ll}\nYear & Yield\\tabularnewline\n2019 & 3.2 \\\\\n\\end{tabular}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{tabular}{ll}\nYear & Yield\\tabularnewline\n2019 & 3.2 \\\\\n\\end{tabular}",
+    "offset": 57,
+    "type": [
+      {
+        "text": "Year",
+        "at": 77
+      },
+      {
+        "text": "Yield",
+        "at": 84
+      },
+      {
+        "text": "2019",
+        "at": 105
+      },
+      {
+        "text": "3.2",
+        "at": 112
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\tabularnewline",
+      "\\\\"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.text.lettrine",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\usepackage{lettrine}\n\\begin{document}\n\nBefore stays.\n\n\\lettrine{R}{ainfall} shapes harvests in many regions.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\lettrine{R}{ainfall} shapes harvests in many regions.",
+    "offset": 79,
+    "type": [
+      {
+        "text": "R",
+        "at": 89
+      },
+      {
+        "text": "ainfall",
+        "at": 92
+      },
+      {
+        "text": "shapes harvests in many regions.",
+        "at": 101
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\lettrine{",
+      "}{"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.layout.discretionary-hyphen",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\nHyphen\\-ation and mul\\-ti\\-ple words may break at these points.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "Hyphen\\-ation and mul\\-ti\\-ple words may break at these points.",
+    "offset": 57,
+    "type": [
+      {
+        "text": "Hyphen",
+        "at": 57
+      },
+      {
+        "text": "ation and mul",
+        "at": 65
+      },
+      {
+        "text": "ple words may break at these points.",
+        "at": 84
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\-",
+        "at": 63
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.graphics.tikz-inline",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\usepackage{tikz}\n\\begin{document}\n\nBefore stays.\n\nThe arrow \\tikz \\draw[->] (0,0) -- (0.6,0); marks the direction of effect.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "The arrow \\tikz \\draw[->] (0,0) -- (0.6,0); marks the direction of effect.",
+    "offset": 75,
+    "type": [
+      {
+        "text": "The arrow",
+        "at": 75
+      },
+      {
+        "text": "marks the direction of effect.",
+        "at": 119
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\tikz \\draw[->] (0,0) -- (0.6,0);",
+        "at": 85
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.paragraphs-lists.epigraph",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\usepackage{epigraph}\n\\begin{document}\n\nBefore stays.\n\n\\epigraph{Rain makes the crops grow.}{Old saying}\nRainfall shapes harvests in many regions.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\epigraph{Rain makes the crops grow.}{Old saying}\nRainfall shapes harvests in many regions.",
+    "offset": 79,
+    "type": [
+      {
+        "text": "Rain makes the crops grow.",
+        "at": 89
+      },
+      {
+        "text": "Old saying",
+        "at": 117
+      },
+      {
+        "text": "Rainfall shapes harvests in many regions.",
+        "at": 129
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\epigraph{",
+      "}{",
+      "}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.table.regression-panels",
+    "format": "latex",
+    "context": "table",
+    "source": "\\documentclass{article}\n\\usepackage{booktabs}\n\\begin{document}\n\nBefore stays.\n\n\\begin{tabular}{lccc}\n\\toprule\n& (1) & (2) & (3) \\\\\n\\midrule\n\\multicolumn{4}{l}{\\textit{Panel A: Full sample}} \\\\\nTreatment & 0.42$^{***}$ & 0.38$^{***}$ & 0.36$^{**}$ \\\\\n          & (0.10) & (0.11) & (0.13) \\\\\n\\addlinespace\n\\multicolumn{4}{l}{\\textit{Panel B: Subsample}} \\\\\nTreatment & 0.51$^{**}$ & 0.47$^{**}$ & 0.44$^{*}$ \\\\\n          & (0.19) & (0.20) & (0.22) \\\\\n\\midrule\nControls & No & Yes & Yes \\\\\nFixed effects & No & No & Yes \\\\\n\\bottomrule\n\\end{tabular}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{tabular}{lccc}\n\\toprule\n& (1) & (2) & (3) \\\\\n\\midrule\n\\multicolumn{4}{l}{\\textit{Panel A: Full sample}} \\\\\nTreatment & 0.42$^{***}$ & 0.38$^{***}$ & 0.36$^{**}$ \\\\\n          & (0.10) & (0.11) & (0.13) \\\\\n\\addlinespace\n\\multicolumn{4}{l}{\\textit{Panel B: Subsample}} \\\\\nTreatment & 0.51$^{**}$ & 0.47$^{**}$ & 0.44$^{*}$ \\\\\n          & (0.19) & (0.20) & (0.22) \\\\\n\\midrule\nControls & No & Yes & Yes \\\\\nFixed effects & No & No & Yes \\\\\n\\bottomrule\n\\end{tabular}",
+    "offset": 79,
+    "type": [
+      {
+        "text": "Treatment",
+        "at": 193
+      },
+      {
+        "text": "Full sample",
+        "at": 176
+      },
+      {
+        "text": "0.42",
+        "at": 205
+      },
+      {
+        "text": "Controls",
+        "at": 458
+      },
+      {
+        "text": "Fixed effects",
+        "at": 487
+      },
+      {
+        "text": "Panel B: Subsample",
+        "at": 331
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\toprule",
+      "\\midrule",
+      "\\bottomrule",
+      "\\multicolumn{4}{l}{",
+      "\\addlinespace",
+      "\\\\"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
     "id": "latex.macro.long-def-paragraph-argument",
     "format": "latex",
     "context": "block",
@@ -5659,6 +5892,787 @@
       "index.qmd",
       "intro.qmd"
     ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.math-env",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\nA matrix entry \\begin{math}a_{ij}\\end{math} appears in the text.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "A matrix entry \\begin{math}a_{ij}\\end{math} appears in the text.",
+    "offset": 57,
+    "type": [
+      {
+        "text": "A matrix entry",
+        "at": 57
+      },
+      {
+        "text": "appears in the text.",
+        "at": 101
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\begin{math}a_{ij}\\end{math}",
+        "at": 72
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.flalign-env",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\usepackage{amsmath}\n\\begin{document}\n\nBefore stays.\n\n\\begin{flalign}\n  a &= b && \\text{first} \\\\\n  c &= d && \\text{second}\n\\end{flalign}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{flalign}\n  a &= b && \\text{first} \\\\\n  c &= d && \\text{second}\n\\end{flalign}",
+    "offset": 78,
+    "type": [],
+    "objects": [
+      {
+        "text": "\\begin{flalign}\n  a &= b && \\text{first} \\\\\n  c &= d && \\text{second}\n\\end{flalign}",
+        "at": 78
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.eqnarray-env",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\n\\begin{eqnarray}\n  a & = & b + c \\\\\n  d & = & e\n\\end{eqnarray}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{eqnarray}\n  a & = & b + c \\\\\n  d & = & e\n\\end{eqnarray}",
+    "offset": 57,
+    "type": [],
+    "objects": [
+      {
+        "text": "\\begin{eqnarray}\n  a & = & b + c \\\\\n  d & = & e\n\\end{eqnarray}",
+        "at": 57
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.dcases-env",
+    "format": "latex",
+    "context": "math",
+    "source": "\\documentclass{article}\n\\usepackage{mathtools}\n\\begin{document}\n\nBefore stays.\n\n\\[\n  g(x) = \\begin{dcases}\n    \\frac{1}{x} & x \\neq 0 \\\\\n    0           & x = 0\n  \\end{dcases}\n\\]\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\[\n  g(x) = \\begin{dcases}\n    \\frac{1}{x} & x \\neq 0 \\\\\n    0           & x = 0\n  \\end{dcases}\n\\]",
+    "offset": 80,
+    "type": [],
+    "objects": [
+      {
+        "text": "\\[\n  g(x) = \\begin{dcases}\n    \\frac{1}{x} & x \\neq 0 \\\\\n    0           & x = 0\n  \\end{dcases}\n\\]",
+        "at": 80
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.rcases-env",
+    "format": "latex",
+    "context": "math",
+    "source": "\\documentclass{article}\n\\usepackage{mathtools}\n\\begin{document}\n\nBefore stays.\n\n\\[\n  \\begin{rcases}\n    a = 1 \\\\\n    b = 2\n  \\end{rcases}\n  \\Bigr\\} \\; \\Rightarrow \\; a + b = 3\n\\]\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\[\n  \\begin{rcases}\n    a = 1 \\\\\n    b = 2\n  \\end{rcases}\n  \\Bigr\\} \\; \\Rightarrow \\; a + b = 3\n\\]",
+    "offset": 80,
+    "type": [],
+    "objects": [
+      {
+        "text": "\\[\n  \\begin{rcases}\n    a = 1 \\\\\n    b = 2\n  \\end{rcases}\n  \\Bigr\\} \\; \\Rightarrow \\; a + b = 3\n\\]",
+        "at": 80
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.braces-matrix-env",
+    "format": "latex",
+    "context": "math",
+    "source": "\\documentclass{article}\n\\usepackage{amsmath}\n\\begin{document}\n\nBefore stays.\n\n\\[\n  \\begin{Bmatrix}\n    x \\\\\n    y\n  \\end{Bmatrix}\n\\]\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\[\n  \\begin{Bmatrix}\n    x \\\\\n    y\n  \\end{Bmatrix}\n\\]",
+    "offset": 78,
+    "type": [],
+    "objects": [
+      {
+        "text": "\\[\n  \\begin{Bmatrix}\n    x \\\\\n    y\n  \\end{Bmatrix}\n\\]",
+        "at": 78
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.double-bar-matrix-env",
+    "format": "latex",
+    "context": "math",
+    "source": "\\documentclass{article}\n\\usepackage{amsmath}\n\\begin{document}\n\nBefore stays.\n\n\\[\n  \\begin{Vmatrix}\n    1 & 0 \\\\\n    0 & 1\n  \\end{Vmatrix}\n\\]\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\[\n  \\begin{Vmatrix}\n    1 & 0 \\\\\n    0 & 1\n  \\end{Vmatrix}\n\\]",
+    "offset": 78,
+    "type": [],
+    "objects": [
+      {
+        "text": "\\[\n  \\begin{Vmatrix}\n    1 & 0 \\\\\n    0 & 1\n  \\end{Vmatrix}\n\\]",
+        "at": 78
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.smallmatrix-env",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\usepackage{amsmath}\n\\begin{document}\n\nBefore stays.\n\nThe matrix $\\bigl(\\begin{smallmatrix} 1 & 2 \\\\ 3 & 4 \\end{smallmatrix}\\bigr)$ is small.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "The matrix $\\bigl(\\begin{smallmatrix} 1 & 2 \\\\ 3 & 4 \\end{smallmatrix}\\bigr)$ is small.",
+    "offset": 78,
+    "type": [
+      {
+        "text": "The matrix",
+        "at": 78
+      },
+      {
+        "text": "is small.",
+        "at": 156
+      }
+    ],
+    "objects": [
+      {
+        "text": "$\\bigl(\\begin{smallmatrix} 1 & 2 \\\\ 3 & 4 \\end{smallmatrix}\\bigr)$",
+        "at": 89
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.subequations-env",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\usepackage{amsmath}\n\\begin{document}\n\nBefore stays.\n\n\\begin{subequations}\\label{eq:pair}\n  \\begin{align}\n    a &= 1 \\label{eq:pair-a} \\\\\n    b &= 2 \\label{eq:pair-b}\n  \\end{align}\n\\end{subequations}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{subequations}\\label{eq:pair}\n  \\begin{align}\n    a &= 1 \\label{eq:pair-a} \\\\\n    b &= 2 \\label{eq:pair-b}\n  \\end{align}\n\\end{subequations}",
+    "offset": 78,
+    "type": [],
+    "objects": [
+      {
+        "text": "\\begin{subequations}\\label{eq:pair}\n  \\begin{align}\n    a &= 1 \\label{eq:pair-a} \\\\\n    b &= 2 \\label{eq:pair-b}\n  \\end{align}\n\\end{subequations}",
+        "at": 78
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.shortintertext-command",
+    "format": "latex",
+    "context": "math",
+    "source": "\\documentclass{article}\n\\usepackage{mathtools}\n\\begin{document}\n\nBefore stays.\n\n\\begin{align}\n  a &= b \\\\\n  \\shortintertext{and} c &= d\n\\end{align}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{align}\n  a &= b \\\\\n  \\shortintertext{and} c &= d\n\\end{align}",
+    "offset": 80,
+    "type": [],
+    "objects": [
+      {
+        "text": "\\begin{align}\n  a &= b \\\\\n  \\shortintertext{and} c &= d\n\\end{align}",
+        "at": 80
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.genfrac-command",
+    "format": "latex",
+    "context": "math",
+    "source": "\\documentclass{article}\n\\usepackage{amsmath}\n\\begin{document}\n\nBefore stays.\n\n$\\genfrac{(}{)}{0pt}{}{n}{k}$\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "$\\genfrac{(}{)}{0pt}{}{n}{k}$",
+    "offset": 78,
+    "type": [],
+    "objects": [
+      {
+        "text": "$\\genfrac{(}{)}{0pt}{}{n}{k}$",
+        "at": 78
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.underset",
+    "format": "latex",
+    "context": "math",
+    "source": "\\documentclass{article}\n\\usepackage{amsmath}\n\\begin{document}\n\nBefore stays.\n\n\\[ \\underset{x \\to 0}{\\lim} f(x) \\]\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\[ \\underset{x \\to 0}{\\lim} f(x) \\]",
+    "offset": 78,
+    "type": [],
+    "objects": [
+      {
+        "text": "\\[ \\underset{x \\to 0}{\\lim} f(x) \\]",
+        "at": 78
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.xleftarrow",
+    "format": "latex",
+    "context": "math",
+    "source": "\\documentclass{article}\n\\usepackage{amsmath}\n\\begin{document}\n\nBefore stays.\n\n\\[ X \\xleftarrow{\\phi} Y \\]\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\[ X \\xleftarrow{\\phi} Y \\]",
+    "offset": 78,
+    "type": [],
+    "objects": [
+      {
+        "text": "\\[ X \\xleftarrow{\\phi} Y \\]",
+        "at": 78
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.mathtt-font",
+    "format": "latex",
+    "context": "math",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\n$\\mathtt{code}(x) = \\mathtt{0}$\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "$\\mathtt{code}(x) = \\mathtt{0}$",
+    "offset": 57,
+    "type": [],
+    "objects": [
+      {
+        "text": "$\\mathtt{code}(x) = \\mathtt{0}$",
+        "at": 57
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.mathfrak-font",
+    "format": "latex",
+    "context": "math",
+    "source": "\\documentclass{article}\n\\usepackage{amssymb}\n\\begin{document}\n\nBefore stays.\n\n$\\mathfrak{g} \\subset \\mathfrak{gl}(n)$\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "$\\mathfrak{g} \\subset \\mathfrak{gl}(n)$",
+    "offset": 78,
+    "type": [],
+    "objects": [
+      {
+        "text": "$\\mathfrak{g} \\subset \\mathfrak{gl}(n)$",
+        "at": 78
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.mbox-in-math",
+    "format": "latex",
+    "context": "math",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\n$x = 1 \\mbox{ with spaces}$\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "$x = 1 \\mbox{ with spaces}$",
+    "offset": 57,
+    "type": [],
+    "objects": [
+      {
+        "text": "$x = 1 \\mbox{ with spaces}$",
+        "at": 57
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.vphantom-hphantom",
+    "format": "latex",
+    "context": "math",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\n\\[ \\vphantom{\\frac{1}{2}} x \\hphantom{\\alpha} + y \\]\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\[ \\vphantom{\\frac{1}{2}} x \\hphantom{\\alpha} + y \\]",
+    "offset": 57,
+    "type": [],
+    "objects": [
+      {
+        "text": "\\[ \\vphantom{\\frac{1}{2}} x \\hphantom{\\alpha} + y \\]",
+        "at": 57
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.mathchoice-command",
+    "format": "latex",
+    "context": "math",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\n$a \\mathchoice{\\frac{1}{2}}{1/2}{1/2}{1/2} b$\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "$a \\mathchoice{\\frac{1}{2}}{1/2}{1/2}{1/2} b$",
+    "offset": 57,
+    "type": [],
+    "objects": [
+      {
+        "text": "$a \\mathchoice{\\frac{1}{2}}{1/2}{1/2}{1/2} b$",
+        "at": 57
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.color-switch",
+    "format": "latex",
+    "context": "math",
+    "source": "\\documentclass{article}\n\\usepackage{xcolor}\n\\begin{document}\n\nBefore stays.\n\n$a + {\\color{red} b + c} = d$\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "$a + {\\color{red} b + c} = d$",
+    "offset": 77,
+    "type": [],
+    "objects": [
+      {
+        "text": "$a + {\\color{red} b + c} = d$",
+        "at": 77
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.bcancel-xcancel",
+    "format": "latex",
+    "context": "math",
+    "source": "\\documentclass{article}\n\\usepackage{cancel}\n\\begin{document}\n\nBefore stays.\n\n\\[ \\bcancel{a} + \\xcancel{b} \\]\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\[ \\bcancel{a} + \\xcancel{b} \\]",
+    "offset": 77,
+    "type": [],
+    "objects": [
+      {
+        "text": "\\[ \\bcancel{a} + \\xcancel{b} \\]",
+        "at": 77
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.ce-reaction",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\usepackage{mhchem}\n\\begin{document}\n\nBefore stays.\n\n\\[ \\ce{2H2 + O2 -> 2H2O} \\]\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\[ \\ce{2H2 + O2 -> 2H2O} \\]",
+    "offset": 77,
+    "type": [],
+    "objects": [
+      {
+        "text": "\\[ \\ce{2H2 + O2 -> 2H2O} \\]",
+        "at": 77
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.tikzcd-labelled",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\usepackage{tikz-cd}\n\\begin{document}\n\nBefore stays.\n\n\\[\n  \\begin{tikzcd}\n    S \\arrow[r, \"\\alpha\", hook] \\arrow[dr, \"\\beta\"'] & T \\\\\n    & U \\arrow[u, \"\\gamma\", two heads]\n  \\end{tikzcd}\n\\]\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\[\n  \\begin{tikzcd}\n    S \\arrow[r, \"\\alpha\", hook] \\arrow[dr, \"\\beta\"'] & T \\\\\n    & U \\arrow[u, \"\\gamma\", two heads]\n  \\end{tikzcd}\n\\]",
+    "offset": 78,
+    "type": [],
+    "objects": [
+      {
+        "text": "\\[\n  \\begin{tikzcd}\n    S \\arrow[r, \"\\alpha\", hook] \\arrow[dr, \"\\beta\"'] & T \\\\\n    & U \\arrow[u, \"\\gamma\", two heads]\n  \\end{tikzcd}\n\\]",
+        "at": 78
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.user-macro-in-math",
+    "format": "latex",
+    "context": "math",
+    "source": "\\documentclass{article}\n\\usepackage{amsmath}\n\\newcommand{\\norm}[2][2]{\\left\\lVert #2 \\right\\rVert_{#1}}\n\\begin{document}\n\nBefore stays.\n\n$\\norm{x}$ and $\\norm[1]{y}$\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "$\\norm{x}$ and $\\norm[1]{y}$",
+    "offset": 137,
+    "type": [
+      {
+        "text": "and",
+        "at": 148
+      }
+    ],
+    "objects": [
+      {
+        "text": "$\\norm{x}$",
+        "at": 137
+      },
+      {
+        "text": "$\\norm[1]{y}$",
+        "at": 152
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.label-in-display-odd-position",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\usepackage{amsmath}\n\\begin{document}\n\nBefore stays.\n\n\\begin{equation}\n  x = y\n  \\label{eq:odd}\n\\end{equation}\nSee \\eqref{eq:odd}.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{equation}\n  x = y\n  \\label{eq:odd}\n\\end{equation}\nSee \\eqref{eq:odd}.",
+    "offset": 78,
+    "type": [
+      {
+        "text": "See",
+        "at": 135
+      },
+      {
+        "text": ".",
+        "at": 153
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\begin{equation}\n  x = y\n  \\label{eq:odd}\n\\end{equation}",
+        "at": 78
+      },
+      {
+        "text": "\\eqref{eq:odd}",
+        "at": 139
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.amsmath-mid-sets",
+    "format": "latex",
+    "context": "math",
+    "source": "\\documentclass{article}\n\\usepackage{amsmath}\n\\usepackage{amssymb}\n\\begin{document}\n\nBefore stays.\n\n\\[ \\{ x \\in \\mathbb{N} \\mid x \\text{ is prime} \\} \\]\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\[ \\{ x \\in \\mathbb{N} \\mid x \\text{ is prime} \\} \\]",
+    "offset": 99,
+    "type": [],
+    "objects": [
+      {
+        "text": "\\[ \\{ x \\in \\mathbb{N} \\mid x \\text{ is prime} \\} \\]",
+        "at": 99
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.math.pmod-operator",
+    "format": "latex",
+    "context": "math",
+    "source": "\\documentclass{article}\n\\usepackage{amsmath}\n\\begin{document}\n\nBefore stays.\n\n\\[ a \\equiv b \\pmod{n} \\]\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\[ a \\equiv b \\pmod{n} \\]",
+    "offset": 78,
+    "type": [],
+    "objects": [
+      {
+        "text": "\\[ a \\equiv b \\pmod{n} \\]",
+        "at": 78
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.math.underline",
+    "format": "typst",
+    "context": "math",
+    "source": "Before stays.\n\n$ underline(x + y) = z $\n\nAfter stays.\n",
+    "example": "$ underline(x + y) = z $",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "$ underline(x + y) = z $",
+        "at": 15
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.math.class-relation",
+    "format": "typst",
+    "context": "math",
+    "source": "Before stays.\n\n#let loves = math.class(\"relation\", sym.suit.heart)\n\n$x loves y and y loves 5$\n\nAfter stays.\n",
+    "example": "#let loves = math.class(\"relation\", sym.suit.heart)\n\n$x loves y and y loves 5$",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "$x loves y and y loves 5$",
+        "at": 68
+      }
+    ],
+    "hidden": [
+      "#let loves = math.class(\"relation\", sym.suit.heart)"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.math.frak",
+    "format": "typst",
+    "context": "math",
+    "source": "Before stays.\n\n$ frak(g) subset frak(h) $\n\nAfter stays.\n",
+    "example": "$ frak(g) subset frak(h) $",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "$ frak(g) subset frak(h) $",
+        "at": 15
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.math.script-styles",
+    "format": "typst",
+    "context": "math",
+    "source": "Before stays.\n\n$ a + script(b) + sscript(c) $\n\nAfter stays.\n",
+    "example": "$ a + script(b) + sscript(c) $",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "$ a + script(b) + sscript(c) $",
+        "at": 15
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.math.alt-text",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\n#math.equation(\n  alt: \"integral from 0 to 1 of x squared\",\n  block: true,\n  $ integral_0^1 x^2 dif x $,\n)\n\nAfter stays.\n",
+    "example": "#math.equation(\n  alt: \"integral from 0 to 1 of x squared\",\n  block: true,\n  $ integral_0^1 x^2 dif x $,\n)",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "#math.equation(\n  alt: \"integral from 0 to 1 of x squared\",\n  block: true,\n  $ integral_0^1 x^2 dif x $,\n)",
+        "at": 15
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.math.commutative-diagram",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\n$ mat(delim: #none, A, arrow.r^f B; arrow.b^g, arrow.b^h; C, arrow.r_k D) $\n\nAfter stays.\n",
+    "example": "$ mat(delim: #none, A, arrow.r^f B; arrow.b^g, arrow.b^h; C, arrow.r_k D) $",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "$ mat(delim: #none, A, arrow.r^f B; arrow.b^g, arrow.b^h; C, arrow.r_k D) $",
+        "at": 15
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.math.escape-text-in-math",
+    "format": "typst",
+    "context": "math",
+    "source": "Before stays.\n\n$ \"say \\\"hi\\\"\" $\n\nAfter stays.\n",
+    "example": "$ \"say \\\"hi\\\"\" $",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "$ \"say \\\"hi\\\"\" $",
+        "at": 15
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.math.label-odd-position",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\n#set math.equation(numbering: \"(1)\")\n\n$ x = y $\n<odd-label>\n\nAfter stays.\n",
+    "example": "#set math.equation(numbering: \"(1)\")\n\n$ x = y $\n<odd-label>",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "$ x = y $\n<odd-label>",
+        "at": 53
+      }
+    ],
+    "hidden": [
+      "#set math.equation(numbering: \"(1)\")",
+      "<odd-label>"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.math.inline-label",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\nThe constant $c$ <const> is defined in the text.\n\nAfter stays.\n",
+    "example": "The constant $c$ <const> is defined in the text.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "The constant",
+        "at": 15
+      },
+      {
+        "text": "is defined in the text.",
+        "at": 40
+      }
+    ],
+    "objects": [
+      {
+        "text": "$c$ <const>",
+        "at": 28
+      }
+    ],
+    "hidden": [
+      "<const>"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.math.number-align",
+    "format": "typst",
+    "context": "preamble",
+    "source": "#set math.equation(numbering: \"(1)\", number-align: bottom)\n\n$ E &= sqrt(m^2 + p^2) \\\n    &approx 125 \"GeV\" $\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "#set math.equation(numbering: \"(1)\", number-align: bottom)\n\n$ E &= sqrt(m^2 + p^2) \\\n    &approx 125 \"GeV\" $",
+    "offset": 0,
+    "type": [],
+    "objects": [
+      {
+        "text": "$ E &= sqrt(m^2 + p^2) \\\n    &approx 125 \"GeV\" $",
+        "at": 60
+      }
+    ],
+    "hidden": [
+      "#set math.equation(numbering: \"(1)\", number-align: bottom)"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.math.size-option",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\n#set math.equation(numbering: \"(1)\")\n$ x^2 $ <sized>\n\nAfter stays.\n",
+    "example": "#set math.equation(numbering: \"(1)\")\n$ x^2 $ <sized>",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "$ x^2 $ <sized>",
+        "at": 52
+      }
+    ],
+    "hidden": [
+      "#set math.equation(numbering: \"(1)\")",
+      "<sized>"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.math.cancel-angle",
+    "format": "typst",
+    "context": "math",
+    "source": "Before stays.\n\n$ a + cancel(x, length: #200%) - cancel(x, length: #200%) $\n\nAfter stays.\n",
+    "example": "$ a + cancel(x, length: #200%) - cancel(x, length: #200%) $",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "$ a + cancel(x, length: #200%) - cancel(x, length: #200%) $",
+        "at": 15
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.math.underbrace-stack",
+    "format": "typst",
+    "context": "math",
+    "source": "Before stays.\n\n$ underbrace(overbrace(x + y, \"upper\"), \"lower\") $\n\nAfter stays.\n",
+    "example": "$ underbrace(overbrace(x + y, \"upper\"), \"lower\") $",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "$ underbrace(overbrace(x + y, \"upper\"), \"lower\") $",
+        "at": 15
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.math.stretch-limits",
+    "format": "typst",
+    "context": "math",
+    "source": "Before stays.\n\n$ lim_(n -> oo) a_n = a $\n\nAfter stays.\n",
+    "example": "$ lim_(n -> oo) a_n = a $",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "$ lim_(n -> oo) a_n = a $",
+        "at": 15
+      }
+    ],
+    "hidden": [],
     "note": null,
     "beside": true
   },

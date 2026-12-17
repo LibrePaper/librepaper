@@ -16,7 +16,7 @@ export function followsRowEnd(source, at) {
   for (let end = at; ;) {
     const start = source.lastIndexOf("\n", end - 1) + 1;
     const code = source.slice(start, end).replace(/(?<!\\)((?:\\\\)*)%.*/, "$1").trimEnd();
-    if (code || start < 2) return /(?:^|[^\\])(?:\\\\)+\*?$|\\(?:top|mid|bottom)rule$/.test(code);
+    if (code || start < 2) return /(?:^|[^\\])(?:\\\\)+\*?$|\\(?:(?:top|mid|bottom)rule|tabularnewline\*?|addlinespace(?:\[[^\]]*\])?)$/.test(code);
     end = start - 1;
   }
 }

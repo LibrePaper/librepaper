@@ -1,0 +1,135 @@
+- id: latex.math.math-env
+  type: ['A matrix entry', 'appears in the text.']
+  objects: ['\begin{math}a_{ij}\end{math}']
+
+- id: latex.math.flalign-env
+  objects: ['$whole']
+
+- id: latex.math.eqnarray-env
+  objects: ['$whole']
+
+- id: latex.math.dcases-env
+  objects: ['$whole']
+
+- id: latex.math.rcases-env
+  objects: ['$whole']
+
+- id: latex.math.braces-matrix-env
+  objects: ['$whole']
+
+- id: latex.math.double-bar-matrix-env
+  objects: ['$whole']
+
+- id: latex.math.smallmatrix-env
+  type: ['The matrix', 'is small.']
+  objects: ['$\bigl(\begin{smallmatrix} 1 & 2 \\ 3 & 4 \end{smallmatrix}\bigr)$']
+
+- id: latex.math.subequations-env
+  objects: ['$whole']
+
+- id: latex.math.shortintertext-command
+  objects: ['$whole']
+
+- id: latex.math.genfrac-command
+  objects: ['$whole']
+
+- id: latex.math.underset
+  objects: ['$whole']
+
+- id: latex.math.xleftarrow
+  objects: ['$whole']
+
+- id: latex.math.mathtt-font
+  objects: ['$whole']
+
+- id: latex.math.mathfrak-font
+  objects: ['$whole']
+
+- id: latex.math.mbox-in-math
+  objects: ['$whole']
+
+- id: latex.math.vphantom-hphantom
+  objects: ['$whole']
+
+- id: latex.math.mathchoice-command
+  objects: ['$whole']
+
+- id: latex.math.color-switch
+  objects: ['$whole']
+
+- id: latex.math.bcancel-xcancel
+  objects: ['$whole']
+
+- id: latex.math.ce-reaction
+  objects: ['$whole']
+
+- id: latex.math.tikzcd-labelled
+  objects: ['$whole']
+
+- id: latex.math.user-macro-in-math
+  type: ['and']
+  objects: ['$\norm{x}$', '$\norm[1]{y}$']
+
+- id: latex.math.label-in-display-odd-position
+  type: ['See', '.']
+  objects:
+    - |-
+      \begin{equation}
+        x = y
+        \label{eq:odd}
+      \end{equation}
+    - '\eqref{eq:odd}'
+
+- id: latex.math.amsmath-mid-sets
+  objects: ['$whole']
+
+- id: latex.math.pmod-operator
+  objects: ['$whole']
+
+- id: typst.math.underline
+  objects: ['$whole']
+
+- id: typst.math.class-relation
+  hidden: ['#let loves = math.class("relation", sym.suit.heart)']
+  objects: ['$x loves y and y loves 5$']
+
+- id: typst.math.frak
+  objects: ['$whole']
+
+- id: typst.math.script-styles
+  objects: ['$whole']
+
+- id: typst.math.alt-text
+  objects: ['$whole']
+
+- id: typst.math.commutative-diagram
+  objects: ['$whole']
+
+- id: typst.math.escape-text-in-math
+  objects: ['$whole']
+
+- id: typst.math.label-odd-position
+  hidden: ['#set math.equation(numbering: "(1)")', '<odd-label>']
+  objects: ["$ x = y $\n<odd-label>"]
+
+- id: typst.math.inline-label
+  type: ['The constant', 'is defined in the text.']
+  objects: ['$c$ <const>']
+  hidden: ['<const>']
+
+- id: typst.math.number-align
+  objects: ["$ E &= sqrt(m^2 + p^2) \\\n    &approx 125 \"GeV\" $"]
+  hidden: ['#set math.equation(numbering: "(1)", number-align: bottom)']
+
+- id: typst.math.size-option
+  hidden: ['#set math.equation(numbering: "(1)")', '<sized>']
+  objects: ['$ x^2 $ <sized>']
+
+- id: typst.math.cancel-angle
+  objects: ['$whole']
+
+- id: typst.math.underbrace-stack
+  objects: ['$whole']
+
+- id: typst.math.stretch-limits
+  objects: ['$whole']
