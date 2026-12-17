@@ -25,21 +25,37 @@ export async function checkImeComposition(page) {
     }
   }
 
-  await page.evaluate(({ format, source }) => window.mountCustomPaper(format, source), { format: "markdown", source });
-  const editor = page.locator(".ProseMirror");
-  await editor.waitFor();
-  assert.equal(await page.evaluate(() => window.caretAt("Text here.", 5)), true);
-  const cdp = await page.context().newCDPSession(page);
-  try {
-    await cdp.send("Input.imeSetComposition", { text: "かな", selectionStart: 2, selectionEnd: 2 });
-    await page.evaluate(() => window.remoteDelete(16, 26));
-    await cdp.send("Input.insertText", { text: "仮名" });
-    await page.waitForFunction(() => window.currentText() === "Earlier prose.\n\n");
-    assert.equal(await page.evaluate(() => window.currentText()), "Earlier prose.\n\n", "a remote deletion wins when it removes the composition anchor");
-    await page.locator(".pm-app-recovery textarea").waitFor();
-    assert.equal(await page.locator(".pm-app-recovery textarea").inputValue(), "仮名", "the conflicting composition remains available in recovery");
-  } finally {
-    await cdp.detach();
+  for (const format of ["latex", "typst", "markdown", "quarto"]) {
+    await page.evaluate(({ format, source }) => window.mountCustomPaper(format, source), { format, source });
+    const editor = page.locator(".ProseMirror");
+    await editor.waitFor();
+    assert.equal(await page.evaluate(() => window.caretAt("Text here.", 5)), true, `${format}: caret reaches deletion target`);
+    const cdp = await page.context().newCDPSession(page);
+    const deleted = "Earlier prose.\n\n";
+    const continued = "Earlier prose. Continued.\n\n";
+    const recovery = page.locator(".pm-app-recovery textarea");
+    try {
+      await cdp.send("Input.imeSetComposition", { text: "かな", selectionStart: 2, selectionEnd: 2 });
+      assert.equal(await page.evaluate(() => window.currentText()), source, `${format}: preedit stays local before remote deletion`);
+      await page.evaluate(() => window.remoteDelete(16, 26));
+      await cdp.send("Input.insertText", { text: "仮名" });
+      await page.waitForFunction(value => window.currentText() === value, deleted);
+      assert.equal(await page.evaluate(() => window.currentText()), deleted, `${format}: remote deletion wins over the removed composition owner`);
+      await recovery.waitFor({ state: "visible" });
+      assert.equal(await recovery.inputValue(), "仮名", `${format}: completed conflicting input remains recoverable`);
+
+      assert.equal(await page.evaluate(() => window.caretAt("Earlier prose.", "Earlier prose.".length)), true, `${format}: surviving paragraph stays editable`);
+      await page.keyboard.type(" Continued.");
+      await page.waitForFunction(value => window.currentText() === value, continued);
+      assert.equal(await page.evaluate(() => window.currentText()), continued, `${format}: continuation changes only surviving prose`);
+      await page.keyboard.press("Control+z");
+      await page.waitForFunction(value => window.currentText() === value, deleted);
+      assert.equal(await page.evaluate(() => window.currentText()), deleted, `${format}: local undo preserves remote target deletion`);
+      assert.equal(await recovery.inputValue(), "仮名", `${format}: undo does not discard conflicted composition recovery`);
+      assert.equal((await editor.textContent()).includes("Text here."), false, `${format}: undo never resurrects the remotely removed owner`);
+    } finally {
+      await cdp.detach();
+    }
   }
 
   await page.evaluate(({ format, source }) => window.mountCustomPaper(format, source), { format: "markdown", source });

@@ -1,3 +1,4 @@
+import { checkConcurrentPeer } from "../../../tools/pm/concurrent-peer.mjs";
 import { checkMathLayout } from "../../../tools/pm/math-layout-browser.mjs";
 import { checkProofing } from "../../../tools/pm/proofing-browser.mjs";
 import { ephemeralMirror } from "../helpers/ephemeral-mirror.mjs";
@@ -227,23 +228,32 @@ const pageSource = [
   `window.mountPeerPapers = async spec => {
     if (current) { current.component.$destroy(); current.session.leave(); current.host.remove(); current = null; }
     window.disposePeerPapers();
-    const pair = { file: "", left: null, right: null, events: {left: [], right: []} };
+    const pair = { file: "", left: null, right: null, events: {left: [], right: []}, delayed: false, queued: [] };
     const forward = (side, message) => {
       const target = pair[side === "left" ? "right" : "left"];
       if (!target) return;
+      if (message.type === "doc-update" && spec.untracked && pair.delayed) { pair.queued.push({ side, update: message.update }); return; }
       if (message.type === "doc-update") target.session.apply(message.update);
       else if (message.type === "doc-presence") target.session.applyPresence(message.update);
     };
     pair.left = {session: joinSession({send: message => forward("left",message),mayEdit:true,name:"Reviewer",accountId:"reviewer"})};
     pair.file = pair.left.session.addText("paper."+spec.ext,spec.source);
-    pair.right = {session: joinSession({send: message => forward("right",message),mayEdit:true,suggestOnly:true,name:"Writer",accountId:"writer"})};
+    pair.right = {session: joinSession({send: message => forward("right",message),mayEdit:true,suggestOnly:!spec.untracked,name:"Writer",accountId:"writer"})};
     pair.right.session.doc.import(pair.left.session.doc.export({mode:"snapshot"}));
     for (const side of ["left","right"]) {
       const host=document.createElement("main"); host.dataset.peer=side; host.style.cssText="width:48vw; min-height:70vh; display:inline-block; vertical-align:top;"; document.body.append(host);
       pair[side].host=host;
-      pair[side].component=createClassComponent({component:Editor,target:host,props:{session:pair[side].session,format:spec.format,file:pair.file,keys:"default",visual:true,imageUrl:async()=>"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='50'/%3E",editable:true,tracking:side==="left",suggestOnly:side==="right",me:side==="left"?{who:"reviewer",author:"Reviewer"}:{who:"writer",author:"Writer"},annotating:true,oncomment:id=>pair.events[side].push(["comment",id]),onchangeselect:id=>pair.events[side].push(["change",id]),onannotate:(verb,selection)=>pair.events[side].push([verb,selection])}});
+      pair[side].component=createClassComponent({component:Editor,target:host,props:{session:pair[side].session,format:spec.format,file:pair.file,keys:"default",visual:true,imageUrl:async()=>"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='50'/%3E",editable:true,tracking:!spec.untracked&&side==="left",suggestOnly:!spec.untracked&&side==="right",me:side==="left"?{who:"reviewer",author:"Reviewer"}:{who:"writer",author:"Writer"},annotating:true,oncomment:id=>pair.events[side].push(["comment",id]),onchangeselect:id=>pair.events[side].push(["change",id]),onannotate:(verb,selection)=>pair.events[side].push([verb,selection])}});
     }
     await tick(); peerCurrent=pair; return spec.source;
+  };`,
+  `window.peerDelayUpdates = () => { peerCurrent.delayed = true; };
+  window.peerReconnect = () => {
+    const pair = peerCurrent;
+    pair.delayed = false;
+    const queued = pair.queued.splice(0);
+    for (const item of queued) pair[item.side === "left" ? "right" : "left"].session.apply(item.update);
+    return queued.map(item => item.side);
   };`,
   `window.peerText = side => peerCurrent[side].session.textOf(peerCurrent.file).toString();
   window.peerChanges = side => listChanges(peerCurrent[side].session.doc);
@@ -315,7 +325,8 @@ try {
     if (engineName === "chromium") await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin: `http://127.0.0.1:${address.port}` });
     // Opt-in section 8 harness: set LIBREPAPER_PM_PERF=1 and optionally
     // LIBREPAPER_PM_PERF_FORMATS / LIBREPAPER_PM_PERF_WORKLOADS to comma lists.
-    if (process.env.LIBREPAPER_PM_MATH_LAYOUT === "1") await checkMathLayout(page);
+    if (process.env.LIBREPAPER_PM_CONCURRENT_PEER === "1") await checkConcurrentPeer(page);
+    else if (process.env.LIBREPAPER_PM_MATH_LAYOUT === "1") await checkMathLayout(page);
     else if (process.env.LIBREPAPER_PM_PROOFING === "1") await checkProofing(page);
     else if (process.env.LIBREPAPER_PM_LATE_LAYOUT === "1") await checkLateLayout(page, {latexMirror: lateLayoutMirror?.latexUrl});
     else if (process.env.LIBREPAPER_PM_TEMPLATE_PROSE === "1") await checkTemplateProse(page);

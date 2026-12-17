@@ -1,3 +1,4 @@
+import { checkWritingSimultaneous } from "./writing-simultaneous.mjs";
 import { until } from "../../web/tests/helpers/deployment.mjs";
 import { checkWritingIme } from "./writing-ime.mjs";
 import assert from "node:assert/strict";
@@ -63,5 +64,6 @@ export async function checkWritingPeer(page, peer, source, format, savedSource) 
   await ownerEditor.waitFor({ state: "visible" });
   await until("original source persisted", async () => await savedSource() === source, 15000);
   assert.equal(await savedSource(), source, `${format}: both peers return to exact original source`);
+  await checkWritingSimultaneous(page, peer, source, format, savedSource);
   await checkWritingIme(page, peer, source, format, savedSource);
 }
