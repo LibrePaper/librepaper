@@ -96,7 +96,7 @@ function shadowed(source, name, macros) {
   if (!primitiveOverrides.has(macros)) primitiveOverrides.set(macros, new Set([...source.matchAll(/\\(?:def|gdef|edef|xdef|let)\s*(\\[A-Za-z@]+)/g)].map(match => match[1])));
   return macros.has(name) || primitiveOverrides.get(macros).has(name);
 }
-const inlineObjects = new Set(["LaTeX", "LaTeXe", "TeX", "LuaLaTeX", "XeLaTeX", "XeTeX", "BibTeX", "pdfTeX",
+export const inlineObjects = new Set(["LaTeX", "LaTeXe", "TeX", "LuaLaTeX", "XeLaTeX", "XeTeX", "BibTeX", "pdfTeX",
   "cite", "citet", "citep", "citeauthor", "citeyear", "autocite", "parencite", "textcite",
   "ref", "pageref", "eqref", "autoref", "cref", "Cref", "zcref", "Zcref", "cpageref", "Cpageref", "vref", "Vref"]);
 const textCommands = new Set(["textbf", "emph", "textit", "textsc", "textrm", "textsf", "texttt", "textnormal", "textup", "textmd", "textsl", "underline", "enquote", "textsuperscript", "textsubscript", "alert", "beamerbutton", "todo", "TODO", "fixme", "FIXME", "placeholder"]);

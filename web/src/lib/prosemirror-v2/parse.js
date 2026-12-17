@@ -1,7 +1,7 @@
 import { typstLinkEnd, typstPlainUnderscore } from "./typst-links.js";
 import { styleMark, scriptMark } from "./styles.js";
 import { latexTableRows } from "./latex-table.js";
-import { latexFigureCaption, latexResizedTable, latexTableFloat } from "./latex-figure.js";
+import { captionObject, latexFigureCaption, latexResizedTable, latexTableFloat, latexThreepartFloat } from "./latex-figure.js";
 import { TooDeep, typstTableAt } from "./typsttable.js";
 import { typstStringRuns } from "./typst-string.js";
 import { captionEscape, cellCaptions } from "./cells.js";
@@ -33,7 +33,7 @@ export function parseDocument(source, format) {
   }
 
   const environments = format === "latex" ? proseEnvironments(source, comments) : null;
-  const customTables = format === "latex" && /\\(?:(?:re)?newenvironment|(?:New|Renew|Provide|Declare)DocumentEnvironment)\*?\s*\{(?:table|tabular[xy]?)\*?\}/.test(source);
+  const customTables = format === "latex" && /\\(?:(?:re)?newenvironment|(?:New|Renew|Provide|Declare)DocumentEnvironment)\*?\s*\{(?:table|tabular[xy]?|threeparttable|tablenotes)\*?\}/.test(source);
   const opaque = (from, to) => {
     let text = "", cursor = from;
     for (const [start, end] of comments) if (start < to && end > from) { text += source.slice(cursor, Math.max(cursor, start)); cursor = Math.max(cursor, Math.min(to, end)); }
@@ -254,6 +254,15 @@ export function parseDocument(source, format) {
         const end = Math.min(limit, comments.get(at));
         if (!stack.length && source.slice(at, end).includes("\n")) return end;
         at = end - 1; continue;
+  /** A table float whose editable parts are its caption, cells and notes, or one protected object. */
+  const floatBlock = (at, env, parts) => {
+    const mark = fields.length;
+    const children = parts?.map(part => part.rows ? latexTable(part.from, part.to, part.rows)
+      : part.items ? listItems(source, part.from, part.to, environments, prose, "reference") : { ...prose(part.from, part.to), caption: true });
+    if (children && !children.includes(null)) return { kind: "container", role: "table-float", from: at, to: env.end, children: children.flat() };
+    fields.length = mark;
+    return opaque(at, env.end);
+  };
       }
       const char = source[at];
       if (char === "\\") { at++; continue; }
@@ -495,13 +504,17 @@ export function parseDocument(source, format) {
           const children = proseChildren(source, env, { fields, comments, environments, blocks: (a, b) => blocks(a, b, env.environment === "document"), prose, inline, closeGroup: textGroupEnd });
           result.push(children ? { kind: "container", from: at, to: env.end, children } : opaque(at, env.end));
         } else if (/^figure\*?$/.test(env.environment)) {
-          const caption = ["\\includegraphics", "\\caption", "\\label"].some(name => macros.has(name)) ? null : latexFigureCaption(source, env, comments);
-          result.push(caption ? { kind: "container", role: "figure", image: caption.image, from: at, to: env.end,
-            children: [{ ...prose(caption.from, caption.to), caption: true }] } : opaque(at, env.end));
-        } else if (/^table\*?$/.test(env.environment)) {
-          const parts = customTables || ["\\caption", "\\label"].some(name => macros.has(name)) ? null : latexTableFloat(source, env, comments, latexRows, resizedAt);
-          result.push(parts ? { kind: "container", role: "table-float", from: at, to: env.end, children: parts.map(part =>
-            part.rows ? latexTable(part.from, part.to, part.rows) : { ...prose(part.from, part.to), caption: true }) } : opaque(at, env.end));
+          const caption = ["\\includegraphics", "\\caption", "\\label"].some(name => macros.has(name)) ? null : latexFigureCaption(source, env, comments, true);
+          // inline() reads the caption; it stays editable only if each piece is a field or an object captionObject allows.
+          const mark = fields.length, children = caption && [{ ...prose(caption.from, caption.to), caption: true }];
+          const accepted = children && (caption.literal || children[0].inline.every(item => item.id ? !/(?:^|[^\\])_/.test(item.text) : captionObject.test(source.slice(item.from, item.to))));
+          if (!accepted) fields.length = mark;
+          result.push(accepted ? { kind: "container", role: "figure", image: caption.image, from: at, to: env.end, children } : opaque(at, env.end));
+        } else if (/^(?:table\*?|threeparttable)$/.test(env.environment)) {
+          const floatAt = env.environment === "threeparttable" ? latexThreepartFloat : latexTableFloat;
+          const own = ["\\tnote", "\\item"].some(name => macros.has(name) && source.slice(at, env.end).includes(name));
+          result.push(floatBlock(at, env, customTables || own || ["\\caption", "\\label"].some(name => macros.has(name)) ? null
+            : floatAt(source, env, comments, latexRows, resizedAt)));
         } else {
           const rows = latexRows(env);
           result.push(rows ? latexTable(at, env.end, rows) : opaque(at, env.end));

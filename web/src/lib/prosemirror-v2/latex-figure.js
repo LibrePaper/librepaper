@@ -1,6 +1,7 @@
 import { escapeAt } from "./escapes.js";
 import { environmentAt } from "./latexenv.js";
 import { figureWidth } from "../prosemirror/figure-width.js";
+import { inlineObjects } from "./latex.js";
 
 function group(source, from, limit, comments, open = "{", close = "}") {
   if (source[from] !== open) return null;
@@ -20,7 +21,7 @@ function literalCaption(source, from, to, comments) {
     if (source[at] === "\\") {
       const escaped = escapeAt(source, at, "latex");
       if (escaped && escaped.to <= to) { at = escaped.to - 1; continue; }
-      const label = /^\\label[ \t]*\{/.exec(source.slice(at, to));
+      const label = /^\\(?:label|tnote)[ \t]*\{/.exec(source.slice(at, to));
       const target = label && group(source, at + label[0].length - 1, to, comments);
       if (target && !/[{}\\\r\n]/.test(source.slice(target.from, target.to))) { at = target.end - 1; continue; }
       return false;
@@ -29,6 +30,10 @@ function literalCaption(source, from, to, comments) {
   }
   return true;
 }
+/** A relaxed figure caption: parse.js checks its inline pieces, so only a paragraph break is refused here. */
+function unbroken(source, from, to) { return !/\r?\n[ \t]*\r?\n/.test(source.slice(from, to)); }
+/** Protected inline objects a figure caption may keep, by source text: closed math, tilde, dashes, quotes, labels, citations, references, logos. */
+export const captionObject = new RegExp(String.raw`^(?:\$(?!\$)(?:[^$\\]|\\[\s\S])*\$|~|-{2,3}|''|\x60\x60|\x60|\\(?:label\{[^{}]*\}|(?:${[...inlineObjects].join("|")})(?![A-Za-z@])(?:\[[^\]\r\n]*\])*(?:\{[^{}]*\})?))$`);
 /** The next offset that is neither blank nor inside a comment, or the limit. */
 function skipGap(source, at, limit, comments) {
   while (at < limit) {
@@ -55,9 +60,9 @@ const tableCommand = /^\\(centering|tiny|scriptsize|footnotesize|small|normalsiz
  * One body item and one literal caption among the known commands of a float.
  * The body is the image, or what bodyAt finds where no known command starts.
  */
-function scanFloat(source, env, comments, commands, bodyAt = null) {
+function scanFloat(source, env, comments, commands, bodyAt = null, notesAt = null, captionText = literalCaption) {
   const limit = env.closeStart;
-  let at = env.openEnd, body = null, caption = null;
+  let at = env.openEnd, body = null, caption = null, notes = null;
   const space = () => { at = skipGap(source, at, limit, comments); };
   space();
   if (source[at] === "[") {
@@ -67,9 +72,14 @@ function scanFloat(source, env, comments, commands, bodyAt = null) {
   }
   for (;;) {
     space();
-    if (at === limit) return body && caption ? { caption, body } : null;
+    if (at === limit) {
+      const captions = [caption, body?.caption].filter(Boolean).length;
+      return body && (notesAt ? notes && captions < 2 : captions === 1) ? { caption, body, notes } : null;
+    }
     const command = commands.exec(source.slice(at, limit));
     if (!command) {
+      const found = body && !notes && notesAt?.(at, limit);
+      if (found) { notes = found; at = found.end; continue; }
       if (body || !bodyAt) return null;
       body = bodyAt(at, limit);
       if (!body) return null;
@@ -92,7 +102,7 @@ function scanFloat(source, env, comments, commands, bodyAt = null) {
           optional && !simpleGraphicsOptions(source.slice(optional.from, optional.to))) return null;
       body = { path: source.slice(argument.from, argument.to).trim(), options: optional ? source.slice(optional.from, optional.to) : "" };
     } else if (command[1] === "caption") {
-      if (caption || !literalCaption(source, argument.from, argument.to, comments) ||
+      if (caption || !captionText(source, argument.from, argument.to, comments) ||
           optional && !literalCaption(source, optional.from, optional.to, comments)) return null;
       caption = { from: argument.from, to: argument.to };
     } else if (/[{}\\\r\n]/.test(source.slice(argument.from, argument.to))) return null;
@@ -101,10 +111,10 @@ function scanFloat(source, env, comments, commands, bodyAt = null) {
 }
 
 /** One image and one literal caption; unknown figure programs remain opaque. */
-export function latexFigureCaption(source, env, comments = new Map()) {
+export function latexFigureCaption(source, env, comments = new Map(), relaxed = false) {
   if (!/^figure\*?$/.test(env.environment)) return null;
-  const float = scanFloat(source, env, comments, figureCommand);
-  return float && { ...float.caption, image: { path: float.body.path, width: figureWidth({ format: "latex", graphicsOptions: float.body.options }) } };
+  const float = scanFloat(source, env, comments, figureCommand, null, null, relaxed ? unbroken : literalCaption);
+  return float && { ...float.caption, literal: literalCaption(source, float.caption.from, float.caption.to, comments), image: { path: float.body.path, width: figureWidth({ format: "latex", graphicsOptions: float.body.options }) } };
 }
 
 function latexTableAt(source, at, limit, rowsOf) {
@@ -128,8 +138,42 @@ export function latexResizedTable(source, at, limit, comments, rowsOf) {
   return table && skipGap(source, table.to, argument.to, comments) === argument.to ? { from: at, to: argument.end, rows: table.rows } : null;
 }
 
-/** The literal caption and the one table of a table float in source order, or null. */
-export function latexTableFloat(source, env, comments, rowsOf, resizedAt) {
-  const float = scanFloat(source, env, comments, tableCommand, (at, limit) => latexTableAt(source, at, limit, rowsOf) ?? resizedAt(at, limit));
-  return float && [float.caption, float.body].sort((a, b) => a.from - b.from);
+const noteSize = /^\\(?:tiny|scriptsize|footnotesize|small|normalsize)(?![A-Za-z@])/;
+/** The \item list of a tablenotes environment, after any size commands, or null. It holds only text. */
+function latexNotes(source, at, limit, comments) {
+  const env = source.startsWith("\\begin{tablenotes}", at) && environmentAt(source, at, limit);
+  if (!env?.environment) return null;
+  let from = env.openEnd;
+  if (source[from] === "[") {
+    const option = group(source, from, env.closeStart, comments, "[", "]");
+    if (!option || !/^[A-Za-z]*$/.test(source.slice(option.from, option.to))) return null;
+    from = option.end;
+  }
+  while (true) {
+    from = skipGap(source, from, env.closeStart, comments);
+    const size = noteSize.exec(source.slice(from, env.closeStart));
+    if (!size) break;
+    from += size[0].length;
+  }
+  const to = from + source.slice(from, env.closeStart).trimEnd().length;
+  if (/\\begin(?![A-Za-z@])|\r?\n[ \t]*\r?\n/.test(source.slice(from, to)) || [...comments.keys()].some(start => start >= from && start < to)) return null;
+  return { from, to, end: env.end, items: true };
 }
+const partsOf = float => [float.caption, ...(float.body.parts ?? [float.body]), float.notes].filter(Boolean).sort((a, b) => a.from - b.from);
+/** One table and its notes, and a caption of its own or none. The parts are in source order. */
+function threepart(source, env, comments, tableAt) {
+  const float = scanFloat(source, env, comments, tableCommand, tableAt, (at, limit) => latexNotes(source, at, limit, comments));
+  return float && { to: env.end, caption: float.caption, parts: partsOf(float) };
+}
+/** The literal caption, the one table and any notes of a table float in source order, or null. */
+export function latexTableFloat(source, env, comments, rowsOf, resizedAt) {
+  const tableAt = (at, limit) => latexTableAt(source, at, limit, rowsOf) ?? resizedAt(at, limit);
+  const float = scanFloat(source, env, comments, tableCommand, (at, limit) => {
+    const inner = source.startsWith("\\begin{threeparttable}", at) && environmentAt(source, at, limit);
+    return tableAt(at, limit) ?? (inner?.environment && threepart(source, inner, comments, tableAt));
+  });
+  return float && partsOf(float);
+}
+/** The parts of a threeparttable that stands alone, in source order, or null. */
+export const latexThreepartFloat = (source, env, comments, rowsOf, resizedAt) =>
+  threepart(source, env, comments, (at, limit) => latexTableAt(source, at, limit, rowsOf) ?? resizedAt(at, limit))?.parts;

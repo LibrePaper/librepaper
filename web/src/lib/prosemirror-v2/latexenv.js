@@ -142,8 +142,8 @@ function guard(field, openers) {
   if (held.length) field.bracket = held.map(([open]) => open).join("");
 }
 
-/** Items of a list, or null. In Beamer the overlay of an item belongs to its protected marker. */
-export function listItems(source, from, to, environments, prose, labels = false) {
+/** Items of a list, or null. Labels are literal fields, or with "reference" protected. In Beamer the overlay of an item belongs to its protected marker. */
+export function listItems(source, from, to, environments, prose, labels = /** @type {boolean | "reference"} */ (false)) {
   const beamer = environments.has("frame");
   const items = [...source.slice(from, to).matchAll(beamer ? /\\item(?![A-Za-z@])[ \t]*(?:<[^<>\r\n]*>[ \t]*)?/g : /\\item(?![A-Za-z@])[ \t]*/g)];
   if (!items.length || source.slice(from, from + items[0].index).trim()) return null;
@@ -154,11 +154,11 @@ export function listItems(source, from, to, environments, prose, labels = false)
     if (labels && source[at] === "[") {
       const end = bracketEnd(source, at);
       if (end == null || end > limit) return null;
-      label = { kind: "opaque", from: at, to: end, text: source.slice(at, end) };
+      label = { kind: "opaque", from: at, to: end, text: source.slice(at, end), optionEnd: true };
       body = end;
       while (/[ \t]/.test(source[body] || "")) body++;
     }
-    let literal = Boolean(label);
+    let literal = Boolean(label) && labels !== "reference";
     for (let scan = label?.from + 1; literal && scan < label.to - 1; scan++) {
       const escaped = escapeAt(source, scan, "latex");
       if (escaped && escaped.to <= label.to - 1) scan = escaped.to - 1;
@@ -189,7 +189,7 @@ function exposesProtected(source, from, to, { fields, mark, comments, environmen
     if (environments.has(name) || hidden(comments, start)) continue;
     // A float that starts its line was read as a block, which exposes only its caption and cells.
     // Environments inside it are still checked here.
-    if (/^(?:figure|table)\*?$/.test(name) && !source.slice(source.lastIndexOf("\n", start - 1) + 1, start).trim()) continue;
+    if (/^(?:figure|table|threeparttable|tablenotes)\*?$/.test(name) && !source.slice(source.lastIndexOf("\n", start - 1) + 1, start).trim()) continue;
     const { end } = environmentAt(source, start, to) ?? { end: to }, table = /^(?:tabular[*xy]?|longtable)$/.test(name);
     if (fields.slice(mark).some(field => field.from < end && field.to > start && !(table && field.kind === "cell"))) return true;
   }

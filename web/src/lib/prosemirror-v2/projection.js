@@ -58,7 +58,7 @@ export function projection(snapshot) {
     let pos = start;
     for (const field of fields) {
       if (field.kind === "opaque") {
-        content.push(schema.nodes.inline_opaque.create({ text: field.text ?? snapshot.source.slice(field.from, field.to), owner: own(field) }));
+        content.push(schema.nodes.inline_opaque.create({ text: field.text ?? snapshot.source.slice(field.from, field.to), owner: own(field) }, null, field.optionEnd ? [schema.marks.option_end.create()] : []));
         pos++;
       } else {
         const text = visibleText(field);

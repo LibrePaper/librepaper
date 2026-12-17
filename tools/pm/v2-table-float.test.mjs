@@ -3,6 +3,7 @@ import test from "node:test";
 import { parseDocument } from "../../web/src/lib/prosemirror-v2/parse.js";
 import { planEdit, planParagraph } from "../../web/src/lib/prosemirror-v2/model.js";
 import { planHeading } from "../../web/src/lib/prosemirror-v2/headings.js";
+import { projection } from "../../web/src/lib/prosemirror-v2/projection.js";
 
 const parse = source => parseDocument(source, "latex");
 const texts = source => parse(source).fields.map(field => field.text);
@@ -274,4 +275,187 @@ test("Enter beside a resized float opens a paragraph outside it", () => {
   const source = `Before.\n\n${wide}\n\nAfter.`, snapshot = parse(source), from = source.indexOf("\\begin{table}"), to = from + wide.length;
   assert.equal(planParagraph(snapshot, { from, to, side: "after" })?.source, `Before.\n\n${wide}\n\n\n\nAfter.`);
   assert.equal(planParagraph(snapshot, { from, to, side: "before" })?.source, `Before.\n\n\n\n${wide}\n\nAfter.`);
+});
+
+const notesFloat = String.raw`\begin{table}[htbp]
+  \centering
+  \begin{threeparttable}
+    \caption{Income by region\tnote{a}}
+    \label{tab:income}
+    \begin{tabular}{lr}
+      \toprule
+      Region & Income \\
+      \midrule
+      North\tnote{b} & 51.2 \\
+      \bottomrule
+    \end{tabular}
+    \begin{tablenotes}
+      \small
+      \item[a] Income in thousands.
+      \item[b] Includes the metro area.
+      \item Plain note.
+    \end{tablenotes}
+  \end{threeparttable}
+\end{table}`;
+const alone = String.raw`\begin{threeparttable}
+  \begin{tabular}{l}
+    Row \\
+  \end{tabular}
+  \begin{tablenotes}
+    \item Standard errors in parentheses.
+  \end{tablenotes}
+\end{threeparttable}`;
+const trimmed = source => texts(source).map(text => text.trim());
+const notes = String.raw`\begin{tablenotes}
+\item Note.
+\end{tablenotes}`;
+const inside = (body, options = "") => `\\begin{table}[htbp]\n\\caption{Title}\n\\begin{threeparttable}${options}\n${body}\n\\end{threeparttable}\n\\end{table}`;
+
+test("a threeparttable in a table exposes its caption, cells and note texts in source order", () => {
+  const [float, ...rest] = parse(notesFloat).blocks;
+  assert.equal(rest.length, 0);
+  assert.deepEqual([float.role, float.from, float.to], ["table-float", 0, notesFloat.length]);
+  assert.deepEqual(float.children.map(child => child.kind), ["prose", "table", "item", "item", "item"]);
+  assert.deepEqual(trimmed(notesFloat), ["Income by region", "Region", "Income", "North", "51.2", "Income in thousands.", "Includes the metro area.", "Plain note."]);
+  let at = float.from;
+  for (const child of float.children) { assert.ok(child.from >= at && child.to >= child.from); at = child.to; }
+  assert.ok(at <= float.to);
+  for (const field of parse(notesFloat).fields) assert.doesNotMatch(field.text, /\\end\s*\{/);
+  // Labels, size commands, \item and every mark stay in the bytes around the fields.
+  assert.equal(shell(notesFloat).includes("\\item[a] <>"), true);
+  assert.equal(shell(notesFloat).includes("\\tnote{a}"), true);
+});
+
+test("a threeparttable alone is one float, with or without a caption", () => {
+  const [float] = parse(alone).blocks;
+  assert.deepEqual([float.role, float.from, float.to], ["table-float", 0, alone.length]);
+  assert.deepEqual(float.children.map(child => child.kind), ["table", "item"]);
+  assert.deepEqual(trimmed(alone), ["Row", "Standard errors in parentheses."]);
+  const captioned = alone.replace("\\begin{tabular}", "\\caption{Standalone}\n  \\begin{tabular}");
+  assert.deepEqual(parse(captioned).blocks[0].children.map(child => child.kind), ["prose", "table", "item"]);
+  assert.deepEqual(trimmed(captioned), ["Standalone", "Row", "Standard errors in parentheses."]);
+  assert.deepEqual(trimmed(alone.replace("\\begin{threeparttable}", "\\begin{threeparttable}[b]")), ["Row", "Standard errors in parentheses."]);
+  const center = `\\begin{center}\n${alone}\n\\end{center}`;
+  assert.equal(parse(center).blocks[0].kind, "container");
+  assert.deepEqual(trimmed(center), ["Row", "Standard errors in parentheses."]);
+});
+
+test("a tnote mark is protected in a caption and a cell, and the text around it is editable", () => {
+  const [float] = parse(notesFloat).blocks, [caption, grid] = float.children;
+  assert.deepEqual(caption.inline.map(field => [field.kind, field.text]), [["prose", "Income by region"], ["opaque", "\\tnote{a}"]]);
+  const cell = grid.children[1].children[0];
+  assert.deepEqual(cell.inline.map(field => field.text), ["North", "\\tnote{b}"]);
+  assert.equal(change(notesFloat, "region", "area"), notesFloat.replace("region", "area"));
+  assert.equal(change(notesFloat, "North", "South"), notesFloat.replace("North", "South"));
+  const plain = `\\begin{table}\n\\caption{Title\\tnote{a}}\n${tabular}\n\\end{table}`;
+  assert.deepEqual(texts(plain), ["Title", "Secret", "1"]);
+  assertProtected(plain.replace("\\tnote{a}", "\\tnote{\\dagger}"));
+});
+
+for (const newline of ["\n", "\r\n"]) test(`note edits keep every other byte ${newline.length}`, () => {
+  const native = text => `Before.\n\n${text}\n\nAfter.`.replaceAll("\n", newline);
+  let source = change(native(notesFloat), "metro", "city");
+  assert.equal(source, native(notesFloat.replace("metro", "city")));
+  source = change(source, "Plain", "Plain & 5%");
+  assert.equal(source, native(notesFloat.replace("metro", "city").replace("Plain", String.raw`Plain \& 5\%`)));
+  assert.equal(change(native(alone), "Standard", "Robust"), native(alone.replace("Standard", "Robust")));
+  assert.equal(change(native(alone), "Row", "Line"), native(alone.replace("Row", "Line")));
+  // Enter splits an unlabelled note into two items; a labelled note refuses it.
+  const snapshot = parse(native(notesFloat)), field = snapshot.fields.find(item => item.text.includes("Plain"));
+  const split = planEdit(snapshot, { kind: "split", id: field.id, from: 5 });
+  assert.equal(split?.source, native(notesFloat.replace("Plain note.", "Plain\n      \\item  note.")));
+  const labelled = snapshot.fields.find(item => item.text.includes("thousands"));
+  assert.equal(planEdit(snapshot, { kind: "split", id: labelled.id, from: 3 }), null);
+  const cleared = planEdit(snapshot, { kind: "replace", id: field.id, from: 0, to: field.text.length, text: "" });
+  assert.equal(cleared?.source, native(notesFloat.replace("Plain note.", "")));
+});
+
+test("a typed bracket at the start of a note never becomes a label", () => {
+  const snapshot = parse(notesFloat), field = snapshot.fields.find(item => item.text.includes("Plain"));
+  assert.equal(planEdit(snapshot, { kind: "replace", id: field.id, from: 0, to: 0, text: "[" }), null);
+  assert.equal(planEdit(snapshot, { kind: "replace", id: field.id, from: 0, to: 5, text: "[x]" }), null);
+  assert.equal(planEdit(snapshot, { kind: "replace", id: field.id, from: 0, to: 0, text: "x" })?.source, notesFloat.replace("Plain", "xPlain"));
+  assert.equal(planEdit(snapshot, { kind: "replace", id: field.id, from: 2, to: 2, text: "[" })?.source, notesFloat.replace("Plain", "Pl[ain"));
+});
+
+test("Enter beside a float with notes opens a paragraph outside it", () => {
+  const source = `Before.\n\n${notesFloat}\n\nAfter.`, snapshot = parse(source), from = source.indexOf("\\begin{table}"), to = from + notesFloat.length;
+  assert.equal(planParagraph(snapshot, { from, to, side: "after" })?.source, `Before.\n\n${notesFloat}\n\n\n\nAfter.`);
+  assert.equal(planParagraph(snapshot, { from, to, side: "before" })?.source, `Before.\n\n\n\n${notesFloat}\n\nAfter.`);
+});
+
+test("anything outside the threeparttable grammar keeps the whole float protected", () => {
+  const nested = String.raw`\begin{itemize}\item x\end{itemize}`;
+  for (const body of [
+    inside(tabular),
+    inside(`${tabular}\n${notes}\n${tabular}`),
+    inside(`${tabular}\n${notes}\n${notes}`),
+    inside(`${tabular}\n\\begin{measuredfigure}x\\end{measuredfigure}\n${notes}`),
+    inside(`${tabular}\nLoose text\n${notes}`),
+    inside(`\\unknown{x}\n${tabular}\n${notes}`),
+    inside(`${notes}\n${tabular}`),
+    inside(`\\begin{minipage}{5cm}\n${tabular}\n\\end{minipage}\n${notes}`),
+    inside(`${tabular}\n${notes}`, "[x1]"),
+    inside(`${tabular}\n${notes.replace("{tablenotes}\n", "{tablenotes}[width=5cm]\n")}`),
+    inside(`${tabular}\n${notes.replace("Note.", `Note ${nested}`)}`),
+    inside(`${tabular}\n${notes.replace("Note.", "One\n\n  Two")}`),
+    inside(`${tabular}\n${notes.replace("Note.", "Note. % kept")}`),
+    inside(`${tabular}\n${notes.replace("\\item", "Intro\n\\item")}`),
+    inside(`${tabular}\n\\begin{tablenotes}\n\\end{tablenotes}`),
+    inside(`\\caption{Second}\n${tabular}\n${notes}`),
+    inside(`\\begin{threeparttable}\n${tabular}\n${notes}\n\\end{threeparttable}`),
+  ]) assertProtected(body);
+  assertProtected(alone.replace("\\begin{tabular}", "\\begin{tabular}{l}\nA \\\\\n\\end{tabular}\n\\begin{tabular}"));
+  assertProtected(alone.replace("\\begin{tablenotes}", "\\unknown\n\\begin{tablenotes}"));
+});
+
+test("a document that redefines the notes syntax keeps the float protected", () => {
+  assert.deepEqual(trimmed(notesFloat).slice(-1), ["Plain note."]);
+  for (const definition of [
+    String.raw`\renewcommand{\tnote}[1]{}`,
+    String.raw`\renewcommand{\item}{}`,
+    String.raw`\renewcommand{\caption}[1]{Custom #1}`,
+    String.raw`\renewenvironment{tablenotes}{}{}`,
+    String.raw`\renewenvironment{threeparttable}{}{}`,
+  ]) {
+    assertProtected(notesFloat, `${definition}\n\n`);
+    if (!definition.includes("tnote")) assertProtected(alone, `${definition}\n\n`);
+  }
+  // Only floats that use the redefined command are affected.
+  assert.deepEqual(trimmed(`\\renewcommand{\\tnote}[1]{}\n\n${alone}`), ["Row", "Standard errors in parentheses."]);
+  assert.deepEqual(trimmed(`\\renewcommand{\\item}{}\n\n${table(`\\caption{Title}\n${tabular}`)}`), ["Title", "Secret", "1"]);
+});
+
+test("a literal item label in tablenotes is a reference and stays protected, unlike a description label", () => {
+  const labels = parse(notesFloat).fields.filter(field => field.option);
+  assert.equal(labels.length, 0);
+  assert.equal(trimmed(notesFloat).some(text => text === "a" || text === "b"), false);
+  const list = String.raw`\begin{description}
+\item[a] Words.
+\end{description}`;
+  assert.deepEqual(parse(list).fields.filter(field => field.option).map(field => field.text), ["a"]);
+});
+
+const items = source => parse(source).blocks[0].children.filter(child => child.kind === "item");
+
+test("a note label is protected, marks the end of a label, and adds no character", () => {
+  const snapshot = parse(notesFloat), at = notesFloat.indexOf("[a]");
+  assert.equal(snapshot.fields.some(field => field.from < at + 3 && field.to > at), false);
+  const body = snapshot.fields.find(field => field.text.includes("thousands"));
+  for (const [from, to] of [[-3, 0], [-3, 4], [-1, 1]]) assert.equal(planEdit(snapshot, { kind: "replace", id: body.id, from, to, text: "x" }), null);
+  const [label] = items(notesFloat)[0].inline;
+  assert.deepEqual([label.kind, label.text, label.optionEnd], ["opaque", "[a]", true]);
+  const math = items(inside(`${tabular}\n\\begin{tablenotes}\n\\item $x$, then.\n\\end{tablenotes}`))[0].inline[0];
+  assert.equal(math.kind, "opaque");
+  assert.equal(math.optionEnd, undefined);
+  const projected = projection(snapshot);
+  let text = null, first = null;
+  projected.doc.descendants(node => {
+    if (node.isTextblock && node.attrs.kind === "item" && text == null) {
+      text = node.textBetween(0, node.content.size, "", leaf => leaf.attrs.text);
+      first = node.firstChild;
+    }
+  });
+  assert.equal(text, `[a]${body.text}`);
+  assert.deepEqual(first.marks.map(mark => mark.type.name), ["option_end"]);
 });
