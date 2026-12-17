@@ -1,3 +1,4 @@
+import { escapeAt } from "./escapes.js";
 import { balancedGroupEnd } from "../prosemirror/inline-scanner.js";
 import { latexEnvironment } from "../prosemirror/advanced.js";
 import { projectComments } from "../prosemirror/comments.js";
@@ -48,10 +49,10 @@ export function parseDocument(source, format) {
   }
   function inline(from, to, kind, marks = [], marker, wrappers = []) {
     const result = [];
-    const literal = (start, end, empty = false) => {
+    const literal = (start, end, empty = false, value = null) => {
       if (start === end && !empty) return;
       const field = { id: `f${fields.length}`, from: start, to: end, text: source.slice(start, end), marks: [...marks], wrappers: [...wrappers], kind,
-        ...(marker ? { marker } : {}) };
+        ...(marker ? { marker } : {}), ...(value != null ? { value } : {}) };
       Object.defineProperty(field, "source", { value: source });
       fields.push(field);
       result.push(field);
@@ -59,6 +60,12 @@ export function parseDocument(source, format) {
     let at = from, plain = from;
     while (at < to) {
       if (comments.has(at)) { literal(plain, at); at = Math.min(to, comments.get(at)); plain = at; continue; }
+      const escaped = escapeAt(source, at, format);
+      if (escaped && escaped.to <= to) {
+        literal(plain, at);
+        literal(at, escaped.to, false, escaped.value);
+        at = escaped.to; plain = at; continue;
+      }
       const rest = source.slice(at, to);
       const command = format === "latex" ? /^\\(textbf|emph|textit)\{/.exec(rest)
         : format === "typst" ? /^#(strong|emph)\[/.exec(rest) : null;
@@ -148,26 +155,39 @@ export function parseDocument(source, format) {
   }
   function blocks(from, to) {
     const result = []; let at = from;
+    const topLevel = from === 0 && to === source.length;
     while (at < to) {
       const newline = source.indexOf("\n", at), lineEnd = newline < 0 ? to : Math.min(to, newline + 1);
       const [start, end] = trim(at, lineEnd), line = source.slice(start, end);
+      if (!line && topLevel && !/[ \t]/.test(source.slice(at, lineEnd))) {
+        const blank = [];
+        while (at < to) {
+          const next = source.indexOf("\n", at), finish = next < 0 ? to : Math.min(to, next + 1);
+          if (source.slice(at, finish).trim() || /[ \t]/.test(source.slice(at, finish))) break;
+          blank.push(at); at = finish;
+        }
+        const leading = result.length === 0;
+        for (let index = leading ? 0 : 1; index < blank.length; index += 2) result.push(prose(blank[index], blank[index]));
+        if (at === to) result.push(prose(to, to));
+        continue;
+      }
       if (!line || comments.has(start) && comments.get(start) >= end) {
         if (!line && lineEnd === to && /[ \t]/.test(source.slice(at, lineEnd))) result.push(prose(at, lineEnd));
         at = Math.max(lineEnd, comments.get(start) || 0); continue;
       }
       if (/^\${1,2}$/.test(line)) {
-        const close = line === "$" ? /^\$[ \t]*\r?$/gm : /^\$\$[ \t]*\r?$/gm; close.lastIndex = lineEnd;
+        const close = line === "$" ? /^\$[ \t]*$/gm : /^\$\$[ \t]*$/gm; close.lastIndex = lineEnd;
         const found = close.exec(source), finish = found && found.index < to ? found.index + found[0].length : to;
         result.push(opaque(at, finish)); at = finish; continue;
       }
       const fence = /^(?:`{3,}|~{3,})/.exec(line);
       if (fence) {
-        const close = new RegExp(`^${fence[0]}[ \t]*\r?$`, "gm"); close.lastIndex = lineEnd;
+        const close = new RegExp(`^${fence[0]}[ \t]*$`, "gm"); close.lastIndex = lineEnd;
         const found = close.exec(source), finish = found && found.index < to ? found.index + found[0].length : to;
         result.push(opaque(at, finish)); at = finish; continue;
       }
       if ((format === "markdown" || format === "quarto") && at === 0 && line === "---") {
-        const close = /^---[ \t]*\r?$/gm; close.lastIndex = lineEnd;
+        const close = /^---[ \t]*$/gm; close.lastIndex = lineEnd;
         const found = close.exec(source), finish = found ? found.index + found[0].length : to;
         result.push(opaque(at, finish)); at = finish; continue;
       }
@@ -234,7 +254,7 @@ export function parseDocument(source, format) {
         if (finish != null && finish <= to) { result.push({ kind: "container", from: at, to: finish, children: blocks(body + 1, finish - 1) }); at = finish; continue; }
       }
       if ((format === "markdown" || format === "quarto") && /^:::\s*\{[^{}]*\}$/.test(line)) {
-        const close = /^:::[ \t]*\r?$/gm; close.lastIndex = lineEnd;
+        const close = /^:::[ \t]*$/gm; close.lastIndex = lineEnd;
         const found = close.exec(source);
         if (found && found.index < to) { result.push({ kind: "container", from: at, to: found.index + found[0].length, children: blocks(lineEnd, found.index) }); at = found.index + found[0].length; continue; }
       }
@@ -250,14 +270,14 @@ export function parseDocument(source, format) {
       }
       const item = format === "latex" ? null : /^(?:[-+] |\d+[.)] )/.exec(source.slice(start, lineEnd));
       if (item) result.push({ ...prose(start + item[0].length, lineEnd, "item", { marker: item[0] }), from: at, to: lineEnd });
-      else if ((format === "markdown" || format === "quarto") && /<[^>]*>/.test(line) || format === "latex" && /^\\/.test(line) && !/^\\(?:textbf|emph|textit)\{/.test(line) || format === "typst" && /^#/.test(line) && !/^#(?:strong|emph)\[/.test(line) || /^(?:```|~~~|:::|---$)/.test(line)) {
+      else if ((format === "markdown" || format === "quarto") && /<[^>]*>/.test(line) || format === "latex" && /^\\/.test(line) && !escapeAt(source, start, format) && !/^\\(?:textbf|emph|textit)\{/.test(line) || format === "typst" && /^#/.test(line) && !/^#(?:strong|emph)\[/.test(line) || /^(?:```|~~~|:::|---$)/.test(line)) {
         const finish = protectedEnd(start, lineEnd, to);
         result.push(opaque(at, finish)); at = finish; continue;
       }
       else result.push(prose(at, lineEnd));
       at = lineEnd;
     }
-    if (/(?:\r?\n)[ \t]*(?:\r?\n)$/.test(source.slice(from, to)) && result.at(-1)?.to < to) result.push(prose(to, to));
+    if (!topLevel && /(?:\r?\n)[ \t]*(?:\r?\n)$/.test(source.slice(from, to)) && result.at(-1)?.to < to) result.push(prose(to, to));
     return result;
   }
   return { source, format, blocks: source.length ? blocks(0, source.length) : [prose(0, 0)], fields };

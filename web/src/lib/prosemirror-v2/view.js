@@ -6,6 +6,7 @@ import { ReplaceStep } from "prosemirror-transform";
 import { m } from "../paraglide/messages.js";
 import { parseDocument } from "./parse.js";
 import { planEdit } from "./model.js";
+import { createSourceOverlay } from "./overlay.js";
 import "./view.css";
 
 const segmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
@@ -20,9 +21,9 @@ const schema = new Schema({
     table: { group: "block", content: "row+", toDOM: () => ["table", ["tbody", 0]] },
     row: { content: "cell+", toDOM: () => ["tr", 0] },
     cell: { content: "block+", toDOM: () => ["td", 0] },
-    opaque: { group: "block", atom: true, attrs: { text: { default: "" } },
+    opaque: { group: "block", atom: true, attrs: { text: { default: "" }, from: { default: null }, to: { default: null } },
       toDOM: node => ["pre", { contenteditable: "false", class: "pmv2-opaque" }, node.attrs.text] },
-    inline_opaque: { group: "inline", inline: true, atom: true, attrs: { text: { default: "" } },
+    inline_opaque: { group: "inline", inline: true, atom: true, attrs: { text: { default: "" }, from: { default: null }, to: { default: null } },
       toDOM: node => ["span", { contenteditable: "false", class: "pmv2-opaque" }, node.attrs.text] },
     text: { group: "inline" },
   },
@@ -33,14 +34,21 @@ const schema = new Schema({
   },
 });
 
+const visibleText = field => field.value ?? field.text;
+// Decoded escape fields expose only their two proven native endpoints.
+const nativeLocal = (field, offset) => field.value == null ? offset
+  : offset === 0 ? 0 : field.text.length;
+const visualLocal = (field, offset) => field.value == null ? offset
+  : offset <= 0 ? 0 : visibleText(field).length;
+
 function projection(snapshot) {
   const inline = block => {
     const fields = block.inline || snapshot.fields.filter(field => field.from >= block.from && field.to <= block.to);
     const content = fields.flatMap(field => field.kind === "opaque"
-      ? [schema.nodes.inline_opaque.create({ text: field.text ?? snapshot.source.slice(field.from, field.to) })]
-      : field.text ? [schema.text(field.text, [schema.marks.owner.create({ id: field.id }),
+      ? [schema.nodes.inline_opaque.create({ text: field.text ?? snapshot.source.slice(field.from, field.to), from: field.from, to: field.to })]
+      : visibleText(field) ? [schema.text(visibleText(field), [schema.marks.owner.create({ id: field.id }),
         ...(field.marks || []).map(mark => schema.marks[mark]?.create()).filter(Boolean)])] : []);
-    return { content, emptyId: fields.length === 1 && fields[0].kind !== "opaque" && !fields[0].text ? fields[0].id : null };
+    return { content, emptyId: fields.length === 1 && fields[0].kind !== "opaque" && !visibleText(fields[0]) ? fields[0].id : null };
   };
   const blocks = values => values.map(block => {
     if (["prose", "heading", "item"].includes(block.kind)) {
@@ -48,7 +56,7 @@ function projection(snapshot) {
       return block.kind === "heading" ? schema.nodes.heading.create({ level: block.level || 1, emptyId }, content)
         : schema.nodes.paragraph.create({ kind: block.kind, emptyId }, content);
     }
-    if (block.kind === "opaque") return schema.nodes.opaque.create({ text: block.text ?? snapshot.source.slice(block.from, block.to) });
+    if (block.kind === "opaque") return schema.nodes.opaque.create({ text: block.text ?? snapshot.source.slice(block.from, block.to), from: block.from, to: block.to });
     if (block.kind === "cell" && !block.children?.length) {
       const { content, emptyId } = inline(block);
       return schema.nodes.cell.create(null, schema.nodes.paragraph.create({ emptyId }, content));
@@ -88,7 +96,7 @@ function projection(snapshot) {
  */
 export function createEditor(host, { source = "", format = "markdown", onChange = () => false,
   onUndo = () => false, onRedo = () => false, onSelection = () => {} } = {}) {
-  let snapshot, ranges, view;
+  let snapshot, ranges, view, overlay;
   const fieldFor = (from, to = from) => snapshot.fields.find(field => {
     const range = ranges.get(field.id);
     return range && from >= range.from && to <= range.to;
@@ -99,7 +107,7 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
       return range && pos >= range.from && pos <= range.to;
     });
     const field = assoc < 0 ? candidates.at(-1) : candidates[0];
-    return field ? field.from + pos - ranges.get(field.id).from : null;
+    return field ? field.from + nativeLocal(field, pos - ranges.get(field.id).from) : null;
   };
   const notify = () => onSelection({ anchor: nativeAt(view.state.selection.anchor), head: nativeAt(view.state.selection.head),
     from: nativeAt(view.state.selection.from), to: nativeAt(view.state.selection.to) });
@@ -112,9 +120,10 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     }
     if (!field) return TextSelection.atStart(doc);
     const range = ranges.get(field.id);
-    let local = Math.min(field.text.length, Math.max(0, offset - field.from));
-    if (local > 0 && local < field.text.length && /[^\x20-\x7e]/.test(field.text)) {
-      const cluster = segmenter.segment(field.text).containing(local);
+    const text = visibleText(field);
+    let local = Math.min(text.length, Math.max(0, visualLocal(field, offset - field.from)));
+    if (local > 0 && local < text.length && /[^\x20-\x7e]/.test(text)) {
+      const cluster = segmenter.segment(text).containing(local);
       if (cluster && cluster.index < local) local = cluster.index + cluster.segment.length;
     }
     return TextSelection.create(doc, range.from + local);
@@ -132,6 +141,7 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
   };
   function setSource(next, nextFormat = format, caret = null) {
     const previous = view && getSourceSelection();
+    overlay?.sourceChanged(next);
     source = next;
     format = nextFormat;
     snapshot = parseDocument(source, format);
@@ -167,19 +177,42 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     const field = fieldFor(from, to);
     if (!field) return false;
     const range = ranges.get(field.id);
-    return edit({ kind: "replace", id: field.id, from: from - range.from, to: to - range.from, text });
+    return edit({ kind: "replace", id: field.id, from: nativeLocal(field, from - range.from), to: nativeLocal(field, to - range.from), text });
   };
   const command = kind => {
     const { from, to } = view.state.selection, field = fieldFor(from, to);
     if (!field) return false;
     const range = ranges.get(field.id);
-    return edit({ kind, id: field.id, from: from - range.from });
+    return edit({ kind, id: field.id, from: nativeLocal(field, from - range.from) });
   };
   const toggleMark = mark => {
     const { from, to } = view.state.selection, field = fieldFor(from, to);
     if (!field || from === to) return false;
     const range = ranges.get(field.id);
-    return edit({ kind: "mark", id: field.id, from: from - range.from, to: to - range.from, mark });
+    return edit({ kind: "mark", id: field.id, from: nativeLocal(field, from - range.from), to: nativeLocal(field, to - range.from), mark });
+  };
+  overlay = createSourceOverlay({ host, readSource: () => source, onClose: () => view.focus(),
+    replace(owner, text) {
+      if (source !== owner.baseSource || source.slice(owner.from, owner.to) !== owner.expected) return false;
+      const next = source.slice(0, owner.from) + text + source.slice(owner.to);
+      return commit({ source: next, changes: [{ from: owner.from, to: owner.to, expected: owner.expected, insert: text }],
+        caret: owner.from + text.length }, true);
+    },
+  });
+  const opaqueView = node => {
+    const dom = document.createElement(node.type === schema.nodes.opaque ? "pre" : "span");
+    dom.className = "pmv2-opaque";
+    dom.textContent = node.attrs.text;
+    dom.contentEditable = "false";
+    dom.tabIndex = 0;
+    dom.setAttribute("role", "button");
+    dom.setAttribute("aria-label", m.pm_edit_source());
+    const open = () => overlay.open(node.attrs.from, node.attrs.to);
+    dom.addEventListener("click", event => { event.preventDefault(); event.stopPropagation(); open(); });
+    dom.addEventListener("keydown", event => {
+      if (event instanceof KeyboardEvent && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); event.stopPropagation(); open(); }
+    });
+    return { dom, stopEvent: event => event.type === "click" || event.type === "keydown" };
   };
   const plugins = () => [keymap({
     "Mod-z": () => onUndo() === true, "Mod-Shift-z": () => onRedo() === true, "Mod-y": () => onRedo() === true,
@@ -194,6 +227,7 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
   const initial = setSource(source, format);
   view = new EditorView(host, {
     state: initial,
+    nodeViews: { opaque: opaqueView, inline_opaque: opaqueView },
     attributes: { class: "pm-content pmv2-content", role: "textbox", "aria-multiline": "true", "aria-label": m.pm_document() },
     handleTextInput(_view, from, to, text) { replace(from, to, text); return true; },
     handlePaste(_view, event) {
@@ -226,5 +260,5 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
       if (focus) view.focus();
       return true;
     },
-    destroy() { delete host.pmV2; view.destroy(); } };
+    destroy() { overlay.destroy(); delete host.pmV2; view.destroy(); } };
 }

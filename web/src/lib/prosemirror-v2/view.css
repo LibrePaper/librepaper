@@ -7,3 +7,10 @@
 .pmv2-content td { border: 1px solid #bbb; padding: .35rem .7rem; vertical-align: top; }
 .pmv2-opaque { font: .85em/1.5 monospace; background: #8881; white-space: pre-wrap; }
 .pmv2-content .ProseMirror-selectednode { outline: 2px solid Highlight; }
+.pmv2-opaque[role="button"] { cursor: pointer; }
+.pmv2-opaque[role="button"]:focus-visible { outline: 2px solid Highlight; outline-offset: 2px; }
+.pmv2-source-overlay { width: min(52rem, calc(100vw - 3rem)); max-height: calc(100vh - 3rem); box-sizing: border-box; padding: 1rem; border: 1px solid var(--color-border, #888); border-radius: .5rem; color: inherit; background: var(--color-raised, Canvas); }
+.pmv2-source-overlay::backdrop { background: #0005; }
+.pmv2-source-overlay h2 { font-size: 1rem; margin: 0 0 .75rem; }
+.pmv2-object-source { display: block; width: 100%; min-height: 10rem; max-height: 60vh; box-sizing: border-box; resize: vertical; white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; font: .9rem/1.5 monospace; color: inherit; background: var(--color-background, Canvas); }
+.pmv2-source-actions { display: flex; gap: .5rem; justify-content: flex-end; }

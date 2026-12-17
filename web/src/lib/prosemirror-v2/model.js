@@ -20,7 +20,7 @@ const validText = text => {
   }
   return true;
 };
-function encode(text, format, source, from, to, kind) {
+function encode(text, format, source, from, to, kind, preserveMarker = true) {
   const lineStart = source.lastIndexOf("\n", from - 1) + 1, before = source.slice(lineStart, from);
   let insert = escapeNativeText(text, format, before);
   if (format === "typst") {
@@ -39,7 +39,10 @@ function encode(text, format, source, from, to, kind) {
     const start = lineStart, prefix = before;
     const lineEnd = source.indexOf("\n", to), tail = source.slice(to, lineEnd < 0 ? source.length : lineEnd);
     const line = prefix + insert + tail, guard = paragraphStartEscape(line, 0, format);
-    if (guard.insert) {
+    const original = source.slice(start, lineEnd < 0 ? source.length : lineEnd);
+    const prior = preserveMarker ? paragraphStartEscape(original, 0, format) : null;
+    const existing = prior?.insert && original.slice(0, prior.to + 1) === line.slice(0, prior.to + 1);
+    if (guard.insert && !existing) {
       const length = prefix.length + insert.length;
       insert = guard.insert + line.slice(guard.to, Math.max(length, guard.to));
       to += Math.max(0, guard.to - length);
@@ -48,6 +51,22 @@ function encode(text, format, source, from, to, kind) {
     }
   }
   return { from, to, insert, caret };
+}
+function paste(snapshot, field, from, to, text) {
+  const context = contextOf(snapshot.blocks, field), source = snapshot.source, format = snapshot.format;
+  if (!context || context.siblings !== snapshot.blocks || context.block.kind !== "prose" || field.kind !== "prose" ||
+      !plainBlock(source, context.block, field)) return null;
+  const newline = source.includes("\r\n") ? "\r\n" : "\n", lines = text.replace(/\r\n?|\n/g, "\n").split("\n");
+  if ((format === "markdown" || format === "quarto") && lines.some(line => /^(?: {4}|\t)/.test(line))) return null;
+  const start = source.lastIndexOf("\n", from - 1) + 1, lineEnd = source.indexOf("\n", to);
+  const end = lineEnd < 0 ? source.length : lineEnd;
+  const first = encode(lines[0], format, source.slice(start, end), from - start, end - start, "prose");
+  const last = encode(lines.at(-1), format, source.slice(to, end), 0, 0, "prose", false);
+  if (!first || !last) return null;
+  const middle = lines.slice(1, -1).map(line => encode(line, format, "", 0, 0, "prose", false)?.insert);
+  if (middle.some(line => line == null)) return null;
+  const prefix = [first.insert, ...middle].join(newline) + newline;
+  return finish(source, start + first.from, to + last.to, prefix + last.insert, start + first.from + prefix.length + last.caret);
 }
 function finish(source, from, to, insert, caret = from + insert.length) {
   const change = { from, to, expected: source.slice(from, to), insert };
@@ -123,9 +142,12 @@ export function planEdit(snapshot, op) {
   if (!wrappers || marks.some(mark => !wrappers.some(wrapper => wrapper.mark === mark)) && wrappers.length) return null;
   const localFrom = op.from, localTo = op.kind === "split" ? localFrom : op.to;
   if (op.kind !== "join" && (!edge(field.text, localFrom) || !edge(field.text, localTo) || localTo < localFrom)) return null;
+  if (field.value != null && op.kind !== "join" &&
+      (localFrom !== 0 && localFrom !== field.text.length || localTo !== 0 && localTo !== field.text.length)) return null;
   const from = field.from + localFrom, to = field.from + localTo;
   if (op.kind === "replace") {
-    if (!validText(op.text) || /[\r\n]/.test(op.text)) return null;
+    if (!validText(op.text)) return null;
+    if (/[\r\n]/.test(op.text)) return paste(snapshot, field, from, to, op.text);
     if (!op.text && localFrom === 0 && localTo === field.text.length && marks.length) {
       if (!wrappers.length) return null;
       let start = from, end = to;

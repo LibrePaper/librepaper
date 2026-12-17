@@ -78,9 +78,10 @@ for (const format of ["markdown", "quarto", "typst"]) {
 test("unsupported operations and crossing source ownership decline", () => {
   const snapshot = parseDocument("Alpha\n\nbeta.\n", "markdown"), owner = snapshot.fields[0];
   for (const operation of [{ kind: "unknown", id: owner.id }, { kind: "replace", id: "missing", from: 0, to: 1, text: "x" },
-    { kind: "replace", id: owner.id, from: 0, to: 100, text: "x" }, { kind: "replace", id: owner.id, from: 0, to: 1, text: "x\ny" }]) {
+    { kind: "replace", id: owner.id, from: 0, to: 100, text: "x" }]) {
     assert.equal(planEdit(snapshot, operation), null);
   }
+  expectEdit(snapshot, { kind: "replace", id: owner.id, from: 0, to: 1, text: "x\ny" }, "x\nylpha\n\nbeta.\n");
 });
 
 test("CRLF paragraph operations keep native line endings", () => {

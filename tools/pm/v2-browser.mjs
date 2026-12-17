@@ -14,6 +14,22 @@ export async function checkV2(page) {
   const mount = (format, source) => page.evaluate(({ format, source }) => window.pmV2Demo.mount(format, source), { format, source });
   for (const format of ["latex", "typst", "markdown", "quarto"]) {
     const wrap = body => format === "latex" ? `\\documentclass{article}\n\\begin{document}\n${body}\n\\end{document}\n` : body;
+    for (const offset of [0, 3, 6]) {
+      const body = "Target\n\nAfter";
+      const special = format === "latex" ? "%" : format === "typst" ? "#" : "*";
+      await mount(format, body);
+      await select(offset);
+      await page.keyboard.type(special + "x");
+      const expected = body.slice(0, offset) + "\\" + special + "x" + body.slice(offset);
+      await expectSource(expected);
+      assert.deepEqual(await page.locator(".pmv2-content p").allTextContents(),
+        [(body.slice(0, offset) + special + "x" + body.slice(offset)).split("\n\n")[0], "After"],
+        `${format}/${offset}: escape spelling is hidden while authored text stays visible`);
+      await page.keyboard.press("Backspace");
+      await expectSource(body.slice(0, offset) + "\\" + special + body.slice(offset));
+      await page.keyboard.press("Backspace");
+      await expectSource(body);
+    }
     const initial = wrap("Alpha beta.\n\nGamma delta.");
     await mount(format, initial);
     await select(initial.indexOf("beta") + 2);
@@ -51,6 +67,27 @@ export async function checkV2(page) {
     await page.keyboard.press(`${modifier}+z`);
     await expectSource(split);
 
+    // The standalone host retains native CRLF, unlike CodeMirror's normalized
+    // app document. The overlay must not rewrite it on a no-op or local edit.
+    const opaqueBlock = format === "latex" ? "\\begin{verbatim}\nkept\n\\end{verbatim}" : "```text\nkept\n```";
+    const crlf = `Before.\n\n${opaqueBlock}\n\nAfter.`.replaceAll("\n", "\r\n");
+    await mount(format, crlf);
+    const object = page.locator(".pmv2-opaque").filter({ hasText: "kept" });
+    const overlay = page.locator(".pmv2-source-overlay");
+    await object.click();
+    assert.equal(await overlay.locator("textarea").inputValue(), opaqueBlock);
+    await overlay.locator('[data-pmv2-object="apply"]').click();
+    await expectSource(crlf);
+    await object.click();
+    await overlay.locator("textarea").fill(opaqueBlock.replace("kept", "revised"));
+    await overlay.locator('[data-pmv2-object="apply"]').click();
+    await expectSource(crlf.replace("kept", "revised"));
+    await page.keyboard.press(`${modifier}+z`);
+    await expectSource(crlf);
+    await page.keyboard.press(`${modifier}+Shift+z`);
+    await expectSource(crlf.replace("kept", "revised"));
+
+    await mount(format, split);
     // Native input synchronizes immediately and survives a format roundtrip.
     const nativeEdit = split.replace("Gamma", "Revised Gamma");
     await page.locator("#v2-source").fill(nativeEdit);
