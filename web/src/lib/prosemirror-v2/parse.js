@@ -236,6 +236,8 @@ export function parseDocument(source, format) {
     while (at < to) {
       const newline = source.indexOf("\n", at), lineEnd = newline < 0 ? to : Math.min(to, newline + 1);
       const [start, end] = trim(at, lineEnd), line = source.slice(start, end);
+      // Many blocks end before their last line does. The rest of that line is not a blank line.
+      if (!line && at > from && source[at - 1] !== "\n") { at = lineEnd; continue; }
       if (!line && topLevel && !/[ \t]/.test(source.slice(at, lineEnd))) {
         const blank = [];
         while (at < to) {
