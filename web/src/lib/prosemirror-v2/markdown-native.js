@@ -84,13 +84,26 @@ function imageOrLink(source, at, limit) {
   return end == null ? null : { to: end, image, generated, bodyFrom: open + 1, bodyTo: labelEnd - 1 };
 }
 
-/** End of the math that a dollar opens under Pandoc's rules, or null for text. `quote` is a cell caption's YAML quote. */
-export function markdownMathEnd(source, at, limit, quote, kind) {
-  // Prose is projected line by line, but math may close on a later line of its paragraph.
+// Prose is projected line by line; inline code and math may span a paragraph.
+function paragraphLimit(source, at, limit, kind) {
   if ((kind === "prose" || kind === "item") && !lineAt(source, limit, source.length).text.trim()) limit = source.length;
   const stop = kind === "item" ? /\r?\n[ \t>]*(?:\r?(?:\n|$)|(?:[-+*]|\(?(?:\d+|[A-Za-z]|#)[.)])[ \t])/g : /\r?\n[ \t>]*\r?(?:\n|$)/g;
   stop.lastIndex = at + 1;
-  limit = Math.min(limit, stop.exec(source)?.index ?? limit);
+  return Math.min(limit, stop.exec(source)?.index ?? limit);
+}
+export function markdownCodeEnd(source, at, limit, kind) {
+  const ticks = /^`+/.exec(source.slice(at, limit));
+  if (!ticks) return null;
+  limit = paragraphLimit(source, at, limit, kind);
+  const close = /`+/g; close.lastIndex = at + ticks[0].length;
+  for (let match; (match = close.exec(source)) && match.index < limit;) {
+    if (match[0].length === ticks[0].length && close.lastIndex <= limit) return close.lastIndex;
+  }
+  return null;
+}
+/** End of the math that a dollar opens under Pandoc's rules, or null for text. `quote` is a cell caption's YAML quote. */
+export function markdownMathEnd(source, at, limit, quote, kind) {
+  limit = paragraphLimit(source, at, limit, kind);
   const display = source.startsWith("$$", at) ? source.indexOf("$$", at + 3) : -1;
   if (display >= 0 && display + 2 <= limit) return display + 2;
   if (/\s/.test(source[at + 1] || " ")) return null;
@@ -114,8 +127,7 @@ export function markdownInlineAt(source, at, limit) {
   const example = /^\(@[\w:-]+\)/.exec(rest), cite = /^@\{[^{}\r\n]+\}/.exec(rest);
   if (example || cite) return { to: at + (example || cite)[0].length };
   if (source.startsWith("{{<", at)) { const end = source.indexOf(">}}", at + 3); if (end >= 0 && end + 3 <= limit) return { to: end + 3 }; }
-  const ticks = /^`+/.exec(rest);
-  if (ticks) { const end = source.indexOf(ticks[0], at + ticks[0].length); if (end >= 0 && end + ticks[0].length <= limit) return { to: end + ticks[0].length }; }
+  if (source[at] === "`") { const to = markdownCodeEnd(source, at, limit); if (to != null) return { to }; }
   const entity = source[at] === "&" ? markdownEntityAt(source, at) : null;
   if (entity) return { to: at + entity.raw.length, value: entity.value };
   const smart = /^(?:---|--)/.exec(rest);

@@ -7,7 +7,7 @@ import { typstStringRuns } from "./typst-string.js";
 import { captionEscape, cellCaptions } from "./cells.js";
 import { yamlFrontMatter } from "./yaml.js";
 import { latexDeclaration, latexOpaqueEnd, latexTextArgument, latexInlineStart, latexFrontBlock } from "./latex.js";
-import { bracketEnd, markdownMathEnd, markdownInlineAt, markdownBlockAt, markdownTableDivider } from "./markdown-native.js";
+import { bracketEnd, markdownCodeEnd, markdownMathEnd, markdownInlineAt, markdownBlockAt, markdownTableDivider } from "./markdown-native.js";
 import { groupEnd as typstGroupEnd, typstTokenAt, typstTextBlockAt } from "./typst.js";
 import { escapeAt } from "./escapes.js";
 import { fixedTableAt } from "./fixed.js";
@@ -40,7 +40,7 @@ export function parseDocument(source, format) {
     return { kind: "opaque", from, to, text: text + source.slice(cursor, to) };
   };
   let captionQuote = ""; // Set only while projecting a quoted cell caption.
-  let mathTo = 0;
+  let protectedInlineTo = 0;
   const endGroup = at => markdown && source[at] === "[" ? bracketEnd(source, at) : format === "typst" && source[at] === "[" ? typstGroupEnd(source, at, source.length, comments) : groups[source[at]] ? balancedGroupEnd(source, at, source[at], groups[source[at]]) : null;
   const linkEnd = (at, limit) => format === "typst" ? typstLinkEnd(source, at, limit) : null;
   const trim = (from, to) => {
@@ -121,12 +121,16 @@ export function parseDocument(source, format) {
     };
     /** @returns {any} */
     function scan() {
-      if (at < mathTo) return { to: Math.min(to, mathTo) };
+      if (at < protectedInlineTo) return { to: Math.min(to, protectedInlineTo) };
       const char = source[at], comment = comments.get(at);
       if (comment != null) return { to: Math.min(to, comment), hidden: true };
+      if (markdown && char === "`") {
+        const end = markdownCodeEnd(source, at, to, kind);
+        if (end != null) { protectedInlineTo = end; return { to: Math.min(to, end) }; }
+      }
       if (markdown && char === "$") {
         const end = markdownMathEnd(source, at, to, captionQuote, kind);
-        if (end != null) { mathTo = end; return { to: Math.min(to, end) }; }
+        if (end != null) { protectedInlineTo = end; return { to: Math.min(to, end) }; }
         const expression = source[at + 1] === "{" ? endGroup(at + 1) : null; // `${...}` in Observable text.
         return expression != null && expression <= to ? { to: expression } : null;
       }
@@ -555,10 +559,12 @@ export function parseDocument(source, format) {
         : new RegExp(format === "typst" ? "^(={1,6}) +" : "^(#{1,6}) +").exec(source.slice(start, lineEnd));
       if (heading) {
         const body = start + heading[0].length;
-        const finish = format === "latex" ? endGroup(body - 1) : end;
-        if (finish != null && (format !== "latex" || finish === end)) {
+        const finish = format === "latex" ? textGroupEnd(body - 1) : end;
+        const suffix = finish == null ? "" : source.slice(finish, end);
+        const safeSuffix = /^(?:[ \t]*\\label\{[^{}\\%\r\n]+\})*[ \t]*(?:%[^\r\n]*)?$/.test(suffix);
+        if (finish != null && (format !== "latex" || safeSuffix && (!suffix.includes("\\label") || !macros.has("\\label")))) {
           const level = format === "latex" ? ["section", "subsection", "subsubsection"].indexOf(heading[1]) + 1 : heading[1].length;
-          const calls = format === "latex" ? { calls: [{ from: start, to: finish, bodyFrom: body, bodyTo: finish - 1 }] } : {};
+          const calls = format === "latex" ? { calls: [{ from: start, to: end, bodyFrom: body, bodyTo: finish - 1 }] } : {};
           result.push({ ...prose(body, format === "latex" ? finish - 1 : lineEnd, "heading", { level }), from: at, to: lineEnd, ...calls }); at = lineEnd; continue;
         }
       }

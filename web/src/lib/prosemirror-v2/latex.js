@@ -90,12 +90,21 @@ export function latexOpaqueEnd(source, at, limit, macros) {
   return cursor;
 }
 
-const textCommands = new Set(["textbf", "emph", "textit", "textsc", "textrm", "textsf", "texttt", "textnormal", "textup", "textmd", "textsl", "underline", "enquote", "textsuperscript", "textsubscript", "alert", "beamerbutton"]);
+// The parse-local macro map also keys this once-per-snapshot primitive override scan.
+const primitiveOverrides = new WeakMap();
+function shadowed(source, name, macros) {
+  if (!primitiveOverrides.has(macros)) primitiveOverrides.set(macros, new Set([...source.matchAll(/\\(?:def|gdef|edef|xdef|let)\s*(\\[A-Za-z@]+)/g)].map(match => match[1])));
+  return macros.has(name) || primitiveOverrides.get(macros).has(name);
+}
+const inlineObjects = new Set(["LaTeX", "LaTeXe", "TeX", "LuaLaTeX", "XeLaTeX", "XeTeX", "BibTeX", "pdfTeX",
+  "cite", "citet", "citep", "citeauthor", "citeyear", "autocite", "parencite", "textcite",
+  "ref", "pageref", "eqref", "autoref", "cref", "Cref", "zcref", "Zcref", "cpageref", "Cpageref", "vref", "Vref"]);
+const textCommands = new Set(["textbf", "emph", "textit", "textsc", "textrm", "textsf", "texttt", "textnormal", "textup", "textmd", "textsl", "underline", "enquote", "textsuperscript", "textsubscript", "alert", "beamerbutton", "todo", "TODO", "fixme", "FIXME", "placeholder"]);
 const linkCommands = new Set(["href", "hyperlink"]);
 /** Known textual arguments, not macro expansion: options and link targets stay native. */
 export function latexTextArgument(source, at, limit, macros, closeGroup = null) {
   const command = /^\\([A-Za-z@]+)(\*?)/.exec(source.slice(at, limit));
-  if (!command || macros.has("\\" + command[1])) return null;
+  if (!command || shadowed(source, "\\" + command[1], macros)) return null;
   const name = command[1];
   let cursor = at + command[0].length;
   if (name === "noindent") return { to: cursor, bodyFrom: null, bodyTo: null, mark: null };
@@ -121,9 +130,12 @@ export function latexTextArgument(source, at, limit, macros, closeGroup = null) 
 export function latexInlineStart(source, at, limit, macros, closeGroup = null) {
   const argument = latexTextArgument(source, at, limit, macros, closeGroup);
   if (argument) return argument.to;
-  // A citation is an inline object even when it begins its prose paragraph.
-  if (/^\\(?:cite|citet|citep|citeauthor|citeyear|autocite|parencite|textcite)\*?(?![A-Za-z@])/.test(source.slice(at, limit)) &&
-      !macros.has(/^\\[A-Za-z@]+/.exec(source.slice(at, limit))?.[0])) return latexOpaqueEnd(source, at, limit, macros);
+  // Known native inline objects can lead prose without exposing their arguments.
+  const command = /^\\([A-Za-z@]+)/.exec(source.slice(at, limit));
+  if (command && inlineObjects.has(command[1]) && !shadowed(source, command[0], macros)) {
+    const end = latexOpaqueEnd(source, at, limit, macros);
+    return end != null && (/(?:TeX|LaTeXe)$/.test(command[1]) || /^\*?(?:\[[^\]\r\n]*\])*\{/.test(source.slice(at + command[0].length, end))) ? end : null;
+  }
   return /^\\(?:verb|Verb|lstinline)\*?(?![A-Za-z@])/.test(source.slice(at, limit)) ? latexOpaqueEnd(source, at, limit, macros) : null;
 }
 

@@ -24,13 +24,15 @@ export function planHeading(snapshot, selection, level) {
   const { source, format } = snapshot, block = ownerAt(snapshot.blocks, selection);
   if (!block || !block.inline?.length || block.inline.some(field => field.yaml || field.codec || field.gap) || block.caption || !["latex", "typst", "markdown", "quarto"].includes(format)) return null;
   const raw = source.slice(block.from, block.to), lead = /^[ \t]*/.exec(raw)[0].length;
-  const end = raw.length - /[ \t\r\n]*$/.exec(raw)[0].length;
+  let end = raw.length - /[ \t\r\n]*$/.exec(raw)[0].length;
   let bodyFrom = lead, bodyTo = end, prefix = "", close = "";
   if (block.kind === "heading") {
     if (format === "latex") {
       const heading = /^\\(section|subsection|subsubsection)(\*?)\{/.exec(raw.slice(lead));
-      if (!heading || raw[end - 1] !== "}") return null;
-      bodyFrom += heading[0].length; bodyTo--;
+      const call = block.calls?.[0];
+      if (call) end = call.bodyTo + 1 - block.from;
+      if (!heading || raw[end - 1] !== "}" || call && call.bodyFrom !== block.from + lead + heading[0].length) return null;
+      bodyFrom += heading[0].length; bodyTo = end - 1;
       if (level) prefix = `\\${["section", "subsection", "subsubsection"][level - 1]}${heading[2]}{`, close = "}";
     } else {
       const heading = /^(=+|#+)([ \t]+)/.exec(raw.slice(lead));
