@@ -157,7 +157,16 @@ async function checkFormat(page, format, failures) {
     // Pin the mounted host to the window height so the scroller is bounded.
     await page.evaluate(() => { const host = document.querySelector(".pm-app-pane")?.closest("main"); if (host) host.style.height = "100vh"; });
   };
-  const settle = () => page.waitForFunction(() => { const img = document.querySelector(".ProseMirror .pm-figure img"); return Boolean(img?.complete && img.naturalWidth > 0); });
+  const settle = async () => {
+    await page.waitForFunction(() => { const img = document.querySelector(".ProseMirror .pm-figure img"); return Boolean(img?.complete && img.naturalWidth > 0); });
+    if (format === "typst") {
+      // Typst's initial source fallback is visible before the asynchronous
+      // compiler installs MathML. Geometry interactions require the rendered
+      // fixture; late-result anchoring is exercised independently.
+      await page.locator(".ProseMirror .pm-display-math math").waitFor({ state: "attached" });
+    }
+    await page.evaluate(() => document.fonts.ready);
+  };
   const scrollTop = () => page.evaluate(() => document.querySelector(".pm-app-scroll").scrollTop);
   // Preconditions first, then the above paragraph 60px below the scroller top, then every target must be in the visible band.
   const arrange = async () => {

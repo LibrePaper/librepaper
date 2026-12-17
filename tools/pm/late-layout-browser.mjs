@@ -26,7 +26,7 @@ async function startProbe(page, upstream) {
     if (baseline.top < bounds.top || baseline.bottom > bounds.bottom || baseline.top < 0 || baseline.bottom > innerHeight) throw Error('Source anchor must already be visible');
     if (dependencies.some(node => node.getBoundingClientRect().bottom >= bounds.top)) throw Error('Dependency must be above viewport');
     const height = () => dependencies.reduce((sum,node)=>sum+node.getBoundingClientRect().height,0);
-    const probe = window.__lateLayout = {running:true,frames:0,maxShift:0,visible:true,attached:true,beforeHeight:height(),height};
+    const probe = window.__lateLayout = {running:true,frames:0,maxShift:0,visible:true,attached:true,beforeHeight:height(),beforeScroll:scroller.scrollTop,scroller,height};
     const tick = () => {
       if (!probe.running) return;
       const rect=element.getBoundingClientRect(), viewport=scroller.getBoundingClientRect();
@@ -44,7 +44,7 @@ async function finishProbe(page, source, label) {
     for(let i=0;i<12;i++) await new Promise(requestAnimationFrame);
     const probe=window.__lateLayout;
     probe.running=false; cancelAnimationFrame(probe.animation);
-    return {frames:probe.frames,attached:probe.attached,visible:probe.visible,maxShift:probe.maxShift,heightChange:Math.abs(probe.height()-probe.beforeHeight)};
+    return {frames:probe.frames,attached:probe.attached,visible:probe.visible,maxShift:probe.maxShift,heightChange:Math.abs(probe.height()-probe.beforeHeight),signedHeightChange:probe.height()-probe.beforeHeight,scrollChange:probe.scroller.scrollTop-probe.beforeScroll};
   });
   assert.ok(result.frames>=12,`${label}: every-frame sampling`);
   assert.equal(result.attached,true,`${label}: source anchor and upstream owner retain identity`);
@@ -52,6 +52,7 @@ async function finishProbe(page, source, label) {
   assert.ok(result.heightChange>1,`${label}: dependency must actually resize upstream content`);
   assert.ok(result.maxShift<=1,`${label}: anchor moved ${result.maxShift}px`);
   assert.equal(await page.evaluate(()=>window.currentText()),source,`${label}: exact native bytes`);
+  return result;
 }
 async function stopProbe(page) {
   await page.evaluate(()=>{const p=window.__lateLayout;if(p){p.running=false;cancelAnimationFrame(p.animation);delete window.__lateLayout;}}).catch(()=>{});
@@ -79,6 +80,34 @@ async function compiler(page) {
     await finishProbe(page,source,'Typst compiler');
   } finally {release();await stopProbe(page);await page.unroute(pattern,handler);}
 }
+async function displayMath(page) {
+  // No raw fallback block: mathNodeView itself requests this renderer, so an
+  // arriving raw-block preview cannot substitute for the measured equation.
+  const equation = '$ frac(1, frac(2, frac(3, frac(4, 5)))) $';
+  const source = `${equation}\n\n${filler}\n\n${anchor}\n\n${filler}`;
+  let release, arrive;
+  const gate = new Promise(resolve => {release=resolve;});
+  const arrival = new Promise(resolve => {arrive=resolve;});
+  const pattern = '**/typst.wasm';
+  const handler = async route => {const response=await route.fetch();arrive();await gate;await route.fulfill({response});};
+  await page.route(pattern,handler);
+  try {
+    await mount(page,'typst',source);
+    await waitArrival(arrival,'display math compiler');
+    const frame = page.locator('.pm-display-math-frame');
+    await frame.waitFor({state:'visible'});
+    assert.equal(await frame.locator('math').count(),0,'display equation still shows precompiler fallback');
+    await startProbe(page,'.pm-display-math-frame');
+    release();
+    await frame.locator('math').waitFor({state:'attached',timeout:30000});
+    const result = await finishProbe(page,source,'Typst display equation compiler');
+    assert.ok(Math.abs(result.scrollChange-result.signedHeightChange)<=1,
+      'scroll compensation matches the actual above-viewport equation height change');
+    assert.equal(await page.locator('.pm-paper .ProseMirror p').filter({hasText:anchor}).textContent(),anchor,
+      'unaffected visible paragraph retains its exact authored text');
+  } finally {release();await stopProbe(page);await page.unroute(pattern,handler);}
+}
+
 async function latexCompiler(page, mirror) {
   assert.ok(mirror, 'LaTeX late compilation requires a private MIRROR');
   const base = new URL(mirror);
@@ -155,7 +184,7 @@ async function fonts(page) {
 
 /** Compiler runs first on a cold page. Filter with LIBREPAPER_PM_LATE_LAYOUT_CASES. */
 export async function checkLateLayout(page, {latexMirror} = {}) {
-  const selected=(process.env.LIBREPAPER_PM_LATE_LAYOUT_CASES||(latexMirror ? 'compiler,latex,images,fonts' : 'compiler,images,fonts')).split(',');
-  assert.ok(selected.length&&new Set(selected).size===selected.length&&selected.every(name=>['compiler','latex','images','fonts'].includes(name)),'valid late-layout case selection');
-  for(const [name,run] of [['compiler',compiler],['latex', page => latexCompiler(page,latexMirror)],['images',images],['fonts',fonts]])if(selected.includes(name))await run(page);
+  const selected=(process.env.LIBREPAPER_PM_LATE_LAYOUT_CASES||(latexMirror ? 'compiler,math,latex,images,fonts' : 'compiler,math,images,fonts')).split(',');
+  assert.ok(selected.length&&new Set(selected).size===selected.length&&selected.every(name=>['compiler','math','latex','images','fonts'].includes(name)),'valid late-layout case selection');
+  for(const [name,run] of [['compiler',compiler],['math',displayMath],['latex', page => latexCompiler(page,latexMirror)],['images',images],['fonts',fonts]])if(selected.includes(name))await run(page);
 }

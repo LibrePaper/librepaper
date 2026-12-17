@@ -34,6 +34,18 @@
 .pm-paper .pm-content .pm-latex-runin-heading { margin-inline-end: .2em; }
 .pm-paper .pm-content :is(h1,h2,h3,h4,h5,h6) { text-wrap: balance; }
 .pm-paper .pm-content p { margin: 0 0 1em; }
+
+/* Only direct, unadorned text paragraphs: no positioned children, inline
+   objects, metadata labels or review decorations acquire a containing block.
+   Outer paragraph margins still participate in normal flow; there are no
+   child block margins to collapse through these paragraphs. No paint/size
+   containment: ink overflow and intrinsic line wrapping remain available. */
+@media screen {
+  .pm-paper .pm-content > p:not([class]):not([data-layout-label]):not(:empty):not(:has(*)) {
+    contain: layout style;
+  }
+}
+
 .pm-paper .pm-content h1 { font-size: var(--lp-h1-size); margin: var(--lp-h1-before) 0 var(--lp-h1-after); }
 .pm-paper .pm-content h2 { font-size: var(--lp-h2-size); margin: var(--lp-h2-before) 0 var(--lp-h2-after); }
 .pm-paper .pm-content h3 { font-size: var(--lp-h3-size); margin: var(--lp-h3-before) 0 var(--lp-h3-after); }

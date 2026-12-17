@@ -89,4 +89,65 @@ export async function runCases(page) {
     await page.evaluate(() => document.querySelector('iframe[data-pm-style-probe="true"]')?.remove());
     await frame.dispose();
   }
+  await checkPlainParagraphContainment(page);
+}
+
+
+async function checkPlainParagraphContainment(page) {
+  if (!await page.evaluate(() => CSS.supports('selector(:has(*))'))) return;
+  for (const format of ['latex', 'typst', 'markdown', 'quarto']) {
+    const body = 'Small plain words.\n\nFollowing visible anchor.\n\nInline formula $x + 1$ remains accessible.\n';
+    const source = format === 'latex' ? `\\documentclass{article}\n\\begin{document}\n${body}\\end{document}\n` : body;
+    await page.evaluate(({format, source}) => window.mountCustomPaper(format, source), {format, source});
+    const editor = page.locator('.pm-paper .ProseMirror');
+    const paragraph = editor.locator('p').filter({hasText:/^Small plain words\.$/});
+    await paragraph.waitFor({state:'visible'});
+    await page.evaluate(() => document.fonts.ready);
+    assert.equal(await paragraph.evaluate(element => getComputedStyle(element).contain.includes('layout')), true, `${format}: plain paragraph has layout containment`);
+    await paragraph.click();
+    assert.equal(await page.evaluate(() => window.caretAt('plain', 0)), true);
+    for (let i=0;i<'plain'.length;i++) await page.keyboard.press('Shift+ArrowRight');
+    await page.evaluate(async () => {
+      for(let i=0;i<3;i++) await new Promise(requestAnimationFrame);
+      const paragraph=[...document.querySelectorAll('.ProseMirror p')].find(node=>node.textContent==='Small plain words.');
+      const anchor=[...document.querySelectorAll('.ProseMirror p')].find(node=>node.textContent==='Following visible anchor.');
+      const scroller=document.querySelector('.pm-app-scroll');
+      const box=anchor.getBoundingClientRect();
+      if(box.top<0||box.bottom>innerHeight)throw Error('Following anchor must be visible');
+      const baseline={top:box.top,left:box.left,scroll:scroller.scrollTop};
+      const probe=window.__plainContainment={running:true,maxShift:0,clipped:false,frames:0};
+      const tick=()=>{
+        if(!probe.running)return;
+        const rect=anchor.getBoundingClientRect(), bounds=paragraph.getBoundingClientRect();
+        const range=document.createRange();range.selectNodeContents(paragraph);
+        const ink=range.getBoundingClientRect();
+        probe.frames++;
+        probe.clipped ||= ink.top<bounds.top-1||ink.bottom>bounds.bottom+1||ink.left<bounds.left-1||ink.right>bounds.right+1;
+        probe.maxShift=Math.max(probe.maxShift,Math.abs(rect.top-baseline.top),Math.abs(rect.left-baseline.left),Math.abs(scroller.scrollTop-baseline.scroll));
+        probe.animation=requestAnimationFrame(tick);
+      };
+      probe.animation=requestAnimationFrame(tick);
+    });
+    try {
+      await page.keyboard.press('Control+b');
+      await paragraph.locator('strong').waitFor({state:'visible'});
+      assert.equal(await paragraph.evaluate(element=>getComputedStyle(element).contain.includes('layout')),false,`${format}: decorated paragraph leaves containment`);
+      const marked=format==='latex'?'\\textbf{plain}':format==='typst'?'*plain*':'**plain**';
+      await page.waitForFunction(expected=>window.currentText()===expected,source.replace('plain',marked));
+      await page.keyboard.press('Control+z');
+      await page.waitForFunction(expected=>window.currentText()===expected,source);
+      assert.equal(await paragraph.evaluate(element=>getComputedStyle(element).contain.includes('layout')),true,`${format}: undo restores plain paragraph eligibility`);
+      await page.evaluate(async()=>{for(let i=0;i<8;i++)await new Promise(requestAnimationFrame);});
+      const result=await page.evaluate(()=>{const probe=window.__plainContainment;probe.running=false;cancelAnimationFrame(probe.animation);return {frames:probe.frames,maxShift:probe.maxShift,clipped:probe.clipped};});
+      assert.ok(result.frames>=8,`${format}: sampled mark/undo transition every frame`);
+      assert.ok(result.maxShift<=1,`${format}: mark/undo moved following anchor or scroll ${result.maxShift}px`);
+      assert.equal(result.clipped,false,`${format}: text ink remains inside the unwrapped paragraph`);
+      const formula=editor.locator('p').filter({hasText:/Inline formula/});
+      await formula.locator('.pm-math').waitFor({state:'visible'});
+      assert.equal(await formula.evaluate(element=>getComputedStyle(element).contain.includes('layout')),false,`${format}: paragraph with inline rendered/positioned children is never contained`);
+      assert.equal(await page.evaluate(()=>window.currentText()),source);
+    } finally {
+      await page.evaluate(()=>{const probe=window.__plainContainment;if(probe){probe.running=false;cancelAnimationFrame(probe.animation);delete window.__plainContainment;}});
+    }
+  }
 }
