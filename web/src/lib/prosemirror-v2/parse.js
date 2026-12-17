@@ -1,6 +1,9 @@
+import { typstStringRuns } from "./typst-string.js";
+import { captionEscape, cellCaptions } from "./cells.js";
+import { yamlFrontMatter } from "./yaml.js";
 import { latexDeclaration, latexOpaqueEnd, latexTextArgument, latexInlineStart } from "./latex.js";
 import { markdownInlineAt, markdownBlockAt } from "./markdown-native.js";
-import { typstTokenAt } from "./typst.js";
+import { typstTokenAt, typstTextBlockAt } from "./typst.js";
 import { escapeAt } from "./escapes.js";
 import { fixedTableAt } from "./fixed.js";
 import { balancedGroupEnd } from "../prosemirror/inline-scanner.js";
@@ -28,6 +31,7 @@ export function parseDocument(source, format) {
     for (const [start, end] of comments) if (start < to && end > from) { text += source.slice(cursor, Math.max(cursor, start)); cursor = Math.max(cursor, Math.min(to, end)); }
     return { kind: "opaque", from, to, text: text + source.slice(cursor, to) };
   };
+  let captionQuote = ""; // Set only while projecting a quoted cell caption.
   const endGroup = at => groups[source[at]] ? balancedGroupEnd(source, at, source[at], groups[source[at]]) : null;
   const trim = (from, to) => {
     while (from < to && /\s/.test(source[from])) from++;
@@ -48,6 +52,8 @@ export function parseDocument(source, format) {
   function closingMarker(from, to, token) {
     for (let at = from; at < to; at++) {
       if (comments.has(at)) { at = comments.get(at) - 1; continue; }
+      const escaped = captionQuote && captionEscape(source, at, captionQuote);
+      if (escaped) { at = escaped.to - 1; continue; }
       if (source[at] === "\\") { at++; continue; }
       if (source[at] === "`" || source[at] === "$") {
         const end = source.indexOf(source[at], at + 1);
@@ -88,11 +94,12 @@ export function parseDocument(source, format) {
         const nextMarks = mark && !marks.includes(mark) ? [...marks, mark] : marks;
         const nextWrappers = mark ? [...wrappers, { mark, from: at, to: token.to, bodyFrom: token.bodyFrom, bodyTo: token.bodyTo }] : wrappers;
         for (const child of inline(token.bodyFrom, token.bodyTo, kind, nextMarks, marker, nextWrappers)) {
-          if (token.image === false && child.id) child.link = { from: at, to: token.to, labelFrom: token.bodyFrom, labelTo: token.bodyTo };
+          if (token.image === false) child.link = { from: at, to: token.to, labelFrom: token.bodyFrom, labelTo: token.bodyTo };
           result.push(child);
         }
       } else if (!token.hidden && token.kind !== "hidden") {
         const node = opaque(at, token.to);
+        if (wrappers.length) node.wrappers = wrappers;
         if (token.contentTo < token.to) node.text = opaque(at, token.contentTo).text;
         result.push(node);
       }
@@ -111,11 +118,11 @@ export function parseDocument(source, format) {
         const token = typstTokenAt(source, at, to, comments);
         if (token) return token;
       }
-      if (char === "\\") {
-        const escaped = escapeAt(source, at, format);
+      if (captionQuote || char === "\\") {
+        const escaped = captionQuote ? captionEscape(source, at, captionQuote) : escapeAt(source, at, format);
         if (escaped && escaped.to <= to) return escaped;
       }
-      if (markdown && "![^(@{`&-_~=*<".includes(char)) {
+      if (markdown && "![]^(@{`&-_~=*<".includes(char)) {
         const native = markdownInlineAt(source, at, to);
         if (native) return native;
       }
@@ -166,6 +173,14 @@ export function parseDocument(source, format) {
     }
     literal(plain, to, from === to);
     return result;
+  }
+  function yamlInline({ parts, yaml }) {
+    return parts.map(part => {
+      const field = { id: `f${fields.length}`, ...part, text: source.slice(part.from, part.to), marks: [], wrappers: [], kind: "cell", yaml };
+      Object.defineProperty(field, "source", { value: source });
+      fields.push(field);
+      return field;
+    });
   }
   function prose(from, to, kind = "prose", extra = {}) {
     let start = from;
@@ -259,12 +274,29 @@ export function parseDocument(source, format) {
       if (fence) {
         const close = new RegExp(`^${fence[0]}[ \t]*$`, "gm"); close.lastIndex = lineEnd;
         const found = close.exec(source), finish = found && found.index < to ? found.index + found[0].length : to;
-        result.push(opaque(at, finish)); at = finish; continue;
+        const captions = format === "quarto" && found && found.index < to ? cellCaptions(source, at, finish) : [];
+        if (captions.length) {
+          const children = []; let cursor = at;
+          for (const { from, to, quote } of captions) {
+            captionQuote = quote;
+            const content = inline(from, to, "cell");
+            captionQuote = "";
+            for (const field of content) if (field.id) field.caption = quote;
+            children.push(opaque(cursor, from), { kind: "prose", caption: quote, from, to, inline: content });
+            cursor = to;
+          }
+          children.push(opaque(cursor, finish));
+          result.push({ kind: "container", from: at, to: finish, children });
+        } else result.push(opaque(at, finish));
+        at = finish; continue;
       }
       if ((format === "markdown" || format === "quarto") && at === 0 && line === "---") {
         const close = /^---[ \t]*$/gm; close.lastIndex = lineEnd;
         const found = close.exec(source), finish = found ? found.index + found[0].length : to;
-        result.push(opaque(at, finish)); at = finish; continue;
+        const metadata = found && yamlFrontMatter(source, found.index);
+        result.push(metadata ? { kind: "container", from: at, to: finish, children: metadata.map(block => block.yaml
+          ? { kind: block.kind, from: block.from, to: block.to, level: 1, inline: yamlInline(block) } : opaque(block.from, block.to)) } : opaque(at, finish));
+        at = finish; continue;
       }
       if (format === "markdown" || format === "quarto") {
         const fixed = fixedTableAt(source, at, to);
@@ -342,6 +374,25 @@ export function parseDocument(source, format) {
         if (env.environment === "document" && env.end < to) { if (source.slice(env.end, to).trim()) result.push(opaque(env.end, to)); at = to; }
         else at = env.end;
         continue;
+      }
+      const typstText = format === "typst" ? typstTextBlockAt(source, start, to, comments) : null;
+      if (typstText) {
+        const children = typstText.parts.flatMap(part => {
+          if (part.blocks && part.kind !== "heading") {
+            const body = blocks(part.from, part.to);
+            return body.length ? body : [prose(part.from, part.to)];
+          }
+          const content = part.codec ? typstStringRuns(source, part.from, part.to).map(run => {
+            const field = { id: `f${fields.length}`, from: run.from, to: run.to, text: source.slice(run.from, run.to),
+              marks: [], wrappers: [], kind: part.kind, codec: part.codec, ...(run.value != null ? { value: run.value } : {}) };
+            Object.defineProperty(field, "source", { value: source });
+            fields.push(field);
+            return field;
+          }) : inline(part.from, part.to, part.kind, part.mark ? [part.mark] : [], undefined, part.wrapper ? [part.wrapper] : []);
+          return [{ kind: part.kind, from: part.from, to: part.to, ...(part.kind === "heading" ? { level: 1 } : {}), inline: content }];
+        });
+        result.push({ kind: "container", role: typstText.role, from: at, to: typstText.to, children });
+        at = typstText.to; continue;
       }
       if (format === "typst" && /^#(?:block|quote)\b/.test(line)) {
         const call = /^#(?:block|quote)/.exec(line); let body = start + call[0].length;

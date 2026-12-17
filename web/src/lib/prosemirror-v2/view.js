@@ -6,6 +6,7 @@ import { ReplaceStep } from "prosemirror-transform";
 import { m } from "../paraglide/messages.js";
 import { parseDocument } from "./parse.js";
 import { planEdit } from "./model.js";
+import { sourceRange } from "./clipboard.js";
 import { createSourceOverlay } from "./overlay.js";
 import { renderObject } from "./render.js";
 import { figureNodeView } from "./figure.js";
@@ -56,7 +57,7 @@ function projection(snapshot) {
     return { content, emptyId: fields.length === 1 && fields[0].kind !== "opaque" && !visibleText(fields[0]) ? fields[0].id : null };
   };
   const blocks = values => values.map(block => {
-    if (["prose", "heading", "item"].includes(block.kind)) {
+    if (["prose", "heading", "item", "metadata"].includes(block.kind)) {
       const { content, emptyId } = inline(block);
       return block.kind === "heading" ? schema.nodes.heading.create({ level: block.level || 1, emptyId }, content)
         : schema.nodes.paragraph.create({ kind: block.kind, emptyId }, content);
@@ -215,12 +216,34 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     return true;
   };
   const edit = op => commit(planEdit(snapshot, op), op.kind !== "replace");
-  const replace = (from, to, text, transaction = null) => {
+  const replace = (from, to, text, transaction = null, isolateUndo = false) => {
     const field = fieldFor(from, to);
     if (!field) return false;
     const range = ranges.get(field.id);
     return commit(planEdit(snapshot, { kind: "replace", id: field.id, from: nativeLocal(field, from - range.from),
-      to: nativeLocal(field, to - range.from), text }), false, transaction);
+      to: nativeLocal(field, to - range.from), text }), isolateUndo, transaction);
+  };
+  const selectedSource = (from, to) => {
+    const pieces = [];
+    view.state.doc.nodesBetween(from, to, (node, pos) => {
+      if (node.isText) {
+        const id = node.marks.find(mark => mark.type === schema.marks.owner)?.attrs.id;
+        const field = snapshot.fields.find(item => item.id === id), start = ranges.get(id).from;
+        pieces.push({ id, from: nativeLocal(field, Math.max(from, pos) - start), to: nativeLocal(field, Math.min(to, pos + node.nodeSize) - start) });
+      } else if (node.isAtom) pieces.push({ from: node.attrs.from, to: node.attrs.to });
+    });
+    const range = sourceRange(snapshot, pieces);
+    return range && source.slice(range.from, range.to);
+  };
+  // A handled event never reaches ProseMirror's HTML serializer. A refused one
+  // sets no data, which leaves both the source and the system clipboard alone.
+  const writeClipboard = (event, cut) => {
+    const { from, to } = view.state.selection;
+    if (from === to) return false;
+    event.preventDefault();
+    const data = event.clipboardData, text = data && selectedSource(from, to);
+    if (text && (!cut || replace(from, to, "", null, true))) data.setData("text/plain", text);
+    return true;
   };
   const command = kind => {
     const { from, to } = view.state.selection, field = fieldFor(from, to);
@@ -283,6 +306,10 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
       if (from !== to && typeof defaultTr === "function") view.dispatch(defaultTr());
       else replace(from, to, text);
       return true;
+    },
+    handleDOMEvents: {
+      copy: (_view, event) => writeClipboard(event, false),
+      cut: (_view, event) => writeClipboard(event, true),
     },
     handlePaste(_view, event) {
       const text = event.clipboardData?.getData("text/plain");

@@ -1,3 +1,4 @@
+import { typstStringRuns } from "./typst-string.js";
 const pairs = { "(": ")", "[": "]", "{": "}" };
 const name = /^[\p{L}_][\p{L}\p{N}_-]*/u;
 const label = /^<[\p{L}\p{N}_][\p{L}\p{N}_.:-]*>/u;
@@ -99,4 +100,82 @@ export function typstTokenAt(source, from, limit, comments = new Map()) {
     if (marker) return { kind: "hidden", to: from + marker[0].length };
   }
   return null;
+}
+
+function textArguments(source, from, to, comments) {
+  const ranges = []; let start = from;
+  for (let at = from; at < to; at++) {
+    if (comments.has(at)) { at = comments.get(at) - 1; continue; }
+    if (source[at] === '"') {
+      for (at++; at < to; at++) { if (source[at] === "\\") at++; else if (source[at] === '"') break; }
+      if (at >= to) return null;
+    } else if (pairs[source[at]]) {
+      const end = groupEnd(source, at, to, comments); if (end == null) return null; at = end - 1;
+    } else if (source[at] === ",") { ranges.push([start, at]); start = at + 1; }
+  }
+  if (source.slice(start, to).trim()) ranges.push([start, to]);
+  return ranges.map(([from, to]) => {
+    while (from < to && /\s/.test(source[from])) from++;
+    while (to > from && /\s/.test(source[to - 1])) to--;
+    return [from, to];
+  });
+}
+function literalTextParts(source, from, to, comments, kind = "prose") {
+  if (source[from] === "[" && groupEnd(source, from, to, comments) === to) return [{ from: from + 1, to: to - 1, kind, blocks: true }];
+  if (source[from] === '"' && source[to - 1] === '"' && typstStringRuns(source, from + 1, to - 1)) return [{ from: from + 1, to: to - 1, kind, codec: "typst-string" }];
+  if (source[from] === "(" && groupEnd(source, from, to, comments) === to) {
+    const args = textArguments(source, from + 1, to - 1, comments);
+    if (!args?.length) return null;
+    const parts = args.map(([a, b]) => literalTextParts(source, a, b, comments, kind));
+    return parts.every(Boolean) ? parts.flat() : null;
+  }
+  return null;
+}
+const textCalls = new Set(["align", "block", "quote", "text", "pad", "move", "rotate", "scale", "skew", "underline", "overline", "strike", "highlight", "smallcaps", "emph", "strong", "upper", "lower", "place", "rect", "ellipse", "circle", "square"]);
+
+/** Literal text-bearing fields of known Typst calls; all other arguments stay native. */
+export function typstTextBlockAt(source, from, limit, comments = new Map()) {
+  const rest = source.slice(from, limit);
+  const template = /^#show\s*:\s*[A-Za-z_][\w-]*(?:\.[A-Za-z_][\w-]*)*\.with\s*\(/.exec(rest);
+  const call = /^#([A-Za-z_][\w-]*)/.exec(rest);
+  if (!template && (!call || !textCalls.has(call[1]) && call[1] !== "figure" && call[1] !== "context")) return null;
+  let at = from + (template ? template[0].length - 1 : call[0].length), args = [];
+  while (/[ \t\r\n]/.test(source[at] || "")) at++;
+  if (source[at] === "(") {
+    const end = groupEnd(source, at, limit, comments);
+    if (end == null) return null;
+    args = textArguments(source, at + 1, end - 1, comments);
+    if (!args) return null;
+    at = end;
+  } else if (template || call[1] === "figure") return null;
+  const parts = [];
+  if (template || call[1] === "figure") {
+    const keys = template ? new Set(["title", "subtitle", "abstract", "keywords", "index-terms", "funding", "figure-supplement"]) : new Set(["caption"]);
+    const seen = new Set();
+    for (const [a, b] of args) {
+      const key = /^([A-Za-z_][\w-]*)\s*:\s*/.exec(source.slice(a, b));
+      if (!key || !keys.has(key[1])) continue;
+      if (seen.has(key[1])) return null;
+      seen.add(key[1]);
+      const kind = ["title", "subtitle"].includes(key[1]) ? "heading" : "prose";
+      const literal = literalTextParts(source, a + key[0].length, b, comments, kind);
+      if (literal) parts.push(...literal);
+    }
+  } else {
+    while (/[ \t\r\n]/.test(source[at] || "")) at++;
+    if (source[at] === "[") {
+      const end = groupEnd(source, at, limit, comments);
+      if (end == null) return null;
+      const mark = call[1] === "strong" ? "strong" : call[1] === "emph" ? "em" : null;
+      parts.push({ from: at + 1, to: end - 1, kind: "prose", blocks: !mark,
+        ...(mark ? { mark, wrapper: { mark, from, to: end, bodyFrom: at + 1, bodyTo: end - 1 } } : {}) }); at = end;
+    } else if (call[1] === "text" && args.length) {
+      const positional = args.filter(([a, b]) => !/^[A-Za-z_][\w-]*\s*:/.test(source.slice(a, b)));
+      if (positional.length !== 1) return null;
+      const literal = literalTextParts(source, ...positional[0], comments);
+      if (literal) parts.push(...literal);
+    }
+  }
+  if (!parts.length) return null;
+  return { to: labelEnd(source, at, limit), role: template ? "template" : call[1] === "figure" ? "figure" : "text", parts };
 }

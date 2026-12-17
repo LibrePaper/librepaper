@@ -1,0 +1,163 @@
+import assert from "node:assert/strict";
+
+const sentinel = "UNTOUCHED CLIPBOARD";
+const spellings = {
+  latex: { bold: ["\\textbf{", "}"], escape: "\\%", object: "\\cite{smith2020}", comment: "% kept note" },
+  typst: { bold: ["*", "*"], escape: "\\#", object: "`x_y`", comment: "// kept note" },
+  markdown: { bold: ["**", "**"], escape: "\\*", object: "`x_y`", comment: "<!-- kept note -->" },
+  quarto: { bold: ["**", "**"], escape: "\\*", object: "`x_y`", comment: "<!-- kept note -->" },
+};
+
+/** Real Chromium shortcuts and system clipboard; standalone V2 page is already loaded. */
+export async function checkV2Clipboard(page) {
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.waitForFunction(() => Boolean(window.pmV2Demo));
+  const modifier = await page.evaluate(() => /Mac/.test(navigator.platform) ? "Meta" : "Control");
+  await page.evaluate(() => {
+    window.v2ClipboardEvents = [];
+    for (const type of ["copy", "cut"]) document.addEventListener(type, event =>
+      window.v2ClipboardEvents.push({ type, handled: event.defaultPrevented }));
+  });
+  const seed = () => page.evaluate(async text => {
+    await navigator.clipboard.writeText(text);
+    window.v2ClipboardEvents.length = 0;
+  }, sentinel);
+  const clipboardIs = async (expected, label) => {
+    let actual;
+    for (let attempt = 0; attempt < 40; attempt++) {
+      actual = await page.evaluate(() => navigator.clipboard.readText());
+      if (actual === expected) break;
+      await page.waitForTimeout(25);
+    }
+    assert.equal(actual, expected, label);
+  };
+  const plainOnly = async label => assert.deepEqual(await page.evaluate(async () =>
+    (await navigator.clipboard.read()).flatMap(item => item.types)), ["text/plain"], `${label}: no ProseMirror HTML`);
+  const sourceIs = async (expected, label) => assert.equal(await page.evaluate(() => window.pmV2Demo.source), expected, label);
+  const mount = (format, source) => page.evaluate(({ format, source }) => window.pmV2Demo.mount(format, source), { format, source });
+  const select = (anchor, head) => page.evaluate(({ anchor, head }) =>
+    window.pmV2Demo.editor.selectSource(anchor, head), { anchor, head });
+  const press = async (key, type, label) => {
+    await page.keyboard.press(`${modifier}+${key}`);
+    assert.deepEqual(await page.evaluate(() => window.v2ClipboardEvents), [{ type, handled: true }], `${label}: V2 owns one real ${type} event`);
+  };
+
+  for (const [format, { bold: [open, close], escape, object, comment }] of Object.entries(spellings)) {
+    const bold = `${open}bold words${close}`;
+    const source = `Alpha beta ${bold} rate ${escape} see ${object} end.\n\n${comment}\n\nGamma delta.`;
+    const span = (first, last = first) => {
+      const from = source.indexOf(first);
+      return [from, source.indexOf(last, from) + last.length];
+    };
+    await mount(format, source);
+
+    for (const [name, [from, to], expected] of [
+      ["plain text", span("beta"), "beta"],
+      ["reversed selection", span("beta").reverse(), "beta"],
+      ["whole bold", span("bold words"), bold],
+      ["part of bold", span("words"), "words"],
+      ["across a bold delimiter", span("beta", "bold"), `beta ${bold}`],
+      ["escape", span(escape), escape],
+      ["opaque object", span(object), object],
+      ["text around an object", span("see", "end"), `see ${object} end`],
+      ["several blocks", span("end", "Gamma"), `end.\n\n${comment}\n\nGamma`],
+    ]) {
+      const label = `${format}: copy ${name}`;
+      await seed();
+      await select(from, to);
+      await press("c", "copy", label);
+      await clipboardIs(expected, label);
+      await plainOnly(label);
+      await sourceIs(source, label);
+    }
+
+    await seed();
+    await select(0, 0);
+    for (let index = 0; index < 5; index++) await page.keyboard.press("Shift+ArrowRight");
+    await press("c", "copy", `${format}: keyboard selection`);
+    await clipboardIs("Alpha", `${format}: copy a keyboard selection`);
+
+    await seed();
+    await select(3, 3);
+    for (const key of ["c", "x"]) await page.keyboard.press(`${modifier}+${key}`);
+    await clipboardIs(sentinel, `${format}: an empty selection leaves the clipboard alone`);
+    await sourceIs(source, `${format}: an empty selection cuts nothing`);
+
+    for (const [name, text, native] of [["plain text", "beta", "beta"], ["part of bold", "old", "old"],
+      ["whole bold", "bold words", bold], ["escape", escape, escape]]) {
+      const label = `${format}: cut ${name}`;
+      await seed();
+      await select(...span(text));
+      await press("x", "cut", label);
+      await sourceIs(source.replace(native, ""), label);
+      await clipboardIs(native, label);
+      await plainOnly(label);
+      await page.keyboard.press(`${modifier}+z`);
+      await sourceIs(source, `${label}, then undo`);
+    }
+
+    const visible = await page.locator(".pmv2-content").textContent();
+    for (const [name, range] of [["opaque object", span(object)], ["across a bold delimiter", span("beta", "bold")],
+      ["several blocks", span("end", "Gamma")]]) {
+      const label = `${format}: refused cut of ${name}`;
+      await seed();
+      await select(...range);
+      await press("x", "cut", label);
+      await clipboardIs(sentinel, `${label} keeps the clipboard`);
+      await sourceIs(source, `${label} keeps the source`);
+      assert.equal(await page.locator(".pmv2-content").textContent(), visible, `${label} keeps the view`);
+    }
+
+    // The overlay and the native source pane are ordinary inputs.
+    await page.locator(".pmv2-opaque").filter({ hasText: object }).click();
+    const input = page.locator(".pmv2-source-overlay textarea");
+    assert.equal(await input.inputValue(), object);
+    for (const [key, left] of [["c", object], ["x", ""]]) {
+      await seed();
+      await input.focus();
+      await page.keyboard.press(`${modifier}+a`);
+      await page.keyboard.press(`${modifier}+${key}`);
+      await clipboardIs(object, `${format}: source overlay ${key}`);
+      assert.equal(await input.inputValue(), left);
+    }
+    await page.locator('.pmv2-source-overlay [data-pmv2-object="cancel"]').click();
+    await sourceIs(source, `${format}: a cancelled overlay cut changes nothing`);
+    await seed();
+    await page.locator("#v2-source").focus();
+    await page.keyboard.press(`${modifier}+a`);
+    await page.keyboard.press(`${modifier}+c`);
+    await clipboardIs(source, `${format}: native source pane copy`);
+
+    const block = format === "latex" ? "\\begin{verbatim}\nkept\n\\end{verbatim}" : "```text\nkept\n```";
+    const blocks = `Before.\n\n${block}\n\nAfter.`;
+    await mount(format, blocks);
+    await seed();
+    await select(0, blocks.length);
+    await press("c", "copy", `${format}: block object`);
+    await clipboardIs(blocks, `${format}: a block object between paragraphs is copied whole`);
+
+    if (format !== "markdown" && format !== "quarto") continue;
+    // These cases need the parser that projects link labels as fields with
+    // `field.link`, and its guard against emptying a label.
+    const link = "[the paper](https://example.org)", linkSource = `Before ${link} after.`;
+    const range = (first, last = first) => [linkSource.indexOf(first), linkSource.indexOf(last) + last.length];
+    await mount(format, linkSource);
+    for (const [name, selected, expected] of [["part of a label", range("paper"), "paper"],
+      ["whole label", range("the paper"), "the paper"], ["across a label edge", range("Before", "the"), `Before ${link}`]]) {
+      const label = `${format}: copy ${name}`;
+      await seed();
+      await select(...selected);
+      await press("c", "copy", label);
+      await clipboardIs(expected, label);
+      await sourceIs(linkSource, label);
+    }
+    for (const [name, selected] of [["across a label edge", range("Before", "the")], ["the whole label", range("the paper")]]) {
+      const label = `${format}: refused cut of ${name}`;
+      await seed();
+      await select(...selected);
+      await press("x", "cut", label);
+      await clipboardIs(sentinel, `${label} keeps the clipboard`);
+      await sourceIs(linkSource, `${label} keeps the source`);
+    }
+  }
+}

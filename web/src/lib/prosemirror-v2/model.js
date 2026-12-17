@@ -1,3 +1,7 @@
+import { markdownInlineAt } from "./markdown-native.js";
+import { encodeTypstString } from "./typst-string.js";
+import { encodeCaptionEdit } from "./cells.js";
+import { encodeYamlEdit } from "./yaml.js";
 import { fitFixedEdit } from "./fixed.js";
 import { guardLinkEdit } from "./links.js";
 import { escapeNativeText, paragraphStartEscape } from "../prosemirror/native.js";
@@ -25,6 +29,8 @@ const validText = text => {
 function encode(text, format, source, from, to, kind, preserveMarker = true) {
   const lineStart = source.lastIndexOf("\n", from - 1) + 1, before = source.slice(lineStart, from);
   let insert = escapeNativeText(text, format, before);
+  if ((format === "markdown" || format === "quarto") && insert.endsWith("!") && source[to] === "[" &&
+      markdownInlineAt(source, to, source.length)?.bodyFrom != null) insert = insert.slice(0, -1) + "\\!";
   if (format === "typst") {
     insert = insert.replace(/\/(?=[/*])/g, "\\/");
     if (before.endsWith("/") && insert.startsWith("/")) insert = "\\" + insert;
@@ -33,8 +39,12 @@ function encode(text, format, source, from, to, kind, preserveMarker = true) {
   const lineBefore = before.slice(before.lastIndexOf("\n") + 1);
   if (/^[A-Za-z]/.test(insert) && format === "latex" && /\\[A-Za-z@]+$/.test(lineBefore)) insert = "{}" + insert;
   if (/^[\p{L}\p{N}_]/u.test(insert) && format === "typst") {
-    if (/#[A-Za-z_][\w.-]*$/.test(lineBefore)) insert = ";" + insert;
-    else if (/@[\w:.-]+$/.test(lineBefore)) insert = "\\" + insert;
+    const sigil = /#[A-Za-z_][\w.-]*$|@[\w:.-]+$/.exec(lineBefore);
+    if (sigil) {
+      let at = sigil.index;
+      while (at && lineBefore[at - 1] === "\\") at--;
+      if ((sigil.index - at) % 2 === 0) insert = (sigil[0][0] === "#" ? ";" : "\\") + insert;
+    }
   }
   let caret = from + insert.length;
   if (kind === "prose") {
@@ -151,12 +161,17 @@ function planChange(snapshot, op) {
   if (op.kind !== "join" && (!edge(field.text, localFrom) || !edge(field.text, localTo) || localTo < localFrom)) return null;
   if (field.value != null && op.kind !== "join" &&
       (localFrom !== 0 && localFrom !== field.text.length || localTo !== 0 && localTo !== field.text.length)) return null;
+  if (field.codec === "typst-string" && (format !== "typst" || op.kind !== "replace" || /[\r\n]/.test(op.text))) return null;
   const from = field.from + localFrom, to = field.from + localTo;
   if (op.kind === "replace") {
     if (!validText(op.text)) return null;
     if (/[\r\n]/.test(op.text)) return paste(snapshot, field, from, to, op.text);
+    if (field.yaml || field.codec === "typst-string") {
+      const insert = field.yaml ? encodeYamlEdit(source, field, from, to, op.text) : encodeTypstString(op.text);
+      return insert == null ? null : finish(source, from, to, insert);
+    }
     if (!op.text && localFrom === 0 && localTo === field.text.length && marks.length) {
-      if (field.fixed) return null;
+      if (field.fixed || field.caption || field.yaml) return null;
       if (!wrappers.length) return null;
       let start = from, end = to;
       for (let index = wrappers.length - 1; index >= 0; index--) {
@@ -172,9 +187,10 @@ function planChange(snapshot, op) {
     }
     let encoded = encode(op.text, format, source, from, to, field.kind);
     if (encoded && field.fixed) encoded = fitFixedEdit(source, field, encoded);
+    if (encoded && field.caption) encoded = encodeCaptionEdit(field.caption, encoded);
     return encoded ? finish(source, encoded.from, encoded.to, encoded.insert, encoded.caret) : null;
   }
-  if (field.fixed) return null;
+  if (field.fixed || field.caption || field.yaml) return null;
   if (op.kind === "mark") {
     if (!["strong", "em"].includes(op.mark)) return null;
     if (marks.includes(op.mark)) return localFrom === 0 && localTo === field.text.length

@@ -1,0 +1,42 @@
+const inlineItems = blocks => blocks.flatMap(block => [...(block.inline || []), ...inlineItems(block.children || [])]);
+
+/**
+ * The one contiguous native range behind a visual selection, or null.
+ * Pieces are in document order: `{id, from, to}` with native offsets local to a
+ * field, or `{from, to}` with the source offsets of an opaque object.
+ * A range inside a strong/em body stays bare text. A range that covers the
+ * whole body, or crosses either delimiter, grows to the whole wrapper, so no
+ * lone delimiter is ever copied. A link grows the same way, except that its
+ * whole label is still only text: just crossing a label edge takes the link.
+ * Hidden source inside the range is included.
+ * @param {{source: string, fields: any[], blocks: any[]}} snapshot
+ * @param {{id?: string, from: number, to: number}[]} pieces
+ * @returns {{from: number, to: number} | null}
+ */
+export function sourceRange({ source, fields, blocks }, pieces) {
+  let from = -1, to = 0;
+  for (const piece of pieces) {
+    const field = piece.id == null ? { from: 0, to: source.length } : fields.find(item => item.id === piece.id);
+    if (!field || !Number.isInteger(piece.from) || !Number.isInteger(piece.to)) return null;
+    const start = field.from + piece.from, end = field.from + piece.to;
+    if (start < to || start < field.from || end <= start || end > field.to) return null;
+    // An escape has no native position between its two ends.
+    if (field.value != null && (start !== field.from || end !== field.to)) return null;
+    if (from < 0) from = start;
+    to = end;
+  }
+  if (from < 0) return null;
+  const wrappers = inlineItems(blocks).flatMap(({ wrappers = [], link }) => link
+    ? [...wrappers, { from: link.from, to: link.to, bodyFrom: link.labelFrom, bodyTo: link.labelTo, label: true }] : wrappers);
+  for (let grown = true; grown;) {
+    grown = false;
+    for (const wrapper of wrappers) {
+      if (to <= wrapper.from || from >= wrapper.to || from <= wrapper.from && to >= wrapper.to) continue;
+      if (from >= wrapper.bodyFrom && to <= wrapper.bodyTo && (wrapper.label || from > wrapper.bodyFrom || to < wrapper.bodyTo)) continue;
+      from = Math.min(from, wrapper.from);
+      to = Math.max(to, wrapper.to);
+      grown = true;
+    }
+  }
+  return { from, to };
+}

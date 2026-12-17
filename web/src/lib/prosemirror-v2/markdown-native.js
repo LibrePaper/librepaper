@@ -10,13 +10,62 @@ const group = (source, at, limit, open, close) => {
   const end = balancedGroupEnd(source, at, open, close);
   return end != null && end <= limit ? end : null;
 };
+// Destination whitespace is allowed only before a properly delimited title.
+function targetEnd(source, open, limit) {
+  let at = open + 1;
+  const space = () => { const from = at; while (at < limit && /[ \t\r\n]/.test(source[at])) at++; return at > from; };
+  const leading = space();
+  const titleOnly = leading && ["\"", "'", "("].includes(source[at]);
+  if (titleOnly) { /* Empty destination with a separated title. */ }
+  else if (source[at] === "<") {
+    at++;
+    while (at < limit && source[at] !== ">") {
+      if (/[<\r\n]/.test(source[at])) return null;
+      if (source[at] === "\\") at++;
+      at++;
+    }
+    if (at >= limit) return null;
+    at++;
+  } else {
+    let depth = 0;
+    while (at < limit && !/\s/.test(source[at])) {
+      const char = source[at];
+      if (char === "\\") { if (at + 1 >= limit || /[\r\n]/.test(source[at + 1])) return null; at += 2; continue; }
+      if (char === "(") depth++;
+      else if (char === ")") { if (!depth) break; depth--; }
+      else if (/[<>\x00-\x1f]/.test(char)) return null;
+      at++;
+    }
+    if (depth) return null;
+  }
+  const separated = titleOnly || space();
+  if (at < limit && source[at] === ")") return at + 1;
+  if (!separated || !["\"", "'", "("].includes(source[at])) return null;
+  const close = source[at] === "(" ? ")" : source[at];
+  at++;
+  while (at < limit && source[at] !== close) {
+    if (source[at] === "\\") at++;
+    else if (close === ")" && source[at] === "(" || /^\r?\n[ \t]*\r?\n/.test(source.slice(at, limit))) return null;
+    at++;
+  }
+  if (at >= limit) return null;
+  at++;
+  space();
+  return at < limit && source[at] === ")" ? at + 1 : null;
+}
+
 function imageOrLink(source, at, limit) {
   const image = source.startsWith("![", at), open = image ? at + 1 : at;
   if (source[open] !== "[") return null;
   const labelEnd = group(source, open, limit, "[", "]");
   if (labelEnd == null) return null;
   let end = labelEnd;
-  if (source[end] === "(") end = group(source, end, limit, "(", ")");
+  if (source[end] === "(") {
+    end = targetEnd(source, end, limit);
+    // A literal opening keeps invalid link-looking prose out of the generic
+    // bracket-object fallback without hiding its label or destination text.
+    if (end == null) return { to: at + 1, image: false, value: source[at] };
+  }
   else if (source[end] === "[") end = group(source, end, limit, "[", "]");
   else return null;
   if (end == null) return null;
@@ -27,8 +76,9 @@ function imageOrLink(source, at, limit) {
 /** Native inline objects and literal labels; no document parser or editor types. */
 export function markdownInlineAt(source, at, limit) {
   const rest = source.slice(at, limit);
+  if (source[at] === "]") return { to: at + 1, value: "]" };
   const link = imageOrLink(source, at, limit);
-  if (link) return link.image ? { to: link.to } : link;
+  if (link) return link.value != null ? { to: link.to, value: link.value } : link.image ? { to: link.to } : link;
   if (source.startsWith("^[", at)) { const end = group(source, at + 1, limit, "[", "]"); if (end) return { to: end }; }
   const example = /^\(@[\w:-]+\)/.exec(rest), cite = /^@\{[^{}\r\n]+\}/.exec(rest);
   if (example || cite) return { to: at + (example || cite)[0].length };
