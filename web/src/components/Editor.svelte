@@ -60,9 +60,11 @@
   // underlined. A prose file gets Harper when the setting says so, this
   // deployment serves it and the text is English. Any other prose file gets
   // the browser's spellcheck, with its markup skipped by spellcheckExtension.
+  const usesHarper = (proofing, prose, text) =>
+    proofing === "harper" && harperAvailable() && isEnglishDocument(text(), prose);
   const proofingOn = (proofing, dialect, prose, text) => {
     if (!prose || proofing === "off") return EditorView.contentAttributes.of({ spellcheck: "false" });
-    if (proofing === "harper" && harperAvailable() && isEnglishDocument(text(), prose)) return harperExtension(prose, dialect);
+    if (usesHarper(proofing, prose, text)) return harperExtension(prose, dialect);
     return spellcheckExtension(prose);
   };
 
@@ -2581,7 +2583,7 @@
 
 {#if useProseMirror && pmTarget}
   {#key pmTarget}
-    <ProseMirrorPane bind:this={pmPane} target={pmTarget.view} format={documentFormat(pmTarget.path)} project={() => paperProject(pmTarget.path)} fileId={pmTarget.id} bibliography={bibliographyEntries()} keys={keys} review={pmReview} quartoResults={(path) => quartoResults?.(path) ?? null} {resultsRevision} recoveryDraft={pmRecoveryByFile[pmTarget.id] ?? null} onRecovery={pmTarget.onRecovery} onCaret={() => oncaret?.()} activeFile={() => pmTarget?.id} onEditInSource={onEditInSource} canEditInSource={Boolean(onEditInSource) && !tracked && !suggestOnly} />
+    <ProseMirrorPane bind:this={pmPane} target={pmTarget.view} format={documentFormat(pmTarget.path)} spellcheck={proofing !== "off" && !usesHarper(proofing, documentFormat(pmTarget.path), () => pmTarget.view.state.doc.toString())} project={() => paperProject(pmTarget.path)} fileId={pmTarget.id} bibliography={bibliographyEntries()} keys={keys} review={pmReview} quartoResults={(path) => quartoResults?.(path) ?? null} {resultsRevision} recoveryDraft={pmRecoveryByFile[pmTarget.id] ?? null} onRecovery={pmTarget.onRecovery} onCaret={() => oncaret?.()} activeFile={() => pmTarget?.id} onEditInSource={onEditInSource} canEditInSource={Boolean(onEditInSource) && !tracked && !suggestOnly} />
   {/key}
 {/if}
 <div class="editorhost" bind:this={host} style:display={useProseMirror ? "none" : undefined}></div>

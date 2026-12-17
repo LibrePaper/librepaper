@@ -1,3 +1,4 @@
+import { checkProofing } from "../../../tools/pm/proofing-browser.mjs";
 import { ephemeralMirror } from "../helpers/ephemeral-mirror.mjs";
 import { checkLateLayout } from "../../../tools/pm/late-layout-browser.mjs";
 import { checkTemplateProse } from "../../../tools/pm/template-prose-browser.mjs";
@@ -310,7 +311,8 @@ try {
     if (engineName === "chromium") await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin: `http://127.0.0.1:${address.port}` });
     // Opt-in section 8 harness: set LIBREPAPER_PM_PERF=1 and optionally
     // LIBREPAPER_PM_PERF_FORMATS / LIBREPAPER_PM_PERF_WORKLOADS to comma lists.
-    if (process.env.LIBREPAPER_PM_LATE_LAYOUT === "1") await checkLateLayout(page, {latexMirror: lateLayoutMirror?.latexUrl});
+    if (process.env.LIBREPAPER_PM_PROOFING === "1") await checkProofing(page);
+    else if (process.env.LIBREPAPER_PM_LATE_LAYOUT === "1") await checkLateLayout(page, {latexMirror: lateLayoutMirror?.latexUrl});
     else if (process.env.LIBREPAPER_PM_TEMPLATE_PROSE === "1") await checkTemplateProse(page);
     else if (orca) await checkOrca(page);
     else if (process.env.LIBREPAPER_PM_SESSION_DRAFTS === "1") await checkSessionDraftRecovery(page);
