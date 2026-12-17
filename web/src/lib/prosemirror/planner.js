@@ -1,7 +1,7 @@
 import { terminateControlWords } from "./latex-control-word.js";
 import { guardLatexItems } from "./latex-item-text.js";
 import { htmlCellChange, htmlTablesArePlain, htmlTablesAreUnchanged, insideHtmlTable } from "./markdown-html-table.js";
-import { fitFixedColumnCell, tableCellRanges } from "./tables.js";
+import { LIST_TABLE_TRIM, changedListTableCells, fitFixedColumnCell, tableCellRanges } from "./tables.js";
 import { fitPandocGridCellLine } from "./pandoc-tables.js";
 import { structuralChanges } from "./structure.js";
 import { serialize } from "./core.js";
@@ -598,12 +598,26 @@ function markedTextPlan({ source, format, map, from, to, oldMarks, newMarks, old
   const replacement = wrapperChange({ source, from: range.from, to: range.to, oldMarks, newMarks, text: oldText, format });
   return replacement ? [replacement] : null;
 }
+// Split the appended transaction that trims list-table cells, which deletes one
+// space per step, into one entry per step. Every other transaction is unchanged.
+function singleStepTransactions(transactions) {
+  const result = [];
+  for (const tr of transactions) {
+    if (tr?.getMeta?.(LIST_TABLE_TRIM)) {
+      tr.steps.forEach((step, index) => result.push({
+        before: tr.docs[index], doc: tr.docs[index + 1] || tr.doc, steps: [step],
+        mapping: new Mapping([step.getMap()]), getMeta: key => tr.getMeta(key),
+      }));
+    } else result.push(tr);
+  }
+  return result;
+}
 function transactionSplices({ before, after, source, format, map, transactions }) {
   if (!transactions?.length) return null;
   let currentDoc = before.doc;
   const baseToCurrent = new Mapping();
   const changes = [];
-  for (const tr of transactions) {
+  for (const tr of singleStepTransactions(transactions)) {
     if (!tr?.doc || !tr.mapping || !tr.before?.eq?.(currentDoc) || tr.steps?.length !== 1) return null;
     const step = tr.steps[0];
     const stepName = step.jsonID || "";
@@ -884,6 +898,44 @@ function breaksSubfloatCaption(window, map, source, result) {
   return panels(oldSource) !== panels(result.slice(start, result.length - (source.length - end)));
 }
 
+// Emptying a Quarto list-table cell joins the hidden padding on both sides of
+// its text. More than the separator and three spaces, or a tab, would make
+// `cellSpan` in quarto-list-table.js decline the table, so drop the excess.
+// Only cells that held text before this batch and hold none now are trimmed,
+// each as one change that takes in the batch's other changes to that cell.
+function trimEmptiedListTableCells({ before, after, source, map, changes, transactions }) {
+  const maps = transactions.flatMap(tr => tr.mapping.maps);
+  const inverse = new Mapping(maps).invert();
+  const seen = new Set();
+  let result = changes;
+  changedListTableCells(after.doc, maps, (cell, pos) => {
+    if (seen.has(pos)) return;
+    seen.add(pos);
+    const $old = before.doc.resolve(inverse.map(pos + 2, -1));
+    if (cell.firstChild.content.size || !$old.parent.isTextblock || !$old.parent.content.size ||
+        $old.node(-1).type.name !== "table_cell") return;
+    const from = mapSource(map, $old.start(), 1), to = mapSource(map, $old.end(), -1);
+    if (from == null || to == null) return;
+    const own = result.filter(change => change.from <= to && change.to >= from);
+    const start = Math.min(from, ...own.map(change => change.from)), end = Math.max(to, ...own.map(change => change.to));
+    const text = applySourceChanges(source.slice(start, end),
+      own.map(change => ({ ...change, from: change.from - start, to: change.to - start })));
+    if (text == null || /[^ \t]/.test(text)) return;
+    const left = /[ \t]*$/.exec(source.slice(source.lastIndexOf("\n", start - 1) + 1, start))[0];
+    const right = /^[ \t]*/.exec(source.slice(end))[0];
+    const kept = /^ {0,4}/.exec(left + text + right)[0];
+    if (kept === left + text + right) return;
+    result = [...result.filter(change => !own.includes(change)),
+      minimalChange(source.slice(start - left.length, end + right.length), kept, start - left.length)];
+  });
+  // The app refuses two changes that start at the same offset.
+  if (seen.size && new Set(result.map(change => change.from)).size < result.length) {
+    const next = applySourceChanges(source, result);
+    if (next != null) return [minimalChange(source, next)];
+  }
+  return result;
+}
+
 /**
  * Plan one ProseMirror transaction batch as native source splices. `map` is
  * built from `before` and supplies source boundaries for its visible positions.
@@ -901,7 +953,7 @@ export function planTransaction({ before, after, source, format, map, transactio
       (node.childCount !== 1 || node.firstChild.type.name !== "paragraph"))) return fail("cventry-description-structure-change");
   if (!window.oldChanged.length && !window.newChanged.length) return fail("unresolved-document-change");
   if (!window.oldChanged.every(block => mapBlockAt(map, block))) return fail("source-owner-not-in-snapshot");
-  const changes = sourceChangesForDiff({ before, after, source, format, map, window, transactions });
+  let changes = sourceChangesForDiff({ before, after, source, format, map, window, transactions });
   if (changes?.reason) return changes;
   if (!changes?.length) {
     const diffFrom = before.doc.content.findDiffStart(after.doc.content);
@@ -915,6 +967,7 @@ export function planTransaction({ before, after, source, format, map, transactio
     }
     return fail("transaction-has-no-safe-native-mapping");
   }
+  if (format === "quarto") changes = trimEmptiedListTableCells({ before, after, source, map, changes, transactions });
   for (const change of changes) {
     const crossed = crossedHiddenComment(change, map.spans || []);
     if (crossed && !figureDeleteOwnsBareLineJoins(change, window, source, map.spans || [])) return hiddenCommentFailure(crossed);

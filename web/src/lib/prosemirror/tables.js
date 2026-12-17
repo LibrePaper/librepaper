@@ -1,3 +1,4 @@
+import { Mapping } from "prosemirror-transform";
 import { serializeHtmlTable } from "./markdown-html-table.js";
 import { longtableCaptionCell, longtableCellInline, parseLongtableRows } from "./latex-longtable.js";
 import { Plugin } from "prosemirror-state";
@@ -974,9 +975,97 @@ function tableCells(doc, tablePos, table) {
   return cells;
 }
 
+// A Quarto list-table cell may start with at most three spaces, and no tab,
+// after its separator space. Keep this in step with `cellSpan` in
+// quarto-list-table.js, which otherwise declines the whole table. The live
+// padding counts too, since it is in the source but not in the visible text.
+const LIST_TABLE_SPACES = 3;
+const visibleCellText = cell => cell.firstChild.textBetween(0, cell.firstChild.content.size, "", "\ufffc");
+// `removed` counts visible characters to leave out at the start of the cell.
+function listTableCellIndent(cell, removed = 0) {
+  const { leading, trailing } = cell.firstChild.attrs;
+  const indent = /^[ \t]*/.exec(((leading || "") + visibleCellText(cell).slice(removed) + (trailing || "")).slice(1))[0];
+  return indent.includes("\t") ? Infinity : indent.length;
+}
+// How many visible leading spaces and tabs must go for the cell to fit. When
+// hidden padding alone is too wide this is all of them, and never any text.
+function extraListTableSpaces(cell) {
+  const visible = /^[ \t]*/.exec(visibleCellText(cell))[0].length;
+  let count = 0;
+  while (count < visible && listTableCellIndent(cell, count) > LIST_TABLE_SPACES) count++;
+  return count;
+}
+
+// Visit only the list-table cells inside the ranges the steps changed.
+export function changedListTableCells(doc, maps, visit) {
+  const mapping = new Mapping(maps);
+  maps.forEach((map, index) => map.forEach((_oldFrom, _oldTo, from, to) => {
+    const rest = mapping.slice(index + 1);
+    doc.nodesBetween(rest.map(from, -1), rest.map(to, 1), (node, pos) => {
+      if (node.type.name === "table") return node.attrs.environment === "quarto-list-table";
+      if (node.type.name === "table_cell") {
+        if (node.firstChild?.type.name === "paragraph") visit(node, pos);
+        return false;
+      }
+      return !node.isTextblock;
+    });
+  }));
+}
+
+// Source projections and undo are never touched. Nor is composition: changing
+// an intermediate step would redraw the text the input method is still editing.
+const leavesListTableAlone = tr => tr.getMeta("addToHistory") === false || tr.getMeta("history$") ||
+  tr.getMeta("contextReconcile") || tr.getMeta("composition");
+
+// Refuse an insertion that widens a cell past the limit. Deletions always
+// pass; `trimListTableCell` and the planner remove the spaces they bring together.
+function keepsListTableCells(tr) {
+  if (!tr.docChanged || leavesListTableAlone(tr) || tr.steps.every(step => step.slice?.size === 0)) return true;
+  let keeps = true;
+  changedListTableCells(tr.doc, tr.mapping.maps, (cell, pos) => {
+    const indent = listTableCellIndent(cell);
+    if (indent <= LIST_TABLE_SPACES) return;
+    const old = findCell(tr.before.resolve(tr.mapping.invert().map(pos + 2, -1)))?.node;
+    if (!old || indent > listTableCellIndent(old)) keeps = false;
+  });
+  return keeps;
+}
+
+// Marks the trim's own transaction, so the planner maps its steps one by one.
+export const LIST_TABLE_TRIM = "listTableTrim";
+
+// Remove the extra visible spaces of every changed cell in one transaction.
+// ProseMirror does not call this again for its own transaction; if another
+// plugin appends one, the cells already fit. Each space is its own step: one
+// step over the deleted text's place would have no exact source range.
+function trimListTableCell(transactions, _oldState, state) {
+  if (!transactions.some(tr => tr.docChanged) || transactions.some(leavesListTableAlone)) return null;
+  const extra = new Map();
+  changedListTableCells(state.doc, transactions.flatMap(tr => tr.mapping.maps), (cell, pos) => {
+    const count = extraListTableSpaces(cell);
+    if (count) extra.set(pos + 2, count);
+  });
+  if (!extra.size) return null;
+  const tr = state.tr.setMeta(LIST_TABLE_TRIM, true);
+  // From the last cell to the first, so earlier positions stay valid.
+  for (const [at, count] of [...extra].sort((a, b) => b[0] - a[0])) {
+    for (let i = 0; i < count; i++) tr.delete(at, at + 1);
+  }
+  return tr;
+}
+
+// Pasted text loses its indentation at the start of a list-table cell.
+function trimListTablePaste(text, _plain, view) {
+  const { $from } = view.state.selection;
+  const cell = findCell($from);
+  if (!cell || $from.node(cell.depth - 2).attrs.environment !== "quarto-list-table" ||
+      $from.parent.textBetween(0, $from.parentOffset, "", "\ufffc").trim()) return text;
+  return text.replace(/^[ \t]+(?=\S)/, "");
+}
+
 /** Navigate cells with Tab and Shift-Tab without inserting literal tab characters. */
 export function tableNavigationPlugin() {
-  return new Plugin({ props: { handleKeyDown(view, event) {
+  return new Plugin({ filterTransaction: keepsListTableCells, appendTransaction: trimListTableCell, props: { transformPastedText: trimListTablePaste, handleKeyDown(view, event) {
     if (event.isComposing || event.keyCode === 229 || view.composing) return false;
     const current = findCell(view.state.selection.$head);
     if (!current) return false;

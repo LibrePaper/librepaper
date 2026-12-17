@@ -2,6 +2,7 @@ import { checkCitationInsertion } from "../../../tools/pm/citation-browser-cases
 // Verify the ProseMirror surface stays connected to the same collaborative
 // document as the existing CodeMirror editor.
 import { checkBoxEditing } from "../../../tools/pm/box-browser-cases.mjs";
+import { checkQuartoSpace } from "../../../tools/pm/quarto-space-browser.mjs";
 import { checkLatexItem } from "../../../tools/pm/latex-item-browser.mjs";
 import { checkHtmlDrop } from "../../../tools/pm/html-drop-browser.mjs";
 import { checkHtmlTable } from "../../../tools/pm/html-table-browser.mjs";
@@ -240,6 +241,7 @@ try {
       await runPreviewStyle(page);
       await runAccessibility(page);
       if (engineName === "chromium") await checkHtmlDrop(page);
+      await checkQuartoSpace(page);
       await checkLatexItem(page);
       await checkHtmlTable(page);
       await checkLongtable(page);
