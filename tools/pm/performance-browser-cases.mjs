@@ -4,8 +4,8 @@ import { cpus, arch, platform, release } from "node:os";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const FORMATS = ["latex", "typst", "markdown", "quarto"];
-const WORKLOADS = ["short-article", "large-paper-100k", "long-chapter-1531", "book-sized", "citation-heavy", "hundreds-equations"];
+export const FORMATS = ["latex", "typst", "markdown", "quarto"];
+export const WORKLOADS = ["short-article", "large-paper-100k", "long-chapter-1531", "book-sized", "citation-heavy", "hundreds-equations"];
 const repeat = (text, count) => Array.from({ length: count }, (_, index) => text.replaceAll("{i}", String(index + 1))).join("");
 const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const relevantPaths = ["web/src", "web/tests/browser/prosemirror-browser.mjs", "tools/pm", "web/package.json"];
@@ -39,7 +39,7 @@ async function runMetadata(page, benchmark, parameters, records) {
   };
 }
 
-function bodyFor(name, format) {
+export function bodyFor(name, format) {
   const heading = format === "latex" ? title => `\\section{${title}}` : format === "typst" ? title => `= ${title}` : title => `# ${title}`;
   const marker = "PERFEDITTARGET editable warm-typing sentence.";
   if (name === "short-article") {
@@ -74,7 +74,7 @@ function bodyFor(name, format) {
   throw new Error(`Unknown workload: ${name}`);
 }
 
-function sourceFor(format, body) {
+export function sourceFor(format, body) {
   if (format === "latex") return `\\documentclass{article}\n\\title{Performance fixture}\n\\begin{document}\n${body}\n\\end{document}`;
   if (format === "typst") return `#set document(title: "Performance fixture")\n\n${body}\n`;
   if (format === "quarto") return `---\ntitle: Performance fixture\nformat: html\n---\n\n${body}\n`;

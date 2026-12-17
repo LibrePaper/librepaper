@@ -1,0 +1,104 @@
+import { mkdtemp, readFile, writeFile, rm, stat } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, resolve, isAbsolute, sep } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { createRequire } from 'node:module';
+import { createHash } from 'node:crypto';
+import { createServer } from 'node:http';
+
+/** Build and serve a revision's real Editor; the caller owns browser and measurement policy. */
+export async function startHost(root, variant) {
+  if (!isAbsolute(root) || !['legacy', 'pm'].includes(variant)) throw new Error('Expected absolute root and legacy or pm variant');
+  const require = createRequire(join(root, 'web/package.json'));
+  const load = name => import(pathToFileURL(require.resolve(name)).href);
+  const [{ build }, { svelte }, { default: tailwindcss }] = await Promise.all([load('vite'), load('@sveltejs/vite-plugin-svelte'), load('@tailwindcss/vite')]);
+  const temporary = await mkdtemp(join(tmpdir(), 'librepaper-comparison-'));
+  let server;
+  const close = async () => {
+    if (server?.listening) {
+      server.closeAllConnections();
+      await new Promise((done, reject) => server.close(error => error ? reject(error) : done()));
+    }
+    await rm(temporary, { recursive: true, force: true });
+  };
+  try {
+    const modules = {}, assets = new Map();
+    for (const name of ['markdown', 'org', 'typst', 'typst-syntax']) {
+      const envName = `LIBREPAPER_${name.toUpperCase().replaceAll('-', '_')}_WASM`;
+      const bytes = await readFile(process.env[envName] || join(root, 'web/wasm', `${name}.wasm`));
+      const digest = createHash('sha256').update(bytes).digest('hex');
+      const url = `/wasm/${digest}/${name}.wasm`;
+      modules[name] = url; assets.set(url, bytes);
+    }
+    const mirror = process.env.LATEXML_MIRROR_URL?.replace(/\/?$/, '/') || '';
+    if (mirror && !/^https:\/\//i.test(mirror) && !/^http:\/\/127\.0\.0\.1[:/]/.test(mirror)) throw new Error('LATEXML_MIRROR_URL must use HTTPS or loopback HTTP');
+    const imported = path => JSON.stringify(join(root, path));
+    const entry = join(temporary, 'entry.js');
+    await writeFile(entry, `
+import ${imported('web/src/styles/app.css')};
+import { tick } from ${imported('web/node_modules/svelte/src/index-client.js')};
+import { EditorView } from ${imported('web/node_modules/@codemirror/view/dist/index.js')};
+import { join as joinSession } from ${imported('web/src/lib/collab.js')};
+import * as latex from ${imported('web/src/lib/latex.js')};
+import Editor from ${imported('web/src/components/Editor.svelte')};
+import { createClassComponent } from ${imported('web/node_modules/svelte/src/legacy/legacy-client.js')};
+globalThis.LIBREPAPER_MODULES = ${JSON.stringify(modules)};
+if (${JSON.stringify(mirror)}) latex.at(${JSON.stringify(mirror)});
+Object.assign(document.documentElement.dataset, {theme:'librepaper',palette:'librepaper',mode:'light'});
+let current;
+window.mountTrial = async (format, source) => {
+  if (format === 'latex' && !${JSON.stringify(mirror)}) throw Error('LaTeX comparison requires LATEXML_MIRROR_URL');
+  if (current) { current.component.$destroy(); current.session.leave(); current.host.remove(); current = null; }
+  const extension = {latex:'tex',typst:'typ',markdown:'md',quarto:'qmd'}[format];
+  if (!extension) throw Error('Unsupported trial format');
+  const host = document.createElement('main');
+  host.style.cssText = 'height:100vh;width:760px;margin-inline:auto;display:flex;flex-direction:column;overflow:hidden';
+  document.body.append(host);
+  const session = joinSession({send:()=>{},mayEdit:true});
+  const file = session.addText('paper.'+extension, source);
+  const component = createClassComponent({component:Editor,target:host,props:{session,format,file,visual:true,paper:true,editable:true,keys:'default'}});
+  current = {host,session,file,component};
+  await tick();
+  await new Promise(done => requestAnimationFrame(done));
+  while (!window.trialRoot()) await new Promise(done => requestAnimationFrame(done));
+  if (${JSON.stringify(variant)} === "legacy") {
+    // Match the PM page's 760 px minus two 40 px margins, accounting for the legacy gutter.
+    const content = window.trialRoot();
+    const style = getComputedStyle(content);
+    const column = content.getBoundingClientRect().width - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+    host.style.width = (host.clientWidth + 680 - column) + "px";
+  }
+};
+window.readTrial = () => current.session.textOf(current.file).toString();
+window.trialRoot = () => ${JSON.stringify(variant)} === 'pm' ? current?.host.querySelector('.ProseMirror') : current?.host.querySelector('.cm-content');
+window.trialScroller = () => ${JSON.stringify(variant)} === 'pm' ? current?.host.querySelector('.pm-app-scroll') : EditorView.findFromDOM(current?.host.querySelector('.cm-editor'))?.scrollDOM;
+window.selectTrial = async offset => {
+  if (!Number.isInteger(offset) || offset < 0 || offset > window.readTrial().length) throw Error('Invalid native trial offset');
+  current.component.selectIn(current.file, offset, offset, {focus:true});
+  await tick();
+};
+`);
+    const output = join(temporary, 'build');
+    await build({ configFile: false, root: join(root, 'web'), logLevel: 'error',
+      define: { __KATEX__: JSON.stringify('/katex/') },
+      resolve: { alias: [{ find: /^loro-crdt$/, replacement: join(root, 'web/tests/helpers/loro-browser.js') }] },
+      plugins: [tailwindcss(), svelte()],
+      build: { outDir: output, emptyOutDir: true, lib: { entry, formats: ['es'], fileName: () => 'trial.js', cssFileName: 'trial' } },
+    });
+    const katex = join(root, 'web/node_modules/katex/dist');
+    server = createServer(async (request, response) => {
+      try {
+        const pathname = decodeURIComponent(new URL(request.url, 'http://localhost').pathname);
+        if (assets.has(pathname)) { response.setHeader('Content-Type', 'application/wasm'); response.end(assets.get(pathname)); return; }
+        if (pathname === '/') { response.setHeader('Content-Type', 'text/html'); response.end('<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="/trial.css"><script type="module" src="/trial.js"></script>'); return; }
+        const base = pathname.startsWith('/katex/') ? katex : output;
+        const file = resolve(base, pathname.startsWith('/katex/') ? pathname.slice(7) : pathname.slice(1));
+        if (!file.startsWith(base + sep) || !(await stat(file)).isFile()) { response.writeHead(404).end(); return; }
+        const type = file.endsWith('.css') ? 'text/css' : file.endsWith('.woff2') ? 'font/woff2' : file.endsWith('.woff') ? 'font/woff' : file.endsWith('.ttf') ? 'font/ttf' : 'text/javascript';
+        response.setHeader('Content-Type', type); response.end(await readFile(file));
+      } catch { response.writeHead(404).end(); }
+    });
+    await new Promise((done, reject) => { server.once('error', reject); server.listen(0, '127.0.0.1', done); });
+    return { url: `http://127.0.0.1:${server.address().port}`, close };
+  } catch (error) { await close(); throw error; }
+}
