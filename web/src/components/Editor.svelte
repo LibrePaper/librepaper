@@ -92,7 +92,7 @@
   const MERGE_NONE = 0;
   const MERGE_GROUPED = 1000;
   const MERGE_SESSION = Number.MAX_SAFE_INTEGER;
-  const vimUndoBoundaries = vimPrec.lowest(ViewPlugin.fromClass(class {
+  const vimUndoBoundaryPlugin = ViewPlugin.fromClass(class {
     constructor(view) {
       this.view = view;
       this.cm = view.cm;
@@ -152,7 +152,8 @@
       this.cm?.off("vim-mode-change", this.onMode);
       this.manager?.setMergeInterval(MERGE_GROUPED);
     }
-  }));
+  });
+  const vimUndoBoundaries = vimPrec.lowest(vimUndoBoundaryPlugin);
 
   // Each package is fetched only once a browser asks for its keys, and every
   // editor on the page shares the one download and the one module. Once it
@@ -572,10 +573,19 @@
     // A local edit is a user transaction that changed the text.
     const isLocal = (update) => update.docChanged
       && update.transactions.some((transaction) => transaction.docChanged && transaction.annotation(loroSyncAnnotation) === undefined);
+    let isolatingModeEdit = false;
     const before = ViewPlugin.define(() => {
       const doc = session.doc;
       return {
         update(update) {
+          if (modeUndoBoundary && isLocal(update)) {
+            const manager = update.state.field(undoManagerField, false);
+            if (manager) {
+              manager.setMergeInterval(MERGE_NONE);
+              isolatingModeEdit = true;
+              modeUndoBoundary = false;
+            }
+          }
           if (isLocal(update) && doc.getMap(CHANGES).size) snapshot = resolveFileCached(doc, fileId);
         },
       };
@@ -585,6 +595,14 @@
       return {
         update(update) {
           if (!isLocal(update)) return;
+          // The binding just committed the first local edit in the new mode.
+          // Restore normal grouping before writing its tracking records.
+          if (isolatingModeEdit) {
+            isolatingModeEdit = false;
+            const manager = update.state.field(undoManagerField, false);
+            const vimBoundary = update.view.plugin(vimUndoBoundaryPlugin);
+            manager?.setMergeInterval(vimBoundary?.mergeInterval() ?? MERGE_GROUPED);
+          }
           created = [];
           // The sync plugin has written every transaction of this update to
           // the LoroText already. Each one is planned against the text it
@@ -723,6 +741,8 @@
   // file's state. A session swap brings a new document and so a new manager.
   let undoManager = null;
   let undoManagerDoc = null;
+  let modeUndoBoundary = false;
+  let previousVisualMode = null;
 
   /// Writes a file that is not on screen, and records the edit in the anchor
   /// index, which only sees the file on screen through its plugin. The text is
@@ -2098,19 +2118,20 @@
     });
   }
 
-  // Markdown's language parser is useful while source is visible, but it
+  // Markdown and Typst language parsers are useful while source is visible, but each
   // reparses every edit even though the ProseMirror surface is authoritative
   // in Visual mode. Keep the CodeMirror view and all its other extensions
   // alive, and suspend only this compartment until source mode returns.
   function syncSourceLanguage(target, id, activeVisual = visual, canEdit = editable, fallback = format) {
     if (!target || !id) return;
     const path = pathOfDoc(session.doc, id);
-    const sourceKind = sourceFormat(path, fallback);
-    const isMarkdown = sourceKind === "markdown" || sourceKind === "quarto";
-    if (!isMarkdown) return;
-    const visualOwnsEditing = activeVisual && canEdit && pmTarget?.id === id && isMarkdown;
+    const visualOwnsEditing = activeVisual && canEdit && pmTarget?.id === id
+      && ["markdown", "quarto", "typst"].includes(documentFormat(path));
     const suspended = sourceLanguageCompartment.get(target.state) === noSourceLanguage;
     if (suspended === visualOwnsEditing) return;
+    // Removing the outer compartment also destroys Typst's delayed-upgrade
+    // plugin, whose alive guard prevents an arriving WASM parser from being
+    // reinstalled in this hidden view. Source mode installs fresh support.
     const extension = visualOwnsEditing ? noSourceLanguage : sourceLanguage(path, fallback);
     target.dispatch({ effects: sourceLanguageCompartment.reconfigure(extension) });
   }
@@ -2453,6 +2474,8 @@
         // capture the binding's UndoPluginValue (and its EditorView), so merely
         // dropping the JS reference leaves the closed editor rooted in WASM.
         // It is shared across this lifecycle's files and is freed only here.
+        modeUndoBoundary = false;
+        previousVisualMode = null;
         undoManager?.free();
         insertTargets.clear();
         // Cached states embed their UndoManager. Reset both caches together;
@@ -2486,7 +2509,11 @@
   $effect(() => {
     const activeVisual = visual, canEdit = editable, fallback = format;
     const target = untrack(() => view), id = untrack(() => pmTarget?.id);
-    if (target && id) untrack(() => syncSourceLanguage(target, id, activeVisual, canEdit, fallback));
+    if (target && id) untrack(() => {
+      if (previousVisualMode != null && previousVisualMode !== activeVisual) modeUndoBoundary = true;
+      previousVisualMode = activeVisual;
+      syncSourceLanguage(target, id, activeVisual, canEdit, fallback);
+    });
   });
 
   $effect(() => {

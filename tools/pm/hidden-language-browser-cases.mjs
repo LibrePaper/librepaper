@@ -61,4 +61,92 @@ export async function checkHiddenLanguageMode(page) {
     await page.waitForFunction(() => document.querySelector(".pm-paper .ProseMirror")?.textContent.includes("Source."));
     assert.equal(await page.evaluate(() => window.currentText()), edited, `${format} keeps the other file's source and edit when switching back`);
   }
+  await checkHiddenTypstLanguage(page);
+}
+
+/** Typst's asynchronous language upgrade must respect the hidden-source suspension. */
+export async function checkHiddenTypstLanguage(page) {
+  const source = '= Typst heading\n\nThe plain paragraph.\n\n#let answer = 42\n';
+  const pm = page.locator('.pm-paper .ProseMirror');
+  const syntax = async present => page.waitForFunction(present => {
+    const headings = [...document.querySelectorAll('.cm-line span')].filter(span => span.textContent.includes('Typst heading'));
+    return headings.some(span => Number(getComputedStyle(span).fontWeight) >= 600) === present;
+  }, present);
+  const sourceIs = async expected => {
+    assert.equal(await page.evaluate(() => window.currentText()), expected, "Typst mode switching preserves the expected source and undo boundary");
+  };
+  await page.evaluate(source => window.mountCustomPaper('typst', source), source);
+  await pm.waitFor({ state: 'visible' });
+  await page.locator('.cm-content').waitFor({ state: 'attached' });
+  await syntax(false);
+  await pm.locator('p').filter({ hasText: /^The plain paragraph\.$/ }).click();
+  await page.keyboard.press('End');
+  await page.keyboard.type(' Visual.');
+  const edited = source.replace('The plain paragraph.', 'The plain paragraph. Visual.');
+  await sourceIs(edited);
+  await syntax(false);
+
+  await page.evaluate(() => window.switchSource(false));
+  const cm = page.locator('.cm-content');
+  await cm.waitFor({ state: 'visible' });
+  await syntax(true);
+  await cm.click();
+  await page.keyboard.press('Control+Home');
+  await page.keyboard.press('End');
+  await page.keyboard.type(' revised');
+  const revised = edited.replace('= Typst heading', '= Typst heading revised');
+  await sourceIs(revised);
+  await page.keyboard.press('Control+z');
+  await sourceIs(edited);
+  await page.keyboard.press('Control+y');
+  await sourceIs(revised);
+  await syntax(true);
+
+  await page.evaluate(() => window.switchSource(true));
+  await pm.waitFor({ state: 'visible' });
+  await syntax(false);
+  await page.evaluate(() => window.switchSource(false));
+  await cm.waitFor({ state: 'visible' });
+  await syntax(true);
+  await sourceIs(revised);
+
+  // In either direction, undo stops at the mode switch.
+  await page.evaluate(source => window.mountCustomPaper('typst', source), source);
+  await pm.waitFor({ state: 'visible' });
+  await page.evaluate(() => window.switchSource(false));
+  await cm.waitFor({ state: 'visible' });
+  await syntax(true);
+  await cm.click();
+  await page.keyboard.press('Control+Home');
+  await page.keyboard.press('End');
+  await page.keyboard.type(' source');
+  const sourceTyped = source.replace('= Typst heading', '= Typst heading source');
+  await sourceIs(sourceTyped);
+  await page.evaluate(() => window.switchSource(true));
+  await pm.waitFor({ state: 'visible' });
+  await syntax(false);
+  await pm.locator('p').filter({ hasText: /^The plain paragraph\.$/ }).click();
+  await page.keyboard.press('End');
+  await page.keyboard.type(' visual');
+  const both = sourceTyped.replace('The plain paragraph.', 'The plain paragraph. visual');
+  await sourceIs(both);
+  await page.keyboard.press('Control+z');
+  await sourceIs(sourceTyped);
+  await page.keyboard.press('Control+Shift+z');
+  await sourceIs(both);
+
+  const firstFile = await page.evaluate(() => window.activeFile());
+  const secondSource = '= Typst heading\n\nCached second paragraph.\n';
+  const secondFile = await page.evaluate(source => window.addTestFile('cached-second.typ', source), secondSource);
+  await page.evaluate(secondFile => window.showTestFile(secondFile, 'typst'), secondFile);
+  await page.waitForFunction(() => document.querySelector('.pm-paper .ProseMirror')?.textContent.includes('Cached second paragraph.'));
+  await syntax(false);
+  await sourceIs(secondSource);
+  await page.evaluate(() => window.switchSource(false));
+  await cm.waitFor({ state: 'visible' });
+  await syntax(true);
+  await page.evaluate(firstFile => window.showTestFile(firstFile, 'typst'), firstFile);
+  await cm.waitFor({ state: 'visible' });
+  await syntax(true);
+  await sourceIs(both);
 }
