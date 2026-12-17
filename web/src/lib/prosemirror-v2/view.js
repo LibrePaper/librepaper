@@ -58,6 +58,7 @@ export function createNativeMathRenderer(project = null, getSource = () => "") {
  * @property {() => boolean} [onRedo]
  * @property {(record: any, reason: string) => void} [onRejectedDraft]
  * @property {any} [recoveryDraft]
+ * @property {any} [cellOutputOptions]
  * @property {any} [review]
  * @property {boolean} [vim]
  * @property {(mode: string) => void} [onMode]
@@ -74,7 +75,7 @@ export function createNativeMathRenderer(project = null, getSource = () => "") {
  * @param {EditorOptions} options
  */
 export function createEditor(host, { source = "", format = "markdown", onChange = () => false,
-  onUndo = () => false, onRedo = () => false, onRejectedDraft = null, recoveryDraft = null, review = null, vim = false, onMode = () => {}, onUnsupported = () => {}, onSearch = () => {}, onSelection = () => {}, renderTypst, resolveImage } = {}) {
+  onUndo = () => false, onRedo = () => false, onRejectedDraft = null, recoveryDraft = null, review = null, vim = false, onMode = () => {}, onUnsupported = () => {}, onSearch = () => {}, onSelection = () => {}, renderTypst, resolveImage, cellOutputOptions = null } = {}) {
   let snapshot, ranges, objects, view, overlay, renderContext = "";
   let inputScrollFrame = 0;
   let landing = null, landingTimer = null;
@@ -230,6 +231,7 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     return TextSelection.between(doc.resolve(transaction.selection.anchor), doc.resolve(transaction.selection.head));
   };
   function setSource(next, nextFormat = format, caret = null, transaction = null, preserveMarks = false) {
+    const sameFormat = nextFormat === format;
     const pending = preserveMarks && caret && typeof caret === "object" && nextFormat === format && view && !view.composing && view.state.storedMarks &&
       view.state.selection instanceof TextSelection && view.state.selection.empty &&
       typingStyleField(fieldFor(view.state.selection.from)) ? view.state : null;
@@ -251,6 +253,12 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     nativeFields = projected.nativeFields;
     visualFields = projected.visualFields;
     objects = projected.objects;
+    if (cellOutputOptions) {
+      const placed = sameFormat && outputSaved ? outputPlace(projected.doc, objects, source, outputSaved) : null;
+      outputSet = placed ?? DecorationSet.empty;
+      outputDoc = placed ? projected.doc : null;
+      if (!placed) outputSaved = null;
+    }
     reviewDoc = projected.doc;
     mappedReview = null;
     const contextChanged = renderContext !== projected.context;
@@ -265,6 +273,7 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
       if (contextChanged) for (const refresh of objectRefreshers) refresh();
       notify();
     }
+    if (cellOutputOptions && outputResults) refreshOutputs(view ? 150 : 0);
     return state;
   }
   const guarded = plan => {
@@ -506,7 +515,29 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     view.dispatch(state.tr.setSelection(selection).scrollIntoView());
     return true;
   };
-  const plugins = () => [createReviewPlugin(reviewState(), lookupReview), blockMarks, ...(vimEnabled ? [vimPlugin ??= makeVim()] : []), keymap({
+  let outputResults = cellOutputOptions?.results, outputDoc = null, outputSet = DecorationSet.empty, outputTimer, outputVersion = 0, outputSaved = null, outputPlace;
+  const refreshOutputs = (delay = 150) => {
+    clearTimeout(outputTimer);
+    const version = ++outputVersion;
+    if (format !== "quarto" || !outputResults) return;
+    outputTimer = setTimeout(() => {
+      const doc = view.state.doc, text = source, owners = objects;
+      import("./outputs.js").then(({ cellOutputs, placeOutputs }) => {
+        if (version !== outputVersion || view.state.doc !== doc || source !== text) return;
+        const result = cellOutputs({ source: text, results: outputResults, project: typeof cellOutputOptions.project === "function" ? cellOutputOptions.project() : cellOutputOptions.project,
+          labels: cellOutputOptions.labels, doc, objects: owners });
+        outputSet = result.decorations;
+        outputSaved = result.saved.length ? result.saved : null;
+        outputPlace = placeOutputs;
+        outputDoc = doc;
+        view.updateState(view.state);
+      }).catch(() => { /* Unavailable results leave native cells usable. */ });
+    }, delay);
+  };
+  const outputPlugin = cellOutputOptions && new Plugin({
+    props: { decorations: state => format === "quarto" && outputDoc === state.doc ? outputSet : null },
+  });
+  const plugins = () => [createReviewPlugin(reviewState(), lookupReview), blockMarks, ...(outputPlugin ? [outputPlugin] : []), ...(vimEnabled ? [vimPlugin ??= makeVim()] : []), keymap({
     "Mod-z": () => onUndo() === true, "Mod-Shift-z": () => onRedo() === true, "Mod-y": () => onRedo() === true,
     "Mod-b": () => { toggleMark("strong"); return true; }, "Mod-i": () => { toggleMark("em"); return true; },
     "Mod-f": () => { onSearch(); return true; },
@@ -679,6 +710,13 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
       return true;
     },
     find: createSearch(view),
+    setQuartoResults(next) {
+      if (!cellOutputOptions) return;
+      outputResults = next;
+      outputSaved = outputDoc = null; outputSet = DecorationSet.empty;
+      refreshOutputs(0);
+      view.updateState(view.state);
+    },
     setReview(next = {}) {
       // The same authors object still holds offsets from before the latest edits.
       reviewData = next.authors && next.authors === hostAuthors ? { ...next, authors: reviewData.authors } : next;
@@ -710,5 +748,5 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
       if (focus) view.focus();
       return true;
     },
-    destroy() { clearLanding(); if (inputScrollFrame) cancelAnimationFrame(inputScrollFrame); clearEditStatus(); editStatus.remove(); overlay.destroy(); delete host.pmV2; view.destroy(); nativeMath?.destroy(); } };
+    destroy() { clearTimeout(outputTimer); outputVersion++; outputSaved = outputDoc = null; clearLanding(); if (inputScrollFrame) cancelAnimationFrame(inputScrollFrame); clearEditStatus(); editStatus.remove(); overlay.destroy(); delete host.pmV2; view.destroy(); nativeMath?.destroy(); } };
 }
