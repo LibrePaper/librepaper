@@ -94,11 +94,11 @@ function spellEdit(snapshot, field, codec, text, from, to) {
   if (encoded && codec === "caption") encoded = encodeCaptionEdit(field.caption, encoded, source);
   return encoded;
 }
+const rootProseContext = (snapshot, context) => context && (context.siblings === snapshot.blocks ||
+  snapshot.format === "latex" && context.ancestors.length === 1 && context.ancestors[0].documentBody === true);
 function paste(snapshot, field, from, to, text) {
   const context = contextOf(snapshot.blocks, field), source = snapshot.source, format = snapshot.format;
-  const documentBody = format === "latex" && context?.ancestors.length === 1 &&
-    context.ancestors[0].documentBody === true;
-  if (!context || context.siblings !== snapshot.blocks && !documentBody || context.block.kind !== "prose" || field.kind !== "prose" ||
+  if (!rootProseContext(snapshot, context) || context.block.kind !== "prose" || field.kind !== "prose" ||
       !plainBlock(source, context.block, field)) return null;
   const newline = source.includes("\r\n") ? "\r\n" : "\n", lines = text.replace(/\r\n?|\n/g, "\n").split("\n");
   if ((format === "markdown" || format === "quarto") && lines.some(line => /^(?: {4}|\t)/.test(line))) return null;
@@ -497,7 +497,7 @@ export function planSpan(snapshot, op) {
   if (!op) return null;
   const { pieces, text } = op;
   if (!Array.isArray(pieces) || pieces.length < 2 || !validText(text) || /[\r\n]/.test(text)) return null;
-  let first, last, parent, firstWrappers, firstMarks, previousEnd = null;
+  let first, last, parentContext, firstWrappers, firstMarks, previousEnd = null;
   const selected = []; let mixed = false;
   const wrapperKeys = ["mark", "from", "to", "bodyFrom", "bodyTo"];
   for (const piece of pieces) {
@@ -510,9 +510,9 @@ export function planSpan(snapshot, op) {
     const context = contextOf(snapshot.blocks, field);
     if (!context || !["prose", "item", "cell"].includes(context.block.kind) || context.block.caption ||
         !context.block.inline.includes(field) || context.ancestors.some(owner => owner.role === "template" || owner.role === "metadata")) return null;
-    if (!first) { first = field; parent = context.block; firstWrappers = wrappers; firstMarks = marks; }
+    if (!first) { first = field; parentContext = context; firstWrappers = wrappers; firstMarks = marks; }
     else {
-      if (context.block !== parent || field.kind !== first.kind) return null;
+      if (context.block !== parentContext.block || field.kind !== first.kind) return null;
       if (marks.length !== firstMarks.length || marks.some((mark, index) => mark !== firstMarks[index]) ||
           wrappers.length !== firstWrappers.length || wrappers.some((wrapper, index) =>
             wrapperKeys.some(key => wrapper[key] !== firstWrappers[index][key]))) mixed = true;
@@ -526,7 +526,7 @@ export function planSpan(snapshot, op) {
   }
   let from = first.from, to = last.to, start = pieces[0].from, end = last.from + pieces.at(-1).to - first.from;
   if (mixed) {
-    if (parent.kind !== "prose" || !snapshot.blocks.includes(parent)) return null;
+    if (parentContext.block.kind !== "prose" || !rootProseContext(snapshot, parentContext)) return null;
     let previous = null;
     for (const item of selected) {
       if ((item.field.extents || []).length !== item.wrappers.length || item.wrappers.some(wrapper => !["strong", "em"].includes(wrapper.mark))) return null;
@@ -550,6 +550,38 @@ export function planSpan(snapshot, op) {
   const fields = snapshot.fields.slice();
   fields[Number(first.id.slice(1))] = combined;
   return planEdit({ ...snapshot, fields }, { kind: "replace", id: first.id, from: start, to: end, text });
+}
+
+/** Move literal prose with two independently guarded native edits. */
+export function planMove(snapshot, { id, from, to, targetId, at }) {
+  const literal = (document, id) => {
+    const field = ownedField(document, id)?.field, context = field && contextOf(document.blocks, field);
+    return field && spelling(field) === "native" && field.value == null && !field.gap && !field.marks.length && !field.extents?.length &&
+      rootProseContext(document, context) && context.block.kind === "prose" && !context.block.caption && plainBlock(document.source, context.block, field) ? field : null;
+  };
+  const field = literal(snapshot, id), target = literal(snapshot, targetId);
+  if (!field || !target || !fieldEdges(field, from, to) || from === to || !fieldEdges(target, at, at) ||
+      id === targetId && at >= from && at <= to) return null;
+  const text = field.text.slice(from, to);
+  if (/[\r\n]/.test(text)) return null;
+  const deletion = planEdit(snapshot, { kind: "replace", id, from, to, text: "" });
+  const insertion = planEdit(snapshot, { kind: "replace", id: targetId, from: at, to: at, text });
+  const start = field.from + from, end = field.from + to, place = target.from + at;
+  if (deletion?.changes.length !== 1 || insertion?.changes.length !== 1) return null;
+  const [cut] = deletion.changes, [put] = insertion.changes;
+  if (cut.from !== start || cut.to !== end || cut.insert !== "" || put.from !== place || put.to !== place || put.insert !== text) return null;
+  const changes = [cut, put].sort((a, b) => a.from - b.from);
+  let source = snapshot.source;
+  for (const change of [...changes].reverse()) source = source.slice(0, change.from) + change.insert + source.slice(change.to);
+  const fresh = parseDocument(source, snapshot.format);
+  for (const owner of new Set([field, target])) {
+    const delta = change => change.insert.length - change.expected.length;
+    const begin = owner.from + changes.reduce((sum, change) => sum + (change.from < owner.from && change.to <= owner.from ? delta(change) : 0), 0);
+    const end = owner.to + changes.reduce((sum, change) => sum + (change.to <= owner.to ? delta(change) : 0), 0);
+    const item = fresh.fields.find(item => item.from === begin && item.to === end && item.text === source.slice(begin, end));
+    if (!item || !literal(fresh, item.id)) return null;
+  }
+  return { source, changes, caret: place + text.length - (end <= place ? text.length : 0) };
 }
 
 /** Replace across owned top-level plain paragraphs; native gaps must be whitespace. */

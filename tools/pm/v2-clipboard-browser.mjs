@@ -43,6 +43,7 @@ export async function checkV2Clipboard(page) {
   };
 
   for (const [format, { bold: [open, close], escape, object, comment }] of Object.entries(spellings)) {
+    await checkPlainMove(page, format, mount, sourceIs);
     const bold = `${open}bold words${close}`;
     const source = `Alpha beta ${bold} rate ${escape} see ${object} end.\n\n${comment}\n\nGamma delta.`;
     const span = (first, last = first) => {
@@ -249,4 +250,46 @@ Mercury & 57.9 \\
       await sourceIs(linkSource, `${label} keeps the source`);
     }
   }
+}
+
+/** A real mouse move; mount and sourceIs may target the standalone or app host. */
+export async function checkPlainMove(page, format, mount, sourceIs) {
+  const dragSource = "Before move after.\n\nTarget.";
+  await mount(format, dragSource);
+  const points = await page.evaluate(() => {
+    const root = document.querySelector(".pmv2-content"), walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    let node, from, target;
+    while ((node = walker.nextNode())) {
+      if (node.textContent.includes("move")) {
+        const at = node.textContent.indexOf("move"), range = document.createRange();
+        range.setStart(node, at); range.setEnd(node, at + 4);
+        const rect = range.getBoundingClientRect();
+        from = { left: rect.left, right: rect.right, y: (rect.top + rect.bottom) / 2 };
+      }
+      if (node.textContent === "Target.") {
+        const range = document.createRange();
+        range.setStart(node, 6); range.collapse(true);
+        const rect = range.getBoundingClientRect();
+        target = { x: rect.left, y: (rect.top + rect.bottom) / 2 };
+      }
+    }
+    return { from, target };
+  });
+  assert.ok(points.from); assert.ok(points.target);
+  await page.mouse.move(points.from.left + 1, points.from.y);
+  await page.mouse.down();
+  await page.mouse.move(points.from.right - 1, points.from.y, { steps: 8 });
+  await page.mouse.up();
+  assert.equal(await page.evaluate(() => getSelection()?.toString()), "move", `${format}: actual mouse-selected drag text`);
+  await page.mouse.move((points.from.left + points.from.right) / 2, points.from.y);
+  await page.mouse.down();
+  await page.mouse.move(points.target.x, points.target.y, { steps: 12 });
+  await page.mouse.up();
+  const moved = "Before  after.\n\nTargetmove.";
+  await sourceIs(moved, `${format}: real internal drag moves text at both native ends`);
+  assert.deepEqual(await page.locator(".pmv2-content p").allTextContents(), ["Before  after.", "Targetmove."]);
+  const modifier = await page.evaluate(() => /Mac/.test(navigator.platform) ? "Meta" : "Control");
+  await page.keyboard.press(`${modifier}+z`);
+  await sourceIs(dragSource, `${format}: one undo restores both drag ends`);
+  assert.deepEqual(await page.locator(".pmv2-content p").allTextContents(), ["Before move after.", "Target."]);
 }

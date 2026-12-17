@@ -10,7 +10,7 @@ import { keymap } from "prosemirror-keymap";
 import { ReplaceStep } from "prosemirror-transform";
 import { m } from "../paraglide/messages.js";
 import { parseDocument, commentIndex } from "./parse.js";
-import { planEdit, planParagraph, planSpan, planParagraphSpan } from "./model.js";
+import { planEdit, planParagraph, planSpan, planParagraphSpan, planMove } from "./model.js";
 import { sourceRange, createRichClipboard, richClipboardType, planStyledPaste, planStyleExit, typingStyleField, pasteText } from "./clipboard.js";
 import { mapCompositionPosition } from "../prosemirror/composition.js";
 import { styleMarks } from "./styles.js";
@@ -564,6 +564,17 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
       },
       copy: (_view, event) => writeClipboard(event, false),
       cut: (_view, event) => writeClipboard(event, true),
+    },
+    handleDrop(current, event, slice, moved) {
+      if (!moved) return false;
+      const selection = current.state.selection, point = current.posAtCoords({ left: event.clientX, top: event.clientY });
+      const field = fieldFor(selection.from, selection.to), target = point && fieldFor(point.pos);
+      const range = field && ranges.get(field.id), targetRange = target && ranges.get(target.id);
+      const plan = selection instanceof TextSelection && !selection.empty && selection.content().eq(slice) && field && target &&
+        planMove(snapshot, { id: field.id, from: nativeLocal(field, selection.from - range.from), to: nativeLocal(field, selection.to - range.from),
+          targetId: target.id, at: nativeLocal(target, point.pos - targetRange.from) });
+      if (!commit(plan, true)) refusedEdit();
+      return true;
     },
     handlePaste(_view, event, slice) {
       const data = event.clipboardData, text = data?.getData("text/plain");

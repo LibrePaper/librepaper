@@ -100,3 +100,22 @@ test("metadata is not flattened into an ordinary literal span", () => {
   const snapshot = parseDocument(source, "typst"), from = source.indexOf("A "), to = source.indexOf(" B") + 2;
   assert.equal(planSpan(snapshot, { pieces: pieces(snapshot, from, to), text: "New" }), null);
 });
+
+for (const newline of ["\n", "\r\n"]) test(`latex: mixed span edits preserve actual document wrapping (${newline.length})`, () => {
+  const preamble = ["\\documentclass{article}", "% Preamble stays.", "\\begin{document}"].join(newline) + newline;
+  for (const [body, from, to] of [
+    [String.raw`Alpha \textbf{Beta} Gamma`, 0, 6 + String.raw`\textbf{Beta}`.length],
+    [String.raw`Alpha \emph{Beta} Gamma`, 6, String.raw`Alpha \emph{Beta} Gamma`.length],
+    [String.raw`a \textbf{b} c`, 0, String.raw`a \textbf{b} c`.length],
+  ]) for (const text of ["Changed", ""]) {
+    const source = preamble + body + newline.repeat(2) + "Following." + newline + "\\end{document}" + newline;
+    const snapshot = parseDocument(source, "latex"), start = preamble.length + from, end = preamble.length + to;
+    const selected = pieces(snapshot, start, end), plan = planSpan(snapshot, { pieces: selected, text });
+    const expected = source.slice(0, start) + text + source.slice(end);
+    assert.equal(plan?.source, expected);
+    assert.equal(JSON.stringify(plan?.changes), JSON.stringify([{ from: start, to: end, expected: source.slice(start, end), insert: text }]));
+    const fresh = parseDocument(expected, "latex");
+    assert.equal(fresh.blocks.some(block => block.documentBody === true), true);
+    assert.equal(fresh.fields.some(field => field.text === "Following."), true);
+  }
+});
