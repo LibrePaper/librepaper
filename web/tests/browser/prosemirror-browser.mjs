@@ -1,3 +1,4 @@
+import { checkV2Touch } from "../../../tools/pm/v2-touch-browser.mjs";
 import { checkV2Display } from "../../../tools/pm/v2-display-browser.mjs";
 import { checkV2Citation } from "../../../tools/pm/v2-citation-browser.mjs";
 import { checkV2AppBench } from "../../../tools/pm/v2-app-bench.mjs";
@@ -346,7 +347,9 @@ try {
     if (process.env.LIBREPAPER_PM_V2_BENCH === "1") await checkV2AppBench(page);
     else if (nativeIme) await checkNativeIme(page);
     else if (orca) await checkOrca(page);
-    else if (process.env.LIBREPAPER_PM_V2 === "1") { await checkV2Recovery(page); await checkV2Preview(page); await checkV2Lists(page); await checkV2Citation(page); await checkV2Display(page); await checkV2Annotations(page); await checkV2Styles(page); await checkV2Search(page); await checkV2CopySource(page); await checkV2Bridge(page); await checkV2Figure(page); await checkV2FigureTex(page); await checkV2Vim(page); await checkV2PeerReview(page); await checkV2Review(page); await checkV2Peers(page); }
+    else if (process.env.LIBREPAPER_PM_V2 === "1") { await checkV2Recovery(page); await checkV2Preview(page); await checkV2Lists(page); await checkV2Citation(page); await checkV2Display(page); await checkV2Annotations(page); await checkV2Styles(page); await checkV2Search(page); await checkV2CopySource(page); await checkV2Bridge(page); await checkV2Figure(page); await checkV2FigureTex(page); await checkV2Vim(page); await checkV2PeerReview(page); await checkV2Review(page); await checkV2Peers(page);
+      if (engineName === "chromium") await checkV2Touch(page);
+    }
     else if (process.env.LIBREPAPER_PM_CONCURRENT_PEER === "1") await checkConcurrentPeer(page);
     else if (process.env.LIBREPAPER_PM_MATH_LAYOUT === "1") await checkMathLayout(page);
     else if (process.env.LIBREPAPER_PM_PROOFING === "1") await checkProofing(page);

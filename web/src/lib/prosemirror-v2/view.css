@@ -82,3 +82,10 @@ td .pmv2-break { color: var(--color-text-secondary, GrayText); background: none;
 
 .pmv2-edit-status { position: fixed; box-sizing: border-box; inset-inline-end: 1rem; bottom: 1rem; z-index: 50; max-width: min(28rem, calc(100vw - 2rem)); padding: .5rem .75rem; border: 1px solid var(--color-border, GrayText); border-radius: .4rem; background: var(--color-raised, Canvas); color: var(--color-text, CanvasText); font: .875rem/1.4 system-ui; pointer-events: none; }
 .pmv2-edit-status:empty { opacity: 0; padding: 0; border: 0; }
+
+@media (pointer: coarse) {
+  #v2-visual .pmv2-content { padding-inline-start: 44px; }
+  .pmv2-sourced, .pmv2-figure { min-height: 44px; }
+  .pmv2-figure-source { inset-inline-start: -44px; width: 44px; height: 44px; padding: 10px; box-sizing: border-box; }
+  .pmv2-object-source { font-size: max(16px, .9rem); }
+}
