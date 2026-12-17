@@ -102,6 +102,21 @@ export async function checkV2Around(page) {
   await sourceIs(wrap("Before.\n\n$$y^2$$\n\nAfter.\n\nEnd"), "LaTeX body: Enter before the end of the document");
   assert.deepEqual(await page.locator(".pmv2-content section > p").allTextContents(), ["Before.", "After.", "End"]);
 
+  const edges = wrap("First prose.\n\nMiddle prose.\n\nLast prose.\n\n\\begin{verbatim}\nprotected tail\n\\end{verbatim}");
+  for (const [key, word, offset] of [[`${modifier}+Home`, "First prose.", 0], [`${modifier}+End`, "Last prose.", "Last prose.".length]]) {
+    await mount("latex", edges, 0);
+    await select(edges.indexOf("Middle prose.") + 4);
+    await press(key);
+    assert.deepEqual(await page.evaluate(() => {
+      const selection = window.pmV2Demo.editor.view.state.selection;
+      return { empty: selection.empty, text: selection.$head.parent.textContent, offset: selection.$head.parentOffset };
+    }), { empty: true, text: word, offset }, `LaTeX: ${key} lands in prose past protected document edges`);
+    await page.keyboard.type("X");
+    const at = edges.indexOf(word) + offset;
+    await sourceIs(edges.slice(0, at) + "X" + edges.slice(at), `LaTeX: ${key} typing preserves preamble and protected tail`);
+    await undo(1, edges, `LaTeX: ${key} typing undo preserves exact source`);
+  }
+
   for (const [format, comment] of [["latex", "% note"], ["typst", "// note"], ["markdown", "<!-- note -->"], ["quarto", "<!-- note -->"]]) {
     await mount(format, comment, 0);
     await select(0);

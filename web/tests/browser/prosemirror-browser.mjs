@@ -230,7 +230,7 @@ const pageSource = [
   `window.switchSource = async visual => { current.component.$set({visual}); await tick(); };`,
   `window.selectionRange = () => { const selection=document.querySelector(".pm-paper").pmEditor.state.selection; return [selection.from,selection.to]; };`,
   `window.caretAt = (needle, offset=0) => {
-    const pm = document.querySelector(".pm-paper").pmEditor;
+    const host = document.querySelector(".pm-paper"), pm = host.pmV2?.view ?? host.pmEditor;
     let target;
     pm.state.doc.descendants((node, pos) => {
       if (target == null && node.isText && node.text.includes(needle)) target = pos + node.text.indexOf(needle) + offset;
@@ -338,20 +338,21 @@ try {
     const errors = [];
     page.on("pageerror", error => { console.error(error); errors.push(error.message); });
     const address = server.address();
-    await page.goto(`http://127.0.0.1:${address.port}/`);
+    const nativeV2 = nativeX11 && process.env.LIBREPAPER_PM_V2 === "1";
+    await page.goto(`http://127.0.0.1:${address.port}/${nativeV2 ? "?visual=v2" : ""}`);
     if (engineName === "chromium") await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin: `http://127.0.0.1:${address.port}` });
     // Opt-in section 8 harness: set LIBREPAPER_PM_PERF=1 and optionally
     // LIBREPAPER_PM_PERF_FORMATS / LIBREPAPER_PM_PERF_WORKLOADS to comma lists.
     if (process.env.LIBREPAPER_PM_V2_BENCH === "1") await checkV2AppBench(page);
+    else if (nativeIme) await checkNativeIme(page);
+    else if (orca) await checkOrca(page);
     else if (process.env.LIBREPAPER_PM_V2 === "1") { await checkV2Recovery(page); await checkV2Preview(page); await checkV2Lists(page); await checkV2Citation(page); await checkV2Display(page); await checkV2Annotations(page); await checkV2Styles(page); await checkV2Search(page); await checkV2CopySource(page); await checkV2Bridge(page); await checkV2Figure(page); await checkV2FigureTex(page); await checkV2Vim(page); await checkV2PeerReview(page); await checkV2Review(page); await checkV2Peers(page); }
     else if (process.env.LIBREPAPER_PM_CONCURRENT_PEER === "1") await checkConcurrentPeer(page);
     else if (process.env.LIBREPAPER_PM_MATH_LAYOUT === "1") await checkMathLayout(page);
     else if (process.env.LIBREPAPER_PM_PROOFING === "1") await checkProofing(page);
     else if (process.env.LIBREPAPER_PM_LATE_LAYOUT === "1") await checkLateLayout(page, {latexMirror: lateLayoutMirror?.latexUrl});
     else if (process.env.LIBREPAPER_PM_TEMPLATE_PROSE === "1") await checkTemplateProse(page);
-    else if (orca) await checkOrca(page);
     else if (process.env.LIBREPAPER_PM_SESSION_DRAFTS === "1") await checkSessionDraftRecovery(page);
-    else if (nativeIme) await checkNativeIme(page);
     else if (process.env.LIBREPAPER_PM_HELDOUT_ONLY === "1") {
       await runHeldoutCases(page);
     } else if (process.env.LIBREPAPER_PM_INTERACTIONS === "1") {

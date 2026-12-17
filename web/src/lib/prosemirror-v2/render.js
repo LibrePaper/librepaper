@@ -1,5 +1,6 @@
 import katex from "katex";
 import DOMPurify from "dompurify";
+import { projectComments } from "../prosemirror/comments.js";
 import "katex/dist/katex.min.css";
 import "./render.css";
 
@@ -72,7 +73,8 @@ export function renderObject(dom, object, { renderTypst } = {}) {
     dom.innerHTML = html;
     dom.classList.add("pmv2-rendered-math");
     dom.classList.toggle("pmv2-rendered-display", !math.inline);
-    dom.setAttribute("aria-description", math.expression.replace(/\s+/g, " ").trim());
+    const spoken = math.expression.includes("%") && (object.format === "markdown" || object.format === "quarto") ? projectComments(math.expression, "latex").text : math.expression;
+    dom.setAttribute("aria-description", spoken.replace(/\s+/g, " ").trim());
   };
   if (object.format !== "typst") {
     try {

@@ -436,10 +436,18 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     replace(from, to, "");
     return true;
   };
+  const documentEdge = direction => () => {
+    const { state } = view;
+    const selection = TextSelection.findFrom(state.doc.resolve(direction > 0 ? 0 : state.doc.content.size), direction, true);
+    if (!selection) return false;
+    view.dispatch(state.tr.setSelection(selection).scrollIntoView());
+    return true;
+  };
   const plugins = () => [createReviewPlugin(reviewState(), lookupReview), blockMarks, ...(vimEnabled ? [vimPlugin ??= makeVim()] : []), keymap({
     "Mod-z": () => onUndo() === true, "Mod-Shift-z": () => onRedo() === true, "Mod-y": () => onRedo() === true,
     "Mod-b": () => { toggleMark("strong"); return true; }, "Mod-i": () => { toggleMark("em"); return true; },
     "Mod-f": () => { onSearch(); return true; },
+    "Mod-Home": documentEdge(1), "Mod-End": documentEdge(-1),
     Enter: () => { if (!addParagraph("after")) command("split"); return true; },
     "Shift-Enter": () => addParagraph("before"),
     Delete: () => {

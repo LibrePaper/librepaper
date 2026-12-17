@@ -20,6 +20,7 @@ const normalize = text => text.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 
 /** Requires headed Chromium, an external isolated Xvfb/Orca session, and its private debug log. */
 export async function checkOrca(page) {
+  const v2 = process.env.LIBREPAPER_PM_V2 === "1";
   const logPath = process.env.LIBREPAPER_PM_ORCA_LOG;
   assert(logPath, "LIBREPAPER_PM_ORCA_LOG must name the external Orca debug log");
   assert(process.env.DISPLAY, "native Orca traversal requires the isolated X11 display");
@@ -39,11 +40,11 @@ export async function checkOrca(page) {
       return [...buffer.toString("utf8").matchAll(/SPEECH OUTPUT: '([^\n]*?)' \{/g)].map(match => match[1]).join("\n");
     } finally { await handle.close(); }
   };
-  if (process.env.LIBREPAPER_PM_ORCA_MATH === "1") await checkOrcaMath(page, keys, speechSince, logPath);
+  if (process.env.LIBREPAPER_PM_ORCA_MATH === "1") await checkOrcaMath(page, keys, speechSince, logPath, v2);
   for (const [format, words] of Object.entries(phrases)) {
     const source = sources(format, words);
     await page.evaluate(([format, source]) => window.mountCustomPaper(format, source), [format, source]);
-    const editor = page.locator(".pm-paper .ProseMirror");
+    const editor = page.locator(v2 ? ".pm-paper .pmv2-content" : ".pm-paper .ProseMirror");
     await editor.waitFor({ state: "visible" });
     await page.bringToFront();
     const offset = (await fs.stat(logPath)).size;
@@ -72,7 +73,7 @@ export async function checkOrca(page) {
 }
 
 /** Additional opt-in: real Orca readout of keyboard-focused equation actions. */
-async function checkOrcaMath(page, keys, readSpeech, logPath) {
+async function checkOrcaMath(page, keys, readSpeech, logPath, v2 = false) {
   const focusByTab = async selector => {
     for (let attempt = 0; attempt < 20; attempt++) {
       // Let Orca process the preceding control before moving focus again.
@@ -89,12 +90,15 @@ async function checkOrcaMath(page, keys, readSpeech, logPath) {
     const body = `Before formula $x + 7$ after formula.\n\n${display}\n\nFollowing prose.\n`;
     const source = format === "latex" ? `\\documentclass{article}\n\\begin{document}\n${body}\\end{document}\n` : body;
     await page.evaluate(([format, source]) => window.mountCustomPaper(format, source), [format, source]);
-    const editor = page.locator(".pm-paper .ProseMirror");
+    const editor = page.locator(v2 ? ".pm-paper .pmv2-content" : ".pm-paper .ProseMirror");
     await editor.waitFor({ state: "visible" });
     await page.bringToFront();
     await editor.locator("p").filter({ hasText: /^Before formula/ }).click({ position: {x: 10, y: 10} });
-    await keys("ctrl+Home");
-    for (const [selector, operand, number] of [[".pm-math", "x", "7"], [".pm-display-math", "z", "9"]]) {
+    await keys(v2 ? "Home" : "ctrl+Home");
+    const equations = v2 ? [[".pmv2-rendered-math:not(.pmv2-rendered-display)", "x", "7"], [".pmv2-rendered-display", "z", "9"]]
+      : [[".pm-math", "x", "7"], [".pm-display-math", "z", "9"]];
+    for (const [selector, operand, number] of equations) {
+      if (v2) await editor.locator(selector).waitFor({ state: "visible" });
       const offset = (await fs.stat(logPath)).size;
       await focusByTab(selector);
       const expression = new RegExp(`\\b${operand}\\s*(?:\\+|plus)\\s*(?:${number}|${number === "7" ? "seven" : "nine"})\\b`, "i");

@@ -105,3 +105,22 @@ test("the break goes away when its element shows another object", () => {
     assert.equal(dom.classList.contains("pmv2-break"), true, `back from ${next}`);
   }
 });
+
+for (const format of ["markdown", "quarto"]) {
+  for (const newline of ["\n", "\r\n"]) test(`${format}: display math description keeps TeX comments silent (${newline.length})`, () => {
+    for (const [body, expected] of [
+      ["z + % Secret purple elephants" + newline + "9", "z + 9"],
+      [String.raw`50\% + % Secret purple elephants` + newline + "9", String.raw`50\% + 9`],
+      [String.raw`x \\% Secret purple elephants` + newline + "+ 9", String.raw`x \\+ 9`],
+    ]) {
+      const source = "$$" + newline + body + newline + "$$", object = { source, format, inline: false }, dom = element();
+      const cleanup = renderObject(dom, object);
+      assert.equal(dom.classList.contains("pmv2-rendered-math"), true);
+      assert.equal(dom.getAttribute("aria-description"), expected);
+      assert.equal(dom.getAttribute("aria-description").includes("Secret"), false);
+      assert.equal(object.source, source);
+      assert.equal(mathObject(object).native, source);
+      cleanup();
+    }
+  });
+}

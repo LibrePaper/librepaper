@@ -11,26 +11,28 @@ const waitSource = (page, source) => page.waitForFunction(value => window.curren
 /** Opt-in real X11/IBus Anthy input; caller supplies Xvfb, D-Bus and ibus-daemon. */
 export async function checkNativeIme(page) {
   assert.equal(process.env.LIBREPAPER_PM_NATIVE_IME, "1");
+  const v2 = process.env.LIBREPAPER_PM_V2 === "1";
+  const selector = v2 ? ".pm-paper .pmv2-content" : ".pm-paper .ProseMirror";
   const previousEngine = (await execute("ibus", ["engine"])).stdout.trim();
   const source = "Earlier prose.\n\nText here.";
   const expected = "Earlier prose.\n\nText かなhere.";
   const mount = async format => {
     await page.evaluate(({ format, source }) => window.mountCustomPaper(format, source), { format, source });
-    await page.locator(".pm-paper .ProseMirror").waitFor({ state: "visible" });
+    await page.locator(selector).waitFor({ state: "visible" });
     await waitSource(page, source);
     await page.bringToFront();
-    await page.locator(".pm-paper .ProseMirror p").filter({ hasText: /^Text here\.$/ }).click();
+    await page.locator(`${selector} p`).filter({ hasText: /^Text here\.$/ }).click();
     assert.equal(await page.evaluate(() => window.caretAt("Text here.", 5)), true);
-    await page.evaluate(() => {
+    await page.evaluate(selector => {
       window.nativeImeEvents = [];
-      const editor = document.querySelector(".pm-paper .ProseMirror");
+      const editor = document.querySelector(selector);
       for (const type of ["focusout", "keydown", "keyup", "compositionstart", "compositionupdate", "compositionend", "beforeinput", "input"]) {
         editor.addEventListener(type, event => window.nativeImeEvents.push({ type, data: event.key ?? event.data ?? null,
           inputType: event.inputType ?? null, isComposing: event.isComposing ?? null, trusted: event.isTrusted,
           focused: editor.contains(document.activeElement) || editor === document.activeElement,
           source: window.currentText() }));
       }
-    });
+    }, selector);
   };
   const begin = async () => {
     await engine("anthy");
