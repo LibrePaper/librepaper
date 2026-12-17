@@ -56,6 +56,14 @@ The [paired Chromium samples](benchmarks/f6ba5d6e9-comment.jsonl) use [startHost
 
 The full Chromium Visual suite, both Quarto result and stale-cell unit files, type checks and 3,600 ProseMirror tests including 40,000 seeded sequences passed on this application revision.
 
+### Styled typing and sentence punctuation
+
+The [style workload](workload-styles.mjs) exercises book-length documents with one comment, verifies exact source after every key, and checks undo, redo and comment text. Run `MIRROR=/path/to/wasm-latex/mirror node tools/pm/workload-styles.mjs --trials 1` for this diagnostic. Each case used ten warmup and twenty measured keys. The punctuation sequence repeats `a, b. ` including the final space.
+
+Comparing [Markdown before](benchmarks/d9b206a70-styles.jsonl) and [all four formats after](benchmarks/5147fee67-styles.jsonl), Markdown median main-thread work inside bold fell from 71.8 to 9.2 ms. The punctuation sequence’s p95 fell from 80.4 to 9.8 ms. The final twelve cases recorded no sampled scroll or block shift. These single trials do not establish the performance gate. A separate eight-key diagnostic with 100 fixed comments on the Markdown book still took 15.9–19.9 ms per key.
+
+At `5147fee67`, 3,665 ProseMirror tests passed with 40,000 seeded sequences. Type checks and the full Chromium Visual test passed. The new snapshot tests compare several interior edits in bold and italic words to fresh parses and position maps in all four formats. Complex nested marks and ambiguous punctuation retain the conservative path.
+
 ## Open gates
 
 - The [seeded planner run](planner.test.mjs) covers disjoint remote edits in ProseMirror history. The separate same-position tests above cover insertions. They do not establish convergence for arbitrary overlapping replacements.
