@@ -30,6 +30,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 const binary = process.argv[2] || deploymentBinary();
 const mirrorInput = process.argv[3] || process.env.MIRROR || join(root, "../wasm-latex/mirror");
 const allFormats = ["latex", "typst", "markdown", "quarto"];
+const v2Review = process.env.LIBREPAPER_PM_V2_REVIEW === "1";
 const formats = process.env.LIBREPAPER_E2E_FORMATS
   ? process.env.LIBREPAPER_E2E_FORMATS.split(",").map(format => format.trim()).filter(Boolean)
   : allFormats;
@@ -134,6 +135,16 @@ try {
     return body.texts || {};
   }
 
+  const reviewUrl = value => {
+    if (!v2Review) return value;
+    const url = new URL(value, deployment.browserBase);
+    url.searchParams.set("visual", "v2");
+    return url.href;
+  };
+  const requireV2 = async (...clients) => {
+    if (v2Review) for (const client of clients) await client.locator(".pm-paper .pmv2-content").waitFor({ state: "visible", timeout: 60000 });
+  };
+
   for (const format of formats) {
     if (process.env.LIBREPAPER_PM_V2_ORPHANS === "1") {
       const paper = await deployment.publish({ title: `V2 review ${format}`, source_format: format, source: sourceFor(format) });
@@ -149,37 +160,40 @@ try {
       console.log(format, "stale preview passed");
       continue;
     }
-    if (format === "latex" || format === "typst") {
-      const project = await publishWriting(deployment, format);
-      await page.goto(new URL(`/docs/${project.slug}`, deployment.browserBase).href);
-      await peer.goto(await share(project.slug, "editor"));
-      await checkWritingPeer(page, peer, project.source, format, async () => (await snapshot(project.slug))[format === "latex" ? "main.tex" : "main.typ"]);
-      console.log(format, "peer writing passed");
-      await checkWriting(page, deployment, format, snapshot);
-    } else {
-      const source = "# Background\n\nThis section provides context for the study.\n\n# Identification\n\nSuppose that $X$ is observed.\n";
-      const project = await deployment.publish({ title: "Collaborative writing", source_format: format, source });
-      await page.goto(new URL(`/docs/${project.slug}`, deployment.browserBase).href);
-      await peer.goto(await share(project.slug, "editor"));
-      await checkWritingPeer(page, peer, source, format, async () =>
-        Object.values(await snapshot(project.slug)).find(text => text.includes("This section provides context")));
-      console.log(format, "peer writing passed");
+    if (!v2Review) {
+      if (format === "latex" || format === "typst") {
+        const project = await publishWriting(deployment, format);
+        await page.goto(new URL(`/docs/${project.slug}`, deployment.browserBase).href);
+        await peer.goto(await share(project.slug, "editor"));
+        await checkWritingPeer(page, peer, project.source, format, async () => (await snapshot(project.slug))[format === "latex" ? "main.tex" : "main.typ"]);
+        console.log(format, "peer writing passed");
+        await checkWriting(page, deployment, format, snapshot);
+      } else {
+        const source = "# Background\n\nThis section provides context for the study.\n\n# Identification\n\nSuppose that $X$ is observed.\n";
+        const project = await deployment.publish({ title: "Collaborative writing", source_format: format, source });
+        await page.goto(new URL(`/docs/${project.slug}`, deployment.browserBase).href);
+        await peer.goto(await share(project.slug, "editor"));
+        await checkWritingPeer(page, peer, source, format, async () =>
+          Object.values(await snapshot(project.slug)).find(text => text.includes("This section provides context")));
+        console.log(format, "peer writing passed");
+      }
+      await checkReaderComments(page, deployment, format);
+      console.log(format, "hidden comments passed");
+      if (format === "latex" || format === "typst") {
+        await checkIncluded(page, deployment, format);
+        console.log(format, "included file passed");
+      }
+      const navigation = await deployment.publish({title: `Navigation ${format}`, source_format: format, source: linkedSource(format)});
+      await page.goto(new URL(`/docs/${navigation.slug}`, deployment.browserBase).href);
+      await checkLinked(page, format);
+      await checkMobile(page, format);
+      console.log(format, "linked navigation passed");
     }
-    await checkReaderComments(page, deployment, format);
-    console.log(format, "hidden comments passed");
-    if (format === "latex" || format === "typst") {
-      await checkIncluded(page, deployment, format);
-      console.log(format, "included file passed");
-    }
-    const navigation = await deployment.publish({title: `Navigation ${format}`, source_format: format, source: linkedSource(format)});
-    await page.goto(new URL(`/docs/${navigation.slug}`, deployment.browserBase).href);
-    await checkLinked(page, format);
-    await checkMobile(page, format);
-    console.log(format, "linked navigation passed");
     const document = await deployment.publish({ title: `Visual review ${format}`, source_format: format, source: sourceFor(format) });
-    const editorUrl = await share(document.slug, "editor");
-    await page.goto(new URL(`/docs/${document.slug}`, deployment.browserBase).href);
+    const editorUrl = reviewUrl(await share(document.slug, "editor"));
+    await page.goto(reviewUrl(new URL(`/docs/${document.slug}`, deployment.browserBase).href));
     await page.locator(".pm-paper .ProseMirror").waitFor({ state: "visible", timeout: 60000 });
+    await requireV2(page);
     await checkReaderSync(page, format, async () =>
       Object.values(await snapshot(document.slug)).find(text => text.includes("The first paragraph.")));
     const edited = await checkReaderReview(page, format);
@@ -190,6 +204,7 @@ try {
     assert.ok(Object.values(texts).some(text => text.includes(edited)));
     await peer.goto(editorUrl);
     await peer.locator(".pm-paper .ProseMirror").waitFor({ state: "visible", timeout: 60000 });
+    await requireV2(page, peer);
     await checkDeletedReviewAnchor(page, peer, format, async () =>
       Object.values(await snapshot(document.slug)).find(text => text.includes("A second paragraph.")));
     await checkReaderTracking(page, format);
@@ -197,13 +212,16 @@ try {
     await checkRemoteReviewAnchor(page, peer, format);
     await checkAdjacent(page, peer, format, async () =>
       Object.values(await snapshot(document.slug)).find(text => text.includes("A second paragraph.")));
+    await requireV2(page, peer);
     const suggestion = await deployment.publish({ title: `Visual suggestion ${format}`, source_format: format, source: sourceFor(format, {structured: true}) });
-    const suggestUrl = await share(suggestion.slug, "suggest");
-    await page.goto(new URL(`/docs/${suggestion.slug}`, deployment.browserBase).href);
+    const suggestUrl = reviewUrl(await share(suggestion.slug, "suggest"));
+    await page.goto(reviewUrl(new URL(`/docs/${suggestion.slug}`, deployment.browserBase).href));
     await page.locator(".pm-paper .ProseMirror").waitFor({ state: "visible", timeout: 60000 });
     await peer.goto(suggestUrl);
     await peer.locator(".pm-paper .ProseMirror").waitFor({ state: "visible", timeout: 60000 });
+    await requireV2(page, peer);
     await checkReaderSuggest(page, peer, format);
+    await requireV2(page, peer);
     console.log(format, "review, tracking and preview passed");
   }
 

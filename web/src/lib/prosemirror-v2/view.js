@@ -75,6 +75,8 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
   onUndo = () => false, onRedo = () => false, onRejectedDraft = null, recoveryDraft = null, review = null, vim = false, onMode = () => {}, onUnsupported = () => {}, onSearch = () => {}, onSelection = () => {}, renderTypst, resolveImage } = {}) {
   let snapshot, ranges, objects, view, overlay, renderContext = "";
   let inputScrollFrame = 0;
+  let landing = null, landingTimer = null;
+  const clearLanding = () => { if (landingTimer != null) clearTimeout(landingTimer); landingTimer = null; landing = null; };
 
   const editStatus = document.createElement("div");
   editStatus.className = "pmv2-edit-status";
@@ -112,10 +114,11 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     map: mappedReview ??= reviewMap(snapshot, ranges, objects, reviewDoc) });
   // The shared plugin draws inline marks only; a comment over a protected block marks the block itself.
   const blockMarks = new Plugin({ props: { decorations: state => DecorationSet.create(state.doc,
-    (reviewSource === source && !reviewData?.clean && reviewData?.comments || []).flatMap(comment =>
+    [...(landing ? [landing] : []),
+    ...(reviewSource === source && !reviewData?.clean && reviewData?.comments || []).flatMap(comment =>
       lookupReview().map.blocks(comment.from, comment.to).map(({ start, end }) => Decoration.node(start, end, {
         class: `pm-review-comment${comment.highlight ? " pm-review-highlight" : ""}${comment.selected ? " pm-review-selected" : ""}`,
-        "data-review-comment": String(comment.id), style: /^#[0-9a-f]{6}$/i.test(comment.color) ? `--pm-review-color: ${comment.color}` : undefined })))) } });
+        "data-review-comment": String(comment.id), style: /^#[0-9a-f]{6}$/i.test(comment.color) ? `--pm-review-color: ${comment.color}` : undefined })))]) } });
   /** @type {Set<() => void>} */
   const objectRefreshers = new Set();
   const nativeMath = format === "typst" && !renderTypst ? createNativeMathRenderer(null, () => source) : null;
@@ -219,6 +222,7 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     return TextSelection.between(doc.resolve(transaction.selection.anchor), doc.resolve(transaction.selection.head));
   };
   function setSource(next, nextFormat = format, caret = null, transaction = null) {
+    clearLanding();
     if (nextFormat !== format) nativeVimRegister = null;
     const previous = view && getSourceSelection();
     overlay?.sourceChanged(next);
@@ -524,7 +528,12 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
         } else view.updateState(view.state);
         return;
       }
-      if (!transaction.docChanged) { view.updateState(view.state.apply(transaction)); notify(); return; }
+      if (!transaction.docChanged) {
+        view.updateState(view.state.apply(transaction));
+        // Clicking the same caret after using the toolbar can leave Chromium without a DOM selection.
+        if (transaction.getMeta("pointer") && view.hasFocus() && !view.dom.ownerDocument.getSelection()?.anchorNode) view.focus();
+        notify(); return;
+      }
       // Native browser deletion and composition produce ReplaceSteps. Refuse
       // anything that does not prove one literal-field replacement.
       if (transaction.steps.length === 1) {
@@ -581,9 +590,15 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
       view.updateState(view.state.reconfigure({ plugins: plugins() }));
       if (!next) { nativeVimRegister = null; vimPlugin = undefined; onMode("insert"); }
     },
-    selectSource(anchor, head = anchor, focus = true) {
+    selectSource(anchor, head = anchor, focus = true, flashMs = 0) {
       if (!Number.isInteger(anchor) || !Number.isInteger(head)) return false;
-      view.dispatch(view.state.tr.setSelection(selectionFor(view.state.doc, { anchor, head })));
+      clearLanding();
+      const selection = selectionFor(view.state.doc, { anchor, head }), { $head } = selection;
+      if (Number.isFinite(flashMs) && flashMs > 0 && $head.depth && $head.parent.isTextblock) {
+        landing = Decoration.node($head.before(), $head.after(), { class: "pm-landing-flash" });
+        landingTimer = setTimeout(() => { clearLanding(); view.dispatch(view.state.tr); }, flashMs);
+      }
+      view.dispatch(view.state.tr.setSelection(selection));
       const scroller = view.dom.closest(".pm-app-scroll");
       if (scroller) {
         const { top, bottom } = scroller.getBoundingClientRect(), caret = view.coordsAtPos(view.state.selection.head);
@@ -592,5 +607,5 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
       if (focus) view.focus();
       return true;
     },
-    destroy() { if (inputScrollFrame) cancelAnimationFrame(inputScrollFrame); clearEditStatus(); editStatus.remove(); overlay.destroy(); delete host.pmV2; view.destroy(); nativeMath?.destroy(); } };
+    destroy() { clearLanding(); if (inputScrollFrame) cancelAnimationFrame(inputScrollFrame); clearEditStatus(); editStatus.remove(); overlay.destroy(); delete host.pmV2; view.destroy(); nativeMath?.destroy(); } };
 }
