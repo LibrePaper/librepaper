@@ -60,6 +60,7 @@ export function reviewMap(snapshot, ranges, objects, doc) {
   return {
     /** Visible extent of a native range: hidden ends shrink inward; a partly covered object, escape or cluster counts whole. */
     fit(from, to) {
+      if (!integer(from) || !integer(to) || from < 0 || to > source.length || from >= to) return null;
       let first = lower(from), last = lower(to) - 1;
       while (first > 0 && entries[first - 1].to > from) first--;
       while (first <= last && entries[first].kind === "hidden") first++;

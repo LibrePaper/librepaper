@@ -24,6 +24,7 @@ import { checkReaderReview } from "../../../tools/pm/reader-review.mjs";
 import { checkReaderTracking } from "../../../tools/pm/reader-tracking.mjs";
 import { checkReaderPeer } from "../../../tools/pm/reader-peer.mjs";
 import { checkReaderSuggest } from "../../../tools/pm/reader-suggest.mjs";
+import { checkV2Orphans } from "../../../tools/pm/v2-orphans-browser.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 const binary = process.argv[2] || deploymentBinary();
@@ -134,6 +135,13 @@ try {
   }
 
   for (const format of formats) {
+    if (process.env.LIBREPAPER_PM_V2_ORPHANS === "1") {
+      const paper = await deployment.publish({ title: `V2 review ${format}`, source_format: format, source: sourceFor(format) });
+      await page.goto(new URL(`/docs/${paper.slug}?visual=v2`, deployment.browserBase).href);
+      await checkV2Orphans(page);
+      console.log(format, "V2 orphan review passed");
+      continue;
+    }
     if (process.env.LIBREPAPER_PM_STALE_PREVIEW === "1") {
       await checkReaderStale(page, deployment, format, async (slug, expected) => {
         await until(`${format} stale preview source`, async () => Object.values(await snapshot(slug)).some(text => text === expected));

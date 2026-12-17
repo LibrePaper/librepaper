@@ -15,9 +15,8 @@
   let v2Active = $state(false);
   let restartEditor;
   function wantsV2() {
-    const reviewing = review?.orphans?.length || review?.changes?.orphans?.length;
     return typeof location !== "undefined" && new URLSearchParams(location.search).get("visual") === "v2" &&
-      !reviewing && !recoveryDraft;
+      (!recoveryDraft || recoveryDraft.engine === "v2" && recoveryDraft.kind === "object" && typeof recoveryDraft.draft === "string");
   }
   $effect(() => {
     const wanted = wantsV2(), active = v2Active;
@@ -272,7 +271,7 @@
       editor = createEditor(host, {
         source: currentSource, format, project, vim: keys === "vim",
         quartoResults: currentQuartoResults(), resultsRevision,
-        review,
+        review, recoveryDraft,
         initialSourceSelection: { anchor: selection.anchor, head: selection.head, anchorAssoc: selection.assoc ?? 1, headAssoc: selection.assoc ?? 1 },
         labels, onChange: plan => {
           const accepted = fromVisual(plan);

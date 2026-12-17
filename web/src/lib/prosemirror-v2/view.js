@@ -53,6 +53,8 @@ export function createNativeMathRenderer(project = null, getSource = () => "") {
  * @property {(plan: NonNullable<ReturnType<typeof planEdit>> & {baseSource: string, isolateUndo?: boolean}) => boolean} [onChange]
  * @property {() => boolean} [onUndo]
  * @property {() => boolean} [onRedo]
+ * @property {(record: any, reason: string) => void} [onRejectedDraft]
+ * @property {any} [recoveryDraft]
  * @property {any} [review]
  * @property {boolean} [vim]
  * @property {(mode: string) => void} [onMode]
@@ -69,8 +71,10 @@ export function createNativeMathRenderer(project = null, getSource = () => "") {
  * @param {EditorOptions} options
  */
 export function createEditor(host, { source = "", format = "markdown", onChange = () => false,
-  onUndo = () => false, onRedo = () => false, review = null, vim = false, onMode = () => {}, onUnsupported = () => {}, onSearch = () => {}, onSelection = () => {}, renderTypst, resolveImage } = {}) {
+  onUndo = () => false, onRedo = () => false, onRejectedDraft = () => {}, recoveryDraft = null, review = null, vim = false, onMode = () => {}, onUnsupported = () => {}, onSearch = () => {}, onSelection = () => {}, renderTypst, resolveImage } = {}) {
   let snapshot, ranges, objects, view, overlay, renderContext = "";
+  let retainedDraft = recoveryDraft;
+  const retainDraft = (record, reason) => { retainedDraft = record; try { onRejectedDraft(record, reason); } catch { /* Keep the local copy. */ } };
   let reviewData = review, reviewSource = source, reviewDoc, mappedReview;
   let hostAuthors = review?.authors;
   // Only current projection coordinates reach the shared presentation plugin.
@@ -176,6 +180,10 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
   function setSource(next, nextFormat = format, caret = null, transaction = null) {
     const previous = view && getSourceSelection();
     overlay?.sourceChanged(next);
+    if (retainedDraft && !retainedDraft.stale && retainedDraft.baseSource !== next) {
+      retainedDraft = { ...retainedDraft, stale: true, reason: "source-changed" };
+      retainDraft(retainedDraft, retainedDraft.reason);
+    }
     if (next !== source || nextFormat !== format) reviewSource = null;
     if (next !== source && reviewData?.authors) reviewData = { ...reviewData, authors: shiftAuthors(reviewData.authors, source, next) };
     source = next;
@@ -280,7 +288,7 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     const range = ranges.get(field.id);
     return edit({ kind: "mark", id: field.id, from: nativeLocal(field, from - range.from), to: nativeLocal(field, to - range.from), mark });
   };
-  overlay = createSourceOverlay({ host, readSource: () => source, onClose: () => view.focus(),
+  overlay = createSourceOverlay({ host, onDraft: retainDraft, readSource: () => source, onClose: () => view.focus(),
     replace(owner, text) {
       if (source !== owner.baseSource || source.slice(owner.from, owner.to) !== owner.expected) return false;
       const next = source.slice(0, owner.from) + text + source.slice(owner.to);
@@ -413,7 +421,7 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     },
   });
   host.pmV2 = { view, getSnapshot: () => snapshot };
-  return { view, getSnapshot: () => snapshot, applyPlan: plan => commit(plan, true), getSource: () => source, getSourceSelection, setSource, toggleMark, focus: () => view.focus(),
+  return { view, resumeDraft(record) { const resumed = overlay.resume(record); if (resumed) retainedDraft = null; return resumed; }, discardDraft() { retainedDraft = null; }, getSnapshot: () => snapshot, applyPlan: plan => commit(plan, true), getSource: () => source, getSourceSelection, setSource, toggleMark, focus: () => view.focus(),
     getSelectedSource,
     insertDisplayMath() {
       const plan = planDisplayMath(snapshot, getSourceSelection());

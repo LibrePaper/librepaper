@@ -27,9 +27,9 @@ export function mapHostSelection(before, after, selection, changes = null) {
 }
 
 /** Adapt only actual V2 capabilities to the app's native source/undo host. */
-export function createAppEditor(host, { source, format, onChange, onUndo, onRedo, onSelect, initialSourceSelection, review = null, vim = false, onMode, onUnsupported, onSearch, project = null }) {
+export function createAppEditor(host, { source, format, onChange, onUndo, onRedo, onSelect, onRejectedDraft, recoveryDraft, initialSourceSelection, review = null, vim = false, onMode, onUnsupported, onSearch, project = null }) {
   const nativeMath = format === "typst" ? createNativeMathRenderer(project, () => editor.getSource()) : null;
-  const editor = createEditor(host, { source, format, onChange, onUndo, onRedo, review, vim, onMode, onUnsupported, onSearch, renderTypst: nativeMath?.render, resolveImage: path => figureAsset(project, path),
+  const editor = createEditor(host, { source, format, onChange, onUndo, onRedo, onRejectedDraft, recoveryDraft, review, vim, onMode, onUnsupported, onSearch, renderTypst: nativeMath?.render, resolveImage: path => figureAsset(project, path),
     onSelection(selection) { onSelect?.({ ...selection, ...headingState(host.pmV2?.getSnapshot(), selection), maxHeading: maxHeadingLevel(format) }); } });
   const sync = (next, changes = null) => {
     const selection = mapHostSelection(editor.getSource(), next, editor.getSourceSelection(), changes);
@@ -39,6 +39,7 @@ export function createAppEditor(host, { source, format, onChange, onUndo, onRedo
   const initial = editor.getSourceSelection();
   onSelect?.({ ...initial, from: initial && Math.min(initial.anchor, initial.head), to: initial && Math.max(initial.anchor, initial.head), ...headingState(editor.getSnapshot(), initial), maxHeading: maxHeadingLevel(format) });
   return {
+    resumeDraft: editor.resumeDraft, discardDraft: editor.discardDraft,
     view: editor.view, focus: editor.focus, setReview: editor.setReview, setVim: editor.setVim, destroy() { editor.destroy(); nativeMath?.destroy(); }, getSource: editor.getSource,
     getSourceSelection: editor.getSourceSelection, selectSource: editor.selectSource, setSource: sync,
     insertCitation(key, target = { source: editor.getSource(), selection: editor.getSourceSelection() }) {

@@ -1,7 +1,7 @@
 import { m } from "../paraglide/messages.js";
 
 /** Source editing owns one exact parser range from one immutable base. */
-export function createSourceOverlay({ host, readSource, replace, onClose }) {
+export function createSourceOverlay({ host, readSource, replace, onClose, onDraft = (_record, _reason) => {} }) {
   const dialog = document.createElement("dialog");
   dialog.className = "pmv2-source-overlay";
   dialog.setAttribute("aria-label", m.pm_edit_source());
@@ -16,7 +16,16 @@ export function createSourceOverlay({ host, readSource, replace, onClose }) {
   status.setAttribute("role", "status");
   const actions = document.createElement("div");
   actions.className = "pmv2-source-actions";
-  let owner = null;
+  let owner = null, committing = false;
+  const retain = () => {
+    if (!owner || input.value === owner.expected.replace(/\r\n?/g, "\n")) return;
+    const stale = owner.stale || readSource() !== owner.baseSource;
+    const record = { engine: "v2", kind: "object", from: owner.from, to: owner.to, baseSource: owner.baseSource,
+      originalValue: owner.expected, draft: input.value, stale, reason: stale ? "source-changed" : "dialog-closed",
+      selectionStart: input.selectionStart, selectionEnd: input.selectionEnd };
+    try { onDraft(record, record.reason); } catch { /* Teardown must still release the dialog. */ }
+  };
+  input.addEventListener("input", () => { if (owner?.stale) retain(); });
   const close = () => { owner = null; dialog.close(); onClose(); };
   const button = (label, name, action) => {
     const element = document.createElement("button");
@@ -29,7 +38,7 @@ export function createSourceOverlay({ host, readSource, replace, onClose }) {
   };
   const submit = text => {
     if (!owner) return;
-    if (readSource() !== owner.baseSource || readSource().slice(owner.from, owner.to) !== owner.expected) {
+    if (owner.stale || readSource() !== owner.baseSource || readSource().slice(owner.from, owner.to) !== owner.expected) {
       sourceChanged(readSource());
       return;
     }
@@ -52,8 +61,13 @@ export function createSourceOverlay({ host, readSource, replace, onClose }) {
     const next = owner.expected.slice(0, nativeOffset(from)) +
       text.slice(from, text.length - suffix).replace(/\n/g, newline) +
       owner.expected.slice(nativeOffset(original.length - suffix));
-    if (next === owner.expected || replace(owner, next)) close();
-    else status.textContent = m.pm_source_invalid();
+    let accepted = next === owner.expected;
+    if (!accepted) {
+      committing = true;
+      try { accepted = replace(owner, next); } finally { committing = false; }
+    }
+    if (accepted) close();
+    else { sourceChanged(readSource()); if (!owner.stale) status.textContent = m.pm_source_invalid(); }
   };
   const apply = button(m.pm_apply(), "apply", () => submit(input.value));
   const remove = button(m.common_delete(), "delete", () => submit(""));
@@ -62,16 +76,17 @@ export function createSourceOverlay({ host, readSource, replace, onClose }) {
   dialog.addEventListener("cancel", event => { event.preventDefault(); close(); });
   host.append(dialog);
   function sourceChanged(next) {
-    if (!owner) return;
-    const stale = next !== owner.baseSource;
+    if (!owner || committing) return;
+    const stale = owner.stale = owner.stale || next !== owner.baseSource;
     apply.disabled = remove.disabled = stale;
     status.textContent = stale ? m.pm_source_outdated() : "";
+    if (stale) retain();
   }
   return {
     open(from, to) {
       const baseSource = readSource();
       if (!Number.isInteger(from) || !Number.isInteger(to) || from < 0 || to <= from || to > baseSource.length) return false;
-      owner = { from, to, baseSource, expected: baseSource.slice(from, to) };
+      owner = { from, to, baseSource, expected: baseSource.slice(from, to), stale: false };
       input.value = owner.expected;
       status.textContent = "";
       apply.disabled = remove.disabled = false;
@@ -80,7 +95,15 @@ export function createSourceOverlay({ host, readSource, replace, onClose }) {
       input.setSelectionRange(0, 0);
       return true;
     },
+    resume(record) {
+      if (record?.engine !== "v2" || record.kind !== "object" || record.stale || typeof record.draft !== "string" ||
+          record.baseSource !== readSource() || record.originalValue !== readSource().slice(record.from, record.to)) return false;
+      if (!this.open(record.from, record.to)) return false;
+      input.value = record.draft;
+      input.setSelectionRange(record.selectionStart ?? input.value.length, record.selectionEnd ?? input.value.length);
+      return true;
+    },
     sourceChanged,
-    destroy() { dialog.remove(); owner = null; },
+    destroy() { retain(); dialog.remove(); owner = null; },
   };
 }

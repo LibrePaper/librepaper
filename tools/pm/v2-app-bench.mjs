@@ -9,7 +9,7 @@ function documentFor(format) {
   const open = format === "latex" ? "\\documentclass{article}\n\\begin{document}\n\n" : "";
   const close = format === "latex" ? "\n\\end{document}\n" : "\n";
   let source = open, units = 0;
-  while (source.length + close.length < 102400) {
+  while (source.length + close.length < Number(process.env.LIBREPAPER_PM_V2_BYTES || 102400)) {
     const n = ++units, bold = format === "latex" ? "\\textbf{bold words}" : format === "typst" ? "*bold words*" : "**bold words**";
     source += `Paragraph ${n} opens here with prose${n % 20 === 0 ? ", math $x^2 + y$" : ""} and ${bold} text that keeps going. This section describes a repeatable observation and the details that support it.\n\n`;
     source += `Plain ${n} stays here as ordinary text. Additional sentences explain the observation in familiar language. The measurements are described carefully so the next paragraph can develop their meaning.\n\n`;
