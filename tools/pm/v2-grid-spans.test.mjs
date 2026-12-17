@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { parseDocument } from "../../web/src/lib/prosemirror-v2/parse.js";
-import { planEdit } from "../../web/src/lib/prosemirror-v2/model.js";
+import { planEdit, planSpan } from "../../web/src/lib/prosemirror-v2/model.js";
 import { sourceRange } from "../../web/src/lib/prosemirror-v2/clipboard.js";
 const fixture = JSON.parse(readFileSync(new URL("../syntax-inventory/edits/fixtures.json", import.meta.url), "utf8")).find(item => item.id === "markdown.table.grid-spans");
 assert.ok(fixture, "frozen grid-span fixture exists");
@@ -75,7 +75,16 @@ for (const format of ["markdown", "quarto"]) for (const nl of ["\n", "\r\n"]) te
   const across = sourceRange(parsed, [piece(temperature), piece(year)]);
   assert.ok(across);
   assert.equal(source.slice(across.from, across.to), fixture.example.replaceAll("\n", nl));
-  assert.equal(sourceRange(parsed, [piece(temperature), piece(min)]), null, "visual cell order may reverse native ownership, which must refuse safely");
+  const reverse = sourceRange(parsed, [piece(temperature), piece(min)]);
+  assert.ok(reverse);
+  assert.equal(source.slice(reverse.from, reverse.to), fixture.example.replaceAll("\n", nl), "reverse native cell order copies the complete grid");
+  assert.equal(planSpan(parsed, { pieces: [piece(temperature), piece(min)], text: "" }), null, "copy support does not enable a cross-cell cut");
+  const before = parsed.fields.find(field => field.text === "Before stays."), after = parsed.fields.find(field => field.text === "After stays.");
+  const full = sourceRange(parsed, [piece(before), piece(temperature), piece(year), piece(min), piece(after)]);
+  assert.ok(full);
+  assert.equal(source.slice(full.from, full.to), source.slice(before.from, after.to), "valid outside prose survives a visual-order inversion inside the grid");
+  assert.equal(sourceRange(parsed, [piece(temperature), piece(before)]), null, "an inversion that crosses the grid boundary still refuses");
+  assert.equal(sourceRange(parsed, [piece(temperature), { id: temperature.id, from: 1, to: 5 }]), null, "overlap within one cell is not licensed");
 });
 
 for (const format of ["markdown", "quarto"]) for (const nl of ["\n", "\r\n"]) {
@@ -106,3 +115,11 @@ for (const format of ["markdown", "quarto"]) for (const nl of ["\n", "\r\n"]) {
     });
   }
 }
+
+test("native inversions outside a merged grid remain refused", () => {
+  const source = "First **second** third.", parsed = parseDocument(source, "markdown");
+  const first = parsed.fields.find(field => field.text.includes("First")), second = parsed.fields.find(field => field.text === "second");
+  assert.ok(first); assert.ok(second);
+  assert.equal(sourceRange(parsed, [{ id: second.id, from: 0, to: second.text.length }, { id: first.id, from: 0, to: 5 }]), null);
+  assert.equal(sourceRange(parsed, [{ id: first.id, from: 0, to: 5 }, { id: first.id, from: 2, to: 5 }]), null);
+});

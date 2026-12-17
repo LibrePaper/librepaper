@@ -17,7 +17,12 @@ After stays.
 
 /** Standalone V2: source order differs from visual order in the spanning body cell. */
 export async function checkV2GridSpans(page) {
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.waitForFunction(() => Boolean(window.pmV2Demo));
+  await page.evaluate(() => {
+    window.v2GridClipboardEvents = [];
+    for (const type of ["copy", "cut"]) document.addEventListener(type, event => window.v2GridClipboardEvents.push({ type, handled: event.defaultPrevented }));
+  });
   const modifier = await page.evaluate(() => /Mac/.test(navigator.platform) ? "Meta" : "Control");
   const table = page.locator(".pmv2-content table");
   const sourceIs = async expected => {
@@ -70,9 +75,62 @@ export async function checkV2GridSpans(page) {
     assert.ok(point);
     await page.mouse.click(point.x, point.y);
   };
+  const clipboardIs = async expected => {
+    let actual;
+    for (let attempt = 0; attempt < 40; attempt++) {
+      actual = await page.evaluate(() => navigator.clipboard.readText());
+      if (actual === expected) break;
+      await page.waitForTimeout(25);
+    }
+    assert.equal(actual, expected);
+  };
+  const crossing = async reversed => {
+    const points = await page.evaluate(() => {
+      const view = window.pmV2Demo.editor.view, found = {};
+      view.state.doc.descendants((node, at) => {
+        if (!node.isText || !["Temperature", "min"].includes(node.text)) return;
+        const offset = node.text === "Temperature" ? 0 : node.text.length, rect = view.coordsAtPos(at + offset);
+        found[node.text] = { x: rect.left, y: (rect.top + rect.bottom) / 2 };
+      });
+      return [found.Temperature, found.min];
+    });
+    assert.equal(points.every(Boolean), true);
+    if (reversed) points.reverse();
+    await page.mouse.click(points[0].x, points[0].y);
+    await page.keyboard.down("Shift");
+    try { await page.mouse.click(points[1].x, points[1].y); }
+    finally { await page.keyboard.up("Shift"); }
+    const selected = await page.evaluate(() => {
+      const editor = window.pmV2Demo.editor, { anchor, head, from, to } = editor.view.state.selection;
+      return { forward: anchor < head, text: editor.view.state.doc.textBetween(from, to, "\n"), native: editor.getSourceSelection() };
+    });
+    assert.equal(selected.forward, !reversed);
+    assert.equal(selected.text.includes("Temperature") && selected.text.includes("min"), true);
+    assert.equal(selected.native, null, "visual inversion has no single native annotation range");
+  };
+  const seed = () => page.evaluate(async () => {
+    await navigator.clipboard.writeText("UNTOUCHED GRID CLIPBOARD");
+    window.v2GridClipboardEvents.length = 0;
+  });
+  const nativeTable = original.slice(original.indexOf("+"), original.indexOf("\n\nAfter"));
   for (const format of ["markdown", "quarto"]) {
     await page.evaluate(({ format, source }) => window.pmV2Demo.mount(format, source), { format, source: original });
     await spansAreVisible();
+    for (const reversed of [false, true]) {
+      await seed();
+      await crossing(reversed);
+      await page.keyboard.press(`${modifier}+c`);
+      assert.deepEqual(await page.evaluate(() => window.v2GridClipboardEvents), [{ type: "copy", handled: true }]);
+      await clipboardIs(nativeTable);
+      await sourceIs(original);
+      await seed();
+      await crossing(reversed);
+      await page.keyboard.press(`${modifier}+x`);
+      assert.deepEqual(await page.evaluate(() => window.v2GridClipboardEvents), [{ type: "cut", handled: true }]);
+      await clipboardIs("UNTOUCHED GRID CLIPBOARD");
+      await sourceIs(original);
+      await spansAreVisible();
+    }
     // min occurs first in native bytes, but Temperature precedes it visually.
     await caret("min");
     await page.keyboard.type("X");

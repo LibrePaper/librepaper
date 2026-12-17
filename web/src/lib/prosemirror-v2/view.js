@@ -151,6 +151,20 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
   };
   const getSourceSelection = () => {
     const { anchor, head, from, to, empty } = view.state.selection;
+    if (visualFields !== nativeFields && !view.state.selection.$from.sameParent(view.state.selection.$to)) {
+      let unrepresentable = false;
+      view.state.doc.nodesBetween(from, to, (node, pos) => {
+        if (node.type !== schema.nodes.table) return;
+        if (from <= pos && to >= pos + node.nodeSize) return false;
+        // Only partial table selections can include native text outside the selected cells.
+        const first = lowerBound(visualFields, pos, entry => entry.range.from);
+        for (let i = first + 1; i < visualFields.length && visualFields[i].range.from < pos + node.nodeSize; i++) {
+          if (visualFields[i].field.from < visualFields[i - 1].field.from) { unrepresentable = true; break; }
+        }
+        return false;
+      });
+      if (unrepresentable) return null;
+    }
     const start = empty ? nativeAt(from) : edgeAt(from, 1), end = empty ? start : edgeAt(to, -1);
     if (!Number.isInteger(start) || !Number.isInteger(end)) return null;
     return anchor <= head ? { anchor: start, head: end } : { anchor: end, head: start };

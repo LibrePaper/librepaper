@@ -158,6 +158,10 @@
   }
 
   function updateNativeCopyAvailability() {
+    if (v2Active && typeof editor?.getSelectedSource === "function") {
+      canCopyNativeSource = Boolean(editor.view && !editor.view.state.selection.empty);
+      return;
+    }
     const range = editor?.getSourceSelection();
     canCopyNativeSource = Boolean(range && Number.isInteger(range.anchor) && Number.isInteger(range.head) && range.anchor !== range.head);
   }

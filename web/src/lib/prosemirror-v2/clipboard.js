@@ -23,19 +23,37 @@ const ownedItems = blocks => blocks.flatMap(block => [block, ...(block.inline ||
  * @returns {{from: number, to: number} | null}
  */
 export function sourceRange({ source, fields, blocks, format }, pieces) {
-  let from = -1, to = 0;
+  let from = -1, to = 0, previousStart = 0, previousEnd = 0, previousPiece, cellOwners;
+  const items = ownedItems(blocks), inverted = new Set();
+  const cellOwner = piece => {
+    if (!cellOwners) {
+      cellOwners = new Map();
+      if (format === "markdown" || format === "quarto") for (const table of items.filter(item => item.kind === "table")) {
+        const cells = (table.children || []).flatMap(row => row.children || []);
+        if (!cells.some(cell => cell.rowspan > 1 || cell.colspan > 1)) continue;
+        for (const cell of cells) for (const field of ownedItems([cell])) if (field.id && field.fixed) cellOwners.set(field.id, { table, cell });
+      }
+    }
+    return piece?.id && cellOwners.get(piece.id);
+  };
   for (const piece of pieces) {
     const field = piece.id == null ? { from: 0, to: source.length } : fields.find(item => item.id === piece.id);
     if (!field || !Number.isInteger(piece.from) || !Number.isInteger(piece.to)) return null;
     const start = field.from + piece.from, end = field.from + piece.to;
-    if (start < to || start < field.from || end <= start || end > field.to) return null;
+    if (start < field.from || end <= start || end > field.to) return null;
+    if (start < previousEnd) {
+      const left = cellOwner(previousPiece), right = cellOwner(piece);
+      if (end > previousStart || !left || !right || left.table !== right.table || left.cell === right.cell) return null;
+      inverted.add(left.table);
+    }
     // An escape has no native position between its two ends.
     if (field.value != null && (start !== field.from || end !== field.to)) return null;
-    if (from < 0) from = start;
-    to = end;
+    from = from < 0 ? start : Math.min(from, start);
+    to = Math.max(to, end);
+    previousStart = start; previousEnd = end; previousPiece = piece;
   }
   if (from < 0) return null;
-  const items = ownedItems(blocks), extents = items.flatMap(item => item.extents || []);
+  const extents = items.flatMap(item => item.extents || []);
   const containers = items.filter(item => item.kind === "table" || format === "latex" && item.kind === "container" &&
     item.children?.length && item.children.every(child => child.kind === "item"));
   const holdsCell = cell => {
@@ -53,7 +71,7 @@ export function sourceRange({ source, fields, blocks, format }, pieces) {
       const lineEnd = (format === "markdown" || format === "quarto") && source[owner.to - 1] === "\n";
       const end = owner.to - (lineEnd ? source[owner.to - 2] === "\r" ? 2 : 1 : 0);
       if (to <= owner.from || from >= end || from <= owner.from && to >= end ||
-          owner.children?.some(child => owner.kind === "table"
+          !inverted.has(owner) && owner.children?.some(child => owner.kind === "table"
             ? child.children?.some(holdsCell)
             : from >= child.from && to <= child.to)) continue;
       from = Math.min(from, owner.from);
