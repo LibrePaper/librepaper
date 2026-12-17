@@ -12,6 +12,8 @@ This is the target policy. Continue checking every inventory example for exact r
 
 ## Evidence so far
 
+- A Chromium long-session run at application revision `48f0bce15` completed 360 edits, full undo and full redo in each of the four formats. Exact source checkpoints passed throughout. Dispatch p95 was 8.3 ms (LaTeX), 7.6 ms (Typst), 7.1 ms (Markdown) and 7.1 ms (Quarto). Approximate input-to-paint p95 was 35.1, 35.6, 35.3 and 35.8 ms respectively. DOM node count stayed at 1,662 in every sampled checkpoint and after complete undo/redo. Heap samples varied substantially, so this run does not establish a heap bound. This is one Chromium workload and does not validate physical devices or other browsers.
+
 - On application revision `f8630fe96`, the signed-in two-client Reader tests passed for LaTeX, Typst, Markdown and Quarto. The [preview tests](reader-sync.mjs) checked exact persisted source after edits and undo in Source and Visual modes, plus forward and inverse jumps after recompilation. The [review tests](review-gap-browser.mjs) checked that a comment stayed on its passage after a collaborator inserted a paragraph above it. Commit `916e46132` records these tests. The fixtures cover short online sessions.
 
 - The standalone ProseMirror test suite covers parsing, native source round trips, mapping and transaction planning, comments, structures, lists, tables, styles, Typst equations and snapshots. The suite is listed in [`tools/pm/package.json`](package.json), with focused cases such as [`planner.test.mjs`](planner.test.mjs), [`fidelity.test.mjs`](fidelity.test.mjs), and [`snapshot.test.mjs`](snapshot.test.mjs). The planner file contains an optional seeded sequence test. The default suite skips it.
