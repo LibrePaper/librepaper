@@ -182,7 +182,7 @@ export function typstTextBlockAt(source, from, limit, comments = new Map()) {
       seen.add(key[1]);
       const kind = ["title", "subtitle"].includes(key[1]) ? "heading" : "prose";
       const literal = literalTextParts(source, a + key[0].length, b, comments, kind);
-      if (literal) parts.push(...literal);
+      if (literal) for (const part of literal) parts.push({ ...part, ...(["title", "subtitle"].includes(key[1]) ? { role: key[1] } : {}) });
     }
     if (call[1] === "figure") {
       image = typstFigureImage(source, args, comments);

@@ -6,9 +6,6 @@ body{max-width:44rem;margin:0 auto;padding:3rem 1.25rem 5rem;background:var(--lp
 ::selection{background:color-mix(in srgb,var(--lp-accent) 20%,transparent)}
 p,ul,ol,dl,blockquote,table,pre,figure{margin:0 0 1em}
 /* headings */
-h1,h2,h3,h4,h5,h6{font-family:var(--lp-sans);font-weight:var(--lp-heading-weight);line-height:var(--lp-heading-leading);letter-spacing:var(--lp-heading-spacing);color:var(--lp-ink);text-wrap:balance;border:0}
-h1{font-size:var(--lp-h1-size);margin:var(--lp-h1-before) 0 var(--lp-h1-after)}h2{font-size:var(--lp-h2-size);margin:var(--lp-h2-before) 0 var(--lp-h2-after)}h3{font-size:var(--lp-h3-size);margin:var(--lp-h3-before) 0 var(--lp-h3-after)}h4{font-size:var(--lp-h4-size);margin:var(--lp-h4-before) 0 var(--lp-h4-after)}
-h5,h6{font-family:var(--lp-serif);letter-spacing:normal;font-size:var(--lp-h56-size);font-weight:400;font-style:italic;margin:var(--lp-h56-before) 0 var(--lp-h56-after)}
 .section-number{margin-right:.5em;color:var(--lp-muted);font-weight:600;font-variant-numeric:lining-nums tabular-nums}
 .unnumbered .section-number{display:none}
 .section-number[data-number]::before{content:attr(data-number)}
@@ -58,9 +55,6 @@ pre+.cell-output,div.sourceCode+.cell-output,details+.cell-output{margin-top:-.7
 .cell-output-display{padding:0;border:0}
 .cell-output-stale,.lp-cell-output-stale{opacity:.5}
 /* title block, abstract, toc */
-.title-block{margin:0 0 2rem;padding-bottom:1.5rem;border-bottom:1px solid var(--lp-rule);text-align:left}
-.title-block .title{font-size:var(--lp-title-size);font-weight:var(--lp-title-weight);line-height:var(--lp-title-leading);letter-spacing:var(--lp-title-spacing);margin:0 0 .4rem}
-.subtitle{font-family:var(--lp-sans);font-weight:400;font-style:normal;font-size:1.15rem;color:var(--lp-muted);margin:0 0 1rem}
 .author{font:500 1rem var(--lp-sans);color:var(--lp-ink);margin:.8rem 0 .2rem}.affiliation-ref{font:.7em var(--lp-sans);color:var(--lp-muted)}
 .affiliations,.date{font:.85rem var(--lp-sans);color:var(--lp-muted);margin:.2rem 0}
 .affiliation{display:inline-block;margin:0 1em 0 0}
@@ -128,15 +122,12 @@ aside.margin,figure.margin{margin:0 0 1em;padding:.4rem 0 .4rem .8rem;border-lef
 @media print{body{max-width:none;margin:0;padding:0;background:#fff;color:#000;font-size:11pt;line-height:1.45}.pagebreak{display:block;break-after:page}figure,.theorem,.callout,table,pre,tr{break-inside:avoid}h1,h2,h3,h4{break-after:avoid}a{color:inherit;text-decoration:none}aside.margin,figure.margin,figcaption.margin-caption{float:none;margin:0 0 1rem;width:auto}.column-body-outset,.column-body-outset-left,.column-body-outset-right,.column-page,.column-page-left,.column-page-right,.column-page-inset,.column-page-inset-left,.column-page-inset-right,.column-screen,.column-screen-left,.column-screen-right,.column-screen-inset,.column-screen-inset-left,.column-screen-inset-right,.column-screen-inset-shaded{margin-left:0!important;margin-right:0!important;width:auto!important;position:static!important}table:not([class*=ltx_]){display:table;width:auto;max-width:none;overflow:visible}table:not([class*=ltx_]):has(>colgroup){width:100%}}
 /* adapter: LaTeXML */
 .ltx_page_main{margin:0;padding:0}.ltx_page_logo,.ltx_page_footer,.ltx_nodisplay,.ltx_rdf{display:none}
-.ltx_title_document{font-size:var(--lp-title-size);font-weight:var(--lp-title-weight);line-height:var(--lp-title-leading);letter-spacing:var(--lp-title-spacing);text-align:left;margin:0 0 .4rem}
+.ltx_title_document{text-align:left}
 .ltx_authors{text-align:left;margin:.8rem 0;font-size:1rem}.ltx_creator{display:block}
 .ltx_personname{display:block;font:500 1rem var(--lp-sans)}.ltx_annotated_personname>.ltx_personname{display:inline}.ltx_role_affiliation,.ltx_contact,.ltx_dates,.ltx_date{display:block;font:.85rem var(--lp-sans);color:var(--lp-muted);margin:.2rem 0}
 .ltx_abstract{margin:1.25rem 0 0;font-size:1.0625rem}
 .ltx_title_abstract,.ltx_title_keywords,.ltx_title_acknowledgements{font:600 .8rem var(--lp-sans);letter-spacing:.01em;text-align:left;border:0;margin:0 0 .3rem}
 .ltx_keywords{margin:.8rem 0 1rem;font:.85rem var(--lp-sans);color:var(--lp-muted)}
-.ltx_title_section,.ltx_title_appendix,.ltx_title_bibliography{font-size:1.5rem;border:0}
-.ltx_title_subsection{font-size:1.2rem}.ltx_title_subsubsection{font-size:1.05rem}
-.ltx_title_paragraph,.ltx_title_subparagraph{font-size:1rem;font-family:var(--lp-serif);letter-spacing:normal;font-weight:400;font-style:italic;display:inline;margin:0 .5em 0 0}
 .ltx_tag{margin-right:.5em;color:var(--lp-muted);font-weight:600;font-variant-numeric:lining-nums tabular-nums}
 .ltx_title .ltx_tag_section,.ltx_title .ltx_tag_subsection,.ltx_title .ltx_tag_subsubsection,.ltx_title .ltx_tag_appendix{margin-right:.5em}
 .ltx_para{margin:0 0 1em}.ltx_para>.ltx_p{margin:0 0 .6rem}.ltx_p{margin:0 0 1em}
@@ -173,10 +164,8 @@ li.ltx_item{position:relative}li.ltx_item>.ltx_tag_item{position:absolute;right:
 /* adapter: Typst HTML */
 math{font-family:var(--lp-math);font-size:1.05em}math[display=block]{display:block math;margin:1.4rem 0;overflow-x:auto}
 /* adapter: Quarto pages (html.lp-quarto; the Bootstrap theme is removed by the host) */
-.lp-quarto section.level1>h1{font-size:1.5rem;margin-top:2.75rem}
 .header-section-number{margin-right:.5em;color:var(--lp-muted);font-weight:600;font-variant-numeric:lining-nums tabular-nums}
 .screen-reader-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-#title-block-header{margin:0 0 2rem;padding-bottom:1.5rem;border-bottom:1px solid var(--lp-rule);text-align:left}#title-block-header .title{font-size:var(--lp-title-size);font-weight:var(--lp-title-weight);line-height:var(--lp-title-leading);letter-spacing:var(--lp-title-spacing);margin:0 0 .4rem}
 .quarto-title-meta-heading,.code-copy-button,.callout-icon-container,.callout-btn-toggle{display:none}
 .quarto-title-meta-contents{font:.85rem var(--lp-sans);color:var(--lp-muted)}.quarto-title-meta-contents p{margin:0 0 .2rem}.quarto-title-meta-author{font:500 1rem var(--lp-sans);color:var(--lp-ink);margin:.8rem 0 .2rem}
 .abstract .block-title{font:600 .8rem var(--lp-sans);letter-spacing:.01em;color:var(--lp-ink);text-align:left;margin:0 0 .3rem}

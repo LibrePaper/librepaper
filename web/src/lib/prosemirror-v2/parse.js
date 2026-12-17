@@ -531,7 +531,7 @@ export function parseDocument(source, format) {
         const found = close.exec(source), finish = found ? found.index + found[0].length : to;
         const metadata = found && yamlFrontMatter(source, found.index, format);
         result.push(metadata ? { kind: "container", role: "front-matter", from: at, to: finish, children: metadata.map(block => block.yaml
-          ? { kind: block.kind, from: block.from, to: block.to, level: 1, inline: yamlInline(block) } : opaque(block.from, block.to)) } : opaque(at, finish));
+          ? { kind: block.kind, ...(block.role ? { role: block.role } : {}), from: block.from, to: block.to, level: 1, inline: yamlInline(block) } : opaque(block.from, block.to)) } : opaque(at, finish));
         at = finish; continue;
       }
       if (format === "markdown" || format === "quarto") {
@@ -588,7 +588,7 @@ export function parseDocument(source, format) {
       const front = format === "latex" ? latexFrontBlock(source, start, to, macros, textGroupEnd) : null;
       if (front) {
         const children = front.parts.map(part => ({ kind: front.heading ? "heading" : "metadata", from: part.from, to: part.to,
-          ...(front.heading ? { level: 1 } : {}), inline: inline(part.from, part.to, "cell") }));
+          ...(front.heading ? { level: 1 } : {}), ...(front.role ? { role: front.role } : {}), inline: inline(part.from, part.to, "cell") }));
         const extents = front.parts.map(part => ({ from: start, to: front.to, bodyFrom: part.from, bodyTo: part.to }));
         result.push({ kind: "container", from: at, to: front.to, children, extents });
         at = front.to; continue;
@@ -649,7 +649,7 @@ export function parseDocument(source, format) {
             return body.length ? body : [prose(part.from, part.to)];
           }
           const content = part.codec ? scalarInline(typstStringRuns(source, part.from, part.to), { kind: part.kind, codec: part.codec }) : inline(part.from, part.to, part.kind, part.mark ? [part.mark] : [], undefined, part.wrapper ? [part.wrapper] : []);
-          return [{ kind: part.kind, from: part.from, to: part.to, ...(part.kind === "heading" ? { level: 1 } : {}), inline: content }];
+          return [{ kind: part.kind, from: part.from, to: part.to, ...(part.kind === "heading" ? { level: 1 } : {}), ...(part.role ? { role: part.role } : {}), inline: content }];
         });
         const own = typstText.parts.filter(part => !part.mark);
         const extents = own.map(part => ({ from: part.item?.from ?? start, to: part.item?.to ?? typstText.to, bodyFrom: part.from, bodyTo: part.to }));

@@ -127,7 +127,7 @@ try {
   console.log("preview-paper-browser: LaTeXML colours follow the paper, not the system");
 
   // The LaTeX author thanks marker stays beside the name in the shared house stylesheet.
-  const houseCss = ["document.css", "document-typography.css"].map(name => readFileSync(join(root, "src/styles", name), "utf8")).join("\n");
+  const houseCss = ["document-headings.css", "document.css", "document-typography.css"].map(name => readFileSync(join(root, "src/styles", name), "utf8")).join("\n");
   const authorHtml = `<!doctype html><html><head><style data-lp-house>${houseCss}</style></head><body><div class="ltx_title"><div class="ltx_authors"><span class="ltx_creator ltx_role_author"><span class="ltx_annotated_personname"><span id="author-name" class="ltx_personname">Ada Writer</span><span id="author-thanks" class="ltx_note ltx_note_frontmatter ltx_thanks_note ltx_role_thanks"><sup class="ltx_note_mark">*</sup><span class="ltx_note_outer"><span class="ltx_note_content"><sup class="ltx_note_mark">*</sup>Department of Statistics.</span></span></span></span></span></div></div></body></html>`;
   await preview(authorHtml, "document");
   await until("LaTeX author note in preview", () => page.evaluate('document.getElementById("author-thanks") !== null'), 5000);

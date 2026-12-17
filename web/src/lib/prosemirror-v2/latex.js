@@ -204,5 +204,5 @@ export function latexFrontBlock(source, at, limit, macros, closeGroup) {
     if (source[nextAt] !== "{") break;
     const part = next(); if (!part) return null; parts.push(part);
   }
-  return { to: cursor, heading: frontHeadings.has(command[1]), parts };
+  return { to: cursor, heading: frontHeadings.has(command[1]), role: ["title", "subtitle"].includes(command[1]) ? command[1] : null, parts };
 }

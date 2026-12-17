@@ -160,7 +160,8 @@ export function yamlFrontMatter(source, close, format) {
     const found = values(source, item);
     if (!found) return settings.has(item.key) ? [] : [{ kind: "opaque", from: item.from, to: item.to, yaml: null, parts: [] }];
     const kind = item.key === "title" && item.to === item.headTo ? "heading" : "metadata";
-    return found.map(({ block, yaml }) => ({ kind, from: block.from, to: block.to, yaml, parts: parts(source, yaml) }));
+    const role = item.to === item.headTo && ["title", "subtitle"].includes(item.key) ? item.key : null;
+    return found.map(({ block, yaml }) => ({ kind, ...(role ? { role } : {}), from: block.from, to: block.to, yaml, parts: parts(source, yaml) }));
   });
   return blocks.some(block => block.yaml) ? blocks : null;
 }
