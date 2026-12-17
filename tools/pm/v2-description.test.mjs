@@ -35,11 +35,11 @@ for (const newline of ["\n", "\r\n"]) {
   });
 }
 test("description without labels and unknown environments retain safe ownership", () => {
-  const source = "\\begin{description}\n\\item Literal body.\n\\end{description}\n\n\\begin{mindflow}\nHidden body.\n\\end{mindflow}\n";
+  const source = "\\begin{description}\n\\item Literal body.\n\\end{description}\n\n\\begin{unknownnote}\nHidden body.\n\\end{unknownnote}\n";
   const snapshot = parseDocument(source, "latex");
   assert.equal(snapshot.fields.some(field => field.text.includes("Literal body.")), true);
   assert.equal(snapshot.fields.some(field => field.text.includes("Hidden body.")), false);
-  assert.equal(objects(snapshot.blocks).some(item => source.slice(item.from, item.to).includes("\\begin{mindflow}")), true);
+  assert.equal(objects(snapshot.blocks).some(item => source.slice(item.from, item.to).includes("\\begin{unknownnote}")), true);
 });
 test("an unclosed optional label leaves the complete description protected", () => {
   const source = "\\begin{description}\n\\item[Broken label Body.\n\\end{description}\n";
