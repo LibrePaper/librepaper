@@ -39,6 +39,16 @@ export const schema = new Schema({
 });
 
 export const visibleText = field => field.value ?? field.text;
+const cellAttrs = block => (block.colspan === undefined || block.colspan === 1) &&
+  (block.rowspan === undefined || block.rowspan === 1) ? null : block;
+const marksFor = field => {
+  const names = field.kind === "opaque" ? null : field.marks, note = field.extents?.some(extent => extent.note === true);
+  if (!names?.length && !field.optionEnd && !note) return null;
+  const marks = (names || []).map(mark => schema.marks[mark]?.create()).filter(Boolean);
+  if (field.optionEnd) marks.push(schema.marks.option_end.create());
+  if (note) marks.push(schema.marks.inline_note.create());
+  return marks;
+};
 
 
 export function projection(snapshot) {
@@ -54,14 +64,13 @@ export function projection(snapshot) {
     const content = [];
     let pos = start;
     for (const field of fields) {
-      const presentation = [...(field.optionEnd ? ["option_end"] : []), ...(field.extents?.some(extent => extent.note === true) ? ["inline_note"] : [])];
       if (field.kind === "opaque") {
-        content.push(schema.nodes.inline_opaque.create({ text: field.text ?? snapshot.source.slice(field.from, field.to), owner: own(field) }, null, presentation.map(mark => schema.marks[mark].create())));
+        content.push(schema.nodes.inline_opaque.create({ text: field.text ?? snapshot.source.slice(field.from, field.to), owner: own(field) }, null, marksFor(field)));
         pos++;
       } else {
         const text = visibleText(field);
         ranges.set(field.id, { from: pos, to: pos + text.length });
-        if (text) content.push(schema.text(text, [...(field.marks || []), ...presentation].map(mark => schema.marks[mark]?.create()).filter(Boolean)));
+        if (text) content.push(schema.text(text, marksFor(field)));
         pos += text.length;
       }
     }
@@ -88,15 +97,15 @@ export function projection(snapshot) {
       if (block.kind !== "item" && block.role !== "item-continuation") numbers?.clear();
       if (["prose", "heading", "item", "metadata"].includes(block.kind)) {
         const content = inline(block, pos + 1);
+        const continues = content.length > 0 && last?.childCount > 0 && continuesLine(snapshot, values[index - 1], block);
         node = block.kind === "heading" ? schema.nodes.heading.create({ level: block.level || 1, title: block.inline?.some(field => field.yaml) || false }, content)
-          : schema.nodes.paragraph.create({ kind: block.kind, ...itemAttrs(block),
-            continues: content.length > 0 && last?.childCount > 0 && continuesLine(snapshot, values[index - 1], block) }, content);
+          : schema.nodes.paragraph.create(block.kind === "prose" && !continues ? null : { kind: block.kind, ...itemAttrs(block), continues }, content);
       } else if (block.kind === "opaque") {
         const text = block.text ?? snapshot.source.slice(block.from, block.to);
         if (snapshot.format === "typst" && /^\s*#(?:set|let|show|import|include)\b/.test(text)) context.push(text);
         node = schema.nodes.opaque.create({ text, owner: own(block) });
       } else if (block.kind === "cell" && !block.children?.length) {
-        node = schema.nodes.cell.create(block, schema.nodes.paragraph.create(null, inline(block, pos + 2)));
+        node = schema.nodes.cell.create(cellAttrs(block), schema.nodes.paragraph.create(null, inline(block, pos + 2)));
       } else if (block.role === "figure") {
         node = schema.nodes.figure.create({ owner: own(block), raw: snapshot.source.slice(block.from, block.to), image: block.image }, blocks(block.children || [], pos + 1, true));
       } else {
@@ -105,7 +114,7 @@ export function projection(snapshot) {
         const sourced = !inside && (block.kind === "table" || block.role === "table-float" || block.role === "front-matter" || block.role === "listing" || block.role === "embedded");
         const source = sourced ? own({ from: block.from, to: block.from + snapshot.source.slice(block.from, block.to).trimEnd().length }) : null;
         const children = blocks(block.children || [], pos + 1, inside || sourced, block.ordered === true);
-        node = type.create(sourced ? { source } : block.kind === "cell" ? block : null, children.length ? children : [schema.nodes.paragraph.create()]);
+        node = type.create(sourced ? { source } : block.kind === "cell" ? cellAttrs(block) : null, children.length ? children : [schema.nodes.paragraph.create()]);
       }
       pos += node.nodeSize;
       last = node;

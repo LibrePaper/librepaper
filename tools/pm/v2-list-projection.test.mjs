@@ -68,3 +68,55 @@ test("LaTeX parser owns default ordered classification without source rediscover
   }
   assert.equal(parseDocument(String.raw`\begin{itemize}\item First\end{itemize}`, "latex").blocks[0].ordered, undefined);
 });
+
+for (const format of ["latex", "typst", "markdown", "quarto"]) test(`${format}: ordinary paragraphs reuse schema default attrs`, () => {
+  const snapshot = parseDocument("First ordinary paragraph.\n\nSecond paragraph.", format), { doc } = projection(snapshot);
+  assert.equal(doc.childCount, 2);
+  doc.forEach(node => {
+    assert.equal(node.type, schema.nodes.paragraph);
+    assert.strictEqual(node.attrs, schema.nodes.paragraph.create().attrs);
+  });
+  assert.equal(doc.textBetween(0, doc.content.size, "\n\n"), "First ordinary paragraph.\n\nSecond paragraph.");
+});
+for (const [format, source] of [
+  ["markdown", "| A | B |\n|---|---|\n| C | D |"],
+  ["quarto", "| A | B |\n|---|---|\n| C | D |"],
+  ["typst", "#table(columns: 2, [A], [B], [C], [D])"],
+  ["latex", String.raw`\begin{tabular}{ll}A & B \\ C & D \\\end{tabular}`],
+]) test(`${format}: unspanned cells reuse schema default attrs`, () => {
+  const { doc } = projection(parseDocument(source, format)), texts = [];
+  doc.descendants(node => {
+    if (node.type !== schema.nodes.cell) return;
+    assert.strictEqual(node.attrs, schema.nodes.cell.create().attrs);
+    texts.push(node.textContent);
+  });
+  assert.deepEqual(texts, ["A", "B", "C", "D"]);
+});
+for (const format of ["markdown", "quarto"]) test(`${format}: special paragraph and inline presentation survives default-attrs sharing`, () => {
+  const snapshot = parseDocument("Alpha\nbeta **Bold** and _soft_ ^[Note].\n\n2. Item\n  - Nested", format), { doc, ranges } = projection(snapshot);
+  assert.equal(doc.child(0).attrs.continues, false);
+  assert.equal(doc.child(1).attrs.continues, true);
+  assert.notStrictEqual(doc.child(1).attrs, schema.nodes.paragraph.create().attrs);
+  const items = [], marked = [];
+  doc.descendants(node => {
+    if (node.type === schema.nodes.paragraph && node.attrs.kind === "item") items.push([node.textContent, node.attrs.marker, node.attrs.indent]);
+    if (node.isText && node.marks.length) marked.push([node.text, node.marks.map(mark => mark.type.name)]);
+  });
+  assert.deepEqual(items, [["Item", "2.", 0], ["Nested", "•", 2]]);
+  assert.deepEqual(marked, [["Bold", ["strong"]], ["soft", ["em"]], ["Note", ["inline_note"]]]);
+  for (const field of snapshot.fields) {
+    const range = ranges.get(field.id);
+    assert.ok(range);
+    assert.equal(doc.textBetween(range.from, range.to, ""), field.value ?? field.text);
+  }
+});
+test("spanned cells retain nondefault geometry", () => {
+  const source = String.raw`\begin{tabular}{ll}\multicolumn{2}{c}{Wide} \\ A & B \\\end{tabular}`;
+  const snapshot = parseDocument(source, "latex"), { doc } = projection(snapshot), cells = [];
+  doc.descendants(node => { if (node.type === schema.nodes.cell) cells.push(node); });
+  assert.equal(cells.length, 3);
+  assert.equal(cells[0].textContent, "Wide");
+  assert.deepEqual({ ...cells[0].attrs }, { colspan: 2, rowspan: 1 });
+  assert.notStrictEqual(cells[0].attrs, schema.nodes.cell.create().attrs);
+  for (const cell of cells.slice(1)) assert.strictEqual(cell.attrs, schema.nodes.cell.create().attrs);
+});
