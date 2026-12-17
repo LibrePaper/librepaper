@@ -53,7 +53,8 @@ const marksFor = field => {
 
 
 export function projection(snapshot) {
-  const context = [], objects = new Map(), ranges = new Map();
+  const context = [], objects = new Map(), ranges = new Map(), visualFields = [];
+  let ordered = true;
   // Only objects need an ordinal in PM; literal ownership stays in ranges.
   const own = ({ from, to }) => {
     const id = `o${objects.size}`;
@@ -70,7 +71,10 @@ export function projection(snapshot) {
         pos++;
       } else {
         const text = visibleText(field);
-        ranges.set(field.id, { from: pos, to: pos + text.length });
+        const range = { from: pos, to: pos + text.length };
+        if (field !== snapshot.fields[visualFields.length]) ordered = false;
+        visualFields.push({ field, range });
+        ranges.set(field.id, range);
         if (text) content.push(schema.text(text, marksFor(field)));
         pos += text.length;
       }
@@ -127,5 +131,11 @@ export function projection(snapshot) {
   };
   const content = blocks(snapshot.blocks);
   const doc = schema.nodes.doc.create(null, content.length ? content : [schema.nodes.paragraph.create()]);
-  return { doc, ranges, objects, context: context.join("\0") };
+  let nativeFields = visualFields;
+  if (!ordered || visualFields.length !== snapshot.fields.length) {
+    const entries = new Map(visualFields.map(entry => [entry.field.id, entry]));
+    nativeFields = snapshot.fields.map(field => entries.get(field.id)).filter(Boolean);
+    if (nativeFields.length === visualFields.length && nativeFields.every((entry, index) => entry === visualFields[index])) nativeFields = visualFields;
+  }
+  return { doc, ranges, objects, nativeFields, visualFields, context: context.join("\0") };
 }

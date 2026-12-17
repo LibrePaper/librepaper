@@ -247,16 +247,8 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     snapshot = parseDocument(source, format);
     const projected = projection(snapshot);
     ranges = projected.ranges;
-    nativeFields = [];
-    let inverted = false;
-    for (const field of snapshot.fields) {
-      const range = ranges.get(field.id);
-      if (range) {
-        if (nativeFields.at(-1)?.range.from > range.from) inverted = true;
-        nativeFields.push({ field, range });
-      }
-    }
-    visualFields = inverted ? nativeFields.slice().sort((a, b) => a.range.from - b.range.from) : nativeFields;
+    nativeFields = projected.nativeFields;
+    visualFields = projected.visualFields;
     objects = projected.objects;
     reviewDoc = projected.doc;
     mappedReview = null;

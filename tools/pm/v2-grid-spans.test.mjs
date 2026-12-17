@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { projection } from "../../web/src/lib/prosemirror-v2/projection.js";
 import { parseDocument } from "../../web/src/lib/prosemirror-v2/parse.js";
 import { planEdit, planSpan } from "../../web/src/lib/prosemirror-v2/model.js";
 import { sourceRange } from "../../web/src/lib/prosemirror-v2/clipboard.js";
@@ -122,4 +123,21 @@ test("native inversions outside a merged grid remain refused", () => {
   assert.ok(first); assert.ok(second);
   assert.equal(sourceRange(parsed, [{ id: second.id, from: 0, to: second.text.length }, { id: first.id, from: 0, to: 5 }]), null);
   assert.equal(sourceRange(parsed, [{ id: first.id, from: 0, to: 5 }, { id: first.id, from: 2, to: 5 }]), null);
+});
+
+for (const format of ["latex", "typst", "markdown", "quarto"]) test(`${format}: ordinary projection shares native and visual field order`, () => {
+  const marked = format === "latex" ? "\\textbf{marked}" : format === "typst" ? "*marked*" : "**marked**";
+  const snapshot = parseDocument(`Plain ${marked} $x$ tail.\n\nFollowing.`, format);
+  const { ranges, nativeFields, visualFields } = projection(snapshot);
+  assert.deepEqual(nativeFields.map(entry => entry.field.id), snapshot.fields.filter(field => ranges.has(field.id)).map(field => field.id));
+  assert.equal(nativeFields.every(entry => entry.field === snapshot.fields.find(field => field.id === entry.field.id) && entry.range === ranges.get(entry.field.id)), true);
+  assert.equal(visualFields === nativeFields, true, "monotone fields reuse the same array");
+});
+for (const format of ["markdown", "quarto"]) test(`${format}: rowspan projection separates native and visual field order`, () => {
+  const snapshot = parseDocument(fixture.source, format), { ranges, nativeFields, visualFields } = projection(snapshot);
+  assert.deepEqual(nativeFields.map(entry => entry.field.id), snapshot.fields.filter(field => ranges.has(field.id)).map(field => field.id));
+  assert.equal(nativeFields.some((entry, index) => index > 0 && nativeFields[index - 1].range.from > entry.range.from), true, "real rowspan fixture has an inversion");
+  assert.equal(visualFields === nativeFields, false);
+  assert.deepEqual(visualFields.map(entry => entry.field.id), nativeFields.slice().sort((a, b) => a.range.from - b.range.from).map(entry => entry.field.id));
+  assert.equal(visualFields.every(entry => nativeFields.includes(entry) && entry.range === ranges.get(entry.field.id)), true, "sorting retains exact field and range entries");
 });
