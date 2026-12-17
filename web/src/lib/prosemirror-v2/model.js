@@ -1,3 +1,4 @@
+import { continuesLine } from "./softbreak.js";
 import { spelling } from "./field-spelling.js";
 import { parseDocument } from "./parse.js";
 import { styleMarks, styleDelimiter, styleExtents, scriptMark } from "./styles.js";
@@ -207,9 +208,16 @@ function proseStructure(snapshot, op, field, wrappers, context) {
   const previous = context.siblings[context.index - 1], before = proseBounds(source, previous);
   if (!before) return null;
   const gap = source.slice(before.to, bounds.from);
-  if (gap.trim() || !/\r?\n[ \t]*\r?\n/.test(gap)) return null;
+  const soft = continuesLine(snapshot, previous, context.block);
+  if (gap.trim() || !(soft ? /^\r?\n$/.test(gap) : /\r?\n[ \t]*\r?\n/.test(gap))) return null;
   // Do not fuse delimiter tokens, commands or scripting sigils at the seam.
   const left = source.slice(before.from, before.to), right = source.slice(bounds.from, bounds.to);
+  if (soft) {
+    const joined = parseDocument(left + right, format);
+    if ([previous, context.block].some(block => block.inline.some(item => !item.id || item.value != null || item.extents.length || spelling(item) !== "native")) ||
+        projectComments(left + gap + right, format).spans.length || joined.blocks.length !== 1 || joined.blocks[0].kind !== "prose" ||
+        joined.fields.some(item => item.value != null || item.extents.length) || joined.fields.map(item => item.text).join("") !== left + right) return null;
+  }
   if (/[\\*_`~#@]$/.test(left) || /^[*_`~]/.test(right) ||
       format === "latex" && /\\[A-Za-z@]+$/.test(left)) return null;
   return finish(source, before.to, bounds.from, "");
@@ -278,6 +286,11 @@ function planChange(snapshot, op) {
   const owned = ownedField(snapshot, op.id);
   if (!owned) return null;
   const { source, format } = snapshot, { field, marks, wrappers } = owned;
+  if (op.kind === "join" && op.side === "next") {
+    const context = contextOf(snapshot.blocks, field), next = context?.siblings[context.index + 1];
+    if (op.from !== field.text.length || context?.block.inline.at(-1) !== field || !continuesLine(snapshot, context.block, next || {})) return null;
+    return planChange(snapshot, { kind: "join", id: next.inline[0]?.id });
+  }
   const codec = spelling(field);
   if (!spellings.has(codec) || codec === "typst-string" && format !== "typst") return null;
   if (codec !== "native" && (op.kind !== "replace" || typeof op.text !== "string" || /[\r\n]/.test(op.text))) return null;

@@ -281,11 +281,11 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     }
     return true;
   };
-  const command = kind => {
+  const command = (kind, side) => {
     const { from, to } = view.state.selection, field = fieldFor(from, to);
     if (!field) return false;
     const range = ranges.get(field.id);
-    return edit({ kind, id: field.id, from: nativeLocal(field, from - range.from) });
+    return edit({ kind, side, id: field.id, from: nativeLocal(field, from - range.from) });
   };
   const toggleMark = mark => {
     const { from, to } = view.state.selection, field = fieldFor(from, to);
@@ -369,6 +369,10 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     "Mod-f": () => { onSearch(); return true; },
     Enter: () => { if (!addParagraph("after")) command("split"); return true; },
     "Shift-Enter": () => addParagraph("before"),
+    Delete: () => {
+      const { from, to, $from } = view.state.selection;
+      return from === to && $from.parentOffset === $from.parent.content.size ? command("join", "next") : false;
+    },
     Backspace: () => {
       const { from, to, $from } = view.state.selection;
       if (from === to && $from.parentOffset === 0) { command("join"); return true; }

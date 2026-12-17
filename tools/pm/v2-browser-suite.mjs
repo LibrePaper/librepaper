@@ -21,6 +21,7 @@ const standalone = {
   stable: ["v2-stable-browser.mjs", "checkV2Stable"],
   fieldless: ["v2-fieldless-browser.mjs", "checkV2Fieldless"],
   split: ["v2-split-browser.mjs", "checkV2Split"],
+  softbreak: ["v2-softbreak-browser.mjs", "checkV2SoftBreaks"],
   around: ["v2-around-browser.mjs", "checkV2Around"],
   access: ["v2-source-access-browser.mjs", "checkV2SourceAccess"],
   ownership: ["v2-ownership-browser.mjs", "checkV2Ownership"],
