@@ -1,4 +1,5 @@
 import { isTypstEmptyBoxAtom } from "./typst-content-calls.js";
+import { followsControlWordAtom } from "./latex-control-word.js";
 const children = doc => {
   const out = [];
   doc?.forEach?.(node => out.push(node));
@@ -50,6 +51,33 @@ export function transactionChangesLatexListStructure(transactions, format) {
   return false;
 }
 
+/** Whether two documents show the same text at the same positions. */
+export const sameTextLayout = (a, b) => a.content.size === b.content.size &&
+  a.textBetween(0, a.content.size, "\n", "\ufffc") === b.textBetween(0, b.content.size, "\n", "\ufffc");
+
+// Splitting or joining items changes the markers the live list must own.
+function changesLatexItems(doc, step) {
+  if (step.jsonID !== "replace" || !step.slice) return false;
+  const ends = [doc.resolve(step.from), doc.resolve(step.to)];
+  const inList = ends.some($pos => Array.from({ length: $pos.depth + 1 }, (_, depth) => $pos.node(depth).type.name)
+    .some(name => ["list_item", "ordered_list", "bullet_list"].includes(name)));
+  return inList && (!ends[0].sameParent(ends[1]) || Boolean(step.slice.content.firstChild?.isBlock));
+}
+
+/**
+ * An edit at the start of a LaTeX item that leaves `[` first may add a hidden
+ * `{}` to the item's marker, so the live list needs the new source wrapper.
+ */
+function leavesBracketFirstInItem(doc, from, to) {
+  let found = false;
+  doc.nodesBetween(from, to, (node, pos, parent) => {
+    if (node.type.name === "paragraph" && parent?.type.name === "list_item" &&
+        from <= pos + 1 + /^\s*/.exec(node.textContent)[0].length && /^\s*\[/.test(node.textContent)) found = true;
+    return !found;
+  });
+  return found;
+}
+
 const declaration = (node, format) => {
   if (node?.type?.name === "paragraph") return /^\s*\[\^[^\]]+\]:/.test(node.attrs.leading || "");
   if (node?.type?.name !== "raw_block") return false;
@@ -70,6 +98,10 @@ export function transactionChangesContextDefinition(transactions, format) {
       const doc = transaction.docs[index];
       const old = doc.nodeAt(pos);
       if (declaration(old, format)) return true;
+      // The source gained a terminator after the command, which the atom owns.
+      if (format === "latex" && followsControlWordAtom(transaction.docs[index + 1] ?? transaction.doc, pos)) return true;
+      if (format === "latex" && Number.isInteger(step.from) && (changesLatexItems(doc, step) ||
+          leavesBracketFirstInItem(transaction.docs[index + 1] || transaction.doc, pos, pos + (step.slice?.size || 0)))) return true;
       // Removing a leading atom can leave an empty optional title or move
       // the next space into a LaTeX list marker. Preserve the source splice.
       if (format === "latex" && old?.isInline && old.isAtom && step.to > pos &&

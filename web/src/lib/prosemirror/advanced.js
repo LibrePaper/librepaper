@@ -1,6 +1,7 @@
 import { liftListItem, sinkListItem, splitListItem } from "prosemirror-schema-list";
 import { balancedGroupEnd } from "./inline-scanner.js";
 import { fingerprint } from "./native.js";
+import { latexItemLabelOpen, latexItemSeparator } from "./latex-item-text.js";
 
 const listEnv = new Set(["itemize", "enumerate"]);
 
@@ -108,7 +109,9 @@ export function latexListParts(source) {
       if (item) {
         let markerEnd = at + item[0].length;
         let label = null, labelFrom = null, labelTo = null;
-        if (source[markerEnd] === "[") {
+        const labelOpen = latexItemLabelOpen.exec(source.slice(markerEnd, env.closeStart));
+        if (labelOpen) {
+          markerEnd += labelOpen[0].length - 1;
           const labelEnd = optionalLabelEnd(source, markerEnd);
           if (labelEnd == null) return null;
           label = source.slice(markerEnd + 1, labelEnd - 1);
@@ -116,7 +119,8 @@ export function latexListParts(source) {
           labelTo = labelEnd - 1;
           markerEnd = labelEnd;
         }
-        while (/[\t \r\n]/.test(source[markerEnd] || "")) markerEnd++;
+        markerEnd += latexItemSeparator(source.slice(markerEnd, env.closeStart));
+        if (source.startsWith("{}", markerEnd)) markerEnd += 2;
         items.push({ start: at, markerEnd, contentStart: markerEnd, label, labelFrom, labelTo, end: null, trailing: "" });
         at = markerEnd;
         continue;
@@ -191,6 +195,8 @@ export function parseLatexList(source, { parseInline, parseBlocks, parseList, li
       const content = itemBlocks(body, parseInline, parseBlocks, parseList);
       if (!content) return null;
       if (content[0]?.type !== "paragraph") content.unshift({ type: "paragraph", content: [] });
+      // Keep the blanks of an item that has nothing else.
+      if (/^[ \t]+$/.test(body)) content[0].attrs = { raw: body, format: "latex", leading: body, trailing: "" };
       if (range.label != null) {
         const labelContent = parseInline(range.label) || [];
         const labelNode = { type: "paragraph", attrs: { raw: range.label, format: "latex", leading: "", trailing: "", original: "" }, content: labelContent };

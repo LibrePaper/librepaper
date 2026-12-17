@@ -38,8 +38,9 @@ import { createSnapshotCache } from "./snapshot.js";
 import { visibleClipboardText } from "./clipboard.js";
 import { scanInlineCode } from "./inline-scanner.js";
 import { createCompositionBuffer, mapCompositionPosition, rebaseCompositionChanges } from "./composition.js";
-import { transactionChangesContextDefinition, transactionChangesLatexListStructure, applyLatexResumeOrdinalUpdate, mapSourceOffset, applyProjectionUpdate, sourceChangeBetween } from "./context-reconcile.js";
+import { transactionChangesContextDefinition, mapSourceOffset, applyProjectionUpdate, sameTextLayout, sourceChangeBetween } from "./context-reconcile.js";
 import { exposeCommittedTableSpaces } from "./table-spaces.js";
+import { exposeCommittedItemSpaces } from "./latex-item-text.js";
 
 const effectsImage = new URL("./effects.svg", import.meta.url).href;
 const expressionAttr = attrs => ["expression", "value", "tex", "source"].find(key => key in attrs);
@@ -985,6 +986,7 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
     const json = parse(value, format);
     if (!json || json.type !== "doc") throw new TypeError("Parser did not return a document");
     if (plannerMode && value === draft && committedState) exposeCommittedTableSpaces(json, committedState.doc);
+    if (format === "latex" && value === draft && committedState) exposeCommittedItemSpaces(json, committedState.doc);
     return schema.nodeFromJSON(exposeTrailingWhitespace(json));
   };
   const snapshots = createSnapshotCache({
@@ -1197,24 +1199,8 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
     if (composition.active || view.isDestroyed) return;
     const currentState = view.state;
     const snapshot = getSnapshot(nextSource);
-    if (format === "latex" && transactionChangesLatexListStructure(transactions, format)) {
-      const tr = applyLatexResumeOrdinalUpdate(currentState.tr, snapshot.doc);
-      if (!tr.docChanged) return;
-      tr.setMeta("addToHistory", false).setMeta("contextReconcile", true);
-      updating = true;
-      try {
-        draft = nextSource;
-        view.dispatch(tr);
-        committedState = view.state;
-        pendingTransactions = [];
-        refreshPreviews(draft);
-        cellIntegration?.refresh();
-        refreshReview();
-      } finally {
-        updating = false;
-      }
-      return;
-    }
+    // The live caret is already right when the new source shows the same text.
+    const aligned = format === "latex" && sameTextLayout(currentState.doc, snapshot.doc);
     const tr = applyProjectionUpdate(currentState.tr, snapshot.doc);
     if (!tr.docChanged) return;
     const map = getSnapshot(sourceForMap).map;
@@ -1234,8 +1220,8 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
     const sourceAnchor = toNative(selection.anchor, anchorAssoc);
     const sourceHead = toNative(selection.head, headAssoc);
     const nextMap = snapshot.map;
-    const visualAnchor = sourceAnchor == null ? null : nextMap.toVisual(sourceAnchor, anchorAssoc);
-    const visualHead = sourceHead == null ? null : nextMap.toVisual(sourceHead, headAssoc);
+    const visualAnchor = aligned ? selection.anchor : sourceAnchor == null ? null : nextMap.toVisual(sourceAnchor, anchorAssoc);
+    const visualHead = aligned ? selection.head : sourceHead == null ? null : nextMap.toVisual(sourceHead, headAssoc);
 
     const scrollPort = view.dom.closest(".pm-app-scroll");
     let scrollAnchor = null;

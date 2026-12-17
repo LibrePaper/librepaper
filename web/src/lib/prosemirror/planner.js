@@ -1,9 +1,11 @@
+import { terminateControlWords } from "./latex-control-word.js";
+import { guardLatexItems } from "./latex-item-text.js";
 import { htmlCellChange, htmlTablesArePlain, htmlTablesAreUnchanged, insideHtmlTable } from "./markdown-html-table.js";
 import { fitFixedColumnCell, tableCellRanges } from "./tables.js";
 import { fitPandocGridCellLine } from "./pandoc-tables.js";
 import { structuralChanges } from "./structure.js";
 import { serialize } from "./core.js";
-import { Mapping, ReplaceStep } from "prosemirror-transform";
+import { Mapping } from "prosemirror-transform";
 import { applySourceChanges, escapeNativeText, minimalChange, nativeNewline } from "./native.js";
 import { encodeMetadataTitle, findMetadataTitle, metadataPrefix } from "./metadata-title.js";
 import { markdownMetadataFields, quartoMetadata, replaceQuartoMetadata } from "./quarto-metadata.js";
@@ -30,11 +32,15 @@ const childrenOf = doc => {
   doc.forEach((node, offset) => out.push({ node, from: offset, to: offset + node.nodeSize }));
   return out;
 };
-const singleTextblockWindow = (before, after, transactions) => {
+const plainReplaceStep = step => step?.jsonID === "replace" &&
+  Number.isInteger(step.from) && Number.isInteger(step.to) && step.to >= step.from &&
+  Number.isInteger(step.slice?.size) && typeof step.getMap === "function" &&
+  !("gapFrom" in step) && !("insert" in step);
+export const singleTextblockWindow = (before, after, transactions) => {
   if (transactions.length !== 1) return null;
   const transaction = transactions[0];
   if (transaction?.docChanged !== true || transaction.before !== before.doc || transaction.doc !== after.doc ||
-      transaction.steps?.length !== 1 || !(transaction.steps[0] instanceof ReplaceStep) ||
+      transaction.steps?.length !== 1 || !plainReplaceStep(transaction.steps[0]) ||
       transaction.getMeta?.("pendingParagraph")) return null;
   const step = transaction.steps[0];
   let oldResolved, oldEndResolved, newResolved;
@@ -142,6 +148,9 @@ function inlineTextPlan({ before, after, source, format, map, diff }) {
   if (inlineParent(before.doc, from) !== inlineParent(before.doc, beforeTo) ||
       !inlineParent(after.doc, from) || !inlineParent(after.doc, afterTo) ||
       !noAtoms(before.doc, from, beforeTo) || !noAtoms(after.doc, from, afterTo)) return null;
+  // Splitting a list item needs a new \item, which the list serializer writes.
+  if (format === "latex" && inlineParent(after.doc, from) !== inlineParent(after.doc, afterTo) &&
+      after.doc.resolve(from).node(-1)?.type.name === "list_item") return null;
   const oldText = before.doc.textBetween(from, beforeTo, "\n", "\ufffc");
   const newText = after.doc.textBetween(from, afterTo, "\n", "\ufffc");
   if (oldText.includes("\ufffc") || newText.includes("\ufffc")) return null;
@@ -410,7 +419,8 @@ function sourceChangesForDiff({ before, after, source, format, map, window, tran
       return quartoCaptionAtomPlan({ ...window, source, map });
     }
   }
-  const exact = transactionSplices({ before, after, source, format, map, transactions });
+  const terminated = changes => format === "latex" ? terminateControlWords(changes, source, map) : changes;
+  const exact = terminated(transactionSplices({ before, after, source, format, map, transactions }));
   if (exact && !Array.isArray(exact)) return null;
   if (Array.isArray(exact) && exact.length) {
     const owner = window.oldChanged[0];
@@ -418,7 +428,7 @@ function sourceChangesForDiff({ before, after, source, format, map, window, tran
       const adjusted = fixedWidthTableCellSplices(owner.node, mapBlockAt(map, owner).start, exact, source);
       return adjusted.some(change => !change) ? null : adjusted;
     }
-    return exact;
+    return guardLatexItems(source, format, exact);
   }
   const diffStart = before.doc.content.findDiffStart(after.doc.content);
   if (diffStart == null) return [];
@@ -439,17 +449,17 @@ function sourceChangesForDiff({ before, after, source, format, map, window, tran
     }
   }
   const removedAtom = styledAtomDeletePlan({ before, after, source, format, map, diff });
-  if (removedAtom) return removedAtom;
+  if (removedAtom) return guardLatexItems(source, format, removedAtom);
   const pending = pendingParagraphPlan({ window, source, format, map, transactions });
   if (pending) return pending;
   const split = splitParagraphPlan({ ...window, source, format, map });
   if (split) return split;
   const inline = inlineTextPlan({ before, after, source, format, map, diff });
-  if (inline) return inline;
+  if (inline) return guardLatexItems(source, format, terminated(inline));
   const joined = joinParagraphPlan({ ...window, source, format, map });
   if (joined) return joined;
   const structural = structuralChanges({ before, after, source, format, map, transactions });
-  if (structural) return structural;
+  if (structural) return guardLatexItems(source, format, terminated(structural));
   const figureChange = latexFigureLayoutPlan({ source, format, map, window });
   if (figureChange) return figureChange;
   const listExit = listExitPlan({ ...window, source, format, map });

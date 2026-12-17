@@ -1,3 +1,4 @@
+import { latexItemGuard } from "./latex-item-text.js";
 import { markdownOrderedListAttributes } from "./markdown-lists.js";
 import { figureNoteRange } from "./latex-figure.js";
 import { typstFrontmatter } from "./typst-frontmatter.js";
@@ -37,6 +38,7 @@ import { parseLatexBeamerOrAlgorithm } from "./latex-beamer.js";
 import { parseLatexInlineTitleContainer } from "./latex-theorem.js";
 import { parseLatexLayout } from "./latex-layout.js";
 import { parseLatexTcolorbox } from "./latex-tcolorbox.js";
+import { controlWordGap } from "./latex-control-word.js";
 // Small lossless projection for the ProseMirror prototype. The native file is
 // authoritative. Unknown constructs remain atomic raw blocks.
 /** @type {Record<string, import("prosemirror-model").NodeSpec>} */
@@ -126,7 +128,7 @@ function scanPrintBibliography(source) {
       const optionEnd = balancedGroupEnd(source, option, "[", "]");
       if (optionEnd == null || /[\r\n]/.test(source.slice(option, optionEnd))) continue;
       end = optionEnd;
-    }
+    } else if (source.startsWith("{}", end)) end += 2;
     matches.push({ from: match.index, to: end, rawInline: true, value: source.slice(match.index, end) });
   }
   return matches;
@@ -1096,7 +1098,10 @@ function renderInlineChildren(children, fmt) {
     while (common < active.length && common < desired.length && sameTextWrapper(active[common], desired[common])) common++;
     closeTo(common);
     for (let i = common; i < desired.length; i++) { result += desired[i].open; active.push(desired[i]); }
-    if (child.type === "text") result += child.text;
+    if (child.type === "text") {
+      if (fmt === "latex" && index && list[index - 1].type !== "text") result += controlWordGap(result, child.text);
+      result += child.text;
+    }
     else {
       result += ["literal", "math_inline", "citation", "raw_inline", "hard_break"].includes(child.type)
         ? renderInline(child, fmt)
@@ -1143,7 +1148,7 @@ function renderBlock(n, fmt) {
     if (fmt === "typst") return serializeTypstHeading(a.raw, text, a.level, a.levelOffset) ?? a.raw;
   }
   if (n.type === "heading") return `${a.leading || ""}${fmt === "latex" ? `\\${a.command || latexHeadingCommandForLevel(a.level, Boolean(a.bookLike))}${a.optional ? `[${a.optional}]` : ""}{${text}}` : `${"=".repeat(a.level)} ${text}`}${a.trailing || ""}`;
-  if (n.type === "paragraph") return `${a.leading || ""}${renderInlineChildren(children, fmt)}${a.trailing || ""}`;
+  if (n.type === "paragraph") return `${a.leading || ""}${fmt === "latex" ? controlWordGap(a.leading || "", text) : ""}${text}${a.trailing || ""}`;
   if (n.type === "container") {
     if (fmt === "typst" && a.environment?.startsWith("typst-list-")) return serializeTypstList(n, renderBlock);
     if (fmt === "latex" && typeof a.raw === "string" && Array.isArray(a.sourceRanges)) {
@@ -1153,7 +1158,9 @@ function renderBlock(n, fmt) {
         const [from, to] = a.sourceRanges[index] || [];
         if (!Number.isInteger(from) || !Number.isInteger(to) || from < 0 || to < from || to > result.length || result.slice(from, to) !== children[index].attrs?.raw) return a.raw;
         const replacement = renderBlock(children[index], fmt);
-        result = result.slice(0, from) + replacement + result.slice(to);
+        const guard = replacement === children[index].attrs.raw ? "" : latexItemGuard(result.slice(0, from), replacement);
+        if (guard == null) return a.raw;
+        result = result.slice(0, from) + guard + replacement + result.slice(to);
       }
       return result;
     }
@@ -1382,29 +1389,56 @@ function renderBlock(n, fmt) {
       const parts = latexListParts(a.raw);
       if (parts) {
         let rendered = a.raw.slice(0, parts.items[0].start);
-        const retained = Math.min(parts.items.length, children.length);
-        for (let index = 0; index < retained; index++) {
-          const itemRange = parts.items[index];
+        const slots = parts.items, added = children.length - slots.length;
+        const ownsSlot = (index, slot) => children[index].attrs?.raw === a.raw.slice(slots[slot].start, slots[slot].end);
+        // Items keep their own markers when others are added or removed between them.
+        const kept = Math.min(slots.length, children.length);
+        let before = added ? 0 : kept, after = 0;
+        while (before < kept && ownsSlot(before, before)) before++;
+        while (after < kept - before && ownsSlot(children.length - 1 - after, slots.length - 1 - after)) after++;
+        if (before + after < kept) {
+          if (slots.some(slot => slot.label != null)) return a.raw;
+          before = kept;
+        }
+        const newline = a.raw.includes("\r\n") ? "\r\n" : "\n";
+        const beside = slots[Math.max(0, before - 1)];
+        const lineStart = a.raw.lastIndexOf("\n", beside.start - 1) + 1;
+        const indent = /^[ \t]*/.exec(a.raw.slice(lineStart, beside.start))[0];
+        const ending = beside.trailing || newline + indent;
+        const between = before === 0 || before === slots.length ? newline + indent : ending;
+        for (let index = 0; index < children.length; index++) {
           const itemNode = children[index];
+          if (index >= before && index < before + added) {
+            // A split copies the paragraph's hidden indentation, which is not this item's text.
+            const content = (itemNode.content || []).map((child, at) => renderBlock(at || child.type !== "paragraph" ? child
+              : { ...child, attrs: { ...child.attrs, raw: null, leading: "" } }, fmt)).join("").replace(/(?:\r?\n[ \t]*)+$/, "");
+            rendered += "\\item ";
+            const guard = latexItemGuard(rendered, content);
+            if (guard == null) return a.raw;
+            rendered += guard + content + (before > 0 && index === before + added - 1 ? ending : between);
+            continue;
+          }
+          const itemRange = slots[index < before ? index : index - added];
           const hasLabel = itemRange.label != null;
           const labelParagraph = hasLabel ? itemNode.content?.[0] : null;
-          if (hasLabel && (!labelParagraph || labelParagraph.type !== "paragraph")) return a.raw;
+          if (hasLabel && (labelParagraph?.type !== "paragraph" || labelParagraph.attrs?.raw !== itemRange.label)) return a.raw;
           const marker = hasLabel
             ? a.raw.slice(itemRange.start, itemRange.labelFrom) + renderBlock(labelParagraph, fmt) + a.raw.slice(itemRange.labelTo, itemRange.contentStart)
             : a.raw.slice(itemRange.start, itemRange.contentStart);
           const bodyChildren = hasLabel ? (itemNode.content || []).slice(1) : (itemNode.content || []);
-          const newContent = bodyChildren.map(child => renderBlock(child, fmt)).join("");
-          rendered += marker + newContent + (itemNode.attrs.trailing || "");
-        }
-        if (children.length > parts.items.length) {
-          const lastItem = parts.items.at(-1);
-          const lineStart = a.raw.lastIndexOf("\n", lastItem.start - 1) + 1;
-          const indent = /^[ \t]*$/.test(a.raw.slice(lineStart, lastItem.start)) ? a.raw.slice(lineStart, lastItem.start) : "";
-          const newline = a.raw.includes("\r\n") ? "\r\n" : "\n";
-          for (let index = parts.items.length; index < children.length; index++) {
-            const content = (children[index].content || []).map(child => renderBlock(child, fmt)).join("").replace(/(?:\r?\n)+$/, "");
-            rendered += `${indent}\\item ${content}${newline}`;
-          }
+          let newContent = bodyChildren.map(child => renderBlock(child, fmt)).join("");
+          let trailing = itemNode.attrs?.trailing || "";
+          if (added > 0 && index === before - 1) {
+            newContent = newContent.replace(/(?:\r?\n[ \t]*)+$/, "");
+            trailing = between;
+          } else if (added < 0 && index === children.length - 1) trailing = slots.at(-1).trailing;
+          // Hidden alignment stays with the marker, so a guard goes after it.
+          const hidden = /^[ \t]+$/.exec(bodyChildren[0]?.attrs?.leading || "")?.[0] || "";
+          const opening = newContent.startsWith(hidden) ? marker + hidden : marker;
+          const text = newContent.slice(opening.length - marker.length);
+          const guard = latexItemGuard(rendered + opening, text);
+          if (guard == null) return a.raw;
+          rendered += opening + controlWordGap(opening, text) + guard + text + trailing;
         }
         rendered += a.raw.slice(parts.closeStart);
         return rendered;
@@ -1419,7 +1453,14 @@ function renderBlock(n, fmt) {
     }
   }
   if (n.type === "ordered_list" || n.type === "bullet_list") {
-    if (fmt === "latex") return `\\begin{${n.type === "ordered_list" ? "enumerate" : "itemize"}}\n${children.map(x => `\\item ${(x.content || []).map(y => renderBlock(y, fmt)).join("\n").replace(/(?:\r?\n)+$/, "")}`).join("\n")}\n\\end{${n.type === "ordered_list" ? "enumerate" : "itemize"}}`;
+    if (fmt === "latex") {
+      const environment = n.type === "ordered_list" ? "enumerate" : "itemize";
+      const items = children.map(x => {
+        const content = (x.content || []).map(y => renderBlock(y, fmt)).join("\n").replace(/(?:\r?\n)+$/, "");
+        return `\\item ${latexItemGuard(`\\begin{${environment}}\\item `, content)}${content}`;
+      });
+      return `\\begin{${environment}}\n${items.join("\n")}\n\\end{${environment}}`;
+    }
     const markers = [...(a.raw || "").matchAll(/^([ \t]*[+-][ \t]+)/gm)].map(match => match[1]);
     const newline = a.raw?.includes("\r\n") ? "\r\n" : "\n";
     const rendered = children.map((x, i) => {

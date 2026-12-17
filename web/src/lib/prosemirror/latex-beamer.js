@@ -111,7 +111,7 @@ function parseBeamerFrame(source, parseInline) {
   const list = /\\begin\{itemize\}(?:\[[^\]]*\])?([\s\S]*?)\\end\{itemize\}/.exec(body);
   if (list && list[0].startsWith("\\begin{itemize}[<")) {
     if (body.slice(0, list.index).trim() || body.slice(list.index + list[0].length).trim()) return null;
-    const items = /\\item\b(?:\[[^\]]*\])?\s*([\s\S]*?)(?=\\item\b|$)/g;
+    const items = /\\item\b(?:[ \t]*(?:\r?\n[ \t]*)?\[[^\]]*\])?\s*(?:\{\})?([\s\S]*?)(?=\\item\b|$)/g;
     let match, count = 0, cursor = 0;
     while ((match = items.exec(list[1]))) {
       if (list[1].slice(cursor, match.index).trim()) return null;

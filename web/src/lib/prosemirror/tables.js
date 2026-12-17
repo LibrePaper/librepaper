@@ -7,6 +7,7 @@ import { layoutTypstSpanCells, scanTypstTableSpanCell } from "./typst-table-span
 import { fitPandocGridCellLine, parsePandocTable } from "./pandoc-tables.js";
 import { parseLatexColumnSpec, parseLatexTableStructure } from "./latex-tables.js";
 import { applyTypstGridVlines, parseTypstGridVline } from "./typst-grid-lines.js";
+import { controlWordGap } from "./latex-control-word.js";
 
 const textNode = text => text ? { type: "text", text } : null;
 const cellBreak = (source, at) => {
@@ -843,7 +844,10 @@ export function serializeCell(cell, format, { serializeInline = null } = {}) {
     const contentEnd = raw.length - trailing.length;
     let rendered;
     try {
-      rendered = children.map(child => serializeInline(child, format)).join("");
+      rendered = children.reduce((result, child, index) => {
+        const part = serializeInline(child, format);
+        return result + (format === "latex" && index && typeName(children[index - 1]) !== "text" ? controlWordGap(result, part) : "") + part;
+      }, "");
     } catch {
       return null;
     }
