@@ -139,6 +139,18 @@ export async function checkV2Search(page) {
     await page.keyboard.press("Escape");
     await sourceIs(wrapped);
     await page.locator(".pmv2-content p").first().click();
+    await page.keyboard.press("Home");
+    await page.keyboard.type("X");
+    await sourceIs("X" + wrapped);
+    await page.keyboard.press("Control+z");
+    await sourceIs(wrapped);
+    await page.locator(".pmv2-content p").nth(1).click();
+    await page.keyboard.press("Home");
+    await page.keyboard.type("X");
+    await sourceIs(wrapped.replace("\nsecond", "\nXsecond"));
+    await page.keyboard.press("Control+z");
+    await sourceIs(wrapped);
+    await page.locator(".pmv2-content p").first().click();
     await page.keyboard.press("Control+Home");
     await page.waitForFunction(() => {
       const selection = window.getSelection();

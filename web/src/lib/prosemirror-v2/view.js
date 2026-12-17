@@ -477,6 +477,15 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
       return true;
     },
     handleDOMEvents: {
+      keydown(current, event) {
+        if (!(event instanceof KeyboardEvent) || !["Home", "ArrowLeft", "ArrowUp"].includes(event.key) ||
+            event.isComposing || current.composing || vimEnabled) return false;
+        // PM's recent-focus heuristic mistakes intentional navigation for a browser reset.
+        // This optional private shape fails open if ProseMirror removes the heuristic.
+        const input = /** @type {{input?: {lastFocus?: number}}} */ (current).input;
+        if (typeof input?.lastFocus === "number") input.lastFocus = 0;
+        return false;
+      },
       beforeinput(current, event) {
         const selection = current.state.selection, handler = current.props.handleTextInput;
         if (!(event instanceof InputEvent) || !event.cancelable || event.defaultPrevented || event.inputType !== "insertText" ||
