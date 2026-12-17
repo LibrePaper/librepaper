@@ -26,6 +26,8 @@ export function createSnapshotCache({ parse, map }) {
     const doc = parse(source);
     return remember({ source, doc, map: map(doc, source) });
   };
+  /** Replace the document of a source, for instance to show spaces that the parser hides. */
+  const set = (source, doc) => remember({ source, doc, map: map(doc, source) });
   const clear = () => snapshots.clear();
 
   /**
@@ -73,5 +75,5 @@ export function createSnapshotCache({ parse, map }) {
     return remember({ source: plan.source, doc, map: nextMap });
   };
 
-  return { get, clear, advancePlainWordEdit };
+  return { get, set, clear, advancePlainWordEdit };
 }

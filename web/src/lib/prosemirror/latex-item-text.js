@@ -1,4 +1,4 @@
-import { applySourceChanges, fingerprint } from "./native.js";
+import { applySourceChanges, fingerprint, pairCommittedChildren, refreshOriginal } from "./native.js";
 
 // LaTeX looks past spaces, comments and one line ending after \item for an
 // optional label. `{}` stops that search and prints nothing, so a bracket after
@@ -22,13 +22,16 @@ export function latexItemSeparator(rest) {
 /**
  * The parser hides the blanks before an item's text. Show those that the
  * committed view shows, as after a split before a space, so that positions
- * still line up and text typed at the caret goes in front of them.
+ * still line up and text typed at the caret goes in front of them. Every owner
+ * of `raw` gets a matching `original`: deleting the space must not look like the
+ * unedited source. Returns whether a space was shown.
  */
 export function exposeCommittedItemSpaces(node, live) {
-  if (!live || node.type !== live.type.name || node.content?.length !== live.childCount) return;
+  if (node.type !== live.type.name) return false;
+  let changed = false;
   if (node.type === "list_item") {
     const index = node.attrs.hasLabel ? 1 : 0;
-    const paragraph = node.content[index], shown = live.maybeChild(index)?.firstChild;
+    const paragraph = node.content?.[index], shown = live.maybeChild(index)?.firstChild;
     const blank = shown?.isText && !shown.marks.length ? /^[ \t]*/.exec(shown.text)[0] : "";
     const leading = paragraph?.attrs?.leading || "";
     if (blank && paragraph.type === "paragraph" && /^[ \t]+$/.test(leading) && leading.endsWith(blank)) {
@@ -38,10 +41,13 @@ export function exposeCommittedItemSpaces(node, live) {
         ? [{ ...first, text: blank + first.text }, ...rest]
         : [{ type: "text", text: blank }, ...(first ? [first, ...rest] : [])];
       paragraph.attrs.original = fingerprint(paragraph);
+      changed = true;
     }
   }
-  if (!["doc", "container", "bullet_list", "ordered_list", "list_item"].includes(node.type)) return;
-  node.content.forEach((child, index) => exposeCommittedItemSpaces(child, live.child(index)));
+  if (!["doc", "container", "bullet_list", "ordered_list", "list_item"].includes(node.type)) return false;
+  pairCommittedChildren(node, live, (child, shown) => { if (exposeCommittedItemSpaces(child, shown)) changed = true; });
+  if (changed) refreshOriginal(node);
+  return changed;
 }
 
 /**

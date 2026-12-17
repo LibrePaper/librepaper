@@ -321,3 +321,30 @@ test("a first list-table cell emptied to its typed space stays editable", () => 
   session = type(session, [1, 0], "Pear");
   assert.equal(session.source, "::: {.list-table}\n- - Fruit\n  - Prices\n- -  Pear\n  - 1.20\n:::\n");
 });
+
+test("an emptied paragraph after the table keeps a cell with a typed space editable", () => {
+  const sources = {
+    markdown: (cell, after) => `| A | B |\n|---|---|\n| a | ${cell} |\n\n${after}\n\nLast.\n`,
+    latex: (cell, after) => `\\begin{tabular}{lr}\nName & Value \\\\\na & ${cell} \\\\\n\\end{tabular}\n\n${after}\n\nLast.\n`,
+  };
+  for (const [format, source] of Object.entries(sources)) {
+    let session = type(open(source("3", "After."), format), [1, 1], " ");
+    assert.equal(session.source, source("3 ", "After."));
+    let from = null;
+    session.state.doc.descendants((node, pos) => { if (node.isText && node.text === "After.") from = pos; });
+    session = commit(session, session.state.tr.delete(from, from + 6));
+    assert.equal(session.source, source("3 ", ""));
+
+    // The emptied paragraph is only in the view, so the two documents differ in size from here on.
+    const doc = snapshotDoc(session);
+    assert.equal(session.state.doc.childCount, doc.childCount + 1);
+    assert.equal(cellAt(doc, 1, 1).text, "3 ");
+    const tr = session.state.tr.insertText("x", cellAt(session.state.doc, 1, 1).from + 2);
+    const plan = planTransaction({
+      before: session.state, after: session.state.apply(tr), source: session.source, format,
+      map: createPositionMap(doc, session.source, format), transactions: [tr],
+    });
+    assert.equal(plan.reason, undefined);
+    assert.equal(plan.source, source("3 x", ""));
+  }
+});

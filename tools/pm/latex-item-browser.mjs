@@ -45,4 +45,32 @@ export async function checkLatexItem(page) {
   assert.equal(await page.evaluate(() => window.currentText()), filled, "control-word typing has its own undo group after the item edits");
   await page.keyboard.press("Control+y");
   assert.equal(await page.evaluate(() => window.currentText()), controlWord, "redo restores the post-control-word edit");
+
+  // Typing after undo or a remote edit still goes before the space that the split left.
+  const atItemStart = () => page.evaluate(() => {
+    const { $head, empty } = document.querySelector(".pm-paper").pmEditor.state.selection;
+    return empty && $head.parentOffset === 0 && $head.parent.textContent === " text.";
+  });
+  await page.waitForTimeout(1100);
+  await page.evaluate(() => window.caretAt("Middle text.", 6));
+  await page.keyboard.press("Enter");
+  const again = controlWord.replace("\\item Middle text.", "\\item Middle\n\\item  text.");
+  assert.equal(await page.evaluate(() => window.currentText()), again, "a second split leaves the space in the new item");
+  await page.waitForTimeout(1100);
+  await page.keyboard.type("Later");
+  await page.keyboard.press("Control+z");
+  assert.equal(await page.evaluate(() => window.currentText()), again, "undo removes only the typed word");
+  assert.equal(await atItemStart(), true, "undo shows the space again and puts the caret before it");
+  await page.waitForTimeout(1100);
+  await page.keyboard.type("Other");
+  const retyped = again.replace("\\item  text.", "\\item Other text.");
+  assert.equal(await page.evaluate(() => window.currentText()), retyped, "typing after undo keeps the space after the new word");
+  await page.keyboard.press("Control+z");
+  assert.equal(await page.evaluate(() => window.currentText()), again, "undo removes the retyped word");
+  await page.evaluate(() => window.remoteInsert("Remote ", window.currentText().indexOf("Yield")));
+  const remote = again.replace("Yield", "Remote Yield");
+  await page.waitForFunction(text => window.currentText() === text, remote);
+  assert.equal(await atItemStart(), true, "a remote edit keeps the space and the caret");
+  await page.keyboard.type("Last");
+  assert.equal(await page.evaluate(() => window.currentText()), remote.replace("\\item  text.", "\\item Last text."), "typing after a remote edit keeps the space");
 }

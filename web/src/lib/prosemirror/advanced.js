@@ -39,7 +39,7 @@ export function latexEnvironment(source, start = 0) {
   return null;
 }
 
-function optionalLabelEnd(source, start) {
+export function optionalLabelEnd(source, start) {
   if (source[start] !== "[") return start;
   let depth = 0, escapedChar = false;
   for (let i = start; i < source.length; i++) {

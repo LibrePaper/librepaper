@@ -1,4 +1,4 @@
-import { fingerprint } from "./native.js";
+import { fingerprint, pairCommittedChildren } from "./native.js";
 import { cellNode, rowNode } from "./tables.js";
 
 /**
@@ -100,6 +100,6 @@ export function exposeCommittedTableSpaces(node, live) {
     return;
   }
   if (node.type === "table") reconcileCells(node, live);
-  if (!["doc", "container", "bullet_list", "ordered_list", "list_item", "table", "table_row"].includes(node.type) || node.content?.length !== live.childCount) return;
-  node.content?.forEach((child, i) => exposeCommittedTableSpaces(child, live.child(i)));
+  if (!["doc", "container", "bullet_list", "ordered_list", "list_item", "table", "table_row"].includes(node.type)) return;
+  pairCommittedChildren(node, live, exposeCommittedTableSpaces);
 }

@@ -12,6 +12,24 @@ const clean = n => {
   return out;
 };
 export const fingerprint = n => JSON.stringify(clean(n));
+/** After a hidden space is shown, make a node's fingerprints describe its content again, as the parser does. */
+export function refreshOriginal({ attrs, ...node }) {
+  if (!attrs?.original) return;
+  // A frame compares its body apart from its title, and `original` covers that attribute.
+  if (attrs.bodyOriginal) attrs.bodyOriginal = fingerprint({ type: "doc", content: (node.content || []).slice(attrs.frameTitle ? 1 : 0) });
+  attrs.original = fingerprint({ ...node, attrs });
+}
+/**
+ * Visit parsed children with their committed counterparts. An emptied paragraph
+ * exists only in the view, so pair from both ends while the types match.
+ */
+export function pairCommittedChildren(node, live, visit) {
+  const parsed = node.content || [], size = Math.min(parsed.length, live.childCount);
+  const pair = (child, shown) => child.type === shown.type.name && (visit(child, shown), true);
+  let start = 0, end = 0;
+  while (start < size && pair(parsed[start], live.child(start))) start++;
+  while (end < size - start && pair(parsed.at(-1 - end), live.child(live.childCount - 1 - end))) end++;
+}
 // Native blocks retain their separators. PM-created blocks have none.
 export function joinBlocks(renderBlock, nodes, fmt, newline = "\n") {
   let result = "";

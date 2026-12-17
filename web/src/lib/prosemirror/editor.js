@@ -15,7 +15,7 @@ import { Decoration, DecorationSet, EditorView } from "prosemirror-view";
 import { undo, redo, history, closeHistory } from "prosemirror-history";
 import { baseKeymap, toggleMark, setBlockType } from "prosemirror-commands";
 import { keymap } from "prosemirror-keymap";
-import { wrapInList, liftListItem, sinkListItem, splitListItem } from "prosemirror-schema-list";
+import { wrapInList, liftListItem, sinkListItem } from "prosemirror-schema-list";
 import { typstRectFigure, parse, serialize, nodeSpecs, markSpecs } from "./core.js";
 import { typstFigureShape } from "./typst-figure-shape.js";
 import { createPositionMap } from "./positions.js";
@@ -41,6 +41,9 @@ import { createCompositionBuffer, mapCompositionPosition, rebaseCompositionChang
 import { transactionChangesContextDefinition, mapSourceOffset, applyProjectionUpdate, sameTextLayout, sourceChangeBetween } from "./context-reconcile.js";
 import { exposeCommittedTableSpaces } from "./table-spaces.js";
 import { exposeCommittedItemSpaces } from "./latex-item-text.js";
+import { refreshOriginal } from "./native.js";
+import { latexSourceSnapshot } from "./latex-item-spaces.js";
+import { splitItem } from "./latex-item-label.js";
 
 const effectsImage = new URL("./effects.svg", import.meta.url).href;
 const expressionAttr = attrs => ["expression", "value", "tex", "source"].find(key => key in attrs);
@@ -968,6 +971,7 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
   };
   const exposeTrailingWhitespace = (node, inTable = false) => {
     const insideTable = inTable || ["table", "table_row", "table_cell"].includes(node.type);
+    let changed = false;
     if (plannerMode && !insideTable) {
       if (node.type === "paragraph" || (node.type === "heading" && format !== "latex")) {
         const trailing = String(node.attrs?.trailing ?? "");
@@ -976,18 +980,22 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
           node.attrs.trailing = trailing.slice(visible.length);
           node.content ||= [];
           node.content.push({ type: "text", text: visible });
+          changed = true;
         }
       }
     }
-    for (const child of node.content || []) exposeTrailingWhitespace(child, insideTable);
-    return node;
+    for (const child of node.content || []) if (exposeTrailingWhitespace(child, insideTable)) changed = true;
+    // Deleting the space must not look like the unedited source.
+    if (changed && format === "latex") refreshOriginal(node);
+    return changed;
   };
   const toDoc = value => {
     const json = parse(value, format);
     if (!json || json.type !== "doc") throw new TypeError("Parser did not return a document");
     if (plannerMode && value === draft && committedState) exposeCommittedTableSpaces(json, committedState.doc);
     if (format === "latex" && value === draft && committedState) exposeCommittedItemSpaces(json, committedState.doc);
-    return schema.nodeFromJSON(exposeTrailingWhitespace(json));
+    exposeTrailingWhitespace(json);
+    return schema.nodeFromJSON(json);
   };
   const snapshots = createSnapshotCache({
     parse: toDoc,
@@ -1131,7 +1139,7 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
           break;
         }
       }
-      if (item && splitListItem(item)(state, dispatch, view)) return true;
+      if (item && splitItem(item)(state, dispatch, view)) return true;
       return baseKeymap.Enter(state, dispatch, view);
     },
     Backspace: (state, dispatch, view) => {
@@ -1557,7 +1565,7 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
     staleDialogDraftFor(next);
     objectEditor.close({ stale: next !== draft, restore: false });
     frameEditor.close({ stale: next !== draft, restore: false });
-    const nextSnapshot = getSnapshot(next);
+    const nextSnapshot = format === "latex" ? latexSourceSnapshot(snapshots, draft, next, sourceChanges) : getSnapshot(next);
     const doc = nextSnapshot.doc;
     const oldDoc = view.state.doc;
     const selectionState = pendingTransactions.length ? committedState : view.state;
