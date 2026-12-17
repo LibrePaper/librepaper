@@ -13,6 +13,25 @@ export async function checkV2SoftBreaks(page) {
     await page.keyboard.type("X");
     assert.equal(await page.evaluate(() => window.pmV2Demo.source), joined.replace("Alphabeta", "AlphaXbeta"));
   }
+  for (const format of ["latex", "typst", "markdown", "quarto"]) for (const nl of ["\n", "\r\n"]) for (const key of ["Backspace", "Delete"]) {
+    const bold = format === "latex" ? "\\textbf{Bold}" : format === "typst" ? "*Bold*" : "**Bold**";
+    const source = `${bold} Alpha${nl}beta $x$.${nl}${nl}Following.`, seam = source.indexOf(nl);
+    await page.evaluate(({ format, source }) => window.pmV2Demo.mount(format, source), { format, source });
+    await page.evaluate(at => window.pmV2Demo.editor.selectSource(at), key === "Backspace" ? seam + nl.length : seam);
+    await page.keyboard.press(key);
+    const joined = source.slice(0, seam) + source.slice(seam + nl.length);
+    assert.equal(await page.evaluate(() => window.pmV2Demo.source), joined, `${format}: ${key} joins plain seam despite unrelated style/math`);
+    assert.deepEqual(await page.evaluate(() => window.pmV2Demo.editor.getSourceSelection()), { anchor: seam, head: seam });
+    await page.keyboard.type("X");
+    const typed = joined.slice(0, seam) + "X" + joined.slice(seam);
+    assert.equal(await page.evaluate(() => window.pmV2Demo.source), typed);
+    assert.deepEqual(await page.evaluate(() => window.pmV2Demo.editor.getSourceSelection()), { anchor: seam + 1, head: seam + 1 });
+    assert.deepEqual(await page.locator(".pmv2-content strong").allTextContents(), ["Bold"], "typing at the plain join does not extend the earlier mark");
+    const later = typed.indexOf("Following") + 9;
+    await page.evaluate(at => window.pmV2Demo.editor.selectSource(at), later);
+    await page.keyboard.type("Y");
+    assert.equal(await page.evaluate(() => window.pmV2Demo.source), typed.slice(0, later) + "Y" + typed.slice(later));
+  }
   for (const [source, firstText] of [["a *left\nright* tail", "a left"], ["Alpha <!-- hidden -->\nbeta.", "Alpha "], ["Alpha\n# Heading", "Alpha"], ["Alpha  \nbeta.", "Alpha"]]) {
     await page.evaluate(source => window.pmV2Demo.mount("markdown", source), source);
     const caret = await page.evaluate(() => {
