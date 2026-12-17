@@ -2,6 +2,17 @@ import { m } from "../../web/src/lib/paraglide/messages.js";
 import { createEditor } from "../../web/src/lib/prosemirror-v2/view.js";
 import { samples } from "./samples.js";
 
+// Illustrative coefficients for the bundled example, not measured results.
+// An exact name match keeps arbitrary project paths out of the standalone page.
+const effectsPlot = "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 220">
+  <rect width="560" height="220" fill="white"/>
+  <g stroke="#999" fill="none"><path d="M80 180H510"/><path d="M170 25V180" stroke-dasharray="4 4"/></g>
+  <g stroke="#235b8e" stroke-width="3" fill="none"><path d="M260 55H440M260 48V62M440 48V62"/><path d="M240 100H420M240 93V107M420 93V107"/><path d="M275 145H455M275 138V152M455 138V152"/></g>
+  <g fill="#235b8e"><circle cx="350" cy="55" r="6"/><circle cx="330" cy="100" r="6"/><circle cx="365" cy="145" r="6"/></g>
+  <g font-family="sans-serif" font-size="14" fill="#333"><text x="164" y="203">0</text><text x="344" y="203">1</text></g>
+</svg>`);
+const resolveExampleImage = path => path === "effects.svg" ? effectsPlot : null;
+
 const root = document.querySelector("#pmv2-demo");
 const toolbar = document.createElement("nav");
 toolbar.setAttribute("aria-label", m.pm_formatting());
@@ -41,7 +52,7 @@ const restore = (from, to) => {
 };
 function mount() {
   editor?.destroy();
-  editor = createEditor(visual, { source, format: currentFormat,
+  editor = createEditor(visual, { source, format: currentFormat, resolveImage: resolveExampleImage,
     onChange(plan) {
       if (plan.baseSource !== source) return false;
       undo.push({ source, caret: selection.head });
