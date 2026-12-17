@@ -56,6 +56,7 @@ import { checkDialogDraftRecovery } from "../../../tools/pm/dialog-drafts-browse
 import { checkListEnter } from "../../../tools/pm/list-enter-browser-cases.mjs";
 import { checkUnicodeVim } from "../../../tools/pm/unicode-vim-browser.mjs";
 import { checkUnicodeSearch } from "../../../tools/pm/unicode-search-browser.mjs";
+import { checkUnicodeLanding } from "../../../tools/pm/unicode-landing-browser.mjs";
 import { checkHiddenComments } from "../../../tools/pm/hidden-comments-browser.mjs";
 import { checkClipboard, readCopyEventText } from "../../../tools/pm/clipboard-browser-cases.mjs";
 import { checkImeComposition, checkPortableComposition } from "../../../tools/pm/ime-browser-cases.mjs";
@@ -632,6 +633,7 @@ Editable LaTeX paragraph with \mystery[short]{updated argument} intact.
   await checkListEnter(page);
   await checkHiddenComments(page);
   await checkUnicodeSearch(page);
+  await checkUnicodeLanding(page);
   await checkUnicodeVim(page);
   await checkClipboard(page, {nativeRead: engineName !== "webkit"});
   await checkPeerReview(page);

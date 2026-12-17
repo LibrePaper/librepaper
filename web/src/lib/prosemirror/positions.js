@@ -81,6 +81,32 @@ function makePositionMap(data) {
       }
       return choose(visualPoints, "visual", pos, assoc)?.source ?? null;
     },
+    // Selection recovery only: exact edit mapping continues to reject cluster interiors.
+    toVisualCaret(offset, assoc = 1) {
+      const exact = this.toVisual(offset, assoc);
+      if (exact != null) return exact;
+      if (!Number.isInteger(offset) || failedSourceAt != null && offset >= failedSourceAt) return null;
+      const run = literal("sourceStart", offset);
+      if (!run || offset < run.sourceStart || offset > run.sourceEnd || !run.boundaries) return null;
+      let delta = run.sourceOffsets ? run.sourceOffsets.indexOf(offset - run.sourceStart) : offset - run.sourceStart;
+      if (delta < 0 && run.sourceOffsets) {
+        const left = run.sourceOffsets.indexOf(offset - run.sourceStart - 1);
+        if (left >= 0 && run.nativeSurrogates?.has(left + 1) && run.sourceOffsets[left + 1] == null &&
+            run.sourceOffsets[left + 2] === offset - run.sourceStart + 1) delta = left + 1;
+      }
+      // Native escapes/entities remain protected. Only proven literal UTF-16
+      // surrogate interiors can recover an intentionally absent offset.
+      if (delta < 0 || run.boundaries.has(delta)) return null;
+      const step = assoc < 0 ? -1 : 1;
+      let boundary = delta;
+      while (!run.boundaries.has(boundary)) {
+        boundary += step;
+        if (boundary < 0 || boundary > run.visualEnd - run.visualStart) return null;
+      }
+      const visual = run.visualStart + boundary;
+      if (visual < run.visualStart || visual > run.visualEnd || failedVisualAt != null && visual >= failedVisualAt) return null;
+      return visual;
+    },
     toVisual(offset, assoc = 1) {
       if (!Number.isFinite(offset)) return null;
       if (failedSourceAt != null && offset >= failedSourceAt) return null;
@@ -357,8 +383,15 @@ function createLiteralPositionMap(doc, source, format = doc.attrs?.format || "la
         const textStart = sourceCursor;
         hidden(visual, beforeWrappers, textStart);
         const boundaries = /[^\x20-\x7e]/.test(child.text) ? new Set(graphemeBoundaries(child.text)) : null;
+        let nativeSurrogates = null;
+        if (mappedText.offsets && boundaries && /[\ud800-\udbff]/.test(child.text)) for (let index = 0; index + 2 < mappedText.offsets.length; index++) {
+          const from = mappedText.offsets[index], to = mappedText.offsets[index + 2];
+          if (from == null || to !== from + 2 || mappedText.offsets[index + 1] != null) continue;
+          const high = source.charCodeAt(textStart + from), low = source.charCodeAt(textStart + from + 1);
+          if (high >= 0xd800 && high <= 0xdbff && low >= 0xdc00 && low <= 0xdfff) (nativeSurrogates ??= new Set()).add(index + 1);
+        }
         textIntervals.push({ visualStart: visual, visualEnd: visual + child.text.length, sourceStart: textStart, sourceEnd: mappedText.end, boundaries,
-          ...(mappedText.offsets ? { sourceOffsets: mappedText.offsets } : {}) });
+          ...(mappedText.offsets ? { sourceOffsets: mappedText.offsets, nativeSurrogates } : {}) });
         sourceCursor = mappedText.end;
         hidden(visual + child.text.length, sourceCursor, sourceCursor);
       } else if (child.isInline) {
@@ -1062,6 +1095,12 @@ export function createPositionMap(doc, source, format = doc.attrs?.format || "la
       if (!Number.isInteger(projectedOffset)) return null;
       const nativeOffset = projection.toNative(projectedOffset, assoc);
       return Number.isInteger(nativeOffset) ? nativeOffset : null;
+    },
+    toVisualCaret(nativeOffset, assoc = 1) {
+      if (!Number.isInteger(nativeOffset)) return null;
+      const projectedOffset = projection.toProjected(nativeOffset);
+      if (!Number.isInteger(projectedOffset)) return null;
+      return projectedMap.toVisualCaret(projectedOffset, assoc);
     },
     toVisual(nativeOffset, assoc = 1) {
       if (!Number.isInteger(nativeOffset)) return null;

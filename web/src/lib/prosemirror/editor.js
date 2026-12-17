@@ -1073,10 +1073,13 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
   const initialMap = initialSnapshot.map;
   let initialState = EditorState.create({ schema, doc: initialDoc, plugins: [] });
   if (initialSourceSelection) {
-    const anchor = initialMap.toVisual(initialSourceSelection.anchor, initialSourceSelection.anchorAssoc ?? 1);
-    const head = initialMap.toVisual(initialSourceSelection.head, initialSourceSelection.headAssoc ?? 1);
-    if (anchor != null && head != null) {
-      initialState = initialState.apply(initialState.tr.setSelection(graphemeSelection(initialDoc, anchor, head, initialSourceSelection.anchorAssoc ?? -1, initialSourceSelection.headAssoc ?? 1)));
+    const { anchor, head } = initialSourceSelection;
+    const anchorAssoc = anchor === head ? initialSourceSelection.anchorAssoc ?? 1 : anchor < head ? -1 : 1;
+    const headAssoc = anchor === head ? anchorAssoc : -anchorAssoc;
+    const start = initialMap.toVisualCaret(anchor, anchorAssoc);
+    const end = initialMap.toVisualCaret(head, headAssoc);
+    if (start != null && end != null) {
+      initialState = initialState.apply(initialState.tr.setSelection(graphemeSelection(initialDoc, start, end, anchorAssoc, headAssoc)));
     }
   }
   const objectEditor = { open: (..._args) => false, close: (_options = {}) => false };
@@ -1308,8 +1311,8 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
     const sourceHead = toNative(selection.head, headAssoc);
     const nextMap = snapshot.map;
     // A break can leave the caret between a new escape's backslash and its character, which is no visual position.
-    const toVisual = (offset, assoc) => offset == null ? null : nextMap.toVisual(offset, assoc) ??
-      (nextSource[offset - 1] === "\\" ? nextMap.toVisual(offset - 1, assoc) : null);
+    const toVisual = (offset, assoc) => offset == null ? null : nextMap.toVisualCaret(offset, assoc) ??
+      (nextSource[offset - 1] === "\\" ? nextMap.toVisualCaret(offset - 1, assoc) : null);
     // The splice for a new Typst list row or a LaTeX heading reaches past the typed text, so an unchanged place wins over the mapped offset.
     const kept = pos => aligned ? pos : format === "typst" || format === "latex" ? keptPlace(currentState.doc, snapshot.doc, pos, format) : null;
     const visualAnchor = kept(selection.anchor) ?? toVisual(sourceAnchor, anchorAssoc);
@@ -1771,8 +1774,8 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
     }
     const nextMap = nextSnapshot.map;
     if (scrollAnchor && sourceChanges?.mapPos) scrollAnchor.offset = sourceChanges.mapPos(scrollAnchor.offset, 1);
-    const visualAnchor = blank?.caret ?? (sourceAnchor == null ? null : nextMap.toVisual(sourceAnchor, anchorAssoc));
-    const visualHead = blank?.caret ?? (sourceHead == null ? null : nextMap.toVisual(sourceHead, headAssoc));
+    const visualAnchor = blank?.caret ?? (sourceAnchor == null ? null : nextMap.toVisualCaret(sourceAnchor, anchorAssoc));
+    const visualHead = blank?.caret ?? (sourceHead == null ? null : nextMap.toVisualCaret(sourceHead, headAssoc));
     const tr = closeHistory(view.state.tr).replaceWith(0, oldDoc.content.size, doc.content);
     for (const [key, value] of Object.entries(doc.attrs)) tr.setDocAttribute(key, value);
     if (plannerMode) tr.setMeta("addToHistory", false);
@@ -1905,10 +1908,10 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
     selectSource(anchor, head = anchor, focus = true, flashMs = 0) {
       const doc = view.state.doc;
       const map = getSnapshot(draft).map;
-      const anchorAssoc = anchor <= head ? -1 : 1;
+      const anchorAssoc = anchor === head ? 1 : anchor < head ? -1 : 1;
       const headAssoc = head >= anchor ? 1 : -1;
-      const visualAnchor = map.toVisual(anchor, anchorAssoc);
-      const visualHead = map.toVisual(head, headAssoc);
+      const visualAnchor = map.toVisualCaret(anchor, anchorAssoc);
+      const visualHead = map.toVisualCaret(head, headAssoc);
       if (visualAnchor == null || visualHead == null) return false;
       const tr = view.state.tr.setSelection(graphemeSelection(doc, visualAnchor, visualHead, anchorAssoc, headAssoc));
       const { $head } = tr.selection;
