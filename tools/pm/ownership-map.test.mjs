@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { Schema } from "prosemirror-model";
 import { parse, parseWithOwnership, serialize, nodeSpecs, markSpecs } from "../../web/src/lib/prosemirror/core.js";
-import { createPositionMap, createOwnedPositionMap } from "../../web/src/lib/prosemirror/positions.js";
+import { createPositionMap } from "../../web/src/lib/prosemirror/positions.js";
+import { countMappedOwnership } from "../../web/src/lib/prosemirror/ownership.js";
 
 const schema = new Schema({ nodes: nodeSpecs, marks: markSpecs });
 const unicode = "😀 Café 👩🏽‍🔬 שלום\ttab";
@@ -69,9 +70,11 @@ for (const format of ["latex", "typst", "markdown", "quarto"]) {
         assert.equal(JSON.stringify(doc.toJSON()), JSON.stringify(legacyDoc.toJSON()));
         assert.equal(serialize(doc.toJSON(), format), source);
         const oldMap = createPositionMap(legacyDoc, source, format);
-        const owned = createOwnedPositionMap(parsed.doc, doc, source, format, parsed.ownershipOf);
-        assert.equal(Number.isInteger(owned.ownedCount), true, "diagnostic count must be explicit");
-        assert.equal(owned.ownedCount > 0, true, "fixture must actually use parser-owned textblocks, not silently fall back everywhere");
+        const walks = [];
+        const owned = createPositionMap(doc, source, format, (...args) => walks.push(args));
+        const ownedCount = countMappedOwnership(parsed.doc, doc, parsed.ownershipOf, walks);
+        assert.equal(Number.isInteger(ownedCount), true, "diagnostic count must be explicit");
+        assert.equal(ownedCount > 0, true, "fixture must prove matching parser descriptors against successful production mapping");
         assert.equal(JSON.stringify(blockSummary(owned)), JSON.stringify(blockSummary(oldMap)), "block source ownership remains unchanged");
         assert.equal(JSON.stringify(owned.spans || []), JSON.stringify(oldMap.spans || []), "native/projected comment spans remain exact");
         for (let offset = 0; offset <= source.length; offset++) {
@@ -98,8 +101,10 @@ test("Typst atom suffix keeps the semicolon inside both associated atom edges", 
   const parsed = parseWithOwnership(source, "typst");
   const doc = schema.nodeFromJSON(parsed.doc);
   const legacy = createPositionMap(doc, source, "typst");
-  const owned = createOwnedPositionMap(parsed.doc, doc, source, "typst", parsed.ownershipOf);
-  assert.equal(owned.ownedCount > 0, true);
+  const walks = [];
+  const owned = createPositionMap(doc, source, "typst", (...args) => walks.push(args));
+  const ownedCount = countMappedOwnership(parsed.doc, doc, parsed.ownershipOf, walks);
+  assert.equal(ownedCount > 0, true);
   assert.equal(serialize(doc.toJSON(), "typst"), source);
   assert.equal(owned.toSource(33, -1), 53);
   for (const assoc of [-1, 1]) {
@@ -136,8 +141,10 @@ for (const format of ["latex", "typst", "markdown", "quarto"]) {
       assert.equal(changed, true, "fixture must mutate an actual marked text node");
       const doc = schema.nodeFromJSON(json);
       const live = createPositionMap(doc, source, format);
-      const owned = createOwnedPositionMap(parsed.doc, doc, source, format, parsed.ownershipOf);
-      assert.equal(owned.ownedCount, 0, "mismatched live content must use the ordinary mapper");
+      const walks = [];
+      const owned = createPositionMap(doc, source, format, (...args) => walks.push(args));
+      const ownedCount = countMappedOwnership(parsed.doc, doc, parsed.ownershipOf, walks);
+      assert.equal(ownedCount, 0, "mismatched live content must not count as matching provenance");
       for (const assoc of [-1, 1]) {
         for (let offset = 0; offset <= source.length; offset++) {
           assert.equal(owned.toVisual(offset, assoc), live.toVisual(offset, assoc), `source ${offset}/${assoc}`);

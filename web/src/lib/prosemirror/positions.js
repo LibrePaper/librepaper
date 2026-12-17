@@ -1,4 +1,4 @@
-import { walkInline, inlineAtomSource } from "./inline-walk.js";
+import { walkInline } from "./inline-walk.js";
 import { figureNoteRange, parseLatexSubfigureCaptions } from "./latex-figure.js";
 import { markdownMetadataFields, quartoMetadata } from "./quarto-metadata.js";
 import { typstFrontmatter } from "./typst-frontmatter.js";
@@ -284,7 +284,7 @@ function locateSequential(source, cursor, raw, format) {
   return source.startsWith(raw, at) ? at : null;
 }
 
-function createLiteralPositionMap(doc, source, format = doc.attrs?.format || "latex", ownership = null) {
+function createLiteralPositionMap(doc, source, format = doc.attrs?.format || "latex", onInline = null) {
   const visualPoints = [];
   const sourcePoints = [];
   const blocks = [];
@@ -326,30 +326,9 @@ function createLiteralPositionMap(doc, source, format = doc.attrs?.format || "la
     if (suffixEnd !== end) hidden(to, end, suffixEnd);
     add(to, suffixEnd, 1, true);
   };
-  // JSON ownership is usable only for the same native slice and inline projection.
-  const ownsInline = (owner, parent, start, end) => {
-    if (!owner || owner.source !== source.slice(start, end) || owner.visualLength !== parent.content.size ||
-        owner.content.length !== parent.childCount) return false;
-    for (let index = 0; index < parent.childCount; index++) {
-      const native = owner.content[index], child = parent.child(index);
-      if (native.type !== child.type.name || (isText(child) ? native.text !== child.text
-        : !child.isInline || child.nodeSize !== 1 || native.nodeSize != null ||
-          inlineAtomSource(native, format) !== inlineAtomSource(child, format) ||
-          (native.attrs?.raw ?? null) !== (child.attrs?.raw ?? null) ||
-          (native.attrs?.value ?? null) !== (child.attrs?.value ?? null))) return false;
-      const marks = native.marks || [];
-      if (marks.length !== child.marks.length || marks.some((mark, index) => {
-        const current = child.marks[index];
-        return mark.type !== current.type.name || !current.eq(current.type.create(mark.attrs));
-      })) return false;
-    }
-    return true;
-  };
   const mapInlineChildren = (parent, parentPos, start, end, metadataOffsets = null) => {
-    const owner = !metadataOffsets && ownership?.nodes.get(parent);
-    const owned = ownsInline(owner, parent, start, end);
     const base = parentPos + 1;
-    const ok = walkInline(owned ? owner.content : parent, source, start, end, format, {
+    const ok = walkInline(parent, source, start, end, format, {
       hidden: (visual, from, to) => parent.childCount ? hidden(base + visual, from, to) : add(base + visual, from),
       text: (text, visual, from, to, offsets, before) => emitText(text, base + visual, from, to, offsets, before),
       atom: (from, to, start, end, suffixEnd) => emitAtom(base + from, base + to, start, end, suffixEnd),
@@ -360,7 +339,7 @@ function createLiteralPositionMap(doc, source, format = doc.attrs?.format || "la
           { visual: base + to, from: end - close.length, to: end, open, close, opening: false, id });
       },
     }, metadataOffsets);
-    if (owned && ok) ownership.count++;
+    if (ok && !metadataOffsets) onInline?.(parent, source, start, end);
     return ok;
   };
 
@@ -977,40 +956,16 @@ function createLiteralPositionMap(doc, source, format = doc.attrs?.format || "la
   return positionMap;
 }
 
-/** Experimental parser-provenance consumer; ordinary callers retain the legacy map. */
-export function createOwnedPositionMap(json, doc, source, format, ownershipOf) {
-  const ownership = { nodes: new WeakMap(), count: 0 };
-  const pair = (native, node) => {
-    if (!native || native.type !== node.type.name) return;
-    if (node.isTextblock) {
-      const owner = ownershipOf(native);
-      if (owner) ownership.nodes.set(node, owner);
-      return;
-    }
-    if (native.content?.length === node.childCount) {
-      for (let index = 0; index < node.childCount; index++) pair(native.content[index], node.child(index));
-    }
-  };
-  pair(json, doc);
-  const map = positionMapWithOwnership(doc, source, format, ownership);
-  map.ownedCount = ownership.count;
-  return map;
-}
-
-export function createPositionMap(doc, source, format = doc.attrs?.format || "latex") {
-  return positionMapWithOwnership(doc, source, format);
-}
-
-function positionMapWithOwnership(doc, source, format, ownership = null) {
+export function createPositionMap(doc, source, format = doc.attrs?.format || "latex", onInline = null) {
   const nativeSource = source;
   const projection = projectComments(nativeSource, format);
   if (!projection || typeof projection.text !== "string" ||
       typeof projection.toNative !== "function" || typeof projection.toProjected !== "function") {
-    return createLiteralPositionMap(doc, nativeSource, format, ownership);
+    return createLiteralPositionMap(doc, nativeSource, format, onInline);
   }
   const spans = Array.isArray(projection.spans) ? projection.spans : [];
-  if (!spans.length) return createLiteralPositionMap(doc, nativeSource, format, ownership);
-  const projectedMap = createLiteralPositionMap(doc, projection.text, format, ownership);
+  if (!spans.length) return createLiteralPositionMap(doc, nativeSource, format, onInline);
+  const projectedMap = createLiteralPositionMap(doc, projection.text, format, onInline);
   return wrapProjectedMap(projectedMap, projection);
 }
 

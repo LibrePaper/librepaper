@@ -576,137 +576,180 @@ function deleteButton(label) {
   return button;
 }
 
-function makeObjectEditor(view, labels, { getSource, onDraft }) {
-  let active = null;
-  const matchesOwner = (node, owner) => node?.type?.name === owner.type && (node.attrs[owner.attr] ?? null) === (owner.value ?? null) && (node.attrs.raw ?? null) === (owner.raw ?? null);
-  const close = ({ discard = false, stale = false, restore = true } = {}) => {
-    if (!active) return false;
-    const current = active;
-    active = null;
-    if (!discard && !current.committed && current.input.value !== current.initialValue) {
-      onDraft({
-        kind: "object", reason: stale || getSource() !== current.baseSource ? "source-changed" : "dialog-draft",
-        stale: stale || getSource() !== current.baseSource,
-        draft: current.input.value, originalValue: current.originalValue, baseSource: current.baseSource, owner: current.owner,
+function makeSourceDialogs(view, labels, { getSource, onDraft }) {
+  const channel = kind => {
+    let active = null;
+    const close = ({ discard = false, stale = false, restore = true } = {}) => {
+      const current = active;
+      if (!current) return false;
+      active = null;
+      if (!discard && !current.committed && current.input.value !== current.initialValue) {
+        const changed = stale || current.stale();
+        onDraft({ kind, reason: changed ? "source-changed" : "dialog-draft", stale: changed,
+          draft: current.input.value, originalValue: current.originalValue, baseSource: current.baseSource, owner: current.owner });
+      }
+      if (current.dialog.open) current.dialog.close();
+      current.dialog.remove();
+      if (restore && current.restoreContext) {
+        restoreEditorContext(view, current.restoreContext);
+        if (current.keyboardOpener?.isConnected) current.keyboardOpener.focus({ preventScroll: true });
+      }
+      return true;
+    };
+    const show = config => {
+      const dialog = document.createElement("dialog");
+      dialog.className = config.className;
+      dialog.setAttribute("aria-label", config.label);
+      const heading = document.createElement("strong");
+      heading.textContent = config.label;
+      const input = document.createElement("textarea");
+      input.value = config.recovered?.draft ?? config.initialValue;
+      input.setAttribute("aria-label", config.label);
+      if (config.rows != null) input.rows = config.rows;
+      if (config.spellcheck != null) input.spellcheck = config.spellcheck;
+      const apply = document.createElement("button");
+      apply.type = "button";
+      apply.textContent = labels.apply;
+      const cancel = document.createElement("button");
+      cancel.type = "button";
+      const session = {
+        ...config, dialog, input, committed: false,
+        restoreContext: config.restoreContext || captureEditorContext(view),
+        stale: () => Boolean(config.recovered?.stale || getSource() !== config.baseSource),
+        current: () => {
+          const node = config.pos >= 0 && config.pos < view.state.doc.content.size ? view.state.doc.nodeAt(config.pos) : null;
+          if (session.stale() || !node || !config.matches(node)) { close({ stale: true }); return null; }
+          return node;
+        },
+        finish: () => { close({ discard: true, restore: false }); view.focus(); },
+        submit: (transaction, allowUnchanged = false) => {
+          session.committed = true;
+          view.dispatch(transaction.setMeta("isolateUndo", true));
+          if (active === session && getSource() === config.baseSource && (!allowUnchanged || input.value !== config.initialValue)) {
+            session.committed = false;
+            input.setAttribute("aria-invalid", "true");
+            return;
+          }
+          session.finish();
+        },
+      };
+      const footer = document.createElement("footer");
+      footer.append(apply);
+      if (config.deletable) {
+        const remove = deleteButton(labels.delete);
+        remove.addEventListener("click", () => {
+          const node = session.current();
+          if (!node) return;
+          view.dispatch(view.state.tr.delete(config.pos, config.pos + node.nodeSize).setMeta("isolateUndo", true));
+          if (active === session) session.committed = true;
+          close({ discard: true, restore: false });
+        });
+        footer.append(remove);
+      }
+      footer.append(cancel);
+      dialog.append(heading, input, footer);
+      document.body.append(dialog);
+      const dismiss = () => {
+        if (input.value !== config.initialValue) { cancel.focus(); return; }
+        close();
+      };
+      apply.addEventListener("click", config.apply);
+      cancel.addEventListener("click", () => close({ discard: input.value !== config.initialValue }));
+      dialog.addEventListener("cancel", event => { event.preventDefault(); dismiss(); });
+      dialog.addEventListener("click", event => { if (event.target === dialog) dismiss(); });
+      dialog.addEventListener("close", () => { if (active === session) active = null; });
+      input.addEventListener("keydown", event => {
+        if (config.escapeInput && event.key === "Escape") { event.preventDefault(); dismiss(); }
+        if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) { event.preventDefault(); config.apply(); }
       });
-    }
-    if (current.dialog.open) current.dialog.close();
-    current.dialog.remove();
-    if (restore && current.restoreContext) restoreEditorContext(view, current.restoreContext);
-    return true;
+      const updateCancelLabel = () => { cancel.textContent = input.value !== config.initialValue ? labels.discard : labels.cancel; };
+      input.addEventListener("input", updateCancelLabel);
+      updateCancelLabel();
+      active = session;
+      dialog.showModal();
+      input.focus();
+      input.select();
+      return session;
+    };
+    const recover = (record, matchesOwner) => {
+      if (!record?.owner || record.stale || getSource() !== record.baseSource) return null;
+      if (kind === "object") close();
+      const source = getSource(), owner = record.owner;
+      const atPosition = () => {
+        const node = owner.pos >= 0 && owner.pos < view.state.doc.content.size ? view.state.doc.nodeAt(owner.pos) : null;
+        return source === record.baseSource && matchesOwner(node, owner) ? { node, pos: owner.pos } : null;
+      };
+      let found = atPosition();
+      if (!found) {
+        const matches = [];
+        view.state.doc.descendants((node, pos) => { if (matchesOwner(node, owner)) matches.push({ node, pos }); });
+        if (matches.length === 1) found = matches[0];
+      }
+      return found && { ...found, source };
+    };
+    return { get active() { return active; }, close, show, recover };
   };
+  return { channel };
+}
+
+function makeObjectEditor(view, labels, { getSource, dialogs }) {
+  const state = dialogs.channel("object");
+  const close = state.close;
+  const matchesOwner = (node, owner) => node?.type?.name === owner.type && (node.attrs[owner.attr] ?? null) === (owner.value ?? null) && (node.attrs.raw ?? null) === (owner.raw ?? null);
   const openNode = (pos, node, recovered = null, restoreContext = null) => {
     const attr = node.type.name === "quarto_cell" || node.type.name === "literal" || footnoteDefinition(node) ? "raw" : expressionAttr(node.attrs) ?? ("key" in node.attrs ? "key" : null);
     if (!attr) return false;
-    const dialog = document.createElement("dialog");
-    dialog.className = "pm-object-editor";
-    dialog.setAttribute("aria-label", node.type.name === "citation" ? labels.editCitation : ["raw_block", "raw_inline", "literal", "quarto_cell"].includes(node.type.name) || footnoteDefinition(node) ? labels.editSource : labels.editMath);
-    const input = document.createElement("textarea");
     const nativeValue = footnoteDefinition(node)
       ? serialize({ type: "doc", content: [node.toJSON()] }, node.attrs.format)
       : node.type.name === "quarto_cell" ? renderQuartoCell(node) : node.attrs[attr] ?? "";
     const initialValue = String(nativeValue).replace(/\r\n?/g, "\n");
     const owner = recovered?.owner || { pos, type: node.type.name, attr, value: node.attrs[attr], raw: node.attrs.raw ?? null };
-    const baseSource = recovered?.baseSource ?? getSource();
-    const stale = Boolean(recovered?.stale || getSource() !== baseSource);
-    input.value = recovered?.draft ?? initialValue;
-    input.setAttribute("aria-label", dialog.getAttribute("aria-label"));
-    input.rows = ["raw_block", "math_display", "quarto_cell"].includes(node.type.name) || footnoteDefinition(node) ? 8 : node.type.name === "raw_inline" ? 5 : 2;
-    const apply = document.createElement("button");
-    apply.type = "button";
-    apply.textContent = labels.apply;
-    const cancel = document.createElement("button");
-    cancel.type = "button";
-    cancel.textContent = labels.cancel;
-    const remove = ["math_inline", "math_display", "quarto_cell", "raw_block", "raw_inline", "literal", "citation"].includes(node.type.name) ? deleteButton(labels.delete) : null;
-    if (remove) {
-      remove.addEventListener("click", () => {
-        const current = pos >= 0 && pos < view.state.doc.content.size ? view.state.doc.nodeAt(pos) : null;
-        if (stale || getSource() !== baseSource || !matchesOwner(current, owner) || current.type !== originalNode.type) { close({ stale: true }); return; }
-        view.dispatch(view.state.tr.delete(pos, pos + current.nodeSize).setMeta("isolateUndo", true));
-        if (active) active.committed = true;
-        close({ discard: true, restore: false });
-      });
-    }
-    const originalNode = node;
-    const commit = () => {
-      const currentNode = pos >= 0 && pos < view.state.doc.content.size ? view.state.doc.nodeAt(pos) : null;
-      if (stale || getSource() !== baseSource || !matchesOwner(currentNode, owner) || currentNode.type !== originalNode.type || !(attr in currentNode.attrs)) {
-        close({ stale: true });
-        return;
-      }
-      const original = String(currentNode.attrs[attr] ?? "");
-      const value = original.includes("\r\n") ? input.value.replace(/\r?\n/g, "\r\n") : input.value;
-      let updated = { ...currentNode.attrs, [attr]: value }, captions = null;
-      if (currentNode.type.name === "quarto_cell") {
-        const parsed = parseQuartoCell(value, { cellIndex: currentNode.attrs.cellIndex, startLine: currentNode.attrs.startLine });
-        if (!parsed) { input.setAttribute("aria-invalid", "true"); return; }
-        updated = parsed.attrs;
-        captions = parsed.content.map(json => view.state.schema.nodeFromJSON(json));
-      }
-      if (currentNode.type.name === "literal") {
-        const footnote = /^\[\^([^\]\r\n]+)\]$/.exec(value);
-        if (!footnote) { input.setAttribute("aria-invalid", "true"); return; }
-        updated = { ...updated, raw: value, value: footnote[1] };
-      }
-      const tr = view.state.tr;
-      if (footnoteDefinition(currentNode) && !value.trim()) {
-        tr.delete(pos, pos + currentNode.nodeSize);
-        tr.setSelection(Selection.near(tr.doc.resolve(snapCaret(tr.doc, Math.min(pos, tr.doc.content.size)))));
-      } else {
-        if (footnoteDefinition(currentNode)) {
-          const format = currentNode.attrs.format;
-          let parsedDoc;
-          try { parsedDoc = view.state.schema.nodeFromJSON(parse(value, format)); }
-          catch { input.setAttribute("aria-invalid", "true"); return; }
-          const parsed = parsedDoc.childCount === 1 ? parsedDoc.firstChild : null;
-          if (!footnoteDefinition(parsed) || serialize(parsedDoc.toJSON(), format) !== value) { input.setAttribute("aria-invalid", "true"); return; }
-          tr.replaceWith(pos, pos + currentNode.nodeSize, parsed);
-        } else tr.setNodeMarkup(pos, undefined, updated);
-        // The captions of a cell come from its new source, which the old ones would overwrite.
-        if (captions) tr.replaceWith(pos + 1, pos + currentNode.nodeSize - 1, captions);
-        tr.setSelection(NodeSelection.create(tr.doc, pos));
-      }
-      if (active) active.committed = true;
-      // Dialog edits are deliberate source transactions. Keep each one in
-      // its own undo group so it cannot merge with neighboring typing.
-      tr.setMeta("isolateUndo", true);
-      view.dispatch(tr);
-      if (active && getSource() === baseSource && input.value !== initialValue) {
-        active.committed = false;
-        input.setAttribute("aria-invalid", "true");
-        return;
-      }
-      close({ discard: true, restore: false });
-      view.focus();
-    };
-    apply.addEventListener("click", commit);
-    const cancelDraft = () => { close({ discard: input.value !== initialValue }); };
-    const dismissDialog = () => {
-      if (input.value !== initialValue) { cancel.focus(); return; }
-      close();
-    };
-    cancel.addEventListener("click", cancelDraft);
-    dialog.addEventListener("cancel", event => { event.preventDefault(); dismissDialog(); });
-    input.addEventListener("keydown", event => {
-      if (event.key === "Escape") { event.preventDefault(); dismissDialog(); }
-      if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) { event.preventDefault(); commit(); }
+    const session = state.show({
+      pos, owner, recovered, restoreContext, initialValue,
+      originalValue: recovered?.originalValue ?? initialValue, baseSource: recovered?.baseSource ?? getSource(),
+      className: "pm-object-editor", escapeInput: true,
+      label: node.type.name === "citation" ? labels.editCitation : ["raw_block", "raw_inline", "literal", "quarto_cell"].includes(node.type.name) || footnoteDefinition(node) ? labels.editSource : labels.editMath,
+      rows: ["raw_block", "math_display", "quarto_cell"].includes(node.type.name) || footnoteDefinition(node) ? 8 : node.type.name === "raw_inline" ? 5 : 2,
+      deletable: ["math_inline", "math_display", "quarto_cell", "raw_block", "raw_inline", "literal", "citation"].includes(node.type.name),
+      matches: current => matchesOwner(current, owner) && current.type === node.type && attr in current.attrs,
+      apply: () => {
+        const currentNode = session.current();
+        if (!currentNode) return;
+        const original = String(currentNode.attrs[attr] ?? "");
+        const value = original.includes("\r\n") ? session.input.value.replace(/\r?\n/g, "\r\n") : session.input.value;
+        let updated = { ...currentNode.attrs, [attr]: value }, captions = null;
+        if (currentNode.type.name === "quarto_cell") {
+          const parsed = parseQuartoCell(value, { cellIndex: currentNode.attrs.cellIndex, startLine: currentNode.attrs.startLine });
+          if (!parsed) { session.input.setAttribute("aria-invalid", "true"); return; }
+          updated = parsed.attrs;
+          captions = parsed.content.map(json => view.state.schema.nodeFromJSON(json));
+        }
+        if (currentNode.type.name === "literal") {
+          const footnote = /^\[\^([^\]\r\n]+)\]$/.exec(value);
+          if (!footnote) { session.input.setAttribute("aria-invalid", "true"); return; }
+          updated = { ...updated, raw: value, value: footnote[1] };
+        }
+        const tr = view.state.tr;
+        if (footnoteDefinition(currentNode) && !value.trim()) {
+          tr.delete(pos, pos + currentNode.nodeSize);
+          tr.setSelection(Selection.near(tr.doc.resolve(snapCaret(tr.doc, Math.min(pos, tr.doc.content.size)))));
+        } else {
+          if (footnoteDefinition(currentNode)) {
+            const format = currentNode.attrs.format;
+            let parsedDoc;
+            try { parsedDoc = view.state.schema.nodeFromJSON(parse(value, format)); }
+            catch { session.input.setAttribute("aria-invalid", "true"); return; }
+            const parsed = parsedDoc.childCount === 1 ? parsedDoc.firstChild : null;
+            if (!footnoteDefinition(parsed) || serialize(parsedDoc.toJSON(), format) !== value) { session.input.setAttribute("aria-invalid", "true"); return; }
+            tr.replaceWith(pos, pos + currentNode.nodeSize, parsed);
+          } else tr.setNodeMarkup(pos, undefined, updated);
+          // The captions of a cell come from its new source, which the old ones would overwrite.
+          if (captions) tr.replaceWith(pos + 1, pos + currentNode.nodeSize - 1, captions);
+          tr.setSelection(NodeSelection.create(tr.doc, pos));
+        }
+        session.submit(tr, true);
+      },
     });
-    const heading = document.createElement("strong");
-    heading.textContent = dialog.getAttribute("aria-label");
-    const footer = document.createElement("footer");
-    footer.append(apply, ...(remove ? [remove] : []), cancel);
-    dialog.append(heading, input, footer);
-    document.body.append(dialog);
-    dialog.addEventListener("close", () => { if (active?.dialog === dialog) active = null; });
-    dialog.addEventListener("click", event => { if (event.target === dialog) dismissDialog(); });
-    active = { dialog, input, initialValue, originalValue: recovered?.originalValue ?? initialValue, baseSource, owner, recovered: Boolean(recovered), committed: false, restoreContext: restoreContext || captureEditorContext(view) };
-    const updateCancelLabel = () => { cancel.textContent = input.value !== initialValue ? labels.discard : labels.cancel; };
-    input.addEventListener("input", updateCancelLabel);
-    updateCancelLabel();
-    dialog.showModal();
-    input.focus();
-    input.select();
     return true;
   };
   const open = restoreContext => {
@@ -716,50 +759,20 @@ function makeObjectEditor(view, labels, { getSource, onDraft }) {
     return openNode(selection.from, selection.node, null, restoreContext);
   };
   const resume = record => {
-    if (!record?.owner) return false;
-    if (record.stale || getSource() !== record.baseSource) return false;
-    close();
-    const owner = record.owner;
-    const currentSource = getSource();
-    let found = null;
-    const atOriginal = owner.pos >= 0 && owner.pos < view.state.doc.content.size ? view.state.doc.nodeAt(owner.pos) : null;
-    if (currentSource === record.baseSource && matchesOwner(atOriginal, owner)) found = { node: atOriginal, pos: owner.pos };
-    if (!found) {
-      const matches = [];
-      view.state.doc.descendants((node, pos) => { if (matchesOwner(node, owner)) matches.push({ node, pos }); });
-      if (matches.length === 1) found = matches[0];
-    }
+    const found = state.recover(record, matchesOwner);
     if (!found) return false;
     const restoreContext = captureEditorContext(view);
     view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, found.pos)));
-    return openNode(found.pos, found.node, { ...record, stale: Boolean(record.stale || currentSource !== record.baseSource) }, restoreContext);
+    return openNode(found.pos, found.node, { ...record, stale: Boolean(record.stale || found.source !== record.baseSource) }, restoreContext);
   };
   return { open, close, resume };
 }
 
-function makeFrameSourceEditor(view, labels, { getSource, getSnapshot, format, onDraft, replaceSource }) {
-  let active = null;
-  const close = ({ discard = false, stale = false, restore = true } = {}) => {
-    if (!active) return false;
-    const current = active;
-    active = null;
-    if (!discard && !current.committed && current.input.value !== current.initialValue) {
-      const changed = stale || getSource() !== current.baseSource;
-      onDraft({
-        kind: "frame", reason: changed ? "source-changed" : "dialog-draft", stale: changed,
-        draft: current.input.value, originalValue: current.initialValue, baseSource: current.baseSource, owner: current.owner,
-      });
-    }
-    if (current.dialog.open) current.dialog.close();
-    current.dialog.remove();
-    if (restore && current.restoreContext) {
-      restoreEditorContext(view, current.restoreContext);
-      if (current.keyboardOpener?.isConnected) current.keyboardOpener.focus({ preventScroll: true });
-    }
-    return true;
-  };
+function makeFrameSourceEditor(view, labels, { getSource, getSnapshot, format, dialogs, replaceSource }) {
+  const state = dialogs.channel("frame");
+  const close = state.close;
   const openAt = (pos, recovered = null) => {
-    if (active || !Number.isInteger(pos)) return false;
+    if (state.active || !Number.isInteger(pos)) return false;
     const keyboardOpener = !recovered && document.activeElement?.matches?.(".pm-frame-action:focus-visible")
       ? document.activeElement
       : null;
@@ -774,132 +787,57 @@ function makeFrameSourceEditor(view, labels, { getSource, getSnapshot, format, o
     const original = source.slice(owner.start, owner.end);
     const normalizedOriginal = original.replace(/\r\n?/g, "\n");
     const baseSource = recovered?.baseSource ?? source;
-    const stale = Boolean(recovered?.stale || source !== baseSource);
     const ownerIdentity = recovered?.owner || { pos, type: originalNode.type.name, raw: originalNode.attrs.raw, start: owner.start, end: owner.end };
     view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, pos)));
-    const dialog = document.createElement("dialog");
-    dialog.className = "pm-frame-source-editor";
-    dialog.setAttribute("aria-label", labels.editSource);
-    const heading = document.createElement("strong");
-    heading.textContent = labels.editSource;
-    const input = document.createElement("textarea");
-    input.value = recovered?.draft ?? normalizedOriginal;
-    input.setAttribute("aria-label", labels.editSource);
-    input.spellcheck = false;
-    const apply = document.createElement("button");
-    apply.type = "button";
-    apply.textContent = labels.apply;
-    const cancel = document.createElement("button");
-    cancel.type = "button";
-    cancel.textContent = labels.cancel;
-    const footer = document.createElement("footer");
-    const deletable = ["figure", "table"].includes(originalNode.type.name) ||
-      originalNode.type.name === "container" && ["table", "table*", "threeparttable", "longtable", "figure"].includes(originalNode.attrs.environment) && originalNode.content.content.some(child => child.type.name === "table");
-    if (deletable) {
-      const remove = deleteButton(labels.delete);
-      remove.addEventListener("click", () => {
-        const current = pos >= 0 && pos < view.state.doc.content.size ? view.state.doc.nodeAt(pos) : null;
-        if (stale || getSource() !== baseSource || !current || current.type !== originalNode.type || (current.attrs.raw ?? null) !== (originalNode.attrs.raw ?? null)) { close({ stale: true }); return; }
-        view.dispatch(view.state.tr.delete(pos, pos + current.nodeSize).setMeta("isolateUndo", true));
-        if (active) active.committed = true;
-        close({ discard: true, restore: false });
-      });
-      footer.append(apply, remove, cancel);
-    } else footer.append(apply, cancel);
-    dialog.append(heading, input, footer);
-    document.body.append(dialog);
-    const commit = () => {
-      if (stale || getSource() !== baseSource) { close({ stale: true }); return; }
-      if (input.value === normalizedOriginal) { close({ restore: false }); view.focus(); return; }
-      const currentSource = getSource();
-      const currentNode = pos >= 0 && pos < view.state.doc.content.size ? view.state.doc.nodeAt(pos) : null;
-      if (stale || currentSource !== baseSource || currentSource !== source || !currentNode || currentNode.type !== originalNode.type || (currentNode.attrs.raw ?? null) !== (originalNode.attrs.raw ?? null)) {
-        close({ stale: true });
-        return;
-      }
-      const newline = /\r\n|\r|\n/.exec(original)?.[0] || "\n";
-      const replacement = newline === "\n" ? input.value : input.value.replace(/\r\n?/g, "\n").replace(/\n/g, newline);
-      const nextSource = source.slice(0, owner.start) + replacement + source.slice(owner.end);
-      let nextSnapshot;
-      try { nextSnapshot = getSnapshot(nextSource); } catch { input.setAttribute("aria-invalid", "true"); return; }
-      const nextOwner = nextSnapshot.map.blocks.find(block => block.from === pos && block.start === owner.start && block.node.type.name === originalNode.type.name)
-        ?? (originalNode.type.name === "figure" ? nestedFigureOwner(nextSnapshot, nextSource, pos) : null);
-      if (!nextOwner || nextOwner.start !== owner.start || nextOwner.end !== owner.start + replacement.length) {
-        // A figure can join or leave its list when its options change, so the blocks around it change too.
-        const figure = replacement.trim();
-        const figureFrom = owner.start + replacement.indexOf(figure);
-        if (format === "typst" && isCompleteTypstFigure(original.trim()) && isCompleteTypstFigure(figure) &&
-            hasFigureAt(nextSnapshot, nextSource, figureFrom, figureFrom + figure.length)) {
-          if (active) active.committed = true;
-          if (replaceSource({ from: owner.start, to: owner.end, expected: original, insert: replacement }, nextSource)) {
-            close({ discard: true, restore: false });
-            view.focus();
-            return;
+    const session = state.show({
+      pos, owner: ownerIdentity, recovered, restoreContext, keyboardOpener,
+      initialValue: normalizedOriginal, originalValue: normalizedOriginal, baseSource,
+      className: "pm-frame-source-editor", label: labels.editSource, spellcheck: false,
+      deletable: ["figure", "table"].includes(originalNode.type.name) ||
+        originalNode.type.name === "container" && ["table", "table*", "threeparttable", "longtable", "figure"].includes(originalNode.attrs.environment) && originalNode.content.content.some(child => child.type.name === "table"),
+      matches: current => current?.type === originalNode.type && (current.attrs.raw ?? null) === (originalNode.attrs.raw ?? null),
+      apply: () => {
+        if (session.stale()) { close({ stale: true }); return; }
+        if (session.input.value === normalizedOriginal) { close({ restore: false }); view.focus(); return; }
+        const currentNode = session.current();
+        if (!currentNode) return;
+        const newline = /\r\n|\r|\n/.exec(original)?.[0] || "\n";
+        const replacement = newline === "\n" ? session.input.value : session.input.value.replace(/\r\n?/g, "\n").replace(/\n/g, newline);
+        const nextSource = source.slice(0, owner.start) + replacement + source.slice(owner.end);
+        let nextSnapshot;
+        try { nextSnapshot = getSnapshot(nextSource); } catch { session.input.setAttribute("aria-invalid", "true"); return; }
+        const nextOwner = nextSnapshot.map.blocks.find(block => block.from === pos && block.start === owner.start && block.node.type.name === originalNode.type.name)
+          ?? (originalNode.type.name === "figure" ? nestedFigureOwner(nextSnapshot, nextSource, pos) : null);
+        if (!nextOwner || nextOwner.start !== owner.start || nextOwner.end !== owner.start + replacement.length) {
+          // A figure can join or leave its list when its options change, so the blocks around it change too.
+          const figure = replacement.trim();
+          const figureFrom = owner.start + replacement.indexOf(figure);
+          if (format === "typst" && isCompleteTypstFigure(original.trim()) && isCompleteTypstFigure(figure) &&
+              hasFigureAt(nextSnapshot, nextSource, figureFrom, figureFrom + figure.length)) {
+            session.committed = true;
+            if (replaceSource({ from: owner.start, to: owner.end, expected: original, insert: replacement }, nextSource)) {
+              session.finish();
+              return;
+            }
+            if (state.active) session.committed = false;
           }
-          if (active) active.committed = false;
+          session.input.setAttribute("aria-invalid", "true");
+          return;
         }
-        input.setAttribute("aria-invalid", "true");
-        return;
-      }
-      const transaction = view.state.tr.replaceWith(pos, pos + currentNode.nodeSize, nextOwner.node);
-      transaction.setSelection(NodeSelection.create(transaction.doc, pos));
-      transaction.setMeta("isolateUndo", true);
-      if (active) active.committed = true;
-      view.dispatch(transaction);
-      // The edit was refused, so the text stays here.
-      if (active && getSource() === baseSource) {
-        active.committed = false;
-        input.setAttribute("aria-invalid", "true");
-        return;
-      }
-      close({ discard: true, restore: false });
-      view.focus();
-    };
-    apply.addEventListener("click", commit);
-    const cancelDraft = () => { close({ discard: input.value !== normalizedOriginal }); };
-    const dismissDialog = () => {
-      if (input.value !== normalizedOriginal) { cancel.focus(); return; }
-      close();
-    };
-    cancel.addEventListener("click", cancelDraft);
-    dialog.addEventListener("cancel", event => {
-      event.preventDefault(); dismissDialog();
+        const transaction = view.state.tr.replaceWith(pos, pos + currentNode.nodeSize, nextOwner.node);
+        transaction.setSelection(NodeSelection.create(transaction.doc, pos));
+        session.submit(transaction);
+      },
     });
-    dialog.addEventListener("click", event => {
-      if (event.target === dialog) dismissDialog();
-    });
-    input.addEventListener("keydown", event => {
-      if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) { event.preventDefault(); commit(); }
-    });
-    dialog.addEventListener("close", () => { if (active?.dialog === dialog) active = null; });
-    active = { dialog, input, initialValue: normalizedOriginal, baseSource, owner: ownerIdentity, recovered: Boolean(recovered), committed: false, restoreContext, keyboardOpener };
-    const updateCancelLabel = () => { cancel.textContent = input.value !== normalizedOriginal ? labels.discard : labels.cancel; };
-    input.addEventListener("input", updateCancelLabel);
-    updateCancelLabel();
-    dialog.showModal();
-    input.focus();
-    input.select();
     return true;
   };
   const open = pos => {
-    if (active) return false;
+    if (state.active) return false;
     return openAt(pos);
   };
   const resume = record => {
-    if (!record?.owner) return false;
-    const currentSource = getSource();
-    if (record.stale || currentSource !== record.baseSource) return false;
-    const matches = [];
-    view.state.doc.descendants((node, pos) => {
-      if (node.type.name === record.owner.type && (node.attrs.raw ?? null) === (record.owner.raw ?? null)) matches.push({ node, pos });
-    });
-    let found = matches.length === 1 ? matches[0] : null;
-    if (!found && currentSource === record.baseSource) {
-      const node = record.owner.pos >= 0 && record.owner.pos < view.state.doc.content.size ? view.state.doc.nodeAt(record.owner.pos) : null;
-      if (node?.type?.name === record.owner.type && (node.attrs.raw ?? null) === (record.owner.raw ?? null)) found = { node, pos: record.owner.pos };
-    }
-    if (!found) return false;
-    return openAt(found.pos, { ...record, stale: Boolean(record.stale || currentSource !== record.baseSource) });
+    const found = state.recover(record, (node, owner) => node?.type?.name === owner.type && (node.attrs.raw ?? null) === (owner.raw ?? null));
+    return found ? openAt(found.pos, { ...record, stale: Boolean(record.stale || found.source !== record.baseSource) }) : false;
   };
   return { open, close, resume };
 }
@@ -1385,18 +1323,25 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
     catch { return { reason: "planner-failed" }; }
   };
 
-  const submitNativePlan = (plan, baseSource, isolateUndo = false) => {
-    try { return onChange({ ...plan, baseSource, isolateUndo }) === true; }
-    catch { return false; }
-  };
-
-  // Ordinary input and completed, non-rebased composition share the same
-  // accepted-source transition. Rebased composition still restores its caret
-  // against the current remote source separately below.
-  const commitNativePlan = ({ baseSource, plan, before, state, transactions, place, clearRecovery = false, isolateUndo = false }) => {
-    if (!submitNativePlan(plan, baseSource, isolateUndo)) {
-      retainRejectedDraft(state, "source-changed");
-      return;
+  // Every native commit uses the same host guard and rejection transition.
+  /** @param {{baseSource: string, plan: any, before?: any, state?: any, transactions?: any[], place?: any, clearRecovery?: boolean, isolateUndo?: boolean, reject?: (reason: string) => void, restore?: () => void}} options */
+  const commitNativePlan = ({ baseSource, plan, before = view.state, state = view.state, transactions = [], place = null,
+    clearRecovery = false, isolateUndo = false,
+    reject = reason => retainRejectedDraft(state, reason, plan, baseSource), restore = undefined }) => {
+    let reason = plan.reason;
+    if (!reason) {
+      try { if (onChange({ ...plan, baseSource, isolateUndo }) !== true) reason = "source-changed"; }
+      catch { reason = "source-changed"; }
+    }
+    if (reason) {
+      reject(reason);
+      return false;
+    }
+    // Direct source replacement needs setSource to see the previous draft.
+    if (restore) {
+      restore();
+      pendingTransactions = [];
+      return true;
     }
     const advancedSnapshot = snapshots.advancePlainWordEdit({
       source: baseSource, plan, beforeDoc: before.doc, afterDoc: state.doc, format, transactions,
@@ -1424,6 +1369,7 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
       sourceForMap: baseSource, nextSource: plan.source, changes: plan.changes, transactions,
     });
     showEmptyRow(place);
+    return true;
   };
 
   const finishComposition = () => {
@@ -1467,35 +1413,29 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
     }
     const plan = planNativeChange(session.state, state, session.source, completedTransactions);
     compositionTransactions = [];
-    if (plan.reason) {
-      retainRejectedDraft(state, plan.reason, plan, session.source);
-      if (sourceChanged) setSource(session.latestSource);
-      return;
-    }
-    if (!sourceChanged) {
+    if (!sourceChanged || plan.reason) {
       commitNativePlan({ baseSource: session.source, plan, before: session.state, state,
-        transactions: completedTransactions, place: emptied.place });
+        transactions: completedTransactions, place: emptied.place, reject: reason => {
+          retainRejectedDraft(state, reason, plan, session.source);
+          if (sourceChanged) setSource(session.latestSource);
+        } });
       return;
     }
     const rebased = rebaseCompositionChanges(plan.changes, session.mappings, session.latestSource, session.source);
-    if (!rebased) {
-      retainCompositionProposal(state, plan, session);
-      setSource(session.latestSource);
-      return;
-    }
-    if (!submitNativePlan({ changes: rebased.changes, source: rebased.source }, session.latestSource)) {
-      retainCompositionProposal(state, plan, session);
-      setSource(session.latestSource);
-      return;
-    }
-    const currentMap = getSnapshot(plan.source).map;
-    const selection = view.state.selection;
-    const assoc = selection.empty ? 1 : selection.head >= selection.anchor ? 1 : -1;
-    const compositionOffset = currentMap.toSource(selection.head, assoc);
-    const rebasedOffset = mapCompositionPosition(compositionOffset, plan.changes, session.mappings, rebased.changes, assoc);
-    draft = rebased.source;
-    setSource(rebased.source, null, Number.isInteger(rebasedOffset) ? { sourceOffset: rebasedOffset } : null);
-    pendingTransactions = [];
+    commitNativePlan({ baseSource: session.latestSource,
+      plan: rebased ? { changes: rebased.changes, source: rebased.source } : { reason: "composition-conflict" },
+      state, reject: () => {
+        retainCompositionProposal(state, plan, session);
+        setSource(session.latestSource);
+      }, restore: () => {
+        const currentMap = getSnapshot(plan.source).map;
+        const selection = view.state.selection;
+        const assoc = selection.empty ? 1 : selection.head >= selection.anchor ? 1 : -1;
+        const compositionOffset = currentMap.toSource(selection.head, assoc);
+        const rebasedOffset = mapCompositionPosition(compositionOffset, plan.changes, session.mappings, rebased.changes, assoc);
+        draft = rebased.source;
+        setSource(rebased.source, null, Number.isInteger(rebasedOffset) ? { sourceOffset: rebasedOffset } : null);
+      } });
   };
 
   const view = new EditorView(surface, {
@@ -1550,8 +1490,6 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
           // The source cannot hold half an empty div, and a hidden comment in it has to stay. The edit does nothing.
           pendingTransactions = [];
           view.updateState(committedState);
-        } else if (plan.reason) {
-          retainRejectedDraft(state, plan.reason, plan, baseSource);
         } else {
           commitNativePlan({ baseSource, plan, before: committedState, state,
             transactions: transactionsToCommit, place: emptied.place, clearRecovery: true,
@@ -1651,14 +1589,14 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
   const replaceSource = (change, next) => {
     keepPendingBlank(view.state);
     if (view.composing || pendingTransactions.length) return false;
-    const committed = submitNativePlan({ changes: [change], source: next }, draft, true);
-    if (committed) setSource(next, null, { sourceOffset: change.from });
-    return committed;
+    return commitNativePlan({ baseSource: draft, plan: { changes: [change], source: next }, isolateUndo: true,
+      reject: () => {}, restore: () => setSource(next, null, { sourceOffset: change.from }) });
   };
-  const objectControls = makeObjectEditor(view, text, { getSource: () => draft, onDraft: retainDialogDraft });
+  const dialogs = makeSourceDialogs(view, text, { getSource: () => draft, onDraft: retainDialogDraft });
+  const objectControls = makeObjectEditor(view, text, { getSource: () => draft, dialogs });
   objectEditor.open = objectControls.open;
   objectEditor.close = objectControls.close;
-  const frameControls = makeFrameSourceEditor(view, text, { getSource: () => draft, getSnapshot, format, onDraft: retainDialogDraft, replaceSource });
+  const frameControls = makeFrameSourceEditor(view, text, { getSource: () => draft, getSnapshot, format, dialogs, replaceSource });
   frameEditor.open = frameControls.open;
   frameEditor.close = frameControls.close;
   function notifySelection(state) {
@@ -1777,9 +1715,8 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
         (map.spans || []).some(span => from > span.from && from < span.to)) return false;
     const change = { from, to: from, expected: "", insert: (blank?.before ?? "") + insertion + (blank?.after ?? "") };
     const next = draft.slice(0, from) + change.insert + draft.slice(from);
-    if (!submitNativePlan({ changes: [change], source: next }, draft)) return false;
-    setSource(next, null, { sourceOffset: from + (blank?.before.length ?? 0) + insertion.length });
-    return true;
+    return commitNativePlan({ baseSource: draft, plan: { changes: [change], source: next }, reject: () => {},
+      restore: () => setSource(next, null, { sourceOffset: from + (blank?.before.length ?? 0) + insertion.length }) });
   };
   return {
     view,

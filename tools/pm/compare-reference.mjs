@@ -6,7 +6,7 @@ import { createRequire } from "node:module";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-async function adapter(root) {
+async function adapter(root, diagnostics = false) {
   const load = name => import(pathToFileURL(join(root, "web/src/lib/prosemirror", name)));
   const require = createRequire(join(root, "web/package.json"));
   // Use each checkout's own ESM ProseMirror classes, matching its source imports.
@@ -16,6 +16,7 @@ async function adapter(root) {
     dependency("prosemirror-model"), dependency("prosemirror-state"), dependency("prosemirror-transform"),
   ]);
   const advanced = await load("advanced.js"), native = await load("native.js");
+  const ownership = diagnostics ? await load("ownership.js") : null;
   const schema = new Schema({ nodes: core.nodeSpecs, marks: core.markSpecs });
   return {
     core, advanced, fingerprint: native.fingerprint,
@@ -23,9 +24,11 @@ async function adapter(root) {
       const parsed = owned ? core.parseWithOwnership(source, format) : null;
       const json = parsed ? parsed.doc : core.parse(source, format);
       const doc = schema.nodeFromJSON(json);
-      return { json, doc, map: parsed
-        ? positions.createOwnedPositionMap(json, doc, source, format, parsed.ownershipOf)
-        : positions.createPositionMap(doc, source, format) };
+      const walks = [];
+      const map = positions.createPositionMap(doc, source, format, parsed ? (...args) => walks.push(args) : null);
+      return { json, doc, map, ...(parsed ? {
+        ownedCount: ownership.countMappedOwnership(json, doc, parsed.ownershipOf, walks),
+      } : {}) };
     },
     operation(value, source, format, selection, operation) {
       const from = value.map.toVisualCaret(selection.from, 1);
@@ -179,7 +182,7 @@ async function main() {
   const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
   assert.notEqual(await realpath(root), await realpath(reference), "Reference must be a distinct checkout");
   const fixtures = JSON.parse(await readFile(join(root, "tools/syntax-inventory/edits/fixtures.json"), "utf8"));
-  const [current, frozen] = await Promise.all([adapter(root), adapter(reference)]);
+  const [current, frozen] = await Promise.all([adapter(root, true), adapter(reference)]);
   const counts = { fixtures: 0, variantComparisons: 0, edits: 0, endpointComparisons: 0, nonExactRoundtrips: 0, skips: {}, declines: {}, ownedBlocks: 0, ownedFixtures: 0, ownedByFormat: {}, operations: {} };
   const skip = reason => { counts.skips[reason] = (counts.skips[reason] || 0) + 1; };
   for (const fixture of fixtures) {
@@ -188,10 +191,10 @@ async function main() {
     addedOwners.clear();
     const ordinary = current.read(source, format), b = frozen.read(source, format);
     const owned = current.read(source, format, true);
-    assert.equal(Number.isInteger(owned.map.ownedCount) && owned.map.ownedCount >= 0, true, `${id}: invalid owned count`);
-    counts.ownedBlocks += owned.map.ownedCount;
-    counts.ownedByFormat[format] = (counts.ownedByFormat[format] || 0) + owned.map.ownedCount;
-    if (owned.map.ownedCount > 0) counts.ownedFixtures++;
+    assert.equal(Number.isInteger(owned.ownedCount) && owned.ownedCount >= 0, true, `${id}: invalid owned count`);
+    counts.ownedBlocks += owned.ownedCount;
+    counts.ownedByFormat[format] = (counts.ownedByFormat[format] || 0) + owned.ownedCount;
+    if (owned.ownedCount > 0) counts.ownedFixtures++;
     for (const [variant, a] of [["ordinary", ordinary], ["owned", owned]]) {
       const label = `${id}/${variant}`;
       counts.variantComparisons++;
@@ -289,6 +292,10 @@ async function main() {
   for (const operation of ["insert", "delete", "strong-add", "strong-remove", "split", "join"]) {
     assert.equal((counts.operations[operation]?.applied || 0) > 0, true, `${operation}: no successful non-no-op comparisons`);
   }
+  // Preserve diagnostic coverage recorded by the frozen-inventory R19 trial.
+  assert.equal(counts.ownedBlocks, 7018, "matching mapped descriptor count");
+  assert.equal(counts.ownedFixtures, 2116, "fixtures with matching mapped descriptors");
+  assert.deepEqual(counts.ownedByFormat, { latex: 3149, markdown: 714, quarto: 940, typst: 2215 }, "mapped descriptors by format");
   console.log(JSON.stringify(counts));
 }
 

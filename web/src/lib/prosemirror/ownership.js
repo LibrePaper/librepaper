@@ -48,3 +48,30 @@ export function describeInline(source, content, format) {
   }
   return { content, runs, sourceLength, visualLength };
 }
+
+/** Diagnostics only: descriptors must match a successful production inline walk. */
+export function countMappedOwnership(json, doc, ownershipOf, walks) {
+  const owners = new WeakMap();
+  const pair = (native, node) => {
+    if (!native || native.type !== node.type.name) return;
+    if (node.isTextblock) {
+      const owner = ownershipOf(native);
+      // Schema construction sorts marks and drops undeclared fields. Check the
+      // emitted order and visual kind first, then use PM equality for attributes.
+      const exact = owner && owner.content.length === node.childCount && owner.content.every((item, index) => {
+        const child = node.child(index), marks = item.marks || [];
+        return item.type === child.type.name && (child.isText ? item.text === child.text
+          : child.isInline && child.nodeSize === 1 && item.nodeSize == null &&
+            (item.attrs?.raw ?? null) === (child.attrs?.raw ?? null) &&
+            (item.attrs?.value ?? null) === (child.attrs?.value ?? null)) &&
+          marks.length === child.marks.length && marks.every((mark, at) => mark.type === child.marks[at].type.name);
+      });
+      if (exact && node.type.schema.nodeFromJSON({ type: native.type, content: owner.content }).content.eq(node.content)) owners.set(node, owner);
+    } else if (native.content?.length === node.childCount) node.forEach((child, _offset, index) => pair(native.content[index], child));
+  };
+  pair(json, doc);
+  return walks.filter(([parent, source, start, end]) => {
+    const owner = owners.get(parent);
+    return owner && owner.visualLength === parent.content.size && owner.source === source.slice(start, end);
+  }).length;
+}
