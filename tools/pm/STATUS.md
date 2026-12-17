@@ -89,6 +89,8 @@ Allowing the caption before or after a literal Typst table and recognizing bound
 
 With literal author names in brackets and index terms in quoted tuples, packages.typ reached 3,053/3,059 (99.8%). The held-out apa.typ stayed at 2,921/3,603 (81.1%), the worst of the pair. Pooled Typst coverage was 5,974/6,662 (89.7%). The other three scores stayed unchanged. The Chromium template test covers punctuation in both forms, followed by changes in the caption, table header, body cells and following prose.
 
+At `2959d57a1`, editing emphasis inside LaTeX link labels added 24 successful replacements in scientific-thesis-template.tex (4,598/5,182, 88.7%). The held-out score remained 1,938/2,096, for 6,536/7,278 (89.8%) pooled. The other three formats stayed unchanged. Chromium, Firefox and WebKit covered edits in styled labels and literal Typst template metadata, including unmatched punctuation followed by body edits and undo.
+
 The manifest records inclusive line windows and exclusions. Annotations include literal text inside custom LaTeX review commands, table labels, abstracts, captions and Quarto figure descriptions. Source comments are excluded. Some template-specific commands intentionally remain protected, and their annotated text counts as missed. The JSON report counts top-level ProseMirror blocks and non-text atoms throughout each full document. Failure lines are one-based, offsets and columns are zero-based UTF-16. Each probe starts from the original document.
 
 Run from the repository root with a fresh directory for the external inputs.
@@ -200,7 +202,20 @@ The [300-equation rerun](benchmarks/7f1792ba0-equations.jsonl) on `7f1792ba0` us
 | Markdown | 10.7 | 8.4 | 11.8 | 30.4 |
 | Quarto | 12.7 | 8.3 | 11.9 | 30.1 |
 
-Only Typst passed the 8 ms median target in this workload. The book measurements above still need a rerun after these changes.
+Only Typst passed the 8 ms median target in this workload. The following book trials include those changes.
+
+### Book typing with a longer trial budget
+
+The [baseline](benchmarks/ef7010d4d-book.jsonl) and [source reuse run](benchmarks/2959d57a1-book.jsonl) used `PM_COMPARE_WORKLOADS=book-sized PM_COMPARE_TIMEOUT_MS=120000` with the pinned mirror above. The longer budget let legacy Typst complete. Both runs passed the strict comparison report for all 40 trials each. Each format and variant has five trials with 20 warm samples apiece. Times are in milliseconds per letter. Work and paint are estimates.
+
+| Format | Legacy median in second run | PM median before | PM median after | PM p95 after | PM paint p95 after |
+|---|---:|---:|---:|---:|---:|
+| LaTeX | 25.0 | 11.3 | 11.1 | 15.8 | 30.1 |
+| Typst | 613.6 | 13.2 | 12.9 | 17.4 | 30.4 |
+| Markdown | 85.1 | 10.5 | 10.2 | 13.5 | 30.4 |
+| Quarto | 97.5 | 10.5 | 10.3 | 13.9 | 30.4 |
+
+Reusing the immutable CodeMirror document string avoids repeated conversions during validation. The median differences are small and the second revision also includes parser changes, so these runs cannot establish a causal speedup. All formats missed the 8 ms median target. Typst also missed 16 ms at p95. All four met the 50 ms paint target with zero sampled block movement.
 
 Run `LIBREPAPER_PM_MATH_LAYOUT=1 node web/tests/browser/prosemirror-browser.mjs` for [equation layout](math-layout-browser.mjs), or set `LIBREPAPER_PM_PROOFING=1` instead for [browser proofing preferences](proofing-browser.mjs). Each passed in all four formats on Chromium, Firefox and WebKit. The equation check compares tall fractions with containment disabled and enabled, reaches both ends of an overflowing expression, opens and cancels the overlay by keyboard and verifies that adjacent typing keeps the same rendering. The proofing check changes the setting without replacing the editor and exercises undo and redo. It covers native spellcheck. The separate Harper browser test exercises the source editor.
 
