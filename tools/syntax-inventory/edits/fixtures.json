@@ -22300,6 +22300,80 @@
     "beside": true
   },
   {
+    "id": "latex.table.threeparttable",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\usepackage{booktabs}\n\\usepackage{threeparttable}\n\\begin{document}\n\nBefore stays.\n\n\\begin{table}[htbp]\n  \\centering\n  \\begin{threeparttable}\n    \\caption{Summary statistics.}\n    \\label{tab:summary}\n    \\begin{tabular}{lrr}\n      \\toprule\n      Variable & Mean & SD \\\\\n      \\midrule\n      Age & 42.1 & 11.3 \\\\\n      Income & 51.7 & 19.8 \\\\\n      \\bottomrule\n    \\end{tabular}\n    \\begin{tablenotes}\n      \\small\n      \\item Note: Estimates use weighted data.\n    \\end{tablenotes}\n  \\end{threeparttable}\n\\end{table}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{table}[htbp]\n  \\centering\n  \\begin{threeparttable}\n    \\caption{Summary statistics.}\n    \\label{tab:summary}\n    \\begin{tabular}{lrr}\n      \\toprule\n      Variable & Mean & SD \\\\\n      \\midrule\n      Age & 42.1 & 11.3 \\\\\n      Income & 51.7 & 19.8 \\\\\n      \\bottomrule\n    \\end{tabular}\n    \\begin{tablenotes}\n      \\small\n      \\item Note: Estimates use weighted data.\n    \\end{tablenotes}\n  \\end{threeparttable}\n\\end{table}",
+    "offset": 107,
+    "type": [
+      {
+        "text": "Summary statistics.",
+        "at": 178
+      },
+      {
+        "text": "Variable",
+        "at": 269
+      },
+      {
+        "text": "Mean",
+        "at": 280
+      },
+      {
+        "text": "SD",
+        "at": 287
+      },
+      {
+        "text": "Age",
+        "at": 314
+      },
+      {
+        "text": "42.1",
+        "at": 320
+      },
+      {
+        "text": "11.3",
+        "at": 327
+      },
+      {
+        "text": "Income",
+        "at": 341
+      },
+      {
+        "text": "51.7",
+        "at": 350
+      },
+      {
+        "text": "19.8",
+        "at": 357
+      },
+      {
+        "text": "Note: Estimates use weighted data.",
+        "at": 449
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\begin{threeparttable}",
+      "\\caption{",
+      "\\label{tab:summary}",
+      "\\begin{tabular}{lrr}",
+      "\\toprule",
+      "&",
+      "\\\\",
+      "\\midrule",
+      "\\bottomrule",
+      "\\end{tabular}",
+      "\\begin{tablenotes}",
+      "\\small",
+      "\\item",
+      "\\end{tablenotes}",
+      "\\end{threeparttable}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
     "id": "latex.beamer.frame-option-plain",
     "format": "latex",
     "context": "block",

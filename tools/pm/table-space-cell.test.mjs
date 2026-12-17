@@ -263,3 +263,61 @@ test("Typst table cells accept a space and then text inside their brackets", () 
   session = type(session, [0, 1], "x");
   assert.equal(session.source, "#table(\n  columns: 2,\n  [A], [ x],\n  [B], [cd],\n)");
 });
+
+// The separator space after a list-table marker is the cell's own padding.
+const listTable = (cell, last = "Pear", newline = "\n") =>
+  `::: {.list-table}\n- - Fruit\n  - Price\n- - Apple\n  -${cell}\n- - ${last}\n  - 0.90\n:::\n`.replaceAll("\n", newline);
+
+test("a list-table cell accepts one space, a second space and a letter", () => {
+  for (const newline of ["\n", "\r\n"]) {
+    let session = open(listTable("\x20", "Pear", newline), "quarto");
+    session = type(session, [1, 1], " ");
+    assert.equal(session.source, listTable("\x20\x20", "Pear", newline));
+    session = type(session, [1, 1], " ");
+    assert.equal(session.source, listTable("\x20\x20\x20", "Pear", newline));
+    session = type(session, [1, 1], "x");
+    assert.equal(session.source, listTable("\x20\x20\x20x", "Pear", newline));
+    session = type(session, [1, 1], "y");
+    assert.equal(session.source, listTable("\x20\x20\x20xy", "Pear", newline));
+  }
+});
+
+test("a space in one list-table cell leaves edits in another cell exact", () => {
+  let session = type(open(listTable("\x20"), "quarto"), [1, 1], " ");
+  session = type(session, [2, 0], "s");
+  assert.equal(session.source, "::: {.list-table}\n- - Fruit\n  - Price\n- - Apple\n  -\x20\x20\n- - Pears\n  - 0.90\n:::\n");
+  session = type(session, [1, 1], "x");
+  assert.equal(session.source, "::: {.list-table}\n- - Fruit\n  - Price\n- - Apple\n  -  x\n- - Pears\n  - 0.90\n:::\n");
+});
+
+test("a list-table cell emptied to its typed space can be retyped and reversed", () => {
+  for (const newline of ["\n", "\r\n"]) {
+    const original = listTable(" Red", "Pear", newline);
+    let session = open(original, "quarto");
+    const steps = [];
+    const apply = tr => { steps.push(tr); session = commit(session, tr); };
+    const at = () => cellAt(session.state.doc, 1, 1).from;
+    apply(session.state.tr.insertText(" ", at() + 3));
+    assert.equal(session.source, listTable(" Red\x20", "Pear", newline));
+    apply(session.state.tr.delete(at(), at() + 3));
+    assert.equal(session.source, listTable("\x20\x20", "Pear", newline));
+    apply(session.state.tr.insertText("Blue", at()));
+    assert.equal(session.source, listTable(" Blue\x20", "Pear", newline));
+    const sources = [listTable("\x20\x20", "Pear", newline), listTable(" Red\x20", "Pear", newline), original];
+    for (const expected of sources) {
+      session = undo(session, steps.pop());
+      assert.equal(session.source, expected);
+    }
+  }
+});
+
+test("a first list-table cell emptied to its typed space stays editable", () => {
+  let session = type(open("::: {.list-table}\n- - Fruit\n  - Price\n- - Apple\n  - 1.20\n:::\n", "quarto"), [1, 0], " ");
+  assert.equal(session.source, "::: {.list-table}\n- - Fruit\n  - Price\n- - Apple\x20\n  - 1.20\n:::\n");
+  session = remove(session, [1, 0], 0, 5);
+  assert.equal(session.source, "::: {.list-table}\n- - Fruit\n  - Price\n- -\x20\x20\n  - 1.20\n:::\n");
+  session = type(session, [0, 1], "s");
+  assert.equal(session.source, "::: {.list-table}\n- - Fruit\n  - Prices\n- -\x20\x20\n  - 1.20\n:::\n");
+  session = type(session, [1, 0], "Pear");
+  assert.equal(session.source, "::: {.list-table}\n- - Fruit\n  - Prices\n- -  Pear\n  - 1.20\n:::\n");
+});

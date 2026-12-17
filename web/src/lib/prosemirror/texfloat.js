@@ -3,7 +3,7 @@ import { parseTable } from "./tables.js";
 
 import { balancedGroupEnd } from "./inline-scanner.js";
 
-function captionSpan(source, from, to) {
+export function captionSpan(source, from, to) {
   const match = /\\caption(?:\[[^\]\r\n]*\])?\s*\{/g;
   match.lastIndex = from;
   const found = match.exec(source);

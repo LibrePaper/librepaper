@@ -20,6 +20,7 @@ import { scanSymbols } from "./symbols.js";
 import { latexEnvironment, latexListParts, latexTheoremDeclarations, parseLatexContainer, parseLatexFrame, parseLatexList, parseTypstContainer, typstBlockQuoteArgs, typstContainerDeclarations } from "./advanced.js";
 import { parseTable, serializeTable, tableNodeSpecs } from "./tables.js";
 import { parseLatexTableFloat } from "./texfloat.js";
+import { parseLatexThreeParttable } from "./latex-threeparttable.js";
 import { renderQuartoCell, quartoCellNodeSpec } from "./cells.js";
 import { latexBookLike, latexHeadingBoundary, latexHeadingCommandForLevel, parseLatexHeading, parseTypstHeading, parseTypstHeadingCall, serializeLatexHeading, serializeTypstHeading, typstHeadingOffsetSetting } from "./headings.js";
 import { findMetadataTitle, replaceTypstField, replaceMetadataTitle, typstSetupEnd } from "./metadata-title.js";
@@ -393,6 +394,8 @@ function block(s, fmt, context = { theorems: new Map(), typstContainers: new Map
     if (frontmatter) return frontmatter.type === "raw_block" ? frontmatter : withOriginal(frontmatter, s, fmt);
     const tableFloat = parseLatexTableFloat(s, value => parseInline(value, fmt, context));
     if (tableFloat) return withOriginal(tableFloat, s, fmt);
+    const threeParttable = parseLatexThreeParttable(s, value => parseInline(value, fmt, context));
+    if (threeParttable) return withOriginal(threeParttable, s, fmt);
     const inlineTitle = parseLatexInlineTitleContainer(s, value => parseInline(value, fmt, context), context.theorems);
     if (inlineTitle) return withOriginal(inlineTitle, s, fmt);
     const tcolorbox = parseLatexTcolorbox(s, parseBlocks);
@@ -527,6 +530,8 @@ function block(s, fmt, context = { theorems: new Map(), typstContainers: new Map
         return withOriginal(node("figure", { ...rawAttrs, src, label: labelInCaption?.[1] || /\\label\{([^}]+)\}/.exec(trim)?.[1] || "", labelInsideCaption: Boolean(labelInCaption), labelSource: labelInCaption?.[0] || "", options: /\\begin\{(?:figure\*?|table\*?)\}(\[[^\]]*\])?/.exec(trim)?.[1] || "", graphicsOptions: /\\includegraphics(\[[^\]]*\])?/.exec(trim)?.[1] || "", environment: /^\\begin\{(figure\*?|table\*?)\}/.exec(trim)?.[1] || "figure", leading: trim.match(/^\\begin\{(?:figure\*?|table\*?)\}[^\n]*\n([\s\S]*?)\\includegraphics/)?.[1] || "", trailing: (trim.match(/\\caption(?:\[[^\]]*\])?\{[^}]*\}([\s\S]*?)\\end\{(?:figure\*?|table\*?)\}/)?.[1] || "").replace(/\\label\{[^}]+\}/, "") }, children), s, fmt);
       }
     }
+    // A threeparttable that nothing above accepts stays exact source, also inside a float or center.
+    if (trim.startsWith("\\begin{") && trim.includes("\\begin{threeparttable}")) return node("raw_block", { value: s, format: fmt });
   } else {
     const heading = parseTypstHeading(trim, context.typstHeadingOffset);
     if (heading) return withOriginal(node("heading", {
@@ -690,7 +695,7 @@ function splitBlocks(source, fmt, context = { theorems: new Map(), typstContaine
     }
     const metadataLine = fmt === "latex" && /^\\(?:title|author|date|keywords|address|affiliation|affil|institute|curraddr|email|ead|cortext|authornote|phone|homepage|IEEEauthorblockN|IEEEauthorblockA)\b/.test(t);
     const boundary = fmt === "latex"
-      ? latexHeadingBoundary(t) || cvEntryRange(line) || metadataLine || /^\\(?:opening|closing|question|part|choice|CorrectChoice|encl|cc|cvitemwithcomment|cvlistitem)\b/.test(t) || parseLatexBodyClassField(line, () => []) || /^\\begin\{(?:frame|algorithm|letter|frontmatter|questions|parts|choices|oneparchoices|solution|IEEEkeywords|abstract|keyword|keywords|appendices|refsection|theorem|proof|lemma|proposition|corollary|definition|example|assumption|equation\*?|align\*?|gather\*?|figure\*?|wrapfigure|marginfigure|table\*?|enumerate|itemize|center|flushleft|flushright|quote|quotation|multicols|description|spacing|landscape|verse|otherlanguage|tcolorbox|tabular\*?|longtable)\}/.test(t) || [...(context.theorems?.keys?.() || [])].some(name => t.startsWith(`\\begin{${name}}`))
+      ? latexHeadingBoundary(t) || cvEntryRange(line) || metadataLine || /^\\(?:opening|closing|question|part|choice|CorrectChoice|encl|cc|cvitemwithcomment|cvlistitem)\b/.test(t) || parseLatexBodyClassField(line, () => []) || /^\\begin\{(?:frame|algorithm|letter|frontmatter|questions|parts|choices|oneparchoices|solution|IEEEkeywords|abstract|keyword|keywords|appendices|refsection|theorem|proof|lemma|proposition|corollary|definition|example|assumption|equation\*?|align\*?|gather\*?|figure\*?|wrapfigure|marginfigure|table\*?|enumerate|itemize|center|flushleft|flushright|quote|quotation|multicols|description|spacing|landscape|verse|otherlanguage|threeparttable|tcolorbox|tabular\*?|longtable)\}/.test(t) || [...(context.theorems?.keys?.() || [])].some(name => t.startsWith(`\\begin{${name}}`))
       : /^(?:=+\s|#(?:set|show|let|import|include|for|list|enum|stack|align|block|columns|par|assumption|theorem|proof|lemma|proposition|corollary|definition|example|remark|figure|table|grid|page|pad|rect|square|circle)\b)/.test(t) || typstBlockQuoteArgs(t) != null || Boolean(parseTypstHeadingCall(t)) || typstLiteralRect(t) != null;
     if (!env && !typst && !typstCallDepth && pending.trim()) {
       const marker = str => /^([+-]|\d+\.|\/)\s/.exec(str.trimStart())?.[1];
@@ -705,7 +710,7 @@ function splitBlocks(source, fmt, context = { theorems: new Map(), typstContaine
     if (fmt === "latex") {
       if (!env) {
         const m = /^\\begin\{([^}]+)\}/.exec(t);
-        if (m && (/^(?:frame|algorithm|letter|frontmatter|questions|parts|choices|oneparchoices|solution|IEEEkeywords|abstract|keyword|keywords|appendices|refsection|theorem|proof|lemma|proposition|corollary|definition|example|assumption|equation\*?|align\*?|gather\*?|figure\*?|wrapfigure|marginfigure|table\*?|enumerate|itemize|center|flushleft|flushright|quote|quotation|multicols|description|spacing|landscape|verse|otherlanguage|tcolorbox|tabular\*?|longtable)$/.test(m[1]) || context.theorems?.has(m[1]))) { env = m[1]; depth = 0; }
+        if (m && (/^(?:frame|algorithm|letter|frontmatter|questions|parts|choices|oneparchoices|solution|IEEEkeywords|abstract|keyword|keywords|appendices|refsection|theorem|proof|lemma|proposition|corollary|definition|example|assumption|equation\*?|align\*?|gather\*?|figure\*?|wrapfigure|marginfigure|table\*?|enumerate|itemize|center|flushleft|flushright|quote|quotation|multicols|description|spacing|landscape|verse|otherlanguage|threeparttable|tcolorbox|tabular\*?|longtable)$/.test(m[1]) || context.theorems?.has(m[1]))) { env = m[1]; depth = 0; }
       }
       if (env) {
         depth += line.split(`\\begin{${env}}`).length - 1;
@@ -1139,7 +1144,7 @@ function renderBlock(n, fmt) {
   if (n.type === "container") {
     if (fmt === "typst" && a.environment?.startsWith("typst-list-")) return serializeTypstList(n, renderBlock);
     if (fmt === "latex" && typeof a.raw === "string" && Array.isArray(a.sourceRanges)) {
-      if (children.length !== a.sourceRanges.length || children.some(child => !["paragraph", "heading"].includes(child.type))) return a.raw;
+      if (children.length !== a.sourceRanges.length || children.some(child => !["paragraph", "heading", "table"].includes(child.type))) return a.raw;
       let result = a.raw;
       for (let index = children.length - 1; index >= 0; index--) {
         const [from, to] = a.sourceRanges[index] || [];

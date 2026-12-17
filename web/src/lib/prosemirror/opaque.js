@@ -1,5 +1,6 @@
 import { typstLiteralRect } from "./typst-rect.js";
 import { parseLatexTableFloat } from "./texfloat.js";
+import { parseLatexThreeParttable } from "./latex-threeparttable.js";
 import { parseLatexBeamerOrAlgorithm } from "./latex-beamer.js";
 import { parseLatexHeading, parseTypstHeadingCall } from "./headings.js";
 import { balancedGroupEnd, scanInlineCode, scanNestedMarkWrappers, scanUnknownInline, supportedLatexCommands, supportedTypstCommands } from "./inline-scanner.js";
@@ -313,7 +314,11 @@ export function protect(source, format, { environments = new Map(), typstContain
       }
       const math = /^(equation|align|gather)\*?$/.test(env);
       if (range && /^table\*?$/.test(env)) {
-        append(!parseLatexTableFloat(text, () => []), text);
+        append(!parseLatexTableFloat(text, () => []) && !parseLatexThreeParttable(text, () => []), text);
+        continue;
+      }
+      if (range && env === "threeparttable") {
+        append(!parseLatexThreeParttable(text, () => []), text);
         continue;
       }
       if (range && env === "algorithm") {

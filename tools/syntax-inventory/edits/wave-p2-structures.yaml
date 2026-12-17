@@ -13,3 +13,7 @@
 - id: latex.figure.subfloat
   type: ['Low income', 'High income', 'Income groups compared.']
   hidden: ['\begin{figure}[htbp]', '\centering', '\subfloat[', ']{\includegraphics[width=0.45\linewidth]{figure.png}\label{fig:sf-low}}', '\hfill', ']{\includegraphics[width=0.45\linewidth]{figure.png}\label{fig:sf-high}}', '\caption{', '\end{figure}']
+
+- id: latex.table.threeparttable
+  type: ['Summary statistics.', Variable, Mean, SD, Age, '42.1', '11.3', Income, '51.7', '19.8', 'Note: Estimates use weighted data.']
+  hidden: ['\begin{threeparttable}', '\caption{', '\label{tab:summary}', '\begin{tabular}{lrr}', '\toprule', '&', '\\', '\midrule', '\bottomrule', '\end{tabular}', '\begin{tablenotes}', '\small', '\item', '\end{tablenotes}', '\end{threeparttable}']

@@ -396,7 +396,7 @@ function tableNodeView({ node, view, getPos, actionLabel, openFrame }) {
   const $pos = view.state.doc.resolve(pos);
   for (let depth = $pos.depth; depth > 0; depth--) {
     const parent = $pos.node(depth);
-    if (parent.type.name === "container" && ["figure", "table", "table*"].includes(parent.attrs.environment)) return null;
+    if (parent.type.name === "container" && ["figure", "table", "table*", "threeparttable"].includes(parent.attrs.environment)) return null;
   }
   const dom = document.createElement("div");
   dom.className = "pm-table-frame";
@@ -425,7 +425,7 @@ function containerNodeView({ node, view, getPos, label, cardLabel = "", actionLa
   dom.className = "pm-container";
   const title = document.createElement("input");
   title.className = "pm-container-title";
-  const sourceFrameTitle = format === "latex" && ["frame", "letter", "frontmatter", "questions", "parts", "choices", "oneparchoices", "solution", "IEEEkeywords", "cventry", "tcolorbox", "table", "table*"].includes(node.attrs.environment);
+  const sourceFrameTitle = format === "latex" && ["frame", "letter", "frontmatter", "questions", "parts", "choices", "oneparchoices", "solution", "IEEEkeywords", "cventry", "tcolorbox", "table", "table*", "threeparttable"].includes(node.attrs.environment);
   title.type = "text";
   title.value = String(node.attrs.title ?? "");
   let titleBaseRaw = node.attrs.raw;
@@ -771,7 +771,7 @@ function makeFrameSourceEditor(view, labels, { getSource, getSnapshot, format, o
     cancel.textContent = labels.cancel;
     const footer = document.createElement("footer");
     const deletable = ["figure", "table"].includes(originalNode.type.name) ||
-      originalNode.type.name === "container" && ["table", "table*", "figure"].includes(originalNode.attrs.environment) && originalNode.content.content.some(child => child.type.name === "table");
+      originalNode.type.name === "container" && ["table", "table*", "threeparttable", "figure"].includes(originalNode.attrs.environment) && originalNode.content.content.some(child => child.type.name === "table");
     if (deletable) {
       const remove = deleteButton(labels.delete);
       remove.addEventListener("click", () => {
@@ -1029,7 +1029,7 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
     for (let depth = $from.sharedDepth($to.pos); depth > 0; depth--) {
       if ($from.node(depth).type.name !== "table") continue;
       const parent = $from.node(depth - 1);
-      if (parent.type.name === "container" && ["figure", "table", "table*"].includes(parent.attrs.environment)) depth--;
+      if (parent.type.name === "container" && ["figure", "table", "table*", "threeparttable"].includes(parent.attrs.environment)) depth--;
       return { from: $from.before(depth), node: $from.node(depth) };
     }
     return null;
