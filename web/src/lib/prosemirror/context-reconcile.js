@@ -3,6 +3,7 @@ import { isTypstEmptyBoxAtom } from "./typst-content-calls.js";
 import { changesTypstScript } from "./typst-script-escapes.js";
 import { commandTakesNext } from "./command-follower.js";
 import { followsControlWordAtom } from "./latex-control-word.js";
+import { opensWithStar, startsTexLine } from "./latex-row-guard.js";
 import { escapeNativeText } from "./native.js";
 import { missingOuterPipes } from "./tables.js";
 import { markdownEntityAt } from "./markdown-inline-source.js";
@@ -83,6 +84,10 @@ function leavesBracketFirstInItem(doc, from, to) {
   });
   return found;
 }
+
+/** A `*` or `[` left first in a table row or after a line break may add a hidden `{}`, which the live cell or break must own. */
+const leavesStarFirst = $pos => startsTexLine($pos) &&
+  opensWithStar($pos.parent.textBetween($pos.parentOffset, $pos.parent.content.size, "", "\ufffc"));
 
 const declaration = (node, format) => {
   if (node?.type?.name === "paragraph") return /^\s*\[\^[^\]]+\]:/.test(node.attrs.leading || "");
@@ -177,6 +182,7 @@ export function transactionChangesContextDefinition(transactions, format) {
       if (step.to > pos && addsOuterPipe(transaction.docs[index + 1] ?? transaction.doc, pos)) return true;
       // An emptied wrapper stays between a command and text the command would take.
       if (step.to > pos && step.slice && !step.slice.size && commandTakesNext(doc, pos, step.to, format)) return true;
+      if (format === "latex" && leavesStarFirst((transaction.docs[index + 1] ?? transaction.doc).resolve(pos))) return true;
       // The source gained a terminator after the command, which the atom owns.
       if (format === "latex" && followsControlWordAtom(transaction.docs[index + 1] ?? transaction.doc, pos)) return true;
       if (format === "latex" && Number.isInteger(step.from) && (changesLatexItems(doc, step) ||

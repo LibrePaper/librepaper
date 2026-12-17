@@ -1,5 +1,6 @@
 import { terminateControlWords } from "./latex-control-word.js";
 import { guardLatexItems } from "./latex-item-text.js";
+import { guardLatexRows } from "./latex-row-guard.js";
 import { htmlCellChange, htmlTablesArePlain, htmlTablesAreUnchanged, insideHtmlTable } from "./markdown-html-table.js";
 import { LIST_TABLE_TRIM, cellHasComplexInline, changedListTableCells, fitFixedColumnCell, missingOuterPipes, tableCellRanges } from "./tables.js";
 import { fitPandocGridCellLine } from "./pandoc-tables.js";
@@ -1397,13 +1398,11 @@ export function planTransaction({ before, after, source, format, map, transactio
     const crossed = crossedHiddenComment(change, map.spans || []);
     if (crossed && !figureDeleteOwnsBareLineJoins(change, window, source, map.spans || [])) return hiddenCommentFailure(crossed);
   }
+  // The host orders splices by their start alone.
+  changes = joinChangesAtSameStart(changes);
+  if (format === "latex") changes = guardLatexRows({ doc: before.doc, source, changes, map });
   const result = applySourceChanges(source, changes);
   if (result == null) return fail("source-guard-mismatch");
-  // TeX reads a `*` that starts a row as the star of the previous `\\`, so it would vanish from the table.
-  const starredRowEnds = text => text.match(/\\\\\s*\*/g)?.length || 0;
-  if (format === "latex" && window.oldChanged.some(({ node }) => node.attrs?.environment === "longtable") &&
-      starredRowEnds(result) > starredRowEnds(source)) return fail("longtable-starred-row-end");
   if (format === "latex" && breaksSubfloatCaption(window, map, source, result)) return fail("subfloat-caption-bracket");
-  // The host orders splices by their start alone.
-  return { changes: joinChangesAtSameStart(changes), source: result };
+  return { changes, source: result };
 }

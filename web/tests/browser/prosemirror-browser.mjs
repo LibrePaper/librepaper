@@ -8,6 +8,7 @@ import { checkFixedEnter } from "../../../tools/pm/fixed-enter-browser.mjs";
 import { checkContainers } from "../../../tools/pm/container-browser.mjs";
 import { checkPercent } from "../../../tools/pm/percent-browser.mjs";
 import { checkStars } from "../../../tools/pm/stars-browser.mjs";
+import { checkRowGuard } from "../../../tools/pm/row-guard-browser.mjs";
 import { checkContainerBlank } from "../../../tools/pm/container-blank-browser.mjs";
 import { checkContainerCancellation } from "../../../tools/pm/cancel-container-browser.mjs";
 import { checkPasteStyles } from "../../../tools/pm/paste-styles-browser.mjs";
@@ -265,6 +266,7 @@ try {
       await checkFixedEnter(page);
       await checkPercent(page);
       await checkStars(page);
+      if (engineName === "chromium") await checkRowGuard(page);
       if (engineName === "chromium") {
         await checkContainerBlank(page);
         await checkContainerCancellation(page);

@@ -328,12 +328,8 @@ test("a comment after the caption row stays exact", () => {
   ]);
 });
 
-test("a star typed at the start of a row is refused, and elsewhere is accepted", () => {
-  const { doc, map } = parsed(headersFooters);
-  const before = EditorState.create({ schema, doc });
-  const tr = before.tr.insertText("*", textRange(doc, "Income").from);
-  const refused = planTransaction({ before, after: before.apply(tr), source: headersFooters, format: "latex", map, transactions: [tr] });
-  assert.equal(refused.reason, "longtable-starred-row-end");
+test("a star typed at the start of a row is kept out of the row end before it, and elsewhere is plain", () => {
+  assert.equal(edit(headersFooters, "Income", "*Income").source, headersFooters.replace("Income", "{}*Income"));
   assert.equal(edit(headersFooters, "51.7", "51.7*").source, headersFooters.replace("51.7", "51.7*"));
   assert.equal(edit(headersFooters, "51.7", "*51.7").source, headersFooters.replace("51.7", "*51.7"));
 });

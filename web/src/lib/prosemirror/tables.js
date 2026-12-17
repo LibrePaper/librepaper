@@ -10,6 +10,7 @@ import { fitPandocGridCellLine, parsePandocTable } from "./pandoc-tables.js";
 import { parseLatexColumnSpec, parseLatexTableStructure } from "./latex-tables.js";
 import { applyTypstGridVlines, parseTypstGridVline } from "./typst-grid-lines.js";
 import { controlWordGap } from "./latex-control-word.js";
+import { followsRowEnd, guardedLatexCell, opensWithStar } from "./latex-row-guard.js";
 import { escapedCharacter } from "./escaped-text.js";
 
 const textNode = text => text ? { type: "text", text } : null;
@@ -186,7 +187,7 @@ function hasUnsupportedTexBody(body) {
       if (body[i + 1] === "$") i++;
       else math = !math;
     } else if (char === "\\") {
-      if (body[i + 1] === "\\" && depth === 0 && /^\s*\[/.test(body.slice(i + 2))) return true;
+      if (body[i + 1] === "\\" && depth === 0 && /^\*?\s*\[/.test(body.slice(i + 2))) return true;
       if (/^\\(?:begin|end)\s*\{/.test(body.slice(i, i + 20))) {
         const environment = math && mathEnvironment.exec(body.slice(i));
         if (!environment) return true;
@@ -246,7 +247,8 @@ function splitTexCells(source, start, end) {
     if (char === "\\") {
       if (source[i + 1] === "\\" && depth === 0) {
         finishRow(i, true);
-        i++;
+        // The star of `\\*` belongs to the row end, not to the next cell.
+        i += source[i + 2] === "*" ? 2 : 1;
         rowStart = cellStart = skipRules(i + 1);
         i = rowStart - 1;
       } else {
@@ -410,7 +412,7 @@ function parseLatexTable(raw, format, parseInline, base) {
       cells.push(cellNode(range.raw, range.from - base, range.to - base, format, parseInline, {
         alignment, header: false, ...(multicolumn ? { colspan: multicolumn.colspan } : {}), ...(multirow ? { rowspan: multirow.rowspan } : {}),
         ...(multicolumn || multirow ? { leading: (multicolumn || multirow).mapping.leading, trailing: (multicolumn || multirow).mapping.trailing } : {}),
-      }, (multicolumn || multirow)?.mapping || wrapper || null));
+      }, (multicolumn || multirow)?.mapping || wrapper || (cells.length ? null : guardedLatexCell(range.raw))));
       column += span;
     }
     if (column !== columnAlignments.length) return null;
@@ -1029,6 +1031,8 @@ export function serializeTable(table, format = table.attrs?.format, options = {}
     // An emptied wrapper no longer separates new text from a rule command before the cell.
     if (format === "latex") replacement = controlWordGap(source, replacement, range.from) + replacement;
     const expected = source.slice(range.from, range.to);
+    if (format === "latex" && !range.column && expected !== replacement && opensWithStar(replacement) && !opensWithStar(expected) &&
+        followsRowEnd(source, range.from)) replacement = `{}${replacement}`;
     if (expected !== replacement) edits.push({ from: range.from, to: range.to, expected, insert: replacement });
   }
   for (let i = 1; i < edits.length; i++) if (edits[i - 1].to > edits[i].from) return null;

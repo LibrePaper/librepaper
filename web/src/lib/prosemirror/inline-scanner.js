@@ -329,11 +329,11 @@ export function scanNestedMarkWrappers(source, format) {
 }
 
 const latexDimension = String.raw`\[[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:pt|em|ex|cm|mm|in|bp|pc|dd|cc|sp|mu|\\[A-Za-z]+)\]`;
-const latexLineBreak = new RegExp(String.raw`(?:\\\\\*?(?:${latexDimension})?|\\newline(?![A-Za-z@])(?:\{\})?)[ \t]*(?:\r?\n)?`, "y");
+const latexLineBreak = new RegExp(String.raw`(?:\\\\\*?(?:${latexDimension})?|\\newline(?![A-Za-z@])(?:\{\})?)[ \t]*(?:\r?\n)?(?:[ \t]*\{\})?`, "y");
 
 // Explicit LaTeX line breaks. Escaped backslashes are consumed in pairs so that
 // `\\%` is a break followed by a percent sign, and `\%\\` is an escaped percent
-// followed by a break.
+// followed by a break. A `{}` after the break keeps the next `*` or `[` out of it.
 export function scanLatexLineBreaks(source) {
   const candidates = [];
   for (let i = 0; i < source.length;) {
