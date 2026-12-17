@@ -72,7 +72,7 @@ export function createNativeMathRenderer(project = null, getSource = () => "") {
  * @param {EditorOptions} options
  */
 export function createEditor(host, { source = "", format = "markdown", onChange = () => false,
-  onUndo = () => false, onRedo = () => false, onRejectedDraft = () => {}, recoveryDraft = null, review = null, vim = false, onMode = () => {}, onUnsupported = () => {}, onSearch = () => {}, onSelection = () => {}, renderTypst, resolveImage } = {}) {
+  onUndo = () => false, onRedo = () => false, onRejectedDraft = null, recoveryDraft = null, review = null, vim = false, onMode = () => {}, onUnsupported = () => {}, onSearch = () => {}, onSelection = () => {}, renderTypst, resolveImage } = {}) {
   let snapshot, ranges, objects, view, overlay, renderContext = "";
   let inputScrollFrame = 0;
 
@@ -89,14 +89,19 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     statusTimer = null;
     editStatus.textContent = "";
   };
-  const refusedEdit = () => {
-    if (statusTimer != null) return;
-    editStatus.textContent = m.pm_edit_not_applied();
+  const refusedEdit = (message = m.pm_edit_not_applied()) => {
+    if (statusTimer != null) { if (editStatus.textContent !== message) editStatus.textContent = message; return; }
+    editStatus.textContent = message;
     statusTimer = setTimeout(clearEditStatus, 5000);
   };
   let nativeVimRegister = null;
   let retainedDraft = recoveryDraft;
-  const retainDraft = (record, reason) => { retainedDraft = record; try { onRejectedDraft(record, reason); } catch { /* Keep the local copy. */ } };
+  const pendingSourceDraft = () => {
+    if (!retainedDraft || !onRejectedDraft) return false;
+    refusedEdit(retainedDraft.stale ? m.pm_dialog_draft_stale() : m.pm_resolve_source_first());
+    return true;
+  };
+  const retainDraft = (record, reason) => { retainedDraft = record; try { onRejectedDraft?.(record, reason); } catch { /* Keep the local copy. */ } };
   let reviewData = review, reviewSource = source, reviewDoc, mappedReview;
   let hostAuthors = review?.authors;
   // Only current projection coordinates reach the shared presentation plugin.
@@ -348,6 +353,7 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
   });
   // An equal node keeps its view without update(), so look the range up when used.
   const openObject = id => {
+    if (pendingSourceDraft()) return false;
     const range = objects.get(id);
     return range ? overlay.open(range.from, range.to) : false;
   };
@@ -547,9 +553,10 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     },
   });
   host.pmV2 = { view, getSnapshot: () => snapshot };
-  return { view, resumeDraft(record) { const resumed = overlay.resume(record); if (resumed) retainedDraft = null; return resumed; }, discardDraft() { retainedDraft = null; }, getSnapshot: () => snapshot, applyPlan: plan => commit(plan, true), getSource: () => source, getSourceSelection, setSource, toggleMark, focus: () => view.focus(),
+  return { view, resumeDraft(record) { const resumed = overlay.resume(record); if (resumed) { retainedDraft = null; clearEditStatus(); } return resumed; }, discardDraft() { retainedDraft = null; clearEditStatus(); }, getSnapshot: () => snapshot, applyPlan: plan => commit(plan, true), getSource: () => source, getSourceSelection, setSource, toggleMark, focus: () => view.focus(),
     getSelectedSource,
     insertDisplayMath() {
+      if (pendingSourceDraft()) return false;
       const plan = planDisplayMath(snapshot, getSourceSelection());
       if (!plan || !commit(plan, true)) return false;
       if (overlay.open(plan.object.from, plan.object.to)) {

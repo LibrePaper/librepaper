@@ -16,9 +16,27 @@ export async function checkV2Recovery(page) {
     await page.locator(".pmv2-rendered-math").first().click();
     await dialog.waitFor({ state: "visible" });
   };
+  const refuseOther = async (source, draft, label) => {
+    await page.locator(".pmv2-rendered-math").nth(1).click();
+    assert.equal(await dialog.isVisible(), false, `${label}: another object cannot replace the draft dialog`);
+    assert.equal(await recovery.locator("textarea").first().inputValue(), draft, `${label}: first draft stays intact`);
+    const status = page.locator(".pmv2-edit-status");
+    await status.waitFor({ state: "visible" });
+    assert.equal(await status.getAttribute("role"), "status");
+    assert.equal(Boolean((await status.textContent()).trim()), true, `${label}: blocked object explains recovery`);
+    await exact(source);
+  };
+  const openOther = async source => {
+    await page.locator(".pmv2-rendered-math").nth(1).click();
+    await dialog.waitFor({ state: "visible" });
+    assert.equal(await dialog.locator("textarea").inputValue(), "$y+2$");
+    await dialog.locator('[data-pmv2-object="cancel"]').click();
+    await dialog.waitFor({ state: "hidden" });
+    await exact(source);
+  };
   try {
     for (const [format, ext] of [["latex", "tex"], ["typst", "typ"], ["markdown", "md"], ["quarto", "qmd"]]) {
-      const source = "Before $x+1$ after.\n\nFollowing prose.", other = "Other document prose.";
+      const source = "Before $x+1$ after.\n\nFollowing prose $y+2$.", other = "Other document prose.";
       await page.evaluate(({ format, source }) => window.mountCustomPaper(format, source, "default"), { format, source });
       await page.locator(".pmv2-content").waitFor({ state: "visible" });
       const first = await page.evaluate(() => window.activeFile());
@@ -40,6 +58,7 @@ export async function checkV2Recovery(page) {
       await exact(source);
       await recovery.waitFor({ state: "visible" });
       assert.equal(await recovery.locator("textarea").first().inputValue(), "$x+6$", `${format}: Escape retains edited source`);
+      await refuseOther(source, "$x+6$", `${format}: retained Escape draft`);
       await recovery.getByRole("button", { name: "Resume edit", exact: true }).click();
       await dialog.waitFor({ state: "visible" });
       assert.equal(await dialog.locator("textarea").inputValue(), "$x+6$");
@@ -48,6 +67,7 @@ export async function checkV2Recovery(page) {
       await dialog.waitFor({ state: "hidden" });
       await recovery.waitFor({ state: "detached" });
       await exact(source);
+      await openOther(source);
       await open();
       assert.equal(await dialog.locator("textarea").inputValue(), "$x+1$", `${format}: explicit Cancel discards resumed draft`);
       await dialog.locator("textarea").fill("$x+9$");
@@ -79,12 +99,14 @@ export async function checkV2Recovery(page) {
       await exact(remote);
       await page.waitForFunction(() => ![...document.querySelectorAll(".pm-app-recovery button")].some(button => button.textContent === "Resume edit"));
       assert.equal(await recovery.locator("textarea").first().inputValue(), "$x+7$");
+      await refuseOther(remote, "$x+7$", `${format}: stale draft`);
       await recovery.locator(".pm-draft-comparison summary").click();
       assert.equal(await recovery.locator(".pm-draft-comparison textarea").first().inputValue(), "$x+1$");
       assert.equal(await recovery.locator(".pm-draft-comparison textarea").last().inputValue(), remote);
       await recovery.getByRole("button", { name: "Discard draft", exact: true }).click();
       await recovery.waitFor({ state: "detached" });
       await exact(remote);
+      await openOther(remote);
 
       // An active dialog also becomes stale immediately, without losing input.
       await open();
