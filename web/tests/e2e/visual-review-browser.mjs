@@ -15,6 +15,7 @@ import { checkWriting } from "../../../tools/pm/writing-session.mjs";
 import { checkReaderComments } from "../../../tools/pm/reader-comments.mjs";
 import { checkMobile } from "../../../tools/pm/reader-mobile.mjs";
 import { checkIncluded } from "../../../tools/pm/reader-include.mjs";
+import { checkAdjacent } from "../../../tools/pm/review-adjacent.mjs";
 import { checkRemoteReviewAnchor, checkDeletedReviewAnchor } from "../../../tools/pm/review-gap-browser.mjs";
 import { checkReaderSync } from "../../../tools/pm/reader-sync.mjs";
 import { checkLinked, linkedSource } from "../../../tools/pm/reader-linked.mjs";
@@ -178,6 +179,8 @@ try {
     await checkReaderTracking(page, format);
     await checkReaderPeer(page, peer, format);
     await checkRemoteReviewAnchor(page, peer, format);
+    await checkAdjacent(page, peer, format, async () =>
+      Object.values(await snapshot(document.slug)).find(text => text.includes("A second paragraph.")));
     const suggestion = await deployment.publish({ title: `Visual suggestion ${format}`, source_format: format, source: sourceFor(format, {structured: true}) });
     const suggestUrl = await share(suggestion.slug, "suggest");
     await page.goto(new URL(`/docs/${suggestion.slug}`, deployment.browserBase).href);
