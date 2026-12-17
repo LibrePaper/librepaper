@@ -1,6 +1,8 @@
 import { embeddedBodySafe } from "./latexenv.js";
 import { indentation } from "./indentation.js";
 import { continuesLine } from "./softbreak.js";
+import { TooDeep } from "./typsttable.js";
+import { typstTokenAt } from "./typst.js";
 import { spelling } from "./field-spelling.js";
 import { parseDocument } from "./parse.js";
 import { styleMarks, styleDelimiter, styleExtents, scriptMark } from "./styles.js";
@@ -390,6 +392,22 @@ function ownedField(snapshot, id) {
 const fieldEdges = (field, from, to) => edge(field.text, from) && edge(field.text, to) && to >= from &&
   (field.value == null || (from === 0 || from === field.text.length) && (to === 0 || to === field.text.length));
 
+// Re-read only the protected owner and its edited native seam, not the document.
+function keepsTypstSeam(snapshot, field, change, typed) {
+  if (snapshot.format !== "typst" || change.from < field.from || !/^[.:]*$/.test(field.text.slice(0, change.from - field.from))) return true;
+  if (!field.from || /\s/.test(snapshot.source[field.from - 1])) return true;
+  const context = contextOf(snapshot.blocks, field), inline = context?.block.inline;
+  const previous = inline?.[inline.findIndex(item => item.id === field.id) - 1];
+  const owner = previous?.to === field.from && previous.kind === "opaque" ? previous
+    : previous?.extents?.find(extent => extent.to === field.from && /[#@]/.test(snapshot.source[extent.from]));
+  if (!owner || !/[#@]/.test(snapshot.source[owner.from])) return true;
+  const prefix = snapshot.source.slice(owner.from, change.from);
+  const text = prefix + change.insert + snapshot.source.slice(change.to, field.to);
+  const terminated = change.insert.startsWith(";") && !typed.startsWith(";");
+  try { return typstTokenAt(text, 0, text.length)?.to === field.from - owner.from + Number(terminated); }
+  catch (error) { if (error instanceof TooDeep) return false; throw error; }
+}
+
 function planChange(snapshot, op) {
   if (!op) return null;
   const owned = ownedField(snapshot, op.id);
@@ -432,7 +450,8 @@ function planChange(snapshot, op) {
     // Emptying the guarded field must not move a following opener to the start either.
     if (!op.text && localFrom === 0 && localTo === field.text.length && field.bracket?.includes(source.slice(to).trimStart()[0])) return null;
     const encoded = spellEdit(snapshot, field, codec, op.text, from, to);
-    return encoded ? finish(source, encoded.from, encoded.to, encoded.insert, encoded.caret) : null;
+    return encoded && (codec !== "native" || keepsTypstSeam(snapshot, field, encoded, op.text))
+      ? finish(source, encoded.from, encoded.to, encoded.insert, encoded.caret) : null;
   }
   if (op.kind === "mark") {
     if (!styleMarks.includes(op.mark)) return null;

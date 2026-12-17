@@ -12,6 +12,25 @@ export async function checkV2(page) {
   };
   const select = offset => page.evaluate(value => window.pmV2Demo.editor.selectSource(value), offset);
   const mount = (format, source) => page.evaluate(({ format, source }) => window.pmV2Demo.mount(format, source), { format, source });
+  {
+    const source = "See @smith now.\n\nFollowing.";
+    await mount("typst", source);
+    await select(source.indexOf("now"));
+    assert.equal((await page.evaluate(() => window.pmV2Demo.editor.getSourceSelection())).head, source.indexOf("now"));
+    const before = await page.locator(".pmv2-content p").allTextContents();
+    assert.deepEqual(before, ["See @smith now.", "Following."]);
+    await page.keyboard.press("Backspace");
+    await expectSource(source);
+    assert.deepEqual(await page.locator(".pmv2-content p").allTextContents(), before,
+      "refusing the reference delimiter deletion keeps now visible as prose");
+    await select(source.indexOf("Following") + "Following".length);
+    await page.keyboard.type("X");
+    await expectSource(source.replace("Following", "FollowingX"));
+    assert.deepEqual(await page.locator(".pmv2-content p").allTextContents(), ["See @smith now.", "FollowingX."]);
+    await page.keyboard.press(`${modifier}+z`);
+    await expectSource(source);
+    assert.deepEqual(await page.locator(".pmv2-content p").allTextContents(), before);
+  }
   for (const format of ["latex", "typst", "markdown", "quarto"]) {
     const wrap = body => format === "latex" ? `\\documentclass{article}\n\\begin{document}\n${body}\n\\end{document}\n` : body;
     for (const offset of [0, 3, 6]) {

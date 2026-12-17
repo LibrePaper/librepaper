@@ -33,3 +33,33 @@ for (const [slashes, separated] of [[1, false], [2, true], [3, false], [4, true]
       source.replace("!", (separated ? ";" : "") + "x"));
   });
 }
+
+const seamEdit = (source, token, text, remove = false) => {
+  const snapshot = parseDocument(source, "typst"), seam = source.indexOf(token) + token.length;
+  const field = snapshot.fields.find(field => field.from <= seam && field.to > seam);
+  assert.ok(field, "following whitespace is an editable literal field");
+  const at = seam - field.from;
+  return planEdit(snapshot, { kind: "replace", id: field.id, from: at, to: at + Number(remove), text });
+};
+const visible = source => parseDocument(source, "typst").fields.map(field => field.value ?? field.text).join("");
+for (const [token, tail] of [["@smith", "now."], ["@smith.", "More."], ["@smith:", "now."], ["#name.", "More."], ["#name", "now."], ["#name", "(p. 4)"], ['#link("a")[book]', "(p. 4)"]]) {
+  test(`Typst whitespace deletion cannot absorb ${tail} after ${token}`, () => {
+    const source = `Read ${token} ${tail}`, plan = seamEdit(source, token, "", true);
+    if (plan === null) return;
+    assert.equal(plan.source.slice(5, 5 + token.length), token, "reference/call spelling is retained");
+    assert.equal(visible(plan.source).includes(tail), true, "the complete tail stays visible after reparse");
+    assert.deepEqual(plan.changes.map(change => source.slice(change.from, change.to)), plan.changes.map(change => change.expected));
+  });
+}
+for (const token of ["#name", '#link("a")[book]']) test(`Typst opening parenthesis at ${token} seam cannot become call syntax`, () => {
+  const source = `Read ${token} (p. 4)`, plan = seamEdit(source, token, "(");
+  if (plan === null) return;
+  assert.equal(plan.source.slice(5, 5 + token.length), token);
+  assert.equal(visible(plan.source).includes("( (p. 4)"), true, "typed parenthesis and original tail remain literal");
+});
+for (const token of ["@smith", "#name", '#link("a")[book]']) for (const text of [" ", "!"]) test(`Typst benign ${JSON.stringify(text)} remains editable after ${token}`, () => {
+  const source = `Read ${token} now.`, plan = seamEdit(source, token, text);
+  assert.ok(plan);
+  assert.equal(plan.source.slice(5, 5 + token.length), token);
+  assert.equal(visible(plan.source).includes(text + " now."), true);
+});
