@@ -189,7 +189,7 @@ function exposesProtected(source, from, to, { fields, mark, comments, environmen
     if (environments.has(name) || hidden(comments, start)) continue;
     // A float that starts its line was read as a block, which exposes only its caption and cells.
     // Environments inside it are still checked here.
-    if (/^(?:figure|table|threeparttable|tablenotes)\*?$/.test(name) && !source.slice(source.lastIndexOf("\n", start - 1) + 1, start).trim()) continue;
+    if (/^(?:figure|table|threeparttable|tablenotes|algorithm)\*?$/.test(name) && !source.slice(source.lastIndexOf("\n", start - 1) + 1, start).trim()) continue;
     const { end } = environmentAt(source, start, to) ?? { end: to }, table = /^(?:tabular[*xy]?|longtable)$/.test(name);
     if (fields.slice(mark).some(field => field.from < end && field.to > start && !(table && field.kind === "cell"))) return true;
   }

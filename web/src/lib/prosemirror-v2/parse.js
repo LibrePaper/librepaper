@@ -1,7 +1,7 @@
 import { typstLinkEnd, typstPlainUnderscore } from "./typst-links.js";
 import { styleMark, scriptMark } from "./styles.js";
 import { latexTableRows } from "./latex-table.js";
-import { captionObject, latexFigureCaption, latexResizedTable, latexTableFloat, latexThreepartFloat } from "./latex-figure.js";
+import { captionObject, latexAlgorithmFloat, latexFigureCaption, latexResizedTable, latexTableFloat, latexThreepartFloat } from "./latex-figure.js";
 import { TooDeep, typstTableAt } from "./typsttable.js";
 import { typstStringRuns } from "./typst-string.js";
 import { captionEscape, cellCaptions } from "./cells.js";
@@ -262,7 +262,7 @@ export function parseDocument(source, format) {
   const floatBlock = (at, env, parts) => {
     const mark = fields.length;
     const children = parts?.map(part => part.rows ? latexTable(part.from, part.to, part.rows)
-      : part.items ? listItems(source, part.from, part.to, environments, prose, "reference") : { ...prose(part.from, part.to), caption: true });
+      : part.opaque ? opaque(part.from, part.to) : part.items ? listItems(source, part.from, part.to, environments, prose, "reference") : { ...prose(part.from, part.to), caption: true });
     if (children && !children.includes(null)) return { kind: "container", role: "table-float", from: at, to: env.end, children: children.flat() };
     fields.length = mark;
     return opaque(at, env.end);
@@ -521,6 +521,8 @@ export function parseDocument(source, format) {
           const accepted = children && (caption.literal || children[0].inline.every(item => item.id ? !/(?:^|[^\\])_/.test(item.text) : captionObject.test(source.slice(item.from, item.to))));
           if (!accepted) fields.length = mark;
           result.push(accepted ? { kind: "container", role: "figure", image: caption.image, from: at, to: env.end, children } : opaque(at, env.end));
+        } else if (/^algorithm\*?$/.test(env.environment)) {
+          result.push(floatBlock(at, env, latexAlgorithmFloat(source, env, comments, macros)));
         } else if (/^(?:table\*?|threeparttable)$/.test(env.environment)) {
           const floatAt = env.environment === "threeparttable" ? latexThreepartFloat : latexTableFloat;
           const own = ["\\tnote", "\\item"].some(name => macros.has(name) && source.slice(at, env.end).includes(name));

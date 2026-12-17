@@ -182,3 +182,45 @@ test("caption proof excludes YAML keys, delimiters, controls and manuscript code
     '#| fig-cap: |\n#|     Secret', '#| fig-cap:"Secret"',
   ]) assert.deepEqual(spans('```{r}\n' + options + '\nplot(x)\n```', "quarto"), ["nested"], options);
 });
+
+test("only direct leading literal algorithm captions are independently authored", () => {
+  for (const pseudocode of [String.raw`\begin{algorithmic}[1]
+\State $x \leftarrow 0$
+\Statex \textit{Phase two}
+\end{algorithmic}`, String.raw`\begin{algorithmic}[1]
+\STATE $c \leftarrow 0$
+\FOR{$i = 1$ to $n$}\STATE $c \leftarrow c + 1$\ENDFOR
+\RETURN $c$
+\end{algorithmic}`]) {
+    for (const placement of ["", "[htbp]"]) {
+      const source = `\\begin{algorithm}${placement}\n\\caption[Short heading]{Count positives}\\label{alg:count}\n${pseudocode}\n\\end{algorithm}`;
+      assert.deepEqual(spans(source, "latex"), ["nested", "Count positives"]);
+      const caption = field(source, "Count positives");
+      const result = classify({ source, format: "latex", target: { from: 0, to: source.length }, fields: [caption], owners: [],
+        edit: (field, offset, text) => text === "Plain" ? source.slice(0, field.from + offset) + text + source.slice(field.from + offset) : null,
+        reparse: output => { const range = { from: caption.from, to: caption.to + output.length - source.length }; return [{ ...range, text: output.slice(range.from, range.to) }]; } });
+      assert.equal(result.status, "nested");
+      for (const denied of ["Short heading", "alg:count", "Phase two", "$c", "\\STATE"]) {
+        if (!source.includes(denied)) continue;
+        assert.equal(classify({ source, format: "latex", target: { from: 0, to: source.length }, fields: [field(source, denied)], owners: [], edit: () => null, reparse: () => [] }).status, "exposed", denied);
+      }
+    }
+  }
+});
+test("algorithm caption permission never reaches body, labels or later captions", () => {
+  for (const source of [
+    String.raw`\begin{algorithm}\begin{algorithmic}\caption{Hidden caption}\end{algorithmic}\end{algorithm}`,
+    String.raw`\begin{algorithm}\label{\caption{Hidden caption}}\end{algorithm}`,
+    String.raw`\begin{algorithm}\State \caption{Hidden caption}\end{algorithm}`,
+    String.raw`\begin{algorithm}Program text. \caption{Hidden caption}\end{algorithm}`,
+    String.raw`\begin{algorithm}[Broken \caption{Hidden caption}\end{algorithm}`,
+  ]) assert.deepEqual(spans(source, "latex"), ["nested"], source);
+  const source = String.raw`\begin{algorithm}\caption{Allowed title}\begin{algorithmic}\State \caption{Hidden caption}\end{algorithmic}\label{Hidden label}\caption{Later caption}\end{algorithm}`;
+  assert.deepEqual(spans(source, "latex"), ["nested", "Allowed title"]);
+  for (const denied of ["Hidden caption", "Hidden label", "Later caption"]) assert.equal(classify({ source, format: "latex", target: { from: 0, to: source.length }, fields: [field(source, denied)], owners: [], edit: () => null, reparse: () => [] }).status, "exposed");
+});
+test("labels embedded in the leading caption remain protected", () => {
+  const source = String.raw`\begin{algorithm}\caption{Visible title\label{Hidden label}}\end{algorithm}`;
+  assert.deepEqual(spans(source, "latex"), ["nested", "Visible title"]);
+  assert.equal(classify({ source, format: "latex", target: { from: 0, to: source.length }, fields: [field(source, "Hidden label")], owners: [], edit: () => null, reparse: () => [] }).status, "exposed");
+});

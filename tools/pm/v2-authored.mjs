@@ -214,6 +214,25 @@ function cellCaptions(text) {
   return ranges;
 }
 
+// Only a direct leading caption is proven; the remaining algorithm is code.
+function algorithmCaption(text) {
+  const opening = /^\\begin\{algorithm\*?\}\s*/.exec(text);
+  if (!opening) return [];
+  let at = opening[0].length;
+  const optional = () => {
+    if (text[at] !== "[") return true;
+    const end = latexGroup(text, at); if (end == null) return false;
+    at = end + (text.slice(end).match(/^\s*/)?.[0].length || 0); return true;
+  };
+  if (!optional()) return [];
+  const caption = /^\\caption\*?\s*/.exec(text.slice(at));
+  if (!caption) return [];
+  at += caption[0].length;
+  if (!optional() || text[at] !== "{") return [];
+  const to = latexGroup(text, at);
+  return to == null ? [] : [inner({ from: at, to })];
+}
+
 /** Authored spans of one complete construct, relative to its text; null when unknown. `before` is the document up to it. */
 export function authored(text, language, before = "") {
   const format = language === "quarto" ? "markdown" : language;
@@ -225,6 +244,7 @@ export function authored(text, language, before = "") {
   if (format === "latex") {
     const cells = latexTable(text, before);
     if (cells) return known({ ranges: cells });
+    if (/^\\begin\{algorithm\*?\}/.test(text)) return known({ ranges: algorithmCaption(text) });
     if (!/^\\begin\{(?:figure|wrapfigure|SCfigure|sidewaysfigure|marginfigure)\*?\}/.test(text)) return null;
     return known({ ranges: [...text.matchAll(/%[^\n]*|\\[^A-Za-z@]|\\(?:sub)?caption\*?\s*(?:\[[^\]]*\]\s*)?(?=\{)/g)].flatMap(match => {
       const from = match.index + match[0].length, to = /^\\(?:sub)?caption/.test(match[0]) ? latexGroup(text, from) : null;

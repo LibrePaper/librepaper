@@ -1,7 +1,7 @@
 import { escapeAt } from "./escapes.js";
 import { environmentAt } from "./latexenv.js";
 import { figureWidth } from "../prosemirror/figure-width.js";
-import { inlineObjects } from "./latex.js";
+import { inlineObjects, shadowed } from "./latex.js";
 
 function group(source, from, limit, comments, open = "{", close = "}") {
   if (source[from] !== open) return null;
@@ -177,3 +177,15 @@ export function latexTableFloat(source, env, comments, rowsOf, resizedAt) {
 /** The parts of a threeparttable that stands alone, in source order, or null. */
 export const latexThreepartFloat = (source, env, comments, rowsOf, resizedAt) =>
   threepart(source, env, comments, (at, limit) => latexTableAt(source, at, limit, rowsOf) ?? resizedAt(at, limit))?.parts;
+
+
+/** One literal caption and one wholly protected algorithmic body. */
+export function latexAlgorithmFloat(source, env, comments, macros) {
+  const redefined = /\\(?:(?:(?:re)?newenvironment|newfloat|(?:New|Renew|Provide|Declare)DocumentEnvironment)\*?\s*\{algorithm(?:ic)?\*?\}|(?:alg(?:re)?newcommand|Declare(?:Document|Robust)Command)\*?\s*\{?\s*\\(?:caption|label)(?![A-Za-z@]))/;
+  if (redefined.test(source) || ["algorithm", "endalgorithm", "algorithmic", "endalgorithmic", "caption", "label"].some(name => shadowed(source, `\\${name}`, macros))) return null;
+  const float = scanFloat(source, env, comments, tableCommand, (at, limit) => {
+    const body = environmentAt(source, at, limit);
+    return body?.environment === "algorithmic" ? { from: at, to: body.end, opaque: true } : null;
+  });
+  return float && partsOf(float);
+}
