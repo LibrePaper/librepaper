@@ -25,11 +25,21 @@ import { checkReaderSuggest } from "../../../tools/pm/reader-suggest.mjs";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 const binary = process.argv[2] || deploymentBinary();
 const mirrorInput = process.argv[3] || process.env.MIRROR || join(root, "../wasm-latex/mirror");
+const allFormats = ["latex", "typst", "markdown", "quarto"];
+const formats = process.env.LIBREPAPER_E2E_FORMATS
+  ? process.env.LIBREPAPER_E2E_FORMATS.split(",").map(format => format.trim()).filter(Boolean)
+  : allFormats;
+assert.ok(formats.length > 0 && formats.every(format => allFormats.includes(format)), `LIBREPAPER_E2E_FORMATS must be a comma-separated subset of ${allFormats.join(", ")}`);
 let mirror = null;
 let deployment = null;
 let browser = null;
 
-function sourceFor(format) {
+function sourceFor(format, {structured = false} = {}) {
+  const list = structured
+    ? (format === "latex"
+      ? "\\begin{itemize}\n\\item Structured list sentence.\n\\end{itemize}\n"
+      : "- Structured list sentence.\n")
+    : "";
   if (format === "latex") return String.raw`\documentclass{article}
 \begin{document}
 \section{Review}
@@ -37,11 +47,12 @@ function sourceFor(format) {
 The first paragraph.
 
 A second paragraph.
-\end{document}
+${structured ? `\n${list}` : ""}\end{document}
 `;
-  if (format === "typst") return "= Review\n\nThe first paragraph.\n\nA second paragraph.\n";
-  if (format === "quarto") return "---\ntitle: Visual review\nformat: html\n---\n\n# Review\n\nThe first paragraph.\n\nA second paragraph.\n";
-  return "# Review\n\nThe first paragraph.\n\nA second paragraph.\n";
+  const listGap = structured ? "\n" : "";
+  if (format === "typst") return `= Review\n\nThe first paragraph.\n\nA second paragraph.\n${listGap}${list}`;
+  if (format === "quarto") return `---\ntitle: Visual review\nformat: html\n---\n\n# Review\n\nThe first paragraph.\n\nA second paragraph.\n${listGap}${list}`;
+  return `# Review\n\nThe first paragraph.\n\nA second paragraph.\n${listGap}${list}`;
 }
 
 try {
@@ -119,7 +130,7 @@ try {
     return body.texts || {};
   }
 
-  for (const format of ["latex", "typst", "markdown", "quarto"]) {
+  for (const format of formats) {
     if (format === "latex" || format === "typst") {
       const project = await publishWriting(deployment, format);
       await page.goto(new URL(`/docs/${project.slug}`, deployment.browserBase).href);
@@ -162,7 +173,7 @@ try {
     await peer.goto(editorUrl);
     await peer.locator(".pm-paper .ProseMirror").waitFor({ state: "visible", timeout: 60000 });
     await checkReaderPeer(page, peer, format);
-    const suggestion = await deployment.publish({ title: `Visual suggestion ${format}`, source_format: format, source: sourceFor(format) });
+    const suggestion = await deployment.publish({ title: `Visual suggestion ${format}`, source_format: format, source: sourceFor(format, {structured: true}) });
     const suggestUrl = await share(suggestion.slug, "suggest");
     await page.goto(new URL(`/docs/${suggestion.slug}`, deployment.browserBase).href);
     await page.locator(".pm-paper .ProseMirror").waitFor({ state: "visible", timeout: 60000 });

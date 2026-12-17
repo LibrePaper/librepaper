@@ -789,7 +789,7 @@ function parseMarkdownListWithTable(body, format, context) {
 function parseBlock(raw, format, context, blockKind = "normal") {
   if (blockKind === "indented-code") return node("raw_block", { value: raw, format });
   const lead = raw.match(/^\s*/)?.[0] || "";
-  const trail = format === "markdown" || format === "quarto" ? listTrail(raw) : raw.match(/\s*$/)?.[0] || "";
+  let trail = format === "markdown" || format === "quarto" ? listTrail(raw) : raw.match(/\s*$/)?.[0] || "";
   const body = raw.slice(lead.length, raw.length - trail.length || raw.length);
   if (!body) return null;
   if (format === "markdown" || format === "quarto") {
@@ -897,10 +897,17 @@ function parseBlock(raw, format, context, blockKind = "normal") {
   const listRows = body.split(/\r?\n/);
   const legacyItems = format === "org" ? listRows.map(row => /^([-+])(\s+)(.*)$/.exec(row)) : null;
   if (format !== "org" && listRows.every(row => !/^[ \t]/.test(row)) && validMarkdownListRows(listRows) || format === "org" && legacyItems?.every(Boolean)) {
+    // Keep trailing horizontal whitespace in the final editable item. If it
+    // stays in the list's outer whitespace, a subsequent character maps past
+    // the paragraph text and the next keystroke becomes an unsafe list edit.
+    const lineEnding = /(?:\r?\n[ \t]*)+$/.exec(trail)?.[0] || "";
+    const itemTrailing = format === "org" || (format === "quarto" && body.endsWith("{.fragment}")) ? "" : trail.slice(0, trail.length - lineEnding.length);
+    if (itemTrailing) trail = lineEnding;
     const items = listRows.map((row, index) => {
       const marker = format === "org" ? { marker: legacyItems[index][1] + legacyItems[index][2], text: legacyItems[index][3], ordered: false } : markdownListMarker(row);
       const fragment = format === "quarto" ? /[ \t]+\{\.fragment\}$/.exec(marker.text) : null;
-      const itemBody = fragment ? marker.text.slice(0, -fragment[0].length) : marker.text;
+      const itemBody = (fragment ? marker.text.slice(0, -fragment[0].length) : marker.text) +
+        (index === listRows.length - 1 ? itemTrailing : "");
       return node("list_item", { raw: marker.marker, trailing: fragment?.[0] || "" }, [node("paragraph", { raw: itemBody }, inline(itemBody, format, context))]);
     });
     const ordered = format !== "org" && markdownListMarker(listRows[0]).ordered;

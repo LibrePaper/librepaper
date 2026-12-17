@@ -40,4 +40,56 @@ export async function checkReaderSuggest(owner, peer, format) {
     await editor(page).getByText("The first paragraph. Independent", {exact: true}).waitFor();
     assert.equal(await page.locator(".pm-app-recovery").count(), 0);
   }
+
+  // Suggestions inside structured list content must survive a nearby remote
+  // edit and remain independently undoable by the suggesting Reader.
+  await editor(peer).getByText("Structured list sentence.", {exact: true}).click();
+  await peer.keyboard.press("End");
+  await peer.keyboard.type(" Suggested");
+  const structuredSuggestion = owner.locator(".change-row").filter({
+    has: owner.locator(".insertion").filter({hasText: "Suggested"}),
+  }).first();
+  try {
+    await structuredSuggestion.waitFor({state: "visible", timeout: 10000});
+  } catch {
+    const [peerText, ownerText, rows, peerRecovery, selection] = await Promise.all([
+      editor(peer).innerText(),
+      editor(owner).innerText(),
+      owner.locator(".change-row").allInnerTexts(),
+      peer.locator(".pm-app-recovery").allInnerTexts(),
+      peer.evaluate(() => {
+        const selection = document.getSelection();
+        return selection?.anchorNode?.parentElement?.outerHTML?.slice(0, 240) ?? null;
+      }),
+    ]);
+    assert.fail(`Structured suggestion was not tracked (${format}): ${JSON.stringify({peerText, ownerText, rows, peerRecovery, selection})}`);
+  }
+
+  await editor(owner).getByText("A second paragraph. Accepted", {exact: true}).click();
+  await owner.keyboard.press("End");
+  await owner.keyboard.type(" Remote");
+  await editor(peer).getByText("A second paragraph. Accepted Remote", {exact: true}).waitFor();
+  await peer.keyboard.press("Control+z");
+
+  await editor(peer).getByText("A second paragraph. Accepted Remote", {exact: true}).waitFor();
+  await editor(peer).getByText("Structured list sentence.", {exact: true}).waitFor();
+  await editor(owner).getByText("Structured list sentence.", {exact: true}).waitFor();
+  assert.equal(await owner.locator(".pm-app-recovery").count(), 0);
+  assert.equal(await peer.locator(".pm-app-recovery").count(), 0);
+
+  await editor(peer).getByText("Structured list sentence.", {exact: true}).click();
+  await peer.keyboard.press("End");
+  await peer.keyboard.type(" Accepted");
+  const structuredAccepted = owner.locator(".change-row").filter({
+    has: owner.locator(".insertion").filter({hasText: "Accepted"}),
+  }).last();
+  await structuredAccepted.waitFor({state: "visible"});
+  await structuredAccepted.locator(".row-main").click();
+  await structuredAccepted.locator(".row-action.accept").click();
+  await structuredAccepted.waitFor({state: "detached"});
+  for (const page of [owner, peer]) {
+    await editor(page).getByText("Structured list sentence. Accepted", {exact: true}).waitFor();
+    await editor(page).getByText("A second paragraph. Accepted Remote", {exact: true}).waitFor();
+    assert.equal(await page.locator(".pm-app-recovery").count(), 0);
+  }
 }
