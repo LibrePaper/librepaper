@@ -1,0 +1,148 @@
+- id: typst.label.function
+  type: [Strong result, and a reference by label.]
+  objects: ['#context query(label("strong-result")).len()']
+  hidden: ['#label("strong-result")']
+
+- id: typst.ref.supplement-option
+  type: [Introduction, See, for the start.]
+  objects: ['#ref(<intro>, supplement: [Chapter])']
+  hidden: ['= ', '<intro>']
+
+- id: typst.cite.form-author
+  type: [Smith, wrote about lakes.]
+  objects: ['#cite(<smith2020>, form: "author")', '#bibliography("references.bib")']
+
+- id: typst.cite.form-year
+  type: [In, the survey was run.]
+  objects: ['#cite(<smith2020>, form: "year")', '#bibliography("references.bib")']
+
+- id: typst.cite.style-option
+  type: [in IEEE style.]
+  objects: ['#cite(<smith2020>, style: "ieee")', '#bibliography("references.bib")']
+
+- id: typst.bibliography.full-option
+  type: [A claim with a source.]
+  objects: ['@smith2020', '#bibliography("references.bib", full: true)']
+
+- id: typst.bibliography.hayagriva-file
+  type: [A claim with a source.]
+  objects: ['@smith2020', '#bibliography("refs.yml")']
+
+- id: typst.scripting.destructure-dictionary
+  type: [Homer wrote]
+  objects: ['#h']
+  hidden: ['#let books = (Austen: "Persuasion", Homer: "The Odyssey")', '#let (Homer: h) = books']
+
+- id: typst.scripting.closure-capture
+  hidden: ['#let factor = 3', '#let scale = x => x * factor']
+  objects:
+    - |-
+      #scale(4)
+
+- id: typst.scripting.for-string
+  objects:
+    - |-
+      #for letter in "abc nope" {
+        if letter == " " {
+          break
+        }
+        letter
+      }
+
+- id: typst.scripting.break-continue
+  objects:
+    - |-
+      #for n in range(10) {
+        if calc.odd(n) { continue }
+        if n > 6 { break }
+        [#n ]
+      }
+
+- id: typst.scripting.return-early
+  type: [and]
+  objects: ['#sign(-3)', '#sign(4)']
+  hidden: ['#let sign(x) = {', 'if x < 0 { return "negative" }', '"not negative"', '}']
+
+- id: typst.scripting.array-fold
+  hidden: ['#let array = (1, 2, 3, 4)']
+  objects: ['#array.fold(0, (acc, x) => acc + x)']
+
+- id: typst.scripting.array-join-chunks
+  objects: ['#("A", "B", "C").join(", ", last: " and ")']
+
+- id: typst.scripting.string-regex-match
+  objects: ['#"The time of my life.".match(regex("[mit]+e"))', '#"a1b22".find(regex("\\d+"))']
+  hidden: ['\']
+
+- id: typst.scripting.regex-replace
+  objects: ['#"2024-01-05".replace(regex("\\d{4}"), "YEAR")']
+
+- id: typst.scripting.compound-assignment
+  objects:
+    - |-
+      #{
+        let count = 1
+        count += 4
+        count *= 2
+        [count = #count]
+      }
+
+- id: typst.scripting.type-check
+  hidden: ['#let x = 10']
+  objects:
+    - |-
+      #if type(x) == int [
+        #x is an integer.
+      ] else [
+        #x is another type.
+      ]
+
+- id: typst.scripting.import-module-rename
+  objects: ['#smile.grin']
+  hidden: ['#import emoji: face as smile']
+
+- id: typst.scripting.counter-step-update
+  type: [Figure number, {text: '.', nth: 3}, Now]
+  objects: [{text: '#context figs.display()', nth: 1}, {text: '#context figs.display()', nth: 2}]
+  hidden: ['#let figs = counter("figures")', '#figs.step()', '#figs.update(5)']
+
+- id: typst.scripting.state-update-get
+  type: [Value:, {text: '.', nth: 3}]
+  objects: ['#context star.get()']
+  hidden: ['#let star = state("star", 0)', '#star.update(10)']
+
+- id: typst.scripting.locate-label
+  type: [Background is at:, Introduction, {text: Background, nth: 2}]
+  objects: ['#context locate(<back>).position()', '#pagebreak()']
+  hidden: ['\', '= ', '<intro>', '<back>']
+
+- id: typst.scripting.read-text
+  objects: ['#raw(read("data.csv"), block: true, lang: "csv")']
+
+- id: typst.scripting.calc-rounding
+  objects: ['#calc.round(3.14159, digits: 2)', '#calc.floor(2.7)', '#calc.ceil(2.1)', '#calc.clamp(15, 0, 10)']
+  hidden: ['\']
+
+- id: typst.heading.offset-setting
+  type: [Part one, Shifted heading, Also shifted]
+  hidden: ['#set heading(offset: 1)', '= ', '== ', '=== ']
+
+- id: typst.heading.supplement-set
+  type: [Introduction, See, for the start.]
+  objects: ['@intro']
+  hidden: ['#set heading(supplement: [Chapter])', '= ', '<intro>']
+
+- id: typst.document.date-option
+  type: [Reproducible output with a fixed date.]
+  hidden: ['#set document(date: datetime(year: 2026, month: 1, day: 15))']
+
+- id: typst.outline.indent
+  type: [Introduction, Scope]
+  objects: ['#outline(indent: 1.5em)']
+  hidden: ['= ', '== ']
+
+- id: typst.import.module-rename
+  hidden: ['#import "chapter.typ" as ch']
+
+- id: typst.call.string-with-brackets
+  objects: ['#text(fill: red)[#"see [note]" is quoted text]', '#raw("array[0] and ] bracket")']

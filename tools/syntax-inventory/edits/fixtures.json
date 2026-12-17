@@ -30840,6 +30840,777 @@
     "beside": true
   },
   {
+    "id": "typst.label.function",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\n*Strong result* #label(\"strong-result\") and a reference by label.\n#context query(label(\"strong-result\")).len()\n\nAfter stays.\n",
+    "example": "*Strong result* #label(\"strong-result\") and a reference by label.\n#context query(label(\"strong-result\")).len()",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Strong result",
+        "at": 16
+      },
+      {
+        "text": "and a reference by label.",
+        "at": 55
+      }
+    ],
+    "objects": [
+      {
+        "text": "#context query(label(\"strong-result\")).len()",
+        "at": 81
+      }
+    ],
+    "hidden": [
+      "#label(\"strong-result\")"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.ref.supplement-option",
+    "format": "typst",
+    "context": "inline",
+    "source": "#set heading(numbering: \"1.\")\n\nBefore stays.\n\n= Introduction <intro>\nSee #ref(<intro>, supplement: [Chapter]) for the start.\n\nAfter stays.\n",
+    "example": "= Introduction <intro>\nSee #ref(<intro>, supplement: [Chapter]) for the start.",
+    "offset": 46,
+    "type": [
+      {
+        "text": "Introduction",
+        "at": 48
+      },
+      {
+        "text": "See",
+        "at": 69
+      },
+      {
+        "text": "for the start.",
+        "at": 110
+      }
+    ],
+    "objects": [
+      {
+        "text": "#ref(<intro>, supplement: [Chapter])",
+        "at": 73
+      }
+    ],
+    "hidden": [
+      "= ",
+      "<intro>"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.cite.form-author",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\nSmith #cite(<smith2020>, form: \"author\") wrote about lakes.\n#bibliography(\"references.bib\")\n\nAfter stays.\n",
+    "example": "Smith #cite(<smith2020>, form: \"author\") wrote about lakes.\n#bibliography(\"references.bib\")",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Smith",
+        "at": 15
+      },
+      {
+        "text": "wrote about lakes.",
+        "at": 56
+      }
+    ],
+    "objects": [
+      {
+        "text": "#cite(<smith2020>, form: \"author\")",
+        "at": 21
+      },
+      {
+        "text": "#bibliography(\"references.bib\")",
+        "at": 75
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.cite.form-year",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\nIn #cite(<smith2020>, form: \"year\") the survey was run.\n#bibliography(\"references.bib\")\n\nAfter stays.\n",
+    "example": "In #cite(<smith2020>, form: \"year\") the survey was run.\n#bibliography(\"references.bib\")",
+    "offset": 15,
+    "type": [
+      {
+        "text": "In",
+        "at": 15
+      },
+      {
+        "text": "the survey was run.",
+        "at": 51
+      }
+    ],
+    "objects": [
+      {
+        "text": "#cite(<smith2020>, form: \"year\")",
+        "at": 18
+      },
+      {
+        "text": "#bibliography(\"references.bib\")",
+        "at": 71
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.cite.style-option",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\n#cite(<smith2020>, style: \"ieee\") in IEEE style.\n#bibliography(\"references.bib\")\n\nAfter stays.\n",
+    "example": "#cite(<smith2020>, style: \"ieee\") in IEEE style.\n#bibliography(\"references.bib\")",
+    "offset": 15,
+    "type": [
+      {
+        "text": "in IEEE style.",
+        "at": 49
+      }
+    ],
+    "objects": [
+      {
+        "text": "#cite(<smith2020>, style: \"ieee\")",
+        "at": 15
+      },
+      {
+        "text": "#bibliography(\"references.bib\")",
+        "at": 64
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.bibliography.full-option",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\nA claim with a source. @smith2020\n\n#bibliography(\"references.bib\", full: true)\n\nAfter stays.\n",
+    "example": "A claim with a source. @smith2020\n\n#bibliography(\"references.bib\", full: true)",
+    "offset": 15,
+    "type": [
+      {
+        "text": "A claim with a source.",
+        "at": 15
+      }
+    ],
+    "objects": [
+      {
+        "text": "@smith2020",
+        "at": 38
+      },
+      {
+        "text": "#bibliography(\"references.bib\", full: true)",
+        "at": 50
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.bibliography.hayagriva-file",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\nA claim with a source. @smith2020\n\n#bibliography(\"refs.yml\")\n\nAfter stays.\n",
+    "example": "A claim with a source. @smith2020\n\n#bibliography(\"refs.yml\")",
+    "offset": 15,
+    "type": [
+      {
+        "text": "A claim with a source.",
+        "at": 15
+      }
+    ],
+    "objects": [
+      {
+        "text": "@smith2020",
+        "at": 38
+      },
+      {
+        "text": "#bibliography(\"refs.yml\")",
+        "at": 50
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.scripting.destructure-dictionary",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\n#let books = (Austen: \"Persuasion\", Homer: \"The Odyssey\")\n#let (Homer: h) = books\nHomer wrote #h.\n\nAfter stays.\n",
+    "example": "#let books = (Austen: \"Persuasion\", Homer: \"The Odyssey\")\n#let (Homer: h) = books\nHomer wrote #h.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Homer wrote",
+        "at": 97
+      }
+    ],
+    "objects": [
+      {
+        "text": "#h",
+        "at": 109
+      }
+    ],
+    "hidden": [
+      "#let books = (Austen: \"Persuasion\", Homer: \"The Odyssey\")",
+      "#let (Homer: h) = books"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.scripting.closure-capture",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\n#let factor = 3\n#let scale = x => x * factor\n#scale(4)\n\nAfter stays.\n",
+    "example": "#let factor = 3\n#let scale = x => x * factor\n#scale(4)",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "#scale(4)",
+        "at": 60
+      }
+    ],
+    "hidden": [
+      "#let factor = 3",
+      "#let scale = x => x * factor"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.scripting.for-string",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\n#for letter in \"abc nope\" {\n  if letter == \" \" {\n    break\n  }\n  letter\n}\n\nAfter stays.\n",
+    "example": "#for letter in \"abc nope\" {\n  if letter == \" \" {\n    break\n  }\n  letter\n}",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "#for letter in \"abc nope\" {\n  if letter == \" \" {\n    break\n  }\n  letter\n}",
+        "at": 15
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.scripting.break-continue",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\n#for n in range(10) {\n  if calc.odd(n) { continue }\n  if n > 6 { break }\n  [#n ]\n}\n\nAfter stays.\n",
+    "example": "#for n in range(10) {\n  if calc.odd(n) { continue }\n  if n > 6 { break }\n  [#n ]\n}",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "#for n in range(10) {\n  if calc.odd(n) { continue }\n  if n > 6 { break }\n  [#n ]\n}",
+        "at": 15
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.scripting.return-early",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\n#let sign(x) = {\n  if x < 0 { return \"negative\" }\n  \"not negative\"\n}\n#sign(-3) and #sign(4)\n\nAfter stays.\n",
+    "example": "#let sign(x) = {\n  if x < 0 { return \"negative\" }\n  \"not negative\"\n}\n#sign(-3) and #sign(4)",
+    "offset": 15,
+    "type": [
+      {
+        "text": "and",
+        "at": 94
+      }
+    ],
+    "objects": [
+      {
+        "text": "#sign(-3)",
+        "at": 84
+      },
+      {
+        "text": "#sign(4)",
+        "at": 98
+      }
+    ],
+    "hidden": [
+      "#let sign(x) = {",
+      "if x < 0 { return \"negative\" }",
+      "\"not negative\"",
+      "}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.scripting.array-fold",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\n#let array = (1, 2, 3, 4)\n#array.fold(0, (acc, x) => acc + x)\n\nAfter stays.\n",
+    "example": "#let array = (1, 2, 3, 4)\n#array.fold(0, (acc, x) => acc + x)",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "#array.fold(0, (acc, x) => acc + x)",
+        "at": 41
+      }
+    ],
+    "hidden": [
+      "#let array = (1, 2, 3, 4)"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.scripting.array-join-chunks",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\n#(\"A\", \"B\", \"C\").join(\", \", last: \" and \")\n\nAfter stays.\n",
+    "example": "#(\"A\", \"B\", \"C\").join(\", \", last: \" and \")",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "#(\"A\", \"B\", \"C\").join(\", \", last: \" and \")",
+        "at": 15
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.scripting.string-regex-match",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\n#\"The time of my life.\".match(regex(\"[mit]+e\")) \\\n#\"a1b22\".find(regex(\"\\\\d+\"))\n\nAfter stays.\n",
+    "example": "#\"The time of my life.\".match(regex(\"[mit]+e\")) \\\n#\"a1b22\".find(regex(\"\\\\d+\"))",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "#\"The time of my life.\".match(regex(\"[mit]+e\"))",
+        "at": 15
+      },
+      {
+        "text": "#\"a1b22\".find(regex(\"\\\\d+\"))",
+        "at": 65
+      }
+    ],
+    "hidden": [
+      "\\"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.scripting.regex-replace",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\n#\"2024-01-05\".replace(regex(\"\\\\d{4}\"), \"YEAR\")\n\nAfter stays.\n",
+    "example": "#\"2024-01-05\".replace(regex(\"\\\\d{4}\"), \"YEAR\")",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "#\"2024-01-05\".replace(regex(\"\\\\d{4}\"), \"YEAR\")",
+        "at": 15
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.scripting.compound-assignment",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\n#{\n  let count = 1\n  count += 4\n  count *= 2\n  [count = #count]\n}\n\nAfter stays.\n",
+    "example": "#{\n  let count = 1\n  count += 4\n  count *= 2\n  [count = #count]\n}",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "#{\n  let count = 1\n  count += 4\n  count *= 2\n  [count = #count]\n}",
+        "at": 15
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.scripting.type-check",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\n#let x = 10\n#if type(x) == int [\n  #x is an integer.\n] else [\n  #x is another type.\n]\n\nAfter stays.\n",
+    "example": "#let x = 10\n#if type(x) == int [\n  #x is an integer.\n] else [\n  #x is another type.\n]",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "#if type(x) == int [\n  #x is an integer.\n] else [\n  #x is another type.\n]",
+        "at": 27
+      }
+    ],
+    "hidden": [
+      "#let x = 10"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.scripting.import-module-rename",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\n#import emoji: face as smile\n#smile.grin\n\nAfter stays.\n",
+    "example": "#import emoji: face as smile\n#smile.grin",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "#smile.grin",
+        "at": 44
+      }
+    ],
+    "hidden": [
+      "#import emoji: face as smile"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.scripting.counter-step-update",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\n#let figs = counter(\"figures\")\n#figs.step()\nFigure number #context figs.display().\n#figs.update(5)\nNow #context figs.display().\n\nAfter stays.\n",
+    "example": "#let figs = counter(\"figures\")\n#figs.step()\nFigure number #context figs.display().\n#figs.update(5)\nNow #context figs.display().",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Figure number",
+        "at": 59
+      },
+      {
+        "text": ".",
+        "at": 96
+      },
+      {
+        "text": "Now",
+        "at": 114
+      }
+    ],
+    "objects": [
+      {
+        "text": "#context figs.display()",
+        "at": 73
+      },
+      {
+        "text": "#context figs.display()",
+        "at": 118
+      }
+    ],
+    "hidden": [
+      "#let figs = counter(\"figures\")",
+      "#figs.step()",
+      "#figs.update(5)"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.scripting.state-update-get",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\n#let star = state(\"star\", 0)\n#star.update(10)\nValue: #context star.get().\n\nAfter stays.\n",
+    "example": "#let star = state(\"star\", 0)\n#star.update(10)\nValue: #context star.get().",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Value:",
+        "at": 61
+      },
+      {
+        "text": ".",
+        "at": 87
+      }
+    ],
+    "objects": [
+      {
+        "text": "#context star.get()",
+        "at": 68
+      }
+    ],
+    "hidden": [
+      "#let star = state(\"star\", 0)",
+      "#star.update(10)"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.scripting.locate-label",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\nBackground is at: \\\n#context locate(<back>).position()\n\n= Introduction <intro>\n#pagebreak()\n\n= Background <back>\n\nAfter stays.\n",
+    "example": "Background is at: \\\n#context locate(<back>).position()\n\n= Introduction <intro>\n#pagebreak()\n\n= Background <back>",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Background is at:",
+        "at": 15
+      },
+      {
+        "text": "Introduction",
+        "at": 73
+      },
+      {
+        "text": "Background",
+        "at": 110
+      }
+    ],
+    "objects": [
+      {
+        "text": "#context locate(<back>).position()",
+        "at": 35
+      },
+      {
+        "text": "#pagebreak()",
+        "at": 94
+      }
+    ],
+    "hidden": [
+      "\\",
+      "= ",
+      "<intro>",
+      "<back>"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.scripting.read-text",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\n#raw(read(\"data.csv\"), block: true, lang: \"csv\")\n\nAfter stays.\n",
+    "example": "#raw(read(\"data.csv\"), block: true, lang: \"csv\")",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "#raw(read(\"data.csv\"), block: true, lang: \"csv\")",
+        "at": 15
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.scripting.calc-rounding",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\n#calc.round(3.14159, digits: 2) \\\n#calc.floor(2.7) \\\n#calc.ceil(2.1) \\\n#calc.clamp(15, 0, 10)\n\nAfter stays.\n",
+    "example": "#calc.round(3.14159, digits: 2) \\\n#calc.floor(2.7) \\\n#calc.ceil(2.1) \\\n#calc.clamp(15, 0, 10)",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "#calc.round(3.14159, digits: 2)",
+        "at": 15
+      },
+      {
+        "text": "#calc.floor(2.7)",
+        "at": 49
+      },
+      {
+        "text": "#calc.ceil(2.1)",
+        "at": 68
+      },
+      {
+        "text": "#calc.clamp(15, 0, 10)",
+        "at": 86
+      }
+    ],
+    "hidden": [
+      "\\"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.heading.offset-setting",
+    "format": "typst",
+    "context": "block",
+    "source": "#set heading(numbering: \"1.1\")\n\nBefore stays.\n\n= Part one\n#set heading(offset: 1)\n== Shifted heading\n=== Also shifted\n\nAfter stays.\n",
+    "example": "= Part one\n#set heading(offset: 1)\n== Shifted heading\n=== Also shifted",
+    "offset": 47,
+    "type": [
+      {
+        "text": "Part one",
+        "at": 49
+      },
+      {
+        "text": "Shifted heading",
+        "at": 85
+      },
+      {
+        "text": "Also shifted",
+        "at": 105
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#set heading(offset: 1)",
+      "= ",
+      "== ",
+      "=== "
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.heading.supplement-set",
+    "format": "typst",
+    "context": "preamble",
+    "source": "#set heading(numbering: \"1.\")\n\n#set heading(supplement: [Chapter])\n= Introduction <intro>\nSee @intro for the start.\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "#set heading(supplement: [Chapter])\n= Introduction <intro>\nSee @intro for the start.",
+    "offset": 31,
+    "type": [
+      {
+        "text": "Introduction",
+        "at": 69
+      },
+      {
+        "text": "See",
+        "at": 90
+      },
+      {
+        "text": "for the start.",
+        "at": 101
+      }
+    ],
+    "objects": [
+      {
+        "text": "@intro",
+        "at": 94
+      }
+    ],
+    "hidden": [
+      "#set heading(supplement: [Chapter])",
+      "= ",
+      "<intro>"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.document.date-option",
+    "format": "typst",
+    "context": "preamble",
+    "source": "#set document(date: datetime(year: 2026, month: 1, day: 15))\nReproducible output with a fixed date.\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "#set document(date: datetime(year: 2026, month: 1, day: 15))\nReproducible output with a fixed date.",
+    "offset": 0,
+    "type": [
+      {
+        "text": "Reproducible output with a fixed date.",
+        "at": 61
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#set document(date: datetime(year: 2026, month: 1, day: 15))"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.outline.indent",
+    "format": "typst",
+    "context": "block",
+    "source": "#set heading(numbering: \"1.\")\n\nBefore stays.\n\n#outline(indent: 1.5em)\n\n= Introduction\n== Scope\n\nAfter stays.\n",
+    "example": "#outline(indent: 1.5em)\n\n= Introduction\n== Scope",
+    "offset": 46,
+    "type": [
+      {
+        "text": "Introduction",
+        "at": 73
+      },
+      {
+        "text": "Scope",
+        "at": 89
+      }
+    ],
+    "objects": [
+      {
+        "text": "#outline(indent: 1.5em)",
+        "at": 46
+      }
+    ],
+    "hidden": [
+      "= ",
+      "== "
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.import.module-rename",
+    "format": "typst",
+    "context": "preamble",
+    "source": "#import \"chapter.typ\" as ch\n\nBefore stays.\n\n#ch.greeting\n\nAfter stays.\n",
+    "example": "#import \"chapter.typ\" as ch",
+    "offset": 0,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "#import \"chapter.typ\" as ch"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.call.string-with-brackets",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\n#text(fill: red)[#\"see [note]\" is quoted text]\n#raw(\"array[0] and ] bracket\")\n\nAfter stays.\n",
+    "example": "#text(fill: red)[#\"see [note]\" is quoted text]\n#raw(\"array[0] and ] bracket\")",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "#text(fill: red)[#\"see [note]\" is quoted text]",
+        "at": 15
+      },
+      {
+        "text": "#raw(\"array[0] and ] bracket\")",
+        "at": 62
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
     "id": "quarto.callout.collapse-true",
     "format": "quarto",
     "context": "block",
