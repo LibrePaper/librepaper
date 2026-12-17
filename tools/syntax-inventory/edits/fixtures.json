@@ -22171,6 +22171,788 @@
     "beside": true
   },
   {
+    "id": "latex.figure.caption-before-image",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\usepackage{graphicx}\n\\begin{document}\n\nBefore stays.\n\n\\begin{figure}[htbp]\n  \\caption{Weekly admissions, January to June.}\n  \\label{fig:admissions}\n  \\centering\n  \\includegraphics[width=0.75\\linewidth]{figure.png}\n\\end{figure}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{figure}[htbp]\n  \\caption{Weekly admissions, January to June.}\n  \\label{fig:admissions}\n  \\centering\n  \\includegraphics[width=0.75\\linewidth]{figure.png}\n\\end{figure}",
+    "offset": 79,
+    "type": [
+      {
+        "text": "Weekly admissions, January to June.",
+        "at": 111
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\begin{figure}[htbp]\n  \\caption{Weekly admissions, January to June.}\n  \\label{fig:admissions}\n  \\centering\n  \\includegraphics[width=0.75\\linewidth]{figure.png}\n\\end{figure}",
+        "at": 79
+      }
+    ],
+    "hidden": [
+      "\\begin{figure}[htbp]",
+      "\\caption{",
+      "}",
+      "\\label{fig:admissions}",
+      "\\centering",
+      "\\end{figure}",
+      "\\includegraphics[width=0.75\\linewidth]{figure.png}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.figure.adjustbox-environment",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\usepackage{graphicx}\n\\usepackage{adjustbox}\n\\begin{document}\n\nBefore stays.\n\n\\begin{figure}[htbp]\n  \\begin{adjustbox}{max width=\\linewidth, max height=0.4\\textheight, center}\n    \\includegraphics{figure.png}\n  \\end{adjustbox}\n  \\caption{Scaled down to fit the column and the page.}\n\\end{figure}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{figure}[htbp]\n  \\begin{adjustbox}{max width=\\linewidth, max height=0.4\\textheight, center}\n    \\includegraphics{figure.png}\n  \\end{adjustbox}\n  \\caption{Scaled down to fit the column and the page.}\n\\end{figure}",
+    "offset": 102,
+    "type": [
+      {
+        "text": "Scaled down to fit the column and the page.",
+        "at": 262
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\begin{figure}[htbp]\n  \\begin{adjustbox}{max width=\\linewidth, max height=0.4\\textheight, center}\n    \\includegraphics{figure.png}\n  \\end{adjustbox}\n  \\caption{Scaled down to fit the column and the page.}\n\\end{figure}",
+        "at": 102
+      }
+    ],
+    "hidden": [
+      "\\begin{figure}[htbp]",
+      "\\begin{adjustbox}{max width=\\linewidth, max height=0.4\\textheight, center}",
+      "\\end{adjustbox}",
+      "\\caption{",
+      "}",
+      "\\end{figure}",
+      "\\includegraphics{figure.png}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.figure.includegraphics-angle",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\usepackage{graphicx}\n\\begin{document}\n\nBefore stays.\n\n\\begin{figure}[htbp]\n  \\centering\n  \\includegraphics[angle=90, width=3cm]{figure.png}\n  \\caption{Image turned counterclockwise by 90 degrees.}\n\\end{figure}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{figure}[htbp]\n  \\centering\n  \\includegraphics[angle=90, width=3cm]{figure.png}\n  \\caption{Image turned counterclockwise by 90 degrees.}\n\\end{figure}",
+    "offset": 79,
+    "type": [
+      {
+        "text": "Image turned counterclockwise by 90 degrees.",
+        "at": 176
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\begin{figure}[htbp]\n  \\centering\n  \\includegraphics[angle=90, width=3cm]{figure.png}\n  \\caption{Image turned counterclockwise by 90 degrees.}\n\\end{figure}",
+        "at": 79
+      }
+    ],
+    "hidden": [
+      "\\begin{figure}[htbp]",
+      "\\centering",
+      "\\caption{",
+      "}",
+      "\\end{figure}",
+      "\\includegraphics[angle=90, width=3cm]{figure.png}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.figure.includegraphics-page",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\usepackage{graphicx}\n\\begin{document}\n\nBefore stays.\n\n\\begin{figure}[htbp]\n  \\centering\n  \\includegraphics[page=2, width=0.6\\linewidth]{figure.pdf}\n  \\caption{Second page of a vector figure.}\n\\end{figure}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{figure}[htbp]\n  \\centering\n  \\includegraphics[page=2, width=0.6\\linewidth]{figure.pdf}\n  \\caption{Second page of a vector figure.}\n\\end{figure}",
+    "offset": 79,
+    "type": [
+      {
+        "text": "Second page of a vector figure.",
+        "at": 184
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\begin{figure}[htbp]\n  \\centering\n  \\includegraphics[page=2, width=0.6\\linewidth]{figure.pdf}\n  \\caption{Second page of a vector figure.}\n\\end{figure}",
+        "at": 79
+      }
+    ],
+    "hidden": [
+      "\\begin{figure}[htbp]",
+      "\\centering",
+      "\\caption{",
+      "}",
+      "\\end{figure}",
+      "\\includegraphics[page=2, width=0.6\\linewidth]{figure.pdf}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.figure.includegraphics-keepaspectratio",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\usepackage{graphicx}\n\\begin{document}\n\nBefore stays.\n\n\\begin{figure}[htbp]\n  \\centering\n  \\includegraphics[width=\\linewidth, height=0.25\\textheight, keepaspectratio]{figure.png}\n  \\caption{Image fitted inside a box without distortion.}\n\\end{figure}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{figure}[htbp]\n  \\centering\n  \\includegraphics[width=\\linewidth, height=0.25\\textheight, keepaspectratio]{figure.png}\n  \\caption{Image fitted inside a box without distortion.}\n\\end{figure}",
+    "offset": 79,
+    "type": [
+      {
+        "text": "Image fitted inside a box without distortion.",
+        "at": 214
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\begin{figure}[htbp]\n  \\centering\n  \\includegraphics[width=\\linewidth, height=0.25\\textheight, keepaspectratio]{figure.png}\n  \\caption{Image fitted inside a box without distortion.}\n\\end{figure}",
+        "at": 79
+      }
+    ],
+    "hidden": [
+      "\\begin{figure}[htbp]",
+      "\\centering",
+      "\\caption{",
+      "}",
+      "\\end{figure}",
+      "\\includegraphics[width=\\linewidth, height=0.25\\textheight, keepaspectratio]{figure.png}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.graphics.tikz-foreach",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\usepackage{tikz}\n\\begin{document}\n\nBefore stays.\n\n\\begin{tikzpicture}\n  \\foreach \\x in {0,1,...,4} {\n    \\fill (\\x, 0) circle (2pt);\n  }\n\\end{tikzpicture}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{tikzpicture}\n  \\foreach \\x in {0,1,...,4} {\n    \\fill (\\x, 0) circle (2pt);\n  }\n\\end{tikzpicture}",
+    "offset": 75,
+    "type": [],
+    "objects": [
+      {
+        "text": "\\begin{tikzpicture}\n  \\foreach \\x in {0,1,...,4} {\n    \\fill (\\x, 0) circle (2pt);\n  }\n\\end{tikzpicture}",
+        "at": 75
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.graphics.tikz-cd",
+    "format": "latex",
+    "context": "math",
+    "source": "\\documentclass{article}\n\\usepackage{tikz-cd}\n\\begin{document}\n\nBefore stays.\n\n\\[\n  \\begin{tikzcd}\n    X \\arrow[r, \"f\"] \\arrow[d, \"g\"'] & Y \\arrow[d, \"h\"] \\\\\n    Z \\arrow[r, \"k\"'] & W\n  \\end{tikzcd}\n\\]\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\[\n  \\begin{tikzcd}\n    X \\arrow[r, \"f\"] \\arrow[d, \"g\"'] & Y \\arrow[d, \"h\"] \\\\\n    Z \\arrow[r, \"k\"'] & W\n  \\end{tikzcd}\n\\]",
+    "offset": 78,
+    "type": [],
+    "objects": [
+      {
+        "text": "\\[\n  \\begin{tikzcd}\n    X \\arrow[r, \"f\"] \\arrow[d, \"g\"'] & Y \\arrow[d, \"h\"] \\\\\n    Z \\arrow[r, \"k\"'] & W\n  \\end{tikzcd}\n\\]",
+        "at": 78
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.graphics.pgfplots-scatter",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\usepackage{pgfplots}\n\\pgfplotsset{compat=1.18}\n\\begin{document}\n\nBefore stays.\n\n\\begin{tikzpicture}\n  \\begin{axis}[xlabel={Schooling (years)}, ylabel={Log wage}]\n    \\addplot[only marks, mark=o] coordinates {(8,2.1) (10,2.4) (12,2.6) (16,3.0)};\n  \\end{axis}\n\\end{tikzpicture}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{tikzpicture}\n  \\begin{axis}[xlabel={Schooling (years)}, ylabel={Log wage}]\n    \\addplot[only marks, mark=o] coordinates {(8,2.1) (10,2.4) (12,2.6) (16,3.0)};\n  \\end{axis}\n\\end{tikzpicture}",
+    "offset": 105,
+    "type": [],
+    "objects": [
+      {
+        "text": "\\begin{tikzpicture}\n  \\begin{axis}[xlabel={Schooling (years)}, ylabel={Log wage}]\n    \\addplot[only marks, mark=o] coordinates {(8,2.1) (10,2.4) (12,2.6) (16,3.0)};\n  \\end{axis}\n\\end{tikzpicture}",
+        "at": 105
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.graphics.pgfplots-bar",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\usepackage{pgfplots}\n\\pgfplotsset{compat=1.18}\n\\begin{document}\n\nBefore stays.\n\n\\begin{tikzpicture}\n  \\begin{axis}[ybar, symbolic x coords={North,South,East}, xtick=data, ylabel={Respondents}]\n    \\addplot coordinates {(North,312) (South,287) (East,198)};\n  \\end{axis}\n\\end{tikzpicture}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{tikzpicture}\n  \\begin{axis}[ybar, symbolic x coords={North,South,East}, xtick=data, ylabel={Respondents}]\n    \\addplot coordinates {(North,312) (South,287) (East,198)};\n  \\end{axis}\n\\end{tikzpicture}",
+    "offset": 105,
+    "type": [],
+    "objects": [
+      {
+        "text": "\\begin{tikzpicture}\n  \\begin{axis}[ybar, symbolic x coords={North,South,East}, xtick=data, ylabel={Respondents}]\n    \\addplot coordinates {(North,312) (South,287) (East,198)};\n  \\end{axis}\n\\end{tikzpicture}",
+        "at": 105
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.graphics.rule",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\nResults follow.\n\n\\rule{\\linewidth}{0.4pt}\n\n\\rule[0.5ex]{4cm}{0.4pt} Signature line\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "Results follow.\n\n\\rule{\\linewidth}{0.4pt}\n\n\\rule[0.5ex]{4cm}{0.4pt} Signature line",
+    "offset": 57,
+    "type": [
+      {
+        "text": "Results follow.",
+        "at": 57
+      },
+      {
+        "text": "Signature line",
+        "at": 125
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\rule{\\linewidth}{0.4pt}",
+        "at": 74
+      },
+      {
+        "text": "\\rule[0.5ex]{4cm}{0.4pt}",
+        "at": 100
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.graphics.tikz-scope",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\usepackage{tikz}\n\\begin{document}\n\nBefore stays.\n\n\\begin{tikzpicture}\n  \\begin{scope}[shift={(2,0)}, rotate=30]\n    \\draw (0,0) rectangle (1,1);\n  \\end{scope}\n  \\draw (0,0) -- (2,0);\n\\end{tikzpicture}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{tikzpicture}\n  \\begin{scope}[shift={(2,0)}, rotate=30]\n    \\draw (0,0) rectangle (1,1);\n  \\end{scope}\n  \\draw (0,0) -- (2,0);\n\\end{tikzpicture}",
+    "offset": 75,
+    "type": [],
+    "objects": [
+      {
+        "text": "\\begin{tikzpicture}\n  \\begin{scope}[shift={(2,0)}, rotate=30]\n    \\draw (0,0) rectangle (1,1);\n  \\end{scope}\n  \\draw (0,0) -- (2,0);\n\\end{tikzpicture}",
+        "at": 75
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.table.column-middle-m",
+    "format": "latex",
+    "context": "table",
+    "source": "\\documentclass{article}\n\\usepackage{array}\n\\begin{document}\n\nBefore stays.\n\n\\begin{tabular}{m{3cm}c}\nA longer label that sits in the middle of its row & 0.31 \\\\\nShort & 0.52 \\\\\n\\end{tabular}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{tabular}{m{3cm}c}\nA longer label that sits in the middle of its row & 0.31 \\\\\nShort & 0.52 \\\\\n\\end{tabular}",
+    "offset": 76,
+    "type": [
+      {
+        "text": "A longer label that sits in the middle of its row",
+        "at": 101
+      },
+      {
+        "text": "0.31",
+        "at": 153
+      },
+      {
+        "text": "Short",
+        "at": 161
+      },
+      {
+        "text": "0.52",
+        "at": 169
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\begin{tabular}{m{3cm}c}",
+      "\\\\",
+      "\\end{tabular}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.table.column-lt-after",
+    "format": "latex",
+    "context": "table",
+    "source": "\\documentclass{article}\n\\usepackage{array}\n\\begin{document}\n\nBefore stays.\n\n\\begin{tabular}{l>{$}r<{$}}\nGrowth rate & 3.5 \\\\\nInflation & 2.1 \\\\\n\\end{tabular}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{tabular}{l>{$}r<{$}}\nGrowth rate & 3.5 \\\\\nInflation & 2.1 \\\\\n\\end{tabular}",
+    "offset": 76,
+    "type": [
+      {
+        "text": "Growth rate",
+        "at": 104
+      },
+      {
+        "text": "3.5",
+        "at": 118
+      },
+      {
+        "text": "Inflation",
+        "at": 125
+      },
+      {
+        "text": "2.1",
+        "at": 137
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\begin{tabular}{l>{$}r<{$}}",
+      "\\\\",
+      "\\end{tabular}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.table.column-repeat-star",
+    "format": "latex",
+    "context": "table",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\n\\begin{tabular}{l*{3}{r}}\nGroup & 1 & 2 & 3 \\\\\nA & 0.1 & 0.2 & 0.3 \\\\\n\\end{tabular}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{tabular}{l*{3}{r}}\nGroup & 1 & 2 & 3 \\\\\nA & 0.1 & 0.2 & 0.3 \\\\\n\\end{tabular}",
+    "offset": 57,
+    "type": [
+      {
+        "text": "Group",
+        "at": 83
+      },
+      {
+        "text": "1",
+        "at": 91
+      },
+      {
+        "text": "2",
+        "at": 95
+      },
+      {
+        "text": "3",
+        "at": 99
+      },
+      {
+        "text": "A",
+        "at": 104
+      },
+      {
+        "text": "0.1",
+        "at": 108
+      },
+      {
+        "text": "0.2",
+        "at": 114
+      },
+      {
+        "text": "0.3",
+        "at": 120
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\begin{tabular}{l*{3}{r}}",
+      "\\\\",
+      "\\end{tabular}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.table.dcolumn-d-column",
+    "format": "latex",
+    "context": "table",
+    "source": "\\documentclass{article}\n\\usepackage{dcolumn}\n\\begin{document}\n\nBefore stays.\n\n\\begin{tabular}{l D{.}{.}{-1} D{.}{.}{-1}}\n\\hline\n& \\multicolumn{1}{c}{OLS} & \\multicolumn{1}{c}{Logit} \\\\\n\\hline\nAge & 0.031 & 0.294 \\\\\nIncome & -0.452 & -0.118 \\\\\n\\hline\n\\end{tabular}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{tabular}{l D{.}{.}{-1} D{.}{.}{-1}}\n\\hline\n& \\multicolumn{1}{c}{OLS} & \\multicolumn{1}{c}{Logit} \\\\\n\\hline\nAge & 0.031 & 0.294 \\\\\nIncome & -0.452 & -0.118 \\\\\n\\hline\n\\end{tabular}",
+    "offset": 78,
+    "type": [
+      {
+        "text": "OLS",
+        "at": 149
+      },
+      {
+        "text": "Logit",
+        "at": 175
+      },
+      {
+        "text": "Age",
+        "at": 192
+      },
+      {
+        "text": "0.031",
+        "at": 198
+      },
+      {
+        "text": "0.294",
+        "at": 206
+      },
+      {
+        "text": "Income",
+        "at": 215
+      },
+      {
+        "text": "-0.452",
+        "at": 224
+      },
+      {
+        "text": "-0.118",
+        "at": 233
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\begin{tabular}{l D{.}{.}{-1} D{.}{.}{-1}}",
+      "\\hline",
+      "\\multicolumn{1}{c}{",
+      "}",
+      "\\\\",
+      "\\end{tabular}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.table.sisetup-table-format",
+    "format": "latex",
+    "context": "preamble",
+    "source": "\\documentclass{article}\n\\usepackage{siunitx}\n\\sisetup{table-format=2.3}\n\n\\begin{document}\n\nBefore stays.\n\n\\begin{tabular}{lS S}\n\\hline\nVariable & {Coef} & {SE} \\\\\n\\hline\nAge & 0.031 & 0.004 \\\\\n\\hline\n\\end{tabular}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\sisetup{table-format=2.3}",
+    "offset": 45,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "\\sisetup{table-format=2.3}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.table.multicolumn-with-rule",
+    "format": "latex",
+    "context": "table",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\n\\begin{tabular}{|l|c|c|}\n\\hline\n\\multicolumn{1}{|l|}{Model} & \\multicolumn{2}{|c|}{Pooled} \\\\\n\\hline\nOLS & 0.4 & 0.1 \\\\\n\\hline\n\\end{tabular}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{tabular}{|l|c|c|}\n\\hline\n\\multicolumn{1}{|l|}{Model} & \\multicolumn{2}{|c|}{Pooled} \\\\\n\\hline\nOLS & 0.4 & 0.1 \\\\\n\\hline\n\\end{tabular}",
+    "offset": 57,
+    "type": [
+      {
+        "text": "Model",
+        "at": 110
+      },
+      {
+        "text": "Pooled",
+        "at": 140
+      },
+      {
+        "text": "OLS",
+        "at": 158
+      },
+      {
+        "text": "0.4",
+        "at": 164
+      },
+      {
+        "text": "0.1",
+        "at": 170
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\begin{tabular}{|l|c|c|}",
+      "\\hline",
+      "\\multicolumn{1}{|l|}{",
+      "}",
+      "\\multicolumn{2}{|c|}{",
+      "\\\\",
+      "\\end{tabular}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.table.tabular-star",
+    "format": "latex",
+    "context": "table",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\n\\begin{tabular*}{\\linewidth}{l@{\\extracolsep{\\fill}}rr}\n\\hline\nModel & Coef. & SE \\\\\n\\hline\nOLS & 0.42 & 0.05 \\\\\n\\hline\n\\end{tabular*}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{tabular*}{\\linewidth}{l@{\\extracolsep{\\fill}}rr}\n\\hline\nModel & Coef. & SE \\\\\n\\hline\nOLS & 0.42 & 0.05 \\\\\n\\hline\n\\end{tabular*}",
+    "offset": 57,
+    "type": [
+      {
+        "text": "Model",
+        "at": 120
+      },
+      {
+        "text": "Coef.",
+        "at": 128
+      },
+      {
+        "text": "SE",
+        "at": 136
+      },
+      {
+        "text": "OLS",
+        "at": 149
+      },
+      {
+        "text": "0.42",
+        "at": 155
+      },
+      {
+        "text": "0.05",
+        "at": 162
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\begin{tabular*}{\\linewidth}{l@{\\extracolsep{\\fill}}rr}",
+      "\\hline",
+      "\\\\",
+      "\\end{tabular*}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.table.longtable-headers-footers",
+    "format": "latex",
+    "context": "table",
+    "source": "\\documentclass{article}\n\\usepackage{longtable}\n\\begin{document}\n\nBefore stays.\n\n\\begin{longtable}{lr}\n\\hline\nVariable & Mean \\\\\n\\hline\n\\endfirsthead\n\\hline\nVariable & Mean \\\\\n\\hline\n\\endhead\n\\hline\n\\multicolumn{2}{r}{Continued} \\\\\n\\endfoot\n\\hline\n\\endlastfoot\nAge & 42.1 \\\\\nIncome & 51.7 \\\\\nEducation & 13.4 \\\\\n\\end{longtable}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{longtable}{lr}\n\\hline\nVariable & Mean \\\\\n\\hline\n\\endfirsthead\n\\hline\nVariable & Mean \\\\\n\\hline\n\\endhead\n\\hline\n\\multicolumn{2}{r}{Continued} \\\\\n\\endfoot\n\\hline\n\\endlastfoot\nAge & 42.1 \\\\\nIncome & 51.7 \\\\\nEducation & 13.4 \\\\\n\\end{longtable}",
+    "offset": 80,
+    "type": [],
+    "objects": [
+      {
+        "text": "\\begin{longtable}{lr}\n\\hline\nVariable & Mean \\\\\n\\hline\n\\endfirsthead\n\\hline\nVariable & Mean \\\\\n\\hline\n\\endhead\n\\hline\n\\multicolumn{2}{r}{Continued} \\\\\n\\endfoot\n\\hline\n\\endlastfoot\nAge & 42.1 \\\\\nIncome & 51.7 \\\\\nEducation & 13.4 \\\\\n\\end{longtable}",
+        "at": 80
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.table.colortbl-rowcolor",
+    "format": "latex",
+    "context": "table",
+    "source": "\\documentclass{article}\n\\usepackage[table]{xcolor}\n\\usepackage{colortbl}\n\\begin{document}\n\nBefore stays.\n\n\\begin{tabular}{lr}\n\\rowcolor{gray!15}\nModel & N \\\\\nOLS & 1200 \\\\\n\\end{tabular}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{tabular}{lr}\n\\rowcolor{gray!15}\nModel & N \\\\\nOLS & 1200 \\\\\n\\end{tabular}",
+    "offset": 106,
+    "type": [
+      {
+        "text": "Model",
+        "at": 145
+      },
+      {
+        "text": "N",
+        "at": 153
+      },
+      {
+        "text": "OLS",
+        "at": 158
+      },
+      {
+        "text": "1200",
+        "at": 164
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\begin{tabular}{lr}",
+      "\\rowcolor{gray!15}",
+      "\\\\",
+      "\\end{tabular}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.table.colortbl-cellcolor",
+    "format": "latex",
+    "context": "table",
+    "source": "\\documentclass{article}\n\\usepackage[table]{xcolor}\n\\usepackage{colortbl}\n\\begin{document}\n\nBefore stays.\n\n\\begin{tabular}{lc}\nVariable & Significant \\\\\nAge & \\cellcolor{blue!10} yes \\\\\nIncome & no \\\\\n\\end{tabular}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{tabular}{lc}\nVariable & Significant \\\\\nAge & \\cellcolor{blue!10} yes \\\\\nIncome & no \\\\\n\\end{tabular}",
+    "offset": 106,
+    "type": [
+      {
+        "text": "Variable",
+        "at": 126
+      },
+      {
+        "text": "Significant",
+        "at": 137
+      },
+      {
+        "text": "Age",
+        "at": 152
+      },
+      {
+        "text": "yes",
+        "at": 178
+      },
+      {
+        "text": "Income",
+        "at": 185
+      },
+      {
+        "text": "no",
+        "at": 194
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\begin{tabular}{lc}",
+      "\\\\",
+      "\\cellcolor{blue!10}",
+      "\\end{tabular}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.table.caption-short-list",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\usepackage{booktabs}\n\\begin{document}\n\nBefore stays.\n\n\\begin{table}[htbp]\n  \\centering\n  \\caption[Model summary]{Summary of all regression models estimated for the main text, with robust standard errors and cluster-level controls.}\n  \\label{tab:models}\n  \\begin{tabular}{lc}\n    \\toprule\n    Model & Fit \\\\\n    \\midrule\n    OLS & 0.31 \\\\\n    \\bottomrule\n  \\end{tabular}\n\\end{table}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{table}[htbp]\n  \\centering\n  \\caption[Model summary]{Summary of all regression models estimated for the main text, with robust standard errors and cluster-level controls.}\n  \\label{tab:models}\n  \\begin{tabular}{lc}\n    \\toprule\n    Model & Fit \\\\\n    \\midrule\n    OLS & 0.31 \\\\\n    \\bottomrule\n  \\end{tabular}\n\\end{table}",
+    "offset": 79,
+    "type": [
+      {
+        "text": "Summary of all regression models estimated for the main text, with robust standard errors and cluster-level controls.",
+        "at": 138
+      },
+      {
+        "text": "Model",
+        "at": 317
+      },
+      {
+        "text": "Fit",
+        "at": 325
+      },
+      {
+        "text": "OLS",
+        "at": 349
+      },
+      {
+        "text": "0.31",
+        "at": 355
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\begin{table}[htbp]",
+      "\\centering",
+      "\\caption[Model summary]{",
+      "}",
+      "\\label{tab:models}",
+      "\\begin{tabular}{lc}",
+      "\\toprule",
+      "\\\\",
+      "\\midrule",
+      "\\bottomrule",
+      "\\end{tabular}",
+      "\\end{table}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.table.line-break-in-cell",
+    "format": "latex",
+    "context": "table",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\n\\begin{tabular}{p{4cm}r}\nRespondents \\newline (n = 40) & 40 \\\\\nHouseholds \\newline (n = 1200) & 1200 \\\\\n\\end{tabular}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{tabular}{p{4cm}r}\nRespondents \\newline (n = 40) & 40 \\\\\nHouseholds \\newline (n = 1200) & 1200 \\\\\n\\end{tabular}",
+    "offset": 57,
+    "type": [
+      {
+        "text": "Respondents",
+        "at": 82
+      },
+      {
+        "text": "(n = 40)",
+        "at": 103
+      },
+      {
+        "text": "40",
+        "at": 114
+      },
+      {
+        "text": "Households",
+        "at": 120
+      },
+      {
+        "text": "(n = 1200)",
+        "at": 140
+      },
+      {
+        "text": "1200",
+        "at": 153
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\begin{tabular}{p{4cm}r}",
+      "\\newline",
+      "\\\\",
+      "\\end{tabular}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.table.cite-in-cell",
+    "format": "latex",
+    "context": "table",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\n\\begin{tabular}{lc}\n\\hline\nStudy & Effect \\\\\n\\hline\nSmith \\cite{smith2020} & 0.42 \\\\\nJones \\cite{jones2019} & 0.37 \\\\\n\\hline\n\\end{tabular}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{tabular}{lc}\n\\hline\nStudy & Effect \\\\\n\\hline\nSmith \\cite{smith2020} & 0.42 \\\\\nJones \\cite{jones2019} & 0.37 \\\\\n\\hline\n\\end{tabular}",
+    "offset": 57,
+    "type": [
+      {
+        "text": "Study",
+        "at": 84
+      },
+      {
+        "text": "Effect",
+        "at": 92
+      },
+      {
+        "text": "Smith",
+        "at": 109
+      },
+      {
+        "text": "0.42",
+        "at": 134
+      },
+      {
+        "text": "Jones",
+        "at": 142
+      },
+      {
+        "text": "0.37",
+        "at": 167
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\cite{smith2020}",
+        "at": 115
+      },
+      {
+        "text": "\\cite{jones2019}",
+        "at": 148
+      }
+    ],
+    "hidden": [
+      "\\begin{tabular}{lc}",
+      "\\hline",
+      "\\\\",
+      "\\end{tabular}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
     "id": "latex.inline.textsl",
     "format": "latex",
     "context": "inline",

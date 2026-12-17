@@ -1,0 +1,145 @@
+- id: latex.figure.caption-before-image
+  type: ['Weekly admissions, January to June.']
+  hidden: ['\begin{figure}[htbp]', '\caption{', '}', '\label{fig:admissions}', '\centering', '\end{figure}', '\includegraphics[width=0.75\linewidth]{figure.png}']
+  objects: ['$whole']
+
+- id: latex.figure.adjustbox-environment
+  type: ['Scaled down to fit the column and the page.']
+  hidden: ['\begin{figure}[htbp]', '\begin{adjustbox}{max width=\linewidth, max height=0.4\textheight, center}', '\end{adjustbox}', '\caption{', '}', '\end{figure}', '\includegraphics{figure.png}']
+  objects: ['$whole']
+
+- id: latex.figure.includegraphics-angle
+  type: ['Image turned counterclockwise by 90 degrees.']
+  hidden: ['\begin{figure}[htbp]', '\centering', '\caption{', '}', '\end{figure}', '\includegraphics[angle=90, width=3cm]{figure.png}']
+  objects: ['$whole']
+
+- id: latex.figure.includegraphics-page
+  type: ['Second page of a vector figure.']
+  hidden: ['\begin{figure}[htbp]', '\centering', '\caption{', '}', '\end{figure}', '\includegraphics[page=2, width=0.6\linewidth]{figure.pdf}']
+  objects: ['$whole']
+
+- id: latex.figure.includegraphics-keepaspectratio
+  type: ['Image fitted inside a box without distortion.']
+  hidden: ['\begin{figure}[htbp]', '\centering', '\caption{', '}', '\end{figure}', '\includegraphics[width=\linewidth, height=0.25\textheight, keepaspectratio]{figure.png}']
+  objects: ['$whole']
+
+- id: latex.graphics.tikz-foreach
+  objects:
+    - |-
+      \begin{tikzpicture}
+        \foreach \x in {0,1,...,4} {
+          \fill (\x, 0) circle (2pt);
+        }
+      \end{tikzpicture}
+
+- id: latex.graphics.tikz-cd
+  objects:
+    - |-
+      \[
+        \begin{tikzcd}
+          X \arrow[r, "f"] \arrow[d, "g"'] & Y \arrow[d, "h"] \\
+          Z \arrow[r, "k"'] & W
+        \end{tikzcd}
+      \]
+
+- id: latex.graphics.pgfplots-scatter
+  objects:
+    - |-
+      \begin{tikzpicture}
+        \begin{axis}[xlabel={Schooling (years)}, ylabel={Log wage}]
+          \addplot[only marks, mark=o] coordinates {(8,2.1) (10,2.4) (12,2.6) (16,3.0)};
+        \end{axis}
+      \end{tikzpicture}
+
+- id: latex.graphics.pgfplots-bar
+  objects:
+    - |-
+      \begin{tikzpicture}
+        \begin{axis}[ybar, symbolic x coords={North,South,East}, xtick=data, ylabel={Respondents}]
+          \addplot coordinates {(North,312) (South,287) (East,198)};
+        \end{axis}
+      \end{tikzpicture}
+
+- id: latex.graphics.rule
+  type: ['Results follow.', 'Signature line']
+  objects: ['\rule{\linewidth}{0.4pt}', '\rule[0.5ex]{4cm}{0.4pt}']
+
+- id: latex.graphics.tikz-scope
+  objects:
+    - |-
+      \begin{tikzpicture}
+        \begin{scope}[shift={(2,0)}, rotate=30]
+          \draw (0,0) rectangle (1,1);
+        \end{scope}
+        \draw (0,0) -- (2,0);
+      \end{tikzpicture}
+
+- id: latex.table.column-middle-m
+  type: ['A longer label that sits in the middle of its row', '0.31', 'Short', '0.52']
+  hidden: ['\begin{tabular}{m{3cm}c}', '\\', '\end{tabular}']
+
+- id: latex.table.column-lt-after
+  type: ['Growth rate', '3.5', 'Inflation', '2.1']
+  hidden: ['\begin{tabular}{l>{$}r<{$}}', '\\', '\end{tabular}']
+
+- id: latex.table.column-repeat-star
+  type: ['Group', {text: '1', nth: 1}, {text: '2', nth: 1}, {text: '3', nth: 2}, 'A', '0.1', '0.2', '0.3']
+  hidden: ['\begin{tabular}{l*{3}{r}}', '\\', '\end{tabular}']
+
+- id: latex.table.dcolumn-d-column
+  type: ['OLS', 'Logit', 'Age', '0.031', '0.294', 'Income', '-0.452', '-0.118']
+  hidden: ['\begin{tabular}{l D{.}{.}{-1} D{.}{.}{-1}}', '\hline', '\multicolumn{1}{c}{', '}', '\\', '\end{tabular}']
+
+- id: latex.table.sisetup-table-format
+  hidden: ['\sisetup{table-format=2.3}']
+
+- id: latex.table.multicolumn-with-rule
+  type: ['Model', 'Pooled', 'OLS', '0.4', '0.1']
+  hidden: ['\begin{tabular}{|l|c|c|}', '\hline', '\multicolumn{1}{|l|}{', '}', '\multicolumn{2}{|c|}{', '\\', '\end{tabular}']
+
+- id: latex.table.tabular-star
+  type: ['Model', 'Coef.', 'SE', 'OLS', '0.42', '0.05']
+  hidden: ['\begin{tabular*}{\linewidth}{l@{\extracolsep{\fill}}rr}', '\hline', '\\', '\end{tabular*}']
+
+- id: latex.table.longtable-headers-footers
+  objects:
+    - |-
+      \begin{longtable}{lr}
+      \hline
+      Variable & Mean \\
+      \hline
+      \endfirsthead
+      \hline
+      Variable & Mean \\
+      \hline
+      \endhead
+      \hline
+      \multicolumn{2}{r}{Continued} \\
+      \endfoot
+      \hline
+      \endlastfoot
+      Age & 42.1 \\
+      Income & 51.7 \\
+      Education & 13.4 \\
+      \end{longtable}
+
+- id: latex.table.colortbl-rowcolor
+  type: ['Model', 'N', 'OLS', '1200']
+  hidden: ['\begin{tabular}{lr}', '\rowcolor{gray!15}', '\\', '\end{tabular}']
+
+- id: latex.table.colortbl-cellcolor
+  type: ['Variable', 'Significant', 'Age', 'yes', 'Income', 'no']
+  hidden: ['\begin{tabular}{lc}', '\\', '\cellcolor{blue!10}', '\end{tabular}']
+
+- id: latex.table.caption-short-list
+  type: ['Summary of all regression models estimated for the main text, with robust standard errors and cluster-level controls.', {text: 'Model', nth: 2}, 'Fit', 'OLS', '0.31']
+  hidden: ['\begin{table}[htbp]', '\centering', '\caption[Model summary]{', '}', '\label{tab:models}', '\begin{tabular}{lc}', '\toprule', '\\', '\midrule', '\bottomrule', '\end{tabular}', '\end{table}']
+
+- id: latex.table.line-break-in-cell
+  type: ['Respondents', '(n = 40)', {text: '40', nth: 2}, 'Households', '(n = 1200)', {text: '1200', nth: 2}]
+  hidden: ['\begin{tabular}{p{4cm}r}', '\newline', '\\', '\end{tabular}']
+
+- id: latex.table.cite-in-cell
+  type: ['Study', 'Effect', 'Smith', '0.42', 'Jones', '0.37']
+  objects: ['\cite{smith2020}', '\cite{jones2019}']
+  hidden: ['\begin{tabular}{lc}', '\hline', '\\', '\end{tabular}']
