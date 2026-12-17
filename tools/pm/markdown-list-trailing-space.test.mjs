@@ -43,4 +43,15 @@ for (const format of ["markdown", "quarto"]) {
       "- Structured list sentence. Suggested\n",
     );
   });
+
+  for (const [name, newline, indent] of [["nested", "\n", "  "], ["nested CRLF", "\r\n", "  "], ["deeply nested CRLF", "\r\n", "    "]]) {
+    test(`${format} ${name} item keeps trailing spaces mapped`, () => {
+      const source = ["- Parent", ...(indent.length === 4 ? ["  - Child"] : []), `${indent}- Structured list sentence.`].join(newline) + newline;
+      const expected = ["- Parent", ...(indent.length === 4 ? ["  - Child"] : []), `${indent}- Structured list sentence. Suggested`].join(newline) + newline;
+      assert.equal(
+        typeCharacterByCharacter(source, format, "Structured list sentence.", " Suggested"),
+        expected,
+      );
+    });
+  }
 }

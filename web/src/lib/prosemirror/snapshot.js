@@ -1,5 +1,5 @@
 import { fingerprint, applySourceChanges } from "./native.js";
-import { advancePlainMap, safePlainText } from "./positions.js";
+import { advancePlainMap, safePlainEdit } from "./positions.js";
 
 const plainText = paragraph => {
   if (paragraph.type?.name !== "paragraph" || paragraph.childCount === 0) return null;
@@ -50,8 +50,7 @@ export function createSnapshotCache({ parse, map }) {
     if (oldText !== liveOldText) return null;
     // Permit ordinary punctuation and word-internal hyphens, while excluding
     // delimiters that can start markup, comments, commands, URLs, math, or code.
-    const wordChars = /^[A-Za-z0-9]*$/;
-    if (oldText == null || newText == null || !safePlainText(oldText) || !safePlainText(newText)) return null;
+    if (oldText == null || newText == null) return null;
     const attrs = baseBlock.attrs;
     const leading = String(attrs.leading || ""), trailing = String(attrs.trailing || "");
     if ((format === "markdown" || format === "quarto") && /^\s*\d+[.)][ \t]/.test(leading + newText)) return null;
@@ -62,13 +61,8 @@ export function createSnapshotCache({ parse, map }) {
     const paragraphStart = entry.start + leading.length;
     const from = change.from - paragraphStart, to = change.to - paragraphStart;
     if (!Number.isInteger(from) || !Number.isInteger(to) || from <= 0 || to < from || to > oldText.length ||
-        change.expected !== oldText.slice(from, to) || !wordChars.test(change.expected) || !wordChars.test(change.insert) ||
-        (!change.expected && !change.insert) || oldText.slice(0, from) + change.insert + oldText.slice(to) !== newText ||
+        !safePlainEdit(oldText, newText, change, from, to) ||
         applySourceChanges(source, plan.changes) !== plan.source) return null;
-    if (change.expected) {
-      const before = oldText.slice(0, from), after = oldText.slice(to);
-      if (!/[A-Za-z0-9]$/.test(before) && !/^[A-Za-z0-9]/.test(after)) return null;
-    }
 
     const paragraphAttrs = { ...baseBlock.attrs, raw: leading + newText + trailing, original: null };
     let paragraph = baseBlock.type.create(paragraphAttrs, newBlock.content, newBlock.marks);

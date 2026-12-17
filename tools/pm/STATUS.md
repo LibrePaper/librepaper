@@ -18,7 +18,7 @@ This is the target policy. Continue checking every inventory example for exact r
 
 ## Open gates
 
-- The 1,623 edit fixtures cover all 293 P0 and 641 P1 records, 688 of 773 P2 records and one P3 record. Typst tables with generated rows retain whole-table source editing. Literal table cells, including styled and footer cells, have direct edit checks. Direct typing in Quarto captions and subcaption lists has planner and [browser coverage](cells-browser-cases.mjs). [Option and source tests](caption-options.test.mjs) also exercise the corresponding source controls.
+- The 1,624 edit fixtures cover all 293 P0 and 641 P1 records, 689 of 773 P2 records and one P3 record. Typst tables with generated rows retain whole-table source editing. Literal table cells, including styled and footer cells, have direct edit checks. Direct typing in Quarto captions and subcaption lists has planner and [browser coverage](cells-browser-cases.mjs). [Option and source tests](caption-options.test.mjs) also exercise the corresponding source controls.
 - The [seeded planner run](planner.test.mjs) passed 10,000 sequences per format. Cases include marked prose, repeated text, nested structures, hidden comments and malformed syntax before and after prose. Each sequence checks independent source edits and live versus freshly parsed content after a local replacement, a simulated remote insertion before or after the target, undo and redo. Broader remote interleavings and held-out writing sessions still need coverage.
 - Extended writing sessions, real IMEs, the desktop shell, physical mobile devices, screen readers and varied keyboard layouts remain unverified. Hardware and workload parity with the existing editor also remain to be established.
 - The performance harness measures synchronous `docChanged` dispatch work. Additional main-thread key-event work falls outside that window. The interval from `beforeinput` to the second animation frame approximates paint latency. Display presentation time remains unmeasured. The RAF geometry sample covers the measured scroller and one unaffected paragraph in this Chromium run. `performance.memory` is Chromium-specific when available.
@@ -136,6 +136,15 @@ Repeating the same sequence after broadening incremental updates for ordinary pr
 | Typst | 2.9 / 21.8 | 46.8 |
 | Markdown | 1.6 / 23.7 | 49.9 |
 | Quarto | 1.6 / 25.2 | 51.4 |
+
+After extending incremental mapping to internal spaces and single word-final hyphens before whitespace, the same Chromium workload passed exact checkpoint, undo and redo comparisons in all four formats. One development-machine run met both latency targets. The measurement includes history replay and does not establish performance on other devices.
+
+| Format | Synchronous dispatch median / p95 (ms) | Approximate input-to-paint p95 (ms) |
+|---|---:|---:|
+| LaTeX | 2.4 / 9.1 | 36.8 |
+| Typst | 2.7 / 7.6 | 37.0 |
+| Markdown | 1.4 / 7.3 | 35.7 |
+| Quarto | 1.4 / 6.7 | 34.4 |
 
 For a repeatable long editing session across all four formats, use `LIBREPAPER_PM_LONG_SESSION=1`. Each format mounts a 1,531-paragraph chapter with one unique edit target per paragraph, makes 48 edits, checks exact native text after every edit, periodically checks undo/redo, then undoes and redoes the complete session. The report includes phase timings, dispatch and input-to-paint samples, heap samples when the browser exposes them, DOM node counts, and ProseMirror history depths when available. Set `LIBREPAPER_PM_LONG_SESSION_FORMATS` to a comma-separated format subset or `LIBREPAPER_PM_LONG_SESSION_OPERATIONS` to change the edit count. The fixture grows to provide at least 1,531 distinct paragraph targets. This is an opt-in diagnostic; heap availability varies by browser.
 

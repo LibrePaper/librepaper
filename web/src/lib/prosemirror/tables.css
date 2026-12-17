@@ -75,3 +75,5 @@
      the table itself scroll when a narrow paper cannot fit them. */
   .ProseMirror .pm-table-grid { display: block; width: max-content; max-width: 100%; overflow-x: auto; table-layout: auto; }
 }
+
+.ProseMirror .pm-table-grid p:has(> .pm-typst-table-list-break)::before { content: "• "; }

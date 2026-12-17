@@ -415,8 +415,73 @@ function typstBracketCell(raw, from, to, format, parseInline, base, header = fal
   const trimmed = trimRange(raw, from, to);
   if (raw[trimmed.start] !== "[" || balancedEnd(raw, trimmed.start, "[", "]") !== trimmed.end) return null;
   const innerFrom = trimmed.start + 1, innerTo = trimmed.end - 1;
-  if (raw.slice(innerFrom, innerTo).includes("\n")) return null;
+  const multiline = raw.slice(innerFrom, innerTo);
+  if (multiline.includes("\n")) {
+    const cell = typstListBracketCell(raw, innerFrom, innerTo, format, parseInline, base, header);
+    if (cell) return cell;
+    return null;
+  }
   return cellNode(raw.slice(innerFrom, innerTo), innerFrom - base, innerTo - base, format, parseInline, { alignment: "", header });
+}
+
+// A conservative editable projection for literal bullet lists inside a table
+// cell. The marker/indent/newline between items is carried by a hard_break
+// atom, so typing in prose never rewrites the native list spelling.
+function typstListBracketCell(raw, from, to, format, parseInline, base, header) {
+  const content = raw.slice(from, to);
+  const lines = [];
+  let offset = 0;
+  while (offset < content.length) {
+    const newline = content.indexOf("\n", offset);
+    const carriage = content.indexOf("\r", offset);
+    const stop = [newline, carriage].filter(index => index >= 0).reduce((left, right) => Math.min(left, right), content.length);
+    let after = stop;
+    if (content[stop] === "\r" && content[stop + 1] === "\n") after += 2;
+    if (after === stop && stop < content.length) after++;
+    lines.push({ start: offset, text: content.slice(offset, stop), end: stop, after });
+    offset = after;
+  }
+  const first = lines.findIndex(line => line.text.trim());
+  let last = lines.length - 1;
+  while (last >= 0 && !lines[last].text.trim()) last--;
+  if (first < 0 || last - first < 1 || lines.slice(first, last + 1).some(line => !line.text.trim())) return null;
+  const items = [];
+  let continuationIndent = null;
+  for (let index = first; index <= last; index++) {
+    const line = lines[index];
+    const item = /^([ \t]*-[ \t]+)(.+)$/.exec(line.text);
+    if (!item) return null;
+    if (index > first) {
+      const indent = /^([ \t]*)/.exec(line.text)[0];
+      continuationIndent ??= indent;
+      if (indent !== continuationIndent) return null;
+    }
+    const text = item[2];
+    if (!text.trim()) return null;
+    items.push({ text, textFrom: line.start + item[1].length, textTo: line.end });
+  }
+  const inline = [];
+  for (let index = 0; index < items.length; index++) {
+    const item = items[index];
+    const parsed = parseInline(item.text, format);
+    if (!parsed?.length) return null;
+    inline.push(...parsed);
+    if (index + 1 < items.length) {
+      const next = items[index + 1];
+      const rawSeparator = content.slice(item.textTo, next.textFrom);
+      if (!rawSeparator || !/^(?:\r\n|\n|\r)[ \t]*-[ \t]+$/.test(rawSeparator)) return null;
+      inline.push({ type: "hard_break", attrs: { raw: rawSeparator, format: "typst" } });
+    }
+  }
+  const firstLine = lines[first];
+  const firstPrefix = /^([ \t]*-[ \t]+)/.exec(firstLine.text)?.[1];
+  if (!firstPrefix) return null;
+  const mapping = {
+    leading: content.slice(0, firstLine.start) + firstPrefix,
+    trailing: content.slice(lines[last].end),
+    content: inline,
+  };
+  return cellNode(content, from - base, to - base, format, parseInline, { alignment: "", header }, mapping);
 }
 
 const typstTrackSize = /^(?:auto|\d+(?:\.\d+)?(?:fr|pt|em|cm|mm|in|%))$/;

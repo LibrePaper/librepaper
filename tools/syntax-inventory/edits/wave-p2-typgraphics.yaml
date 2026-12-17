@@ -260,3 +260,7 @@
 - id: typst.table.grid-cell-span
   type: ['Wide heading', Left, Middle, Right]
   hidden: ['#grid(', 'columns: 3,', 'gutter: 4pt,', 'grid.cell(colspan: 3)[', '],', ')']
+
+- id: typst.table.cell-list
+  type: [Tasks, Draft, Review, Owner, Ada]
+  hidden: ['- ']

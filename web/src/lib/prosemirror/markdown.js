@@ -789,7 +789,7 @@ function parseMarkdownListWithTable(body, format, context) {
 function parseBlock(raw, format, context, blockKind = "normal") {
   if (blockKind === "indented-code") return node("raw_block", { value: raw, format });
   const lead = raw.match(/^\s*/)?.[0] || "";
-  let trail = format === "markdown" || format === "quarto" ? listTrail(raw) : raw.match(/\s*$/)?.[0] || "";
+  const trail = format === "markdown" || format === "quarto" ? listTrail(raw) : raw.match(/\s*$/)?.[0] || "";
   const body = raw.slice(lead.length, raw.length - trail.length || raw.length);
   if (!body) return null;
   if (format === "markdown" || format === "quarto") {
@@ -894,28 +894,23 @@ function parseBlock(raw, format, context, blockKind = "normal") {
     const value = wrapped.slice(2, -2).replace(/^\r?\n|\r?\n$/g, "");
     return withSource(node("math_display", { value, originalValue: value, label: displayMath[2]?.slice(2, -1) || "", format }), raw, format, lead, trail);
   }
-  const listRows = body.split(/\r?\n/);
+  const listOuterTrail = format === "markdown" || format === "quarto" ? listTrail(raw, true) : trail;
+  const listBody = raw.slice(lead.length, raw.length - listOuterTrail.length || raw.length);
+  const listRows = listBody.split(/\r?\n/);
   const legacyItems = format === "org" ? listRows.map(row => /^([-+])(\s+)(.*)$/.exec(row)) : null;
   if (format !== "org" && listRows.every(row => !/^[ \t]/.test(row)) && validMarkdownListRows(listRows) || format === "org" && legacyItems?.every(Boolean)) {
-    // Keep trailing horizontal whitespace in the final editable item. If it
-    // stays in the list's outer whitespace, a subsequent character maps past
-    // the paragraph text and the next keystroke becomes an unsafe list edit.
-    const lineEnding = /(?:\r?\n[ \t]*)+$/.exec(trail)?.[0] || "";
-    const itemTrailing = format === "org" || (format === "quarto" && body.endsWith("{.fragment}")) ? "" : trail.slice(0, trail.length - lineEnding.length);
-    if (itemTrailing) trail = lineEnding;
     const items = listRows.map((row, index) => {
       const marker = format === "org" ? { marker: legacyItems[index][1] + legacyItems[index][2], text: legacyItems[index][3], ordered: false } : markdownListMarker(row);
-      const fragment = format === "quarto" ? /[ \t]+\{\.fragment\}$/.exec(marker.text) : null;
-      const itemBody = (fragment ? marker.text.slice(0, -fragment[0].length) : marker.text) +
-        (index === listRows.length - 1 ? itemTrailing : "");
+      const fragment = format === "quarto" ? /[ \t]+\{\.fragment\}[ \t]*$/.exec(marker.text) : null;
+      const itemBody = fragment ? marker.text.slice(0, -fragment[0].length) : marker.text;
       return node("list_item", { raw: marker.marker, trailing: fragment?.[0] || "" }, [node("paragraph", { raw: itemBody }, inline(itemBody, format, context))]);
     });
     const ordered = format !== "org" && markdownListMarker(listRows[0]).ordered;
-    return withSource(node(ordered ? "ordered_list" : "bullet_list", { format }, items), raw, format, lead, trail);
+    return withSource(node(ordered ? "ordered_list" : "bullet_list", { format }, items), raw, format, lead, listOuterTrail);
   }
   // An indented first row is lead whitespace, not a nested child: decline.
-  const nestedList = /[ \t]$/.test(lead) ? null : parseNestedList(body, format, text => inline(text, format, context));
-  if (nestedList) return withSource(nestedList, raw, format, lead, trail);
+  const nestedList = /[ \t]$/.test(lead) ? null : parseNestedList(listBody, format, text => inline(text, format, context));
+  if (nestedList) return withSource(nestedList, raw, format, lead, listOuterTrail);
   // Blockquotes, tables, references, link syntax, inline images and code remain
   // literal text because their source structures are not represented by schema.
   return withSource(node("paragraph", { format }, inline(body, format, context)), raw, format, lead, trail);

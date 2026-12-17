@@ -109,9 +109,13 @@ export function columnWidth(text) {
 }
 
 // Trailing text that parseBlock keeps outside the list body.
-export function listTrail(raw) {
+export function listTrail(raw, preserveItemSpaces = false) {
   const emptyLastItem = /(?:^|\r?\n)[ \t]*(?:[-+*]|(?:\d+|[A-Za-z]+|#)[.)])([ \t]+)((?:\r?\n)*)$/.exec(raw);
-  return emptyLastItem ? emptyLastItem[2] : raw.match(/\s*$/)?.[0] || "";
+  if (emptyLastItem) return emptyLastItem[2];
+  if (!preserveItemSpaces) return raw.match(/\s*$/)?.[0] || "";
+  // Horizontal spaces before a final line ending belong to the editable list
+  // item. Keep only line endings and indentation outside the parsed rows.
+  return /(?:\r?\n[ \t]*)+$/.exec(raw)?.[0] || "";
 }
 
 function markerInfo(prefix) {

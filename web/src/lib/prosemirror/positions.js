@@ -699,7 +699,11 @@ function createLiteralPositionMap(doc, source, format = doc.attrs?.format || "la
   };
   const mapNestedList = (list, pmPos, rawStart, raw) => {
     const lead = raw.match(/^\s*/)?.[0] || "";
-    const body = raw.slice(lead.length, raw.length - listTrail(raw).length);
+    const outerTrailing = listTrail(raw, true);
+    // listTrail leaves spaces before each row's line ending in the body, so
+    // nested text mapping and nested-list parsing see the same editable range.
+    const bodyEnd = raw.length - outerTrailing.length;
+    const body = raw.slice(lead.length, bodyEnd);
     const tree = parseNestedListTree(body);
     if (!tree) return false;
     hidden(pmPos + 1, rawStart, rawStart + lead.length);
@@ -1037,6 +1041,48 @@ export const safePlainText = value => plainAlphabet.test(value) && !/(?:https?|f
 const asciiWord = /^[A-Za-z0-9]+$/;
 const wordChar = value => value != null && /[A-Za-z0-9]/.test(value);
 
+function pendingHyphenAt(value) {
+  const matches = [...value.matchAll(/(?<=[A-Za-z0-9])-(?=[ \t]+[A-Za-z0-9])/g)];
+  if (matches.length !== 1) return null;
+  const at = matches[0].index;
+  return safePlainText(value.slice(0, at) + value.slice(at + 1)) ? at : null;
+}
+
+export function safePlainEdit(oldText, nextText, change, from, to) {
+  const pendingAt = safePlainText(oldText) ? null : pendingHyphenAt(oldText);
+  if ((!safePlainText(oldText) && pendingAt == null) || typeof change?.expected !== "string" || typeof change.insert !== "string" ||
+      from <= 0 || to < from || to > oldText.length || oldText.slice(from, to) !== change.expected ||
+      oldText.slice(0, from) + change.insert + oldText.slice(to) !== nextText ||
+      (!change.expected && !change.insert)) return false;
+  if (pendingAt != null && !(change.expected === "" && asciiWord.test(change.insert) && from === pendingAt + 1)) return false;
+
+  const expectedWord = !change.expected || asciiWord.test(change.expected);
+  const insertedWord = !change.insert || asciiWord.test(change.insert);
+  if (safePlainText(nextText) && expectedWord && insertedWord) {
+    if (!change.expected) return true;
+    const before = oldText[from - 1], after = oldText[to];
+    if (!wordChar(before) && !wordChar(after)) return false;
+    let wordStart = from, wordEnd = to;
+    while (wordStart > 0 && wordChar(oldText[wordStart - 1])) wordStart--;
+    while (wordEnd < oldText.length && wordChar(oldText[wordEnd])) wordEnd++;
+    return wordStart !== wordEnd && asciiWord.test(oldText.slice(wordStart, wordEnd)) &&
+      from >= wordStart && to <= wordEnd;
+  }
+
+  if (!change.expected && change.insert === " ") {
+    const left = oldText.slice(0, from).trim();
+    const right = oldText.slice(to).trim();
+    return safePlainText(nextText) && left.length > 0 && right.length > 0;
+  }
+
+  if (!change.expected && change.insert === "-") {
+    const suffix = oldText.slice(to);
+    return wordChar(oldText[from - 1]) && /^[ \t]/.test(suffix) &&
+      wordChar(suffix.trimStart()[0]) && safePlainText(oldText.slice(0, from) + oldText.slice(to));
+  }
+  return false;
+}
+
 function plainParagraphText(paragraph) {
   if (paragraph?.type?.name !== "paragraph" || paragraph.childCount !== 1) return null;
   const child = paragraph.child(0);
@@ -1059,7 +1105,7 @@ export function advancePlainMap(baseMap, blockIndex, newParagraph, change) {
   const oldText = plainParagraphText(oldParagraph);
   const nextText = plainParagraphText(newParagraph);
   if (!entry || entry.start == null || entry.end == null || entry.node.type.name !== "paragraph" ||
-      oldText == null || nextText == null || !safePlainText(oldText) || !safePlainText(nextText)) return null;
+      oldText == null || nextText == null) return null;
   const attrs = oldParagraph.attrs || {};
   const nextAttrs = newParagraph.attrs || {};
   const leading = String(attrs.leading || ""), trailing = String(attrs.trailing || "");
@@ -1071,21 +1117,7 @@ export function advancePlainMap(baseMap, blockIndex, newParagraph, change) {
   const sourceTextStart = entry.start + leading.length;
   const localFrom = change.from - sourceTextStart;
   const localTo = change.to - sourceTextStart;
-  if (localFrom <= 0 || localTo > oldText.length || oldText.slice(localFrom, localTo) !== change.expected ||
-      !asciiWord.test(change.expected) && change.expected !== "" ||
-      !asciiWord.test(change.insert) && change.insert !== "" ||
-      (!change.expected && !change.insert)) return null;
-  if (change.expected) {
-    const before = oldText[localFrom - 1], after = oldText[localTo];
-    if (!wordChar(before) && !wordChar(after)) return null;
-    let wordStart = localFrom, wordEnd = localTo;
-    while (wordStart > 0 && wordChar(oldText[wordStart - 1])) wordStart--;
-    while (wordEnd < oldText.length && wordChar(oldText[wordEnd])) wordEnd++;
-    if (wordStart === wordEnd || !asciiWord.test(oldText.slice(wordStart, wordEnd)) ||
-        localFrom < wordStart || localTo > wordEnd) return null;
-  }
-  const expectedText = oldText.slice(0, localFrom) + change.insert + oldText.slice(localTo);
-  if (expectedText !== nextText) return null;
+  if (!safePlainEdit(oldText, nextText, change, localFrom, localTo)) return null;
 
   let intervalLow = 0, intervalHigh = state.textIntervals.length;
   while (intervalLow < intervalHigh) {

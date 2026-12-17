@@ -207,11 +207,96 @@ test("URLs, Typst emoji, Markdown fences, and hard breaks keep the parse fallbac
   }
 });
 
+test("one internal prose space before existing whitespace uses the fast path in all formats", () => {
+  const fixtures = {
+    latex: String.raw`\documentclass{article}
+\begin{document}
+Chapter line 1: session-001
+\end{document}`,
+    typst: "Chapter line 1: session-001",
+    markdown: "Chapter line 1: session-001",
+    quarto: "---\ntitle: Space edit\n---\n\nChapter line 1: session-001\n",
+  };
+  for (const [format, source] of Object.entries(fixtures)) {
+    let parses = 0, maps = 0;
+    const cache = createSnapshotCache({
+      parse(value) { parses++; return docFor(value, format); },
+      map(doc, value) { maps++; return createPositionMap(doc, value, format); },
+    });
+    const sourceOffset = source.lastIndexOf("Chapter line 1:") + "Chapter line 1:".length;
+    const edit = makeInsertion(source, format, cache, sourceOffset, " ");
+    const advanced = cache.advancePlainWordEdit({
+      source, plan: edit.plan, beforeDoc: edit.before.doc, afterDoc: edit.after.doc, format,
+    });
+    assert.ok(advanced, `${format}: one space can be inserted before an existing space`);
+    assert.equal(advanced.source, edit.nextSource);
+    assert.equal(serialize(advanced.doc.toJSON(), format), edit.nextSource);
+    assertEquivalentMaps(advanced.doc, edit.nextSource, format, advanced.map);
+    assert.equal(parses, 1, `${format}: no reparse for a single prose space`);
+    assert.equal(maps, 1, `${format}: no full map rebuild for a single prose space`);
+  }
+});
+
+test("a pending word-final hyphen is safe before whitespace and resolves on the next letter", () => {
+  const fixtures = {
+    latex: String.raw`\documentclass{article}
+\begin{document}
+Chapter line 1: session 001
+\end{document}`,
+    typst: "Chapter line 1: session 001",
+    markdown: "Chapter line 1: session 001",
+    quarto: "---\ntitle: Hyphen edit\n---\n\nChapter line 1: session 001\n",
+  };
+  for (const [format, source] of Object.entries(fixtures)) {
+    let parses = 0, maps = 0;
+    const cache = createSnapshotCache({
+      parse(value) { parses++; return docFor(value, format); },
+      map(doc, value) { maps++; return createPositionMap(doc, value, format); },
+    });
+    const phrase = "Chapter line 1: session";
+    const hyphenAt = source.lastIndexOf(phrase) + phrase.length;
+    const hyphen = makeInsertion(source, format, cache, hyphenAt, "-");
+    const afterHyphen = cache.advancePlainWordEdit({
+      source, plan: hyphen.plan, beforeDoc: hyphen.before.doc, afterDoc: hyphen.after.doc, format,
+    });
+    assert.ok(afterHyphen, `${format}: a single pending word hyphen before whitespace advances`);
+    assert.equal(serialize(afterHyphen.doc.toJSON(), format), hyphen.nextSource);
+    assertEquivalentMaps(afterHyphen.doc, hyphen.nextSource, format, afterHyphen.map);
+
+    const after = makeInsertion(hyphen.nextSource, format, cache, hyphenAt + 1, "x");
+    const completed = cache.advancePlainWordEdit({
+      source: hyphen.nextSource, plan: after.plan, beforeDoc: after.before.doc, afterDoc: after.after.doc, format,
+    });
+    assert.ok(completed, `${format}: the first following letter resolves the temporary hyphen`);
+    assert.equal(serialize(completed.doc.toJSON(), format), after.nextSource);
+    assertEquivalentMaps(completed.doc, after.nextSource, format, completed.map);
+    assert.equal(parses, 1, `${format}: both hyphen keystrokes reuse the initial parse`);
+    assert.equal(maps, 1, `${format}: both hyphen keystrokes advance the initial map`);
+  }
+});
+
+test("space and hyphen edits at paragraph edges or hard breaks stay on the fallback path", () => {
+  const fixtures = [
+    ["markdown", "Alpha Beta", "Alpha Beta".length, " "],
+    ["markdown", "Alpha  \nBeta.", "Alpha".length, "-"],
+    ["markdown", "well-known phrase", "well".length + 1, " "],
+    ["markdown", "word  \n", "word".length, "-"],
+    ["typst", "ordinary text here", "ordinary".length + 1, "–"],
+  ];
+  for (const [format, source, offset, insert] of fixtures) {
+    const cache = createSnapshotCache({ parse: value => docFor(value, format), map: (doc, value) => createPositionMap(doc, value, format) });
+    const edit = makeInsertion(source, format, cache, offset, insert);
+    assert.equal(cache.advancePlainWordEdit({
+      source, plan: edit.plan, beforeDoc: edit.before.doc, afterDoc: edit.after.doc, format,
+    }), null, `${format}: ${JSON.stringify(insert)} at ${JSON.stringify(source)} declines fast advancement`);
+  }
+});
+
 test("uncertain and whitespace edits decline the snapshot fast path", () => {
   for (const [format, source] of Object.entries(formats)) {
     const cache = createSnapshotCache({ parse: value => docFor(value, format), map: (doc, value) => createPositionMap(doc, value, format) });
     const sourceOffset = source.indexOf("Alpha") + 2;
-    const edit = makeInsertion(source, format, cache, sourceOffset, " ");
+    const edit = makeInsertion(source, format, cache, sourceOffset, "  ");
     assert.equal(cache.advancePlainWordEdit({
       source, plan: edit.plan, beforeDoc: edit.before.doc, afterDoc: edit.after.doc, format,
     }), null, `${format}: whitespace typing declines the word-only fast path`);

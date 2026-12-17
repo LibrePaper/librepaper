@@ -32864,6 +32864,42 @@
     "beside": true
   },
   {
+    "id": "typst.table.cell-list",
+    "format": "typst",
+    "context": "table",
+    "source": "Before stays.\n\n#table(\n  columns: 2,\n  [Tasks], [\n    - Draft\n    - Review\n  ],\n  [Owner], [Ada],\n)\n\nAfter stays.\n",
+    "example": "#table(\n  columns: 2,\n  [Tasks], [\n    - Draft\n    - Review\n  ],\n  [Owner], [Ada],\n)",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Tasks",
+        "at": 40
+      },
+      {
+        "text": "Draft",
+        "at": 56
+      },
+      {
+        "text": "Review",
+        "at": 68
+      },
+      {
+        "text": "Owner",
+        "at": 83
+      },
+      {
+        "text": "Ada",
+        "at": 92
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "- "
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
     "id": "typst.array.at-method",
     "format": "typst",
     "context": "inline",

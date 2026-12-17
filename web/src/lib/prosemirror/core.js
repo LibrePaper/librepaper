@@ -70,7 +70,10 @@ export const nodeSpecs = {
     const span = scanInlineCode(node.attrs.value, node.attrs.format).find(item => item.from === 0 && item.to === node.attrs.value.length);
     return ["span", { class: `pm-raw-inline${span?.code ? " pm-inline-code" : ""}` }, span?.visible ?? node.attrs.value];
   } },
-  hard_break: { group: "inline", inline: true, atom: true, marks: "_", attrs: { raw: { default: "\\\n" }, format: { default: "typst" } }, toDOM: () => ["br"] },
+  hard_break: { group: "inline", inline: true, atom: true, marks: "_", attrs: { raw: { default: "\\\n" }, format: { default: "typst" } }, toDOM: node =>
+    node.attrs.format === "typst" && /^(?:\r\n|\r|\n)[ \t]*-[ \t]+$/.test(node.attrs.raw || "")
+      ? ["span", { class: "pm-typst-table-list-break", "aria-hidden": "true" }, ["br"], "• "]
+      : ["br"] },
   raw_block: { group: "block", content: "paragraph?", atom: true, attrs: { value: { default: "" }, format: { default: null } }, toDOM: node => ["div", { class: "pm-raw-block" }, ["pre", { class: "pm-raw-source" }, node.attrs.value], ["div", { class: "pm-raw-caption" }, 0]] },
   quarto_cell: quartoCellNodeSpec,
   text: { group: "inline" },
