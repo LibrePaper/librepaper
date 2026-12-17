@@ -25,7 +25,9 @@ export function createImeHost({ source, format, editor, accept, reject, mapSelec
     if (!session) return;
     const changes = provisional, selection = editor().getSourceSelection();
     provisional = []; bounds = null; origin = null;
-    const rebased = rebaseCompositionChanges(changes, session.mappings, session.latestSource, session.source);
+    let rebased = rebaseCompositionChanges(changes, session.mappings, session.latestSource, session.source);
+    const styled = rebased && changes.length === 1 ? session.state?.(changes[0], session.latestSource, session.mappings) : null;
+    if (styled) rebased = styled;
     let accepted = changes.length === 0;
     if (changes.length && rebased && publish) {
       try { accepted = accept({ ...rebased, baseSource: session.latestSource, isolateUndo: true }) === true; } catch { accepted = false; }
@@ -33,7 +35,8 @@ export function createImeHost({ source, format, editor, accept, reject, mapSelec
     if (accepted) {
       authoritative = changes.length ? rebased.source : session.latestSource;
       const empty = selection?.anchor === selection?.head, forward = selection?.anchor <= selection?.head;
-      const mapped = selection && { anchor: mapCompositionPosition(selection.anchor, changes, session.mappings, rebased?.changes || [], empty || !forward ? 1 : -1),
+      const caret = styled?.caret;
+      const mapped = caret != null ? { anchor: caret, head: caret } : selection && { anchor: mapCompositionPosition(selection.anchor, changes, session.mappings, rebased?.changes || [], empty || !forward ? 1 : -1),
         head: mapCompositionPosition(selection.head, changes, session.mappings, rebased?.changes || [], empty || forward ? 1 : -1) };
       if (!stopped) reconcile(authoritative, mapped && Number.isInteger(mapped.anchor) && Number.isInteger(mapped.head) ? mapped : null);
       return;
@@ -52,11 +55,10 @@ export function createImeHost({ source, format, editor, accept, reject, mapSelec
   };
   const begin = () => {
     if (buffer.active) finish();
-    const selection = editor().getSourceSelection();
     origin = authoritative;
     bounds = null;
     provisional = [];
-    buffer.begin(authoritative, selection);
+    buffer.begin(authoritative, editor().captureTypingStyle());
   };
   const end = () => { if (timer != null) clearTimeout(timer); timer = setTimeout(() => { timer = null; finish(); }, 0); };
   return {

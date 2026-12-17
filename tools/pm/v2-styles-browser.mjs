@@ -94,6 +94,39 @@ export async function checkV2Styles(page) {
       assert.equal((await markedWords()).join(" ").replace(/\s+/g, " "), "Word two plain");
     }
 
+    if (page.context().browser()?.browserType().name() === "chromium") {
+      const source = "Start  later.";
+      await page.evaluate(({ format, source }) => window.mountCustomPaper(format, source, "default"), { format, source });
+      await page.locator(".pmv2-content").waitFor({ state: "visible" });
+      await caret(source, 6);
+      await page.keyboard.press("Control+b");
+      assert.equal(await toolbar.getByRole("button", { name: "Bold", exact: true }).getAttribute("aria-pressed"), "true");
+      const cdp = await page.context().newCDPSession(page);
+      try {
+        for (const text of ["か", "かん", "漢"]) {
+          await cdp.send("Input.imeSetComposition", { text, selectionStart: text.length, selectionEnd: text.length });
+          await page.waitForFunction(text => document.querySelector(".pmv2-content")?.textContent.includes(`Start ${text}`), text);
+          await sourceIs(source);
+        }
+        await cdp.send("Input.insertText", { text: "漢" });
+        const wrap = text => format === "latex" ? `\\textbf{${text}}` : format === "typst" ? `*${text}*` : `**${text}**`;
+        const committed = source.replace("Start ", `Start ${wrap("漢")}`);
+        await sourceIs(committed);
+        assert.equal(await page.locator(".pmv2-content strong").textContent(), "漢");
+        await page.keyboard.type("x");
+        const continued = committed.replace(wrap("漢"), wrap("漢x"));
+        await sourceIs(continued);
+        assert.equal(await page.locator(".pmv2-content strong").textContent(), "漢x", `${format}: composition caret remains inside bold`);
+        await page.keyboard.press("Control+z");
+        await sourceIs(committed);
+        assert.equal(await page.locator(".pmv2-content strong").textContent(), "漢");
+        await page.keyboard.press("Control+z");
+        await sourceIs(source);
+        assert.equal(await page.locator(".pmv2-content strong").count(), 0);
+        assert.equal(await page.locator(".pm-app-recovery").count(), 0);
+      } finally { await cdp.detach(); }
+    }
+
     for (const [command, label, typst, latex, markdown, tag] of [
       ["superscript", "Superscript", "#super[", "\\textsuperscript{", "^", "sup"],
       ["subscript", "Subscript", "#sub[", "\\textsubscript{", "~", "sub"],

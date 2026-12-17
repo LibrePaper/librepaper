@@ -54,7 +54,7 @@ async function checkFormat(page, format) {
   const bold = word => native.bold.replace("target", word);
   /** What one V2 pane must show for an exact native source. */
   const shown = source => {
-    const marked = ["target", "tarXget"].filter(word => source.includes(bold(word)));
+    const marked = ["target", "tarXget", "漢字"].filter(word => source.includes(bold(word)));
     return { source, v2: true, editorSource: source,
     paragraphs: source.slice(open.length, source.length - close.length).split("\n\n")
       .filter(part => part !== native.comment && part !== native.block)
@@ -225,6 +225,29 @@ async function checkFormat(page, format) {
       await focus("left");
       await page.keyboard.press("Control+z");
       await expectBoth(remote, "cancelled composition adds no undo entry");
+      if (chromium) {
+        await caret("left", "Gamma", 5);
+        await page.keyboard.type(" ");
+        const pending = build({ alpha: "AlphaR target.", gamma: "Gamma  target." });
+        await expectBoth(pending, "space provides unambiguous pending style boundary");
+        await page.keyboard.press("Control+b");
+        const button = page.locator('[data-peer="left"] .pm-app-toolbar').getByRole("button", { name: "Bold", exact: true });
+        assert.equal(await button.getAttribute("aria-pressed"), "true");
+        await compose("かな");
+        await page.waitForFunction(() => document.querySelector('[data-peer="left"] .pmv2-content').textContent.includes("Gamma かな"));
+        await nativeBoth(pending);
+        await page.evaluate(at => {
+          document.querySelector('[data-peer="right"] .cm-content').cmTile.root.view.dispatch({ changes: { from: at, insert: "S" } });
+        }, pending.indexOf("Beta") + 4);
+        const pendingRemote = build({ alpha: "AlphaR target.", beta: "BetaS", gamma: "Gamma  target." });
+        await nativeBoth(pendingRemote);
+        assert.equal(await button.getAttribute("aria-pressed"), "true", "pending Bold survives peer edit during IME");
+        await compose("漢字", true);
+        const styled = build({ alpha: "AlphaR target.", beta: "BetaS", gamma: `Gamma ${bold("漢字")} target.` });
+        await expectBoth(styled, "Japanese commit retains pending Bold across peer update");
+        assert.equal(await button.getAttribute("aria-pressed"), "true");
+        await undo("left", [styled, pendingRemote], "styled IME commit preserves unrelated peer typing");
+      }
     } finally { await cdp?.detach(); }
   });
 

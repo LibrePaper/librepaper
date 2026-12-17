@@ -12,6 +12,7 @@ import { m } from "../paraglide/messages.js";
 import { parseDocument, commentIndex } from "./parse.js";
 import { planEdit, planParagraph, planSpan, planParagraphSpan } from "./model.js";
 import { sourceRange, createRichClipboard, richClipboardType, planStyledPaste, planStyleExit, typingStyleField, pasteText } from "./clipboard.js";
+import { mapCompositionPosition } from "../prosemirror/composition.js";
 import { styleMarks } from "./styles.js";
 import { createSourceOverlay } from "./overlay.js";
 import { renderObject } from "./render.js";
@@ -320,6 +321,25 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     return commit(planEdit(snapshot, { kind: "replace", id: field.id, from: nativeLocal(field, from - range.from),
       to: nativeLocal(field, to - range.from), text }), isolateUndo, transaction);
   };
+  const typingPlan = (base, field, at, text, name) => field.marks.length
+    ? at === field.to ? planStyleExit(base, field, text) : null
+    : planStyledPaste(base, field, at - field.from, at - field.from, [{ text, marks: [name] }], { insideLastMark: true });
+  const captureTypingStyle = () => {
+    const { selection, storedMarks } = view.state, field = fieldFor(selection.from, selection.to);
+    if (!selection.empty || !storedMarks || storedMarks.length > 1 || storedMarks.some(mark => !["strong", "em"].includes(mark.type.name)) || !typingStyleField(field)) return null;
+    const base = snapshot, at = nativeAt(selection.from), name = storedMarks[0]?.type.name;
+    if (field.marks.length ? name || at !== field.to : !name) return null;
+    return (change, latestSource, mappings) => {
+      if (change.from !== at || change.to !== at || !change.insert) return null;
+      const plain = planEdit(base, { kind: "replace", id: field.id, from: at - field.from, to: at - field.from, text: change.insert });
+      if (plain?.changes.length !== 1 || plain.changes[0].from !== at || plain.changes[0].to !== at || plain.changes[0].insert !== change.insert) return null;
+      const current = latestSource === base.source ? base : parseDocument(latestSource, base.format);
+      const mapped = (offset, assoc) => mapCompositionPosition(offset, [], mappings, [], assoc);
+      const from = mapped(field.from, 1), to = mapped(field.to, -1), target = current.fields.find(item => item.from === from && item.to === to);
+      return typingStyleField(target) && target.text === field.text && target.marks.join(",") === field.marks.join(",")
+        ? typingPlan(current, target, mapped(at, 1), change.insert, name) : null;
+    };
+  };
   const typeText = (from, to, text) => {
     const { storedMarks } = view.state, whitespace = /^\s+$/.test(text);
     if (from !== to || view.composing || !storedMarks && !whitespace) return replace(from, to, text);
@@ -330,9 +350,9 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     let plan;
     if (field.marks.length && (storedMarks && !name || whitespace && from === range.to && format !== "latex")) {
       if (from !== range.to) return false;
-      plan = planStyleExit(snapshot, field, text);
+      plan = typingPlan(snapshot, field, field.to, text, name);
     } else if (name && !field.marks.length && !whitespace) {
-      plan = planStyledPaste(snapshot, field, nativeLocal(field, from - range.from), nativeLocal(field, to - range.from), [{ text, marks: [name] }], { insideLastMark: true });
+      plan = typingPlan(snapshot, field, field.from + nativeLocal(field, from - range.from), text, name);
     } else {
       const accepted = replace(from, to, text);
       if (accepted && whitespace && storedMarks?.length && !field.marks.length) view.dispatch(view.state.tr.setStoredMarks(storedMarks));
@@ -633,7 +653,7 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     },
   });
   host.pmV2 = { view, getSnapshot: () => snapshot };
-  return { view, resumeDraft(record) { const resumed = overlay.resume(record); if (resumed) { retainedDraft = null; clearEditStatus(); } return resumed; }, discardDraft() { retainedDraft = null; clearEditStatus(); }, getSnapshot: () => snapshot, applyPlan: plan => commit(plan, true), getSource: () => source, getSourceSelection, getActiveMarks: activeMarks, setSource, toggleMark, focus: () => view.focus(),
+  return { view, resumeDraft(record) { const resumed = overlay.resume(record); if (resumed) { retainedDraft = null; clearEditStatus(); } return resumed; }, discardDraft() { retainedDraft = null; clearEditStatus(); }, getSnapshot: () => snapshot, applyPlan: plan => commit(plan, true), getSource: () => source, getSourceSelection, getActiveMarks: activeMarks, captureTypingStyle, setSource, toggleMark, focus: () => view.focus(),
     getSelectedSource,
     insertDisplayMath() {
       if (pendingSourceDraft()) return false;
