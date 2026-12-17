@@ -215,24 +215,25 @@ function proseStructure(snapshot, op, field, wrappers, context) {
     const seam = [previous.inline.at(-1), field];
     if (seam.some(item => !item.id || item.value != null || item.marks.length || item.extents.length || spelling(item) !== "native") ||
         projectComments(left + gap + right, format).spans.length) return null;
-    const joined = parseDocument(left + right, format);
-    if (joined.blocks.length !== 1 || joined.blocks[0].kind !== "prose") return null;
-    const signature = (items, native) => {
-      const result = [];
-      for (const item of items) {
-        if (item.value != null || spelling(item) !== "native" || item.extents?.some(extent => !extent.mark)) return null;
-        const text = item.id ? item.text : native.slice(item.from, item.to);
-        const marks = item.marks || [], syntax = (item.extents || []).map(extent =>
-          [extent.mark, native.slice(extent.from, extent.bodyFrom), native.slice(extent.bodyTo, extent.to)]);
-        const previous = result.at(-1), plain = item.id && !marks.length && !syntax.length;
-        if (plain && previous?.plain) previous.text += text;
-        else result.push({ text, marks, syntax, plain: Boolean(plain) });
-      }
-      return result;
-    };
-    const expected = signature([...previous.inline, ...context.block.inline], source);
-    if (!expected || JSON.stringify(expected) !== JSON.stringify(signature(joined.blocks[0].inline, left + right))) return null;
   }
+  const joined = parseDocument(left + right, format);
+  if (joined.blocks.length > 1 || joined.blocks.length && joined.blocks[0].kind !== "prose") return null;
+  const signature = (items, native) => {
+    const result = [];
+    for (const item of items) {
+      if (spelling(item) !== "native") return null;
+      const text = item.id ? item.text : native.slice(item.from, item.to);
+      const marks = item.marks || [], syntax = (item.extents || []).map(extent =>
+        [extent.mark, native.slice(extent.from, extent.bodyFrom), native.slice(extent.bodyTo, extent.to)]);
+      const previous = result.at(-1), plain = item.id && item.value == null && !marks.length && !syntax.length;
+      if (plain && !text) continue;
+      if (plain && previous?.plain) previous.text += text;
+      else result.push({ text, value: item.value ?? null, marks, syntax, plain: Boolean(plain) });
+    }
+    return result;
+  };
+  const expected = signature([...previous.inline, ...context.block.inline], source);
+  if (!expected || JSON.stringify(expected) !== JSON.stringify(signature(joined.blocks[0]?.inline || [], left + right))) return null;
   if (/[\\*_`~#@]$/.test(left) || /^[*_`~]/.test(right) ||
       format === "latex" && /\\[A-Za-z@]+$/.test(left)) return null;
   return finish(source, before.to, bounds.from, "");

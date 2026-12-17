@@ -79,3 +79,44 @@ for (const format of ["markdown", "quarto", "typst"]) test(`${format}: unrelated
   assert.equal(planEdit(parsed, { kind: "join", id: second.id }), null);
   assert.equal(planEdit(parsed, { kind: "join", side: "next", id: first.id, from: first.text.length }), null);
 });
+
+for (const nl of ["\n", "\r\n"]) {
+  for (const [format, left, right] of [
+    ["typst", "A/", "/b disappears."],
+    ["markdown", "See @smith", "Next words."],
+    ["quarto", "See @smith", "Next words."],
+    ["quarto", "A<", "span>hidden"],
+  ]) test(`${format}: paragraph Backspace cannot create hidden syntax (${nl.length}, ${left})`, () => {
+    const source = `${left}${nl}${nl}${right}`, snapshot = parseDocument(source, format);
+    const field = snapshot.fields.find(field => field.from === left.length + nl.length * 2);
+    assert.ok(field, "right paragraph is actual editable prose before joining");
+    assert.equal(planEdit(snapshot, { kind: "join", id: field.id }), null);
+    assert.equal(snapshot.source, source);
+    for (const word of right.split(">")) assert.ok(snapshot.fields.some(field => field.text.includes(word)), "refusal retains all following prose");
+  });
+  for (const [format, left, right, special, native] of [
+    ["latex", "A/ ", "/b remains.", "%", "\\%"],
+    ["typst", "A/ ", "/b remains.", "#", "\\#"],
+    ["markdown", "See @smith ", "Next words.", "*", "\\*"],
+    ["quarto", "A< ", "span>visible", "*", "\\*"],
+  ]) test(`${format}: safe nearby paragraph join is an exact reversible splice (${nl.length})`, () => {
+    const source = `${left}${nl}${nl}${right}${nl}${nl}Following.`, snapshot = parseDocument(source, format);
+    const field = snapshot.fields.find(field => field.from === left.length + nl.length * 2);
+    assert.ok(field);
+    const plan = planEdit(snapshot, { kind: "join", id: field.id });
+    assert.ok(plan);
+    const at = left.length;
+    assert.deepEqual(plan.changes, [{ from: at, to: at + nl.length * 2, expected: nl.repeat(2), insert: "" }]);
+    assert.equal(plan.source, left + right + nl.repeat(2) + "Following.");
+    assert.equal(plan.caret, at);
+    const change = plan.changes[0];
+    assert.equal(plan.source.slice(0, change.from) + change.expected + plan.source.slice(change.from + change.insert.length), source,
+      "inverse guarded splice restores exact original line endings");
+    const fresh = parseDocument(plan.source, format), seam = fresh.fields.find(field => field.from <= at && field.to >= at);
+    assert.ok(seam);
+    const offset = at - seam.from, typed = planEdit(fresh, { kind: "replace", id: seam.id, from: offset, to: offset, text: special });
+    assert.ok(typed);
+    assert.equal(typed.source, left + native + right + nl.repeat(2) + "Following.");
+    assert.ok(parseDocument(typed.source, format).fields.some(field => field.text.includes("Following")));
+  });
+}

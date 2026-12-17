@@ -548,7 +548,10 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     Backspace: () => {
       if (deleteSelection()) return true;
       const { from, to, $from } = view.state.selection;
-      if (from === to && $from.parentOffset === 0) { command("join"); return true; }
+      if (from === to && $from.parentOffset === 0) {
+        if (!command("join") && from > (TextSelection.findFrom(view.state.doc.resolve(0), 1, true)?.from ?? from) && statusTimer == null) refusedEdit();
+        return true;
+      }
       return false;
     },
   })];

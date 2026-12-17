@@ -32,6 +32,23 @@ export async function checkV2SoftBreaks(page) {
     await page.keyboard.type("Y");
     assert.equal(await page.evaluate(() => window.pmV2Demo.source), typed.slice(0, later) + "Y" + typed.slice(later));
   }
+  for (const [format, first, second] of [["typst", "A/", "/b disappears."],
+    ["markdown", "See @smith", "Next words."], ["quarto", "See @smith", "Next words."]]) {
+    for (const newline of ["\n", "\r\n"]) {
+      const source = first + newline.repeat(2) + second, at = first.length + newline.length * 2;
+      await page.evaluate(({ format, source }) => window.pmV2Demo.mount(format, source), { format, source });
+      await page.evaluate(at => window.pmV2Demo.editor.selectSource(at), at);
+      await page.keyboard.press("Backspace");
+      assert.equal(await page.evaluate(() => window.pmV2Demo.source), source, `${format}: unsafe paragraph join is refused`);
+      assert.equal((await page.evaluate(() => window.pmV2Demo.editor.getSourceSelection())).head, at, "refusal retains second-paragraph caret");
+      assert.match(await page.locator(".pmv2-edit-status").textContent(), /\S/, `${format}: refused join is announced`);
+      await page.keyboard.type("X");
+      assert.equal(await page.evaluate(() => window.pmV2Demo.source), source.slice(0, at) + "X" + source.slice(at), `${format}: safe typing immediately follows refusal`);
+      assert.equal(await page.locator(".pmv2-edit-status").textContent(), "");
+      await page.keyboard.press("Control+z");
+      assert.equal(await page.evaluate(() => window.pmV2Demo.source), source, `${format}: undo restores exact bytes after refused join`);
+    }
+  }
   for (const [source, firstText] of [["a *left\nright* tail", "a left"], ["Alpha <!-- hidden -->\nbeta.", "Alpha "], ["Alpha\n# Heading", "Alpha"], ["Alpha  \nbeta.", "Alpha"]]) {
     await page.evaluate(source => window.pmV2Demo.mount("markdown", source), source);
     const caret = await page.evaluate(() => {
