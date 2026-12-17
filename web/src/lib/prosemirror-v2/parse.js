@@ -1,3 +1,4 @@
+import { latexFigureCaption } from "./latex-figure.js";
 import { typstTableAt } from "./typsttable.js";
 import { typstStringRuns } from "./typst-string.js";
 import { captionEscape, cellCaptions } from "./cells.js";
@@ -361,6 +362,10 @@ export function parseDocument(source, format) {
         if (environments.has(env.environment)) {
           const children = proseChildren(source, env, { fields, comments, environments, blocks, prose });
           result.push(children ? { kind: "container", from: at, to: env.end, children } : opaque(at, env.end));
+        } else if (/^figure\*?$/.test(env.environment)) {
+          const caption = ["\\includegraphics", "\\caption", "\\label"].some(name => macros.has(name)) ? null : latexFigureCaption(source, env, comments);
+          result.push(caption ? { kind: "container", role: "figure", image: caption.image, from: at, to: env.end,
+            children: [{ ...prose(caption.from, caption.to), caption: true }] } : opaque(at, env.end));
         } else if (/^(itemize|enumerate)$/.test(env.environment)) {
           const items = [...source.slice(body, env.closeStart).matchAll(/\\item(?![A-Za-z@])[ \t]*/g)];
           if (!items.length || source.slice(body, body + items[0].index).trim()) result.push(opaque(at, env.end));
@@ -387,7 +392,7 @@ export function parseDocument(source, format) {
           const content = part.codec ? scalarInline(typstStringRuns(source, part.from, part.to), { kind: part.kind, codec: part.codec }) : inline(part.from, part.to, part.kind, part.mark ? [part.mark] : [], undefined, part.wrapper ? [part.wrapper] : []);
           return [{ kind: part.kind, from: part.from, to: part.to, ...(part.kind === "heading" ? { level: 1 } : {}), inline: content }];
         });
-        result.push({ kind: "container", role: typstText.role, from: at, to: typstText.to, children });
+        result.push({ kind: "container", role: typstText.role, image: typstText.image, from: at, to: typstText.to, children });
         at = typstText.to; continue;
       }
       if (format === "typst" && /^#(?:block|quote)\b/.test(line)) {

@@ -6,6 +6,7 @@ function ownerAt(blocks, selection) {
     const block = blocks[index], next = blocks[index + 1];
     const contains = offset => offset >= block.from && (offset < block.to || offset === block.to && next?.from !== offset);
     if (!contains(selection.anchor) || !contains(selection.head)) continue;
+    if (block.role === "figure" || block.caption) return null;
     const nested = block.children && ownerAt(block.children, selection);
     if (nested) return nested;
     if (block.kind === "prose" || block.kind === "heading") return block;

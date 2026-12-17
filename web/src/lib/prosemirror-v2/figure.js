@@ -2,6 +2,11 @@ import { balancedGroupEnd } from "../prosemirror/inline-scanner.js";
 import { dirname, resolvePath } from "../completion/paths.js";
 import { m } from "../paraglide/messages.js";
 
+/** A local image path: non-empty, no URL scheme, no absolute path, no control character or backslash. */
+export function safeImagePath(path) {
+  return Boolean(path) && !/[\x00-\x1f\x7f\\]/.test(path) && !/^(?:[A-Za-z][\w+.-]*:|\/)/.test(path);
+}
+
 /** Presentation data only; the parser retains native caption/source ownership. */
 export function imageInfo(source) {
   const raw = source.trim();
@@ -14,7 +19,7 @@ export function imageInfo(source) {
   const target = /^(?:<([^>\r\n]+)>|((?:\\.|[^\s])+?))(?:\s+(?:"[^"\r\n]*"|'[^'\r\n]*'))?$/.exec(destination);
   if (!target) return null;
   const path = (target[1] ?? target[2]).replace(/\\([\\()[\] <>])/g, "$1");
-  if (!path || /[\x00-\x1f\x7f\\]/.test(path) || /^(?:[A-Za-z][\w+.-]*:|\/)/.test(path)) return null;
+  if (!safeImagePath(path)) return null;
   const attrs = raw.slice(end).trim();
   if (attrs && (!attrs.startsWith("{") || balancedGroupEnd(attrs, 0, "{", "}") !== attrs.length)) return null;
   const width = /(?:^|\s)width\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s}]+))/.exec(attrs.slice(1, -1));
@@ -56,9 +61,9 @@ export function figureNodeView(node, { resolveImage, openSource }) {
   const contentDOM = document.createElement("figcaption");
   dom.append(pencil, image, missing, contentDOM);
   const refresh = () => {
-    const info = imageInfo(current.attrs.raw);
+    const info = current.attrs.image ?? imageInfo(current.attrs.raw);
     image.style.width = info?.width || "";
-    const path = info?.path ?? "";
+    const path = safeImagePath(info?.path) ? info.path : "";
     missing.textContent = m.widgets_image_missing({ name: path || m.pm_figure() });
     if (path === lastPath) return;
     lastPath = path;

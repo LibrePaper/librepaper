@@ -22,8 +22,8 @@ const schema = new Schema({
     heading: { group: "block", content: "inline*", attrs: { level: { default: 1 }, emptyId: { default: null } },
       toDOM: node => [`h${Math.max(1, Math.min(6, node.attrs.level))}`, 0] },
     container: { group: "block", content: "block+", toDOM: () => ["section", 0] },
-    figure: { group: "block", content: "paragraph+", isolating: true,
-      attrs: { from: {}, to: {}, raw: {} }, toDOM: () => ["figure", { class: "pmv2-figure" }, ["figcaption", 0]] },
+    figure: { group: "block", content: "block+", isolating: true,
+      attrs: { from: {}, to: {}, raw: {}, image: { default: null } }, toDOM: () => ["figure", { class: "pmv2-figure" }, ["figcaption", 0]] },
     table: { group: "block", content: "row+", toDOM: () => ["table", ["tbody", 0]] },
     row: { content: "cell+", toDOM: () => ["tr", 0] },
     cell: { content: "block+", toDOM: () => ["td", 0] },
@@ -73,7 +73,7 @@ function projection(snapshot) {
       return schema.nodes.cell.create(null, schema.nodes.paragraph.create({ emptyId }, content));
     }
     if (block.role === "figure") return schema.nodes.figure.create({ from: block.from, to: block.to,
-      raw: snapshot.source.slice(block.from, block.to) }, blocks(block.children || []));
+      raw: snapshot.source.slice(block.from, block.to), image: block.image }, blocks(block.children || []));
     const type = schema.nodes[block.kind] || schema.nodes.container;
     const children = blocks(block.children || []);
     return type.create(null, children.length ? children : [schema.nodes.paragraph.create()]);
