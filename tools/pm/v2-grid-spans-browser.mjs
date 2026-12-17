@@ -113,6 +113,34 @@ export async function checkV2GridSpans(page) {
     window.v2GridClipboardEvents.length = 0;
   });
   const nativeTable = original.slice(original.indexOf("+"), original.indexOf("\n\nAfter"));
+  const reviewRange = async (from, to, expected) => {
+    await page.evaluate(({ from, to }) => window.pmV2Demo.editor.setReview({
+      tracked: true,
+      comments: [{ id: "grid-comment", from, to, highlight: true, color: "#ffcc00" }],
+      authors: { spans: [{ key: "grid-author", from, to, title: "Grid author", colour: "#123456" }] },
+      changes: { changes: [{ id: "grid-addition", from, to, who: "writer", author: "Grid author" }], gaps: [] },
+    }), { from, to });
+    for (const className of ["pm-review-comment", "pm-review-author", "pm-review-added"]) {
+      const actual = await table.evaluate((element, className) => {
+        const decorated = {};
+        for (const cell of element.querySelectorAll("td")) {
+          const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+          let shown = "";
+          for (let node; (node = walker.nextNode());) {
+            const mark = node.parentElement.closest(`.${className}`);
+            if (mark && element.contains(mark)) shown += node.textContent;
+          }
+          if (shown) {
+            const text = cell.textContent.trim();
+            decorated[text.includes("Temperature") ? "Temperature" : text] = shown;
+          }
+        }
+        return decorated;
+      }, className);
+      assert.deepEqual(actual, expected, `${className}: only the native covered pieces are decorated`);
+    }
+    await sourceIs(original);
+  };
   for (const format of ["markdown", "quarto"]) {
     await page.evaluate(({ format, source }) => window.pmV2Demo.mount(format, source), { format, source: original });
     await spansAreVisible();
@@ -131,6 +159,14 @@ export async function checkV2GridSpans(page) {
       await sourceIs(original);
       await spansAreVisible();
     }
+    const nativeMin = original.indexOf("min"), nativeTemperature = original.indexOf("Temperature");
+    await reviewRange(nativeMin, nativeTemperature + "Temperature".length,
+      { Temperature: "Temperature", min: "min", "-89.2 °C": "-89.2 °C" });
+    await reviewRange(nativeMin + 1, nativeTemperature + 4,
+      { Temperature: "Temp", min: "in", "-89.2 °C": "-89.2 °C" });
+    await page.evaluate(() => window.pmV2Demo.editor.setReview({}));
+    assert.equal(await page.locator(".pmv2-content .pm-review-comment, .pmv2-content .pm-review-author, .pmv2-content .pm-review-added").count(), 0, "clearing review removes every grid decoration");
+    await sourceIs(original);
     // min occurs first in native bytes, but Temperature precedes it visually.
     await caret("min");
     await page.keyboard.type("X");

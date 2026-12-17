@@ -12,6 +12,11 @@ function decorations(doc, review, lookup) {
   const map = current.map, length = doc.content.size, result = [];
   const inline = (item, attrs) => {
     if (!Number.isInteger(item.from) || !Number.isInteger(item.to)) return;
+    const fragments = map.fragments?.(item.from, item.to);
+    if (fragments) {
+      for (const { from, to } of fragments) result.push(Decoration.inline(from, to, attrs));
+      return;
+    }
     const from = map.toVisual(item.from, 1), to = map.toVisual(item.to, -1);
     if (!Number.isInteger(from) || !Number.isInteger(to)) return;
     const start = Math.max(0, Math.min(from, length)), end = Math.max(0, Math.min(to, length));

@@ -34,6 +34,11 @@ export function reviewMap(snapshot, ranges, objects, doc) {
     add(wrapper.bodyTo, wrapper.to, wrapper.end, wrapper.end, "hidden");
   }
   entries.sort((a, b) => a.from - b.from || a.to - b.to);
+  let visualEnd = -1, reordered = false;
+  for (const entry of entries) if (entry.kind !== "hidden") {
+    if (entry.start < visualEnd) reordered = true;
+    visualEnd = entry.end;
+  }
   const mapped = (entry, offset, assoc) => {
     if (offset === entry.from) return entry.start;
     if (offset === entry.to) return entry.end;
@@ -68,6 +73,22 @@ export function reviewMap(snapshot, ranges, objects, doc) {
       if (first > last) return null;
       const start = entries[first], end = entries[last];
       return { from: whole(start, Math.max(from, start.from), -1), to: whole(end, Math.min(to, end.to), 1) };
+    },
+    /** Null keeps the endpoint fast path for monotone projections. */
+    fragments(from, to) {
+      if (!reordered) return null;
+      if (!integer(from) || !integer(to) || from < 0 || to > source.length || from >= to) return [];
+      let first = lower(from);
+      while (first > 0 && entries[first - 1].to > from) first--;
+      const spans = [];
+      for (let index = first; index < entries.length && entries[index].from < to; index++) {
+        const entry = entries[index];
+        if (entry.to <= from || entry.kind === "hidden" || entry.kind === "block") continue;
+        const start = mapped(entry, whole(entry, Math.max(from, entry.from), -1), 1);
+        const end = mapped(entry, whole(entry, Math.min(to, entry.to), 1), -1);
+        if (integer(start) && integer(end) && start < end) spans.push({ from: start, to: end });
+      }
+      return spans; // DecorationSet orders the disjoint pieces.
     },
     blocks(from, to) {
       const range = this.fit(from, to);
