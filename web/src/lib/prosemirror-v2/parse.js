@@ -15,6 +15,8 @@ import { projectComments } from "../prosemirror/comments.js";
 
 const formats = new Set(["latex", "typst", "markdown", "quarto"]);
 const groups = { "{": "}", "[": "]", "(": ")" };
+// Width of leading indentation, with Markdown's four-column tab stops.
+const columns = text => { let width = 0; for (const char of text) width += char === "\t" ? 4 - width % 4 : 1; return width; };
 
 /** Native-only projection. Every field is an exact, undecoded source slice. */
 export function parseDocument(source, format) {
@@ -231,9 +233,73 @@ export function parseDocument(source, format) {
     }
     return limit;
   }
+  /** Text column of the innermost list item that the line at `start` is indented into, or 0. */
+  function itemColumn(result, start) {
+    const lineStart = at => source.lastIndexOf("\n", at - 1) + 1;
+    const indent = columns(source.slice(lineStart(start), start));
+    for (let index = result.length - 1; indent && index >= 0; index--) {
+      const { kind, marker, from, to } = result[index];
+      if (kind === "item" && marker) {
+        // Typst items own every line indented past the marker, Markdown ones start at their text.
+        const column = columns(source.slice(from, source.indexOf(marker, from) + (format === "typst" ? 1 : marker.length)));
+        if (column <= indent) return column;
+      }
+      if (from < to && !/[ \t]/.test(source[lineStart(from)])) return 0;
+    }
+    return 0;
+  }
+  /**
+   * End of the line closing the fence whose first line ends at `opened`. Without one, the end of the
+   * list item (`column`) or quote (`depth` markers) holding the fence; both are 0 at top level.
+   */
+  function fenceEnd(opened, to, run, column, deepest, depth = 0) {
+    const typst = format === "typst";
+    const close = new RegExp(`^${run[0]}{${run.length},}[ \\t]*${typst ? "(?:<[^<>\\s]+>[ \\t]*)?" : ""}$`);
+    const quote = depth ? new RegExp(`^[ \\t]*>(?: {0,3}>){${depth - 1}}[ \\t]?`) : null;
+    let inside = opened, contained = true;
+    for (let at = source.indexOf("\n", opened) + 1 || to, next; at < to; at = next) {
+      const newline = source.indexOf("\n", at);
+      next = newline < 0 ? to : Math.min(to, newline + 1);
+      const line = source.slice(at, next).replace(/\r?\n$/, ""), prefix = quote ? quote.exec(line)?.[0].length : 0;
+      if (prefix == null) break;
+      const text = line.slice(prefix).trimStart(), indent = columns(line.slice(prefix, line.length - text.length));
+      if (text && indent < column) {
+        if (!typst) break;
+        contained = false; // Typst reads on to the closing run, even past the item.
+      }
+      if ((typst || indent <= deepest) && close.test(text)) return { to: at + line.length, closed: true };
+      if (contained && (text || quote)) inside = at + line.length;
+    }
+    return { to: column || quote ? inside : to, closed: false };
+  }
+  /** End of a formula's line, through a Quarto label and attributes, or null when other text follows. */
+  function equationEnd(close, to) {
+    const newline = source.indexOf("\n", close);
+    const tail = /^[ \t]*(?:\{#[^{}]*\})?[ \t]*(?=\r?$)/.exec(source.slice(close, newline < 0 ? to : Math.min(to, newline)));
+    return tail && close + tail[0].length;
+  }
+  /** Display math opened by a line holding only its delimiter. Outside Typst a blank line ends it. */
+  function mathBlockEnd(start, opened, to, column) {
+    const token = format === "typst" ? typstTokenAt(source, start, to, comments) : null;
+    if (token) return { to: token.to, contentTo: token.contentTo ?? token.to };
+    let limit = opened, inside = opened;
+    for (let at = source.indexOf("\n", opened) + 1 || to, next; at < to; at = next) {
+      const newline = source.indexOf("\n", at);
+      next = newline < 0 ? to : Math.min(to, newline + 1);
+      const [from, end] = trim(at, next);
+      if (from === end) break;
+      if (inside === limit && columns(source.slice(at, from)) >= column) inside = end;
+      limit = end;
+    }
+    const close = format === "typst" ? null : mathEnd(opened, limit, source.slice(start, opened));
+    return close == null ? { to: inside, contentTo: inside } : { to: equationEnd(close, to) ?? close, contentTo: close };
+  }
   function blocks(from, to) {
+    /** @type {any[]} */
     const result = []; let at = from;
     const topLevel = from === 0 && to === source.length;
+    // A protected block indented into a list item leaves the item open for the lines after it.
+    const protect = block => { result.push(itemColumn(result, block.from) ? { ...block, role: "item-continuation" } : block); at = block.to; };
     while (at < to) {
       const newline = source.indexOf("\n", at), lineEnd = newline < 0 ? to : Math.min(to, newline + 1);
       const [start, end] = trim(at, lineEnd), line = source.slice(start, end);
@@ -246,14 +312,16 @@ export function parseDocument(source, format) {
           if (source.slice(at, finish).trim() || /[ \t]/.test(source.slice(at, finish))) break;
           blank.push(at); at = finish;
         }
-        const leading = result.length === 0;
+        const leading = result.length === 0 && trim(0, blank[0])[0] === blank[0]; // Only whitespace before the blank lines: the start of the document.
         for (let index = leading ? 0 : 1; index < blank.length; index += 2) result.push(prose(blank[index], blank[index]));
         if (at === to) result.push(prose(to, to));
         continue;
       }
-      if (!line || comments.has(start) && comments.get(start) >= end) {
+      // A comment alone on its line is widened to the line start, which is before any indentation.
+      const hiddenEnd = comments.get(at) ?? comments.get(start);
+      if (!line || hiddenEnd >= end) {
         if (!line && lineEnd === to && /[ \t]/.test(source.slice(at, lineEnd))) result.push(prose(at, lineEnd));
-        at = Math.max(lineEnd, comments.get(start) || 0); continue;
+        at = Math.max(lineEnd, hiddenEnd || 0); continue;
       }
       if (format === "typst" && source[start] === "$" && /\s/.test(source[start + 1] || "")) {
         const token = typstTokenAt(source, start, to, comments);
@@ -263,9 +331,10 @@ export function parseDocument(source, format) {
         }
       }
       if (format === "typst" && /^<[\p{L}\p{N}_][\p{L}\p{N}_.:-]*>$/u.test(line)) { at = lineEnd; continue; }
-      if (line.startsWith("$$") && line.length > 4 && mathEnd(start + 2, end, "$$") === end ||
+      const formula = line.startsWith("$$") && line.length > 4 ? mathEnd(start + 2, end, "$$") : null;
+      if (formula != null && equationEnd(formula, lineEnd) != null ||
           format === "typst" && /^\$[ \t]/.test(line) && /[ \t]\$$/.test(line) && mathEnd(start + 1, end, "$") === end) {
-        result.push(opaque(at, end)); at = end; continue;
+        protect({ ...opaque(start, end), text: opaque(start, formula ?? end).text }); continue;
       }
       if (format === "latex" && line.startsWith("\\[")) {
         const finish = mathEnd(start + 2, to, "\\]");
@@ -274,24 +343,27 @@ export function parseDocument(source, format) {
           result.push(opaque(at, finish)); at = finish; continue;
         }
       }
-      const previous = result.at(-1);
+      // Blank lines do not end a list item, so look past the empty paragraphs they make.
+      let last = result.length - 1;
+      while (last > 0 && result[last].from === result[last].to) last--;
+      const previous = result[last];
       const continuation = previous?.kind === "item" || Boolean(previous && "role" in previous && previous.role === "item-continuation");
       if ((format === "markdown" || format === "quarto") && !continuation && /^(?: {4}|\t)/.test(source.slice(at, lineEnd))) {
         const code = markdownBlockAt(source, at, to);
         if (code) { result.push(opaque(at, code.to)); at = code.to; continue; }
       }
       if (/^\${1,2}$/.test(line)) {
-        const close = line === "$" ? /^\$[ \t]*$/gm : /^\$\$[ \t]*$/gm; close.lastIndex = lineEnd;
-        const found = close.exec(source), finish = found && found.index < to ? found.index + found[0].length : to;
-        result.push(opaque(at, finish)); at = finish; continue;
+        const math = mathBlockEnd(start, end, to, itemColumn(result, start));
+        protect({ ...opaque(start, math.to), text: opaque(start, math.contentTo).text }); continue;
       }
-      const fence = /^(?:`{3,}|~{3,})/.exec(line);
+      // LaTeX has no fences: three backticks there are opening quotes. A run closed on its own line is inline code.
+      const fence = format === "latex" ? null : /^(?:(`{3,})(?!`|.*\1)|~{3,})/.exec(line);
       if (fence) {
-        const close = new RegExp(`^${fence[0]}[ \t]*$`, "gm"); close.lastIndex = lineEnd;
-        const found = close.exec(source), finish = found && found.index < to ? found.index + found[0].length : to;
-        const captions = format === "quarto" && found && found.index < to ? cellCaptions(source, at, finish) : [];
+        const column = itemColumn(result, start), deepest = Math.max(column + 3, columns(source.slice(at, start)));
+        const { to: finish, closed } = fenceEnd(end, to, fence[0], column, deepest);
+        const captions = format === "quarto" && closed ? cellCaptions(source, at, finish) : [];
         if (captions.length) {
-          const children = []; let cursor = at;
+          const children = []; let cursor = start;
           for (const { from, to, quote } of captions) {
             captionQuote = quote;
             const content = inline(from, to, "cell");
@@ -301,9 +373,14 @@ export function parseDocument(source, format) {
             cursor = to;
           }
           children.push(opaque(cursor, finish));
-          result.push({ kind: "container", from: at, to: finish, children });
-        } else result.push(opaque(at, finish));
-        at = finish; continue;
+          protect({ kind: "container", from: start, to: finish, children });
+        } else protect(opaque(start, finish));
+        continue;
+      }
+      const quoted = format === "markdown" || format === "quarto" ? /^((?: {0,3}>)+)[ \t]? {0,3}((`{3,})(?!`|.*\3)|~{3,})/.exec(line) : null;
+      if (quoted) {
+        const { to: finish } = fenceEnd(end, to, quoted[2], 0, 3, quoted[1].split(">").length - 1);
+        protect({ ...opaque(start, finish), text: source.slice(start, finish) }); continue;
       }
       if ((format === "markdown" || format === "quarto") && at === 0 && line === "---") {
         const close = /^---[ \t]*$/gm; close.lastIndex = lineEnd;
@@ -471,7 +548,7 @@ export function parseDocument(source, format) {
         const finish = protectedEnd(start, lineEnd, to);
         result.push(opaque(at, finish)); at = finish; continue;
       }
-      else result.push(prose(format === "typst" && result.at(-1)?.kind === "item" ? start : at, lineEnd));
+      else result.push(prose(format === "typst" && continuation ? start : at, lineEnd));
       at = lineEnd;
     }
     if (!topLevel && /(?:\r?\n)[ \t]*(?:\r?\n)$/.test(source.slice(from, to)) && result.at(-1)?.to < to) result.push(prose(to, to));
