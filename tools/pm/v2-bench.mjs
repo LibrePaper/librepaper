@@ -1,8 +1,9 @@
+import { createCostProbe } from "./v2-cost.mjs";
 import { buildDocument } from "./v2-workload.mjs";
 /* Real-browser typing benchmark for the standalone V2 page (tools/pm/v2.html).
  *
  * Usage, from the repository root:
- *   node tools/pm/v2-bench.mjs [--profile] [--json] [--formats latex,typst,markdown,quarto]
+ *   node tools/pm/v2-bench.mjs [--profile] [--costs] [--json] [--formats latex,typst,markdown,quarto]
  *     [--sizes 10000,50000,200000] [--repeats 1] [--session-ops 300]
  * Prerequisites: `bun install` in tools/pm (vite, playwright-core) and a
  * Chromium binary on PATH or in CHROMIUM. The dev server uses PM_V2_BENCH_PORT
@@ -38,6 +39,8 @@ const argv = process.argv.slice(2);
 const option = (name, fallback) => (argv.includes(name) ? argv[argv.indexOf(name) + 1] : fallback);
 const JSON_OUTPUT = argv.includes("--json");
 const PROFILE = argv.includes("--profile");
+const COSTS = argv.includes("--costs");
+let costProbe;
 const FORMATS = option("--formats", "latex,typst,markdown,quarto").split(",");
 const SIZES = option("--sizes", "10000,50000,200000").split(",").map(Number);
 const REPEATS = Number(option("--repeats", "1"));
@@ -190,13 +193,14 @@ async function typing(page, format, size, doc) {
   for (const [position, n] of [["start", 1], ["middle", middle], ["end", doc.paragraphs]]) {
     const samples = [];
     m.phaseSamples = [];
+    const costStart = await costProbe?.begin();
     for (let repeat = 0; repeat < REPEATS; repeat += 1) {
       await select(page, m, anchor(m.source, `Paragraph ${n} opens`));
       for (const char of `alpha ${special}beta`) {
         samples.push(await keystroke(page, m, `type ${JSON.stringify(char)} at ${position}`, char, { insert: char === special ? `\\${char}` : char }));
       }
     }
-    cells.push({ position, ...stats(samples), ...(PROFILE ? { phases: phaseStats(m.phaseSamples, stats), byKind: kindStats(m.phaseSamples) } : {}) });
+    cells.push({ position, ...stats(samples), ...(costStart ? { costs: await costProbe.end(costStart, samples.length) } : {}), ...(PROFILE ? { phases: phaseStats(m.phaseSamples, stats), byKind: kindStats(m.phaseSamples) } : {}) });
   }
   return cells;
 }
@@ -213,14 +217,16 @@ async function plainInterior(page, format, size, doc, modifier) {
   await keystroke(page, m, "interior warmup", "w", { insert: "w" });
   await keystroke(page, m, "interior warmup delete", "Backspace", { delete: true });
   m.phaseSamples = [];
+  const costStart = await costProbe?.begin();
   const frames = [];
   for (let index = 0; index < 30; index++) frames.push(await keystroke(page, m, "ordinary interior letter", "x", { insert: "x" }));
+  const costs = costStart && await costProbe.end(costStart, frames.length);
   const phases = phaseStats(m.phaseSamples, stats);
   const followup = [];
   followup.push(await keystroke(page, m, "interior next split", "Enter", { insert: "\n\n" }));
   followup.push(await keystroke(page, m, "interior split undo", `${modifier}+z`, { undo: true }));
   followup.push(await keystroke(page, m, "interior split redo", `${modifier}+Shift+z`, { redo: true }));
-  return { format, size, position: "middle", letters: 30, frame: stats(frames), phases,
+  return { format, size, position: "middle", letters: 30, frame: stats(frames), phases, ...(costs ? { costs } : {}),
     followingStructural: { frame: stats(followup), phases: phaseStats(m.phaseSamples.slice(30), stats) },
     method: "Native typing strictly inside ordinary in a single plain paragraph; exact independent source checked after every key, followed by split/undo/redo." };
 }
@@ -247,6 +253,7 @@ async function session(page, format, size, doc, modifier) {
     ["redo", `${modifier}+Shift+z`, { redo: true }],
   ];
   const samples = [];
+  const costStart = await costProbe?.begin();
   for (let cycle = 0; samples.length < SESSION_OPS; cycle += 1) {
     const n = 1 + ((cycle * 37) % doc.paragraphs);
     await select(page, m, anchor(m.source, `Paragraph ${n} opens`));
@@ -257,6 +264,7 @@ async function session(page, format, size, doc, modifier) {
   const third = Math.floor(samples.length / 3);
   return {
     ...(PROFILE ? { byKind: kindStats(m.phaseSamples), phases: { all: phaseStats(m.phaseSamples, stats), early: phaseStats(m.phaseSamples.slice(0, third), stats), late: phaseStats(m.phaseSamples.slice(samples.length - third), stats) } } : {}),
+    ...(costStart ? { costs: await costProbe.end(costStart, samples.length) } : {}),
     operations: samples.length,
     all: stats(samples),
     early: stats(samples.slice(0, third)),
@@ -315,6 +323,7 @@ async function main() {
     browser = await chromium.launch({ executablePath: executable, headless: true });
     const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
     page.setDefaultTimeout(120000);
+    if (COSTS) costProbe = await createCostProbe(page);
     page.on("pageerror", error => pageErrors.push(error.message));
     if (PROFILE) await page.addInitScript(installTiming);
     await page.addInitScript(installProbe);
@@ -326,7 +335,7 @@ async function main() {
     const modifier = await page.evaluate(() => (/Mac/.test(navigator.platform) ? "Meta" : "Control"));
     results = {
       browser: { name: "chromium", version: browser.version(), modifier },
-      settings: { formats: FORMATS, sizes: SIZES, repeats: REPEATS, sessionOperations: SESSION_OPS, percentiles: "nearest-rank", port: PORT, profile: PROFILE, ...(PROFILE ? { phaseMethod: "Exclusive synchronous call-site timings, instrumented benchmark only; excludes uninstrumented model/host work and browser layout/paint outside updateState. Instrumentation adds overhead; compare uninstrumented latency separately." } : {}) },
+      settings: { formats: FORMATS, sizes: SIZES, repeats: REPEATS, sessionOperations: SESSION_OPS, percentiles: "nearest-rank", port: PORT, profile: PROFILE, costs: COSTS, ...(COSTS ? { costMethod: "CDP cumulative batch deltas in milliseconds, two metrics reads per batch; includes existing source checks/selections and intervening tasks. Layout/style/script/task metrics overlap and must not be summed; diagnostic totals, not isolated key-frame costs." } : {}), ...(PROFILE ? { phaseMethod: "Exclusive synchronous call-site timings, instrumented benchmark only; excludes uninstrumented model/host work and browser layout/paint outside updateState. Instrumentation adds overhead; compare uninstrumented latency separately." } : {}) },
       documents: [],
       typing: [],
       ...(PROFILE ? { plainInterior: [] } : {}),
@@ -355,6 +364,7 @@ async function main() {
   } catch (error) {
     failure = error;
   } finally {
+    await costProbe?.close().catch(() => {});
     await browser?.close().catch(() => {});
     await server?.close().catch(() => {});
   }
@@ -366,6 +376,7 @@ async function main() {
   if (JSON_OUTPUT) process.stdout.write(`${JSON.stringify(results)}\n`);
   else {
     printTable(results);
+    if (COSTS) for (const [kind, rows] of [["typing", results.typing], ["plainInterior", results.plainInterior || []], ["session", results.session]]) for (const row of rows) console.log(JSON.stringify({ costKind: kind, format: row.format, size: row.size, position: row.position, costs: row.costs }));
     if (PROFILE) {
       console.log("\nInstrumented exclusive phase times (ms); instrumentation overhead is included.");
       for (const row of results.typing) console.log(JSON.stringify({ format: row.format, size: row.size, position: row.position, phases: row.phases, byKind: row.byKind }));
