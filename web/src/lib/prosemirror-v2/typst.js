@@ -139,7 +139,7 @@ function literalTextParts(source, from, to, comments, kind = "prose") {
   }
   return null;
 }
-const textCalls = new Set(["align", "block", "quote", "text", "pad", "move", "rotate", "scale", "skew", "underline", "overline", "strike", "highlight", "smallcaps", "emph", "strong", "super", "sub", "upper", "lower", "place", "rect", "ellipse", "circle", "square"]);
+const textCalls = new Set(["align", "block", "quote", "text", "heading", "page", "pad", "move", "rotate", "scale", "skew", "underline", "overline", "strike", "highlight", "smallcaps", "emph", "strong", "super", "sub", "upper", "lower", "place", "rect", "ellipse", "circle", "square"]);
 // A box is inline content; at a line start it would become a block, so only the inline scanner knows it.
 const bodyCalls = new Set([...textCalls, "box"]);
 
@@ -193,14 +193,20 @@ export function typstTextBlockAt(source, from, limit, comments = new Map()) {
       const mark = styleMark("typst", "#" + call[1] + "[");
       parts.push({ from: at + 1, to: end - 1, kind: "prose", blocks: !mark,
         ...(mark ? { mark, wrapper: { mark, from, to: end, bodyFrom: at + 1, bodyTo: end - 1 } } : {}) }); at = end;
-    } else if (call[1] === "text" && args.length) {
-      const positional = args.filter(([a, b]) => !/^[A-Za-z_][\w-]*\s*:/.test(source.slice(a, b)));
-      if (positional.length !== 1) return null;
+    } else if (["text", "heading", "page"].includes(call[1]) && args.length) {
+      const positional = args.flatMap(([a, b]) => {
+        const named = /^([A-Za-z_][\w-]*)\s*:/.exec(source.slice(a, b));
+        if (!named) return [[a, b]];
+        if (named[1] !== "body" || call[1] === "text") return [];
+        a += named[0].length; while (/\s/.test(source[a] || "")) a++;
+        return [[a, b]];
+      });
+      if (positional.length !== 1 || call[1] !== "text" && !["[", '"'].includes(source[positional[0][0]])) return null;
       const literal = literalTextParts(source, ...positional[0], comments);
       if (literal) parts.push(...literal);
     }
   }
-  if (!parts.length) return null;
+  if (!parts.length || ["heading", "page"].includes(call?.[1]) && (source[at] === "." || source[at] === "[" || source[at] === "(")) return null;
   return { to: labelEnd(source, at, limit), role: template ? "template" : call[1] === "figure" ? "figure" : "text", parts, ...(image ? { image } : {}) };
 }
 

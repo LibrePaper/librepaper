@@ -1,3 +1,4 @@
+import { escapeAt } from "./escapes.js";
 import { styleMark } from "./styles.js";
 import { balancedGroupEnd } from "../prosemirror/inline-scanner.js";
 import { latexEnvironment } from "../prosemirror/advanced.js";
@@ -98,9 +99,15 @@ export function shadowed(source, name, macros) {
 }
 export const inlineObjects = new Set(["LaTeX", "LaTeXe", "TeX", "LuaLaTeX", "XeLaTeX", "XeTeX", "BibTeX", "pdfTeX",
   "cite", "citet", "citep", "citeauthor", "citeyear", "autocite", "parencite", "textcite",
+  "textquotedblleft", "textquotedblright", "textquoteleft", "textquoteright",
   "ref", "pageref", "eqref", "autoref", "cref", "Cref", "zcref", "Zcref", "cpageref", "Cpageref", "vref", "Vref"]);
 const textCommands = new Set(["textbf", "emph", "textit", "textsc", "textrm", "textsf", "texttt", "textnormal", "textup", "textmd", "textsl", "underline", "enquote", "textsuperscript", "textsubscript", "alert", "beamerbutton", "todo", "TODO", "fixme", "FIXME", "placeholder"]);
 const linkCommands = new Set(["href", "hyperlink"]);
+// Number of protected mandatory arguments before the literal text argument.
+const textShapes = new Map(/** @type {[string, number][]} */ ([
+  ...["MakeUppercase", "MakeLowercase", "uppercase", "lowercase", "uline", "uuline", "uwave", "sout", "xout", "dashuline", "dotuline", "ul", "st", "hl", "so", "textquote"].map(name => [name, 0]),
+  ...["textcolor", "colorbox", "foreignlanguage", "foreignquote"].map(name => [name, 1]), ["fcolorbox", 2],
+]));
 /** Known textual arguments, not macro expansion: options and link targets stay native. */
 export function latexTextArgument(source, at, limit, macros, closeGroup = null) {
   const command = /^\\([A-Za-z@]+)(\*?)/.exec(source.slice(at, limit));
@@ -108,7 +115,7 @@ export function latexTextArgument(source, at, limit, macros, closeGroup = null) 
   const name = command[1];
   let cursor = at + command[0].length;
   if (name === "noindent") return { to: cursor, bodyFrom: null, bodyTo: null, mark: null };
-  if (!textCommands.has(name) && !linkCommands.has(name)) return null;
+  if (!textCommands.has(name) && !linkCommands.has(name) && !textShapes.has(name)) return null;
   cursor = space(source, cursor);
   const overlay = overlayEnd(source, cursor);
   if (overlay != null) cursor = space(source, overlay);
@@ -116,7 +123,7 @@ export function latexTextArgument(source, at, limit, macros, closeGroup = null) 
     const end = closeGroup ? closeGroup(cursor) : group(source, cursor); if (end == null || end > limit) return null;
     cursor = space(source, end);
   }
-  if (linkCommands.has(name)) {
+  for (let index = 0; index < (linkCommands.has(name) ? 1 : textShapes.get(name) || 0); index++) {
     if (source[cursor] !== "{") return null;
     const end = closeGroup ? closeGroup(cursor) : group(source, cursor); if (end == null || end > limit) return null;
     cursor = space(source, end);
@@ -124,6 +131,11 @@ export function latexTextArgument(source, at, limit, macros, closeGroup = null) 
   if (source[cursor] !== "{") return null;
   const end = closeGroup ? closeGroup(cursor) : group(source, cursor);
   if (end == null || end > limit) return null;
+  if (textShapes.has(name)) for (let scan = cursor + 1; scan < end - 1; scan++) {
+    const escaped = escapeAt(source, scan, "latex");
+    if (escaped && escaped.to <= end - 1) scan = escaped.to - 1;
+    else if (/[\\{}$%#&^~\r\n]/.test(source[scan])) return null;
+  }
   return { to: end, bodyFrom: cursor + 1, bodyTo: end - 1,
     mark: overlay != null ? null : styleMark("latex", "\\" + name + "{") };
 }

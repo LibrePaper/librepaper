@@ -5,7 +5,7 @@ const prefixes = new Map([["mermaid", "%%|"], ["dot", "//|"], ["ojs", "//|"]]);
 // Only escapes that captionEscape decodes are allowed; other values stay protected.
 const quoted = /"(?:[^"\\]|\\"|\\\\(?:\\\\|[!#-/:-@[\]-`{-~]))*"|'(?:[^'\\]|''|\\[^'])*'/.source;
 // One space after the prefix: a deeper key belongs to another option's value.
-const captionOption = new RegExp(`^ (?:fig-cap|tbl-cap): +(?:${quoted}) *$`);
+const captionOption = new RegExp(`^ (?:fig-cap|tbl-cap|lst-cap|code-summary): +(?:${quoted}) *$`);
 const inlineList = new RegExp(`^ (?:fig|tbl)-subcap: +\\[ *(?:${quoted})(?: *, *(?:${quoted}))* *\\] *$`);
 const quotes = { double: '"', single: "'" };
 const unsafe = /[\x00-\x1f\x7f-\x9f\u2028\u2029\ufeff]/;
@@ -47,8 +47,14 @@ function cellValueLines(source, lines, prefix, from) {
       const scalar = { from: at + item.index + 1, to: at + item.index + item[0].length - 1, style: item[0][0] === '"' ? "double" : "single" };
       result.push({ from: scalar.from, to: scalar.to, quote: item[0][0], scalar });
     }
-    const header = /^ (?:(fig-alt)|(?:fig|tbl)-(sub)?cap): *(?:([|>][-+]?) *(?:#.*)?)?$/.exec(text);
-    if (!header || header[2] && header[3]) continue;
+    const display = /^ (?:lst-cap|code-summary): +/.exec(text);
+    if (display && !captionOption.test(text)) {
+      const value = yamlLiteral(source, at + display[0].length - 1, at + text.length);
+      if (value && captionText(source, value.yaml)) result.push({ from: value.yaml.from, to: value.yaml.to,
+        quote: quotes[value.yaml.style] ?? "", scalar: value.yaml });
+    }
+    const header = /^ (?:(fig-alt)|(?:fig|tbl)-(sub)?cap|lst-cap|code-summary): *(?:([|>][-+]?) *(?:#.*)?)?$/.exec(text);
+    if (!header || header[2] && header[3] || /^ (?:lst-cap|code-summary):/.test(text) && !header[3]) continue;
     const found = [], alt = Boolean(header[1]), block = Boolean(header[3]); let valid = true;
     while (index + 1 < rows.length && rows[index + 1].prefixed && /^ {3}/.test(rows[index + 1].text)) {
       const row = rows[++index];
