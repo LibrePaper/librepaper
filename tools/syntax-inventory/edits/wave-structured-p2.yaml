@@ -101,3 +101,12 @@
 - id: typst.table.regression-stars
   type: [Income, '0.52']
   hidden: ['#super[', '\*\*\*', ']']
+
+- id: latex.macro.edef
+  objects: ['\edef\reportyear{\the\numexpr 2019+1\relax}']
+  hidden: ['\reportyear']
+  type: ['The report covers data up to', '.']
+
+- id: latex.macro.makeatletter
+  hidden: ['\makeatletter', '\def\@deptname{Department of Ecology}', '\makeatother', '\@deptname']
+  type: ['Report from the', '.']

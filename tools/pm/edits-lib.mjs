@@ -196,6 +196,13 @@ function edit(ctx, build, expected) {
 // In the fixed-width examples a longer word consumes following padding.
 // The last column can grow freely unless the row ends in a grid border.
 function expectedTextEdit(f, at, text, replacement) {
+  // The fixture edits punctuation immediately after a TeX control word.
+  // If the replacement begins with a letter, TeX would absorb it into the
+  // command name, so the independent source expectation keeps a terminator.
+  if (f.format === "latex" && text === "." && /^[A-Za-z]/.test(replacement) &&
+      /(?<!\\)(?:\\\\)*\\[A-Za-z@]+$/.test(f.source.slice(0, at))) {
+    return splice(f.source, at, at + text.length, "{}" + replacement);
+  }
   if (f.format === "typst" && /^[\p{L}\p{N}_]/u.test(replacement)) {
     const before = f.source.slice(0, at);
     if (/@[\w:.-]+$/.test(before)) return splice(f.source, at, at + text.length, `\\${replacement}`);

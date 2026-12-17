@@ -37282,6 +37282,62 @@
     "beside": true
   },
   {
+    "id": "latex.macro.edef",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\n\\edef\\reportyear{\\the\\numexpr 2019+1\\relax}\nThe report covers data up to \\reportyear.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\edef\\reportyear{\\the\\numexpr 2019+1\\relax}\nThe report covers data up to \\reportyear.",
+    "offset": 57,
+    "type": [
+      {
+        "text": "The report covers data up to",
+        "at": 101
+      },
+      {
+        "text": ".",
+        "at": 141
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\edef\\reportyear{\\the\\numexpr 2019+1\\relax}",
+        "at": 57
+      }
+    ],
+    "hidden": [
+      "\\reportyear"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.macro.makeatletter",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\n\\makeatletter\n\\def\\@deptname{Department of Ecology}\nReport from the \\@deptname.\n\\makeatother\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\makeatletter\n\\def\\@deptname{Department of Ecology}\nReport from the \\@deptname.\n\\makeatother",
+    "offset": 57,
+    "type": [
+      {
+        "text": "Report from the",
+        "at": 109
+      },
+      {
+        "text": ".",
+        "at": 135
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\makeatletter",
+      "\\def\\@deptname{Department of Ecology}",
+      "\\makeatother",
+      "\\@deptname"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
     "id": "latex.beamer.framesubtitle",
     "format": "latex",
     "context": "block",
