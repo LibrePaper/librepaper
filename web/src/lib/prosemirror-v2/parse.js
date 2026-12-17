@@ -123,6 +123,23 @@ export function parseDocument(source, format) {
     }
     return null;
   }
+  function inlineMathEnd(from, to, token, kind) {
+    const close = mathEnd(from, to, token);
+    if (close != null || kind !== "prose") return close;
+    // Only plain continuation lines may extend a line-local prose formula.
+    let scan = to;
+    while (scan < source.length) {
+      const newline = source.indexOf("\n", scan);
+      if (newline < 0 || source.slice(scan, newline).trim()) return null;
+      const next = source.indexOf("\n", newline + 1), end = next < 0 ? source.length : next;
+      const line = source.slice(newline + 1, end).trim();
+      if (!line || /[%&{}]/.test(line) || /\\(?![)\]])/.test(line)) return null;
+      const close = mathEnd(newline + 1, end, token);
+      if (close != null) return close;
+      scan = end;
+    }
+    return null;
+  }
   function inline(from, to, kind, marks = [], marker, extents = []) {
     const result = [];
     const literal = (start, end, empty = false, value = null) => {
@@ -171,8 +188,8 @@ export function parseDocument(source, format) {
         return expression != null && expression <= to ? { to: expression } : null;
       }
       if (format === "latex" && char === "\\" && (source[at + 1] === "(" || source[at + 1] === "[")) {
-        const end = mathEnd(at + 2, to, source[at + 1] === "[" ? "\\]" : "\\)");
-        if (end != null) return { to: end };
+        const end = inlineMathEnd(at + 2, to, source[at + 1] === "[" ? "\\]" : "\\)", kind);
+        if (end != null) { protectedInlineTo = end; return { to: Math.min(to, end) }; }
       }
       if (format === "typst" && ("$<#@-.~\\:\n".includes(char) || at === 0 || source[at - 1] === "\n") &&
           !/^#(?:strong|emph|super|sub)\[/.test(source.slice(at, at + 8))) {
@@ -221,7 +238,11 @@ export function parseDocument(source, format) {
       let end = at + 1;
       if (char === "$" || char === "`") {
         const token = source.startsWith("$$", at) ? "$$" : char;
-        if (format === "latex" && token.startsWith("$")) end = mathEnd(at + token.length, to, token) ?? to;
+        if (format === "latex" && token.startsWith("$")) {
+          const close = inlineMathEnd(at + token.length, to, token, kind);
+          if (close != null) protectedInlineTo = close;
+          end = Math.min(to, close ?? to);
+        }
         else { const found = source.indexOf(token, at + token.length); end = found >= 0 && found < to ? found + token.length : to; }
       } else if (char === "\\" || char === "#" || char === "@") {
         const name = /^(?:\\[A-Za-z@]+|#[A-Za-z_][\w.-]*|@[\w:.-]+)/.exec(source.slice(at, to));
@@ -247,6 +268,15 @@ export function parseDocument(source, format) {
       return { to: end };
     }
     while (at < to) {
+      if (format !== "typst" && !captionQuote && at >= protectedInlineTo) {
+        const limit = Math.min(to, commentSpans[commentIndex(at, to)]?.from ?? to), start = at;
+        while (at < limit) {
+          const code = source.charCodeAt(at);
+          if (code === 32 || code >= 48 && code <= 57 || code >= 65 && code <= 90 || code >= 97 && code <= 122) at++;
+          else break;
+        }
+        if (at > start) continue;
+      }
       const link = linkEnd(at, to);
       if (link) { at = link; continue; }
       const token = scan();
