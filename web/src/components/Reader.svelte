@@ -825,7 +825,11 @@
     barHidden = compact ? barHiddenAfter(barHidden, delta, top, bottom) : false;
   }
 
+  let previewSourceGeneration = null;
   function fromFrame(message) {
+    if (["click", "caret", "pdf-caret"].includes(message.type) &&
+        (message.frameGeneration !== framePreview.deliveredGeneration ||
+         previewSourceGeneration !== schedule.generation)) return;
     switch (message.type) {
       case "ready": {
         const readyStart = perfStart();
@@ -2978,7 +2982,7 @@
         schedule.cancel();
         renderCoordinator.claim();
         target.bump();
-        framePreview?.publish(page);
+        framePreview?.publish(page, source);
       }
     };
     try {
@@ -3040,7 +3044,7 @@
           // The run's own page is kept whether or not the draft shows it.
           const recordDigest = toPdf ? await renderers.snapshotDigest(tree) : "";
           if (gone()) return none("stopped", true);
-          lastRunPage = { path: tree.main, page: toPdf ? { kind: "pdf", sha: recordDigest, bytes: new Uint8Array(rendered.pdf).slice() } : { kind: "html", html: rendered.html } };
+          lastRunPage = { path: tree.main, sourceGeneration: source, page: toPdf ? { kind: "pdf", sha: recordDigest, bytes: new Uint8Array(rendered.pdf).slice() } : { kind: "html", html: rendered.html } };
           // The files Calepin stored go into the browser's own draft, PDF or
           // HTML, so the preview stays the draft between runs.
           ownResults = { engine: "calepin", files: record.files, path: tree.main, updatedAt: new Date().toISOString() };
@@ -3058,7 +3062,7 @@
         sharedResults.skip("none");
         const digest = toPdf ? await renderers.snapshotDigest(tree) : "";
         if (gone()) return none("stopped", true);
-        lastRunPage = { path: tree.main, page: toPdf ? { kind: "pdf", sha: digest, bytes: new Uint8Array(rendered.pdf).slice() } : { kind: "html", html: rendered.html } };
+        lastRunPage = { path: tree.main, sourceGeneration: source, page: toPdf ? { kind: "pdf", sha: digest, bytes: new Uint8Array(rendered.pdf).slice() } : { kind: "html", html: rendered.html } };
         runPhase = "idle";
         lastPdfRunAt = new Date().toISOString();
         showRunPage(tree, toPdf ? { kind: "pdf", sha: digest, bytes: new Uint8Array(rendered.pdf).slice() } : { kind: "html", html: rendered.html });
@@ -3074,7 +3078,7 @@
         // draft as usual, which is intended: the draft cannot show outputs.
         const digest = await renderers.snapshotDigest(tree);
         if (gone()) return none("stopped", true);
-        lastRunPage = { path: tree.main, page: { kind: "pdf", sha: digest, bytes: new Uint8Array(rendered.pdf).slice() } };
+        lastRunPage = { path: tree.main, sourceGeneration: source, page: { kind: "pdf", sha: digest, bytes: new Uint8Array(rendered.pdf).slice() } };
         // The run's figures are published with the cell outputs of the last
         // HTML run of this file, which a PDF run cannot split out.
         const record = pdfRunRecord({ path: tree.main, own: ownResults, shared: sharedResults.state.record, files: runFiguresOf(rendered.results) });
@@ -3099,7 +3103,7 @@
       // caption labels, which the draft would then add a second time.
       const split = await splitResults(rendered.exportHtml ?? rendered.html, tree.texts[tree.main] ?? "", { path: tree.main, files: tree.texts });
       if (gone()) return none("stopped", true);
-      lastRunPage = { path: tree.main, page: { kind: "html", html: rendered.html } };
+      lastRunPage = { path: tree.main, sourceGeneration: source, page: { kind: "html", html: rendered.html } };
       if (split.ok) {
         const held = split.record.inlines ?? [];
         const inlinesHeld = held.length === inlineCount && held.every((entry) => entry.html);
@@ -3178,7 +3182,7 @@
     schedule.cancel();
     renderCoordinator.claim();
     target.bump();
-    framePreview?.publish(page);
+    framePreview?.publish(page, last.sourceGeneration ?? null);
   }
   function stopRun() {
     runGeneration++;
@@ -3363,7 +3367,8 @@
     },
     // The system viewer's copy of the PDF is rewritten after every compile, so
     // the viewer (which reloads a file that changes) shows the latest one.
-    onPublished: (published) => {
+    onPublished: (published, sourceGeneration = null) => {
+      previewSourceGeneration = sourceGeneration;
       if (systemViewer && published.kind === "pdf") rewriteSystemViewer(published.bytes);
     },
     onDelivered: (payload) => {
@@ -3501,7 +3506,7 @@
     coordinator: renderCoordinator,
     status: renderStatus,
     framePreview: {
-      publish: (payload) => framePreview.publish(payload),
+      publish: (payload, sourceGeneration = null) => framePreview.publish(payload, sourceGeneration),
       clear: () => framePreview.clear(),
     },
     diagnostics: diagnosticPainter,

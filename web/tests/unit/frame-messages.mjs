@@ -309,3 +309,16 @@ advance(10_000);
 assert.ok(!received.some((message) => message.text?.startsWith("stale-") || message.text === "after-dispose"));
 
 console.log("frame-messages: schema boundaries, normalization, event authentication, rate limiting and refill passed");
+
+// Render identity survives normalization for delayed preview navigation.
+for (const message of [
+  { type: "click", offset: 4 },
+  { type: "caret", offset: 4 },
+  { type: "pdf-caret", pdf: { page: 0, x: 10, y: 20 } },
+]) {
+  const normalized = accepted(message);
+  assert.deepEqual(accepted({ ...message, frameGeneration: 12 }), { ...normalized, frameGeneration: 12 });
+  for (const frameGeneration of [-1, 1.5, "12", Infinity]) {
+    assert.deepEqual(accepted({ ...message, frameGeneration }), normalized);
+  }
+}

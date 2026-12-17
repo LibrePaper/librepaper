@@ -132,8 +132,8 @@ export function createPreviewRenderer({
     status.succeeded();
     if (done.page.kind === "pdf") {
       onsynctex(done.synctex);
-      framePreview.publish(fresh(done.page));
-    } else framePreview.publish(done.page);
+      framePreview.publish(fresh(done.page), capturedSource);
+    } else framePreview.publish(done.page, capturedSource);
     onRendered(identity, capturedProjectDigest);
     if (capturedSource === facts().source) {
       diagnostics.rendered({ page: done.page.kind === "pdf" ? false : Boolean(done.page.html), diagnostics: done.diagnostics });

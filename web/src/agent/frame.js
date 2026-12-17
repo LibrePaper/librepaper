@@ -334,9 +334,12 @@ import { morphChildren } from "./morph.js";
     return `rgb(${r} ${g} ${b} / ${alpha})`;
   };
 
+  let clickRenderGeneration = 0;
   function post(message) {
     if (!READER) return;
-    parent.postMessage({ librepaper: true, ...message }, READER);
+    const navigation = ["click", "caret", "pdf-caret"].includes(message.type);
+    const frameGeneration = globalThis.librepaperViewer?.frameGeneration ?? clickRenderGeneration;
+    parent.postMessage({ librepaper: true, ...message, ...(navigation ? { frameGeneration } : {}) }, READER);
   }
 
   // One walk of the document builds the text-node table (with a node->index
@@ -899,6 +902,7 @@ import { morphChildren } from "./morph.js";
     //
     // innerHTML does not run scripts, so a preview never executes anything.
     if (message.type === "preview") {
+      if (!message.pdf) clickRenderGeneration = Number.isSafeInteger(message.frameGeneration) ? message.frameGeneration : 0;
       cancelAnimationFrame(locateSettle);
       // The sources the page's data-sourcepos tags name. Kept for the next
       // selection; a page without them clears the ones from the last page.

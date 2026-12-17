@@ -249,6 +249,8 @@ For a repeatable long editing session across all four formats, use `LIBREPAPER_P
 LIBREPAPER_PM_LONG_SESSION=1 node web/tests/browser/prosemirror-browser.mjs
 ```
 
+The [stale-click regression](reader-stale.mjs) passed with a signed-in Reader in Source and Visual modes for all four formats. The test delays a real preview click, replaces its paragraph while leaving an identical one elsewhere, and delivers the old message. It checks the caret, scroll position, focus and saved source. A fresh click must then reach the surviving passage and leave keyboard focus in the preview. Before the fix the stale click moved the caret away from the last paragraph in Markdown Source and Typst Visual. The frame now identifies the render the user saw. The Reader checks its render and source revisions, and provisional cached pages have no verified source revision. Run the command below with `LIBREPAPER_PM_STALE_PREVIEW=1` to select this case alone.
+
 The real-server Reader test needs a built server, Chromium, a disposable PostgreSQL database configured through `LIBREPAPER_TEST_POSTGRES_URL`, and a local pinned LaTeX mirror (or `MIRROR`).
 
 ```sh

@@ -271,6 +271,7 @@ const preview = (values = {}) => {
     facts,
     state,
     published: [],
+    publishedSources: [],
     diagnostics: [],
     sent: [],
     synctex: [],
@@ -289,7 +290,7 @@ const preview = (values = {}) => {
     coordinator: harness.coordinator,
     status,
     // A delivered page is a painted pane, as Reader's onDelivered records it.
-    framePreview: { publish: (payload) => { facts.everPainted = true; harness.published.push(payload); } },
+    framePreview: { publish: (payload, sourceGeneration = null) => { facts.everPainted = true; harness.published.push(payload); harness.publishedSources.push(sourceGeneration); } },
     diagnostics: { rendered: (value) => harness.diagnostics.push(value) },
     renderers: values.renderers,
     snapshotDigest: values.snapshotDigest || (async (tree) => `test-render-digest:${JSON.stringify([tree?.main, tree?.texts])}`),
@@ -1401,6 +1402,7 @@ console.log('reader-races: a restore is confirmed against the project it will re
   await run();
   assert.equal(compiles, 1, "an unchanged source is not compiled again");
   assert.equal(harness.published.length, 2, "the held page is delivered once");
+  assert.equal(harness.publishedSources[1], harness.facts.source, "verified unchanged cached content retains the captured source generation");
   assert.deepEqual([...harness.published[1].bytes], [1, 2, 3]);
   assert.notEqual(harness.published[1].bytes.buffer, harness.published[0].bytes.buffer, "each delivery has its own buffer");
 
@@ -1451,9 +1453,11 @@ console.log("reader-races: an unchanged file is painted from memory");
     stand.resolve(stored);
     await new Promise((r) => setTimeout(r, 0));
     assert.deepEqual(harness.published, [stored], "an empty frame gets the stored page");
+    assert.equal(harness.publishedSources[0], null, "a provisional stored page has no verified source generation");
     compile.resolve({ html: "<p>new</p>", ok: true, diagnostics: [] });
     await pending;
     assert.equal(harness.published.length, 2, "and the compile replaces it");
+    assert.equal(harness.publishedSources[1], harness.facts.source, "completed render carries its captured source generation");
     assert.equal(harness.remembered.length, 1, "the finished render is kept once");
     assert.equal(harness.remembered[0].path, "a.typ");
   }

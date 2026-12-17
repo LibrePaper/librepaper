@@ -1,3 +1,6 @@
+const navigationGeneration = input => Number.isSafeInteger(input.frameGeneration) && input.frameGeneration >= 0
+  ? { frameGeneration: input.frameGeneration } : {};
+
 // The document in Preview shares the docs origin with the reader, so its
 // postMessage payloads are untrusted even after the usual origin checks.
 // Normalize only the small set of values the reader consumes; never stringify
@@ -88,7 +91,7 @@ export function validateFrameMessage(input) {
         pdf = pdfPoint(input.pdf);
         if (!pdf) return null;
       }
-      return { type: "caret", offset: input.offset, pdf };
+      return { type: "caret", offset: input.offset, pdf, ...navigationGeneration(input) };
     }
     case "click": {
       // A plain click: the text offset under it when there is text, the PDF
@@ -103,11 +106,11 @@ export function validateFrameMessage(input) {
         pdf = pdfPoint(input.pdf);
         if (!pdf) return null;
       }
-      return offset === null && !pdf ? null : { type: "click", offset, pdf };
+      return offset === null && !pdf ? null : { type: "click", offset, pdf, ...navigationGeneration(input) };
     }
     case "pdf-caret": {
       const pdf = pdfPoint(input.pdf);
-      return pdf ? { type: "pdf-caret", pdf } : null;
+      return pdf ? { type: "pdf-caret", pdf, ...navigationGeneration(input) } : null;
     }
     case "viewer-state": {
       const namedMode = boundedString(input.mode, 32) && ["auto", "page-width", "page-fit", "page-actual"].includes(input.mode);

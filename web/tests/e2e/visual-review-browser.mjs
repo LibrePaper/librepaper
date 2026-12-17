@@ -17,6 +17,7 @@ import { checkMobile } from "../../../tools/pm/reader-mobile.mjs";
 import { checkIncluded } from "../../../tools/pm/reader-include.mjs";
 import { checkAdjacent } from "../../../tools/pm/review-adjacent.mjs";
 import { checkRemoteReviewAnchor, checkDeletedReviewAnchor } from "../../../tools/pm/review-gap-browser.mjs";
+import { checkReaderStale } from "../../../tools/pm/reader-stale.mjs";
 import { checkReaderSync } from "../../../tools/pm/reader-sync.mjs";
 import { checkLinked, linkedSource } from "../../../tools/pm/reader-linked.mjs";
 import { checkReaderReview } from "../../../tools/pm/reader-review.mjs";
@@ -133,6 +134,13 @@ try {
   }
 
   for (const format of formats) {
+    if (process.env.LIBREPAPER_PM_STALE_PREVIEW === "1") {
+      await checkReaderStale(page, deployment, format, async (slug, expected) => {
+        await until(`${format} stale preview source`, async () => Object.values(await snapshot(slug)).some(text => text === expected));
+      });
+      console.log(format, "stale preview passed");
+      continue;
+    }
     if (format === "latex" || format === "typst") {
       const project = await publishWriting(deployment, format);
       await page.goto(new URL(`/docs/${project.slug}`, deployment.browserBase).href);
