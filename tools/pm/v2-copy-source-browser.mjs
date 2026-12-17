@@ -36,7 +36,8 @@ export async function checkV2CopySource(page) {
       const { bold: [open, close], link: [linkOpen, linkClose], object } = spellings[format];
       const bold = `${open}bold words${close}`;
       const linked = `${linkOpen}link text${linkClose}`;
-      const source = `Alpha beta ${bold} and ${linked} now see ${object} end.\n\nSecond paragraph.`;
+      const source = `Alpha beta ${bold} and ${linked} now see ${object} end.\n\nSecond paragraph.`
+        + (format === "latex" ? "\n\n\\section{Main title}\n\nThird part." : "");
       const span = (first, last = first) => {
         const from = source.indexOf(first);
         return [from, source.indexOf(last, from) + last.length];
@@ -61,6 +62,9 @@ export async function checkV2CopySource(page) {
         ["inline protected object", span(object), object],
         ["text around an object", span("see", "end"), `see ${object} end`],
         ["two paragraphs", span("end", "Second"), "end.\n\nSecond"],
+        ...(format === "latex" ? [["inside a heading", span("Main title"), "Main title"],
+          ["out of a heading", span("title", "Third"), "\\section{Main title}\n\nThird"],
+          ["into a heading", span("Second", "Main"), "Second paragraph.\n\n\\section{Main title}"]] : []),
       ]) {
         const label = `${format}: copy ${name}`;
         await select(from, to);
@@ -70,6 +74,17 @@ export async function checkV2CopySource(page) {
         assert.deepEqual(await writes(), [expected], label);
         assert.deepEqual(await selection(), before, `${label}: selection unchanged`);
         assert.equal(await page.evaluate(() => window.currentText()), source, `${label}: source unchanged`);
+      }
+      if (format !== "latex") continue;
+      for (const range of [span("title", "Third"), span("Second", "Main")]) {
+        await select(...range);
+        await page.evaluate(() => window.addEventListener("cut", event => {
+          window.v2CopySourceCut = { handled: event.defaultPrevented, text: event.clipboardData.getData("text/plain") };
+        }, { once: true }));
+        await page.keyboard.press("ControlOrMeta+x");
+        assert.deepEqual(await page.evaluate(() => window.v2CopySourceCut), { handled: true, text: "" }, "a cut across a heading edge copies nothing");
+        assert.equal(await page.evaluate(() => window.currentText()), source, "a cut across a heading edge changes nothing");
+        await page.evaluate(() => { delete window.v2CopySourceCut; });
       }
     }
   } finally {

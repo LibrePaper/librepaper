@@ -7,6 +7,9 @@ const identifier = /[\p{L}_][\p{L}\p{N}_-]*/uy;
 const label = /<[\p{L}_][\w:.-]*>/uy;
 const track = /^(?:auto|(?:\d+(?:\.\d+)?|\.\d+)(?:fr|pt|mm|cm|in|em|%))$/;
 const list = /^(?:[ \t]*[-+] (?:\\[^\r\n]|\/(?![/*])|[^\\/$`#[\]\r\n])*(?:\r?\n|$))+$/;
+// Groups nested deeper than this would in time fill the call stack. Real documents stay far below it.
+const deepest = 100;
+export class TooDeep extends Error {}
 const endOf = (pattern, text, at) => { pattern.lastIndex = at; return pattern.test(text) ? pattern.lastIndex : null; };
 
 /**
@@ -16,6 +19,7 @@ const endOf = (pattern, text, at) => { pattern.lastIndex = at; return pattern.te
  */
 export function typstScanner(source, limit, comments, strict = false) {
   const scan = { unclear: false, tokenEnd, groupEnd }; // Unclear: the inline projection would find other ends.
+  let depth = 0;
 
   /** End of the token at `at` inside a `(`, `{`, `[` or `$` group, or null. */
   function tokenEnd(at, mode) {
@@ -56,10 +60,11 @@ export function typstScanner(source, limit, comments, strict = false) {
   }
   function groupEnd(from) {
     const mode = source[from];
-    for (let at = from + 1; at != null && at < limit; at = tokenEnd(at, mode)) {
-      if (source[at] === closers[mode]) return at + 1;
-    }
-    return null;
+    if (++depth > deepest) throw new TooDeep();
+    let at = from + 1;
+    while (at != null && at < limit && source[at] !== closers[mode]) at = tokenEnd(at, mode);
+    depth--;
+    return at != null && at < limit ? at + 1 : null;
   }
   function nestedEnd(at) {
     const end = groupEnd(at), rough = strict && balancedGroupEnd(source, at, source[at], closers[source[at]]);
@@ -83,7 +88,7 @@ export function typstScanner(source, limit, comments, strict = false) {
   }
   /** A context's expression, a conditional or loop with its bodies, or code up to a `;` or the end of its line. */
   function statementEnd(at, word, close) {
-    if (word === "context") return expressionEnd(endOf(/\s*/uy, source, at), close);
+    if (word === "context") return expressionEnd(endOf(/\s*(?:context\s+)*/uy, source, at), close);
     const bodies = /^(?:if|for|while)$/.test(word);
     while (at != null && at < limit && source[at] !== close && !/[;\n]/.test(source[at])) {
       const body = bodies && /[[{]/.test(source[at]);

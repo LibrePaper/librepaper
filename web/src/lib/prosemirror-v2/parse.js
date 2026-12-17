@@ -2,7 +2,7 @@ import { typstLinkEnd, typstPlainUnderscore } from "./typst-links.js";
 import { styleMark, scriptMark } from "./styles.js";
 import { latexTableRows } from "./latex-table.js";
 import { latexFigureCaption, latexTableFloat } from "./latex-figure.js";
-import { typstTableAt } from "./typsttable.js";
+import { TooDeep, typstTableAt } from "./typsttable.js";
 import { typstStringRuns } from "./typst-string.js";
 import { captionEscape, cellCaptions } from "./cells.js";
 import { yamlFrontMatter } from "./yaml.js";
@@ -474,7 +474,8 @@ export function parseDocument(source, format) {
       if (front) {
         const children = front.parts.map(part => ({ kind: front.heading ? "heading" : "metadata", from: part.from, to: part.to,
           ...(front.heading ? { level: 1 } : {}), inline: inline(part.from, part.to, "cell") }));
-        result.push({ kind: "container", from: at, to: front.to, children });
+        const calls = front.parts.map(part => ({ from: start, to: front.to, bodyFrom: part.from, bodyTo: part.to }));
+        result.push({ kind: "container", from: at, to: front.to, children, calls });
         at = front.to; continue;
       }
       if (format === "latex" && line.startsWith("\\begin{")) {
@@ -554,7 +555,8 @@ export function parseDocument(source, format) {
         const finish = format === "latex" ? endGroup(body - 1) : end;
         if (finish != null && (format !== "latex" || finish === end)) {
           const level = format === "latex" ? ["section", "subsection", "subsubsection"].indexOf(heading[1]) + 1 : heading[1].length;
-          result.push({ ...prose(body, format === "latex" ? finish - 1 : lineEnd, "heading", { level }), from: at, to: lineEnd }); at = lineEnd; continue;
+          const calls = format === "latex" ? { calls: [{ from: start, to: finish, bodyFrom: body, bodyTo: finish - 1 }] } : {};
+          result.push({ ...prose(body, format === "latex" ? finish - 1 : lineEnd, "heading", { level }), from: at, to: lineEnd, ...calls }); at = lineEnd; continue;
         }
       }
       if (format === "typst" && !line.startsWith("#")) {
@@ -598,5 +600,12 @@ export function parseDocument(source, format) {
     if (!topLevel && !body && /(?:\r?\n)[ \t]*(?:\r?\n)$/.test(source.slice(from, to)) && result.at(-1)?.to < to) result.push(prose(to, to));
     return result;
   }
-  return { source, format, blocks: source.length ? blocks(0, source.length) : [prose(0, 0)], fields };
+  /** @type {any[]} */
+  let content;
+  try { content = source.length ? blocks(0, source.length) : [prose(0, 0)]; } catch (error) {
+    if (!(error instanceof TooDeep)) throw error;
+    fields.length = 0; // No end inside the document is sure, so all of it is one protected object.
+    content = [opaque(0, source.length)];
+  }
+  return { source, format, blocks: content, fields };
 }

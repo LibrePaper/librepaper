@@ -43,7 +43,8 @@ function encode(text, format, source, from, to, kind, preserveMarker = true) {
       !/[/*]/.test(insert[at + 1] ?? tail[0] ?? "") && !(at === 0 && before.endsWith("/")) ? char : `\\${char}`);
   }
   const lineBefore = before.slice(before.lastIndexOf("\n") + 1);
-  if (/^[A-Za-z]/.test(insert) && format === "latex" && /\\[A-Za-z@]+$/.test(lineBefore)) insert = "{}" + insert;
+  // A letter typed after a command, or moved there by a deletion, must not join its name.
+  if (/^[A-Za-z]/.test(insert || tail) && format === "latex" && /(?<!\\)(?:\\\\)*\\[A-Za-z@]+$/.test(lineBefore)) insert = "{}" + insert;
   if (/^[\p{L}\p{N}_]/u.test(insert) && format === "typst") {
     const sigil = /#[A-Za-z_][\w.-]*$|@[\w:.-]+$/.exec(lineBefore);
     if (sigil && !linked(sigil.index)) {

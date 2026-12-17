@@ -10,6 +10,8 @@ const ownedItems = blocks => blocks.flatMap(block => [block, ...(block.inline ||
  * whole label is still only text: just crossing a label edge takes the link.
  * So does every other construct without a mark, such as \textsc{...}: the editor
  * shows its body as plain text, and cutting the whole body deletes only that.
+ * One call may have several parts, each recorded with the same from and to: a
+ * range inside any one part is text, and a range over two parts takes the call.
  * Hidden source inside the range is included.
  * @param {{source: string, fields: any[], blocks: any[]}} snapshot
  * @param {{id?: string, from: number, to: number}[]} pieces
@@ -30,11 +32,12 @@ export function sourceRange({ source, fields, blocks }, pieces) {
   if (from < 0) return null;
   const wrappers = ownedItems(blocks).flatMap(({ wrappers = [], calls = [], link }) => [...wrappers, ...calls,
     ...(link ? [{ from: link.from, to: link.to, bodyFrom: link.labelFrom, bodyTo: link.labelTo }] : [])]);
+  const holds = ({ mark, bodyFrom, bodyTo }) => from >= bodyFrom && to <= bodyTo && (!mark || from > bodyFrom || to < bodyTo);
   for (let grown = true; grown;) {
     grown = false;
     for (const wrapper of wrappers) {
       if (to <= wrapper.from || from >= wrapper.to || from <= wrapper.from && to >= wrapper.to) continue;
-      if (from >= wrapper.bodyFrom && to <= wrapper.bodyTo && (!wrapper.mark || from > wrapper.bodyFrom || to < wrapper.bodyTo)) continue;
+      if (holds(wrapper) || !wrapper.mark && wrappers.some(part => !part.mark && part.from === wrapper.from && part.to === wrapper.to && holds(part))) continue;
       from = Math.min(from, wrapper.from);
       to = Math.max(to, wrapper.to);
       grown = true;

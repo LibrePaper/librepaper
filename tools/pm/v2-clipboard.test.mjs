@@ -237,6 +237,122 @@ test("a whole unmarked body is deleted exactly as it is copied", () => {
   assert.equal(plan.source, "Pre \\textsc{} post.");
 });
 
+const wholeField = field => ({ id: field.id, from: 0, to: field.text.length });
+const latexHeads = ["\\section{Intro words}", "\\section*{Intro words}", "\\subsubsection{Intro words}", "\\section[Short]{Intro words}",
+  "\\section*[Short]{Intro words}", "\\chapter{Intro words}", "\\title{Intro words}", "\\title[Short]{Intro words}",
+  "\\author{Intro words}", "\\frametitle<1>{Intro words}", "\\setkomavar{subject}{Intro words}"];
+
+test("LaTeX headings and titles are copied whole when an edge is crossed", () => {
+  for (const head of latexHeads) for (const gap of ["\n\n", "\r\n\r\n"]) {
+    copies(parseDocument(`Before.${gap}${head}${gap}After text.`, "latex"), [
+      ["words", "words", "words"], ["Intro", "words", "Intro words"], ["words", "After", `${head}${gap}After`],
+      ["Before", "Intro", `Before.${gap}${head}`], ["Before", "After", `Before.${gap}${head}${gap}After`],
+    ]);
+    copies(parseDocument(`${head}${gap}After text.`, "latex"), [["ntro", "After", `${head}${gap}After`]]);
+    copies(parseDocument(`Before.${gap}${head}`, "latex"), [["Before", "Intro", `Before.${gap}${head}`], ["Intro", "words", "Intro words"]]);
+  }
+  copies(parseDocument("Before.\n\n\\section{Intro}\n\\label{sec:a}\n\nAfter.", "latex"), [
+    ["Before", "Intro", "Before.\n\n\\section{Intro}"], ["Intro", "After", "\\section{Intro}\n\\label{sec:a}\n\nAfter"],
+  ]);
+  copies(parseDocument("\\paragraph{Data.} We use records.", "latex"), [["Data", "We", "\\paragraph{Data.} We"]]);
+});
+
+test("a LaTeX command with several parts is copied once", () => {
+  const entry = "\\cventry{2019}{Research fellow}{Institute}{City}{}{Studied rain.}";
+  copies(parseDocument(`Before.\n\n${entry}\n\nAfter.`, "latex"), [
+    ["Research", "fellow", "Research fellow"], ["2019", "Research", entry], ["fellow", "Studied", entry],
+    ["rain", "After", `${entry}\n\nAfter`], ["Before", "2019", `Before.\n\n${entry}`],
+  ]);
+});
+
+test("a range inside one part of a call is text, and a range over two parts takes the call", () => {
+  const entry = "\\cventry{2019}{Research \\textbf{fellow} two}{A \\href{https://a.org}{label} end}{}{R\\&D unit}{Studied rain.}";
+  copies(parseDocument(`${entry}\n\nAfter.`, "latex"), [
+    ["2019", "2019", "2019"], ["019", "019", "019"], ["Studied", "rain", "Studied rain"],
+    ["Research", "two", "Research \\textbf{fellow} two"], ["fellow", "fellow", "\\textbf{fellow}"], ["fellow", "two", "\\textbf{fellow} two"],
+    ["label", "label", "label"], ["label", "end", "\\href{https://a.org}{label} end"], ["\\&", "unit", "\\&D unit"], ["R\\&D", "unit", "R\\&D unit"],
+    ["fellow", "label", entry], ["end", "R\\&D", entry], ["rain", "After", `${entry}\n\nAfter`],
+  ]);
+  const show = '#show: paper.with(title: [Main *bold* name], keywords: ("rain", "soil"), subtitle: [], abstract: [See #link("https://a.org")[label] end \\# mark.])';
+  copies(parseDocument(`${show}\n\nAfter.`, "typst"), [
+    ["Main", "name", "Main *bold* name"], ["bold", "bold", "*bold*"], ["old", "name", "*bold* name"],
+    ["rain", "rain", "rain"], ["soil", "soil", "soil"], ["label", "label", "label"], ["\\#", "mark", "\\# mark"],
+    ["label", "end", '#link("https://a.org")[label] end'],
+    ["bold", "rain", show], ["rain", "soil", show], ["soil", "See", show], ["mark", "After", `${show}\n\nAfter`],
+  ]);
+  // A call with two parts inside one part of another call.
+  const figure = "#figure([Body note], caption: [Old view])", outer = `#show: paper.with(title: [Main], abstract: [\nIntro text.\n\n${figure}\n])`;
+  copies(parseDocument(`${outer}\n\nAfter.`, "typst"), [
+    ["Body", "note", "Body note"], ["view", "view", "view"], ["Old", "view", "Old view"], ["note", "Old", figure],
+    ["text", "Body", `text.\n\n${figure}`], ["Main", "Intro", outer], ["view", "After", `${outer}\n\nAfter`],
+  ]);
+});
+
+test("a style keeps its whole-body rule beside an unmarked extent of the same call", () => {
+  const snapshot = parseDocument("#strong[low words] now.", "typst");
+  snapshot.blocks[0].calls = [{ from: 0, to: 18, bodyFrom: 8, bodyTo: 17 }];
+  copies(snapshot, [["low", "low", "low"], ["low", "words", "#strong[low words]"], ["words", "now", "#strong[low words] now"]]);
+});
+
+test("styles, links and objects inside a LaTeX heading grow before the heading does", () => {
+  const body = "The \\textbf{bold} \\href{https://a.org}{label} end", head = `\\section{${body}}`;
+  copies(parseDocument(`${head}\n\nAfter.`, "latex"), [
+    ["bold", "bold", "\\textbf{bold}"], ["label", "label", "label"], ["label", "end", "\\href{https://a.org}{label} end"],
+    ["The", "end", body], ["label", "After", `${head}\n\nAfter`], ["bold", "After", `${head}\n\nAfter`],
+  ]);
+  copies(parseDocument("\\section{\\textbf{Intro}}\n\nAfter.", "latex"), [
+    ["Intro", "Intro", "\\textbf{Intro}"], ["Intro", "After", "\\section{\\textbf{Intro}}\n\nAfter"],
+  ]);
+  copies(parseDocument("\\title{On $x$}\n\nAfter.", "latex"), [["$x$", "$x$", "$x$"], ["$x$", "After", "\\title{On $x$}\n\nAfter"]]);
+});
+
+test("headings without a closing delimiter are copied as before", () => {
+  for (const [format, marker] of [["typst", "= "], ["markdown", "# "], ["quarto", "# "]]) {
+    const snapshot = parseDocument(`Before.\n\n${marker}Intro words\n\nAfter.`, format);
+    assert.equal(snapshot.blocks.some(block => block.calls), false, format);
+    copies(snapshot, [["words", "After", "words\n\nAfter"], ["Before", "Intro", `Before.\n\n${marker}Intro`]]);
+  }
+});
+
+test("a cut never breaks a LaTeX heading or title", () => {
+  for (const head of latexHeads) {
+    const source = `Before.\n\n${head}\n\nAfter.`, snapshot = parseDocument(source, "latex"), { fields } = snapshot;
+    const index = fields.findIndex(field => field.text === "Intro words"), title = wholeField(fields[index]);
+    // Cut and Delete replace with nothing, typing replaces with its letter.
+    for (const text of ["", "X"]) for (const crossed of [[fields[index - 1], fields[index]], [fields[index], fields[index + 1]], fields]) {
+      assert.equal(planSpan(snapshot, { pieces: crossed.map(wholeField), text }), null, head);
+    }
+    const plan = planEdit(snapshot, { ...title, kind: "replace", text: "" });
+    assert.deepEqual(plan.changes.map(({ from, to }) => ({ from, to })), [sourceRange(snapshot, [title])]);
+    assert.equal(plan.source, source.replace("Intro words", ""));
+    const fresh = parseDocument(plan.source, "latex"), empty = fresh.fields.find(field => field.from === plan.caret && field.to === plan.caret);
+    assert.equal(planEdit(fresh, { kind: "replace", id: empty.id, from: 0, to: 0, text: "New" }).source, source.replace("Intro words", "New"));
+  }
+  const entry = parseDocument("\\cventry{2019}{Research fellow}{Institute}{City}{}{Studied rain.}", "latex");
+  assert.equal(planSpan(entry, { pieces: entry.fields.slice(0, 2).map(wholeField), text: "" }), null);
+});
+
+test("a cut beside an escape, a command or a style keeps its neighbors", () => {
+  const cut = (source, text, expected) => {
+    const snapshot = parseDocument(source, "latex"), field = snapshot.fields.find(item => item.text.includes(text));
+    const from = field.text.indexOf(text), selected = { id: field.id, from, to: from + text.length };
+    const plan = planEdit(snapshot, { ...selected, kind: "replace", text: "" });
+    assert.deepEqual(plan.changes.map(({ from, to }) => ({ from, to })), [sourceRange(snapshot, [selected])]);
+    assert.equal(plan.source, expected);
+  };
+  const heading = "\\section{R\\&D in \\LaTeX, now}";
+  cut(heading, "R", "\\section{\\&D in \\LaTeX, now}");
+  cut(heading, "\\&", "\\section{RD in \\LaTeX, now}");
+  cut(heading, ", ", "\\section{R\\&D in \\LaTeX{}now}");
+  cut(heading, ", now", "\\section{R\\&D in \\LaTeX}");
+  cut("\\section{A \\textbf{bold} end}", "bold", "\\section{A  end}");
+  cut("Use \\LaTeX; now.", "; ", "Use \\LaTeX{}now.");
+  cut("One \\\\foo, now.", ", ", "One \\\\foonow.");
+  // Several pieces of one heading are refused, not guessed.
+  const snapshot = parseDocument(heading, "latex");
+  assert.equal(planSpan(snapshot, { pieces: snapshot.fields.slice(0, 3).map(wholeField), text: "" }), null);
+});
+
 test("unproven pieces have no range", () => {
   const snapshot = parseDocument("One \\* two.\n\nThree.", "markdown");
   const [one, escape, two] = snapshot.fields;
