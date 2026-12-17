@@ -1,3 +1,4 @@
+import { planVimBlock } from "./vim-block.js";
 import { planDisplayMath } from "./display.js";
 import { createReviewPlugin, updateReview } from "./review.js";
 import { reviewMap, fitReview, shiftAuthors } from "./review-map.js";
@@ -73,6 +74,7 @@ export function createNativeMathRenderer(project = null, getSource = () => "") {
 export function createEditor(host, { source = "", format = "markdown", onChange = () => false,
   onUndo = () => false, onRedo = () => false, onRejectedDraft = () => {}, recoveryDraft = null, review = null, vim = false, onMode = () => {}, onUnsupported = () => {}, onSearch = () => {}, onSelection = () => {}, renderTypst, resolveImage } = {}) {
   let snapshot, ranges, objects, view, overlay, renderContext = "";
+  let nativeVimRegister = null;
   let retainedDraft = recoveryDraft;
   const retainDraft = (record, reason) => { retainedDraft = record; try { onRejectedDraft(record, reason); } catch { /* Keep the local copy. */ } };
   let reviewData = review, reviewSource = source, reviewDoc, mappedReview;
@@ -192,6 +194,7 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     return TextSelection.between(doc.resolve(transaction.selection.anchor), doc.resolve(transaction.selection.head));
   };
   function setSource(next, nextFormat = format, caret = null, transaction = null) {
+    if (nextFormat !== format) nativeVimRegister = null;
     const previous = view && getSourceSelection();
     overlay?.sourceChanged(next);
     if (retainedDraft && !retainedDraft.stale && retainedDraft.baseSource !== next) {
@@ -460,6 +463,19 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
       return true;
     },
     dispatchTransaction(transaction) {
+      const action = transaction.getMeta("visualVim");
+      if (action != null) {
+        if (action === "dd") nativeVimRegister = null;
+        const selection = view.state.selection;
+        const field = vimEnabled && transaction.docChanged && selection instanceof TextSelection && selection.empty
+          ? fieldFor(selection.head) : null;
+        const plan = field && (action === "dd" || action === "p")
+          ? planVimBlock(snapshot, field.id, action, nativeVimRegister) : null;
+        if (plan && commit(plan, true)) {
+          if (action === "dd") nativeVimRegister = plan.register;
+        } else view.updateState(view.state);
+        return;
+      }
       if (!transaction.docChanged) { view.updateState(view.state.apply(transaction)); notify(); return; }
       // Native browser deletion and composition produce ReplaceSteps. Refuse
       // anything that does not prove one literal-field replacement.
@@ -513,7 +529,7 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
       if (next === vimEnabled) return;
       vimEnabled = next;
       view.updateState(view.state.reconfigure({ plugins: plugins() }));
-      if (!next) { vimPlugin = undefined; onMode("insert"); }
+      if (!next) { nativeVimRegister = null; vimPlugin = undefined; onMode("insert"); }
     },
     selectSource(anchor, head = anchor, focus = true) {
       if (!Number.isInteger(anchor) || !Number.isInteger(head)) return false;

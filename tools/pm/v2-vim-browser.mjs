@@ -70,4 +70,54 @@ export async function checkV2Vim(page) {
     assert.equal(await selectedParagraph(), "XBeta prose.");
     await sourceIs(edited.replace("Delta", "YDelta"));
   }
+  for (const format of ["latex", "typst", "markdown", "quarto"]) {
+    const bold = format === "latex" ? "\\textbf{bold}" : format === "typst" ? "*bold*" : "**bold**";
+    const first = "First paragraph.", middle = `Middle prefix ${bold} with $x$ content.`, last = "Last paragraph.";
+    const source = [first, middle, last].join("\n\n"), deleted = [first, last].join("\n\n");
+    await page.evaluate(({ format, source }) => window.mountCustomPaper(format, source, "vim"), { format, source });
+    await page.locator(".pmv2-content").waitFor({ state: "visible" });
+    await caret("Middle prefix", 3);
+    await page.keyboard.press("d");
+    await page.keyboard.press("d");
+    await sourceIs(deleted);
+    await page.keyboard.press("u");
+    await sourceIs(source);
+    await page.keyboard.press("Control+r");
+    await sourceIs(deleted);
+    await caret("First paragraph", 3);
+    await page.keyboard.press("p");
+    await sourceIs(source);
+    assert.deepEqual(await page.locator(".pmv2-content strong").allTextContents(), ["bold"], `${format}: p restores native emphasis`);
+    assert.equal(await page.locator(".pmv2-content").count(), 1);
+    await page.keyboard.press("u");
+    await sourceIs(deleted);
+    await page.keyboard.press("Control+r");
+    await sourceIs(source);
+
+    // Seed a successful paragraph register, then refuse a heading deletion in
+    // the same mounted editor. Its captured PM heading must not become a stale
+    // paragraph paste, nor may it reuse the previously deleted paragraph.
+    const heading = format === "latex" ? "\\section{Heading}" : `${format === "typst" ? "=" : "#"} Heading`;
+    const headed = heading + "\n\n" + source, headedDeleted = heading + "\n\n" + deleted;
+    await page.evaluate(({ format, source }) => window.mountCustomPaper(format, source, "vim"), { format, source: headed });
+    await page.locator(".pmv2-content").waitFor({ state: "visible" });
+    await caret("Middle prefix", 3);
+    await page.keyboard.press("d");
+    await page.keyboard.press("d");
+    await sourceIs(headedDeleted);
+    await caret("Heading", 2);
+    await page.keyboard.press("d");
+    await page.keyboard.press("d");
+    await sourceIs(headedDeleted);
+    await caret("Last paragraph", 3);
+    await page.keyboard.press("p");
+    await sourceIs(headedDeleted);
+    assert.equal(await page.locator(".pmv2-content strong").count(), 0, `${format}: refused dd cannot paste the stale rich paragraph`);
+    // Neither refused action creates a host history entry.
+    await page.keyboard.press("u");
+    await sourceIs(headed);
+    await page.keyboard.press("Control+r");
+    await sourceIs(headedDeleted);
+  }
+
 }
