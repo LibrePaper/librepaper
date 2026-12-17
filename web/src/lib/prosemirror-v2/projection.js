@@ -55,7 +55,7 @@ const marksFor = field => {
 };
 
 
-export function projection(snapshot) {
+export function projection(snapshot, previousDoc = null) {
   const context = [], objects = new Map(), visualFields = [];
   let ordered = true;
   // Only objects need an ordinal in PM; literal ownership stays in field entries.
@@ -135,6 +135,12 @@ export function projection(snapshot) {
     return result;
   };
   const content = blocks(snapshot.blocks);
+  if (previousDoc) {
+    content.forEach((node, index) => {
+      const previousNode = previousDoc.maybeChild(index);
+      if (previousNode?.eq(node)) content[index] = previousNode;
+    });
+  }
   const doc = schema.nodes.doc.create(null, content.length ? content : [schema.nodes.paragraph.create()]);
   let nativeFields = visualFields;
   if (!ordered || visualFields.length !== snapshot.fields.length) {

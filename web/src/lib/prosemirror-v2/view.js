@@ -252,7 +252,7 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     source = next;
     format = nextFormat;
     snapshot = parseDocument(source, format);
-    const projected = projection(snapshot);
+    const projected = projection(snapshot, view && sameFormat ? view.state.doc : null);
     nativeFields = projected.nativeFields;
     visualFields = projected.visualFields;
     objects = projected.objects;

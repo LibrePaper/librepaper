@@ -95,3 +95,6 @@ td .pmv2-break { color: var(--color-text-secondary, GrayText); background: none;
   .pmv2-figure-source { inset-inline-start: -44px; width: 44px; height: 44px; padding: 10px; box-sizing: border-box; }
   .pmv2-object-source { font-size: max(16px, .9rem); }
 }
+
+/* Isolate formula layout without clipping tall equations. */
+.pmv2-content p:has(.pmv2-rendered-math) { contain: layout style; }
