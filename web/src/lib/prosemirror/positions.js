@@ -37,7 +37,7 @@ function shiftedArray(source, shift) {
 }
 
 function makePositionMap(data) {
-  const { visualPoints, sourcePoints, textIntervals, wrapperRanges, blocks, failedVisualAt, failedSourceAt } = data;
+  const { visualPoints, sourcePoints, textIntervals, wrapperTokens, blocks, failedVisualAt, failedSourceAt } = data;
   const lowerBound = (items, key, value) => {
     let low = 0, high = items.length;
     while (low < high) {
@@ -66,21 +66,30 @@ function makePositionMap(data) {
     return association < 0 ? items[index - 1] ?? null : items[index] ?? null;
   };
   if (!data.sorted) {
-    wrapperRanges.sort((a, b) => a.visualFrom - b.visualFrom || a.visualTo - b.visualTo || b.from - a.from);
+    wrapperTokens.sort((a, b) => a.visual - b.visual || a.from - b.from || a.to - b.to);
     visualPoints.sort((a, b) => a.visual - b.visual || a.association - b.association);
     sourcePoints.sort((a, b) => a.source - b.source || a.association - b.association);
   }
+  const tokensAt = pos => {
+    const tokens = [];
+    if (!Number.isInteger(pos) || failedVisualAt != null && pos >= failedVisualAt) return tokens;
+    for (let index = lowerBound(wrapperTokens, "visual", pos); index < wrapperTokens.length && wrapperTokens[index].visual === pos; index++) tokens.push(wrapperTokens[index]);
+    return tokens;
+  };
   return {
     blocks,
+    wrapperEdges(pos) {
+      return tokensAt(pos).map(({ from, to, open, close, opening }) => ({ from, to, open, close, opening }));
+    },
     wrapperAt(from, to) {
-      if (!Number.isInteger(from) || !Number.isInteger(to) || to < from || failedVisualAt != null && to >= failedVisualAt) return null;
+      if (to < from) return null;
+      const closes = new Map(tokensAt(to).filter(token => !token.opening).map(token => [token.id, token]));
       let inner = null, parent = null;
-      for (let index = lowerBound(wrapperRanges, "visualFrom", from); index < wrapperRanges.length; index++) {
-        const item = wrapperRanges[index];
-        if (item.visualFrom !== from) break;
-        if (item.visualTo !== to) continue;
-        if (parent && (item.from > parent.from || item.to < parent.to)) return null;
-        const current = { from: item.from, to: item.to, open: item.open, close: item.close, parent: null };
+      for (const token of tokensAt(from).reverse()) {
+        const close = token.opening && closes.get(token.id);
+        if (!close) continue;
+        if (parent && (token.from > parent.from || close.to < parent.to)) return null;
+        const current = { from: token.from, to: close.to, open: token.open, close: token.close, parent: null };
         if (parent) parent.parent = current;
         else inner = current;
         parent = current;
@@ -279,7 +288,7 @@ function createLiteralPositionMap(doc, source, format = doc.attrs?.format || "la
   const visualPoints = [];
   const sourcePoints = [];
   const blocks = [];
-  const textIntervals = [], wrapperRanges = [];
+  const textIntervals = [], wrapperTokens = [];
   let failedVisualAt = null;
   let failedSourceAt = null;
   const add = (visual, sourceOffset, association = 0, atom = false) => {
@@ -344,7 +353,12 @@ function createLiteralPositionMap(doc, source, format = doc.attrs?.format || "la
       hidden: (visual, from, to) => parent.childCount ? hidden(base + visual, from, to) : add(base + visual, from),
       text: (text, visual, from, to, offsets, before) => emitText(text, base + visual, from, to, offsets, before),
       atom: (from, to, start, end, suffixEnd) => emitAtom(base + from, base + to, start, end, suffixEnd),
-      wrapper: (from, to, start, end, open, close) => wrapperRanges.push({ visualFrom: base + from, visualTo: base + to, from: start, to: end, open, close }),
+      wrapper: (from, to, start, end, open, close) => {
+        const id = wrapperTokens.length;
+        wrapperTokens.push(
+          { visual: base + from, from: start, to: start + open.length, open, close, opening: true, id },
+          { visual: base + to, from: end - close.length, to: end, open, close, opening: false, id });
+      },
     }, metadataOffsets);
     if (owned && ok) ownership.count++;
     return ok;
@@ -935,7 +949,7 @@ function createLiteralPositionMap(doc, source, format = doc.attrs?.format || "la
     if (at > sourceCursor) sourceOnlyHidden(pmPos, sourceCursor, at);
     const visualLengthBefore = visualPoints.length;
     const sourceLengthBefore = sourcePoints.length;
-    const intervalLengthBefore = textIntervals.length, wrapperLengthBefore = wrapperRanges.length;
+    const intervalLengthBefore = textIntervals.length, wrapperLengthBefore = wrapperTokens.length;
     add(pmPos, at, -1);
     add(pmPos + block.nodeSize, end, 1);
     const ok = mapBlockContent(block, pmPos, at, raw, at, end);
@@ -943,7 +957,7 @@ function createLiteralPositionMap(doc, source, format = doc.attrs?.format || "la
       visualPoints.length = visualLengthBefore;
       sourcePoints.length = sourceLengthBefore;
       textIntervals.length = intervalLengthBefore;
-      wrapperRanges.length = wrapperLengthBefore;
+      wrapperTokens.length = wrapperLengthBefore;
       blocks.push({ from: pmPos, to: pmPos + sizeOf(block), start: null, end: null, node: block });
       // The exact outer slice still locates the next sibling.
       sourceCursor = end;
@@ -957,7 +971,7 @@ function createLiteralPositionMap(doc, source, format = doc.attrs?.format || "la
   sourceOnlyHidden(pmPos, bodyEnd, source.length);
   if (blocks.length && blocks[blocks.length - 1].end != null && bodyEnd > blocks[blocks.length - 1].end) blocks[blocks.length - 1].end = bodyEnd;
 
-  const data = { format, visualPoints, sourcePoints, textIntervals, wrapperRanges, blocks, failedVisualAt, failedSourceAt, sorted: false };
+  const data = { format, visualPoints, sourcePoints, textIntervals, wrapperTokens, blocks, failedVisualAt, failedSourceAt, sorted: false };
   const positionMap = makePositionMap(data);
   positionMapInternals.set(positionMap, data);
   return positionMap;
@@ -1020,6 +1034,13 @@ function wrapProjectedMap(projectedMap, projection) {
   const wrapped = {
     blocks,
     spans,
+    wrapperEdges(pos) {
+      return projectedMap.wrapperEdges(pos).flatMap(edge => {
+        const from = projection.toNative(edge.from, 1), to = projection.toNative(edge.to, -1);
+        return Number.isInteger(from) && Number.isInteger(to) &&
+          projection.source.slice(from, to) === (edge.opening ? edge.open : edge.close) ? [{ ...edge, from, to }] : [];
+      });
+    },
     wrapperAt(from, to) {
       const native = wrapper => {
         if (!wrapper) return null;
@@ -1227,10 +1248,10 @@ export function advancePlainMap(baseMap, blockIndex, newParagraph, change, nextS
   const reusable = state.lazySuffix?.blockIndex === blockIndex && state.lazySuffix.intervalIndex === intervalIndex;
   const base = reusable ? state.lazySuffix.base : state.lazySuffix ? {
     visualPoints: Array.from(state.visualPoints), sourcePoints: Array.from(state.sourcePoints),
-    textIntervals: Array.from(state.textIntervals), wrapperRanges: Array.from(state.wrapperRanges), blocks: Array.from(state.blocks),
+    textIntervals: Array.from(state.textIntervals), wrapperTokens: Array.from(state.wrapperTokens), blocks: Array.from(state.blocks),
   } : {
     visualPoints: state.visualPoints, sourcePoints: state.sourcePoints,
-    textIntervals: state.textIntervals, wrapperRanges: state.wrapperRanges, blocks: state.blocks,
+    textIntervals: state.textIntervals, wrapperTokens: state.wrapperTokens, blocks: state.blocks,
   };
   const previous = reusable ? state.lazySuffix : null;
   const totalVisual = (previous?.visualDelta ?? 0) + visualDelta;
@@ -1256,9 +1277,8 @@ export function advancePlainMap(baseMap, blockIndex, newParagraph, change, nextS
     };
     return item;
   });
-  const wrapperRanges = shiftedArray(base.wrapperRanges, item => ({ ...item,
-    visualFrom: item.visualFrom >= visualThreshold ? item.visualFrom + totalVisual : item.visualFrom,
-    visualTo: item.visualTo >= visualThreshold ? item.visualTo + totalVisual : item.visualTo,
+  const wrapperTokens = shiftedArray(base.wrapperTokens, item => ({ ...item,
+    visual: item.visual >= visualThreshold ? item.visual + totalVisual : item.visual,
     from: item.from >= sourceThreshold ? item.from + totalSource : item.from,
     to: item.to >= sourceThreshold ? item.to + totalSource : item.to,
   }));
@@ -1273,7 +1293,7 @@ export function advancePlainMap(baseMap, blockIndex, newParagraph, change, nextS
     return block;
   });
   const nextData = {
-    format: state.format, visualPoints, sourcePoints, textIntervals, wrapperRanges, blocks,
+    format: state.format, visualPoints, sourcePoints, textIntervals, wrapperTokens, blocks,
     failedVisualAt: null, failedSourceAt: null, sorted: true, lazySuffix: suffix,
   };
   const nextMap = makePositionMap(nextData);

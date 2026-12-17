@@ -133,7 +133,19 @@ function secondProse(doc) {
   assert.equal(positions.length, 2, "two independently repeated marked runs exist");
   return positions[1];
 }
+function assertEdges(map, visual, at, format, nested) {
+  const wrapper = expectedWrapper(at, format, nested);
+  const chain = wrapper.parent ? [wrapper.parent, wrapper] : [wrapper];
+  const starts = chain.map(item => ({ from: item.from, to: item.from + item.open.length,
+    open: item.open, close: item.close, opening: true }));
+  const ends = chain.slice().reverse().map(item => ({ from: item.to - item.close.length, to: item.to,
+    open: item.open, close: item.close, opening: false }));
+  assert.deepEqual(map.wrapperEdges(visual), starts, "opening delimiter tokens are in native order");
+  assert.deepEqual(map.wrapperEdges(visual + prose.length), ends, "closing delimiter tokens are in native order");
+  assert.deepEqual(map.wrapperEdges(visual + 1), [], "interior text has no delimiter edge");
+}
 function assertWrapper(map, from, at, format, nested) {
+  assertEdges(map, from, at, format, nested);
   assert.deepEqual(map.wrapperAt(from, from + prose.length), expectedWrapper(at, format, nested));
   assert.equal(map.wrapperAt(from + 1, from + prose.length), null, "partial visual extent has no exact wrapper");
   assert.equal(map.wrapperAt(from, from + prose.length - 1), null);
@@ -191,5 +203,61 @@ for (const format of ["latex", "typst", "markdown", "quarto"]) {
         assert.equal(JSON.stringify(advanced.map.spans), JSON.stringify(fresh.map.spans), "hidden comment spans shift exactly");
       });
     }
+  }
+}
+
+for (const format of ["latex", "typst", "markdown", "quarto"]) {
+  for (const side of ["opening", "closing"]) {
+    test(`${format}: explicit strong insertion at ${side} formula boundary`, () => {
+      const [open, close] = wrapperSpellings[format].outer;
+      const style = open + "Alpha" + close;
+      const formula = format === "latex" ? String.raw`\(x\)` : "$x$";
+      const body = side === "opening" ? formula + style : style + formula;
+      const source = `Before stays.\n\nMiddle context. ${comments[format]}\nContinued prose.\n\n${body}\n\nAfter stays.\n`;
+      const { doc, map } = snapshot(source, format);
+      let position = null, marks = null;
+      doc.descendants((node, at) => {
+        if (node.isText && node.text === "Alpha") {
+          position = at + (side === "closing" ? node.text.length : 0);
+          marks = node.marks;
+        }
+      });
+      assert.equal(Number.isInteger(position), true, "styled text adjacent to the formula is editable");
+      assert.equal(marks.some(mark => mark.type.name === "strong"), true);
+      const native = source.indexOf("Alpha") + (side === "closing" ? "Alpha".length : 0);
+      const tokenFrom = side === "opening" ? native - open.length : native;
+      assert.deepEqual(map.wrapperEdges(position), [{ from: tokenFrom,
+        to: tokenFrom + (side === "opening" ? open.length : close.length),
+        open, close, opening: side === "opening" }]);
+      const before = EditorState.create({ schema, doc, selection: TextSelection.create(doc, position) });
+      // Explicit marks distinguish insertion into the style from insertion into
+      // the adjacent formula atom, regardless of the boundary's association.
+      const transaction = before.tr.replaceWith(position, position, schema.text("z", marks));
+      const after = before.apply(transaction);
+      for (const transactions of [[transaction], []]) {
+        const plan = planTransaction({ before, after, source, format, map, transactions });
+        const expected = source.slice(0, native) + "z" + source.slice(native);
+        assertPlan(plan, source, expected);
+        const fresh = snapshot(expected, format);
+        const styledText = side === "opening" ? "zAlpha" : "Alphaz";
+        let caret = null, freshMarks = null;
+        fresh.doc.descendants((node, at) => {
+          if (node.isText && node.text === styledText) {
+            caret = at + (side === "opening" ? 1 : node.text.length);
+            freshMarks = node.marks;
+          }
+        });
+        assert.equal(Number.isInteger(caret), true, "reparsed styled target remains editable");
+        assert.equal(freshMarks.some(mark => mark.type.name === "strong"), true);
+        const followBefore = EditorState.create({ schema, doc: fresh.doc,
+          selection: TextSelection.create(fresh.doc, caret) });
+        const follow = followBefore.tr.replaceWith(caret, caret, schema.text("q", freshMarks));
+        const followPlan = planTransaction({ before: followBefore, after: followBefore.apply(follow),
+          source: expected, format, map: fresh.map, transactions: [follow] });
+        const final = expected.slice(0, native + 1) + "q" + expected.slice(native + 1);
+        assertPlan(followPlan, expected, final);
+        snapshot(final, format);
+      }
+    });
   }
 }
