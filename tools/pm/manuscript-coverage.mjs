@@ -1,5 +1,5 @@
 // Probe native source coverage for annotated manuscript line spans.
-// Usage: node tools/pm/manuscript-coverage.mjs <fixture-root> [manifest.json]
+// Usage: node tools/pm/manuscript-coverage.mjs <fixture-root> [manifest.json] [--json]
 import fs from "node:fs";
 import { manuscriptExpectedReplacements } from "./manuscript-expected-replacements.mjs";
 import { manuscriptSpanRanges } from "./manuscript-span-ranges.mjs";
@@ -12,15 +12,20 @@ import { markSpecs, nodeSpecs, parse } from "../../web/src/lib/prosemirror/core.
 import { createPositionMap } from "../../web/src/lib/prosemirror/positions.js";
 import { planTransaction } from "../../web/src/lib/prosemirror/planner.js";
 
-const root = process.argv[2];
+const args = process.argv.slice(2);
+const jsonOutput = args.at(-1) === "--json";
+if (jsonOutput) args.pop();
+const log = (...values) => { if (!jsonOutput) console.log(...values); };
+const root = args[0];
 if (!root) throw new Error("Usage: node tools/pm/manuscript-coverage.mjs <fixture-root> [manifest.json]");
 const here = path.dirname(fileURLToPath(import.meta.url));
-const manifestPath = process.argv[3] || path.join(here, "manuscript-spans.json");
+const manifestPath = args[1] || path.join(here, "manuscript-spans.json");
 const documents = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
 const schema = new Schema({ nodes: nodeSpecs, marks: markSpecs });
 const totals = Object.fromEntries(["latex", "markdown", "quarto", "typst"].map(format => [format, { ok: 0, n: 0, misses: {}, failures: [] }]));
 
-const documentResults = [];
+const formats = {};
+const measurements = [];
 
 const blockType = (doc, pos) => {
   const $pos = doc.resolve(pos);
@@ -39,6 +44,9 @@ for (const item of documents) {
   const before = EditorState.create({ doc });
   const map = createPositionMap(doc, source, format);
   const row = { ok: 0, n: 0, failures: [] };
+  const failures = [];
+  let nonTextAtoms = 0;
+  doc.descendants(node => { if (!node.isText && node.isAtom) nonTextAtoms++; });
   const ranges = manuscriptSpanRanges(source, spans);
   const expectedReplacements = manuscriptExpectedReplacements(source, ranges, item.expectedReplacements);
   for (const { lineNo, from, to, offset, line } of ranges) {
@@ -60,22 +68,38 @@ for (const item of documents) {
         const bucket = totals[format].misses[type] ??= { ok: 0, n: 0 };
         bucket.n++; totals[format].n++; row.n++;
         if (ok) { bucket.ok++; totals[format].ok++; row.ok++; }
-        else { totals[format].failures.push(`${file}:${lineNo}:${local - char.length + 1}:${type}`); row.failures.push(`${lineNo}:${type}`); }
+        else if (jsonOutput) failures.push({ sourceOffset, line: lineNo, column: local - char.length, type });
+        else {
+          totals[format].failures.push(`${file}:${lineNo}:${local - char.length + 1}:${type}`);
+          row.failures.push(`${lineNo}:${type}`);
+        }
       }
   }
-  documentResults.push({ file, format, ...row });
-  console.log(`${file} exclusions: ${item.exclusions || "not specified"}`);
-  if (row.failures.length) console.log("Uneditable lines", [...new Set(row.failures)].join(", "));
+  measurements.push({ file, format, sha256: digest, sourceCodepoints: [...source].length,
+    topLevelBlocks: doc.childCount, nonTextAtoms, ok: row.ok, n: row.n,
+    ratio: row.n ? row.ok / row.n : null, failures });
+  log(`${file} exclusions: ${item.exclusions || "not specified"}`);
+  if (row.failures.length) log("Uneditable lines", [...new Set(row.failures)].join(", "));
   const percent = row.n ? (100 * row.ok / row.n).toFixed(1) : "n/a";
-  console.log(`${url || file} [${format}]: ${row.ok}/${row.n} (${percent}%)`);
+  log(`${url || file} [${format}]: ${row.ok}/${row.n} (${percent}%)`);
 }
 for (const [format, row] of Object.entries(totals)) {
   const pct = row.n ? (100 * row.ok / row.n).toFixed(1) : "n/a";
-  const candidates = documentResults.filter(item => item.format === format && item.n);
+  const candidates = measurements.filter(item => item.format === format && item.n);
   const worst = candidates.reduce((found, item) => !found || item.ok / item.n < found.ok / found.n ? item : found, null);
-  if (worst) console.log(`worst ${format}: ${worst.file}: ${worst.ok}/${worst.n} (${(100 * worst.ok / worst.n).toFixed(1)}%)`);
-  console.log(`pooled ${format}: ${row.ok}/${row.n} (${pct}%)`);
-  for (const [type, counts] of Object.entries(row.misses)) console.log(`  ${type}: ${counts.ok}/${counts.n}`);
-  if (row.failures.length) console.log(`  failures: ${row.failures.slice(0, 12).join(", ")}${row.failures.length > 12 ? ` … ${row.failures.length - 12} more` : ""}`);
+  if (jsonOutput) {
+    formats[format] = { ok: row.ok, n: row.n, ratio: row.n ? row.ok / row.n : null,
+      sourceCodepoints: candidates.reduce((sum, item) => sum + item.sourceCodepoints, 0),
+      topLevelBlocks: candidates.reduce((sum, item) => sum + item.topLevelBlocks, 0),
+      nonTextAtoms: candidates.reduce((sum, item) => sum + item.nonTextAtoms, 0),
+      worst: worst ? { file: worst.file, ok: worst.ok, n: worst.n, ratio: worst.ratio } : null };
+    continue;
+  }
+  if (worst) log(`worst ${format}: ${worst.file}: ${worst.ok}/${worst.n} (${(100 * worst.ok / worst.n).toFixed(1)}%)`);
+  log(`pooled ${format}: ${row.ok}/${row.n} (${pct}%)`);
+  for (const [type, counts] of Object.entries(row.misses)) log(`  ${type}: ${counts.ok}/${counts.n}`);
+  if (row.failures.length) log(`  failures: ${row.failures.slice(0, 12).join(", ")}${row.failures.length > 12 ? ` … ${row.failures.length - 12} more` : ""}`);
 }
-console.log("Coverage measures whether a single annotated source codepoint can be replaced through the native PM planner. It does not measure IME, collaboration, or representative corpus quality.");
+log("Coverage measures whether a single annotated source codepoint can be replaced through the native PM planner. It does not measure IME, collaboration, or representative corpus quality.");
+
+if (jsonOutput) console.log(JSON.stringify({ files: measurements, formats }));

@@ -61,19 +61,33 @@ The report checks schema validity, exact round trips and edits to adjacent prose
 
 The [annotation manifest](manuscript-spans.json) records upstream revisions, licenses and SHA-256 digests. The probe counts Unicode code points on the annotated lines, including spaces and excluding line endings. It requires matching visual text and an exact source replacement for each character. The samples omit markup-heavy lines and cover one external file per format. These results leave the independent 95% gate open.
 
+The [expanded sample](manuscript-expanded.json) adds a second document per format and includes prose inside markup. Independent agent annotators selected the ranges from source without editor output. The second documents were held out during initial development. They come from the same upstream projects, so this measures a narrow sample. It does not replace independent human annotation or establish representative coverage.
+
+Baseline at `fc41ebdf7`, before adapting the editor to this sample. Counts are exact replacements over annotated code points. The manifest SHA-256 is `260b19b52796326185c0e9ea85cda214ade40b5739d44dd773d49be4bac84403`.
+
+| Format | Development | Held out | Pooled | Worst document |
+| --- | --- | --- | --- | --- |
+| LaTeX | scientific-thesis-template.tex 4,574/5,182 | evaluation.tex 1,938/2,096 | 6,512/7,278 (89.5%) | scientific-thesis-template.tex (88.3%) |
+| Markdown | book.md 5,752/5,752 | generics.md 4,878/4,878 | 10,630/10,630 (100%) | Both (100%) |
+| Quarto | r4ds.qmd 9,068/9,920 | missing-values.qmd 8,037/8,221 | 17,105/18,141 (94.3%) | r4ds.qmd (91.4%) |
+| Typst | packages.typ 2,793/3,059 | apa.typ 1,865/3,603 | 4,658/6,662 (69.9%) | apa.typ (51.8%) |
+
+The manifest records inclusive line windows and exclusions. Annotations include literal text inside custom LaTeX review commands, table labels, abstracts, captions and Quarto figure descriptions. Source comments are excluded. Some template-specific commands intentionally remain protected, and their annotated text counts as missed. The JSON report counts top-level ProseMirror blocks and non-text atoms throughout each full document. Failure lines are one-based, offsets and columns are zero-based UTF-16. Each probe starts from the original document.
+
 Run from the repository root with a fresh directory for the external inputs.
 
 ```sh
 export CORPUS=$(mktemp -d)
 node --input-type=module <<'JS'
 import fs from "node:fs";
-for (const {file,url} of JSON.parse(fs.readFileSync("tools/pm/manuscript-spans.json", "utf8"))) {
+for (const {file,url} of JSON.parse(fs.readFileSync("tools/pm/manuscript-expanded.json", "utf8"))) {
   const response = await fetch(url);
   if (!response.ok) throw Error(url);
   fs.writeFileSync(process.env.CORPUS + "/" + file, new Uint8Array(await response.arrayBuffer()));
 }
 JS
 node tools/pm/manuscript-coverage.mjs "$CORPUS"
+node tools/pm/manuscript-coverage.mjs "$CORPUS" tools/pm/manuscript-expanded.json --json > "$CORPUS/report.json"
 node tools/pm/manuscript-coverage.mjs . tools/pm/tutorial-spans.json
 node tools/pm/tutorial-coverage.mjs
 node tools/pm/performance-report.mjs /path/to/saved-browser-log
