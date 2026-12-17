@@ -1,5 +1,6 @@
 import { latexEnvironment } from "./advanced.js";
 import { balancedGroupEnd } from "./inline-scanner.js";
+import { parseSubfloatFigure } from "./latex-subfloat.js";
 
 function group(source, at) {
   while (/[ \t\r\n]/.test(source[at] || "")) at++;
@@ -296,5 +297,5 @@ function parseTufteMarginFigure(source, parseInline) {
 
 export function parseLatexFigureLayout(source, parseInline) {
   if (typeof source !== "string") return null;
-  return parseTufteMarginFigure(source, parseInline) || parseWrapFigure(source, parseInline) || parseStarredCaptionFigure(source, parseInline) || parseCaptionOfCenter(source, parseInline) || parseMinipageFigure(source, parseInline) || parseSubcaptionboxFigure(source, parseInline);
+  return parseTufteMarginFigure(source, parseInline) || parseWrapFigure(source, parseInline) || parseStarredCaptionFigure(source, parseInline) || parseCaptionOfCenter(source, parseInline) || parseMinipageFigure(source, parseInline) || parseSubcaptionboxFigure(source, parseInline) || parseSubfloatFigure(source, { caption, graphicSpan, makeFigure, parseInline });
 }

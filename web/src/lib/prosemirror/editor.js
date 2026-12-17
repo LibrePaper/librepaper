@@ -366,7 +366,7 @@ function figureNodeView({ node, view, getPos, label, actionLabel, imageUrl, open
   const contentDOM = document.createElement("figcaption");
   contentDOM.className = "pm-caption";
   if (node.attrs.figureLayout) contentDOM.style.gridTemplateColumns = gallery.style.gridTemplateColumns;
-  if (["multiple-minipage", "subcaptionbox"].includes(node.attrs.figureLayout) && (node.attrs.captionRanges?.length || 0) === imageSources.length + 1) {
+  if (["multiple-minipage", "subcaptionbox", "subfloat"].includes(node.attrs.figureLayout) && (node.attrs.captionRanges?.length || 0) === imageSources.length + 1) {
     contentDOM.dataset.mainCaption = "true";
   }
   dom.setAttribute("aria-label", label);
@@ -1354,6 +1354,7 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
       snapshots.advancePlainWordEdit({ source: session.source, plan, beforeDoc: session.state.doc, afterDoc: state.doc, format });
       draft = plan.source;
       committedState = view.state;
+      if (plan.source === session.source) snapshots.clear();
       pendingTransactions = [];
       cellIntegration?.refresh();
       refreshReview();
@@ -1453,6 +1454,9 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
               }
             }
             committedState = state;
+            // A space typed over fixed-width table padding leaves the source
+            // unchanged, but the cached document no longer matches the view.
+            if (plan.source === baseSource) snapshots.clear();
             pendingTransactions = [];
             cellIntegration?.refresh();
             refreshReview();
@@ -1497,6 +1501,19 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
       return false;
     },
     handleDOMEvents: {
+      beforeinput(_view, event) {
+        if (!event.cancelable || event.isComposing || view.composing || event.inputType !== "insertText" || event.data !== " ") return false;
+        const selection = view.state.selection;
+        if (!selection.empty) return false;
+        let inTableCell = false;
+        for (let depth = selection.$from.depth; depth > 0; depth--) {
+          if (selection.$from.node(depth).type.name === "table_cell") { inTableCell = true; break; }
+        }
+        if (!inTableCell) return false;
+        event.preventDefault();
+        view.dispatch(view.state.tr.insertText(" ", selection.from, selection.to));
+        return true;
+      },
       compositionstart() {
         if (compositionFinishTimer != null) {
           clearTimeout(compositionFinishTimer);

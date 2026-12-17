@@ -8,6 +8,7 @@ import { encodeMetadataTitle, findMetadataTitle, metadataPrefix } from "./metada
 import { markdownMetadataFields, quartoMetadata, replaceQuartoMetadata } from "./quarto-metadata.js";
 import { quartoCaption, replaceQuartoCaption, quartoVisibleTextFields } from "./quarto-caption.js";
 import { projectComments } from "./comments.js";
+import { subfloatPanels } from "./latex-subfloat.js";
 
 const fail = reason => ({ reason });
 const hiddenCommentFailure = span => ({ reason: "transaction-crosses-hidden-comment", from: span.from, to: span.to });
@@ -825,6 +826,44 @@ function figureDeleteOwnsBareLineJoins(change, window, source, spans) {
 }
 
 /**
+ * A \subfloat caption sits in a [...] argument, which a ] outside braces would end
+ * early. Checked on the planned source, so it covers every plan. A figure replaced
+ * through its source dialog has a new raw and is not a caption edit.
+ */
+function breaksSubfloatCaption(window, map, source, result) {
+  const first = window.oldChanged[0], last = window.oldChanged.at(-1);
+  const start = first && mapBlockAt(map, first)?.start, end = last && mapBlockAt(map, last)?.end;
+  if (!Number.isInteger(start) || !Number.isInteger(end)) return false;
+  const oldSource = source.slice(start, end);
+  if (!oldSource.includes("\\subfloat")) return false;
+  const owners = blocks => {
+    const found = [];
+    const visit = node => {
+      const raw = node.attrs.raw ?? node.attrs.value;
+      if (typeof raw === "string" && raw.includes("\\subfloat")) {
+        found.push({ raw, content: node.content, panels: node.type.name === "figure" && node.attrs.figureLayout === "subfloat" });
+      }
+      node.forEach(visit);
+    };
+    blocks.forEach(block => visit(block.node));
+    return found;
+  };
+  const before = owners(window.oldChanged);
+  if (!before.some(owner => owner.panels)) return false;
+  const after = owners(window.newChanged);
+  if (before.length !== after.length || before.some((owner, index) => owner.raw !== after[index].raw)) {
+    // Panels cannot be paired once an owner is added, removed or replaced, so a
+    // caption edit in the same batch waits.
+    return after.some(owner => {
+      const same = owner.panels ? before.filter(old => old.panels && old.raw === owner.raw) : [];
+      return same.length > 0 && !same.some(old => old.content.eq(owner.content));
+    });
+  }
+  const panels = text => JSON.stringify(subfloatPanels(projectComments(text, "latex").text));
+  return panels(oldSource) !== panels(result.slice(start, result.length - (source.length - end)));
+}
+
+/**
  * Plan one ProseMirror transaction batch as native source splices. `map` is
  * built from `before` and supplies source boundaries for its visible positions.
  * This first planner deliberately accepts only reversible text, mark, split,
@@ -861,5 +900,6 @@ export function planTransaction({ before, after, source, format, map, transactio
   }
   const result = applySourceChanges(source, changes);
   if (result == null) return fail("source-guard-mismatch");
+  if (format === "latex" && breaksSubfloatCaption(window, map, source, result)) return fail("subfloat-caption-bracket");
   return { changes, source: result };
 }

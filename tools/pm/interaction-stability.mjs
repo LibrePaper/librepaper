@@ -140,6 +140,7 @@ async function checkFormat(page, format, failures) {
   };
   const mount = async keys => {
     await page.evaluate(([name, text, mode]) => window.mountCustomPaper(name, text, mode), [format, pristine, keys]);
+    await page.locator(".pm-paper .ProseMirror").waitFor({state: "visible"});
     // Pin the mounted host to the window height so the scroller is bounded.
     await page.evaluate(() => { const host = document.querySelector(".pm-app-pane")?.closest("main"); if (host) host.style.height = "100vh"; });
   };
@@ -241,13 +242,14 @@ async function checkFormat(page, format, failures) {
   // A decoded image arriving after selection must not shift the figure or
   // displace the user's caret. Use data URLs so this is deterministic offline.
   await mount("default");
-  const lateImage = await page.evaluate(needle => {
-    const img = document.querySelector(".ProseMirror .pm-figure img");
+  const lateImage = await page.evaluate(caption => {
+    const figure = [...document.querySelectorAll(".ProseMirror .pm-figure")].find(node => node.textContent.includes(caption));
+    const img = figure?.querySelector("img");
     if (!img) return null;
     const svg = (width, height) => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="100%" height="100%" fill="steelblue"/></svg>`)}`;
     img.src = svg(3, 1);
     return { loaded: svg(1200, 400), resized: svg(900, 500) };
-  }, BETWEEN);
+  }, CAPTION);
   if (!lateImage) throw new Error(`${format}: missing figure image for late-load stability case`);
   await page.waitForFunction(() => {
     const img = document.querySelector(".ProseMirror .pm-figure img");

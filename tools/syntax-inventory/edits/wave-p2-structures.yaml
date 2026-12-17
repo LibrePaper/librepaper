@@ -9,3 +9,7 @@
 - id: markdown.raw-html.markdown-attribute
   type: ['Markdown inside a ', raw, ' HTML wrapper.']
   hidden: ['<div class="box" markdown="1">', '</div>']
+
+- id: latex.figure.subfloat
+  type: ['Low income', 'High income', 'Income groups compared.']
+  hidden: ['\begin{figure}[htbp]', '\centering', '\subfloat[', ']{\includegraphics[width=0.45\linewidth]{figure.png}\label{fig:sf-low}}', '\hfill', ']{\includegraphics[width=0.45\linewidth]{figure.png}\label{fig:sf-high}}', '\caption{', '\end{figure}']

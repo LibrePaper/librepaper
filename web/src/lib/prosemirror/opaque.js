@@ -12,6 +12,7 @@ import { scanStyleInline, typstLiteralBoxSpans } from "./styles.js";
 import { scanTypstInlineObjects, typstContentCall, typstScope } from "./typst-content-calls.js";
 import { findLinkCandidates } from "./links.js";
 import { parseLatexTableStructure } from "./latex-tables.js";
+import { parseLatexFigureLayout } from "./latex-figure-layouts.js";
 
 // Keep constructs outside the small visual grammar as exact native-source
 // blocks. Classification happens on complete lines so command arguments are
@@ -24,7 +25,23 @@ const supportedLatexEnvironments = new Set([
 
 ]);
 const supportedTypstBlockCommands = new Set([...supportedTypstCommands, "align", "block", "columns", "par", "list", "enum", "terms", "stack", "table"]);
+// A figure accepted as subfloat panels owns its \subfloat commands. Their captions
+// may hold a lone [ or " and their bodies may span lines, which the token scan below
+// rejects. Every other \subfloat stays an unknown command, including one in an
+// environment whose body is not parsed as blocks, where the figure would become prose.
+// A newline stands in, so a preceding \hfill does not take the options as its own.
+const proseBodyEdge = /\\(begin|end)\{(?:center|flushleft|flushright|quote|quotation|multicols|spacing|landscape|verse|minipage|description|otherlanguage|enumerate|itemize)\}/g;
+function hideSubfloatPanels(source) {
+  if (!source.includes("\\subfloat")) return source;
+  return source.replace(/\\begin\{(figure\*?)\}[\s\S]*?\\end\{\1\}/g, (figure, _environment, at) => {
+    let depth = 0;
+    for (const edge of source.slice(0, at).matchAll(proseBodyEdge)) depth += edge[1] === "begin" ? 1 : -1;
+    return depth === 0 && parseLatexFigureLayout(figure, () => [])?.attrs.figureLayout === "subfloat"
+      ? figure.replace(/\\subfloat(?![A-Za-z@])/g, "\n") : figure;
+  });
+}
 function isLatexUnsafe(line, environments = supportedLatexEnvironments) {
+  line = hideSubfloatPanels(line);
   // These bounded class fields are projected as literal body paragraphs.
   if (parseLatexBodyClassField(line, () => [])) return false;
   if (parseLatexCvItem(line) || parseLatexClassParagraph(line, () => []) || parseLatexHeading(line) || scanLatexRuninHeading(line)) return false;

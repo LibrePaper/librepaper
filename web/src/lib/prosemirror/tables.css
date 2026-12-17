@@ -59,7 +59,7 @@
   outline-offset: -2px;
 }
 
-.pm-paper .pm-content .pm-table-grid p { margin: 0; }
+.pm-paper .pm-content .pm-table-grid p { margin: 0; white-space: pre-wrap; }
 
 .ProseMirror .pm-layout-grid th,
 .ProseMirror .pm-layout-grid td { border: none; }

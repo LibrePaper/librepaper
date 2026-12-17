@@ -459,6 +459,8 @@ function createLiteralPositionMap(doc, source, format = doc.attrs?.format || "la
           if (!Array.isArray(range) || !Number.isInteger(range[0]) || !Number.isInteger(range[1]) || range[0] < cursor || range[1] < range[0] || range[1] > raw.length || child.type.name !== "paragraph") return false;
           sourceOnlyHidden(childPos + 1, rawStart + cursor, rawStart + range[0]);
           if (!mapInlineChildren(child, childPos, rawStart + range[0], rawStart + range[1])) return false;
+          // An empty caption owns its offset ahead of the hidden source that follows it.
+          if (!child.childCount) sourcePoints.push({ source: rawStart + range[0], visual: childPos + 1, association: -2 });
           cursor = range[1];
           childPos += child.nodeSize;
         }

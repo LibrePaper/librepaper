@@ -22265,6 +22265,41 @@
     "beside": true
   },
   {
+    "id": "latex.figure.subfloat",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\usepackage{graphicx}\n\\usepackage{subfig}\n\\begin{document}\n\nBefore stays.\n\n\\begin{figure}[htbp]\n  \\centering\n  \\subfloat[Low income]{\\includegraphics[width=0.45\\linewidth]{figure.png}\\label{fig:sf-low}}\n  \\hfill\n  \\subfloat[High income]{\\includegraphics[width=0.45\\linewidth]{figure.png}\\label{fig:sf-high}}\n  \\caption{Income groups compared.}\n\\end{figure}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{figure}[htbp]\n  \\centering\n  \\subfloat[Low income]{\\includegraphics[width=0.45\\linewidth]{figure.png}\\label{fig:sf-low}}\n  \\hfill\n  \\subfloat[High income]{\\includegraphics[width=0.45\\linewidth]{figure.png}\\label{fig:sf-high}}\n  \\caption{Income groups compared.}\n\\end{figure}",
+    "offset": 99,
+    "type": [
+      {
+        "text": "Low income",
+        "at": 145
+      },
+      {
+        "text": "High income",
+        "at": 248
+      },
+      {
+        "text": "Income groups compared.",
+        "at": 343
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\begin{figure}[htbp]",
+      "\\centering",
+      "\\subfloat[",
+      "]{\\includegraphics[width=0.45\\linewidth]{figure.png}\\label{fig:sf-low}}",
+      "\\hfill",
+      "]{\\includegraphics[width=0.45\\linewidth]{figure.png}\\label{fig:sf-high}}",
+      "\\caption{",
+      "\\end{figure}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
     "id": "latex.beamer.frame-option-plain",
     "format": "latex",
     "context": "block",
