@@ -37,7 +37,7 @@ export function createAppEditor(host, { source, format, onChange, onUndo, onRedo
   const detachIme = ime.attach(editor.view.dom);
   if (initialSourceSelection) editor.selectSource(initialSourceSelection.anchor, initialSourceSelection.head, false);
   const initial = editor.getSourceSelection();
-  onSelect?.({ ...initial, from: initial && Math.min(initial.anchor, initial.head), to: initial && Math.max(initial.anchor, initial.head), ...headingState(editor.getSnapshot(), initial), maxHeading: maxHeadingLevel(format) });
+  onSelect?.({ ...initial, activeMarks: editor.getActiveMarks(), from: initial && Math.min(initial.anchor, initial.head), to: initial && Math.max(initial.anchor, initial.head), ...headingState(editor.getSnapshot(), initial), maxHeading: maxHeadingLevel(format) });
   return {
     resumeDraft: editor.resumeDraft, discardDraft: editor.discardDraft,
     view: editor.view, focus: editor.focus, setReview: ime.setReview, setVim: editor.setVim, destroy() { detachIme(); editor.destroy(); nativeMath?.destroy(); }, getSource: ime.getSource,
@@ -66,7 +66,7 @@ export function createAppEditor(host, { source, format, onChange, onUndo, onRedo
         return accepted;
       }
       const mark = { bold: "strong", italic: "em", superscript: "superscript", subscript: "subscript" }[name];
-      if (mark) return editor.toggleMark(mark);
+      if (mark) { const accepted = editor.toggleMark(mark); if (accepted) editor.focus(); return accepted; }
       return false;
     },
   };

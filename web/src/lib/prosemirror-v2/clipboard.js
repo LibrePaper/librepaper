@@ -1,3 +1,4 @@
+import { escapeNativeText } from "../prosemirror/native.js";
 import { escapeAt } from "./escapes.js";
 import { styleDelimiter } from "./styles.js";
 import { parseDocument } from "./parse.js";
@@ -145,7 +146,7 @@ export function createRichClipboard() {
 
 
 /** Guarded external strong/em runs, confined to one ordinary native field. */
-export function planStyledPaste(snapshot, field, from, to, runs) {
+export function planStyledPaste(snapshot, field, from, to, runs, { insideLastMark = false } = {}) {
   if (!field || !snapshot.fields.includes(field) || !nativeField(field) || !["prose", "cell"].includes(field.kind) ||
       field.value != null || field.extents.length || field.marks.length || !Array.isArray(runs) || !runs.length) return null;
   const normalized = [];
@@ -177,7 +178,7 @@ export function planStyledPaste(snapshot, field, from, to, runs) {
   }
   if (nativeAt !== change.insert.length) return null;
   const segments = /[^\x20-\x7e]/.test(text) ? new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(text) : null;
-  let insert = "", visible = 0;
+  let insert = "", visible = 0, lastClose = 0;
   for (const run of normalized) {
     if (visible && segments && segments.containing(visible)?.index !== visible || run.marks.length && run.text.trim() !== run.text) return null;
     if (offsets[visible] == null || offsets[visible + run.text.length] == null) return null;
@@ -185,6 +186,7 @@ export function planStyledPaste(snapshot, field, from, to, runs) {
     const delimiters = run.marks.map(mark => styleDelimiter(snapshot.format, mark));
     // Three adjacent stars are ambiguous. Use the alternate Markdown emphasis spelling inside bold.
     if (delimiters.length === 2 && delimiters[0][0] === "**") delimiters[1] = ["_", "_"];
+    lastClose = delimiters.reduce((length, pair) => length + pair[1].length, 0);
     insert += delimiters.map(pair => pair[0]).join("") + spelling + delimiters.reverse().map(pair => pair[1]).join("");
     visible += run.text.length;
   }
@@ -199,5 +201,32 @@ export function planStyledPaste(snapshot, field, from, to, runs) {
     previousEnd = item.to;
   }
   if (JSON.stringify(actual) !== JSON.stringify(normalized)) return null;
-  return { source, changes: [{ from: start, to: end, expected: change.expected, insert }], caret: limit };
+  return { source, changes: [{ from: start, to: end, expected: change.expected, insert }], caret: limit - (insideLastMark ? lastClose : 0) };
+}
+
+/** Fields whose plain text or complete single style supports pending typing. */
+export const typingStyleField = field => nativeField(field) && field.kind === "prose" &&
+  (!field.marks.length && !field.extents.length && field.value == null || field.marks.length === 1 && ["strong", "em"].includes(field.marks[0]) &&
+    field.extents.length === 1 && field.extents[0].mark === field.marks[0] &&
+    field.extents[0].bodyTo === field.to);
+
+/** Insert outside one complete literal style after the caller toggled it off. */
+export function planStyleExit(snapshot, field, text) {
+  const { source, format } = snapshot, extent = field?.extents?.[0];
+  if (!snapshot.fields.includes(field) || !typingStyleField(field) || field.marks.length !== 1 ||
+      source.slice(field.from, field.to) !== field.text || typeof text !== "string" || !text || /[\r\n]/.test(text)) return null;
+  const at = extent.to;
+  let insert = escapeNativeText(text, format);
+  if (format === "markdown" || format === "quarto") insert = insert.replaceAll("$", "\\$");
+  const next = source.slice(0, at) + insert + source.slice(at), fresh = parseDocument(next, format);
+  const belongs = item => item.extents.some(part => part.from === extent.from && part.to === extent.to);
+  const retained = fields => fields.filter(belongs).map(({ id, ...item }) => item);
+  if (JSON.stringify(retained(snapshot.fields)) !== JSON.stringify(retained(fresh.fields))) return null;
+  let cursor = at;
+  for (const item of fresh.fields) if (item.to > cursor && item.from <= cursor && cursor < at + insert.length) {
+    if (item.marks.length || !nativeField(item) || item.extents.length) return null;
+    cursor = Math.min(item.to, at + insert.length);
+  }
+  if (cursor !== at + insert.length) return null;
+  return { changes: [{ from: at, to: at, expected: "", insert }], source: next, caret: at + insert.length };
 }

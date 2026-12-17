@@ -112,7 +112,7 @@ export function parseDocument(source, format) {
         if (!end || end > to) return -1;
         at = end - 1; continue;
       }
-      if (source.startsWith(token, at) && (source[at - 1] !== token[0] || markdown && escapedEnd === at) && source[at + token.length] !== token[0] &&
+      if (source.startsWith(token, at) && (source[at - 1] !== token[0] || escapedEnd === at) && source[at + token.length] !== token[0] &&
           !(token === "_" && (format === "typst" ? typstPlainUnderscore(source, at) : /[\p{L}\p{N}]/u.test(source[at + token.length] || "")))) return at;
     }
     return -1;

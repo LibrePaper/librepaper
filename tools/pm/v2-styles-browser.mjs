@@ -38,6 +38,38 @@ export async function checkV2Styles(page) {
   };
   const toolbar = page.locator(".pm-app-toolbar");
   for (const format of ["latex", "typst", "markdown", "quarto"]) {
+    for (const [label, shortcut, tex, typ, md] of [["Bold", "Control+b", "\\textbf{", "*", "**"], ["Italic", null, "\\emph{", "_", "*"]]) {
+      const source = "Start  later.";
+      await page.evaluate(({ format, source }) => window.mountCustomPaper(format, source, "default"), { format, source });
+      await page.locator(".pmv2-content").waitFor({ state: "visible" });
+      const button = toolbar.getByRole("button", { name: label, exact: true });
+      const open = format === "latex" ? tex : format === "typst" ? typ : md, close = format === "latex" ? "}" : open;
+      await caret("Start  later.", 6);
+      if (shortcut) await page.keyboard.press(shortcut); else await button.click();
+      assert.equal(await button.getAttribute("aria-pressed"), "true", `${format}: pending ${label} is announced`);
+      await sourceIs(source);
+      const styled = phrase => format === "latex" ? `${open}${phrase}${close}`
+        : phrase.split(" ").map(word => word ? `${open}${word}${close}` : "").join(" ");
+      let word = "";
+      for (const key of "Word two") {
+        await page.keyboard.type(key); word += key;
+        await sourceIs(`Start ${styled(word)} later.`);
+        assert.equal(await button.getAttribute("aria-pressed"), "true");
+      }
+      await button.click();
+      assert.equal(await button.getAttribute("aria-pressed"), "false", `${format}: ${label} turns off at the caret`);
+      await page.keyboard.type(" plain");
+      const expected = `Start ${styled("Word two")} plain later.`;
+      await sourceIs(expected);
+      await caret("later", 1);
+      await button.click();
+      assert.equal(await button.getAttribute("aria-pressed"), "true");
+      await sourceIs(expected);
+      await caret("Start", 2);
+      assert.equal(await button.getAttribute("aria-pressed"), "false", `${format}: caret movement clears pending ${label}`);
+      await sourceIs(expected);
+    }
+
     for (const [command, label, typst, latex, markdown, tag] of [
       ["superscript", "Superscript", "#super[", "\\textsuperscript{", "^", "sup"],
       ["subscript", "Subscript", "#sub[", "\\textsubscript{", "~", "sub"],
@@ -54,6 +86,7 @@ export async function checkV2Styles(page) {
       const close = format === "latex" ? "}" : format === "typst" ? "]" : markdown;
       const styled = source.replace("Ion", `${open}Ion${close}`);
       await sourceIs(styled);
+      assert.equal(await button.getAttribute("aria-pressed"), "true", `${format}: ${command} selection is announced`);
       assert.equal(await page.locator(`.pmv2-content ${tag}`).textContent(), "Ion");
       await toolbar.getByRole("button", { name: "Undo", exact: true }).click();
       await sourceIs(source);
