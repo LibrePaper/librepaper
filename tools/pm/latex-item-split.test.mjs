@@ -7,6 +7,7 @@ import { EditorState, TextSelection } from "prosemirror-state";
 import {
   applyProjectionUpdate, sameTextLayout, transactionChangesContextDefinition, transactionChangesLatexListStructure,
 } from "../../web/src/lib/prosemirror/context-reconcile.js";
+import { exposeBlankParagraphs } from "../../web/src/lib/prosemirror/blank-paragraphs.js";
 import { exposeCommittedItemSpaces } from "../../web/src/lib/prosemirror/latex-item-text.js";
 import { markSpecs, nodeSpecs, parse, serialize } from "../../web/src/lib/prosemirror/core.js";
 import { refreshOriginal } from "../../web/src/lib/prosemirror/native.js";
@@ -30,9 +31,10 @@ function exposeTrailing(node) {
   if (changed) refreshOriginal(node);
   return changed;
 }
-// Like the editor's parse: the live document says which leading spaces are shown.
+// Like the editor's parse: the live document says which blank paragraphs and leading spaces are shown.
 function fresh(source, live = null) {
   const json = parse(source, "latex");
+  exposeBlankParagraphs(json, live);
   if (live) exposeCommittedItemSpaces(json, live);
   exposeTrailing(json);
   return schema.nodeFromJSON(json);
@@ -54,7 +56,6 @@ function caret(session, needle, offset = 0) {
 }
 
 // One editor dispatch: plan from a fresh map, then refresh the live document when asked.
-// `aligned` is null when the live document keeps a paragraph that the source cannot hold.
 function commit(session, transaction, expected, aligned = true) {
   const after = session.state.apply(transaction);
   const plan = planTransaction({
@@ -75,7 +76,7 @@ function commit(session, transaction, expected, aligned = true) {
     const refresh = applyProjectionUpdate(after.tr, next);
     if (aligned) refresh.setSelection(TextSelection.create(refresh.doc, head));
     session.state = after.apply(refresh);
-  } else assert.notEqual(aligned, false, "a changed layout must refresh the live document");
+  } else assert.equal(aligned, true, "a changed layout must refresh the live document");
 }
 
 function press(session, command, expected, aligned = true) {
@@ -85,11 +86,11 @@ function press(session, command, expected, aligned = true) {
 }
 const enter = (session, expected) => press(session, splitListItem(schema.nodes.list_item), expected);
 
-function type(session, text, expected, aligned = true) {
+function type(session, text, expected) {
   let typed = "";
   for (const character of text) {
     typed += character;
-    commit(session, session.state.tr.insertText(character), expected(typed), aligned);
+    commit(session, session.state.tr.insertText(character), expected(typed));
   }
 }
 
@@ -238,16 +239,16 @@ test("Enter in an indented second paragraph does not print its indentation", () 
   type(session, "So ", typed => list(`\\item One.\n\n  Two \n\\item ${typed}b`));
 });
 
-// Deleting a paragraph's whole text refreshes the live document today, which drops the
-// emptied paragraph. The parse before that refresh still pairs the list from both ends.
+// Deleting a paragraph's whole text refreshes the live document. The parse shows the
+// emptied paragraph like the view does, so the list beside it still pairs up.
 test("emptying the paragraph after the list keeps a split item editable", () => {
   const document = (intro, items, after) => `${intro}\n\n${list(items)}\n${after}\n\nLast.\n`;
   const session = open(document("Intro.", "\\item a b", "After."));
   caret(session, "a b", 1);
   enter(session, document("Intro.", "\\item a\n\\item  b", "After."));
   const from = at(session.state.doc, "After.");
-  commit(session, session.state.tr.delete(from, from + 6), document("Intro.", "\\item a\n\\item  b", ""), null);
-  assert.equal(visible(session.state.doc), "Intro.|a| b|Last.", "the refresh drops the emptied paragraph and keeps the space");
+  commit(session, session.state.tr.delete(from, from + 6), document("Intro.", "\\item a\n\\item  b", ""));
+  assert.equal(visible(session.state.doc), "Intro.|a| b||Last.", "the refresh keeps the emptied paragraph and the space");
 
   caret(session, " b");
   type(session, "So", typed => document("Intro.", `\\item a\n\\item ${typed} b`, ""));
@@ -261,10 +262,9 @@ test("emptying the paragraph before the list keeps a split item editable", () =>
   caret(session, "a b", 1);
   enter(session, document("Intro.", "Before.", " b"));
   const from = at(session.state.doc, "Before.");
-  commit(session, session.state.tr.delete(from, from + 7), document("Intro.", "", " b"), null);
-  assert.equal(visible(session.state.doc), "Intro.|a| b|Last.", "the refresh drops the emptied paragraph and keeps the space");
+  commit(session, session.state.tr.delete(from, from + 7), document("Intro.", "", " b"));
+  assert.equal(visible(session.state.doc), "Intro.||a| b|Last.", "the refresh keeps the emptied paragraph and the space");
 
-  // The refresh moved the list, so find the item's start in the live document.
   caret(session, " b");
   type(session, "So", typed => document("Intro.", "", `${typed} b`));
   caret(session, "Intro.", 5);

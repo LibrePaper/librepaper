@@ -36,6 +36,8 @@ export function createSnapshotCache({ parse, map }) {
    */
   const advancePlainWordEdit = ({ source, plan, beforeDoc, afterDoc, format }) => {
     const base = get(source);
+    // The same source can be shown with or without a blank paragraph. Keep only what the view shows.
+    if (plan?.source !== source && afterDoc && snapshots.get(plan?.source)?.doc.content.size !== afterDoc.content.size) snapshots.delete(plan?.source);
     if (!plan || typeof plan.source !== "string" || plan.changes?.length !== 1 ||
         !beforeDoc || !afterDoc || beforeDoc.childCount !== afterDoc.childCount) return null;
     const start = beforeDoc.content.findDiffStart(afterDoc.content);

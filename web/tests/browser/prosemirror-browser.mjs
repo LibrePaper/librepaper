@@ -15,6 +15,7 @@ import { checkHtmlDrop } from "../../../tools/pm/html-drop-browser.mjs";
 import { checkHtmlTable } from "../../../tools/pm/html-table-browser.mjs";
 import { checkLongtable } from "../../../tools/pm/longtable-browser.mjs";
 import { checkEmptyRow } from "../../../tools/pm/empty-row-browser.mjs";
+import { checkEmptyParagraph } from "../../../tools/pm/empty-paragraph-browser.mjs";
 import { checkThreepart } from "../../../tools/pm/threepart-browser.mjs";
 import { checkSubfloat } from "../../../tools/pm/subfloat-browser.mjs";
 import { checkTableSpaces } from "../../../tools/pm/table-space-browser.mjs";
@@ -260,6 +261,7 @@ try {
       await checkHtmlTable(page);
       await checkLongtable(page);
       await checkEmptyRow(page);
+      await checkEmptyParagraph(page);
       await checkThreepart(page);
       await checkSubfloat(page);
       await checkTableSpaces(page);

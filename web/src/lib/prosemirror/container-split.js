@@ -1,3 +1,4 @@
+import { exposeBlankParagraphs, padBlankParagraph } from "./blank-paragraphs.js";
 import { parse } from "./core.js";
 import { terminateControlWords } from "./latex-control-word.js";
 import { applySourceChanges, escapeNativeText, escapeParagraphStart, nativeNewline, paragraphStartEscape } from "./native.js";
@@ -46,7 +47,8 @@ const wrappers = node => (node?.marks || []).map((mark, index) => ({ mark, order
   .sort((a, b) => a.order - b.order).map(item => item.mark);
 
 function onlyReplace(transactions) {
-  const step = transactions.length === 1 && transactions[0].steps?.length === 1 ? transactions[0].steps[0] : null;
+  // The first text of a pending paragraph adds a transaction without steps.
+  const steps = transactions.flatMap(tr => tr.steps || []), step = steps.length === 1 ? steps[0] : null;
   return step?.jsonID === "replace" ? step : null;
 }
 
@@ -227,10 +229,13 @@ export function paragraphBoundaryPlan({ before, after, source, format, map, wind
   };
   const finish = (change, sizes = true) => {
     if (format === "latex") [change] = terminateControlWords([change], source, map);
-    const result = applySourceChanges(source, [change]);
+    // Checked as planTransaction will write it: that adds the same blank lines, once.
+    const result = applySourceChanges(source, padBlankParagraph({ changes: [change], before, after, map, source, format }));
     if (result == null) return declined;
     try {
-      const parsed = before.doc.type.schema.nodeFromJSON(parseSource(result, format));
+      const json = parseSource(result, format);
+      exposeBlankParagraphs(json, after.doc);
+      const parsed = before.doc.type.schema.nodeFromJSON(json);
       return parsed.childCount === after.doc.childCount &&
         window.newChanged.every(({ node }, index) => shape(node, sizes) === shape(parsed.child(window.prefix + index), sizes)) ? [change] : declined;
     } catch { return declined; }

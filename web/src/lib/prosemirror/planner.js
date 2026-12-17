@@ -13,6 +13,7 @@ import { markdownMetadataFields, quartoMetadata, replaceQuartoMetadata } from ".
 import { quartoCaption, replaceQuartoCaption, quartoVisibleTextFields } from "./quarto-caption.js";
 import { projectComments } from "./comments.js";
 import { subfloatPanels } from "./latex-subfloat.js";
+import { blankParagraphAt, onlyBlankParagraphsDiffer, padBlankParagraph } from "./blank-paragraphs.js";
 
 const fail = reason => ({ reason });
 const hiddenCommentFailure = span => ({ reason: "transaction-crosses-hidden-comment", from: span.from, to: span.to });
@@ -679,6 +680,8 @@ function latexFigureLayoutPlan({ source, format, map, window }) {
 }
 
 function sourceRangeFor(map, from, to, assoc = null) {
+  const blank = from === to ? blankParagraphAt(map, from) : null;
+  if (blank) return { from: blank.offset, to: blank.offset };
   const insertionAssoc = from === to && map.spans?.some(span => span.to === mapSource(map, from, 1)) ? assoc ?? 1 : null;
   const sourceFrom = mapSource(map, from, insertionAssoc ?? 1);
   const sourceTo = mapSource(map, to, insertionAssoc ?? -1);
@@ -1099,6 +1102,7 @@ export function planTransaction({ before, after, source, format, map, transactio
       (node.childCount !== 1 || node.firstChild.type.name !== "paragraph"))) return fail("cventry-description-structure-change");
   if (!window.oldChanged.length && !window.newChanged.length) return fail("unresolved-document-change");
   if (!window.oldChanged.every(block => mapBlockAt(map, block))) return fail("source-owner-not-in-snapshot");
+  if (onlyBlankParagraphsDiffer({ before, after, window, map })) return { changes: [], source };
   let changes = sourceChangesForDiff({ before, after, source, format, map, window, transactions });
   if (changes?.reason) return changes;
   if (!changes?.length) {
@@ -1114,6 +1118,7 @@ export function planTransaction({ before, after, source, format, map, transactio
     return fail("transaction-has-no-safe-native-mapping");
   }
   if (format === "quarto") changes = trimEmptiedListTableCells({ before, after, source, map, changes, transactions });
+  changes = padBlankParagraph({ changes, before, after, map, source, format });
   for (const change of changes) {
     const crossed = crossedHiddenComment(change, map.spans || []);
     if (crossed && !figureDeleteOwnsBareLineJoins(change, window, source, map.spans || [])) return hiddenCommentFailure(crossed);

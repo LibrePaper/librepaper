@@ -10,7 +10,7 @@ import { parseLatexHeading, parseTypstHeading } from "./headings.js";
 import { findMetadataTitle, metadataPrefix } from "./metadata-title.js";
 import { findLatexMetadataFields } from "./latex-metadata.js";
 import { listTrail, parseNestedListTree } from "./markdown-lists.js";
-import { markdownTextSourceOffsets } from "./native.js";
+import { isBlankText, markdownTextSourceOffsets } from "./native.js";
 import { quartoCaption, quartoVisibleTextFields } from "./quarto-caption.js";
 import { nativeDivBodyBounds } from "./markdown-native-div.js";
 // Position translation between the ProseMirror document and its original
@@ -443,7 +443,14 @@ function createLiteralPositionMap(doc, source, format = doc.attrs?.format || "la
     if (type === "blockquote") return mapBlockquote(block, pmPos, rawStart, raw);
     if (type === "paragraph") {
       const range = inlineRange(block, raw, format);
-      return range && mapInlineChildren(block, pmPos, rawStart + range[0], rawStart + range[1]);
+      if (!range || !mapInlineChildren(block, pmPos, rawStart + range[0], rawStart + range[1])) return false;
+      // The caret's place in a blank paragraph wins over block boundaries at the same offset, but not over a neighbour's text.
+      const at = rawStart + range[0];
+      if (!block.childCount && isBlankText(raw) && isBlankText(source.slice(Math.max(0, at - 1), at)) &&
+          (at === source.length - (doc.attrs?.suffix?.length || 0) || isBlankText(source.slice(at, at + 1)))) {
+        for (const association of [-2, 2]) sourcePoints.push({ source: at, visual: pmPos + 1, association });
+      }
+      return true;
     }
     if (type === "heading") {
       const range = inlineRange(block, raw, format);

@@ -204,6 +204,21 @@ export function nativeNewline(source) {
   return source.includes("\r\n") ? "\r\n" : "\n";
 }
 
+// Only spaces, tabs and line endings are blank between blocks. Other characters
+// that trim() removes, such as a no-break space, are text of a paragraph.
+const separates = character => character === " " || character === "\t" || character === "\r" || character === "\n";
+export function blankStart(value) {
+  let at = 0;
+  while (at < value.length && separates(value[at])) at++;
+  return value.slice(0, at);
+}
+export function blankEnd(value) {
+  let at = value.length;
+  while (at && separates(value[at - 1])) at--;
+  return value.slice(at);
+}
+export const isBlankText = value => blankStart(value).length === value.length;
+
 export function minimalChange(before, after, offset = 0) {
   let prefix = 0;
   const limit = Math.min(before.length, after.length);

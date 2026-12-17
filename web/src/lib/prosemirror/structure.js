@@ -1,6 +1,7 @@
+import { blankParagraphPadding } from "./blank-paragraphs.js";
 import { serialize } from "./core.js";
 import { latexHeadingCommandForLevel, parseTypstHeading } from "./headings.js";
-import { escapeNativeText, nativeNewline } from "./native.js";
+import { blankStart, escapeNativeText, isBlankText, nativeNewline } from "./native.js";
 import { Slice } from "prosemirror-model";
 
 const nodeType = node => node?.type?.name || node?.type;
@@ -224,10 +225,17 @@ function vimPaste({ before, after, source, map, transactions }) {
   })) return fail();
   const target = entryAt(map, oldBlocks[targetIndex]);
   if (target?.end == null || target.start == null) return null;
-  const at = target.start + source.slice(target.start, target.end).trimEnd().length;
-  const payload = serialize({type:"doc", content:[inserted.toJSON()]}, before.doc.attrs.format).trim();
+  const { format } = before.doc.attrs, newline = nativeNewline(source);
+  const payload = serialize({type:"doc", content:[inserted.toJSON()]}, format).trim();
   if (!payload) return null;
-  return oneSplice(at, at, "", nativeNewline(source).repeat(2) + payload, map.spans || []);
+  const blank = blankParagraphPadding(map, oldBlocks[targetIndex].from + 1, source, format);
+  if (blank) return oneSplice(blank.offset, blank.offset, "", blank.before + payload + blank.after, map.spans || []);
+  const at = target.start + source.slice(target.start, target.end).trimEnd().length, rest = source.slice(at);
+  // A blank line before the next block, or a line ending before the end of the environment.
+  const followed = oldBlocks.slice(targetIndex + 1).some(({ node }) => node.isAtom || node.content.size);
+  const needed = followed ? 2 : Number(!isBlankText(rest));
+  const missing = Math.max(0, needed - (blankStart(rest).split("\n").length - 1));
+  return oneSplice(at, at, "", newline.repeat(2) + payload + newline.repeat(missing), map.spans || []);
 }
 
 function paragraphHeading({ before, after, source, format, map, window }) {
@@ -253,6 +261,7 @@ function paragraphHeading({ before, after, source, format, map, window }) {
       const prefixLength = content.match(/^\s*/)?.[0].length || 0;
       const suffixLength = content.match(/\s*$/)?.[0].length || 0;
       const body = content.slice(prefixLength, content.length - suffixLength);
+      if (!body) return fail();
       const marker = format === "typst" ? `${"=".repeat(Math.max(1, Math.min(6, next.node.attrs.level || 1)))} ` : `${"#".repeat(Math.max(1, Math.min(6, next.node.attrs.level || 1)))} `;
       insert = content.slice(0, prefixLength) + marker + body + content.slice(content.length - suffixLength);
     }

@@ -39,6 +39,7 @@ import { visibleClipboardText } from "./clipboard.js";
 import { scanInlineCode } from "./inline-scanner.js";
 import { createCompositionBuffer, mapCompositionPosition, rebaseCompositionChanges } from "./composition.js";
 import { transactionChangesContextDefinition, mapSourceOffset, applyProjectionUpdate, sameTextLayout, sourceChangeBetween } from "./context-reconcile.js";
+import { blankParagraphPadding, exposeBlankParagraphs, keepBlankParagraph, pendingBlankStays } from "./blank-paragraphs.js";
 import { exposeCommittedTableSpaces } from "./table-spaces.js";
 import { exposeCommittedItemSpaces } from "./latex-item-text.js";
 import { refreshOriginal } from "./native.js";
@@ -992,6 +993,7 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
   const toDoc = value => {
     const json = parse(value, format);
     if (!json || json.type !== "doc") throw new TypeError("Parser did not return a document");
+    if (plannerMode) exposeBlankParagraphs(json, value === draft ? committedState?.doc : null);
     if (plannerMode && value === draft && committedState) exposeCommittedTableSpaces(json, committedState.doc);
     if (format === "latex" && value === draft && committedState) exposeCommittedItemSpaces(json, committedState.doc);
     exposeTrailingWhitespace(json);
@@ -1002,6 +1004,13 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
     map: (doc, value) => createPositionMap(doc, value, format),
   });
   const getSnapshot = value => snapshots.get(value);
+  // The blank paragraph that Enter added joins the committed view once something other than its first text happens.
+  const keepPendingBlank = (state, /** @type {readonly any[]} */ applied = [], after = state) => {
+    if (!pendingBlankStays(pendingTransactions, applied, state.doc, after.doc)) return;
+    committedState = state;
+    pendingTransactions = [];
+    snapshots.clear();
+  };
   const initialSnapshot = getSnapshot(source);
   const initialDoc = initialSnapshot.doc;
   const initialMap = initialSnapshot.map;
@@ -1208,7 +1217,7 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
     const currentState = view.state;
     const snapshot = getSnapshot(nextSource);
     // The live caret is already right when the new source shows the same text.
-    const aligned = format === "latex" && sameTextLayout(currentState.doc, snapshot.doc);
+    const aligned = (format === "latex" || !currentState.selection.$head.parent.content.size) && sameTextLayout(currentState.doc, snapshot.doc);
     const tr = applyProjectionUpdate(currentState.tr, snapshot.doc);
     if (!tr.docChanged) return;
     const map = getSnapshot(sourceForMap).map;
@@ -1416,6 +1425,7 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
           if (tr.docChanged || tr.selectionSet || tr.storedMarksSet) notifySelection(view.state);
           return;
         }
+        keepPendingBlank(before, applied.transactions, state);
         pendingTransactions.push(...applied.transactions);
         if (tr.getMeta("pendingParagraph")?.action === "create") {
           notifySelection(view.state);
@@ -1519,6 +1529,7 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
           finishComposition();
         }
         if (composition.active) finishComposition();
+        keepPendingBlank(view.state);
         compositionUnsafe = pendingTransactions.length > 0;
         compositionTransactions = [];
         composition.begin(draft, compositionUnsafe ? view.state : committedState);
@@ -1568,12 +1579,17 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
     staleDialogDraftFor(next);
     objectEditor.close({ stale: next !== draft, restore: false });
     frameEditor.close({ stale: next !== draft, restore: false });
-    const nextSnapshot = format === "latex" ? latexSourceSnapshot(snapshots, draft, next, sourceChanges) : getSnapshot(next);
-    const doc = nextSnapshot.doc;
+    keepPendingBlank(view.state);
     const oldDoc = view.state.doc;
     const selectionState = pendingTransactions.length ? committedState : view.state;
     const oldSelection = selectionState.selection;
     const oldMap = getSnapshot(draft).map;
+    const parsedSnapshot = format === "latex" ? latexSourceSnapshot(snapshots, draft, next, sourceChanges) : getSnapshot(next);
+    const blank = !plannerMode || selectionOverride ? null : keepBlankParagraph({
+      snapshots, snapshot: parsedSnapshot, selection: oldSelection, map: oldMap, before: draft, after: next, changes: sourceChanges, format,
+    });
+    const nextSnapshot = blank?.snapshot ?? parsedSnapshot;
+    const doc = nextSnapshot.doc;
     // When source changes arrive from collaboration or the source editor,
     // keep the same native position at the same screen coordinate. A fixed
     // scrollTop is unstable when edits above the viewport change page height.
@@ -1600,8 +1616,8 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
     }
     const nextMap = nextSnapshot.map;
     if (scrollAnchor && sourceChanges?.mapPos) scrollAnchor.offset = sourceChanges.mapPos(scrollAnchor.offset, 1);
-    const visualAnchor = sourceAnchor == null ? null : nextMap.toVisual(sourceAnchor, anchorAssoc);
-    const visualHead = sourceHead == null ? null : nextMap.toVisual(sourceHead, headAssoc);
+    const visualAnchor = blank?.caret ?? (sourceAnchor == null ? null : nextMap.toVisual(sourceAnchor, anchorAssoc));
+    const visualHead = blank?.caret ?? (sourceHead == null ? null : nextMap.toVisual(sourceHead, headAssoc));
     const tr = closeHistory(view.state.tr).replaceWith(0, oldDoc.content.size, doc.content);
     for (const [key, value] of Object.entries(doc.attrs)) tr.setDocAttribute(key, value);
     if (plannerMode) tr.setMeta("addToHistory", false);
@@ -1641,16 +1657,17 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
         ["metadata_title", "metadata_field"].includes(selection.$from.parent.type.name) || marks.some(mark => mark.type.name === "code") || pendingTransactions.length) return false;
     const map = getSnapshot(draft).map;
     const assoc = view.state.storedMarks?.length ? -1 : 1;
-    const from = map.toSource(selection.head, assoc);
-    if (!Number.isInteger(from) || map.toVisual(from, assoc) !== selection.head ||
+    const blank = blankParagraphPadding(map, selection.head, draft, format);
+    const from = blank ? blank.offset : map.toSource(selection.head, assoc);
+    if (!Number.isInteger(from) || !blank && map.toVisual(from, assoc) !== selection.head ||
         (map.spans || []).some(span => from > span.from && from < span.to)) return false;
-    const change = { from, to: from, expected: "", insert: insertion };
-    const next = draft.slice(0, from) + insertion + draft.slice(from);
+    const change = { from, to: from, expected: "", insert: (blank?.before ?? "") + insertion + (blank?.after ?? "") };
+    const next = draft.slice(0, from) + change.insert + draft.slice(from);
     let committed = false;
     try { committed = onChange({ changes: [change], source: next, baseSource: draft }) === true; }
     catch { committed = false; }
     if (!committed) return false;
-    setSource(next, null, { sourceOffset: from + insertion.length });
+    setSource(next, null, { sourceOffset: from + (blank?.before.length ?? 0) + insertion.length });
     return true;
   };
   return {

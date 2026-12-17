@@ -186,6 +186,7 @@ export function paragraphKeys({ format }) {
           if (unsupportedEnter(view.state.selection, format)) return true;
           const block = paragraphAt(view.state.selection);
           if (!block) return false;
+          if (block.depth === 1 && !block.node.content.size) return true;
           if (block.offset === 0 && block.node.content.size > 0) return startPending(view, format, block, true);
           if (block.offset === block.node.content.size) { startPending(view, format, block); return true; }
           if (view.state.selection.empty) return splitParagraph(view, block);
