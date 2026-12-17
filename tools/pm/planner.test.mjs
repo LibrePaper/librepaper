@@ -125,6 +125,18 @@ Same \textbf{same}, then \unknown[wide]{nested {argument}} same.
   assert.equal(map.toVisual(rawAt + opaque.node.attrs.value.length), opaque.pos + opaque.node.nodeSize);
 });
 
+test("localized typing plans against one owner in a long document", () => {
+  const paragraphs = Array.from({ length: 1531 }, (_, index) => `Chapter line ${index + 1}: stable prose for mapping.`);
+  const target = "PERFEDITTARGET editable warm-typing sentence.";
+  const source = [`# Performance fixture`, "Stable unaffected paragraph.", target, ...paragraphs].join("\n\n");
+  const insertion = target.indexOf("warm") + 2;
+  const expected = source.replace(target, target.slice(0, insertion) + "X" + target.slice(insertion));
+  expectPlan(source, "markdown", state => {
+    const text = textAt(state.doc, target);
+    return state.tr.insertText("X", text.from + insertion);
+  }, expected);
+});
+
 test("editing a shortcut reference label makes its destination explicit", () => {
   for (const format of ["markdown", "quarto"]) {
     const source = format === "quarto"

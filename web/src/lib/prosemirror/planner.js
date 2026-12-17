@@ -2,7 +2,7 @@ import { fitFixedColumnCell, tableCellRanges } from "./tables.js";
 import { fitPandocGridCellLine } from "./pandoc-tables.js";
 import { structuralChanges } from "./structure.js";
 import { serialize } from "./core.js";
-import { Mapping } from "prosemirror-transform";
+import { Mapping, ReplaceStep } from "prosemirror-transform";
 import { applySourceChanges, escapeNativeText, minimalChange, nativeNewline } from "./native.js";
 import { encodeMetadataTitle, findMetadataTitle, metadataPrefix } from "./metadata-title.js";
 import { markdownMetadataFields, quartoMetadata, replaceQuartoMetadata } from "./quarto-metadata.js";
@@ -28,7 +28,39 @@ const childrenOf = doc => {
   doc.forEach((node, offset) => out.push({ node, from: offset, to: offset + node.nodeSize }));
   return out;
 };
-const commonWindow = (before, after) => {
+const singleTextblockWindow = (before, after, transactions) => {
+  if (transactions.length !== 1) return null;
+  const transaction = transactions[0];
+  if (transaction?.docChanged !== true || transaction.before !== before.doc || transaction.doc !== after.doc ||
+      transaction.steps?.length !== 1 || !(transaction.steps[0] instanceof ReplaceStep) ||
+      transaction.getMeta?.("pendingParagraph")) return null;
+  const step = transaction.steps[0];
+  let oldResolved, oldEndResolved, newResolved;
+  try {
+    oldResolved = before.doc.resolve(step.from);
+    oldEndResolved = before.doc.resolve(step.to);
+    newResolved = after.doc.resolve(step.from + step.slice.size);
+  } catch { return null; }
+  if (!oldResolved.parent.inlineContent || !oldEndResolved.parent.inlineContent || !newResolved.parent.inlineContent ||
+      oldResolved.depth < 1 || oldEndResolved.depth < 1 || newResolved.depth < 1 ||
+      oldResolved.index(0) !== oldEndResolved.index(0) || oldResolved.index(0) !== newResolved.index(0) ||
+      before.doc.childCount !== after.doc.childCount) return null;
+  const index = oldResolved.index(0);
+  const oldNode = before.doc.child(index), newNode = after.doc.child(index);
+  if (oldNode.type.name !== "paragraph" || newNode.type.name !== "paragraph") return null;
+  const oldFrom = oldResolved.before(1), newFrom = newResolved.before(1);
+  return {
+    // This fast path is only used outside pending-paragraph insertion, whose
+    // planner needs the complete block list. Other planner branches use only
+    // the changed owners and their exact document positions.
+    oldBlocks: [], newBlocks: [], prefix: index, suffix: 0,
+    oldChanged: [{ node: oldNode, from: oldFrom, to: oldFrom + oldNode.nodeSize, index }],
+    newChanged: [{ node: newNode, from: newFrom, to: newFrom + newNode.nodeSize, index }],
+  };
+};
+const commonWindow = (before, after, transactions) => {
+  const localized = singleTextblockWindow(before, after, transactions);
+  if (localized) return localized;
   const oldBlocks = childrenOf(before.doc);
   const newBlocks = childrenOf(after.doc);
   let prefix = 0;
@@ -166,6 +198,10 @@ function inlineTextPlan({ before, after, source, format, map, diff }) {
 const blockType = block => block?.node?.type?.name || block?.node?.type;
 function mapBlockAt(map, block) {
   if (!map?.blocks) return null;
+  if (Number.isInteger(block.index)) {
+    const entry = map.blocks[block.index];
+    return entry?.from === block.from && entry?.to === block.to ? entry : null;
+  }
   return map.blocks.find(entry => entry.from === block.from && entry.to === block.to) || null;
 }
 function splitParagraphPlan({ oldChanged, newChanged, source, format, map }) {
@@ -799,7 +835,7 @@ export function planTransaction({ before, after, source, format, map, transactio
   if (!new Set(["latex", "typst", "markdown", "quarto", "org"]).has(format)) return fail("unsupported-format");
   if (before.doc.eq(after.doc)) return { changes: [], source };
   if (transactions.some(tr => !tr || typeof tr.docChanged !== "boolean")) return fail("invalid-transaction-batch");
-  const window = commonWindow(before, after);
+  const window = commonWindow(before, after, transactions);
   // A moderncv description occupies a single braced argument.
   if (format === "latex" && window.newChanged.some(({ node }) => node.attrs?.environment === "cventry" &&
       (node.childCount !== 1 || node.firstChild.type.name !== "paragraph"))) return fail("cventry-description-structure-change");
