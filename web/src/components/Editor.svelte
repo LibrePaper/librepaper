@@ -270,6 +270,7 @@
     forEachDiagnostic,
     openLintPanel,
   } from "@codemirror/lint";
+  import { reviewUndoManager } from "../lib/loro-review-undo.js";
   import { LoroExtensions } from "../../vendor/loro-codemirror/index.ts";
   import { undoManagerField, undo as undoCommand, redo as redoCommand } from "../lib/loro-undo.js";
   import { LoroText, UndoManager } from "loro-crdt";
@@ -1911,6 +1912,8 @@
       : "";
 
     const tracking = trackChanges(id);
+    const reviewHistory = typeof location !== "undefined" && new URLSearchParams(location.search).get("visual") === "v2";
+    const historyManager = reviewHistory ? reviewUndoManager(bound, manager) : manager;
     return EditorState.create({
       doc: text.toString(),
       extensions: [
@@ -2033,7 +2036,7 @@
         // at Prec.high from inside LoroExtensions, so ours has to outrank it
         // to be the one that runs; `undoManagerField` hands it the same
         // manager the binding was given. See lib/loro-undo.js for why.
-        undoManagerField.init(() => manager),
+        undoManagerField.init(() => historyManager),
         Prec.highest(keymap.of([
           { key: "Mod-z", run: undoCommand, preventDefault: true },
           { key: "Mod-y", mac: "Mod-Shift-z", run: redoCommand, preventDefault: true },
@@ -2045,7 +2048,7 @@
         // open on different files at once; they all share the same LoroDoc.
         // Before the binding, so the records are read before the text is written.
         tracking.before,
-        LoroExtensions(bound, session.ephemeral && { user: { name: userName, colorClassName }, ephemeral: session.ephemeral }, manager, () => text),
+        LoroExtensions(bound, session.ephemeral && { user: { name: userName, colorClassName }, ephemeral: session.ephemeral }, historyManager, () => text),
         // After the binding, so the text is written when this one looks.
         tracking.after,
         // After the change plugin, so the anchors follow records already written.

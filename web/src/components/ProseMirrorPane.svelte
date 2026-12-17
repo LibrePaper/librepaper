@@ -15,11 +15,7 @@
   let v2Active = $state(false);
   let restartEditor;
   function wantsV2() {
-    const changes = review?.changes, authors = review?.authors;
-    const reviewing = review?.tracked || review?.annotating || review?.clean || review?.selectedChange ||
-      review?.comments?.length || review?.gaps?.length || review?.orphans?.length ||
-      (authors instanceof Map ? authors.size : authors && Object.keys(authors).length) ||
-      (Array.isArray(changes) ? changes.length : changes?.changes?.length || changes?.gaps?.length || changes?.orphans?.length);
+    const reviewing = review?.annotating || review?.comments?.length || review?.orphans?.length || review?.changes?.orphans?.length;
     return typeof location !== "undefined" && new URLSearchParams(location.search).get("visual") === "v2" &&
       !reviewing && !recoveryDraft;
   }

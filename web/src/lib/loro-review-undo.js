@@ -1,0 +1,102 @@
+import { Cursor, LoroMap } from "loro-crdt";
+import { CHANGES, PRUNE_ORIGIN } from "./track-changes.js";
+import { cursorAt } from "./loro-cursor.js";
+
+const adapters = new WeakMap();
+const equalBytes = (a, b) => a instanceof Uint8Array && b instanceof Uint8Array && a.length === b.length && a.every((byte, index) => byte === b[index]);
+
+/** V2 trial facade: retain the binding's selection/sync implementation, adding
+ * review anchors to its transformed history cursors. No real-manager patch.
+ */
+export function reviewUndoManager(doc, manager) {
+  if (adapters.has(manager)) return adapters.get(manager);
+  let captured = [];
+  const capture = () => {
+    const result = [];
+    for (const [id, record] of doc.getMap(CHANGES).entries()) {
+      if (!(record instanceof LoroMap) || record.get("kind") !== "change") continue;
+      const text = doc.getMap("files").get(record.get("file"));
+      if (!text || typeof text.getCursor !== "function") continue;
+      for (const key of ["start", "end"]) {
+        const bytes = record.get(key);
+        if (!(bytes instanceof Uint8Array)) continue;
+        try {
+          const position = doc.getCursorPos(Cursor.decode(bytes));
+          // Already stale anchors and deletion gaps retain their own semantics.
+          if (!position || position.update) continue;
+          // Encodings cache offsets: resolving an old ID is not enough after a
+          // remote edit. Recreate the cursor at its current native position.
+          const cursor = cursorAt(text, position.offset, key === "end" ? 1 : -1);
+          if (cursor) result.push({ id, key, bytes: Array.from(bytes), cursor });
+        } catch { /* Invalid records cannot provide history evidence. */ }
+      }
+    }
+    return result;
+  };
+  const adapter = {
+    undo() {
+      captured = capture(); // onPush(false) runs after undo removed the records.
+      try { return manager.undo(); } finally { captured = []; }
+    },
+    redo: () => manager.redo(),
+    free: () => manager.free(),
+    usedBytes: () => manager.usedBytes(),
+    topRedoValue: () => manager.topRedoValue(),
+    topUndoValue: () => manager.topUndoValue(),
+    setMaxUndoSteps: steps => manager.setMaxUndoSteps(steps),
+    setMaxUndoBytes: bytes => manager.setMaxUndoBytes(bytes),
+    addExcludeOriginPrefix: origin => manager.addExcludeOriginPrefix(origin),
+    peer: () => manager.peer(),
+    clear: () => manager.clear(),
+    pause: () => manager.pause(),
+    resume: () => manager.resume(),
+    isPaused: () => manager.isPaused(),
+    clearRedo: () => manager.clearRedo(),
+    clearUndo: () => manager.clearUndo(),
+    canUndo: () => manager.canUndo(),
+    canRedo: () => manager.canRedo(),
+    setMergeInterval: interval => manager.setMergeInterval(interval),
+    groupStart: () => manager.groupStart(),
+    groupEnd: () => manager.groupEnd(),
+    setOnPush(listener) {
+      manager.setOnPush((isUndo, ...args) => {
+        const selected = listener?.(isUndo, ...args) ?? { value: null, cursors: [] };
+        const cursors = [...selected.cursors], review = [];
+        if (!isUndo) for (const { cursor, ...entry } of captured) {
+          review.push({ ...entry, index: cursors.length });
+          cursors.push(cursor);
+        }
+        return { value: { selection: selected.value, count: selected.cursors.length, review }, cursors };
+      });
+    },
+    setOnPop(listener) {
+      manager.setOnPop((isUndo, item, range) => {
+        const metadata = item.value;
+        listener?.(isUndo, { value: metadata?.selection ?? null, cursors: item.cursors.slice(0, metadata?.count ?? 0) }, range);
+        if (isUndo || !metadata?.review?.length) return;
+        // Leave the manager's callback before writing excluded maintenance ops.
+        queueMicrotask(() => {
+          const replacements = [];
+          for (const { id, key, bytes, index } of metadata.review) {
+            const record = doc.getMap(CHANGES).get(id), cursor = item.cursors[index];
+            if (!(record instanceof LoroMap) || !cursor) continue;
+            const old = record.get(key);
+            // A peer's newer anchor wins. Live unaffected anchors need no write.
+            if (!equalBytes(old, Uint8Array.from(bytes))) continue;
+            const position = doc.getCursorPos(Cursor.decode(old));
+            if (!position?.update) continue;
+            const replacement = cursor.encode();
+            if (equalBytes(old, replacement)) continue;
+            replacements.push({ record, key, replacement });
+          }
+          // Cursor lookup may auto-commit pending operations. Complete every
+          // lookup before writing, so all repairs share the excluded origin.
+          for (const { record, key, replacement } of replacements) record.set(key, replacement);
+          if (replacements.length) doc.commit({ origin: PRUNE_ORIGIN });
+        });
+      });
+    },
+  };
+  adapters.set(manager, adapter);
+  return adapter;
+}

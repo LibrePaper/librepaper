@@ -1,3 +1,5 @@
+import { createReviewPlugin, updateReview } from "../prosemirror/review.js";
+import { reviewMap } from "./review-map.js";
 import { visualVim } from "../prosemirror/vim.js";
 import { schema, projection, visibleText } from "./projection.js";
 import { EditorState, TextSelection } from "prosemirror-state";
@@ -49,6 +51,7 @@ export function createNativeMathRenderer(project = null, getSource = () => "") {
  * @property {(plan: NonNullable<ReturnType<typeof planEdit>> & {baseSource: string, isolateUndo?: boolean}) => boolean} [onChange]
  * @property {() => boolean} [onUndo]
  * @property {() => boolean} [onRedo]
+ * @property {object} [review]
  * @property {boolean} [vim]
  * @property {(mode: string) => void} [onMode]
  * @property {(keys: string) => void} [onUnsupported]
@@ -64,8 +67,14 @@ export function createNativeMathRenderer(project = null, getSource = () => "") {
  * @param {EditorOptions} options
  */
 export function createEditor(host, { source = "", format = "markdown", onChange = () => false,
-  onUndo = () => false, onRedo = () => false, vim = false, onMode = () => {}, onUnsupported = () => {}, onSearch = () => {}, onSelection = () => {}, renderTypst, resolveImage } = {}) {
+  onUndo = () => false, onRedo = () => false, review = null, vim = false, onMode = () => {}, onUnsupported = () => {}, onSearch = () => {}, onSelection = () => {}, renderTypst, resolveImage } = {}) {
   let snapshot, ranges, objects, view, overlay, renderContext = "";
+  let reviewData = review, reviewSource = source, reviewDoc, mappedReview;
+  // Only current projection coordinates reach the shared presentation plugin.
+  // A source change withholds old host ranges until setReview supplies fresh ones.
+  const reviewState = () => reviewSource === source && reviewData ? { ...reviewData, source, format } : null;
+  const lookupReview = () => ({ source, format, doc: reviewDoc,
+    map: mappedReview ??= reviewMap(snapshot, ranges, objects, reviewDoc) });
   /** @type {Set<() => void>} */
   const objectRefreshers = new Set();
   const nativeMath = format === "typst" && !renderTypst ? createNativeMathRenderer(null, () => source) : null;
@@ -125,12 +134,15 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
   function setSource(next, nextFormat = format, caret = null, transaction = null) {
     const previous = view && getSourceSelection();
     overlay?.sourceChanged(next);
+    if (next !== source || nextFormat !== format) reviewSource = null;
     source = next;
     format = nextFormat;
     snapshot = parseDocument(source, format);
     const projected = projection(snapshot);
     ranges = projected.ranges;
     objects = projected.objects;
+    reviewDoc = projected.doc;
+    mappedReview = null;
     const contextChanged = renderContext !== projected.context;
     renderContext = projected.context;
     const state = EditorState.create({ schema, doc: projected.doc, plugins: plugins(),
@@ -270,7 +282,7 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
   let vimEnabled = Boolean(vim);
   const makeVim = () => visualVim({ onUndo, onRedo, onMode, onUnsupported, onSearch });
   let vimPlugin;
-  const plugins = () => [...(vimEnabled ? [vimPlugin ??= makeVim()] : []), keymap({
+  const plugins = () => [createReviewPlugin(reviewState(), lookupReview), ...(vimEnabled ? [vimPlugin ??= makeVim()] : []), keymap({
     "Mod-z": () => onUndo() === true, "Mod-Shift-z": () => onRedo() === true, "Mod-y": () => onRedo() === true,
     "Mod-b": () => { toggleMark("strong"); return true; }, "Mod-i": () => { toggleMark("em"); return true; },
     Enter: () => { command("split"); return true; },
@@ -331,6 +343,11 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
   });
   host.pmV2 = { view, getSnapshot: () => snapshot };
   return { view, getSnapshot: () => snapshot, applyPlan: plan => commit(plan, true), getSource: () => source, getSourceSelection, setSource, toggleMark, focus: () => view.focus(),
+    setReview(next = {}) {
+      reviewData = next;
+      reviewSource = source;
+      updateReview(view, reviewState());
+    },
     setVim(enabled) {
       const next = Boolean(enabled);
       if (next === vimEnabled) return;

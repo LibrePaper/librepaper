@@ -137,11 +137,11 @@ export async function checkV2Bridge(page) {
     await action("apply").click();
     await sourceIs(blockSource.replace("kept", "revised"));
   }
-  // Review can turn on and off on the same mounted Editor. V2 must yield to
-  // V1 while tracked review is enabled and return only after it is disabled.
+  // Tracking toggles on the same mounted Editor retain the V2 implementation.
   await mount("markdown", "Alpha beta.\n\nFollowing.");
   await page.evaluate(() => window.editorComponent().startTracking());
-  await page.waitForFunction(() => !document.querySelector(".pmv2-content") && Boolean(document.querySelector(".pm-paper")?.pmEditor));
+  await page.locator(".pmv2-content").waitFor({ state: "visible" });
+  assert.equal(await page.evaluate(() => Boolean(document.querySelector(".pm-paper")?.pmV2)), true);
   await sourceIs("Alpha beta.\n\nFollowing.");
   await page.evaluate(() => window.editorComponent().stopTracking());
   await page.locator(".pmv2-content").waitFor({ state: "visible" });
