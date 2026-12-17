@@ -10,6 +10,8 @@ const DIV_CLASSES = new Set([
   "landscape",
 ]);
 const DIV_ATTRIBUTES = new Set(["layout-ncol", "layout-nrow", "layout-align", "layout"]);
+// The tokenizer also yields broken tokens such as `title="x`, so a card checks each one.
+const CARD_TOKEN = /^(?:\.[A-Za-z_-][\w-]*|#[A-Za-z][\w:.-]*|[A-Za-z][\w-]*=(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[^\s"'=]+))$/;
 const REVEAL_FRAGMENT_EFFECTS = new Set(["fade-out", "highlight-red", "fade-up"]);
 
 function rows(raw) {
@@ -113,9 +115,10 @@ function opening(line) {
   }) && validLayoutValues(layoutValues);
   const labeled = ids.length === 1 && DIV_LABELS.test(ids[0]) && tokens.every(token =>
     token === `#${ids[0]}` || /^[\w-]+(?:=(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[^\s]+))?$/.test(token));
-  if (!conditional && !knownClass && !fragmentEffect && !labeled && !layout) return null;
+  const card = classes.includes("card") && ids.length <= 1 && tokens.every(token => CARD_TOKEN.test(token));
+  if (!conditional && !knownClass && !fragmentEffect && !labeled && !layout && !card) return null;
   const prefix = ids[0]?.split("-")[0].toLowerCase();
-  const kind = fragmentEffect ? "fragment" : conditional ? classes[0] : prefix === "fig" ? "figure" : prefix === "tbl" ? "table" :
+  const kind = card ? "card" : fragmentEffect ? "fragment" : conditional ? classes[0] : prefix === "fig" ? "figure" : prefix === "tbl" ? "table" :
     labeled ? "theorem" : layout ? "layout" : classes[0];
   const columns = /(?:^|\s)layout-ncol=(?:"([1-8])"|'([1-8])'|([1-8]))(?:\s|$)/.exec(attrs);
   return {

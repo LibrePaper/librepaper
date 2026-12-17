@@ -63,11 +63,16 @@ async function checkZoom(page) {
   const bounds = await paper.boundingBox();
   assert(bounds && bounds.width > 0 && bounds.x < 375, "narrow, zoomed paper remains in the viewport");
   assert.equal(await page.locator("html").getAttribute("data-mode"), "dark", "uses the app's dark mode attribute");
+  assert(await page.locator(".pm-content p").first().evaluate(hasReadableContrast), "dark-mode paper prose meets WCAG AA contrast");
   await page.evaluate(() => window.caretAt("Sample prose", 2));
   for (let step = 0; step < 12 && !await control.evaluate(el => el === document.activeElement); step++) {
     await page.keyboard.press("Tab");
   }
   assert(await control.evaluate(el => el === document.activeElement), "Tab reaches the zoomed pencil");
+  assert(await control.evaluate(el => {
+    const rect = el.getBoundingClientRect();
+    return rect.width > 0 && rect.height > 0 && rect.left >= 0 && rect.top >= 0 && rect.right <= innerWidth && rect.bottom <= innerHeight;
+  }), "Tab brings the pencil fully into the viewport without scripted focus");
   assert(await control.evaluate(el => el.getBoundingClientRect().width >= 24 && el.getBoundingClientRect().height >= 24), "edit control retains a usable target at zoom");
   assert(await control.evaluate(el => {
     const rect = el.getBoundingClientRect();
@@ -81,6 +86,28 @@ async function checkZoom(page) {
   const field = zoomDialog.locator("textarea, input, [contenteditable=true]").first();
   assert(await field.isVisible(), "source dialog field remains visible at narrow zoom");
   assert(await field.evaluate(el => el.getBoundingClientRect().width > 100 && el.getBoundingClientRect().height > 30), "source dialog field remains usable at narrow zoom");
+  assert(await field.evaluate(hasReadableContrast), "source editor text meets WCAG AA contrast against its field background");
   await page.keyboard.press("Escape");
   await zoomDialog.waitFor({ state: "detached" });
+}
+
+function hasReadableContrast(element) {
+  const parse = value => {
+    const match = value.match(/rgba?\((\d+(?:\.\d+)?),\s*(\d+(?:\.\d+)?),\s*(\d+(?:\.\d+)?)(?:,\s*([\d.]+))?\)/);
+    return match ? [Number(match[1]), Number(match[2]), Number(match[3]), match[4] == null ? 1 : Number(match[4])] : null;
+  };
+  const luminance = color => {
+    const channels = color.slice(0, 3).map(value => value / 255).map(value => value <= .04045 ? value / 12.92 : ((value + .055) / 1.055) ** 2.4);
+    return .2126 * channels[0] + .7152 * channels[1] + .0722 * channels[2];
+  };
+  const foreground = parse(getComputedStyle(element).color);
+  let background = null;
+  for (let node = element; node && !background; node = node.parentElement) {
+    const color = parse(getComputedStyle(node).backgroundColor);
+    if (color && color[3] >= 1) background = color;
+  }
+  if (!foreground || !background || foreground[3] < 1) return false;
+  const ratio = (Math.max(luminance(foreground), luminance(background)) + .05) /
+    (Math.min(luminance(foreground), luminance(background)) + .05);
+  return ratio >= 4.5;
 }

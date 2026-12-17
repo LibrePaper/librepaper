@@ -22081,6 +22081,49 @@
     "beside": true
   },
   {
+    "id": "quarto.table.list-table",
+    "format": "quarto",
+    "context": "block",
+    "source": "Before stays.\n\n::: {.list-table}\n\n- - Fruit\n  - Price\n\n- - Apple\n  - 1.20\n\n- - Orange\n  - 0.90\n\n:::\n\nAfter stays.\n",
+    "example": "::: {.list-table}\n\n- - Fruit\n  - Price\n\n- - Apple\n  - 1.20\n\n- - Orange\n  - 0.90\n\n:::",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Fruit",
+        "at": 38
+      },
+      {
+        "text": "Price",
+        "at": 48
+      },
+      {
+        "text": "Apple",
+        "at": 59
+      },
+      {
+        "text": "1.20",
+        "at": 69
+      },
+      {
+        "text": "Orange",
+        "at": 79
+      },
+      {
+        "text": "0.90",
+        "at": 90
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "::: {.list-table}",
+      "- - ",
+      "  - ",
+      ":::"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
     "id": "latex.beamer.frame-option-plain",
     "format": "latex",
     "context": "block",
@@ -34267,6 +34310,46 @@
     "hidden": [
       "#lower[",
       "]"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.grid.vline-element",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\n#grid(\n  columns: 3,\n  [a], [b], [c],\n  [d], [e], [f],\n  grid.vline(x: 1),\n)\n\nAfter stays.\n",
+    "example": "#grid(\n  columns: 3,\n  [a], [b], [c],\n  [d], [e], [f],\n  grid.vline(x: 1),\n)",
+    "offset": 15,
+    "type": [
+      {
+        "text": "a",
+        "at": 39
+      },
+      {
+        "text": "b",
+        "at": 44
+      },
+      {
+        "text": "c",
+        "at": 49
+      },
+      {
+        "text": "d",
+        "at": 56
+      },
+      {
+        "text": "e",
+        "at": 61
+      },
+      {
+        "text": "f",
+        "at": 66
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "grid.vline(x: 1)"
     ],
     "note": null,
     "beside": true

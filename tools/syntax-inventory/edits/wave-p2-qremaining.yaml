@@ -141,3 +141,7 @@
 - id: quarto.raw.latex-inline
   type: [Line one., Line two.]
   objects: ['`\newline{}`{=latex}']
+
+- id: quarto.table.list-table
+  type: [Fruit, Price, Apple, '1.20', Orange, '0.90']
+  hidden: ['::: {.list-table}', '- - ', '  - ', ':::']

@@ -4,6 +4,7 @@ import { calloutNode, isQuartoCalloutOpening, serializeQuartoCallout } from "./c
 import { parseTable, serializeTable } from "./tables.js";
 import { parseQuartoCell, renderQuartoCell } from "./cells.js";
 import { parseMarkdownDiv, parseQuartoDiv, serializeMarkdownDiv, serializeQuartoDiv, isQuartoDivOpening } from "./quarto-structures.js";
+import { parseQuartoListTable } from "./quarto-list-table.js";
 import { quartoCaption, replaceQuartoCaption } from "./quarto-caption.js";
 import { findMetadataTitle, pandocPercentTitleBlock, replaceMetadataTitle } from "./metadata-title.js";
 import { parseBlockquote, serializeBlockquote } from "./blockquote.js";
@@ -40,7 +41,7 @@ function inline(source, format, context = {}) {
     // Mask escaped emphasis delimiters without shifting indices. Read the
     // contents from the original string so math keeps its native spelling.
     let scan = format !== "org" && plain.includes("\\")
-      ? plain.replace(/\\[\\*_-]/g, "  ") : plain;
+      ? plain.replace(/\\([\\*_$-])/g, (_escape, char) => char === "$" ? "\uE000\uE001" : "  ") : plain;
     if (format !== "org" && validPairs) {
       const allowed = new Set();
       for (const pair of validPairs) {
@@ -818,6 +819,8 @@ function parseBlock(raw, format, context, blockKind = "normal") {
       inline,
     );
     if (callout) return callout;
+    const listTable = parseQuartoListTable(raw, (text, fmt) => inline(text, fmt, context));
+    if (listTable) return listTable;
     const div = parseQuartoDiv(raw, body => parseBlockList(body, "quarto", context));
     if (div) return div;
     if (isQuartoCalloutOpening(body.split("\n", 1)[0])) return node("raw_block", { value: raw, format });

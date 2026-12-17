@@ -199,3 +199,7 @@
 - id: typst.case.lower
   type: ['QUIET TEXT', 'in a line.']
   hidden: ['#lower[', ']']
+
+- id: typst.grid.vline-element
+  type: [a, b, {text: c, nth: 2}, {text: d, nth: 2}, {text: e, nth: 1}, f]
+  hidden: ['grid.vline(x: 1)']

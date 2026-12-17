@@ -3,6 +3,7 @@ import { fingerprint } from "./native.js";
 import { layoutTypstSpanCells } from "./typst-table-spans.js";
 import { splitTypstArgs } from "./tables.js";
 import { parseTypstCaptionFigure } from "./typst-figure.js";
+import { applyTypstGridVlines, parseTypstGridVline } from "./typst-grid-lines.js";
 
 const trim = (source, from, to) => {
   let start = from, end = to;
@@ -76,6 +77,7 @@ function layoutTable(source, format, environment, columns, cells, extra = {}) {
   }));
   const rows = layoutTypstSpanCells(nodes, columns, extra.align || null);
   if (!rows) return null;
+  if (extra.lines?.length && !applyTypstGridVlines(rows, columns, extra.lines)) return null;
   const table = {
     type: "table",
     attrs: {
@@ -125,10 +127,12 @@ function gridCell(source, from, to, parseInline) {
 function parseGridStructure(source, parseInline) {
   const call = callParts(source, "grid");
   if (!call) return null;
-  const cells = [], options = new Map();
+  const cells = [], options = new Map(), lines = [];
   for (const arg of call.args) {
     const part = trim(source, arg.from, arg.to);
     const raw = source.slice(part.from, part.to);
+    const vline = parseTypstGridVline(source, part.from, part.to);
+    if (vline) { lines.push(vline); continue; }
     if (/^(?:\[|grid\.cell\s*\()/.test(raw)) {
       const cell = gridCell(source, part.from, part.to, parseInline);
       if (!cell) return null;
@@ -146,7 +150,7 @@ function parseGridStructure(source, parseInline) {
   const alignValue = options.get("align")?.value;
   const align = alignValue === "center" ? Array(columns).fill("center") : [];
   if (alignValue && !align.length) return null;
-  const table = layoutTable(source, "typst", "typst-grid", columns, cells, { align, callOpen: call.open, callClose: call.end });
+  const table = layoutTable(source, "typst", "typst-grid", columns, cells, { align, callOpen: call.open, callClose: call.end, lines });
   if (table) for (const row of table.content) for (const cell of row.content) {
     const original = cells.find(item => item.from === cell.attrs.sourceFrom && item.to === cell.attrs.sourceTo);
     if (original?.alignment) cell.attrs.alignment = original.alignment;

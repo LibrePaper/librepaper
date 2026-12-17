@@ -1,6 +1,7 @@
 import { checkCitationInsertion } from "../../../tools/pm/citation-browser-cases.mjs";
 // Verify the ProseMirror surface stays connected to the same collaborative
 // document as the existing CodeMirror editor.
+import { checkGridEditing } from "../../../tools/pm/grid-browser-cases.mjs";
 import { checkDialogDraftRecovery } from "../../../tools/pm/dialog-drafts-browser-cases.mjs";
 import { checkListEnter } from "../../../tools/pm/list-enter-browser-cases.mjs";
 import { checkHiddenComments } from "../../../tools/pm/hidden-comments-browser.mjs";
@@ -229,6 +230,7 @@ try {
       await runPunctuation(page);
       await runPreviewStyle(page);
       await runAccessibility(page);
+      await checkGridEditing(page);
       await runTouch(page);
       await runInteractionStability(page);
     } else if (process.env.LIBREPAPER_PM_PLATFORM_CASES === "1") {

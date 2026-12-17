@@ -588,7 +588,7 @@
 - id: latex.figure.subfloat
   concept: subfigure
   name: Subfloat with subfig
-  syntax: '\subfloat[caption][list caption]{contents}'
+  syntax: '\subfloat[list caption][caption]{contents}'
   names: [subfloat]
   context: block
   priority: P2
@@ -607,11 +607,11 @@
     - |
       \begin{figure}[htbp]
         \centering
-        \subfloat[Short][A longer caption for the list]{\includegraphics[width=0.45\linewidth]{figure.png}}
-        \caption{Optional list caption in the second bracket.}
+        \subfloat[A longer caption for the list][Short]{\includegraphics[width=0.45\linewidth]{figure.png}}
+        \caption{Optional list caption in the first bracket.}
       \end{figure}
   source: https://ctan.org/pkg/subfig
-  notes: subfig and subcaption both provide subfigures and should not be loaded together. The second bracket is the list-of-figures caption and is optional.
+  notes: subfig and subcaption both provide subfigures and should not be loaded together. The first bracket is the list-of-figures caption and the second is the displayed caption; both are optional.
 
 - id: latex.figure.subref-subfig
   concept: cross-reference-figure

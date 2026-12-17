@@ -4,6 +4,7 @@ import { escapeNativeText, fingerprint, markdownTextSourceOffsets, minimalChange
 import { layoutTypstSpanCells, scanTypstTableSpanCell } from "./typst-table-spans.js";
 import { fitPandocGridCellLine, parsePandocTable } from "./pandoc-tables.js";
 import { parseLatexColumnSpec, parseLatexTableStructure } from "./latex-tables.js";
+import { applyTypstGridVlines, parseTypstGridVline } from "./typst-grid-lines.js";
 
 const textNode = text => text ? { type: "text", text } : null;
 const cellBreak = (source, at) => {
@@ -57,6 +58,8 @@ function tableNode(raw, format, rows, attrs = {}) {
     content: rows,
   };
 }
+
+export { cellNode, rowNode, tableNode };
 
 function typstFillCss(fill) {
   if (typeof fill !== "string") return "";
@@ -517,6 +520,7 @@ function parseTypstGrid(raw, format, parseInline, base, callIndex) {
   if (!args?.length) return null;
   const options = new Map();
   const cells = [];
+  const lines = [];
   for (const arg of args) {
     const trimmed = trimRange(raw, arg.from, arg.to);
     if (raw[trimmed.start] === "[") {
@@ -525,6 +529,8 @@ function parseTypstGrid(raw, format, parseInline, base, callIndex) {
       cells.push(cell);
       continue;
     }
+    const vline = parseTypstGridVline(raw, trimmed.start, trimmed.end);
+    if (vline) { lines.push(vline); continue; }
     const match = /^([A-Za-z][\w-]*)\s*:/.exec(raw.slice(trimmed.start, trimmed.end));
     if (!match || !typstGridOptions.has(match[1]) || options.has(match[1])) return null;
     options.set(match[1], trimRange(raw, trimmed.start + match[0].length, trimmed.end));
@@ -559,6 +565,7 @@ function parseTypstGrid(raw, format, parseInline, base, callIndex) {
   }
   const rows = [];
   for (let i = 0; i < cells.length; i += columns) rows.push(rowNode("", cells.slice(i, i + columns)));
+  if (!applyTypstGridVlines(rows.map(row => row.content), columns, lines)) return null;
   return tableNode(raw, format, rows, { environment: "typst-grid", columns, align: alignment, callOpen: open, callClose: end });
 }
 
@@ -1021,16 +1028,19 @@ export const tableNodeSpecs = {
       visibleText: { default: "" },
       colspan: { default: null }, rowspan: { default: null }, coveredByRowspan: { default: null },
       fill: { default: null }, inset: { default: null }, stroke: { default: null },
+      ruleLeft: { default: null }, ruleRight: { default: null },
     },
     toDOM: node => [node.attrs.header ? "th" : "td", {
       ...(node.attrs.coveredByRowspan ? { hidden: "hidden" } : {}),
       ...(node.attrs.alignment ? { "data-align": node.attrs.alignment } : {}),
       ...(node.attrs.colspan ? { colspan: node.attrs.colspan } : {}),
       ...(node.attrs.rowspan ? { rowspan: node.attrs.rowspan } : {}),
-      ...((typstFillCss(node.attrs.fill) || /^\d+(?:\.\d+)?(?:pt|pc|in|cm|mm|em|rem|px)$/.test(node.attrs.inset || "") || typstCellStrokeCss(node.attrs.stroke)) ? { style: [
+      ...((typstFillCss(node.attrs.fill) || /^\d+(?:\.\d+)?(?:pt|pc|in|cm|mm|em|rem|px)$/.test(node.attrs.inset || "") || typstCellStrokeCss(node.attrs.stroke) || node.attrs.ruleLeft || node.attrs.ruleRight) ? { style: [
         ...(typstFillCss(node.attrs.fill) ? [`background-color: ${typstFillCss(node.attrs.fill)}`] : []),
         ...(node.attrs.inset ? [`padding: ${node.attrs.inset}`] : []),
         ...(typstCellStrokeCss(node.attrs.stroke) ? [typstCellStrokeCss(node.attrs.stroke)] : []),
+        ...(node.attrs.ruleLeft ? [`border-left: ${node.attrs.ruleLeft} solid currentColor`] : []),
+        ...(node.attrs.ruleRight ? [`border-right: ${node.attrs.ruleRight} solid currentColor`] : []),
       ].join("; ") } : {}),
     }, 0],
   },
