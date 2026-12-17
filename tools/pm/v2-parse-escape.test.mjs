@@ -32,9 +32,9 @@ for (const [format, source, value] of [
     const snapshot = parseDocument(source, format), escaped = snapshot.fields.find(field => field.value === value);
     assert.equal(Boolean(escaped), true);
     assert.deepEqual(escaped.marks, ["strong"]);
-    assert.equal(escaped.wrappers.length, 1);
-    assert.equal(escaped.wrappers[0].bodyFrom <= escaped.from, true);
-    assert.equal(escaped.wrappers[0].bodyTo >= escaped.to, true);
+    assert.equal(escaped.extents.length, 1);
+    assert.equal(escaped.extents[0].bodyFrom <= escaped.from, true);
+    assert.equal(escaped.extents[0].bodyTo >= escaped.to, true);
     assert.equal(source.slice(escaped.from, escaped.to), escaped.text);
   });
 }

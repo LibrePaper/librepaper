@@ -138,7 +138,7 @@ export async function checkV2Clipboard(page) {
 
     if (format !== "markdown" && format !== "quarto") continue;
     // These cases need the parser that projects link labels as fields with
-    // `field.link`, and its guard against emptying a label.
+    // a link extent, and its guard against emptying a label.
     const link = "[the paper](https://example.org)", linkSource = `Before ${link} after.`;
     const range = (first, last = first) => [linkSource.indexOf(first), linkSource.indexOf(last) + last.length];
     await mount(format, linkSource);

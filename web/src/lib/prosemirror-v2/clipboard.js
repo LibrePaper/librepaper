@@ -30,16 +30,15 @@ export function sourceRange({ source, fields, blocks }, pieces) {
     to = end;
   }
   if (from < 0) return null;
-  const wrappers = ownedItems(blocks).flatMap(({ wrappers = [], calls = [], link }) => [...wrappers, ...calls,
-    ...(link ? [{ from: link.from, to: link.to, bodyFrom: link.labelFrom, bodyTo: link.labelTo }] : [])]);
+  const extents = ownedItems(blocks).flatMap(item => item.extents || []);
   const holds = ({ mark, bodyFrom, bodyTo }) => from >= bodyFrom && to <= bodyTo && (!mark || from > bodyFrom || to < bodyTo);
   for (let grown = true; grown;) {
     grown = false;
-    for (const wrapper of wrappers) {
-      if (to <= wrapper.from || from >= wrapper.to || from <= wrapper.from && to >= wrapper.to) continue;
-      if (holds(wrapper) || !wrapper.mark && wrappers.some(part => !part.mark && part.from === wrapper.from && part.to === wrapper.to && holds(part))) continue;
-      from = Math.min(from, wrapper.from);
-      to = Math.max(to, wrapper.to);
+    for (const extent of extents) {
+      if (to <= extent.from || from >= extent.to || from <= extent.from && to >= extent.to) continue;
+      if (holds(extent) || !extent.mark && extents.some(part => !part.mark && part.from === extent.from && part.to === extent.to && holds(part))) continue;
+      from = Math.min(from, extent.from);
+      to = Math.max(to, extent.to);
       grown = true;
     }
   }

@@ -86,11 +86,11 @@ export function parseDocument(source, format) {
     }
     return null;
   }
-  function inline(from, to, kind, marks = [], marker, wrappers = []) {
+  function inline(from, to, kind, marks = [], marker, extents = []) {
     const result = [];
     const literal = (start, end, empty = false, value = null) => {
       if (start === end && !empty) return;
-      const field = { id: `f${fields.length}`, from: start, to: end, text: source.slice(start, end), marks: [...marks], wrappers: [...wrappers], kind,
+      const field = { id: `f${fields.length}`, from: start, to: end, text: source.slice(start, end), marks: [...marks], extents: [...extents], kind,
         ...(marker ? { marker } : {}), ...(value != null ? { value } : {}) };
       Object.defineProperty(field, "source", { value: source });
       fields.push(field);
@@ -104,16 +104,14 @@ export function parseDocument(source, format) {
       else if (token.bodyFrom != null) {
         const mark = token.mark;
         const nextMarks = mark && !marks.includes(mark) ? [...marks, mark] : marks;
-        const extent = { from: at, to: token.to, bodyFrom: token.bodyFrom, bodyTo: token.bodyTo };
-        const nextWrappers = mark ? [...wrappers, { mark, ...extent }] : wrappers;
-        for (const child of inline(token.bodyFrom, token.bodyTo, kind, nextMarks, marker, nextWrappers)) {
-          if (token.image === false) child.link = { from: at, to: token.to, labelFrom: token.bodyFrom, labelTo: token.bodyTo };
-          else if (!mark) (child.calls ??= []).push(extent); // Read by clipboard.js, links.js and model.js.
-          result.push(child);
-        }
+        const link = token.image === false;
+        const extent = { ...(mark ? { mark } : link ? { link } : {}), from: at, to: token.to, bodyFrom: token.bodyFrom, bodyTo: token.bodyTo };
+        // A link inside a link label is part of the outer one.
+        const nextExtents = link && extents.some(outer => outer.link) ? extents : [...extents, extent];
+        for (const child of inline(token.bodyFrom, token.bodyTo, kind, nextMarks, marker, nextExtents)) result.push(child);
       } else if (!token.hidden && token.kind !== "hidden") {
         const node = opaque(at, token.to);
-        if (wrappers.length) node.wrappers = wrappers;
+        if (extents.length) node.extents = extents;
         if (token.contentTo < token.to) node.text = opaque(at, token.contentTo).text;
         result.push(node);
       }
@@ -206,7 +204,7 @@ export function parseDocument(source, format) {
   }
   function scalarInline(parts, extra) {
     return parts.map(part => {
-      const field = { id: `f${fields.length}`, ...part, text: source.slice(part.from, part.to), marks: [], wrappers: [], ...extra };
+      const field = { id: `f${fields.length}`, ...part, text: source.slice(part.from, part.to), marks: [], extents: [], ...extra };
       Object.defineProperty(field, "source", { value: source });
       fields.push(field);
       return field;
@@ -479,8 +477,8 @@ export function parseDocument(source, format) {
       if (front) {
         const children = front.parts.map(part => ({ kind: front.heading ? "heading" : "metadata", from: part.from, to: part.to,
           ...(front.heading ? { level: 1 } : {}), inline: inline(part.from, part.to, "cell") }));
-        const calls = front.parts.map(part => ({ from: start, to: front.to, bodyFrom: part.from, bodyTo: part.to }));
-        result.push({ kind: "container", from: at, to: front.to, children, calls });
+        const extents = front.parts.map(part => ({ from: start, to: front.to, bodyFrom: part.from, bodyTo: part.to }));
+        result.push({ kind: "container", from: at, to: front.to, children, extents });
         at = front.to; continue;
       }
       if (format === "latex" && line.startsWith("\\begin{")) {
@@ -525,8 +523,8 @@ export function parseDocument(source, format) {
           const content = part.codec ? scalarInline(typstStringRuns(source, part.from, part.to), { kind: part.kind, codec: part.codec }) : inline(part.from, part.to, part.kind, part.mark ? [part.mark] : [], undefined, part.wrapper ? [part.wrapper] : []);
           return [{ kind: part.kind, from: part.from, to: part.to, ...(part.kind === "heading" ? { level: 1 } : {}), inline: content }];
         });
-        const calls = typstText.parts.filter(part => !part.mark).map(part => ({ from: start, to: typstText.to, bodyFrom: part.from, bodyTo: part.to }));
-        result.push({ kind: "container", role: typstText.role, image: typstText.image, from: at, to: typstText.to, children, calls });
+        const extents = typstText.parts.filter(part => !part.mark).map(part => ({ from: start, to: typstText.to, bodyFrom: part.from, bodyTo: part.to }));
+        result.push({ kind: "container", role: typstText.role, image: typstText.image, from: at, to: typstText.to, children, extents });
         at = typstText.to; continue;
       }
       if (format === "typst" && /^#(?:block|quote)\b/.test(line)) {
@@ -564,8 +562,8 @@ export function parseDocument(source, format) {
         const safeSuffix = /^(?:[ \t]*\\label\{[^{}\\%\r\n]+\})*[ \t]*(?:%[^\r\n]*)?$/.test(suffix);
         if (finish != null && (format !== "latex" || safeSuffix && (!suffix.includes("\\label") || !macros.has("\\label")))) {
           const level = format === "latex" ? ["section", "subsection", "subsubsection"].indexOf(heading[1]) + 1 : heading[1].length;
-          const calls = format === "latex" ? { calls: [{ from: start, to: end, bodyFrom: body, bodyTo: finish - 1 }] } : {};
-          result.push({ ...prose(body, format === "latex" ? finish - 1 : lineEnd, "heading", { level }), from: at, to: lineEnd, ...calls }); at = lineEnd; continue;
+          const extents = format === "latex" ? { extents: [{ from: start, to: end, bodyFrom: body, bodyTo: finish - 1 }] } : {};
+          result.push({ ...prose(body, format === "latex" ? finish - 1 : lineEnd, "heading", { level }), from: at, to: lineEnd, ...extents }); at = lineEnd; continue;
         }
       }
       if (format === "typst" && !line.startsWith("#")) {

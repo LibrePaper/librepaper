@@ -5,6 +5,8 @@ const definitions = {
   markdown: { strong: ["**", "**"], em: ["*", "*"], superscript: ["^", "^"], subscript: ["~", "~"] },
 };
 export const styleMarks = ["strong", "em", "superscript", "subscript"];
+/** The styles around a field or object, outermost first. Its other extents, which have no mark, are links and calls. */
+export const styleExtents = item => (item.extents || []).filter(extent => extent.mark);
 export const scriptMark = mark => mark === "superscript" || mark === "subscript";
 export const styleDelimiter = (format, mark) => definitions[format === "quarto" ? "markdown" : format]?.[mark] ?? null;
 export function styleMark(format, open) {

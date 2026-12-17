@@ -121,8 +121,8 @@ for (const format of ["latex", "typst", "markdown", "quarto"]) test(`${format}: 
     const field = parseDocument(source, format).fields.find(field => field.text === word);
     assert.equal(Boolean(field), true);
     assert.equal(field.source, source);
-    assert.deepEqual(field.wrappers.map(wrapper => wrapper.mark), ["strong", "em"]);
-    for (const wrapper of field.wrappers) {
+    assert.deepEqual(field.extents.map(extent => extent.mark), ["strong", "em"]);
+    for (const wrapper of field.extents) {
       assert.equal(wrapper.from <= wrapper.bodyFrom && wrapper.bodyFrom <= field.from, true);
       assert.equal(wrapper.to >= wrapper.bodyTo && wrapper.bodyTo >= field.to, true);
       assert.equal(source.slice(wrapper.from, wrapper.bodyFrom).length > 0, true);
@@ -135,20 +135,20 @@ for (const [format, source] of [["latex", String.raw`\textbf{}`], ["typst", "#st
   const field = parseDocument(source, format).fields[0];
   assert.equal(field.text, "");
   assert.deepEqual(field.marks, ["strong"]);
-  assert.deepEqual(field.wrappers, [{ mark: "strong", from: 0, to: source.length, bodyFrom: field.from, bodyTo: field.to }]);
+  assert.deepEqual(field.extents, [{ mark: "strong", from: 0, to: source.length, bodyFrom: field.from, bodyTo: field.to }]);
   const refilled = source.slice(0, field.from) + "New" + source.slice(field.to);
   assert.equal(parseDocument(refilled, format).fields[0].text, "New");
 });
 for (const format of ["typst", "markdown", "quarto"]) test(`${format}: malformed or escaped markers do not acquire wrappers`, () => {
   for (const source of ["***Broken***", "_ spaced _", String.raw`\*Hidden\*`, "word_name_word"]) {
-    assert.equal(parseDocument(source, format).fields.some(field => field.wrappers.length), false, source);
+    assert.equal(parseDocument(source, format).fields.some(field => field.extents.some(extent => extent.mark)), false, source);
   }
 });
 test("LaTeX comment braces do not end named wrappers", () => {
   const source = "Before \\textbf{Alpha % hidden }\nBeta} after.";
   const fields = parseDocument(source, "latex").fields;
   assert.equal(fields.some(field => field.text.includes("hidden")), false);
-  assert.equal(fields.some(field => field.wrappers.length), false, "a line-bounded parse must not claim a multiline wrapper");
+  assert.equal(fields.some(field => field.extents.some(extent => extent.mark)), false, "a line-bounded parse must not claim a multiline wrapper");
   assert.equal(fields.some(field => field.text.includes("Beta")), true, "literal text after the comment remains accessible");
 });
 

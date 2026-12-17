@@ -57,7 +57,7 @@ for (const format of ["markdown", "quarto"]) {
     for (const source of ["See [a](b){.c} now", "See [a][b]{.c} now"]) {
       const { fields } = parseDocument(source, format);
       assert.equal(shown(source, format), "See a now");
-      assert.deepEqual(fields.map(field => [Boolean(field.link), Boolean(field.calls)]), [[false, false], [true, false], [false, false]]);
+      assert.deepEqual(fields.map(field => [field.extents.some(extent => extent.link), field.extents.some(extent => !extent.mark && !extent.link)]), [[false, false], [true, false], [false, false]]);
     }
   });
   test(`${format}: markup inside a label is read as usual`, () => {

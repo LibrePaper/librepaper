@@ -175,7 +175,7 @@ export function listItems(source, from, to, environments, prose, labels = false)
       // A new description item needs a new label, not a copy of this one.
       for (const field of block.inline) delete field.marker;
       block.inline.unshift(...(literalLabel || [label]));
-      block.calls = [{ from: label.from, to: label.to, bodyFrom: label.from + 1, bodyTo: label.to - 1 }];
+      block.extents = [{ from: label.from, to: label.to, bodyFrom: label.from + 1, bodyTo: label.to - 1 }];
     }
     return block;
   });

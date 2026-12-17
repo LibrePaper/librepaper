@@ -29,7 +29,7 @@ export function planHeading(snapshot, selection, level) {
   if (block.kind === "heading") {
     if (format === "latex") {
       const heading = /^\\(section|subsection|subsubsection)(\*?)\{/.exec(raw.slice(lead));
-      const call = block.calls?.[0];
+      const call = block.extents?.[0];
       if (call) end = call.bodyTo + 1 - block.from;
       if (!heading || raw[end - 1] !== "}" || call && call.bodyFrom !== block.from + lead + heading[0].length) return null;
       bodyFrom += heading[0].length; bodyTo = end - 1;

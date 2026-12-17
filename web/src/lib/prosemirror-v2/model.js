@@ -1,12 +1,12 @@
 import { parseDocument } from "./parse.js";
-import { styleMarks, styleDelimiter, scriptMark } from "./styles.js";
+import { styleMarks, styleDelimiter, styleExtents, scriptMark } from "./styles.js";
 import { markdownInlineAt } from "./markdown-native.js";
 import { projectComments } from "../prosemirror/comments.js";
 import { encodeTypstString } from "./typst-string.js";
 import { encodeCaptionEdit } from "./cells.js";
 import { encodeYamlEdit } from "./yaml.js";
 import { fitFixedEdit } from "./fixed.js";
-import { guardLinkEdit, keepsSpans, spansOf } from "./links.js";
+import { guardLinkEdit, keepsSpans, linkExtent, spansOf } from "./links.js";
 import { movesTypstMarkup, typstLinkTest } from "./typst-links.js";
 import { escapeNativeText, paragraphStartEscape } from "../prosemirror/native.js";
 
@@ -70,6 +70,25 @@ function encode(text, format, source, from, to, kind, preserveMarker = true) {
   }
   return { from, to, insert, caret };
 }
+const spelling = field => field.yaml ? "yaml" : field.codec || (field.fixed ? "fixed" : field.caption ? "caption" : field.option ? "option" : "native");
+const spellings = new Set(["native", "yaml", "typst-string", "fixed", "caption", "option"]);
+function spellEdit(snapshot, field, codec, text, from, to) {
+  const { source, format } = snapshot;
+  if (codec === "yaml") return encodeYamlEdit(source, field, from, to, text);
+  if (codec === "typst-string") {
+    const insert = encodeTypstString(text);
+    return insert == null ? null : { from, to, insert, caret: from + insert.length };
+  }
+  let encoded = encode(text, format, source, from, to, field.kind);
+  if (encoded && (format === "markdown" || format === "quarto") && (field.marks || []).some(scriptMark)) {
+    const insert = encoded.insert.replace(/ /g, "\\ ");
+    encoded.caret += insert.length - encoded.insert.length;
+    encoded.insert = insert;
+  }
+  if (encoded && codec === "fixed") encoded = fitFixedEdit(source, field, encoded);
+  if (encoded && codec === "caption") encoded = encodeCaptionEdit(field.caption, encoded, source);
+  return encoded;
+}
 function paste(snapshot, field, from, to, text) {
   const context = contextOf(snapshot.blocks, field), source = snapshot.source, format = snapshot.format;
   if (!context || context.siblings !== snapshot.blocks || context.block.kind !== "prose" || field.kind !== "prose" ||
@@ -92,8 +111,9 @@ function finish(source, from, to, insert, caret = from + insert.length) {
 }
 
 function wrappersFor(field, source) {
-  const wrappers = field.wrappers || [];
-  if (!Array.isArray(wrappers) || wrappers.length && field.source !== source) return null;
+  if (!Array.isArray(field.extents || [])) return null;
+  const wrappers = styleExtents(field);
+  if (wrappers.length && field.source !== source) return null;
   let outer = { bodyFrom: 0, bodyTo: source.length };
   for (const wrapper of wrappers) {
     if (!styleMarks.includes(wrapper.mark) ||
@@ -148,8 +168,8 @@ function proseBounds(source, block) {
   if (block?.kind !== "prose" || block.caption || !block.inline?.length) return null;
   let from = Infinity, to = -1;
   for (const item of block.inline) {
-    if (item.fixed || item.caption || item.yaml || item.codec) return null;
-    for (const outer of [item.link || item.wrappers?.[0] || item, ...spansOf(source, item)]) {
+    if (spelling(item) !== "native") return null;
+    for (const outer of [linkExtent(item) || styleExtents(item)[0] || item, ...spansOf(source, item)]) {
       from = Math.min(from, outer.from);
       to = Math.max(to, outer.to);
     }
@@ -160,7 +180,7 @@ function proseBounds(source, block) {
 }
 function proseStructure(snapshot, op, field, wrappers, context) {
   const { source, format } = snapshot;
-  if (field.kind !== "prose" || field.link || field.calls ||
+  if (field.kind !== "prose" || field.extents?.some(extent => !extent.mark) ||
       context.ancestors.some(owner => owner.kind !== "container" || owner.role)) return null;
   const bounds = proseBounds(source, context.block);
   if (!bounds) return null;
@@ -230,9 +250,9 @@ export function planEdit(snapshot, op) {
   }
   const plan = planChange(snapshot, op);
   const field = plan && snapshot.fields[Number(op.id.slice(1))];
-  if (plan && snapshot.format === "typst" && !field.codec && movesTypstMarkup(snapshot.source, plan)) return null;
+  if (plan && snapshot.format === "typst" && spelling(field) !== "typst-string" && movesTypstMarkup(snapshot.source, plan)) return null;
   if (plan && (snapshot.format === "markdown" || snapshot.format === "quarto") && !keepsSpans(snapshot.source, field, plan)) return null;
-  return plan && guardMathEdit(snapshot, field.link ? guardLinkEdit(field, plan) : plan, field);
+  return plan && guardMathEdit(snapshot, guardLinkEdit(field, plan), field);
 }
 function ownedField(snapshot, id) {
   if (!snapshot || typeof snapshot.source !== "string" || !formats.has(snapshot.format) ||
@@ -258,25 +278,20 @@ function planChange(snapshot, op) {
   const owned = ownedField(snapshot, op.id);
   if (!owned) return null;
   const { source, format } = snapshot, { field, marks, wrappers } = owned;
-  if (field.option && (op.kind !== "replace" || typeof op.text !== "string" || /[\[\]\r\n]/.test(op.text))) return null;
+  const codec = spelling(field);
+  if (!spellings.has(codec) || codec === "typst-string" && format !== "typst") return null;
+  if (codec !== "native" && (op.kind !== "replace" || typeof op.text !== "string" || /[\r\n]/.test(op.text))) return null;
+  if (codec === "option" && /[\[\]]/.test(op.text)) return null;
   const localFrom = op.from, localTo = op.kind === "split" ? localFrom : op.to;
   if (op.kind !== "join" && !fieldEdges(field, localFrom, localTo)) return null;
-  if ((field.yaml || field.codec) && (op.kind !== "replace" || /[\r\n]/.test(op.text))) return null;
-  if (field.codec && (field.codec !== "typst-string" || format !== "typst")) return null;
-  const from = field.from + localFrom, to = field.from + localTo;
+  let from = field.from + localFrom, to = field.from + localTo;
   if (op.kind === "replace") {
     if (!validText(op.text) || (format === "markdown" || format === "quarto") && marks.some(scriptMark) && /[^\S ]/.test(op.text)) return null;
     // At the start of some LaTeX environments and items, TeX would read this "[" or "<" as an argument.
     if (field.bracket?.includes((field.text.slice(0, localFrom) + op.text + field.text.slice(localTo)).trimStart()[0])) return null;
     if (/[\r\n]/.test(op.text)) return paste(snapshot, field, from, to, op.text);
-    if (field.yaml || field.codec === "typst-string") {
-      const insert = field.yaml ? null : encodeTypstString(op.text);
-      const encoded = field.yaml ? encodeYamlEdit(source, field, from, to, op.text)
-        : insert == null ? null : { from, to, insert, caret: from + insert.length };
-      return encoded && finish(source, encoded.from, encoded.to, encoded.insert, encoded.caret);
-    }
     if (!op.text && localFrom === 0 && localTo === field.text.length && marks.length) {
-      if (field.fixed || field.caption || field.yaml) return null;
+      if (codec === "fixed") return null;
       if (!wrappers.length) return null;
       let start = from, end = to;
       for (let index = wrappers.length - 1; index >= 0; index--) {
@@ -288,21 +303,14 @@ function planChange(snapshot, op) {
       const before = source.slice(source.lastIndexOf("\n", start - 1) + 1, start);
       if (format === "latex" && /\\[A-Za-z@]+\s*$/.test(before) ||
           format === "typst" && /#[A-Za-z_][\w.-]*$/.test(before) && /^[\p{L}\p{N}_[(]/u.test(source.slice(end))) return null;
-      return finish(source, start, end, "");
+      if (codec === "native" || codec === "option") return finish(source, start, end, "");
+      from = start; to = end;
     }
     // Emptying the guarded field must not move a following "[" to the start either.
     if (field.bracket && !op.text && localFrom === 0 && localTo === field.text.length && /^\s*\[/.test(source.slice(to))) return null;
-    let encoded = encode(op.text, format, source, from, to, field.kind);
-    if (encoded && (format === "markdown" || format === "quarto") && marks.some(scriptMark)) {
-      const insert = encoded.insert.replace(/ /g, "\\ ");
-      encoded.caret += insert.length - encoded.insert.length;
-      encoded.insert = insert;
-    }
-    if (encoded && field.fixed) encoded = fitFixedEdit(source, field, encoded);
-    if (encoded && field.caption) encoded = encodeCaptionEdit(field.caption, encoded, source);
+    const encoded = spellEdit(snapshot, field, codec, op.text, from, to);
     return encoded ? finish(source, encoded.from, encoded.to, encoded.insert, encoded.caret) : null;
   }
-  if (field.fixed || field.caption || field.yaml) return null;
   if (op.kind === "mark") {
     if (!styleMarks.includes(op.mark)) return null;
     if (marks.includes(op.mark)) return localFrom === 0 && localTo === field.text.length
@@ -352,7 +360,7 @@ export function planSpan(snapshot, op) {
     const owned = ownedField(snapshot, piece.id);
     if (!owned) return null;
     const { field, wrappers, marks } = owned;
-    if (field.fixed || field.caption || field.yaml || field.codec || field.link || field.option ||
+    if (spelling(field) !== "native" || linkExtent(field) ||
         !fieldEdges(field, piece.from, piece.to) || piece.from === piece.to) return null;
     const context = contextOf(snapshot.blocks, field);
     if (!context || !["prose", "item", "cell"].includes(context.block.kind) || context.block.caption ||

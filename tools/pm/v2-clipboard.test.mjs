@@ -80,9 +80,9 @@ test("nested styles in real fixtures grow one complete wrapper at a time", () =>
 });
 
 /**
- * A hand-built paragraph with `field.link`, which this module only consumes.
+ * A hand-built paragraph with link extents, which this module only consumes.
  * Parts are located in order; links and bolds are [whole, body] spellings.
- * Like the parser, protected objects get no `link`.
+ * Like the parser, protected objects get no link.
  */
 const linked = (source, parts, links, bolds = []) => {
   const spans = pairs => pairs.map(([whole, body]) => {
@@ -97,9 +97,10 @@ const linked = (source, parts, links, bolds = []) => {
     assert.equal(from >= cursor, true, `${text} is in the source`);
     cursor = to;
     const inside = span => from >= span.bodyFrom && to <= span.bodyTo, link = linkSpans.find(inside);
-    const item = { from, to, text, wrappers: boldSpans.filter(inside).map(span => ({ mark: "strong", ...span })), ...extra };
-    return item.kind === "opaque" ? item : { id: `f${index}`, ...item,
-      ...(link ? { link: { from: link.from, to: link.to, labelFrom: link.bodyFrom, labelTo: link.bodyTo } } : {}) };
+    const extents = boldSpans.filter(inside).map(span => ({ mark: "strong", ...span }));
+    if (link && extra.kind !== "opaque") extents.push({ link: true, ...link });
+    const item = { from, to, text, extents: extents.sort((a, b) => a.from - b.from), ...extra };
+    return item.kind === "opaque" ? item : { id: `f${index}`, ...item };
   });
   return { source, fields: inline.filter(item => item.id), blocks: [{ kind: "prose", from: 0, to: source.length, inline }] };
 };
@@ -230,7 +231,7 @@ test("constructs without a mark follow the link rule", () => {
 
 test("a whole unmarked body is deleted exactly as it is copied", () => {
   const snapshot = parseDocument("Pre \\textsc{a \\% b} post.", "latex");
-  const pieces = snapshot.fields.filter(field => field.calls).map(field => ({ id: field.id, from: 0, to: field.text.length }));
+  const pieces = snapshot.fields.filter(field => field.extents.some(extent => !extent.mark)).map(field => ({ id: field.id, from: 0, to: field.text.length }));
   const range = sourceRange(snapshot, pieces), plan = planSpan(snapshot, { pieces, text: "" });
   assert.equal(snapshot.source.slice(range.from, range.to), "a \\% b");
   assert.deepEqual(plan.changes.map(({ from, to }) => ({ from, to })), [range]);
@@ -290,7 +291,7 @@ test("a range inside one part of a call is text, and a range over two parts take
 
 test("a style keeps its whole-body rule beside an unmarked extent of the same call", () => {
   const snapshot = parseDocument("#strong[low words] now.", "typst");
-  snapshot.blocks[0].calls = [{ from: 0, to: 18, bodyFrom: 8, bodyTo: 17 }];
+  snapshot.blocks[0].extents = [{ from: 0, to: 18, bodyFrom: 8, bodyTo: 17 }];
   copies(snapshot, [["low", "low", "low"], ["low", "words", "#strong[low words]"], ["words", "now", "#strong[low words] now"]]);
 });
 
@@ -309,7 +310,7 @@ test("styles, links and objects inside a LaTeX heading grow before the heading d
 test("headings without a closing delimiter are copied as before", () => {
   for (const [format, marker] of [["typst", "= "], ["markdown", "# "], ["quarto", "# "]]) {
     const snapshot = parseDocument(`Before.\n\n${marker}Intro words\n\nAfter.`, format);
-    assert.equal(snapshot.blocks.some(block => block.calls), false, format);
+    assert.equal(snapshot.blocks.some(block => block.extents), false, format);
     copies(snapshot, [["words", "After", "words\n\nAfter"], ["Before", "Intro", `Before.\n\n${marker}Intro`]]);
   }
 });

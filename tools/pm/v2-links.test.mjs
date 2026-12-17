@@ -4,7 +4,7 @@ import { parseDocument } from "../../web/src/lib/prosemirror-v2/parse.js";
 import { planEdit } from "../../web/src/lib/prosemirror-v2/model.js";
 const replaceField = (source, text, replacement, format = "markdown") => {
   const snapshot = parseDocument(source, format);
-  const field = snapshot.fields.find(item => item.text === text && item.link);
+  const field = snapshot.fields.find(item => item.text === text && item.extents.some(extent => extent.link));
   assert.ok(field, `label field ${text}`);
   return planEdit(snapshot, { kind: "replace", id: field.id, from: 0, to: text.length, text: replacement })?.source ?? null;
 };
@@ -28,7 +28,7 @@ test("links guard: wholly selected strong field cannot empty the label", () => {
   const source = "Read [**bold**](https://x.y) now.";
   assert.equal(replaceField(source, "bold", ""), null);
   const snapshot = parseDocument(source, "markdown");
-  const field = snapshot.fields.find(item => item.text === "bold" && item.link);
+  const field = snapshot.fields.find(item => item.text === "bold" && item.extents.some(extent => extent.link));
   const plan = planEdit(snapshot, { kind: "mark", id: field.id, from: 0, to: 4, mark: "strong" });
   assert.equal(plan.source, "Read [bold](https://x.y) now.");
 });
@@ -36,7 +36,7 @@ test("links guard: wholly selected strong field cannot empty the label", () => {
 test("links guard: emphasis marks inside a label keep the link", () => {
   const source = "Read [the site](https://x.y) now.";
   const snapshot = parseDocument(source, "markdown");
-  const field = snapshot.fields.find(item => item.text === "the site" && item.link);
+  const field = snapshot.fields.find(item => item.text === "the site" && item.extents.some(extent => extent.link));
   const plan = planEdit(snapshot, { kind: "mark", id: field.id, from: 4, to: 8, mark: "em" });
   assert.equal(plan.source, "Read [the *site*](https://x.y) now.");
 });

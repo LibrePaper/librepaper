@@ -1,3 +1,5 @@
+import { styleExtents } from "./styles.js";
+
 const segmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 const integer = Number.isInteger;
 
@@ -12,7 +14,7 @@ export function reviewMap(snapshot, ranges, objects, doc) {
     const range = ranges.get(field.id), text = field.value ?? field.text;
     if (!range) continue;
     add(field.from, field.to, range.from, range.to, field.value == null ? "text" : "escape", text);
-    for (const wrapper of field.wrappers || []) {
+    for (const wrapper of styleExtents(field)) {
       const key = `${wrapper.from}:${wrapper.to}:${wrapper.bodyFrom}:${wrapper.bodyTo}`;
       const previous = wrappers.get(key);
       wrappers.set(key, { ...wrapper, start: Math.min(previous?.start ?? range.from, range.from),

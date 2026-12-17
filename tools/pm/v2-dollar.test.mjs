@@ -130,7 +130,10 @@ for (const format of ["markdown", "quarto"]) {
       assert.equal(shown(fresh), source[0] === "!" ? label : `See ${label} now.`);
       assert.equal(type(expected, format, at + 1, "x"), source.replace("Old", 'O"xld'));
       if (source[0] === "!") assert.deepEqual([fresh.blocks[0].role, fresh.blocks[0].to], ["figure", expected.length]);
-      else assert.equal(expected.slice(fresh.fields[1].link.from, fresh.fields[1].link.to), expected.slice(4, -5));
+      else {
+        const link = fresh.fields[1].extents.find(extent => extent.link);
+        assert.equal(expected.slice(link.from, link.to), expected.slice(4, -5));
+      }
     }
     const table = parseDocument('| [a "b](u) | two |\n|---|---|\n| c | d |\n', format);
     assert.deepEqual(table.fields.map(field => field.text), ['a "b', "two", "c", "d"]);
