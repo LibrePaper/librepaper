@@ -14,18 +14,28 @@ const formats = {
     wrap: body => `\\documentclass{article}\n\\begin{document}\n\n${body}\n\n\\end{document}`,
     heading: (level, text) => `\\${level === 2 ? "subsection" : "subsubsection"}{${text}}`,
     figure: (caption, width) => `\\begin{figure}\n\\includegraphics[width=${width}]{plot.pdf}\n\\caption{${caption}}\n\\end{figure}`,
+    equation: () => `\\begin{equation}\nE = mc^2\n\\end{equation}`,
+    table: () => String.raw`\begin{tabular}{ll}
+Name & Value \\
+Alpha & 1 \\
+Beta & 2 \\
+\end{tabular}`,
     wide: ".6\\linewidth", narrow: ".4\\linewidth",
   },
   typst: {
     wrap: body => body,
     heading: (level, text) => `${"=".repeat(level)} ${text}`,
     figure: (caption, width) => `#figure(image("plot.svg", width: ${width}), caption: [${caption}])`,
+    equation: () => "$ E = m c^2 $",
+    table: () => "#table(columns: 2, [Name], [Value], [Alpha], [1], [Beta], [2])",
     wide: "60%", narrow: "40%",
   },
   markdown: {
     wrap: body => body,
     heading: (level, text) => `${"#".repeat(level)} ${text}`,
     figure: (caption, width) => `![${caption}](plot.svg){width=${width}}`,
+    equation: () => "$$\nE = mc^2\n$$",
+    table: () => "| Name | Value |\n| --- | --- |\n| Alpha | 1 |\n| Beta | 2 |",
     wide: "60%", narrow: "40%",
   },
 };
@@ -34,7 +44,8 @@ formats.quarto = { ...formats.markdown, wrap: body => `---\ntitle: Figure layout
 const filler = (from, count) => Array.from({ length: count }, (_, i) => `Filler paragraph ${from + i} with enough words to occupy a line of the page.`);
 const pristineSource = format => {
   const f = formats[format];
-  return f.wrap([...filler(1, 8), ABOVE, f.heading(2, TITLE), BETWEEN, f.figure(CAPTION, f.wide), BELOW, ...filler(9, 20)].join("\n\n"));
+  return f.wrap([...filler(1, 8), ABOVE, f.heading(2, TITLE), BETWEEN, f.figure(CAPTION, f.wide), BELOW,
+    f.equation(), f.table(), ...filler(9, 20)].join("\n\n"));
 };
 
 // Runs in the page: compares tracked boxes and scroll with a baseline on every animation frame.
@@ -78,7 +89,7 @@ function installSampler() {
 
 const frames = (page, count) => page.evaluate(n => new Promise(done => { let left = n; const step = () => (--left > 0 ? requestAnimationFrame(step) : done()); requestAnimationFrame(step); }), count);
 const closeDialogs = page => page.evaluate(() => {
-  for (const dialog of document.querySelectorAll(".pm-frame-source-editor")) { if (dialog.open) dialog.close(); dialog.remove(); }
+  for (const dialog of document.querySelectorAll(".pm-frame-source-editor, dialog.pm-object-editor")) { if (dialog.open) dialog.close(); dialog.remove(); }
 });
 const BOX = ["left", "top", "width", "height"];
 const box = (name, selector, text, props = BOX) => ({ name, selector, text, props });
@@ -89,6 +100,8 @@ const tracked = {
   heading: box("heading", ".ProseMirror h2, .ProseMirror h3", TITLE),
   figure: box("figure", ".ProseMirror .pm-figure"),
   caption: box("caption", ".ProseMirror .pm-caption"),
+  equation: box("equation", ".ProseMirror .pm-display-math-frame"),
+  table: box("table", ".ProseMirror .pm-table-frame"),
 };
 const everything = Object.values(tracked);
 const visibleSpecs = ["above", "heading", "between", "figure", "below"].map(name => ({ ...tracked[name], props: ["top", "bottom"] }));
@@ -295,6 +308,54 @@ async function checkFormat(page, format, failures) {
     failures.push(`${label("8 late image load")} changed text selection`);
   }
   await expectSource("8 late image load", pristine);
+
+  // Step 9 selects a visible display equation, opens its native source editor,
+  // and cancels without moving nearby content or changing source.
+  await mount("default");
+  await arrange();
+  const equation = page.locator(".ProseMirror .pm-display-math-frame");
+  await equation.waitFor({ state: "visible" });
+  await equation.scrollIntoViewIfNeeded();
+  await frames(page, 3);
+  const equationBand = await page.evaluate(() => {
+    const rect = document.querySelector(".pm-display-math-frame").getBoundingClientRect();
+    const band = window.pmVisibleBand();
+    return rect.top >= band.top && rect.bottom <= band.bottom;
+  });
+  if (!equationBand) failures.push(`${label("9 equation cancel")} equation is not visible before selection`);
+  const equationSample = await sampleStep(page, failures, label("9 equation cancel"),
+    [tracked.above, tracked.heading, tracked.between, tracked.figure, tracked.equation, tracked.table, tracked.below], async () => {
+      await equation.click();
+      const sourceDialog = page.locator("dialog.pm-object-editor[open]");
+      await sourceDialog.waitFor();
+      await sourceDialog.getByRole("button", { name: "Cancel", exact: true }).click();
+      await sourceDialog.waitFor({ state: "detached" });
+    });
+  stillCheck(failures, label("9 equation cancel"), equationSample);
+  await expectSource("9 equation cancel", pristine);
+
+  // Step 10 focuses one table cell and moves to its neighbor with Tab. The
+  // surrounding layout, scroll position, and native source remain unchanged.
+  const firstCell = page.locator(".ProseMirror .pm-table-frame table td").filter({ hasText: "Alpha" }).first();
+  await firstCell.waitFor({ state: "visible" });
+  await firstCell.scrollIntoViewIfNeeded();
+  await frames(page, 3);
+  const tableSample = await sampleStep(page, failures, label("10 table cell navigation"),
+    [tracked.above, tracked.heading, tracked.between, tracked.figure, tracked.equation, tracked.table, tracked.below], async () => {
+      await firstCell.click();
+      await page.keyboard.press("Tab");
+      const selectedCell = await page.evaluate(() => {
+        const pm = document.querySelector(".pm-paper").pmEditor;
+        for (let depth = pm.state.selection.$head.depth; depth > 0; depth--) {
+          const node = pm.state.selection.$head.node(depth);
+          if (node.type.name === "table_cell") return node.textContent;
+        }
+        return null;
+      });
+      assert.equal(selectedCell, "1", "Tab moves from Alpha to its neighboring value cell");
+    });
+  stillCheck(failures, label("10 table cell navigation"), tableSample);
+  await expectSource("10 table cell navigation", pristine);
 
   // Vim keys on the pristine source. Step 6 tracks everything: every target is already visible.
   await mount("vim");
