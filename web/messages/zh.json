@@ -3810,5 +3810,9 @@
   "pm_copy_native_source": "复制原生源代码",
   "pm_copy_native_failed": "无法复制原生源代码",
   "pm_show_review": "显示审阅标记",
-  "pm_annotation_tools": "批注和高亮"
+  "pm_annotation_tools": "批注和高亮",
+  "pm_compare_versions": "比较版本",
+  "pm_saved_draft": "已保存的草稿",
+  "pm_original_object": "原始对象",
+  "pm_current_source": "当前文件源码"
 }

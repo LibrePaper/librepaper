@@ -3810,5 +3810,9 @@
   "pm_copy_native_source": "ネイティブソースをコピー",
   "pm_copy_native_failed": "ネイティブソースをコピーできませんでした",
   "pm_show_review": "レビューを表示",
-  "pm_annotation_tools": "コメントとハイライト"
+  "pm_annotation_tools": "コメントとハイライト",
+  "pm_compare_versions": "バージョンを比較",
+  "pm_saved_draft": "保存済みの下書き",
+  "pm_original_object": "元のオブジェクト",
+  "pm_current_source": "現在のファイルのソース"
 }

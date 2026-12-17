@@ -3825,5 +3825,9 @@
   "pm_copy_native_source": "Copiar el código fuente nativo",
   "pm_copy_native_failed": "No se pudo copiar el código fuente nativo",
   "pm_show_review": "Mostrar revisión",
-  "pm_annotation_tools": "Comentar y resaltar"
+  "pm_annotation_tools": "Comentar y resaltar",
+  "pm_compare_versions": "Comparar versiones",
+  "pm_saved_draft": "Borrador guardado",
+  "pm_original_object": "Objeto original",
+  "pm_current_source": "Código fuente actual del archivo"
 }

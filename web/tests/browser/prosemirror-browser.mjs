@@ -9,6 +9,7 @@ import { checkContainers } from "../../../tools/pm/container-browser.mjs";
 import { checkPercent } from "../../../tools/pm/percent-browser.mjs";
 import { checkStars } from "../../../tools/pm/stars-browser.mjs";
 import { checkListSpaces } from "../../../tools/pm/list-spaces-browser.mjs";
+import { checkStaleObject } from "../../../tools/pm/stale-object-browser.mjs";
 import { checkMetaNames } from "../../../tools/pm/quarto-meta-names-browser.mjs";
 import { checkTypstUrl } from "../../../tools/pm/typst-url-browser.mjs";
 import { checkTypfig } from "../../../tools/pm/typfig-browser.mjs";
@@ -274,6 +275,7 @@ try {
       await checkTypfig(page);
       await checkTypstUrl(page);
       await checkMetaNames(page);
+      if (engineName === "chromium") await checkStaleObject(page);
       await checkTypkeys(page);
       await checkTypstMiddleRow(page);
       if (engineName === "chromium") await checkRowGuard(page);

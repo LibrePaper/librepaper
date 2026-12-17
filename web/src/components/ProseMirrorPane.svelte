@@ -4,6 +4,7 @@
   import { EditorSelection } from "@codemirror/state";
   import { m } from "../lib/paraglide/messages.js";
   import Icon from "./Icon.svelte";
+  import { draftComparison } from "../lib/prosemirror/draft-comparison.js";
   import { undo, redo, undoManagerField } from "../lib/loro-undo.js";
   import { VERBS } from "../lib/annotating.js";
   import { rankEntries, entryLabel, entryDetail } from "../lib/bibliography.js";
@@ -30,6 +31,26 @@
   let citationQuery = $state("");
   let citationFailed = $state(false);
   const citationMatches = $derived(rankEntries(bibliography, citationQuery).slice(0, 100));
+  let comparisonSource = $state("");
+  let comparisonCurrent = $state();
+  function revealComparison(event) {
+    if (!event.currentTarget.open || !comparisonCurrent) return;
+    const { from, to, current } = comparison;
+    comparisonCurrent.setSelectionRange(from, to);
+    // Native textareas do not reveal a selection unless focused. Estimate its
+    // visual line from their actual width and font, leaving keyboard focus alone.
+    const style = getComputedStyle(comparisonCurrent);
+    const canvas = document.createElement("canvas");
+    const context = canvas.getContext("2d");
+    if (!context) return;
+    context.font = style.font;
+    const width = Math.max(1, comparisonCurrent.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight));
+    const lines = current.slice(0, from).split("\n");
+    const rows = lines.reduce((sum, line) => sum + Math.max(1, Math.ceil(context.measureText(line).width / width)), 0) - 1;
+    const lineHeight = parseFloat(style.lineHeight) || parseFloat(style.fontSize) * 1.4;
+    comparisonCurrent.scrollTop = Math.max(0, rows * lineHeight - comparisonCurrent.clientHeight / 3);
+  }
+  const comparison = $derived(draftComparison(recoveryDraft, comparisonSource));
   const recoveryMessage = $derived(recoveryDraft?.reason === "source-changed" ? m.pm_source_outdated() : recoveryDraft?.reason === "transaction-crosses-hidden-comment" && canEditInSource ? m.pm_hidden_comment_conflict() : m.pm_source_invalid());
   const compositionCanOpenSource = $derived(recoveryDraft?.kind === "composition" && !recoveryDraft.stale && canEditInSource && Number.isInteger(recoveryDraft.from) && target?.state.doc.toString() === recoveryDraft.baseSource);
   let labels = {
@@ -158,6 +179,7 @@
   }
 
   export function sync(next, changes = null) {
+    comparisonSource = next;
     if (applying || !editor || !target || next === editor.getSource()) return;
     applying = true;
     try { editor.setSource(next, changes); } finally { applying = false; }
@@ -201,6 +223,7 @@
       const { createEditor } = await import("../lib/prosemirror/editor.js");
       if (disposed || !host || !target) return;
       const currentSource = target.state.doc.toString();
+      comparisonSource = currentSource;
       if (recoveryDraft?.kind && !recoveryDraft.stale && recoveryDraft.baseSource !== currentSource) {
         onRecovery(fileId, { ...recoveryDraft, stale: true, reason: "source-changed" });
       }
@@ -323,7 +346,16 @@
   {#if recoveryDraft?.draft != null}
     <details class="pm-app-recovery" open role="alert">
       <summary>{recoveryDraft.stale ? m.pm_dialog_draft_stale() : m.pm_dialog_draft_recovered()}</summary>
-      <textarea readonly aria-label={m.pm_source()} value={recoveryDraft.draft}></textarea>
+      <label>{recoveryDraft.stale && ["object", "frame"].includes(recoveryDraft.kind) ? m.pm_saved_draft() : m.pm_source()}
+        <textarea readonly aria-label={recoveryDraft.stale && ["object", "frame"].includes(recoveryDraft.kind) ? m.pm_saved_draft() : m.pm_source()} value={recoveryDraft.draft}></textarea>
+      </label>
+      {#if recoveryDraft.stale && ["object", "frame"].includes(recoveryDraft.kind) && typeof recoveryDraft.originalValue === "string"}
+        <details class="pm-draft-comparison" ontoggle={revealComparison}>
+          <summary>{m.pm_compare_versions()}</summary>
+          <label>{m.pm_original_object()}<textarea readonly value={comparison.original}></textarea></label>
+          <label>{m.pm_current_source()}<textarea bind:this={comparisonCurrent} readonly value={comparison.current}></textarea></label>
+        </details>
+      {/if}
       <div class="pm-app-recovery-actions">
         {#if !recoveryDraft.stale}
           <button type="button" onclick={() => { if (editor?.resumeDraft(recoveryDraft)) onRecovery(fileId, null); }}>{m.pm_resume_draft()}</button>

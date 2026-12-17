@@ -3825,5 +3825,9 @@
   "pm_copy_native_source": "Nativen Quelltext kopieren",
   "pm_copy_native_failed": "Nativer Quelltext konnte nicht kopiert werden",
   "pm_show_review": "Überarbeitung anzeigen",
-  "pm_annotation_tools": "Kommentieren und hervorheben"
+  "pm_annotation_tools": "Kommentieren und hervorheben",
+  "pm_compare_versions": "Versionen vergleichen",
+  "pm_saved_draft": "Gespeicherter Entwurf",
+  "pm_original_object": "Ursprüngliches Objekt",
+  "pm_current_source": "Aktueller Quelltext der Datei"
 }

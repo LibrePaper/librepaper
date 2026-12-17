@@ -578,7 +578,7 @@ function makeObjectEditor(view, labels, { getSource, onDraft }) {
       onDraft({
         kind: "object", reason: stale || getSource() !== current.baseSource ? "source-changed" : "dialog-draft",
         stale: stale || getSource() !== current.baseSource,
-        draft: current.input.value, baseSource: current.baseSource, owner: current.owner,
+        draft: current.input.value, originalValue: current.originalValue, baseSource: current.baseSource, owner: current.owner,
       });
     }
     if (current.dialog.open) current.dialog.close();
@@ -688,7 +688,7 @@ function makeObjectEditor(view, labels, { getSource, onDraft }) {
     document.body.append(dialog);
     dialog.addEventListener("close", () => { if (active?.dialog === dialog) active = null; });
     dialog.addEventListener("click", event => { if (event.target === dialog) dismissDialog(); });
-    active = { dialog, input, initialValue, baseSource, owner, recovered: Boolean(recovered), committed: false, restoreContext: restoreContext || captureEditorContext(view) };
+    active = { dialog, input, initialValue, originalValue: recovered?.originalValue ?? initialValue, baseSource, owner, recovered: Boolean(recovered), committed: false, restoreContext: restoreContext || captureEditorContext(view) };
     const updateCancelLabel = () => { cancel.textContent = input.value !== initialValue ? labels.discard : labels.cancel; };
     input.addEventListener("input", updateCancelLabel);
     updateCancelLabel();
@@ -735,7 +735,7 @@ function makeFrameSourceEditor(view, labels, { getSource, getSnapshot, format, o
       const changed = stale || getSource() !== current.baseSource;
       onDraft({
         kind: "frame", reason: changed ? "source-changed" : "dialog-draft", stale: changed,
-        draft: current.input.value, baseSource: current.baseSource, owner: current.owner,
+        draft: current.input.value, originalValue: current.initialValue, baseSource: current.baseSource, owner: current.owner,
       });
     }
     if (current.dialog.open) current.dialog.close();

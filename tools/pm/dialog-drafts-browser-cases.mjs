@@ -64,9 +64,9 @@ export async function checkDialogDraftRecovery(page) {
   });
   recovery = page.locator(".pm-app-recovery");
   await recovery.waitFor();
-  assert.match(await recovery.locator("summary").innerText(), /source changed/i);
+  assert.match(await recovery.locator(":scope > summary").innerText(), /source changed/i);
   assert.equal(await recovery.getByRole("button", { name: "Resume edit" }).count(), 0, "stale drafts cannot be applied to a new source revision");
-  assert.equal(await recovery.locator("textarea").inputValue(), "x+9");
+  assert.equal(await recovery.locator("textarea").first().inputValue(), "x+9");
   assert.match(await page.evaluate(() => window.currentText()), /Remote Before/);
   await recovery.getByRole("button", { name: "Discard draft" }).click();
   assert.equal(await page.locator(".pm-app-recovery").count(), 0, "discard removes the retained copy");
@@ -83,9 +83,13 @@ export async function checkDialogDraftRecovery(page) {
   });
   recovery = page.locator(".pm-app-recovery");
   await recovery.waitFor();
-  assert.match(await recovery.locator("summary").innerText(), /cannot be applied/i);
+  assert.match(await recovery.locator(":scope > summary").innerText(), /cannot be applied/i);
   assert.equal(await recovery.getByRole("button", { name: "Resume edit" }).count(), 0, "stale frame source is copy-only");
-  assert.match(await recovery.locator("textarea").inputValue(), /Remote conflict draft/);
+  assert.match(await recovery.locator("textarea").first().inputValue(), /Remote conflict draft/);
+  const comparison = recovery.locator(".pm-draft-comparison");
+  await comparison.locator("summary").click();
+  assert.equal(await comparison.locator("textarea").nth(0).inputValue(), frameDraft.replace("Remote conflict draft", "Original caption"));
+  assert.equal(await comparison.locator("textarea").nth(1).inputValue(), await page.evaluate(() => window.currentText()));
   assert.match(await page.evaluate(() => window.currentText()), /Remote Before/);
   await page.evaluate(() => window.switchSource(false));
   await page.locator(".cm-content").waitFor({state: "visible"});
@@ -94,5 +98,5 @@ export async function checkDialogDraftRecovery(page) {
   recovery = page.locator(".pm-app-recovery");
   await recovery.waitFor();
   assert.equal(await recovery.getByRole("button", {name: "Resume edit"}).count(), 0, "mode switching does not make stale source resumable");
-  assert.match(await recovery.locator("textarea").inputValue(), /Remote conflict draft/, "mode switching retains the stale local copy");
+  assert.match(await recovery.locator("textarea").first().inputValue(), /Remote conflict draft/, "mode switching retains the stale local copy");
 }

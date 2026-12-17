@@ -3825,5 +3825,9 @@
   "pm_copy_native_source": "Copy native source",
   "pm_copy_native_failed": "Could not copy native source",
   "pm_show_review": "Show review",
-  "pm_annotation_tools": "Comment and highlight"
+  "pm_annotation_tools": "Comment and highlight",
+  "pm_compare_versions": "Compare versions",
+  "pm_saved_draft": "Saved draft",
+  "pm_original_object": "Original object",
+  "pm_current_source": "Current file source"
 }
