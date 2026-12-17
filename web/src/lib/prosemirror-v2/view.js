@@ -9,7 +9,7 @@ import { keymap } from "prosemirror-keymap";
 import { ReplaceStep } from "prosemirror-transform";
 import { m } from "../paraglide/messages.js";
 import { parseDocument } from "./parse.js";
-import { planEdit, planParagraph, planSpan } from "./model.js";
+import { planEdit, planParagraph, planSpan, planParagraphSpan } from "./model.js";
 import { sourceRange, createRichClipboard, richClipboardType } from "./clipboard.js";
 import { createSourceOverlay } from "./overlay.js";
 import { renderObject } from "./render.js";
@@ -234,7 +234,9 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
   const replace = (from, to, text, transaction = null, isolateUndo = false) => {
     const field = fieldFor(from, to);
     if (!field) {
-      if (!view.state.doc.resolve(from).sameParent(view.state.doc.resolve(to))) return false;
+      if (!view.state.doc.resolve(from).sameParent(view.state.doc.resolve(to))) {
+        return commit(planParagraphSpan(snapshot, { from: nativeAt(from, 1), to: nativeAt(to, -1), text }), isolateUndo, transaction);
+      }
       const pieces = selectedPieces(from, to);
       return pieces ? commit(planSpan(snapshot, { pieces, text }), isolateUndo, transaction) : false;
     }
@@ -363,6 +365,12 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
   let vimEnabled = Boolean(vim);
   const makeVim = () => visualVim({ onUndo, onRedo, onMode, onUnsupported, onSearch });
   let vimPlugin;
+  const deleteSelection = () => {
+    const { from, to } = view.state.selection;
+    if (from === to || view.state.doc.resolve(from).sameParent(view.state.doc.resolve(to))) return false;
+    replace(from, to, "");
+    return true;
+  };
   const plugins = () => [createReviewPlugin(reviewState(), lookupReview), blockMarks, ...(vimEnabled ? [vimPlugin ??= makeVim()] : []), keymap({
     "Mod-z": () => onUndo() === true, "Mod-Shift-z": () => onRedo() === true, "Mod-y": () => onRedo() === true,
     "Mod-b": () => { toggleMark("strong"); return true; }, "Mod-i": () => { toggleMark("em"); return true; },
@@ -370,10 +378,12 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     Enter: () => { if (!addParagraph("after")) command("split"); return true; },
     "Shift-Enter": () => addParagraph("before"),
     Delete: () => {
+      if (deleteSelection()) return true;
       const { from, to, $from } = view.state.selection;
       return from === to && $from.parentOffset === $from.parent.content.size ? command("join", "next") : false;
     },
     Backspace: () => {
+      if (deleteSelection()) return true;
       const { from, to, $from } = view.state.selection;
       if (from === to && $from.parentOffset === 0) { command("join"); return true; }
       return false;
@@ -415,6 +425,8 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
         if (step instanceof ReplaceStep && step.slice.openStart === 0 && step.slice.openEnd === 0) {
           let plain = true;
           step.slice.content.forEach(node => { if (!node.isText) plain = false; });
+          if (plain && !view.state.doc.resolve(step.from).sameParent(view.state.doc.resolve(step.to)) &&
+              replace(step.from, step.to, step.slice.content.textBetween(0, step.slice.content.size), transaction)) return;
           if (plain && view.state.doc.resolve(step.from).sameParent(view.state.doc.resolve(step.to))) {
             const before = view.state.doc.textBetween(step.from, step.to, "", "\ufffc");
             const after = step.slice.content.textBetween(0, step.slice.content.size);

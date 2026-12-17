@@ -398,6 +398,31 @@ export function planSpan(snapshot, op) {
     to: last.from + pieces.at(-1).to - first.from, text });
 }
 
+/** Replace across owned top-level plain paragraphs; native gaps must be whitespace. */
+export function planParagraphSpan(snapshot, { from, to, text }) {
+  if (!snapshot || !Number.isInteger(from) || !Number.isInteger(to) || from >= to || !validText(text) || /[\r\n]/.test(text)) return null;
+  const { source, blocks } = snapshot;
+  const contains = (block, at) => block.inline?.length === 1 && block.inline[0].from <= at && block.inline[0].to >= at;
+  const first = blocks.findIndex(block => contains(block, from)), last = blocks.findIndex(block => contains(block, to));
+  if (first < 0 || last <= first) return null;
+  let previous = null;
+  for (const block of blocks.slice(first, last + 1)) {
+    const field = block.inline?.[0], owned = field && ownedField(snapshot, field.id);
+    if (block.kind !== "prose" || block.caption || !owned || spelling(field) !== "native" || owned.wrappers.length ||
+        !plainBlock(source, block, field) || linkExtent(field) || field.gap || field.value != null ||
+        previous && source.slice(previous.to, field.from).trim()) return null;
+    previous = field;
+  }
+  const begin = blocks[first].inline[0], end = blocks[last].inline[0];
+  const field = { ...begin, to: end.to, text: source.slice(begin.from, end.to), source };
+  const fields = snapshot.fields.slice(); fields[Number(begin.id.slice(1))] = field;
+  const plan = planEdit({ ...snapshot, fields }, { kind: "replace", id: begin.id, from: from - begin.from, to: to - begin.from, text });
+  if (!plan) return null;
+  const body = plan.source.slice(begin.from, end.to + plan.source.length - source.length), fresh = parseDocument(body, snapshot.format);
+  return fresh.blocks.length === 1 && fresh.blocks[0].kind === "prose" && fresh.fields.length === 1 &&
+    fresh.fields[0].text === body && fresh.fields[0].value == null && !fresh.fields[0].marks.length && spelling(fresh.fields[0]) === "native" ? plan : null;
+}
+
 /** Newlines for one empty paragraph at a line start or the end of the file: two before it and two after, less those already before. */
 function openParagraph({ source, format }, at) {
   const newline = source.includes("\r\n") ? "\r\n" : "\n";

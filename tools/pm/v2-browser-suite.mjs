@@ -18,6 +18,7 @@ const standalone = {
   reuse: ["v2-reuse-browser.mjs", "checkV2Reuse"],
   metadata: ["v2-metadata-browser.mjs", "checkV2Metadata"],
   span: ["v2-span-browser.mjs", "checkV2Span"],
+  paragraphs: ["v2-paragraph-span-browser.mjs", "checkV2ParagraphSpan"],
   stable: ["v2-stable-browser.mjs", "checkV2Stable"],
   fieldless: ["v2-fieldless-browser.mjs", "checkV2Fieldless"],
   split: ["v2-split-browser.mjs", "checkV2Split"],
