@@ -65,6 +65,58 @@ function latexCall(text, from) {
   return { to, name: text.slice(from + 1, from + head).replace("*", ""), groups };
 }
 
+const tableGap = String.raw`(?:\s|%[^\n]*\n)*`, mathGroup = String.raw`\{(?:\\[^]|[^{}\\$%]|\{(?:\\[^]|[^{}\\$%]|\{(?:\\[^]|[^{}\\$%])*\})*\})*\}`;
+const table = {
+  gap: new RegExp(tableGap, "y"),
+  // TeX looks past blanks and line ends for the star and the bracket.
+  end: new RegExp(String.raw`\\\\(?:${tableGap}\*)?(?:${tableGap}\[[^\]]*\])?`, "y"),
+  rule: new RegExp(String.raw`\\(?:(?:hline|end(?:firsthead|head|foot|lastfoot))(?![A-Za-z@])|(?:(?:top|mid|bottom)rule|addlinespace)(?![A-Za-z@])(?:${tableGap}\[[^\]]*\])?|cline\{[\d-]+\}|cmidrule(?:\[[^\]]*\])?(?:\([^()]*\))?\{[\d-]+\})`, "y"),
+  // A bare "&" still ends the cell inside math, so only a braced one can match.
+  math: new RegExp(String.raw`\$(?:\\[^\\]|${mathGroup}|[^$\\&{}%])+\$|\\\((?:\\[^\\)]|${mathGroup}|[^$\\&{}%])*\\\)`, "y"),
+};
+const definition = /\\(?:let|[gex]?def|(?:(?:re)?new|provide)command|(?:New|Renew|Provide|Declare)[A-Za-z]*Command|(?:re)?newenvironment|newcolumntype)\*?\s*\{?\s*(\\(?:[A-Za-z@]+|[^])|[A-Za-z]+\*?)/g;
+/** The separator that ends a cell, or the brace that ends a group; null when a token is unproven. */
+function latexCell(text, at, grouped = false) {
+  while (at < text.length && !(grouped ? text[at] === "}" : text[at] === "&" || text.startsWith("\\\\", at))) {
+    const size = length(plain.latex, text, at) || length(table.math, text, at) || length(/%[^\n]*\n|[^\\{}$%#^_]/y, text, at);
+    if (size) { at += size; continue; }
+    const call = text[at] === "{" ? { to: latexGroup(text, at), groups: [{ from: at, to: latexGroup(text, at) }] } : latexCall(text, at), body = call.groups.at(-1);
+    if (text[body?.from] !== "{" || !/^(?:(?:eq|page|auto|[cC])?ref|cite[a-z]*|label|url)$/.test(call.name) &&
+        !((text[at] === "{" || proseCalls.has(call.name)) && latexCell(text, body.from + 1, true) === body.to - 1)) return null;
+    at = call.to;
+  }
+  return at < text.length || !grouped ? at : null;
+}
+/** Every cell of one literal table in source order, or null when its grouping cannot be proven. */
+function latexTable(text, before) {
+  const [begin, name] = /^\\begin\{(tabular[*xy]?|longtable)\}/.exec(text) ?? [], close = `\\end{${name}}`;
+  if (!name || !text.endsWith(close)) return null;
+  const body = text.slice(0, -close.length), cells = [];
+  let at = begin.length;
+  const skip = pattern => { const size = length(pattern, body, at); at += size; return size; };
+  const argument = () => { skip(table.gap); const from = at; at = body[at] === "{" ? latexGroup(body, at) ?? at : at; return body.slice(from, at); };
+  if (/[*xy]$/.test(name) && !argument()) return null;
+  skip(table.gap); skip(/\[[a-z]*\]/y);
+  // Column hooks may redefine \\, as \raggedright does without \arraybackslash, or make cells math.
+  const columns = argument(), tokens = new Set(text.match(/\\(?:[A-Za-z@]+|[^])/g));
+  if (!columns || /[<>]\s*\{/.test(columns.replace(/>\s*\{\s*\\(?:raggedright|raggedleft|centering)\s*\\arraybackslash\s*\}/g, ""))) return null;
+  if (before.includes("\\catcode") || [...before.matchAll(definition)].some(([, own]) => tokens.has(own) || own === name || columns.includes(own))) return null;
+  for (; at < body.length; skip(table.end)) {
+    do skip(table.gap); while (skip(table.rule));
+    if (at === body.length) break;
+    if (body[at] === "[") return null;
+    for (let more = true; more;) {
+      skip(table.gap);
+      const from = at, end = latexCell(body, at);
+      if (end == null) return null;
+      const to = from + body.slice(from, end).trimEnd().length;
+      cells.push(body[from] === "{" && latexCell(body, from + 1, true) === to - 1 ? { from: from + 1, to: to - 1 } : { from, to });
+      more = body[end] === "&"; at = end + (more ? 1 : 0);
+    }
+  }
+  return cells;
+}
+
 /** Code, math, calls, references and comments inside authored text, as ordered ranges. */
 function holes(text, format) {
   const found = [];
@@ -132,8 +184,8 @@ function cellCaptions(text) {
   return ranges;
 }
 
-/** Authored spans of one complete construct, relative to its text; null when the construct is unknown. */
-export function authored(text, language) {
+/** Authored spans of one complete construct, relative to its text; null when unknown. `before` is the document up to it. */
+export function authored(text, language, before = "") {
   const format = language === "quarto" ? "markdown" : language;
   const known = ({ category = "nested", ranges }) => ({ category, spans: ranges.flatMap(range => range.literal ? [{ from: range.from, to: range.to }] : prose(text, range, format)) });
   if (/^https?:\/\/[^\s<>[\]"]+$/.test(text)) return { category: "bareUrl", spans: [{ from: 0, to: text.length }] };
@@ -141,6 +193,8 @@ export function authored(text, language) {
   if (frozen[format].test(text)) return known({ ranges: [] });
   if (format === "typst") { const found = text[0] === "#" ? typstAuthored(text) : null; return found && known(found); }
   if (format === "latex") {
+    const cells = latexTable(text, before);
+    if (cells) return known({ ranges: cells });
     if (!/^\\begin\{(?:figure|wrapfigure|SCfigure|sidewaysfigure|marginfigure)\*?\}/.test(text)) return null;
     return known({ ranges: [...text.matchAll(/%[^\n]*|\\[^A-Za-z@]|\\(?:sub)?caption\*?\s*(?:\[[^\]]*\]\s*)?(?=\{)/g)].flatMap(match => {
       const from = match.index + match[0].length, to = /^\\(?:sub)?caption/.test(match[0]) ? latexGroup(text, from) : null;
@@ -158,7 +212,7 @@ const within = (a, b) => b.from <= a.from && a.to <= b.to;
 const unescaped = (text, format) => (format === "latex" ? /^\\([{}%#&_$])$/ : /^\\([!-/:-@[-`{-~])$/).exec(text)?.[1];
 const flat = text => text.replace(/[\r\n]+/g, "");
 const syntax = (text, { spans }) => spans.reduce((parts, span, index) => [...parts, text.slice(spans[index - 1]?.to ?? 0, span.from)], []).concat(text.slice(spans.at(-1).to)).join("\0");
-export const probes = ["Plain", '"', "'", "[", "]", "{", "}", ")", "\\", "`", "$", "#x", "//", "a\nb"];
+export const probes = ["Plain", '"', "'", "[", "]", "{", "}", ")", "\\", "`", "$", "#x", "//", "&", "%", "a\nb"];
 
 /** Insert each probe inside one field. Null when all are safe; a refused hostile text is safe. */
 function probe({ source, format, target, edit, reparse }, field, span, known) {
@@ -169,7 +223,7 @@ function probe({ source, format, target, edit, reparse }, field, span, known) {
   const failure = (text, output) => {
     const grown = output.length - source.length, to = span.to + grown;
     if (to < span.from || output.slice(0, span.from) !== source.slice(0, span.from) || output.slice(to) !== source.slice(span.to)) return "bytes outside the authored text changed";
-    const edited = output.slice(target.from, target.to + grown), next = url ? known : authored(edited, format);
+    const edited = output.slice(target.from, target.to + grown), next = url ? known : authored(edited, format, source.slice(0, target.from));
     if (!url && (next?.category !== known.category || !next.spans.length || syntax(edited, next) !== syntax(source.slice(target.from, target.to), known))) return "surrounding syntax changed";
     const seen = flat(reparse(output).filter(next => next.from <= field.to + grown && next.to >= field.from).map(next => next.value ?? next.text).join(""));
     // A hostile character may become a protected object of its own, but may not take existing text with it.
@@ -195,7 +249,7 @@ export function classify(input) {
   if (hit.some((field, index) => owners.some(owner => overlap(field, owner)) || hit.some((other, next) => next > index && overlap(field, other)))) return { status: "conflict" };
   const text = source.slice(target.from, target.to), [first] = hit;
   if (hit.length === 1 && first.from === target.from && first.to === target.to && first.value != null && first.value === unescaped(text, format)) return { status: "decoded" };
-  const known = authored(text, format), url = known?.category === "bareUrl";
+  const known = authored(text, format, source.slice(0, target.from)), url = known?.category === "bareUrl";
   if (url ? hit.length > 1 || first.value != null || !within(target, first) : hit.some(field => !within(field, target))) return { status: "exposed" };
   if (!known) return { status: "unproven" };
   const spans = known.spans.map(span => ({ from: span.from + target.from, to: span.to + target.from }));

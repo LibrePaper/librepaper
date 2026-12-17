@@ -92,3 +92,55 @@ test("a bare URL may sit in longer prose, but in one undecoded field", () => {
   assert.equal(judge(text, url, [field(text, "See https://typst"), field(text, ".app/docs now.")]).status, "exposed");
   assert.equal(judge(text, url, [field(text, text)], { reparse: () => [field(text, "See ")] }).status, "unsafe");
 });
+
+const tabular = (body, columns = "{ll}") => `\\begin{tabular}${columns}\n${body}\n\\end{tabular}`;
+const tabulary = String.raw`\begin{tabulary}{\linewidth}{L C R}
+\hline
+Source & Note & N \\
+\hline
+Survey & Weighted sample & 2100 \\
+\hline
+\end{tabulary}`;
+test("LaTeX cells split only at separators of the table's own level", () => {
+  const cases = [
+    [tabulary, ["Source", "Note", "N", "Survey", "Weighted sample", "2100"]],
+    [tabular(String.raw`\toprule
+{Name} & \textbf{N}\\[2pt]
+\cmidrule(lr){1-2}
+R\&D & 4 \\*
+% a & b \\
+\midrule[1pt]
+One % x & y \\
+ & $a_{1}$ two\\
+\bottomrule`, "[t]{@{}lr@{}}"), ["Name", "N", "R\\&D", "4", "One ", " two"]],
+    [tabular("{a & b} c & ${x & y}$ d \\\\\n{a} b {c} & {\\&}"), ["{a & b} c", " d", "{a} b {c}", "\\&"]],
+    [tabular("a & \\\\\n& b"), ["a", "", "", "b"]],
+    [tabular("a \\\\\n [2pt] b", "{>{\\raggedright\\arraybackslash}p{2cm}}"), ["a", "b"]],
+    ["\\begin{longtable}{l}\nHead \\\\ \\hline\n\\endhead\nBody~\\cite{a} text \\\\\n\\end{longtable}", ["Head", "Body~", " text"]],
+  ];
+  for (const [text, expected] of cases) assert.deepEqual(spans(text, "latex"), ["nested", ...expected], text);
+});
+test("LaTeX tables whose grouping is not certain stay unproven", () => {
+  for (const body of [tabular("a & b"), "{a & b \\\\", "a} & b \\\\", "$a & b$ \\\\", "\\multicolumn{2}{c}{a} \\\\", "\\kw n & b \\\\", "{\\kw n} & b \\\\",
+    "\\let\\\\\\cr a & b \\\\", "a & b % \\\\", "\\verb|&| & b \\\\", "\\toprule\n[a & b \\\\"]) assert.equal(spans(tabular(body).replace("% \\\\\n", "% \\\\"), "latex"), null, body);
+  for (const columns of ["{>{\\raggedright}p{2cm}l}", "{>{$}c<{$}l}"]) assert.equal(spans(tabular("a & b \\\\", columns), "latex"), null, columns);
+  assert.equal(authored(tabulary, "latex", "\\renewcommand{\\\\}{x}"), null);
+  assert.equal(authored(tabulary, "latex", "\\newcolumntype{L}{>{\\raggedright}p{2cm}}"), null);
+  assert.notEqual(authored(tabulary, "latex", "\\newcommand{\\other}{x}"), null);
+});
+test("LaTeX cell edits are safe only while separators keep their places", () => {
+  const raw = (field, offset, text) => tabulary.slice(0, field.from + offset) + text + tabulary.slice(field.from + offset), note = field(tabulary, "Note");
+  const latex = { format: "latex",
+    edit: (field, offset, text) => raw(field, offset, text.replace(/[\\{}%#&_$]/g, char => char === "\\" ? "\\textbackslash{}" : "\\" + char)),
+    reparse: output => {
+      const range = { from: note.from, to: note.to + output.length - tabulary.length }, text = output.slice(range.from, range.to);
+      return [{ ...range, text, value: text.replace(/\\textbackslash\{\}|\\([^\w\s])/g, (_, char) => char ?? "\\") }];
+    } };
+  assert.deepEqual(judge(tabulary, tabulary, [note], latex), { status: "nested" });
+  for (const covered of ["Source & Note", "\\hline\nSurvey", "2100 \\\\", "{L C R}"])
+    assert.equal(judge(tabulary, tabulary, [field(tabulary, covered)], latex).status, "exposed", covered);
+  const unsafe = judge(tabulary, tabulary, [note], { ...latex, edit: (field, offset, text) => raw(field, offset, text === "\\" ? "\\\\" : text) });
+  assert.equal(unsafe.status, "unsafe");
+  for (const text of ["&", "\\", "{", "}", "%", "#x", "$"])
+    assert.equal(unsafe.failures.find(failure => failure.text === text)?.reason, "surrounding syntax changed", text);
+});
