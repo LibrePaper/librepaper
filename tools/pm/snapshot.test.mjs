@@ -80,10 +80,11 @@ test("repeated interior ASCII word typing stays equivalent without reparsing in 
       const before = EditorState.create({ schema, doc: liveDoc });
       const visualAt = base.map.toVisual(wordAt);
       assert.notEqual(visualAt, null, format);
-      const after = before.apply(before.tr.insertText(character, visualAt));
+      const transaction = before.tr.insertText(character, visualAt);
+      const after = before.apply(transaction);
       const nextSource = currentSource.slice(0, wordAt) + character + currentSource.slice(wordAt);
       const plan = { source: nextSource, changes: [{ from: wordAt, to: wordAt, expected: "", insert: character }] };
-      const next = cache.advancePlainWordEdit({ source: currentSource, plan, beforeDoc: before.doc, afterDoc: after.doc, format });
+      const next = cache.advancePlainWordEdit({ source: currentSource, plan, beforeDoc: before.doc, afterDoc: after.doc, format, transactions: [transaction] });
       assert.ok(next, format);
       liveDoc = after.doc;
       currentSource = nextSource;
@@ -348,10 +349,11 @@ test("a long word-end edit sequence remains equivalent to fresh maps without rec
       const before = EditorState.create({ schema, doc: liveDoc });
       const visual = base.map.toVisual(sourceOffset, 1);
       assert.notEqual(visual, null, `${format} step ${index}: word end maps`);
-      const after = before.apply(before.tr.insertText("x", visual));
+      const transaction = before.tr.insertText("x", visual);
+      const after = before.apply(transaction);
       const nextSource = source.slice(0, sourceOffset) + "x" + source.slice(sourceOffset);
       const plan = { source: nextSource, changes: [{ from: sourceOffset, to: sourceOffset, expected: "", insert: "x" }] };
-      const next = cache.advancePlainWordEdit({ source, plan, beforeDoc: before.doc, afterDoc: after.doc, format });
+      const next = cache.advancePlainWordEdit({ source, plan, beforeDoc: before.doc, afterDoc: after.doc, format, transactions: [transaction] });
       assert.ok(next, `${format} sequence step ${index} advances`);
       assert.equal(cache.get(nextSource), next);
       assertEquivalentMaps(next.doc, nextSource, format, next.map);

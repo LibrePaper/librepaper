@@ -73,7 +73,7 @@ class Session {
     assert.equal(plan.reason, undefined, `the planner declined an edit of ${JSON.stringify(source)}`);
     const starts = plan.changes.map(change => change.from);
     assert.equal(new Set(starts).size, starts.length, "the host refuses two changes at one place");
-    this.snapshots.advancePlainWordEdit({ source, plan, beforeDoc: committed.doc, afterDoc: state.doc, format });
+    this.snapshots.advancePlainWordEdit({ source, plan, beforeDoc: committed.doc, afterDoc: state.doc, format, transactions });
     this.source = plan.source;
     this.committed = state;
     this.pending = [];

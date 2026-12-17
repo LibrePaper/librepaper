@@ -152,7 +152,7 @@ function session(source) {
       });
     } catch (error) { plan = { reason: error.message }; }
     if (plan.reason) { refused = plan.reason; return; }
-    snapshots.advancePlainWordEdit({ source, plan, beforeDoc: committed.doc, afterDoc: state.doc, format: "typst" });
+    snapshots.advancePlainWordEdit({ source, plan, beforeDoc: committed.doc, afterDoc: state.doc, format: "typst", transactions });
     source = plan.source;
     committed = state;
     if (source === oldSource) snapshots.clear();
