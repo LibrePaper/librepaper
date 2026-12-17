@@ -1,3 +1,4 @@
+import { nativeField } from "./field-spelling.js";
 import { projectComments } from "../prosemirror/comments.js";
 
 /** Wrap ordinary sibling paragraphs with native list markers, without rendering inline text. */
@@ -25,7 +26,7 @@ export function planList(snapshot, selection, kind) {
   }
   const blocks = find(snapshot.blocks);
   if (!blocks || blocks.some(block => block.kind !== "prose" || block.caption || !block.inline?.length ||
-      block.inline.some(field => field.yaml || field.codec || field.fixed || field.caption || field.gap))) return null;
+      block.inline.some(field => !nativeField(field)))) return null;
   const newline = source.includes("\r\n") ? "\r\n" : "\n", changes = [];
   const environment = kind === "bullet" ? "itemize" : "enumerate";
   const add = (at, insert) => changes.push({ from: at, to: at, expected: "", insert });

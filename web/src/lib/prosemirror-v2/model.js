@@ -1,3 +1,4 @@
+import { spelling } from "./field-spelling.js";
 import { parseDocument } from "./parse.js";
 import { styleMarks, styleDelimiter, styleExtents, scriptMark } from "./styles.js";
 import { markdownInlineAt } from "./markdown-native.js";
@@ -70,7 +71,6 @@ function encode(text, format, source, from, to, kind, preserveMarker = true) {
   }
   return { from, to, insert, caret };
 }
-const spelling = field => field.yaml ? "yaml" : field.codec || (field.fixed ? "fixed" : field.caption ? "caption" : field.option ? "option" : "native");
 const spellings = new Set(["native", "yaml", "typst-string", "fixed", "caption", "option"]);
 function spellEdit(snapshot, field, codec, text, from, to) {
   const { source, format } = snapshot;

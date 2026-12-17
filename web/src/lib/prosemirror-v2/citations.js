@@ -1,3 +1,4 @@
+import { nativeField } from "./field-spelling.js";
 import { nativeCitation } from "../prosemirror/citations.js";
 
 const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
@@ -15,7 +16,7 @@ export function planCitation(snapshot, selection, key, baseSource = snapshot?.so
   if (!insert) return null;
   const field = snapshot.fields.find(field => field.from <= at && field.to >= at);
   if (!field || field.source !== source || !["prose", "heading", "item", "cell"].includes(field.kind) ||
-      field.yaml || field.codec || field.fixed || field.caption || field.gap || !literalOwner(snapshot.blocks, field) || source.slice(field.from, field.to) !== field.text) return null;
+      !nativeField(field) || !literalOwner(snapshot.blocks, field) || source.slice(field.from, field.to) !== field.text) return null;
   const local = at - field.from;
   if (field.value != null && local !== 0 && local !== field.text.length ||
       local > 0 && local < field.text.length && graphemes.segment(field.text).containing(local)?.index !== local) return null;

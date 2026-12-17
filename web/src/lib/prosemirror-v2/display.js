@@ -1,6 +1,5 @@
+import { nativeField } from "./field-spelling.js";
 import { planEdit } from "./model.js";
-import { linkExtent } from "./links.js";
-import { styleExtents } from "./styles.js";
 import { paragraphStartEscape } from "../prosemirror/native.js";
 
 /** Insert a native display block only within one proven ordinary paragraph. */
@@ -16,8 +15,7 @@ export function planDisplayMath(snapshot, selection) {
     return null;
   };
   const block = snapshot?.blocks && find(snapshot.blocks), field = block?.inline[0], source = snapshot?.source, format = snapshot?.format;
-  if (!field?.id || field.kind !== "prose" || field.value != null || field.marks?.length || styleExtents(field).length ||
-      field.yaml || field.codec || field.caption || field.fixed || linkExtent(field) || from < field.from || to > field.to ||
+  if (!field?.id || field.kind !== "prose" || field.value != null || field.extents?.length || !nativeField(field) || from < field.from || to > field.to ||
       source.slice(block.from, field.from).trim() || source.slice(field.to, block.to).trim()) return null;
   const proof = planEdit(snapshot, { kind: "replace", id: field.id, from: from - field.from, to: to - field.from, text: "" });
   if (!proof || proof.changes.length !== 1 || proof.changes[0].from !== from || proof.changes[0].to !== to || proof.changes[0].insert) return null;
