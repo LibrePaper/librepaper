@@ -160,29 +160,32 @@ try {
       console.log(format, "stale preview passed");
       continue;
     }
+    const nativeWriting = format === "latex" || format === "typst";
+    const prose = "# Background\n\nThis section provides context for the study.\n\n# Identification\n\nSuppose that $X$ is observed.\n";
+    const project = nativeWriting ? await publishWriting(deployment, format, v2Review && format === "typst" ? "protected-peer" : "custom")
+      : await deployment.publish({ title: "Collaborative writing", source_format: format, source: prose });
+    await page.goto(reviewUrl(new URL(`/docs/${project.slug}`, deployment.browserBase).href));
+    await peer.goto(reviewUrl(await share(project.slug, "editor")));
+    await requireV2(page, peer);
+    if (v2Review && format === "typst") for (const client of [page, peer]) {
+      await client.locator(".pmv2-content .pmv2-opaque").filter({ hasText: "#assumption[Independence]" }).waitFor({ state: "visible" });
+    }
+    await checkWritingPeer(page, peer, nativeWriting ? project.source : prose, format, async () => {
+      const texts = await snapshot(project.slug);
+      return nativeWriting ? texts[format === "latex" ? "main.tex" : "main.typ"]
+        : Object.values(texts).find(text => text.includes("This section provides context"));
+    });
+    await requireV2(page, peer);
+    console.log(format, "peer writing passed");
     if (!v2Review) {
-      if (format === "latex" || format === "typst") {
-        const project = await publishWriting(deployment, format);
-        await page.goto(new URL(`/docs/${project.slug}`, deployment.browserBase).href);
-        await peer.goto(await share(project.slug, "editor"));
-        await checkWritingPeer(page, peer, project.source, format, async () => (await snapshot(project.slug))[format === "latex" ? "main.tex" : "main.typ"]);
-        console.log(format, "peer writing passed");
-        await checkWriting(page, deployment, format, snapshot);
-      } else {
-        const source = "# Background\n\nThis section provides context for the study.\n\n# Identification\n\nSuppose that $X$ is observed.\n";
-        const project = await deployment.publish({ title: "Collaborative writing", source_format: format, source });
-        await page.goto(new URL(`/docs/${project.slug}`, deployment.browserBase).href);
-        await peer.goto(await share(project.slug, "editor"));
-        await checkWritingPeer(page, peer, source, format, async () =>
-          Object.values(await snapshot(project.slug)).find(text => text.includes("This section provides context")));
-        console.log(format, "peer writing passed");
-      }
+      if (nativeWriting) await checkWriting(page, deployment, format, snapshot);
       await checkReaderComments(page, deployment, format);
       console.log(format, "hidden comments passed");
-      if (format === "latex" || format === "typst") {
-        await checkIncluded(page, deployment, format);
-        console.log(format, "included file passed");
-      }
+    }
+    if (nativeWriting) {
+      await checkIncluded(page, deployment, format, v2Review);
+      await requireV2(page);
+      console.log(format, "included file passed");
     }
     const navigation = await deployment.publish({title: `Navigation ${format}`, source_format: format, source: linkedSource(format)});
     await page.goto(reviewUrl(new URL(`/docs/${navigation.slug}`, deployment.browserBase).href));

@@ -41,7 +41,8 @@ export async function checkWritingSimultaneous(owner, peer, source, format, save
   // Install the listener before application socket listeners by creating the
   // real connected Editors again. Authentication stays in each browser context.
   await Promise.all([owner.reload(), peer.reload()]);
-  const editor = page => page.locator(".pm-paper .ProseMirror");
+  const v2 = process.env.LIBREPAPER_PM_V2_REVIEW === "1";
+  const editor = page => page.locator(v2 ? ".pm-paper .pmv2-content" : ".pm-paper .ProseMirror");
   for (const page of [owner, peer]) {
     const mode = page.getByRole("switch", { name: "Visual mode" });
     await mode.waitFor({ state: "visible" });
@@ -80,7 +81,10 @@ export async function checkWritingSimultaneous(owner, peer, source, format, save
     await peer.keyboard.press("Control+z");
     await until(`${format}: independent undo restores exact source`, async () =>
       await readSource(owner) === source && await readSource(peer) === source && await savedSource() === source, 15000);
-    for (const page of [owner, peer]) assert.equal(await page.locator(".pm-app-recovery").count(), 0);
+    for (const page of [owner, peer]) {
+      assert.equal(await page.locator(".pm-app-recovery").count(), 0);
+      assert.equal(await editor(page).isVisible(), true, `${format}: requested visual engine remains active`);
+    }
   } finally {
     await Promise.all([owner, peer].map(page => page.evaluate(() => window.__writingTransportGate?.release()).catch(() => {})));
   }

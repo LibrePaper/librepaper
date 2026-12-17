@@ -16,7 +16,9 @@
   let restartEditor;
   function wantsV2() {
     return typeof location !== "undefined" && new URLSearchParams(location.search).get("visual") === "v2" &&
-      (!recoveryDraft || recoveryDraft.engine === "v2" && recoveryDraft.kind === "object" && typeof recoveryDraft.draft === "string");
+      (!recoveryDraft || recoveryDraft.engine === "v2" && (
+        recoveryDraft.kind === "object" && typeof recoveryDraft.draft === "string" ||
+        recoveryDraft.kind === "composition" && typeof recoveryDraft.source === "string"));
   }
   $effect(() => {
     const wanted = wantsV2(), active = v2Active;

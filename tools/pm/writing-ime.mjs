@@ -2,12 +2,14 @@ import assert from "node:assert/strict";
 import { until } from "../../web/tests/helpers/deployment.mjs";
 
 async function sourceText(page) {
-  return (await page.locator(".cm-content .cm-line").allTextContents()).join("\n");
+  return page.evaluate(() => document.querySelector(".cm-content")?.cmTile?.root?.view?.state.doc.toString() ?? null);
 }
 
 /** Delete the composition anchor remotely while Chromium is composing in Visual mode. */
 export async function checkWritingIme(page, peer, source, format, savedSource) {
-  const ownerEditor = page.locator(".pm-paper .ProseMirror");
+  const v2 = process.env.LIBREPAPER_PM_V2_REVIEW === "1";
+  const visualSelector = v2 ? ".pm-paper .pmv2-content" : ".pm-paper .ProseMirror";
+  const ownerEditor = page.locator(visualSelector);
   const ownerMode = page.getByRole("switch", { name: "Visual mode" });
   const peerMode = peer.getByRole("switch", { name: "Visual mode" });
   if (await ownerMode.getAttribute("aria-checked") !== "true") await ownerMode.click();
@@ -30,15 +32,16 @@ export async function checkWritingIme(page, peer, source, format, savedSource) {
   const cdp = await page.context().newCDPSession(page);
   try {
     await cdp.send("Input.imeSetComposition", { text: "かな", selectionStart: 2, selectionEnd: 2 });
-    await page.waitForFunction(() => document.querySelector(".pm-paper .ProseMirror")?.textContent?.includes("obseかなrved"));
+    await page.waitForFunction(selector => document.querySelector(selector)?.textContent?.includes("obseかなrved"), visualSelector);
     await peer.keyboard.press("Backspace");
-    await page.waitForFunction(() => document.querySelector(".cm-content")?.textContent.includes("is ."));
+    await until("owner receives peer deletion while composing", async () => (await sourceText(page))?.includes("is ."));
     await until("peer deletion delivered while composing", async () => (await sourceText(peer)).includes("is ."));
     await until("persisted peer deletion", async () => await savedSource() === deleted, 15000);
     await cdp.send("Input.insertText", { text: "仮名" });
     const recovery = page.locator(".pm-app-recovery textarea");
     await recovery.waitFor({ state: "visible" });
     assert.equal(await recovery.inputValue(), "仮名", `${format}: recovery contains only committed Japanese text`);
+    assert.equal(await ownerEditor.isVisible(), true, `${format}: conflict retains requested visual engine`);
     await page.locator(".pm-app-recovery").getByRole("button", { name: "Edit in Source" }).click();
     const sourceRecovery = page.locator(".cm-content");
     await sourceRecovery.waitFor({ state: "visible" });
@@ -54,8 +57,8 @@ export async function checkWritingIme(page, peer, source, format, savedSource) {
   await until("peer undo restores original source", async () => await savedSource() === source, 15000);
   assert.equal(await savedSource(), source, `${format}: remote undo restores exact original source`);
   assert.ok(await ownerEditor.isVisible());
-  await page.waitForFunction(() => document.querySelector(".pm-paper .ProseMirror")?.textContent.includes("is observed."));
+  await page.waitForFunction(selector => document.querySelector(selector)?.textContent.includes("is observed."), visualSelector);
   assert.equal(await page.locator(".pm-app-recovery textarea").inputValue(), "仮名");
   await peerMode.click();
-  await peer.locator(".pm-paper .ProseMirror").waitFor();
+  await peer.locator(visualSelector).waitFor({ state: "visible" });
 }

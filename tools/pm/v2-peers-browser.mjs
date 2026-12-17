@@ -167,6 +167,48 @@ async function checkFormat(page, format) {
     }
   };
 
+  // Keep native tentative IME text local while another real Loro session edits.
+  await withPeers(async () => {
+    const cdp = await page.context().newCDPSession(page);
+    const base = build(), remote = build({ alpha: "AlphaR target." });
+    const committed = build({ alpha: "AlphaR target.", gamma: "Gamma漢字 target." });
+    const nativeBoth = async expected => {
+      await page.waitForFunction(expected => ["left", "right"].every(side => window.peerText(side) === expected), expected);
+      assert.deepEqual(await page.evaluate(() => [window.peerText("left"), window.peerText("right")]), [expected, expected]);
+    };
+    try {
+      await caret("left", "Gamma", 5);
+      await cdp.send("Input.imeSetComposition", { text: "かな", selectionStart: 2, selectionEnd: 2 });
+      await page.waitForFunction(() => document.querySelector('[data-peer="left"] .pmv2-content').textContent.includes("Gammaかな"));
+      await nativeBoth(base);
+      assert.equal(await page.locator('[data-peer="right"] .pmv2-content').textContent().then(text => text.includes("かな")), false, "tentative IME is not sent to the peer");
+      // Dispatch through the peer's real CodeMirror/Loro host without stealing
+      // OS focus, which would itself finish the owner's native composition.
+      await page.evaluate(at => {
+        const view = document.querySelector('[data-peer="right"] .cm-content').cmTile.root.view;
+        view.dispatch({ changes: { from: at, insert: "R" } });
+      }, base.indexOf("Alpha") + 5);
+      await nativeBoth(remote);
+      assert.equal(await page.evaluate(() => document.querySelector('[data-peer="left"] .pm-paper').pmV2.view.hasFocus()), true);
+      await cdp.send("Input.insertText", { text: "漢字" });
+      await expectBoth(committed, "committed IME rebases across earlier remote insertion");
+      assert.deepEqual(await page.evaluate(() => {
+        const { selection } = document.querySelector('[data-peer="left"] .pm-paper').pmV2.view.state;
+        return { empty: selection.empty, offset: selection.$head.parentOffset };
+      }), { empty: true, offset: "Gamma漢字".length }, "committed IME caret stays after Japanese text despite earlier remote insertion");
+      await undo("left", [committed, remote], "only committed Japanese text, retaining remote edit");
+      await caret("left", "Gamma", 5);
+      await cdp.send("Input.imeSetComposition", { text: "かん", selectionStart: 2, selectionEnd: 2 });
+      await page.waitForFunction(() => document.querySelector('[data-peer="left"] .pmv2-content').textContent.includes("Gammaかん"));
+      await nativeBoth(remote);
+      await cdp.send("Input.imeSetComposition", { text: "", selectionStart: 0, selectionEnd: 0 });
+      await expectBoth(remote, "cancelled composition writes nothing");
+      await focus("left");
+      await page.keyboard.press("Control+z");
+      await expectBoth(remote, "cancelled composition adds no undo entry");
+    } finally { await cdp.detach(); }
+  });
+
   // Connected editing, then each author's own history.
   await withPeers(async () => {
     const at = (l, m, r, s) => build({ alpha: `Alpha${l} target.${s}`, beta: `Beta${m}`, gamma: `Gamma${r} target.` });

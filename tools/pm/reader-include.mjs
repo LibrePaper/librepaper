@@ -22,7 +22,7 @@ const fixtures = {
 };
 
 /** Publish a real multi-file project, then check included-file preview/source navigation. */
-export async function checkIncluded(page, deployment, format) {
+export async function checkIncluded(page, deployment, format, v2Review = false) {
   const fixture = fixtures[format];
   assert.ok(fixture, `Unsupported included-file format: ${format}`);
   const form = new FormData();
@@ -37,13 +37,14 @@ export async function checkIncluded(page, deployment, format) {
   const published = await response.json();
   assert.equal(response.status, 201, `publish included ${format}: ${JSON.stringify(published)}`);
   const url = new URL(`/docs/${published.slug}`, deployment.browserBase);
+  if (v2Review) url.searchParams.set("visual", "v2");
   await page.goto(url.href);
   const preview = page.frameLocator('iframe[title="Document"]');
   const passage = preview.getByText("The distinctive included passage for navigation.", { exact: true });
   await passage.waitFor({ state: "visible", timeout: 60000 });
   const visual = page.getByRole("switch", { name: "Visual mode" });
   for (const [mode, sourceSelector, landing] of [
-    ["visual", ".pm-paper .ProseMirror", ".pm-landing-flash"],
+    ["visual", v2Review ? ".pm-paper .pmv2-content" : ".pm-paper .ProseMirror", ".pm-landing-flash"],
     ["source", ".cm-line", ".cm-landing-flash"],
   ]) {
     const wantVisual = mode === "visual";
@@ -57,9 +58,11 @@ export async function checkIncluded(page, deployment, format) {
     assert.match(await flash.textContent(), /distinctive included passage/,
       `${format} preview jump landed in the included source in ${mode} mode`);
     assert.match(await host.textContent(), /distinctive included passage/);
+    if (v2Review && wantVisual) await page.locator(".pm-paper .pmv2-content").filter({ hasText: "distinctive included passage" }).waitFor({ state: "visible" });
     await flash.waitFor({ state: "detached", timeout: 3000 });
     await page.getByText(fixture.main, {exact: true}).first().click();
     await page.waitForFunction(() => document.querySelector(".cm-content")?.textContent.includes("sections/included"));
     if (!wantVisual) await visual.click();
+    if (v2Review) await page.locator(".pm-paper .pmv2-content").waitFor({ state: "visible" });
   }
 }

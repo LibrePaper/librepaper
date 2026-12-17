@@ -1,3 +1,4 @@
+import { createImeHost } from "./ime.js";
 import { planList } from "./lists.js";
 import { planCitation } from "./citations.js";
 import { figureAsset } from "./figure.js";
@@ -29,21 +30,20 @@ export function mapHostSelection(before, after, selection, changes = null) {
 /** Adapt only actual V2 capabilities to the app's native source/undo host. */
 export function createAppEditor(host, { source, format, onChange, onUndo, onRedo, onSelect, onRejectedDraft, recoveryDraft, initialSourceSelection, review = null, vim = false, onMode, onUnsupported, onSearch, project = null }) {
   const nativeMath = format === "typst" ? createNativeMathRenderer(project, () => editor.getSource()) : null;
-  const editor = createEditor(host, { source, format, onChange, onUndo, onRedo, onRejectedDraft, recoveryDraft, review, vim, onMode, onUnsupported, onSearch, renderTypst: nativeMath?.render, resolveImage: path => figureAsset(project, path),
-    onSelection(selection) { onSelect?.({ ...selection, ...headingState(host.pmV2?.getSnapshot(), selection), maxHeading: maxHeadingLevel(format) }); } });
-  const sync = (next, changes = null) => {
-    const selection = mapHostSelection(editor.getSource(), next, editor.getSourceSelection(), changes);
-    editor.setSource(next, format, selection);
-  };
+  let editor;
+  const ime = createImeHost({ source, format, editor: () => editor, accept: onChange, reject: onRejectedDraft, mapSelection: mapHostSelection });
+  editor = createEditor(host, { source, format, onChange: ime.change, onUndo, onRedo, onRejectedDraft, recoveryDraft, review, vim, onMode, onUnsupported, onSearch, renderTypst: nativeMath?.render, resolveImage: path => figureAsset(project, path),
+    onSelection(selection) { if (!ime.active) onSelect?.({ ...selection, ...headingState(host.pmV2?.getSnapshot(), selection), maxHeading: maxHeadingLevel(format) }); } });
+  const detachIme = ime.attach(editor.view.dom);
   if (initialSourceSelection) editor.selectSource(initialSourceSelection.anchor, initialSourceSelection.head, false);
   const initial = editor.getSourceSelection();
   onSelect?.({ ...initial, from: initial && Math.min(initial.anchor, initial.head), to: initial && Math.max(initial.anchor, initial.head), ...headingState(editor.getSnapshot(), initial), maxHeading: maxHeadingLevel(format) });
   return {
     resumeDraft: editor.resumeDraft, discardDraft: editor.discardDraft,
-    view: editor.view, focus: editor.focus, setReview: editor.setReview, setVim: editor.setVim, destroy() { editor.destroy(); nativeMath?.destroy(); }, getSource: editor.getSource,
-    getSourceSelection: editor.getSourceSelection, selectSource: editor.selectSource, setSource: sync,
+    view: editor.view, focus: editor.focus, setReview: ime.setReview, setVim: editor.setVim, destroy() { detachIme(); editor.destroy(); nativeMath?.destroy(); }, getSource: ime.getSource,
+    getSourceSelection: () => ime.active ? null : editor.getSourceSelection(), selectSource: editor.selectSource, setSource: ime.sync,
     insertCitation(key, target = { source: editor.getSource(), selection: editor.getSourceSelection() }) {
-      if (editor.view.composing || !target) return false;
+      if (ime.active || editor.view.composing || !target) return false;
       const accepted = editor.applyPlan(planCitation(editor.getSnapshot(), target.selection, key, target.source));
       if (accepted) editor.focus();
       return accepted;
@@ -51,6 +51,7 @@ export function createAppEditor(host, { source, format, onChange, onUndo, onRedo
     find: editor.find,
     getSelectedSource: editor.getSelectedSource,
     command(name) {
+      if (ime.active) return false;
       if (name === "displayMath") return editor.insertDisplayMath();
       if (name === "undo") return onUndo() === true;
       if (name === "redo") return onRedo() === true;

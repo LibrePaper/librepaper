@@ -50,7 +50,7 @@ These results clarify the design.
     : variant === "builtin" ? "" : "#let assumption(title, body) = block[For #title: #body]";
   const container = variant === "builtin"
     ? `#block[\n  *Assumption (Independence).* Suppose that $X$ is observed.\n  + Units are independent.\n  + Treatment is random.\n]`
-    : `#assumption[Independence][\n  Suppose that $X$ is observed.\n  + Units are independent.\n  + Treatment is random.\n]`;
+    : `${variant === "protected-peer" ? "Suppose that $X$ is observed.\n\n" : ""}#assumption[Independence][\n  Suppose that $X$ is ${variant === "protected-peer" ? "measured" : "observed"}.\n  + Units are independent.\n  + Treatment is random.\n]`;
   return `#set document(title: "A Writing Session", author: "Alex Morgan")\n${body}\n= Background\nThis section provides context for the study.\n\n= Identification\nWe estimate the *average effect*\nusing @smith2020.\n${container}\n$\n  y &= x + 1 \\\n    &= 2\n$ <eq-model>\n#figure(image("effects.png"), caption: [Estimated effects.])\n\n= Conclusion\nThese results clarify the design.\n\n#bibliography("refs.bib")\n`;
 }
 

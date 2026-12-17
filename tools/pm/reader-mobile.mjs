@@ -8,6 +8,14 @@ export async function checkMobile(page, format, v2Review = false) {
   const visual = page.getByRole("switch", { name: "Visual mode" });
   const preview = page.frameLocator('iframe[title="Document"]');
   const tab = name => page.locator(".mobile-mode-switch").getByRole("tab", { name });
+  const revealPreview = async () => {
+    if (await page.locator(".mobile-mode-slot").evaluate(el => el.classList.contains("collapsed"))) {
+      await page.locator(".pm-app-scroll").hover();
+      await page.mouse.wheel(0, -320);
+      await page.waitForFunction(() => !document.querySelector(".mobile-mode-slot")?.classList.contains("collapsed"));
+    }
+    await tab("Preview").click();
+  };
   const position = n => preview.getByText(text(n), { exact: true }).evaluate(el => {
     el.scrollIntoView({ block: "start" });
     window.scrollBy(0, -64);
@@ -56,13 +64,13 @@ export async function checkMobile(page, format, v2Review = false) {
       await page.keyboard.type(" Updated.");
       const edited = text(17) + " Updated.";
       await page.waitForFunction(expected => [...document.querySelectorAll(".pmv2-content p")].some(node => node.textContent === expected), edited);
-      await tab("Preview").click();
+      await revealPreview();
       await preview.getByText(edited, { exact: true }).waitFor({ timeout: 60000 });
       await tab("Source").click();
       await target.click();
       await page.keyboard.press("Control+z");
       await page.waitForFunction(expected => [...document.querySelectorAll(".pmv2-content p")].some(node => node.textContent === expected), text(17));
-      await tab("Preview").click();
+      await revealPreview();
       await preview.getByText(text(17), { exact: true }).waitFor({ timeout: 60000 });
       await preview.getByText(edited, { exact: true }).waitFor({ state: "detached", timeout: 60000 });
     }
