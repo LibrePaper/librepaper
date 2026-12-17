@@ -1,0 +1,332 @@
+- id: latex.layout.titlesec-titlespacing
+  hidden:
+    - '\titlespacing*{\section}{0pt}{3ex}{1ex}'
+
+- id: latex.layout.emergencystretch
+  hidden:
+    - '\emergencystretch=3em'
+
+- id: latex.layout.draftwatermark
+  hidden:
+    - '\SetWatermarkText{DRAFT}'
+    - '\SetWatermarkScale{1}'
+
+- id: latex.layout.pagecolor
+  hidden:
+    - '\definecolor{paper}{rgb}{1,0.98,0.92}'
+    - '\pagecolor{paper}'
+
+- id: latex.layout.widow-club-penalties
+  hidden:
+    - '\widowpenalty=10000'
+    - '\clubpenalty=10000'
+
+- id: latex.setup.pass-options-to-class
+  hidden:
+    - '\PassOptionsToClass{11pt}{article}'
+
+- id: latex.setup.biblatex-field-formats
+  hidden:
+    - '\DeclareFieldFormat{title}{\textit{#1}}'
+
+- id: latex.setup.biblatex-entry-hooks
+  hidden:
+    - '\AtEveryBibitem{\clearfield{doi}}'
+
+- id: latex.setup.biblatex-execute-options
+  hidden:
+    - '\ExecuteBibliographyOptions{maxnames=3}'
+
+- id: latex.setup.page-dimension-lengths
+  hidden:
+    - '\setlength{\topmargin}{0pt}'
+    - '\setlength{\headheight}{14pt}'
+    - '\setlength{\footskip}{30pt}'
+
+- id: latex.setup.tcolorbox-settings
+  hidden:
+    - '\tcbset{colback=yellow!10, colframe=black}'
+
+- id: latex.setup.mdframed-settings
+  hidden:
+    - '\mdfsetup{linewidth=1pt, roundcorner=5pt}'
+
+- id: latex.setup.external-document
+  hidden:
+    - '\externaldocument{chapter}'
+
+- id: latex.inline.hyphenation
+  hidden:
+    - '\hyphenation{ana-lysis mono-graph}'
+
+- id: latex.code.newminted-setminted
+  hidden:
+    - '\setminted{fontsize=\small, breaklines=true}'
+
+- id: latex.beamer.useinner-outer-theme
+  hidden:
+    - '\useinnertheme{rounded}'
+    - '\useoutertheme{infolines}'
+
+- id: latex.beamer.setbeameroption-notes
+  hidden:
+    - '\setbeameroption{show notes on second screen=right}'
+
+- id: latex.macro.atbeginenvironment
+  hidden:
+    - '\AtBeginEnvironment{quote}{\small}'
+
+- id: latex.macro.atenddocument
+  hidden:
+    - '\AtEndDocument{\typeout{Document complete.}}'
+
+- id: latex.macro.requirepackage
+  hidden:
+    - '\RequirePackage{amsmath}'
+
+- id: latex.macro.passoptionstopackage
+  hidden:
+    - '\PassOptionsToPackage{hyphens}{url}'
+    - '\usepackage{hyperref}'
+
+- id: latex.macro.relax
+  hidden:
+    - '\setlength{\parskip}{\dimexpr 0.5ex+1pt\relax}'
+
+- id: latex.classes.revtex-preprint
+  hidden:
+    - '\preprint{Preprint}'
+
+- id: latex.classes.amsart-dedicatory
+  hidden:
+    - '\dedicatory{To my teachers.}'
+
+- id: latex.theorem.newtheoremstyle
+  hidden:
+    - '\newtheoremstyle{mystyle}'
+    - '{6pt}{6pt}'
+    - '{\itshape}{}'
+    - '{\bfseries}{.}'
+    - '{1em}{}'
+    - '\theoremstyle{mystyle}'
+    - '\newtheorem{claim}{Claim}'
+
+- id: latex.theorem.theorem-unnumbered-declared
+  hidden:
+    - '\newtheorem*{claim}{Claim}'
+
+- id: latex.paragraphs-lists.labelitemi
+  hidden:
+    - '\renewcommand{\labelitemi}{--}'
+
+- id: latex.paragraphs-lists.labelenumi
+  hidden:
+    - '\renewcommand{\labelenumi}{(\alph{enumi})}'
+
+- id: typst.heading.hanging-indent
+  hidden:
+    - '#set heading(numbering: "1.", hanging-indent: 2em)'
+
+- id: typst.import.item-rename
+  hidden:
+    - '#import "chapter.typ": greeting as hello'
+
+- id: typst.divider.show-rule
+  type:
+    - 'Section one ends.'
+    - 'Section two starts.'
+  objects:
+    - '#divider()'
+  hidden:
+    - '#show divider: set block(spacing: 2em)'
+
+- id: typst.layout.page-margin-inside-outside
+  type:
+    - 'Text in a two-sided layout.'
+  hidden:
+    - '#set page('
+    - 'binding: left,'
+    - 'margin: (inside: 3cm, outside: 2cm),'
+    - ')'
+
+- id: typst.layout.page-number-align
+  objects:
+    - '#lorem(30)'
+  hidden:
+    - '#set page('
+    - 'margin: (top: 16pt, bottom: 24pt),'
+    - 'numbering: "1",'
+    - 'number-align: right,'
+    - ')'
+
+- id: typst.layout.page-foreground
+  type:
+    - 'Text with a red dot at the top right.'
+  hidden:
+    - '#set page(foreground: place(top + right, dx: -1cm, dy: 1cm)['
+    - '#circle(radius: 4pt, fill: red)'
+    - '])'
+
+- id: typst.layout.par-linebreaks
+  type:
+    - 'Some texts feature many longer words that break awkwardly.'
+  hidden:
+    - '#set par(linebreaks: "simple")'
+
+- id: typst.footnote-entry.show-rule
+  hidden:
+    - '#show footnote.entry: set text(size: 8pt)'
+
+- id: typst.highlight.set-rule
+  type:
+    - 'grey marked phrase'
+  hidden:
+    - '#set highlight(fill: luma(220))'
+    - '#highlight['
+    - ']'
+
+- id: typst.footnote.numbering-set
+  type:
+    - 'Footnotes:'
+  objects:
+    - '#footnote[Star]'
+    - '#footnote[Dagger]'
+  hidden:
+    - '#set footnote(numbering: "*")'
+
+- id: typst.list.marker-by-depth
+  type:
+    - 'Top-level'
+    - 'Nested'
+    - {text: 'Items', nth: 1}
+    - {text: 'Items', nth: 2}
+  hidden:
+    - '#set list(marker: ([•], [--]))'
+
+- id: typst.list.spacing-indent-set
+  type:
+    - 'Wider indent'
+    - 'Wider gap'
+  hidden:
+    - '#set list(indent: 1em, body-indent: 0.6em, spacing: 0.8em)'
+
+- id: typst.enum.full-option
+  type:
+    - 'Cook'
+    - 'Heat water'
+    - 'Add ingredients'
+    - 'Eat'
+  hidden:
+    - '#set enum(numbering: "1.a)", full: true)'
+    - '+ Cook'
+    - '+ Heat water'
+    - '+ Add ingredients'
+    - '+ Eat'
+
+- id: typst.enum.reversed-option
+  type:
+    - 'Coffee'
+    - 'Tea'
+    - 'Milk'
+  hidden:
+    - '#set enum(reversed: true)'
+
+- id: typst.terms.separator-set
+  type:
+    - 'Colon'
+    - 'A nice separator symbol.'
+  hidden:
+    - '#set terms(separator: [: ])'
+
+- id: typst.terms.hanging-indent-set
+  type:
+    - 'Term'
+    - 'This term list has no hanging indent and wraps under the term.'
+  hidden:
+    - '#set terms(hanging-indent: 0pt)'
+
+- id: typst.terms.spacing-indent-set
+  type:
+    - 'Fact'
+    - 'Items are spaced and indented.'
+    - 'Tip'
+    - 'A second item.'
+  hidden:
+    - '#set terms(spacing: 1em, indent: 1em)'
+
+- id: typst.raw.theme-option
+  objects:
+    - |-
+      ```typ
+      #let hi = "plain"
+      ```
+  hidden:
+    - '#set raw(theme: none)'
+
+- id: typst.raw.set-options
+  objects:
+    - |-
+      ```typc
+      let f(x) = x
+      ```
+  hidden:
+    - '#set raw(tab-size: 8, align: center)'
+
+- id: typst.styling.set-raw-tab-size
+  objects:
+    - "```\nif x:\n\treturn 1\n```"
+  hidden:
+    - '#set raw(tab-size: 2)'
+
+- id: typst.styling.codly-code
+  objects:
+    - |-
+      ```typ
+      #let x = 1
+      ```
+  hidden:
+    - '#import "@preview/codly:1.3.0": codly-init, codly'
+    - '#show: codly-init.with()'
+
+- id: typst.styling.theorion-theorem
+  objects:
+    - '#theorem[Every bounded monotone sequence converges.]'
+  hidden:
+    - '#import "@preview/theorion:0.4.0": *'
+    - '#show: show-theorem-rules'
+
+- id: typst.styling.touying-slides
+  type:
+    - 'First slide'
+    - 'Content of the first slide.'
+  hidden:
+    - '#import "@preview/touying:0.6.1": *'
+    - '#show: simple-theme.with(aspect-ratio: "16-9")'
+
+- id: typst.ref.page-set-default
+  type:
+    - 'A rectangle.'
+    - 'See'
+    - 'for the rectangle.'
+  objects:
+    - |-
+      #figure(
+        rect(width: 3cm),
+        caption: [A rectangle.],
+      ) <rect-fig>
+    - '@rect-fig'
+    - '#pagebreak()'
+  hidden:
+    - '#set ref(form: "page")'
+
+- id: typst.figure.breakable-show
+  type:
+    - 'A tall figure that may break.'
+  objects:
+    - |-
+      #figure(
+        stack(rect(height: 6cm), rect(height: 6cm)),
+        caption: [A tall figure that may break.],
+      )
+  hidden:
+    - '#show figure: set block(breakable: true)'

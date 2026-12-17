@@ -16,6 +16,7 @@ import { encodeMetadataTitle, findMetadataTitle, metadataPrefix } from "./metada
 import { markdownMetadataFields, quartoMetadata, replaceQuartoMetadata } from "./quarto-metadata.js";
 import { quartoCaption, replaceQuartoCaption, quartoVisibleTextFields } from "./quarto-caption.js";
 import { projectComments } from "./comments.js";
+import { scanInlineCode, typstLinks } from "./inline-scanner.js";
 import { commandTakesNext } from "./command-follower.js";
 import { escapedCharacter, spellsText, visibleInlineText } from "./escaped-text.js";
 import { subfloatPanels } from "./latex-subfloat.js";
@@ -136,7 +137,7 @@ const nativeOrder = marks => marks.map((mark, index) => ({ mark, order: mark.att
 const FIXED_WIDTH_TABLE = /^markdown-(simple|multiline|grid)-table$/;
 // Wrappers that only format their text. Others carry structure (CV fields, boxes, anchors) and stay when emptied.
 const FORMATTING_MARKS = new Set(["strong", "em", "em_nested", "link", "kbd", "code", "underline", "strike", "smallcaps",
-  "overline", "highlight", "subscript", "superscript", "roman", "normal", "sans", "slanted", "upright", "medium"]);
+  "overline", "highlight", "subscript", "superscript", "roman", "normal", "sans", "slanted", "upright", "medium", "latex_declaration_group"]);
 /**
  * Widen a deletion over the delimiters of every formatting wrapper it empties.
  * Returns null when such a wrapper's delimiters do not touch the deleted source.
@@ -316,8 +317,11 @@ function inlineTextPlan({ before, after, source, format, map, diff }) {
   const metadataParent = inlineParent(after.doc, from);
   const quotedTypst = format === "typst" && (metadataParent?.type.name === "metadata_title" ||
     (metadataParent?.type.name === "metadata_field" && metadataParent.attrs.kind !== "abstract"));
+  // A nested Quarto value can spell one character with two, and is written again as a whole below.
+  const escapedYaml = () => format === "quarto" && metadataParent?.type.name === "metadata_field" &&
+    "nested" in (quartoMetadata(source)[metadataParent.attrs.fieldIndex] ?? {});
   // Only replace native bytes accounted for by the visible selection.
-  if (quotedTypst ? expected !== encodeMetadataTitle(oldText, { kind: format }) : !spellsText(expected, oldText, format)) return null;
+  if (quotedTypst ? expected !== encodeMetadataTitle(oldText, { kind: format }) : !spellsText(expected, oldText, format, source.slice(0, sourceFrom)) && !escapedYaml()) return null;
   let insert, spliceFrom = sourceFrom, spliceExpected = expected, pipes = [];
   if (metadataParent?.type?.name === "metadata_title") {
     const info = findMetadataTitle(source, format);
@@ -348,7 +352,7 @@ function inlineTextPlan({ before, after, source, format, map, diff }) {
       : typstInlineBoundaryChange(after.doc, from, newText, format, source, sourceFrom);
     spliceFrom = sourceFrom - boundary.removePrevious;
     spliceExpected = source.slice(spliceFrom, sourceTo);
-    insert = boundary.prefix + escapeNativeText(newText, format);
+    insert = boundary.prefix + escapeNativeText(newText, format, source.slice(0, spliceFrom));
     if ((format === "markdown" || format === "quarto") && activeMarks(after.doc, from, afterTo).some(mark =>
       mark.attrs?.sourceOpen === "~" || mark.attrs?.sourceOpen === "^")) insert = insert.replaceAll(" ", "\\ ");
   }
@@ -419,17 +423,72 @@ function escapeCompletedMarker({ before, after, source, format, map, window, cha
   const result = applySourceChanges(source, changes);
   if (blank && result != null) start += /^[\r\n]*/.exec(result.slice(start))[0].length;
   const escape = result == null ? null : paragraphStartEscape(result, start, format);
-  if (!escape?.insert) return changes;
+  return escape?.insert ? insertBackslash(changes, escape.to) : changes;
+}
+/** Add a backslash at offset `at` of the source that the changes give. */
+function insertBackslash(changes, at) {
   // The backslash joins the change it touches, because the app refuses two changes at one offset.
   const ordered = [...changes].sort((a, b) => a.from - b.from || a.to - b.to);
   let delta = 0;
   for (const change of ordered) {
-    const offset = escape.to - change.from - delta, { insert } = change;
+    const offset = at - change.from - delta, { insert } = change;
     if (offset < 0) break;
     if (offset <= insert.length) return ordered.map(item => item === change ? { ...change, insert: `${insert.slice(0, offset)}\\${insert.slice(offset)}` } : item);
     delta += insert.length - (change.to - change.from);
   }
-  return [...ordered, { from: escape.to - delta, to: escape.to - delta, expected: "", insert: "\\" }];
+  return [...ordered, { from: at - delta, to: at - delta, expected: "", insert: "\\" }];
+}
+/** Whether `at` is inside a bare link, whose slashes open no comment and whose markers are text. */
+const inTypstLink = (text, at) => {
+  const start = at && text.lastIndexOf("\n", at - 1) + 1, end = text.indexOf("\n", at);
+  return typstLinks(text.slice(start, end < 0 ? text.length : end)).some(link => link.from < at - start && at - start < link.to);
+};
+/**
+ * Keep a slash pair that an edit made in Typst prose, or a slash before a star, from opening a comment.
+ * Links keep theirs, and their bare markers, until an edit breaks the link. Calls, raw text, math and other native source keep them too.
+ */
+function escapeCommentStarts({ source, changes, map, window }) {
+  const result = applySourceChanges(source, changes), opener = /\/[/*]/;
+  if (result == null || window.newChanged.some(block => /^metadata_/.test(block.node.type.name))) return changes;
+  const ordered = [...changes].sort((a, b) => a.from - b.from || a.to - b.to);
+  let delta = 0;
+  // Each change with the rest of its line, up to the next change.
+  const places = ordered.map((change, index) => {
+    const start = change.from + delta, end = start + change.insert.length;
+    delta += change.insert.length - (change.to - change.from);
+    const line = result.indexOf("\n", end), next = ordered[index + 1];
+    const to = Math.min(line < 0 ? result.length : line, next ? next.from + delta - 1 : result.length);
+    return { change, from: Math.max(0, start - 1), end, to: Math.max(end, to), shift: delta };
+  });
+  // Almost every edit stops here, without a look at the rest of the document.
+  if (!places.some(({ from, to }) => /\/[/*]|[#$*@_]/.test(result.slice(from, to + 1)))) return changes;
+  const owners = window.oldChanged.map(block => mapBlockAt(map, block)).filter(entry => Number.isInteger(entry?.start) && Number.isInteger(entry?.end));
+  const first = Math.min(result.lastIndexOf("\n", places[0].from) + 1, ...owners.map(entry => entry.start));
+  const last = Math.max(places.at(-1).to + 1, ...owners.map(entry => entry.end + delta));
+  let prose = result.slice(first, last);
+  const hide = text => "\0".repeat(text.length);
+  for (const { code, from, to } of scanInlineCode(prose, "typst")) if (code) prose = prose.slice(0, from) + hide(prose.slice(from, to)) + prose.slice(to);
+  prose = prose.replace(/#[A-Za-z][\w.-]*\("(?:\\.|[^"\\])*"/g, hide);
+  // Prose never reads like the source of an object, whose markers are escaped there.
+  const hideNative = node => {
+    const native = node.attrs.raw ?? node.attrs.value;
+    if (!node.isText && !node.isTextblock && typeof native === "string" && opener.test(native)) prose = prose.replaceAll(native, hide);
+  };
+  for (const { node } of window.newChanged) { hideNative(node); node.descendants(hideNative); }
+  const opens = at => opener.test(result.slice(at, at + 2)) && prose.slice(at - first, at - first + 2) !== "\0\0" &&
+    /\\*$/.exec(result.slice(Math.max(0, at - 100), at))[0].length % 2 === 0 && !inTypstLink(result, at);
+  const offsets = [];
+  for (const { change, from, end, to, shift } of places) {
+    for (let at = Math.max(from, (offsets.at(-1) ?? -1) + 1); at < to; at++) {
+      const marker = at >= end && /[#$*@_]/.test(result[at]) && prose[at - first] !== "\0" && !inTypstLink(result, at);
+      if (!marker && !opens(at) || at >= end && !inTypstLink(source, at - shift)) continue;
+      // A star keeps its meaning, and so does a comment that was there: the slash before it is escaped.
+      const before = marker || result[at + 1] === "*" || at === end - 1 && map.spans?.some(span => span.from === change.to);
+      offsets.push(before ? at : at + 1);
+      if (!marker) at++;
+    }
+  }
+  return offsets.reduceRight(insertBackslash, changes);
 }
 function pendingParagraphPlan({ window, source, format, map, transactions }) {
   const pending = transactions.map(tr => tr.getMeta?.("pendingParagraph")).find(Boolean);
@@ -924,7 +983,7 @@ function styledRunsChange({ before, after, tr, step, range, source, format, map,
     const parsed = result == null ? null : schema.nodeFromJSON(parse(result, format));
     return parsed?.textBetween(0, parsed.content.size, "\n", leaf => escapedCharacter(leaf, format) ?? "\ufffc");
   };
-  return shown(change) === shown(splice(range.from - removePrevious, range.to, prefix + escapeNativeText(text, format))) ? change : null;
+  return shown(change) === shown(splice(range.from - removePrevious, range.to, prefix + escapeNativeText(text, format, ""))) ? change : null;
 }
 // Split the appended transaction that trims list-table cells, which deletes one
 // space per step, into one entry per step. Every other transaction is unchanged.
@@ -1028,7 +1087,7 @@ function transactionSplices({ before, after, source, format, map, transactions, 
       const expected = source.slice(range.from, range.to);
       const html = htmlCellChange(currentDoc, step.from, source, range, oldText, newText);
       // A batch in a cell is planned as one net change, so its pieces are checked together.
-      if (html === null || html && transactions.length > 1 || !html && !spellsText(expected, oldText, format) || oldText.includes("\ufffc") || newText.includes("\ufffc")) return null;
+      if (html === null || html && transactions.length > 1 || !html && !spellsText(expected, oldText, format, source.slice(0, range.from)) || oldText.includes("\ufffc") || newText.includes("\ufffc")) return null;
       const styled = !plain && !html && currentDoc === before.doc
         ? styledRunsChange({ before, after, tr, step, range, source, format, map, from: baseFrom, to: baseTo }) : null;
       let insert;
@@ -1051,7 +1110,7 @@ function transactionSplices({ before, after, source, format, map, transactions, 
           : typstInlineBoundaryChange(tr.doc, step.from, newText, format, source, range.from);
         const spliceFrom = range.from - boundary.removePrevious;
         const expectedSplice = source.slice(spliceFrom, range.to);
-        insert = boundary.prefix + escapeNativeText(newText, format);
+        insert = boundary.prefix + escapeNativeText(newText, format, source.slice(0, spliceFrom));
         if ((format === "markdown" || format === "quarto") && newMarks.some(mark =>
           mark.attrs?.sourceOpen === "~" || mark.attrs?.sourceOpen === "^")) insert = insert.replaceAll(" ", "\\ ");
         const beforeMarks = activeMarks(currentDoc, Math.max(0, step.from - 1), step.from);
@@ -1151,8 +1210,9 @@ function escapeTypedSource({ newChanged, after, format, transactions }) {
   if (steps.length !== 1) return null;
   const { from, slice } = steps[0];
   let typed = slice.content;
+  const { nodeBefore } = after.doc.resolve(from), beside = nodeBefore?.text ?? nodeBefore?.attrs.value ?? "";
   typed.forEach((node, _offset, index) => {
-    if (special(node)) typed = typed.replaceChild(index, after.doc.type.schema.text(escapeNativeText(node.text, format), node.marks));
+    if (special(node)) typed = typed.replaceChild(index, after.doc.type.schema.text(escapeNativeText(node.text, format, index ? "" : beside), node.marks));
   });
   const doc = after.doc.replace(from, from + slice.size, new Slice(typed, 0, 0));
   return newChanged.map(block => block.from <= from && from < block.to ? { ...block, node: doc.nodeAt(block.from) } : block);
@@ -1406,6 +1466,7 @@ export function planTransaction({ before, after, source, format, map, transactio
   }
   changes = padBlankParagraph({ changes, before, after, map, source, format });
   changes = escapeCompletedMarker({ before, after, source, format, map, window, changes });
+  if (format === "typst") changes = escapeCommentStarts({ source, changes, map, window });
   if (format === "quarto") changes = trimEmptiedListTableCells({ before, after, source, map, changes, transactions });
   for (const change of changes) {
     const crossed = crossedHiddenComment(change, map.spans || []);

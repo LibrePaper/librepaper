@@ -25,3 +25,41 @@
 - id: latex.table.regression-panels
   type: [{text: 'Treatment', nth: 1}, 'Full sample', '0.42', 'Controls', 'Fixed effects', 'Panel B: Subsample']
   hidden: ['\toprule', '\midrule', '\bottomrule', '\multicolumn{4}{l}{', '\addlinespace', '\\']
+
+- id: latex.macro.begingroup-endgroup
+  hidden: ['\begingroup', '\bfseries', '\itshape', '\endgroup']
+  type: ['Bold and italic inside.', 'Back to normal text.']
+
+- id: latex.text.tabularray-setrow-setcolumn
+  type: ['Region', 'Yield', 'Rainfall', '3.2']
+  hidden: ['\SetRow{font=\bfseries}', '\\']
+
+- id: latex.layout.raggedright
+  hidden: ['{\raggedright', '\par}']
+  type: ['Left aligned text that wraps across lines.']
+
+- id: latex.table.tabularray-tblr
+  type: ['Model', 'Coef.', 'SE', 'OLS', '0.42', '0.05', 'Logit', '0.37', '0.07']
+  hidden: ['\begin{tblr}{', 'colspec={lrr}, hline{1,Z}={0.08em}', '\end{tblr}', '\\']
+
+- id: latex.text.acknowledgments-revtex
+  hidden: ['\begin{acknowledgments}', '\end{acknowledgments}']
+  type: ['We thank the editor and two referees.']
+
+- id: latex.text.tablefootnote
+  type: ['Maize yields', 'Yield']
+  objects: ['\tablefootnote{Averages over 2010--2019.}']
+  hidden: ['\begin{table}', '\begin{tabular}', '\end{tabular}', '\end{table}']
+
+- id: latex.inline.footnote-in-caption
+  type: [{text: 'Maize yields', nth: 2}, 'Yield']
+  objects: ['\protect\footnotemark', '\footnotetext{Averages over 2010--2019.}']
+  hidden: ['\begin{table}', '\caption[', '\begin{tabular}', '\end{tabular}', '\end{table}']
+
+- id: latex.paragraphs-lists.enumerate-star
+  type: ['The model has three inputs:', 'rainfall,', 'temperature,', 'soil.']
+  hidden: ['\begin{enumerate*}[label=(\alph*)]', '\item', '\end{enumerate*}']
+
+- id: latex.graphics.resizebox
+  objects: ['$whole']
+  hidden: ['\resizebox{', '}']

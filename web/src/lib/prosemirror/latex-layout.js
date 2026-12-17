@@ -115,7 +115,26 @@ export function parseLatexLayout(source, parseInline) {
   if (description) return description;
 
   const leading = source.match(/^\s*/)?.[0].length || 0;
-  const range = latexEnvironment(source, leading);
+  const range = latexEnvironment(source, leading) ?? (source.includes("\\begin{enumerate*}") ? latexEnvironment(source, source.indexOf("\\begin{enumerate*}")) : null);
+  // Inline enumitem lists retain their native separators in layout gaps. Only
+  // literal items and the bounded alphabetic label option are editable here.
+  if (range && !source.slice(range.end).trim() && range.environment === "enumerate*") {
+    const body = source.slice(range.openEnd, range.closeStart);
+    const opening = /^\s*(?:\[label=\(\\alph\*\)\]\s*)?/.exec(body)[0];
+    const text = body.slice(opening.length);
+    const markers = [...text.matchAll(/\\item(?![A-Za-z@])/g)];
+    if (!markers.length || text.slice(0, markers[0].index).trim()) return null;
+    const items = markers.map((marker, index) => paragraph(source,
+      range.openEnd + opening.length + marker.index + marker[0].length,
+      range.openEnd + opening.length + (markers[index + 1]?.index ?? text.length), parseInline));
+    if (items.some(item => !item.node.attrs.raw || !safeProse(item.node.attrs.raw) || /^\s*\[/.test(item.node.attrs.raw))) return null;
+    if (range.start > 0 && source.slice(0, range.start).trim()) {
+      const prefix = paragraph(source, 0, range.start, parseInline);
+      if (!safeProse(prefix.node.attrs.raw)) return null;
+      items.unshift(prefix);
+    }
+    return layout(source, "enumerate-inline", items.map(item => item.range), items.map(item => item.node));
+  }
   if (range && source.slice(range.end).trim() === "" && range.environment === "otherlanguage") {
     const language = /^\s*\{\s*([A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8})*)\s*\}/.exec(source.slice(range.openEnd, range.closeStart));
     if (!language) return null;
@@ -124,7 +143,7 @@ export function parseLatexLayout(source, parseInline) {
     if (!body.length || body.some(item => !item.node.attrs.raw || !safeProse(item.node.attrs.raw))) return null;
     return layout(source, `otherlanguage-${language[1]}`, body.map(item => item.range), body.map(item => item.node));
   }
-  if (range && source.slice(range.end).trim() === "" && ["center", "flushleft", "flushright", "quote", "quotation", "multicols", "spacing", "landscape", "verse"].includes(range.environment)) {
+  if (range && source.slice(range.end).trim() === "" && ["center", "flushleft", "flushright", "quote", "quotation", "acknowledgments", "multicols", "spacing", "landscape", "verse"].includes(range.environment)) {
     let bodyStart = range.openEnd;
     if (range.environment === "multicols") {
       const columns = /^\{\s*2\s*\}/.exec(source.slice(bodyStart));

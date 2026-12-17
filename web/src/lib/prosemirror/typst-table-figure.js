@@ -1,5 +1,6 @@
 import { splitTypstArgs } from "./tables.js";
 import { balancedGroupEnd } from "./inline-scanner.js";
+import { coverTypstBareUrls } from "./typst-inline-objects.js";
 
 // A literal `#figure(table(...), caption: [...]) <label>` becomes a container
 // with two children: the table, then a caption paragraph whose raw starts where
@@ -25,7 +26,7 @@ export function parseTypstTableFigure(source, { parseTable, parseInline }) {
   const tail = /^[ \t]*(?:<([^<>\s]+)>)?\s*$/.exec(source.slice(close));
   if (!tail) return null;
   // Comments are not scanned, so a comment could hide a comma or a paren: decline.
-  if (/\/\/|\/\*/.test(source.slice(head[0].length, close))) return null;
+  if (/\/\/|\/\*/.test(coverTypstBareUrls(source).slice(head[0].length, close))) return null;
   const args = splitTypstArgs(source, head[0].length, close - 1);
   if (!args?.length) return null;
   const parts = args.map(arg => trimRange(source, arg.from, arg.to));

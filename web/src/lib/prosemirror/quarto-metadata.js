@@ -76,7 +76,7 @@ export function quartoMetadata(source, { includeAuthor = true } = {}) {
     const line = lines[i].replace(/\r?\n$/, "");
     const key = (includeAuthor ? /^(subtitle|date|abstract|keywords|doi|author)[ \t]*:[ \t]*/ : /^(subtitle|date|abstract|keywords|doi)[ \t]*:[ \t]*/).exec(line);
     if (!key) {
-      fields.push(...nestedMetadataFields(lines, i, offset, yamlInlineValue));
+      fields.push(...nestedMetadataFields(lines, i, offset));
       offset += lines[i].length;
       continue;
     }
@@ -164,7 +164,7 @@ export function replaceQuartoMetadata(source, field, value) {
   // scanner's decoded subset. Decline edits that would create a spelling the
   // scanner cannot read back as the same visible value.
   if (field.style === "|" || field.style === ">") return replaceYamlBlockScalar(source, field, value);
-  if (/[\\"]/.test(value) || (field.quote === "'" && value.includes("'"))) return null;
+  if (!field.nested && (/[\\"]/.test(value) || (field.quote === "'" && value.includes("'")))) return null;
   let encoded;
   if (field.nested) encoded = encodeNestedMetadata(field, value);
   else if (field.kind === "abstract" && field.indent) {

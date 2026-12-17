@@ -112,6 +112,13 @@ export const styleMarkSpecs = {
   enquote: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" }, sourceId: { default: null } }, toDOM: () => ["q", { class: "pm-enquote" }, 0] },
   typst_quote: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" }, sourceId: { default: null } }, toDOM: () => ["span", { class: "pm-typst-inline-quote" }, 0] },
   beamer_overlay: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" }, sourceId: { default: null } }, toDOM: () => ["span", { class: "pm-beamer-overlay" }, 0] },
+  latex_declaration_group: {
+    attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" }, sourceId: { default: null }, variant: { default: "raggedright" } },
+    toDOM(mark) {
+      const variant = mark.attrs.variant;
+      return ["span", { style: `${variant.includes("bold") ? "font-weight:bold;" : ""}${variant.includes("italic") ? "font-style:italic;" : ""}` }, 0];
+    },
+  },
   text_style: {
     attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" }, sourceId: { default: null }, args: { default: "" } },
     toDOM(mark) {

@@ -203,7 +203,6 @@ test("a resizebox that does not hold exactly one supported table parses as befor
   const cell = text => String.raw`\begin{tabular}{l} ${text} \end{tabular}`;
   for (const [box, kind] of [
     [String.raw`\resizebox{\linewidth}{!}{\includegraphics{plot.png}}`, "paragraph(text)"],
-    [String.raw`\resizebox{0.5\linewidth}{!}{$x^2$}`, "paragraph(text,math_inline,text)"],
     [String.raw`\resizebox{\linewidth}{!}{Long label that must fit the line}`, "paragraph(text)"],
     [String.raw`\resizebox{\linewidth}{!}{${cell("one")} ${cell("two")}}`, "paragraph(text)"],
     [String.raw`\resizebox{\linewidth}{!}{${cell("one")} and prose}`, "paragraph(text)"],

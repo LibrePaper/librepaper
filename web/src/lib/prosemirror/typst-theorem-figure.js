@@ -1,4 +1,5 @@
 import { balancedGroupEnd } from "./inline-scanner.js";
+import { coverTypstBareUrls } from "./typst-inline-objects.js";
 import { splitTypstArgs } from "./tables.js";
 
 const trimRange = (source, from, to) => {
@@ -16,7 +17,7 @@ export function parseTypstTheoremFigure(source, parseBlocks) {
   const close = balancedGroupEnd(source, open, "(", ")");
   if (close == null || !/^\s*(?:<([^<>\s]+)>)?\s*$/.test(source.slice(close))) return null;
   const args = splitTypstArgs(source, open + 1, close - 1);
-  if (!args?.length || /\/\/|\/\*/.test(source.slice(open + 1, close - 1))) return null;
+  if (!args?.length || /\/\/|\/\*/.test(coverTypstBareUrls(source).slice(open + 1, close - 1))) return null;
 
   let supplement = null, content = null, kind = false, numbering = false;
   for (const arg of args) {

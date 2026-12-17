@@ -1,3 +1,5 @@
+import { typstLinks } from "./inline-scanner.js";
+
 const lineEnd = (source, from) => {
   const end = source.indexOf("\n", from);
   return end < 0 ? source.length : end + 1;
@@ -101,7 +103,8 @@ function scanTypst(source) {
       if (ch === "\\") { escapedChar = true; continue; }
       if (quote) { if (ch === '"') quote = false; continue; }
       if (!blockDepth && ch === '"') { quote = true; continue; }
-      if (line.startsWith("/*", i)) { if (!blockDepth) blockStart = offset + i; blockDepth++; i++; continue; }
+      const linked = !blockDepth && !ticks && /^\/[/*]/.test(line.slice(i, i + 2)) && typstLinks(line).some(link => link.from < i && i < link.to);
+      if (!linked && line.startsWith("/*", i)) { if (!blockDepth) blockStart = offset + i; blockDepth++; i++; continue; }
       if (blockDepth && line.startsWith("*/", i)) {
         blockDepth--;
         i++;
@@ -119,8 +122,7 @@ function scanTypst(source) {
       if (ticks) continue;
       if (ch === "/" && next === "/") {
         const prefix = line.slice(0, i);
-        const inUrl = /(?:^|[^\w])https?:\/?$/i.test(prefix) || /(?:^|[^\w])https?:\/\/[^\s)\]},;]*$/i.test(prefix + "//");
-        if (!inUrl) {
+        if (!linked) {
           const from = /^\s*$/.test(prefix) ? offset : offset + i;
           spans.push({ from, to: contentEnd });
           break;

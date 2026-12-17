@@ -201,15 +201,20 @@ function hasUnsupportedTexBody(body) {
   return math && environments;
 }
 
-function splitTexCells(source, start, end) {
+function splitTexCells(source, start, end, tabularray = false) {
   const rows = [];
   let rowStart = start, cellStart = start, depth = 0, escaped = false;
-  let cells = [];
+  let cells = [], rowHeader = false;
   const skipRules = from => {
     let at = from;
     while (at < end) {
       const whitespace = /^[ \t\r\n]*/.exec(source.slice(at))[0].length;
       const afterSpace = at + whitespace;
+      if (tabularray && source.startsWith("\\SetRow{font=\\bfseries}", afterSpace)) {
+        rowHeader = true;
+        at = afterSpace + "\\SetRow{font=\\bfseries}".length;
+        continue;
+      }
       const rule = /^\\(?:hline|toprule|midrule|bottomrule|addlinespace|cline|cmidrule)\b/.exec(source.slice(afterSpace));
       if (!rule) return afterSpace;
       at = afterSpace + rule[0].length;
@@ -243,7 +248,8 @@ function splitTexCells(source, start, end) {
     if (cellStart <= at || cells.length) cells.push({ from: cellStart, to: at, raw: source.slice(cellStart, at) });
     // A row with `&` or a closing `\\` exists even when every cell is empty.
     // skipRules consumes rules, so a blank tail before `\end` is not a row.
-    if (explicit || cells.length > 1 || cells.some(cell => cell.raw.trim())) rows.push({ from: rowStart, to: at, raw: source.slice(rowStart, at), cells });
+    if (explicit || cells.length > 1 || cells.some(cell => cell.raw.trim())) rows.push({ from: rowStart, to: at, raw: source.slice(rowStart, at), cells, header: rowHeader });
+    rowHeader = false;
     cells = []; rowStart = at; cellStart = at;
   };
   for (let i = start; i < end; i++) {
@@ -394,7 +400,7 @@ function parseLatexTable(raw, format, parseInline, base) {
   if (hasUnsupportedTexBody(tableBody)) return null;
   const columnAlignments = structure.columnAlignments || parseLatexColumnSpec(structure.columnSpec);
   if (!columnAlignments) return null;
-  const rows = longtable ? parseLongtableRows(raw, base || structure.bodyStart, structure.closeStart, splitTexCells) : splitTexCells(raw, structure.bodyStart, structure.closeStart);
+  const rows = longtable ? parseLongtableRows(raw, base || structure.bodyStart, structure.closeStart, splitTexCells) : splitTexCells(raw, structure.bodyStart, structure.closeStart, structure.environment === "tblr");
   if (!rows?.length) return null;
   const parsedRows = [];
   for (const row of rows) {
@@ -415,7 +421,7 @@ function parseLatexTable(raw, format, parseInline, base) {
       const alignment = multicolumn?.alignment || columnAlignments[column];
       const wrapper = !multicolumn && !multirow ? parseLatexCellWrapper(range.raw, parseInline) : null;
       cells.push(cellNode(range.raw, range.from - base, range.to - base, format, parseInline, {
-        alignment, header: false, ...(multicolumn ? { colspan: multicolumn.colspan } : {}), ...(multirow ? { rowspan: multirow.rowspan } : {}),
+        alignment, header: Boolean(row.header), ...(multicolumn ? { colspan: multicolumn.colspan } : {}), ...(multirow ? { rowspan: multirow.rowspan } : {}),
         ...(multicolumn || multirow ? { leading: (multicolumn || multirow).mapping.leading, trailing: (multicolumn || multirow).mapping.trailing } : {}),
       }, (multicolumn || multirow)?.mapping || wrapper || (cells.length ? null : guardedLatexCell(range.raw))));
       column += span;
@@ -963,7 +969,7 @@ export function serializeCell(cell, format, { serializeInline = null, serializeR
     from = leading.length + mapped.offsets[change.from];
     to = leading.length + mapped.offsets[change.to];
   }
-  const insert = escapeNativeText(change.insert, format);
+  const insert = escapeNativeText(change.insert, format, raw.slice(0, from));
   return raw.slice(0, from) + insert + raw.slice(to);
 }
 

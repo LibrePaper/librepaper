@@ -11,7 +11,7 @@ import { findLinkCandidates } from "./links.js";
 import { fingerprint, joinBlocks, restoreParagraphStart } from "./native.js";
 import { parseMarkdown, serializeMarkdown } from "./markdown.js";
 import { protect } from "./opaque.js";
-import { balancedGroupEnd, scanInlineCode, scanLatexLineBreaks, scanNestedMarkWrappers, scanUnknownInline, supportedLatexCommands, supportedTypstCommands } from "./inline-scanner.js";
+import { balancedGroupEnd, coverTypstLinks, scanInlineCode, scanLatexLineBreaks, scanNestedMarkWrappers, scanUnknownInline, supportedLatexCommands, supportedTypstCommands } from "./inline-scanner.js";
 import { projectComments, restoreComments } from "./comments.js";
 import { styleMarkSpecs, scanStyleInline, typstTextWithAliases } from "./styles.js";
 import { scanTypstScripts } from "./typst-script.js";
@@ -32,7 +32,7 @@ import { findLatexMetadataFields, replaceLatexMetadataField, parseLatexMetadataC
 import { latexCommandArgumentAtoms, latexCommandDeclarations, latexEnvironmentDeclarations } from "./latex-macros.js";
 import { parseLatexDrawnFigure, parseLatexSubfigureCaptions } from "./latex-figure.js";
 import { parseLatexFigureLayout } from "./latex-figure-layouts.js";
-import { scanTypstBareUrls, scanTypstCitations, scanTypstSemicolonWords, scanTypstMultilineMethodChains, scanTypstPlaceCalls } from "./typst-inline-objects.js";
+import { coverTypstBareUrls, scanTypstBareUrls, scanTypstCitations, scanTypstSemicolonWords, scanTypstMultilineMethodChains, scanTypstPlaceCalls } from "./typst-inline-objects.js";
 import { cvEntryRange, parseLatexBodyClassField, parseLatexClassParagraph, parseLatexCvEntry, parseLatexCvItem, parseLatexCvItemWithComment, parseLatexCvListItem, parseLatexFrontmatter, parseLatexLetter, scanLatexRuninHeading, scanLatexSidenotes } from "./latex-classes.js";
 import { parseTypstContentCall, parseTypstScope, scanContentCall, scanTypstInlineObjects, typstFunctionDeclarations } from "./typst-content-calls.js";
 import { joinTypstListFigures, looksLikeTypstList, parseTypstList, serializeTypstList } from "./typst-lists.js";
@@ -167,8 +167,28 @@ function parseInline(s, fmt, context = {}, markState = null) {
     : /#strong\[([^\]]*)\]|#emph\[([^\]]*)\]|#(cite|ref)\(([^()]*)\)|\*([^*\n]+)\*|_([^_\n]+)_|\$([^$\n]+)\$(?:[ \t]*(?:\r?\n[ \t]*)?<[^<>\r\n]+>)?/g;
   const typstCustomContainers = new Set(["assumption", "theorem", "proof", "lemma", "proposition", "corollary", "definition", "example", "remark"]);
   const known = fmt === "latex" ? supportedLatexCommands : new Set([...supportedTypstCommands].filter(name => !typstCustomContainers.has(name) || context.typstContainers?.has(name)));
+  // What can hold code, math or a comment is read with the bare links covered, then taken from the source.
+  const plain = fmt === "typst" ? coverTypstBareUrls(s) : s;
   const runinHeading = fmt === "latex" ? scanLatexRuninHeading(s) : null;
+  const declarationGroups = [];
+  if (fmt === "latex") {
+    for (const match of s.matchAll(/\\begingroup((?:(?:\\(?:bfseries|itshape)\b)[ \t]*)+)([^{}]*?)\\endgroup|\{\\raggedright[ \t]+([^{}]*?)\\par\}/g)) {
+      const prefix = match[3] != null ? /^\{\\raggedright[ \t]+/.exec(match[0])[0] : "\\begingroup" + match[1];
+      // One separator terminates the final declaration. Any further spaces
+      // are editable prose, including a space left after deleting its first word.
+      const opening = prefix.replace(/[ \t]+$/, spaces => spaces[0]);
+      const contentFrom = match.index + opening.length;
+      const closing = match[3] != null ? "\\par}" : "\\endgroup";
+      const body = s.slice(contentFrom, match.index + match[0].length - closing.length);
+      if (/\\|[{}]/.test(body)) continue;
+      declarationGroups.push({ from: match.index, to: match.index + match[0].length, declarationGroup: true,
+        contentFrom, contentTo: contentFrom + body.length,
+        open: s.slice(match.index, contentFrom), close: s.slice(contentFrom + body.length, match.index + match[0].length),
+        bold: /\\bfseries\b/.test(match[1] || ""), italic: /\\itshape\b/.test(match[1] || "") });
+    }
+  }
   const candidates = [
+    ...declarationGroups,
     ...(fmt === "latex" ? Array.from(s.matchAll(/\\([%$&_#{}])/g), match => ({ from: match.index, to: match.index + match[0].length, literal: match[0], value: match[1] })) : []),
     ...(fmt === "latex" ? Array.from(s.matchAll(/\\begin\{math\}([\s\S]*?)\\end\{math\}/g), match => ({ from: match.index, to: match.index + match[0].length, latexMath: true, value: match[1], raw: match[0] })) : []),
     ...(fmt === "latex" ? scanLatexInlineMath(s) : []),
@@ -177,7 +197,7 @@ function parseInline(s, fmt, context = {}, markState = null) {
     ...(fmt === "latex" ? latexCommandArgumentAtoms(s, context.latexMacros).map(atom => ({ ...atom, raw: true })) : []),
     ...(fmt === "latex" ? scanPrintBibliography(s) : []),
     ...scanInlineCode(s, fmt).map(span => ({ ...span, rawInline: true })),
-    ...(fmt === "typst" ? scanTypstScripts(s).map(script => ({ ...script, script: true })) : []),
+    ...(fmt === "typst" ? scanTypstScripts(plain).map(script => ({ ...script, value: s.slice(script.from, script.to), script: true })) : []),
     ...(fmt === "typst" ? scanTypstBareUrls(s).map(url => ({ ...url, typstBareUrl: true })) : []),
     ...(fmt === "typst" ? scanTypstCitations(s).map(citation => ({ ...citation, typstCitation: true })) : []),
     ...(fmt === "typst" ? scanTypstSemicolonWords(s) : []),
@@ -189,15 +209,28 @@ function parseInline(s, fmt, context = {}, markState = null) {
     ...scanSymbols(s, fmt).map(symbol => symbol.value == null
       ? ({ from: symbol.from, to: symbol.to, raw: true, value: symbol.raw })
       : ({ from: symbol.from, to: symbol.to, symbol: true, rawSymbol: symbol.raw, value: symbol.value })),
-    ...Array.from(s.matchAll(re), match => ({ from: match.index, to: match.index + match[0].length, match })),
+    ...Array.from((fmt === "typst" ? coverTypstLinks(s) : s).matchAll(re), match => ({ from: match.index, to: match.index + match[0].length,
+      match: fmt !== "typst" || !match[0].includes("x") ? match : match.map(part => part && s.substr(match.index + match[0].indexOf(part), part.length)) })),
     ...findLinkCandidates(s, fmt),
     ...scanStyleInline(s, fmt, context),
-    ...scanUnknownInline(s, fmt, known).map(raw => ({ ...raw, raw: true })),
+    ...scanUnknownInline(plain, fmt, known).map(raw => ({ ...raw, value: s.slice(raw.from, raw.to), raw: true })),
   ].sort((a, b) => a.from - b.from);
   let at = 0;
   for (const candidate of candidates) {
     if (candidate.from < at) continue;
     if (candidate.from > at) out.push(textNode(s.slice(at, candidate.from)));
+    if ("declarationGroup" in candidate) {
+      const inner = parseInline(s.slice(candidate.contentFrom, candidate.contentTo), fmt, context);
+      if (!inner.length) out.push(node("raw_inline", { value: s.slice(candidate.from, candidate.to), format: fmt }));
+      else for (const item of inner) {
+        const marks = [{ type: "latex_declaration_group", attrs: { sourceOpen: candidate.open, sourceClose: candidate.close,
+          sourceId: `pm-native-${markState.sequence}`, variant: candidate.bold && candidate.italic ? "bold-italic" : candidate.bold ? "bold" : candidate.italic ? "italic" : "raggedright" } }];
+        out.push({ ...item, marks: [...marks, ...(item.marks || [])] });
+      }
+      markState.sequence++;
+      at = candidate.to;
+      continue;
+    }
     if ("latexMath" in candidate) {
       out.push(node("math_inline", { value: candidate.value, originalValue: candidate.value, raw: candidate.raw, format: fmt }));
       at = candidate.to;
@@ -492,7 +525,7 @@ function block(s, fmt, context = { theorems: new Map(), typstContainers: new Map
     if (contentNode) return contentNode;
     const label = /^([ \t]*)([^\r\n]*?)([ \t]+<([A-Za-z_][\w:.-]*)>)([ \t\r\n]*)$/.exec(s);
     if (label && label[2].trim() && !/^[#=]/.test(label[2].trim()) &&
-        !/```|`|\/\/|\/\*/.test(label[2])) {
+        !/```|`|\/\/|\/\*/.test(coverTypstBareUrls(label[2]))) {
       return withOriginal(node("paragraph", {
         ...rawAttrs, leading: label[1], trailing: label[3] + label[5],
       }, parseInline(label[2], fmt, context)), s, fmt);
@@ -500,7 +533,7 @@ function block(s, fmt, context = { theorems: new Map(), typstContainers: new Map
   }
   const resizebox = fmt === "latex" && /^\s*\\resizebox\b/.test(s);
   if (resizebox || fmt === "latex" && /^\s*\{\s*\\(?:renewcommand|setlength)\b/.test(s) && /\\begin\{tabular/.test(s) ||
-      /^\s*\\begin\{(?:tabular|tabular\*|tabularx|longtable)\}/.test(s) || fmt === "typst" && /^\s*#(?:table|grid)\s*\(/.test(s)) {
+      /^\s*\\begin\{(?:tabular|tabular\*|tabularx|longtable|tblr)\}/.test(s) || fmt === "typst" && /^\s*#(?:table|grid)\s*\(/.test(s)) {
     const table = parseTable(s, fmt, { parseInline: value => parseInline(value, fmt, context) });
     if (table) return table;
     // A resized image, formula or text is not a table and stays with the branches below.
@@ -727,7 +760,7 @@ function splitBlocks(source, fmt, context = { theorems: new Map(), typstContaine
     }
     const metadataLine = fmt === "latex" && /^\\(?:title|author|date|keywords|address|affiliation|affil|institute|curraddr|email|ead|cortext|authornote|phone|homepage|IEEEauthorblockN|IEEEauthorblockA)\b/.test(t);
     const boundary = fmt === "latex"
-      ? latexHeadingBoundary(t) || cvEntryRange(line) || metadataLine || /^\\(?:opening|closing|question|part|choice|CorrectChoice|encl|cc|cvitemwithcomment|cvlistitem)\b/.test(t) || parseLatexBodyClassField(line, () => []) || /^\\begin\{(?:frame|algorithm|letter|frontmatter|questions|parts|choices|oneparchoices|solution|IEEEkeywords|abstract|keyword|keywords|appendices|refsection|theorem|proof|lemma|proposition|corollary|definition|example|assumption|equation\*?|align\*?|gather\*?|figure\*?|wrapfigure|marginfigure|table\*?|enumerate|itemize|center|flushleft|flushright|quote|quotation|multicols|description|spacing|landscape|verse|otherlanguage|threeparttable|tcolorbox|tabular\*?|longtable)\}/.test(t) || [...(context.theorems?.keys?.() || [])].some(name => t.startsWith(`\\begin{${name}}`))
+      ? latexHeadingBoundary(t) || cvEntryRange(line) || metadataLine || /^\\(?:opening|closing|question|part|choice|CorrectChoice|encl|cc|cvitemwithcomment|cvlistitem)\b/.test(t) || parseLatexBodyClassField(line, () => []) || /^\\begin\{(?:frame|algorithm|letter|frontmatter|questions|parts|choices|oneparchoices|solution|IEEEkeywords|abstract|keyword|keywords|appendices|refsection|theorem|proof|lemma|proposition|corollary|definition|example|assumption|equation\*?|align\*?|gather\*?|figure\*?|wrapfigure|marginfigure|table\*?|enumerate|itemize|center|flushleft|flushright|quote|quotation|acknowledgments|enumerate\*|multicols|description|spacing|landscape|verse|otherlanguage|threeparttable|tcolorbox|tabular\*?|longtable|tblr)\}/.test(t) || [...(context.theorems?.keys?.() || [])].some(name => t.startsWith(`\\begin{${name}}`))
       // A heading that lost its title keeps the label on its next line.
       : /^[ \t]*=+[ \t]+\r?\n$/.test(line) && /^[ \t]*<[^<>\s]+>[ \t]*\r?\n?$/.test(lines[lineIndex + 1] || "") ||
         /^(?:=+\s|#(?:set|show|let|import|include|for|list|enum|stack|align|block|columns|par|assumption|theorem|proof|lemma|proposition|corollary|definition|example|remark|figure|table|grid|page|place|pad|rect|square|circle)\b)/.test(t) || typstBlockQuoteArgs(t) != null || Boolean(parseTypstHeadingCall(t)) || typstLiteralRect(t) != null;
@@ -743,8 +776,8 @@ function splitBlocks(source, fmt, context = { theorems: new Map(), typstContaine
     pending += line;
     if (fmt === "latex") {
       if (!env) {
-        const m = /^\\begin\{([^}]+)\}/.exec(t);
-        if (m && (/^(?:frame|algorithm|letter|frontmatter|questions|parts|choices|oneparchoices|solution|IEEEkeywords|abstract|keyword|keywords|appendices|refsection|theorem|proof|lemma|proposition|corollary|definition|example|assumption|equation\*?|align\*?|gather\*?|figure\*?|wrapfigure|marginfigure|table\*?|enumerate|itemize|center|flushleft|flushright|quote|quotation|multicols|description|spacing|landscape|verse|otherlanguage|threeparttable|tcolorbox|tabular\*?|longtable)$/.test(m[1]) || context.theorems?.has(m[1]))) { env = m[1]; depth = 0; }
+        const m = /^\\begin\{([^}]+)\}/.exec(t) || /\\begin\{(enumerate\*)\}/.exec(t);
+        if (m && (/^(?:frame|algorithm|letter|frontmatter|questions|parts|choices|oneparchoices|solution|IEEEkeywords|abstract|keyword|keywords|appendices|refsection|theorem|proof|lemma|proposition|corollary|definition|example|assumption|equation\*?|align\*?|gather\*?|figure\*?|wrapfigure|marginfigure|table\*?|enumerate|itemize|center|flushleft|flushright|quote|quotation|acknowledgments|enumerate\*|multicols|description|spacing|landscape|verse|otherlanguage|threeparttable|tcolorbox|tabular\*?|longtable|tblr)$/.test(m[1]) || context.theorems?.has(m[1]))) { env = m[1]; depth = 0; }
       }
       if (env) {
         depth += line.split(`\\begin{${env}}`).length - 1;
@@ -777,7 +810,7 @@ function splitBlocks(source, fmt, context = { theorems: new Map(), typstContaine
   return fmt === "typst" ? joinTypstListFigures(chunks) : chunks;
 }
 
-function typstDisplayRanges(source) {
+function typstDisplayRanges(source, plain) {
   const protectedRanges = [];
   for (let at = 0; at < source.length;) {
     if (source[at] !== "`") { at++; continue; }
@@ -796,7 +829,7 @@ function typstDisplayRanges(source) {
   const inCode = index => protectedRanges.some(([start, end]) => start <= index && index < end);
   const nextDollar = start => {
     for (let at = start; at < source.length; at++) {
-      if (source[at] === "$" && !escaped(at) && !inCode(at)) return at;
+      if (plain[at] === "$" && !escaped(at) && !inCode(at)) return at;
     }
     return -1;
   };
@@ -841,8 +874,9 @@ function isPlainTypstProse(source) {
 }
 
 function typstParagraphBlocks(source, context) {
-  if (!isPlainTypstProse(source)) return [block(source, "typst", context)].filter(Boolean);
-  const ranges = typstDisplayRanges(source);
+  const plain = coverTypstBareUrls(source);
+  if (!isPlainTypstProse(plain)) return [block(source, "typst", context)].filter(Boolean);
+  const ranges = typstDisplayRanges(source, plain);
   if (!ranges.length) return [block(source, "typst", context)].filter(Boolean);
   const result = [];
   let cursor = 0;

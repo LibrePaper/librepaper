@@ -1,4 +1,4 @@
-import { balancedGroupEnd } from "./inline-scanner.js";
+import { balancedGroupEnd, coverTypstLinks } from "./inline-scanner.js";
 import { blankEnd } from "./native.js";
 import { parseTypstCaptionFigure } from "./typst-figure.js";
 
@@ -189,6 +189,59 @@ function acceptsRows(chunk, active) {
   return Boolean(rows?.every(row => row.kind !== "figure" || listFigure(chunk.slice(row.from, row.to), () => [])));
 }
 
+// An indented line that starts one of these keeps its own block.
+const ownBlock = /^(?:=+\s|\/\s|#(?:set|show|let|import|include|for|while|if|list|enum|terms|stack|align|block|columns|par|quote|heading|assumption|theorem|proof|lemma|proposition|corollary|definition|example|remark|figure|table|grid|page|pad|rect|square|circle)(?![\w-]))/;
+
+/** A line without its links, escapes, raw text and calls, whose characters are no markup. Null when a call or code block goes on after it. */
+function markupOf(line) {
+  let text = coverTypstLinks(line).replace(/\\.|(`{3,}).*?\1|`[^`]*`/g, " ");
+  for (let call; (call = /#(?:[\w.-]+\(|(?:(?:if|for|while|let|context)\b[^{]*)?\{)/.exec(text));) {
+    const open = call.index + call[0].length - 1;
+    const end = balancedGroupEnd(text, open, text[open], text[open] === "(" ? ")" : "}");
+    if (end == null) return null;
+    text = `${text.slice(0, call.index)} ${text.slice(end)}`;
+  }
+  // Display math is a row only when it has the line to itself.
+  return text.replace(/\$[^$]*\$/g, math => /^\$\s.*\s\$$/.test(math) ? "$" : " ");
+}
+
+/** Whether a line can be a list row by itself: no bracket, call or formula goes on after it. */
+function wholeRow(line) {
+  const text = markupOf(line);
+  return text != null && !ownBlock.test(line) && text.split("[").length === text.split("]").length &&
+    (!text.includes("$") || text === "$" && line !== "$");
+}
+
+/** The raw text, bold and emphasis that a line opens or closes without the other end. Inside a word, `*` and `_` are text. */
+function unpaired(line) {
+  const text = markupOf(line) ?? "";
+  return [/`/g, /(?<![\p{L}\p{N}])\*|\*(?![\p{L}\p{N}])/gu, /(?<![\p{L}\p{N}])_|_(?![\p{L}\p{N}])/gu]
+    .flatMap((mark, kind) => (text.match(mark)?.length ?? 0) % 2 ? [kind] : []);
+}
+
+/**
+ * The indented prose at the start of a chunk, which continues the item above it. Typst ends the item at the first line
+ * without indentation. Prose with markup that goes on over several lines keeps its own block; a sign that no later
+ * line pairs, such as a backtick being typed, does not.
+ */
+function itemProse(chunk) {
+  const opened = new Set();
+  let end = 0, prose = false, inside = true;
+  for (const line of chunk.match(/[^\n]*\n|[^\n]+$/g) || []) {
+    const marks = unpaired(line.trim());
+    if (marks.some(mark => opened.has(mark))) return "";
+    if (line.trim() && !/^[ \t]/.test(line)) inside = false;
+    if (!inside) continue;
+    if (line.trim()) {
+      if (!wholeRow(line.trim())) return "";
+      prose = true;
+      for (const mark of marks) opened.add(mark);
+    }
+    end += line.length;
+  }
+  return prose ? chunk.slice(0, end) : "";
+}
+
 /**
  * Rejoin a markup list that was split at an indented figure. Only chunks that the list parser accepts are
  * joined, so every other figure and list keeps its own block.
@@ -199,12 +252,23 @@ export function joinTypstListFigures(chunks) {
     let chunk = chunks[index];
     const marker = /^(?:[ \t]*\r?\n)*([-+]|\d+\.)[ \t]/.exec(chunk)?.[1];
     if (marker && nestedFigure.test(chunks[index + 1] || "") && acceptsRows(chunk, false)) {
-      const continues = next => {
-        if (nestedFigure.test(next)) return true;
+      const continuation = next => {
+        if (nestedFigure.test(next)) return next;
         const item = /^(?:[ \t]*\r?\n)*([ \t]*)([-+]|\d+\.)[ \t]/.exec(next);
-        return Boolean(item && (item[1] || (item[2] === "-") === (marker === "-")));
+        if (item) return item[1] || (item[2] === "-") === (marker === "-") ? next : "";
+        return itemProse(next);
       };
-      while (index + 1 < chunks.length && continues(chunks[index + 1]) && acceptsRows(chunks[index + 1], true)) chunk += chunks[++index];
+      while (index + 1 < chunks.length) {
+        const next = chunks[index + 1], own = continuation(next);
+        if (!own || !acceptsRows(own, true)) break;
+        chunk += own;
+        if (own.length < next.length) {
+          // The prose after the list keeps its own chunk.
+          chunks[index + 1] = next.slice(own.length);
+          break;
+        }
+        index++;
+      }
     }
     joined.push(chunk);
   }
@@ -283,6 +347,9 @@ export function looksLikeTypstList(source) {
   return /^(?:#(?:list|enum|terms)\b|(?:[-+]\s+|\d+\.\s+|\/\s+))/.test(content);
 }
 
+/** An empty row that stands in for a dropped one, or its first text. `leading` is the source between it and the row above. */
+const continuesItem = child => child.type === "paragraph" && child.attrs?.raw == null && child.attrs?.listKind === "list" && /\n/.test(child.attrs.leading || "");
+
 /** Pair each source range with its child, or null for a removed row, plus the paragraphs added before and after it. */
 function alignRows(raw, ranges, children) {
   const rows = [];
@@ -294,6 +361,7 @@ function alignRows(raw, ranges, children) {
     const owns = item => Boolean(item) && native === raw.slice(item.from, item.to) &&
       (child.type !== "paragraph" || (child.attrs?.listLevel ?? null) === item.level && (child.attrs?.listMarker || "") === item.marker);
     if (owns(range)) { push(child); continue; }
+    if (at && continuesItem(child)) { rows[at - 1].after.push(child); continue; }
     // Enter at the start of an item adds a row like it, which the row above may not match.
     const sibling = item => Boolean(item?.marker) && (child.attrs?.listLevel ?? null) === item.level &&
       /\d/.test(item.marker) === /\d/.test(child.attrs?.listMarker || "");
@@ -362,6 +430,13 @@ function rangeIndex(list, index) {
   for (let i = 0; i < index; i++) if (list.child(i).type.name !== "paragraph" || list.child(i).attrs.raw != null) at++;
   return list.attrs.listRanges?.[at] ? at : -1;
 }
+/** The index of a row's source range and the source between it and the row above, or null for a row without a line of its own. */
+export function continuedLine(list, index) {
+  const { raw, listRanges } = list.attrs, at = rangeIndex(list, index), range = listRanges?.[at];
+  if (at < 1 || raw.slice(range.from, range.to) !== list.child(index).attrs.raw) return null;
+  const leading = raw.slice(listRanges[at - 1].to, range.from);
+  return /^\s*\n[ \t]*$/.test(leading) ? { at, leading } : null;
+}
 /** Whether a new row before or after this one can be saved without renumbering the rows below it. */
 export function takesRowBeside(list, index, before = false) {
   const at = rangeIndex(list, index), prefix = at < 0 ? null : itemPrefix(list.attrs.raw, list.attrs.listRanges, at);
@@ -396,14 +471,23 @@ export function serializeTypstList(block, renderBlock) {
     let replacement = renderBlock(child, "typst");
     // A new row without text has nothing to save yet.
     const write = added => added.filter(item => item.content?.length).map(item => renderBlock(item, "typst"));
-    const above = write(before), below = write(after);
+    const own = after.length && continuesItem(after[0]) ? after[0] : null;
+    const above = write(before), below = write(own ? after.slice(1) : after);
+    let rest = result.slice(ranges[index].to);
+    if (own?.content?.length) {
+      const { leading } = own.attrs, gap = leading.slice(0, leading.lastIndexOf("\n") + 1), line = renderBlock(own, "typst");
+      if (/[\r\n]/.test(line.slice(leading.length))) refuse();
+      replacement += line;
+      // The blank lines above the dropped row can still be there.
+      if (rest.startsWith(gap)) rest = newline + rest.slice(gap.length);
+    }
     if (above.length || below.length) {
       const prefix = itemPrefix(raw, ranges, index);
       if (prefix == null || above.length && /\d/.test(prefix) || [...above, ...below].some(item => /[\r\n]/.test(item))) refuse();
       const numbered = step => prefix.replace(/\d+/, number => String(Number(number) + step));
       replacement = above.map(item => item + newline + prefix).join("") + replacement + below.map((item, step) => newline + numbered(step + 1) + item).join("");
     }
-    result = result.slice(0, ranges[index].from) + replacement + result.slice(ranges[index].to);
+    result = result.slice(0, ranges[index].from) + replacement + rest;
   }
   return result;
 }

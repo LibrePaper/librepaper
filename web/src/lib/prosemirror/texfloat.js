@@ -70,6 +70,14 @@ export function parseLatexTableFloat(source, parseInline) {
     if (caption && from >= caption.from && from < caption.to || from >= tabularRange.start && from < tabularRange.end) continue;
     spans.push({ from, to: from + match[0].length, kind: "raw" });
   }
+  // Out-of-caption note definitions remain source atoms while surrounding prose edits.
+  for (const match of body.matchAll(/\\(?:footnotetext|tablefootnote)(?![A-Za-z@])(?:\[\d+\])?\s*\{/g)) {
+    const from = bodyStart + match.index;
+    if (caption && from >= caption.from && from < caption.to || from >= tabularRange.start && from < tabularRange.end) continue;
+    const end = balancedGroupEnd(source, from + match[0].lastIndexOf("{"), "{", "}");
+    if (end == null || end > bodyEnd) return null;
+    spans.push({ from, to: end, kind: "note" });
+  }
   spans.sort((a, b) => a.from - b.from);
   let cursor = bodyStart;
   const content = [];
@@ -78,6 +86,10 @@ export function parseLatexTableFloat(source, parseInline) {
     const gap = source.slice(cursor, span.from);
     if (gap.trim()) return null;
     if (span.kind === "table") content.push(table);
+    else if (span.kind === "note") content.push({
+      type: "paragraph", attrs: { raw: source.slice(span.from, span.to), format: "latex" },
+      content: [{ type: "raw_inline", attrs: { value: source.slice(span.from, span.to), format: "latex" } }],
+    });
     else if (span.kind === "caption") {
       const raw = source.slice(span.from, span.to);
       content.push({

@@ -20,7 +20,7 @@ import { typstRectFigure, parse, serialize, nodeSpecs, markSpecs } from "./core.
 import { typstFigureShape } from "./typst-figure-shape.js";
 import { createPositionMap } from "./positions.js";
 import { planTransaction } from "./planner.js";
-import { blockCommand, paragraphKeys, resumePending, splitPendingDrop, withdrawPending } from "./paragraphs.js";
+import { blockCommand, dropEmptiedRows, emptyRowAt, paragraphKeys, resumePending, splitPendingDrop, withdrawPending } from "./paragraphs.js";
 import { tableNavigationPlugin } from "./tables.js";
 import { htmlTablePlugin } from "./markdown-html-table.js";
 import { visualVim } from "./vim.js";
@@ -41,9 +41,11 @@ import { scanInlineCode } from "./inline-scanner.js";
 import { toggleStyle } from "./style-toggle.js";
 import { createCompositionBuffer, mapCompositionPosition, rebaseCompositionChanges } from "./composition.js";
 import { fillsBlankList, transactionChangesContextDefinition, mapSourceOffset, applyProjectionUpdate, keptPlace, sameTextLayout, sourceChangeBetween } from "./context-reconcile.js";
+import { addsDocumentName } from "./quarto-metadata-nested.js";
 import { blankParagraphAt, blankParagraphPadding, exposeBlankParagraphs, keepBlankParagraph, pendingBlankStays } from "./blank-paragraphs.js";
 import { exposeCommittedTableSpaces } from "./table-spaces.js";
 import { exposeCommittedItemSpaces } from "./latex-item-text.js";
+import { exposeCommittedUrls } from "./typst-urls.js";
 import { refreshOriginal } from "./native.js";
 import { latexSourceSnapshot } from "./latex-item-spaces.js";
 import { splitItem } from "./latex-item-label.js";
@@ -1010,6 +1012,7 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
     const json = parse(value, format);
     if (!json || json.type !== "doc") throw new TypeError("Parser did not return a document");
     if (plannerMode) exposeBlankParagraphs(json, value === draft ? committedState?.doc : null);
+    if (plannerMode && format === "typst" && value === draft && committedState) exposeCommittedUrls(json, committedState.doc);
     if (plannerMode && value === draft && committedState) exposeCommittedTableSpaces(json, committedState.doc);
     if (format === "latex" && value === draft && committedState) exposeCommittedItemSpaces(json, committedState.doc);
     exposeTrailingWhitespace(json);
@@ -1031,6 +1034,18 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
     // The source has no place for it, so withdrawPending takes it out of the view.
     [committedState, pendingTransactions] = unkept;
     snapshots.clear();
+  };
+  /** Take the list rows that the edits emptied out of the view, as part of the same edit. */
+  const dropEmptied = (state, /** @type {readonly any[]} */ transactions) => {
+    const emptied = format === "typst" ? dropEmptiedRows(state, transactions) : null;
+    if (!emptied) return { state, transactions, place: null };
+    const dropped = state.applyTransaction(emptied.tr);
+    view.updateState(dropped.state);
+    return { state: dropped.state, transactions: [...transactions, ...dropped.transactions], place: emptied.place };
+  };
+  const showEmptyRow = place => {
+    const row = place && emptyRowAt(view.state, place);
+    if (row) view.dispatch(row);
   };
   const initialSnapshot = getSnapshot(source);
   const initialDoc = initialSnapshot.doc;
@@ -1138,7 +1153,9 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
     },
     props: { decorations: state => landingKey.getState(state) },
   });
-  const basePlugins = [landingPlugin, reviewPlugin, tableNavigationPlugin(), ...(["markdown", "quarto"].includes(format) ? [htmlTablePlugin()] : []), ...(onUndo ? [paragraphKeys({format})] : [history()]), keymap({
+  // A refused key leaves nothing pending. A composition must not be cut off, so its name is saved and then leaves the view.
+  const documentNamePlugin = new Plugin({ filterTransaction: tr => composition.active || !addsDocumentName(tr) });
+  const basePlugins = [landingPlugin, reviewPlugin, tableNavigationPlugin(), ...(["markdown", "quarto"].includes(format) ? [htmlTablePlugin()] : []), ...(format === "quarto" ? [documentNamePlugin] : []), ...(onUndo ? [paragraphKeys({format})] : [history()]), keymap({
     "Mod-z": undoCommand,
     "Mod-y": redoCommand,
     "Mod-Shift-z": redoCommand,
@@ -1358,6 +1375,9 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
       });
       return;
     }
+    const emptied = dropEmptied(state, completedTransactions);
+    state = emptied.state;
+    if (emptied.transactions !== completedTransactions) completedTransactions = [...emptied.transactions];
     if (pendingTransactions.length) {
       // A cancelled composition leaves the document as Enter made it, so that Enter still waits for its text.
       if (sameTextLayout(state.doc, pendingTransactions[0].doc)) {
@@ -1406,6 +1426,7 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
       if (transactionChangesContextDefinition(completedTransactions, format)) reconcileAfterCommit({
         sourceForMap: session.source, nextSource: plan.source, changes: plan.changes, transactions: completedTransactions,
       });
+      showEmptyRow(emptied.place);
       return;
     }
     const rebased = rebaseCompositionChanges(plan.changes, session.mappings, session.latestSource, session.source);
@@ -1436,7 +1457,7 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
     state: initialState.reconfigure({ plugins: plugins() }),
     dispatchTransaction(tr) {
       const before = view.state;
-      const moved = plannerMode && !composition.active ? splitPendingDrop(pendingTransactions, tr) : null;
+      const moved = plannerMode && !composition.active && !addsDocumentName(tr) ? splitPendingDrop(pendingTransactions, tr) : null;
       if (moved) {
         view.dispatch(before.tr.step(moved[0]));
         const cut = view.state.tr.step(moved[1]);
@@ -1470,13 +1491,15 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
           if (tr.docChanged || tr.selectionSet || tr.storedMarksSet) notifySelection(view.state);
           return;
         }
-        keepPendingBlank(before, applied.transactions, state);
-        const withdrawn = withdrawPending(committedState, pendingTransactions, applied.transactions, state);
+        const emptied = dropEmptied(state, applied.transactions);
+        state = emptied.state;
+        keepPendingBlank(before, emptied.transactions, state);
+        const withdrawn = withdrawPending(committedState, pendingTransactions, emptied.transactions, state);
         if (withdrawn) {
           pendingTransactions = [];
           view.updateState(state = withdrawn.state);
         }
-        pendingTransactions.push(...(withdrawn ?? applied).transactions);
+        pendingTransactions.push(...(withdrawn ?? emptied).transactions);
         if (tr.getMeta("pendingParagraph")?.action === "create") {
           notifySelection(view.state);
           return;
@@ -1522,6 +1545,7 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
             if (transactionChangesContextDefinition(transactionsToCommit, format)) reconcileAfterCommit({
               sourceForMap: baseSource, nextSource: plan.source, changes: plan.changes, transactions: transactionsToCommit,
             });
+            showEmptyRow(emptied.place);
           }
         }
       } else if (!changed && !pendingTransactions.length && !updating) {

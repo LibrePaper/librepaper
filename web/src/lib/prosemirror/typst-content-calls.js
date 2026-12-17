@@ -1,4 +1,5 @@
 import { balancedGroupEnd } from "./inline-scanner.js";
+import { coverTypstBareUrls } from "./typst-inline-objects.js";
 
 // Standard Typst functions keep their own handling, or stay objects. `enum`
 // and `list` are accepted without a declaration: their literal items are prose.
@@ -104,15 +105,15 @@ let nonCodeCache = { source: null, spans: [] };
 // make a scope decline here, never be taken for one.
 function nonCodeSpans(source) {
   if (nonCodeCache.source === source) return nonCodeCache.spans;
-  const spans = [];
+  const spans = [], plain = coverTypstBareUrls(source);
   for (let at = 0; at < source.length; at++) {
-    const char = source[at];
+    const char = plain[at];
     let to = null;
     if (char === "\\") { at++; continue; }
-    if (source.startsWith("//", at)) {
+    if (plain.startsWith("//", at)) {
       const newline = source.indexOf("\n", at);
       to = newline < 0 ? source.length : newline;
-    } else if (source.startsWith("/*", at)) {
+    } else if (plain.startsWith("/*", at)) {
       const close = source.indexOf("*/", at + 2);
       to = close < 0 ? source.length : close + 2;
     } else if (char === '"') {
@@ -206,9 +207,9 @@ export function scanContentCall(source, at = 0) {
   while (source[cursor] === " " || source[cursor] === "\t") cursor++;
   if (cursor < source.length && source[cursor] !== "\n" && source[cursor] !== "\r") return null;
   // Typst quotes inside code are strings, so a bracket inside one would unbalance the call.
-  if (unsafeCall.test(source.slice(at, end)) || /"[^"\n]*[[\]][^"\n]*"/.test(args)) return null;
+  if (unsafeCall.test(coverTypstBareUrls(source.slice(at, end))) || /"[^"\n]*[[\]][^"\n]*"/.test(args)) return null;
   for (const { from, to } of contents) {
-    const body = source.slice(from, to);
+    const body = coverTypstBareUrls(source.slice(from, to));
     if (!/[\p{L}\p{N}]/u.test(body) || contents.length > 1 && /[\r\n]/.test(body) || nestedBodyUnsafe(body, false)) return null;
   }
   return { name, args, end, contents };
@@ -236,7 +237,7 @@ export function typstScope(source, at = 0) {
   if (!source.startsWith("#[", at) || escapedAt(source, at) || inNonCode(source, at)) return null;
   const end = markupGroupEnd(source, at + 1);
   if (end == null) return null;
-  const body = source.slice(at + 2, end - 1);
+  const body = coverTypstBareUrls(source.slice(at + 2, end - 1));
   if (!body.includes("\n") || unsafeScope.test(body) || nestedBodyUnsafe(body, true)) return null;
   let tail = end;
   while (source[tail] === " " || source[tail] === "\t") tail++;

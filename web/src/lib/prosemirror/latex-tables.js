@@ -133,7 +133,7 @@ export function parseLatexColumnSpec(spec) {
 }
 
 function tableEnvironment(source, start, limit) {
-  const begin = /^\\begin\{(tabularx?|tabular\*|longtable)\}/.exec(source.slice(start, limit));
+  const begin = /^\\begin\{(tabularx?|tabular\*|longtable|tblr)\}/.exec(source.slice(start, limit));
   if (!begin) return null;
   const environment = begin[1];
   const openEnd = start + begin[0].length;
@@ -146,10 +146,24 @@ function tableEnvironment(source, start, limit) {
     at = width.to;
   }
   const columns = group(source, at);
-  const columnAlignments = columns && parseLatexColumnSpec(columns.value);
+  let columnSpec = columns?.value;
+  if (environment === "tblr") {
+    const options = /^\s*colspec\s*=\s*\{([lcrQ\[\]\s]+)\}\s*(?:,\s*hline\s*\{\s*(?:1|Z|1\s*,\s*Z)\s*\}\s*=\s*\{\s*((?:\d{1,2}(?:\.\d+)?|\.\d+))\s*(pt|mm|cm|in|em|ex)\s*\}\s*)?$/.exec(columnSpec || "");
+    if (!options || options[2] && Number(options[2]) > 10) return null;
+    columnSpec = options[1].replace(/Q\[([lcr])\]/g, "$1");
+    if (!/^[lcr\s]+$/.test(columnSpec)) return null;
+  }
+  const columnAlignments = columns && parseLatexColumnSpec(columnSpec);
   if (!columns || !columnAlignments) return null;
   const range = latexEnvironment(source, start);
   if (!range || range.environment !== environment || range.end > limit) return null;
+  if (environment === "tblr") {
+    const body = source.slice(columns.to, range.closeStart);
+    // Only this literal row styling is vetted; cell spans and computed rules
+    // retain the native source representation.
+    if (/\\(?:SetColumn|SetCell|SetHline|SetVline)\b/.test(body) ||
+        /\\SetRow\b/.test(body.replace(/\\SetRow\{font=\\bfseries\}/g, ""))) return null;
+  }
   return { environment, start, openEnd: columns.to, bodyStart: columns.to, closeStart: range.closeStart, end: range.end, columnSpec: columns.value, columnAlignments, columnCount: columnAlignments.length };
 }
 
@@ -176,7 +190,7 @@ export function parseLatexTableStructure(source) {
     tableSearch = outer.from + 1;
     groupSettings = true;
   }
-  const search = /\\begin\{(?:tabularx?|tabular\*|longtable)\}/g;
+  const search = /\\begin\{(?:tabularx?|tabular\*|longtable|tblr)\}/g;
   search.lastIndex = tableSearch;
   const match = search.exec(source);
   if (!match || match.index >= tableLimit) return null;

@@ -1,3 +1,5 @@
+import { projectComments } from "./comments.js";
+import { typstLinks } from "./inline-scanner.js";
 import { escapeNativeText } from "./native.js";
 
 // A typed character that is saved escaped stays ordinary text in the live
@@ -23,8 +25,22 @@ export const visibleInlineText = (doc, from, to, format) => doc.textBetween(from
 const startEscape = { typst: /^([ \t]*\d*)\\(?=[-+/=.])/, markdown: /^( {0,3}\(?\d*)\\(?=[-+:~.)])/ };
 startEscape.quarto = startEscape.markdown;
 
+/**
+ * Whether Typst source spells this text with some characters escaped. A bare marker counts where it is text:
+ * inside a link, which can start in the source `before`, and a star or underscore inside a word.
+ */
+function spellsTypstText(native, text, before) {
+  const line = before.slice(before.lastIndexOf("\n") + 1), links = typstLinks(line + native);
+  const marker = /\\([\\{}#*_$[\]@\-+/=.])|[\\{}#$[\]@]|(?<![\p{L}\p{N}])[*_]|[*_](?![\p{L}\p{N}])|\/(?=[/*])/gu;
+  return native.replace(marker, (found, char, at) => char ??
+    (links.some(link => link.from < line.length + at && line.length + at < link.to) ? found : "\0")) === text;
+}
+
 /** Whether native source spells exactly this text, as it stands or fully escaped, with or without a paragraph-start escape. */
-export function spellsText(native, text, format) {
+export function spellsText(native, text, format, before = "") {
+  // A bare `//` or `/*` outside links, quotes and raw text opens a comment, which no text shows.
+  if (format === "typst" && /\/[/*]/.test(native) && projectComments(before + native, format).spans.some(span => span.to > before.length)) return false;
   const spells = source => source === text || source === escapeNativeText(text, format);
-  return spells(native) || Boolean(startEscape[format]) && spells(native.replace(startEscape[format], "$1"));
+  return spells(native) || Boolean(startEscape[format]) && spells(native.replace(startEscape[format], "$1")) ||
+    format === "typst" && spellsTypstText(native, text, before);
 }

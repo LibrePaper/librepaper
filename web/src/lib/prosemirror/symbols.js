@@ -1,5 +1,5 @@
 import { scanTypstMarkup } from "./typst-markup.js";
-import { balancedGroupEnd } from "./inline-scanner.js";
+import { balancedGroupEnd, coverTypstLinks } from "./inline-scanner.js";
 import { typstSymbols } from "./typst-symbols.js";
 
 const latexSymbols = new Map([
@@ -31,7 +31,7 @@ function escaped(source, index) {
 function protectedRanges(source, format) {
   const ranges = [];
   const math = format === "latex" ? /\${1,2}[\s\S]*?\${1,2}|\\\([\s\S]*?\\\)/g : /\$[^$\n]+\$/g;
-  for (const match of source.matchAll(math)) {
+  for (const match of (format === "typst" ? coverTypstLinks(source) : source).matchAll(math)) {
     if (escaped(source, match.index)) continue;
     addRange(ranges, match.index, match.index + match[0].length);
   }

@@ -106,6 +106,8 @@ function removedBlock(source, from, to, preserveParagraphs = false) {
 // Where a marker can be typed in an object's source and leave it well formed:
 // at the end of the second line, or before the closing delimiters of a single line.
 function markerOffset(text) {
+  // Edit the scaled formula inside its math delimiters.
+  if (text.startsWith("\\resizebox") && text.endsWith("$}")) return text.length - 2;
   // Edit inside the leading string, leaving a chained call syntactically intact.
   if (/^#\("\S/.test(text)) return 3;
   // Keep an empty hypertarget empty when the object-source fixture edits it.
@@ -350,6 +352,18 @@ function checksFor(f) {
           fail("wrong-source", "the edited discretionary hyphen is not an exact native inline glyph");
         }
         return edit(ctx, tr => tr.replaceWith(found.pos, found.pos + found.node.nodeSize, updatedNode), expected);
+      }
+      if (f.format === "latex" && found.node.type.name === "raw_inline" && core === "\\protect\\footnotemark") {
+        // This payload-free command accepts an optional note number; letters would rename it.
+        const updated = value.replace(core, `${core}[2]`);
+        const expected = splice(f.source, start + index + core.length, start + index + core.length, "[2]");
+        const updatedDoc = docFor(expected, f.format);
+        const updatedNode = updatedDoc.nodeAt(found.pos);
+        if (updatedNode?.type.name !== "raw_inline" || updatedNode.attrs[attr] !== updated ||
+            serialize(updatedDoc.toJSON(), f.format) !== expected) {
+          fail("wrong-source", "the numbered protected footnote marker is not an exact source atom");
+        }
+        return edit(ctx, tr => tr.setNodeMarkup(found.pos, undefined, { ...found.node.attrs, [attr]: updated }), expected);
       }
       const offset = markerOffset(core);
       const at = start + index + offset;

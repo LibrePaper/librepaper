@@ -8,6 +8,7 @@ import { visibleInlineText } from "./escaped-text.js";
 import { escapeNativeText, escapeParagraphStart, isBlankText } from "./native.js";
 import { missingOuterPipes } from "./tables.js";
 import { markdownEntityAt } from "./markdown-inline-source.js";
+import { showsDocumentName } from "./quarto-metadata-nested.js";
 const children = doc => {
   const out = [];
   doc?.forEach?.(node => out.push(node));
@@ -218,6 +219,7 @@ export function fillsBlankList(transactions) {
 /** Check only transaction-touched nodes, avoiding a document walk per keystroke. */
 export function transactionChangesContextDefinition(transactions, format) {
   if (transactionChangesLatexListStructure(transactions, format) || fillsBlankList(transactions)) return true;
+  if (format === "quarto" && transactions?.length && showsDocumentName(transactions.at(-1).doc)) return true;
   for (const transaction of transactions || []) {
     // Pasted text can read back as symbols, links or other inline objects.
     if (transaction.getMeta?.("paste") && transaction.steps.length) return true;
@@ -235,6 +237,11 @@ export function transactionChangesContextDefinition(transactions, format) {
       // that ownership before subsequent edits and history transactions.
       if (step.slice && !step.slice.size && step.to > pos) {
         const $from = doc.resolve(pos);
+        // Clearing the first declaration group can expose a leading newline
+        // that the next parse hides, shifting the following text.
+        if (format === "latex" && $from.parentOffset === 0 && $from.parent.isTextblock &&
+            old?.marks.some(mark => mark.type.name === "latex_declaration_group") &&
+            (step.to === $from.end() || /^\r?\n/.test(doc.nodeAt(step.to)?.text || ""))) return true;
         if ($from.parent.isTextblock && $from.parentOffset === 0 &&
             step.to - pos === $from.parent.content.size &&
             $from.parent.content.content.some(node => node.isInline && node.isAtom && !node.isText) &&

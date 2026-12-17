@@ -8,7 +8,7 @@ export function scanTypstMarkup(source, blocked = []) {
   const out = [];
   const functions = [];
   for (let at = 0; at < source.length; at++) {
-    if (source[at] !== "#" || !/[A-Za-z_]/.test(source[at + 1] || "")) continue;
+    if (source[at] !== "#" || !/[A-Za-z_]/.test(source[at + 1] || "") || inside(blocked, at)) continue;
     let end = at + 1; while (/[\w-]/.test(source[end] || "")) end++;
     while (/[ \t]/.test(source[end] || "")) end++;
     if (source[end] === "(") end = balancedGroupEnd(source, end, "(", ")") ?? end;

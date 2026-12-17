@@ -9,6 +9,8 @@ import { checkContainers } from "../../../tools/pm/container-browser.mjs";
 import { checkPercent } from "../../../tools/pm/percent-browser.mjs";
 import { checkStars } from "../../../tools/pm/stars-browser.mjs";
 import { checkListSpaces } from "../../../tools/pm/list-spaces-browser.mjs";
+import { checkMetaNames } from "../../../tools/pm/quarto-meta-names-browser.mjs";
+import { checkTypstUrl } from "../../../tools/pm/typst-url-browser.mjs";
 import { checkTypfig } from "../../../tools/pm/typfig-browser.mjs";
 import { checkTypkeys, checkTypstMiddleRow } from "../../../tools/pm/typkeys-browser.mjs";
 import { checkRowGuard } from "../../../tools/pm/row-guard-browser.mjs";
@@ -270,6 +272,8 @@ try {
       await checkPercent(page);
       await checkStars(page);
       await checkTypfig(page);
+      await checkTypstUrl(page);
+      await checkMetaNames(page);
       await checkTypkeys(page);
       await checkTypstMiddleRow(page);
       if (engineName === "chromium") await checkRowGuard(page);

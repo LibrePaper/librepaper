@@ -1,4 +1,4 @@
-import { balancedGroupEnd } from "./inline-scanner.js";
+import { balancedGroupEnd, coverTypstLinks } from "./inline-scanner.js";
 import { fingerprint } from "./native.js";
 import { layoutTypstSpanCells } from "./typst-table-spans.js";
 import { splitTypstArgs } from "./tables.js";
@@ -191,7 +191,7 @@ export function parseTypstTitleBlock(source, parseInline) {
   const innerEnd = balancedGroupEnd(source, innerFrom, "[", "]");
   if (innerEnd == null || !/^\]\s*$/.test(source.slice(innerEnd))) return null;
   const title = source.slice(innerFrom + 1, innerEnd - 1);
-  if (!title.trim() || /[#@$`]|\/\/|\/\*/.test(title)) return null;
+  if (!title.trim() || /[#@$`]|\/\/|\/\*/.test(coverTypstLinks(title))) return null;
   const leading = source.slice(0, innerFrom + 1);
   const trailing = source.slice(innerEnd - 1);
   const paragraph = {

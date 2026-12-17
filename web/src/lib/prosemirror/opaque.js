@@ -1,10 +1,11 @@
+import { parseLatexLayout } from "./latex-layout.js";
 import { scanTypstPlaceCalls } from "./typst-inline-objects.js";
 import { typstLiteralRect } from "./typst-rect.js";
 import { parseLatexTableFloat } from "./texfloat.js";
 import { parseLatexThreeParttable } from "./latex-threeparttable.js";
 import { parseLatexBeamerOrAlgorithm } from "./latex-beamer.js";
 import { parseLatexHeading, parseTypstHeadingCall } from "./headings.js";
-import { balancedGroupEnd, scanInlineCode, scanNestedMarkWrappers, scanUnknownInline, supportedLatexCommands, supportedTypstCommands } from "./inline-scanner.js";
+import { balancedGroupEnd, scanInlineCode, scanNestedMarkWrappers, scanUnknownInline, supportedLatexCommands, supportedTypstCommands, typstBrackets } from "./inline-scanner.js";
 import { latexEnvironment, latexListParts, typstBlockQuoteArgs } from "./advanced.js";
 import { cvEntryRange, parseLatexBodyClassField, parseLatexClassParagraph, parseLatexCvItem, scanLatexRuninHeading, scanLatexSidenotes } from "./latex-classes.js";
 import { latexEnvironmentDefinitionEnd } from "./latex-macros.js";
@@ -12,6 +13,7 @@ import { scanSymbols } from "./symbols.js";
 import { scanTypstScripts } from "./typst-script.js";
 import { scanStyleInline, typstLiteralBoxSpans } from "./styles.js";
 import { scanTypstInlineObjects, typstContentCall, typstScope } from "./typst-content-calls.js";
+import { coverTypstBareUrls } from "./typst-inline-objects.js";
 import { findLinkCandidates } from "./links.js";
 import { parseLatexTableStructure } from "./latex-tables.js";
 import { parseLatexFigureLayout } from "./latex-figure-layouts.js";
@@ -21,9 +23,9 @@ import { parseLatexFigureLayout } from "./latex-figure-layouts.js";
 // never mistaken for independent commands.
 const supportedLatexEnvironments = new Set([
   "figure", "figure*", "wrapfigure", "marginfigure", "equation", "equation*", "align", "align*", "otherlanguage",
-  "gather", "gather*", "enumerate", "itemize", "abstract", "frontmatter", "questions", "letter", "theorem", "proof", "lemma",
+  "acknowledgments", "enumerate*", "gather", "gather*", "enumerate", "itemize", "abstract", "frontmatter", "questions", "letter", "theorem", "proof", "lemma",
   "frame", "algorithm", "appendices", "refsection",
-  "proposition", "corollary", "definition", "example", "assumption", "parts", "choices", "oneparchoices", "solution", "IEEEkeywords", "tabular", "tabular*", "tabularx", "longtable", "center", "minipage", "flushleft", "flushright", "quote", "quotation", "multicols", "description", "spacing", "landscape", "verse", "tcolorbox",
+  "proposition", "corollary", "definition", "example", "assumption", "parts", "choices", "oneparchoices", "solution", "IEEEkeywords", "tabular", "tabular*", "tabularx", "longtable", "tblr", "center", "minipage", "flushleft", "flushright", "quote", "quotation", "multicols", "description", "spacing", "landscape", "verse", "tcolorbox",
 
 ]);
 const supportedTypstBlockCommands = new Set([...supportedTypstCommands, "align", "block", "columns", "par", "list", "enum", "terms", "stack", "table"]);
@@ -32,7 +34,7 @@ const supportedTypstBlockCommands = new Set([...supportedTypstCommands, "align",
 // rejects. Every other \subfloat stays an unknown command, including one in an
 // environment whose body is not parsed as blocks, where the figure would become prose.
 // A newline stands in, so a preceding \hfill does not take the options as its own.
-const proseBodyEdge = /\\(begin|end)\{(?:center|flushleft|flushright|quote|quotation|multicols|spacing|landscape|verse|minipage|description|otherlanguage|enumerate|itemize)\}/g;
+const proseBodyEdge = /\\(begin|end)\{(?:center|flushleft|flushright|quote|quotation|acknowledgments|enumerate\*|multicols|spacing|landscape|verse|minipage|description|otherlanguage|enumerate|itemize)\}/g;
 function hideSubfloatPanels(source) {
   if (!source.includes("\\subfloat")) return source;
   return source.replace(/\\begin\{(figure\*?)\}[\s\S]*?\\end\{\1\}/g, (figure, _environment, at) => {
@@ -171,6 +173,8 @@ function isTypstUnsafe(line, containers = new Map(), quoteBlock = false) {
   for (const link of findLinkCandidates(line, "typst").reverse()) {
     if (link.editable) line = line.slice(0, link.from) + " " + line.slice(link.to);
   }
+  // A bare link is text, whatever characters it holds.
+  line = coverTypstBareUrls(line);
   if (/^\s*#(?:set|show|let|for|import|include)\b/.test(line)) return true;
   const blockQuote = typstBlockQuoteArgs(line, { closed: true, blockSet: quoteBlock }) != null;
   const inlineQuote = line.includes("#quote") && scanNestedMarkWrappers(line, "typst").some(item => item.markType === "typst_quote");
@@ -262,7 +266,9 @@ export function protect(source, format, { environments = new Map(), typstContain
   const extraEnvironments = environments instanceof Map ? environments.keys() : environments;
   const latexEnvironments = new Set([...supportedLatexEnvironments, ...extraEnvironments]);
   const chunks = [];
-  const typstScripts = format === "typst" ? scanTypstScripts(source) : [];
+  const covered = format === "typst" ? coverTypstBareUrls(source) : source;
+  const coveredLines = covered === source ? lines : splitLines(covered);
+  const typstScripts = format === "typst" ? scanTypstScripts(covered) : [];
   let typstScriptCursor = 0;
   let inLatexBracketMath = false;
   let typstQuoteBlock = quoteBlock;
@@ -318,6 +324,15 @@ export function protect(source, format, { environments = new Map(), typstContain
         continue;
       }
     }
+    if (latex && text.includes("\\begin{enumerate*}")) {
+      const start = offsets[i] + text.indexOf("\\begin{enumerate*}");
+      const inlineRange = latexEnvironment(source, start);
+      if (inlineRange) {
+        while (i + 1 < lines.length && offsets[i + 1] < inlineRange.end) text += lines[++i];
+        append(!parseLatexLayout(text, () => []), text);
+        continue;
+      }
+    }
     const env = latex && /^\s*\\begin\{([^}]+)\}/.exec(text)?.[1];
     if (env) {
       const range = latexEnvironment(source, offsets[i] + (text.match(/^\s*/)?.[0].length || 0));
@@ -335,8 +350,12 @@ export function protect(source, format, { environments = new Map(), typstContain
         append(!parseLatexThreeParttable(text, () => []), text);
         continue;
       }
+      if (range && env === "tblr" && !parseLatexTableStructure(text)) {
+        append(true, text, true);
+        continue;
+      }
       // A longtable the table parser accepts is a whole block; its unparsed fallback is still raw.
-      if (range && env === "longtable" && parseLatexTableStructure(text)) {
+      if (range && (env === "longtable" || env === "tblr") && parseLatexTableStructure(text)) {
         append(false, text, true);
         continue;
       }
@@ -366,17 +385,16 @@ export function protect(source, format, { environments = new Map(), typstContain
     }
     // Consume multiline arguments as one unit. Never interpret their body as
     // a new top-level section, even when it contains blank lines.
-    if (latex ? /\\[A-Za-z@]+/.test(text) : /#\w/.test(text)) {
-      const balance = line => {
+    if (latex ? /\\[A-Za-z@]+/.test(text) : /#[\p{L}\p{N}_]/u.test(coveredLines[i])) {
+      const balance = latex ? line => {
         const code = line.replace(/\\./g, "").replace(/"[^"]*"/g, "");
-        return (code.match(latex ? /\{/g : /[({\[]/g)?.length || 0) -
-          (code.match(latex ? /\}/g : /[)}\]]/g)?.length || 0);
-      };
-      let depth = balance(text);
+        return (code.match(/\{/g)?.length || 0) - (code.match(/\}/g)?.length || 0);
+      } : typstBrackets();
+      let depth = balance(coveredLines[i]);
       const start = i;
       let firstBlank = -1;
       while (depth > 0 && i + 1 < lines.length) {
-        const line = lines[++i];
+        const line = coveredLines[++i];
         if (firstBlank < 0 && !line.trim()) firstBlank = i;
         depth += balance(line);
       }

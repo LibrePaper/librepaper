@@ -1,4 +1,4 @@
-import { balancedGroupEnd } from "./inline-scanner.js";
+import { balancedGroupEnd, coverTypstLinks } from "./inline-scanner.js";
 import { splitTypstArgs } from "./tables.js";
 
 const trimRange = (source, from, to) => {
@@ -20,6 +20,18 @@ function hasComment(source) {
   return false;
 }
 
+// The stack remains opaque: only its caption participates in prose editing.
+function literalRectangleStack(text) {
+  const head = /^stack\s*\(/.exec(text);
+  if (!head) return false;
+  const open = head[0].length - 1;
+  const end = balancedGroupEnd(text, open, "(", ")");
+  if (end !== text.length) return false;
+  const args = splitTypstArgs(text, open + 1, end - 1);
+  return Boolean(args?.length) && args.every(arg =>
+    /^rect\(\s*(?:width|height)\s*:\s*\d+(?:\.\d+)?(?:pt|mm|cm|in|em|%)(?:\s*,\s*(?:width|height)\s*:\s*\d+(?:\.\d+)?(?:pt|mm|cm|in|em|%))?\s*\)$/.test(text.slice(arg.from, arg.to).trim()));
+}
+
 /** Whether the text is exactly one closed figure call with an optional label. */
 export function isCompleteTypstFigure(source) {
   const head = /^#figure\s*\(/.exec(source);
@@ -35,7 +47,7 @@ export function parseTypstCaptionFigure(source, parseInline) {
   const close = balancedGroupEnd(source, open, "(", ")");
   if (close == null || !/^\s*(?:<([^<>\s]+)>)?\s*$/.test(source.slice(close))) return null;
   const args = splitTypstArgs(source, open + 1, close - 1);
-  if (!args?.length || hasComment(source.slice(open + 1, close - 1))) return null;
+  if (!args?.length || hasComment(coverTypstLinks(source.slice(open + 1, close - 1)))) return null;
 
   let caption = null, body = null, kind = false, supplement = false, placement = false, scope = false;
   for (const arg of args) {
@@ -72,6 +84,10 @@ export function parseTypstCaptionFigure(source, parseInline) {
       continue;
     }
     if (!body && /^rect\[[^\[\]\r\n]+\]$/.test(text)) {
+      body = text;
+      continue;
+    }
+    if (!body && literalRectangleStack(text)) {
       body = text;
       continue;
     }

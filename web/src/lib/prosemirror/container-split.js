@@ -2,6 +2,7 @@ import { exposeBlankParagraphs, padBlankParagraph } from "./blank-paragraphs.js"
 import { parse } from "./core.js";
 import { terminateControlWords } from "./latex-control-word.js";
 import { applySourceChanges, escapeNativeText, escapeParagraphStart, nativeNewline, paragraphStartEscape } from "./native.js";
+import { exposeCommittedUrls } from "./typst-urls.js";
 
 const declined = { reason: "paragraph-boundary-not-representable" };
 const isParagraph = node => node.type.name === "paragraph";
@@ -214,7 +215,7 @@ export function escapeProse(nodes, format, opensParagraph = false) {
   const verbatim = node => (format === "markdown" || format === "quarto") && node.marks.some(mark => mark.type.name === "code");
   return nodes.map((node, index) => {
     if (!node.isText || verbatim(node)) return node;
-    const text = escapeNativeText(node.text, format);
+    const text = escapeNativeText(node.text, format, "");
     return node.type.schema.text(opensParagraph && !index && !node.marks.length ? escapeParagraphStart(text, format) : text, node.marks);
   });
 }
@@ -245,6 +246,7 @@ export function paragraphBoundaryPlan({ before, after, source, format, map, wind
     try {
       const json = parseSource(result, format);
       exposeBlankParagraphs(json, after.doc);
+      if (format === "typst") exposeCommittedUrls(json, after.doc);
       const parsed = before.doc.type.schema.nodeFromJSON(json);
       return parsed.childCount === after.doc.childCount &&
         window.newChanged.every(({ node }, index) => shape(node, sizes) === shape(parsed.child(window.prefix + index), sizes)) ? [change] : declined;

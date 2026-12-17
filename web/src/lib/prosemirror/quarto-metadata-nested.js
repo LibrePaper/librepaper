@@ -10,12 +10,38 @@ const KINDS = [
 
 const isPlain = value => value !== "" && value === value.trim() &&
   !/^[-?,|>{}[\]&*!'"%@`#~]|^(?:null|true|false)$|[ \t]#|:(?:[ \t]|$)/i.test(value);
-// Quarto reads a section or a part that names a document as a link to it.
-const isWritable = (kind, value) => !/["\\\r\n]/.test(value) &&
-  !((kind === "section" || kind === "part") && /\.(?:qmd|rmd|md|ipynb)\s*$/i.test(value));
 
-/** The fields below the top-level key at `lines[index]`, in source order. `scalar` reads one inline value. */
-export function nestedMetadataFields(lines, index, offset, scalar) {
+// Quarto reads a section or a part that names a document as a link to it, so the
+// scanner hides it, whatever its quotes.
+const namesDocument = (kind, value) => (kind === "section" || kind === "part") && /\.(?:qmd|rmd|md|ipynb)\s*$/i.test(value);
+function documentNames(doc) {
+  let count = 0;
+  for (let index = 0; index < doc.childCount && doc.child(index).type.name.startsWith("metadata_"); index++) {
+    if (namesDocument(doc.child(index).attrs.kind, doc.child(index).textContent)) count++;
+  }
+  return count;
+}
+/** Whether the document shows a name that its source hides. Only a composition can leave one. */
+export const showsDocumentName = doc => documentNames(doc) > 0;
+/** Whether the transaction makes a shown title into a document name, which would take the field away from the user. */
+export const addsDocumentName = tr => tr.docChanged && documentNames(tr.doc) > documentNames(tr.before);
+
+/**
+ * One single-line value as text, with the source offset of each position in it. An escape
+ * takes two characters. Values with other escapes than \" and \\ or '' have none.
+ */
+function readValue(rest, start) {
+  const quoted = /^(?:"((?:[^"\\]|\\["\\])*)"|'((?:[^']|'')*)')[ \t]*(?:#.*)?$/.exec(rest);
+  const quote = quoted ? rest[0] : "", raw = quoted ? quoted[1] ?? quoted[2] : rest.replace(/[ \t]+$/, "");
+  if (!quoted && !isPlain(raw)) return null;
+  const units = raw.match(quote === '"' ? /\\?[^]/g : quote ? /'?[^]/g : /[^]/g) || [], offsets = [0];
+  for (const unit of units) offsets.push(offsets.at(-1) + unit.length);
+  const from = start + quote.length;
+  return { value: units.map(unit => unit.at(-1)).join(""), from, to: from + raw.length, quote, offsets };
+}
+
+/** The fields below the top-level key at `lines[index]`, in source order. */
+export function nestedMetadataFields(lines, index, offset) {
   const root = /^(format|website|book):(?: +(?:#.*)?)?\r?\n$/.exec(lines[index])?.[1];
   if (!root || lines.filter(line => line.startsWith(`${root}:`)).length > 1) return [];
   const fields = [];
@@ -50,16 +76,19 @@ export function nestedMetadataFields(lines, index, offset, scalar) {
     stack.push({ indent: column, path, keys: new Set(), leaf: !/^(?:#|$)/.test(rest) });
     if (/^[|>]/.test(rest)) blockIndent = column;
     const kind = KINDS.find(({ at }) => at.test(path))?.kind;
-    const value = kind && scalar(rest, offset + line.length - rest.length);
-    if (value && (value.quote || isPlain(value.value)) && isWritable(kind, value.value)) {
+    const value = kind && readValue(rest, offset + line.length - rest.length);
+    if (value && !namesDocument(kind, value.value)) {
       fields.push({ ...value, kind, nested: true, fieldFrom: offset, fieldTo: offset + lines[i].length, line: offset });
     }
   }
   return fields;
 }
 
-/** The spelling of `value` inside the field's range. Null when the scanner would not read it back. */
+/** The spelling of `value` inside the field's range, which keeps the quotes it has. Null for more than one line. */
 export function encodeNestedMetadata(field, value) {
-  if (!isWritable(field.kind, value)) return null;
-  return field.quote || isPlain(value) ? value : `"${value}"`;
+  if (/[\r\n]/.test(value)) return null;
+  if (field.quote === "'") return value.replaceAll("'", "''");
+  if (!field.quote && isPlain(value)) return value;
+  const escaped = value.replace(/["\\]/g, "\\$&");
+  return field.quote ? escaped : `"${escaped}"`;
 }

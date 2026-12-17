@@ -10,7 +10,7 @@ const source = `- Results from the first sample.
 
 const waitForSource = (page, expected) => page.waitForFunction(value => window.currentText() === value, expected);
 
-export async function checkTypfig(page) {
+async function checkFigure(page, source) {
   await page.evaluate(value => window.mountCustomPaper("typst", value), source);
   const editor = page.locator(".pm-paper .ProseMirror");
   await editor.waitFor({ state: "visible" });
@@ -63,4 +63,84 @@ export async function checkTypfig(page) {
     "another edit remains native and keeps the list item indentation");
   assert.equal(await list.locator(":scope .pm-figure").count(), 1,
     "the figure remains inside its Typst list container after all edits");
+}
+
+export async function checkTypfig(page) {
+  await checkFigure(page, source);
+  await checkFigure(page, source.replace("- The list item continues", "  The list item continues"));
+  await checkContinuation(page);
+}
+
+async function checkContinuation(page) {
+  const original = `- Results.
+  #figure(image("effects.svg"), caption: [Figure.])
+  Go.
+
+After words.
+`;
+  const empty = original.replace("  Go.\n", "");
+  const open = async value => {
+    await page.evaluate(text => window.mountCustomPaper("typst", text), value);
+    await page.locator(".pm-paper .ProseMirror").waitFor({ state: "visible" });
+  };
+  const caret = async (text, offset) => assert.equal(
+    await page.evaluate(([value, at]) => window.caretAt(value, at), [text, offset]), true);
+  const erase = async () => {
+    await caret("Go.", 0);
+    for (let i = 0; i < 3; i++) await page.keyboard.press("Shift+ArrowRight");
+    await page.keyboard.press("Backspace");
+    await waitForSource(page, empty);
+    assert.equal(await page.evaluate(() => {
+      const { $head } = document.querySelector(".pm-paper").pmEditor.state.selection;
+      return $head.parent.type.name === "paragraph" && !$head.parent.content.size;
+    }), true, "empty continuation retains an editable row");
+  };
+  await open(original);
+  await erase();
+  await page.waitForTimeout(1100); // Separate host undo groups.
+  await page.keyboard.type("Again.");
+  await waitForSource(page, original.replace("Go.", "Again."));
+  await page.keyboard.press("Control+z");
+  await waitForSource(page, empty);
+  await caret("After words.", 12);
+  await page.keyboard.type("!");
+  await waitForSource(page, empty.replace("After words.", "After words.!"));
+  await open(empty.replace("After words.", "After words.!"));
+  await caret("After words.!", 13);
+  await page.keyboard.type("?");
+  await waitForSource(page, empty.replace("After words.", "After words.!?"));
+
+  for (const [from, to, moved] of [[0, 5, "After"], [5, 6, " "]]) {
+    await open(original);
+    await erase();
+    await page.waitForTimeout(1100);
+    await caret("After words.", from);
+    for (let i = from; i < to; i++) await page.keyboard.press("Shift+ArrowRight");
+    const points = await page.evaluate(([start, end]) => {
+      const root = document.querySelector(".pm-paper .ProseMirror");
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+      let node;
+      while ((node = walker.nextNode())) {
+        if (!node.textContent.includes("After words.")) continue;
+        const range = document.createRange();
+        range.setStart(node, start);
+        range.setEnd(node, end);
+        const rect = range.getBoundingClientRect();
+        const blank = [...root.querySelectorAll('section[data-env="typst-list-list"] > .pm-container-body > p')]
+          .find(row => !row.textContent.trim()).getBoundingClientRect();
+        return { x: (rect.left + rect.right) / 2, y: (rect.top + rect.bottom) / 2,
+          targetX: blank.left + 4, targetY: (blank.top + blank.bottom) / 2 };
+      }
+    }, [from, to]);
+    assert.ok(points, "drag source and empty continuation are visible");
+    await page.mouse.move(points.x, points.y);
+    await page.mouse.down();
+    await page.mouse.move(points.targetX, points.targetY, { steps: 12 });
+    await page.mouse.up();
+    const expected = moved.trim()
+      ? original.replace("Go.", moved).replace("After words.", " words.") : empty;
+    await waitForSource(page, expected);
+    assert.equal(await page.evaluate(() => window.currentText()), expected,
+      moved.trim() ? "drag moves a word into the continuation" : "a space stays in its source paragraph");
+  }
 }

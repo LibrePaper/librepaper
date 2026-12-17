@@ -3,7 +3,7 @@ import { Mapping } from "prosemirror-transform";
 import { isBlankText } from "./native.js";
 import { fitPastedBlocks, takesParagraphs } from "./container-split.js";
 import { applyProjectionUpdate, sameTextLayout } from "./context-reconcile.js";
-import { leavesRow, takesRowBeside } from "./typst-lists.js";
+import { continuedLine, leavesRow, takesRowBeside } from "./typst-lists.js";
 
 const pendingKey = new PluginKey("librepaper-pending-paragraph");
 const META = "pendingParagraph";
@@ -56,6 +56,11 @@ function emptyPending(view, pending) {
   if (node && view.state.doc.resolve(pending.pos).parent.type.name === "list_item") return null;
   return node?.type.name === "paragraph" && node.content.size === 0 ? node : null;
 }
+function insertPending(state, paragraph, pending) {
+  const tr = state.tr.insert(pending.pos, paragraph);
+  return tr.setSelection(TextSelection.create(tr.doc, pending.pos + 1))
+    .setMeta(META, pending).setMeta(pendingKey, pending).setMeta("addToHistory", false);
+}
 function startPending(view, format, block, before = false) {
   const state = view.state;
   // Inside a container the new paragraph takes the native indentation of its neighbour.
@@ -69,12 +74,7 @@ function startPending(view, format, block, before = false) {
   const at = before ? block.from : block.to;
   const pending = { action: "create", ...(before ? { before: true } : {}), format, from: at, pos: at,
     resumePos: at + (before ? 1 : -1) };
-  const tr = state.tr.insert(at, paragraph);
-  tr.setSelection(TextSelection.create(tr.doc, at + 1));
-  tr.setMeta(META, pending);
-  tr.setMeta(pendingKey, pending);
-  tr.setMeta("addToHistory", false);
-  view.dispatch(tr);
+  view.dispatch(insertPending(state, paragraph, pending));
   return true;
 }
 function cancelPending(view, pending) {
@@ -154,6 +154,9 @@ export function splitPendingDrop(transactions, tr) {
   if (created?.getMeta(META)?.action !== "create" || tr.getMeta("uiEvent") !== "drop" || tr.steps.length !== 2) return null;
   const [cut, put] = tr.steps, caret = created.selection.from, text = put.map(cut.getMap().invert());
   if (!text || text.from > caret || text.to < caret) return null;
+  // filterTransaction refuses spaces alone in such a row. Kept whole, the drag is refused with its cut.
+  const { content } = text.slice;
+  if (created.getMeta(META).continues && !content.textBetween(0, content.size, "", "\ufffc").trim()) return null;
   const rest = cut.map(text.getMap());
   return rest && [text, rest];
 }
@@ -241,6 +244,60 @@ export const blockCommand = command => (state, dispatch, view) => {
   return command(state, dispatch, view);
 };
 
+/** The end of the prose above a Typst list row that starts at `pos`. A figure's caption is not the item's own text. */
+function proseAbove(list, index, pos) {
+  while (--index >= 0) {
+    const above = list.child(index);
+    pos -= above.nodeSize;
+    if (above.type.name === "paragraph") return pos + 1 + above.content.size;
+  }
+  return pos;
+}
+/** Whether a position is in a row that continues a Typst list item and has lost its text. */
+function inEmptiedRow($pos) {
+  const row = $pos.parent, { listKind, listMarker, raw } = row.attrs;
+  return $pos.depth > 1 && row.type.name === "paragraph" && isTypstList($pos.node(-1)) && listKind === "list" && !listMarker && raw != null &&
+    row.content.size === row.textContent.length && !row.textContent.trim();
+}
+/**
+ * The source cannot hold a line without text that continues a Typst list item. Returns the transaction that removes
+ * the rows which `transactions` emptied, or null. When the caret was in such a row, `place` is where emptyRowAt
+ * shows an empty one again once the removal is saved.
+ */
+export function dropEmptiedRows(state, transactions) {
+  const maps = transactions.flatMap(tr => tr.mapping.maps), rows = new Set();
+  maps.forEach((map, at) => map.forEach((_from, _to, from, to) => {
+    const rest = new Mapping(maps.slice(at + 1));
+    for (const pos of [rest.map(from, 1), rest.map(to, -1)]) {
+      const $pos = state.doc.resolve(pos);
+      if (inEmptiedRow($pos)) rows.add($pos.before());
+    }
+  }));
+  if (!rows.size) return null;
+  const tr = state.tr, { $from, empty } = state.selection;
+  for (const pos of [...rows].sort((a, b) => b - a)) tr.delete(pos, pos + state.doc.nodeAt(pos).nodeSize);
+  if (!empty || !$from.depth || !rows.has($from.before())) return { tr, place: null };
+  const list = $from.node(-1), index = $from.index(-1);
+  setCaret(tr, tr.mapping.map(proseAbove(list, index, $from.before()), -1), -1);
+  const line = rows.size === 1 ? continuedLine(list, index) : null;
+  return { tr, place: line && { ...line, path: Array.from({ length: $from.depth - 1 }, (_, depth) => $from.index(depth)), listLevel: $from.parent.attrs.listLevel } };
+}
+/** The transaction that shows an empty row in the `place` of a dropped one. Like Enter's, it waits for its text. */
+export function emptyRowAt(state, { path, at, leading, listLevel }) {
+  let list = state.doc, pos = 0;
+  const pass = count => { for (let index = 0; index < count; index++) pos += list.child(index).nodeSize; };
+  for (const index of path) {
+    if (index >= list.childCount) return null;
+    pass(index);
+    list = list.child(index);
+    pos++;
+  }
+  if (!isTypstList(list) || at > list.childCount) return null;
+  pass(at);
+  const paragraph = state.schema.nodes.paragraph.create({ format: "typst", leading, listKind: "list", listLevel });
+  return insertPending(state, paragraph, { action: "create", continues: true, format: "typst", from: pos, pos, resumePos: proseAbove(list, at, pos) });
+}
+
 /** Handle paragraph split, pending end Enter, and safe same-parent joins. */
 export function paragraphKeys({ format }) {
   return new Plugin({
@@ -254,6 +311,12 @@ export function paragraphKeys({ format }) {
         if (value && tr.docChanged) return { ...value, pos: tr.mapping.map(value.pos, 1), resumePos: tr.mapping.map(value.resumePos, -1) };
         return value;
       },
+    },
+    // Spaces alone are no text for a row without a marker: the source would read them as a blank line.
+    filterTransaction(tr, state) {
+      const pending = tr.docChanged && !tr.getMeta(META) ? pendingKey.getState(state) : null;
+      const row = pending?.continues ? tr.doc.nodeAt(tr.mapping.map(pending.pos, 1)) : null;
+      return row?.type.name !== "paragraph" || !row.content.size || row.content.size !== row.textContent.length || Boolean(row.textContent.trim());
     },
     appendTransaction(transactions, oldState, newState) {
       const { $head } = newState.selection, title = $head.parent;

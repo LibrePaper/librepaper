@@ -322,7 +322,7 @@ function crossParagraphReplacement({ before, after, source, format, map, transac
   const visualOld = before.doc.textBetween(step.from, step.to, "\n", "\ufffc");
   const normalized = expected.replace(/\r?\n[ \t]*\r?\n/g, "\n");
   if (normalized !== visualOld) return fail();
-  const insert = escapeNativeText(insertedText, format);
+  const insert = escapeNativeText(insertedText, format, source.slice(0, from));
   const nextDoc = after.doc;
   if (!nextDoc || !nextDoc.textContent.includes(insertedText)) return fail();
   return [{ from, to, expected, insert }];

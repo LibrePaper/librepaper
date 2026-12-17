@@ -5417,6 +5417,287 @@
     "beside": true
   },
   {
+    "id": "latex.macro.begingroup-endgroup",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\n\\begingroup\\bfseries\\itshape Bold and italic inside.\\endgroup\nBack to normal text.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begingroup\\bfseries\\itshape Bold and italic inside.\\endgroup\nBack to normal text.",
+    "offset": 57,
+    "type": [
+      {
+        "text": "Bold and italic inside.",
+        "at": 86
+      },
+      {
+        "text": "Back to normal text.",
+        "at": 119
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\begingroup",
+      "\\bfseries",
+      "\\itshape",
+      "\\endgroup"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.text.tabularray-setrow-setcolumn",
+    "format": "latex",
+    "context": "table",
+    "source": "\\documentclass{article}\n\\usepackage{tabularray}\n\\begin{document}\n\nBefore stays.\n\n\\begin{tblr}{colspec={Q[l]Q[r]}}\n\\SetRow{font=\\bfseries} Region & Yield \\\\\nRainfall & 3.2 \\\\\n\\end{tblr}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{tblr}{colspec={Q[l]Q[r]}}\n\\SetRow{font=\\bfseries} Region & Yield \\\\\nRainfall & 3.2 \\\\\n\\end{tblr}",
+    "offset": 81,
+    "type": [
+      {
+        "text": "Region",
+        "at": 138
+      },
+      {
+        "text": "Yield",
+        "at": 147
+      },
+      {
+        "text": "Rainfall",
+        "at": 156
+      },
+      {
+        "text": "3.2",
+        "at": 167
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\SetRow{font=\\bfseries}",
+      "\\\\"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.layout.raggedright",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\n{\\raggedright Left aligned text that wraps across lines.\\par}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "{\\raggedright Left aligned text that wraps across lines.\\par}",
+    "offset": 57,
+    "type": [
+      {
+        "text": "Left aligned text that wraps across lines.",
+        "at": 71
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "{\\raggedright",
+      "\\par}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.table.tabularray-tblr",
+    "format": "latex",
+    "context": "table",
+    "source": "\\documentclass{article}\n\\usepackage{tabularray}\n\\begin{document}\n\nBefore stays.\n\n\\begin{tblr}{colspec={lrr}, hline{1,Z}={0.08em}}\nModel & Coef. & SE \\\\\nOLS & 0.42 & 0.05 \\\\\nLogit & 0.37 & 0.07 \\\\\n\\end{tblr}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{tblr}{colspec={lrr}, hline{1,Z}={0.08em}}\nModel & Coef. & SE \\\\\nOLS & 0.42 & 0.05 \\\\\nLogit & 0.37 & 0.07 \\\\\n\\end{tblr}",
+    "offset": 81,
+    "type": [
+      {
+        "text": "Model",
+        "at": 130
+      },
+      {
+        "text": "Coef.",
+        "at": 138
+      },
+      {
+        "text": "SE",
+        "at": 146
+      },
+      {
+        "text": "OLS",
+        "at": 152
+      },
+      {
+        "text": "0.42",
+        "at": 158
+      },
+      {
+        "text": "0.05",
+        "at": 165
+      },
+      {
+        "text": "Logit",
+        "at": 173
+      },
+      {
+        "text": "0.37",
+        "at": 181
+      },
+      {
+        "text": "0.07",
+        "at": 188
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\begin{tblr}{",
+      "colspec={lrr}, hline{1,Z}={0.08em}",
+      "\\end{tblr}",
+      "\\\\"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.text.acknowledgments-revtex",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{revtex4-2}\n\\begin{document}\n\nBefore stays.\n\n\\title{Rainfall and Crop Yield}\n\\author{Jane Doe}\n\\maketitle\n\\begin{acknowledgments}\nWe thank the editor and two referees.\n\\end{acknowledgments}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\title{Rainfall and Crop Yield}\n\\author{Jane Doe}\n\\maketitle\n\\begin{acknowledgments}\nWe thank the editor and two referees.\n\\end{acknowledgments}",
+    "offset": 59,
+    "type": [
+      {
+        "text": "We thank the editor and two referees.",
+        "at": 144
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\begin{acknowledgments}",
+      "\\end{acknowledgments}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.text.tablefootnote",
+    "format": "latex",
+    "context": "table",
+    "source": "\\documentclass{article}\n\\usepackage{tablefootnote}\n\\begin{document}\n\nBefore stays.\n\n\\begin{table}\n\\caption{Maize yields}\n\\begin{tabular}{l}\nYield \\\\\n\\end{tabular}\n\\tablefootnote{Averages over 2010--2019.}\n\\end{table}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{table}\n\\caption{Maize yields}\n\\begin{tabular}{l}\nYield \\\\\n\\end{tabular}\n\\tablefootnote{Averages over 2010--2019.}\n\\end{table}",
+    "offset": 84,
+    "type": [
+      {
+        "text": "Maize yields",
+        "at": 107
+      },
+      {
+        "text": "Yield",
+        "at": 140
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\tablefootnote{Averages over 2010--2019.}",
+        "at": 163
+      }
+    ],
+    "hidden": [
+      "\\begin{table}",
+      "\\begin{tabular}",
+      "\\end{tabular}",
+      "\\end{table}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.inline.footnote-in-caption",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\n\\begin{table}\n\\caption[Maize yields]{Maize yields\\protect\\footnotemark}\n\\begin{tabular}{l}\nYield \\\\\n\\end{tabular}\n\\footnotetext{Averages over 2010--2019.}\n\\end{table}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{table}\n\\caption[Maize yields]{Maize yields\\protect\\footnotemark}\n\\begin{tabular}{l}\nYield \\\\\n\\end{tabular}\n\\footnotetext{Averages over 2010--2019.}\n\\end{table}",
+    "offset": 57,
+    "type": [
+      {
+        "text": "Maize yields",
+        "at": 94
+      },
+      {
+        "text": "Yield",
+        "at": 148
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\protect\\footnotemark",
+        "at": 106
+      },
+      {
+        "text": "\\footnotetext{Averages over 2010--2019.}",
+        "at": 171
+      }
+    ],
+    "hidden": [
+      "\\begin{table}",
+      "\\caption[",
+      "\\begin{tabular}",
+      "\\end{tabular}",
+      "\\end{table}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.paragraphs-lists.enumerate-star",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\usepackage[inline]{enumitem}\n\\begin{document}\n\nBefore stays.\n\nThe model has three inputs: \\begin{enumerate*}[label=(\\alph*)]\n\\item rainfall, \\item temperature, \\item soil.\n\\end{enumerate*}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "The model has three inputs: \\begin{enumerate*}[label=(\\alph*)]\n\\item rainfall, \\item temperature, \\item soil.\n\\end{enumerate*}",
+    "offset": 87,
+    "type": [
+      {
+        "text": "The model has three inputs:",
+        "at": 87
+      },
+      {
+        "text": "rainfall,",
+        "at": 156
+      },
+      {
+        "text": "temperature,",
+        "at": 172
+      },
+      {
+        "text": "soil.",
+        "at": 191
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\begin{enumerate*}[label=(\\alph*)]",
+      "\\item",
+      "\\end{enumerate*}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.graphics.resizebox",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\usepackage{graphicx}\n\\usepackage{amsmath}\n\\begin{document}\n\nBefore stays.\n\n\\resizebox{0.5\\linewidth}{!}{$\\displaystyle \\int_0^1 x^2\\,dx = \\tfrac{1}{3}$}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\resizebox{0.5\\linewidth}{!}{$\\displaystyle \\int_0^1 x^2\\,dx = \\tfrac{1}{3}$}",
+    "offset": 100,
+    "type": [],
+    "objects": [
+      {
+        "text": "\\resizebox{0.5\\linewidth}{!}{$\\displaystyle \\int_0^1 x^2\\,dx = \\tfrac{1}{3}$}",
+        "at": 100
+      }
+    ],
+    "hidden": [
+      "\\resizebox{",
+      "}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
     "id": "latex.macro.long-def-paragraph-argument",
     "format": "latex",
     "context": "block",
@@ -6673,6 +6954,1046 @@
       }
     ],
     "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.layout.titlesec-titlespacing",
+    "format": "latex",
+    "context": "preamble",
+    "source": "\\documentclass{article}\n\\usepackage{titlesec}\n\\titlespacing*{\\section}{0pt}{3ex}{1ex}\n\n\\begin{document}\n\nBefore stays.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\titlespacing*{\\section}{0pt}{3ex}{1ex}",
+    "offset": 46,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "\\titlespacing*{\\section}{0pt}{3ex}{1ex}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.layout.emergencystretch",
+    "format": "latex",
+    "context": "preamble",
+    "source": "\\documentclass{article}\n\\emergencystretch=3em\n\n\\begin{document}\n\nBefore stays.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\emergencystretch=3em",
+    "offset": 24,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "\\emergencystretch=3em"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.layout.draftwatermark",
+    "format": "latex",
+    "context": "preamble",
+    "source": "\\documentclass{article}\n\\usepackage{draftwatermark}\n\\SetWatermarkText{DRAFT}\n\\SetWatermarkScale{1}\n\n\\begin{document}\n\nBefore stays.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\SetWatermarkText{DRAFT}\n\\SetWatermarkScale{1}",
+    "offset": 52,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "\\SetWatermarkText{DRAFT}",
+      "\\SetWatermarkScale{1}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.layout.pagecolor",
+    "format": "latex",
+    "context": "preamble",
+    "source": "\\documentclass{article}\n\\usepackage{xcolor}\n\\usepackage{pagecolor}\n\\definecolor{paper}{rgb}{1,0.98,0.92}\n\\pagecolor{paper}\n\n\\begin{document}\n\nBefore stays.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\definecolor{paper}{rgb}{1,0.98,0.92}\n\\pagecolor{paper}",
+    "offset": 67,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "\\definecolor{paper}{rgb}{1,0.98,0.92}",
+      "\\pagecolor{paper}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.layout.widow-club-penalties",
+    "format": "latex",
+    "context": "preamble",
+    "source": "\\documentclass{article}\n\\widowpenalty=10000\n\\clubpenalty=10000\n\n\\begin{document}\n\nBefore stays.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\widowpenalty=10000\n\\clubpenalty=10000",
+    "offset": 24,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "\\widowpenalty=10000",
+      "\\clubpenalty=10000"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.setup.pass-options-to-class",
+    "format": "latex",
+    "context": "preamble",
+    "source": "\\documentclass{article}\n\\PassOptionsToClass{11pt}{article}\n\n\\begin{document}\n\nBefore stays.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\PassOptionsToClass{11pt}{article}",
+    "offset": 24,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "\\PassOptionsToClass{11pt}{article}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.setup.biblatex-field-formats",
+    "format": "latex",
+    "context": "preamble",
+    "source": "\\documentclass{article}\n\\usepackage{biblatex}\n\\DeclareFieldFormat{title}{\\textit{#1}}\n\n\\begin{document}\n\nBefore stays.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\DeclareFieldFormat{title}{\\textit{#1}}",
+    "offset": 46,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "\\DeclareFieldFormat{title}{\\textit{#1}}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.setup.biblatex-entry-hooks",
+    "format": "latex",
+    "context": "preamble",
+    "source": "\\documentclass{article}\n\\usepackage{biblatex}\n\\AtEveryBibitem{\\clearfield{doi}}\n\n\\begin{document}\n\nBefore stays.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\AtEveryBibitem{\\clearfield{doi}}",
+    "offset": 46,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "\\AtEveryBibitem{\\clearfield{doi}}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.setup.biblatex-execute-options",
+    "format": "latex",
+    "context": "preamble",
+    "source": "\\documentclass{article}\n\\usepackage{biblatex}\n\\ExecuteBibliographyOptions{maxnames=3}\n\n\\begin{document}\n\nBefore stays.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\ExecuteBibliographyOptions{maxnames=3}",
+    "offset": 46,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "\\ExecuteBibliographyOptions{maxnames=3}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.setup.page-dimension-lengths",
+    "format": "latex",
+    "context": "preamble",
+    "source": "\\documentclass{article}\n\\setlength{\\topmargin}{0pt}\n\\setlength{\\headheight}{14pt}\n\\setlength{\\footskip}{30pt}\n\n\\begin{document}\n\nBefore stays.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\setlength{\\topmargin}{0pt}\n\\setlength{\\headheight}{14pt}\n\\setlength{\\footskip}{30pt}",
+    "offset": 24,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "\\setlength{\\topmargin}{0pt}",
+      "\\setlength{\\headheight}{14pt}",
+      "\\setlength{\\footskip}{30pt}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.setup.tcolorbox-settings",
+    "format": "latex",
+    "context": "preamble",
+    "source": "\\documentclass{article}\n\\usepackage{tcolorbox}\n\\tcbset{colback=yellow!10, colframe=black}\n\n\\begin{document}\n\nBefore stays.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\tcbset{colback=yellow!10, colframe=black}",
+    "offset": 47,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "\\tcbset{colback=yellow!10, colframe=black}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.setup.mdframed-settings",
+    "format": "latex",
+    "context": "preamble",
+    "source": "\\documentclass{article}\n\\usepackage{mdframed}\n\\mdfsetup{linewidth=1pt, roundcorner=5pt}\n\n\\begin{document}\n\nBefore stays.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\mdfsetup{linewidth=1pt, roundcorner=5pt}",
+    "offset": 46,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "\\mdfsetup{linewidth=1pt, roundcorner=5pt}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.setup.external-document",
+    "format": "latex",
+    "context": "preamble",
+    "source": "\\documentclass{article}\n\\usepackage{xr}\n\\externaldocument{chapter}\n\n\\begin{document}\n\nBefore stays.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\externaldocument{chapter}",
+    "offset": 40,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "\\externaldocument{chapter}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.inline.hyphenation",
+    "format": "latex",
+    "context": "preamble",
+    "source": "\\documentclass{article}\n\\hyphenation{ana-lysis mono-graph}\n\n\\begin{document}\n\nBefore stays.\n\nThe analysis of the monograph runs long: experi\\-ment is a hard word.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\hyphenation{ana-lysis mono-graph}",
+    "offset": 24,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "\\hyphenation{ana-lysis mono-graph}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.code.newminted-setminted",
+    "format": "latex",
+    "context": "preamble",
+    "source": "\\documentclass{article}\n\\usepackage{minted}\n\\setminted{fontsize=\\small, breaklines=true}\n\n\\begin{document}\n\nBefore stays.\n\n\\begin{minted}{python}\nprint(\"hello\")\n\\end{minted}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\setminted{fontsize=\\small, breaklines=true}",
+    "offset": 44,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "\\setminted{fontsize=\\small, breaklines=true}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.beamer.useinner-outer-theme",
+    "format": "latex",
+    "context": "preamble",
+    "source": "\\documentclass{beamer}\n\\useinnertheme{rounded}\n\\useoutertheme{infolines}\n\n\\begin{document}\n\nBefore stays.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\useinnertheme{rounded}\n\\useoutertheme{infolines}",
+    "offset": 23,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "\\useinnertheme{rounded}",
+      "\\useoutertheme{infolines}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.beamer.setbeameroption-notes",
+    "format": "latex",
+    "context": "preamble",
+    "source": "\\documentclass{beamer}\n\\setbeameroption{show notes on second screen=right}\n\n\\begin{document}\n\nBefore stays.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\setbeameroption{show notes on second screen=right}",
+    "offset": 23,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "\\setbeameroption{show notes on second screen=right}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.macro.atbeginenvironment",
+    "format": "latex",
+    "context": "preamble",
+    "source": "\\documentclass{article}\n\\usepackage{etoolbox}\n\\AtBeginEnvironment{quote}{\\small}\n\n\\begin{document}\n\nBefore stays.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\AtBeginEnvironment{quote}{\\small}",
+    "offset": 46,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "\\AtBeginEnvironment{quote}{\\small}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.macro.atenddocument",
+    "format": "latex",
+    "context": "preamble",
+    "source": "\\documentclass{article}\n\\AtEndDocument{\\typeout{Document complete.}}\n\n\\begin{document}\n\nBefore stays.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\AtEndDocument{\\typeout{Document complete.}}",
+    "offset": 24,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "\\AtEndDocument{\\typeout{Document complete.}}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.macro.requirepackage",
+    "format": "latex",
+    "context": "preamble",
+    "source": "\\documentclass{article}\n\\RequirePackage{amsmath}\n\n\\begin{document}\n\nBefore stays.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\RequirePackage{amsmath}",
+    "offset": 24,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "\\RequirePackage{amsmath}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.macro.passoptionstopackage",
+    "format": "latex",
+    "context": "preamble",
+    "source": "\\documentclass{article}\n\\PassOptionsToPackage{hyphens}{url}\n\\usepackage{hyperref}\n\n\\begin{document}\n\nBefore stays.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\PassOptionsToPackage{hyphens}{url}\n\\usepackage{hyperref}",
+    "offset": 24,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "\\PassOptionsToPackage{hyphens}{url}",
+      "\\usepackage{hyperref}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.macro.relax",
+    "format": "latex",
+    "context": "preamble",
+    "source": "\\documentclass{article}\n\\setlength{\\parskip}{\\dimexpr 0.5ex+1pt\\relax}\n\n\\begin{document}\n\nBefore stays.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\setlength{\\parskip}{\\dimexpr 0.5ex+1pt\\relax}",
+    "offset": 24,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "\\setlength{\\parskip}{\\dimexpr 0.5ex+1pt\\relax}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.classes.revtex-preprint",
+    "format": "latex",
+    "context": "preamble",
+    "source": "\\documentclass{revtex4-2}\n\\preprint{Preprint}\n\n\\begin{document}\n\nBefore stays.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\preprint{Preprint}",
+    "offset": 26,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "\\preprint{Preprint}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.classes.amsart-dedicatory",
+    "format": "latex",
+    "context": "preamble",
+    "source": "\\documentclass{amsart}\n\\dedicatory{To my teachers.}\n\n\\begin{document}\n\nBefore stays.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\dedicatory{To my teachers.}",
+    "offset": 23,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "\\dedicatory{To my teachers.}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.theorem.newtheoremstyle",
+    "format": "latex",
+    "context": "preamble",
+    "source": "\\documentclass{article}\n\\usepackage{amsthm}\n\\newtheoremstyle{mystyle}\n  {6pt}{6pt}\n  {\\itshape}{}\n  {\\bfseries}{.}\n  {1em}{}\n\\theoremstyle{mystyle}\n\\newtheorem{claim}{Claim}\n\n\\begin{document}\n\nBefore stays.\n\n\\begin{claim}\n  Every bounded set has a finite supremum on the reals.\n\\end{claim}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\newtheoremstyle{mystyle}\n  {6pt}{6pt}\n  {\\itshape}{}\n  {\\bfseries}{.}\n  {1em}{}\n\\theoremstyle{mystyle}\n\\newtheorem{claim}{Claim}",
+    "offset": 44,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "\\newtheoremstyle{mystyle}",
+      "{6pt}{6pt}",
+      "{\\itshape}{}",
+      "{\\bfseries}{.}",
+      "{1em}{}",
+      "\\theoremstyle{mystyle}",
+      "\\newtheorem{claim}{Claim}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.theorem.theorem-unnumbered-declared",
+    "format": "latex",
+    "context": "preamble",
+    "source": "\\documentclass{article}\n\\usepackage{amsthm}\n\\newtheorem*{claim}{Claim}\n\n\\begin{document}\n\nBefore stays.\n\n\\begin{claim}\n  The map is continuous.\n\\end{claim}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\newtheorem*{claim}{Claim}",
+    "offset": 44,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "\\newtheorem*{claim}{Claim}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.paragraphs-lists.labelitemi",
+    "format": "latex",
+    "context": "preamble",
+    "source": "\\documentclass{article}\n\\renewcommand{\\labelitemi}{--}\n\n\\begin{document}\n\nBefore stays.\n\n\\begin{itemize}\n\\item Dash bullets from the setting above.\n\\end{itemize}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\renewcommand{\\labelitemi}{--}",
+    "offset": 24,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "\\renewcommand{\\labelitemi}{--}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.paragraphs-lists.labelenumi",
+    "format": "latex",
+    "context": "preamble",
+    "source": "\\documentclass{article}\n\\renewcommand{\\labelenumi}{(\\alph{enumi})}\n\n\\begin{document}\n\nBefore stays.\n\n\\begin{enumerate}\n\\item Letter labels from the setting above.\n\\end{enumerate}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\renewcommand{\\labelenumi}{(\\alph{enumi})}",
+    "offset": 24,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "\\renewcommand{\\labelenumi}{(\\alph{enumi})}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.heading.hanging-indent",
+    "format": "typst",
+    "context": "preamble",
+    "source": "#set heading(numbering: \"1.\", hanging-indent: 2em)\n\nBefore stays.\n\n= A very, very, very, very, very, very long heading that wraps onto a second line\n\nAfter stays.\n",
+    "example": "#set heading(numbering: \"1.\", hanging-indent: 2em)",
+    "offset": 0,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "#set heading(numbering: \"1.\", hanging-indent: 2em)"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.import.item-rename",
+    "format": "typst",
+    "context": "preamble",
+    "source": "#import \"chapter.typ\": greeting as hello\n\nBefore stays.\n\n#hello\n\nAfter stays.\n",
+    "example": "#import \"chapter.typ\": greeting as hello",
+    "offset": 0,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "#import \"chapter.typ\": greeting as hello"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.divider.show-rule",
+    "format": "typst",
+    "context": "preamble",
+    "source": "#show divider: set block(spacing: 2em)\nSection one ends.\n#divider()\nSection two starts.\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "#show divider: set block(spacing: 2em)\nSection one ends.\n#divider()\nSection two starts.",
+    "offset": 0,
+    "type": [
+      {
+        "text": "Section one ends.",
+        "at": 39
+      },
+      {
+        "text": "Section two starts.",
+        "at": 68
+      }
+    ],
+    "objects": [
+      {
+        "text": "#divider()",
+        "at": 57
+      }
+    ],
+    "hidden": [
+      "#show divider: set block(spacing: 2em)"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.layout.page-margin-inside-outside",
+    "format": "typst",
+    "context": "preamble",
+    "source": "#set page(\n  binding: left,\n  margin: (inside: 3cm, outside: 2cm),\n)\n\nText in a two-sided layout.\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "#set page(\n  binding: left,\n  margin: (inside: 3cm, outside: 2cm),\n)\n\nText in a two-sided layout.",
+    "offset": 0,
+    "type": [
+      {
+        "text": "Text in a two-sided layout.",
+        "at": 70
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#set page(",
+      "binding: left,",
+      "margin: (inside: 3cm, outside: 2cm),",
+      ")"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.layout.page-number-align",
+    "format": "typst",
+    "context": "preamble",
+    "source": "#set page(\n  margin: (top: 16pt, bottom: 24pt),\n  numbering: \"1\",\n  number-align: right,\n)\n\n#lorem(30)\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "#set page(\n  margin: (top: 16pt, bottom: 24pt),\n  numbering: \"1\",\n  number-align: right,\n)\n\n#lorem(30)",
+    "offset": 0,
+    "type": [],
+    "objects": [
+      {
+        "text": "#lorem(30)",
+        "at": 92
+      }
+    ],
+    "hidden": [
+      "#set page(",
+      "margin: (top: 16pt, bottom: 24pt),",
+      "numbering: \"1\",",
+      "number-align: right,",
+      ")"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.layout.page-foreground",
+    "format": "typst",
+    "context": "preamble",
+    "source": "#set page(foreground: place(top + right, dx: -1cm, dy: 1cm)[\n  #circle(radius: 4pt, fill: red)\n])\n\nText with a red dot at the top right.\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "#set page(foreground: place(top + right, dx: -1cm, dy: 1cm)[\n  #circle(radius: 4pt, fill: red)\n])\n\nText with a red dot at the top right.",
+    "offset": 0,
+    "type": [
+      {
+        "text": "Text with a red dot at the top right.",
+        "at": 99
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#set page(foreground: place(top + right, dx: -1cm, dy: 1cm)[",
+      "#circle(radius: 4pt, fill: red)",
+      "])"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.layout.par-linebreaks",
+    "format": "typst",
+    "context": "preamble",
+    "source": "#set par(linebreaks: \"simple\")\n\nSome texts feature many longer words that break awkwardly.\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "#set par(linebreaks: \"simple\")\n\nSome texts feature many longer words that break awkwardly.",
+    "offset": 0,
+    "type": [
+      {
+        "text": "Some texts feature many longer words that break awkwardly.",
+        "at": 32
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#set par(linebreaks: \"simple\")"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.footnote-entry.show-rule",
+    "format": "typst",
+    "context": "preamble",
+    "source": "#show footnote.entry: set text(size: 8pt)\n\nBefore stays.\n\nA claim.#footnote[The entry at the foot of the page is smaller.]\n\nAfter stays.\n",
+    "example": "#show footnote.entry: set text(size: 8pt)",
+    "offset": 0,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "#show footnote.entry: set text(size: 8pt)"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.highlight.set-rule",
+    "format": "typst",
+    "context": "preamble",
+    "source": "#set highlight(fill: luma(220))\nA #highlight[grey marked phrase].\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "#set highlight(fill: luma(220))\nA #highlight[grey marked phrase].",
+    "offset": 0,
+    "type": [
+      {
+        "text": "grey marked phrase",
+        "at": 45
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#set highlight(fill: luma(220))",
+      "#highlight[",
+      "]"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.footnote.numbering-set",
+    "format": "typst",
+    "context": "preamble",
+    "source": "#set footnote(numbering: \"*\")\nFootnotes:#footnote[Star] #footnote[Dagger]\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "#set footnote(numbering: \"*\")\nFootnotes:#footnote[Star] #footnote[Dagger]",
+    "offset": 0,
+    "type": [
+      {
+        "text": "Footnotes:",
+        "at": 30
+      }
+    ],
+    "objects": [
+      {
+        "text": "#footnote[Star]",
+        "at": 40
+      },
+      {
+        "text": "#footnote[Dagger]",
+        "at": 56
+      }
+    ],
+    "hidden": [
+      "#set footnote(numbering: \"*\")"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.list.marker-by-depth",
+    "format": "typst",
+    "context": "preamble",
+    "source": "#set list(marker: ([•], [--]))\n- Top-level\n  - Nested\n  - Items\n- Items\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "#set list(marker: ([•], [--]))\n- Top-level\n  - Nested\n  - Items\n- Items",
+    "offset": 0,
+    "type": [
+      {
+        "text": "Top-level",
+        "at": 33
+      },
+      {
+        "text": "Nested",
+        "at": 47
+      },
+      {
+        "text": "Items",
+        "at": 58
+      },
+      {
+        "text": "Items",
+        "at": 66
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#set list(marker: ([•], [--]))"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.list.spacing-indent-set",
+    "format": "typst",
+    "context": "preamble",
+    "source": "#set list(indent: 1em, body-indent: 0.6em, spacing: 0.8em)\n- Wider indent\n- Wider gap\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "#set list(indent: 1em, body-indent: 0.6em, spacing: 0.8em)\n- Wider indent\n- Wider gap",
+    "offset": 0,
+    "type": [
+      {
+        "text": "Wider indent",
+        "at": 61
+      },
+      {
+        "text": "Wider gap",
+        "at": 76
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#set list(indent: 1em, body-indent: 0.6em, spacing: 0.8em)"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.enum.full-option",
+    "format": "typst",
+    "context": "preamble",
+    "source": "#set enum(numbering: \"1.a)\", full: true)\n+ Cook\n  + Heat water\n  + Add ingredients\n+ Eat\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "#set enum(numbering: \"1.a)\", full: true)\n+ Cook\n  + Heat water\n  + Add ingredients\n+ Eat",
+    "offset": 0,
+    "type": [
+      {
+        "text": "Cook",
+        "at": 43
+      },
+      {
+        "text": "Heat water",
+        "at": 52
+      },
+      {
+        "text": "Add ingredients",
+        "at": 67
+      },
+      {
+        "text": "Eat",
+        "at": 85
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#set enum(numbering: \"1.a)\", full: true)",
+      "+ Cook",
+      "+ Heat water",
+      "+ Add ingredients",
+      "+ Eat"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.enum.reversed-option",
+    "format": "typst",
+    "context": "preamble",
+    "source": "#set enum(reversed: true)\n+ Coffee\n+ Tea\n+ Milk\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "#set enum(reversed: true)\n+ Coffee\n+ Tea\n+ Milk",
+    "offset": 0,
+    "type": [
+      {
+        "text": "Coffee",
+        "at": 28
+      },
+      {
+        "text": "Tea",
+        "at": 37
+      },
+      {
+        "text": "Milk",
+        "at": 43
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#set enum(reversed: true)"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.terms.separator-set",
+    "format": "typst",
+    "context": "preamble",
+    "source": "#set terms(separator: [: ])\n/ Colon: A nice separator symbol.\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "#set terms(separator: [: ])\n/ Colon: A nice separator symbol.",
+    "offset": 0,
+    "type": [
+      {
+        "text": "Colon",
+        "at": 30
+      },
+      {
+        "text": "A nice separator symbol.",
+        "at": 37
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#set terms(separator: [: ])"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.terms.hanging-indent-set",
+    "format": "typst",
+    "context": "preamble",
+    "source": "#set terms(hanging-indent: 0pt)\n/ Term: This term list has no hanging indent and wraps under the term.\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "#set terms(hanging-indent: 0pt)\n/ Term: This term list has no hanging indent and wraps under the term.",
+    "offset": 0,
+    "type": [
+      {
+        "text": "Term",
+        "at": 34
+      },
+      {
+        "text": "This term list has no hanging indent and wraps under the term.",
+        "at": 40
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#set terms(hanging-indent: 0pt)"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.terms.spacing-indent-set",
+    "format": "typst",
+    "context": "preamble",
+    "source": "#set terms(spacing: 1em, indent: 1em)\n/ Fact: Items are spaced and indented.\n/ Tip: A second item.\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "#set terms(spacing: 1em, indent: 1em)\n/ Fact: Items are spaced and indented.\n/ Tip: A second item.",
+    "offset": 0,
+    "type": [
+      {
+        "text": "Fact",
+        "at": 40
+      },
+      {
+        "text": "Items are spaced and indented.",
+        "at": 46
+      },
+      {
+        "text": "Tip",
+        "at": 79
+      },
+      {
+        "text": "A second item.",
+        "at": 84
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#set terms(spacing: 1em, indent: 1em)"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.raw.theme-option",
+    "format": "typst",
+    "context": "preamble",
+    "source": "#set raw(theme: none)\n```typ\n#let hi = \"plain\"\n```\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "#set raw(theme: none)\n```typ\n#let hi = \"plain\"\n```",
+    "offset": 0,
+    "type": [],
+    "objects": [
+      {
+        "text": "```typ\n#let hi = \"plain\"\n```",
+        "at": 22
+      }
+    ],
+    "hidden": [
+      "#set raw(theme: none)"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.raw.set-options",
+    "format": "typst",
+    "context": "preamble",
+    "source": "#set raw(tab-size: 8, align: center)\n```typc\nlet f(x) = x\n```\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "#set raw(tab-size: 8, align: center)\n```typc\nlet f(x) = x\n```",
+    "offset": 0,
+    "type": [],
+    "objects": [
+      {
+        "text": "```typc\nlet f(x) = x\n```",
+        "at": 37
+      }
+    ],
+    "hidden": [
+      "#set raw(tab-size: 8, align: center)"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.styling.set-raw-tab-size",
+    "format": "typst",
+    "context": "preamble",
+    "source": "#set raw(tab-size: 2)\n\n```\nif x:\n\treturn 1\n```\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "#set raw(tab-size: 2)\n\n```\nif x:\n\treturn 1\n```",
+    "offset": 0,
+    "type": [],
+    "objects": [
+      {
+        "text": "```\nif x:\n\treturn 1\n```",
+        "at": 23
+      }
+    ],
+    "hidden": [
+      "#set raw(tab-size: 2)"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.styling.codly-code",
+    "format": "typst",
+    "context": "preamble",
+    "source": "#import \"@preview/codly:1.3.0\": *\n\n#import \"@preview/codly:1.3.0\": codly-init, codly\n#show: codly-init.with()\n\n```typ\n#let x = 1\n```\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "#import \"@preview/codly:1.3.0\": codly-init, codly\n#show: codly-init.with()\n\n```typ\n#let x = 1\n```",
+    "offset": 35,
+    "type": [],
+    "objects": [
+      {
+        "text": "```typ\n#let x = 1\n```",
+        "at": 111
+      }
+    ],
+    "hidden": [
+      "#import \"@preview/codly:1.3.0\": codly-init, codly",
+      "#show: codly-init.with()"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.styling.theorion-theorem",
+    "format": "typst",
+    "context": "preamble",
+    "source": "#import \"@preview/theorion:0.4.0\": *\n\n#import \"@preview/theorion:0.4.0\": *\n#show: show-theorem-rules\n\n#theorem[Every bounded monotone sequence converges.]\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "#import \"@preview/theorion:0.4.0\": *\n#show: show-theorem-rules\n\n#theorem[Every bounded monotone sequence converges.]",
+    "offset": 38,
+    "type": [],
+    "objects": [
+      {
+        "text": "#theorem[Every bounded monotone sequence converges.]",
+        "at": 102
+      }
+    ],
+    "hidden": [
+      "#import \"@preview/theorion:0.4.0\": *",
+      "#show: show-theorem-rules"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.styling.touying-slides",
+    "format": "typst",
+    "context": "preamble",
+    "source": "#import \"@preview/touying:0.6.1\": *\n\n#import \"@preview/touying:0.6.1\": *\n#show: simple-theme.with(aspect-ratio: \"16-9\")\n\n= First slide\n\nContent of the first slide.\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "#import \"@preview/touying:0.6.1\": *\n#show: simple-theme.with(aspect-ratio: \"16-9\")\n\n= First slide\n\nContent of the first slide.",
+    "offset": 37,
+    "type": [
+      {
+        "text": "First slide",
+        "at": 123
+      },
+      {
+        "text": "Content of the first slide.",
+        "at": 136
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#import \"@preview/touying:0.6.1\": *",
+      "#show: simple-theme.with(aspect-ratio: \"16-9\")"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.ref.page-set-default",
+    "format": "typst",
+    "context": "preamble",
+    "source": "#set page(numbering: \"1\", supplement: \"p.\")\n\n#set ref(form: \"page\")\n#figure(\n  rect(width: 3cm),\n  caption: [A rectangle.],\n) <rect-fig>\n#pagebreak()\nSee @rect-fig for the rectangle.\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "#set ref(form: \"page\")\n#figure(\n  rect(width: 3cm),\n  caption: [A rectangle.],\n) <rect-fig>\n#pagebreak()\nSee @rect-fig for the rectangle.",
+    "offset": 45,
+    "type": [
+      {
+        "text": "A rectangle.",
+        "at": 109
+      },
+      {
+        "text": "See",
+        "at": 150
+      },
+      {
+        "text": "for the rectangle.",
+        "at": 164
+      }
+    ],
+    "objects": [
+      {
+        "text": "#figure(\n  rect(width: 3cm),\n  caption: [A rectangle.],\n) <rect-fig>",
+        "at": 68
+      },
+      {
+        "text": "@rect-fig",
+        "at": 154
+      },
+      {
+        "text": "#pagebreak()",
+        "at": 137
+      }
+    ],
+    "hidden": [
+      "#set ref(form: \"page\")"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.figure.breakable-show",
+    "format": "typst",
+    "context": "preamble",
+    "source": "#show figure: set block(breakable: true)\n#figure(\n  stack(rect(height: 6cm), rect(height: 6cm)),\n  caption: [A tall figure that may break.],\n)\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "#show figure: set block(breakable: true)\n#figure(\n  stack(rect(height: 6cm), rect(height: 6cm)),\n  caption: [A tall figure that may break.],\n)",
+    "offset": 0,
+    "type": [
+      {
+        "text": "A tall figure that may break.",
+        "at": 109
+      }
+    ],
+    "objects": [
+      {
+        "text": "#figure(\n  stack(rect(height: 6cm), rect(height: 6cm)),\n  caption: [A tall figure that may break.],\n)",
+        "at": 41
+      }
+    ],
+    "hidden": [
+      "#show figure: set block(breakable: true)"
+    ],
     "note": null,
     "beside": true
   },

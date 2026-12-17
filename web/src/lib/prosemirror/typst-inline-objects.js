@@ -1,4 +1,4 @@
-import { balancedGroupEnd, scanInlineCode } from "./inline-scanner.js";
+import { balancedGroupEnd, scanInlineCode, typstLinks } from "./inline-scanner.js";
 import { scanTypstScripts } from "./typst-script.js";
 import { scanSymbols } from "./symbols.js";
 
@@ -8,10 +8,27 @@ function escaped(source, index) {
   return count % 2 === 1;
 }
 
-function ignoredRanges(source) {
+/** Strings in Typst code. Quotes in prose are text, so a link between them stays a link. */
+function codeStrings(source) {
+  const ranges = [], open = [], string = /"(?:\\.|[^"\\])*"/y;
+  for (let at = 0; at < source.length; at++) {
+    const char = source[at], code = "({".includes(open.at(-1) || "[");
+    if (char === "\\") at++;
+    else if (char === '"' && (code || source[at - 1] === "#")) {
+      string.lastIndex = at;
+      if (!string.test(source)) continue;
+      ranges.push({ from: at, to: string.lastIndex });
+      at = string.lastIndex - 1;
+    } else if (char === "[" || "({".includes(char) && (code || /(?:(?<!\\)#|\)\.)[\w.-]*$/.test(source.slice(Math.max(0, at - 80), at)))) open.push(char);
+    else if ({ "[": "]", "(": ")", "{": "}" }[open.at(-1)] === char) open.pop();
+  }
+  return ranges;
+}
+
+function ignoredRanges(source, strings = Array.from(source.matchAll(/"(?:\\.|[^"\\])*"/g), match => ({ from: match.index, to: match.index + match[0].length }))) {
   const ranges = [...scanInlineCode(source, "typst"), ...scanTypstScripts(source)]
     .map(({ from, to }) => ({ from, to }));
-  for (const match of source.matchAll(/"(?:\\.|[^"\\])*"/g)) ranges.push({ from: match.index, to: match.index + match[0].length });
+  ranges.push(...strings);
   for (const match of source.matchAll(/(?<![:\\])\/\/[^\n]*/g)) ranges.push({ from: match.index, to: match.index + match[0].length });
   return ranges;
 }
@@ -23,18 +40,19 @@ function isIgnored(index, ranges) {
 /** Keep Typst's invisible semicolon boundary with a bare embedded expression. */
 export function scanTypstSemicolonWords(source) {
   if (!source.includes(";")) return [];
+  const plain = coverTypstBareUrls(source);
   const ignored = [
-    ...ignoredRanges(source),
-    ...Array.from(source.matchAll(/\$[^$\n]+\$/g), match => ({ from: match.index, to: match.index + match[0].length })),
+    ...ignoredRanges(plain),
+    ...Array.from(plain.matchAll(/\$[^$\n]+\$/g), match => ({ from: match.index, to: match.index + match[0].length })),
   ];
   const knownSymbolStarts = new Set(scanSymbols(source, "typst").map(symbol => symbol.from));
   const found = [];
-  for (const match of source.matchAll(/#([A-Za-z_][\w-]*(?:\.[A-Za-z_][\w-]*)*);/g)) {
+  for (const match of plain.matchAll(/#([A-Za-z_][\w-]*(?:\.[A-Za-z_][\w-]*)*);/g)) {
     const from = match.index;
     if (escaped(source, from) || isIgnored(from, ignored) || knownSymbolStarts.has(from)) continue;
     const to = from + match[0].length;
     const separatesText = /[\p{L}\p{N}_]/u.test(source[to] || "");
-    found.push({ from, to, raw: true, value: separatesText ? match[0].slice(0, -1) : match[0] });
+    found.push({ from, to, raw: true, value: source.slice(from, separatesText ? to - 1 : to) });
   }
   return found;
 }
@@ -42,9 +60,10 @@ export function scanTypstSemicolonWords(source) {
 /** Keep a bounded multiline literal method chain as one native source object. */
 export function scanTypstMultilineMethodChains(source) {
   if (!source.includes("\n") || !source.includes("#(")) return [];
+  const plain = coverTypstBareUrls(source);
   const ignored = [
-    ...ignoredRanges(source),
-    ...Array.from(source.matchAll(/\$[^$\n]+\$/g), match => ({ from: match.index, to: match.index + match[0].length })),
+    ...ignoredRanges(plain),
+    ...Array.from(plain.matchAll(/\$[^$\n]+\$/g), match => ({ from: match.index, to: match.index + match[0].length })),
   ];
   const found = [];
   for (const match of source.matchAll(/#\(/g)) {
@@ -79,31 +98,35 @@ export function scanTypstMultilineMethodChains(source) {
   return found;
 }
 
+/** Links outside Typst strings, comments, code and scripts, also one of which only `https://` is typed. */
+function bareLinks(source) {
+  const links = typstLinks(source).filter(({ from }) => !escaped(source, from));
+  // A `#` or a slash pair inside a link starts nothing.
+  const ignored = links.length ? ignoredRanges(source, codeStrings(source)).filter(range => !links.some(link => link.from < range.from && range.from < link.to)) : [];
+  return links.filter(({ from }) => !isIgnored(from, ignored));
+}
+
 /** Find plain URLs outside Typst strings, comments, code, and script expressions. */
-export function scanTypstBareUrls(source) {
-  if (!/https?:\/\//i.test(source)) return [];
-  const ignored = ignoredRanges(source);
-  const found = [];
-  const pattern = /https?:\/\/[^\s<>"']+/gi;
-  for (const match of source.matchAll(pattern)) {
-    const from = match.index;
-    if (escaped(source, from) || isIgnored(from, ignored)) continue;
-    let value = match[0];
-    while (/[.,;:!?]$/.test(value)) value = value.slice(0, -1);
-    while (/[)\]}]$/.test(value)) {
-      const close = value.at(-1), open = close === ")" ? "(" : close === "]" ? "[" : "{";
-      if ((value.match(new RegExp(`\\${open}`, "g")) || []).length >= (value.match(new RegExp(`\\${close}`, "g")) || []).length) break;
-      value = value.slice(0, -1);
-    }
-    if (value) found.push({ from, to: from + value.length, value });
+export const scanTypstBareUrls = source => bareLinks(source).map(({ from, to }) => ({ from, to, value: source.slice(from, to) }))
+  .filter(({ value }) => /\/\/./.test(value));
+
+/**
+ * Typst source of the same length with its bare links covered, so that nothing in them reads as code, math or a comment.
+ * It only tells where things are: what is shown or saved comes from the source.
+ */
+export function coverTypstBareUrls(source) {
+  let text = "", at = 0;
+  for (const { from, to } of bareLinks(source)) {
+    text += source.slice(at, from) + "x".repeat(to - from);
+    at = to;
   }
-  return found;
+  return text + source.slice(at);
 }
 
 /** Find Typst @key citations with an optional native locator bracket. */
 export function scanTypstCitations(source) {
   if (!source.includes("@")) return [];
-  const ignored = ignoredRanges(source);
+  const ignored = ignoredRanges(coverTypstBareUrls(source));
   const urls = scanTypstBareUrls(source);
   const found = [];
   for (let at = 0; at < source.length; at++) {
@@ -130,7 +153,7 @@ export function scanTypstCitations(source) {
 /** Preserve a bounded placement call as an inline native object beside prose. */
 export function scanTypstPlaceCalls(source) {
   if (!source.includes("#place")) return [];
-  const ignored = ignoredRanges(source);
+  const ignored = ignoredRanges(coverTypstBareUrls(source));
   const found = [];
   for (const match of source.matchAll(/#place\s*\(/g)) {
     const from = match.index;

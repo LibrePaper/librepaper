@@ -1,3 +1,4 @@
+import { typstLinks } from "./inline-scanner.js";
 import { markdownEntityAt } from "./markdown-inline-source.js";
 
 const clean = n => {
@@ -105,13 +106,19 @@ export function joinChangesAtSameStart(changes) {
   return joined;
 }
 
-export function escapeNativeText(value, format) {
+/**
+ * Escape text for its place in native source. With `before`, the source in front of typed or pasted text,
+ * Typst markers inside a bare link stay bare, because a backslash would end the link.
+ */
+export function escapeNativeText(value, format, before = null) {
   const escapes = format === "latex"
     ? { "\\": "\\textbackslash{}", "{": "\\{", "}": "\\}", "%": "\\%", "#": "\\#", "&": "\\&", "_": "\\_", "$": "\\$", "~": "\\textasciitilde{}", "^": "\\textasciicircum{}" }
     : format === "typst"
       ? { "\\": "\\\\", "{": "\\{", "}": "\\}", "#": "\\#", "*": "\\*", "_": "\\_", "$": "\\$", "[": "\\[", "]": "\\]", "@": "\\@" }
       : { "\\": "\\\\", "`": "\\`", "*": "\\*", "_": "\\_", "{": "\\{", "}": "\\}", "[": "\\[", "]": "\\]", "<": "\\<", ">": "\\>", "#": "\\#", "|": "\\|" };
-  return [...value].map(char => escapes[char] ?? char).join("");
+  if (format !== "typst" || before == null) return [...value].map(char => escapes[char] ?? char).join("");
+  const line = before.slice(before.lastIndexOf("\n") + 1), links = typstLinks(line + value.replace(/[\\{}[\]]/g, " "));
+  return value.replace(/[\\{}#*_$[\]@]/g, (char, at) => links.some(link => link.from < line.length + at && line.length + at < link.to) ? char : `\\${char}`);
 }
 
 /**

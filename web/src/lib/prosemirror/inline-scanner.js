@@ -34,6 +34,29 @@ export function balancedGroupEnd(source, start, open, close) {
   return null;
 }
 
+/** Bare links as Typst's lexer reads them: up to a character that no link holds, without the final punctuation. */
+export function typstLinks(source) {
+  const links = [];
+  for (const { index } of source.matchAll(/https?:\/\//g)) {
+    if (index < (links.at(-1)?.to ?? 0)) continue;
+    const open = [];
+    let to = index;
+    for (; /[\w!#$%&*+,\-./:;=?@~'()[\]]/.test(source[to] ?? ""); to++) {
+      if (/[([]/.test(source[to])) open.push(source[to]);
+      else if (/[)\]]/.test(source[to]) && open.pop() !== (source[to] === ")" ? "(" : "[")) break;
+    }
+    while (/[!,.:;?']/.test(source[to - 1])) to--;
+    links.push({ from: index, to });
+  }
+  return links;
+}
+/** Cover the markers inside bare links. A last star or underscore stays if it can close bold or italic text opened before. */
+export const coverTypstLinks = source => typstLinks(source).reduce((text, { from, to }) => {
+  const last = text[to - 1], edge = last === "*" ? /\*/g : last === "_" ? /(?<![\p{L}\p{N}])_|_(?![\p{L}\p{N}])/gu : null;
+  const open = edge && (text.slice(0, from).replace(/\\[\s\S]|`[^`]*`/g, " ").match(edge) || []).length % 2;
+  return text.slice(0, from) + "x".repeat(to - from - 1) + (open ? last : "x") + text.slice(to);
+}, source);
+
 /** Capture native literal-code and escaped-special spans as one source object. */
 export function scanInlineCode(source, format) {
   const spans = [];
@@ -43,6 +66,19 @@ export function scanInlineCode(source, format) {
     return slashes % 2 === 1;
   };
   if (format === "latex") {
+    // Graphic scaling owns all three arguments, including any nested math.
+    for (const match of source.matchAll(/\\resizebox(?![A-Za-z@])\*?/g)) {
+      if (escaped(match.index)) continue;
+      let at = match.index + match[0].length;
+      let complete = true;
+      for (let argument = 0; argument < 3; argument++) {
+        while (/\s/.test(source[at] || "")) at++;
+        const end = balancedGroupEnd(source, at, "{", "}");
+        if (end == null || (argument === 2 && !/^\s*\$[\s\S]+\$\s*$/.test(source.slice(at + 1, end - 1)))) { complete = false; break; }
+        at = end;
+      }
+      if (complete) spans.push({ from: match.index, to: at, value: source.slice(match.index, at) });
+    }
     // Native inline objects must end before the surrounding prose resumes.
     for (const match of source.matchAll(/\\-|\\tikz(?![A-Za-z@])/g)) {
       if (escaped(match.index)) continue;
@@ -129,6 +165,46 @@ export function scanInlineCode(source, format) {
   return spans.sort((a, b) => a.from - b.from || b.to - a.to);
 }
 
+// Escapes, raw text and formulas; then a statement or a formula that goes on over lines; then a call. A dollar sign
+// before a call that stays open up to the next one ends a formula from the line above, so it pairs with none here.
+const typstProse = /\\[\s\S]|(`+)(?!`)[^\n]*?[^`]\1(?!`)|\$(?:\\.|[^$\\#]|#[\p{L}\p{M}\p{N}_.-]*(?:\([^()$]*\)|(?![\p{L}\p{M}\p{N}_.([{-])))*\$|(\$|#(?:set|show|let|if|for|while|import|include|context|return)(?![\p{L}\p{M}\p{N}_-]))|#[\p{L}\p{M}\p{N}_.-]*(?=[([{]|[ \t]+\[)/gu;
+const typstCode = /\\[\s\S]|"(?:\\.|[^"\\])*"|[([{)\]}]/g;
+const typstContent = /\[(?:\\.|[^[\]\\])*\]/y, typstCallGoesOn = /(?:\.[\p{L}_][\p{L}\p{M}\p{N}_-]*)*(?:[([]|[ \t]+\[)/yu;
+const matchesAt = (pattern, text, at) => { pattern.lastIndex = at; return pattern.test(text); };
+/**
+ * Count the brackets that each line of a Typst block opens, less those it closes. Around a call, and in the
+ * text of a call on one line, brackets and quotes are prose, so one being typed does not join the lines below.
+ */
+export function typstBrackets() {
+  let depth = 0, whole = false;
+  const net = token => "([{".includes(token) ? 1 : ")]}".includes(token) ? -1 : 0;
+  return line => {
+    const before = depth;
+    for (let at = 0; at < line.length;) {
+      if (!depth && !whole) {
+        typstProse.lastIndex = at;
+        const found = typstProse.exec(line);
+        if (!found) break;
+        whole = Boolean(found[2]);
+        at = found.index + (whole ? 0 : found[0].length);
+        if (!whole && found[0][0] !== "#") continue;
+      }
+      if (whole) {
+        for (const token of line.slice(at).replace(/\\./g, "").replace(/"[^"]*"/g, "")) depth += net(token);
+        break;
+      }
+      typstCode.lastIndex = at;
+      at = line.length;
+      for (let token; (token = typstCode.exec(line));) {
+        if (!depth && matchesAt(typstContent, line, token.index)) typstCode.lastIndex = typstContent.lastIndex;
+        else depth += net(token[0]);
+        if (!depth && !matchesAt(typstCallGoesOn, line, typstCode.lastIndex)) { at = typstCode.lastIndex; break; }
+      }
+    }
+    return depth - before;
+  };
+}
+
 function quotedEnd(source, start) {
   if (source[start] !== '"') return null;
   for (let i = start + 1; i < source.length; i++) {
@@ -162,7 +238,9 @@ function typstExpressionEnd(source, start, name) {
       continue;
     }
     const opener = source[at];
-    const closer = opener === "(" ? ")" : opener === "[" ? "]" : opener === "{" ? "}" : null;
+    // After a space, a parenthesis is prose, not more arguments.
+    const called = at === beforeSpace || /^(?:if|while|context|return)$/.test(name);
+    const closer = opener === "(" && called ? ")" : opener === "[" ? "]" : opener === "{" ? "}" : null;
     if (closer) {
       const end = balancedGroupEnd(source, at, opener, closer);
       if (end == null) return null;
@@ -205,6 +283,14 @@ export function scanUnknownInline(source, format, known) {
       const start = found.index;
       if (start < coveredEnd || insideRanges(start, math) || insideRanges(start, comments)) continue;
       const name = found[1];
+      if (name === "protect") {
+        const marker = /^\\footnotemark(?![A-Za-z@])(?:\[\d+\])?/.exec(source.slice(start + found[0].length));
+        if (marker) {
+          coveredEnd = start + found[0].length + marker[0].length;
+          matches.push({ from: start, to: coveredEnd, value: source.slice(start, coveredEnd) });
+          continue;
+        }
+      }
       if (known.has(name) || name.length === 1 && /[^A-Za-z@]/.test(name)) continue;
       let end = start + found[0].length;
       if (source[end] === "*") end++;
@@ -327,7 +413,7 @@ export function scanNestedMarkWrappers(source, format) {
       markType, open: source.slice(match.index, open + 1), close: "]",
     });
   }
-  source = coverTypstLiterals(source);
+  source = coverTypstLiterals(coverTypstLinks(source));
   const escaped = index => {
     let slashes = 0;
     for (let at = index - 1; at >= 0 && source[at] === "\\"; at--) slashes++;
