@@ -1,6 +1,43 @@
+import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { cpus, arch, platform, release } from "node:os";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
 const FORMATS = ["latex", "typst", "markdown", "quarto"];
 const WORKLOADS = ["short-article", "large-paper-100k", "long-chapter-1531", "book-sized", "citation-heavy", "hundreds-equations"];
 const repeat = (text, count) => Array.from({ length: count }, (_, index) => text.replaceAll("{i}", String(index + 1))).join("");
+const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
+const relevantPaths = ["web/src", "web/tests/browser/prosemirror-browser.mjs", "tools/pm", "web/package.json"];
+
+function gitRunMetadata() {
+  try {
+    const revision = execFileSync("git", ["rev-parse", "HEAD"], { cwd: repositoryRoot, encoding: "utf8" }).trim();
+    const dirty = execFileSync("git", ["status", "--porcelain", "--untracked-files=normal", "--", ...relevantPaths], {
+      cwd: repositoryRoot, encoding: "utf8",
+    }).trim().length > 0;
+    return { revision, relevantCodeDirty: dirty };
+  } catch {
+    return { revision: null, relevantCodeDirty: null };
+  }
+}
+
+function sourceDigest(source) {
+  return createHash("sha256").update(source, "utf8").digest("hex");
+}
+
+async function runMetadata(page, benchmark, parameters, records) {
+  const browser = page.context().browser();
+  return {
+    benchmark,
+    ...gitRunMetadata(),
+    os: { platform: platform(), release: release(), arch: arch() },
+    cpuModel: cpus()[0]?.model ?? null,
+    browser: browser ? { name: browser.browserType().name(), version: browser.version() } : null,
+    parameters,
+    records: records.map(({ format, workload, sourceSha256 }) => ({ format, workload, sourceSha256 })),
+  };
+}
 
 function bodyFor(name, format) {
   const heading = format === "latex" ? title => `\\section{${title}}` : format === "typst" ? title => `= ${title}` : title => `# ${title}`;
@@ -67,8 +104,35 @@ async function installCapture(page) {
     const pm = document.querySelector(".pm-paper")?.pmEditor;
     if (!pm) throw new Error("No mounted ProseMirror editor");
     window.__pmPerfCapture?.stop?.();
-    const samples = { syncMs: [], inputToPaintMs: [], pendingInputAt: null };
+    const samples = { syncMs: [], inputToPaintMs: [], keyTaskMs: [], pendingInputAt: null };
+    let taskTimingActive = false;
+    let keyTaskPending = 0;
+    const pendingKeyDown = [];
+    const keyTaskWaiters = [];
+    const channel = new MessageChannel();
+    const settleKeyTaskWaiters = () => {
+      if (keyTaskPending || pendingKeyDown.length) return;
+      for (const resolve of keyTaskWaiters.splice(0)) resolve();
+    };
+    channel.port1.onmessage = event => {
+      samples.keyTaskMs.push(performance.now() - event.data);
+      keyTaskPending--;
+      settleKeyTaskWaiters();
+    };
+    const keydown = event => {
+      if (!taskTimingActive || event.key.length !== 1 || event.altKey || event.ctrlKey || event.metaKey) return;
+      pendingKeyDown.push(performance.now());
+    };
+    const input = event => {
+      if (!taskTimingActive || !/^insertText/.test(event.inputType || "")) return;
+      const started = pendingKeyDown.shift();
+      if (started == null) return;
+      keyTaskPending++;
+      channel.port2.postMessage(started);
+    };
     const beforeInput = () => { samples.pendingInputAt = performance.now(); };
+    document.addEventListener("keydown", keydown, true);
+    document.addEventListener("input", input, true);
     document.addEventListener("beforeinput", beforeInput, true);
     const dispatch = pm.dispatch.bind(pm);
     pm.dispatch = transaction => {
@@ -84,9 +148,25 @@ async function installCapture(page) {
       return value;
     };
     window.__pmPerfCapture = {
-      reset() { samples.syncMs.length = 0; samples.inputToPaintMs.length = 0; samples.pendingInputAt = null; },
-      read() { return { syncMs: [...samples.syncMs], inputToPaintMs: [...samples.inputToPaintMs] }; },
-      stop() { document.removeEventListener("beforeinput", beforeInput, true); pm.dispatch = dispatch; },
+      reset() { samples.syncMs.length = 0; samples.inputToPaintMs.length = 0; samples.keyTaskMs.length = 0; samples.pendingInputAt = null; },
+      beginKeyTask() { taskTimingActive = true; pendingKeyDown.length = 0; },
+      flushKeyTask() {
+        if (pendingKeyDown.length) throw new Error("Missing input event after keydown");
+        if (!keyTaskPending) return Promise.resolve();
+        return new Promise(resolve => keyTaskWaiters.push(resolve));
+      },
+      endKeyTask() { taskTimingActive = false; pendingKeyDown.length = 0; settleKeyTaskWaiters(); },
+      read() { return { syncMs: [...samples.syncMs], inputToPaintMs: [...samples.inputToPaintMs], keyTaskMs: [...samples.keyTaskMs] }; },
+      stop() {
+        taskTimingActive = false;
+        document.removeEventListener("keydown", keydown, true);
+        document.removeEventListener("input", input, true);
+        document.removeEventListener("beforeinput", beforeInput, true);
+        pm.dispatch = dispatch;
+        channel.port1.close();
+        channel.port2.close();
+        settleKeyTaskWaiters();
+      },
     };
   });
 }
@@ -165,10 +245,19 @@ export async function checkPerformance(page, {
   pasteChars = 16000,
   remoteBurstCount = 20,
 } = {}) {
-  const report = { benchmark: "prosemirror-section-8", startedAt: new Date().toISOString(), targets: { syncMedianMs: 8, syncP95Ms: 16, inputToPaintP95Ms: 50 }, records: [] };
-  for (const format of formats) for (const workload of workloads) {
+  const corpus = formats.flatMap(format => workloads.map(workload => {
     const source = sourceFor(format, bodyFor(workload, format));
-    const record = { format, workload, sourceChars: source.length, status: "ok", warmTrials: [], paste: null, remoteBurst: null, layout: null };
+    return { format, workload, source, sourceSha256: sourceDigest(source) };
+  }));
+  const metadata = await runMetadata(page, "prosemirror-section-8", {
+    formats, workloads, timeoutMs, warmTrials, keystrokesPerTrial, pasteChars, remoteBurstCount,
+  }, corpus);
+  console.log(`PM_PERF_META ${JSON.stringify(metadata)}`);
+  const report = { benchmark: "prosemirror-section-8", startedAt: new Date().toISOString(), targets: { syncMedianMs: 8, syncP95Ms: 16, inputToPaintP95Ms: 50 },
+    keyTaskLatencyUpperBound: "keydown capture through input handling and a following MessageChannel task; includes event-loop queue delay and is not pure handler time or paint latency",
+    records: [] };
+  for (const { format, workload, source, sourceSha256 } of corpus) {
+    const record = { format, workload, sourceChars: source.length, sourceSha256, status: "ok", warmTrials: [], paste: null, remoteBurst: null, layout: null };
     report.records.push(record);
     let phase = "cold-mount";
     const bounded = (operation, label = phase, limit = timeoutMs) => timed(Promise.resolve().then(operation), limit, label);
@@ -192,7 +281,7 @@ export async function checkPerformance(page, {
 
       phase = "warm-typing";
       await bounded(async () => {
-        const sync = [], paint = [];
+        const sync = [], paint = [], keyTask = [];
         for (let trial = 0; trial < warmTrials; trial++) {
           await bounded(() => page.evaluate(() => window.__pmPerfCapture.reset()), "warm-reset");
           const began = performance.now();
@@ -205,13 +294,21 @@ export async function checkPerformance(page, {
           }), "warm-selection");
           if (!ready) throw new Error("Warm typing target is not editable");
           if (trial === 0) await startLayoutProbe(page);
+          await bounded(() => page.evaluate(() => window.__pmPerfCapture.beginKeyTask()), "key-task-start");
           await bounded(() => page.keyboard.type("x".repeat(keystrokesPerTrial), { delay: 0 }), "warm-key-input", 30000);
+          await bounded(() => page.evaluate(() => window.__pmPerfCapture.flushKeyTask()), "key-task-drain");
+          await bounded(() => page.evaluate(() => window.__pmPerfCapture.endKeyTask()), "key-task-stop");
           await bounded(() => page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))), "warm-paint");
           const elapsedMs = performance.now() - began;
           const metrics = await page.evaluate(() => window.__pmPerfCapture.read());
+          if ([metrics.syncMs, metrics.inputToPaintMs, metrics.keyTaskMs].some(series => series.length !== keystrokesPerTrial)) {
+            throw new Error("Warm typing needs one dispatch, paint and key-task sample per keystroke");
+          }
           sync.push(...metrics.syncMs);
           paint.push(...metrics.inputToPaintMs);
-          record.warmTrials.push({ trial: trial + 1, wallMs: Number(elapsedMs.toFixed(3)), transactions: metrics.syncMs.length, sync: summarize(metrics.syncMs), inputToPaint: summarize(metrics.inputToPaintMs) });
+          keyTask.push(...metrics.keyTaskMs);
+          record.warmTrials.push({ trial: trial + 1, wallMs: Number(elapsedMs.toFixed(3)), transactions: metrics.syncMs.length,
+            sync: summarize(metrics.syncMs), inputToPaint: summarize(metrics.inputToPaintMs), keyTaskLatencyUpperBound: summarize(metrics.keyTaskMs) });
           if (trial === 0) {
             await bounded(() => page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(resolve, 350))))), "layout-frames");
             record.layout = await stopLayoutProbe(page);
@@ -221,7 +318,8 @@ export async function checkPerformance(page, {
         const afterWarm = await page.evaluate(() => window.currentText());
         if (afterWarm !== expectedWarm) throw new Error("Warm typing changed unexpected native source");
         if (!sync.length || !paint.length) throw new Error("Warm typing produced no synchronous transaction or input-to-paint timings");
-        record.warmAggregate = { synchronousTransactionMs: summarize(sync), inputToPaintApproximationMs: summarize(paint), memoryAfterTyping: await memory(page) };
+        record.warmAggregate = { synchronousTransactionMs: summarize(sync), inputToPaintApproximationMs: summarize(paint),
+          keyTaskLatencyUpperBoundMs: summarize(keyTask), memoryAfterTyping: await memory(page) };
       }, phase);
 
       phase = "large-paste";
@@ -286,14 +384,21 @@ export async function checkLongSession(page, {
   operations = 48,
   timeoutMs = 120000,
 } = {}) {
-  const report = { benchmark: "prosemirror-long-session", startedAt: new Date().toISOString(), operations, workload: "long-chapter-paragraphs", records: [] };
-  for (const format of formats) {
+  const corpus = formats.map(format => {
     const heading = format === "latex" ? "\\section{Long-session reliability}"
       : format === "typst" ? "= Long-session reliability" : "# Long-session reliability";
     const paragraphs = [heading, "Stable unaffected paragraph for exact-source drift checks.",
       ...Array.from({ length: Math.max(1531, operations) }, (_, index) => `Chapter line ${index + 1}: a separate paragraph retains a unique editing target during the session.`)];
     const source = sourceFor(format, paragraphs.join("\n\n"));
-    const record = { format, sourceChars: source.length, status: "ok", phases: {}, history: [], retention: [] };
+    return { format, source, sourceSha256: sourceDigest(source) };
+  });
+  const metadata = await runMetadata(page, "prosemirror-long-session", {
+    formats, operations, effectiveParagraphs: Math.max(1531, operations), timeoutMs,
+  }, corpus.map(record => ({ ...record, workload: "long-chapter-paragraphs" })));
+  console.log(`PM_PERF_META ${JSON.stringify(metadata)}`);
+  const report = { benchmark: "prosemirror-long-session", startedAt: new Date().toISOString(), operations, workload: "long-chapter-paragraphs", records: [] };
+  for (const { format, source, sourceSha256 } of corpus) {
+    const record = { format, sourceChars: source.length, sourceSha256, status: "ok", phases: {}, history: [], retention: [] };
     report.records.push(record);
     let phase = "mount", operation = null;
     const bounded = (promise, phase) => timed(Promise.resolve().then(() => promise), timeoutMs, `${format}/${phase}`);
