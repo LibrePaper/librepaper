@@ -1,12 +1,12 @@
 import { terminateControlWords } from "./latex-control-word.js";
 import { guardLatexItems } from "./latex-item-text.js";
 import { htmlCellChange, htmlTablesArePlain, htmlTablesAreUnchanged, insideHtmlTable } from "./markdown-html-table.js";
-import { LIST_TABLE_TRIM, changedListTableCells, fitFixedColumnCell, tableCellRanges } from "./tables.js";
+import { LIST_TABLE_TRIM, changedListTableCells, fitFixedColumnCell, missingOuterPipes, tableCellRanges } from "./tables.js";
 import { fitPandocGridCellLine } from "./pandoc-tables.js";
 import { structuralChanges } from "./structure.js";
 import { serialize } from "./core.js";
 import { Mapping } from "prosemirror-transform";
-import { applySourceChanges, escapeNativeText, minimalChange, nativeNewline } from "./native.js";
+import { applySourceChanges, escapeNativeText, joinChangesAtSameStart, minimalChange, nativeNewline } from "./native.js";
 import { encodeMetadataTitle, findMetadataTitle, metadataPrefix } from "./metadata-title.js";
 import { markdownMetadataFields, quartoMetadata, replaceQuartoMetadata } from "./quarto-metadata.js";
 import { quartoCaption, replaceQuartoCaption, quartoVisibleTextFields } from "./quarto-caption.js";
@@ -122,6 +122,79 @@ const markClose = (mark, format) => mark.attrs?.sourceClose || (format === "late
   ? "}"
   : format === "typst" ? mark.type.name === "strong" ? "*" : "_"
     : mark.type.name === "strong" ? "**" : "*");
+// Wrappers open in source order, which can differ from the schema's mark order.
+const nativeOrder = marks => marks.map((mark, index) => ({ mark, order: mark.attrs?.sourceOrder ?? index }))
+  .sort((a, b) => a.order - b.order).map(({ mark }) => mark);
+const FIXED_WIDTH_TABLE = /^markdown-(simple|multiline|grid)-table$/;
+// Wrappers that only format their text. Others carry structure (CV fields, boxes, anchors) and stay when emptied.
+const FORMATTING_MARKS = new Set(["strong", "em", "em_nested", "link", "kbd", "code", "underline", "strike", "smallcaps",
+  "overline", "highlight", "subscript", "superscript", "roman", "normal", "sans", "slanted", "upright", "medium"]);
+/**
+ * Widen a deletion over the delimiters of every formatting wrapper it empties.
+ * Returns null when such a wrapper's delimiters do not touch the deleted source.
+ */
+function emptiedWrapperRange({ doc, from, to, source, range, format }) {
+  const neighbours = [doc.resolve(from).nodeBefore, doc.resolve(to).nodeAfter].filter(Boolean);
+  const emptied = activeMarks(doc, from, to).filter(mark => FORMATTING_MARKS.has(mark.type.name) &&
+    !mark.attrs.sourceOpen?.startsWith("\\hypertarget") && !neighbours.some(node => mark.isInSet(node.marks)));
+  let { from: start, to: end } = range;
+  while (emptied.length) {
+    const index = emptied.findIndex(mark => source.endsWith(markOpen(mark, format), start) &&
+      source.startsWith(markClose(mark, format), end));
+    if (index < 0) return null;
+    const [mark] = emptied.splice(index, 1);
+    start -= markOpen(mark, format).length;
+    end += markClose(mark, format).length;
+  }
+  return { from: start, to: end };
+}
+/**
+ * The outer pipes a pipe-table row needs once its first or last cell is cleared,
+ * because without them the empty cell is no longer counted as a column.
+ * Returns null when the cell's source holds more than the cleared range.
+ */
+function clearedCellPipes({ doc, from, to, source, range }) {
+  const $from = doc.resolve(from);
+  const table = $from.depth > 3 ? $from.node(-3) : null;
+  if (table?.type.name !== "table" || !table.attrs.separator || from !== $from.start() || to !== $from.end()) return [];
+  const start = range.from ? source.lastIndexOf("\n", range.from - 1) + 1 : 0;
+  const newline = source.indexOf("\n", range.to);
+  let end = newline < 0 ? source.length : newline;
+  if (end > range.to && source[end - 1] === "\r") end--;
+  const column = $from.index(-2), missing = missingOuterPipes(source.slice(start, end));
+  const pipes = [];
+  for (const [needed, at, padding] of [
+    [missing.left && column === 0, start, source.slice(start, range.from)],
+    [missing.right && column === $from.node(-2).childCount - 1, end, source.slice(range.to, end)],
+  ]) {
+    if (!needed) continue;
+    if (padding.trim()) return null;
+    pipes.push({ from: at, to: at, expected: "", insert: "|" });
+  }
+  return pipes;
+}
+/**
+ * Text typed into an emptied cell goes between the padding the live cell still holds.
+ * A fresh parse cannot split a blank cell. In LaTeX, reconcileCell in table-spaces.js
+ * has already restored the split, so the mapped offset is exact.
+ */
+function emptyCellOffset({ doc, pos, basePos, source, at, format, map }) {
+  const $pos = doc.resolve(pos);
+  if (format === "latex" || $pos.parent.content.size || $pos.depth < 4 || $pos.node(-1).type.name !== "table_cell") return at;
+  const before = /[ \t\r\n]*$/.exec($pos.parent.attrs.leading || "")[0];
+  const after = /^[ \t\r\n]*/.exec($pos.parent.attrs.trailing || "")[0];
+  if (FIXED_WIDTH_TABLE.test($pos.node(-3).attrs.environment)) {
+    // Emptying a fixed-width cell grew its trailing padding, so count from its left edge.
+    const block = map.blocks.find(entry => entry.from < basePos && basePos < entry.to);
+    const parsed = block?.node.resolve(basePos - block.from - 1).parent;
+    if (!parsed || parsed.content.size) return at;
+    const start = at - (parsed.attrs.leading || "").length;
+    return /^ *$/.test(source.slice(start, start + before.length)) ? start + before.length : at;
+  }
+  const blank = (format === "markdown" || format === "quarto" ? /^[ \t]*/ : /^[ \t\r\n]*/).exec(source.slice(at))[0];
+  const offset = at + blank.length - after.length;
+  return offset >= before.length && source.slice(offset - before.length, offset + after.length) === before + after ? offset : at;
+}
 const markKey = mark => `${mark.type.name}:${JSON.stringify(mark.attrs || {})}`;
 function wrapperChange({ source, from, to, oldMarks, newMarks, text, format }) {
   const oldByType = new Map(oldMarks.map(mark => [mark.type.name, mark]));
@@ -156,8 +229,8 @@ function inlineTextPlan({ before, after, source, format, map, diff }) {
   if (oldText.includes("\ufffc") || newText.includes("\ufffc")) return null;
   const range = sourceRangeFor(map, from, beforeTo);
   if (!range) return null;
-  const { from: sourceFrom, to: sourceTo } = range;
-  const expected = source.slice(sourceFrom, sourceTo);
+  let { from: sourceFrom, to: sourceTo } = range;
+  let expected = source.slice(sourceFrom, sourceTo);
   const html = htmlCellChange(before.doc, from, source, range, oldText, newText);
   if (html !== undefined) return html && [html];
   if (oldText === newText) {
@@ -171,7 +244,7 @@ function inlineTextPlan({ before, after, source, format, map, diff }) {
     (metadataParent?.type.name === "metadata_field" && metadataParent.attrs.kind !== "abstract"));
   // Only replace native bytes accounted for by the visible selection.
   if (expected !== (quotedTypst ? encodeMetadataTitle(oldText, { kind: format }) : oldText)) return null;
-  let insert, spliceFrom = sourceFrom, spliceExpected = expected;
+  let insert, spliceFrom = sourceFrom, spliceExpected = expected, pipes = [];
   if (metadataParent?.type?.name === "metadata_title") {
     const info = findMetadataTitle(source, format);
     insert = info ? encodeMetadataTitle(newText, info) : null;
@@ -192,6 +265,11 @@ function inlineTextPlan({ before, after, source, format, map, diff }) {
       if (insert == null) return null;
     }
   } else {
+    if (!newText) {
+      ({ from: sourceFrom, to: sourceTo } = emptiedWrapperRange({ doc: before.doc, from, to: beforeTo, source, range, format }) || range);
+      expected = source.slice(sourceFrom, sourceTo);
+      pipes = clearedCellPipes({ doc: before.doc, from, to: beforeTo, source, range: { from: sourceFrom, to: sourceTo } }) || [];
+    }
     const boundary = typstInlineBoundaryChange(after.doc, from, newText, format, source, sourceFrom);
     spliceFrom = sourceFrom - boundary.removePrevious;
     spliceExpected = source.slice(spliceFrom, sourceTo);
@@ -202,11 +280,11 @@ function inlineTextPlan({ before, after, source, format, map, diff }) {
   const marks = activeMarks(after.doc, from, afterTo);
   const beforeMarks = [...activeMarks(before.doc, from, beforeTo), ...activeMarks(before.doc, Math.max(0, from - 1), from)];
   const afterMarks = activeMarks(before.doc, beforeTo, Math.min(before.doc.content.size, beforeTo + 1));
-  const uncovered = marks.filter(mark => ![...beforeMarks, ...afterMarks].some(existing => existing.type.name === mark.type.name));
+  const uncovered = nativeOrder(marks).filter(mark => ![...beforeMarks, ...afterMarks].some(existing => existing.type.name === mark.type.name));
   if (uncovered.length) {
     insert = uncovered.map(mark => markOpen(mark, format)).join("") + insert + [...uncovered].reverse().map(mark => markClose(mark, format)).join("");
   }
-  return [{ from: spliceFrom, to: sourceTo, expected: spliceExpected, insert }];
+  return [{ from: spliceFrom, to: sourceTo, expected: spliceExpected, insert }, ...pipes];
 }
 const blockType = block => block?.node?.type?.name || block?.node?.type;
 function mapBlockAt(map, block) {
@@ -424,7 +502,7 @@ function sourceChangesForDiff({ before, after, source, format, map, window, tran
   if (exact && !Array.isArray(exact)) return null;
   if (Array.isArray(exact) && exact.length) {
     const owner = window.oldChanged[0];
-    if (window.oldChanged.length === 1 && /^markdown-(simple|multiline|grid)-table$/.test(owner.node.attrs.environment)) {
+    if (window.oldChanged.length === 1 && FIXED_WIDTH_TABLE.test(owner.node.attrs.environment)) {
       const adjusted = fixedWidthTableCellSplices(owner.node, mapBlockAt(map, owner).start, exact, source);
       return adjusted.some(change => !change) ? null : adjusted;
     }
@@ -671,8 +749,12 @@ function transactionSplices({ before, after, source, format, map, transactions }
       const baseToResult = inverse.mapResult(step.to, assoc ?? -1);
       if (baseFromResult.deleted || baseToResult.deleted) return null;
       const baseFrom = baseFromResult.pos, baseTo = baseToResult.pos;
-      const range = sourceRangeFor(map, baseFrom, baseTo, assoc);
+      let range = sourceRangeFor(map, baseFrom, baseTo, assoc);
       if (!range) return null;
+      if (step.from === step.to && !insideHtmlTable(currentDoc, step.from)) {
+        const at = emptyCellOffset({ doc: currentDoc, pos: step.from, basePos: baseFrom, source, at: range.from, format, map });
+        if (at !== range.from) range = { from: at, to: at };
+      }
       const oldText = currentDoc.textBetween(step.from, step.to, "\n", "\ufffc");
       const newText = step.slice.content.textBetween(0, step.slice.content.size, "\n", "\ufffc");
       const expected = source.slice(range.from, range.to);
@@ -687,6 +769,14 @@ function transactionSplices({ before, after, source, format, map, transactions }
         const change = markedTextPlan({ source, format, map, from: baseFrom, to: baseTo, oldMarks, newMarks, oldText });
         if (change) changes.push(...change);
       } else {
+        if (!newText) {
+          const widened = emptiedWrapperRange({ doc: currentDoc, from: step.from, to: step.to, source, range, format });
+          const pipes = clearedCellPipes({ doc: currentDoc, from: step.from, to: step.to, source, range: widened || range });
+          // Earlier deletions in this batch may hold the rest of the wrapper or cell; plan the net change instead.
+          if ((!widened || !pipes) && transactions.length > 1) return null;
+          range = widened || range;
+          changes.push(...(pipes || []));
+        }
         const boundary = typstInlineBoundaryChange(tr.doc, step.from, newText, format, source, range.from);
         const spliceFrom = range.from - boundary.removePrevious;
         const expectedSplice = source.slice(spliceFrom, range.to);
@@ -695,7 +785,7 @@ function transactionSplices({ before, after, source, format, map, transactions }
           mark.attrs?.sourceOpen === "~" || mark.attrs?.sourceOpen === "^")) insert = insert.replaceAll(" ", "\\ ");
         const beforeMarks = activeMarks(currentDoc, Math.max(0, step.from - 1), step.from);
         const afterMarks = activeMarks(currentDoc, step.to, Math.min(currentDoc.content.size, step.to + 1));
-        const uncovered = newMarks.filter(mark => ![...oldMarks, ...beforeMarks, ...afterMarks].some(existing => existing.type.name === mark.type.name));
+        const uncovered = nativeOrder(newMarks).filter(mark => ![...oldMarks, ...beforeMarks, ...afterMarks].some(existing => existing.type.name === mark.type.name));
         if (uncovered.length) insert = uncovered.map(mark => markOpen(mark, format)).join("") + insert + [...uncovered].reverse().map(mark => markClose(mark, format)).join("");
         changes.push({ from: spliceFrom, to: range.to, expected: expectedSplice, insert });
       }
@@ -979,5 +1069,6 @@ export function planTransaction({ before, after, source, format, map, transactio
   if (format === "latex" && window.oldChanged.some(({ node }) => node.attrs?.environment === "longtable") &&
       starredRowEnds(result) > starredRowEnds(source)) return fail("longtable-starred-row-end");
   if (format === "latex" && breaksSubfloatCaption(window, map, source, result)) return fail("subfloat-caption-bracket");
-  return { changes, source: result };
+  // The host orders splices by their start alone.
+  return { changes: joinChangesAtSameStart(changes), source: result };
 }

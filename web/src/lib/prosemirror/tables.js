@@ -112,6 +112,11 @@ function splitPipeRow(line, base) {
   return cells.length >= 2 || singleColumnPipes ? cells : null;
 }
 
+/** Which outer pipes a row's source line leaves out; a row need not match its header. */
+export function missingOuterPipes(line) {
+  return { left: !/^[ \t]*\|/.test(line), right: !/(?:^|[^\\])(?:\\\\)*\|\r?$/.test(line) };
+}
+
 function parsePipeTable(raw, format, parseInline, base) {
   const trailing = raw.match(/\s*$/)?.[0] || "";
   const bodyEnd = raw.length - trailing.length;
@@ -866,10 +871,12 @@ export function serializeCell(cell, format, { serializeInline = null } = {}) {
   let from = leading.length + change.from;
   let to = leading.length + change.to;
   if (raw.slice(leading.length, contentEnd) !== original) {
-    if (format !== "markdown" && format !== "quarto") return null;
-    const mapped = markdownTextSourceOffsets(raw, original, leading.length);
-    if (mapped?.end !== contentEnd || !Number.isInteger(mapped.offsets[change.from]) ||
-        !Number.isInteger(mapped.offsets[change.to])) return null;
+    const mapped = format === "markdown" || format === "quarto" ? markdownTextSourceOffsets(raw, original, leading.length) : null;
+    if (mapped?.end !== contentEnd) {
+      // The cell's markup was deleted and only plain text, or nothing, is left.
+      return escapeNativeText(visible, format) === visible ? raw.slice(0, leading.length) + visible + raw.slice(contentEnd) : null;
+    }
+    if (!Number.isInteger(mapped.offsets[change.from]) || !Number.isInteger(mapped.offsets[change.to])) return null;
     from = leading.length + mapped.offsets[change.from];
     to = leading.length + mapped.offsets[change.to];
   }
@@ -938,6 +945,13 @@ export function serializeTable(table, format = table.attrs?.format, options = {}
       }
       replacement = edited.join("\n");
     }
+    if (table.attrs.separator && replacement !== range.raw && !nodeChildren(nodeChildren(cell)[0]).length) {
+      // A cleared first or last cell needs the outer pipe its row leaves out, or it stops counting as a column.
+      if (!range.from || source[range.from - 1] === "\n") replacement = "|" + replacement;
+      if (/^[ \t]*\r?(?:\n|$)/.test(source.slice(range.to))) replacement += "|";
+    }
+    // An emptied wrapper no longer separates new text from a rule command before the cell.
+    if (format === "latex") replacement = controlWordGap(source, replacement, range.from) + replacement;
     const expected = source.slice(range.from, range.to);
     if (expected !== replacement) edits.push({ from: range.from, to: range.to, expected, insert: replacement });
   }

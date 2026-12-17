@@ -4,7 +4,7 @@ import { cellNode, rowNode } from "./tables.js";
 /**
  * Reconcile a cell that the parser cannot split on its own: one holding only
  * spaces, an emptied LaTeX cell, or a LaTeX row's first cell, whose leading
- * spaces the parser skips as indentation.
+ * blanks the parser skips as indentation.
  *
  * Edits land between the live cell's own padding, so that padding still says
  * which spaces are the user's: live leading + visible text + live trailing is
@@ -30,7 +30,7 @@ function reconcileCell(table, cell, live) {
       : leading.length + left.length - attrs.leading.length;
     const from = cell.attrs.sourceFrom - missing;
     const skipped = missing > 0 && from >= 0 ? table.attrs.raw.slice(from, cell.attrs.sourceFrom) : "";
-    if (skipped && /^[ \t]+$/.test(skipped)) {
+    if (skipped && /^[ \t\r\n]+$/.test(skipped)) {
       cell.attrs.sourceFrom = from;
       cell.attrs.raw = attrs.raw = skipped + attrs.raw;
       attrs.leading = skipped + attrs.leading;

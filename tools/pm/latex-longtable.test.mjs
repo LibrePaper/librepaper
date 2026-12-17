@@ -419,3 +419,21 @@ Row \\
   assertRaw(longtable.replace("\\endfoot", "\\endhead\n\\endfoot"));
   assertRaw(longtable.replace("\\endhead\n", ""));
 });
+
+test("typing after longtable head and foot markers does not extend their control words", () => {
+  for (const marker of ["endfirsthead", "endhead", "endfoot", "endlastfoot"]) {
+    const beforeMarker = marker === "endfirsthead" || marker === "endhead" ? "" : "\\endhead\n";
+    const afterMarker = marker === "endfirsthead" ? "\\endhead\n" : "";
+    const source = "\\begin{longtable}{lr}\n" + beforeMarker + "\\" + marker + "& Value \\\\\n" + afterMarker + "1 & 2 \\\\\n\\end{longtable}";
+    const { doc, table, tablePos } = parsed(source);
+    const row = table.child(0);
+    assert.equal(row.childCount, 2, `${marker}: first cell is editable`);
+    const from = tablePos + 1 + 1 + 2;
+    const before = EditorState.create({ schema, doc });
+    const tr = before.tr.insertText("X", from);
+    const after = before.apply(tr);
+    const result = planTransaction({ before, after, source, format: "latex", map: createPositionMap(doc, source, "latex"), transactions: [tr] });
+    assert.equal(result.reason, undefined, `${marker}: cell insertion is safely mapped`);
+    assert.equal(result.source, source.replace(`\\${marker}&`, `\\${marker} X&`), `${marker}: terminator prevents control-word joining`);
+  }
+});

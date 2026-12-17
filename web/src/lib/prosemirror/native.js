@@ -69,6 +69,20 @@ export function applySourceChanges(source, changes) {
   return result;
 }
 
+// Join validated splices that start at the same offset, in the order
+// applySourceChanges uses. Only an insertion can precede another splice at its
+// offset. Splices that merely touch end to start stay separate.
+export function joinChangesAtSameStart(changes) {
+  const joined = [];
+  for (const change of [...changes].sort((a, b) => a.from - b.from || a.to - b.to)) {
+    const last = joined.at(-1);
+    if (last && last.from === change.from && last.to === change.from) {
+      joined[joined.length - 1] = { ...change, insert: last.insert + change.insert };
+    } else joined.push(change);
+  }
+  return joined;
+}
+
 export function escapeNativeText(value, format) {
   const escapes = format === "latex"
     ? { "\\": "\\textbackslash{}", "{": "\\{", "}": "\\}", "%": "\\%", "#": "\\#", "&": "\\&", "_": "\\_", "$": "\\$", "~": "\\textasciitilde{}", "^": "\\textasciicircum{}" }

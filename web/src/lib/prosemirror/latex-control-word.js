@@ -4,7 +4,7 @@
 const nameCharacter = /[A-Za-z@]/;
 // The parser keeps the blanks after these with the hidden command, so a space
 // ends them. Other names take `{}`, which the scanners read as part of the atom.
-const blankTerminated = /^(?:item|noindent|question|part|choice|CorrectChoice|Require|Ensure|State|Return)$/;
+const blankTerminated = /^(?:item|noindent|question|part|choice|CorrectChoice|Require|Ensure|State|Return|hline|toprule|midrule|bottomrule|endfirsthead|endhead|endfoot|endlastfoot)$/;
 
 /** Name of the control word that ends exactly at end, or null. */
 function controlWordBefore(source, end) {

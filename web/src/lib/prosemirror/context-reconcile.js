@@ -1,5 +1,6 @@
 import { isTypstEmptyBoxAtom } from "./typst-content-calls.js";
 import { followsControlWordAtom } from "./latex-control-word.js";
+import { missingOuterPipes } from "./tables.js";
 const children = doc => {
   const out = [];
   doc?.forEach?.(node => out.push(node));
@@ -88,6 +89,14 @@ const declaration = (node, format) => {
   return false;
 };
 
+/** Clearing the first or last cell of a row without outer pipes adds one, which the live row must own. */
+function addsOuterPipe(doc, pos) {
+  const $pos = doc.resolve(Math.min(pos, doc.content.size));
+  if ($pos.depth < 4 || $pos.parent.content.size || $pos.node(-3).type.name !== "table" || !$pos.node(-3).attrs.separator) return false;
+  const row = $pos.node(-2), column = $pos.index(-2), missing = missingOuterPipes(row.attrs.raw);
+  return missing.left && column === 0 || missing.right && column === row.childCount - 1;
+}
+
 /** Check only transaction-touched nodes, avoiding a document walk per keystroke. */
 export function transactionChangesContextDefinition(transactions, format) {
   if (transactionChangesLatexListStructure(transactions, format)) return true;
@@ -98,6 +107,7 @@ export function transactionChangesContextDefinition(transactions, format) {
       const doc = transaction.docs[index];
       const old = doc.nodeAt(pos);
       if (declaration(old, format)) return true;
+      if (step.to > pos && addsOuterPipe(transaction.docs[index + 1] ?? transaction.doc, pos)) return true;
       // The source gained a terminator after the command, which the atom owns.
       if (format === "latex" && followsControlWordAtom(transaction.docs[index + 1] ?? transaction.doc, pos)) return true;
       if (format === "latex" && Number.isInteger(step.from) && (changesLatexItems(doc, step) ||
