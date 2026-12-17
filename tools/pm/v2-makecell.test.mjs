@@ -124,7 +124,7 @@ test("copying stays inside the call until it crosses the edge", () => {
   assert.equal(copy([{ id: se.id, from: 0, to: 4 }]), "(SE)");
   assert.equal(copy([{ id: estimate.id, from: 4, to: 8 }, object, { id: se.id, from: 0, to: 3 }]), String.raw`mate\\(SE`);
   assert.equal(copy([{ id: estimate.id, from: 0, to: 8 }, object, { id: se.id, from: 0, to: 4 }]), String.raw`Estimate\\(SE)`);
-  assert.equal(copy([{ id: x.id, from: 0, to: 1 }, { id: estimate.id, from: 0, to: 2 }]), String.raw`X & \makecell[c]{Estimate\\(SE)}`);
+  assert.equal(copy([{ id: x.id, from: 0, to: 1 }, { id: estimate.id, from: 0, to: 2 }]), source);
 });
 
 test("nested commands follow the ordinary inline reader", () => {

@@ -136,6 +136,44 @@ export async function checkV2Clipboard(page) {
     await press("c", "copy", `${format}: block object`);
     await clipboardIs(blocks, `${format}: a block object between paragraphs is copied whole`);
 
+    const table = format === "latex" ? String.raw`\begin{tabular}{ll}
+Planet & Value \\
+Mercury & 57.9 \\
+\end{tabular}` : format === "typst" ? `#table(columns: 2,
+  table.header[Planet][Value],
+  [Mercury], [57.9],
+)` : `| Planet | Value |
+| --- | --- |
+| Mercury | 57.9 |`;
+    const tableSource = `Before.\n\n${table}\n\nAfter.`;
+    await mount(format, tableSource);
+    await page.locator(".pmv2-content table").waitFor({ state: "visible" });
+    const mercury = tableSource.indexOf("Mercury"), planet = tableSource.indexOf("Planet");
+    for (const [name, from, to, expected] of [
+      ["partial cell", mercury + 1, mercury + 5, "ercu"],
+      ["whole cell", mercury, mercury + 7, "Mercury"],
+      ["cross cells", planet + 1, mercury + 3, table],
+      ["reversed cross cells", mercury + 3, planet + 1, table],
+    ]) {
+      const label = `${format}: table copy ${name}`;
+      await seed();
+      assert.equal(await select(from, to), true, `${label} maps the selection`);
+      await press("c", "copy", label);
+      await clipboardIs(expected, label);
+      await plainOnly(label);
+      await sourceIs(tableSource, `${label} leaves native table bytes intact`);
+    }
+    const tableVisible = await page.locator(".pmv2-content").textContent();
+    for (const [from, to] of [[planet + 1, mercury + 3], [mercury + 3, planet + 1]]) {
+      const label = `${format}: refused cross-cell cut`;
+      await seed();
+      assert.equal(await select(from, to), true);
+      await press("x", "cut", label);
+      await clipboardIs(sentinel, `${label} leaves clipboard unchanged`);
+      await sourceIs(tableSource, `${label} leaves source unchanged`);
+      assert.equal(await page.locator(".pmv2-content").textContent(), tableVisible, `${label} leaves projection unchanged`);
+    }
+
     if (format !== "markdown" && format !== "quarto") continue;
     // These cases need the parser that projects link labels as fields with
     // a link extent, and its guard against emptying a label.

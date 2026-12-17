@@ -18,11 +18,11 @@ const ownedItems = blocks => blocks.flatMap(block => [block, ...(block.inline ||
  * One call may have several parts, each recorded with the same from and to: a
  * range inside any one part is text, and a range over two parts takes the call.
  * Hidden source inside the range is included.
- * @param {{source: string, fields: any[], blocks: any[]}} snapshot
+ * @param {{source: string, fields: any[], blocks: any[], format?: string}} snapshot
  * @param {{id?: string, from: number, to: number}[]} pieces
  * @returns {{from: number, to: number} | null}
  */
-export function sourceRange({ source, fields, blocks }, pieces) {
+export function sourceRange({ source, fields, blocks, format }, pieces) {
   let from = -1, to = 0;
   for (const piece of pieces) {
     const field = piece.id == null ? { from: 0, to: source.length } : fields.find(item => item.id === piece.id);
@@ -35,10 +35,23 @@ export function sourceRange({ source, fields, blocks }, pieces) {
     to = end;
   }
   if (from < 0) return null;
-  const extents = ownedItems(blocks).flatMap(item => item.extents || []);
+  const items = ownedItems(blocks), extents = items.flatMap(item => item.extents || []);
+  const containers = items.filter(item => item.kind === "table" || format === "latex" && item.kind === "container" &&
+    item.children?.length && item.children.every(child => child.kind === "item"));
   const holds = ({ mark, bodyFrom, bodyTo }) => from >= bodyFrom && to <= bodyTo && (!mark || from > bodyFrom || to < bodyTo);
   for (let grown = true; grown;) {
     grown = false;
+    for (const owner of containers) {
+      const lineEnd = (format === "markdown" || format === "quarto") && source[owner.to - 1] === "\n";
+      const end = owner.to - (lineEnd ? source[owner.to - 2] === "\r" ? 2 : 1 : 0);
+      if (to <= owner.from || from >= end || from <= owner.from && to >= end ||
+          owner.children?.some(child => owner.kind === "table"
+            ? child.children?.some(cell => cell.kind === "cell" && from >= cell.from && to <= cell.to)
+            : from >= child.from && to <= child.to)) continue;
+      from = Math.min(from, owner.from);
+      to = Math.max(to, end);
+      grown = true;
+    }
     for (const extent of extents) {
       if (to <= extent.from || from >= extent.to || from <= extent.from && to >= extent.to) continue;
       if (holds(extent) || !extent.mark && extents.some(part => !part.mark && part.from === extent.from && part.to === extent.to && holds(part))) continue;
@@ -64,6 +77,8 @@ export function createRichClipboard() {
       if (!Array.isArray(pieces) || !pieces.length) return null;
       const range = sourceRange(snapshot, pieces), first = pieces?.[0]?.id && snapshot.fields.find(field => field.id === pieces[0].id);
       if (!range || first?.kind !== "prose" || !nativeField(first) || first.extents.some(extent => !["strong", "em"].includes(extent.mark)) || snapshot.source.slice(range.from, range.to) !== text) return null;
+      // Structural native copies never enter the inline-rich reparse path.
+      if (paragraphs(snapshot.blocks).some(block => block.kind === "table" && block.from < range.to && block.to > range.from)) return null;
       const enclosing = (first?.extents || []).filter(extent => extent.mark && range.from >= extent.bodyFrom && range.to <= extent.bodyTo);
       const native = enclosing.map(extent => snapshot.source.slice(extent.from, extent.bodyFrom)).join("") + text +
         [...enclosing].reverse().map(extent => snapshot.source.slice(extent.bodyTo, extent.to)).join("");

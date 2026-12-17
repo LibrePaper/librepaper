@@ -106,12 +106,12 @@ test("cells without spans carry no span", () => {
   assert.deepEqual(rows("#table(columns: 1000000000, [A])"), undefined);
 });
 
-test("a copied body is text, and a copy across cells takes the source between them", () => {
+test("a copied body is text, and a copy across cells takes the whole table", () => {
   const source = "#table(columns: 3, [Water], table.cell(colspan: 2)[374 to 647])", snapshot = parse(source), [first, second] = snapshot.fields;
   const copy = pieces => { const range = sourceRange(snapshot, pieces); return source.slice(range.from, range.to); };
   assert.equal(copy([{ id: second.id, from: 0, to: 3 }]), "374");
   assert.equal(copy([{ id: second.id, from: 0, to: 10 }]), "374 to 647");
-  assert.equal(copy([{ id: first.id, from: 0, to: 5 }, { id: second.id, from: 0, to: 3 }]), "Water], table.cell(colspan: 2)[374");
+  assert.equal(copy([{ id: first.id, from: 0, to: 5 }, { id: second.id, from: 0, to: 3 }]), source);
 });
 test("spans reach the cell node, also around a list, and ordinary cells keep a bare td", () => {
   const source = "#table(columns: 2, table.cell(colspan: 2)[\n  - Draft\n  - Review\n], table.cell(rowspan: 2)[A], [B], [C])";
