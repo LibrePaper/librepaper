@@ -165,7 +165,17 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     }
     return selectionAt(doc, value ?? 0);
   };
-  function setSource(next, nextFormat = format, caret = null) {
+  const transactionSelection = (doc, transaction) => {
+    if (!(transaction?.selection instanceof TextSelection) || doc.content.size !== transaction.doc.content.size) return null;
+    for (const pos of [transaction.selection.anchor, transaction.selection.head]) {
+      const expected = transaction.doc.resolve(pos), actual = doc.resolve(pos);
+      if (expected.depth !== actual.depth || expected.parent.type !== actual.parent.type || expected.parent.content.size !== actual.parent.content.size ||
+          expected.parent.textBetween(0, expected.parent.content.size, "", "\ufffc") !== actual.parent.textBetween(0, actual.parent.content.size, "", "\ufffc")) return null;
+      for (let depth = 0; depth < actual.depth; depth++) if (expected.index(depth) !== actual.index(depth) || expected.node(depth).type !== actual.node(depth).type) return null;
+    }
+    return TextSelection.between(doc.resolve(transaction.selection.anchor), doc.resolve(transaction.selection.head));
+  };
+  function setSource(next, nextFormat = format, caret = null, transaction = null) {
     const previous = view && getSourceSelection();
     overlay?.sourceChanged(next);
     source = next;
@@ -174,7 +184,7 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     const projected = projection(snapshot);
     ranges = projected.ranges;
     const state = EditorState.create({ schema, doc: projected.doc, plugins: plugins(),
-      selection: selectionFor(projected.doc, caret ?? previous ?? 0) });
+      selection: transactionSelection(projected.doc, transaction) ?? selectionFor(projected.doc, caret ?? previous ?? 0) });
     if (view) { view.updateState(state); notify(); }
     return state;
   }
@@ -190,20 +200,21 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     }
     return written === plan.source;
   };
-  const commit = (plan, isolateUndo = false) => {
+  const commit = (plan, isolateUndo = false, transaction = null) => {
     if (!guarded(plan)) return false;
     const baseSource = source;
     try { if (onChange({ ...plan, baseSource, isolateUndo }) !== true) return false; }
     catch { return false; }
-    setSource(plan.source, format, plan.caret);
+    setSource(plan.source, format, plan.caret, transaction);
     return true;
   };
   const edit = op => commit(planEdit(snapshot, op), op.kind !== "replace");
-  const replace = (from, to, text) => {
+  const replace = (from, to, text, transaction = null) => {
     const field = fieldFor(from, to);
     if (!field) return false;
     const range = ranges.get(field.id);
-    return edit({ kind: "replace", id: field.id, from: nativeLocal(field, from - range.from), to: nativeLocal(field, to - range.from), text });
+    return commit(planEdit(snapshot, { kind: "replace", id: field.id, from: nativeLocal(field, from - range.from),
+      to: nativeLocal(field, to - range.from), text }), false, transaction);
   };
   const command = kind => {
     const { from, to } = view.state.selection, field = fieldFor(from, to);
@@ -259,7 +270,13 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     state: initial,
     nodeViews: { opaque: opaqueView, inline_opaque: opaqueView },
     attributes: { class: "pm-content pmv2-content", role: "textbox", "aria-multiline": "true", "aria-label": m.pm_document() },
-    handleTextInput(_view, from, to, text) { replace(from, to, text); return true; },
+    handleTextInput(_view, from, to, text, defaultTr) {
+      // IME updates may replace the entire DOM text node; its native default
+      // transaction carries the caret inside that replacement.
+      if (from !== to && typeof defaultTr === "function") view.dispatch(defaultTr());
+      else replace(from, to, text);
+      return true;
+    },
     handlePaste(_view, event) {
       const text = event.clipboardData?.getData("text/plain");
       if (text == null) return false;
@@ -275,7 +292,17 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
         if (step instanceof ReplaceStep && step.slice.openStart === 0 && step.slice.openEnd === 0) {
           let plain = true;
           step.slice.content.forEach(node => { if (!node.isText) plain = false; });
-          if (plain) replace(step.from, step.to, step.slice.content.textBetween(0, step.slice.content.size));
+          if (plain && view.state.doc.resolve(step.from).sameParent(view.state.doc.resolve(step.to))) {
+            const before = view.state.doc.textBetween(step.from, step.to, "", "\ufffc");
+            const after = step.slice.content.textBetween(0, step.slice.content.size);
+            const boundary = (text, at) => at === 0 || at === text.length || !/[^\x20-\x7e]/.test(text) || segmenter.segment(text).containing(at)?.index === at;
+            let start = 0, end = 0;
+            while (start < before.length && start < after.length && before[start] === after[start]) start++;
+            while (start && (!boundary(before, start) || !boundary(after, start))) start--;
+            while (end < before.length - start && end < after.length - start && before[before.length - 1 - end] === after[after.length - 1 - end]) end++;
+            while (end && (!boundary(before, before.length - end) || !boundary(after, after.length - end))) end--;
+            replace(step.from + start, step.to - end, after.slice(start, after.length - end), transaction);
+          }
         }
       }
       // Reapply authoritative state after rejected DOM mutations as well.
