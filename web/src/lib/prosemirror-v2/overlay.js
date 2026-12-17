@@ -26,7 +26,6 @@ export function createSourceOverlay({ host, readSource, replace, onClose, onDraf
       selectionStart: input.selectionStart, selectionEnd: input.selectionEnd };
     try { onDraft(record, record.reason); } catch { /* Teardown must still release the dialog. */ }
   };
-  input.addEventListener("input", () => { if (owner?.stale) retain(); });
   const close = () => { owner = null; dialog.close(); onClose(); };
   const button = (label, name, action) => {
     const element = document.createElement("button");
@@ -68,7 +67,7 @@ export function createSourceOverlay({ host, readSource, replace, onClose, onDraf
   };
   const apply = button(m.pm_apply(), "apply", () => submit(input.value));
   const remove = button(m.common_delete(), "delete", () => submit(""));
-  button(m.pm_cancel(), "cancel", close);
+  const cancel = button(m.pm_cancel(), "cancel", () => { if (owner?.stale) retain(); close(); });
   dialog.append(heading, input, status, actions);
   dialog.addEventListener("cancel", event => { event.preventDefault(); retain(); close(); });
   host.append(dialog);
@@ -76,8 +75,8 @@ export function createSourceOverlay({ host, readSource, replace, onClose, onDraf
     if (!owner || committing) return;
     const stale = owner.stale = owner.stale || next !== owner.baseSource;
     apply.disabled = remove.disabled = stale;
-    status.textContent = stale ? m.pm_source_outdated() : "";
-    if (stale) retain();
+    status.textContent = stale ? m.overlay_source_changed() : "";
+    cancel.textContent = stale ? m.common_close() : m.pm_cancel();
   }
   return {
     open(from, to) {
@@ -87,6 +86,7 @@ export function createSourceOverlay({ host, readSource, replace, onClose, onDraf
       input.value = owner.expected;
       status.textContent = "";
       apply.disabled = remove.disabled = false;
+      cancel.textContent = m.pm_cancel();
       if (!dialog.open) dialog.showModal();
       input.focus();
       input.setSelectionRange(0, 0);

@@ -219,6 +219,47 @@ export async function checkV2Recovery(page) {
       assert.equal(await recovery.locator(".pm-draft-comparison textarea").last().inputValue(), sourceRemote);
       await recovery.getByRole("button", { name: "Discard draft", exact: true }).click();
       await exact(sourceRemote);
+
+      const staleNotice = "The source changed. You can copy your text here, but you can’t apply it.";
+      await open();
+      await dialog.locator("textarea").fill("$x+21$");
+      await page.evaluate(() => window.remoteInsert("Close peer ", 0));
+      const closeRemote = "Close peer " + sourceRemote;
+      await exact(closeRemote);
+      assert.equal(await dialog.getByRole("status").textContent(), staleNotice);
+      assert.equal(await dialog.getByRole("button", { name: "Cancel", exact: true }).count(), 0);
+      await dialog.locator("textarea").fill("$x+22$");
+      await dialog.locator("textarea").fill("$x+1$");
+      await dialog.getByRole("button", { name: "Close", exact: true }).click();
+      await dialog.waitFor({ state: "hidden" });
+      await recovery.waitFor({ state: "detached" });
+      await exact(closeRemote);
+      await open();
+      assert.equal(await dialog.locator("textarea").inputValue(), "$x+1$", `${format}: reverting stale input does not resurrect an earlier draft`);
+      assert.equal(await dialog.getByRole("button", { name: "Close", exact: true }).count(), 0);
+      await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+      await dialog.waitFor({ state: "hidden" });
+      await exact(closeRemote);
+
+      await open();
+      await dialog.locator("textarea").fill("$x+23$");
+      await page.evaluate(() => window.remoteInsert("Later peer ", 0));
+      const latestRemote = "Later peer " + closeRemote;
+      await exact(latestRemote);
+      assert.equal(await dialog.getByRole("status").textContent(), staleNotice);
+      assert.equal(await dialog.locator('[data-pmv2-object="apply"]').isDisabled(), true);
+      assert.equal(await dialog.locator('[data-pmv2-object="delete"]').isDisabled(), true);
+      await dialog.locator("textarea").fill("$x+24$");
+      await dialog.getByRole("button", { name: "Close", exact: true }).click();
+      await dialog.waitFor({ state: "hidden" });
+      await recovery.waitFor({ state: "visible" });
+      assert.equal(await recovery.locator("textarea").first().inputValue(), "$x+24$", `${format}: stale Close retains the latest input`);
+      assert.equal(await recovery.getByRole("button", { name: "Resume edit", exact: true }).count(), 0);
+      await exact(latestRemote);
+      await refuseOther(latestRemote, "$x+24$", `${format}: stale Close draft`);
+      await recovery.getByRole("button", { name: "Discard draft", exact: true }).click();
+      await recovery.waitFor({ state: "detached" });
+      await openOther(latestRemote);
     }
   } finally { await page.evaluate(url => history.replaceState(null, "", url), originalUrl); }
 }
