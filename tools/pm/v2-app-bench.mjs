@@ -28,6 +28,8 @@ function documentFor(format) {
 /** Opt-in real app Editor/CodeMirror/Loro host, not the standalone demo. */
 export async function checkV2AppBench(page) {
   const originalUrl = await page.evaluate(() => location.href), results = [];
+  const session = process.env.LIBREPAPER_PM_V2_SESSION === "1";
+  const sequence = session ? "Alpha, beta. ".repeat(25).slice(0, 300) : "x".repeat(30);
   await page.evaluate(() => {
     const url = new URL(location.href); url.searchParams.set("visual", "v2"); history.replaceState(null, "", url);
   });
@@ -77,7 +79,7 @@ export async function checkV2AppBench(page) {
         await page.evaluate(() => {
           const view = document.querySelector(".pm-paper").pmV2.view, original = view.props.handleTextInput;
           if (!original) throw new Error("V2 input handler missing");
-          const probe = { current: null, original, view };
+          const probe = { current: null, original, view, start: view.state.selection.from };
           probe.listener = event => {
             if (event.key.length !== 1 || event.ctrlKey || event.metaKey || event.altKey) return;
             const record = { start: performance.now(), handlerMs: 0, calls: 0, beforeinput: 0, prevented: 0 };
@@ -105,17 +107,19 @@ export async function checkV2AppBench(page) {
         const frame = [], handler = [];
         let beforeinput = 0, defaultPrevented = 0;
         try {
-          for (let sample = 0; sample < 30; sample++) {
-            await page.keyboard.type("x");
+          for (const [sample, key] of [...sequence].entries()) {
+            await page.keyboard.type(key);
             const timing = await page.evaluate(async () => {
               const record = window.__v2AppBench.current;
               if (!record) throw new Error("App benchmark keydown missing");
               const frameMs = await record.done;
-              return { frameMs, handlerMs: record.handlerMs, calls: record.calls, beforeinput: record.beforeinput, prevented: record.prevented };
+              return { frameMs, handlerMs: record.handlerMs, calls: record.calls, beforeinput: record.beforeinput, prevented: record.prevented,
+                selection: { from: window.__v2AppBench.view.state.selection.from, empty: window.__v2AppBench.view.state.selection.empty, start: window.__v2AppBench.start } };
             });
-            expected = expected.slice(0, caret) + "x" + expected.slice(caret); caret++;
+            expected = expected.slice(0, caret) + key + expected.slice(caret); caret++;
             await exact(expected);
             assert.equal(timing.calls, 1, "one native text handler measures the synchronous local edit");
+            assert.deepEqual(timing.selection, { from: timing.selection.start + sample + 1, empty: true, start: timing.selection.start }, "visible PM caret advances once per ASCII key");
             frame.push(timing.frameMs); handler.push(timing.handlerMs);
             beforeinput += timing.beforeinput; defaultPrevented += timing.prevented;
           }
@@ -125,10 +129,12 @@ export async function checkV2AppBench(page) {
             if (probe) { window.removeEventListener("keydown", probe.listener, true); window.removeEventListener("beforeinput", probe.beforeinput); probe.view.setProps({ handleTextInput: probe.original }); delete window.__v2AppBench; }
           });
         }
-        results.push({ format, kind, ...(doc.markers ? { workload: "dense-shared", units: doc.units, formulas: doc.formulas } : {}), characters: doc.source.length, frame: stats(frame), inputHandler: stats(handler), insertTextBeforeinput: { count: beforeinput, defaultPrevented } });
+        results.push({ format, kind, ...(doc.markers ? { workload: "dense-shared", units: doc.units, formulas: doc.formulas } : {}), characters: doc.source.length, frame: stats(frame), inputHandler: stats(handler), insertTextBeforeinput: { count: beforeinput, defaultPrevented },
+          ...(session ? { first50: { frame: stats(frame.slice(0, 50)), inputHandler: stats(handler.slice(0, 50)) },
+            last50: { frame: stats(frame.slice(-50)), inputHandler: stats(handler.slice(-50)) } } : {}) });
       }
     }
   } finally { await page.evaluate(url => history.replaceState(null, "", url), originalUrl); }
-  console.log(JSON.stringify({ v2AppBench: results, method: (process.env.LIBREPAPER_PM_V2_DENSE === "1" ? "Shared dense standalone workload. " : "") + "Real app Loro/CodeMirror host; 30 checked ASCII keys after warmup. Frame: capture keydown to RAF+task. Input handler: synchronous V2 handleTextInput including guarded source/host commit and projection, excluding earlier browser events and later layout/paint. Correctness reads outside timing; input instrumentation adds overhead. Nearest-rank percentiles; synthetic mostly-prose ASCII documents." }));
+  console.log(JSON.stringify({ v2AppBench: results, method: (process.env.LIBREPAPER_PM_V2_DENSE === "1" ? "Shared dense standalone workload. " : "") + `Real app Loro/CodeMirror host; ${sequence.length} checked ASCII keys after warmup. Frame: capture keydown to RAF+task. Input handler: synchronous V2 handleTextInput including guarded source/host commit and projection, excluding earlier browser events and later layout/paint. Correctness reads outside timing; input instrumentation adds overhead. Nearest-rank percentiles; synthetic mostly-prose ASCII documents.` }));
   return results;
 }
