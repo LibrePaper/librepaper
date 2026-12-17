@@ -35,6 +35,8 @@ This is the target policy. Continue checking every inventory example for exact r
 
 Immediate Home after clicking a document title, Control+Home from a later paragraph and Home on a wrapped visual line passed in Chromium, Firefox and WebKit. The initial failure came from ProseMirror’s 200 ms focus-reset guard. The editor clears the internal focus timestamp on explicit Home or End navigation. Rerun `LIBREPAPER_PM_TEMPLATE_PROSE=1 node tools/pm/platforms.mjs` when updating prosemirror-view.
 
+At `1298b9c66` the signed-in Reader scenarios passed in Chromium for LaTeX, Typst, Markdown and Quarto, including both modes of linked navigation, compact layout, peer writing, hidden comments, review anchors, tracking and suggestions. LaTeX and Typst also exercised included-file navigation. The stale-click check ran separately against the same server build. The focused template and immediate Home cases passed in Chromium, Firefox and WebKit. The editor suite passed 3,492 tests, with the seeded test run separately (40,000 sequences), and all 18,315 inventory checks passed.
+
 ## Open gates
 
 - The [seeded planner run](planner.test.mjs) passed 10,000 sequences per format with variable-length replacements, deletions and remote insertions. Run `PM_SEQUENCE_COUNT=10000 node --test tools/pm/planner.test.mjs` from the repository root. Cases include marked prose, repeated text, nested structures, hidden comments and malformed syntax before and after prose. Each sequence checks independent source edits and live versus freshly parsed content after a local replacement, a simulated remote insertion before or after the target, undo and redo. Broader remote interleavings and held-out writing sessions still need coverage.
