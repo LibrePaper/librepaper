@@ -126,3 +126,23 @@ export function scanTypstCitations(source) {
   }
   return found;
 }
+
+/** Preserve a bounded placement call as an inline native object beside prose. */
+export function scanTypstPlaceCalls(source) {
+  if (!source.includes("#place")) return [];
+  const ignored = ignoredRanges(source);
+  const found = [];
+  for (const match of source.matchAll(/#place\s*\(/g)) {
+    const from = match.index;
+    if (escaped(source, from) || isIgnored(from, ignored)) continue;
+    const end = balancedGroupEnd(source, from + match[0].length - 1, "(", ")");
+    if (end == null) continue;
+    let to = end;
+    if (source[to] === "[") {
+      to = balancedGroupEnd(source, to, "[", "]");
+      if (to == null) continue;
+    }
+    found.push({ from, to, raw: true, value: source.slice(from, to) });
+  }
+  return found;
+}

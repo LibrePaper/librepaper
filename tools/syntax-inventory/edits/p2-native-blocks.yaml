@@ -1,0 +1,96 @@
+- id: latex.macro.long-def-paragraph-argument
+  objects:
+    - "\\long\\def\\boxnote#1{\\par\\fbox{\\parbox{0.9\\linewidth}{#1}}\\par}"
+    - "\\boxnote{First paragraph of the note.\n\nSecond paragraph of the note.}"
+
+- id: latex.macro.etoolbox-bool
+  objects:
+    - "\\newbool{showanswers}"
+    - "\\setbool{showanswers}{false}"
+    - "\\ifbool{showanswers}{Answers are shown.}{Answers are hidden.}"
+
+- id: latex.macro.etoolbox-toggle
+  objects:
+    - "\\newtoggle{blinded}"
+    - "\\toggletrue{blinded}"
+    - "\\iftoggle{blinded}{Author names removed.}{Author names shown.}"
+
+- id: latex.macro.counter-style-alph
+  objects:
+    - "$whole"
+
+- id: latex.macro.foreach
+  objects:
+    - "$whole"
+
+- id: typst.layout.place-float
+  objects:
+    - "#set page(height: 150pt)"
+    - "#lorem(10)"
+    - "#place(bottom, float: true)[\n  #rect(width: 100%)[Bottom note]\n]"
+    - "#lorem(20)"
+
+- id: typst.layout.measure-size
+  objects:
+    - "#let label = [Hey]"
+    - "#label"
+    - "#context measure(label).width"
+  type: ["Width of", "is "]
+
+- id: typst.scripting.while-loop
+  objects:
+    - "#let n = 2"
+    - "#while n < 10 {\n  n = (n * 2) - 1\n  (n,)\n}"
+
+- id: typst.scripting.array-enumerate-zip
+  objects:
+    - "#for (i, value) in (\"A\", \"B\", \"C\").enumerate() [\n  #i: #value \\\n]"
+    - "#(1, 2).zip((3, 4))"
+
+- id: typst.scripting.array-spread-range
+  objects:
+    - "#range(5) \\"
+    - "#range(2, 5) \\"
+    - "#range(5, 2, step: -1)"
+
+- id: typst.scripting.query-location-loop
+  objects:
+    - "#set heading(numbering: \"1.\")"
+    - "#pagebreak()"
+    - "#context for h in query(heading) [\n  #h.body on page #counter(page).at(h.location()).first() \\\n]"
+  type: ["Alpha", "Beta"]
+
+- id: typst.scripting.metadata-label
+  objects:
+    - "#metadata(\"This is a note\") <note>"
+    - "#context {\n  query(<note>).first().value\n}"
+
+- id: typst.margin-note.place
+  type: ['A claim that needs a side note.', 'Text continues on the same page.']
+  objects:
+    - |-
+      #place(
+        right,
+        dx: 4.2cm,
+        text(size: 8pt)[Source: survey, 2025.],
+      )
+
+- id: typst.layout.page-one-landscape
+  type: ['Portrait text before the table.', A, B, C, '1', '2', {text: '3', nth: 2}, 'Portrait text after the table.']
+  hidden: ['#page(flipped: true)[', ']']
+
+- id: quarto.revealjs.footer
+  type: ['Acme Corp. Confidential']
+  hidden: ['---', 'format:', 'revealjs:', 'footer:', 'logo: logo.png']
+
+- id: quarto.website.sidebar
+  type: [Guide]
+  hidden: ['website:', 'sidebar:', 'style: docked', 'contents:', 'section:', 'intro.qmd', 'setup.qmd']
+
+- id: quarto.book.part
+  type: [Methods]
+  hidden: ['book:', 'chapters:', 'index.qmd', 'part:', 'design.qmd', 'sampling.qmd']
+
+- id: quarto.metadata.project-type-book
+  type: ['My Book']
+  hidden: ['project:', 'type: book', 'book:', 'title:', 'chapters:', 'index.qmd', 'intro.qmd']

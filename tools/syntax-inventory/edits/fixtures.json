@@ -5184,6 +5184,485 @@
     "beside": true
   },
   {
+    "id": "latex.macro.long-def-paragraph-argument",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\n\\long\\def\\boxnote#1{\\par\\fbox{\\parbox{0.9\\linewidth}{#1}}\\par}\n\\boxnote{First paragraph of the note.\n\nSecond paragraph of the note.}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\long\\def\\boxnote#1{\\par\\fbox{\\parbox{0.9\\linewidth}{#1}}\\par}\n\\boxnote{First paragraph of the note.\n\nSecond paragraph of the note.}",
+    "offset": 57,
+    "type": [],
+    "objects": [
+      {
+        "text": "\\long\\def\\boxnote#1{\\par\\fbox{\\parbox{0.9\\linewidth}{#1}}\\par}",
+        "at": 57
+      },
+      {
+        "text": "\\boxnote{First paragraph of the note.\n\nSecond paragraph of the note.}",
+        "at": 120
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.macro.etoolbox-bool",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\usepackage{etoolbox}\n\\begin{document}\n\nBefore stays.\n\n\\newbool{showanswers}\n\\setbool{showanswers}{false}\n\\ifbool{showanswers}{Answers are shown.}{Answers are hidden.}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\newbool{showanswers}\n\\setbool{showanswers}{false}\n\\ifbool{showanswers}{Answers are shown.}{Answers are hidden.}",
+    "offset": 79,
+    "type": [],
+    "objects": [
+      {
+        "text": "\\newbool{showanswers}",
+        "at": 79
+      },
+      {
+        "text": "\\setbool{showanswers}{false}",
+        "at": 101
+      },
+      {
+        "text": "\\ifbool{showanswers}{Answers are shown.}{Answers are hidden.}",
+        "at": 130
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.macro.etoolbox-toggle",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\usepackage{etoolbox}\n\\begin{document}\n\nBefore stays.\n\n\\newtoggle{blinded}\n\\toggletrue{blinded}\n\\iftoggle{blinded}{Author names removed.}{Author names shown.}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\newtoggle{blinded}\n\\toggletrue{blinded}\n\\iftoggle{blinded}{Author names removed.}{Author names shown.}",
+    "offset": 79,
+    "type": [],
+    "objects": [
+      {
+        "text": "\\newtoggle{blinded}",
+        "at": 79
+      },
+      {
+        "text": "\\toggletrue{blinded}",
+        "at": 99
+      },
+      {
+        "text": "\\iftoggle{blinded}{Author names removed.}{Author names shown.}",
+        "at": 120
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.macro.counter-style-alph",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\n\\begin{enumerate}\n  \\renewcommand{\\labelenumi}{(\\alph{enumi})}\n  \\item First option.\n  \\item Second option.\n\\end{enumerate}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{enumerate}\n  \\renewcommand{\\labelenumi}{(\\alph{enumi})}\n  \\item First option.\n  \\item Second option.\n\\end{enumerate}",
+    "offset": 57,
+    "type": [],
+    "objects": [
+      {
+        "text": "\\begin{enumerate}\n  \\renewcommand{\\labelenumi}{(\\alph{enumi})}\n  \\item First option.\n  \\item Second option.\n\\end{enumerate}",
+        "at": 57
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.macro.foreach",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\usepackage{pgffor}\n\\begin{document}\n\nBefore stays.\n\n\\begin{itemize}\n  \\foreach \\site in {North, Central, South} {\\item Plot \\site.}\n\\end{itemize}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{itemize}\n  \\foreach \\site in {North, Central, South} {\\item Plot \\site.}\n\\end{itemize}",
+    "offset": 77,
+    "type": [],
+    "objects": [
+      {
+        "text": "\\begin{itemize}\n  \\foreach \\site in {North, Central, South} {\\item Plot \\site.}\n\\end{itemize}",
+        "at": 77
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.layout.place-float",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\n#set page(height: 150pt)\n#lorem(10)\n\n#place(bottom, float: true)[\n  #rect(width: 100%)[Bottom note]\n]\n\n#lorem(20)\n\nAfter stays.\n",
+    "example": "#set page(height: 150pt)\n#lorem(10)\n\n#place(bottom, float: true)[\n  #rect(width: 100%)[Bottom note]\n]\n\n#lorem(20)",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "#set page(height: 150pt)",
+        "at": 15
+      },
+      {
+        "text": "#lorem(10)",
+        "at": 40
+      },
+      {
+        "text": "#place(bottom, float: true)[\n  #rect(width: 100%)[Bottom note]\n]",
+        "at": 52
+      },
+      {
+        "text": "#lorem(20)",
+        "at": 118
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.layout.measure-size",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\n#let label = [Hey]\nWidth of \"#label\" is #context measure(label).width.\n\nAfter stays.\n",
+    "example": "#let label = [Hey]\nWidth of \"#label\" is #context measure(label).width.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Width of",
+        "at": 34
+      },
+      {
+        "text": "is ",
+        "at": 52
+      }
+    ],
+    "objects": [
+      {
+        "text": "#let label = [Hey]",
+        "at": 15
+      },
+      {
+        "text": "#label",
+        "at": 44
+      },
+      {
+        "text": "#context measure(label).width",
+        "at": 55
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.scripting.while-loop",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\n#let n = 2\n#while n < 10 {\n  n = (n * 2) - 1\n  (n,)\n}\n\nAfter stays.\n",
+    "example": "#let n = 2\n#while n < 10 {\n  n = (n * 2) - 1\n  (n,)\n}",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "#let n = 2",
+        "at": 15
+      },
+      {
+        "text": "#while n < 10 {\n  n = (n * 2) - 1\n  (n,)\n}",
+        "at": 26
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.scripting.array-enumerate-zip",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\n#for (i, value) in (\"A\", \"B\", \"C\").enumerate() [\n  #i: #value \\\n]\n#(1, 2).zip((3, 4))\n\nAfter stays.\n",
+    "example": "#for (i, value) in (\"A\", \"B\", \"C\").enumerate() [\n  #i: #value \\\n]\n#(1, 2).zip((3, 4))",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "#for (i, value) in (\"A\", \"B\", \"C\").enumerate() [\n  #i: #value \\\n]",
+        "at": 15
+      },
+      {
+        "text": "#(1, 2).zip((3, 4))",
+        "at": 81
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.scripting.array-spread-range",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\n#range(5) \\\n#range(2, 5) \\\n#range(5, 2, step: -1)\n\nAfter stays.\n",
+    "example": "#range(5) \\\n#range(2, 5) \\\n#range(5, 2, step: -1)",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "#range(5) \\",
+        "at": 15
+      },
+      {
+        "text": "#range(2, 5) \\",
+        "at": 27
+      },
+      {
+        "text": "#range(5, 2, step: -1)",
+        "at": 42
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.scripting.query-location-loop",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\n#set heading(numbering: \"1.\")\n= Alpha\n#pagebreak()\n= Beta\n#context for h in query(heading) [\n  #h.body on page #counter(page).at(h.location()).first() \\\n]\n\nAfter stays.\n",
+    "example": "#set heading(numbering: \"1.\")\n= Alpha\n#pagebreak()\n= Beta\n#context for h in query(heading) [\n  #h.body on page #counter(page).at(h.location()).first() \\\n]",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Alpha",
+        "at": 47
+      },
+      {
+        "text": "Beta",
+        "at": 68
+      }
+    ],
+    "objects": [
+      {
+        "text": "#set heading(numbering: \"1.\")",
+        "at": 15
+      },
+      {
+        "text": "#pagebreak()",
+        "at": 53
+      },
+      {
+        "text": "#context for h in query(heading) [\n  #h.body on page #counter(page).at(h.location()).first() \\\n]",
+        "at": 73
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.scripting.metadata-label",
+    "format": "typst",
+    "context": "metadata",
+    "source": "#metadata(\"This is a note\") <note>\n\n#context {\n  query(<note>).first().value\n}\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "#metadata(\"This is a note\") <note>\n\n#context {\n  query(<note>).first().value\n}",
+    "offset": 0,
+    "type": [],
+    "objects": [
+      {
+        "text": "#metadata(\"This is a note\") <note>",
+        "at": 0
+      },
+      {
+        "text": "#context {\n  query(<note>).first().value\n}",
+        "at": 36
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.margin-note.place",
+    "format": "typst",
+    "context": "inline",
+    "source": "#set page(margin: (right: 5cm))\n\nBefore stays.\n\nA claim that needs a side note.#place(\n  right,\n  dx: 4.2cm,\n  text(size: 8pt)[Source: survey, 2025.],\n)\nText continues on the same page.\n\nAfter stays.\n",
+    "example": "A claim that needs a side note.#place(\n  right,\n  dx: 4.2cm,\n  text(size: 8pt)[Source: survey, 2025.],\n)\nText continues on the same page.",
+    "offset": 48,
+    "type": [
+      {
+        "text": "A claim that needs a side note.",
+        "at": 48
+      },
+      {
+        "text": "Text continues on the same page.",
+        "at": 153
+      }
+    ],
+    "objects": [
+      {
+        "text": "#place(\n  right,\n  dx: 4.2cm,\n  text(size: 8pt)[Source: survey, 2025.],\n)",
+        "at": 79
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.layout.page-one-landscape",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\nPortrait text before the table.\n\n#page(flipped: true)[\n  #table(\n    columns: 3,\n    [A], [B], [C],\n    [1], [2], [3],\n  )\n]\n\nPortrait text after the table.\n\nAfter stays.\n",
+    "example": "Portrait text before the table.\n\n#page(flipped: true)[\n  #table(\n    columns: 3,\n    [A], [B], [C],\n    [1], [2], [3],\n  )\n]\n\nPortrait text after the table.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Portrait text before the table.",
+        "at": 15
+      },
+      {
+        "text": "A",
+        "at": 101
+      },
+      {
+        "text": "B",
+        "at": 106
+      },
+      {
+        "text": "C",
+        "at": 111
+      },
+      {
+        "text": "1",
+        "at": 120
+      },
+      {
+        "text": "2",
+        "at": 125
+      },
+      {
+        "text": "3",
+        "at": 130
+      },
+      {
+        "text": "Portrait text after the table.",
+        "at": 141
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#page(flipped: true)[",
+      "]"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.revealjs.footer",
+    "format": "quarto",
+    "context": "metadata",
+    "source": "---\nformat:\n  revealjs:\n    footer: \"Acme Corp. Confidential\"\n    logo: logo.png\n---\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "---\nformat:\n  revealjs:\n    footer: \"Acme Corp. Confidential\"\n    logo: logo.png\n---",
+    "offset": 0,
+    "type": [
+      {
+        "text": "Acme Corp. Confidential",
+        "at": 37
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "---",
+      "format:",
+      "revealjs:",
+      "footer:",
+      "logo: logo.png"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.website.sidebar",
+    "format": "quarto",
+    "context": "metadata",
+    "source": "---\nwebsite:\n  sidebar:\n    style: docked\n    contents:\n      - section: \"Guide\"\n        contents:\n          - intro.qmd\n          - setup.qmd\n---\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "website:\n  sidebar:\n    style: docked\n    contents:\n      - section: \"Guide\"\n        contents:\n          - intro.qmd\n          - setup.qmd",
+    "offset": 4,
+    "type": [
+      {
+        "text": "Guide",
+        "at": 74
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "website:",
+      "sidebar:",
+      "style: docked",
+      "contents:",
+      "section:",
+      "intro.qmd",
+      "setup.qmd"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.book.part",
+    "format": "quarto",
+    "context": "metadata",
+    "source": "---\nbook:\n  chapters:\n    - index.qmd\n    - part: \"Methods\"\n      chapters:\n        - design.qmd\n        - sampling.qmd\n---\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "book:\n  chapters:\n    - index.qmd\n    - part: \"Methods\"\n      chapters:\n        - design.qmd\n        - sampling.qmd",
+    "offset": 4,
+    "type": [
+      {
+        "text": "Methods",
+        "at": 51
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "book:",
+      "chapters:",
+      "index.qmd",
+      "part:",
+      "design.qmd",
+      "sampling.qmd"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.metadata.project-type-book",
+    "format": "quarto",
+    "context": "metadata",
+    "source": "---\nproject:\n  type: book\n\nbook:\n  title: \"My Book\"\n  chapters:\n    - index.qmd\n    - intro.qmd\n---\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "project:\n  type: book\n\nbook:\n  title: \"My Book\"\n  chapters:\n    - index.qmd\n    - intro.qmd",
+    "offset": 4,
+    "type": [
+      {
+        "text": "My Book",
+        "at": 43
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "project:",
+      "type: book",
+      "book:",
+      "title:",
+      "chapters:",
+      "index.qmd",
+      "intro.qmd"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
     "id": "quarto.callout.note",
     "format": "quarto",
     "context": "block",

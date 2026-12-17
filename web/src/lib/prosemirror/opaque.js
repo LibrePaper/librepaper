@@ -1,10 +1,11 @@
+import { scanTypstPlaceCalls } from "./typst-inline-objects.js";
 import { typstLiteralRect } from "./typst-rect.js";
 import { parseLatexTableFloat } from "./texfloat.js";
 import { parseLatexThreeParttable } from "./latex-threeparttable.js";
 import { parseLatexBeamerOrAlgorithm } from "./latex-beamer.js";
 import { parseLatexHeading, parseTypstHeadingCall } from "./headings.js";
 import { balancedGroupEnd, scanInlineCode, scanNestedMarkWrappers, scanUnknownInline, supportedLatexCommands, supportedTypstCommands } from "./inline-scanner.js";
-import { latexEnvironment, typstBlockQuoteArgs } from "./advanced.js";
+import { latexEnvironment, latexListParts, typstBlockQuoteArgs } from "./advanced.js";
 import { cvEntryRange, parseLatexBodyClassField, parseLatexClassParagraph, parseLatexCvItem, scanLatexRuninHeading, scanLatexSidenotes } from "./latex-classes.js";
 import { latexEnvironmentDefinitionEnd } from "./latex-macros.js";
 import { scanSymbols } from "./symbols.js";
@@ -108,6 +109,7 @@ function isLatexUnsafe(line, environments = supportedLatexEnvironments) {
 function latexPrimitiveDefinitionLine(line) {
   const value = line.replace(/\r?\n$/, "");
   let at = /^\s*/.exec(value)[0].length;
+  at += /^(?:\\long\s*)?/.exec(value.slice(at))[0].length;
   const command = /^\\(def|let)(?![A-Za-z@])/.exec(value.slice(at));
   if (!command) return false;
   at += command[0].length;
@@ -150,6 +152,10 @@ function isTypstUnsafe(line, containers = new Map(), quoteBlock = false) {
   if (/^\s*#numbering\(/.test(line) && /\\\s*$/.test(line)) {
     const tokens = scanUnknownInline(line, "typst", supportedTypstBlockCommands);
     if (tokens.length === 1 && line.slice(tokens[0].to).trim() === "\\") return false;
+  }
+  for (const call of scanTypstPlaceCalls(line).reverse()) {
+    if (!line.slice(0, call.from).trim() && !line.slice(call.to).trim()) return true;
+    line = line.slice(0, call.from) + " " + line.slice(call.to);
   }
   // Classify surrounding prose independently of supported calls and their URL arguments.
   for (const wrapper of scanTypstInlineObjects(line).reverse()) {
@@ -332,6 +338,11 @@ export function protect(source, format, { environments = new Map(), typstContain
       }
       if (range && env === "algorithm") {
         append(!parseLatexBeamerOrAlgorithm(text, () => []), text);
+        continue;
+      }
+      // Generated lists and lists with unsupported declarations must keep their native source.
+      if (range && (env === "itemize" || env === "enumerate") && !latexListParts(text)) {
+        append(true, text);
         continue;
       }
       append(!range || !latexEnvironments.has(env) || (!math && env !== "frontmatter" && isLatexUnsafe(text, latexEnvironments)), text);

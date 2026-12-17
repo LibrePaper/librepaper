@@ -2,6 +2,7 @@
 // editable value has one contiguous source span; comments and complex YAML
 // values are left untouched.
 import { parseYamlBlockScalar, replaceYamlBlockScalar } from "./metadata-title.js";
+import { encodeNestedMetadata, nestedMetadataFields } from "./quarto-metadata-nested.js";
 
 const authorNameKinds = new Map([
   ["name", "author-name"], ["given", "author-given"], ["family", "author-family"],
@@ -74,7 +75,11 @@ export function quartoMetadata(source, { includeAuthor = true } = {}) {
   for (let i = 1; i < lines.length - 1; i++) {
     const line = lines[i].replace(/\r?\n$/, "");
     const key = (includeAuthor ? /^(subtitle|date|abstract|keywords|doi|author)[ \t]*:[ \t]*/ : /^(subtitle|date|abstract|keywords|doi)[ \t]*:[ \t]*/).exec(line);
-    if (!key) { offset += lines[i].length; continue; }
+    if (!key) {
+      fields.push(...nestedMetadataFields(lines, i, offset, yamlInlineValue));
+      offset += lines[i].length;
+      continue;
+    }
     const kind = key[1], rest = line.slice(key[0].length);
     if (includeAuthor && kind === "author" && rest === "") {
       const parsed = authorMapFields(lines, i, offset);
@@ -161,7 +166,8 @@ export function replaceQuartoMetadata(source, field, value) {
   if (field.style === "|" || field.style === ">") return replaceYamlBlockScalar(source, field, value);
   if (/[\\"]/.test(value) || (field.quote === "'" && value.includes("'"))) return null;
   let encoded;
-  if (field.kind === "abstract" && field.indent) {
+  if (field.nested) encoded = encodeNestedMetadata(field, value);
+  else if (field.kind === "abstract" && field.indent) {
     if (/[\r\n]/.test(value)) return null;
     encoded = value;
   } else if (field.kind?.startsWith("author-") && !field.quote && authorPlainScalar(value)) encoded = value;

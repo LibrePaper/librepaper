@@ -32,7 +32,7 @@ import { findLatexMetadataFields, replaceLatexMetadataField, parseLatexMetadataC
 import { latexCommandArgumentAtoms, latexCommandDeclarations, latexEnvironmentDeclarations } from "./latex-macros.js";
 import { parseLatexDrawnFigure, parseLatexSubfigureCaptions } from "./latex-figure.js";
 import { parseLatexFigureLayout } from "./latex-figure-layouts.js";
-import { scanTypstBareUrls, scanTypstCitations, scanTypstSemicolonWords, scanTypstMultilineMethodChains } from "./typst-inline-objects.js";
+import { scanTypstBareUrls, scanTypstCitations, scanTypstSemicolonWords, scanTypstMultilineMethodChains, scanTypstPlaceCalls } from "./typst-inline-objects.js";
 import { cvEntryRange, parseLatexBodyClassField, parseLatexClassParagraph, parseLatexCvEntry, parseLatexCvItem, parseLatexCvItemWithComment, parseLatexCvListItem, parseLatexFrontmatter, parseLatexLetter, scanLatexRuninHeading, scanLatexSidenotes } from "./latex-classes.js";
 import { parseTypstContentCall, parseTypstScope, scanContentCall, scanTypstInlineObjects, typstFunctionDeclarations } from "./typst-content-calls.js";
 import { joinTypstListFigures, looksLikeTypstList, parseTypstList, serializeTypstList } from "./typst-lists.js";
@@ -181,6 +181,7 @@ function parseInline(s, fmt, context = {}, markState = null) {
     ...(fmt === "typst" ? scanTypstCitations(s).map(citation => ({ ...citation, typstCitation: true })) : []),
     ...(fmt === "typst" ? scanTypstSemicolonWords(s) : []),
     ...(fmt === "typst" ? scanTypstMultilineMethodChains(s) : []),
+    ...(fmt === "typst" ? scanTypstPlaceCalls(s) : []),
     ...(fmt === "typst" ? scanTypstInlineObjects(s) : []),
     ...(fmt === "typst" ? Array.from(s.matchAll(/(?<!\\)\\[ \t]*(?:\r?\n|$)/g), match => ({ from: match.index, to: match.index + match[0].length, hardBreak: true, value: match[0] })) : []),
     ...scanNestedMarkWrappers(s, fmt),
@@ -443,8 +444,14 @@ function block(s, fmt, context = { theorems: new Map(), typstContainers: new Map
     }
     const geometry = parseTypstGeometry(s, value => paragraphs(value, fmt, context), withOriginal);
     if (geometry) return geometry;
-    if (/^#(?:\{|if\b)/.test(trim) && scanTypstScripts(trim)[0]?.to === trim.length) {
+    if (/^#(?:\{|if\b|(?:context\s+for|while)(?![\w-]))/.test(trim) && scanTypstScripts(trim)[0]?.to === trim.length) {
       return node("raw_block", { value: s, format: fmt });
+    }
+    if (trim.startsWith("#(")) {
+      const inline = parseInline(trim, fmt, context);
+      if (inline.length === 1 && inline[0].type === "raw_inline" && inline[0].attrs.value === trim) {
+        return node("raw_block", { value: s, format: fmt });
+      }
     }
     const inlineQuote = trim.startsWith("#quote") && scanNestedMarkWrappers(trim, "typst").some(item => item.markType === "typst_quote" && item.from === 0 && item.to === trim.length);
     if (/^\s*#quote(?![\w-])[ \t]*\(/.test(s) && !typstBlockQuoteArgs(s, { closed: true, blockSet: context.typstQuoteBlock }) && !inlineQuote) {
@@ -722,7 +729,7 @@ function splitBlocks(source, fmt, context = { theorems: new Map(), typstContaine
       ? latexHeadingBoundary(t) || cvEntryRange(line) || metadataLine || /^\\(?:opening|closing|question|part|choice|CorrectChoice|encl|cc|cvitemwithcomment|cvlistitem)\b/.test(t) || parseLatexBodyClassField(line, () => []) || /^\\begin\{(?:frame|algorithm|letter|frontmatter|questions|parts|choices|oneparchoices|solution|IEEEkeywords|abstract|keyword|keywords|appendices|refsection|theorem|proof|lemma|proposition|corollary|definition|example|assumption|equation\*?|align\*?|gather\*?|figure\*?|wrapfigure|marginfigure|table\*?|enumerate|itemize|center|flushleft|flushright|quote|quotation|multicols|description|spacing|landscape|verse|otherlanguage|threeparttable|tcolorbox|tabular\*?|longtable)\}/.test(t) || [...(context.theorems?.keys?.() || [])].some(name => t.startsWith(`\\begin{${name}}`))
       // A heading that lost its title keeps the label on its next line.
       : /^[ \t]*=+[ \t]+\r?\n$/.test(line) && /^[ \t]*<[^<>\s]+>[ \t]*\r?\n?$/.test(lines[lineIndex + 1] || "") ||
-        /^(?:=+\s|#(?:set|show|let|import|include|for|list|enum|stack|align|block|columns|par|assumption|theorem|proof|lemma|proposition|corollary|definition|example|remark|figure|table|grid|page|pad|rect|square|circle)\b)/.test(t) || typstBlockQuoteArgs(t) != null || Boolean(parseTypstHeadingCall(t)) || typstLiteralRect(t) != null;
+        /^(?:=+\s|#(?:set|show|let|import|include|for|list|enum|stack|align|block|columns|par|assumption|theorem|proof|lemma|proposition|corollary|definition|example|remark|figure|table|grid|page|place|pad|rect|square|circle)\b)/.test(t) || typstBlockQuoteArgs(t) != null || Boolean(parseTypstHeadingCall(t)) || typstLiteralRect(t) != null;
     if (!env && !typst && !typstCallDepth && pending.trim()) {
       const marker = str => /^([+-]|\d+\.|\/)\s/.exec(str.trimStart())?.[1];
       const pendingIsTypstList = /^\s*(?:[-+]\s|\d+\.\s|\/\s)/.test(pending);
@@ -744,7 +751,7 @@ function splitBlocks(source, fmt, context = { theorems: new Map(), typstContaine
         if (depth <= 0 && line.includes(`\\end{${env}}`)) { push(); env = null; }
       } else if (boundary) push();
     } else {
-      if (typstCallDepth || /^#(?:figure|table|grid|stack|list|enum)\s*\(/.test(t)) {
+      if (!typst && (typstCallDepth || /^#(?:figure|table|grid|stack|list|enum|place)\s*\(/.test(t))) {
         let quote = false, escaped = false;
         for (const char of line) {
           if (escaped) { escaped = false; continue; }

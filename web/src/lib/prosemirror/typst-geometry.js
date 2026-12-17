@@ -6,11 +6,11 @@ const LENGTH = /^(?:\d+(?:\.\d+)?|\.\d+)(?:pt|pc|in|cm|mm|em|rem|px|%)$/;
 function safeArguments(name, args) {
   if (["square", "circle"].includes(name)) return args == null;
   if (typeof args !== "string" || !args.trim()) return false;
-  const allowed = name === "page" ? new Set(["margin"])
+  const allowed = name === "page" ? new Set(["margin", "flipped"])
     : name === "pad" ? new Set(["x", "y"])
       : new Set(["inset", "outset", "stroke"]);
   const fields = args.split(",").map(field => /^\s*([A-Za-z][\w-]*)\s*:\s*([^,]+)\s*$/.exec(field));
-  if (!fields.length || fields.some(field => !field || !allowed.has(field[1]) || !LENGTH.test(field[2].trim()))) return false;
+  if (!fields.length || fields.some(field => !field || !allowed.has(field[1]) || !(name === "page" && field[1] === "flipped" ? /^(?:true|false)$/.test(field[2].trim()) : LENGTH.test(field[2].trim())))) return false;
   return new Set(fields.map(field => field[1])).size === fields.length;
 }
 
