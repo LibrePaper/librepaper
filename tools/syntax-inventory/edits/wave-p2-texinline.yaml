@@ -19,7 +19,7 @@
   hidden: ['{\bf ', '{\it ', '{\sc ', '{\tt ', '}']
 
 - id: latex.inline.colorbox
-  objects: ['\colorbox{yellow}{highlighted}']
+  type: [highlighted]
   hidden: ['\colorbox{yellow}{', '}']
 
 - id: latex.inline.ulem-underline

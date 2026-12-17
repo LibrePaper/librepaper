@@ -53,7 +53,7 @@ export const nodeSpecs = {
   list_item: { content: "paragraph block*", defining: true, attrs: { raw: { default: null }, marker: { default: "" }, hasLabel: { default: null }, trailing: { default: "" }, blockSeparator: { default: "" }, format: { default: null } }, parseDOM: [{ tag: "li" }], toDOM: node => ["li", node.attrs.hasLabel ? { class: "pm-latex-item-label" } : {}, 0] },
   ...tableNodeSpecs,
   blockquote: blockquoteNodeSpec,
-  figure: { group: "block", content: "paragraph+", atom: false, isolating: true, attrs: { src: { default: "" }, images: { default: null }, columnWidths: { default: null }, imageWidths: { default: null }, captionRanges: { default: null }, figureLayout: { default: "" }, raw: { default: null }, original: { default: null }, format: { default: null }, leading: { default: "" }, trailing: { default: "" }, label: { default: "" }, labelInsideCaption: { default: false }, labelSource: { default: "" }, options: { default: "" }, graphicsOptions: { default: "" }, environment: { default: "figure" }, }, parseDOM: [{ tag: "figure" }], toDOM: node => node.attrs.figureLayout ? ["figure", { class: `pm-figure pm-figure-${node.attrs.figureLayout}` }, ...(node.attrs.images || []).map(src => ["img", { src, alt: "" }]), ["figcaption", 0]] : ["figure", ["img", { src: node.attrs.src, alt: "" }], ["figcaption", 0]] },
+  figure: { group: "block", content: "paragraph+", atom: false, isolating: true, attrs: { src: { default: "" }, images: { default: null }, columnWidths: { default: null }, imageWidths: { default: null }, captionRanges: { default: null }, figureLayout: { default: "" }, wrapSide: { default: "" }, wrapWidth: { default: "" }, raw: { default: null }, original: { default: null }, format: { default: null }, leading: { default: "" }, trailing: { default: "" }, label: { default: "" }, labelInsideCaption: { default: false }, labelSource: { default: "" }, options: { default: "" }, graphicsOptions: { default: "" }, environment: { default: "figure" }, }, parseDOM: [{ tag: "figure" }], toDOM: node => node.attrs.figureLayout ? ["figure", { class: `pm-figure pm-figure-${node.attrs.figureLayout}` }, ...(node.attrs.images || []).map(src => ["img", { src, alt: "" }]), ["figcaption", 0]] : ["figure", ["img", { src: node.attrs.src, alt: "" }], ["figcaption", 0]] },
   math_inline: { group: "inline", inline: true, atom: true, attrs: { value: { default: "" }, originalValue: { default: null }, raw: { default: null }, format: { default: null } }, toDOM: node => ["span", { class: "pm-math-inline", "data-math": node.attrs.value }, node.attrs.value] },
   math_display: { group: "block", atom: true, attrs: { value: { default: "" }, originalValue: { default: null }, environment: { default: "" }, label: { default: "" }, raw: { default: null }, format: { default: null }, inlineJoinBefore: { default: null }, inlineJoinAfter: { default: null } }, toDOM: node => ["div", { class: "pm-math-display", "data-math": node.attrs.value }, node.attrs.value] },
   literal: { group: "inline", inline: true, atom: true, attrs: { value: { default: "" }, raw: { default: "" }, format: { default: null } }, toDOM: node =>
@@ -265,7 +265,9 @@ function parseInline(s, fmt, context = {}, markState = null) {
       // Splitting a wrapper over several runs would repeat its arguments on save.
       // A box is editable only as one literal text run; its call stays one atom otherwise.
       // Plain runs and named unknown calls may share one style wrapper; the serializer keeps them in one.
-      const sharedRuns = candidate.type !== "box" && inner.length > 1 && inner.every(item => !("marks" in item) && (item.type === "text" || isNamedCallAtom(item)));
+      const sharedRuns = candidate.type === "latex_box"
+        ? inner.length > 0 && inner.every(item => !("marks" in item) && ["text", "literal"].includes(item.type))
+        : candidate.type !== "box" && inner.length > 1 && inner.every(item => !("marks" in item) && (item.type === "text" || isNamedCallAtom(item)));
       if (!sharedRuns && (inner.length !== 1 || !["text", "raw_inline"].includes(inner[0].type) || "marks" in inner[0]
         || (candidate.type === "box" && (!("literalBox" in candidate) || !candidate.literalBox || inner[0].type !== "text")))) {
         out.push(node("raw_inline", { value: s.slice(candidate.from, candidate.to), format: fmt }));
@@ -276,7 +278,7 @@ function parseInline(s, fmt, context = {}, markState = null) {
           ...("args" in candidate ? { args: candidate.args } : {}),
           ...("color" in candidate ? { color: candidate.color } : {}),
           ...("variant" in candidate ? { variant: candidate.variant } : {}),
-          ...(["box", "underline", "strike", "normal", "text_style", "enquote", "beamer_overlay"].includes(candidate.type) ? { sourceId: `pm-native-${++markState.sequence}` } : {}),
+          ...(["box", "latex_box", "underline", "strike", "normal", "text_style", "enquote", "beamer_overlay"].includes(candidate.type) ? { sourceId: `pm-native-${++markState.sequence}` } : {}),
         };
         for (const item of sharedRuns ? inner : [inner[0]]) out.push({ ...item, marks: [{ type: candidate.type, attrs }] });
       }
@@ -631,7 +633,7 @@ function splitBlocks(source, fmt, context = { theorems: new Map(), typstContaine
     }
     const metadataLine = fmt === "latex" && /^\\(?:title|author|date|keywords|address|affiliation|affil|institute|curraddr|email|ead|cortext|authornote|phone|homepage|IEEEauthorblockN|IEEEauthorblockA)\b/.test(t);
     const boundary = fmt === "latex"
-      ? latexHeadingBoundary(t) || cvEntryRange(line) || metadataLine || /^\\(?:opening|closing|question|part|choice|CorrectChoice)\b/.test(t) || parseLatexBodyClassField(line, () => []) || /^\\begin\{(?:frame|algorithm|letter|frontmatter|questions|parts|choices|oneparchoices|solution|IEEEkeywords|abstract|keyword|keywords|theorem|proof|lemma|proposition|corollary|definition|example|assumption|equation\*?|align\*?|gather\*?|figure\*?|table\*?|enumerate|itemize|center|flushleft|flushright|quote|quotation|multicols|description|spacing|landscape|verse|tabular\*?|longtable)\}/.test(t) || [...(context.theorems?.keys?.() || [])].some(name => t.startsWith(`\\begin{${name}}`))
+      ? latexHeadingBoundary(t) || cvEntryRange(line) || metadataLine || /^\\(?:opening|closing|question|part|choice|CorrectChoice)\b/.test(t) || parseLatexBodyClassField(line, () => []) || /^\\begin\{(?:frame|algorithm|letter|frontmatter|questions|parts|choices|oneparchoices|solution|IEEEkeywords|abstract|keyword|keywords|theorem|proof|lemma|proposition|corollary|definition|example|assumption|equation\*?|align\*?|gather\*?|figure\*?|wrapfigure|table\*?|enumerate|itemize|center|flushleft|flushright|quote|quotation|multicols|description|spacing|landscape|verse|tabular\*?|longtable)\}/.test(t) || [...(context.theorems?.keys?.() || [])].some(name => t.startsWith(`\\begin{${name}}`))
       : /^(?:=+\s|#(?:set|show|let|import|include|for|list|enum|stack|align|block|columns|par|assumption|theorem|proof|lemma|proposition|corollary|definition|example|remark|figure|table|grid|page|pad|rect|square|circle)\b)/.test(t) || typstBlockQuoteArgs(t) != null || Boolean(parseTypstHeadingCall(t)) || typstLiteralRect(t) != null;
     if (!env && !typst && !typstCallDepth && pending.trim()) {
       const marker = str => /^([+-]|\d+\.|\/)\s/.exec(str.trimStart())?.[1];
@@ -646,7 +648,7 @@ function splitBlocks(source, fmt, context = { theorems: new Map(), typstContaine
     if (fmt === "latex") {
       if (!env) {
         const m = /^\\begin\{([^}]+)\}/.exec(t);
-        if (m && (/^(?:frame|algorithm|letter|frontmatter|questions|parts|choices|oneparchoices|solution|IEEEkeywords|abstract|keyword|keywords|theorem|proof|lemma|proposition|corollary|definition|example|assumption|equation\*?|align\*?|gather\*?|figure\*?|table\*?|enumerate|itemize|center|flushleft|flushright|quote|quotation|multicols|description|spacing|landscape|verse|tabular\*?|longtable)$/.test(m[1]) || context.theorems?.has(m[1]))) { env = m[1]; depth = 0; }
+        if (m && (/^(?:frame|algorithm|letter|frontmatter|questions|parts|choices|oneparchoices|solution|IEEEkeywords|abstract|keyword|keywords|theorem|proof|lemma|proposition|corollary|definition|example|assumption|equation\*?|align\*?|gather\*?|figure\*?|wrapfigure|table\*?|enumerate|itemize|center|flushleft|flushright|quote|quotation|multicols|description|spacing|landscape|verse|tabular\*?|longtable)$/.test(m[1]) || context.theorems?.has(m[1]))) { env = m[1]; depth = 0; }
       }
       if (env) {
         depth += line.split(`\\begin{${env}}`).length - 1;

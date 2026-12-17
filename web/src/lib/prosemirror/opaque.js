@@ -16,7 +16,7 @@ import { findLinkCandidates } from "./links.js";
 // blocks. Classification happens on complete lines so command arguments are
 // never mistaken for independent commands.
 const supportedLatexEnvironments = new Set([
-  "figure", "figure*", "equation", "equation*", "align", "align*",
+  "figure", "figure*", "wrapfigure", "equation", "equation*", "align", "align*",
   "gather", "gather*", "enumerate", "itemize", "abstract", "frontmatter", "questions", "letter", "theorem", "proof", "lemma",
   "frame", "algorithm",
   "proposition", "corollary", "definition", "example", "assumption", "parts", "choices", "oneparchoices", "solution", "IEEEkeywords", "tabular", "tabular*", "tabularx", "longtable", "center", "minipage", "flushleft", "flushright", "quote", "quotation", "multicols", "description", "spacing", "landscape", "verse",
@@ -34,6 +34,12 @@ function isLatexUnsafe(line, environments = supportedLatexEnvironments) {
     }
   }
   if (/^\s*\\(?:footnotetext|marginpar|alert)\b/.test(line) && scanStyleInline(line.trim(), "latex").some(span => span.from === 0 && span.to === line.trim().length)) return false;
+  if (/^\s*\\(?:fbox|framebox|colorbox|fcolorbox|scalebox)\b/.test(line)) {
+    const value = line.trim();
+    const boxes = scanStyleInline(value, "latex").filter(span => span.type === "latex_box");
+    if (boxes.length && boxes[0].from === 0 && boxes.at(-1).to === value.length &&
+        boxes.every((span, index) => index === 0 || !value.slice(boxes[index - 1].to, span.from).trim())) return false;
+  }
   // A moderncv entry is safe when its editable description is; the fields are shown as structure.
   const entry = cvEntryRange(line);
   if (entry) return isLatexUnsafe(line.slice(entry.bodyStart, entry.bodyEnd), environments);

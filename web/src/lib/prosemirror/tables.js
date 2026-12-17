@@ -288,6 +288,36 @@ function parseLatexMultirow(raw) {
   };
 }
 
+function parseLatexCellWrapper(raw, parseInline) {
+  const leading = /^[ \t]*/.exec(raw)[0];
+  let at = leading.length;
+  const command = /^\\(makecell|thead)\b/.exec(raw.slice(at));
+  if (!command) return null;
+  const name = command[1];
+  at += command[0].length;
+  while (/[ \t]/.test(raw[at] || "")) at++;
+  if (raw[at] === "[") {
+    if (name !== "makecell") return null;
+    const end = balancedEnd(raw, at, "[", "]");
+    if (end == null || !/^[clr]$/.test(raw.slice(at + 1, end - 1).trim())) return null;
+    at = end;
+  }
+  while (/[ \t\r\n]/.test(raw[at] || "")) at++;
+  if (raw[at] !== "{") return null;
+  const bodyEnd = balancedEnd(raw, at, "{", "}");
+  if (bodyEnd == null || raw.slice(bodyEnd).trim()) return null;
+  const { start, end } = trimRange(raw, at + 1, bodyEnd - 1);
+  const visible = raw.slice(start, end);
+  const content = parseInline(visible, "latex");
+  if (!content.length || content.some(item => !["text", "hard_break", "literal"].includes(item.type))) return null;
+  return {
+    leading: raw.slice(0, start),
+    text: visible,
+    trailing: raw.slice(end),
+    content,
+  };
+}
+
 function parseLatexTable(raw, format, parseInline, base) {
   if (/\\tabularnewline\b/.test(raw)) return null;
   const structure = parseLatexTableStructure(raw);
@@ -310,10 +340,11 @@ function parseLatexTable(raw, format, parseInline, base) {
       const span = multicolumn?.colspan || 1;
       if (column + span > columnAlignments.length) return null;
       const alignment = multicolumn?.alignment || columnAlignments[column];
+      const wrapper = !multicolumn && !multirow ? parseLatexCellWrapper(range.raw, parseInline) : null;
       cells.push(cellNode(range.raw, range.from - base, range.to - base, format, parseInline, {
         alignment, header: false, ...(multicolumn ? { colspan: multicolumn.colspan } : {}), ...(multirow ? { rowspan: multirow.rowspan } : {}),
         ...(multicolumn || multirow ? { leading: (multicolumn || multirow).mapping.leading, trailing: (multicolumn || multirow).mapping.trailing } : {}),
-      }, (multicolumn || multirow)?.mapping || null));
+      }, (multicolumn || multirow)?.mapping || wrapper || null));
       column += span;
     }
     if (column !== columnAlignments.length) return null;
@@ -710,6 +741,7 @@ export function serializeCell(cell, format, { serializeInline = null } = {}) {
   // The visibleText placeholder still proves this cell needs bounded inline
   // serialization rather than the plain-text diff path.
   const hasComplexInline = children.some(child => typeName(child) !== "text" || child.marks?.length) ||
+    /\\(?:makecell|thead)\b/.test(paragraph.attrs?.leading || "") ||
     cell.attrs?.visibleText?.includes("\ufffc");
   if (hasComplexInline) {
     if (typeof serializeInline !== "function") return null;

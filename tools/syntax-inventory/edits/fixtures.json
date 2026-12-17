@@ -22202,6 +22202,105 @@
     "beside": true
   },
   {
+    "id": "latex.figure.caption-starred",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\usepackage{graphicx}\n\\usepackage{caption}\n\\begin{document}\n\nBefore stays.\n\n\\begin{figure}[htbp]\n  \\centering\n  \\includegraphics[width=0.5\\linewidth]{figure.png}\n  \\caption*{Source: authors' calculations.}\n\\end{figure}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{figure}[htbp]\n  \\centering\n  \\includegraphics[width=0.5\\linewidth]{figure.png}\n  \\caption*{Source: authors' calculations.}\n\\end{figure}",
+    "offset": 100,
+    "type": [
+      {
+        "text": "Source: authors' calculations.",
+        "at": 198
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\begin{figure}[htbp]\n  \\centering\n  \\includegraphics[width=0.5\\linewidth]{figure.png}\n  \\caption*{Source: authors' calculations.}\n\\end{figure}",
+        "at": 100
+      }
+    ],
+    "hidden": [
+      "\\begin{figure}[htbp]",
+      "\\centering",
+      "\\caption*{",
+      "}",
+      "\\end{figure}",
+      "\\includegraphics[width=0.5\\linewidth]{figure.png}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.figure.caption-with-comments",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\usepackage{graphicx}\n\\begin{document}\n\nBefore stays.\n\n\\begin{figure}[htbp]\n  \\centering\n  \\includegraphics[width=0.6\\linewidth]{figure.png}\n  \\caption{Estimated effect of schooling on wages % drafted from table 3\n    across the three survey waves.}\n  \\label{fig:schooling}\n\\end{figure}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{figure}[htbp]\n  \\centering\n  \\includegraphics[width=0.6\\linewidth]{figure.png}\n  \\caption{Estimated effect of schooling on wages % drafted from table 3\n    across the three survey waves.}\n  \\label{fig:schooling}\n\\end{figure}",
+    "offset": 79,
+    "type": [
+      {
+        "text": "Estimated effect of schooling on wages",
+        "at": 176
+      },
+      {
+        "text": "across the three survey waves.",
+        "at": 242
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\begin{figure}[htbp]",
+      "\\centering",
+      "\\caption{",
+      "% drafted from table 3",
+      "}",
+      "\\label{fig:schooling}",
+      "\\end{figure}",
+      "\\includegraphics[width=0.6\\linewidth]{figure.png}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.figure.wrapfigure",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\usepackage{graphicx}\n\\usepackage{wrapfig}\n\\begin{document}\n\nBefore stays.\n\n\\begin{wrapfigure}{r}{0.4\\textwidth}\n  \\centering\n  \\includegraphics[width=0.38\\textwidth]{figure.png}\n  \\caption{Sketch of the sampling frame.}\n  \\label{fig:frame}\n\\end{wrapfigure}\nThe sampling frame covers all households in the 2019 census. Text flows around the figure on the right, so the paragraph continues without a gap in its layout.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{wrapfigure}{r}{0.4\\textwidth}\n  \\centering\n  \\includegraphics[width=0.38\\textwidth]{figure.png}\n  \\caption{Sketch of the sampling frame.}\n  \\label{fig:frame}\n\\end{wrapfigure}\nThe sampling frame covers all households in the 2019 census. Text flows around the figure on the right, so the paragraph continues without a gap in its layout.",
+    "offset": 100,
+    "type": [
+      {
+        "text": "Sketch of the sampling frame.",
+        "at": 214
+      },
+      {
+        "text": "The sampling frame covers all households in the 2019 census.",
+        "at": 282
+      },
+      {
+        "text": "Text flows around the figure on the right, so the paragraph continues without a gap in its layout.",
+        "at": 343
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\begin{wrapfigure}{r}{0.4\\textwidth}\n  \\centering\n  \\includegraphics[width=0.38\\textwidth]{figure.png}\n  \\caption{Sketch of the sampling frame.}\n  \\label{fig:frame}\n\\end{wrapfigure}",
+        "at": 100
+      }
+    ],
+    "hidden": [
+      "\\begin{wrapfigure}{r}{0.4\\textwidth}",
+      "\\centering",
+      "\\caption{",
+      "}",
+      "\\label{fig:frame}",
+      "\\end{wrapfigure}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
     "id": "latex.figure.adjustbox-environment",
     "format": "latex",
     "context": "block",
@@ -22391,6 +22490,149 @@
       }
     ],
     "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.graphics.fbox",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\nThe default value is \\fbox{0.05} in this model.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "The default value is \\fbox{0.05} in this model.",
+    "offset": 57,
+    "type": [
+      {
+        "text": "The default value is",
+        "at": 57
+      },
+      {
+        "text": "0.05",
+        "at": 84
+      },
+      {
+        "text": "in this model.",
+        "at": 90
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\fbox{",
+      "}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.graphics.framebox",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\nStatus: \\framebox[3cm][c]{Pending} and \\framebox[3cm][l]{Approved}.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "Status: \\framebox[3cm][c]{Pending} and \\framebox[3cm][l]{Approved}.",
+    "offset": 57,
+    "type": [
+      {
+        "text": "Status:",
+        "at": 57
+      },
+      {
+        "text": "Pending",
+        "at": 83
+      },
+      {
+        "text": "and",
+        "at": 92
+      },
+      {
+        "text": "Approved",
+        "at": 114
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\framebox[3cm][c]{",
+      "}",
+      "\\framebox[3cm][l]{"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.graphics.colorbox",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\usepackage{xcolor}\n\\begin{document}\n\nBefore stays.\n\nThe coefficient is \\colorbox{yellow!30}{significant at 5\\%} in the second model.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "The coefficient is \\colorbox{yellow!30}{significant at 5\\%} in the second model.",
+    "offset": 77,
+    "type": [
+      {
+        "text": "The coefficient is",
+        "at": 77
+      },
+      {
+        "text": "significant at 5",
+        "at": 117
+      },
+      {
+        "text": "in the second model.",
+        "at": 137
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\colorbox{yellow!30}{",
+      "\\%",
+      "}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.graphics.fcolorbox",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\usepackage{xcolor}\n\\begin{document}\n\nBefore stays.\n\n\\fcolorbox{red}{yellow!10}{Warning: sample is small}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\fcolorbox{red}{yellow!10}{Warning: sample is small}",
+    "offset": 77,
+    "type": [
+      {
+        "text": "Warning: sample is small",
+        "at": 104
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\fcolorbox{red}{yellow!10}{",
+      "}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.graphics.scalebox",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\usepackage{graphicx}\n\\begin{document}\n\nBefore stays.\n\nThe legend text is \\scalebox{0.8}{small but readable} here.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "The legend text is \\scalebox{0.8}{small but readable} here.",
+    "offset": 79,
+    "type": [
+      {
+        "text": "The legend text is",
+        "at": 79
+      },
+      {
+        "text": "small but readable",
+        "at": 113
+      },
+      {
+        "text": "here.",
+        "at": 133
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\scalebox{0.8}{",
+      "}"
+    ],
     "note": null,
     "beside": true
   },
@@ -22665,6 +22907,101 @@
       "\\multicolumn{1}{|l|}{",
       "}",
       "\\multicolumn{2}{|c|}{",
+      "\\\\",
+      "\\end{tabular}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.table.makecell",
+    "format": "latex",
+    "context": "table",
+    "source": "\\documentclass{article}\n\\usepackage{makecell}\n\\begin{document}\n\nBefore stays.\n\n\\begin{tabular}{lc}\n\\hline\nModel & \\makecell{Estimate\\\\(SE)} \\\\\n\\hline\nOLS & \\makecell[c]{0.42\\\\(0.05)} \\\\\n\\hline\n\\end{tabular}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{tabular}{lc}\n\\hline\nModel & \\makecell{Estimate\\\\(SE)} \\\\\n\\hline\nOLS & \\makecell[c]{0.42\\\\(0.05)} \\\\\n\\hline\n\\end{tabular}",
+    "offset": 79,
+    "type": [
+      {
+        "text": "Model",
+        "at": 106
+      },
+      {
+        "text": "Estimate",
+        "at": 124
+      },
+      {
+        "text": "(SE)",
+        "at": 134
+      },
+      {
+        "text": "OLS",
+        "at": 150
+      },
+      {
+        "text": "0.42",
+        "at": 169
+      },
+      {
+        "text": "(0.05)",
+        "at": 175
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\begin{tabular}{lc}",
+      "\\hline",
+      "\\makecell{",
+      "\\\\",
+      "}",
+      "\\makecell[c]{",
+      "\\end{tabular}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.table.thead",
+    "format": "latex",
+    "context": "table",
+    "source": "\\documentclass{article}\n\\usepackage{makecell}\n\\begin{document}\n\nBefore stays.\n\n\\begin{tabular}{lcc}\n\\hline\n\\thead{Model} & \\thead{Estimate\\\\(SE)} & \\thead{N} \\\\\n\\hline\nOLS & 0.42 & 1200 \\\\\n\\hline\n\\end{tabular}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{tabular}{lcc}\n\\hline\n\\thead{Model} & \\thead{Estimate\\\\(SE)} & \\thead{N} \\\\\n\\hline\nOLS & 0.42 & 1200 \\\\\n\\hline\n\\end{tabular}",
+    "offset": 79,
+    "type": [
+      {
+        "text": "Model",
+        "at": 114
+      },
+      {
+        "text": "Estimate",
+        "at": 130
+      },
+      {
+        "text": "(SE)",
+        "at": 140
+      },
+      {
+        "text": "N",
+        "at": 155
+      },
+      {
+        "text": "OLS",
+        "at": 168
+      },
+      {
+        "text": "0.42",
+        "at": 174
+      },
+      {
+        "text": "1200",
+        "at": 181
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\begin{tabular}{lcc}",
+      "\\hline",
+      "\\thead{",
+      "}",
       "\\\\",
       "\\end{tabular}"
     ],
@@ -23080,13 +23417,13 @@
     "source": "\\documentclass{article}\n\\usepackage{xcolor}\n\\begin{document}\n\nBefore stays.\n\nThe \\colorbox{yellow}{highlighted} phrase stands out.\n\nAfter stays.\n\n\\end{document}\n",
     "example": "The \\colorbox{yellow}{highlighted} phrase stands out.",
     "offset": 77,
-    "type": [],
-    "objects": [
+    "type": [
       {
-        "text": "\\colorbox{yellow}{highlighted}",
-        "at": 81
+        "text": "highlighted",
+        "at": 99
       }
     ],
+    "objects": [],
     "hidden": [
       "\\colorbox{yellow}{",
       "}"

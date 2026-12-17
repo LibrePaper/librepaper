@@ -274,6 +274,9 @@ function footnoteDefinitionNodeView({ node, view, getPos, label, open }) {
 function figureNodeView({ node, view, getPos, label, actionLabel, imageUrl, openFrame }) {
   const dom = document.createElement("figure");
   dom.className = `pm-figure${node.attrs.figureLayout ? ` pm-figure-${node.attrs.figureLayout}` : ""}`;
+  if (node.attrs.figureLayout === "wrapfigure-left" || node.attrs.figureLayout === "wrapfigure-right") {
+    dom.style.width = String(node.attrs.wrapWidth || "");
+  }
   const imageSource = String(node.attrs.src ?? "");
   const imageSources = Array.isArray(node.attrs.images) && node.attrs.images.length ? node.attrs.images.map(String) : imageSource ? [imageSource] : [];
   const columnWidths = Array.isArray(node.attrs.columnWidths) ? node.attrs.columnWidths.map(String) : [];
@@ -375,6 +378,7 @@ function figureNodeView({ node, view, getPos, label, actionLabel, imageUrl, open
       const nextColumnWidths = Array.isArray(next.attrs.columnWidths) ? next.attrs.columnWidths.map(String) : [];
       const nextImageWidths = Array.isArray(next.attrs.imageWidths) ? next.attrs.imageWidths.map(String) : [];
       if (next.type !== node.type || String(next.attrs.src ?? "") !== imageSource || next.attrs.figureLayout !== node.attrs.figureLayout ||
+          String(next.attrs.wrapWidth ?? "") !== String(node.attrs.wrapWidth ?? "") ||
           nextImages.join("\0") !== imageSources.join("\0") || nextColumnWidths.join("\0") !== columnWidths.join("\0") ||
           nextImageWidths.join("\0") !== imageWidths.join("\0")) return false;
       if (!imageSource && next.attrs.raw !== node.attrs.raw) return false;

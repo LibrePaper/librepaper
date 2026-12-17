@@ -30,6 +30,11 @@ function cssWidth(value) {
   return /^(?:\d+(?:\.\d+)?|\.\d+)(?:pt|mm|cm|in|em|ex)$/.test(width) ? width : "";
 }
 
+function relativeDimension(value) {
+  const match = /^(\d+(?:\.\d+)?|\.\d+)?\\(linewidth|textwidth|columnwidth)$/.exec(String(value || "").trim());
+  return match ? { amount: match[1] == null ? 1 : Number(match[1]), unit: match[2] } : null;
+}
+
 function caption(source, command, from = 0, to = source.length) {
   const match = new RegExp(`\\\\${command}(?![A-Za-z@])`, "g");
   match.lastIndex = from;
@@ -66,7 +71,7 @@ function graphicSpan(source, from, to) {
   const file = group(source, at);
   if (!file || !file.value.trim()) return null;
   const width = /(?:^|,)\s*width\s*=\s*([^,\s]+)/.exec(optionText)?.[1];
-  return { from: commandFrom, to: file.to, src: file.value.trim(), width: cssWidth(width) };
+  return { from: commandFrom, to: file.to, src: file.value.trim(), width: cssWidth(width), widthSource: width };
 }
 
 function paragraph(source, range, parseInline) {
@@ -78,7 +83,7 @@ function paragraph(source, range, parseInline) {
   };
 }
 
-function makeFigure(source, layout, ranges, images, parseInline, environment, columnWidths = [], imageWidths = []) {
+function makeFigure(source, layout, ranges, images, parseInline, environment, columnWidths = [], imageWidths = [], extraAttrs = {}) {
   const ordered = ranges.slice().sort((a, b) => a.from - b.from);
   return {
     type: "figure",
@@ -92,9 +97,69 @@ function makeFigure(source, layout, ranges, images, parseInline, environment, co
       environment,
       figureLayout: layout,
       captionRanges: ordered.map(({ from, to }) => [from, to]),
+      ...extraAttrs,
     },
     content: ordered.map(range => paragraph(source, range, parseInline)),
   };
+}
+
+function singleCaptionGraphic(source, range, bodyStart, command) {
+  const graphic = graphicSpan(source, bodyStart, range.closeStart);
+  const captionRange = caption(source, command, bodyStart, range.closeStart);
+  if (!graphic || !captionRange || /\\caption(?![A-Za-z@*])/.test(source.slice(captionRange.commandTo, range.closeStart))) return null;
+  const residual = source.slice(bodyStart, range.closeStart)
+    .replace(source.slice(graphic.from, graphic.to), "")
+    .replace(source.slice(captionRange.commandFrom, captionRange.commandTo), "")
+    .replace(/\\label\s*\{[^{}]*\}/g, "")
+    .replace(/\\centering\b/g, "");
+  if (residual.trim()) return null;
+  return { graphic, captionRange };
+}
+
+function parseStarredCaptionFigure(source, parseInline) {
+  const leading = source.match(/^\s*/)?.[0].length || 0;
+  const range = latexEnvironment(source, leading);
+  if (!range || !/^figure\*?$/.test(range.environment) || source.slice(range.end).trim()) return null;
+  const bodyStart = optional(source, range.openEnd)?.to ?? range.openEnd;
+  const parts = singleCaptionGraphic(source, range, bodyStart, "caption\\*");
+  if (!parts) return null;
+  const { graphic, captionRange } = parts;
+  return makeFigure(source, "caption-starred", [captionRange], [graphic.src], parseInline, range.environment, [], [graphic.width]);
+}
+
+function parseWrapFigure(source, parseInline) {
+  const leading = source.match(/^\s*/)?.[0].length || 0;
+  const range = latexEnvironment(source, leading);
+  if (!range || range.environment !== "wrapfigure" || source.slice(range.end).trim()) return null;
+  let at = range.openEnd;
+  const lines = optional(source, at);
+  if (!lines) return null;
+  at = lines.to;
+  const placement = group(source, at);
+  const width = placement && group(source, placement.to);
+  if (!placement || !width || !/^[rlio]$/.test(placement.value.trim())) return null;
+  const imageWidth = cssWidth(width.value.trim());
+  if (!imageWidth) return null;
+  const bodyStart = width.to;
+  const parts = singleCaptionGraphic(source, range, bodyStart, "caption");
+  if (!parts) return null;
+  const { graphic, captionRange } = parts;
+  const side = /^(?:l|i)$/.test(placement.value.trim()) ? "left" : "right";
+  const relativeImage = relativeDimension(graphic.widthSource);
+  const relativeWrap = relativeDimension(width.value);
+  const physicalImage = /^(\d+(?:\.\d+)?|\.\d+)(pt|mm|cm|in|em|ex)$/.exec(String(graphic.widthSource || "").trim());
+  const physicalWrap = /^(\d+(?:\.\d+)?|\.\d+)(pt|mm|cm|in|em|ex)$/.exec(width.value.trim());
+  const fittedImageWidth = relativeImage?.unit === "linewidth"
+    ? `${Math.min(100, relativeImage.amount * 100)}%`
+    : relativeImage && relativeWrap && relativeImage.unit === relativeWrap.unit
+      ? `${Math.min(100, relativeImage.amount / relativeWrap.amount * 100)}%`
+      : physicalImage && physicalWrap && physicalImage[2] === physicalWrap[2]
+        ? `${Math.min(100, Number(physicalImage[1]) / Number(physicalWrap[1]) * 100)}%`
+        : "100%";
+  return makeFigure(source, `wrapfigure-${side}`, [captionRange], [graphic.src], parseInline, range.environment, [], [fittedImageWidth], {
+    wrapSide: side,
+    wrapWidth: imageWidth,
+  });
 }
 
 function parseCaptionOfCenter(source, parseInline) {
@@ -221,5 +286,5 @@ function parseSubcaptionboxFigure(source, parseInline) {
 
 export function parseLatexFigureLayout(source, parseInline) {
   if (typeof source !== "string") return null;
-  return parseCaptionOfCenter(source, parseInline) || parseMinipageFigure(source, parseInline) || parseSubcaptionboxFigure(source, parseInline);
+  return parseWrapFigure(source, parseInline) || parseStarredCaptionFigure(source, parseInline) || parseCaptionOfCenter(source, parseInline) || parseMinipageFigure(source, parseInline) || parseSubcaptionboxFigure(source, parseInline);
 }

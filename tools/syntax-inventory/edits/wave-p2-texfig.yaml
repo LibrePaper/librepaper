@@ -3,6 +3,27 @@
   hidden: ['\begin{figure}[htbp]', '\caption{', '}', '\label{fig:admissions}', '\centering', '\end{figure}', '\includegraphics[width=0.75\linewidth]{figure.png}']
   objects: ['$whole']
 
+- id: latex.figure.caption-starred
+  type: ["Source: authors' calculations."]
+  hidden: ['\begin{figure}[htbp]', '\centering', '\caption*{', '}', '\end{figure}', '\includegraphics[width=0.5\linewidth]{figure.png}']
+  objects: ['$whole']
+
+- id: latex.figure.caption-with-comments
+  type: ['Estimated effect of schooling on wages', 'across the three survey waves.']
+  hidden: ['\begin{figure}[htbp]', '\centering', '\caption{', '% drafted from table 3', '}', '\label{fig:schooling}', '\end{figure}', '\includegraphics[width=0.6\linewidth]{figure.png}']
+
+- id: latex.figure.wrapfigure
+  type: ['Sketch of the sampling frame.', 'The sampling frame covers all households in the 2019 census.', 'Text flows around the figure on the right, so the paragraph continues without a gap in its layout.']
+  hidden: ['\begin{wrapfigure}{r}{0.4\textwidth}', '\centering', '\caption{', '}', '\label{fig:frame}', '\end{wrapfigure}']
+  objects:
+    - |-
+      \begin{wrapfigure}{r}{0.4\textwidth}
+        \centering
+        \includegraphics[width=0.38\textwidth]{figure.png}
+        \caption{Sketch of the sampling frame.}
+        \label{fig:frame}
+      \end{wrapfigure}
+
 - id: latex.figure.adjustbox-environment
   type: ['Scaled down to fit the column and the page.']
   hidden: ['\begin{figure}[htbp]', '\begin{adjustbox}{max width=\linewidth, max height=0.4\textheight, center}', '\end{adjustbox}', '\caption{', '}', '\end{figure}', '\includegraphics{figure.png}']
@@ -60,6 +81,26 @@
         \end{axis}
       \end{tikzpicture}
 
+- id: latex.graphics.fbox
+  type: ['The default value is', '0.05', 'in this model.']
+  hidden: ['\fbox{', '}']
+
+- id: latex.graphics.framebox
+  type: ['Status:', 'Pending', 'and', 'Approved']
+  hidden: ['\framebox[3cm][c]{', '}', '\framebox[3cm][l]{']
+
+- id: latex.graphics.colorbox
+  type: ['The coefficient is', 'significant at 5', 'in the second model.']
+  hidden: ['\colorbox{yellow!30}{', '\%', '}']
+
+- id: latex.graphics.fcolorbox
+  type: ['Warning: sample is small']
+  hidden: ['\fcolorbox{red}{yellow!10}{', '}']
+
+- id: latex.graphics.scalebox
+  type: ['The legend text is', 'small but readable', 'here.']
+  hidden: ['\scalebox{0.8}{', '}']
+
 - id: latex.graphics.rule
   type: ['Results follow.', 'Signature line']
   objects: ['\rule{\linewidth}{0.4pt}', '\rule[0.5ex]{4cm}{0.4pt}']
@@ -96,6 +137,14 @@
 - id: latex.table.multicolumn-with-rule
   type: ['Model', 'Pooled', 'OLS', '0.4', '0.1']
   hidden: ['\begin{tabular}{|l|c|c|}', '\hline', '\multicolumn{1}{|l|}{', '}', '\multicolumn{2}{|c|}{', '\\', '\end{tabular}']
+
+- id: latex.table.makecell
+  type: ['Model', 'Estimate', '(SE)', 'OLS', '0.42', '(0.05)']
+  hidden: ['\begin{tabular}{lc}', '\hline', '\makecell{', '\\', '}', '\makecell[c]{', '\end{tabular}']
+
+- id: latex.table.thead
+  type: ['Model', 'Estimate', '(SE)', 'N', 'OLS', '0.42', '1200']
+  hidden: ['\begin{tabular}{lcc}', '\hline', '\thead{', '}', '\\', '\end{tabular}']
 
 - id: latex.table.tabular-star
   type: ['Model', 'Coef.', 'SE', 'OLS', '0.42', '0.05']

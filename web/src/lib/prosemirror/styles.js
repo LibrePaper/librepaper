@@ -5,6 +5,13 @@ const safeColor = value => /^(?:#[\da-f]{3,8}|[a-z]{1,24}|(?:rgb|hsl)a?\([\d.% ,
 const safeFont = value => /^[\w -]{1,64}$/.test(value);
 const safeWeight = value => /^(?:normal|bold|light|medium|[1-9]00)$/.test(value);
 const safeLanguage = value => /^(?:[A-Za-z]{2,8})(?:-[A-Za-z0-9]{1,8})*$/.test(value);
+const latexColorNames = new Set(["black", "white", "red", "green", "blue", "cyan", "magenta", "yellow", "gray", "orange", "violet", "purple", "brown"]);
+function latexBoxColor(value) {
+  if (latexColorNames.has(value) || /^#(?:[\da-f]{3}|[\da-f]{6}|[\da-f]{8})$/i.test(value || "")) return value;
+  const mix = /^([a-z]+)!(\d{1,3})$/.exec(value || "");
+  if (mix && latexColorNames.has(mix[1]) && Number(mix[2]) <= 100) return `color-mix(in srgb, ${mix[1]} ${mix[2]}%, white)`;
+  return "";
+}
 
 function splitArguments(args) {
   const parts = [];
@@ -105,6 +112,36 @@ export const styleMarkSpecs = {
     attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" }, sourceId: { default: null }, args: { default: "" } },
     toDOM: () => ["span", { class: "pm-typst-box" }, 0],
   },
+  latex_box: {
+    attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" }, sourceId: { default: null }, variant: { default: "fbox" }, args: { default: "[]" } },
+    toDOM(mark) {
+      const attrs = { class: `pm-latex-box pm-latex-${mark.attrs.variant}` };
+      let args = [];
+      try { args = JSON.parse(mark.attrs.args || "[]"); } catch { /* Preserve malformed options without styling them. */ }
+      const style = [];
+      if (mark.attrs.variant === "fbox") style.push("display:inline-block", "border:1px solid currentColor", "padding:0 .15em");
+      if (mark.attrs.variant === "framebox") {
+        const width = /^(?:\d+(?:\.\d+)?|\.\d+)(?:pt|pc|in|cm|mm|em|rem|px)$/.test(args[0] || "") ? args[0] : "";
+        const align = ({ l: "flex-start", c: "center", r: "flex-end", s: "stretch" })[args[1]] || "center";
+        style.push("display:inline-flex", "box-sizing:border-box", "max-width:100%", "border:1px solid currentColor", "padding:0 .15em", "vertical-align:middle", "overflow-wrap:anywhere", `justify-content:${align}`);
+        if (width) style.push(`min-width:min(100%, ${width})`);
+      }
+      if (mark.attrs.variant === "colorbox" || mark.attrs.variant === "fcolorbox") {
+        const [borderColor, fillColor] = mark.attrs.variant === "colorbox" ? ["", args[0]] : args;
+        const border = latexBoxColor(borderColor), fill = latexBoxColor(fillColor);
+        style.push("display:inline-block", "padding:0 .15em");
+        if (mark.attrs.variant === "fcolorbox") style.push(`border:1px solid ${border || "currentColor"}`);
+        if (fill) style.push(`background-color:${fill}`);
+      }
+      if (mark.attrs.variant === "scalebox") {
+        const scale = value => /^(?:\d+(?:\.\d+)?|\.\d+)$/.test(value || "") && Number(value) > 0 && Number(value) <= 5 ? value : "1";
+        const x = Number(scale(args[0]));
+        style.push("display:inline-block", `font-size:${x * 100}%`, "vertical-align:middle");
+      }
+      if (style.length) attrs.style = style.join(";");
+      return ["span", attrs, 0];
+    },
+  },
   typst_rotate: {
     attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" }, sourceId: { default: null }, sourceOrder: { default: null }, args: { default: "" } },
     toDOM(mark) {
@@ -139,6 +176,61 @@ const escapedAt = (source, index) => {
 export function scanStyleInline(source, format, context = {}) {
   const found = [];
   if (format === "latex") {
+    const boxes = /\\(fbox|framebox|colorbox|fcolorbox|scalebox)(?![A-Za-z@])[ \t]*/g;
+    for (const match of source.matchAll(boxes)) {
+      if (escapedAt(source, match.index)) continue;
+      const name = match[1], args = [];
+      let cursor = match.index + match[0].length;
+      const readOptional = () => {
+        if (source[cursor] !== "[") return false;
+        const end = balancedGroupEnd(source, cursor, "[", "]");
+        if (end == null || /[\r\n]/.test(source.slice(cursor, end))) return false;
+        args.push(source.slice(cursor + 1, end - 1));
+        cursor = end;
+        while (/[ \t]/.test(source[cursor] || "")) cursor++;
+        return true;
+      };
+      const readRequired = (content = false) => {
+        if (source[cursor] !== "{") return false;
+        const end = balancedGroupEnd(source, cursor, "{", "}");
+        if (end == null || /[\r\n]/.test(source.slice(cursor, end))) return false;
+        args.push(source.slice(cursor + 1, end - 1));
+        cursor = end;
+        if (!content) while (/[ \t]/.test(source[cursor] || "")) cursor++;
+        return true;
+      };
+      if (name === "framebox") {
+        readOptional();
+        if (args.length) readOptional();
+      } else if (name === "scalebox") {
+        if (!readRequired()) continue;
+        readOptional();
+      } else if (name === "colorbox") {
+        if (!readRequired()) continue;
+      } else if (name === "fcolorbox") {
+        if (!readRequired() || !readRequired()) continue;
+      }
+      const options = args.slice();
+      if (name === "scalebox" && (!/^(?:\d+(?:\.\d+)?|\.\d+)$/.test(options[0] || "") || Number(options[0]) <= 0 || Number(options[0]) > 5 ||
+          options.length > 1 && (!/^(?:\d+(?:\.\d+)?|\.\d+)$/.test(options[1]) || Number(options[1]) <= 0 || Number(options[1]) > 5))) continue;
+      if (name === "framebox" && (options.length > 2 || options[0] && !/^(?:\d+(?:\.\d+)?|\.\d+)(?:pt|pc|in|cm|mm|em|rem|px)$/.test(options[0]) || options[1] && !/^[lcrs]$/.test(options[1]))) continue;
+      if ((name === "colorbox" || name === "fcolorbox") && !options.every(latexBoxColor)) continue;
+      const contentFrom = cursor + 1;
+      if (!readRequired(true)) continue;
+      const contentEnd = cursor - 1;
+      const content = source.slice(contentFrom, contentEnd);
+      if (!content.trim() || /[{}]/.test(content)) continue;
+      let safeBody = true;
+      for (let i = 0; i < content.length; i++) {
+        if (content[i] !== "\\") continue;
+        const next = content[++i];
+        if (!"%$&_#{}".includes(next || "")) { safeBody = false; break; }
+      }
+      if (!safeBody) continue;
+      found.push({ from: match.index, to: cursor, contentFrom, contentTo: contentEnd,
+        type: "latex_box", variant: name, args: JSON.stringify(args.slice(0, -1)),
+        open: source.slice(match.index, contentFrom), close: "}" });
+    }
     for (const match of source.matchAll(/\\(alert|marginpar|footnotetext)(?![A-Za-z@])[ \t]*/g)) {
       if (escapedAt(source, match.index)) continue;
       const name = match[1];

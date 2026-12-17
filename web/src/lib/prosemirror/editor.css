@@ -440,6 +440,8 @@
 }
 .pm-paper .pm-content .pm-figure-image-cell { min-width: 0; }
 .pm-paper .pm-content .pm-figure-image-cell img { width: 100%; }
+.pm-paper .pm-content .pm-figure-wrapfigure-left { float: left; margin: .25rem 1rem 1rem 0; }
+.pm-paper .pm-content .pm-figure-wrapfigure-right { float: right; margin: .25rem 0 1rem 1rem; }
 .pm-paper .pm-content .pm-figure-multiple-minipage .pm-caption,
 .pm-paper .pm-content .pm-figure-subcaptionbox .pm-caption {
   display: grid;
