@@ -1,0 +1,12 @@
+- id: markdown.math.escaped-dollar
+  type: ["Use", "5 for the bill and", "10 for the tip."]
+  hidden: ["\\$"]
+- id: markdown.escape.line-start
+  type: ["This is not a heading, and", "nor is this a list item."]
+  hidden: ["\\#", "\\-"]
+- id: markdown.escape.all-symbols
+  type: ["Escape symbols such as", "and", "in text."]
+  hidden: ["\\&", "\\%", "\\{", "\\}", "\\[", "\\]", "\\|", "\\@"]
+- id: markdown.entity.named
+  type: ["Copyright", "all rights", "wrongs reserved."]
+  hidden: ["&copy;", "&mdash;", "&amp;"]

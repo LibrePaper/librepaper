@@ -17442,6 +17442,124 @@
     "beside": true
   },
   {
+    "id": "markdown.math.escaped-dollar",
+    "format": "markdown",
+    "context": "inline",
+    "source": "Before stays.\n\nUse \\$5 for the bill and \\$10 for the tip.\n\nAfter stays.\n",
+    "example": "Use \\$5 for the bill and \\$10 for the tip.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Use",
+        "at": 15
+      },
+      {
+        "text": "5 for the bill and",
+        "at": 21
+      },
+      {
+        "text": "10 for the tip.",
+        "at": 42
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\$"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.escape.line-start",
+    "format": "markdown",
+    "context": "block",
+    "source": "Before stays.\n\n\\# This is not a heading, and \\- nor is this a list item.\n\nAfter stays.\n",
+    "example": "\\# This is not a heading, and \\- nor is this a list item.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "This is not a heading, and",
+        "at": 18
+      },
+      {
+        "text": "nor is this a list item.",
+        "at": 48
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\#",
+      "\\-"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.escape.all-symbols",
+    "format": "markdown",
+    "context": "inline",
+    "source": "Before stays.\n\nEscape symbols such as \\& \\% \\{ \\} \\[ \\] \\| and \\@ in text.\n\nAfter stays.\n",
+    "example": "Escape symbols such as \\& \\% \\{ \\} \\[ \\] \\| and \\@ in text.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Escape symbols such as",
+        "at": 15
+      },
+      {
+        "text": "and",
+        "at": 59
+      },
+      {
+        "text": "in text.",
+        "at": 66
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\&",
+      "\\%",
+      "\\{",
+      "\\}",
+      "\\[",
+      "\\]",
+      "\\|",
+      "\\@"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.entity.named",
+    "format": "markdown",
+    "context": "inline",
+    "source": "Before stays.\n\nCopyright &copy; 2026 &mdash; all rights &amp; wrongs reserved.\n\nAfter stays.\n",
+    "example": "Copyright &copy; 2026 &mdash; all rights &amp; wrongs reserved.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Copyright",
+        "at": 15
+      },
+      {
+        "text": "all rights",
+        "at": 45
+      },
+      {
+        "text": "wrongs reserved.",
+        "at": 62
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "&copy;",
+      "&mdash;",
+      "&amp;"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
     "id": "markdown.heading.closing-hashes",
     "format": "markdown",
     "context": "block",

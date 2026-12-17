@@ -1,3 +1,5 @@
+import { markdownEntityAt } from "./markdown-inline-source.js";
+
 const clean = n => {
   if (Array.isArray(n)) return n.map(clean);
   if (!n || typeof n !== "object") return n;
@@ -147,22 +149,46 @@ export function restoreParagraphStart(paragraph, text, format) {
   return own.startsWith(marker) ? text : escapeParagraphStart(text, format);
 }
 
-// Keep this aligned with the Markdown-family characters escapeNativeText
-// and escapeParagraphStart write for ordinary prose; do not reinterpret
-// unrelated CommonMark syntax.
-const markdownEscapable = new Set('\\`*_{}[]<>#|-+.():~');
+// Pandoc's all_symbols_escapable extension accepts every ASCII punctuation
+// character after a backslash as a literal glyph.
+const markdownEscapable = new Set("!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~");
 
 /** Decode Markdown backslash escapes in prose without normalizing native source. */
 export function decodeMarkdownEscapes(value) {
-  return value.replace(/\\([\\`*_{}\[\]<>#|\-+.():~])/g, "$1");
+  return value.replace(/\\([\x21-\x2f\x3a-\x40\x5b-\x60\x7b-\x7e])/g, "$1");
+}
+
+/** Decode escaped punctuation and bounded HTML references without a browser DOM. */
+export function decodeMarkdownInline(value) {
+  if (!value.includes("&")) return decodeMarkdownEscapes(value);
+  let result = "";
+  for (let at = 0; at < value.length;) {
+    if (value[at] === "\\" && at + 1 < value.length) {
+      const pair = value.slice(at, at + 2);
+      const decoded = decodeMarkdownEscapes(pair);
+      if (decoded !== pair) {
+        result += decoded;
+        at += 2;
+        continue;
+      }
+    }
+    const entity = value[at] === "&" ? markdownEntityAt(value, at) : null;
+    if (entity) {
+      result += entity.value;
+      at += entity.raw.length;
+    } else result += value[at++];
+  }
+  return result;
 }
 
 /** Map each decoded text boundary to its source offset, or return null if it does not match. */
-export function markdownTextSourceOffsets(source, value, from, escapedSpaces = false) {
+export function markdownTextSourceOffsets(source, value, from = 0, escapedSpaces = false, decodeEntities = false) {
   const offsets = [0];
   let cursor = from;
   for (const character of value) {
-    if (character === " " && escapedSpaces && source[cursor] === "\\" && source[cursor + 1] === " ") cursor += 2;
+    const entity = decodeEntities && source[cursor] === "&" ? markdownEntityAt(source, cursor) : null;
+    if (entity?.value === character) cursor += entity.raw.length;
+    else if (character === " " && escapedSpaces && source[cursor] === "\\" && source[cursor + 1] === " ") cursor += 2;
     else if (character.length === 1 && markdownEscapable.has(character) &&
       source[cursor] === "\\" && source[cursor + 1] === character) cursor += 2;
     else if (source.startsWith(character, cursor)) cursor += character.length;

@@ -1,6 +1,6 @@
 import { parseMarkdownHtmlTable } from "./markdown-html-table.js";
 import { normalizeReferenceLabel, parseLinkAt, parseReferenceDefinition, parseReferenceLinkAt } from "./links.js";
-import { decodeMarkdownEscapes, fingerprint, joinBlocks, markdownTextSourceOffsets, restoreParagraphStart } from "./native.js";
+import { decodeMarkdownInline, fingerprint, joinBlocks, markdownTextSourceOffsets, restoreParagraphStart } from "./native.js";
 import { calloutNode, isQuartoCalloutOpening, serializeQuartoCallout } from "./callouts.js";
 import { parseTable, serializeTable } from "./tables.js";
 import { parseQuartoCell, renderQuartoCell } from "./cells.js";
@@ -28,7 +28,7 @@ const withSource = (value, raw, format, leading = "", trailing = "") => {
   value.attrs.original = fingerprint(value);
   return value;
 };
-const text = (value, format = null) => value ? { type: "text", text: format === "markdown" || format === "quarto" ? decodeMarkdownEscapes(value) : value } : null;
+const text = (value, format = null) => value ? { type: "text", text: format === "markdown" || format === "quarto" ? decodeMarkdownInline(value) : value } : null;
 
 function inline(source, format, context = {}) {
   let spanSequence = 0;
@@ -1111,13 +1111,14 @@ function inlineOut(value, format) {
 
 function preserveUnchangedInlineSource(value, format, rendered) {
   const attrs = value.attrs || {};
-  if (!attrs.raw?.includes("\\") || (format !== "markdown" && format !== "quarto")) return rendered;
+  if (!(attrs.raw?.includes("\\") || /&(?:#[xX][\da-fA-F]+|#\d+|[A-Za-z][A-Za-z\d]*);/.test(attrs.raw || "")) ||
+      (format !== "markdown" && format !== "quarto")) return rendered;
   const leading = String(attrs.leading || ""), trailing = String(attrs.trailing || "");
   const from = leading.length, to = attrs.raw.length - trailing.length;
   if (to < from) return rendered;
   const raw = attrs.raw.slice(from, to);
   const original = inlineChildrenOut(inline(raw, format), format);
-  const mapping = markdownTextSourceOffsets(raw, original, 0);
+  const mapping = markdownTextSourceOffsets(raw, original, 0, false, true);
   if (!mapping || mapping.end !== raw.length) return rendered;
 
   let prefix = 0;

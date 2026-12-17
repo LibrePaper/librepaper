@@ -1,6 +1,7 @@
 import { isTypstEmptyBoxAtom } from "./typst-content-calls.js";
 import { followsControlWordAtom } from "./latex-control-word.js";
 import { missingOuterPipes } from "./tables.js";
+import { markdownEntityAt } from "./markdown-inline-source.js";
 const children = doc => {
   const out = [];
   doc?.forEach?.(node => out.push(node));
@@ -89,6 +90,28 @@ const declaration = (node, format) => {
   return false;
 };
 
+// An entity completing or changing changes the parser's visible text length.
+// Inspect only the edited textblock and the small syntax window around the
+// replacement, rather than scanning every paragraph on each keystroke.
+function touchesMarkdownEntity(doc, from, to) {
+  if (!Number.isInteger(from) || !Number.isInteger(to)) return false;
+  const $from = doc.resolve(Math.max(0, Math.min(from, doc.content.size)));
+  const $to = doc.resolve(Math.max(0, Math.min(to, doc.content.size)));
+  if (!$from.parent.isTextblock || $from.parent !== $to.parent) return false;
+  const parent = $from.parent;
+  const changedFrom = $from.parentOffset, changedTo = $to.parentOffset;
+  const scanFrom = Math.max(0, Math.min(changedFrom, changedTo) - 16);
+  const scanTo = Math.min(parent.content.size, Math.max(changedFrom, changedTo) + 16);
+  const local = parent.textBetween(scanFrom, scanTo, "", "\ufffc");
+  const localFrom = changedFrom - scanFrom, localTo = changedTo - scanFrom;
+  for (let at = Math.max(0, localFrom - 16); at <= Math.min(local.length - 1, localTo + 16); at++) {
+    if (local[at] !== "&") continue;
+    const entity = markdownEntityAt(local, at);
+    if (entity && at <= localTo && at + entity.raw.length >= localFrom) return true;
+  }
+  return false;
+}
+
 /** Clearing the first or last cell of a row without outer pipes adds one, which the live row must own. */
 function addsOuterPipe(doc, pos) {
   const $pos = doc.resolve(Math.min(pos, doc.content.size));
@@ -108,6 +131,10 @@ export function transactionChangesContextDefinition(transactions, format) {
       if (!Number.isInteger(pos)) continue;
       const doc = transaction.docs[index];
       const old = doc.nodeAt(pos);
+      if ((format === "markdown" || format === "quarto") && Number.isInteger(step.from) &&
+          (touchesMarkdownEntity(doc, step.from, step.to) ||
+           touchesMarkdownEntity(transaction.doc, transaction.mapping.slice(index).map(step.from, -1),
+             transaction.mapping.slice(index).map(step.to, 1)))) return true;
       if (declaration(old, format)) return true;
       // A break beside a Markdown dash run can turn it from text into one symbol, or back.
       if ((format === "markdown" || format === "quarto") && step.slice?.openStart && step.slice.openEnd &&

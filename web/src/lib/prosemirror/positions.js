@@ -334,7 +334,8 @@ function createLiteralPositionMap(doc, source, format = doc.attrs?.format || "la
           : metadataOffsets && metadataOffsets.length === child.text.length + 1
             ? { end: sourceCursor + metadataOffsets.at(-1), offsets: metadataOffsets }
           : format === "markdown" || format === "quarto"
-            ? markdownTextSourceOffsets(source, child.text, sourceCursor, textWrappers(child).some(wrapper => wrapper.open === "~" || wrapper.open === "^"))
+            ? markdownTextSourceOffsets(source, child.text, sourceCursor,
+              textWrappers(child).some(wrapper => wrapper.open === "~" || wrapper.open === "^"), true)
             : null;
         if (!mappedText) return false;
         const textStart = sourceCursor;
