@@ -22,6 +22,7 @@ const standalone = {
   split: ["v2-split-browser.mjs", "checkV2Split"],
   around: ["v2-around-browser.mjs", "checkV2Around"],
   access: ["v2-source-access-browser.mjs", "checkV2SourceAccess"],
+  ownership: ["v2-ownership-browser.mjs", "checkV2Ownership"],
 };
 export const standaloneCases = Object.freeze(Object.keys(standalone));
 
