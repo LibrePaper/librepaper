@@ -1,11 +1,16 @@
+import { indentation } from "./indentation.js";
 import { continuesLine } from "./softbreak.js";
 import { Schema } from "prosemirror-model";
 
 export const schema = new Schema({
   nodes: {
     doc: { content: "block+" },
-    paragraph: { group: "block", content: "inline*", attrs: { kind: { default: "prose" }, continues: { default: false } },
-      toDOM: node => ["p", { "data-kind": node.attrs.kind, ...(node.attrs.continues ? { "data-continues": "" } : {}) }, 0] },
+    paragraph: { group: "block", content: "inline*", attrs: { kind: { default: "prose" }, continues: { default: false }, marker: { default: "" }, indent: { default: 0 } },
+      toDOM: ({ attrs }) => ["p", {
+        "data-kind": attrs.kind, ...(attrs.continues ? { "data-continues": "" } : {}),
+        ...(attrs.kind === "item" ? { "data-marker": attrs.marker,
+          style: `--pmv2-list-indent:${attrs.indent}ch;--pmv2-marker-width:${Math.max(2, attrs.marker.length)}ch` } : {}),
+      }, 0] },
     heading: { group: "block", content: "inline*", attrs: { level: { default: 1 }, title: { default: false } },
       toDOM: node => [`h${Math.max(1, Math.min(6, node.attrs.level))}`, node.attrs.title ? { class: "pm-document-title pmv2-document-title" } : {}, 0] },
     // `source` only says what the pencil opens. `owner` marks one whole object for copying, review and Enter.
@@ -59,14 +64,29 @@ export function projection(snapshot) {
     }
     return content;
   };
-  const blocks = (values, start = 0, inside = false) => {
+  const blocks = (values, start = 0, inside = false, latexOrdered = false) => {
     let pos = start, last = null;
+    let numbers;
+    const itemAttrs = block => {
+      if (block.kind !== "item") return {};
+      const indent = snapshot.format === "latex" ? 0 : indentation(snapshot.source, block);
+      numbers ??= new Map();
+      for (const depth of numbers.keys()) if (depth > indent) numbers.delete(depth);
+      const marker = block.marker?.trim() || "", decimal = /^(\d+)([.)])$/.exec(marker);
+      const automatic = snapshot.format === "typst" && marker === "+" || snapshot.format === "latex" && latexOrdered && /^\\item\s*$/.test(marker);
+      if (!decimal && !automatic) { numbers.delete(indent); return { marker: "•", indent }; }
+      const written = decimal ? Number(decimal[1]) : 1;
+      const number = (automatic || snapshot.format !== "typst" && written === 1) && numbers.has(indent) ? numbers.get(indent) + 1 : written;
+      numbers.set(indent, number);
+      return { marker: String(number) + (decimal?.[2] || "."), indent };
+    };
     return values.map((block, index) => {
       let node;
+      if (block.kind !== "item" && block.role !== "item-continuation") numbers?.clear();
       if (["prose", "heading", "item", "metadata"].includes(block.kind)) {
         const content = inline(block, pos + 1);
         node = block.kind === "heading" ? schema.nodes.heading.create({ level: block.level || 1, title: block.inline?.some(field => field.yaml) || false }, content)
-          : schema.nodes.paragraph.create({ kind: block.kind,
+          : schema.nodes.paragraph.create({ kind: block.kind, ...itemAttrs(block),
             continues: content.length > 0 && last?.childCount > 0 && continuesLine(snapshot, values[index - 1], block) }, content);
       } else if (block.kind === "opaque") {
         const text = block.text ?? snapshot.source.slice(block.from, block.to);
@@ -81,7 +101,7 @@ export function projection(snapshot) {
         // Only the outermost block opens its source, without the line break that ends a pipe table.
         const sourced = !inside && (block.kind === "table" || block.role === "table-float" || block.role === "front-matter" || block.role === "listing");
         const source = sourced ? own({ from: block.from, to: block.from + snapshot.source.slice(block.from, block.to).trimEnd().length }) : null;
-        const children = blocks(block.children || [], pos + 1, inside || sourced);
+        const children = blocks(block.children || [], pos + 1, inside || sourced, block.ordered === true);
         node = type.create(sourced ? { source } : block.kind === "cell" ? block : null, children.length ? children : [schema.nodes.paragraph.create()]);
       }
       pos += node.nodeSize;

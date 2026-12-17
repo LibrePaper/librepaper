@@ -1,3 +1,4 @@
+import { columns } from "./indentation.js";
 import { typstLinkEnd, typstPlainUnderscore } from "./typst-links.js";
 import { styleMark, scriptMark } from "./styles.js";
 import { latexTableRows } from "./latex-table.js";
@@ -17,8 +18,6 @@ import { projectComments } from "../prosemirror/comments.js";
 
 const formats = new Set(["latex", "typst", "markdown", "quarto"]);
 const groups = { "{": "}", "[": "]", "(": ")" };
-// Width of leading indentation, with Markdown's four-column tab stops.
-const columns = text => { let width = 0; for (const char of text) width += char === "\t" ? 4 - width % 4 : 1; return width; };
 
 /** Native-only projection. Every field is an exact, undecoded source slice. */
 export function parseDocument(source, format) {
@@ -535,7 +534,8 @@ export function parseDocument(source, format) {
           const mark = fields.length;
           const children = listItems(source, body, env.closeStart, environments, prose, /(?:description|desc)$/.test(env.environment));
           if (!children) fields.length = mark;
-          result.push(children ? { kind: "container", from: at, to: env.end, children } : opaque(at, env.end));
+          const ordered = body === env.openEnd && /^(?:enumerate|compactenum|inparaenum|asparaenum)$/.test(env.environment);
+          result.push(children ? { kind: "container", from: at, to: env.end, children, ...(ordered ? { ordered: true } : {}) } : opaque(at, env.end));
         } else if (environments.has(env.environment)) {
           const children = proseChildren(source, env, { fields, comments, environments, blocks: (a, b) => blocks(a, b, env.environment === "document"), prose, inline, closeGroup: textGroupEnd });
           result.push(children ? { kind: "container", from: at, to: env.end, children } : opaque(at, env.end));

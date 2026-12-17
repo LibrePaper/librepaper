@@ -1,3 +1,4 @@
+import { indentation } from "./indentation.js";
 import { continuesLine } from "./softbreak.js";
 import { spelling } from "./field-spelling.js";
 import { parseDocument } from "./parse.js";
@@ -253,6 +254,28 @@ function splitsBrackets(source, plan) {
   for (const bracket of source.slice(plan.changes[0].from, plan.changes.at(-1).to).replace(/\\./gs, "").replace(/[^[\]]/g, "")) if ((depth += bracket === "[" ? 1 : -1) < 0) return true;
   return depth !== 0;
 }
+function splitItemMarker(source, format, context, field) {
+  if (format === "latex") return field.marker;
+  if (/^[ \t]*\//.test(field.marker)) return null;
+  const decimal = /^([ \t]*)([1-9]\d*)([.)])([ \t]+)$/, current = decimal.exec(field.marker);
+  if (!current) return field.marker;
+  const indent = block => indentation(source, block), level = indent(context.block);
+  const sibling = direction => {
+    for (let index = context.index + direction; index >= 0 && index < context.siblings.length; index += direction) {
+      const block = context.siblings[index], other = indent(block);
+      if (block.kind !== "item") return null;
+      if (other === level) return decimal.exec(block.marker || "");
+      if (other < level) return null;
+    }
+    return null;
+  };
+  const number = Number(current[2]), previous = format === "typst" ? null : sibling(-1);
+  if (!Number.isSafeInteger(number + 1) || format === "typst" && sibling(1)) return null;
+  if (format !== "typst" && number === 1) return field.marker;
+  if (previous && (previous[3] !== current[3] || Number(previous[2]) !== number - 1)) return null;
+  return current[1] + (number + 1) + current[3] + current[4];
+}
+
 /** Apply a semantic operation to one immutable native-source snapshot. */
 export function planEdit(snapshot, op) {
   const gap = op && ownedField(snapshot, op.id)?.field;
@@ -363,7 +386,8 @@ function planChange(snapshot, op) {
     const indent = source.slice(lineFrom, markerFrom);
     if (markerFrom < context.block.from || /[\r\n]/.test(field.marker) || source.slice(markerFrom, field.from) !== field.marker ||
         /[^ \t]/.test(indent + source.slice(context.block.from, markerFrom)) || source.slice(field.to, context.block.to).trim()) return null;
-    return finish(source, from, from, newline + indent + field.marker);
+    const marker = splitItemMarker(source, format, context, field);
+    return marker == null ? null : finish(source, from, from, newline + indent + marker);
   }
   return null;
 }
