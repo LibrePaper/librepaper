@@ -1,7 +1,7 @@
+import { edge } from "./graphemes.js";
 import { nativeField } from "./field-spelling.js";
 import { nativeCitation } from "../prosemirror/citations.js";
 
-const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 function literalOwner(blocks, field) {
   return blocks.some(block => {
     if (block.kind === "metadata" || block.role === "template" || block.role === "metadata") return false;
@@ -19,7 +19,7 @@ export function planCitation(snapshot, selection, key, baseSource = snapshot?.so
       !nativeField(field) || !literalOwner(snapshot.blocks, field) || source.slice(field.from, field.to) !== field.text) return null;
   const local = at - field.from;
   if (field.value != null && local !== 0 && local !== field.text.length ||
-      local > 0 && local < field.text.length && graphemes.segment(field.text).containing(local)?.index !== local) return null;
+      !edge(field.text, local)) return null;
   return { changes: [{ from: at, to: at, expected: "", insert }],
     source: source.slice(0, at) + insert + source.slice(at), caret: at + insert.length };
 }

@@ -1,3 +1,4 @@
+import { segments } from "./graphemes.js";
 import { escapeNativeText } from "../prosemirror/native.js";
 import { escapeAt } from "./escapes.js";
 import { styleDelimiter } from "./styles.js";
@@ -179,10 +180,11 @@ export function planStyledPaste(snapshot, field, from, to, runs, { insideLastMar
     textAt += value.length; offsets[textAt] = nativeAt;
   }
   if (nativeAt !== change.insert.length) return null;
-  const segments = /[^\x20-\x7e]/.test(text) ? new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(text) : null;
+  const clusters = segments(text);
+  if (clusters === undefined) return null;
   let insert = "", visible = 0, lastClose = 0;
   for (const run of normalized) {
-    if (visible && segments && segments.containing(visible)?.index !== visible || run.marks.length && run.text.trim() !== run.text) return null;
+    if (visible && clusters && clusters.containing(visible)?.index !== visible || run.marks.length && run.text.trim() !== run.text) return null;
     if (offsets[visible] == null || offsets[visible + run.text.length] == null) return null;
     const spelling = change.insert.slice(offsets[visible], offsets[visible + run.text.length]);
     const delimiters = run.marks.map(mark => styleDelimiter(snapshot.format, mark));

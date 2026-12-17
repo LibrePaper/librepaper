@@ -1,6 +1,6 @@
+import { edge, snap } from "./graphemes.js";
 import { styleExtents } from "./styles.js";
 
-const segmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 const integer = Number.isInteger;
 
 
@@ -46,7 +46,7 @@ export function reviewMap(snapshot, ranges, objects, doc) {
     if (entry.kind === "atom") return assoc < 0 ? entry.end : entry.start;
     if (entry.kind !== "text") return null;
     const local = offset - entry.from;
-    if (/[^\x20-\x7e]/.test(entry.text) && segmenter.segment(entry.text).containing(local)?.index !== local) return null;
+    if (!edge(entry.text, local)) return null;
     return entry.start + local;
   };
   const lower = offset => {
@@ -59,8 +59,7 @@ export function reviewMap(snapshot, ranges, objects, doc) {
   };
   const whole = (entry, offset, side) => {
     if (entry.kind !== "text") return side < 0 ? entry.from : entry.to;
-    const part = /[^\x20-\x7e]/.test(entry.text) ? segmenter.segment(entry.text).containing(offset - entry.from) : null;
-    return !part || part.index === offset - entry.from ? offset : entry.from + part.index + (side < 0 ? 0 : part.segment.length);
+    return entry.from + snap(entry.text, offset - entry.from, side);
   };
   return {
     /** Visible extent of a native range: hidden ends shrink inward; a partly covered object, escape or cluster counts whole. */

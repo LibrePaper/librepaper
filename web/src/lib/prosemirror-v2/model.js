@@ -1,3 +1,4 @@
+import { edge } from "./graphemes.js";
 import { embeddedBodySafe } from "./latexenv.js";
 import { indentation } from "./indentation.js";
 import { continuesLine } from "./softbreak.js";
@@ -17,14 +18,6 @@ import { movesTypstMarkup, typstLinkTest } from "./typst-links.js";
 import { escapeNativeText, paragraphStartEscape } from "../prosemirror/native.js";
 
 const formats = new Set(["latex", "typst", "markdown", "quarto"]);
-const segmenter = typeof Intl.Segmenter === "function" ? new Intl.Segmenter(undefined, { granularity: "grapheme" }) : null;
-const edge = (text, offset) => {
-  if (!Number.isInteger(offset) || offset < 0 || offset > text.length) return false;
-  if (offset === 0 || offset === text.length || !/[^\x20-\x7e]/.test(text)) return true;
-  if (!segmenter) return false;
-  for (const part of segmenter.segment(text)) if (part.index === offset) return true;
-  return false;
-};
 const validText = text => {
   if (typeof text !== "string") return false;
   for (let index = 0; index < text.length; index++) {

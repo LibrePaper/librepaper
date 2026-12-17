@@ -1,3 +1,4 @@
+import { edge, snap } from "./graphemes.js";
 import { planVimBlock } from "./vim-block.js";
 import { planDisplayMath } from "./display.js";
 import { createReviewPlugin, updateReview } from "./review.js";
@@ -21,7 +22,6 @@ import { figureNodeView, sourceNodeView } from "./figure.js";
 import { loadTypst } from "../prosemirror/engines.js";
 import "./view.css";
 
-const segmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 // Decoded escape fields expose only their two proven native endpoints.
 const nativeLocal = (field, offset) => field.value == null ? offset
   : offset === 0 ? 0 : field.text.length;
@@ -180,11 +180,7 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     if (!field) return TextSelection.atStart(doc);
     const range = ranges.get(field.id);
     const text = visibleText(field);
-    let local = Math.min(text.length, Math.max(0, visualLocal(field, offset - field.from)));
-    if (local > 0 && local < text.length && /[^\x20-\x7e]/.test(text)) {
-      const cluster = segmenter.segment(text).containing(local);
-      if (cluster && cluster.index < local) local = cluster.index + cluster.segment.length;
-    }
+    const local = snap(text, Math.min(text.length, Math.max(0, visualLocal(field, offset - field.from))), 1);
     return TextSelection.create(doc, range.from + local);
   };
   const getSourceSelection = () => {
@@ -680,12 +676,11 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
           if (plain && view.state.doc.resolve(step.from).sameParent(view.state.doc.resolve(step.to))) {
             const before = view.state.doc.textBetween(step.from, step.to, "", "\ufffc");
             const after = step.slice.content.textBetween(0, step.slice.content.size);
-            const boundary = (text, at) => at === 0 || at === text.length || !/[^\x20-\x7e]/.test(text) || segmenter.segment(text).containing(at)?.index === at;
             let start = 0, end = 0;
             while (start < before.length && start < after.length && before[start] === after[start]) start++;
-            while (start && (!boundary(before, start) || !boundary(after, start))) start--;
+            while (start && (!edge(before, start) || !edge(after, start))) start--;
             while (end < before.length - start && end < after.length - start && before[before.length - 1 - end] === after[after.length - 1 - end]) end++;
-            while (end && (!boundary(before, before.length - end) || !boundary(after, after.length - end))) end--;
+            while (end && (!edge(before, before.length - end) || !edge(after, after.length - end))) end--;
             if (replace(step.from + start, step.to - end, after.slice(start, after.length - end), transaction)) return;
           }
         }
