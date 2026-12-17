@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 export async function checkTemplateProse(page) {
   const editor = page.locator(".pm-paper .ProseMirror");
   const sourceIs = async expected => {
-    await page.waitForFunction(value => window.currentText() === value, expected, { timeout: 3500 });
+    await page.waitForFunction(value => window.currentText() === value, expected, { timeout: 3500 }).catch(async () => assert.equal(await page.evaluate(() => window.currentText()), expected));
     assert.equal(await page.evaluate(() => window.currentText()), expected);
   };
   const mount = async (format, source) => {
@@ -20,6 +20,67 @@ export async function checkTemplateProse(page) {
     await page.keyboard.press("Control+z");
     await sourceIs(expected);
   };
+  const insertAt = async (needle, offset, text) => {
+    assert.ok(await page.evaluate(({needle, offset}) => window.caretAt(needle, offset), {needle, offset}));
+    await page.keyboard.type(text);
+  };
+  let linked = String.raw`\documentclass{article}
+\begin{document}
+\href{https://example.test/manual}{Read \emph{Manual} and \textbf{Results}}
+
+Following linked paragraph.
+\end{document}
+`;
+  await mount("latex", linked);
+  for (const [needle, offset, typed, oldSource, newSource] of [
+    ["Read", 0, "Please ", "{Read ", "{Please Read "],
+    ["Manual", 3, "x", "Manual", "Manxual"],
+    ["Manxual", 7, "y", "Manxual}", "Manxualy}"],
+    // At a shared boundary the caret inherits the preceding plain link text.
+    ["Results", 0, "New ", String.raw`\textbf{Results}`, String.raw`New \textbf{Results}`],
+    ["Results", 7, "!", "Results}", "Results!}"],
+  ]) {
+    await insertAt(needle, offset, typed);
+    linked = linked.replace(oldSource, newSource);
+    await sourceIs(linked);
+  }
+  await page.waitForTimeout(1100);
+  await insert("Following linked", " revised");
+  await sourceIs(linked.replace("Following linked", "Following linked revised"));
+  await undo(linked);
+
+  let variants = String.raw`#show: paper.with(
+  authors: ("Ada", [Bert], (name: [Cora], affiliation: [North \# lab]),),
+  affiliation: [West lab],
+  abstract: "Measured \"quote\" effects.",
+  keywords: ([Rain], "Yield", computed-key),
+)
+
+Body stays.
+`;
+  await mount("typst", variants);
+  for (const [needle, offset, typed, oldSource, newSource] of [
+    ["Ada", 0, "Dr ", '"Ada"', '"Dr Ada"'],
+    ["Bert", 2, "x", "Bert", "Bexrt"],
+    ["Bexrt", 5, ' (', "Bexrt", "Bexrt ("],
+    ["Bexrt (", 7, '"A', "Bexrt (", 'Bexrt ("A'],
+    ["Cora", 4, " Smith", "Cora", "Cora Smith"],
+    ["North", 5, " #", "North", String.raw`North \#`],
+    ["West", 0, "New ", "West", "New West"],
+    ["Measured", 8, ' "new"', "Measured", String.raw`Measured \"new\"`],
+    ["effects", 3, "x", "effects", "effxects"],
+    ["Rain", 0, "Wet ", "Rain", "Wet Rain"],
+    ["Yield", 5, ' "net"', "Yield", String.raw`Yield \"net\"`],
+  ]) {
+    await insertAt(needle, offset, typed);
+    variants = variants.replace(oldSource, newSource);
+    await sourceIs(variants);
+  }
+  await page.waitForTimeout(1100);
+  await insert("Body", " revised");
+  await sourceIs(variants.replace("Body stays.", "Body revised stays."));
+  await undo(variants);
+
   // The host normalizes CRLF at import. Unit cases also exercise native CRLF.
   const typst = '#show: paper.with(\n  title: [Rain and fields],\n  abstract: [First paragraph.\n\nSecond paragraph.],\n)\n\nFollowing body.\n';
   await mount("typst", typst);

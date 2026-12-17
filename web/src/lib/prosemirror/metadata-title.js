@@ -1,3 +1,4 @@
+import { maskTypstMetadataProse, literalTypstMetadataEnd } from "./typst-metadata-scan.js";
 import { typstFrontmatter, decodeTypstString, encodeTypstString, decodeTypstProse, encodeTypstProse } from "./typst-frontmatter.js";
 import { splitTypstArgs } from "./tables.js";
 import { balancedGroupEnd } from "./inline-scanner.js";
@@ -154,6 +155,8 @@ function latexTitle(source) {
 }
 
 function typstTitle(source) {
+  const original = source;
+  source = maskTypstMetadataProse(source);
   const matches = [];
   let at = 0, depth = 0, quote = false;
   while (at < source.length) {
@@ -203,6 +206,7 @@ function typstTitle(source) {
   const titles = items.filter(item => /^\s*title\s*:/.test(item.text));
   if (titles.length !== 1) return null;
   const item = titles[0];
+  item.text = original.slice(open + 1 + item.start, open + 1 + item.start + item.text.length);
   const literal = /^\s*title\s*:\s*"((?:\\[\\"]|[^"\\\r\n])*)"\s*$/.exec(item.text);
   if (!literal) {
     const content = /^\s*title\s*:\s*\[([\s\S]*)\]\s*$/.exec(item.text);
@@ -219,11 +223,11 @@ function typstTitle(source) {
 
 export function replaceTypstField(prefix, index, value) {
   const field = typstFrontmatter(prefix)[index];
-  if (!field || field.kind !== "abstract" && field.encoding !== "prose" && /[\r\n]/.test(value)) return null;
+  if (!field || field.encoding !== "prose" && /[\r\n]/.test(value)) return null;
   const change = minimalChange(field.value, value);
   const from = field.from + (field.offsets?.[change.from] ?? change.from);
   const to = field.from + (field.offsets?.[change.to] ?? change.to);
-  const encoded = field.kind === "abstract" || field.encoding === "prose" ? encodeTypstProse(change.insert) : encodeTypstString(change.insert);
+  const encoded = field.encoding === "prose" ? encodeTypstProse(change.insert) : encodeTypstString(change.insert);
   return prefix.slice(0, from) + encoded + prefix.slice(to);
 }
 
@@ -244,6 +248,10 @@ export function typstSetupEnd(source) {
         else if (char === quote) quote = null;
         sawContent = true;
         continue;
+      }
+      if (char === "[") {
+        const literalEnd = literalTypstMetadataEnd(source, at);
+        if (literalEnd != null) { at = literalEnd - 1; sawContent = true; continue; }
       }
       if (char === '"') { quote = char; sawContent = true; continue; }
       if (char === "\\") { escaped = true; sawContent = true; continue; }

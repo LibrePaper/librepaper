@@ -1908,7 +1908,7 @@
         EditorView.updateListener.of((update) => {
           if (!update.docChanged) return;
           indexDirty = true;
-          pmPane?.sync(update.state.doc.toString(), update.changes);
+          pmPane?.syncDocument(update.state.doc, update.changes);
         }),
         // Where a compile's errors are shown: the gutter mark, and with it the
         // underline and the hover the lint extension draws. Drawn only while

@@ -1,3 +1,4 @@
+import { maskTypstMetadataProse } from "./typst-metadata-scan.js";
 import { splitTypstArgs } from "./tables.js";
 import { balancedGroupEnd } from "./inline-scanner.js";
 
@@ -38,76 +39,64 @@ export function decodeTypstProse(raw, from) {
 }
 export const encodeTypstProse = value => String(value).replace(/[\\#\[\]$*_`<>/@~]/g, character => "\\" + character);
 
-/** Literal author-facing fields from one leading Typst show wrapper. */
+/** A complete bounded literal only; computed expressions never become prose. */
+function literal(source, from, to, kind, scanned) {
+  const raw = source.slice(from, to);
+  const leading = /^\s*/.exec(raw)[0].length;
+  const text = raw.trim();
+  const start = from + leading;
+  let decoded, encoding;
+  if (/^"(?:\\[\\"]|[^"\\\r\n])*"$/.test(text)) {
+    decoded = decodeTypstString(text.slice(1, -1), start + 1);
+    encoding = "string";
+  } else if (text.startsWith("[") && balancedGroupEnd(scanned, start, "[", "]") === start + text.length) {
+    const body = text.slice(1, -1);
+    // Abstracts retain their established whitespace/markup policy. Newly
+    // projected metadata is literal content only, including authored spaces.
+    if (kind !== "abstract" && /(?:^|[^\\])(?:\\\\)*[*_$`@~<>]|\/\/|\/\*/.test(body)) return null;
+    const value = kind === "abstract" ? body.trim() : body;
+    decoded = decodeTypstProse(value, start + 1 + (kind === "abstract" ? body.indexOf(value) : 0));
+    encoding = "prose";
+  }
+  return decoded ? {kind, encoding, ...decoded, fieldFrom:from, fieldTo:to} : null;
+}
+
+/** Literal author-facing fields from a single leading template wrapper. */
 export function typstFrontmatter(prefix) {
   const source = String(prefix ?? "");
+  const scanned = maskTypstMetadataProse(source);
   const header = /^#show\s*:\s*[A-Za-z_][\w.-]*\.with\s*\(/m.exec(source);
   if (!header) return [];
   const open = header.index + header[0].lastIndexOf("(");
-  const end = balancedGroupEnd(source, open, "(", ")");
+  const end = balancedGroupEnd(scanned, open, "(", ")");
   if (end == null) return [];
-  const args = splitTypstArgs(source, open + 1, end - 1);
+  const args = splitTypstArgs(scanned, open + 1, end - 1);
   if (!args) return [];
-  /** @type {Array<{kind: string, encoding?: "prose", value: string, offsets: number[], from: number, to: number, fieldFrom: number, fieldTo: number}>} */
   const results = [];
+  const add = (from, to, kind, fieldFrom = from) => { const field = literal(source, from, to, kind, scanned); if (field) results.push({...field, fieldFrom}); };
   for (const arg of args) {
     const raw = source.slice(arg.from, arg.to);
     const field = /^\s*(abstract|affiliation|keywords|index-terms|authors)\s*:\s*/.exec(raw);
     if (!field) continue;
     const kind = ["keywords", "index-terms"].includes(field[1]) ? "keyword" : field[1];
-    const valueStart = arg.from + field[0].length;
-    const valueRaw = source.slice(valueStart, arg.to).trim();
-    if (kind === "authors" && valueRaw.startsWith("(")) {
-      const close = balancedGroupEnd(source, valueStart, "(", ")");
-      if (close !== valueStart + valueRaw.length) continue;
-      for (const author of splitTypstArgs(source, valueStart + 1, close - 1) || []) {
-        const entry = source.slice(author.from, author.to);
-        const opening = author.from + entry.search(/\S/);
-        if (source[opening] !== "(") continue;
-        const end = balancedGroupEnd(source, opening, "(", ")");
-        if (!end || end > author.to) continue;
-        for (const item of splitTypstArgs(source, opening + 1, end - 1) || []) {
-          const rawItem = source.slice(item.from, item.to);
-          const literal = /^\s*(name|affiliation)\s*:\s*"((?:\\[\\"]|[^"\\\r\n])*)"\s*$/.exec(rawItem);
-          if (!literal) {
-            const bracket = /^\s*name\s*:\s*\[([\s\S]*)\]\s*$/.exec(rawItem);
-            if (!bracket) continue;
-            const from = item.from + rawItem.indexOf("[") + 1;
-            const decoded = decodeTypstProse(bracket[1], from);
-            if (decoded) results.push({ kind: "author", encoding: "prose", ...decoded, fieldFrom: item.from, fieldTo: item.to });
-            continue;
-          }
-          const from = item.from + rawItem.indexOf('"') + 1;
-          const decoded = decodeTypstString(literal[2], from);
-          if (decoded) results.push({ kind: literal[1] === "name" ? "author" : "affiliation", ...decoded, fieldFrom: item.from, fieldTo: item.to });
+    const start = arg.from + field[0].length;
+    const value = source.slice(start, arg.to).trim();
+    if (kind === "authors" || kind === "keyword") {
+      const close = value.startsWith("(") ? balancedGroupEnd(scanned, start, "(", ")") : null;
+      if (close !== start + value.length) continue;
+      for (const item of splitTypstArgs(scanned, start + 1, close - 1) || []) {
+        if (kind === "keyword") { add(item.from, item.to, kind); continue; }
+        const entry = source.slice(item.from, item.to);
+        const at = item.from + /^\s*/.exec(entry)[0].length;
+        if (source[at] !== "(") { add(item.from, item.to, "author"); continue; }
+        const end = balancedGroupEnd(scanned, at, "(", ")");
+        if (end == null || source.slice(end, item.to).trim()) continue;
+        for (const member of splitTypstArgs(scanned, at + 1, end - 1) || []) {
+          const key = /^\s*(name|affiliation)\s*:\s*/.exec(source.slice(member.from, member.to));
+          if (key) add(member.from + key[0].length, member.to, key[1] === "name" ? "author" : "affiliation", member.from);
         }
       }
-    } else if (kind === "abstract" && valueRaw.startsWith("[")) {
-      const close = balancedGroupEnd(source, valueStart, "[", "]");
-      if (close !== valueStart + valueRaw.length) continue;
-      const body = source.slice(valueStart + 1, close - 1);
-      const value = body.trim();
-
-      const from = valueStart + 1 + body.indexOf(value);
-      const decoded = decodeTypstProse(value, from);
-      if (decoded) results.push({ kind, ...decoded, fieldFrom: arg.from, fieldTo: arg.to });
-    } else if (kind === "affiliation") {
-      const literal = /^"((?:\\[\\"]|[^"\\\r\n])*)"$/.exec(valueRaw);
-      if (!literal) continue;
-      const from = valueStart + source.slice(valueStart, arg.to).indexOf('"') + 1;
-      const decoded = decodeTypstString(literal[1], from);
-      if (decoded) results.push({ kind, ...decoded, fieldFrom: arg.from, fieldTo: arg.to });
-    } else if (kind === "keyword" && valueRaw.startsWith("(")) {
-      const close = balancedGroupEnd(source, valueStart, "(", ")");
-      if (close !== valueStart + valueRaw.length) continue;
-      for (const item of splitTypstArgs(source, valueStart + 1, close - 1) || []) {
-        const literal = /^\s*"((?:\\[\\"]|[^"\\\r\n])*)"\s*$/.exec(source.slice(item.from, item.to));
-        if (!literal) continue;
-        const from = item.from + source.slice(item.from, item.to).indexOf('"') + 1;
-        const decoded = decodeTypstString(literal[1], from);
-        if (decoded) results.push({ kind, ...decoded, fieldFrom: item.from, fieldTo: item.to });
-      }
-    }
+    } else add(start, arg.to, kind, arg.from);
   }
   return results;
 }

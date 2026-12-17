@@ -14,6 +14,18 @@
   let editor;
   let pendingSourceSelection = null;
   let applying = false;
+  // CodeMirror Text is immutable. Keep only the currently observed document,
+  // so synchronous host echo and post-dispatch validation share one flatten.
+  let sourceDocument = null;
+  let sourceText = "";
+  function sourceString(document) {
+    if (sourceDocument !== document) {
+      sourceText = document.toString();
+      sourceDocument = document;
+    }
+    return sourceText;
+  }
+
   let searchOpen = $state(false);
   let searchQuery = $state("");
   let searchResult = $state(null);
@@ -52,7 +64,7 @@
   }
   const comparison = $derived(draftComparison(recoveryDraft, comparisonSource));
   const recoveryMessage = $derived(recoveryDraft?.reason === "source-changed" ? m.pm_source_outdated() : recoveryDraft?.reason === "transaction-crosses-hidden-comment" && canEditInSource ? m.pm_hidden_comment_conflict() : m.pm_source_invalid());
-  const compositionCanOpenSource = $derived(recoveryDraft?.kind === "composition" && !recoveryDraft.stale && canEditInSource && Number.isInteger(recoveryDraft.from) && target?.state.doc.toString() === recoveryDraft.baseSource);
+  const compositionCanOpenSource = $derived(recoveryDraft?.kind === "composition" && !recoveryDraft.stale && canEditInSource && Number.isInteger(recoveryDraft.from) && (target ? sourceString(target.state.doc) : undefined) === recoveryDraft.baseSource);
   let labels = {
     document: m.pm_document(), editMath: m.pm_edit_math(),
     apply: m.pm_apply(), cancel: m.pm_cancel(), discard: m.pm_discard(), delete: m.common_delete(), editCitation: m.pm_edit_citation(),
@@ -178,7 +190,8 @@
     return editor?.command(command) ?? false;
   }
 
-  export function sync(next, changes = null) {
+  export function syncDocument(document, changes = null) {
+    const next = sourceString(document);
     comparisonSource = next;
     if (applying || !editor || !target || next === editor.getSource()) return;
     applying = true;
@@ -193,7 +206,7 @@
   function fromVisual(plan) {
     if (applying || !target || target.state.readOnly || !plan || typeof plan.baseSource !== "string") return false;
     const view = target;
-    const old = view.state.doc.toString();
+    const old = sourceString(view.state.doc);
     if (old !== plan.baseSource) return false;
     const changes = [...plan.changes].sort((a, b) => a.from - b.from);
     let end = -1;
@@ -214,7 +227,7 @@
       view.dispatch({ changes: changes.map(({from, to, insert}) => ({from, to, insert})) });
     } finally { applying = false; manager?.groupEnd(); }
     isolatedManager = plan.isolateUndo ? currentManager : null;
-    return view.state.doc.toString() === plan.source;
+    return sourceString(view.state.doc) === plan.source;
   }
 
   onMount(() => {
@@ -222,14 +235,14 @@
     async function start() {
       const { createEditor } = await import("../lib/prosemirror/editor.js");
       if (disposed || !host || !target) return;
-      const currentSource = target.state.doc.toString();
+      const currentSource = sourceString(target.state.doc);
       comparisonSource = currentSource;
       if (recoveryDraft?.kind && !recoveryDraft.stale && recoveryDraft.baseSource !== currentSource) {
         onRecovery(fileId, { ...recoveryDraft, stale: true, reason: "source-changed" });
       }
       const selection = target.state.selection.main;
       editor = createEditor(host, {
-        source: target.state.doc.toString(), format, project, vim: keys === "vim",
+        source: currentSource, format, project, vim: keys === "vim",
         quartoResults: currentQuartoResults(), resultsRevision,
         review,
         initialSourceSelection: { anchor: selection.anchor, head: selection.head, anchorAssoc: selection.assoc ?? 1, headAssoc: selection.assoc ?? 1 },
@@ -261,9 +274,11 @@
     return () => {
       disposed = true;
       const selection = editor?.getSourceSelection();
-      if (selection && target && activeFile() === fileId && target.state.doc.toString() === editor.getSource()) target.dispatch({ selection: EditorSelection.range(selection.anchor, selection.head) });
+      if (selection && target && activeFile() === fileId && sourceString(target.state.doc) === editor.getSource()) target.dispatch({ selection: EditorSelection.range(selection.anchor, selection.head) });
       editor?.destroy();
       editor = null;
+      sourceDocument = null;
+      sourceText = "";
     };
   });
 </script>

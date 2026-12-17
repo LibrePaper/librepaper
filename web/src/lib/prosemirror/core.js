@@ -7,7 +7,7 @@ import { parseTypstCaptionFigure } from "./typst-figure.js";
 import { parseTypstTheoremFigure } from "./typst-theorem-figure.js";
 import { parseTypstGridCells, parseTypstStackHorizontal, parseTypstTitleBlock, parseTypstSubfiguresGrid } from "./typst-grid-structures.js";
 import { parseTypstGeometry } from "./typst-geometry.js";
-import { findLinkCandidates } from "./links.js";
+import { findLinkCandidates, literalLatexLinkLabel } from "./links.js";
 import { fingerprint, joinBlocks, restoreParagraphStart } from "./native.js";
 import { parseMarkdown, serializeMarkdown } from "./markdown.js";
 import { protect } from "./opaque.js";
@@ -315,7 +315,20 @@ function parseInline(s, fmt, context = {}, markState = null) {
     if ("destination" in candidate) {
       const { destination, title, sourceOpen, sourceClose } = candidate;
       if (candidate.editable) out.push({ type: "text", text: candidate.text, marks: [{ type: "link", attrs: { destination, title, sourceOpen, sourceClose } }] });
-      else out.push(node("raw_inline", { value: candidate.value, format: fmt }));
+      else if (fmt === "latex" && /^\\href(?![A-Za-z@])/.test(candidate.value)) {
+        const inner = literalLatexLinkLabel(candidate.text) ? parseInline(candidate.text, fmt, context, markState) : [];
+        const safe = inner.length && inner.every(item =>
+          (item.type === "text" || escapedCharacter(item, fmt) != null) &&
+          (item.marks || []).every(mark => ["strong", "em", "em_nested"].includes(mark.type)));
+        if (!safe) out.push(node("raw_inline", { value: candidate.value, format: fmt }));
+        else {
+          const outer = { type: "link", attrs: { destination, title, sourceOpen, sourceClose,
+            sourceId: `pm-native-${++markState.sequence}`, sourceOrder: 0 } };
+          for (const item of inner) out.push({ ...item, marks: [outer, ...(item.marks || []).map((mark, index) => ({
+            ...mark, attrs: { ...mark.attrs, sourceOrder: (mark.attrs?.sourceOrder ?? index) + 1 },
+          }))] });
+        }
+      } else out.push(node("raw_inline", { value: candidate.value, format: fmt }));
       at = candidate.to;
       continue;
     }

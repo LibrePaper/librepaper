@@ -183,3 +183,26 @@ export function findLinkCandidates(source, format) {
   }
   return found;
 }
+
+/** Bounded literal prose grammar for styled href labels, without macro expansion. */
+export function literalLatexLinkLabel(source, active = []) {
+  if (!source || /[\r\n]/.test(source)) return false;
+  for (let at = 0; at < source.length;) {
+    const char = source[at];
+    if (char === "\\") {
+      if (/[%$&_#{}]/.test(source[at + 1] || "")) { at += 2; continue; }
+      const style = /^\\(emph|textit|textbf)\{/.exec(source.slice(at));
+      if (!style) return false;
+      const family = style[1] === "textbf" ? "strong" : "em";
+      if (active.includes(family)) return false;
+      const open = at + style[0].length - 1;
+      const end = balancedGroupEnd(source, open, "{", "}");
+      if (end == null || !literalLatexLinkLabel(source.slice(open + 1, end - 1), [...active, family])) return false;
+      at = end;
+      continue;
+    }
+    if (/[{}$%&#_^~]/.test(char)) return false;
+    at++;
+  }
+  return true;
+}

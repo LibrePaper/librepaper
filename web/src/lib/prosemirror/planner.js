@@ -323,7 +323,7 @@ function inlineTextPlan({ before, after, source, format, map, diff }) {
   const metadataParent = inlineParent(after.doc, from);
   const typstField = format === "typst" && metadataParent?.type.name === "metadata_field"
     ? typstFrontmatter(metadataPrefix(source, format))[metadataParent.attrs.fieldIndex] : null;
-  const bracketTypst = metadataParent?.attrs.kind === "abstract" || typstField?.encoding === "prose";
+  const bracketTypst = (format !== "typst" && metadataParent?.attrs.kind === "abstract") || typstField?.encoding === "prose";
   const quotedTypst = format === "typst" && (metadataParent?.type.name === "metadata_title" && findMetadataTitle(source, format)?.kind !== "typst-content" ||
     (metadataParent?.type.name === "metadata_field" && !bracketTypst));
   const proseTypst = format === "typst" && metadataParent && !quotedTypst && ["metadata_title", "metadata_field"].includes(metadataParent.type.name);
