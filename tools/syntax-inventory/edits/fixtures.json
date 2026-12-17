@@ -20957,6 +20957,643 @@
     "beside": true
   },
   {
+    "id": "quarto.callout.collapse-false",
+    "format": "quarto",
+    "context": "block",
+    "source": "Before stays.\n\n::: {.callout-note collapse=\"false\"}\n\n## Details\n\nVisible at first, but the header can collapse it.\n\n:::\n\nAfter stays.\n",
+    "example": "::: {.callout-note collapse=\"false\"}\n\n## Details\n\nVisible at first, but the header can collapse it.\n\n:::",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Details",
+        "at": 56
+      },
+      {
+        "text": "Visible at first, but the header can collapse it.",
+        "at": 65
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "::: {.callout-note collapse=\"false\"}",
+      "## ",
+      ":::"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.callout.icon",
+    "format": "quarto",
+    "context": "block",
+    "source": "Before stays.\n\n::: {.callout-note icon=\"false\"}\nThis callout has no icon.\n:::\n\nAfter stays.\n",
+    "example": "::: {.callout-note icon=\"false\"}\nThis callout has no icon.\n:::",
+    "offset": 15,
+    "type": [
+      {
+        "text": "This callout has no icon.",
+        "at": 48
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "::: {.callout-note icon=\"false\"}",
+      ":::"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.tabset.group",
+    "format": "quarto",
+    "context": "block",
+    "source": "Before stays.\n\n::: {.panel-tabset group=\"language\"}\n\n## R\n\n```r\nx <- 1\n```\n\n## Python\n\n```python\nx = 1\n```\n\n:::\n\nAfter stays.\n",
+    "example": "::: {.panel-tabset group=\"language\"}\n\n## R\n\n```r\nx <- 1\n```\n\n## Python\n\n```python\nx = 1\n```\n\n:::",
+    "offset": 15,
+    "type": [
+      {
+        "text": "R",
+        "at": 56
+      },
+      {
+        "text": "Python",
+        "at": 79
+      }
+    ],
+    "objects": [
+      {
+        "text": "```r\nx <- 1\n```",
+        "at": 59
+      },
+      {
+        "text": "```python\nx = 1\n```",
+        "at": 87
+      }
+    ],
+    "hidden": [
+      "::: {.panel-tabset group=\"language\"}",
+      "## ",
+      ":::"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.tabset.code-tabs",
+    "format": "quarto",
+    "context": "block",
+    "source": "Before stays.\n\n::: {.panel-tabset group=\"tool\"}\n\n## Shell\n\n```bash\nquarto render report.qmd\n```\n\n## Make\n\n```make\nreport.html: report.qmd\n    quarto render report.qmd\n```\n\n:::\n\nAfter stays.\n",
+    "example": "::: {.panel-tabset group=\"tool\"}\n\n## Shell\n\n```bash\nquarto render report.qmd\n```\n\n## Make\n\n```make\nreport.html: report.qmd\n    quarto render report.qmd\n```\n\n:::",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Shell",
+        "at": 52
+      },
+      {
+        "text": "Make",
+        "at": 100
+      }
+    ],
+    "objects": [
+      {
+        "text": "```bash\nquarto render report.qmd\n```",
+        "at": 59
+      },
+      {
+        "text": "```make\nreport.html: report.qmd\n    quarto render report.qmd\n```",
+        "at": 106
+      }
+    ],
+    "hidden": [
+      "::: {.panel-tabset group=\"tool\"}",
+      "## ",
+      ":::"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.column.aside",
+    "format": "quarto",
+    "context": "inline",
+    "source": "Before stays.\n\nMain text continues here.\n[This note appears in the margin.]{.aside}\nThe main text resumes.\n\nAfter stays.\n",
+    "example": "Main text continues here.\n[This note appears in the margin.]{.aside}\nThe main text resumes.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Main text continues here.",
+        "at": 15
+      },
+      {
+        "text": "This note appears in the margin.",
+        "at": 42
+      },
+      {
+        "text": "The main text resumes.",
+        "at": 84
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "[",
+      "]{.aside}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.page.column-body",
+    "format": "quarto",
+    "context": "block",
+    "source": "Before stays.\n\n::: {.column-body}\nThe default width. Used for explicit reset.\n:::\n\nAfter stays.\n",
+    "example": "::: {.column-body}\nThe default width. Used for explicit reset.\n:::",
+    "offset": 15,
+    "type": [
+      {
+        "text": "The default width. Used for explicit reset.",
+        "at": 34
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "::: {.column-body}",
+      ":::"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.page.column-page-inset",
+    "format": "quarto",
+    "context": "block",
+    "source": "Before stays.\n\n::: {.column-page-inset}\nPage width with an inset from the edges.\n:::\n\nAfter stays.\n",
+    "example": "::: {.column-page-inset}\nPage width with an inset from the edges.\n:::",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Page width with an inset from the edges.",
+        "at": 40
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "::: {.column-page-inset}",
+      ":::"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.page.column-screen-inset",
+    "format": "quarto",
+    "context": "block",
+    "source": "Before stays.\n\n::: {.column-screen-inset}\nFull screen width with inset margins.\n:::\n\nAfter stays.\n",
+    "example": "::: {.column-screen-inset}\nFull screen width with inset margins.\n:::",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Full screen width with inset margins.",
+        "at": 42
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "::: {.column-screen-inset}",
+      ":::"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.conditional.when-format-multiple",
+    "format": "quarto",
+    "context": "block",
+    "source": "Before stays.\n\n::: {.content-visible when-format=\"html\"}\n::: {.content-visible when-format=\"revealjs\"}\nShown in HTML and in RevealJS slides.\n:::\n:::\n\nAfter stays.\n",
+    "example": "::: {.content-visible when-format=\"html\"}\n::: {.content-visible when-format=\"revealjs\"}\nShown in HTML and in RevealJS slides.\n:::\n:::",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Shown in HTML and in RevealJS slides.",
+        "at": 103
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "::: {.content-visible when-format=\"html\"}",
+      "::: {.content-visible when-format=\"revealjs\"}",
+      ":::"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.conditional.format-alias",
+    "format": "quarto",
+    "context": "block",
+    "source": "Before stays.\n\n::: {.content-visible when-format=\"revealjs\"}\nVisible only in slides.\n:::\n\nAfter stays.\n",
+    "example": "::: {.content-visible when-format=\"revealjs\"}\nVisible only in slides.\n:::",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Visible only in slides.",
+        "at": 61
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "::: {.content-visible when-format=\"revealjs\"}",
+      ":::"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.conditional.span-visible",
+    "format": "quarto",
+    "context": "inline",
+    "source": "Before stays.\n\nRead the [interactive version]{.content-visible when-format=\"html\"} online.\n\nAfter stays.\n",
+    "example": "Read the [interactive version]{.content-visible when-format=\"html\"} online.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Read the",
+        "at": 15
+      },
+      {
+        "text": "interactive version",
+        "at": 25
+      },
+      {
+        "text": "online.",
+        "at": 83
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "[",
+      "]{.content-visible when-format=\"html\"}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.conditional.when-meta-nested",
+    "format": "quarto",
+    "context": "block",
+    "source": "---\nparams:\n  show-advanced: true\n---\n\nBefore stays.\n\n\n::: {.content-visible when-meta=\"params.show-advanced\"}\nAdvanced material.\n:::\n\nAfter stays.\n",
+    "example": "---\nparams:\n  show-advanced: true\n---\n\n::: {.content-visible when-meta=\"params.show-advanced\"}\nAdvanced material.\n:::",
+    "offset": 0,
+    "type": [
+      {
+        "text": "Advanced material.",
+        "at": 111
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "---",
+      "params:",
+      "show-advanced: true",
+      "::: {.content-visible when-meta=\"params.show-advanced\"}",
+      ":::"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.conditional.when-profile",
+    "format": "quarto",
+    "context": "block",
+    "source": "Before stays.\n\n::: {.content-visible when-profile=\"development\"}\nDebug information.\n:::\n\nAfter stays.\n",
+    "example": "::: {.content-visible when-profile=\"development\"}\nDebug information.\n:::",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Debug information.",
+        "at": 65
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "::: {.content-visible when-profile=\"development\"}",
+      ":::"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.code.annotation-list",
+    "format": "quarto",
+    "context": "block",
+    "source": "Before stays.\n\n```{.python code-annotations=\"hover\"}\ndef f(x):  # <1>\n    return x + 1  # <2>\n```\n\n1. Function header.\n2. Returns the result.\n\nAfter stays.\n",
+    "example": "```{.python code-annotations=\"hover\"}\ndef f(x):  # <1>\n    return x + 1  # <2>\n```\n\n1. Function header.\n2. Returns the result.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Function header.",
+        "at": 102
+      },
+      {
+        "text": "Returns the result.",
+        "at": 122
+      }
+    ],
+    "objects": [
+      {
+        "text": "```{.python code-annotations=\"hover\"}\ndef f(x):  # <1>\n    return x + 1  # <2>\n```",
+        "at": 15
+      }
+    ],
+    "hidden": [
+      "```{.python code-annotations=\"hover\"}",
+      "# <1>",
+      "# <2>",
+      "```",
+      "1. ",
+      "2. "
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.lightbox.class",
+    "format": "quarto",
+    "context": "block",
+    "source": "Before stays.\n\n![A sample plot](plot.png){.lightbox}\n\nAfter stays.\n",
+    "example": "![A sample plot](plot.png){.lightbox}",
+    "offset": 15,
+    "type": [
+      {
+        "text": "A sample plot",
+        "at": 17
+      }
+    ],
+    "objects": [
+      {
+        "text": "![A sample plot](plot.png){.lightbox}",
+        "at": 15
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.diagram.dot-cell",
+    "format": "quarto",
+    "context": "cell",
+    "source": "Before stays.\n\n```{dot}\ndigraph G {\n  a -> b\n  b -> c\n}\n```\n\nAfter stays.\n",
+    "example": "```{dot}\ndigraph G {\n  a -> b\n  b -> c\n}\n```",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "```{dot}\ndigraph G {\n  a -> b\n  b -> c\n}\n```",
+        "at": 15
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.raw.html-block",
+    "format": "quarto",
+    "context": "block",
+    "source": "Before stays.\n\n```{=html}\n<div class=\"custom-html\">\n  <p>Raw HTML content.</p>\n</div>\n```\n\nAfter stays.\n",
+    "example": "```{=html}\n<div class=\"custom-html\">\n  <p>Raw HTML content.</p>\n</div>\n```",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "```{=html}\n<div class=\"custom-html\">\n  <p>Raw HTML content.</p>\n</div>\n```",
+        "at": 15
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.span.kbd",
+    "format": "quarto",
+    "context": "inline",
+    "source": "Before stays.\n\nPress [Ctrl]{.kbd}+[C]{.kbd} to copy.\n\nAfter stays.\n",
+    "example": "Press [Ctrl]{.kbd}+[C]{.kbd} to copy.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Press",
+        "at": 15
+      },
+      {
+        "text": "Ctrl",
+        "at": 22
+      },
+      {
+        "text": "+",
+        "at": 33
+      },
+      {
+        "text": "C",
+        "at": 35
+      },
+      {
+        "text": "to copy.",
+        "at": 44
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "[",
+      "]{.kbd}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.shortcode.include-section",
+    "format": "quarto",
+    "context": "block",
+    "source": "Before stays.\n\n{{< include _content.qmd#intro >}}\n\nAfter stays.\n",
+    "example": "{{< include _content.qmd#intro >}}",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "{{< include _content.qmd#intro >}}",
+        "at": 15
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.shortcode.embed-cell",
+    "format": "quarto",
+    "context": "block",
+    "source": "Before stays.\n\n{{< embed notebook.ipynb#fig-plot >}}\n\nAfter stays.\n",
+    "example": "{{< embed notebook.ipynb#fig-plot >}}",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "{{< embed notebook.ipynb#fig-plot >}}",
+        "at": 15
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.shortcode.video-youtube",
+    "format": "quarto",
+    "context": "block",
+    "source": "Before stays.\n\n{{< video https://www.youtube.com/embed/VIDEO_ID >}}\n\nAfter stays.\n",
+    "example": "{{< video https://www.youtube.com/embed/VIDEO_ID >}}",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "{{< video https://www.youtube.com/embed/VIDEO_ID >}}",
+        "at": 15
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.shortcode.video-local",
+    "format": "quarto",
+    "context": "block",
+    "source": "Before stays.\n\n{{< video demo.mp4 >}}\n\nAfter stays.\n",
+    "example": "{{< video demo.mp4 >}}",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "{{< video demo.mp4 >}}",
+        "at": 15
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.shortcode.meta-nested",
+    "format": "quarto",
+    "context": "block",
+    "source": "---\nformat:\n  html:\n    theme: cosmo\n---\n\nBefore stays.\n\n\nTheme: {{< meta format.html.theme >}}\n\nAfter stays.\n",
+    "example": "---\nformat:\n  html:\n    theme: cosmo\n---\n\nTheme: {{< meta format.html.theme >}}",
+    "offset": 0,
+    "type": [
+      {
+        "text": "Theme:",
+        "at": 58
+      }
+    ],
+    "objects": [
+      {
+        "text": "{{< meta format.html.theme >}}",
+        "at": 65
+      }
+    ],
+    "hidden": [
+      "---",
+      "format:",
+      "html:",
+      "theme: cosmo"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.shortcode.env",
+    "format": "quarto",
+    "context": "block",
+    "source": "Before stays.\n\nHome directory: {{< env HOME >}}\n\nAfter stays.\n",
+    "example": "Home directory: {{< env HOME >}}",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Home directory:",
+        "at": 15
+      }
+    ],
+    "objects": [
+      {
+        "text": "{{< env HOME >}}",
+        "at": 31
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.shortcode.kbd",
+    "format": "quarto",
+    "context": "block",
+    "source": "Before stays.\n\nPress {{< kbd Ctrl+C >}} to copy.\n\nAfter stays.\n",
+    "example": "Press {{< kbd Ctrl+C >}} to copy.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Press",
+        "at": 15
+      },
+      {
+        "text": "to copy.",
+        "at": 40
+      }
+    ],
+    "objects": [
+      {
+        "text": "{{< kbd Ctrl+C >}}",
+        "at": 21
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.shortcode.brand",
+    "format": "quarto",
+    "context": "block",
+    "source": "Before stays.\n\nAccent color: {{< brand color primary light >}}\n\nLogo: {{< brand logo medium light >}}\n\nAfter stays.\n",
+    "example": "Accent color: {{< brand color primary light >}}\n\nLogo: {{< brand logo medium light >}}",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Accent color:",
+        "at": 15
+      },
+      {
+        "text": "Logo:",
+        "at": 64
+      }
+    ],
+    "objects": [
+      {
+        "text": "{{< brand color primary light >}}",
+        "at": 29
+      },
+      {
+        "text": "{{< brand logo medium light >}}",
+        "at": 70
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
     "id": "latex.beamer.frame-option-plain",
     "format": "latex",
     "context": "block",

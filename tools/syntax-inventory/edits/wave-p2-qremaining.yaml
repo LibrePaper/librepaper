@@ -1,0 +1,123 @@
+- id: quarto.callout.collapse-false
+  type: [Details, 'Visible at first, but the header can collapse it.']
+  hidden: ['::: {.callout-note collapse="false"}', '## ', ':::']
+
+- id: quarto.callout.icon
+  type: [This callout has no icon.]
+  hidden: ['::: {.callout-note icon="false"}', ':::']
+
+- id: quarto.tabset.group
+  type: [R, Python]
+  objects:
+    - |-
+      ```r
+      x <- 1
+      ```
+    - |-
+      ```python
+      x = 1
+      ```
+  hidden: ['::: {.panel-tabset group="language"}', '## ', ':::']
+
+- id: quarto.tabset.code-tabs
+  type: [Shell, Make]
+  objects:
+    - |-
+      ```bash
+      quarto render report.qmd
+      ```
+    - |-
+      ```make
+      report.html: report.qmd
+          quarto render report.qmd
+      ```
+  hidden: ['::: {.panel-tabset group="tool"}', '## ', ':::']
+
+- id: quarto.column.aside
+  type: [Main text continues here., This note appears in the margin., The main text resumes.]
+  hidden: ['[', ']{.aside}']
+
+- id: quarto.page.column-body
+  type: [The default width. Used for explicit reset.]
+  hidden: ['::: {.column-body}', ':::']
+
+- id: quarto.page.column-page-inset
+  type: [Page width with an inset from the edges.]
+  hidden: ['::: {.column-page-inset}', ':::']
+
+- id: quarto.page.column-screen-inset
+  type: [Full screen width with inset margins.]
+  hidden: ['::: {.column-screen-inset}', ':::']
+
+- id: quarto.conditional.when-format-multiple
+  type: [Shown in HTML and in RevealJS slides.]
+  hidden: ['::: {.content-visible when-format="html"}', '::: {.content-visible when-format="revealjs"}', ':::']
+
+- id: quarto.conditional.format-alias
+  type: [Visible only in slides.]
+  hidden: ['::: {.content-visible when-format="revealjs"}', ':::']
+
+- id: quarto.conditional.span-visible
+  type: [Read the, interactive version, online.]
+  hidden: ['[', ']{.content-visible when-format="html"}']
+
+- id: quarto.conditional.when-meta-nested
+  type: [Advanced material.]
+  hidden: ['---', 'params:', 'show-advanced: true', '::: {.content-visible when-meta="params.show-advanced"}', ':::']
+
+- id: quarto.conditional.when-profile
+  type: [Debug information.]
+  hidden: ['::: {.content-visible when-profile="development"}', ':::']
+
+- id: quarto.code.annotation-list
+  type: [Function header., Returns the result.]
+  objects:
+    - |-
+      ```{.python code-annotations="hover"}
+      def f(x):  # <1>
+          return x + 1  # <2>
+      ```
+  hidden: ['```{.python code-annotations="hover"}', '# <1>', '# <2>', '```', '1. ', '2. ']
+
+- id: quarto.lightbox.class
+  type: ['A sample plot']
+  objects: ['$whole']
+
+- id: quarto.diagram.dot-cell
+  objects: ['$whole']
+
+- id: quarto.raw.html-block
+  objects: ['$whole']
+
+- id: quarto.span.kbd
+  type: [Press, Ctrl, '+', {text: C, nth: 2}, to copy.]
+  hidden: ['[', ']{.kbd}']
+
+- id: quarto.shortcode.include-section
+  objects: ['{{< include _content.qmd#intro >}}']
+
+- id: quarto.shortcode.embed-cell
+  objects: ['{{< embed notebook.ipynb#fig-plot >}}']
+
+- id: quarto.shortcode.video-youtube
+  objects: ['{{< video https://www.youtube.com/embed/VIDEO_ID >}}']
+
+- id: quarto.shortcode.video-local
+  objects: ['{{< video demo.mp4 >}}']
+
+- id: quarto.shortcode.meta-nested
+  type: ['Theme:']
+  objects: ['{{< meta format.html.theme >}}']
+  hidden: ['---', 'format:', 'html:', 'theme: cosmo']
+
+- id: quarto.shortcode.env
+  type: ['Home directory:']
+  objects: ['{{< env HOME >}}']
+
+- id: quarto.shortcode.kbd
+  type: [Press, to copy.]
+  objects: ['{{< kbd Ctrl+C >}}']
+
+- id: quarto.shortcode.brand
+  type: ['Accent color:', 'Logo:']
+  objects: ['{{< brand color primary light >}}', '{{< brand logo medium light >}}']
