@@ -3,7 +3,7 @@ import test from "node:test";
 import { EditorState } from "prosemirror-state";
 import { Schema } from "prosemirror-model";
 import { nodeSpecs, markSpecs, parse, serialize } from "../../web/src/lib/prosemirror/core.js";
-import { createPositionMap } from "../../web/src/lib/prosemirror/positions.js";
+import { createPositionMap, safePlainEdit } from "../../web/src/lib/prosemirror/positions.js";
 import { createSnapshotCache } from "../../web/src/lib/prosemirror/snapshot.js";
 
 const schema = new Schema({ nodes: nodeSpecs, marks: markSpecs });
@@ -123,14 +123,17 @@ test("word-end typing before a space advances without calling the parse or map f
   }
 });
 
-test("punctuation declines but alphanumeric paragraph-end typing advances", () => {
+test("sentence commas and alphanumeric paragraph-end typing advance", () => {
   for (const [format, source] of Object.entries(formats)) {
     const cache = createSnapshotCache({ parse: value => docFor(value, format), map: (doc, value) => createPositionMap(doc, value, format) });
     const wordEnd = source.indexOf("Alpha") + "Alpha".length;
     const punctuation = makeInsertion(source, format, cache, wordEnd, ",");
-    assert.equal(cache.advancePlainWordEdit({
+    const punctuated = cache.advancePlainWordEdit({
       source, plan: punctuation.plan, beforeDoc: punctuation.before.doc, afterDoc: punctuation.after.doc, format,
-    }), null, `${format}: punctuation at the word-space boundary is outside the word-only fast path`);
+    });
+    assert.ok(punctuated, `${format}: comma after a word uses the exact fast path`);
+    assert.equal(serialize(punctuated.doc.toJSON(), format), punctuation.nextSource);
+    assertEquivalentMaps(punctuated.doc, punctuation.nextSource, format, punctuated.map);
 
     const endFixtures = {
       latex: String.raw`\documentclass{article}
@@ -487,4 +490,89 @@ for (const insert of ['', 'p', 'longer']) test(`single-splice snapshot verifies 
   const next=cache.advancePlainWordEdit({source,plan,beforeDoc:before.doc,afterDoc:after.doc,format:'markdown',transactions:[transaction]});
   assert.equal(next?.source,expected);
   assert.equal(next.doc.textContent,docFor(expected,'markdown').textContent);
+});
+
+const styledFixture = (format, style) => {
+  const wrap = value => format === 'latex' ? `\\${style === 'bold' ? 'textbf' : 'emph'}{${value}}`
+    : format === 'typst' ? `${style === 'bold' ? '*' : '_'}${value}${style === 'bold' ? '*' : '_'}`
+      : `${style === 'bold' ? '**' : '*'}${value}${style === 'bold' ? '**' : '*'}`;
+  const body=`Before ${wrap('Middleword')} beside ${wrap('Neighborword')} after.\n\nUntouched suffix paragraph.\n\nLast suffix paragraph.`;
+  return format === 'latex' ? `\\documentclass{article}\n\\begin{document}\n${body}\n\\end{document}`
+    : format === 'quarto' ? `---\ntitle: Styled snapshot\n---\n\n${body}\n` : body;
+};
+const snapshotComparableJSON = doc => {
+  const json=doc.toJSON();
+  // Cache documents deliberately invalidate only the root's original-source
+  // shortcut. Compare every child attribute, mark attribute and source byte.
+  json.attrs={...json.attrs,original:null};
+  return json;
+};
+for(const format of ['latex','typst','markdown','quarto'])for(const style of ['bold','italic']) {
+  test(`${format} ${style}: strictly interior word typing advances styled snapshots repeatedly`,()=>{
+    let parses=0,maps=0;
+    const cache=createSnapshotCache({parse:value=>{parses++;return docFor(value,format);},map:(doc,value)=>{maps++;return createPositionMap(doc,value,format);}});
+    let source=styledFixture(format,style);
+    let live=cache.get(source).doc;
+    const initialSuffix=[];
+    live.forEach(node=>{if(node.textContent.includes('suffix paragraph'))initialSuffix.push(JSON.stringify(node.toJSON()));});
+    let word='Middleword';
+    for(const letter of ['a','B','z','Q']) {
+      const offset=source.indexOf(word)+3;
+      const base=cache.get(source),before=EditorState.create({schema,doc:live});
+      const visual=base.map.toVisual(offset,1);
+      assert.equal(typeof visual,'number');
+      const transaction=before.tr.insertText(letter,visual);
+      const after=before.apply(transaction);
+      const expected=source.slice(0,offset)+letter+source.slice(offset);
+      const plan={source:expected,changes:[{from:offset,to:offset,expected:'',insert:letter}]};
+      const next=cache.advancePlainWordEdit({source,plan,beforeDoc:before.doc,afterDoc:after.doc,format,transactions:[transaction]});
+      assert.ok(next,'eligible marked word uses snapshot advancement');
+      assert.equal(parses,1,'no full reparse');
+      assert.equal(maps,1,'no full mapping');
+      const fresh=docFor(expected,format);
+      assert.deepEqual(snapshotComparableJSON(next.doc),snapshotComparableJSON(fresh));
+      assert.equal(serialize(next.doc.toJSON(),format),expected);
+      assertEquivalentMaps(next.doc,expected,format,next.map);
+      const suffix=[];
+      next.doc.forEach(node=>{if(node.textContent.includes('suffix paragraph'))suffix.push(JSON.stringify(node.toJSON()));});
+      assert.deepEqual(suffix,initialSuffix,'suffix attributes and content remain untouched');
+      assert.equal(next.doc.textContent.includes('Neighborword'),true);
+      source=expected;live=after.doc;word=word.slice(0,3)+letter+word.slice(3);
+    }
+  });
+  for(const corruption of ['prefix','suffix','expected','insert','offset'])test(`${format} ${style}: marked fast path rejects invalid ${corruption}`,()=>{
+    const source=styledFixture(format,style);
+    const cache=createSnapshotCache({parse:value=>docFor(value,format),map:(doc,value)=>createPositionMap(doc,value,format)});
+    const base=cache.get(source),offset=source.indexOf('Middleword')+3;
+    const before=EditorState.create({schema,doc:base.doc});
+    const transaction=before.tr.insertText('x',base.map.toVisual(offset,1));
+    const after=before.apply(transaction);
+    const plan={source:source.slice(0,offset)+'x'+source.slice(offset),changes:[{from:offset,to:offset,expected:'',insert:'x'}]};
+    if(corruption==='prefix')plan.source='!'+plan.source.slice(1);
+    if(corruption==='suffix')plan.source=plan.source.slice(0,-1)+'!';
+    if(corruption==='expected')plan.changes[0].expected='wrong';
+    if(corruption==='insert')plan.changes[0].insert='y';
+    if(corruption==='offset'){plan.changes[0].from++;plan.changes[0].to++;}
+    assert.equal(cache.advancePlainWordEdit({source,plan,beforeDoc:before.doc,afterDoc:after.doc,format,transactions:[transaction]}) === null,true);
+  });
+}
+
+for(const [text,at,insert,accepted] of [
+  ['Alpha Beta',5,',',true],['Alpha Beta',5,'.',true],['Alpha',5,'.',true],
+  ["A name",1,".",false],["III name",3,".",false],
+  ['123 next',3,'.',false],['1 next',1,'.',false],['AlphaBeta',5,'.',false],
+  ['Alpha.',5,'.',false],['Alpha Beta',5,'..',false],['www',3,'.',false],
+  ['3Alpha next',6,'.',false],['Alpha Beta',5,';',false],
+])test(`sentence punctuation fast path ${JSON.stringify([text,at,insert])}`,()=>{
+  const next=text.slice(0,at)+insert+text.slice(at);
+  assert.equal(safePlainEdit(text,next,{expected:'',insert},at,at),accepted);
+});
+for(const format of ['latex','typst','markdown','quarto'])test(`${format}: final word period advances with exact fresh mapping`,()=>{
+  const source=format==='latex'?'\\begin{document}\nAlpha Beta\n\\end{document}':'Alpha Beta';
+  const cache=createSnapshotCache({parse:value=>docFor(value,format),map:(doc,value)=>createPositionMap(doc,value,format)});
+  const edit=makeInsertion(source,format,cache,source.indexOf('Beta')+4,'.');
+  const next=cache.advancePlainWordEdit({source,plan:edit.plan,beforeDoc:edit.before.doc,afterDoc:edit.after.doc,format});
+  assert.ok(next);
+  assert.equal(serialize(next.doc.toJSON(),format),edit.nextSource);
+  assertEquivalentMaps(next.doc,edit.nextSource,format,next.map);
 });

@@ -1,6 +1,7 @@
 /** Common Chromium input measurement, independent of the editor implementation. */
-export async function runTrial(page, format, source, { keys = 20, warmup = 10 } = {}) {
+export async function runTrial(page, format, source, { keys = 20, warmup = 10, keyString = null } = {}) {
   if (!Number.isSafeInteger(keys) || keys < 1 || !Number.isSafeInteger(warmup) || warmup < 0) throw new Error("Invalid trial key counts");
+  if (keyString !== null && (typeof keyString !== "string" || !keyString.length || !/^[\x20-\x7e]+$/.test(keyString))) throw new Error("Invalid trial key string");
   const marker = "PERFEDITTARGET";
   const offset = source.indexOf(marker) + marker.length;
   if (offset < marker.length || source.indexOf(marker, offset) !== -1) throw new Error("Trial needs exactly one edit marker");
@@ -91,7 +92,7 @@ export async function runTrial(page, format, source, { keys = 20, warmup = 10 } 
     const baseline = await page.evaluate(() => window.__comparisonTrial.geometry());
     let typed = "", scrollShift = 0, blockShift = 0;
     for (let index = 0; index < warmup + keys; index++) {
-      const letter = String.fromCharCode(97 + index % 26);
+      const letter = keyString === null ? String.fromCharCode(97 + index % 26) : keyString[index % keyString.length];
       await cdp.send("Input.insertText", { text: letter });
       typed += letter;
       await page.waitForFunction(count => {

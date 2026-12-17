@@ -1,5 +1,5 @@
 import { fingerprint } from "./native.js";
-import { advancePlainMap, safePlainEdit } from "./positions.js";
+import { advancePlainMap, safePlainEdit, styledWordEdit } from "./positions.js";
 
 // Verify one splice against the supplied result without constructing another
 // whole-document string (which would then also need hashing for equality).
@@ -92,30 +92,36 @@ export function createSnapshotCache({ parse, map }) {
     const changedIndex = oldStart.index;
     const baseBlock = base.doc.child(changedIndex), oldBlock = oldStart.node, newBlock = newStart.node;
     if (!oldBlock.content.eq(baseBlock.content)) return null;
-    const oldText = plainText(baseBlock), liveOldText = plainText(oldBlock), newText = plainText(newBlock);
-    if (oldText !== liveOldText) return null;
-    // Permit ordinary punctuation and word-internal hyphens, while excluding
-    // delimiters that can start markup, comments, commands, URLs, math, or code.
-    if (oldText == null || newText == null) return null;
     const attrs = baseBlock.attrs;
-    const leading = String(attrs.leading || ""), trailing = String(attrs.trailing || "");
-    if ((format === "markdown" || format === "quarto") && /^\s*\d+[.)][ \t]/.test(leading + newText)) return null;
-    if (attrs.raw !== leading + oldText + trailing) return null;
-    const entry = base.map.blocks[changedIndex];
-    if (!entry || entry.node.type.name !== "paragraph" || !entry.node.eq(baseBlock) || !Number.isInteger(entry.start) || !Number.isInteger(entry.end) || source.slice(entry.start, entry.end) !== attrs.raw) return null;
-    const change = plan.changes[0];
+    const entry = base.map.blocks[changedIndex], change = plan.changes[0];
+    if (!change || !entry || entry.node.type.name !== "paragraph" || !entry.node.eq(baseBlock) ||
+        !Number.isInteger(entry.start) || !Number.isInteger(entry.end) ||
+        source.slice(entry.start, entry.end) !== attrs.raw) return null;
+    let marked = false;
+    baseBlock.forEach(child => { if (child.marks.length) marked = true; });
+    let raw;
+    if (marked) {
+      if (!styledWordEdit(baseBlock, newBlock, change, entry.start, format)) return null;
+      raw = attrs.raw.slice(0, change.from - entry.start) + change.insert + attrs.raw.slice(change.to - entry.start);
+    } else {
+      const oldText = plainText(baseBlock), newText = plainText(newBlock);
+      if (oldText == null || newText == null) return null;
+      const leading = String(attrs.leading || ""), trailing = String(attrs.trailing || "");
+      if ((format === "markdown" || format === "quarto") && /^\s*\d+[.)][ \t]/.test(leading + newText)) return null;
+      if (attrs.raw !== leading + oldText + trailing) return null;
+      const from = change.from - entry.start - leading.length, to = change.to - entry.start - leading.length;
+      if (!Number.isInteger(from) || !Number.isInteger(to) ||
+          !safePlainEdit(oldText, newText, change, from, to)) return null;
+      raw = leading + newText + trailing;
+    }
     if (!matchesSourceChange(source, plan.source, change)) return null;
-    const paragraphStart = entry.start + leading.length;
-    const from = change.from - paragraphStart, to = change.to - paragraphStart;
-    if (!Number.isInteger(from) || !Number.isInteger(to) || from <= 0 || to < from || to > oldText.length ||
-        !safePlainEdit(oldText, newText, change, from, to)) return null;
-
-    const paragraphAttrs = { ...baseBlock.attrs, raw: leading + newText + trailing, original: null };
-    let paragraph = baseBlock.type.create(paragraphAttrs, newBlock.content, newBlock.marks);
+    let paragraph = baseBlock.type.create({ ...attrs, raw, original: null }, newBlock.content, newBlock.marks);
     paragraph = baseBlock.type.create({ ...paragraph.attrs, original: fingerprint(paragraph.toJSON()) }, paragraph.content, paragraph.marks);
     const content = base.doc.content.replaceChild(changedIndex, paragraph);
     const doc = base.doc.type.create({ ...base.doc.attrs, source: plan.source, original: null }, content);
-    const nextMap = advancePlainMap(base.map, changedIndex, paragraph, change) ?? map(doc, plan.source);
+    const fastMap = advancePlainMap(base.map, changedIndex, paragraph, change);
+    if (marked && !fastMap) return null;
+    const nextMap = fastMap ?? map(doc, plan.source);
     return remember({ source: plan.source, doc, map: nextMap });
   };
 

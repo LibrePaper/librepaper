@@ -1144,6 +1144,17 @@ export function safePlainEdit(oldText, nextText, change, from, to) {
       from >= wordStart && to <= wordEnd;
   }
 
+  // A single sentence comma/period after an ASCII word cannot create an
+  // ordinal, decimal, URL, ellipsis or Typst field access when followed by a
+  // space or the paragraph end. Keep every other punctuation edit conservative.
+  if (!change.expected && /^[,.]$/.test(change.insert) && /[A-Za-z]/.test(oldText[from - 1] || "") &&
+      (to === oldText.length || oldText[to] === " ")) {
+    let start = from;
+    while (start > 0 && /[A-Za-z]/.test(oldText[start - 1])) start--;
+    if (change.insert === "." && !oldText.slice(0, start).trim() && /^(?:[A-Za-z]|[ivxlcdm]+)$/i.test(oldText.slice(start, from))) return false;
+    return (start === 0 || oldText[start - 1] === " ") && safePlainText(nextText);
+  }
+
   if (!change.expected && change.insert === " ") {
     const left = oldText.slice(0, from).trim();
     const right = oldText.slice(to).trim();
@@ -1158,6 +1169,45 @@ export function safePlainEdit(oldText, nextText, change, from, to) {
   return false;
 }
 
+/** Prove one unchanged literal bold/italic wrapper and an interior letter insertion. */
+export function styledWordEdit(oldParagraph, nextParagraph, change, sourceStart, format) {
+  if (!["latex", "typst", "markdown", "quarto"].includes(format) ||
+      oldParagraph?.type.name !== "paragraph" || nextParagraph?.type !== oldParagraph.type ||
+      oldParagraph.childCount !== nextParagraph.childCount || change.expected !== "" ||
+      change.from !== change.to || !/^[A-Za-z]+$/.test(change.insert)) return null;
+  let raw = String(oldParagraph.attrs.leading || ""), visible = 0, found = null;
+  for (let index = 0; index < oldParagraph.childCount; index++) {
+    const old = oldParagraph.child(index), next = nextParagraph.child(index);
+    if (!old.isText || !next.isText || old.marks.length > 1 ||
+        old.marks.length !== next.marks.length || old.marks.some((mark, i) => !mark.eq(next.marks[i])) ||
+        !safePlainText(old.text) || !safePlainText(next.text)) return null;
+    const mark = old.marks[0];
+    let open = "", close = "";
+    if (mark) {
+      if (!["strong", "em"].includes(mark.type.name)) return null;
+      // Use only delimiters proven by the parser, never inferred spelling.
+      open = mark.attrs.sourceOpen;
+      close = mark.attrs.sourceClose;
+      const valid = format === "latex" ? /^(?:\\textbf|\\emph|\\textit)\{$/.test(open) && close === "}"
+        : format === "typst" ? ["*", "_"].includes(open) && close === open
+          : ["*", "_", "**", "__"].includes(open) && close === open;
+      if (!valid) return null;
+    }
+    const start = sourceStart + raw.length + open.length;
+    const local = change.from - start;
+    if (old.text !== next.text) {
+      if (found || !mark || local <= 0 || local >= old.text.length ||
+          !/[A-Za-z]/.test(old.text[local - 1]) || !/[A-Za-z]/.test(old.text[local]) ||
+          old.text.slice(0, local) + change.insert + old.text.slice(local) !== next.text) return null;
+      found = { oldText: old.text, nextText: next.text, sourceTextStart: start, visualOffset: visible };
+    }
+    raw += open + old.text + close;
+    visible += old.nodeSize;
+  }
+  raw += String(oldParagraph.attrs.trailing || "");
+  return found && raw === oldParagraph.attrs.raw ? found : null;
+}
+
 function plainParagraphText(paragraph) {
   if (paragraph?.type?.name !== "paragraph" || paragraph.childCount !== 1) return null;
   const child = paragraph.child(0);
@@ -1166,8 +1216,8 @@ function plainParagraphText(paragraph) {
 }
 
 /**
- * Advance a literal source map after one provable ASCII word edit in a plain
- * paragraph. All other structures and mappings conservatively return null.
+ * Advance a literal source map after a verified plain edit or an interior
+ * word insertion in a bold or italic run. All other structures and mappings conservatively return null.
  */
 export function advancePlainMap(baseMap, blockIndex, newParagraph, change) {
   const state = baseMap && positionMapInternals.get(baseMap);
@@ -1177,32 +1227,36 @@ export function advancePlainMap(baseMap, blockIndex, newParagraph, change) {
       change.to < change.from || typeof change.expected !== "string" || typeof change.insert !== "string") return null;
   const entry = state.blocks[blockIndex];
   const oldParagraph = entry?.node;
-  const oldText = plainParagraphText(oldParagraph);
-  const nextText = plainParagraphText(newParagraph);
+  let marked = false;
+  oldParagraph?.forEach(child => { if (child.marks.length) marked = true; });
+  const styled = marked ? styledWordEdit(oldParagraph, newParagraph, change, entry?.start, state.format) : null;
+  const oldText = styled?.oldText ?? plainParagraphText(oldParagraph);
+  const nextText = styled?.nextText ?? plainParagraphText(newParagraph);
   if (!entry || entry.start == null || entry.end == null || entry.node.type.name !== "paragraph" ||
       oldText == null || nextText == null) return null;
   const attrs = oldParagraph.attrs || {};
   const nextAttrs = newParagraph.attrs || {};
   const leading = String(attrs.leading || ""), trailing = String(attrs.trailing || "");
   const raw = attrs.raw;
-  if (typeof raw !== "string" || raw !== leading + oldText + trailing ||
+  if (typeof raw !== "string" || (!styled && raw !== leading + oldText + trailing) ||
       String(nextAttrs.leading || "") !== leading || String(nextAttrs.trailing || "") !== trailing ||
-      nextAttrs.raw !== leading + nextText + trailing || entry.end - entry.start !== raw.length) return null;
+      nextAttrs.raw !== (styled ? raw.slice(0, change.from - entry.start) + change.insert + raw.slice(change.to - entry.start) : leading + nextText + trailing) || entry.end - entry.start !== raw.length) return null;
 
-  const sourceTextStart = entry.start + leading.length;
+  const sourceTextStart = styled?.sourceTextStart ?? entry.start + leading.length;
   const localFrom = change.from - sourceTextStart;
   const localTo = change.to - sourceTextStart;
-  if (!safePlainEdit(oldText, nextText, change, localFrom, localTo)) return null;
+  if (!styled && !safePlainEdit(oldText, nextText, change, localFrom, localTo)) return null;
 
+  const visualStart = entry.from + 1 + (styled?.visualOffset || 0);
   let intervalLow = 0, intervalHigh = state.textIntervals.length;
   while (intervalLow < intervalHigh) {
     const middle = (intervalLow + intervalHigh) >>> 1;
-    if (state.textIntervals[middle].visualStart < entry.from + 1) intervalLow = middle + 1;
+    if (state.textIntervals[middle].visualStart < visualStart) intervalLow = middle + 1;
     else intervalHigh = middle;
   }
   const intervalIndex = intervalLow;
   const matchingInterval = state.textIntervals[intervalIndex];
-  if (!matchingInterval || matchingInterval.visualStart !== entry.from + 1 || matchingInterval.visualEnd !== entry.to - 1 ||
+  if (!matchingInterval || matchingInterval.visualStart !== visualStart || matchingInterval.visualEnd !== (styled ? visualStart + oldText.length : entry.to - 1) ||
       matchingInterval.sourceStart !== sourceTextStart || matchingInterval.sourceEnd !== sourceTextStart + oldText.length) return null;
   const interval = state.textIntervals[intervalIndex];
   const visualDelta = nextText.length - oldText.length;
