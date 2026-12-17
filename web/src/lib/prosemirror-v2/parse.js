@@ -194,7 +194,7 @@ export function parseDocument(source, format) {
       }
       if (format === "latex" && "\\`'-".includes(char)) {
         const end = latexOpaqueEnd(source, at, to, macros);
-        if (end != null && end > at && end <= to) return { to: end };
+        if (end != null && end > at && end <= to && commentIndex(at, end) === commentSpans.length) return { to: end };
       }
       if (!specials.includes(char) && !delimiter) return null;
       let end = at + 1;
@@ -205,9 +205,18 @@ export function parseDocument(source, format) {
       } else if (char === "\\" || char === "#" || char === "@") {
         const name = /^(?:\\[A-Za-z@]+|#[A-Za-z_][\w.-]*|@[\w:.-]+)/.exec(source.slice(at, to));
         end = name ? at + name[0].length : Math.min(to, at + 2);
+        const command = format === "latex" && char === "\\" && name;
+        if (command && source[end] === "*") end++;
         while (groups[source[end]]) {
-          const groupEnd = endGroup(end);
-          if (groupEnd == null || groupEnd > to) { end = to; break; }
+          const argument = command && (source[end] === "{" || source[end] === "[");
+          const groupEnd = argument ? textGroupEnd(end) : endGroup(end);
+          if (groupEnd == null || groupEnd > to) {
+            if (argument) {
+              const literal = groupEnd && latexTextArgument(source, at, groupEnd, macros, textGroupEnd);
+              if (!literal || literal.bodyFrom > to) protectedInlineTo = groupEnd ?? source.length;
+            }
+            end = to; break;
+          }
           end = groupEnd;
         }
       } else if (groups[char]) {
