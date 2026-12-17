@@ -11,9 +11,9 @@ async function adapter(root) {
   const require = createRequire(join(root, "web/package.json"));
   // Use each checkout's own ESM ProseMirror classes, matching its source imports.
   const dependency = name => import(pathToFileURL(join(dirname(require.resolve(name)), "index.js")));
-  const [core, positions, planner, { Schema }, { EditorState }] = await Promise.all([
+  const [core, positions, planner, { Schema }, { EditorState, TextSelection }, { canSplit, canJoin }] = await Promise.all([
     load("core.js"), load("positions.js"), load("planner.js"),
-    dependency("prosemirror-model"), dependency("prosemirror-state"),
+    dependency("prosemirror-model"), dependency("prosemirror-state"), dependency("prosemirror-transform"),
   ]);
   const schema = new Schema({ nodes: core.nodeSpecs, marks: core.markSpecs });
   return {
@@ -25,6 +25,67 @@ async function adapter(root) {
       return { json, doc, map: parsed
         ? positions.createOwnedPositionMap(json, doc, source, format, parsed.ownershipOf)
         : positions.createPositionMap(doc, source, format) };
+    },
+    operation(value, source, format, selection, operation) {
+      const from = value.map.toVisualCaret(selection.from, 1);
+      const to = value.map.toVisualCaret(selection.to, -1);
+      if (!Number.isInteger(from) || !Number.isInteger(to) || from > to) return { skipped: "selection-unmapped" };
+      const before = EditorState.create({ schema, doc: value.doc,
+        selection: TextSelection.create(value.doc, from, to) });
+      const transaction = before.tr;
+      const $from = before.selection.$from;
+      if ($from.parent.type.name !== "paragraph") return { skipped: "not-paragraph" };
+      if (operation === "insert") transaction.insertText("xy");
+      else if (operation === "delete") {
+        if (from - $from.start() < 2) return { skipped: "no-preceding-text" };
+        transaction.delete(from - 2, from);
+      } else if (operation === "strong-add") {
+        const end = Math.min(from + 2, $from.end());
+        if (end <= from || !schema.marks.strong) return { skipped: "no-mark-range" };
+        transaction.addMark(from, end, schema.marks.strong.create());
+        transaction.setSelection(TextSelection.create(transaction.doc, from, end));
+      } else if (operation === "strong-remove") {
+        if (from === to) return { skipped: "no-selected-mark-range" };
+        transaction.removeMark(from, to, schema.marks.strong);
+      } else if (operation === "split") {
+        if (to <= $from.start() || to >= $from.end() || !canSplit(value.doc, to)) return { skipped: "cannot-split" };
+        transaction.setSelection(TextSelection.create(transaction.doc, to));
+        transaction.split(to);
+      } else if (operation === "join") {
+        const boundary = $from.before();
+        if (!canJoin(value.doc, boundary)) return { skipped: "cannot-join" };
+        transaction.join(boundary);
+      }
+      const after = before.apply(transaction);
+      let plan;
+      try {
+        plan = planner.planTransaction({ before, after, source, format,
+          map: value.map, transactions: [transaction] });
+      } catch (error) {
+        if (format === "typst" && error instanceof Error && error.message === "Cannot safely update Typst list rows") {
+          return { skipped: "serialization-refused", reason: error.message };
+        }
+        throw error;
+      }
+      if (typeof plan.reason === "string") return { skipped: "planner-declined", reason: plan.reason };
+      let applied = source;
+      for (const change of [...plan.changes].sort((a, b) => b.from - a.from)) {
+        assert.equal(source.slice(change.from, change.to), change.expected, `${operation}: native change guard`);
+        applied = applied.slice(0, change.from) + change.insert + applied.slice(change.to);
+      }
+      assert.equal(applied, plan.source, `${operation}: applying guarded changes`);
+      const fresh = schema.nodeFromJSON(core.parse(plan.source, format));
+      // Raw source bookkeeping is stale in after.doc. PM positions survive only
+      // when the fresh parse has the same text and node structure.
+      const shape = node => ({ type: node.type.name, ...(node.isText ? { text: node.text } : {}),
+        content: node.content.content.map(shape) });
+      const compatible = JSON.stringify(shape(after.doc)) === JSON.stringify(shape(fresh));
+      const afterMap = positions.createPositionMap(fresh, plan.source, format);
+      return { changes: plan.changes, source: plan.source,
+        before: comparable(before.doc.toJSON()), after: comparable(after.doc.toJSON()),
+        visualSelection: { from: after.selection.from, to: after.selection.to },
+        selection: compatible ? { from: afterMap.toSource(after.selection.from, 1), to: afterMap.toSource(after.selection.to, -1) }
+          : { from: null, to: null } };
     },
     insert(value, source, format, offset) {
       const position = value.map.toVisual(offset, 1);
@@ -65,7 +126,7 @@ async function main() {
   assert.notEqual(await realpath(root), await realpath(reference), "Reference must be a distinct checkout");
   const fixtures = JSON.parse(await readFile(join(root, "tools/syntax-inventory/edits/fixtures.json"), "utf8"));
   const [current, frozen] = await Promise.all([adapter(root), adapter(reference)]);
-  const counts = { fixtures: 0, variantComparisons: 0, edits: 0, endpointComparisons: 0, nonExactRoundtrips: 0, skips: {}, declines: {}, ownedBlocks: 0, ownedFixtures: 0, ownedByFormat: {} };
+  const counts = { fixtures: 0, variantComparisons: 0, edits: 0, endpointComparisons: 0, nonExactRoundtrips: 0, skips: {}, declines: {}, ownedBlocks: 0, ownedFixtures: 0, ownedByFormat: {}, operations: {} };
   const skip = reason => { counts.skips[reason] = (counts.skips[reason] || 0) + 1; };
   for (const fixture of fixtures) {
     const { id, source, format } = fixture;
@@ -115,7 +176,62 @@ async function main() {
         }
       }
     }
+    const target = fixture.type?.[0];
+    if (target) {
+      for (const variant of ["ordinary", "owned"]) {
+        for (const pair of [["insert", "delete"], ["strong-add", "strong-remove"], ["split", "join"]]) {
+          let liveSource = source;
+          let selection = { from: target.at, to: pair[0] === "split"
+            ? target.at + Math.min(2, target.text.length) : target.at };
+          let blocked = false;
+          for (const operation of pair) {
+            const label = `${id}/${variant}/${operation}`;
+            const row = counts.operations[operation] ||= { applied: 0, noOp: 0, skipped: {} };
+            const skipped = reason => { row.skipped[reason] = (row.skipped[reason] || 0) + 1; };
+            if (blocked) { skipped("previous-operation-unavailable"); continue; }
+            const leftBefore = current.read(liveSource, format, variant === "owned");
+            const rightBefore = frozen.read(liveSource, format);
+            assert.deepEqual(comparable(leftBefore.json), comparable(rightBefore.json), `${label}: before reparse`);
+            const run = (implementation, before, name) => {
+              try {
+                return implementation.operation(before, liveSource, format, selection, operation);
+              } catch (error) {
+                throw new Error(`${label}/${name}: ${error.message}`, { cause: error });
+              }
+            };
+            const left = run(current, leftBefore, "current");
+            const right = run(frozen, rightBefore, "reference");
+            assert.deepEqual(left, right, `${label}: plan, guard, document and selection`);
+            if (left.skipped) {
+              skipped(left.reason || left.skipped);
+              blocked = true;
+              continue;
+            }
+            if (left.source === liveSource) row.noOp++;
+            else row.applied++;
+            liveSource = left.source;
+            const next = current.read(liveSource, format, variant === "owned");
+            const referenceNext = frozen.read(liveSource, format);
+            assert.deepEqual(comparable(next.json), comparable(referenceNext.json), `${label}: after reparse`);
+            assert.equal(current.core.serialize(next.json, format), frozen.core.serialize(referenceNext.json, format), `${label}: after serialization`);
+            if (!Number.isInteger(left.selection.from) || !Number.isInteger(left.selection.to)) {
+              skipped("continued-selection-unmapped");
+              blocked = true;
+              continue;
+            }
+            selection = left.selection;
+            for (const endpoint of [selection.from, selection.to]) {
+              for (const assoc of [-1, 1]) assert.equal(next.map.toVisualCaret(endpoint, assoc),
+                referenceNext.map.toVisualCaret(endpoint, assoc), `${label}: reparsed selection ${endpoint}/${assoc}`);
+            }
+          }
+        }
+      }
+    }
     counts.fixtures++;
+  }
+  for (const operation of ["insert", "delete", "strong-add", "strong-remove", "split", "join"]) {
+    assert.equal((counts.operations[operation]?.applied || 0) > 0, true, `${operation}: no successful non-no-op comparisons`);
   }
   console.log(JSON.stringify(counts));
 }

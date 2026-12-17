@@ -50,6 +50,7 @@ const plainReplaceStep = step => step?.jsonID === "replace" &&
   Number.isInteger(step.from) && Number.isInteger(step.to) && step.to >= step.from &&
   Number.isInteger(step.slice?.size) && typeof step.getMap === "function" &&
   !("gapFrom" in step) && !("insert" in step);
+const closedReplace = step => step?.jsonID === "replace" && step.slice?.openStart === 0 && step.slice.openEnd === 0;
 export const singleTextblockWindow = (before, after, transactions) => {
   if (transactions.length !== 1) return null;
   const transaction = transactions[0];
@@ -806,7 +807,7 @@ function sourceChangesForDiff({ before, after, source, format, map, window, tran
     // Repeated adjacent characters can make findDiffStart/findDiffEnd choose
     // overlapping windows. Only then use the transaction's explicit range;
     // downstream planners still validate ownership and native spelling.
-    if (step?.jsonID === "replace" && step.slice?.openStart === 0 && step.slice.openEnd === 0) {
+    if (closedReplace(step)) {
       diff = { from: step.from, beforeTo: step.to, afterTo: step.from + step.slice.size };
     } else if (insideHtmlTable(before.doc, diffStart)) {
       const overlap = diffStart - Math.min(ends.a, ends.b);
@@ -1072,21 +1073,19 @@ function transactionSplices({ before, after, source, format, map, transactions, 
   for (const tr of singleStepTransactions(transactions)) {
     if (!tr?.doc || !tr.mapping || !tr.before?.eq?.(currentDoc) || tr.steps?.length !== 1) return null;
     const step = tr.steps[0];
-    const stepName = step.jsonID || "";
+    const operation = closedReplace(step) ? "replace" : step.mark && (step.jsonID === "addMark" || step.jsonID === "removeMark") ? step.jsonID : "unknown";
     const inverse = baseToCurrent.invert();
-    const insertedText = stepName === "replace" && step.from === step.to && step.slice?.openStart === 0 && step.slice.openEnd === 0
-      ? step.slice.content.textBetween(0, step.slice.content.size, "\n", "\ufffc") : "";
+    const insertedText = operation === "replace" && step.from === step.to
+      ? step.slice.content.textBetween(0, step.slice.content.size, "\n", "\ufffc") : null;
     const boundary = insertedText && !insertedText.includes("\ufffc")
       ? styledAtomInsertion({ doc: currentDoc, from: step.from, insertedText, insertedMarks: activeMarks(tr.doc, step.from, step.from + step.slice.size), source, format, map, baseFrom: inverse.map(step.from, 1) })
       : null;
     if (boundary?.reason) return boundary;
+    const oldObject = !boundary && format === "latex" && operation === "replace" && step.from < step.to && step.slice.content.childCount === 1
+      ? currentDoc.nodeAt(step.from) : null;
     if (boundary) changes.push(...boundary.changes);
-    else if (format === "latex" && stepName === "replace" && step.slice?.openStart === 0 && step.slice.openEnd === 0 && step.from < step.to && (() => {
-      const oldNode = currentDoc.nodeAt(step.from);
-      const replacement = step.slice.content.childCount === 1 ? step.slice.content.firstChild : null;
-      return oldNode?.type.name === "math_inline" && step.to === step.from + oldNode.nodeSize && replacement?.type.name === "math_inline";
-    })()) {
-      const oldNode = currentDoc.nodeAt(step.from), newNode = step.slice.content.firstChild;
+    else if (oldObject?.type.name === "math_inline" && step.to === step.from + oldObject.nodeSize && step.slice.content.firstChild.type.name === "math_inline") {
+      const oldNode = oldObject, newNode = step.slice.content.firstChild;
       const basePos = inverse.mapResult(step.from, -1);
       if (basePos.deleted || oldNode.marks.length !== newNode.marks.length || oldNode.marks.some((mark, i) => !mark.eq(newNode.marks[i]))) return null;
       const attrs = oldNode.attrs || {}, next = newNode.attrs || {};
@@ -1108,7 +1107,7 @@ function transactionSplices({ before, after, source, format, map, transactions, 
       }
       changes.push({ from: range.from, to: range.to, expected: raw, insert });
     }
-    else if (stepName === "replace" && step.slice && step.slice.openStart === 0 && step.slice.openEnd === 0) {
+    else if (operation === "replace") {
       const oldParent = inlineParent(currentDoc, step.from);
       // Metadata uses the literal encoder in inlineTextPlan, including escaped quotes.
       if (oldParent?.type.name === "metadata_field" || oldParent?.type.name === "metadata_title") return null;
@@ -1148,7 +1147,7 @@ function transactionSplices({ before, after, source, format, map, transactions, 
         range = insideWrappers({ doc: before.doc, from: baseFrom, to: baseTo, range, marks: editedMarks, inserted: insertedSize ? newMarks : null, source, format });
       }
       const oldText = visibleInlineText(currentDoc, step.from, step.to, format);
-      const newText = step.slice.content.textBetween(0, step.slice.content.size, "\n", "\ufffc");
+      const newText = insertedText ?? step.slice.content.textBetween(0, step.slice.content.size, "\n", "\ufffc");
       const expected = source.slice(range.from, range.to);
       const html = htmlCellChange(currentDoc, step.from, source, range, oldText, newText);
       // A batch in a cell is planned as one net change, so its pieces are checked together.
@@ -1166,7 +1165,7 @@ function transactionSplices({ before, after, source, format, map, transactions, 
         if (!change) return null;
         changes.push(...change.pipes, change.splice);
       }
-    } else if ((stepName === "addMark" || stepName === "removeMark") && step.mark && !insideHtmlTable(currentDoc, step.from)) {
+    } else if ((operation === "addMark" || operation === "removeMark") && !insideHtmlTable(currentDoc, step.from)) {
       const baseFrom = inverse.map(step.from, 1), baseTo = inverse.map(step.to, -1);
       const oldMarks = activeMarks(currentDoc, step.from, step.to);
       const newMarks = activeMarks(tr.doc, step.from, step.to);

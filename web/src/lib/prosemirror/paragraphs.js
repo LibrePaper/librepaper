@@ -18,19 +18,9 @@ const insideTable = $position => {
 };
 
 function paragraphAt(selection) {
-  if (!selection.empty || selection.$from.parent.type.name !== "paragraph" || insideTable(selection.$from)) return null;
-  const $from = selection.$from;
-  for (let depth = $from.depth; depth > 0; depth--) {
-    if ($from.node(depth).type.name === "list_item") return null;
-  }
-  const depth = $from.depth;
-  return {
-    node: $from.parent,
-    from: $from.before(depth),
-    to: $from.after(depth),
-    depth,
-    offset: $from.parentOffset,
-  };
+  const siblings = parentSiblings(selection);
+  return siblings && { node: siblings.current, from: siblings.from, to: siblings.to,
+    depth: siblings.depth, offset: siblings.$pos.parentOffset };
 }
 function unsupportedEnter(selection, format) {
   const { $from, $to } = selection;
@@ -57,10 +47,14 @@ function emptyPending(view, pending) {
   if (node && view.state.doc.resolve(pending.pos).parent.type.name === "list_item") return null;
   return node?.type.name === "paragraph" && node.content.size === 0 ? node : null;
 }
+// A pending lifecycle transaction never enters the host's native undo history.
+function pendingTransaction(tr, meta, value = meta.action === "create" ? meta : { action: "clear" }) {
+  return tr.setMeta(META, meta).setMeta(pendingKey, value).setMeta("addToHistory", false);
+}
 function insertPending(state, paragraph, pending) {
   const tr = state.tr.insert(pending.pos, paragraph);
-  return tr.setSelection(TextSelection.create(tr.doc, pending.pos + 1))
-    .setMeta(META, pending).setMeta(pendingKey, pending).setMeta("addToHistory", false);
+  tr.setSelection(TextSelection.create(tr.doc, pending.pos + 1));
+  return pendingTransaction(tr, pending);
 }
 function startPending(view, format, block, before = false) {
   const state = view.state;
@@ -83,10 +77,7 @@ function cancelPending(view, pending) {
   if (!node) return false;
   const tr = view.state.tr.delete(pending.pos, pending.pos + node.nodeSize);
   setCaret(tr, pending.resumePos, -1);
-  tr.setMeta(META, { ...pending, action: "cancel" });
-  tr.setMeta(pendingKey, { action: "clear" });
-  tr.setMeta("addToHistory", false);
-  view.dispatch(tr);
+  view.dispatch(pendingTransaction(tr, { ...pending, action: "cancel" }));
   return true;
 }
 /** Whether `applied` leaves the empty paragraph at `at` alone, or removes it as part of a larger change. */
@@ -138,13 +129,12 @@ export function withdrawPending(committed, pending, applied, state) {
     transactions.at(-1)?.setSelection(Selection.fromJSON(doc, selection));
   }
   const tr = applyProjectionUpdate(state.tr, doc);
-  tr.setSelection(Selection.fromJSON(tr.doc, selection)).setMeta(META, { action: "cancel" }).setMeta("addToHistory", false);
+  tr.setSelection(Selection.fromJSON(tr.doc, selection));
   // The edit can itself be an Enter elsewhere, whose own empty paragraph goes on.
   const next = transactions.find(edit => edit.getMeta(META)?.action === "create" && Number.isInteger(edit.getMeta(META).pos));
   const moved = next && { ...next.getMeta(META), pos: undo.map(next.getMeta(META).pos, 1), resumePos: undo.map(next.getMeta(META).resumePos, -1) };
   next?.setMeta(META, moved);
-  tr.setMeta(pendingKey, moved ?? { action: "clear" });
-  return { state: state.apply(tr), transactions };
+  return { state: state.apply(pendingTransaction(tr, { action: "cancel" }, moved)), transactions };
 }
 /** A cancelled composition ended the wait for the first text of Enter's paragraph. Wait again. */
 export const resumePending = (created, tr) => tr.setMeta(pendingKey, created.getMeta(pendingKey));
@@ -213,7 +203,7 @@ function splitParagraph(view, block) {
   view.dispatch(tr);
   return true;
 }
-function parentSiblings(doc, selection) {
+function parentSiblings(selection) {
   if (!selection.empty) return null;
   const $pos = selection.$from;
   if ($pos.parent.type.name !== "paragraph" || insideTable($pos)) return null;
@@ -387,7 +377,7 @@ export function paragraphKeys({ format }) {
       const node = newState.doc.nodeAt(pos);
       if (node?.type.name !== "paragraph" || node.content.size === 0) return null;
       const commit = { ...pending, pos, action: "commit" };
-      return newState.tr.setMeta(META, commit).setMeta(pendingKey, { action: "clear" }).setMeta("addToHistory", false);
+      return pendingTransaction(newState.tr, commit);
     },
     props: {
       // Each remaining line becomes a paragraph. Blank lines, when there are any,
@@ -428,11 +418,11 @@ export function paragraphKeys({ format }) {
         }
         if (event.key === "Backspace" && !event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey) {
           if (emptyPending(view, pending) && view.state.selection.empty && view.state.selection.from === pending.pos + 1) return cancelPending(view, pending);
-          const current = parentSiblings(view.state.doc, view.state.selection);
+          const current = parentSiblings(view.state.selection);
           if (current && current.$pos.parentOffset === 0) return joinAt(view, current, -1);
         }
         if (event.key === "Delete" && !event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey) {
-          const current = parentSiblings(view.state.doc, view.state.selection);
+          const current = parentSiblings(view.state.selection);
           if (current && current.$pos.parentOffset === current.current.content.size) return joinAt(view, current, 1);
         }
         return false;
