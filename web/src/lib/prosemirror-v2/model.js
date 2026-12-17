@@ -122,11 +122,11 @@ function removeMarks(source, field, wrappers, mark) {
   return { changes, source: result + source.slice(cursor), caret };
 }
 
-function contextOf(blocks, field) {
+function contextOf(blocks, field, ancestors = []) {
   for (let index = 0; index < blocks.length; index++) {
     const block = blocks[index];
-    if (block.inline?.some(item => item.id === field.id)) return { block, siblings: blocks, index };
-    const nested = block.children && contextOf(block.children, field);
+    if (block.inline?.some(item => item.id === field.id)) return { block, siblings: blocks, index, ancestors };
+    const nested = block.children && contextOf(block.children, field, [...ancestors, block]);
     if (nested) return nested;
   }
   return null;
@@ -143,13 +143,13 @@ export function planEdit(snapshot, op) {
   const field = plan && snapshot.fields[Number(op.id.slice(1))];
   return plan && field.link ? guardLinkEdit(field, plan) : plan;
 }
-function planChange(snapshot, op) {
-  if (!snapshot || typeof snapshot.source !== "string" || !formats.has(snapshot.format) || !op ||
+function ownedField(snapshot, id) {
+  if (!snapshot || typeof snapshot.source !== "string" || !formats.has(snapshot.format) ||
       !Array.isArray(snapshot.fields) || !Array.isArray(snapshot.blocks)) return null;
   const { source, format } = snapshot;
-  if (typeof op.id !== "string" || !/^f(?:0|[1-9]\d*)$/.test(op.id)) return null;
-  const field = snapshot.fields[Number(op.id.slice(1))];
-  if (!field || field.id !== op.id) return null;
+  if (typeof id !== "string" || !/^f(?:0|[1-9]\d*)$/.test(id)) return null;
+  const field = snapshot.fields[Number(id.slice(1))];
+  if (!field || field.id !== id) return null;
   const marks = field.marks || [];
   if (!["prose", "heading", "cell", "item"].includes(field.kind) || !Number.isInteger(field.from) || !Number.isInteger(field.to) || field.from < 0 || field.to < field.from || field.to > source.length ||
       !validText(field.text) || source.slice(field.from, field.to) !== field.text ||
@@ -157,10 +157,18 @@ function planChange(snapshot, op) {
   if (field.source != null && field.source !== source) return null;
   const wrappers = wrappersFor(field, source);
   if (!wrappers || marks.some(mark => !wrappers.some(wrapper => wrapper.mark === mark)) && wrappers.length) return null;
+  return { field, marks, wrappers };
+}
+const fieldEdges = (field, from, to) => edge(field.text, from) && edge(field.text, to) && to >= from &&
+  (field.value == null || (from === 0 || from === field.text.length) && (to === 0 || to === field.text.length));
+
+function planChange(snapshot, op) {
+  if (!op) return null;
+  const owned = ownedField(snapshot, op.id);
+  if (!owned) return null;
+  const { source, format } = snapshot, { field, marks, wrappers } = owned;
   const localFrom = op.from, localTo = op.kind === "split" ? localFrom : op.to;
-  if (op.kind !== "join" && (!edge(field.text, localFrom) || !edge(field.text, localTo) || localTo < localFrom)) return null;
-  if (field.value != null && op.kind !== "join" &&
-      (localFrom !== 0 && localFrom !== field.text.length || localTo !== 0 && localTo !== field.text.length)) return null;
+  if (op.kind !== "join" && !fieldEdges(field, localFrom, localTo)) return null;
   if ((field.yaml || field.codec) && (op.kind !== "replace" || /[\r\n]/.test(op.text))) return null;
   if (field.codec && (field.codec !== "typst-string" || format !== "typst")) return null;
   const from = field.from + localFrom, to = field.from + localTo;
@@ -207,7 +215,9 @@ function planChange(snapshot, op) {
     const open = format === "latex" ? op.mark === "strong" ? "\\textbf{" : "\\emph{"
       : op.mark === "strong" && format !== "typst" ? "**" : op.mark === "em" && format === "typst" ? "_" : "*";
     const close = format === "latex" ? "}" : open;
-    return finish(source, from, to, open + text + close, from + open.length + text.length);
+    // Insert only the delimiters, so text a peer types inside stays inside.
+    return { changes: [{ from, to: from, expected: "", insert: open }, { from: to, to, expected: "", insert: close }],
+      source: source.slice(0, from) + open + text + close + source.slice(to), caret: from + open.length + text.length };
   }
   if (op.kind !== "split" && op.kind !== "join") return null;
   const context = contextOf(snapshot.blocks, field);
@@ -229,4 +239,41 @@ function planChange(snapshot, op) {
   const gap = source.slice(other.to, field.from);
   if (gap.trim() || !/\r?\n[ \t]*\r?\n/.test(gap)) return null;
   return finish(source, other.to, field.from, "");
+}
+
+/** Replace one proven contiguous literal span; offsets in pieces are native-local. */
+export function planSpan(snapshot, op) {
+  if (!op) return null;
+  const { pieces, text } = op;
+  if (!Array.isArray(pieces) || pieces.length < 2 || !validText(text) || /[\r\n]/.test(text)) return null;
+  let first, last, parent, firstWrappers, firstMarks, previousEnd = null;
+  const wrapperKeys = ["mark", "from", "to", "bodyFrom", "bodyTo"];
+  for (const piece of pieces) {
+    if (!piece) return null;
+    const owned = ownedField(snapshot, piece.id);
+    if (!owned) return null;
+    const { field, wrappers, marks } = owned;
+    if (field.fixed || field.caption || field.yaml || field.codec || field.link ||
+        !fieldEdges(field, piece.from, piece.to) || piece.from === piece.to) return null;
+    const context = contextOf(snapshot.blocks, field);
+    if (!context || !["prose", "item", "cell"].includes(context.block.kind) || context.block.caption ||
+        !context.block.inline.includes(field) || context.ancestors.some(owner => owner.role === "template" || owner.role === "metadata")) return null;
+    if (!first) { first = field; parent = context.block; firstWrappers = wrappers; firstMarks = marks; }
+    else if (context.block !== parent || field.kind !== first.kind ||
+      marks.length !== firstMarks.length || marks.some((mark, index) => mark !== firstMarks[index]) ||
+      wrappers.length !== firstWrappers.length || wrappers.some((wrapper, index) =>
+        wrapperKeys.some(key => wrapper[key] !== firstWrappers[index][key]))) return null;
+    const from = field.from + piece.from, to = field.from + piece.to;
+    if (previousEnd != null && from !== previousEnd) return null;
+    previousEnd = to;
+    last = field;
+  }
+  // The proven range is one native field for the existing codec and guards;
+  // no new decoding, escaping or structural replacement path is introduced.
+  const combined = { ...first, to: last.to, text: snapshot.source.slice(first.from, last.to), source: snapshot.source };
+  delete combined.value;
+  const fields = snapshot.fields.slice();
+  fields[Number(first.id.slice(1))] = combined;
+  return planEdit({ ...snapshot, fields }, { kind: "replace", id: first.id, from: pieces[0].from,
+    to: last.from + pieces.at(-1).to - first.from, text });
 }

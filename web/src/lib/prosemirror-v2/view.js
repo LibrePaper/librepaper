@@ -1,3 +1,4 @@
+import { visualVim } from "../prosemirror/vim.js";
 import { Schema } from "prosemirror-model";
 import { EditorState, TextSelection } from "prosemirror-state";
 import { EditorView } from "prosemirror-view";
@@ -5,7 +6,7 @@ import { keymap } from "prosemirror-keymap";
 import { ReplaceStep } from "prosemirror-transform";
 import { m } from "../paraglide/messages.js";
 import { parseDocument } from "./parse.js";
-import { planEdit } from "./model.js";
+import { planEdit, planSpan } from "./model.js";
 import { sourceRange } from "./clipboard.js";
 import { createSourceOverlay } from "./overlay.js";
 import { renderObject } from "./render.js";
@@ -127,6 +128,10 @@ export function createNativeMathRenderer(project = null, getSource = () => "") {
  * @property {(plan: NonNullable<ReturnType<typeof planEdit>> & {baseSource: string, isolateUndo?: boolean}) => boolean} [onChange]
  * @property {() => boolean} [onUndo]
  * @property {() => boolean} [onRedo]
+ * @property {boolean} [vim]
+ * @property {(mode: string) => void} [onMode]
+ * @property {(keys: string) => void} [onUnsupported]
+ * @property {() => void} [onSearch]
  * @property {(path: string) => string | null | Promise<string | null>} [resolveImage]
  * @property {(source: string, options: {inline: boolean, signal: AbortSignal}) => string | null | Promise<string | null>} [renderTypst]
  * @property {(selection: {anchor: number | null, head: number | null, from: number | null, to: number | null}) => void} [onSelection]
@@ -138,7 +143,7 @@ export function createNativeMathRenderer(project = null, getSource = () => "") {
  * @param {EditorOptions} options
  */
 export function createEditor(host, { source = "", format = "markdown", onChange = () => false,
-  onUndo = () => false, onRedo = () => false, onSelection = () => {}, renderTypst, resolveImage } = {}) {
+  onUndo = () => false, onRedo = () => false, vim = false, onMode = () => {}, onUnsupported = () => {}, onSearch = () => {}, onSelection = () => {}, renderTypst, resolveImage } = {}) {
   let snapshot, ranges, objects, view, overlay, renderContext = "";
   /** @type {Set<() => void>} */
   const objectRefreshers = new Set();
@@ -239,21 +244,32 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
   const edit = op => commit(planEdit(snapshot, op), op.kind !== "replace");
   const replace = (from, to, text, transaction = null, isolateUndo = false) => {
     const field = fieldFor(from, to);
-    if (!field) return false;
+    if (!field) {
+      if (!view.state.doc.resolve(from).sameParent(view.state.doc.resolve(to))) return false;
+      const pieces = selectedPieces(from, to);
+      return pieces ? commit(planSpan(snapshot, { pieces, text }), isolateUndo, transaction) : false;
+    }
     const range = ranges.get(field.id);
     return commit(planEdit(snapshot, { kind: "replace", id: field.id, from: nativeLocal(field, from - range.from),
       to: nativeLocal(field, to - range.from), text }), isolateUndo, transaction);
   };
-  const selectedSource = (from, to) => {
+  const selectedPieces = (from, to) => {
     const pieces = [];
+    let valid = true;
     view.state.doc.nodesBetween(from, to, (node, pos) => {
       if (node.isText) {
         const id = node.marks.find(mark => mark.type === schema.marks.owner)?.attrs.id;
-        const field = snapshot.fields.find(item => item.id === id), start = ranges.get(id).from;
-        pieces.push({ id, from: nativeLocal(field, Math.max(from, pos) - start), to: nativeLocal(field, Math.min(to, pos + node.nodeSize) - start) });
+        const field = snapshot.fields.find(item => item.id === id), range = ranges.get(id);
+        if (!field || !range) { valid = false; return; }
+        pieces.push({ id, from: nativeLocal(field, Math.max(from, pos) - range.from),
+          to: nativeLocal(field, Math.min(to, pos + node.nodeSize) - range.from) });
       } else if (node.isAtom) pieces.push({ ...objects.get(node.attrs.owner) }); // No range refuses the copy.
     });
-    const range = sourceRange(snapshot, pieces);
+    return valid ? pieces : null;
+  };
+  const selectedSource = (from, to) => {
+    const pieces = selectedPieces(from, to);
+    const range = pieces && sourceRange(snapshot, pieces);
     return range && source.slice(range.from, range.to);
   };
   // A handled event never reaches ProseMirror's HTML serializer. A refused one
@@ -330,7 +346,10 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
       stopEvent: event => event.type === "click" || event.type === "keydown",
     };
   };
-  const plugins = () => [keymap({
+  let vimEnabled = Boolean(vim);
+  const makeVim = () => visualVim({ onUndo, onRedo, onMode, onUnsupported, onSearch });
+  let vimPlugin;
+  const plugins = () => [...(vimEnabled ? [vimPlugin ??= makeVim()] : []), keymap({
     "Mod-z": () => onUndo() === true, "Mod-Shift-z": () => onRedo() === true, "Mod-y": () => onRedo() === true,
     "Mod-b": () => { toggleMark("strong"); return true; }, "Mod-i": () => { toggleMark("em"); return true; },
     Enter: () => { command("split"); return true; },
@@ -391,6 +410,13 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
   });
   host.pmV2 = { view, getSnapshot: () => snapshot };
   return { view, getSnapshot: () => snapshot, applyPlan: plan => commit(plan, true), getSource: () => source, getSourceSelection, setSource, toggleMark, focus: () => view.focus(),
+    setVim(enabled) {
+      const next = Boolean(enabled);
+      if (next === vimEnabled) return;
+      vimEnabled = next;
+      view.updateState(view.state.reconfigure({ plugins: plugins() }));
+      if (!next) { vimPlugin = undefined; onMode("insert"); }
+    },
     selectSource(anchor, head = anchor, focus = true) {
       if (!Number.isInteger(anchor) || !Number.isInteger(head)) return false;
       view.dispatch(view.state.tr.setSelection(selectionFor(view.state.doc, { anchor, head })));

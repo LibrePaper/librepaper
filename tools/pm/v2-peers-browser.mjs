@@ -51,16 +51,18 @@ async function checkFormat(page, format) {
   const build = ({ alpha = "Alpha target.", beta = "Beta", gamma = "Gamma target." } = {}) =>
     open + [alpha, native.comment, `${beta} ${native.inline} stays.`, gamma, native.block].join("\n\n") + close;
 
+  const bold = word => native.bold.replace("target", word);
   /** What one V2 pane must show for an exact native source. */
-  const shown = source => ({
-    source, v2: true, editorSource: source,
+  const shown = source => {
+    const marked = ["target", "tarXget"].filter(word => source.includes(bold(word)));
+    return { source, v2: true, editorSource: source,
     paragraphs: source.slice(open.length, source.length - close.length).split("\n\n")
       .filter(part => part !== native.comment && part !== native.block)
-      .map(part => part.replace(native.inline, "\ufffc").replace(native.bold, "target")),
+      .map(part => marked.reduce((text, word) => text.replace(bold(word), word), part.replace(native.inline, "\ufffc"))),
     objects: [...(native.preamble ?? []), native.inline, native.block],
-    strong: source.includes(native.bold) ? ["target"] : [],
-    commentVisible: false, trackedChanges: 0,
-  });
+    strong: marked,
+    commentVisible: false, trackedChanges: 0 };
+  };
   const expectSides = async (left, right, step) => {
     const expected = { left: shown(left), right: shown(right) };
     try {
@@ -101,6 +103,15 @@ async function checkFormat(page, format) {
       return view.hasFocus() && view.state.selection.empty && view.state.selection.from === position;
     }, { side, position: point.position });
   };
+  const toggleBold = async side => {
+    await caret(side, "target", 0);
+    for (let index = 0; index < "target".length; index++) await page.keyboard.press("Shift+ArrowRight");
+    await page.waitForFunction(side => {
+      const { state } = document.querySelector(`[data-peer="${side}"] .pm-paper`).pmV2.view;
+      return state.doc.textBetween(state.selection.from, state.selection.to) === "target";
+    }, side);
+    await page.keyboard.press("Control+b");
+  };
   const delay = () => page.evaluate(() => window.peerDelayUpdates());
   const reconnect = async () => assert.deepEqual(
     await page.evaluate(() => [...new Set(window.peerReconnect())].sort()), ["left", "right"], `${format}: both sides had buffered updates`);
@@ -135,8 +146,7 @@ async function checkFormat(page, format) {
   const undo = (side, states, step) => walk(side, "Control+z", states, `${side} undoes ${step}`);
   const redo = (side, states, step) => walk(side, "Control+Shift+z", [...states].reverse(), `${side} redoes ${step}`);
 
-  const withPeers = async scenario => {
-    const source = build();
+  const withPeers = async (scenario, source = build()) => {
     try {
       // The app turns V2 off while annotation verbs are offered, and the
       // harness offers them by default, so this option must reach the Editors.
@@ -294,13 +304,7 @@ async function checkFormat(page, format) {
   await withPeers(async () => {
     const at = (r, word) => build({ alpha: `Alpha${r} ${word}.` });
     await delay();
-    await caret("left", "target", 0);
-    for (let index = 0; index < "target".length; index++) await page.keyboard.press("Shift+ArrowRight");
-    await page.waitForFunction(() => {
-      const { state } = document.querySelector('[data-peer="left"] .pm-paper').pmV2.view;
-      return state.doc.textBetween(state.selection.from, state.selection.to) === "target";
-    });
-    await page.keyboard.press("Control+b");
+    await toggleBold("left");
     await caret("right", "Alpha", 5);
     await page.keyboard.type("R");
     await expectSides(at("", native.bold), at("R", "target"), "bold beside typing while disconnected");
@@ -313,4 +317,25 @@ async function checkFormat(page, format) {
     await undo("right", right, "typing beside bold");
     await redo("right", right, "typing beside bold");
   });
+
+  // Bold toggled on one side, in either direction, while the other types inside
+  // the word. Only delimiters are written, so the letter keeps its place.
+  for (const [step, before, after] of [["bold", word => word, bold], ["unbold", bold, word => word]]) {
+    const at = word => build({ alpha: `Alpha ${word}.` });
+    await withPeers(async () => {
+      await delay();
+      await toggleBold("left");
+      await caret("right", "target", 3);
+      await page.keyboard.type("X");
+      await expectSides(at(after("target")), at(before("tarXget")), `${step} around typing while disconnected`);
+      await reconnect();
+      await expectBoth(at(after("tarXget")), `${step} converges around typing`);
+      const left = [at(after("tarXget")), at(before("tarXget"))];
+      await undo("left", left, `${step} around typing`);
+      await redo("left", left, `${step} around typing`);
+      const right = [at(after("tarXget")), at(after("target"))];
+      await undo("right", right, `typing inside ${step}`);
+      await redo("right", right, `typing inside ${step}`);
+    }, at(before("target")));
+  }
 }

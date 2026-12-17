@@ -21,7 +21,7 @@
       (authors instanceof Map ? authors.size : authors && Object.keys(authors).length) ||
       (Array.isArray(changes) ? changes.length : changes?.changes?.length || changes?.gaps?.length || changes?.orphans?.length);
     return typeof location !== "undefined" && new URLSearchParams(location.search).get("visual") === "v2" &&
-      !reviewing && !recoveryDraft && keys !== "vim";
+      !reviewing && !recoveryDraft;
   }
   $effect(() => {
     const wanted = wantsV2(), active = v2Active;
@@ -186,7 +186,7 @@
     searchResult = searchQuery ? editor?.find?.(searchQuery, direction, restart) ?? { current: 0, total: 0 } : null;
   }
 
-  $effect(() => { editor?.setVim?.(keys === "vim"); });
+  $effect(() => { const enabled = keys === "vim"; editor?.setVim?.(enabled); });
   $effect(() => {
     const data = review ? { ...review, comments: review.comments, authors: review.authors, changes: review.changes, gaps: review.gaps } : {};
     editor?.setReview?.(data);
