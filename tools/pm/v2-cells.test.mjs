@@ -37,11 +37,11 @@ function assertTiled(source, snapshot) {
   assert.equal(owner.children.at(-1).kind, "opaque");
 }
 
-for (const [id, caption] of [
+for (const [id, caption, ...subcaptions] of [
   ["quarto.cell.fig-cap", "Histogram of the sample."],
   ["quarto.cell.tbl-cap", "Regression coefficients."],
   ["quarto.cell.fig-alt", "Process."],
-  ["quarto.cell.fig-subcap", "Two plots."],
+  ["quarto.cell.fig-subcap", "Two plots.", "left", "right"],
   ["quarto.cell.in-div", "Margin plot."],
   ["quarto.cell.slash-prefix", "Network diagram."],
   ["quarto.cell.percent-prefix", "The data processing workflow."],
@@ -51,7 +51,7 @@ for (const [id, caption] of [
     let source = fixture(id).replaceAll("\n", newline), before = caption;
     for (const after of ["Zebra", "ZebraX", "", "Émile's 😀 plot"]) {
       const snapshot = parseDocument(source, "quarto");
-      assert.deepEqual(captions(snapshot).map(field => field.text), [before]);
+      assert.deepEqual(captions(snapshot).map(field => field.text), [before, ...subcaptions]);
       assertTiled(source, snapshot);
       const [field] = captions(snapshot), plan = replace(snapshot, field, after);
       assert.equal(plan?.source, source.slice(0, field.from) + after + source.slice(field.from + before.length));
@@ -62,9 +62,23 @@ for (const [id, caption] of [
   });
 }
 
+test("captions over several lines are editable", () => {
+  for (const [id, texts] of [
+    ["quarto.cell.multi-line-value", ["A caption that runs", "across two lines."]],
+    ["quarto.cell.several-figures", ["Scatter", "Histogram"]],
+    ["quarto.cell.yaml-list-value", ["One", "Two"]],
+  ]) {
+    const source = fixture(id), snapshot = parseDocument(source, "quarto"), fields = captions(snapshot);
+    assert.deepEqual(fields.map(field => field.text), texts, id);
+    assertTiled(source, snapshot);
+    for (const field of fields) {
+      assert.equal(replace(snapshot, field, "Zebra").source, source.slice(0, field.from) + "Zebra" + source.slice(field.to));
+    }
+  }
+});
+
 test("captions without one literal quoted scalar stay one protected cell", () => {
-  const sources = ["quarto.cell.expr-option", "quarto.cell.multi-line-value", "quarto.cell.several-figures", "quarto.cell.yaml-list-value",
-    "quarto.cell.knitr-chunk-header", "quarto.cell.unexecuted-double-brace", "quarto.cell.option-after-blank-line", "quarto.cell.comment"].map(fixture);
+  const sources = ["quarto.cell.expr-option", "quarto.cell.knitr-chunk-header", "quarto.cell.unexecuted-double-brace", "quarto.cell.option-after-blank-line", "quarto.cell.comment"].map(fixture);
   for (const option of ["fig-cap: Unquoted", "fig-cap: [\"A\", \"B\"]", "fig-cap: \"A\" # note", "fig-cap: \"open", "fig-cap:\"A\"", "fig-cap: 'it's'",
     String.raw`fig-cap: "A\tB"`, String.raw`fig-cap: "The $\\alpha$ level"`, String.raw`fig-cap: 'A\'`, "fig-cap: \"A\tB\"", "  fig-cap: \"nested\"", "fig-alt: \"Alt\""]) sources.push(cell(option));
   for (const source of sources) {

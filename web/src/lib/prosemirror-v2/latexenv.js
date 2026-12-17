@@ -1,3 +1,4 @@
+import { escapeAt } from "./escapes.js";
 import { balancedGroupEnd } from "../prosemirror/inline-scanner.js";
 import { latexCodeEnvironmentPattern, latexEnvironment } from "../prosemirror/advanced.js";
 import { overlayEnd } from "./latex.js";
@@ -25,7 +26,8 @@ const beamerClass = /^\s*(?:(?:ctex)?beamer|beamerarticle)\s*$/;
 // These were containers before this module and stay so, whatever they hold.
 const established = new Set(["theorem", "lemma", "proof", "quote", "quotation", "abstract", "document"]);
 const fixedMeaning = new Set([...established, "ltgexample", "LTXexample"]);
-const lists = new Set(["itemize", "enumerate", "description"]);
+const lists = new Set(["itemize", "enumerate", "description",
+  ...["compact", "inpara", "aspara"].flatMap(prefix => ["item", "enum", "desc"].map(suffix => prefix + suffix))]);
 
 const inlineCode = /\\(?:verb\*?|lstinline\*?(?:\[[^\]\n]*\])?|mintinline(?:\[[^\]\n]*\])?\{[^{}\n]*\})(?:\{[^{}\n]*\}|([^\sA-Za-z*{[])[^\n]*?\1)/;
 const inlineCodeAt = new RegExp(inlineCode.source, "y"), inlineCodes = new RegExp(inlineCode.source, "g");
@@ -63,6 +65,7 @@ function bracketEnd(source, from) {
 /** Prose environments of one document, by name, with their argument shapes. */
 export function proseEnvironments(source, comments) {
   const known = new Map(shapes), declared = new Set();
+  for (const name of lists) known.set(name, "list");
   let beamer = false, classed = false, framed = false;
   const token = new RegExp(`${inlineCode.source}|\\\\begin\\{([^{}]+)\\}|\\\\(newtheorem\\*?|declaretheorem)(?![A-Za-z@*])|\\\\(documentclass|usepackage)\\s*(?:\\[[^\\]]*\\]\\s*)?\\{([^{}]+)\\}`, "g");
   for (let match; (match = token.exec(source));) {
@@ -155,12 +158,24 @@ export function listItems(source, from, to, environments, prose, labels = false)
       body = end;
       while (/[ \t]/.test(source[body] || "")) body++;
     }
+    let literal = Boolean(label);
+    for (let scan = label?.from + 1; literal && scan < label.to - 1; scan++) {
+      const escaped = escapeAt(source, scan, "latex");
+      if (escaped && escaped.to <= label.to - 1) scan = escaped.to - 1;
+      else if (/[\\{}%$&#^~\[\]\r\n]/.test(source[scan])) literal = false;
+    }
+    const literalLabel = literal ? prose(label.from + 1, label.to - 1, "item").inline : null;
+    if (literalLabel) {
+      for (const field of literalLabel) field.option = true;
+      if (literalLabel.length) literalLabel.at(-1).optionEnd = true;
+    }
     const block = { ...prose(body, limit, "item", { marker: source.slice(from + item.index, body) }), from: from + item.index };
     guard(block.inline[0], beamer ? [["[", at], ["<", at]] : [["[", body]]);
     if (label) {
       // A new description item needs a new label, not a copy of this one.
       for (const field of block.inline) delete field.marker;
-      block.inline.unshift(label);
+      block.inline.unshift(...(literalLabel || [label]));
+      block.calls = [{ from: label.from, to: label.to, bodyFrom: label.from + 1, bodyTo: label.to - 1 }];
     }
     return block;
   });
@@ -171,7 +186,7 @@ export function listItems(source, from, to, environments, prose, labels = false)
 function exposesProtected(source, from, to, { fields, mark, comments, environments }) {
   for (const match of source.slice(from, to).matchAll(/\\begin\{([^{}]+)\}/g)) {
     const name = match[1], start = from + match.index;
-    if (environments.has(name) || lists.has(name) || hidden(comments, start)) continue;
+    if (environments.has(name) || hidden(comments, start)) continue;
     // A float that starts its line was read as a block, which exposes only its caption and cells.
     // Environments inside it are still checked here.
     if (/^(?:figure|table)\*?$/.test(name) && !source.slice(source.lastIndexOf("\n", start - 1) + 1, start).trim()) continue;

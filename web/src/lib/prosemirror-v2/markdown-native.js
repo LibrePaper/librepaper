@@ -17,6 +17,16 @@ const group = (source, at, limit, open, close) => {
   const end = open === "[" ? bracketEnd(source, at, limit) : balancedGroupEnd(source, at, open, close);
   return end != null && end <= limit ? end : null;
 };
+/** End of an attribute group such as `{.class key="value"}`, or null. Quoted values may hold braces. */
+export function attributesEnd(source, at, limit) {
+  if (source[at] !== "{") return null;
+  const rest = source.slice(at, limit);
+  if (!/^\{(?:[#.][\w-]|[A-Za-z][\w-]*\s*=)/.test(rest)) return null;
+  const quoted = /^\{(?:"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|[^"'{}])*\}/.exec(rest);
+  return quoted ? at + quoted[0].length : group(source, at, limit, "{", "}");
+}
+// A label that Pandoc reads as a footnote mark or a citation before it looks for a span.
+const reference = /^\^|(?:^|[^\\\p{L}\p{N}])@[\p{L}\p{N}_{]/u;
 // Destination whitespace is allowed only before a properly delimited title.
 function targetEnd(source, open, limit) {
   let at = open + 1;
@@ -78,7 +88,11 @@ function imageOrLink(source, at, limit) {
     if (end == null) return { to: at + 1, image: false, value: source[at] };
   }
   else if (source[end] === "[") end = group(source, end, limit, "[", "]");
-  else return null;
+  else {
+    const label = source.slice(open + 1, labelEnd - 1);
+    end = image || !label || reference.test(label) ? null : attributesEnd(source, end, limit);
+    return end == null ? null : { to: end, bodyFrom: open + 1, bodyTo: labelEnd - 1 }; // A bracketed span.
+  }
   if (end == null) return null;
   if (source[end] === "{") end = group(source, end, limit, "{", "}");
   return end == null ? null : { to: end, image, generated, bodyFrom: open + 1, bodyTo: labelEnd - 1 };
@@ -132,9 +146,8 @@ export function markdownInlineAt(source, at, limit) {
   if (entity) return { to: at + entity.raw.length, value: entity.value };
   const smart = /^(?:---|--)/.exec(rest);
   if (smart) return { to: at + smart[0].length, value: smart[0] === "---" ? "—" : "–" };
-  if (source[at] === "{" && /^\{(?:[#.][\w-]|[A-Za-z][\w-]*\s*=)/.test(rest)) {
-    const end = group(source, at, limit, "{", "}"); if (end) return { to: end, hidden: true };
-  }
+  const attributes = attributesEnd(source, at, limit);
+  if (attributes) return { to: attributes, hidden: true };
   for (const token of ["***", "__", "~~", "==", "^", "~"]) {
     if (!source.startsWith(token, at) || source[at - 1] === token[0] || source[at + token.length] === token[0] || /\s/.test(source[at + token.length] || " ")) continue;
     const script = scriptMark(styleMark("markdown", token));

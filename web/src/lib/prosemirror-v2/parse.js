@@ -108,7 +108,7 @@ export function parseDocument(source, format) {
         const nextWrappers = mark ? [...wrappers, { mark, ...extent }] : wrappers;
         for (const child of inline(token.bodyFrom, token.bodyTo, kind, nextMarks, marker, nextWrappers)) {
           if (token.image === false) child.link = { from: at, to: token.to, labelFrom: token.bodyFrom, labelTo: token.bodyTo };
-          else if (!mark) (child.calls ??= []).push(extent); // Known only to clipboard.js.
+          else if (!mark) (child.calls ??= []).push(extent); // Read by clipboard.js, links.js and model.js.
           result.push(child);
         }
       } else if (!token.hidden && token.kind !== "hidden") {
@@ -411,7 +411,7 @@ export function parseDocument(source, format) {
             captionQuote = quote;
             const content = "yaml" in caption ? scalarInline(caption.parts, { kind: "cell", yaml: caption.yaml }) : inline(from, to, "cell");
             captionQuote = "";
-            for (const field of content) if (field.id) field.caption = quote || true;
+            for (const field of content) if (field.id) field.caption = "scalar" in caption ? caption.scalar : quote || true;
             children.push(opaque(cursor, from), { kind: "prose", caption: quote || true, from, to, inline: content });
             cursor = to;
           }
@@ -488,7 +488,12 @@ export function parseDocument(source, format) {
         if (!env?.environment) { const finish = env?.end ?? lineEnd; result.push(opaque(at, finish)); at = finish; continue; }
         let body = env.openEnd;
         if (source[body] === "[") body = endGroup(body) ?? env.closeStart;
-        if (environments.has(env.environment)) {
+        if (environments.get(env.environment) === "list") {
+          const mark = fields.length;
+          const children = listItems(source, body, env.closeStart, environments, prose, /(?:description|desc)$/.test(env.environment));
+          if (!children) fields.length = mark;
+          result.push(children ? { kind: "container", from: at, to: env.end, children } : opaque(at, env.end));
+        } else if (environments.has(env.environment)) {
           const children = proseChildren(source, env, { fields, comments, environments, blocks: (a, b) => blocks(a, b, env.environment === "document"), prose, inline, closeGroup: textGroupEnd });
           result.push(children ? { kind: "container", from: at, to: env.end, children } : opaque(at, env.end));
         } else if (/^figure\*?$/.test(env.environment)) {
@@ -499,11 +504,6 @@ export function parseDocument(source, format) {
           const parts = customTables || ["\\caption", "\\label"].some(name => macros.has(name)) ? null : latexTableFloat(source, env, comments, latexRows, resizedAt);
           result.push(parts ? { kind: "container", role: "table-float", from: at, to: env.end, children: parts.map(part =>
             part.rows ? latexTable(part.from, part.to, part.rows) : { ...prose(part.from, part.to), caption: true }) } : opaque(at, env.end));
-        } else if (/^(itemize|enumerate|description)$/.test(env.environment)) {
-          const mark = fields.length;
-          const children = listItems(source, body, env.closeStart, environments, prose, env.environment === "description");
-          if (!children) fields.length = mark;
-          result.push(children ? { kind: "container", from: at, to: env.end, children } : opaque(at, env.end));
         } else {
           const rows = latexRows(env);
           result.push(rows ? latexTable(at, env.end, rows) : opaque(at, env.end));

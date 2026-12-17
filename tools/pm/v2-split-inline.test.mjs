@@ -49,8 +49,9 @@ for (const [format, [open, close, escape, math, link]] of Object.entries(styles)
   }
   test(`${format}: hidden separators and linked label interiors decline structural edits`, () => {
     const source = `Before ${link} after.`;
-    const snapshot = parseDocument(source, format), label = snapshot.fields.find(field => field.link);
-    if (label) assert.equal(planEdit(snapshot, { kind: "split", id: label.id, from: 1 }) === null, true);
+    const snapshot = parseDocument(source, format), label = snapshot.fields.find(field => field.text === "Link");
+    assert.equal(Boolean(label), true);
+    for (const from of [0, 1, 4]) assert.equal(planEdit(snapshot, { kind: "split", id: label.id, from }), null);
     const comment = format === "latex" ? "% retained\n" : format === "typst" ? "// retained\n" : "<!-- retained -->\n";
     const hidden = parseDocument(`Before.\n\n${comment}\nAfter.`, format);
     const after = hidden.fields.find(field => field.text === "After.");
@@ -58,6 +59,39 @@ for (const [format, [open, close, escape, math, link]] of Object.entries(styles)
     assert.equal(planEdit(hidden, { kind: "join", id: after.id }) === null, true);
   });
 }
+
+const splitAt = (source, format, text, from) => {
+  const snapshot = parseDocument(source, format), field = snapshot.fields.find(field => field.text === text);
+  assert.equal(Boolean(field), true, `${text} is editable`);
+  return planEdit(snapshot, { kind: "split", id: field.id, from });
+};
+for (const [format, call, text, styled] of [
+  ["latex", "\\textsc{small caps}", "small caps", [["\\textbf{", "}"], ["\\emph{", "}"]]],
+  ["latex", "\\href{https://a.org}{label}", "label", [["\\textbf{", "}"], ["\\emph{", "}"]]],
+  ["typst", '#link("https://a.org")[label]', "label", [["*", "*"], ["#emph[", "]"]]],
+]) {
+  test(`${format}: Enter never cuts the body of ${call}`, () => {
+    const source = `Before ${call} after.`;
+    for (const from of [0, 2, text.length]) assert.equal(splitAt(source, format, text, from), null);
+    assert.equal(splitAt(source, format, "Before ", 3)?.source, `Bef\n\nore ${call} after.`);
+    assert.equal(splitAt(source, format, " after.", 0)?.source, `Before ${call}\n\n after.`);
+    for (const [open, close] of styled) {
+      const beside = `Before ${open}Boldword${close} and ${call} after.`;
+      assert.equal(splitAt(beside, format, "Boldword", 4)?.source, beside.replace("Boldword", `Bold${close}\n\n${open}word`));
+      const around = `Before ${open}some ${call} words${close} after.`;
+      assert.equal(splitAt(around, format, text, 2), null);
+    }
+  });
+}
+test("typst: Enter never cuts the body of a text call on its own line", () => {
+  const source = "Before.\n\n#underline[Some words]\n\nAfter.";
+  for (const from of [0, 4, 10]) assert.equal(splitAt(source, "typst", "Some words", from), null);
+  assert.equal(splitAt(source, "typst", "Before.", 3)?.source, source.replace("Before.", "Bef\n\nore."));
+});
+test("latex: Enter never cuts a call in a list item", () => {
+  const source = "\\begin{itemize}\n\\item \\textsc{small caps}\n\\end{itemize}";
+  for (const from of [0, 2, 10]) assert.equal(splitAt(source, "latex", "small caps", from), null);
+});
 
 for (const environment of ["document", "theorem"]) {
   test(`latex: native ${environment} body permits paragraph split and join`, () => {

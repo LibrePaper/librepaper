@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { parseDocument } from "../../web/src/lib/prosemirror-v2/parse.js";
+import { projection } from "../../web/src/lib/prosemirror-v2/projection.js";
+import { sourceRange } from "../../web/src/lib/prosemirror-v2/clipboard.js";
 import { planEdit } from "../../web/src/lib/prosemirror-v2/model.js";
 
 function objects(blocks) {
@@ -44,4 +46,61 @@ test("an unclosed optional label leaves the complete description protected", () 
   const snapshot = parseDocument(source, "latex");
   assert.equal(snapshot.fields.some(field => field.text.includes("Body.")), false);
   assert.equal(objects(snapshot.blocks).some(item => source.slice(item.from, item.to).includes("Broken label")), true);
+});
+
+for (const newline of ["\n", "\r\n"]) {
+  test(`literal description labels edit and reparse without changing optional syntax ${JSON.stringify(newline)}`, () => {
+    const source = ["\\begin{description}", "  \\item[Repeated label] First body.",
+      "  \\item[Repeated label] Second body.", "\\end{description}", "", "Following."].join(newline);
+    const snapshot = parseDocument(source, "latex"), labels = snapshot.fields.filter(field => field.text === "Repeated label");
+    assert.equal(labels.length, 2);
+    const label = labels[1], plan = planEdit(snapshot, { kind: "replace", id: label.id, from: 9, to: 14, text: "name" });
+    const at = source.lastIndexOf("Repeated label"), expected = source.slice(0, at) + "Repeated name" + source.slice(at + 14);
+    assert.equal(plan?.source, expected);
+    assert.equal(plan?.changes.length, 1);
+    const fresh = parseDocument(expected, "latex"), updated = fresh.fields.find(field => field.text === "Repeated name");
+    assert.equal(Boolean(updated?.option), true);
+    const escaped = planEdit(fresh, { kind: "replace", id: updated.id, from: 8, to: 8, text: "%" });
+    assert.equal(escaped?.source, expected.replace("Repeated name", "Repeated\\% name"));
+    const escapedFresh = parseDocument(escaped.source, "latex");
+    const escapedLabel = escapedFresh.fields.find(field => field.text === " name" && field.option);
+    assert.equal(Boolean(escapedLabel), true);
+    assert.equal(planEdit(escapedFresh, { kind: "replace", id: escapedLabel.id, from: 5, to: 5, text: "X" })?.source,
+      escaped.source.replace("\\% name", "\\% nameX"));
+    const following = fresh.fields.find(field => field.text === "Following.");
+    assert.equal(planEdit(fresh, { kind: "replace", id: following.id, from: 9, to: 9, text: "X" })?.source, expected.replace("Following.", "FollowingX."));
+    for (const text of ["]", "[", "\n", "\r\n"]) {
+      assert.equal(planEdit(fresh, { kind: "replace", id: updated.id, from: 2, to: 2, text }) === null, true);
+    }
+    for (const kind of ["split", "join", "mark"]) {
+      assert.equal(planEdit(fresh, { kind, id: updated.id, from: 0, to: 4, mark: "strong" }) === null, true);
+    }
+    assert.equal(planEdit({ ...fresh, source: expected.replace("Repeated name", "Changed! name") },
+      { kind: "replace", id: updated.id, from: 2, to: 2, text: "x" }) === null, true);
+  });
+}
+test("only description literal labels are exposed, other optional arguments stay protected", () => {
+  const source = "\\begin{description}\n\\item[\\unknown{Label}] Body.\n\\end{description}\n\n\\begin{theorem}[Hidden option]\nVisible body.\n\\end{theorem}\n";
+  const snapshot = parseDocument(source, "latex");
+  assert.equal(snapshot.fields.some(field => field.text.includes("Label") || field.text.includes("Hidden option")), false);
+  assert.equal(snapshot.fields.some(field => field.text.includes("Visible body.")), true);
+});
+
+
+test("description label spacing keeps projection offsets exact and cross-boundary copying owns brackets", () => {
+  const source = "\\begin{description}\n\\item[Label] Body.\n\\end{description}\n";
+  const snapshot = parseDocument(source, "latex"), label = snapshot.fields.find(field => field.text === "Label");
+  const body = snapshot.fields.find(field => field.text.trim() === "Body.");
+  assert.equal(Boolean(label?.optionEnd), true);
+  const projected = projection(snapshot), labelRange = projected.ranges.get(label.id), bodyRange = projected.ranges.get(body.id);
+  assert.equal(labelRange.to - labelRange.from, label.text.length);
+  assert.equal(bodyRange.from, labelRange.to, "spacing introduces no source-less PM character");
+  const marked = projected.doc.nodeAt(labelRange.from);
+  assert.equal(marked.marks.some(mark => mark.type.name === "option_end"), true);
+  assert.equal(JSON.stringify(marked.marks.find(mark => mark.type.name === "option_end").type.spec.toDOM()),
+    JSON.stringify(["span", { class: "pmv2-option-end" }, 0]));
+  const labelOnly = sourceRange(snapshot, [{ id: label.id, from: 0, to: label.text.length }]);
+  assert.equal(source.slice(labelOnly.from, labelOnly.to), "Label");
+  const crossing = sourceRange(snapshot, [{ id: label.id, from: 2, to: label.text.length }, { id: body.id, from: 0, to: 2 }]);
+  assert.equal(source.slice(crossing.from, crossing.to), "[Label] Bo");
 });

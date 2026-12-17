@@ -6,7 +6,7 @@ import { encodeTypstString } from "./typst-string.js";
 import { encodeCaptionEdit } from "./cells.js";
 import { encodeYamlEdit } from "./yaml.js";
 import { fitFixedEdit } from "./fixed.js";
-import { guardLinkEdit } from "./links.js";
+import { guardLinkEdit, keepsSpans, spansOf } from "./links.js";
 import { movesTypstMarkup, typstLinkTest } from "./typst-links.js";
 import { escapeNativeText, paragraphStartEscape } from "../prosemirror/native.js";
 
@@ -36,8 +36,8 @@ function encode(text, format, source, from, to, kind, preserveMarker = true) {
   let insert = escapeNativeText(text, format, before);
   if (format === "markdown" || format === "quarto") insert = insert.replaceAll("$", () => "\\$");
   const linked = format === "typst" ? typstLinkTest(before + insert + tail) : null;
-  if ((format === "markdown" || format === "quarto") && insert.endsWith("!") && source[to] === "[" &&
-      markdownInlineAt(source, to, source.length)?.bodyFrom != null) insert = insert.slice(0, -1) + "\\!";
+  if ((format === "markdown" || format === "quarto") && /[!^]$/.test(insert) && source[to] === "[" &&
+      markdownInlineAt(source, to, source.length)?.bodyFrom != null) insert = insert.slice(0, -1) + "\\" + insert.at(-1);
   if (format === "typst") {
     insert = insert.replace(/[/`]/g, (char, at) => linked(before.length + at) || char === "/" &&
       !/[/*]/.test(insert[at + 1] ?? tail[0] ?? "") && !(at === 0 && before.endsWith("/")) ? char : `\\${char}`);
@@ -149,9 +149,10 @@ function proseBounds(source, block) {
   let from = Infinity, to = -1;
   for (const item of block.inline) {
     if (item.fixed || item.caption || item.yaml || item.codec) return null;
-    const outer = item.link || item.wrappers?.[0] || item;
-    from = Math.min(from, outer.from);
-    to = Math.max(to, outer.to);
+    for (const outer of [item.link || item.wrappers?.[0] || item, ...spansOf(source, item)]) {
+      from = Math.min(from, outer.from);
+      to = Math.max(to, outer.to);
+    }
   }
   if (!Number.isInteger(from) || !Number.isInteger(to) || from < block.from || to > block.to ||
       source.slice(block.from, from).trim() || source.slice(to, block.to).trim()) return null;
@@ -159,7 +160,7 @@ function proseBounds(source, block) {
 }
 function proseStructure(snapshot, op, field, wrappers, context) {
   const { source, format } = snapshot;
-  if (field.kind !== "prose" || field.link ||
+  if (field.kind !== "prose" || field.link || field.calls ||
       context.ancestors.some(owner => owner.kind !== "container" || owner.role)) return null;
   const bounds = proseBounds(source, context.block);
   if (!bounds) return null;
@@ -194,7 +195,8 @@ function proseStructure(snapshot, op, field, wrappers, context) {
   return finish(source, before.to, bounds.from, "");
 }
 
-const dollarObjects = blocks => blocks.flatMap(block => block.kind === "opaque" ? block.text?.includes("$") ? [block.text] : []
+// Quoting a plain YAML value puts a quote at the edge of the cell source beside it, which changes no math.
+const dollarObjects = blocks => blocks.flatMap(block => block.kind === "opaque" ? block.text?.includes("$") ? [block.text.replace(/^"|"$/g, "")] : []
   : dollarObjects([...(block.inline || []), ...(block.children || [])]));
 const sameDollars = (before, after) => dollarObjects(before).join("\0") === dollarObjects(after).join("\0");
 /** Refuse a Markdown edit that turns text into math, or math into text. Math stops at a blank line, so the edited paragraph is enough. */
@@ -229,6 +231,7 @@ export function planEdit(snapshot, op) {
   const plan = planChange(snapshot, op);
   const field = plan && snapshot.fields[Number(op.id.slice(1))];
   if (plan && snapshot.format === "typst" && !field.codec && movesTypstMarkup(snapshot.source, plan)) return null;
+  if (plan && (snapshot.format === "markdown" || snapshot.format === "quarto") && !keepsSpans(snapshot.source, field, plan)) return null;
   return plan && guardMathEdit(snapshot, field.link ? guardLinkEdit(field, plan) : plan, field);
 }
 function ownedField(snapshot, id) {
@@ -255,6 +258,7 @@ function planChange(snapshot, op) {
   const owned = ownedField(snapshot, op.id);
   if (!owned) return null;
   const { source, format } = snapshot, { field, marks, wrappers } = owned;
+  if (field.option && (op.kind !== "replace" || typeof op.text !== "string" || /[\[\]\r\n]/.test(op.text))) return null;
   const localFrom = op.from, localTo = op.kind === "split" ? localFrom : op.to;
   if (op.kind !== "join" && !fieldEdges(field, localFrom, localTo)) return null;
   if ((field.yaml || field.codec) && (op.kind !== "replace" || /[\r\n]/.test(op.text))) return null;
@@ -295,7 +299,7 @@ function planChange(snapshot, op) {
       encoded.insert = insert;
     }
     if (encoded && field.fixed) encoded = fitFixedEdit(source, field, encoded);
-    if (encoded && field.caption) encoded = encodeCaptionEdit(field.caption, encoded);
+    if (encoded && field.caption) encoded = encodeCaptionEdit(field.caption, encoded, source);
     return encoded ? finish(source, encoded.from, encoded.to, encoded.insert, encoded.caret) : null;
   }
   if (field.fixed || field.caption || field.yaml) return null;
@@ -348,7 +352,7 @@ export function planSpan(snapshot, op) {
     const owned = ownedField(snapshot, piece.id);
     if (!owned) return null;
     const { field, wrappers, marks } = owned;
-    if (field.fixed || field.caption || field.yaml || field.codec || field.link ||
+    if (field.fixed || field.caption || field.yaml || field.codec || field.link || field.option ||
         !fieldEdges(field, piece.from, piece.to) || piece.from === piece.to) return null;
     const context = contextOf(snapshot.blocks, field);
     if (!context || !["prose", "item", "cell"].includes(context.block.kind) || context.block.caption ||

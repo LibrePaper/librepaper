@@ -21,6 +21,7 @@ export const schema = new Schema({
     text: { group: "inline" },
   },
   marks: {
+    option_end: { toDOM: () => ["span", { class: "pmv2-option-end" }, 0] },
     strong: { toDOM: () => ["strong", 0] },
     em: { toDOM: () => ["em", 0] },
     superscript: { toDOM: () => ["sup", 0] },
@@ -62,7 +63,7 @@ export function projection(snapshot) {
       } else {
         const text = visibleText(field);
         ranges.set(field.id, { from: pos, to: pos + text.length });
-        if (text) content.push(schema.text(text, (field.marks || []).map(mark => schema.marks[mark]?.create()).filter(Boolean)));
+        if (text) content.push(schema.text(text, [...(field.marks || []), ...(field.optionEnd ? ["option_end"] : [])].map(mark => schema.marks[mark]?.create()).filter(Boolean)));
         pos += text.length;
       }
     }

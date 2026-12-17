@@ -172,14 +172,44 @@ function typstAuthored(text) {
   }) };
 }
 function cellCaptions(text) {
-  const ranges = [];
-  let at = text.indexOf("\n") + 1;
+  const ranges = [], rows = []; let at = text.indexOf("\n") + 1;
   for (const line of text.slice(at).split("\n")) {
-    if (!/^[ \t]*(?:#|%%|\/\/)\|/.test(line)) break;
-    const option = /^[ \t]*(?:#|%%|\/\/)\| (?:(?:fig|tbl|lst)-cap|title|code-summary): +(?:"((?:[^"\\]|\\.)*)"|'((?:[^']|'')*)')[ \t]*\r?$/.exec(line);
-    const from = at + line.search(/["']/) + 1;
-    if (option) ranges.push({ from, to: from + (option[1] ?? option[2]).length });
+    const prefix = /^[ \t]*(?:#|%%|\/\/)\|/.exec(line);
+    if (!prefix) break;
+    rows.push({ text: line.slice(prefix[0].length).replace(/\r$/, ""), from: at + prefix[0].length });
     at += line.length + 1;
+  }
+  const quoted = (value, from) => {
+    const match = /^(?:"((?:[^"\\]|\\["\\])*)"|'((?:[^']|'')*)')$/.exec(value);
+    return match && !/[\x00-\x1f\x7f-\x9f\u2028\u2029\ufeff]/.test(value) ? { from: from + 1, to: from + value.length - 1 } : null;
+  };
+  const plain = value => !/^[\s\-?:,[\]{}#&*!|>'"%@`]|: |:$| #|[\x00-\x1f\x7f-\x9f\u2028\u2029\ufeff]/.test(value) &&
+    !/^(?:~|null|true|false|yes|no|on|off|y|n|=|[-+]?\.(?:inf|nan)|[-+.]?\d[\d_.,:e+\-tz ]*|[-+]?0[xob][\da-f_]+)$/i.test(value);
+  for (let index = 0; index < rows.length; index++) {
+    const row = rows[index], head = /^ ((?:fig|tbl)-(?:cap|subcap)|lst-cap|title|code-summary):(?: +|$)/.exec(row.text);
+    if (!head) continue;
+    const start = head[0].length, value = row.text.slice(start).trimEnd(), first = quoted(value, row.from + start);
+    if (first) { ranges.push(first); continue; }
+    if (!/^(?:fig|tbl)-(?:cap|subcap)$/.test(head[1])) continue;
+    if (value.startsWith("[") && value.endsWith("]")) {
+      const inner = value.slice(1, -1), found = []; let cursor = 0;
+      for (const match of inner.matchAll(/ *('(?:[^']|'')*'|"(?:[^"\\]|\\["\\])*") *(,|$)/g)) {
+        if (match.index !== cursor) break;
+        found.push(quoted(match[1], row.from + start + 1 + match.index + match[0].indexOf(match[1])));
+        cursor += match[0].length;
+      }
+      if (found.length && cursor === inner.length && !/, *$/.test(inner)) ranges.push(...found);
+      continue;
+    }
+    if (value && !/^[|>][-+]?$/.test(value)) continue;
+    const found = []; let valid = true;
+    while (index + 1 < rows.length && /^ {3}/.test(rows[index + 1].text)) {
+      const next = rows[++index], body = value ? /^ {3}(\S.*)$/.exec(next.text) : /^ {3}- +(.+?) *$/.exec(next.text);
+      const span = body && (value ? !/[\x00-\x1f\x7f]/.test(body[1]) && { from: next.from + 3, to: next.from + next.text.length }
+        : quoted(body[1], next.from + next.text.indexOf(body[1])) || plain(body[1]) && { from: next.from + next.text.indexOf(body[1]), to: next.from + next.text.trimEnd().length });
+      if (!span) valid = false; else found.push(span);
+    }
+    if (valid) ranges.push(...found);
   }
   return ranges;
 }

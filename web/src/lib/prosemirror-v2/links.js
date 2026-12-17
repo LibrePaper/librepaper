@@ -1,3 +1,16 @@
+import { attributesEnd, markdownInlineAt } from "./markdown-native.js";
+
+/** Extents of the bracketed spans around a field, among the unmarked constructs that parse.js records. */
+export const spansOf = (source, item) => (item.calls || []).filter(call => source[call.from] === "[");
+/** Whether a Markdown edit leaves each span around it a span with the same attributes, and joins no "]" to a "{...}" to make one. */
+export function keepsSpans(source, field, { changes, source: edited }) {
+  if (changes.some(change => !change.insert && source[change.from - 1] === "]" && attributesEnd(source, change.to, source.length))) return false;
+  const inserted = changes.reduce((length, change) => length + change.insert.length, 0);
+  return spansOf(source, field).every(({ from, to, bodyFrom, bodyTo }) => {
+    const span = markdownInlineAt(edited, from, to + inserted);
+    return changes[0].from >= bodyFrom && span?.bodyFrom === bodyFrom && edited.slice(span.bodyTo, span.to) === source.slice(bodyTo, to);
+  });
+}
 // field.link = { from, to, labelFrom, labelTo } is set by parse.js on every field inside a link label.
 // from/to span the whole `[label](target){attributes}`; labelFrom/labelTo span only the label source.
 /**

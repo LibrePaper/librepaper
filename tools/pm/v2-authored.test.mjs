@@ -144,3 +144,41 @@ test("LaTeX cell edits are safe only while separators keep their places", () => 
   for (const text of ["&", "\\", "{", "}", "%", "#x", "$"])
     assert.equal(unsafe.failures.find(failure => failure.text === text)?.reason, "surrounding syntax changed", text);
 });
+
+test("independent Quarto caption grammar proves list, block and inline subcaptions", () => {
+  const cases = [
+    ['#| tbl-cap: "Two tables."\n#| tbl-subcap:\n#|   - "Before"\n#|   - "After"', ["Two tables.", "Before", "After"]],
+    ['#| fig-cap: "Two plots."\n#| fig-subcap: ["left", "right"]', ["Two plots.", "left", "right"]],
+    ["#| fig-cap: |\n#|   A caption that runs\n#|   across two lines.", ["A caption that runs", "across two lines."]],
+    ['#| fig-subcap:\n#|   - "One"\n#|   - \'Two\'', ["One", "Two"]],
+    ["#| fig-cap:\n#|   - Scatter\n#|   - Histogram", ["Scatter", "Histogram"]],
+    ["#| fig-subcap:\n#|   - Linear fit\n#|   - Log scale", ["Linear fit", "Log scale"]],
+  ];
+  for (const newline of ["\n", "\r\n"]) for (const [options, expected] of cases) {
+    const source = ('```{r}\n#| label: fig-pair\n' + options + '\n#| layout-ncol: 2\nplot(x)\n```').replaceAll("\n", newline);
+    assert.deepEqual(spans(source, "quarto"), ["nested", ...expected]);
+    for (const word of expected) {
+      const owned = field(source, word);
+      const result = classify({ source, format: "quarto", target: { from: 0, to: source.length }, fields: [owned], owners: [],
+        edit: (field, offset, text) => text === "Plain" ? source.slice(0, field.from + offset) + text + source.slice(field.from + offset) : null,
+        reparse: output => [{ ...owned, to: owned.to + output.length - source.length, text: output.slice(owned.from, owned.to + output.length - source.length) }],
+      });
+      assert.deepEqual(result, { status: "nested" }, word);
+    }
+  }
+});
+test("caption proof excludes YAML keys, delimiters, controls and manuscript code", () => {
+  const source = '```{r}\n#| fig-subcap: ["Left", "Right"]\n#| layout-ncol: 2\nplot(x)\n```';
+  for (const exposed of ["fig-subcap", '["Left", "Right"]', "layout-ncol: 2", "plot(x)"]) {
+    const result = classify({ source, format: "quarto", target: { from: 0, to: source.length }, fields: [field(source, exposed)], owners: [], edit: () => null, reparse: () => [] });
+    assert.equal(result.status, "exposed", exposed);
+  }
+  for (const options of [
+    '#| title:\n#|   - "Secret"', '#| code-summary: |\n#|   Secret', '#| unknown-cap: ["Secret"]',
+    '#| fig-subcap: ["Secret", compute()]', '#| fig-subcap: ["Secret",]', '#| fig-subcap: ["Secret" "Other"]',
+    '#| fig-subcap:\n#|   - &anchor Secret', '#| fig-subcap:\n#|   - *alias', '#| fig-subcap:\n#|   - !tag Secret',
+    '#| fig-subcap:\n#|   - {name: Secret}', '#| fig-subcap:\n#|   - name: Secret', '#| fig-subcap:\n#|   - true',
+    '#| fig-subcap:\n#|   - 2024', '#| fig-subcap:\n#|   - "Secret\\u0041"', '#| fig-cap: |2\n#|   Secret',
+    '#| fig-cap: |\n#|     Secret', '#| fig-cap:"Secret"',
+  ]) assert.deepEqual(spans('```{r}\n' + options + '\nplot(x)\n```', "quarto"), ["nested"], options);
+});

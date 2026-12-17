@@ -57,3 +57,5 @@
   outline: 2px solid var(--color-focus);
   outline-offset: 1px;
 }
+
+.pmv2-option-end { margin-inline-end: .5em; }
