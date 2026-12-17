@@ -5,6 +5,8 @@ import { EditorState } from "prosemirror-state";
 import { markSpecs, nodeSpecs, parse, serialize } from "../../web/src/lib/prosemirror/core.js";
 import { createPositionMap } from "../../web/src/lib/prosemirror/positions.js";
 import { planTransaction } from "../../web/src/lib/prosemirror/planner.js";
+import { transactionChangesContextDefinition } from "../../web/src/lib/prosemirror/context-reconcile.js";
+import { exposeCommittedTableSpaces } from "../../web/src/lib/prosemirror/table-spaces.js";
 
 const schema = new Schema({ nodes: nodeSpecs, marks: markSpecs });
 
@@ -203,6 +205,164 @@ test("header-rows larger than the row count falls back", () => {
 
 test("ordinary divs are not parsed as list tables", () => {
   const source = `::: {.note}
+- - A
+  - B
+:::
+`;
+  assert.equal(parsed(source).table, null);
+  assert.equal(serialize(parsed(source).doc.toJSON(), "quarto"), source);
+});
+
+// One live document across consecutive edits. As in editor.js, each step plans
+// the live state against the map of a fresh parse of the committed source: the
+// live nodes keep the `raw` and offsets of the source they were parsed from.
+function cellPosition(doc, row, column) {
+  let found = null;
+  doc.descendants((node, pos) => { if (!found && node.type.name === "table") found = { node, pos }; });
+  assert.ok(found, "table present before editing a cell");
+  let rowPos = found.pos + 1;
+  for (let r = 0; r < row; r++) rowPos += found.node.child(r).nodeSize;
+  let cellPos = rowPos + 1;
+  for (let c = 0; c < column; c++) cellPos += found.node.child(row).child(c).nodeSize;
+  const paragraph = found.node.child(row).child(column).child(0);
+  const from = cellPos + 2;
+  return { from, to: from + paragraph.content.size };
+}
+
+function session(source) {
+  let state = EditorState.create({ schema, doc: schema.nodeFromJSON(parse(source, "quarto")) });
+  let text = source;
+  const reparse = () => {
+    const json = parse(text, "quarto");
+    exposeCommittedTableSpaces(json, state.doc);
+    return schema.nodeFromJSON(json);
+  };
+  const cellTexts = doc => {
+    const texts = [];
+    doc.descendants(node => { if (node.type.name === "table_cell") texts.push(node.textContent); });
+    return texts;
+  };
+  return {
+    setCell(row, column, replacement) {
+      const { from, to } = cellPosition(state.doc, row, column);
+      const tr = state.tr.insertText(replacement, from, to);
+      const after = state.apply(tr);
+      const fresh = reparse();
+      assert.deepEqual(cellTexts(fresh), cellTexts(state.doc), "the reparsed cells equal the live cells");
+      const result = planTransaction({
+        before: state,
+        after,
+        source: text,
+        format: "quarto",
+        map: createPositionMap(fresh, text, "quarto"),
+        transactions: [tr],
+      });
+      assert.equal(typeof result?.source, "string", `edit to row ${row} column ${column} is planned: ${result?.reason}`);
+      assert.ok(parsed(result.source).table, "the list table survives the edit");
+      assert.equal(transactionChangesContextDefinition([tr], "quarto"), false, "the editor keeps the live document");
+      text = result.source;
+      state = after;
+      return text;
+    },
+  };
+}
+
+const plain = `::: {.list-table}
+- - Fruit
+  - Price
+- - Apple
+  - 1.20
+- - Orange
+  - 0.90
+:::
+`;
+
+test("a middle cell can be cleared and retyped on one document", () => {
+  const s = session(plain);
+  assert.equal(s.setCell(1, 1, ""), plain.replace("  - 1.20\n", "  - \n"));
+  assert.equal(s.setCell(1, 1, "1.50"), plain.replace("1.20", "1.50"));
+});
+
+test("a first cell can be cleared and retyped on one document", () => {
+  const s = session(plain);
+  assert.equal(s.setCell(1, 0, ""), plain.replace("- - Apple\n", "- - \n"));
+  assert.equal(s.setCell(1, 0, "Pear"), plain.replace("Apple", "Pear"));
+});
+
+test("a header cell can be cleared and retyped on one document", () => {
+  const s = session(plain);
+  assert.equal(s.setCell(0, 1, ""), plain.replace("  - Price\n", "  - \n"));
+  assert.equal(s.setCell(0, 1, "Cost"), plain.replace("Price", "Cost"));
+});
+
+test("an inventory table with an empty cell accepts typed text", () => {
+  const source = `::: {.list-table}
+- - Fruit
+  -\x20
+- - Apple
+  - 1.20
+:::
+`;
+  const { table } = parsed(source);
+  assert.ok(table);
+  assert.equal(table.child(0).child(1).textContent, "");
+  const s = session(source);
+  assert.equal(s.setCell(0, 1, "Price"), source.replace("  - \n", "  - Price\n"));
+  assert.equal(s.setCell(1, 0, "Pear"), source.replace("  - \n", "  - Price\n").replace("Apple", "Pear"));
+});
+
+test("a typed leading space and a typed trailing space each survive a later edit", () => {
+  const leading = `::: {.list-table}
+- - Fruit
+  - Price
+- - Apple
+  - 1.20
+:::
+`;
+  const s = session(leading);
+  assert.equal(s.setCell(1, 1, " 1.20"), leading.replace("  - 1.20", "  -  1.20"));
+  assert.equal(s.setCell(1, 0, "Pear"), leading.replace("  - 1.20", "  -  1.20").replace("Apple", "Pear"));
+
+  const trailing = `::: {.list-table}
+- - Fruit
+  - Price
+- - Apple
+  - 1.20
+:::
+`;
+  const t = session(trailing);
+  assert.equal(t.setCell(0, 1, "Price "), trailing.replace("  - Price\n", "  - Price \n"));
+  assert.equal(t.setCell(1, 0, "Pear"), trailing.replace("  - Price\n", "  - Price \n").replace("Apple", "Pear"));
+});
+
+test("a table with an empty cell falls back when counts are unequal", () => {
+  const source = `::: {.list-table}
+- - A
+  -\x20
+- - C
+:::
+`;
+  assert.equal(parsed(source).table, null);
+  assert.equal(rawBlocks(parsed(source).doc)[0]?.attrs.value, source);
+  assert.equal(serialize(parsed(source).doc.toJSON(), "quarto"), source);
+});
+
+test("a marker with no space after it falls back, since typing would give -x", () => {
+  const source = `::: {.list-table}
+- - A
+  -
+- - C
+  - D
+:::
+`;
+  assert.equal(parsed(source).table, null);
+  assert.equal(serialize(parsed(source).doc.toJSON(), "quarto"), source);
+});
+
+test("four or more extra spaces after a marker fall back", () => {
+  const source = `::: {.list-table}
+- - Fruit
+  -     Price
 - - A
   - B
 :::

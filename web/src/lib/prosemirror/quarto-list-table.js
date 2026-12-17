@@ -7,8 +7,10 @@ import { cellNode, rowNode, tableNode } from "./tables.js";
 // the caller keeps the exact source as a raw block.
 const OPENING = /^[ \t]*(:{3,})[ \t]+\{([^{}\r\n]*)\}[ \t]*$/;
 const CLOSING = /^[ \t]*(:{3,})[ \t]*$/;
-const ROW = /^([-*+])([ \t]+)([-*+])([ \t]+)(\S.*)$/;
-const CELL = /^([-*+])[ \t]+(\S.*)$/;
+// A marker must be followed by one space. The cell's source span starts at that
+// space, so extra spaces and empty cells are cell content, as in pipe tables.
+const ROW = /^([-*+])([ \t]+)([-*+]) /;
+const CELL = /^([-*+]) /;
 const ATTRIBUTE_TOKEN = /^(?:\.[\w-]+|#[\w:.-]+|[\w-]+=(?:"[^"\r\n]*"|'[^'\r\n]*'|[^\s"'{}]+))$/;
 const HEADER_ROWS = /^header-rows=(?:"(\d+)"|'(\d+)'|(\d+))$/;
 
@@ -39,8 +41,13 @@ function listTableOptions(attributes) {
   return { headerRows: Number(match[1] ?? match[2] ?? match[3]) };
 }
 
-// Text runs from the end of the cell marker to the end of its line.
-const cellSpan = (line, text) => ({ from: line.to - text.length, to: line.to });
+// `offset` is the separator space after the cell marker. Four or more extra
+// spaces would make an indented code block in Pandoc, so that shape declines.
+function cellSpan(line, offset) {
+  const extra = /^[ \t]*/.exec(line.text.slice(offset + 1))[0];
+  if (extra.length >= 4 || extra.includes("\t")) return null;
+  return { from: line.from + offset, to: line.to };
+}
 
 /**
  * Parse a Quarto `.list-table` div as an editable table. Cells keep exact
@@ -75,7 +82,9 @@ export function parseQuartoListTable(raw, parseInline) {
       if (top[1] !== top[3]) return null;
       bullet ??= top[1];
       if (top[1] !== bullet) return null;
-      row = { lines: [line], contentColumn: 1 + top[2].length, cells: [cellSpan(line, top[5])] };
+      const firstCell = cellSpan(line, top[0].length - 1);
+      if (!firstCell) return null;
+      row = { lines: [line], contentColumn: 1 + top[2].length, cells: [firstCell] };
       rows.push(row);
       continue;
     }
@@ -83,7 +92,9 @@ export function parseQuartoListTable(raw, parseInline) {
     const cell = CELL.exec(line.text.slice(row.contentColumn));
     if (!cell || cell[1] !== bullet) return null;
     row.lines.push(line);
-    row.cells.push(cellSpan(line, cell[2]));
+    const span = cellSpan(line, row.contentColumn + cell[0].length - 1);
+    if (!span) return null;
+    row.cells.push(span);
   }
   if (!rows.length) return null;
   const columns = rows[0].cells.length;

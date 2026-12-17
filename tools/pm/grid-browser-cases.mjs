@@ -29,6 +29,23 @@ export async function checkGridEditing(page) {
   assert.equal(await page.evaluate(() => window.currentText()), quarto, "Quarto list-table source is preserved on mount");
   const apple = table.locator("td").filter({ hasText: "Apple" }).first();
   await apple.click();
+  await page.keyboard.press("Home");
+  await page.keyboard.press("Shift+End");
+  await page.keyboard.press("Backspace");
+  const clearedQuarto = quarto.replace("Apple", "");
+  assert.equal(await page.evaluate(() => window.currentText()), clearedQuarto, "clearing a list-table cell removes only its native text");
+  assert(await table.isVisible(), "list-table remains mounted after its cell is emptied");
+  assert.equal(await table.locator("td, th").count(), 4, "empty cell does not change table structure");
+  await page.waitForTimeout(1100); // Separate the deletion and typing undo groups.
+  await page.keyboard.type("Apple");
+  assert.equal(await page.evaluate(() => window.currentText()), quarto, "retyping restores exact list-table source");
+  await page.keyboard.press("Control+z");
+  assert.equal(await page.evaluate(() => window.currentText()), clearedQuarto, "undo removes retyped cell text and preserves the empty cell");
+  await page.keyboard.type("Apple");
+  assert.equal(await page.evaluate(() => window.currentText()), quarto, "list-table cell can be retyped after undo");
+  await page.waitForTimeout(1100); // Keep the punctuation edit independent.
+
+  await apple.click();
   await page.keyboard.press("End");
   await page.keyboard.type("!");
   const editedQuarto = quarto.replace("Apple", "Apple!");
