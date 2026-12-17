@@ -143,6 +143,22 @@ const nativeOrder = marks => marks.map((mark, index) => ({ mark, order: mark.att
 const FIXED_WIDTH_TABLE = /^markdown-(simple|multiline|grid)-table$/;
 const hasGridAlignment = table => table.attrs.environment === "markdown-grid-table" && /^\+[-=+]*:/m.test(table.attrs.raw);
 const inAlignedGrid = $pos => $pos.depth > 3 && hasGridAlignment($pos.node(-3));
+// Consume only mapped wrapper spans whose exact delimiters touch the range.
+function removeWrapperSpans({ source, range, wrapper, marks, format, ordered = false }) {
+  let { from: start, to: end } = range;
+  while (marks.length) {
+    if (!wrapper || wrapper.from + wrapper.open.length !== start || wrapper.to - wrapper.close.length !== end ||
+        source.slice(wrapper.from, start) !== wrapper.open || source.slice(end, wrapper.to) !== wrapper.close) return null;
+    const index = marks.findIndex(mark => markOpen(mark, format) === wrapper.open && markClose(mark, format) === wrapper.close);
+    // Mark changes preserve their prior removal order; emptied wrappers follow native nesting.
+    if (index < 0 || ordered && index !== 0) return null;
+    marks.splice(index, 1);
+    start = wrapper.from;
+    end = wrapper.to;
+    wrapper = wrapper.parent;
+  }
+  return { from: start, to: end };
+}
 /**
  * Widen a deletion over the delimiters of every formatting wrapper it empties.
  * Returns null when such a wrapper's delimiters do not touch the deleted source.
@@ -152,19 +168,8 @@ function emptiedWrapperRange({ doc, from, to, source, range, format, map, baseFr
   const neighbours = [doc.resolve(from).nodeBefore, doc.resolve(to).nodeAfter].filter(Boolean);
   const emptied = marks.filter(mark => removesEmptyWrapper(mark) && !neighbours.some(node => mark.isInSet(node.marks)));
   if (emptied.length && commandTakesNext(doc, from, to, format)) return range;
-  let { from: start, to: end } = range;
-  let wrapper = emptied.length ? map?.wrapperAt?.(baseFrom, baseTo) : null;
-  while (emptied.length) {
-    if (!wrapper || wrapper.from + wrapper.open.length !== start || wrapper.to - wrapper.close.length !== end ||
-        source.slice(wrapper.from, start) !== wrapper.open || source.slice(end, wrapper.to) !== wrapper.close) return null;
-    const index = emptied.findIndex(mark => markOpen(mark, format) === wrapper.open && markClose(mark, format) === wrapper.close);
-    if (index < 0) return null;
-    emptied.splice(index, 1);
-    start = wrapper.from;
-    end = wrapper.to;
-    wrapper = wrapper.parent;
-  }
-  return { from: start, to: end };
+  return removeWrapperSpans({ source, range, marks: emptied, format,
+    wrapper: emptied.length ? map?.wrapperAt?.(baseFrom, baseTo) : null });
 }
 /**
  * The edge of an escape maps inside its wrapper. Text edited there without the
@@ -274,7 +279,8 @@ function emptyCellOffset({ doc, pos, basePos, source, at, format, map }) {
   return offset >= before.length && source.slice(offset - before.length, offset + after.length) === before + after ? offset : at;
 }
 const markKey = mark => `${mark.type.name}:${JSON.stringify(mark.attrs || {})}`;
-function wrapperChange({ source, from, to, oldMarks, newMarks, text, format }) {
+function markedTextPlan({ source, map, from, to, oldMarks, newMarks, oldText, format, range = sourceRangeFor(map, from, to) }) {
+  if (!range) return null;
   const oldByType = new Map(oldMarks.map(mark => [mark.type.name, mark]));
   const newByType = new Map(newMarks.map(mark => [mark.type.name, mark]));
   if (oldMarks.some(mark => newByType.has(mark.type.name) && markKey(mark) !== markKey(newByType.get(mark.type.name)))) return null;
@@ -283,18 +289,14 @@ function wrapperChange({ source, from, to, oldMarks, newMarks, text, format }) {
   if (!removed.length && !added.length) return null;
   // Bold inside `#super[...]` reads back as one atom. The serializer puts it around the script.
   if (format === "typst" && added.length && inScript({ marks: oldMarks })) return null;
-  let start = from, end = to;
-  for (const mark of removed) {
-    const open = markOpen(mark, format), close = markClose(mark, format);
-    if (source.slice(start - open.length, start) !== open || source.slice(end, end + close.length) !== close) return null;
-    start -= open.length;
-    end += close.length;
-  }
-  const inside = source.slice(from, to);
-  if (inside !== text) return null;
+  const widened = removeWrapperSpans({ source, range, marks: removed, format, ordered: true,
+    wrapper: removed.length ? map?.wrapperAt?.(from, to) : null });
+  if (!widened) return null;
+  const inside = source.slice(range.from, range.to);
+  if (inside !== oldText) return null;
   const open = added.map(mark => markOpen(mark, format)).join("");
   const close = [...added].reverse().map(mark => markClose(mark, format)).join("");
-  return { from: start, to: end, expected: source.slice(start, end), insert: `${open}${inside}${close}` };
+  return [{ ...widened, expected: source.slice(widened.from, widened.to), insert: `${open}${inside}${close}` }];
 }
 function wrapUncoveredText(insert, marks, covered, format) {
   const uncovered = nativeOrder(marks).filter(mark => !covered.some(existing => existing.type.name === mark.type.name));
@@ -401,8 +403,7 @@ function replaceTextPlan({ before, after, source, format, map, doc = before.doc,
   const html = htmlCellChange(doc, from, source, step ? range : originalRange, oldText, newText);
   if (html !== undefined) return html && !batch ? [html] : null;
   if (!step && oldText === newText) {
-    const change = wrapperChange({ source, from: originalRange.from, to: originalRange.to, oldMarks, newMarks, text: oldText, format });
-    return change ? [change] : null;
+    return markedTextPlan({ source, range: originalRange, map, from: baseFrom, to: baseTo, oldMarks, newMarks, oldText, format });
   }
   if (field) return replaceFieldPlan({ metadataParent: newParent, oldText, newText, range, marks: newMarks, doc, from, to, source, format });
   if (!spellsText(source.slice(range.from, range.to), oldText, format, source.slice(0, range.from))) return null;
@@ -1004,12 +1005,7 @@ function typstInlineBoundaryChange(doc, pos, text, format, source, sourceAt) {
   if (hasSeparator) return { prefix: "", removePrevious: 0 };
   return { prefix: separator, removePrevious: 0 };
 }
-function markedTextPlan({ source, format, map, from, to, oldMarks, newMarks, oldText }) {
-  const range = sourceRangeFor(map, from, to);
-  if (!range) return null;
-  const replacement = wrapperChange({ source, from: range.from, to: range.to, oldMarks, newMarks, text: oldText, format });
-  return replacement ? [replacement] : null;
-}
+
 /**
  * Text whose runs differ in style, such as a pasted `a **b** c`: each run keeps its own marks. Wrappers around the
  * place that some run lacks are closed before the text and opened again after it. Null where the format cannot
