@@ -31,7 +31,7 @@ export function mapHostSelection(before, after, selection, changes = null) {
 export function createAppEditor(host, { source, format, onChange, onUndo, onRedo, onSelect, onRejectedDraft, recoveryDraft, initialSourceSelection, review = null, vim = false, onMode, onUnsupported, onSearch, project = null, quartoResults = null, labels = {} }) {
   const nativeMath = format === "typst" ? createNativeMathRenderer(project, () => editor.getSource()) : null;
   let editor;
-  const ime = createImeHost({ source, format, editor: () => editor, accept: onChange, reject: onRejectedDraft, mapSelection: mapHostSelection });
+  const ime = createImeHost({ source, format, editor: () => editor, accept: onChange, reject: (record, reason) => editor.retainDraft(record, reason), mapSelection: mapHostSelection });
   editor = createEditor(host, { source, format, onChange: ime.change, onUndo, onRedo, onRejectedDraft, recoveryDraft, review, vim, onMode, onUnsupported, onSearch, renderTypst: nativeMath?.render, resolveImage: path => figureAsset(project, path), cellOutputOptions: format === "quarto" ? { results: quartoResults, project, labels } : null,
     onSelection(selection) { if (!ime.active) onSelect?.({ ...selection, ...headingState(host.pmV2?.getSnapshot(), selection), maxHeading: maxHeadingLevel(format) }); } });
   const detachIme = ime.attach(editor.view.dom);

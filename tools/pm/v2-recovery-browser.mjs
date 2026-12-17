@@ -39,6 +39,31 @@ export async function checkV2Recovery(page) {
       const source = "Before $x+1$ after.\n\nFollowing prose $y+2$.", other = "Other document prose.";
       await page.evaluate(({ format, source }) => window.mountCustomPaper(format, source, "default"), { format, source });
       await page.locator(".pmv2-content").waitFor({ state: "visible" });
+      assert.equal(await page.evaluate(() => window.caretAt("Before", 3)), true);
+      await page.evaluate(() => {
+        const view = document.querySelector(".pm-paper").pmV2.view;
+        view.dom.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true, data: "" }));
+        view.dispatch(view.state.tr.insertText("漢"));
+      });
+      assert.equal(await page.evaluate(() => window.currentText()), source, `${format}: composition stays provisional`);
+      assert.equal((await page.locator(".pmv2-content").textContent()).includes("Bef漢ore"), true);
+      await page.evaluate(() => window.remoteDelete(1, 5));
+      const compositionRemote = source.slice(0, 1) + source.slice(5);
+      await page.waitForFunction(expected => window.currentText() === expected, compositionRemote);
+      await page.evaluate(() => document.querySelector(".pm-paper").pmV2.view.dom.dispatchEvent(
+        new CompositionEvent("compositionend", { bubbles: true, data: "漢" })));
+      await recovery.waitFor({ state: "visible" });
+      await exact(compositionRemote);
+      assert.equal(await recovery.locator("textarea").first().inputValue(), "漢", `${format}: deleted composition anchor retains proposed text`);
+      await recovery.getByText(/changed while you were typing/).waitFor({ state: "visible" });
+      await refuseOther(compositionRemote, "漢", `${format}: pending composition draft`);
+      await recovery.getByRole("button", { name: "Discard draft", exact: true }).click();
+      await recovery.waitFor({ state: "detached" });
+      await openOther(compositionRemote);
+      // Remount before file-switch cases so this conflict cannot alter their source or history.
+      await page.evaluate(({ format, source }) => window.mountCustomPaper(format, source, "default"), { format, source });
+      await page.locator(".pmv2-content").waitFor({ state: "visible" });
+      await exact(source);
       const first = await page.evaluate(() => window.activeFile());
       const second = await page.evaluate(({ ext, other }) => window.addTestFile(`recovery-second.${ext}`, other), { ext, other });
       const show = async file => {

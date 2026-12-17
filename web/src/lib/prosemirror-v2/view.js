@@ -103,7 +103,7 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
   let retainedDraft = recoveryDraft;
   const pendingSourceDraft = () => {
     if (!retainedDraft || !onRejectedDraft) return false;
-    refusedEdit(retainedDraft.stale ? m.pm_dialog_draft_stale() : m.pm_resolve_source_first());
+    refusedEdit(retainedDraft.kind === "composition" ? m.pm_composition_conflict() : retainedDraft.stale ? m.pm_dialog_draft_stale() : m.pm_resolve_source_first());
     return true;
   };
   const retainDraft = (record, reason) => { retainedDraft = record; try { onRejectedDraft?.(record, reason); } catch { /* Keep the local copy. */ } };
@@ -685,7 +685,7 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     },
   });
   host.pmV2 = { view, getSnapshot: () => snapshot };
-  return { view, resumeDraft(record) { const resumed = overlay.resume(record); if (resumed) { retainedDraft = null; clearEditStatus(); } return resumed; }, discardDraft() { retainedDraft = null; clearEditStatus(); }, getSnapshot: () => snapshot, applyPlan: plan => commit(plan, true), formatPlan: plan => formatAction(commit(plan, true)), getSource: () => source, getSourceSelection, getActiveMarks: activeMarks, captureTypingStyle, setSource, toggleMark, focus: () => view.focus(),
+  return { view, retainDraft, resumeDraft(record) { const resumed = overlay.resume(record); if (resumed) { retainedDraft = null; clearEditStatus(); } return resumed; }, discardDraft() { retainedDraft = null; clearEditStatus(); }, getSnapshot: () => snapshot, applyPlan: plan => commit(plan, true), formatPlan: plan => formatAction(commit(plan, true)), getSource: () => source, getSourceSelection, getActiveMarks: activeMarks, captureTypingStyle, setSource, toggleMark, focus: () => view.focus(),
     getSelectedSource,
     insertDisplayMath() {
       if (pendingSourceDraft()) return formatAction(false);
