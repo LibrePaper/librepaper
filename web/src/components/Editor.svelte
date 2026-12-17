@@ -298,7 +298,7 @@
   import { changeMarks, changeMarkClicks, setChangeMarks } from "../lib/change-marks.js";
   import { sourceCommentBar } from "../lib/source-comment-bar.js";
   import { VERBS } from "../lib/annotating.js";
-  import { commentMarks, setCommentMarks as setCommentMarksEffect } from "../lib/source-comment-marks.js";
+  import { commentMarks, commentMarksField, setCommentMarks as setCommentMarksEffect } from "../lib/source-comment-marks.js";
   import { authorshipRuns, summarize, markSpans } from "../lib/authorship.js";
   import { authorshipMarks, setAuthorshipMarks } from "../lib/authorship-marks.js";
   import { CHANGES, PRUNE_ORIGIN, planEdits, plannedWrite, writePlanned, writtenState, resolveFile, resolveFileCached, adoptResolved, shiftResolved, trackedSplices, untrackedSplices, prune } from "../lib/track-changes.js";
@@ -394,6 +394,23 @@
     view.dispatch({
       effects: setCommentMarksEffect.of(marks),
     });
+  }
+
+  // CodeMirror already maps these decorations through every local, remote
+  // and undo transaction. Publish their resulting ranges before PM sync can
+  // redraw review from the new source; never reuse the host's old offsets.
+  function syncMappedCommentMarks(state, id) {
+    if (!commentList.some(entry => entry.file === id)) return;
+    const marks = state.field(commentMarksField, false);
+    if (!marks) return;
+    const byId = new Map(commentList.filter(entry => entry.file === id).map(entry => [String(entry.id), entry]));
+    const mapped = [];
+    marks.between(0, state.doc.length, (from, to, decoration) => {
+      const entry = byId.get(decoration.spec.attributes?.["data-comment-id"]);
+      if (entry) mapped.push({ ...entry, from, to });
+    });
+    commentList = [...commentList.filter(entry => entry.file !== id), ...mapped];
+    pmReviewComments = mapped.map(({ file, ...mark }) => mark);
   }
 
   /// Sets the comment marks for every file, and draws the one on screen.
@@ -1928,6 +1945,7 @@
         EditorView.updateListener.of((update) => {
           if (!update.docChanged) return;
           indexDirty = true;
+          syncMappedCommentMarks(update.state, id);
           pmPane?.syncDocument(update.state.doc, update.changes);
         }),
         // Where a compile's errors are shown: the gutter mark, and with it the

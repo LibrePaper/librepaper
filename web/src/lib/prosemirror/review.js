@@ -153,3 +153,10 @@ export function updateReview(view, review) {
   view.dispatch(view.state.tr.setMeta(key, review || null).setMeta("addToHistory", false));
   return true;
 }
+
+/** Comments alone can retain their already mapped PM decorations until host offsets arrive. */
+export function keepsMappedComments(review) {
+  return Boolean(review?.comments?.length && !review.clean && !review.tracked && !review.suggestOnly &&
+    !review.authors?.length && !review.authors?.spans?.length && !review.gaps?.length &&
+    !review.changes?.length && !review.changes?.changes?.length && !review.changes?.gaps?.length);
+}

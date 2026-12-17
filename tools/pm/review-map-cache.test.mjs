@@ -49,3 +49,28 @@ test('review lookup is cache-hit-only and rejects formats at the editor boundary
   assert.equal(lookup(source,'markdown'),undefined);
   assert.equal(parses,1);
 });
+
+import { keepsMappedComments } from '../../web/src/lib/prosemirror/review.js';
+test('only comments-only review may preserve mapped decorations after verified fast edits',()=>{
+  assert.equal(keepsMappedComments(review),true);
+  for(const extra of [
+    {clean:true},{tracked:true},{suggestOnly:true},{authors:[{from:0,to:1}]},
+    {authors:{spans:[{from:0,to:1}]}},{changes:[{id:'one'}]},
+    {changes:{changes:[{id:'one'}]}},{changes:{gaps:[{at:1}]}},{gaps:[{at:1}]},
+  ]) assert.equal(keepsMappedComments({...review,...extra}),false);
+  assert.equal(keepsMappedComments({comments:[]}),false);
+  assert.equal(keepsMappedComments(null),false);
+});
+test('mapped comments survive a verified local insertion before a fresh host update',()=>{
+  const target={...review,comments:[{id:'two',from:source.indexOf('Second'),to:source.indexOf('Second')+6}]};
+  let calls=0;
+  const plugin=createReviewPlugin(target,()=>{calls++;return candidate;});
+  let state=EditorState.create({schema,doc,plugins:[plugin]});
+  const initialCalls=calls;
+  const tr=state.tr.insertText('x',2);
+  state=state.apply(tr);
+  const decorations=plugin.props.decorations(state).find();
+  assert.equal(decorations.length,1);
+  assert.equal(decorations[0].from,map.toVisual(target.comments[0].from)+1);
+  assert.equal(calls,initialCalls);
+});

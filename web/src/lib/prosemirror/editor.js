@@ -30,7 +30,7 @@ import { figureWidth } from "./figure-width.js";
 import { resolvePath } from "../completion/paths.js";
 import DOMPurify from "dompurify";
 import { createPreviews } from "./previews.js";
-import { createReviewPlugin, updateReview } from "./review.js";
+import { createReviewPlugin, updateReview, keepsMappedComments } from "./review.js";
 import { parseQuartoCell, renderQuartoCell } from "./cells.js";
 import { createQuartoCellIntegration } from "./cell-integration.js";
 import { isCompleteTypstFigure } from "./typst-figure.js";
@@ -959,10 +959,19 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
     }
     return { ...rest, changes, gaps, source: draft, format };
   };
-  const refreshReview = () => {
+  let reviewRefreshPending = false;
+  const refreshReview = (preserveMapped = false) => {
+    // Local PM transactions already mapped comments through their exact steps.
+    // Old host offsets must not overwrite that mapping before props catch up.
+    if (preserveMapped && keepsMappedComments(reviewData)) return;
     if (!reviewWasActive && !hasReviewMarks(reviewData)) return;
     reviewWasActive = hasReviewMarks(reviewData);
-    queueMicrotask(() => { if (!view.isDestroyed) updateReview(view, reviewSnapshot()); });
+    if (reviewRefreshPending) return;
+    reviewRefreshPending = true;
+    queueMicrotask(() => {
+      reviewRefreshPending = false;
+      if (!view.isDestroyed) updateReview(view, reviewSnapshot());
+    });
   };
   const plannerMode = typeof onUndo === "function";
   const previews = createPreviews(format, { project });
@@ -1453,13 +1462,13 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
         retainRejectedDraft(state, "source-changed");
         return;
       }
-      snapshots.advancePlainWordEdit({ source: session.source, plan, beforeDoc: session.state.doc, afterDoc: state.doc, format, transactions: completedTransactions });
+      const advancedSnapshot = snapshots.advancePlainWordEdit({ source: session.source, plan, beforeDoc: session.state.doc, afterDoc: state.doc, format, transactions: completedTransactions });
       draft = plan.source;
       committedState = view.state;
       if (plan.source === session.source) snapshots.clear();
       pendingTransactions = [];
       cellIntegration?.refresh();
-      refreshReview();
+      refreshReview(Boolean(advancedSnapshot));
       refreshPreviews(draft);
       if (transactionChangesContextDefinition(completedTransactions, format)) reconcileAfterCommit({
         sourceForMap: session.source, nextSource: plan.source, changes: plan.changes, transactions: completedTransactions,
@@ -1573,7 +1582,7 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
           if (committed !== true) {
             retainRejectedDraft(state, "source-changed");
           } else {
-            snapshots.advancePlainWordEdit({
+            const advancedSnapshot = snapshots.advancePlainWordEdit({
               source: baseSource, plan, beforeDoc: committedState.doc, afterDoc: state.doc, format, transactions: transactionsToCommit,
             });
             draft = plan.source;
@@ -1592,7 +1601,7 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
             if (plan.source === baseSource) snapshots.clear();
             pendingTransactions = [];
             cellIntegration?.refresh();
-            refreshReview();
+            refreshReview(Boolean(advancedSnapshot));
             refreshPreviews(draft);
             if (transactionChangesContextDefinition(transactionsToCommit, format)) reconcileAfterCommit({
               sourceForMap: baseSource, nextSource: plan.source, changes: plan.changes, transactions: transactionsToCommit,

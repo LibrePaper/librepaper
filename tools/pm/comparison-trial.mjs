@@ -1,5 +1,5 @@
 /** Common Chromium input measurement, independent of the editor implementation. */
-export async function runTrial(page, format, source, { keys = 20, warmup = 10, keyString = null } = {}) {
+export async function runTrial(page, format, source, { keys = 20, warmup = 10, keyString = null, validate = null } = {}) {
   if (!Number.isSafeInteger(keys) || keys < 1 || !Number.isSafeInteger(warmup) || warmup < 0) throw new Error("Invalid trial key counts");
   if (keyString !== null && (typeof keyString !== "string" || !keyString.length || !/^[\x20-\x7e]+$/.test(keyString))) throw new Error("Invalid trial key string");
   const marker = "PERFEDITTARGET";
@@ -100,6 +100,7 @@ export async function runTrial(page, format, source, { keys = 20, warmup = 10, k
         return samples.length === count && samples[count - 1].work !== null && samples[count - 1].paint !== null;
       }, index + 1).catch(() => { throw new Error(`${format}: missing input timing data at key ${index + 1}`); });
       await exact(typed);
+      if (validate) await validate({ stage: "editing", insertedChars: typed.length });
       const current = await page.evaluate(() => window.__comparisonTrial.geometry());
       scrollShift = Math.max(scrollShift, Math.abs(current.scroll - baseline.scroll));
       blockShift = Math.max(blockShift, Math.abs(current.top - baseline.top));
@@ -126,8 +127,10 @@ export async function runTrial(page, format, source, { keys = 20, warmup = 10, k
     };
     const undo = await history("Control+z", 0, "undo");
     await exact("");
+    if (validate) await validate({ stage: "undo", insertedChars: 0 });
     const redo = await history("Control+y", typed.length, "redo");
     await exact(typed);
+    if (validate) await validate({ stage: "redo", insertedChars: typed.length });
     return { coldMs, workMs: samples.slice(warmup).map(sample => sample.work), paintMs: samples.slice(warmup).map(sample => sample.paint),
       geometry: { width: baseline.width, font: baseline.font, fontFamily: baseline.fontFamily, fontSize: baseline.fontSize, fontWeight: baseline.fontWeight, anchorWidth: baseline.anchorWidth, lineHeight: baseline.lineHeight, scrollShift, blockShift }, undo, redo };
   } finally {

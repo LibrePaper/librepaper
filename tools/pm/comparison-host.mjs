@@ -7,8 +7,9 @@ import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
 
 /** Build and serve a revision's real Editor; the caller owns browser and measurement policy. */
-export async function startHost(root, variant, { comment = false } = {}) {
+export async function startHost(root, variant, { comment = false, comments = comment ? 1 : 0 } = {}) {
   if (!isAbsolute(root) || !['legacy', 'pm'].includes(variant)) throw new Error('Expected absolute root and legacy or pm variant');
+  if (!Number.isSafeInteger(comments) || comments < 0 || comments > 1000) throw new Error("Invalid comment count");
   const require = createRequire(join(root, 'web/package.json'));
   const load = name => import(pathToFileURL(require.resolve(name)).href);
   const [{ build }, { svelte }, { default: tailwindcss }] = await Promise.all([load('vite'), load('@sveltejs/vite-plugin-svelte'), load('@tailwindcss/vite')]);
@@ -61,12 +62,54 @@ window.mountTrial = async (format, source) => {
   await tick();
   await new Promise(done => requestAnimationFrame(done));
   while (!window.trialRoot()) await new Promise(done => requestAnimationFrame(done));
-  if (${JSON.stringify(variant === 'pm' && comment)}) {
+  if (${JSON.stringify(variant === 'pm' && comments > 0)}) {
     const anchor = 'Stable unaffected paragraph';
     const from = source.indexOf(anchor);
     if (from < 0) throw Error('Comment comparison requires the stable paragraph anchor');
-    component.setCommentMarks([{ id: 'comparison-stable-comment', file, from, to: from + 6,
-      highlight: false, color: null, selected: false }]);
+    const marks = [{ id: 'comparison-stable-comment', file, from, to: from + 6, highlight: false, color: null, selected: false }];
+    const matches = [...source.matchAll(/\\brepeated\\b/g)];
+    const count = ${JSON.stringify(comments)};
+    if (matches.length < count - 1) throw Error('Insufficient repeated-word comment targets');
+    for (let index = 0; index < count - 1; index++) {
+      const occurrence = count === 2 ? matches.length - 1 : Math.floor(index * (matches.length - 1) / (count - 2));
+      const at = matches[occurrence].index;
+      marks.push({ id: 'comparison-repeated-' + index, file, from: at, to: at + 8, highlight: false, color: null, selected: false });
+    }
+    component.setCommentMarks(marks);
+    const pm = host.querySelector('.pm-paper').pmEditor;
+    const documentText = pm.state.doc.textBetween(0, pm.state.doc.content.size, '\\n');
+    if (!documentText.includes('Stable unaffected paragraph')) throw Error('Stable visual anchor missing');
+    const visualRepeated = [], visualStable = [];
+    let editVisual = null;
+    pm.state.doc.descendants((node, pos) => {
+      if (!node.isText) return;
+      for (const match of node.text.matchAll(/\\brepeated\\b/g)) visualRepeated.push(pos + match.index);
+      for (const match of node.text.matchAll(/Stable/g)) visualStable.push(pos + match.index);
+      const marker = node.text.indexOf('PERFEDITTARGET');
+      if (marker >= 0) editVisual = pos + marker + 'PERFEDITTARGET'.length;
+    });
+    if (editVisual === null || visualStable.length !== 1 || visualRepeated.length !== matches.length) throw Error('Visual anchor occurrence counts differ');
+    const expectedVisual = marks.map((mark, index) => {
+      const occurrence = count === 2 ? matches.length - 1 : Math.floor((index - 1) * (matches.length - 1) / (count - 2));
+      return { id: mark.id, text: source.slice(mark.from, mark.to), from: index === 0 ? visualStable[0] : visualRepeated[occurrence] };
+    });
+    window.assertTrialComments = insertedChars => {
+      const byId = new Map();
+      for (const node of host.querySelectorAll('[data-review-comment]')) {
+        const id = node.getAttribute('data-review-comment');
+        if (!byId.has(id)) byId.set(id, []);
+        byId.get(id).push(node);
+      }
+      for (const mark of expectedVisual) {
+        const nodes = byId.get(mark.id) || [];
+        if (nodes.map(node => node.textContent).join('') !== mark.text) throw Error('Comment text drifted: ' + mark.id);
+        const wanted = mark.from + (mark.from >= editVisual ? insertedChars : 0);
+        const start = pm.posAtDOM(nodes[0], 0);
+        const last = nodes[nodes.length - 1];
+        const end = pm.posAtDOM(last, last.childNodes.length);
+        if (start !== wanted || end !== wanted + mark.text.length) throw Error('Comment occurrence drifted: ' + mark.id);
+      }
+    };
     await tick();
     const deadline = performance.now() + 15000;
     let mark;
@@ -77,6 +120,7 @@ window.mountTrial = async (format, source) => {
       if (performance.now() > deadline) throw Error('Stable comparison comment is not visible with exact content');
       await new Promise(done => requestAnimationFrame(done));
     } while (true);
+    window.assertTrialComments(0);
     if (session.textOf(file).toString() !== source) throw Error('Installing the comparison comment changed source');
   }
   if (${JSON.stringify(variant)} === "legacy") {

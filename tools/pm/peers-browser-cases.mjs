@@ -56,6 +56,14 @@ export async function checkPeerReview(page) {
     await page.locator(`[data-peer="right"] [data-review-comment="highlight-${spec.format}"]`).waitFor();
     await page.locator(`[data-peer="left"] .pm-review-author`).first().waitFor();
 
+    const assertExactAnchors = async () => {
+      for (const side of ["left", "right"]) {
+        for (const [id, expected] of [["comment-" + spec.format, "Editable"], ["highlight-" + spec.format, "review anchor"]]) {
+          assert.equal(await page.locator(`[data-peer="${side}"] .ProseMirror [data-review-comment="${id}"]`).allTextContents().then(parts => parts.join("")), expected,
+            `${spec.format}: ${side} annotation retains exact passage`);
+        }
+      }
+    };
     // A tracked edit from the reviewer travels to the suggest-only client's
     // shared Loro document and carries its author's review mark.
     assert.equal(await page.evaluate(() => window.peerCaretAt("left", "Editable prose")), true);
@@ -63,6 +71,7 @@ export async function checkPeerReview(page) {
     const reviewerEdit = spec.source.replace("Editable prose", "Reviewer Editable prose");
     await page.waitForFunction(expected => window.peerText("right") === expected, reviewerEdit);
     await page.locator('[data-peer="right"] .pm-review-added').first().waitFor();
+    await assertExactAnchors();
 
     // The suggester then makes a remote insertion. Both peers see its native
     // bytes and the same pending change record before the reviewer undoes its
@@ -72,6 +81,7 @@ export async function checkPeerReview(page) {
     const withBoth = reviewerEdit.replace("Remote slot", "Suggested Remote slot");
     await page.waitForFunction(expected => window.peerText("left") === expected, withBoth);
     await page.waitForFunction(expected => window.peerText("right") === expected, withBoth);
+    await assertExactAnchors();
     const pending = await page.evaluate(() => window.peerChanges("left"));
     assert.ok(pending.some(change => change.who === "writer"), `${spec.format} records the suggest-only peer as author`);
 
@@ -82,6 +92,7 @@ export async function checkPeerReview(page) {
     await page.waitForFunction(expected => window.peerText("right") === expected, afterUndo);
     assert.ok(await page.evaluate(() => window.peerChanges("right").some(change => change.who === "writer")), `${spec.format} undo preserves the peer's remote suggestion`);
 
+    await assertExactAnchors();
     // Clean view is local presentation state: it hides review marks for this
     // peer while preserving source, pending suggestions and the other peer's
     // visible annotations.
@@ -95,6 +106,7 @@ export async function checkPeerReview(page) {
     await clean.click();
     await page.locator(`[data-peer="left"] [data-review-comment="comment-${spec.format}"]`).waitFor();
 
+    await assertExactAnchors();
     // Annotation selection remains source-based in Visual mode and points at
     // the same native range after edits elsewhere in the shared file.
     await page.evaluate(({format,from,to}) => {
