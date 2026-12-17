@@ -230,6 +230,30 @@ async function typing(page, format, size, doc) {
   return cells;
 }
 
+// Distinct from the rich-paragraph edge workload: stay strictly inside one
+// existing plain word, then prove that structural editing still accepts it.
+async function plainInterior(page, format, size, doc, modifier) {
+  const m = { where: `${format} ${size} plain interior`, source: doc.source, undo: [], redo: [], caret: 0 };
+  await mount(page, format, doc.source, doc.paragraphs);
+  const n = Math.ceil(doc.paragraphs / 2), marker = `Plain ${n} stays here as ordinary text.`;
+  const at = m.source.indexOf(marker);
+  if (at < 0) throw new Error(`${m.where}: plain owner missing`);
+  await select(page, m, at + marker.indexOf("ordinary") + 4);
+  await keystroke(page, m, "interior warmup", "w", { insert: "w" });
+  await keystroke(page, m, "interior warmup delete", "Backspace", { delete: true });
+  m.phaseSamples = [];
+  const frames = [];
+  for (let index = 0; index < 30; index++) frames.push(await keystroke(page, m, "ordinary interior letter", "x", { insert: "x" }));
+  const phases = phaseStats(m.phaseSamples, stats);
+  const followup = [];
+  followup.push(await keystroke(page, m, "interior next split", "Enter", { insert: "\n\n" }));
+  followup.push(await keystroke(page, m, "interior split undo", `${modifier}+z`, { undo: true }));
+  followup.push(await keystroke(page, m, "interior split redo", `${modifier}+Shift+z`, { redo: true }));
+  return { format, size, position: "middle", letters: 30, frame: stats(frames), phases,
+    followingStructural: { frame: stats(followup), phases: phaseStats(m.phaseSamples.slice(30), stats) },
+    method: "Native typing strictly inside ordinary in a single plain paragraph; exact independent source checked after every key, followed by split/undo/redo." };
+}
+
 /// One mounted editor, many mixed operations at moving paragraphs. Each cycle
 /// types, deletes, escapes and adds a letter in a rich paragraph (never Enter
 /// there), then selects just after the marker of a plain paragraph, presses Enter,
@@ -334,6 +358,7 @@ async function main() {
       settings: { formats: FORMATS, sizes: SIZES, repeats: REPEATS, sessionOperations: SESSION_OPS, percentiles: "nearest-rank", port: PORT, profile: PROFILE, ...(PROFILE ? { phaseMethod: "Exclusive synchronous call-site timings, instrumented benchmark only; excludes uninstrumented model/host work and browser layout/paint outside updateState. Instrumentation adds overhead; compare uninstrumented latency separately." } : {}) },
       documents: [],
       typing: [],
+      ...(PROFILE ? { plainInterior: [] } : {}),
       session: [],
     };
     for (const format of FORMATS) {
@@ -342,6 +367,7 @@ async function main() {
         docs.set(`${format}/${size}`, doc);
         results.documents.push({ format, size, characters: doc.source.length, paragraphs: doc.paragraphs });
         for (const cell of await typing(page, format, size, doc)) results.typing.push({ format, size, ...cell });
+        if (PROFILE) results.plainInterior.push(await plainInterior(page, format, size, doc, modifier));
       }
     }
     const largest = Math.max(...SIZES);
@@ -373,6 +399,7 @@ async function main() {
       console.log("\nInstrumented exclusive phase times (ms); instrumentation overhead is included.");
       for (const row of results.typing) console.log(JSON.stringify({ format: row.format, size: row.size, position: row.position, phases: row.phases, byKind: row.byKind }));
       for (const row of results.session) console.log(JSON.stringify({ format: row.format, size: row.size, sessionPhases: row.phases, byKind: row.byKind }));
+      for (const row of results.plainInterior) console.log(JSON.stringify({ plainInterior: row }));
       for (const row of results.barePMFloor) console.log(JSON.stringify({ barePMFloor: row }));
     }
   }
