@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { comparisonReport } from './comparison-report.mjs';
+import { comparisonDiagnostics, comparisonReport } from './comparison-report.mjs';
 const fixture = () => {
   const header = {type:'run',hardware:{cpu:'fixture',logicalCpus:4,memoryBytes:1024},revisions:{legacy:{revision:'a'.repeat(40),dirty:false},pm:{revision:'b'.repeat(40),dirty:false}},parameters:{formats:['markdown'],workloads:['short'],trials:2,timeoutMs:1000,keys:2,warmup:1,viewport:{width:1280,height:900},headless:true}};
   const rows = [header];
@@ -35,3 +35,41 @@ for(const [name,mutate] of [
   ['extra header',rows=>rows.push(rows[0])],
 ]) test(`rejects ${name}`,()=>{const rows=fixture();mutate(rows);assert.throws(()=>report(rows));});
 test('geometry allows at most one pixel of paired variation',()=>{const rows=fixture();rows[2].geometry.width+=1;assert.equal(report(rows).groups.length,1);});
+
+const diagnostic = rows => comparisonDiagnostics(rows.map(row=>JSON.stringify(row)).join('\n'));
+const twoGroups = () => {
+  const rows=fixture(); rows[0].parameters.workloads=['short','book'];
+  rows.push(...fixture().slice(1).map(row=>({...row,workload:'book'})));
+  return rows;
+};
+test('diagnostics preserves complete groups but never times a failed group',()=>{
+  const rows=twoGroups(); rows[5]={...rows[5],status:'failed',failure:'timeout',stage:'trial'};
+  const result=diagnostic(rows);
+  assert.equal(result.status,'failed');
+  assert.equal(result.groups[0].variants.pm.workMs.count,4);
+  assert.equal(result.groups[1].variants,undefined);
+  assert.deepEqual(result.groups[1].statusCounts,{failed:1,ok:3});
+  assert.deepEqual(result.groups[1].reasons,['Trial timeout']);
+  assert.throws(()=>report(rows));
+});
+test('a truncated final group reports missing rows without paired timing',()=>{
+  const rows=twoGroups(); rows.pop();
+  const result=diagnostic(rows);
+  assert.equal(result.status,'failed');
+  assert.equal(result.groups[0].status,'ok');
+  assert.equal(result.groups[1].variants,undefined);
+  assert.equal(result.groups[1].statusCounts.missing,1);
+});
+test('diagnostics reuses strict history and geometry validation',()=>{
+  const rows=twoGroups(); rows[1].undo=false;
+  const result=diagnostic(rows);
+  assert.equal(result.groups[0].status,'failed');
+  assert.equal(result.groups[0].variants,undefined);
+  assert.equal(result.groups[1].status,'ok');
+});
+for (const [name,mutate] of [
+  ['dirty header',rows=>{rows[0].revisions.pm.dirty=true;}],
+  ['duplicate',rows=>{rows[2]=rows[1];}],
+  ['out of order groups',rows=>{[rows[1],rows[5]]=[rows[5],rows[1]];}],
+  ['extra row',rows=>{rows.push(rows[1]);}],
+]) test(`diagnostics rejects ${name}`,()=>{const rows=twoGroups();mutate(rows);assert.throws(()=>diagnostic(rows));});

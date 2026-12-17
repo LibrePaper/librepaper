@@ -10,9 +10,7 @@ const summary = values => {
   return { count: sorted.length, median: sorted[Math.ceil(sorted.length * .5)-1], p95: sorted[Math.ceil(sorted.length * .95)-1] };
 };
 
-export function comparisonReport(jsonl) {
-  const records = jsonl.trim().split(/\r?\n/).map(line => JSON.parse(line));
-  const header = records.shift();
+function validateHeader(header) {
   requireValue(header?.type === 'run', 'Missing run header');
   const params = header.parameters;
   for (const key of ['formats','workloads']) requireValue(Array.isArray(params?.[key]) && params[key].length && params[key].every(value => typeof value === 'string' && value.length) && new Set(params[key]).size === params[key].length, `Invalid ${key}`);
@@ -20,6 +18,13 @@ export function comparisonReport(jsonl) {
   requireValue(positive(params.viewport?.width) && positive(params.viewport?.height) && typeof params.headless === 'boolean', 'Invalid browser parameters');
   for (const variant of ['legacy','pm']) requireValue(/^[a-f0-9]{40}$/.test(header.revisions?.[variant]?.revision) && header.revisions[variant].dirty === false, `Invalid or dirty ${variant} revision`);
   requireValue(header.hardware && typeof header.hardware.cpu === 'string' && positive(header.hardware.logicalCpus) && positive(header.hardware.memoryBytes), 'Missing hardware');
+  return params;
+}
+
+export function comparisonReport(jsonl) {
+  const records = jsonl.trim().split(/\r?\n/).map(line => JSON.parse(line));
+  const header = records.shift();
+  const params = validateHeader(header);
   const expectedCount = params.formats.length * params.workloads.length * params.trials * 2;
   requireValue(records.length === expectedCount, 'Incomplete or extra records');
   const groups = [], digests = new Map();
@@ -57,11 +62,61 @@ export function comparisonReport(jsonl) {
   }
   return {revisions:header.revisions,parameters:params,hardware:header.hardware,browser:JSON.parse(browser),groups};
 }
+export function comparisonDiagnostics(jsonl) {
+  const records = jsonl.trim().split(/\r?\n/).map(line => JSON.parse(line));
+  const header = records.shift(), params = validateHeader(header);
+  const groups = [];
+  let cursor = 0, browserIdentity;
+  for (const format of params.formats) for (const workload of params.workloads) {
+    const rows = [], statusCounts = {}, reasons = new Set();
+    for (let pair = 0; pair < params.trials; pair++) {
+      const order = pair % 2 ? ['pm', 'legacy'] : ['legacy', 'pm'];
+      for (const [orderIndex, variant] of order.entries()) {
+        const row = records[cursor];
+        if (!row) { statusCounts.missing = (statusCounts.missing || 0) + 1; reasons.add('Incomplete group'); continue; }
+        requireValue(row.type === 'trial' && row.format === format && row.workload === workload && row.pair === pair && row.orderIndex === orderIndex && row.variant === variant,
+          'Extra, duplicate or unordered diagnostic record');
+        cursor++;
+        rows.push(row);
+        requireValue(['ok', 'failed'].includes(row.status), 'Unknown trial status');
+        statusCounts[row.status] = (statusCounts[row.status] || 0) + 1;
+        if (row.status !== 'ok') {
+          reasons.add(row.failure === 'timeout' ? 'Trial timeout' : 'Trial failed');
+          if (row.cleanup) reasons.add('Cleanup failed');
+        }
+      }
+    }
+    if (!reasons.size) {
+      try {
+        // Strict validation owns every timing, identity, history and geometry
+        // requirement. Diagnostics never computes a partial paired summary.
+        const subset = {...header, parameters: {...params, formats:[format], workloads:[workload]}};
+        const report = comparisonReport([subset, ...rows].map(row => JSON.stringify(row)).join('\n'));
+        const identity = JSON.stringify(report.browser);
+        requireValue(browserIdentity == null || browserIdentity === identity, 'Browser mismatch between groups');
+        browserIdentity ??= identity;
+        groups.push({...report.groups[0], status:'ok', statusCounts});
+      } catch (error) {
+        reasons.add(error.message);
+      }
+    }
+    if (reasons.size) groups.push({format, workload, status:'failed', statusCounts, reasons:[...reasons]});
+  }
+  requireValue(cursor === records.length, 'Unaccounted diagnostic records');
+  return {revisions:header.revisions, parameters:params, hardware:header.hardware,
+    status:groups.some(group => group.status === 'failed') ? 'failed' : 'ok', groups};
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
     let input = '';
-    if (process.argv[2]) input = await readFile(process.argv[2], 'utf8');
+    const diagnostics = process.argv.slice(2).includes('--diagnostics');
+    const args = process.argv.slice(2).filter(arg => arg !== '--diagnostics');
+    requireValue(args.length <= 1, 'Expected at most one input file');
+    if (args[0]) input = await readFile(args[0], 'utf8');
     else { process.stdin.setEncoding('utf8'); for await (const chunk of process.stdin) input += chunk; }
-    process.stdout.write(JSON.stringify(comparisonReport(input),null,2)+'\n');
+    const report = diagnostics ? comparisonDiagnostics(input) : comparisonReport(input);
+    process.stdout.write(JSON.stringify(report,null,2)+'\n');
+    if (diagnostics && report.status !== 'ok') process.exitCode = 1;
   } catch (error) { process.stderr.write(`Comparison rejected: ${error.message}\n`); process.exitCode=1; }
 }

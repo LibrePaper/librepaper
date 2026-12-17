@@ -40,7 +40,7 @@ At `1298b9c66` the signed-in Reader scenarios passed in Chromium for LaTeX, Typs
 ## Open gates
 
 - The [seeded planner run](planner.test.mjs) passed 10,000 sequences per format with variable-length replacements, deletions and remote insertions. Run `PM_SEQUENCE_COUNT=10000 node --test tools/pm/planner.test.mjs` from the repository root. Cases include marked prose, repeated text, nested structures, hidden comments and malformed syntax before and after prose. Each sequence checks independent source edits and live versus freshly parsed content after a local replacement, a simulated remote insertion before or after the target, undo and redo. Broader remote interleavings and held-out writing sessions still need coverage.
-- Extended writing sessions, additional input methods and operating systems, physical mobile devices, varied keyboard layouts and broader desktop and screen-reader coverage remain open. Hardware and workload parity with the existing editor also remain to be established.
+- Extended writing sessions, additional input methods and operating systems, physical mobile devices, varied keyboard layouts and broader desktop and screen-reader coverage remain open. The paired Chromium run covers synthetic typing on one machine. Typst book parity, broader workloads and author preference remain open.
 - The performance harness measures synchronous `docChanged` dispatch work. Additional main-thread key-event work falls outside that window. The interval from `beforeinput` to the second animation frame approximates paint latency. Display presentation time remains unmeasured. The RAF geometry sample covers the measured scroller and one unaffected paragraph in this Chromium run. `performance.memory` is Chromium-specific when available.
 - Per-format opt-in, rollback and default-selection decisions remain open until every hard gate in [§8](../../SPEC-visual-editor.md) has evidence.
 
@@ -155,6 +155,37 @@ The baseline used the editor measured by `7a6cd3210`. Revision `b6206857d` advan
 A separate Typst book run at `05a93d8f1` measured 100 edits in five warm trials in Chromium. Synchronous dispatch took 6.0 ms at the median and 14.6 ms at p95. Two individual trials exceeded 16 ms at p95. The estimated input-to-paint p95 was 42.9 ms. The first trial showed zero change in scroll position and target geometry across 48 sampled frames. This single workload leaves the broader latency gate open.
 
 Cold mount ends when the ProseMirror view becomes available. Each large paste inserts 16,000 characters. Remote burst time includes creating and importing 20 peer snapshots, so it also measures test setup. Heap values are sampled during each workload and include memory left in the browser from earlier workloads. The geometry probe covers the first warm trial only. Separate late-font, image and compiler traces remain open.
+
+### Paired Chromium typing comparison
+
+The [driver](comparison.mjs) builds the real Editor from two prepared worktrees. Both need installed dependencies, generated Paraglide messages, the pinned Loro binding and matching compiler assets. Supply a local LaTeX mirror. From the integration worktree run
+
+```sh
+MIRROR=/path/to/mirror PM_COMPARE_TIMEOUT_MS=45000 node tools/pm/comparison.mjs /absolute/path/to/legacy > /tmp/paired.jsonl
+node tools/pm/comparison-report.mjs /tmp/paired.jsonl
+```
+
+The default run uses all four formats and six synthetic documents. Each pair uses identical source, local collaboration sessions and a 1280 × 900 viewport. The legacy editor width compensates for its gutter. Each trial starts a fresh browser, mounts the editor, waits for fonts and two animation frames, and selects the same native offset. Cold mount excludes page navigation and does not wait for all asynchronous compiler results. Order alternates across five pairs. Each trial inserts ten warm-up letters and twenty measured letters using Chromium's input protocol. The harness checks the entire source after every letter and verifies the exact stream through undo and redo. It permits different undo grouping.
+
+The work estimate adds two elapsed intervals, from capture of `beforeinput` to the next message task and from the first animation frame to its next message task. Overlap counts once. Scheduling delays can enter the estimate, and work after these intervals can escape it. Paint latency is approximated by time to the second animation frame. Neither metric measures actual display presentation or isolates CPU time. The [report](comparison-report.mjs) pools 100 warm samples per editor and case and uses nearest-rank percentiles. It rejects missing pairs, failed history checks, changed source digests, differing browser versions, incompatible typography and movement over one pixel at the sampled checkpoints.
+
+This comparison covers typing near the beginning of a document. It does not establish equivalence of offscreen rendering, final equation rendering, editing near the end, paste, collaboration or author preference.
+
+The [recorded run](benchmarks/da661e8ac-paired.jsonl) compared legacy `186b37966` with `da661e8ac` on Linux, Ryzen AI 7 PRO 450, Chromium 157.0.8103.78. Both worktrees were clean for measured paths. The legacy Typst book exceeded the 45-second trial budget five times and required forced cleanup. The overall run therefore failed. To inspect the 23 complete cases, run `node tools/pm/comparison-report.mjs --diagnostics tools/pm/benchmarks/da661e8ac-paired.jsonl`. It returns a failing exit code and suppresses timings for the incomplete pair.
+
+ProseMirror had lower estimated median work in 21 of 23 comparable cases. Exceptions were the LaTeX short article (4.2 vs 4.1 ms) and LaTeX equations (10.8 vs 6.7 ms). On the synthetic 1,531-line LaTeX chapter the medians were 5.6 and 7.3 ms respectively. The original manuscript timeout remains unresolved.
+
+All 120 ProseMirror trials preserved source and history with zero sampled movement. The highest paired ProseMirror paint proxy p95 was 31 ms. These seven ProseMirror cases missed the 8 ms median work target. Typst book numbers below are standalone measurements from the five completed ProseMirror trials.
+
+| Case | Median work estimate (ms) | p95 (ms) |
+| --- | ---: | ---: |
+| LaTeX book | 11.6 | 15.9 |
+| Typst book | 13.0 | 17.1 |
+| Markdown book | 10.4 | 14.3 |
+| Quarto book | 10.4 | 14.0 |
+| LaTeX equations | 10.8 | 15.8 |
+| Markdown equations | 10.0 | 13.7 |
+| Quarto equations | 10.0 | 14.3 |
 
 ## Reproducing evidence
 
