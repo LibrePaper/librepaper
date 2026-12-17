@@ -225,6 +225,25 @@ Median estimated work fell from 12.9 to 10.9 ms and p95 from 17.6 to 15.8 ms. Th
 
 Run `LIBREPAPER_PM_MATH_LAYOUT=1 node web/tests/browser/prosemirror-browser.mjs` for [equation layout](math-layout-browser.mjs), or set `LIBREPAPER_PM_PROOFING=1` instead for [browser proofing preferences](proofing-browser.mjs). Each passed in all four formats on Chromium, Firefox and WebKit. The equation check compares tall fractions with containment disabled and enabled, reaches both ends of an overflowing expression, opens and cancels the overlay by keyboard and verifies that adjacent typing keeps the same rendering. The proofing check changes the setting without replacing the editor and exercises undo and redo. It covers native spellcheck. The separate Harper browser test exercises the source editor.
 
+### Plain paragraph layout
+
+The [book trials](benchmarks/bdf907bec-layout.jsonl) compare screen layout containment on plain text paragraphs with a CSS override disabling it. Each trial used the ProseMirror host, Chromium at 1280 × 900 and `runTrial` with ten warmup keys and twenty measured keys in a fresh page. The order alternated across five pairs per format. Typst and Markdown ran together, then LaTeX and Quarto with the pinned compiler mirror. The rule in `bdf907bec` applied to 4,802 paragraphs in each book. There was no paint containment on paragraphs.
+
+| Format | Median off (ms) | Median on (ms) | Work p95 off (ms) | Work p95 on (ms) | Paint proxy p95 on (ms) |
+|---|---:|---:|---:|---:|---:|
+| LaTeX | 11.4 | 9.9 | 15.4 | 15.6 | 31.0 |
+| Typst | 11.1 | 9.3 | 14.2 | 14.5 | 30.9 |
+| Markdown | 10.4 | 9.3 | 15.3 | 14.9 | 30.9 |
+| Quarto | 10.4 | 9.5 | 14.7 | 14.6 | 30.7 |
+
+All 40 trials preserved source, undo and redo with zero sampled anchor or scroll shift. Median work improved in all four formats, but still exceeded 8 ms. The p95 estimates rose slightly in LaTeX and Typst. Both p95 targets passed in all formats.
+
+The interaction suite passed in Chromium, Firefox and WebKit. Applying bold and undoing it on a short line switched containment off and on with at most one CSS pixel of anchor or scroll movement. Earlier Firefox and WebKit runs measured navigation while the Typst equation was still rendering. The settled interaction test now waits for MathML and fonts. A separate cold-render case holds back the compiler, then measures a real equation height change above the viewport. It passed in all three browsers, including the check that scroll compensation matches the height change within one pixel.
+
+### Two-client Reader review
+
+The signed-in Chromium deployment run with the application code in `bdf907bec` and tests from `6c7e49392` passed for all four formats. The additional cases check keyboard navigation between two comment threads, local undo and redo after restoring annotations while preserving the peer's attributed insertion and anchors, and suggested deletions inside list items. Both clients retained an unrelated edit during undo, redo, rejection and acceptance. A suggester can withdraw their own deletion and cannot accept it.
+
 ## Reproducing evidence
 
 Run the standalone parser/planner suite from the repository root.
