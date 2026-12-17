@@ -120,4 +120,32 @@ export async function checkV2Vim(page) {
     await sourceIs(headedDeleted);
   }
 
+  for (const format of ["latex", "typst", "markdown", "quarto"]) {
+    const bold = format === "latex" ? "\\textbf{bold}" : format === "typst" ? "*bold*" : "**bold**";
+    const first = `First prefix ${bold} and $y$.\nFirst continuation.`;
+    const middle = "Middle first line.\nMiddle second line.\nMiddle third line.";
+    const last = `Last ${bold} with $z$ paragraph.`;
+    const source = [first, middle, last].join("\n\n"), deleted = [first, last].join("\n\n");
+    await page.evaluate(({ format, source }) => window.mountCustomPaper(format, source, "vim"), { format, source });
+    await page.locator(".pmv2-content").waitFor({ state: "visible" });
+    await caret("Middle second line", 7);
+    await page.keyboard.press("d");
+    await page.keyboard.press("d");
+    await sourceIs(deleted);
+    assert.deepEqual(await page.locator(".pmv2-content strong").allTextContents(), ["bold", "bold"], "deleting a wrapped paragraph preserves unrelated native marks");
+    await page.keyboard.press("u");
+    await sourceIs(source);
+    await page.keyboard.press("Control+r");
+    await sourceIs(deleted);
+    await caret("First prefix", 3);
+    await page.keyboard.press("p");
+    await sourceIs(source);
+    assert.deepEqual(await page.locator(".pmv2-content strong").allTextContents(), ["bold", "bold"]);
+    await page.keyboard.press("u");
+    await sourceIs(deleted);
+    await page.keyboard.press("Control+r");
+    await sourceIs(source);
+    assert.equal(await page.locator(".pmv2-content").count(), 1);
+  }
+
 }

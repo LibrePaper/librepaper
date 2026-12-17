@@ -6,6 +6,7 @@ registerHooks({ resolve(specifier, context, next) {
   return next(specifier, context);
 } });
 const { parseDocument } = await import("../../web/src/lib/prosemirror-v2/parse.js");
+const { planEdit } = await import("../../web/src/lib/prosemirror-v2/model.js");
 const { planVimBlock } = await import("../../web/src/lib/prosemirror-v2/vim-block.js");
 function operate(source, format, needle, action, register) {
   const snapshot = parseDocument(source, format), field = snapshot.fields.find(item => item.text.includes(needle));
@@ -34,9 +35,9 @@ for (const format of ["latex", "typst", "markdown", "quarto"]) {
     assert.equal(last.source, "First." + newline.repeat(2) + native + newline);
     assert.equal(operate(native + newline, format, "Alpha", "dd").source, "");
   });
-  test(`${format}: soft wraps, structural owners and hidden comments refuse`, () => {
+  test(`${format}: structural owners and hidden comments refuse`, () => {
     const hidden = format === "latex" ? "% hidden\n" : format === "typst" ? "/* hidden */" : "<!-- hidden -->";
-    for (const source of ["Alpha\nbeta.", `Alpha ${hidden} beta.`, format === "latex" ? "\\begin{itemize}\n\\item Alpha\n\\end{itemize}" : "- Alpha"]) {
+    for (const source of [`Alpha ${hidden} beta.`, format === "latex" ? "\\begin{itemize}\n\\item Alpha\n\\end{itemize}" : "- Alpha"]) {
       const snapshot = parseDocument(source, format), field = snapshot.fields.find(item => item.text.includes("Alpha"));
       assert.equal(Boolean(field), true);
       assert.equal(planVimBlock(snapshot, field.id, "dd") === null, true);
@@ -52,7 +53,7 @@ test("latex: document body is transparent and its preamble and closers stay exac
 });
 test("native register cannot introduce a block or hidden source program", () => {
   const snapshot = parseDocument("Alpha.", "markdown"), field = snapshot.fields[0];
-  for (const register of ["# Heading", "- Item", "<!-- hidden -->", "One\nTwo", ""]) {
+  for (const register of ["# Heading", "- Item", "<!-- hidden -->", "One\n\nTwo", ""]) {
     assert.equal(planVimBlock(snapshot, field.id, "p", register) === null, true);
   }
 });
@@ -76,3 +77,55 @@ test("linewise operations require an actual field id and never consume extra bla
   const second = snapshot.fields.find(item => item.text === "Second.");
   assert.equal(planVimBlock(snapshot, second.id, "dd") === null, true);
 });
+
+for (const format of ["latex", "typst", "markdown", "quarto"]) for (const newline of ["\n", "\r\n"]) {
+  test(`${format}: plain soft-wrapped dd and p work from either source line (${newline.length})`, () => {
+    const native = "Alpha" + newline + "beta.", source = ["First.", native, "Last."].join(newline.repeat(2));
+    for (const word of ["Alpha", "beta"]) {
+      const removed = operate(source, format, word, "dd");
+      assert.equal(removed.register, native);
+      assert.equal(removed.source, ["First.", "Last."].join(newline.repeat(2)));
+      assert.equal(operate(removed.source, format, "First", "p", removed.register).source, source);
+    }
+  });
+  test(`${format}: rich wrapped paragraph source is one linewise register from every source line (${newline.length})`, () => {
+    const bold = format === "latex" ? "\\textbf{Bold}" : format === "typst" ? "*Bold*" : "**Bold**";
+    const native = `${bold} Alpha${newline}beta $x+1$.${newline}Last source line.`, source = ["First.", native, "Last."].join(newline.repeat(2));
+    for (const word of ["Alpha", "beta", "Last source"]) {
+      const removed = operate(source, format, word, "dd");
+      assert.equal(removed.register, native);
+      assert.equal(removed.source, ["First.", "Last."].join(newline.repeat(2)));
+      const pasted = operate(removed.source, format, "First", "p", removed.register);
+      assert.equal(pasted.source, source);
+      assert.equal(pasted.caret, source.indexOf(bold));
+      const fresh = parseDocument(pasted.source, format), field = fresh.fields.find(field => field.text.startsWith("beta"));
+      assert.ok(field);
+      assert.equal(planEdit(fresh, { kind: "replace", id: field.id, from: 4, to: 4, text: "X" })?.source, source.replace("beta", "betaX"));
+    }
+    const firstSource = [native, "After."].join(newline.repeat(2)), removedFirst = operate(firstSource, format, "beta", "dd");
+    assert.equal(removedFirst.source, "After.");
+    assert.equal(removedFirst.caret, 0);
+    const lastSource = ["Before.", native].join(newline.repeat(2));
+    assert.equal(operate(lastSource, format, "beta", "dd").source, "Before.");
+    assert.equal(operate(native, format, "beta", "dd").source, "");
+  });
+  test(`${format}: explicit hard-break seam cannot delete beta and attach Last to Alpha (${newline.length})`, () => {
+    const hardBreak = format === "latex" ? "\\\\" : format === "typst" ? "\\" : "  ";
+    const source = `First.${newline}${newline}Alpha${hardBreak}${newline}beta.${newline}${newline}Last.`, snapshot = parseDocument(source, format);
+    for (const word of ["Alpha", "beta"]) {
+      const field = snapshot.fields.find(field => field.text.includes(word));
+      assert.ok(field);
+      assert.equal(planVimBlock(snapshot, field.id, "dd"), null, `${word}: hard breaks are not soft source wrapping`);
+    }
+    assert.equal(snapshot.source, source);
+  });
+  test(`${format}: wrapped hidden source remains protected even with ordinary outer paragraphs (${newline.length})`, () => {
+    const hidden = format === "latex" ? "% hidden" : format === "typst" ? "/* hidden */" : "<!-- hidden -->";
+    const source = `First.${newline}${newline}Alpha ${hidden}${newline}beta.${newline}${newline}Last.`, snapshot = parseDocument(source, format);
+    for (const word of ["Alpha", "beta"]) {
+      const field = snapshot.fields.find(field => field.text.includes(word));
+      assert.ok(field);
+      assert.equal(planVimBlock(snapshot, field.id, "dd"), null);
+    }
+  });
+}
