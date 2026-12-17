@@ -39,7 +39,7 @@ function parseListingHeader(line, lineOffset) {
   return found;
 }
 
-const editableOptionKeys = new Set(["fig-cap", "tbl-cap", "lst-cap", "fig-subcap", "tbl-subcap", "code-summary", "filename", "title"]);
+const editableOptionKeys = new Set(["fig-alt", "tbl-cap", "fig-cap", "lst-cap", "fig-subcap", "tbl-subcap", "code-summary", "filename", "title"]);
 const prefixes = ["#|", "//|", "%%|"];
 const rawLines = source => {
   const out = [];
@@ -121,7 +121,7 @@ export function quartoVisibleTextFields(raw) {
       if (list) fields.push(...list.map(field => ({ ...field, kind: option.key })));
       continue;
     }
-    if ((option.key === "fig-cap" || option.key === "fig-subcap") && /^(?:\|[+-]?)?[ \t]*$/.test(option.value)) {
+    if ((["fig-cap", "fig-subcap", "fig-alt"].includes(option.key)) && /^(?:\|[+-]?)?[ \t]*$/.test(option.value)) {
       const block = /^\|[+-]?[ \t]*$/.test(option.value);
       const list = [];
       let next = index + 1;

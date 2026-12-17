@@ -562,3 +562,17 @@ on top of the outer frame's pencil. */
   .pm-paper .pm-content .pm-container .pm-container .pm-frame-action,
   .pm-paper .pm-content .pm-container .pm-table-frame > .pm-frame-action { inset-inline-start: -1.7rem; }
 }
+
+/* Native option names distinguish accessibility descriptions from figure captions. */
+.pm-paper .pm-quarto-cell-caption > p[data-layout-label="fig-alt"] {
+  font: inherit;
+  text-align: start;
+  border-inline-start: 2px solid var(--color-border);
+  padding-inline-start: .6rem;
+}
+.pm-paper .pm-quarto-cell-caption > p[data-layout-label="fig-alt"]:not(p[data-layout-label="fig-alt"] + p)::before {
+  content: attr(data-layout-label);
+  display: block;
+  color: var(--color-text-secondary);
+  font: .75rem/1.4 monospace;
+}

@@ -1,3 +1,4 @@
+import { checkTemplateProse } from "../../../tools/pm/template-prose-browser.mjs";
 import { checkOrca } from "../../../tools/pm/orca-browser.mjs";
 import { createDesktopLinuxTrial } from "../../../tools/pm/desktop-linux.mjs";
 import { checkNativeIme } from "../../../tools/pm/native-ime.mjs";
@@ -305,7 +306,8 @@ try {
     if (engineName === "chromium") await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin: `http://127.0.0.1:${address.port}` });
     // Opt-in section 8 harness: set LIBREPAPER_PM_PERF=1 and optionally
     // LIBREPAPER_PM_PERF_FORMATS / LIBREPAPER_PM_PERF_WORKLOADS to comma lists.
-    if (orca) await checkOrca(page);
+    if (process.env.LIBREPAPER_PM_TEMPLATE_PROSE === "1") await checkTemplateProse(page);
+    else if (orca) await checkOrca(page);
     else if (process.env.LIBREPAPER_PM_SESSION_DRAFTS === "1") await checkSessionDraftRecovery(page);
     else if (nativeIme) await checkNativeIme(page);
     else if (process.env.LIBREPAPER_PM_HELDOUT_ONLY === "1") {
@@ -334,6 +336,7 @@ try {
       if (engineName === "chromium") await checkRawTex(page);
       if (engineName === "chromium") await checkReferencesGrid(page);
       if (engineName === "chromium") await checkMarkdownFinal(page);
+      if (engineName === "chromium") await checkTemplateProse(page);
       if (engineName === "chromium") await checkFinalBlocks(page);
       if (engineName === "chromium") await checkFinalCells(page);
       if (engineName === "chromium") await checkLatexFinal(page);

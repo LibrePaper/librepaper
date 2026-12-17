@@ -20,6 +20,24 @@ export function encodeTypstString(value) {
   return String(value).replace(/[\\"]/g, char => `\\${char}`);
 }
 
+/** Literal bracket fields retain source boundaries for escaped punctuation. */
+export function decodeTypstProse(raw, from) {
+  let value = "";
+  const offsets = [0];
+  for (let i = 0; i < raw.length; i++) {
+    if (raw[i] === "\\") {
+      if (i + 1 >= raw.length || /[A-Za-z0-9\s]/.test(raw[i + 1])) return null;
+      value += raw[++i];
+    } else {
+      if (/[#\[\]]/.test(raw[i])) return null;
+      value += raw[i];
+    }
+    offsets.push(i + 1);
+  }
+  return { value, offsets, from, to: from + raw.length };
+}
+export const encodeTypstProse = value => String(value).replace(/[\\#\[\]$*_`<>/@~]/g, character => "\\" + character);
+
 /** Literal author-facing fields from one leading Typst show wrapper. */
 export function typstFrontmatter(prefix) {
   const source = String(prefix ?? "");
@@ -61,9 +79,10 @@ export function typstFrontmatter(prefix) {
       if (close !== valueStart + valueRaw.length) continue;
       const body = source.slice(valueStart + 1, close - 1);
       const value = body.trim();
-      if (/[\r\n#\[\]]/.test(value)) continue;
+
       const from = valueStart + 1 + body.indexOf(value);
-      results.push({ kind, value, from, to: from + value.length, fieldFrom: arg.from, fieldTo: arg.to });
+      const decoded = decodeTypstProse(value, from);
+      if (decoded) results.push({ kind, ...decoded, fieldFrom: arg.from, fieldTo: arg.to });
     } else if (kind === "affiliation") {
       const literal = /^"((?:\\[\\"]|[^"\\\r\n])*)"$/.exec(valueRaw);
       if (!literal) continue;

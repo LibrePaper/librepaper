@@ -1,3 +1,4 @@
+import { encodeTypstProse, decodeTypstProse } from "./typst-frontmatter.js";
 import { terminateControlWords } from "./latex-control-word.js";
 import { guardLatexItems } from "./latex-item-text.js";
 import { guardLatexRows } from "./latex-row-guard.js";
@@ -320,13 +321,14 @@ function inlineTextPlan({ before, after, source, format, map, diff }) {
   ({ from: sourceFrom, to: sourceTo } = inner);
   expected = source.slice(sourceFrom, sourceTo);
   const metadataParent = inlineParent(after.doc, from);
-  const quotedTypst = format === "typst" && (metadataParent?.type.name === "metadata_title" ||
+  const quotedTypst = format === "typst" && (metadataParent?.type.name === "metadata_title" && findMetadataTitle(source, format)?.kind !== "typst-content" ||
     (metadataParent?.type.name === "metadata_field" && metadataParent.attrs.kind !== "abstract"));
+  const proseTypst = format === "typst" && metadataParent && !quotedTypst && ["metadata_title", "metadata_field"].includes(metadataParent.type.name);
   // A nested Quarto value can spell one character with two, and is written again as a whole below.
   const escapedYaml = () => format === "quarto" && metadataParent?.type.name === "metadata_field" &&
     "nested" in (quartoMetadata(source)[metadataParent.attrs.fieldIndex] ?? {});
   // Only replace native bytes accounted for by the visible selection.
-  if (quotedTypst ? expected !== encodeMetadataTitle(oldText, { kind: format }) : !spellsText(expected, oldText, format, source.slice(0, sourceFrom)) && !escapedYaml()) return null;
+  if (quotedTypst ? expected !== encodeMetadataTitle(oldText, { kind: format }) : proseTypst ? decodeTypstProse(expected, 0)?.value !== oldText : !spellsText(expected, oldText, format, source.slice(0, sourceFrom)) && !escapedYaml()) return null;
   let insert, spliceFrom = sourceFrom, spliceExpected = expected, pipes = [];
   if (metadataParent?.type?.name === "metadata_title") {
     const info = findMetadataTitle(source, format);
@@ -341,8 +343,8 @@ function inlineTextPlan({ before, after, source, format, map, diff }) {
       return [minimalChange(source, next)];
     }
     if (metadataParent.attrs.kind === "abstract") {
-      if (/[\[\]#\r\n]/.test(newText)) return null;
-      insert = newText;
+      if (format !== "typst" && /[\[\]#\r\n]/.test(newText)) return null;
+      insert = format === "typst" ? encodeTypstProse(newText) : newText;
     } else {
       insert = encodeMetadataTitle(newText, { kind: format });
       if (insert == null) return null;

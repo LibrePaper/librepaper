@@ -108,7 +108,7 @@ export function parseQuartoCell(raw, { cellIndex = 0, startLine = 1 } = {}) {
       startLine,
       label,
     },
-    content: textFields.map(field => ({ type: "paragraph", attrs: { raw: field.value, format: "quarto" }, content: field.value ? [{ type: "text", text: field.value }] : [] })),
+    content: textFields.map(field => ({ type: "paragraph", attrs: { raw: field.value, format: "quarto", ...(field.kind === "fig-alt" ? { layoutLabel: "fig-alt" } : {}) }, content: field.value ? [{ type: "text", text: field.value }] : [] })),
   };
 }
 

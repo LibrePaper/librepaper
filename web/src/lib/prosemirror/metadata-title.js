@@ -1,4 +1,4 @@
-import { typstFrontmatter, decodeTypstString, encodeTypstString } from "./typst-frontmatter.js";
+import { typstFrontmatter, decodeTypstString, encodeTypstString, decodeTypstProse, encodeTypstProse } from "./typst-frontmatter.js";
 import { splitTypstArgs } from "./tables.js";
 import { balancedGroupEnd } from "./inline-scanner.js";
 import { minimalChange } from "./native.js";
@@ -204,7 +204,14 @@ function typstTitle(source) {
   if (titles.length !== 1) return null;
   const item = titles[0];
   const literal = /^\s*title\s*:\s*"((?:\\[\\"]|[^"\\\r\n])*)"\s*$/.exec(item.text);
-  if (!literal) return null;
+  if (!literal) {
+    const content = /^\s*title\s*:\s*\[([\s\S]*)\]\s*$/.exec(item.text);
+    if (!content) return null;
+    const body = content[1], value = body.trim();
+    const from = open + 1 + item.start + item.text.indexOf("[") + 1 + body.indexOf(value);
+    const decoded = decodeTypstProse(value, from);
+    return decoded ? { kind: "typst-content", ...decoded, fieldFrom: match.index, fieldTo: end } : null;
+  }
   const startAt = open + 1 + item.start + item.text.indexOf('"') + 1;
   const decoded = decodeTypstString(literal[1], startAt);
   return decoded ? { kind: "typst", ...decoded, fieldFrom: match.index, fieldTo: end } : null;
@@ -212,9 +219,8 @@ function typstTitle(source) {
 
 export function replaceTypstField(prefix, index, value) {
   const field = typstFrontmatter(prefix)[index];
-  if (!field || /[\r\n]/.test(value)) return null;
-  if (field.kind === "abstract" && /[\[\]#]/.test(value)) return null;
-  const encoded = field.kind === "abstract" ? value : encodeTypstString(value);
+  if (!field || field.kind !== "abstract" && /[\r\n]/.test(value)) return null;
+  const encoded = field.kind === "abstract" ? encodeTypstProse(value) : encodeTypstString(value);
   return prefix.slice(0, field.from) + encoded + prefix.slice(field.to);
 }
 
@@ -292,6 +298,7 @@ export function encodeMetadataTitle(value, info) {
     const residue = value.replace(/\\(?:LaTeXe|LaTeX|TeX)(?![A-Za-z@])(?:\{\})?/g, "").replace(/\\\\\*?(?:\[[^\]\r\n]*\])?(?:\r?\n)?/g, "");
     return /[{}%$#&_\\\r\n]/.test(residue) ? null : value;
   }
+  if (info.kind === "typst-content") return encodeTypstProse(value);
   if (/[\r\n]/.test(value)) return null;
   if (info.kind === "yaml-folded" || info.kind === "yaml-literal") return value;
   if (info.kind === "percent") return value.trim() ? value : null;
@@ -315,6 +322,7 @@ export function replaceYamlBlockScalar(source, info, value) {
 export function replaceMetadataTitle(source, format, value, expectedValue = null) {
   const info = findMetadataTitle(source, format);
   if (!info || expectedValue != null && info.value !== expectedValue) return null;
+  if (info.kind === "typst-content" && info.value === value) return source;
   if ("style" in info) return replaceYamlBlockScalar(source, info, value);
   const encoded = encodeMetadataTitle(value, info);
   return encoded == null ? null : source.slice(0, info.from) + encoded + source.slice(info.to);

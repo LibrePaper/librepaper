@@ -72,6 +72,15 @@ Baseline at `fc41ebdf7`, before adapting the editor to this sample. Counts are e
 | Quarto | r4ds.qmd 9,068/9,920 | missing-values.qmd 8,037/8,221 | 17,105/18,141 (94.3%) | r4ds.qmd (91.4%) |
 | Typst | packages.typ 2,793/3,059 | apa.typ 1,865/3,603 | 4,658/6,662 (69.9%) | apa.typ (51.8%) |
 
+With editable Quarto figure descriptions and Typst bracket titles and multiline abstracts, the same annotations yielded the following results. The held-out scores show transfer to another file from each project. No ranges changed after the baseline.
+
+| Format | Development | Held out | Pooled | Worst document |
+| --- | --- | --- | --- | --- |
+| LaTeX | 4,574/5,182 | 1,938/2,096 | 6,512/7,278 (89.5%) | scientific-thesis-template.tex (88.3%) |
+| Markdown | 5,752/5,752 | 4,878/4,878 | 10,630/10,630 (100%) | Both (100%) |
+| Quarto | 9,904/9,920 | 8,037/8,221 | 17,941/18,141 (98.9%) | missing-values.qmd (97.8%) |
+| Typst | 2,856/3,059 | 2,921/3,603 | 5,777/6,662 (86.7%) | apa.typ (81.1%) |
+
 The manifest records inclusive line windows and exclusions. Annotations include literal text inside custom LaTeX review commands, table labels, abstracts, captions and Quarto figure descriptions. Source comments are excluded. Some template-specific commands intentionally remain protected, and their annotated text counts as missed. The JSON report counts top-level ProseMirror blocks and non-text atoms throughout each full document. Failure lines are one-based, offsets and columns are zero-based UTF-16. Each probe starts from the original document.
 
 Run from the repository root with a fresh directory for the external inputs.
