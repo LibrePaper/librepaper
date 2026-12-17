@@ -25784,6 +25784,93 @@
     "beside": true
   },
   {
+    "id": "latex.paragraphs-lists.enumitem-start",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\usepackage{enumitem}\n\\begin{document}\n\nBefore stays.\n\n\\begin{enumerate}[start=4]\n\\item The fourth step.\n\\item The fifth step.\n\\end{enumerate}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{enumerate}[start=4]\n\\item The fourth step.\n\\item The fifth step.\n\\end{enumerate}",
+    "offset": 79,
+    "type": [
+      {
+        "text": "The fourth step.",
+        "at": 112
+      },
+      {
+        "text": "The fifth step.",
+        "at": 135
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\begin{enumerate}[start=4]",
+      "\\item",
+      "\\end{enumerate}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.paragraphs-lists.enumitem-resume",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\usepackage{enumitem}\n\\begin{document}\n\nBefore stays.\n\n\\begin{enumerate}\n\\item First point.\n\\item Second point.\n\\end{enumerate}\nText between the lists.\n\\begin{enumerate}[resume]\n\\item Third point, numbered on.\n\\end{enumerate}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{enumerate}\n\\item First point.\n\\item Second point.\n\\end{enumerate}\nText between the lists.\n\\begin{enumerate}[resume]\n\\item Third point, numbered on.\n\\end{enumerate}",
+    "offset": 79,
+    "type": [
+      {
+        "text": "First point.",
+        "at": 103
+      },
+      {
+        "text": "Second point.",
+        "at": 122
+      },
+      {
+        "text": "Text between the lists.",
+        "at": 152
+      },
+      {
+        "text": "Third point, numbered on.",
+        "at": 208
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\begin{enumerate}",
+      "\\begin{enumerate}[resume]",
+      "\\item",
+      "\\end{enumerate}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.paragraphs-lists.enumitem-nosep",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\usepackage{enumitem}\n\\begin{document}\n\nBefore stays.\n\n\\begin{itemize}[nosep]\n\\item Rainfall.\n\\item Yield.\n\\end{itemize}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{itemize}[nosep]\n\\item Rainfall.\n\\item Yield.\n\\end{itemize}",
+    "offset": 79,
+    "type": [
+      {
+        "text": "Rainfall.",
+        "at": 108
+      },
+      {
+        "text": "Yield.",
+        "at": 124
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\begin{itemize}[nosep]",
+      "\\item",
+      "\\end{itemize}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
     "id": "latex.paragraphs-lists.setlist",
     "format": "latex",
     "context": "block",
@@ -31453,6 +31540,32 @@
     ],
     "hidden": [
       "\\"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.heading.depth-argument",
+    "format": "typst",
+    "context": "block",
+    "source": "#set heading(numbering: \"1.\")\n\nBefore stays.\n\n#heading(depth: 1)[Section]\n#heading(depth: 2)[Subsection]\n\nAfter stays.\n",
+    "example": "#heading(depth: 1)[Section]\n#heading(depth: 2)[Subsection]",
+    "offset": 46,
+    "type": [
+      {
+        "text": "Section",
+        "at": 65
+      },
+      {
+        "text": "Subsection",
+        "at": 93
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#heading(depth: 1)[",
+      "#heading(depth: 2)[",
+      "]"
     ],
     "note": null,
     "beside": true

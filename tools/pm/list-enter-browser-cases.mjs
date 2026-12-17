@@ -75,4 +75,29 @@ Next.
   \item Third.
 \end{enumerate}
 Next.`);
+
+  const resumedLatexSource = String.raw`\begin{enumerate}[start=4]
+\item First.
+\item Second.
+\end{enumerate}
+
+Text between the lists.
+
+\begin{enumerate}[resume]
+\item Later.
+\end{enumerate}`;
+  const resumedLatex = await runSequence(page, "latex", resumedLatexSource);
+  assert.equal(resumedLatex, String.raw`\begin{enumerate}[start=4]
+\item First.
+\item Second.
+\item Third.
+\end{enumerate}
+Next.
+
+Text between the lists.
+
+\begin{enumerate}[resume]
+\item Later.
+\end{enumerate}`);
+  assert.equal(await page.locator(".ProseMirror ol").nth(1).getAttribute("start"), "7");
 }

@@ -4,6 +4,51 @@ const children = doc => {
   doc?.forEach?.(node => out.push(node));
   return out;
 };
+const hasResumedLatexEnumeration = doc => {
+  let found = false;
+  doc?.descendants?.(node => {
+    if (node.type.name === "ordered_list" && node.attrs.format === "latex" &&
+        (node.attrs.listOptions || "").split(",").some(option => /^(?:resume|resume\*)$/.test(option.trim()))) found = true;
+  });
+  return found;
+};
+
+/** Structural list edits affect only the derived starts of resumed enumerates. */
+export function transactionChangesLatexListStructure(transactions, format) {
+  if (format !== "latex") return false;
+  for (const transaction of transactions || []) {
+    for (const [index, step] of transaction.steps.entries()) {
+      const pos = Number.isInteger(step.from) ? step.from : step.pos;
+      if (!Number.isInteger(pos)) continue;
+      const doc = transaction.docs[index];
+      const old = doc.nodeAt(pos);
+      const needsResumeUpdate = () => hasResumedLatexEnumeration(doc) || hasResumedLatexEnumeration(transaction.doc);
+      if (old?.type.name === "ordered_list" && old.attrs.format === "latex") {
+        const mappedStart = transaction.mapping.slice(index).map(pos, 1);
+        const updated = transaction.doc.nodeAt(mappedStart);
+        if ((updated?.type.name !== "ordered_list" || updated.childCount !== old.childCount ||
+            updated.attrs.displayStart !== old.attrs.displayStart || updated.attrs.listOptions !== old.attrs.listOptions) && needsResumeUpdate()) return true;
+      }
+      let insertedList = false;
+      step.slice?.content?.forEach?.(node => {
+        if (node.type.name === "ordered_list" && node.attrs.format === "latex") insertedList = true;
+      });
+      if (insertedList && needsResumeUpdate()) return true;
+
+      const resolved = doc.resolve(Math.min(pos, doc.content.size));
+      for (let depth = resolved.depth; depth > 0; depth--) {
+        const list = resolved.node(depth);
+        if (list.type.name !== "ordered_list" || list.attrs.format !== "latex") continue;
+        const listStart = resolved.before(depth);
+        const mappedStart = transaction.mapping.slice(index).map(listStart, 1);
+        const updated = transaction.doc.nodeAt(mappedStart);
+        if (updated?.type.name === "ordered_list" && updated.childCount !== list.childCount && needsResumeUpdate()) return true;
+        break;
+      }
+    }
+  }
+  return false;
+}
 
 const declaration = (node, format) => {
   if (node?.type?.name === "paragraph") return /^\s*\[\^[^\]]+\]:/.test(node.attrs.leading || "");
@@ -17,6 +62,7 @@ const declaration = (node, format) => {
 
 /** Check only transaction-touched nodes, avoiding a document walk per keystroke. */
 export function transactionChangesContextDefinition(transactions, format) {
+  if (transactionChangesLatexListStructure(transactions, format)) return true;
   for (const transaction of transactions || []) {
     for (const [index, step] of transaction.steps.entries()) {
       const pos = Number.isInteger(step.from) ? step.from : step.pos;
@@ -57,6 +103,25 @@ export function transactionChangesContextDefinition(transactions, format) {
   return false;
 }
 
+/** Update derived resume ordinals without replacing list content or moving the caret. */
+export function applyLatexResumeOrdinalUpdate(tr, parsedDoc) {
+  const visit = (current, parsed, pos) => {
+    if (current.type !== parsed.type || current.childCount !== parsed.childCount) return;
+    if (current.type.name === "ordered_list" && current.attrs.format === "latex" &&
+        current.attrs.displayStart !== parsed.attrs.displayStart) {
+      tr.setNodeMarkup(pos, current.type, { ...current.attrs, displayStart: parsed.attrs.displayStart }, current.marks);
+    }
+    let offset = 0;
+    for (let index = 0; index < current.childCount; index++) {
+      const child = current.child(index), parsedChild = parsed.child(index);
+      visit(child, parsedChild, pos + 1 + offset);
+      offset += child.nodeSize;
+    }
+  };
+  visit(tr.doc, parsedDoc, -1);
+  return tr;
+}
+
 /** Apply only changed blocks, working backwards so each original offset stays valid. */
 export function applyProjectionUpdate(tr, doc) {
   const previous = children(tr.doc), next = children(doc);
@@ -64,7 +129,11 @@ export function applyProjectionUpdate(tr, doc) {
   if (previous.length === next.length) {
     for (let i = previous.length - 1; i >= 0; i--) {
       const start = end - previous[i].nodeSize;
-      if (!previous[i].eq(next[i])) tr.replaceWith(start, end, next[i]);
+      if (!previous[i].eq(next[i])) {
+        if (previous[i].type === next[i].type && previous[i].content.eq(next[i].content)) {
+          tr.setNodeMarkup(start, next[i].type, next[i].attrs, next[i].marks);
+        } else tr.replaceWith(start, end, next[i]);
+      }
       end = start;
     }
   } else {

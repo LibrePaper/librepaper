@@ -21,7 +21,7 @@ import { latexEnvironment, latexListParts, latexTheoremDeclarations, parseLatexC
 import { parseTable, serializeTable, tableNodeSpecs } from "./tables.js";
 import { parseLatexTableFloat } from "./texfloat.js";
 import { renderQuartoCell, quartoCellNodeSpec } from "./cells.js";
-import { latexBookLike, latexHeadingBoundary, latexHeadingCommandForLevel, parseLatexHeading, parseTypstHeading, parseTypstHeadingCall, serializeLatexHeading, serializeTypstHeading } from "./headings.js";
+import { latexBookLike, latexHeadingBoundary, latexHeadingCommandForLevel, parseLatexHeading, parseTypstHeading, parseTypstHeadingCall, serializeLatexHeading, serializeTypstHeading, typstHeadingOffsetSetting } from "./headings.js";
 import { findMetadataTitle, replaceTypstField, replaceMetadataTitle, typstSetupEnd } from "./metadata-title.js";
 import { findLatexMetadataFields, replaceLatexMetadataField, parseLatexMetadataCommand } from "./latex-metadata.js";
 import { latexCommandArgumentAtoms, latexCommandDeclarations, latexEnvironmentDeclarations } from "./latex-macros.js";
@@ -42,14 +42,19 @@ export const nodeSpecs = {
   paragraph: { group: "block", content: "inline*", whitespace: "pre", attrs: { raw: { default: null }, original: { default: null }, format: { default: null }, leading: { default: "" }, trailing: { default: "" }, listMarker: { default: "" }, listLevel: { default: null }, listKind: { default: "" }, layoutLabel: { default: "" } }, parseDOM: [{ tag: "p" }], toDOM: node => node.attrs.listKind ? ["p", { class: `pm-typst-list-item pm-typst-${node.attrs.listKind}`, "data-list-marker": node.attrs.listMarker, style: node.attrs.listLevel ? `margin-inline-start:${node.attrs.listLevel}em` : "" }, 0] : node.attrs.layoutLabel ? ["p", { "data-layout-label": node.attrs.layoutLabel }, 0] : ["p", 0] },
   metadata_title: { group: "block", content: "inline*", defining: true, attrs: { format: { default: null }, originalValue: { default: "" } }, toDOM: () => ["h1", { class: "pm-document-title" }, 0] },
   metadata_field: { group: "block", content: "inline*", defining: true, attrs: { format: { default: null }, originalValue: { default: "" }, fieldIndex: { default: 0 }, kind: { default: "author" } }, toDOM: node => ["p", { class: "pm-document-" + node.attrs.kind }, 0] },
-  heading: { group: "block", content: "inline*", whitespace: "pre", defining: true, attrs: { level: { default: 1 }, command: { default: "" }, optional: { default: "" }, shortTitle: { default: "" }, label: { default: "" }, bookLike: { default: null }, raw: { default: null }, original: { default: null }, format: { default: null }, leading: { default: "" }, trailing: { default: "" } }, parseDOM: Array.from({ length: 6 }, (_, i) => ({ tag: `h${i + 1}`, attrs: { level: i + 1 } })), toDOM: node => [`h${Math.max(1, Math.min(6, node.attrs.level))}`, 0] },
+  heading: { group: "block", content: "inline*", whitespace: "pre", defining: true, attrs: { level: { default: 1 }, levelOffset: { default: 0 }, levelMode: { default: "" }, command: { default: "" }, optional: { default: "" }, shortTitle: { default: "" }, label: { default: "" }, bookLike: { default: null }, raw: { default: null }, original: { default: null }, format: { default: null }, leading: { default: "" }, trailing: { default: "" } }, parseDOM: Array.from({ length: 6 }, (_, i) => ({ tag: `h${i + 1}`, attrs: { level: i + 1 } })), toDOM: node => [`h${Math.max(1, Math.min(6, node.attrs.level))}`, 0] },
   container: { group: "block", content: "block*", defining: true, attrs: { title: { default: "" }, args: { default: "" }, label: { default: "" }, labelPrefix: { default: "" }, layoutNcol: { default: null }, bodyStart: { default: null }, bodyEnd: { default: null }, listRanges: { default: null }, figureRanges: { default: null }, sourceRanges: { default: null }, recipientFrom: { default: null }, recipientTo: { default: null }, bodyOriginal: { default: "" }, frameTitle: { default: false }, titleFrom: { default: null }, titleTo: { default: null }, titleMode: { default: "" }, environment: { default: "" }, raw: { default: null }, original: { default: null }, format: { default: null }, leading: { default: "" }, trailing: { default: "" }, tail: { default: "" } }, parseDOM: [{ tag: "section[data-env]", getAttrs: el => ({ environment: el.dataset.env }) }], toDOM: node => ["section", { "data-env": node.attrs.environment, class: `pm-container pm-${node.attrs.environment}` }, ...(node.attrs.environment?.startsWith("typst-list-") ? [] : [["header", { class: "pm-container-title" }, node.attrs.title || node.attrs.environment]]), ["div", { class: "pm-container-content" }, 0]] },
-  ordered_list: { group: "block", content: "list_item+", attrs: { raw: { default: null }, original: { default: null }, format: { default: null }, listOptions: { default: null } }, parseDOM: [{ tag: "ol" }], toDOM: node => {
-    if (node.attrs.listOptions === "label=(\\alph*)") return ["ol", { class: "pm-latex-enum-alpha" }, 0];
+  ordered_list: { group: "block", content: "list_item+", attrs: { raw: { default: null }, original: { default: null }, format: { default: null }, listOptions: { default: null }, displayStart: { default: null }, compact: { default: false } }, parseDOM: [{ tag: "ol" }], toDOM: node => {
+    const options = (node.attrs.listOptions || "").split(",").map(value => value.trim());
+    const alpha = options.length === 1 && /^label\s*=\s*\(\\alph\*\)$/.test(options[0]);
     const markers = Array.from({ length: node.childCount }, (_, index) => node.child(index).attrs.raw || "");
-    return ["ol", ["markdown", "quarto"].includes(node.attrs.format) ? markdownOrderedListAttributes(markers) : {}, 0];
+    const attrs = ["markdown", "quarto"].includes(node.attrs.format) ? markdownOrderedListAttributes(markers) : {};
+    if (alpha) attrs.class = "pm-latex-enum-alpha";
+    if (node.attrs.format === "latex" && Number.isSafeInteger(node.attrs.displayStart) && node.attrs.displayStart > 1) attrs.start = node.attrs.displayStart;
+    if (node.attrs.format === "latex" && node.attrs.compact) attrs.class = [attrs.class, "pm-latex-list-nosep"].filter(Boolean).join(" ");
+    return ["ol", attrs, 0];
   } },
-  bullet_list: { group: "block", content: "list_item+", attrs: { raw: { default: null }, original: { default: null }, format: { default: null }, listOptions: { default: null } }, parseDOM: [{ tag: "ul" }], toDOM: () => ["ul", 0] },
+  bullet_list: { group: "block", content: "list_item+", attrs: { raw: { default: null }, original: { default: null }, format: { default: null }, listOptions: { default: null }, displayStart: { default: null }, compact: { default: false } }, parseDOM: [{ tag: "ul" }], toDOM: node => ["ul", node.attrs.format === "latex" && node.attrs.compact ? { class: "pm-latex-list-nosep" } : {}, 0] },
   list_item: { content: "paragraph block*", defining: true, attrs: { raw: { default: null }, marker: { default: "" }, hasLabel: { default: null }, trailing: { default: "" }, blockSeparator: { default: "" }, format: { default: null } }, parseDOM: [{ tag: "li" }], toDOM: node => ["li", node.attrs.hasLabel ? { class: "pm-latex-item-label" } : {}, 0] },
   ...tableNodeSpecs,
   blockquote: blockquoteNodeSpec,
@@ -333,7 +338,7 @@ function block(s, fmt, context = { theorems: new Map(), typstContainers: new Map
   let m;
   if (fmt === "latex") {
     const parseBlocks = value => paragraphs(value, fmt, context);
-    const parseList = value => parseLatexList(value, { parseInline: inline => parseInline(inline, fmt, context), parseBlocks, parseList });
+    const parseList = value => parseLatexList(value, { parseInline: inline => parseInline(inline, fmt, context), parseBlocks, parseList, listState: context });
     const list = parseList(s);
     if (list) return withOriginal(list, s, fmt);
     const specialized = parseLatexBeamerOrAlgorithm(s, inline => parseInline(inline, fmt, context));
@@ -473,8 +478,10 @@ function block(s, fmt, context = { theorems: new Map(), typstContainers: new Map
       }
     }
   } else {
-    const heading = parseTypstHeading(trim);
-    if (heading) return withOriginal(node("heading", { ...rawAttrs, level: heading.level, label: heading.label }, parseInline(trim.slice(heading.titleStart, heading.titleEnd), fmt, context)), s, fmt);
+    const heading = parseTypstHeading(trim, context.typstHeadingOffset);
+    if (heading) return withOriginal(node("heading", {
+      ...rawAttrs, level: heading.level, levelOffset: heading.levelOffset || 0, levelMode: heading.levelMode || "marker", label: heading.label,
+    }, parseInline(trim.slice(heading.titleStart, heading.titleEnd), fmt, context)), s, fmt);
     m = /^\$\s((?:\\.|[^$])*?)\s\$(?:\s*<([^>]+)>)?$/.exec(trim);
     if (m) { const value = m[1].trim(); return node("math_display", { value, originalValue: value, raw: s, format: fmt }); }
     m = /^#figure\(([\s\S]*)\)(?:\s*<([^>]+)>)?$/.exec(trim);
@@ -948,19 +955,35 @@ export function parse(source, format = "latex") {
     typstContainers: format === "typst" ? typstContainerDeclarations(source) : new Map(),
     typstFunctions: format === "typst" ? typstFunctionDeclarations(source) : new Set(),
     typstTextStyles: format === "typst" ? typstTextWithAliases(source) : new Map(),
+    typstHeadingOffset: 0,
     latexMacros: format === "latex" ? latexCommandDeclarations(source) : undefined,
     latexBookLike: format === "latex" ? latexBookLike(source) : false,
   };
   const start = format === "latex" ? source.search(/\\begin\{document\}/) : -1;
   const settings = format === "typst" ? typstSetupEnd(source) : -1;
   const bodyStart = start < 0 ? Math.max(0, settings) : start + /^\\begin\{document\}(?:\r?\n)?/.exec(source.slice(start))[0].length;
+  if (format === "typst" && bodyStart > 0) {
+    for (const chunk of protect(source.slice(0, bodyStart), "typst", { typstContainers: context.typstContainers, typstFunctions: context.typstFunctions })) {
+      const offset = typstHeadingOffsetSetting(chunk.text);
+      if (offset != null) context.typstHeadingOffset = offset;
+    }
+  }
   const endMatch = format === "latex" ? /\\end\{document\}\s*$/.exec(source) : null;
   const bodyEnd = endMatch ? endMatch.index : source.length;
   const body = source.slice(bodyStart, bodyEnd);
   const leading = body.match(/^\s*/)[0];
-  const blocks = protect(body.slice(leading.length), format, { environments: context.theorems, typstContainers: context.typstContainers, typstFunctions: context.typstFunctions }).flatMap(({raw, text, whole}) =>
-    raw ? [format === "latex" && /^\s*\\ifthenelse\b/.test(text) && parseLatexConditional(text, context) || node("raw_block", { value: text, format })] : whole ? [block(text, format, context)].filter(Boolean) : paragraphs(text, format, context)
-  );
+  const protectedBody = protect(body.slice(leading.length), format, { environments: context.theorems, typstContainers: context.typstContainers, typstFunctions: context.typstFunctions });
+  const blocks = [];
+  for (const { raw, text, whole } of protectedBody) {
+    if (format === "typst") {
+      const offset = typstHeadingOffsetSetting(text);
+      if (offset != null) context.typstHeadingOffset = offset;
+    }
+    const parsed = raw
+      ? [format === "latex" && /^\s*\\ifthenelse\b/.test(text) && parseLatexConditional(text, context) || node("raw_block", { value: text, format })]
+      : whole ? [block(text, format, context)].filter(Boolean) : paragraphs(text, format, context);
+    blocks.push(...parsed);
+  }
   const metadataEnd = format === "latex" ? start : format === "typst" ? settings : 0;
   const metadata = metadataEnd > 0 ? findMetadataTitle(source.slice(0, metadataEnd), format) : null;
   const hasTitle = metadata && (metadata.value.trim() ? titleNotDuplicated(blocks, metadata.value) : format === "typst");
@@ -1043,7 +1066,7 @@ function renderBlock(n, fmt) {
   // Keep the exact native wrapper, including short titles, stars and labels.
   if (n.type === "heading" && a.raw) {
     if (fmt === "latex") return serializeLatexHeading(a.raw, text, a.command, Boolean(a.bookLike)) ?? a.raw;
-    if (fmt === "typst") return serializeTypstHeading(a.raw, text, a.level) ?? a.raw;
+    if (fmt === "typst") return serializeTypstHeading(a.raw, text, a.level, a.levelOffset) ?? a.raw;
   }
   if (n.type === "heading") return `${a.leading || ""}${fmt === "latex" ? `\\${a.command || latexHeadingCommandForLevel(a.level, Boolean(a.bookLike))}${a.optional ? `[${a.optional}]` : ""}{${text}}` : `${"=".repeat(a.level)} ${text}`}${a.trailing || ""}`;
   if (n.type === "paragraph") return `${a.leading || ""}${renderInlineChildren(children, fmt)}${a.trailing || ""}`;

@@ -37,7 +37,7 @@ import { createSnapshotCache } from "./snapshot.js";
 import { visibleClipboardText } from "./clipboard.js";
 import { scanInlineCode } from "./inline-scanner.js";
 import { createCompositionBuffer, mapCompositionPosition, rebaseCompositionChanges } from "./composition.js";
-import { transactionChangesContextDefinition, mapSourceOffset, applyProjectionUpdate, sourceChangeBetween } from "./context-reconcile.js";
+import { transactionChangesContextDefinition, transactionChangesLatexListStructure, applyLatexResumeOrdinalUpdate, mapSourceOffset, applyProjectionUpdate, sourceChangeBetween } from "./context-reconcile.js";
 
 const effectsImage = new URL("./effects.svg", import.meta.url).href;
 const expressionAttr = attrs => ["expression", "value", "tex", "source"].find(key => key in attrs);
@@ -1180,6 +1180,24 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
     if (composition.active || view.isDestroyed) return;
     const currentState = view.state;
     const snapshot = getSnapshot(nextSource);
+    if (format === "latex" && transactionChangesLatexListStructure(transactions, format)) {
+      const tr = applyLatexResumeOrdinalUpdate(currentState.tr, snapshot.doc);
+      if (!tr.docChanged) return;
+      tr.setMeta("addToHistory", false).setMeta("contextReconcile", true);
+      updating = true;
+      try {
+        draft = nextSource;
+        view.dispatch(tr);
+        committedState = view.state;
+        pendingTransactions = [];
+        refreshPreviews(draft);
+        cellIntegration?.refresh();
+        refreshReview();
+      } finally {
+        updating = false;
+      }
+      return;
+    }
     const tr = applyProjectionUpdate(currentState.tr, snapshot.doc);
     if (!tr.docChanged) return;
     const map = getSnapshot(sourceForMap).map;

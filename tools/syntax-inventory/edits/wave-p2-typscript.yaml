@@ -123,6 +123,10 @@
   objects: ['#calc.round(3.14159, digits: 2)', '#calc.floor(2.7)', '#calc.ceil(2.1)', '#calc.clamp(15, 0, 10)']
   hidden: ['\']
 
+- id: typst.heading.depth-argument
+  type: [Section, Subsection]
+  hidden: ['#heading(depth: 1)[', '#heading(depth: 2)[', ']']
+
 - id: typst.heading.offset-setting
   type: [Part one, Shifted heading, Also shifted]
   hidden: ['#set heading(offset: 1)', '= ', '== ', '=== ']

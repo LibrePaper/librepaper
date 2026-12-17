@@ -77,7 +77,17 @@ export function latexListParts(source) {
     const optionsEnd = optionalLabelEnd(source, at);
     if (optionsEnd == null) return null;
     options = source.slice(at + 1, optionsEnd - 1);
-    if (options && !(env.environment === "enumerate" && /^\s*label\s*=\s*\(\\alph\*\)\s*$/.test(options))) return null;
+    const values = options.split(",").map(value => value.trim()).filter(Boolean);
+    const alphaLabel = value => /^label\s*=\s*\(\\alph\*\)$/.test(value);
+    const starts = values.filter(value => /^start\s*=\s*\d+$/.test(value));
+    const resumes = values.filter(value => /^(?:resume|resume\*)$/.test(value));
+    const alphaLabels = values.filter(alphaLabel);
+    const valid = env.environment === "enumerate"
+      ? values.every(value => /^start\s*=\s*\d+$/.test(value) || /^(?:resume|resume\*)$/.test(value) || /^(?:nosep|noitemsep)$/.test(value) || alphaLabel(value)) && starts.length <= 1 && resumes.length <= 1 && alphaLabels.length <= 1 && !(starts.length && resumes.length) && !(alphaLabels.length && values.length > 1)
+      : values.every(value => /^(?:nosep|noitemsep)$/.test(value));
+    if (options && !valid) return null;
+    const start = starts.length ? Number(/^start\s*=\s*(\d+)$/.exec(starts[0])[1]) : null;
+    if (start != null && (!Number.isSafeInteger(start) || start < 1)) return null;
     at = optionsEnd;
   }
   while (at < env.closeStart) {
@@ -127,7 +137,14 @@ export function latexListParts(source) {
   const prefix = source.slice(env.openEnd, items[0].start);
   const normalizedPrefix = options ? prefix.replace(/\[[^\]]*\]/, "").trim() : prefix.trim();
   if (normalizedPrefix) return null;
-  return { ...env, items, options, prefixStart: env.openEnd, prefixEnd: items[0].start };
+  const optionValues = options ? options.split(",").map(value => value.trim()) : [];
+  const start = optionValues.map(value => /^start\s*=\s*(\d+)$/.exec(value)).find(Boolean)?.[1];
+  return {
+    ...env, items, options,
+    displayStart: start ? Number(start) : optionValues.some(value => /^(?:resume|resume\*)$/.test(value)) ? "resume" : env.environment === "enumerate" ? 1 : null,
+    compact: optionValues.some(value => /^(?:nosep|noitemsep)$/.test(value)),
+    prefixStart: env.openEnd, prefixEnd: items[0].start,
+  };
 }
 
 function itemBlocks(source, parseInline, parseBlocks, parseList) {
@@ -158,27 +175,38 @@ function itemBlocks(source, parseInline, parseBlocks, parseList) {
 }
 
 /** Parse nested enumerate/itemize nodes with exact source ownership. */
-export function parseLatexList(source, { parseInline, parseBlocks, parseList }) {
+export function parseLatexList(source, { parseInline, parseBlocks, parseList, listState = null }) {
   const parts = latexListParts(source);
   if (!parts) return null;
+  const depth = listState?.latexListDepth || 0;
+  const counters = listState?.latexEnumerateCounters || (listState ? (listState.latexEnumerateCounters = []) : []);
+  const displayStart = parts.environment !== "enumerate" ? null
+    : parts.displayStart === "resume" ? (counters[depth] || 0) + 1
+      : parts.displayStart;
+  if (listState) listState.latexListDepth = depth + 1;
   const items = [];
-  for (const range of parts.items) {
-    const body = source.slice(range.contentStart, range.end - range.trailing.length);
-    const content = itemBlocks(body, parseInline, parseBlocks, parseList);
-    if (!content) return null;
-    if (content[0]?.type !== "paragraph") content.unshift({ type: "paragraph", content: [] });
-    if (range.label != null) {
-      const labelContent = parseInline(range.label) || [];
-      const labelNode = { type: "paragraph", attrs: { raw: range.label, format: "latex", leading: "", trailing: "", original: "" }, content: labelContent };
-      labelNode.attrs.original = fingerprint(labelNode);
-      content.unshift(labelNode);
+  try {
+    for (const range of parts.items) {
+      const body = source.slice(range.contentStart, range.end - range.trailing.length);
+      const content = itemBlocks(body, parseInline, parseBlocks, parseList);
+      if (!content) return null;
+      if (content[0]?.type !== "paragraph") content.unshift({ type: "paragraph", content: [] });
+      if (range.label != null) {
+        const labelContent = parseInline(range.label) || [];
+        const labelNode = { type: "paragraph", attrs: { raw: range.label, format: "latex", leading: "", trailing: "", original: "" }, content: labelContent };
+        labelNode.attrs.original = fingerprint(labelNode);
+        content.unshift(labelNode);
+      }
+      const marker = range.label == null ? source.slice(range.start, range.contentStart) : source.slice(range.start, range.labelFrom) + source.slice(range.labelTo, range.contentStart);
+      items.push({ type: "list_item", attrs: { raw: source.slice(range.start, range.end), marker, hasLabel: range.label != null, trailing: range.trailing, format: "latex" }, content });
     }
-    const marker = range.label == null ? source.slice(range.start, range.contentStart) : source.slice(range.start, range.labelFrom) + source.slice(range.labelTo, range.contentStart);
-    items.push({ type: "list_item", attrs: { raw: source.slice(range.start, range.end), marker, hasLabel: range.label != null, trailing: range.trailing, format: "latex" }, content });
+  } finally {
+    if (listState) listState.latexListDepth = depth;
   }
+  if (parts.environment === "enumerate" && listState) counters[depth] = displayStart + items.length - 1;
   return {
     type: parts.environment === "enumerate" ? "ordered_list" : "bullet_list",
-    attrs: { raw: source, format: "latex", listOptions: parts.options }, content: items,
+    attrs: { raw: source, format: "latex", listOptions: parts.options, displayStart, compact: parts.compact }, content: items,
   };
 }
 

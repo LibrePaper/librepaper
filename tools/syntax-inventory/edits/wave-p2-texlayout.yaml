@@ -165,6 +165,18 @@
   type: ['Rainfall data come from 120 stations across the region.', 'Each station reports daily totals.']
   hidden: ['\begin{multicols}{2}', '\end{multicols}']
 
+- id: latex.paragraphs-lists.enumitem-start
+  type: ['The fourth step.', 'The fifth step.']
+  hidden: ['\begin{enumerate}[start=4]', '\item', '\end{enumerate}']
+
+- id: latex.paragraphs-lists.enumitem-resume
+  type: ['First point.', 'Second point.', 'Text between the lists.', 'Third point, numbered on.']
+  hidden: ['\begin{enumerate}', '\begin{enumerate}[resume]', '\item', '\end{enumerate}']
+
+- id: latex.paragraphs-lists.enumitem-nosep
+  type: [Rainfall., Yield.]
+  hidden: ['\begin{itemize}[nosep]', '\item', '\end{itemize}']
+
 - id: latex.paragraphs-lists.setlist
   type: ['Set globally.']
   hidden: ['\setlist[itemize]{nosep,leftmargin=*}', '\begin{itemize}', '\item', '\end{itemize}']

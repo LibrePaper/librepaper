@@ -86,6 +86,8 @@
 .pm-paper .pm-content ol.pm-latex-enum-alpha { list-style: none; counter-reset: pm-latex-enum; }
 .pm-paper .pm-content ol.pm-latex-enum-alpha > li { counter-increment: pm-latex-enum; }
 .pm-paper .pm-content ol.pm-latex-enum-alpha > li::marker { content: "(" counter(pm-latex-enum, lower-alpha) ") "; }
+.pm-paper .pm-content .pm-latex-list-nosep { margin-block: 0; }
+.pm-paper .pm-content .pm-latex-list-nosep > li { margin-block: 0; }
 .pm-paper .pm-content .pm-container.pm-latex-layout {
   border: 0;
   margin: 1rem 0;
