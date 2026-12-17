@@ -22,8 +22,8 @@ td .pmv2-break { color: var(--color-text-secondary, GrayText); background: none;
 .pmv2-object-source { display: block; width: 100%; min-height: min(10rem, 35dvh); max-height: 50dvh; box-sizing: border-box; resize: vertical; white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; font: .9rem/1.5 monospace; color: inherit; background: var(--color-background, Canvas); }
 .pmv2-source-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-block-start: .75rem; justify-content: flex-end; }
 .pmv2-source-actions button { min-width: 44px; min-height: 44px; padding: .5rem .75rem; border: 1px solid var(--color-border, GrayText); border-radius: .3rem; color: inherit; background: var(--color-background, Canvas); }
-.pmv2-source-actions [data-pmv2-object="apply"] { background: var(--color-brand, #2b5748); border-color: var(--color-brand, #2b5748); color: var(--color-on-brand, #fff); }
-.pmv2-source-actions [data-pmv2-object="delete"] { color: var(--color-error-text, #b42318); }
+.pmv2-source-actions [data-pmv2-object="apply"] { background: var(--color-brand, Highlight); border-color: var(--color-brand, Highlight); color: var(--color-on-brand, HighlightText); }
+.pmv2-source-actions [data-pmv2-object="delete"] { color: var(--color-error-text, CanvasText); }
 .pmv2-object-source:focus-visible, .pmv2-source-actions button:focus-visible { outline: 2px solid var(--color-focus, Highlight); outline-offset: 2px; }
 @media (max-width: 480px) {
   .pmv2-source-overlay { width: calc(100vw - 1rem); max-height: calc(100dvh - 1rem); padding: .75rem; }
