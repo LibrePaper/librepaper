@@ -44,9 +44,10 @@ for (const format of Object.keys(styled)) {
     assert.equal(parseDocument("", format).fields[0].text, "");
   });
   test(`${format}: unknown constructs, math and escapes stay protected`, () => {
-    const syntax = format === "latex" ? String.raw`\unknown{Secret}` : format === "typst" ? "#unknown([Secret])" : "[Secret](destination)";
+    const syntax = format === "latex" ? String.raw`\unknown{Secret}` : format === "typst" ? "#unknown([Secret])" : "[Label](destination)";
     const parsed = parseDocument(`Before ${syntax} $Secret$ \\* after.`, format);
     assert.equal(parsed.fields.some(field => /Secret|destination/.test(field.text)), false);
+    if (format === "markdown" || format === "quarto") assert.equal(parsed.fields.some(field => field.text === "Label"), true);
   });
 }
 test("LaTeX document body recurses while preamble stays opaque", () => {

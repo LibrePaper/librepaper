@@ -1,0 +1,124 @@
+import { balancedGroupEnd } from "../prosemirror/inline-scanner.js";
+import { markdownEntityAt } from "../prosemirror/markdown-inline-source.js";
+import { latexEnvironment } from "../prosemirror/advanced.js";
+
+const lineAt = (source, at, limit) => {
+  const next = source.indexOf("\n", at), to = next < 0 ? limit : Math.min(limit, next + 1);
+  return { to, text: source.slice(at, to).replace(/\r?\n$/, "") };
+};
+const group = (source, at, limit, open, close) => {
+  const end = balancedGroupEnd(source, at, open, close);
+  return end != null && end <= limit ? end : null;
+};
+function imageOrLink(source, at, limit) {
+  const image = source.startsWith("![", at), open = image ? at + 1 : at;
+  if (source[open] !== "[") return null;
+  const labelEnd = group(source, open, limit, "[", "]");
+  if (labelEnd == null) return null;
+  let end = labelEnd;
+  if (source[end] === "(") end = group(source, end, limit, "(", ")");
+  else if (source[end] === "[") end = group(source, end, limit, "[", "]");
+  else return null;
+  if (end == null) return null;
+  if (source[end] === "{") end = group(source, end, limit, "{", "}");
+  return end == null ? null : { to: end, image, bodyFrom: open + 1, bodyTo: labelEnd - 1 };
+}
+
+/** Native inline objects and literal labels; no document parser or editor types. */
+export function markdownInlineAt(source, at, limit) {
+  const rest = source.slice(at, limit);
+  const link = imageOrLink(source, at, limit);
+  if (link) return link.image ? { to: link.to } : link;
+  if (source.startsWith("^[", at)) { const end = group(source, at + 1, limit, "[", "]"); if (end) return { to: end }; }
+  const example = /^\(@[\w:-]+\)/.exec(rest), cite = /^@\{[^{}\r\n]+\}/.exec(rest);
+  if (example || cite) return { to: at + (example || cite)[0].length };
+  if (source.startsWith("{{<", at)) { const end = source.indexOf(">}}", at + 3); if (end >= 0 && end + 3 <= limit) return { to: end + 3 }; }
+  const ticks = /^`+/.exec(rest);
+  if (ticks) { const end = source.indexOf(ticks[0], at + ticks[0].length); if (end >= 0 && end + ticks[0].length <= limit) return { to: end + ticks[0].length }; }
+  const entity = source[at] === "&" ? markdownEntityAt(source, at) : null;
+  if (entity) return { to: at + entity.raw.length, value: entity.value };
+  const smart = /^(?:---|--)/.exec(rest);
+  if (smart) return { to: at + smart[0].length, value: smart[0] === "---" ? "—" : "–" };
+  if (source[at] === "{" && /^\{(?:[#.][\w-]|[A-Za-z][\w-]*\s*=)/.test(rest)) {
+    const end = group(source, at, limit, "{", "}"); if (end) return { to: end, hidden: true };
+  }
+  for (const token of ["***", "__", "~~", "==", "^", "~"]) {
+    if (!source.startsWith(token, at) || source[at - 1] === token[0] || source[at + token.length] === token[0] || /\s/.test(source[at + token.length] || " ")) continue;
+    let end = at + token.length;
+    while ((end = source.indexOf(token, end)) >= 0 && end < limit) {
+      if (source[end - 1] !== "\\" && !/\s/.test(source[end - 1]) && source[end + token.length] !== token[0]) return {
+        to: end + token.length, bodyFrom: at + token.length, bodyTo: end, mark: token === "__" ? "strong" : null,
+      };
+      end += token.length;
+    }
+  }
+  if (source[at] === "<" && !source.startsWith("<!--", at)) {
+    const tag = /^<([A-Za-z][\w:-]*)\b[^>]*>/.exec(rest);
+    if (tag) { const close = source.indexOf(`</${tag[1]}>`, at + tag[0].length); return { to: close >= 0 && close + tag[1].length + 3 <= limit ? close + tag[1].length + 3 : at + tag[0].length }; }
+  }
+  return null;
+}
+
+/** Bounded structural prefixes with independently owned literal bodies. */
+export function markdownBlockAt(source, at, limit, continuation = false) {
+  const line = lineAt(source, at, limit), text = line.text;
+  const opaque = to => ({ kind: "opaque", to });
+  if (continuation && /^(?: {4}|\t)/.test(text)) {
+    const indent = /^[ \t]+/.exec(text)[0];
+    return { kind: "prose", role: "item-continuation", to: line.to, bodyFrom: at + indent.length, bodyTo: at + text.length };
+  }
+  const note = /^ {0,3}\[\^[^\]\r\n]+\]:[ \t]*/.exec(text);
+  if (note) {
+    const parts = [{ bodyFrom: at + note[0].length, bodyTo: at + text.length }];
+    let to = line.to;
+    while (to < limit) {
+      const next = lineAt(source, to, limit), indent = /^(?: {4}|\t)[ \t]*/.exec(next.text);
+      if (!indent) break;
+      parts.push({ bodyFrom: to + indent[0].length, bodyTo: to + next.text.length });
+      to = next.to;
+    }
+    return { kind: "container", role: "footnote", to, parts };
+  }
+  if (/^(?: {4}|\t)\S|^(?: {4}|\t)[ \t]+\S/.test(text)) {
+    let to = line.to;
+    while (to < limit) { const next = lineAt(source, to, limit); if (!/^(?: {4}|\t)/.test(next.text)) break; to = next.to; }
+    return opaque(to);
+  }
+  if (/^ {0,3}\[[^\]\r\n]+\]:/.test(text)) {
+    let to = line.to;
+    while (to < limit) { const next = lineAt(source, to, limit); if (!/^(?: {4}|\t)/.test(next.text)) break; to = next.to; }
+    return opaque(to);
+  }
+  if (/^ {0,3}{{</.test(text)) { const end = source.indexOf(">}}", at); return opaque(end >= 0 && end + 3 <= limit ? end + 3 : limit); }
+  if (/^ {0,3}\\begin\{/.test(text)) { const env = latexEnvironment(source, at + /^ */.exec(text)[0].length); return opaque(env && env.end <= limit ? env.end : line.to); }
+  if (/^ {0,3}<([A-Za-z][\w:-]*)\b/.test(text)) {
+    const tag = /^ {0,3}<([A-Za-z][\w:-]*)\b/.exec(text)[1], end = source.indexOf(`</${tag}>`, at);
+    return opaque(end >= 0 && end + tag.length + 3 <= limit ? end + tag.length + 3 : line.to);
+  }
+  if (/^ {0,3}---[ \t]*$/.test(text)) {
+    const next = lineAt(source, line.to, limit);
+    if (/^[A-Za-z][\w-]*\s*:/.test(next.text)) {
+      const close = /^(?:---|\.\.\.)[ \t]*\r?$/gm; close.lastIndex = line.to;
+      const end = close.exec(source); if (end && end.index < limit) return opaque(end.index + end[0].length);
+    }
+  }
+  const image = imageOrLink(source, at, line.to);
+  if (image?.image && !source.slice(image.to, line.to).trim()) return { kind: "container", role: "figure", to: line.to, bodyFrom: image.bodyFrom, bodyTo: image.bodyTo };
+  const setext = line.to < limit ? lineAt(source, line.to, limit) : null;
+  if (text.trim() && setext && /^ {0,3}(?:={3,}|-{3,})[ \t]*$/.test(setext.text)) return { kind: "heading", level: setext.text.trim()[0] === "=" ? 1 : 2, to: setext.to, bodyFrom: at, bodyTo: at + text.length };
+  const heading = /^ {0,3}(#{1,6})[ \t]+/.exec(text);
+  if (heading) {
+    const suffix = /[ \t]+#+[ \t]*(?:\{[^{}]*\})?[ \t]*$/.exec(text);
+    return { kind: "heading", level: heading[1].length, to: line.to, bodyFrom: at + heading[0].length, bodyTo: suffix ? at + suffix.index : at + text.length };
+  }
+  const quote = /^ {0,3}(?:>[ \t]?)+/.exec(text);
+  if (quote && /^(?: {4}|\t)/.test(text.slice(quote[0].length))) return opaque(line.to);
+  const marker = /^ {0,3}(?:>|\||%|[:~]|[-+*]|(?:\(?)(?:\d+|[A-Za-z]|[ivxlcdmIVXLCDM]+|#)[.)]|\(@[\w:-]+\))[ \t]+/.exec(text);
+  if (quote) {
+    const nested = /^(?:[-+*]|(?:\(?)(?:\d+|[A-Za-z]|[ivxlcdmIVXLCDM]+|#)[.)])[ \t]+/.exec(text.slice(quote[0].length));
+    if (nested) return { kind: "item", marker: quote[0] + nested[0], to: line.to, bodyFrom: at + quote[0].length + nested[0].length, bodyTo: at + text.length };
+  }
+  if (marker) return { kind: /^ {0,3}(?:>|\||%)/.test(marker[0]) ? "prose" : "item", marker: marker[0], to: line.to, bodyFrom: at + marker[0].length, bodyTo: at + text.length };
+  if (/^(?: {0,3}(?:[-*_][ \t]*){3,}|[ \t]*\. \. \.[ \t]*)$/.test(text)) return opaque(line.to);
+  return null;
+}

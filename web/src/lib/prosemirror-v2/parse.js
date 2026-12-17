@@ -1,3 +1,6 @@
+import { latexDeclaration, latexOpaqueEnd, latexTextArgument, latexInlineStart } from "./latex.js";
+import { markdownInlineAt, markdownBlockAt } from "./markdown-native.js";
+import { typstTokenAt } from "./typst.js";
 import { escapeAt } from "./escapes.js";
 import { fixedTableAt } from "./fixed.js";
 import { balancedGroupEnd } from "../prosemirror/inline-scanner.js";
@@ -12,6 +15,14 @@ const groups = { "{": "}", "[": "]", "(": ")" };
 export function parseDocument(source, format) {
   if (typeof source !== "string" || !formats.has(format)) throw new TypeError("Unsupported native document");
   const fields = [], comments = new Map(projectComments(source, format).spans.map(span => [span.from, span.to]));
+  const macros = new Map();
+  const textGroupEnd = at => markedGroupEnd(at, source.length);
+  if (format === "latex") for (const match of source.matchAll(/\\(?:newcommand|renewcommand|providecommand|NewDocumentCommand|RenewDocumentCommand)(?![A-Za-z@])/g)) {
+    if ([...comments].some(([from, to]) => from <= match.index && match.index < to)) continue;
+    const declaration = latexDeclaration(source, match.index);
+    if (declaration) macros.set(declaration.name, declaration.arity);
+  }
+
   const opaque = (from, to) => {
     let text = "", cursor = from;
     for (const [start, end] of comments) if (start < to && end > from) { text += source.slice(cursor, Math.max(cursor, start)); cursor = Math.max(cursor, Math.min(to, end)); }
@@ -68,21 +79,55 @@ export function parseDocument(source, format) {
     };
     let at = from, plain = from;
     while (at < to) {
-      if (format === "latex" && source.startsWith("\\(", at)) {
-        const end = mathEnd(at + 2, to, "\\)");
+      if (format === "latex" && (source.startsWith("\\(", at) || source.startsWith("\\[", at))) {
+        const end = mathEnd(at + 2, to, source[at + 1] === "[" ? "\\]" : "\\)");
         if (end != null) {
           literal(plain, at); result.push(opaque(at, end)); at = plain = end; continue;
         }
       }
       if (comments.has(at)) { literal(plain, at); at = Math.min(to, comments.get(at)); plain = at; continue; }
+      if (format === "typst") {
+        const token = /^#(?:strong|emph)\[/.test(source.slice(at, to)) ? null : typstTokenAt(source, at, to, comments);
+        if (token) {
+          literal(plain, at);
+          if (token.kind === "literal") literal(at, token.to, false, token.value);
+          else if (token.kind === "prose") result.push(...inline(token.bodyFrom, token.bodyTo, kind, marks, marker, wrappers));
+          else if (token.kind === "opaque") result.push({ ...opaque(at, token.to),
+            ...(token.contentTo < token.to ? { text: opaque(at, token.contentTo).text } : {}) });
+          at = plain = token.to; continue;
+        }
+
+      }
       const escaped = escapeAt(source, at, format);
       if (escaped && escaped.to <= to) {
         literal(plain, at);
         literal(at, escaped.to, false, escaped.value);
         at = escaped.to; plain = at; continue;
       }
+      const native = format === "markdown" || format === "quarto" ? markdownInlineAt(source, at, to) : null;
+      if (native) {
+        literal(plain, at);
+        if (native.value != null) literal(at, native.to, false, native.value);
+        else if (native.bodyFrom != null) {
+          const nextMarks = native.mark && !marks.includes(native.mark) ? [...marks, native.mark] : marks;
+          const nextWrappers = native.mark ? [...wrappers, { mark: native.mark, from: at, to: native.to, bodyFrom: native.bodyFrom, bodyTo: native.bodyTo }] : wrappers;
+          result.push(...inline(native.bodyFrom, native.bodyTo, kind, nextMarks, marker, nextWrappers));
+        } else if (!native.hidden) result.push(opaque(at, native.to));
+        at = plain = native.to; continue;
+      }
+      const argument = format === "latex" && source[at] === "\\" ? latexTextArgument(source, at, to, macros, textGroupEnd) : null;
+      if (argument) {
+        literal(plain, at);
+        if (argument.bodyFrom != null) {
+          const mark = argument.mark;
+          const nestedMarks = mark && !marks.includes(mark) ? [...marks, mark] : marks;
+          const nestedWrappers = mark ? [...wrappers, { mark, from: at, to: argument.to, bodyFrom: argument.bodyFrom, bodyTo: argument.bodyTo }] : wrappers;
+          result.push(...inline(argument.bodyFrom, argument.bodyTo, kind, nestedMarks, marker, nestedWrappers));
+        }
+        at = plain = argument.to; continue;
+      }
       const rest = source.slice(at, to);
-      const command = format === "latex" ? /^\\(textbf|emph|textit)\{/.exec(rest)
+      const command = format === "latex" ? null
         : format === "typst" ? /^#(strong|emph)\[/.exec(rest) : null;
       let delimiter = format === "latex" ? null : rest.startsWith("**") && format !== "typst" ? "**"
         : rest[0] === "*" || rest[0] === "_" ? rest[0] : null;
@@ -102,6 +147,10 @@ export function parseDocument(source, format) {
         plain = at;
         continue;
       }
+      if (format === "latex" && !command && /[\\`'\-]/.test(source[at])) {
+        const end = latexOpaqueEnd(source, at, to, macros);
+        if (end != null && end > at && end <= to) { literal(plain, at); result.push(opaque(at, end)); at = plain = end; continue; }
+      }
       const special = source[at] === "$" || source[at] === "`" || source[at] === "\\" ||
         format === "latex" && /[{}%&#^~]/.test(source[at]) ||
         format === "typst" && /[#@\[\]{}]/.test(source[at]) ||
@@ -111,8 +160,11 @@ export function parseDocument(source, format) {
         let end = at + 1;
         if (source[at] === "$" || source[at] === "`") {
           const token = rest.startsWith("$$") ? "$$" : source[at];
-          const found = source.indexOf(token, at + token.length);
-          end = found >= 0 && found < to ? found + token.length : to;
+          if (format === "latex" && token.startsWith("$")) end = mathEnd(at + token.length, to, token) ?? to;
+          else {
+            const found = source.indexOf(token, at + token.length);
+            end = found >= 0 && found < to ? found + token.length : to;
+          }
         } else if (source[at] === "\\" || source[at] === "#" || source[at] === "@") {
           const name = /^(?:\\[A-Za-z@]+|#[A-Za-z_][\w.-]*|@[\w:.-]+)/.exec(rest);
           end = name ? at + name[0].length : Math.min(to, at + 2);
@@ -136,7 +188,8 @@ export function parseDocument(source, format) {
   function prose(from, to, kind = "prose", extra = {}) {
     let start = from;
     while (start < to && /[\r\n]/.test(source[start])) start++;
-    const end = Math.max(start, to - (/\r?\n$/.exec(source.slice(start, to))?.[0].length || 0));
+    let end = Math.max(start, to - (/\r?\n$/.exec(source.slice(start, to))?.[0].length || 0));
+    if ((format === "markdown" || format === "quarto") && source[to - 1] === "\n") end -= / {2,}$/.exec(source.slice(start, end))?.[0].length || 0;
     return { kind, from, to, ...extra, inline: inline(start, end, kind, [], extra.marker) };
   }
   function split(from, to, token) {
@@ -163,7 +216,7 @@ export function parseDocument(source, format) {
       if (format === "typst" && char === '"') { quoted = !quoted; continue; }
       if (quoted) continue;
       if (groups[char]) stack.push(groups[char]);
-      else if (/[})\]]/.test(char) && stack.pop() !== char) return limit;
+      else if (/[})\]]/.test(char) && (stack.length ? stack.pop() !== char : format !== "markdown" && format !== "quarto")) return limit;
       if (char === "\n" && !stack.length) return at + 1;
     }
     return limit;
@@ -190,6 +243,14 @@ export function parseDocument(source, format) {
         if (!line && lineEnd === to && /[ \t]/.test(source.slice(at, lineEnd))) result.push(prose(at, lineEnd));
         at = Math.max(lineEnd, comments.get(start) || 0); continue;
       }
+      if (format === "typst" && source[start] === "$" && /\s/.test(source[start + 1] || "")) {
+        const token = typstTokenAt(source, start, to, comments);
+        const nextLine = token ? source.indexOf("\n", token.to) : -1;
+        if (token && !source.slice(token.to, nextLine < 0 ? to : Math.min(to, nextLine)).trim()) {
+          result.push({ ...opaque(at, token.to), text: opaque(at, token.contentTo ?? token.to).text }); at = token.to; continue;
+        }
+      }
+      if (format === "typst" && /^<[\p{L}\p{N}_][\p{L}\p{N}_.:-]*>$/u.test(line)) { at = lineEnd; continue; }
       if (line.startsWith("$$") && line.length > 4 && mathEnd(start + 2, end, "$$") === end ||
           format === "typst" && /^\$[ \t]/.test(line) && /[ \t]\$$/.test(line) && mathEnd(start + 1, end, "$") === end) {
         result.push(opaque(at, end)); at = end; continue;
@@ -200,6 +261,12 @@ export function parseDocument(source, format) {
         if (finish != null && !source.slice(finish, after < 0 ? to : Math.min(after, to)).trim()) {
           result.push(opaque(at, finish)); at = finish; continue;
         }
+      }
+      const previous = result.at(-1);
+      const continuation = previous?.kind === "item" || Boolean(previous && "role" in previous && previous.role === "item-continuation");
+      if ((format === "markdown" || format === "quarto") && !continuation && /^(?: {4}|\t)/.test(source.slice(at, lineEnd))) {
+        const code = markdownBlockAt(source, at, to);
+        if (code) { result.push(opaque(at, code.to)); at = code.to; continue; }
       }
       if (/^\${1,2}$/.test(line)) {
         const close = line === "$" ? /^\$[ \t]*$/gm : /^\$\$[ \t]*$/gm; close.lastIndex = lineEnd;
@@ -230,15 +297,16 @@ export function parseDocument(source, format) {
           at = fixed.to; continue;
         }
       }
-      if ((format === "markdown" || format === "quarto") && line.startsWith("|")) {
-        const rowParts = (a, b) => { const row = split(a, b, "|"); if (!row) return null; row.shift(); if (source[b - 1] === "|") row.pop(); return row; };
+      if ((format === "markdown" || format === "quarto") && line.includes("|")) {
+        const rowParts = (a, b) => { const row = split(a, b, "|"); if (!row) return null; if (source[a] === "|") row.shift(); if (source[b - 1] === "|") row.pop(); return row; };
         const dividerEnd = source.indexOf("\n", lineEnd), dividerTo = dividerEnd < 0 ? to : Math.min(to, dividerEnd + 1);
         const divider = source.slice(lineEnd, dividerTo).trim();
-        if (/^\|(?:[ \t]*:?-{3,}:?[ \t]*\|)+$/.test(divider)) {
+        const separators = divider.replace(/^\|/, "").replace(/\|$/, "").split("|");
+        if (separators.every(cell => /^[ \t]*:?-{3,}:?[ \t]*$/.test(cell))) {
           const rows = [rowParts(start, end)]; let finish = dividerTo;
           while (finish < to) {
             const next = source.indexOf("\n", finish), stop = next < 0 ? to : Math.min(to, next + 1), [a, b] = trim(finish, stop);
-            if (source[a] !== "|") break;
+            if (!source.slice(a, b).includes("|")) break;
             rows.push(rowParts(a, b)); finish = stop;
           }
           if (rows[0]?.length && rows.every(row => row && row.length === rows[0].length)) {
@@ -264,6 +332,12 @@ export function parseDocument(source, format) {
         }
         if (finish && finish <= to) { result.push(opaque(at, finish)); at = finish; continue; }
       }
+      if (format === "latex") {
+        const declaration = /^\\(?:new|renew|provide|NewDocument|RenewDocument)/.test(line) ? latexDeclaration(source, start) : null;
+        const groupEnd = /^\\begingroup\b/.test(line) ? latexOpaqueEnd(source, start, to, macros) : null;
+        const finish = declaration?.to ?? groupEnd;
+        if (finish != null && finish <= to) { result.push(opaque(at, finish)); at = finish; continue; }
+      }
       if (format === "latex" && line.startsWith("\\begin{")) {
         const env = latexEnvironment(source, start);
         if (!env || env.end > to) { result.push(opaque(at, lineEnd)); at = lineEnd; continue; }
@@ -283,7 +357,9 @@ export function parseDocument(source, format) {
           else result.push({ kind: "table", from: at, to: env.end, children: cells.filter(row => row.some(([a, b]) => source.slice(a, b).trim())).map(row =>
             ({ kind: "row", from: row[0][0], to: row.at(-1)[1], children: row.map(([a, b]) => ({ kind: "cell", from: a, to: b, inline: inline(...trim(a, b), "cell") })) })) });
         } else result.push(opaque(at, env.end));
-        at = env.end; continue;
+        if (env.environment === "document" && env.end < to) { if (source.slice(env.end, to).trim()) result.push(opaque(env.end, to)); at = to; }
+        else at = env.end;
+        continue;
       }
       if (format === "typst" && /^#(?:block|quote)\b/.test(line)) {
         const call = /^#(?:block|quote)/.exec(line); let body = start + call[0].length;
@@ -297,6 +373,20 @@ export function parseDocument(source, format) {
         const found = close.exec(source);
         if (found && found.index < to) { result.push({ kind: "container", from: at, to: found.index + found[0].length, children: blocks(lineEnd, found.index) }); at = found.index + found[0].length; continue; }
       }
+      const nativeBlock = format === "markdown" || format === "quarto" ? markdownBlockAt(source, at, to, continuation) : null;
+      if (nativeBlock) {
+        if (nativeBlock.kind === "opaque") result.push(opaque(at, nativeBlock.to));
+        else {
+          if (nativeBlock.kind === "container") result.push({ kind: "container", role: nativeBlock.role, from: at, to: nativeBlock.to,
+            children: (nativeBlock.parts || [nativeBlock]).map(part => ({ kind: "prose", from: part.bodyFrom, to: part.bodyTo,
+              inline: inline(part.bodyFrom, part.bodyTo, "prose") })) });
+          else result.push({ kind: nativeBlock.kind, from: at, to: nativeBlock.to,
+            inline: inline(nativeBlock.bodyFrom, nativeBlock.bodyTo, nativeBlock.kind, [], nativeBlock.marker),
+            ...(nativeBlock.level ? { level: nativeBlock.level } : {}), ...(nativeBlock.marker ? { marker: nativeBlock.marker } : {}),
+            ...(nativeBlock.role ? { role: nativeBlock.role } : {}) });
+        }
+        at = nativeBlock.to; continue;
+      }
       const heading = format === "latex" ? /^\\(section|subsection|subsubsection)\*?\{/.exec(line)
         : new RegExp(format === "typst" ? "^(={1,6}) +" : "^(#{1,6}) +").exec(source.slice(start, lineEnd));
       if (heading) {
@@ -307,13 +397,38 @@ export function parseDocument(source, format) {
           result.push({ ...prose(body, format === "latex" ? finish - 1 : lineEnd, "heading", { level }), from: at, to: lineEnd }); at = lineEnd; continue;
         }
       }
-      const item = format === "latex" ? null : /^(?:[-+] |\d+[.)] )/.exec(source.slice(start, lineEnd));
+      if (format === "typst" && !line.startsWith("#")) {
+        let finish = lineEnd;
+        for (let scan = start; scan < lineEnd; scan++) {
+          if (comments.has(scan)) { scan = comments.get(scan) - 1; continue; }
+          if (source[scan] === "\\") { scan++; continue; }
+          if (source[scan] === "`") {
+            const marker = /^`+/.exec(source.slice(scan, lineEnd))[0];
+            const end = source.indexOf(marker, scan + marker.length);
+            if (end < 0 || end >= lineEnd) break;
+            scan = end + marker.length - 1; continue;
+          }
+          if (source[scan] === "#" || source[scan] === "$") {
+            const token = typstTokenAt(source, scan, to, comments);
+            if (token && token.to > finish) finish = token.to;
+            if (token) scan = token.to - 1;
+          }
+        }
+        if (finish > lineEnd) { result.push(prose(start, finish)); at = finish; continue; }
+      }
+      const inlineEnd = format === "latex" ? latexInlineStart(source, start, to, macros, textGroupEnd) : null;
+      if (inlineEnd != null) {
+        const nextLine = inlineEnd > lineEnd ? source.indexOf("\n", inlineEnd) : -1;
+        const finish = inlineEnd > lineEnd ? nextLine < 0 ? to : Math.min(to, nextLine + 1) : lineEnd;
+        result.push(prose(at, finish)); at = finish; continue;
+      }
+      const item = format === "latex" ? null : (format === "typst" ? /^(?:[-+] |\d+[.)] |\/ +)/ : /^(?:[-+] |\d+[.)] )/).exec(source.slice(start, lineEnd));
       if (item) result.push({ ...prose(start + item[0].length, lineEnd, "item", { marker: item[0] }), from: at, to: lineEnd });
-      else if ((format === "markdown" || format === "quarto") && /<[^>]*>/.test(line) || format === "latex" && /^\\/.test(line) && !escapeAt(source, start, format) && !/^\\(?:textbf|emph|textit)\{/.test(line) || format === "typst" && /^#/.test(line) && !/^#(?:strong|emph)\[/.test(line) || /^(?:```|~~~|:::|---$)/.test(line)) {
+      else if ((format === "markdown" || format === "quarto") && /^<\/?[A-Za-z][\w:-]*(?:\s|>)/.test(line) || format === "latex" && /^\\/.test(line) && !escapeAt(source, start, format) && !/^\\(?:textbf|emph|textit)\{/.test(line) || format === "typst" && /^#/.test(line) && !/^#(?:strong|emph)\[/.test(line) || /^(?:```|~~~|:::|---$)/.test(line)) {
         const finish = protectedEnd(start, lineEnd, to);
         result.push(opaque(at, finish)); at = finish; continue;
       }
-      else result.push(prose(at, lineEnd));
+      else result.push(prose(format === "typst" && result.at(-1)?.kind === "item" ? start : at, lineEnd));
       at = lineEnd;
     }
     if (!topLevel && /(?:\r?\n)[ \t]*(?:\r?\n)$/.test(source.slice(from, to)) && result.at(-1)?.to < to) result.push(prose(to, to));

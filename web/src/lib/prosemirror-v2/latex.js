@@ -1,0 +1,115 @@
+import { balancedGroupEnd } from "../prosemirror/inline-scanner.js";
+import { latexEnvironment } from "../prosemirror/advanced.js";
+
+const space = (source, at) => { while (/\s/.test(source[at] || "")) at++; return at; };
+const group = (source, at) => balancedGroupEnd(source, at, source[at], source[at] === "[" ? "]" : "}");
+/** Bounded declaration ownership; definitions are never executed. */
+export function latexDeclaration(source, at) {
+  const match = /^\\(newenvironment|renewenvironment|NewDocumentEnvironment|newcommand|renewcommand|providecommand|NewDocumentCommand|RenewDocumentCommand)\*?(?![A-Za-z@])/.exec(source.slice(at));
+  if (!match) return null;
+  let cursor = space(source, at + match[0].length), name;
+  if (source[cursor] === "{") {
+    const end = group(source, cursor); if (end == null) return null;
+    name = source.slice(cursor + 1, end - 1); cursor = end;
+  } else {
+    const command = /^\\[A-Za-z@]+/.exec(source.slice(cursor));
+    if (!command) return null;
+    name = command[0]; cursor += name.length;
+  }
+  let arity = 0, optional = false;
+  if (/Document/.test(match[1])) {
+    cursor = space(source, cursor);
+    if (source[cursor] !== "{") return null;
+    const end = group(source, cursor); if (end == null) return null;
+    const spec = source.slice(cursor + 1, end - 1).trim().split(/\s+/);
+    arity = spec.every((token, index) => token === "m" || !index && token === "s") ? spec.filter(token => token === "m").length : 0;
+    cursor = end;
+  } else {
+    for (let index = 0; index < 2; index++) {
+      cursor = space(source, cursor);
+      if (source[cursor] !== "[") break;
+      const end = group(source, cursor); if (end == null) return null;
+      if (!index) arity = /^\d$/.test(source.slice(cursor + 1, end - 1)) ? Number(source[cursor + 1]) : 0;
+      else optional = true;
+      cursor = end;
+    }
+  }
+  for (let index = 0; index < (/environment|Environment/.test(match[1]) ? 2 : 1); index++) {
+    cursor = space(source, cursor);
+    if (source[cursor] !== "{") return null;
+    const end = group(source, cursor); if (end == null) return null; cursor = end;
+  }
+  return { to: cursor, name, arity: optional ? 0 : arity };
+}
+export function latexOpaqueEnd(source, at, limit, macros) {
+  const rest = source.slice(at, limit);
+  if (rest.startsWith("---")) return at + 3;
+  if (rest.startsWith("--") || rest.startsWith("``") || rest.startsWith("''")) return at + 2;
+  if (source[at] === "`") return at + 1;
+  if (/^\\begin\{/.test(rest)) return latexEnvironment(source, at)?.end ?? null;
+  if (/^\\begingroup\b/.test(rest)) {
+    const end = source.indexOf("\\endgroup", at + 11);
+    if (end >= 0 && end + 9 <= limit && /\\catcode\b/.test(source.slice(at, end))) return end + 9;
+  }
+  if (/^\\csname\b/.test(rest)) { const end = source.indexOf("\\endcsname", at + 7); return end >= 0 && end + 10 <= limit ? end + 10 : null; }
+  if (/^\\tikz\b/.test(rest)) { const end = source.indexOf(";", at); return end >= 0 && end < limit ? end + 1 : null; }
+  const verb = /^\\(?:verb|Verb|lstinline)\*?(?![A-Za-z@])/.exec(rest);
+  if (verb) {
+    let cursor = at + verb[0].length;
+    if (source[cursor] === "[") { const end = group(source, cursor); if (end == null) return null; cursor = end; }
+    const delimiter = source[cursor];
+    if (!delimiter || /[\s{]/.test(delimiter)) return null;
+    const end = source.indexOf(delimiter, cursor + 1);
+    return end >= 0 && end < limit ? end + 1 : null;
+  }
+  const command = /^\\([A-Za-z@]+)\*?/.exec(rest);
+  if (!command) return null;
+  let cursor = at + command[0].length;
+  if (source[cursor] === "<") { const end = source.indexOf(">", cursor + 1); if (end < 0 || end >= limit) return null; cursor = end + 1; }
+  let count = 0;
+  while (source[cursor] === "{" || source[cursor] === "[") {
+    const end = group(source, cursor); if (end == null || end > limit) return null;
+    if (source[cursor] === "{") count++; cursor = end;
+  }
+  const arity = macros.get("\\" + command[1]) || 0;
+  while (count < arity) {
+    cursor = space(source, cursor);
+    if (cursor >= limit) return null;
+    if (source[cursor] === "{") { const end = group(source, cursor); if (end == null || end > limit) return null; cursor = end; }
+    else if (source[cursor] === "\\") { const token = /^\\(?:[A-Za-z@]+|.)/.exec(source.slice(cursor, limit)); if (!token) return null; cursor += token[0].length; }
+    else cursor += String.fromCodePoint(source.codePointAt(cursor)).length;
+    count++;
+  }
+  return cursor;
+}
+
+const textCommands = new Set(["textbf", "emph", "textit", "textsc", "textrm", "textsf", "texttt", "textnormal", "textup", "textmd", "textsl", "underline", "enquote", "textsuperscript", "textsubscript"]);
+/** Known textual arguments, not macro expansion: options and link targets stay native. */
+export function latexTextArgument(source, at, limit, macros, closeGroup = null) {
+  const command = /^\\([A-Za-z@]+)(\*?)/.exec(source.slice(at, limit));
+  if (!command || macros.has("\\" + command[1])) return null;
+  const name = command[1];
+  let cursor = at + command[0].length;
+  if (name === "noindent") return { to: cursor, bodyFrom: null, bodyTo: null, mark: null };
+  if (!textCommands.has(name) && name !== "href") return null;
+  cursor = space(source, cursor);
+  if (source[cursor] === "[") {
+    const end = closeGroup ? closeGroup(cursor) : group(source, cursor); if (end == null || end > limit) return null;
+    cursor = space(source, end);
+  }
+  if (name === "href") {
+    if (source[cursor] !== "{") return null;
+    const end = closeGroup ? closeGroup(cursor) : group(source, cursor); if (end == null || end > limit) return null;
+    cursor = space(source, end);
+  }
+  if (source[cursor] !== "{") return null;
+  const end = closeGroup ? closeGroup(cursor) : group(source, cursor);
+  if (end == null || end > limit) return null;
+  return { to: end, bodyFrom: cursor + 1, bodyTo: end - 1,
+    mark: name === "textbf" ? "strong" : name === "emph" || name === "textit" ? "em" : null };
+}
+export function latexInlineStart(source, at, limit, macros, closeGroup = null) {
+  const argument = latexTextArgument(source, at, limit, macros, closeGroup);
+  if (argument) return argument.to;
+  return /^\\(?:verb|Verb|lstinline)\*?(?![A-Za-z@])/.test(source.slice(at, limit)) ? latexOpaqueEnd(source, at, limit, macros) : null;
+}
