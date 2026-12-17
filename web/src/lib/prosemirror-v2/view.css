@@ -14,3 +14,12 @@
 .pmv2-source-overlay h2 { font-size: 1rem; margin: 0 0 .75rem; }
 .pmv2-object-source { display: block; width: 100%; min-height: 10rem; max-height: 60vh; box-sizing: border-box; resize: vertical; white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; font: .9rem/1.5 monospace; color: inherit; background: var(--color-background, Canvas); }
 .pmv2-source-actions { display: flex; gap: .5rem; justify-content: flex-end; }
+.pmv2-figure { position: relative; margin: 1.2rem 0; max-width: 100%; }
+.pmv2-figure > img { display: block; max-width: 100%; height: auto; margin: 0 auto .6rem; }
+.pmv2-figure > img[hidden] { display: none; }
+.pmv2-figure-source { position: absolute; inset-inline-start: -1.6rem; top: 0; width: 1.5rem; min-height: 1.5rem; padding: .1rem; border: 0; background: transparent; color: inherit; cursor: pointer; }
+.pmv2-figure-source:focus-visible { outline: 2px solid Highlight; outline-offset: 1px; }
+.pmv2-figure figcaption { min-height: 1.5em; text-align: center; }
+.pmv2-figure figcaption > p { margin: .35rem 0; }
+.pmv2-figure-missing { display: block; padding: 1rem; background: #8881; color: var(--color-muted, GrayText); text-align: center; }
+.pmv2-figure-missing[hidden] { display: none; }

@@ -8,6 +8,7 @@ import { parseDocument } from "./parse.js";
 import { planEdit } from "./model.js";
 import { createSourceOverlay } from "./overlay.js";
 import { renderObject } from "./render.js";
+import { figureNodeView } from "./figure.js";
 import { loadTypst } from "../prosemirror/engines.js";
 import "./view.css";
 
@@ -20,6 +21,8 @@ const schema = new Schema({
     heading: { group: "block", content: "inline*", attrs: { level: { default: 1 }, emptyId: { default: null } },
       toDOM: node => [`h${Math.max(1, Math.min(6, node.attrs.level))}`, 0] },
     container: { group: "block", content: "block+", toDOM: () => ["section", 0] },
+    figure: { group: "block", content: "paragraph+", isolating: true,
+      attrs: { from: {}, to: {}, raw: {} }, toDOM: () => ["figure", { class: "pmv2-figure" }, ["figcaption", 0]] },
     table: { group: "block", content: "row+", toDOM: () => ["table", ["tbody", 0]] },
     row: { content: "cell+", toDOM: () => ["tr", 0] },
     cell: { content: "block+", toDOM: () => ["td", 0] },
@@ -63,6 +66,8 @@ function projection(snapshot) {
       const { content, emptyId } = inline(block);
       return schema.nodes.cell.create(null, schema.nodes.paragraph.create({ emptyId }, content));
     }
+    if (block.role === "figure") return schema.nodes.figure.create({ from: block.from, to: block.to,
+      raw: snapshot.source.slice(block.from, block.to) }, blocks(block.children || []));
     const type = schema.nodes[block.kind] || schema.nodes.container;
     const children = blocks(block.children || []);
     return type.create(null, children.length ? children : [schema.nodes.paragraph.create()]);
@@ -109,6 +114,7 @@ export function createNativeMathRenderer(project = null, getSource = () => "") {
  * @property {(plan: NonNullable<ReturnType<typeof planEdit>> & {baseSource: string, isolateUndo?: boolean}) => boolean} [onChange]
  * @property {() => boolean} [onUndo]
  * @property {() => boolean} [onRedo]
+ * @property {(path: string) => string | null | Promise<string | null>} [resolveImage]
  * @property {(source: string, options: {inline: boolean, signal: AbortSignal}) => string | null | Promise<string | null>} [renderTypst]
  * @property {(selection: {anchor: number | null, head: number | null, from: number | null, to: number | null}) => void} [onSelection]
  */
@@ -119,7 +125,7 @@ export function createNativeMathRenderer(project = null, getSource = () => "") {
  * @param {EditorOptions} options
  */
 export function createEditor(host, { source = "", format = "markdown", onChange = () => false,
-  onUndo = () => false, onRedo = () => false, onSelection = () => {}, renderTypst } = {}) {
+  onUndo = () => false, onRedo = () => false, onSelection = () => {}, renderTypst, resolveImage } = {}) {
   let snapshot, ranges, view, overlay;
   const nativeMath = format === "typst" && !renderTypst ? createNativeMathRenderer(null, () => source) : null;
   const renderNative = renderTypst ?? nativeMath?.render;
@@ -268,7 +274,8 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
   const initial = setSource(source, format);
   view = new EditorView(host, {
     state: initial,
-    nodeViews: { opaque: opaqueView, inline_opaque: opaqueView },
+    nodeViews: { opaque: opaqueView, inline_opaque: opaqueView,
+      figure: node => figureNodeView(node, { resolveImage, openSource: (from, to) => overlay.open(from, to) }) },
     attributes: { class: "pm-content pmv2-content", role: "textbox", "aria-multiline": "true", "aria-label": m.pm_document() },
     handleTextInput(_view, from, to, text, defaultTr) {
       // IME updates may replace the entire DOM text node; its native default

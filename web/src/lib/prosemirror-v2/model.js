@@ -1,4 +1,5 @@
 import { fitFixedEdit } from "./fixed.js";
+import { guardLinkEdit } from "./links.js";
 import { escapeNativeText, paragraphStartEscape } from "../prosemirror/native.js";
 
 const formats = new Set(["latex", "typst", "markdown", "quarto"]);
@@ -128,6 +129,11 @@ function plainBlock(source, block, field) {
 
 /** Apply a semantic operation to one immutable native-source snapshot. */
 export function planEdit(snapshot, op) {
+  const plan = planChange(snapshot, op);
+  const field = plan && snapshot.fields[Number(op.id.slice(1))];
+  return plan && field.link ? guardLinkEdit(field, plan) : plan;
+}
+function planChange(snapshot, op) {
   if (!snapshot || typeof snapshot.source !== "string" || !formats.has(snapshot.format) || !op ||
       !Array.isArray(snapshot.fields) || !Array.isArray(snapshot.blocks)) return null;
   const { source, format } = snapshot;

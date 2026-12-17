@@ -103,7 +103,7 @@ export function markdownBlockAt(source, at, limit, continuation = false) {
     }
   }
   const image = imageOrLink(source, at, line.to);
-  if (image?.image && !source.slice(image.to, line.to).trim()) return { kind: "container", role: "figure", to: line.to, bodyFrom: image.bodyFrom, bodyTo: image.bodyTo };
+  if (image?.image && !source.slice(image.to, line.to).trim()) return { kind: "container", role: "figure", to: image.to, bodyFrom: image.bodyFrom, bodyTo: image.bodyTo };
   const setext = line.to < limit ? lineAt(source, line.to, limit) : null;
   if (text.trim() && setext && /^ {0,3}(?:={3,}|-{3,})[ \t]*$/.test(setext.text)) return { kind: "heading", level: setext.text.trim()[0] === "=" ? 1 : 2, to: setext.to, bodyFrom: at, bodyTo: at + text.length };
   const heading = /^ {0,3}(#{1,6})[ \t]+/.exec(text);

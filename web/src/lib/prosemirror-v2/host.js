@@ -1,3 +1,4 @@
+import { figureAsset } from "./figure.js";
 import { planHeading, headingState, maxHeadingLevel } from "./headings.js";
 import { createEditor, createNativeMathRenderer } from "./view.js";
 
@@ -26,7 +27,7 @@ export function mapHostSelection(before, after, selection, changes = null) {
 /** Adapt only actual V2 capabilities to the app's native source/undo host. */
 export function createAppEditor(host, { source, format, onChange, onUndo, onRedo, onSelect, initialSourceSelection, project = null }) {
   const nativeMath = format === "typst" ? createNativeMathRenderer(project, () => editor.getSource()) : null;
-  const editor = createEditor(host, { source, format, onChange, onUndo, onRedo, renderTypst: nativeMath?.render,
+  const editor = createEditor(host, { source, format, onChange, onUndo, onRedo, renderTypst: nativeMath?.render, resolveImage: path => figureAsset(project, path),
     onSelection(selection) { onSelect?.({ ...selection, ...headingState(host.pmV2?.getSnapshot(), selection), maxHeading: maxHeadingLevel(format) }); } });
   const sync = (next, changes = null) => {
     const selection = mapHostSelection(editor.getSource(), next, editor.getSourceSelection(), changes);

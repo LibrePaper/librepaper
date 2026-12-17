@@ -78,109 +78,91 @@ export function parseDocument(source, format) {
       result.push(field);
     };
     let at = from, plain = from;
-    while (at < to) {
-      if (format === "latex" && (source.startsWith("\\(", at) || source.startsWith("\\[", at))) {
+    const markdown = format === "markdown" || format === "quarto";
+    const specials = "$`\\" + (format === "latex" ? "{}%&#^~" : format === "typst" ? "#@[]{}" : "[]<>@{}");
+    const emit = token => {
+      literal(plain, at);
+      if (token.value != null || token.kind === "literal") literal(at, token.to, false, token.value);
+      else if (token.bodyFrom != null) {
+        const mark = token.mark;
+        const nextMarks = mark && !marks.includes(mark) ? [...marks, mark] : marks;
+        const nextWrappers = mark ? [...wrappers, { mark, from: at, to: token.to, bodyFrom: token.bodyFrom, bodyTo: token.bodyTo }] : wrappers;
+        for (const child of inline(token.bodyFrom, token.bodyTo, kind, nextMarks, marker, nextWrappers)) {
+          if (token.image === false && child.id) child.link = { from: at, to: token.to, labelFrom: token.bodyFrom, labelTo: token.bodyTo };
+          result.push(child);
+        }
+      } else if (!token.hidden && token.kind !== "hidden") {
+        const node = opaque(at, token.to);
+        if (token.contentTo < token.to) node.text = opaque(at, token.contentTo).text;
+        result.push(node);
+      }
+      at = plain = token.to;
+    };
+    /** @returns {any} */
+    function scan() {
+      const char = source[at], comment = comments.get(at);
+      if (comment != null) return { to: Math.min(to, comment), hidden: true };
+      if (format === "latex" && char === "\\" && (source[at + 1] === "(" || source[at + 1] === "[")) {
         const end = mathEnd(at + 2, to, source[at + 1] === "[" ? "\\]" : "\\)");
-        if (end != null) {
-          literal(plain, at); result.push(opaque(at, end)); at = plain = end; continue;
-        }
+        if (end != null) return { to: end };
       }
-      if (comments.has(at)) { literal(plain, at); at = Math.min(to, comments.get(at)); plain = at; continue; }
-      if (format === "typst") {
-        const token = /^#(?:strong|emph)\[/.test(source.slice(at, to)) ? null : typstTokenAt(source, at, to, comments);
-        if (token) {
-          literal(plain, at);
-          if (token.kind === "literal") literal(at, token.to, false, token.value);
-          else if (token.kind === "prose") result.push(...inline(token.bodyFrom, token.bodyTo, kind, marks, marker, wrappers));
-          else if (token.kind === "opaque") result.push({ ...opaque(at, token.to),
-            ...(token.contentTo < token.to ? { text: opaque(at, token.contentTo).text } : {}) });
-          at = plain = token.to; continue;
-        }
-
+      if (format === "typst" && ("$<#@-.~\\:\n".includes(char) || at === 0 || source[at - 1] === "\n") &&
+          !source.startsWith("#strong[", at) && !source.startsWith("#emph[", at)) {
+        const token = typstTokenAt(source, at, to, comments);
+        if (token) return token;
       }
-      const escaped = escapeAt(source, at, format);
-      if (escaped && escaped.to <= to) {
-        literal(plain, at);
-        literal(at, escaped.to, false, escaped.value);
-        at = escaped.to; plain = at; continue;
+      if (char === "\\") {
+        const escaped = escapeAt(source, at, format);
+        if (escaped && escaped.to <= to) return escaped;
       }
-      const native = format === "markdown" || format === "quarto" ? markdownInlineAt(source, at, to) : null;
-      if (native) {
-        literal(plain, at);
-        if (native.value != null) literal(at, native.to, false, native.value);
-        else if (native.bodyFrom != null) {
-          const nextMarks = native.mark && !marks.includes(native.mark) ? [...marks, native.mark] : marks;
-          const nextWrappers = native.mark ? [...wrappers, { mark: native.mark, from: at, to: native.to, bodyFrom: native.bodyFrom, bodyTo: native.bodyTo }] : wrappers;
-          result.push(...inline(native.bodyFrom, native.bodyTo, kind, nextMarks, marker, nextWrappers));
-        } else if (!native.hidden) result.push(opaque(at, native.to));
-        at = plain = native.to; continue;
+      if (markdown && "![^(@{`&-_~=*<".includes(char)) {
+        const native = markdownInlineAt(source, at, to);
+        if (native) return native;
       }
-      const argument = format === "latex" && source[at] === "\\" ? latexTextArgument(source, at, to, macros, textGroupEnd) : null;
-      if (argument) {
-        literal(plain, at);
-        if (argument.bodyFrom != null) {
-          const mark = argument.mark;
-          const nestedMarks = mark && !marks.includes(mark) ? [...marks, mark] : marks;
-          const nestedWrappers = mark ? [...wrappers, { mark, from: at, to: argument.to, bodyFrom: argument.bodyFrom, bodyTo: argument.bodyTo }] : wrappers;
-          result.push(...inline(argument.bodyFrom, argument.bodyTo, kind, nestedMarks, marker, nestedWrappers));
-        }
-        at = plain = argument.to; continue;
+      if (format === "latex" && char === "\\") {
+        const argument = latexTextArgument(source, at, to, macros, textGroupEnd);
+        if (argument) return { ...argument, hidden: argument.bodyFrom == null };
       }
-      const rest = source.slice(at, to);
-      const command = format === "latex" ? null
-        : format === "typst" ? /^#(strong|emph)\[/.exec(rest) : null;
-      let delimiter = format === "latex" ? null : rest.startsWith("**") && format !== "typst" ? "**"
-        : rest[0] === "*" || rest[0] === "_" ? rest[0] : null;
+      const command = format === "typst" && char === "#" ? /^#(strong|emph)\[/.exec(source.slice(at, to)) : null;
+      let delimiter = format === "latex" ? null : char === "*" && markdown && source[at + 1] === "*" ? "**"
+        : char === "*" || char === "_" ? char : null;
       if (delimiter && (source[at - 1] === delimiter[0] || source[at + delimiter.length] === delimiter[0] ||
           /\s/.test(source[at + delimiter.length] || " ") || delimiter === "_" && /[\p{L}\p{N}]/u.test(source[at - 1] || ""))) delimiter = null;
       const open = command ? at + command[0].length - 1 : null;
       const close = command ? markedGroupEnd(open, to) : delimiter ? closingMarker(at + delimiter.length, to, delimiter) : -1;
       if (command && close != null && close <= to || delimiter && close > at + delimiter.length && close < to && !/\s/.test(source[close - 1])) {
-        const bodyFrom = command ? open + 1 : at + delimiter.length;
-        const bodyTo = command ? close - 1 : close;
-        const mark = command ? /^(textbf|strong)$/.test(command[1]) ? "strong" : "em"
-          : delimiter === "**" || format === "typst" && delimiter === "*" ? "strong" : "em";
-        literal(plain, at);
-        const wrapper = { mark, from: at, to: command ? close : close + delimiter.length, bodyFrom, bodyTo };
-        result.push(...inline(bodyFrom, bodyTo, kind, marks.includes(mark) ? marks : [...marks, mark], marker, [...wrappers, wrapper]));
-        at = command ? close : close + delimiter.length;
-        plain = at;
-        continue;
+        return { to: command ? close : close + delimiter.length, bodyFrom: command ? open + 1 : at + delimiter.length,
+          bodyTo: command ? close - 1 : close, mark: command ? command[1] === "strong" ? "strong" : "em"
+            : delimiter === "**" || format === "typst" && delimiter === "*" ? "strong" : "em" };
       }
-      if (format === "latex" && !command && /[\\`'\-]/.test(source[at])) {
+      if (format === "latex" && "\\`'-".includes(char)) {
         const end = latexOpaqueEnd(source, at, to, macros);
-        if (end != null && end > at && end <= to) { literal(plain, at); result.push(opaque(at, end)); at = plain = end; continue; }
+        if (end != null && end > at && end <= to) return { to: end };
       }
-      const special = source[at] === "$" || source[at] === "`" || source[at] === "\\" ||
-        format === "latex" && /[{}%&#^~]/.test(source[at]) ||
-        format === "typst" && /[#@\[\]{}]/.test(source[at]) ||
-        (format === "markdown" || format === "quarto") && /[\[\]<>@{}]/.test(source[at]);
-      if (special || delimiter) {
-        literal(plain, at);
-        let end = at + 1;
-        if (source[at] === "$" || source[at] === "`") {
-          const token = rest.startsWith("$$") ? "$$" : source[at];
-          if (format === "latex" && token.startsWith("$")) end = mathEnd(at + token.length, to, token) ?? to;
-          else {
-            const found = source.indexOf(token, at + token.length);
-            end = found >= 0 && found < to ? found + token.length : to;
-          }
-        } else if (source[at] === "\\" || source[at] === "#" || source[at] === "@") {
-          const name = /^(?:\\[A-Za-z@]+|#[A-Za-z_][\w.-]*|@[\w:.-]+)/.exec(rest);
-          end = name ? at + name[0].length : Math.min(to, at + 2);
-          while (groups[source[end]]) {
-            const groupEnd = endGroup(end);
-            if (groupEnd == null || groupEnd > to) { end = to; break; }
-            end = groupEnd;
-          }
-        } else if (groups[source[at]]) {
-          end = Math.min(to, endGroup(at) ?? to);
-          if (source[at] === "[" && source[end] === "(") end = Math.min(to, endGroup(end) ?? to);
+      if (!specials.includes(char) && !delimiter) return null;
+      let end = at + 1;
+      if (char === "$" || char === "`") {
+        const token = source.startsWith("$$", at) ? "$$" : char;
+        if (format === "latex" && token.startsWith("$")) end = mathEnd(at + token.length, to, token) ?? to;
+        else { const found = source.indexOf(token, at + token.length); end = found >= 0 && found < to ? found + token.length : to; }
+      } else if (char === "\\" || char === "#" || char === "@") {
+        const name = /^(?:\\[A-Za-z@]+|#[A-Za-z_][\w.-]*|@[\w:.-]+)/.exec(source.slice(at, to));
+        end = name ? at + name[0].length : Math.min(to, at + 2);
+        while (groups[source[end]]) {
+          const groupEnd = endGroup(end);
+          if (groupEnd == null || groupEnd > to) { end = to; break; }
+          end = groupEnd;
         }
-        result.push(opaque(at, end));
-        at = end; plain = at; continue;
+      } else if (groups[char]) {
+        end = Math.min(to, endGroup(at) ?? to);
+        if (char === "[" && source[end] === "(") end = Math.min(to, endGroup(end) ?? to);
       }
-      at++;
+      return { to: end };
+    }
+    while (at < to) {
+      const token = scan();
+      if (token) emit(token);
+      else at++;
     }
     literal(plain, to, from === to);
     return result;

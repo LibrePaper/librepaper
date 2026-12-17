@@ -1,3 +1,4 @@
+import { checkV2Figure } from "../../../tools/pm/v2-figure-browser.mjs";
 import { checkV2Bridge } from "../../../tools/pm/v2-bridge-browser.mjs";
 import { checkConcurrentPeer } from "../../../tools/pm/concurrent-peer.mjs";
 import { checkMathLayout } from "../../../tools/pm/math-layout-browser.mjs";
@@ -326,7 +327,7 @@ try {
     if (engineName === "chromium") await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin: `http://127.0.0.1:${address.port}` });
     // Opt-in section 8 harness: set LIBREPAPER_PM_PERF=1 and optionally
     // LIBREPAPER_PM_PERF_FORMATS / LIBREPAPER_PM_PERF_WORKLOADS to comma lists.
-    if (process.env.LIBREPAPER_PM_V2 === "1") await checkV2Bridge(page);
+    if (process.env.LIBREPAPER_PM_V2 === "1") { await checkV2Bridge(page); await checkV2Figure(page); }
     else if (process.env.LIBREPAPER_PM_CONCURRENT_PEER === "1") await checkConcurrentPeer(page);
     else if (process.env.LIBREPAPER_PM_MATH_LAYOUT === "1") await checkMathLayout(page);
     else if (process.env.LIBREPAPER_PM_PROOFING === "1") await checkProofing(page);
