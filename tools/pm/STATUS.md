@@ -173,17 +173,19 @@ This comparison covers typing near the beginning of a document. It does not esta
 
 The [recorded run](benchmarks/da661e8ac-paired.jsonl) compared legacy `186b37966` with `da661e8ac` on Linux, Ryzen AI 7 PRO 450, Chromium 157.0.8103.78. Both worktrees were clean for measured paths. The legacy Typst book exceeded the 45-second trial budget five times and required forced cleanup. The overall run therefore failed. To inspect the 23 complete cases, run `node tools/pm/comparison-report.mjs --diagnostics tools/pm/benchmarks/da661e8ac-paired.jsonl`. It returns a failing exit code and suppresses timings for the incomplete pair.
 
-ProseMirror had lower estimated median work in 21 of 23 comparable cases. Exceptions were the LaTeX short article (4.2 vs 4.1 ms) and LaTeX equations (10.8 vs 6.7 ms). On the synthetic 1,531-line LaTeX chapter the medians were 5.6 and 7.3 ms respectively. The original manuscript timeout remains unresolved.
+The initial driver supplied the mirror root to LaTeX. Use the [corrected LaTeX run](benchmarks/ade2e550d-latex.jsonl) for all six LaTeX cases reported below. It used the pinned release URL and the same application code, browser, machine, sources and parameters. All 60 trials passed the strict report. Both runs predate the change that skips empty preview requests.
+
+ProseMirror had lower estimated median work in 21 of 23 comparable cases. Exceptions were the LaTeX short article (4.1 vs 3.9 ms) and LaTeX equations (10.8 vs 6.8 ms). On the synthetic 1,531-line LaTeX chapter the medians were 5.8 and 7.1 ms respectively. The original manuscript timeout remains unresolved.
 
 All 120 ProseMirror trials preserved source and history with zero sampled movement. The highest paired ProseMirror paint proxy p95 was 31 ms. These seven ProseMirror cases missed the 8 ms median work target. Typst book numbers below are standalone measurements from the five completed ProseMirror trials.
 
 | Case | Median work estimate (ms) | p95 (ms) |
 | --- | ---: | ---: |
-| LaTeX book | 11.6 | 15.9 |
+| LaTeX book | 11.5 | 15.9 |
 | Typst book | 13.0 | 17.1 |
 | Markdown book | 10.4 | 14.3 |
 | Quarto book | 10.4 | 14.0 |
-| LaTeX equations | 10.8 | 15.8 |
+| LaTeX equations | 10.8 | 15.6 |
 | Markdown equations | 10.0 | 13.7 |
 | Quarto equations | 10.0 | 14.3 |
 
