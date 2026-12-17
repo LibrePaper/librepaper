@@ -4,11 +4,12 @@ const DIV_LABELS = /^(?:thm|lem|cor|prp|def|exm|rem|cnj|proof|fig|tbl)-[\w:.-]+$
 const DIV_CLASSES = new Set([
   "panel-tabset", "columns", "column", "content-hidden", "content-visible",
   "column-margin", "column-body", "column-body-outset", "column-page",
-  "column-page-inset", "column-screen", "column-screen-inset", "notes",
+  "column-page-inset", "column-screen", "column-screen-inset", "column-screen-inset-shaded", "notes",
   "incremental", "nonincremental", "fragment", "proof", "callout-note", "callout-tip",
   "callout-important", "callout-warning", "callout-caution",
+  "landscape",
 ]);
-const DIV_ATTRIBUTES = new Set(["layout-ncol", "layout-align"]);
+const DIV_ATTRIBUTES = new Set(["layout-ncol", "layout-nrow", "layout-align", "layout"]);
 const REVEAL_FRAGMENT_EFFECTS = new Set(["fade-out", "highlight-red", "fade-up"]);
 
 function rows(raw) {
@@ -93,7 +94,7 @@ function opening(line) {
   if (!match) return null;
   const attrs = match[3];
   /** @type {string[]} */
-  const tokens = attrs.match(/(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[^\s]+)/g) || [];
+  const tokens = attrs.match(/(?:[\w-]+=)?(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|[^\s]+/g) || [];
   if (tokens.join(" ") !== attrs.trim()) return null;
   const classes = tokens.filter(token => token.startsWith(".")).map(token => token.slice(1));
   const ids = tokens.filter(token => token.startsWith("#")).map(token => token.slice(1));
@@ -103,8 +104,13 @@ function opening(line) {
   const knownClass = classes.length === 1 && DIV_CLASSES.has(classes[0]);
   const fragmentEffect = classes.length === 2 && ids.length === 0 && classes.includes("fragment") &&
     classes.some(name => REVEAL_FRAGMENT_EFFECTS.has(name)) && tokens.every(token => classes.some(name => token === `.${name}`));
-  const layout = classes.length === 0 && ids.length === 0 && tokens.length > 0 && tokens.every(token =>
-    [...DIV_ATTRIBUTES].some(name => token.startsWith(`${name}=`)) && /^[\w-]+=(?:"[^"\r\n]*"|'[^'\r\n]*'|[^\s]+)$/.test(token));
+  const layoutValues = new Map();
+  const layout = classes.length === 0 && ids.length === 0 && tokens.length > 0 && tokens.every(token => {
+    const match = /^([\w-]+)=(?:"([^"\r\n]*)"|'([^'\r\n]*)'|([^\s]+))$/.exec(token);
+    if (!match || !DIV_ATTRIBUTES.has(match[1]) || layoutValues.has(match[1])) return false;
+    layoutValues.set(match[1], match[2] ?? match[3] ?? match[4]);
+    return true;
+  }) && validLayoutValues(layoutValues);
   const labeled = ids.length === 1 && DIV_LABELS.test(ids[0]) && tokens.every(token =>
     token === `#${ids[0]}` || /^[\w-]+(?:=(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[^\s]+))?$/.test(token));
   if (!conditional && !knownClass && !fragmentEffect && !labeled && !layout) return null;
@@ -112,7 +118,37 @@ function opening(line) {
   const kind = fragmentEffect ? "fragment" : conditional ? classes[0] : prefix === "fig" ? "figure" : prefix === "tbl" ? "table" :
     labeled ? "theorem" : layout ? "layout" : classes[0];
   const columns = /(?:^|\s)layout-ncol=(?:"([1-8])"|'([1-8])'|([1-8]))(?:\s|$)/.exec(attrs);
-  return { fence: match[2], kind, label: ids[0] || "", attrs, layoutNcol: Number(columns?.[1] || columns?.[2] || columns?.[3]) || null };
+  return {
+    fence: match[2], kind, label: ids[0] || "", attrs,
+    layoutNcol: Number(columns?.[1] || columns?.[2] || columns?.[3]) || null,
+    layoutNrow: Number(layoutValues.get("layout-nrow")) || null,
+    layoutArray: layoutValues.has("layout") ? parseLayoutArray(layoutValues.get("layout")) : null,
+  };
+}
+
+function parseLayoutArray(value) {
+  if (!/^\[\s*\[\s*\d+(?:\s*,\s*\d+){0,3}\s*\](?:\s*,\s*\[\s*\d+(?:\s*,\s*\d+){0,3}\s*\]){0,3}\s*\]$/.test(value)) return null;
+  try {
+    const parsed = JSON.parse(value);
+    if (!Array.isArray(parsed) || parsed.length < 1 || parsed.length > 4 ||
+        parsed.some(row => !Array.isArray(row) || row.length < 1 || row.some(n => !Number.isInteger(n) || n < 1 || n > 12))) return null;
+    const columns = Math.max(...parsed.map(row => row.length));
+    if (parsed.some(row => row.some(width => width !== 1)) ||
+        parsed.some((row, index) => row.length !== columns && !(index === parsed.length - 1 && row.length === 1))) return null;
+    return parsed;
+  } catch { return null; }
+}
+
+function validLayoutValues(values) {
+  const ncol = values.get("layout-ncol");
+  const nrow = values.get("layout-nrow");
+  const align = values.get("layout-align");
+  const array = values.get("layout");
+  if (ncol !== undefined && !/^[1-8]$/.test(ncol)) return false;
+  if (nrow !== undefined && !/^[1-8]$/.test(nrow)) return false;
+  if (align !== undefined && !/^(?:left|center|right|default)$/.test(align)) return false;
+  if (array !== undefined && !parseLayoutArray(array)) return false;
+  return true;
 }
 
 
@@ -155,6 +191,8 @@ export function parseQuartoDiv(raw, parseBody) {
       environment: `quarto-${head.kind}`,
       label: head.label,
       layoutNcol: head.layoutNcol,
+      layoutNrow: head.layoutNrow,
+      layoutArray: head.layoutArray,
       title: head.kind === "theorem" ? head.label : head.kind,
       bodyStart,
       bodyEnd,

@@ -125,7 +125,7 @@ function inlineTextPlan({ before, after, source, format, map, diff }) {
     (metadataParent?.type.name === "metadata_field" && metadataParent.attrs.kind !== "abstract"));
   // Only replace native bytes accounted for by the visible selection.
   if (expected !== (quotedTypst ? encodeMetadataTitle(oldText, { kind: format }) : oldText)) return null;
-  let insert;
+  let insert, spliceFrom = sourceFrom, spliceExpected = expected;
   if (metadataParent?.type?.name === "metadata_title") {
     const info = findMetadataTitle(source, format);
     insert = info ? encodeMetadataTitle(newText, info) : null;
@@ -145,7 +145,14 @@ function inlineTextPlan({ before, after, source, format, map, diff }) {
       insert = encodeMetadataTitle(newText, { kind: format });
       if (insert == null) return null;
     }
-  } else insert = escapeNativeText(newText, format);
+  } else {
+    const boundary = typstInlineBoundaryChange(after.doc, from, newText, format, source, sourceFrom);
+    spliceFrom = sourceFrom - boundary.removePrevious;
+    spliceExpected = source.slice(spliceFrom, sourceTo);
+    insert = boundary.prefix + escapeNativeText(newText, format);
+    if ((format === "markdown" || format === "quarto") && activeMarks(after.doc, from, afterTo).some(mark =>
+      mark.attrs?.sourceOpen === "~" || mark.attrs?.sourceOpen === "^")) insert = insert.replaceAll(" ", "\\ ");
+  }
   const marks = activeMarks(after.doc, from, afterTo);
   const beforeMarks = [...activeMarks(before.doc, from, beforeTo), ...activeMarks(before.doc, Math.max(0, from - 1), from)];
   const afterMarks = activeMarks(before.doc, beforeTo, Math.min(before.doc.content.size, beforeTo + 1));
@@ -153,7 +160,7 @@ function inlineTextPlan({ before, after, source, format, map, diff }) {
   if (uncovered.length) {
     insert = uncovered.map(mark => markOpen(mark, format)).join("") + insert + [...uncovered].reverse().map(mark => markClose(mark, format)).join("");
   }
-  return [{ from: sourceFrom, to: sourceTo, expected, insert }];
+  return [{ from: spliceFrom, to: sourceTo, expected: spliceExpected, insert }];
 }
 const blockType = block => block?.node?.type?.name || block?.node?.type;
 function mapBlockAt(map, block) {
@@ -509,6 +516,26 @@ function sourceRangeFor(map, from, to, assoc = null) {
       mapVisual(map, sourceFrom, insertionAssoc ?? 1) !== from || mapVisual(map, sourceTo, insertionAssoc ?? -1) !== to) return null;
   return { from: sourceFrom, to: sourceTo };
 }
+function typstInlineBoundaryChange(doc, pos, text, format, source, sourceAt) {
+  if (format !== "typst") return { prefix: "", removePrevious: 0 };
+  const previous = doc.resolve(pos).nodeBefore;
+  const next = /^[\p{L}\p{N}_]/u.test(text || "") ? text : doc.resolve(pos).nodeAfter?.text || "";
+  if (previous?.type.name !== "raw_inline" && previous?.type.name !== "literal" && previous?.type.name !== "citation") return { prefix: "", removePrevious: 0 };
+  const expression = previous.type.name === "raw_inline" && /^#[A-Za-z_][\w-]*(?:\.[A-Za-z_][\w-]*)*$/.test(previous.attrs?.value || "");
+  const literal = previous.type.name === "literal" && /^#(?:sym|emoji)\.[A-Za-z_][\w-]*(?:\.[A-Za-z_][\w-]*)*$/.test((previous.attrs?.raw || "").replace(/;$/, ""));
+  const reference = previous.type.name === "citation" && previous.attrs?.raw?.startsWith("@");
+  if (!expression && !literal && !reference) return { prefix: "", removePrevious: 0 };
+  const separator = expression || literal ? ";" : "\\";
+  const hasSeparator = source?.[sourceAt - 1] === separator;
+  if (literal) {
+    if (hasSeparator) return { prefix: "", removePrevious: 0 };
+    if (/^[\p{L}\p{N}_]/u.test(next)) return { prefix: ";", removePrevious: 0 };
+    return { prefix: "", removePrevious: 0 };
+  }
+  if (!/^[\p{L}\p{N}_]/u.test(next)) return { prefix: "", removePrevious: hasSeparator ? 1 : 0 };
+  if (hasSeparator) return { prefix: "", removePrevious: 0 };
+  return { prefix: separator, removePrevious: 0 };
+}
 function markedTextPlan({ source, format, map, from, to, oldMarks, newMarks, oldText }) {
   const range = sourceRangeFor(map, from, to);
   if (!range) return null;
@@ -587,12 +614,17 @@ function transactionSplices({ before, after, source, format, map, transactions }
         const change = markedTextPlan({ source, format, map, from: baseFrom, to: baseTo, oldMarks, newMarks, oldText });
         if (change) changes.push(...change);
       } else {
-        insert = escapeNativeText(newText, format);
+        const boundary = typstInlineBoundaryChange(tr.doc, step.from, newText, format, source, range.from);
+        const spliceFrom = range.from - boundary.removePrevious;
+        const expectedSplice = source.slice(spliceFrom, range.to);
+        insert = boundary.prefix + escapeNativeText(newText, format);
+        if ((format === "markdown" || format === "quarto") && newMarks.some(mark =>
+          mark.attrs?.sourceOpen === "~" || mark.attrs?.sourceOpen === "^")) insert = insert.replaceAll(" ", "\\ ");
         const beforeMarks = activeMarks(currentDoc, Math.max(0, step.from - 1), step.from);
         const afterMarks = activeMarks(currentDoc, step.to, Math.min(currentDoc.content.size, step.to + 1));
         const uncovered = newMarks.filter(mark => ![...oldMarks, ...beforeMarks, ...afterMarks].some(existing => existing.type.name === mark.type.name));
         if (uncovered.length) insert = uncovered.map(mark => markOpen(mark, format)).join("") + insert + [...uncovered].reverse().map(mark => markClose(mark, format)).join("");
-        changes.push({ from: range.from, to: range.to, expected, insert });
+        changes.push({ from: spliceFrom, to: range.to, expected: expectedSplice, insert });
       }
     } else if ((stepName === "addMark" || stepName === "removeMark") && step.mark) {
       const baseFrom = inverse.map(step.from, 1), baseTo = inverse.map(step.to, -1);

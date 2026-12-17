@@ -193,6 +193,11 @@ function edit(ctx, build, expected) {
 // In the fixed-width examples a longer word consumes following padding.
 // The last column can grow freely unless the row ends in a grid border.
 function expectedTextEdit(f, at, text, replacement) {
+  if (f.format === "typst" && /^[\p{L}\p{N}_]/u.test(replacement)) {
+    const before = f.source.slice(0, at);
+    if (/@[\w:.-]+$/.test(before)) return splice(f.source, at, at + text.length, `\\${replacement}`);
+    if (/#(?:[A-Za-z_][\w-]*)(?:\.[A-Za-z_][\w-]*)*$/.test(before)) return splice(f.source, at, at + text.length, `;${replacement}`);
+  }
   const grid = f.id.startsWith("markdown.table.grid");
   const firstColumn = ["markdown.table.simple", "markdown.table.simple-headerless", "markdown.table.multiline"].includes(f.id) &&
     ["Item", "Apple", "Pear", "Name", "Alpha", "Beta"].includes(text);
@@ -316,7 +321,8 @@ function checksFor(f) {
       if (!attr) fail("not-editable", `${found.node.type.name} has no source the object dialog edits`);
       const value = String(found.node.attrs[attr]);
       const definition = footnoteDefinition(found.node);
-      const core = definition ? text : value.trim();
+      const hiddenTypstSeparator = f.format === "typst" && found.node.type.name === "raw_inline" && text === `${value};`;
+      const core = definition || hiddenTypstSeparator ? text : value.trim();
       const index = text.indexOf(core);
       if (!core || index < 0) fail("wrong-source", `the ${attr} attribute is not in the object's source`);
       // An escape has no editable payload. Replace the glyph with another valid escape.
@@ -326,7 +332,9 @@ function checksFor(f) {
       }
       const offset = markerOffset(core);
       const at = start + index + offset;
-      const updated = value.replace(core, () => splice(core, offset, offset, "Zq"));
+      const updated = hiddenTypstSeparator
+        ? splice(value, offset, offset, "Zq")
+        : value.replace(core, () => splice(core, offset, offset, "Zq"));
       if (definition) {
         const updatedDoc = docFor(updated, f.format);
         if (updatedDoc.childCount !== 1 || !footnoteDefinition(updatedDoc.firstChild) || serialize(updatedDoc.toJSON(), f.format) !== updated) fail("wrong-source", "the edited footnote definition is not a complete source definition");

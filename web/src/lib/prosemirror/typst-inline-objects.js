@@ -1,5 +1,6 @@
 import { balancedGroupEnd, scanInlineCode } from "./inline-scanner.js";
 import { scanTypstScripts } from "./typst-script.js";
+import { scanSymbols } from "./symbols.js";
 
 function escaped(source, index) {
   let count = 0;
@@ -19,18 +20,21 @@ function isIgnored(index, ranges) {
   return ranges.some(range => range.from <= index && index < range.to);
 }
 
-/** Keep Typst's semicolon terminator with a bare embedded identifier atom. */
+/** Keep Typst's invisible semicolon boundary with a bare embedded expression. */
 export function scanTypstSemicolonWords(source) {
   if (!source.includes(";")) return [];
   const ignored = [
     ...ignoredRanges(source),
     ...Array.from(source.matchAll(/\$[^$\n]+\$/g), match => ({ from: match.index, to: match.index + match[0].length })),
   ];
+  const knownSymbolStarts = new Set(scanSymbols(source, "typst").map(symbol => symbol.from));
   const found = [];
-  for (const match of source.matchAll(/#([A-Za-z_][\w-]*);/g)) {
+  for (const match of source.matchAll(/#([A-Za-z_][\w-]*(?:\.[A-Za-z_][\w-]*)*);/g)) {
     const from = match.index;
-    if (escaped(source, from) || isIgnored(from, ignored)) continue;
-    found.push({ from, to: from + match[0].length, raw: true, value: match[0] });
+    if (escaped(source, from) || isIgnored(from, ignored) || knownSymbolStarts.has(from)) continue;
+    const to = from + match[0].length;
+    const separatesText = /[\p{L}\p{N}_]/u.test(source[to] || "");
+    found.push({ from, to, raw: true, value: separatesText ? match[0].slice(0, -1) : match[0] });
   }
   return found;
 }
@@ -114,7 +118,10 @@ export function scanTypstCitations(source) {
       locator = source.slice(to + 1, end - 1);
       to = end;
     }
-    found.push({ from: at, to, value: source.slice(at, to), key, locator });
+    const value = source.slice(at, to);
+    // An escaped next word ends a reference key without adding visible punctuation.
+    if (source[to] === "\\" && /[\p{L}\p{N}_]/u.test(source[to + 1] || "")) to++;
+    found.push({ from: at, to, value, key, locator });
     at = to - 1;
   }
   return found;

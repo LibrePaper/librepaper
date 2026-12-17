@@ -39,11 +39,11 @@ import { parseLatexLayout } from "./latex-layout.js";
 /** @type {Record<string, import("prosemirror-model").NodeSpec>} */
 export const nodeSpecs = {
   doc: { content: "block*", attrs: { prefix: { default: "" }, suffix: { default: "" }, source: { default: null }, original: { default: null }, format: { default: "" }, latexBookLike: { default: null } } },
-  paragraph: { group: "block", content: "inline*", whitespace: "pre", attrs: { raw: { default: null }, original: { default: null }, format: { default: null }, leading: { default: "" }, trailing: { default: "" }, listMarker: { default: "" }, listLevel: { default: null }, listKind: { default: "" }, layoutLabel: { default: "" } }, parseDOM: [{ tag: "p" }], toDOM: node => node.attrs.listKind ? ["p", { class: `pm-typst-list-item pm-typst-${node.attrs.listKind}`, "data-list-marker": node.attrs.listMarker, style: node.attrs.listLevel ? `margin-inline-start:${node.attrs.listLevel}em` : "" }, 0] : node.attrs.layoutLabel ? ["p", { "data-layout-label": node.attrs.layoutLabel }, 0] : ["p", 0] },
+  paragraph: { group: "block", content: "inline*", whitespace: "pre", attrs: { raw: { default: null }, original: { default: null }, format: { default: null }, leading: { default: "" }, trailing: { default: "" }, listMarker: { default: "" }, listLevel: { default: null }, listKind: { default: "" }, layoutLabel: { default: "" } }, parseDOM: [{ tag: "p" }], toDOM: node => node.attrs.listKind?.startsWith("description-") ? ["p", { class: `pm-${node.attrs.listKind}`, "data-list-marker": node.attrs.listMarker || "" }, 0] : node.attrs.listKind ? ["p", { class: `pm-typst-list-item pm-typst-${node.attrs.listKind}`, "data-list-marker": node.attrs.listMarker, style: node.attrs.listLevel ? `margin-inline-start:${node.attrs.listLevel}em` : "" }, 0] : node.attrs.layoutLabel ? ["p", { "data-layout-label": node.attrs.layoutLabel }, 0] : ["p", 0] },
   metadata_title: { group: "block", content: "inline*", defining: true, attrs: { format: { default: null }, originalValue: { default: "" } }, toDOM: () => ["h1", { class: "pm-document-title" }, 0] },
   metadata_field: { group: "block", content: "inline*", defining: true, attrs: { format: { default: null }, originalValue: { default: "" }, fieldIndex: { default: 0 }, kind: { default: "author" } }, toDOM: node => ["p", { class: "pm-document-" + node.attrs.kind }, 0] },
   heading: { group: "block", content: "inline*", whitespace: "pre", defining: true, attrs: { level: { default: 1 }, levelOffset: { default: 0 }, levelMode: { default: "" }, command: { default: "" }, optional: { default: "" }, shortTitle: { default: "" }, label: { default: "" }, bookLike: { default: null }, raw: { default: null }, original: { default: null }, format: { default: null }, leading: { default: "" }, trailing: { default: "" } }, parseDOM: Array.from({ length: 6 }, (_, i) => ({ tag: `h${i + 1}`, attrs: { level: i + 1 } })), toDOM: node => [`h${Math.max(1, Math.min(6, node.attrs.level))}`, 0] },
-  container: { group: "block", content: "block*", defining: true, attrs: { title: { default: "" }, args: { default: "" }, label: { default: "" }, labelPrefix: { default: "" }, layoutNcol: { default: null }, bodyStart: { default: null }, bodyEnd: { default: null }, listRanges: { default: null }, figureRanges: { default: null }, sourceRanges: { default: null }, recipientFrom: { default: null }, recipientTo: { default: null }, bodyOriginal: { default: "" }, frameTitle: { default: false }, titleFrom: { default: null }, titleTo: { default: null }, titleMode: { default: "" }, environment: { default: "" }, raw: { default: null }, original: { default: null }, format: { default: null }, leading: { default: "" }, trailing: { default: "" }, tail: { default: "" } }, parseDOM: [{ tag: "section[data-env]", getAttrs: el => ({ environment: el.dataset.env }) }], toDOM: node => ["section", { "data-env": node.attrs.environment, class: `pm-container pm-${node.attrs.environment}` }, ...(node.attrs.environment?.startsWith("typst-list-") ? [] : [["header", { class: "pm-container-title" }, node.attrs.title || node.attrs.environment]]), ["div", { class: "pm-container-content" }, 0]] },
+  container: { group: "block", content: "block*", defining: true, attrs: { title: { default: "" }, args: { default: "" }, label: { default: "" }, labelPrefix: { default: "" }, layoutNcol: { default: null }, layoutNrow: { default: null }, layoutArray: { default: null }, bodyStart: { default: null }, bodyEnd: { default: null }, listRanges: { default: null }, figureRanges: { default: null }, sourceRanges: { default: null }, recipientFrom: { default: null }, recipientTo: { default: null }, bodyOriginal: { default: "" }, frameTitle: { default: false }, titleFrom: { default: null }, titleTo: { default: null }, titleMode: { default: "" }, environment: { default: "" }, raw: { default: null }, original: { default: null }, format: { default: null }, leading: { default: "" }, trailing: { default: "" }, tail: { default: "" } }, parseDOM: [{ tag: "section[data-env]", getAttrs: el => ({ environment: el.dataset.env }) }], toDOM: node => ["section", { "data-env": node.attrs.environment, class: `pm-container pm-${node.attrs.environment}` }, ...(node.attrs.environment?.startsWith("typst-list-") ? [] : [["header", { class: "pm-container-title" }, node.attrs.title || node.attrs.environment]]), ["div", { class: "pm-container-content" }, 0]] },
   ordered_list: { group: "block", content: "list_item+", attrs: { raw: { default: null }, original: { default: null }, format: { default: null }, listOptions: { default: null }, displayStart: { default: null }, compact: { default: false } }, parseDOM: [{ tag: "ol" }], toDOM: node => {
     const options = (node.attrs.listOptions || "").split(",").map(value => value.trim());
     const alpha = options.length === 1 && /^label\s*=\s*\(\\alph\*\)$/.test(options[0]);
@@ -83,6 +83,7 @@ export const markSpecs = {
   em_nested: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" }, sourceId: { default: null }, sourceOrder: { default: null } }, toDOM: () => ["em", 0] },
   link: { attrs: { destination: { default: "" }, title: { default: "" }, sourceOpen: { default: "" }, sourceClose: { default: "" }, sourceId: { default: null }, sourceOrder: { default: null } }, toDOM: mark => ["span", { class: "pm-link", "data-destination": mark.attrs.destination, title: mark.attrs.title || undefined }, 0] },
   kbd: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" }, sourceId: { default: null }, sourceOrder: { default: null } }, toDOM: () => ["kbd", 0] },
+  code: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" }, sourceId: { default: null }, sourceOrder: { default: null } }, toDOM: () => ["code", 0] },
   citation_locator: { attrs: { sourceOpen: { default: "[" }, sourceClose: { default: "]" }, sourceId: { default: null }, sourceOrder: { default: null } }, toDOM: () => ["span", { class: "pm-citation-locator" }, 0] },
   ...styleMarkSpecs,
   latex_cv_label: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" } }, toDOM: () => ["strong", { class: "pm-latex-cv-label" }, 0] },
@@ -283,7 +284,7 @@ function parseInline(s, fmt, context = {}, markState = null) {
           ...("args" in candidate ? { args: candidate.args } : {}),
           ...("color" in candidate ? { color: candidate.color } : {}),
           ...("variant" in candidate ? { variant: candidate.variant } : {}),
-          ...(["box", "latex_box", "underline", "strike", "normal", "text_style", "enquote", "beamer_overlay"].includes(candidate.type) ? { sourceId: `pm-native-${++markState.sequence}` } : {}),
+          ...(["box", "latex_box", "underline", "strike", "normal", "text_style", "enquote", "typst_quote", "beamer_overlay"].includes(candidate.type) ? { sourceId: `pm-native-${++markState.sequence}` } : {}),
         };
         for (const item of sharedRuns ? inner : [inner[0]]) out.push({ ...item, marks: [{ type: candidate.type, attrs }] });
       }
@@ -381,7 +382,8 @@ function block(s, fmt, context = { theorems: new Map(), typstContainers: new Map
     if (/^#(?:\{|if\b)/.test(trim) && scanTypstScripts(trim)[0]?.to === trim.length) {
       return node("raw_block", { value: s, format: fmt });
     }
-    if (/^\s*#quote(?![\w-])[ \t]*\(/.test(s) && !typstBlockQuoteArgs(s, { closed: true })) {
+    const inlineQuote = trim.startsWith("#quote") && scanNestedMarkWrappers(trim, "typst").some(item => item.markType === "typst_quote" && item.from === 0 && item.to === trim.length);
+    if (/^\s*#quote(?![\w-])[ \t]*\(/.test(s) && !typstBlockQuoteArgs(s, { closed: true, blockSet: context.typstQuoteBlock }) && !inlineQuote) {
       return node("raw_block", { value: s, format: fmt });
     }
     const rect = parseTypstRect(s, value => paragraphs(value, fmt, context));
@@ -397,7 +399,7 @@ function block(s, fmt, context = { theorems: new Map(), typstContainers: new Map
     if (/^#stack\s*\(/.test(trim)) return node("raw_block", { value: s, format: fmt });
     const gridCells = parseTypstGridCells(s, value => parseInline(value, fmt, context));
     if (gridCells) return withOriginal(gridCells, s, fmt);
-    const container = parseTypstContainer(s, value => paragraphs(value, fmt, context), context.typstContainers);
+    const container = parseTypstContainer(s, value => paragraphs(value, fmt, context), context.typstContainers, { quoteBlock: context.typstQuoteBlock });
     // Before the #figure branch below, which would read a table cell like [$x$] as display math.
     const figure = parseTypstTableFigure(s, { parseTable, parseInline: value => parseInline(value, fmt, context) });
     if (figure) {
@@ -954,6 +956,7 @@ export function parse(source, format = "latex") {
     theorems: format === "latex" ? new Map([["ltgexample", null], ["LTXexample", null], ...latexEnvironmentDeclarations(source), ...latexTheoremDeclarations(source)]) : new Map(),
     typstContainers: format === "typst" ? typstContainerDeclarations(source) : new Map(),
     typstFunctions: format === "typst" ? typstFunctionDeclarations(source) : new Set(),
+    typstQuoteBlock: false,
     typstTextStyles: format === "typst" ? typstTextWithAliases(source) : new Map(),
     typstHeadingOffset: 0,
     latexMacros: format === "latex" ? latexCommandDeclarations(source) : undefined,
@@ -966,18 +969,22 @@ export function parse(source, format = "latex") {
     for (const chunk of protect(source.slice(0, bodyStart), "typst", { typstContainers: context.typstContainers, typstFunctions: context.typstFunctions })) {
       const offset = typstHeadingOffsetSetting(chunk.text);
       if (offset != null) context.typstHeadingOffset = offset;
+      const quoteSetting = /^#set\s+quote\s*\(\s*block\s*:\s*(true|false)\s*\)$/.exec(chunk.text.trim());
+      if (quoteSetting) context.typstQuoteBlock = quoteSetting[1] === "true";
     }
   }
   const endMatch = format === "latex" ? /\\end\{document\}\s*$/.exec(source) : null;
   const bodyEnd = endMatch ? endMatch.index : source.length;
   const body = source.slice(bodyStart, bodyEnd);
   const leading = body.match(/^\s*/)[0];
-  const protectedBody = protect(body.slice(leading.length), format, { environments: context.theorems, typstContainers: context.typstContainers, typstFunctions: context.typstFunctions });
+  const protectedBody = protect(body.slice(leading.length), format, { environments: context.theorems, typstContainers: context.typstContainers, typstFunctions: context.typstFunctions, quoteBlock: context.typstQuoteBlock });
   const blocks = [];
   for (const { raw, text, whole } of protectedBody) {
     if (format === "typst") {
       const offset = typstHeadingOffsetSetting(text);
       if (offset != null) context.typstHeadingOffset = offset;
+      const quoteSetting = /^#set\s+quote\s*\(\s*block\s*:\s*(true|false)\s*\)$/.exec(text.trim());
+      if (quoteSetting) context.typstQuoteBlock = quoteSetting[1] === "true";
     }
     const parsed = raw
       ? [format === "latex" && /^\s*\\ifthenelse\b/.test(text) && parseLatexConditional(text, context) || node("raw_block", { value: text, format })]
@@ -1013,10 +1020,20 @@ function sameTextWrapper(a, b) {
   return a.id != null || b.id != null ? a.id != null && a.id === b.id
     : a.type === b.type && a.open === b.open && a.close === b.close;
 }
+function typstInlineBoundary(previous, next, fmt) {
+  if (fmt !== "typst" || !previous || next?.type !== "text" || !/^[\p{L}\p{N}_]/u.test(next.text || "") ||
+      previous?.marks?.length || next.marks?.length) return "";
+  if (previous.type === "raw_inline" && /^#[A-Za-z_][\w-]*(?:\.[A-Za-z_][\w-]*)*$/.test(previous.attrs?.value || "")) return ";";
+  if (previous.type === "citation" && previous.attrs?.raw?.startsWith("@")) return "\\";
+  return "";
+}
 function renderInlineChildren(children, fmt) {
   let result = "", active = [];
   const closeTo = count => { while (active.length > count) result += active.pop().close; };
-  for (const child of children || []) {
+  const list = children || [];
+  for (let index = 0; index < list.length; index++) {
+    const child = list[index];
+    result += typstInlineBoundary(list[index - 1], child, fmt);
     const desired = textWrappers(child, fmt);
     let common = 0;
     while (common < active.length && common < desired.length && sameTextWrapper(active[common], desired[common])) common++;

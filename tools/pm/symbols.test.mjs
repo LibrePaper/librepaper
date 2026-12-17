@@ -70,10 +70,26 @@ test("Typst supported sym paths render symbols and unknown longer paths remain u
   assert.equal(serialize(doc.toJSON(), "typst"), source);
   const found = literals(doc);
   for (const [raw, value] of [
-    ["#sym.dash.en", "–"], ["#sym.dash.em", "—"], ["#sym.trademark", "™\ufe0e"],
-    ["#sym.trademark.registered", "®\ufe0e"], ["#sym.section", "§"], ["#sym.checkmark.heavy", "✔\ufe0e"],
+    ["#sym.dash.en", "–"], ["#sym.dash.em;", "—"], ["#sym.trademark", "™\ufe0e"],
+    ["#sym.trademark.registered;", "®\ufe0e"], ["#sym.section", "§"], ["#sym.checkmark.heavy", "✔\ufe0e"],
   ]) assert.ok(found.some(({ node }) => node.attrs.raw === raw && node.attrs.value === value), raw);
   assert.ok(!found.some(({ node }) => ["#sym.dash.em.after", "#sym.foo"].includes(node.attrs.raw)));
+});
+
+test("Typst symbol atoms own an invisible semicolon while keeping the next prose mapped", () => {
+  const source = "Range #sym.dash.em;Zebra and #emoji.apple.green;Apple and #emoji.face;Smile.\n";
+  const doc = schema.nodeFromJSON(parse(source, "typst"));
+  assert.equal(serialize(doc.toJSON(), "typst"), source);
+  const symbols = literals(doc);
+  assert.ok(symbols.some(({ node }) => node.attrs.raw === "#sym.dash.em;" && node.attrs.value === "—"));
+  assert.ok(symbols.some(({ node }) => node.attrs.raw === "#emoji.apple.green;"));
+  assert.ok(symbols.some(({ node }) => node.attrs.raw === "#emoji.face;" && node.attrs.value === "😀"));
+  const map = createPositionMap(doc, source, "typst");
+  for (const { node, pos } of symbols.filter(({ node }) => node.attrs.raw.endsWith(";"))) {
+    const from = map.toSource(pos, -1), to = map.toSource(pos + node.nodeSize, 1);
+    assert.equal(source.slice(from, to), node.attrs.raw);
+  }
+  assert.ok(doc.textBetween(0, doc.content.size).includes("Zebra and "));
 });
 
 test("symbols inside code, math, and URLs stay literal source", () => {

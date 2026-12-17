@@ -99,3 +99,19 @@
       \end{aligned}
       $$
   hidden: ["$$"]
+
+- id: markdown.description-list.tilde
+  type: ["Term", "A definition introduced by a tilde.", "Another term", "Its definition."]
+  hidden: ["~   "]
+
+- id: markdown.description-list.multiple-definitions
+  type: ["Term", "First definition.", "Second definition for the same term."]
+  hidden: [":   "]
+
+- id: markdown.description-list.blank-before-definition
+  type: ["Term", "Definition that follows a blank line."]
+  hidden: [":   "]
+
+- id: markdown.description-list.multi-paragraph-definition
+  type: ["Term", "The first paragraph of the definition.", "A second paragraph, indented four spaces.", "a nested item", "another nested item"]
+  hidden: [":   ", "- "]

@@ -9,7 +9,7 @@ import { findMetadataTitle, pandocPercentTitleBlock, replaceMetadataTitle } from
 import { parseBlockquote, serializeBlockquote } from "./blockquote.js";
 import { markdownMetadataFields, quartoMetadata, replaceQuartoMetadata } from "./quarto-metadata.js";
 import { listTrail, markdownListMarker, needsNestedRender, nextMarkdownListMarker, parseNestedList, renderNestedList, validMarkdownListRows } from "./markdown-lists.js";
-import { parseColonDefinition } from "./markdown-definition-list.js";
+import { parseMarkdownDefinitionList, serializeMarkdownDefinitionList } from "./markdown-definition-list.js";
 // Lossless Markdown-family projection for the ProseMirror prototype. Anything
 // outside the small supported subset stays as an opaque native source block.
 const node = (type, attrs = {}, content) => ({
@@ -184,7 +184,7 @@ function inline(source, format, context = {}) {
     return items.filter(Boolean);
   };
   const inlineStyles = (plain) => {
-    const styled = /\[([^\[\]\n]+)\](\{[^{}\n]*\})|~~(\S(?:[^\n]*?\S)?)~~|\^([^\s^]+)\^|~([^~\s]+)~/g;
+    const styled = /\[([^\[\]\n]+)\](\{[^{}\n]*\})|~~(\S(?:[^\n]*?\S)?)~~|\^((?:\\ |[^\s^])+?)\^|~((?:\\ |[^~\s])+?)~/g;
     const items = [];
     let cursor = 0;
     for (const match of plain.matchAll(styled)) {
@@ -199,7 +199,7 @@ function inline(source, format, context = {}) {
         const classes = attributes.slice(1, -1).split(/\s+/);
         type = classes.includes(".strikeout") ? "strike" : classes.includes(".smallcaps") ? "smallcaps" : classes.includes(".underline") ? "underline" : "span";
       }
-      const inner = inlineMarkup(content);
+      const inner = inlineMarkup(sup || sub ? content.replaceAll("\\ ", " ") : content);
       if (inner.some(item => item.type !== "text")) items.push(rawInline(match[0]));
       else {
         const outer = { type, attrs: { sourceOpen: open, sourceClose: close, sourceId: `markdown-span-${++spanSequence}`, ...(type === "span" ? { attributes: attributes.slice(1, -1) } : {}) } };
@@ -344,6 +344,40 @@ function inline(source, format, context = {}) {
 
   let plainStart = 0;
   for (let i = 0; i < source.length;) {
+    const nativeSpan = (format === "markdown" || format === "quarto") && source.startsWith("<span", i) && !escaped(source, i)
+      ? /^<span\b[^>\r\n]*>/.exec(source.slice(i)) : null;
+    if (nativeSpan) {
+      const close = source.indexOf("</span>", i + nativeSpan[0].length);
+      if (close >= 0 && !/[\r\n]/.test(source.slice(i, close))) {
+        result.push(...inlineStyles(source.slice(plainStart, i)));
+        const content = source.slice(i + nativeSpan[0].length, close);
+        const children = inline(content, format, context);
+        if (children.length && !content.includes("<") && children.every(item => item.type === "text")) {
+          const mark = { type: "span", attrs: { sourceOpen: nativeSpan[0], sourceClose: "</span>",
+            sourceId: `markdown-span-${++spanSequence}`, attributes: nativeSpan[0].slice(5, -1) } };
+          result.push(...children.map(item => ({ ...item, marks: [...(item.marks || []), mark] })));
+          i = close + 7;
+          plainStart = i;
+          continue;
+        }
+        result.push(rawInline(source.slice(i, close + 7)));
+        i = close + 7;
+        plainStart = i;
+        continue;
+      }
+    }
+    const code = (format === "markdown" || format === "quarto") && source[i] === "`" && !escaped(source, i)
+      ? /^(\`+)(?!`)([^\r\n]*?)\1(\{[^{}\r\n]*\})?/.exec(source.slice(i)) : null;
+    if (code && code[2].length && code[3] && /^\{(?:[.#]|[A-Za-z_][\w-]*\s*=)/.test(code[3])) {
+      result.push(...inlineStyles(source.slice(plainStart, i)));
+      const mark = { type: "code", attrs: { sourceOpen: code[1], sourceClose: code[1] + (code[3] || ""),
+        sourceId: `markdown-code-${++spanSequence}` } };
+      const item = code[2] ? { type: "text", text: code[2] } : null;
+      if (item) result.push({ ...item, marks: [mark] });
+      i += code[0].length;
+      plainStart = i;
+      continue;
+    }
     const kbd = (format === "markdown" || format === "quarto") && source[i] === "<" && !escaped(source, i)
       ? /^(<kbd>)([^<>\r\n]+)(<\/kbd>)/i.exec(source.slice(i)) : null;
     if (kbd) {
@@ -525,6 +559,44 @@ function splitBlocks(source, format, blockKinds = null) {
     start = end;
   };
   const isHeading = value => format === "org" ? /^\*+\s/.test(value) : /^#{1,6}[ \t]+/.test(value);
+  const definitionMarker = value => /^[ \t]*[:~][ \t]+/.test(value);
+  const definitionTermAt = index => {
+    const value = lines[index]?.value.replace(/\r?\n$/, "");
+    if (!value?.trim() || /^[ \t]/.test(value) || definitionMarker(value) || /^\|.*\|[ \t]*$/.test(value)) return false;
+    let next = index + 1;
+    while (next < lines.length && !lines[next].value.trim()) next++;
+    return definitionMarker(lines[next]?.value.replace(/\r?\n$/, "") || "");
+  };
+  const descriptionListEnd = index => {
+    if ((format !== "markdown" && format !== "quarto") || !definitionTermAt(index)) return null;
+    let cursor = index, last = index;
+    while (definitionTermAt(cursor)) {
+      last = cursor++;
+      while (cursor < lines.length && !lines[cursor].value.trim()) cursor++;
+      while (cursor < lines.length && definitionMarker(lines[cursor].value.replace(/\r?\n$/, ""))) {
+        last = cursor++;
+        while (cursor < lines.length) {
+          if (!lines[cursor].value.trim()) {
+            let next = cursor;
+            while (next < lines.length && !lines[next].value.trim()) next++;
+            const nextLine = lines[next]?.value.replace(/\r?\n$/, "") || "";
+            if (/^(?: {4,}|\t)/.test(nextLine) || definitionMarker(nextLine) || definitionTermAt(next)) {
+              cursor = next;
+              continue;
+            }
+            break;
+          }
+          if (!/^(?: {4,}|\t)/.test(lines[cursor].value)) break;
+          last = cursor++;
+        }
+        while (cursor < lines.length && !lines[cursor].value.trim()) cursor++;
+        if (!definitionMarker(lines[cursor]?.value.replace(/\r?\n$/, "") || "")) break;
+      }
+      while (cursor < lines.length && !lines[cursor].value.trim()) cursor++;
+      if (!definitionTermAt(cursor)) break;
+    }
+    return { last, end: lines[last].end };
+  };
   const isList = (value, index) => {
     if (format === "org") return /^[-+]\s+/.test(value);
     const marker = markdownListMarker(value);
@@ -548,6 +620,16 @@ function splitBlocks(source, format, blockKinds = null) {
   for (let i = 0; i < lines.length; i++) {
     const { value, start: lineStart, end } = lines[i];
     const trimmed = value.trim();
+    const description = !fence && !math && !divFences.length ? descriptionListEnd(i) : null;
+    if (description) {
+      if (source.slice(start, lineStart).trim()) push(lineStart);
+      push(description.end);
+      i = description.last;
+      inList = false;
+      afterList = false;
+      inIndentedCode = false;
+      continue;
+    }
     const fenceMark = /^(`{3,}|~{3,})/.exec(trimmed)?.[1];
     const indentedLine = /^(?: {4,}|\t)/.test(value);
     if (fence) {
@@ -762,7 +844,7 @@ function parseBlock(raw, format, context, blockKind = "normal") {
     if (table) return table;
     const listTable = parseMarkdownListWithTable(body, format, context);
     if (listTable) return withSource(listTable, raw, format, lead, trail);
-    const definition = parseColonDefinition(raw, format, text => inline(text, format, context));
+    const definition = parseMarkdownDefinitionList(raw, format, text => inline(text, format, context));
     if (definition) return withSource(definition, raw, format, lead, trail);
   }
   if (format !== "org") {
@@ -911,10 +993,10 @@ export function parseMarkdown(source, format = "markdown") {
 
 function applyInlineMark(result, mark, format) {
   const strong = mark.type === "strong";
+  if (mark.type === "superscript" && (!mark.attrs?.sourceOpen || mark.attrs.sourceOpen === "^")) return `^${result.replaceAll(" ", "\\ ")}^`;
+  if (mark.type === "subscript" && (!mark.attrs?.sourceOpen || mark.attrs.sourceOpen === "~")) return `~${result.replaceAll(" ", "\\ ")}~`;
   if (mark.attrs?.sourceOpen) return mark.attrs.sourceOpen + result + (mark.attrs.sourceClose ?? mark.attrs.sourceOpen);
   if (mark.type === "strike") return `~~${result}~~`;
-  if (mark.type === "superscript") return `^${result.replaceAll(" ", "\\ ")}^`;
-  if (mark.type === "subscript") return `~${result}~`;
   if (mark.type === "span") return `[${result}]{${mark.attrs?.attributes || ""}}`;
   if (mark.type === "link") return `[${result}](${mark.attrs?.destination || ""}${mark.attrs?.title ? ` "${mark.attrs.title}"` : ""})`;
   if (format === "org") return `${strong ? "*" : "/"}${result}${strong ? "*" : "/"}`;
@@ -1032,6 +1114,11 @@ function renderBlock(value, format) {
     return attrs.raw;
   }
   if (attrs.raw && attrs.original === fingerprint(value)) return attrs.raw;
+  if (value.type === "container" && attrs.environment === "markdown-description-list") {
+    return serializeMarkdownDefinitionList(value, format, paragraph => preserveUnchangedInlineSource(
+      paragraph, format, inlineChildrenOut(paragraph.content || [], format),
+    ));
+  }
   if (value.type === "container" && attrs.environment?.startsWith("callout-")) {
     return serializeQuartoCallout(value, { renderInline: child => inlineOut(child, format), renderBlock });
   }

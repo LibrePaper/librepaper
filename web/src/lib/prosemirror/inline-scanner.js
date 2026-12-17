@@ -55,6 +55,16 @@ export function scanInlineCode(source, format) {
       }
       const delimiter = source[at];
       if (!delimiter || /[\s\r\n]/.test(delimiter)) continue;
+      if (delimiter === "{") {
+        const close = balancedGroupEnd(source, at, "{", "}");
+        if (close == null || /[\r\n]/.test(source.slice(at, close))) continue;
+        spans.push({
+          from: match.index, to: close,
+          value: source.slice(match.index, close),
+          visible: source.slice(at + 1, close - 1), code: true,
+        });
+        continue;
+      }
       const close = source.indexOf(delimiter, at + 1);
       if (close < 0 || /[\r\n]/.test(source.slice(at, close + 1))) continue;
       spans.push({
@@ -63,7 +73,7 @@ export function scanInlineCode(source, format) {
         visible: source.slice(at + 1, close), code: true,
       });
     }
-    for (const match of source.matchAll(/\\verb(?![A-Za-z@])(\*)?([^\s])([^\r\n]*?)\2/g)) {
+    for (const match of source.matchAll(/\\(?:verb|Verb)(?![A-Za-z@])(\*)?([^\s])([^\r\n]*?)\2/g)) {
       if (escaped(match.index)) continue;
       if (spans.some(span => span.from <= match.index && match.index < span.to)) continue;
       spans.push({ from: match.index, to: match.index + match[0].length, value: match[0], visible: match[3], code: true });
@@ -218,7 +228,7 @@ export const supportedLatexCommands = new Set([
   "opening", "closing", "question",
   "captionof", "subcaptionbox",
   "hline", "toprule", "midrule", "bottomrule", "cline", "cmidrule", "multicolumn", "multirow", "resizebox", "raggedright", "arraybackslash",
-  "lstinline",
+  "lstinline", "verb", "Verb",
 ]);
 export const supportedTypstCommands = new Set([
   "strong", "emph", "figure", "cite", "ref", "show", "set", "let", "import", "include", "for", "assumption", "theorem", "proof",
@@ -256,12 +266,22 @@ export function scanNestedMarkWrappers(source, format) {
   for (const match of source.matchAll(/#quote\b/g)) {
     let open = match.index + match[0].length;
     while (/[ \t]/.test(source[open] || "")) open++;
+    let markType = "enquote";
+    if (source[open] === "(") {
+      const argsEnd = balancedGroupEnd(source, open, "(", ")");
+      if (argsEnd == null) continue;
+      const args = source.slice(open + 1, argsEnd - 1).trim();
+      if (args !== "quotes: false" && args !== "quotes: true") continue;
+      markType = args === "quotes: false" ? "typst_quote" : "enquote";
+      open = argsEnd;
+      while (/[ \t]/.test(source[open] || "")) open++;
+    }
     if (source[open] !== "[") continue;
     const end = balancedGroupEnd(source, open, "[", "]");
     if (end == null || /[\r\n]/.test(source.slice(match.index, end))) continue;
     candidates.push({
       from: match.index, to: end, contentFrom: open + 1, contentTo: end - 1,
-      markType: "enquote", open: source.slice(match.index, open + 1), close: "]",
+      markType, open: source.slice(match.index, open + 1), close: "]",
     });
   }
   const escaped = index => {

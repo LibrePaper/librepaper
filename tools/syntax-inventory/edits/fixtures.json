@@ -17950,6 +17950,127 @@
     "beside": true
   },
   {
+    "id": "markdown.description-list.tilde",
+    "format": "markdown",
+    "context": "block",
+    "source": "Before stays.\n\nTerm\n~   A definition introduced by a tilde.\n\nAnother term\n~   Its definition.\n\nAfter stays.\n",
+    "example": "Term\n~   A definition introduced by a tilde.\n\nAnother term\n~   Its definition.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Term",
+        "at": 15
+      },
+      {
+        "text": "A definition introduced by a tilde.",
+        "at": 24
+      },
+      {
+        "text": "Another term",
+        "at": 61
+      },
+      {
+        "text": "Its definition.",
+        "at": 78
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "~   "
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.description-list.multiple-definitions",
+    "format": "markdown",
+    "context": "block",
+    "source": "Before stays.\n\nTerm\n:   First definition.\n\n:   Second definition for the same term.\n\nAfter stays.\n",
+    "example": "Term\n:   First definition.\n\n:   Second definition for the same term.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Term",
+        "at": 15
+      },
+      {
+        "text": "First definition.",
+        "at": 24
+      },
+      {
+        "text": "Second definition for the same term.",
+        "at": 47
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      ":   "
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.description-list.blank-before-definition",
+    "format": "markdown",
+    "context": "block",
+    "source": "Before stays.\n\nTerm\n\n:   Definition that follows a blank line.\n\nAfter stays.\n",
+    "example": "Term\n\n:   Definition that follows a blank line.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Term",
+        "at": 15
+      },
+      {
+        "text": "Definition that follows a blank line.",
+        "at": 25
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      ":   "
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.description-list.multi-paragraph-definition",
+    "format": "markdown",
+    "context": "block",
+    "source": "Before stays.\n\nTerm\n:   The first paragraph of the definition.\n\n    A second paragraph, indented four spaces.\n\n    - a nested item\n    - another nested item\n\nAfter stays.\n",
+    "example": "Term\n:   The first paragraph of the definition.\n\n    A second paragraph, indented four spaces.\n\n    - a nested item\n    - another nested item",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Term",
+        "at": 15
+      },
+      {
+        "text": "The first paragraph of the definition.",
+        "at": 24
+      },
+      {
+        "text": "A second paragraph, indented four spaces.",
+        "at": 68
+      },
+      {
+        "text": "a nested item",
+        "at": 117
+      },
+      {
+        "text": "another nested item",
+        "at": 137
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      ":   ",
+      "- "
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
     "id": "markdown.emphasis.intraword-star",
     "format": "markdown",
     "context": "inline",
@@ -18160,6 +18281,93 @@
     ],
     "objects": [],
     "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.subscript.escaped-space",
+    "format": "markdown",
+    "context": "inline",
+    "source": "Before stays.\n\nThe index is x~i\\ j~ in the matrix.\n\nAfter stays.\n",
+    "example": "The index is x~i\\ j~ in the matrix.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "The index is",
+        "at": 15
+      },
+      {
+        "text": "i",
+        "at": 30
+      },
+      {
+        "text": "j",
+        "at": 33
+      },
+      {
+        "text": "in the matrix.",
+        "at": 36
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "~",
+      "\\ "
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.code.inline-attributes",
+    "format": "markdown",
+    "context": "inline",
+    "source": "Before stays.\n\nThe function `lm()`{.r} fits the model.\n\nAfter stays.\n",
+    "example": "The function `lm()`{.r} fits the model.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "The function",
+        "at": 15
+      },
+      {
+        "text": "lm()",
+        "at": 29
+      },
+      {
+        "text": "fits the model.",
+        "at": 39
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "`",
+      "{.r}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.span.native",
+    "format": "markdown",
+    "context": "inline",
+    "source": "Before stays.\n\nA <span class=\"note\">native span</span> inside a sentence.\n\nAfter stays.\n",
+    "example": "A <span class=\"note\">native span</span> inside a sentence.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "native span",
+        "at": 36
+      },
+      {
+        "text": "inside a sentence.",
+        "at": 55
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "<span class=\"note\">",
+      "</span>"
+    ],
     "note": null,
     "beside": true
   },
@@ -20957,6 +21165,27 @@
     "beside": true
   },
   {
+    "id": "quarto.page.landscape",
+    "format": "quarto",
+    "context": "block",
+    "source": "Before stays.\n\n::: {.landscape}\nThis wide section appears on a landscape page.\n:::\n\nAfter stays.\n",
+    "example": "::: {.landscape}\nThis wide section appears on a landscape page.\n:::",
+    "offset": 15,
+    "type": [
+      {
+        "text": "This wide section appears on a landscape page.",
+        "at": 32
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "::: {.landscape}",
+      ":::"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
     "id": "quarto.callout.collapse-false",
     "format": "quarto",
     "context": "block",
@@ -21074,6 +21303,60 @@
     "beside": true
   },
   {
+    "id": "quarto.layout.nrow",
+    "format": "quarto",
+    "context": "block",
+    "source": "Before stays.\n\n::: {layout-nrow=2}\nFirst item.\n\nSecond item.\n:::\n\nAfter stays.\n",
+    "example": "::: {layout-nrow=2}\nFirst item.\n\nSecond item.\n:::",
+    "offset": 15,
+    "type": [
+      {
+        "text": "First item.",
+        "at": 35
+      },
+      {
+        "text": "Second item.",
+        "at": 48
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "::: {layout-nrow=2}",
+      ":::"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.layout.array",
+    "format": "quarto",
+    "context": "block",
+    "source": "Before stays.\n\n::: {layout=\"[[1,1], [1]]\"}\nFirst row, left.\n\nFirst row, right.\n\nSecond row, full width.\n:::\n\nAfter stays.\n",
+    "example": "::: {layout=\"[[1,1], [1]]\"}\nFirst row, left.\n\nFirst row, right.\n\nSecond row, full width.\n:::",
+    "offset": 15,
+    "type": [
+      {
+        "text": "First row, left.",
+        "at": 43
+      },
+      {
+        "text": "First row, right.",
+        "at": 61
+      },
+      {
+        "text": "Second row, full width.",
+        "at": 80
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "::: {layout=\"[[1,1], [1]]\"}",
+      ":::"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
     "id": "quarto.column.aside",
     "format": "quarto",
     "context": "inline",
@@ -21160,6 +21443,27 @@
     "objects": [],
     "hidden": [
       "::: {.column-screen-inset}",
+      ":::"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.page.column-screen-inset-shaded",
+    "format": "quarto",
+    "context": "block",
+    "source": "Before stays.\n\n::: {.column-screen-inset-shaded}\nShaded background, full screen width.\n:::\n\nAfter stays.\n",
+    "example": "::: {.column-screen-inset-shaded}\nShaded background, full screen width.\n:::",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Shaded background, full screen width.",
+        "at": 49
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "::: {.column-screen-inset-shaded}",
       ":::"
     ],
     "note": null,
@@ -22804,6 +23108,60 @@
       "\\declaretheorem[name=",
       ",numberwithin=section]{thm}"
     ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.code.fancyvrb-verb",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\usepackage{fancyvrb}\n\\begin{document}\n\nBefore stays.\n\nUse \\Verb|summary()| to print the coefficient table.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "Use \\Verb|summary()| to print the coefficient table.",
+    "offset": 79,
+    "type": [
+      {
+        "text": "Use",
+        "at": 79
+      },
+      {
+        "text": "to print the coefficient table.",
+        "at": 100
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\Verb|summary()|",
+        "at": 83
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.code.lstinline-braces",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\usepackage{listings}\n\\begin{document}\n\nBefore stays.\n\nThe formula is \\lstinline{y ~ x + z} in this example.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "The formula is \\lstinline{y ~ x + z} in this example.",
+    "offset": 79,
+    "type": [
+      {
+        "text": "The formula is",
+        "at": 79
+      },
+      {
+        "text": "in this example.",
+        "at": 116
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\lstinline{y ~ x + z}",
+        "at": 94
+      }
+    ],
+    "hidden": [],
     "note": null,
     "beside": true
   },
@@ -31564,6 +31922,1219 @@
     "beside": true
   },
   {
+    "id": "typst.array.at-method",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\n#(10, 20).at(1) and #(10, 20).at(5, default: 0).\n\nAfter stays.\n",
+    "example": "#(10, 20).at(1) and #(10, 20).at(5, default: 0).",
+    "offset": 15,
+    "type": [
+      {
+        "text": "and",
+        "at": 31
+      }
+    ],
+    "objects": [
+      {
+        "text": "#(10, 20).at(1)",
+        "at": 15
+      },
+      {
+        "text": "#(10, 20).at(5, default: 0)",
+        "at": 35
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.str.split-method",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\n#\"a,b,c\".split(\",\").join(\" | \")\n\nAfter stays.\n",
+    "example": "#\"a,b,c\".split(\",\").join(\" | \")",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "#\"a,b,c\".split(\",\").join(\" | \")",
+        "at": 15
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.str.trim-method",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\n#\"  padded text  \".trim() and #\"--x--\".trim(\"-\").\n\nAfter stays.\n",
+    "example": "#\"  padded text  \".trim() and #\"--x--\".trim(\"-\").",
+    "offset": 15,
+    "type": [
+      {
+        "text": "and",
+        "at": 41
+      }
+    ],
+    "objects": [
+      {
+        "text": "#\"  padded text  \".trim()",
+        "at": 15
+      },
+      {
+        "text": "#\"--x--\".trim(\"-\")",
+        "at": 45
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.dictionary.keys-method",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\n#(alpha: 1, beta: 2).keys().join(\", \")\n\nAfter stays.\n",
+    "example": "#(alpha: 1, beta: 2).keys().join(\", \")",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "#(alpha: 1, beta: 2).keys().join(\", \")",
+        "at": 15
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.dictionary.at-method",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\n#(alpha: 1).at(\"alpha\") and #(alpha: 1).at(\"gamma\", default: 0).\n\nAfter stays.\n",
+    "example": "#(alpha: 1).at(\"alpha\") and #(alpha: 1).at(\"gamma\", default: 0).",
+    "offset": 15,
+    "type": [
+      {
+        "text": "and",
+        "at": 39
+      }
+    ],
+    "objects": [
+      {
+        "text": "#(alpha: 1).at(\"alpha\")",
+        "at": 15
+      },
+      {
+        "text": "#(alpha: 1).at(\"gamma\", default: 0)",
+        "at": 43
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.datetime.today-function",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\nPrinted on #datetime.today().display(\"[day] [month repr:long] [year]\").\n\nAfter stays.\n",
+    "example": "Printed on #datetime.today().display(\"[day] [month repr:long] [year]\").",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Printed on",
+        "at": 15
+      }
+    ],
+    "objects": [
+      {
+        "text": "#datetime.today().display(\"[day] [month repr:long] [year]\")",
+        "at": 26
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.function.with-method",
+    "format": "typst",
+    "context": "preamble",
+    "source": "#let red-text = text.with(fill: red)\n\nBefore stays.\n\n#red-text[Partly applied call.]\n\nAfter stays.\n",
+    "example": "#let red-text = text.with(fill: red)",
+    "offset": 0,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "#let red-text = text.with(fill: red)"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.arguments.pos-method",
+    "format": "typst",
+    "context": "preamble",
+    "source": "#let show-all(..args) = args.pos().join(\" / \")\n\nBefore stays.\n\n#show-all[one][two][three]\n\nAfter stays.\n",
+    "example": "#let show-all(..args) = args.pos().join(\" / \")",
+    "offset": 0,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "#let show-all(..args) = args.pos().join(\" / \")"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.sys.inputs-dictionary",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\nTitle: #sys.inputs.at(\"title\", default: \"untitled\").\n\nAfter stays.\n",
+    "example": "Title: #sys.inputs.at(\"title\", default: \"untitled\").",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Title:",
+        "at": 15
+      }
+    ],
+    "objects": [
+      {
+        "text": "#sys.inputs.at(\"title\", default: \"untitled\")",
+        "at": 22
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.repr.function",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\n#repr((a: 1, b: \"two\")) and #repr(1.5em).\n\nAfter stays.\n",
+    "example": "#repr((a: 1, b: \"two\")) and #repr(1.5em).",
+    "offset": 15,
+    "type": [
+      {
+        "text": "and",
+        "at": 39
+      }
+    ],
+    "objects": [
+      {
+        "text": "#repr((a: 1, b: \"two\"))",
+        "at": 15
+      },
+      {
+        "text": "#repr(1.5em)",
+        "at": 43
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.color.hsv-method",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\n#text(fill: color.hsv(30deg, 50%, 100%))[Orange-ish text].\n\nAfter stays.\n",
+    "example": "#text(fill: color.hsv(30deg, 50%, 100%))[Orange-ish text].",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Orange-ish text",
+        "at": 56
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#text(fill: color.hsv(30deg, 50%, 100%))[",
+      "]"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.outline-entry.show-rule",
+    "format": "typst",
+    "context": "preamble",
+    "source": "#set heading(numbering: \"1.\")\n\n#show outline.entry.where(level: 1): set block(above: 1.2em)\n#outline()\n\nBefore stays.\n\n= Introduction\nText.\n\nAfter stays.\n",
+    "example": "#show outline.entry.where(level: 1): set block(above: 1.2em)\n#outline()",
+    "offset": 31,
+    "type": [],
+    "objects": [
+      {
+        "text": "#outline()",
+        "at": 92
+      }
+    ],
+    "hidden": [
+      "#show outline.entry.where(level: 1): set block(above: 1.2em)"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.calc.round-function",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\n#calc.round(3.14159, digits: 2) and #calc.round(2.5).\n\nAfter stays.\n",
+    "example": "#calc.round(3.14159, digits: 2) and #calc.round(2.5).",
+    "offset": 15,
+    "type": [
+      {
+        "text": "and",
+        "at": 47
+      }
+    ],
+    "objects": [
+      {
+        "text": "#calc.round(3.14159, digits: 2)",
+        "at": 15
+      },
+      {
+        "text": "#calc.round(2.5)",
+        "at": 51
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.calc.abs-function",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\n#calc.abs(-4) and #calc.abs(-2.5pt).\n\nAfter stays.\n",
+    "example": "#calc.abs(-4) and #calc.abs(-2.5pt).",
+    "offset": 15,
+    "type": [
+      {
+        "text": "and",
+        "at": 29
+      }
+    ],
+    "objects": [
+      {
+        "text": "#calc.abs(-4)",
+        "at": 15
+      },
+      {
+        "text": "#calc.abs(-2.5pt)",
+        "at": 33
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.calc.max-function",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\n#calc.max(3, 9, 4)\n\nAfter stays.\n",
+    "example": "#calc.max(3, 9, 4)",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "#calc.max(3, 9, 4)",
+        "at": 15
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.calc.sqrt-function",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\n#calc.sqrt(16) and #calc.sqrt(2.0).\n\nAfter stays.\n",
+    "example": "#calc.sqrt(16) and #calc.sqrt(2.0).",
+    "offset": 15,
+    "type": [
+      {
+        "text": "and",
+        "at": 30
+      }
+    ],
+    "objects": [
+      {
+        "text": "#calc.sqrt(16)",
+        "at": 15
+      },
+      {
+        "text": "#calc.sqrt(2.0)",
+        "at": 34
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.raw.inline-language",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\nThis is ```typ *Typst*``` highlighted inline.\n\nAfter stays.\n",
+    "example": "This is ```typ *Typst*``` highlighted inline.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "This is",
+        "at": 15
+      },
+      {
+        "text": "highlighted inline.",
+        "at": 41
+      }
+    ],
+    "objects": [
+      {
+        "text": "```typ *Typst*```",
+        "at": 23
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.smartquote.disabled",
+    "format": "typst",
+    "context": "preamble",
+    "source": "#set smartquote(enabled: false)\nThese are \"dumb\" quotes.\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "#set smartquote(enabled: false)\nThese are \"dumb\" quotes.",
+    "offset": 0,
+    "type": [
+      {
+        "text": "These are",
+        "at": 32
+      },
+      {
+        "text": "dumb",
+        "at": 43
+      },
+      {
+        "text": "quotes.",
+        "at": 49
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#set smartquote(enabled: false)"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.footnote.label-reuse",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\nYou can edit documents online.#footnote[https://typst.app/app] <fn>\nCheck the website. @fn\nAnd the app. #footnote(<fn>)\n\nAfter stays.\n",
+    "example": "You can edit documents online.#footnote[https://typst.app/app] <fn>\nCheck the website. @fn\nAnd the app. #footnote(<fn>)",
+    "offset": 15,
+    "type": [
+      {
+        "text": "You can edit documents online.",
+        "at": 15
+      },
+      {
+        "text": "Check the website.",
+        "at": 83
+      },
+      {
+        "text": "And the app.",
+        "at": 106
+      }
+    ],
+    "objects": [
+      {
+        "text": "#footnote[https://typst.app/app] <fn>",
+        "at": 45
+      },
+      {
+        "text": "@fn",
+        "at": 102
+      },
+      {
+        "text": "#footnote(<fn>)",
+        "at": 119
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.hyphenation.language-set",
+    "format": "typst",
+    "context": "preamble",
+    "source": "#set page(width: 200pt)\n#set par(justify: true)\n#set text(lang: \"en\", hyphenate: true)\nThis text is justified and hyphenated, so the spacing between words stays even.\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "#set page(width: 200pt)\n#set par(justify: true)\n#set text(lang: \"en\", hyphenate: true)\nThis text is justified and hyphenated, so the spacing between words stays even.",
+    "offset": 0,
+    "type": [
+      {
+        "text": "This text is justified and hyphenated, so the spacing between words stays even.",
+        "at": 87
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#set page(width: 200pt)",
+      "#set par(justify: true)",
+      "#set text(lang: \"en\", hyphenate: true)"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.image.inline",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\nA small icon #box(image(\"figure.png\", height: 1em)) inside the text.\n\nAfter stays.\n",
+    "example": "A small icon #box(image(\"figure.png\", height: 1em)) inside the text.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "A small icon",
+        "at": 15
+      },
+      {
+        "text": "inside the text.",
+        "at": 67
+      }
+    ],
+    "objects": [
+      {
+        "text": "#box(image(\"figure.png\", height: 1em))",
+        "at": 28
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.horizontal-space.function",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\nLeft#h(2em)Right and a weak space #h(1em, weak: true) here.\n\nAfter stays.\n",
+    "example": "Left#h(2em)Right and a weak space #h(1em, weak: true) here.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Left",
+        "at": 15
+      },
+      {
+        "text": "Right",
+        "at": 26
+      },
+      {
+        "text": "and a weak space",
+        "at": 32
+      },
+      {
+        "text": "here.",
+        "at": 69
+      }
+    ],
+    "objects": [
+      {
+        "text": "#h(2em)",
+        "at": 19
+      },
+      {
+        "text": "#h(1em, weak: true)",
+        "at": 49
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.layout.counter-page-update",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\n#set page(height: 120pt, numbering: \"(i)\")\nPreface text.\n\n#pagebreak()\n#counter(page).update(1)\n#set page(numbering: \"1\")\nMain text starts at page one.\n\nAfter stays.\n",
+    "example": "#set page(height: 120pt, numbering: \"(i)\")\nPreface text.\n\n#pagebreak()\n#counter(page).update(1)\n#set page(numbering: \"1\")\nMain text starts at page one.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Preface text.",
+        "at": 58
+      },
+      {
+        "text": "Main text starts at page one.",
+        "at": 137
+      }
+    ],
+    "objects": [
+      {
+        "text": "#pagebreak()",
+        "at": 73
+      },
+      {
+        "text": "#counter(page).update(1)",
+        "at": 86
+      }
+    ],
+    "hidden": [
+      "#set page(height: 120pt, numbering: \"(i)\")",
+      "#set page(numbering: \"1\")"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.list.wide-tight",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\n- Tight items sit close together.\n- No blank line between them.\n\n- A blank line before this item makes the list wide.\n\nAfter stays.\n",
+    "example": "- Tight items sit close together.\n- No blank line between them.\n\n- A blank line before this item makes the list wide.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Tight items sit close together.",
+        "at": 17
+      },
+      {
+        "text": "No blank line between them.",
+        "at": 51
+      },
+      {
+        "text": "A blank line before this item makes the list wide.",
+        "at": 82
+      }
+    ],
+    "objects": [],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.list.with-math-item",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\n- The variance is $sigma^2$ in this model.\n- The mean is $mu$.\n\nAfter stays.\n",
+    "example": "- The variance is $sigma^2$ in this model.\n- The mean is $mu$.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "The variance is",
+        "at": 17
+      },
+      {
+        "text": "in this model.",
+        "at": 43
+      },
+      {
+        "text": "The mean is",
+        "at": 60
+      }
+    ],
+    "objects": [
+      {
+        "text": "$sigma^2$",
+        "at": 33
+      },
+      {
+        "text": "$mu$",
+        "at": 72
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.list.marker-set",
+    "format": "typst",
+    "context": "preamble",
+    "source": "#set list(marker: [--])\n- A classic list\n- With en-dashes\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "#set list(marker: [--])\n- A classic list\n- With en-dashes",
+    "offset": 0,
+    "type": [
+      {
+        "text": "A classic list",
+        "at": 26
+      },
+      {
+        "text": "With en-dashes",
+        "at": 43
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#set list(marker: [--])"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.enum.nested-numbering",
+    "format": "typst",
+    "context": "preamble",
+    "source": "#set enum(numbering: \"1.a)\")\n+ Different\n+ Numbering\n  + Nested\n  + Items\n+ Style\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "#set enum(numbering: \"1.a)\")\n+ Different\n+ Numbering\n  + Nested\n  + Items\n+ Style",
+    "offset": 0,
+    "type": [
+      {
+        "text": "Different",
+        "at": 31
+      },
+      {
+        "text": "Numbering",
+        "at": 43
+      },
+      {
+        "text": "Nested",
+        "at": 57
+      },
+      {
+        "text": "Items",
+        "at": 68
+      },
+      {
+        "text": "Style",
+        "at": 76
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#set enum(numbering: \"1.a)\")",
+      "+",
+      "  +"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.raw.block-from-file",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\n#raw(read(\"chapter.typ\"), block: true, lang: \"typ\")\n\nAfter stays.\n",
+    "example": "#raw(read(\"chapter.typ\"), block: true, lang: \"typ\")",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "#raw(read(\"chapter.typ\"), block: true, lang: \"typ\")",
+        "at": 15
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.raw.line-show",
+    "format": "typst",
+    "context": "preamble",
+    "source": "#show raw.line: it => {\n  text(fill: gray)[#it.number]\n  h(1em)\n  it.body\n}\n```python\na = 1\nb = 2\n```\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "#show raw.line: it => {\n  text(fill: gray)[#it.number]\n  h(1em)\n  it.body\n}\n```python\na = 1\nb = 2\n```",
+    "offset": 0,
+    "type": [],
+    "objects": [
+      {
+        "text": "```python\na = 1\nb = 2\n```",
+        "at": 76
+      }
+    ],
+    "hidden": [
+      "#show raw.line: it => {",
+      "text(fill: gray)[#it.number]",
+      "h(1em)",
+      "it.body",
+      "}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.verse.line-breaks",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\n#align(center)[\n  Shall I compare thee to a summer's day? \\\n  Thou art more lovely and more temperate.\n]\n\nAfter stays.\n",
+    "example": "#align(center)[\n  Shall I compare thee to a summer's day? \\\n  Thou art more lovely and more temperate.\n]",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Shall I compare thee to a summer's day?",
+        "at": 33
+      },
+      {
+        "text": "Thou art more lovely and more temperate.",
+        "at": 77
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#align(center)[",
+      "\\",
+      "]"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.paragraph.parbreak-function",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\n#for i in range(2) [\n  Block number #i.\n  #parbreak()\n]\n\nAfter stays.\n",
+    "example": "#for i in range(2) [\n  Block number #i.\n  #parbreak()\n]",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "#for i in range(2) [\n  Block number #i.\n  #parbreak()\n]",
+        "at": 15
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.paragraph.leading-spacing",
+    "format": "typst",
+    "context": "preamble",
+    "source": "#set par(leading: 0.8em, spacing: 1.4em)\nThe space between lines is tighter than the space between paragraphs.\n\nThe next paragraph starts after a larger gap.\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "#set par(leading: 0.8em, spacing: 1.4em)\nThe space between lines is tighter than the space between paragraphs.\n\nThe next paragraph starts after a larger gap.",
+    "offset": 0,
+    "type": [
+      {
+        "text": "The space between lines is tighter than the space between paragraphs.",
+        "at": 41
+      },
+      {
+        "text": "The next paragraph starts after a larger gap.",
+        "at": 112
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#set par(leading: 0.8em, spacing: 1.4em)"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.break.pagebreak-weak",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\nText on the page.\n#pagebreak(weak: true)\nStarts a new page only if the page is not already empty.\n\nAfter stays.\n",
+    "example": "Text on the page.\n#pagebreak(weak: true)\nStarts a new page only if the page is not already empty.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Text on the page.",
+        "at": 15
+      },
+      {
+        "text": "Starts a new page only if the page is not already empty.",
+        "at": 56
+      }
+    ],
+    "objects": [
+      {
+        "text": "#pagebreak(weak: true)",
+        "at": 33
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.break.pagebreak-parity",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\nChapter one ends here.\n#pagebreak(to: \"odd\")\nChapter two starts on an odd page.\n\nAfter stays.\n",
+    "example": "Chapter one ends here.\n#pagebreak(to: \"odd\")\nChapter two starts on an odd page.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Chapter one ends here.",
+        "at": 15
+      },
+      {
+        "text": "Chapter two starts on an odd page.",
+        "at": 60
+      }
+    ],
+    "objects": [
+      {
+        "text": "#pagebreak(to: \"odd\")",
+        "at": 38
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.divider.default",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\nShe left without a word.\n#divider()\nThree days later, she returned.\n\nAfter stays.\n",
+    "example": "She left without a word.\n#divider()\nThree days later, she returned.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "She left without a word.",
+        "at": 15
+      },
+      {
+        "text": "Three days later, she returned.",
+        "at": 51
+      }
+    ],
+    "objects": [
+      {
+        "text": "#divider()",
+        "at": 40
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.sym.quote-family",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\nPlain #sym.quote.l.double quoted #sym.quote.r.double and #sym.quote.l.single single#sym.quote.r.single here.\n\nAfter stays.\n",
+    "example": "Plain #sym.quote.l.double quoted #sym.quote.r.double and #sym.quote.l.single single#sym.quote.r.single here.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Plain",
+        "at": 15
+      },
+      {
+        "text": "quoted",
+        "at": 41
+      },
+      {
+        "text": "and",
+        "at": 68
+      },
+      {
+        "text": "single",
+        "at": 92
+      },
+      {
+        "text": "here.",
+        "at": 118
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#sym.quote.l.double",
+      "#sym.quote.r.double",
+      "#sym.quote.l.single",
+      "#sym.quote.r.single"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.sym.arrow-family",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\nGo #sym.arrow.r or #sym.arrow.l or up #sym.arrow.t here.\n\nAfter stays.\n",
+    "example": "Go #sym.arrow.r or #sym.arrow.l or up #sym.arrow.t here.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Go",
+        "at": 15
+      },
+      {
+        "text": "or",
+        "at": 31
+      },
+      {
+        "text": "or",
+        "at": 47
+      },
+      {
+        "text": "up",
+        "at": 50
+      },
+      {
+        "text": "here.",
+        "at": 66
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#sym.arrow.r",
+      "#sym.arrow.l",
+      "#sym.arrow.t"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.sym.checkmark-family",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\nDone #sym.checkmark and heavy #sym.checkmark.heavy and light #sym.checkmark.light here.\n\nAfter stays.\n",
+    "example": "Done #sym.checkmark and heavy #sym.checkmark.heavy and light #sym.checkmark.light here.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Done",
+        "at": 15
+      },
+      {
+        "text": "and",
+        "at": 35
+      },
+      {
+        "text": "heavy",
+        "at": 39
+      },
+      {
+        "text": "and",
+        "at": 66
+      },
+      {
+        "text": "light",
+        "at": 70
+      },
+      {
+        "text": "here.",
+        "at": 97
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#sym.checkmark",
+      "#sym.checkmark.heavy",
+      "#sym.checkmark.light"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.emoji.face-family",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\nSmiling #emoji.face.halo and cool #emoji.face.cool here.\n\nAfter stays.\n",
+    "example": "Smiling #emoji.face.halo and cool #emoji.face.cool here.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Smiling",
+        "at": 15
+      },
+      {
+        "text": "and",
+        "at": 40
+      },
+      {
+        "text": "cool",
+        "at": 44
+      },
+      {
+        "text": "here.",
+        "at": 66
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#emoji.face.halo",
+      "#emoji.face.cool"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.dash.sym-function",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\nRanges use #sym.dash.en and breaks use #sym.dash.em.\n\nAfter stays.\n",
+    "example": "Ranges use #sym.dash.en and breaks use #sym.dash.em.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Ranges use",
+        "at": 15
+      },
+      {
+        "text": "and",
+        "at": 39
+      },
+      {
+        "text": "breaks use",
+        "at": 43
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#sym.dash.en",
+      "#sym.dash.em"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.emoji.function",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\nA happy face #emoji.face and a halo #emoji.face.halo here.\n\nAfter stays.\n",
+    "example": "A happy face #emoji.face and a halo #emoji.face.halo here.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "A happy face",
+        "at": 15
+      },
+      {
+        "text": "and",
+        "at": 40
+      },
+      {
+        "text": "a halo",
+        "at": 44
+      },
+      {
+        "text": "here.",
+        "at": 68
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#emoji.face",
+      "#emoji.face.halo"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.quote.attribution-label",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\n#set quote(block: true)\n#quote(attribution: <smith2020>)[\n  Plain statements of method help readers reproduce results.\n]\n\n#bibliography(\"references.bib\")\n\nAfter stays.\n",
+    "example": "#set quote(block: true)\n#quote(attribution: <smith2020>)[\n  Plain statements of method help readers reproduce results.\n]\n\n#bibliography(\"references.bib\")",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Plain statements of method help readers reproduce results.",
+        "at": 75
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "<smith2020>",
+      "#set quote(block: true)",
+      "#quote(attribution:",
+      ")[",
+      "]"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.quote.quotes-option",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\n#quote(quotes: true, block: true)[Block quote with marks.]\n#quote(quotes: false)[Inline quote without marks.]\n\nAfter stays.\n",
+    "example": "#quote(quotes: true, block: true)[Block quote with marks.]\n#quote(quotes: false)[Inline quote without marks.]",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Block quote with marks.",
+        "at": 49
+      },
+      {
+        "text": "Inline quote without marks.",
+        "at": 96
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#quote(quotes: true, block: true)[",
+      "#quote(quotes: false)[",
+      "]"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.quote.block-set-rule",
+    "format": "typst",
+    "context": "preamble",
+    "source": "#set quote(block: true)\n#quote(attribution: [Plato])[\n  Everything that is visible is a shadow of something else.\n]\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "#set quote(block: true)\n#quote(attribution: [Plato])[\n  Everything that is visible is a shadow of something else.\n]",
+    "offset": 0,
+    "type": [
+      {
+        "text": "Everything that is visible is a shadow of something else.",
+        "at": 56
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#set quote(block: true)",
+      "#quote(attribution: [Plato])[",
+      "]"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.label.footnote",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\nThe estimate is uncertain.#footnote[Sample size was small.] <fn-sample>\nSee the note at @fn-sample.\n\nAfter stays.\n",
+    "example": "The estimate is uncertain.#footnote[Sample size was small.] <fn-sample>\nSee the note at @fn-sample.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "The estimate is uncertain.",
+        "at": 15
+      },
+      {
+        "text": "See the note at",
+        "at": 87
+      },
+      {
+        "text": ".",
+        "at": 113
+      }
+    ],
+    "objects": [
+      {
+        "text": "#footnote[Sample size was small.] <fn-sample>",
+        "at": 41
+      },
+      {
+        "text": "@fn-sample",
+        "at": 103
+      }
+    ],
+    "hidden": [
+      "<fn-sample>"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
     "id": "typst.label.function",
     "format": "typst",
     "context": "inline",
@@ -31905,6 +33476,39 @@
     "beside": true
   },
   {
+    "id": "typst.scripting.array-mutation",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\n#let items = (1, 2)\n#items.push(3)\n#items.insert(0, 0)\n#let last = items.pop()\n#let _ = items.remove(1)\nLast removed: #last.\n\nAfter stays.\n",
+    "example": "#let items = (1, 2)\n#items.push(3)\n#items.insert(0, 0)\n#let last = items.pop()\n#let _ = items.remove(1)\nLast removed: #last.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Last removed:",
+        "at": 119
+      },
+      {
+        "text": ".",
+        "at": 138
+      }
+    ],
+    "objects": [
+      {
+        "text": "#last",
+        "at": 133
+      }
+    ],
+    "hidden": [
+      "#let items = (1, 2)",
+      "#items.push(3)",
+      "#items.insert(0, 0)",
+      "#let last = items.pop()",
+      "#let _ = items.remove(1)"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
     "id": "typst.scripting.array-join-chunks",
     "format": "typst",
     "context": "inline",
@@ -32127,6 +33731,72 @@
       "= ",
       "<intro>",
       "<back>"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.scripting.json-bytes",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\n#let data = json(bytes(\"{\\\"name\\\": \\\"Ada\\\", \\\"age\\\": 36}\"))\n#data.name is #data.age.\n\nAfter stays.\n",
+    "example": "#let data = json(bytes(\"{\\\"name\\\": \\\"Ada\\\", \\\"age\\\": 36}\"))\n#data.name is #data.age.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "is",
+        "at": 86
+      },
+      {
+        "text": ".",
+        "at": 98
+      }
+    ],
+    "objects": [
+      {
+        "text": "#data.name",
+        "at": 75
+      },
+      {
+        "text": "#data.age",
+        "at": 89
+      }
+    ],
+    "hidden": [
+      "#let data = json(bytes(\"{\\\"name\\\": \\\"Ada\\\", \\\"age\\\": 36}\"))"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.scripting.yaml-bytes",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\n#let cfg = yaml(bytes(\"title: Notes\\nauthor: Ada\"))\n#cfg.title by #cfg.author.\n\nAfter stays.\n",
+    "example": "#let cfg = yaml(bytes(\"title: Notes\\nauthor: Ada\"))\n#cfg.title by #cfg.author.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "by",
+        "at": 78
+      },
+      {
+        "text": ".",
+        "at": 92
+      }
+    ],
+    "objects": [
+      {
+        "text": "#cfg.title",
+        "at": 67
+      },
+      {
+        "text": "#cfg.author",
+        "at": 81
+      }
+    ],
+    "hidden": [
+      "#let cfg = yaml(bytes(\"title: Notes\\nauthor: Ada\"))"
     ],
     "note": null,
     "beside": true

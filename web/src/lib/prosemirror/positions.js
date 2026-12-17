@@ -331,7 +331,7 @@ function createLiteralPositionMap(doc, source, format = doc.attrs?.format || "la
           : metadataOffsets && metadataOffsets.length === child.text.length + 1
             ? { end: sourceCursor + metadataOffsets.at(-1), offsets: metadataOffsets }
           : format === "markdown" || format === "quarto"
-            ? markdownTextSourceOffsets(source, child.text, sourceCursor)
+            ? markdownTextSourceOffsets(source, child.text, sourceCursor, textWrappers(child).some(wrapper => wrapper.open === "~" || wrapper.open === "^"))
             : null;
         if (!mappedText) return false;
         const textStart = sourceCursor;
@@ -348,8 +348,17 @@ function createLiteralPositionMap(doc, source, format = doc.attrs?.format || "la
         // The atom's own edges win over the wrapper tokens that share its visual position.
         add(visual, sourceCursor, -1, true);
         sourceOnlyHidden(visual, sourceCursor, sourceCursor + raw.length);
-        add(visual + child.nodeSize, sourceCursor + raw.length, 1, true);
         sourceCursor += raw.length;
+        if (format === "typst" && child.type.name === "raw_inline" &&
+            /^#[A-Za-z_][\w-]*(?:\.[A-Za-z_][\w-]*)*$/.test(child.attrs?.value || "") && source[sourceCursor] === ";") {
+          hidden(visual + child.nodeSize, sourceCursor, sourceCursor + 1);
+          sourceCursor++;
+        } else if (format === "typst" && child.type.name === "citation" && child.attrs?.raw?.startsWith("@") &&
+            source[sourceCursor] === "\\" && /[\p{L}\p{N}_]/u.test(source[sourceCursor + 1] || "")) {
+          hidden(visual + child.nodeSize, sourceCursor, sourceCursor + 1);
+          sourceCursor++;
+        }
+        add(visual + child.nodeSize, sourceCursor, 1, true);
       } else return false;
       visual += child.nodeSize;
     }
@@ -490,7 +499,7 @@ function createLiteralPositionMap(doc, source, format = doc.attrs?.format || "la
       return ok;
     }
     if (type === "container") {
-      if (format === "latex" && Array.isArray(attrs.sourceRanges)) {
+      if ((format === "latex" || ((format === "markdown" || format === "quarto") && attrs.environment === "markdown-description-list")) && Array.isArray(attrs.sourceRanges)) {
         if (attrs.sourceRanges.length !== block.childCount) return false;
         let visual = pmPos + 1, sourceCursor = 0;
         for (let index = 0; index < attrs.sourceRanges.length; index++) {

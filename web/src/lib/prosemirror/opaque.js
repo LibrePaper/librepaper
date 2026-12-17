@@ -2,7 +2,7 @@ import { typstLiteralRect } from "./typst-rect.js";
 import { parseLatexTableFloat } from "./texfloat.js";
 import { parseLatexBeamerOrAlgorithm } from "./latex-beamer.js";
 import { parseLatexHeading, parseTypstHeadingCall } from "./headings.js";
-import { balancedGroupEnd, scanInlineCode, scanUnknownInline, supportedLatexCommands, supportedTypstCommands } from "./inline-scanner.js";
+import { balancedGroupEnd, scanInlineCode, scanNestedMarkWrappers, scanUnknownInline, supportedLatexCommands, supportedTypstCommands } from "./inline-scanner.js";
 import { latexEnvironment, typstBlockQuoteArgs } from "./advanced.js";
 import { cvEntryRange, parseLatexBodyClassField, parseLatexClassParagraph, parseLatexCvItem, scanLatexRuninHeading, scanLatexSidenotes } from "./latex-classes.js";
 import { latexEnvironmentDefinitionEnd } from "./latex-macros.js";
@@ -43,6 +43,9 @@ function isLatexUnsafe(line, environments = supportedLatexEnvironments) {
   // A moderncv entry is safe when its editable description is; the fields are shown as structure.
   const entry = cvEntryRange(line);
   if (entry) return isLatexUnsafe(line.slice(entry.bodyStart, entry.bodyEnd), environments);
+  for (const span of scanInlineCode(line, "latex").filter(item => item.code).reverse()) {
+    line = line.slice(0, span.from) + " " + line.slice(span.to);
+  }
   line = line.replace(/(?<!\\)%[^\n]*$/, "");
   const env = /\\begin\s*\{([^}]+)\}/.exec(line);
   if (env && !environments.has(env[1])) return true;
@@ -110,7 +113,7 @@ function latexCounterTargetLine(line) {
   return /^\s*\\refstepcounter\s*\{[^{}]+\}[ \t]*\\label\s*\{[^{}]+\}[ \t]*(?:%.*)?$/.test(value);
 }
 
-function isTypstUnsafe(line, containers = new Map()) {
+function isTypstUnsafe(line, containers = new Map(), quoteBlock = false) {
   if (/^\s*\$\s(?:\\.|[^$])*?\s\$(?:\s*<[^<>]+>)?\s*$/.test(line)) return false;
   const symbols = /^\s*#(?:sym|emoji)\./.test(line) ? scanSymbols(line, "typst") : [];
   if (symbols.length) {
@@ -135,7 +138,8 @@ function isTypstUnsafe(line, containers = new Map()) {
     if (link.editable) line = line.slice(0, link.from) + " " + line.slice(link.to);
   }
   if (/^\s*#(?:set|show|let|for|import|include)\b/.test(line)) return true;
-  const blockQuote = typstBlockQuoteArgs(line, { closed: true }) != null;
+  const blockQuote = typstBlockQuoteArgs(line, { closed: true, blockSet: quoteBlock }) != null;
+  const inlineQuote = line.includes("#quote") && scanNestedMarkWrappers(line, "typst").some(item => item.markType === "typst_quote");
   const customNames = new Set(["theorem", "assumption", "proof", "lemma", "proposition", "corollary", "definition", "example", "remark"]);
   const custom = /^\s*#([A-Za-z_][\w-]*)\b/.exec(line)?.[1];
   if (custom && customNames.has(custom) && !containers.has(custom)) return true;
@@ -146,7 +150,7 @@ function isTypstUnsafe(line, containers = new Map()) {
   const known = new Set([...supportedTypstBlockCommands, ...(containers instanceof Map ? containers.keys() : containers)]);
   if (/^\s*#grid\s*\(/.test(line)) known.add("grid");
   if (parseTypstHeadingCall(line)) known.add("heading");
-  if (blockQuote) known.add("quote");
+  if (blockQuote || inlineQuote) known.add("quote");
   const unknown = [...line.matchAll(/(?<!\\)#([A-Za-z_][\w-]*)\b/g)].some(m => !known.has(m[1]));
   if (!unknown) return false;
   const tokens = scanUnknownInline(line, "typst", known);
@@ -213,7 +217,7 @@ function typstFenceEnd(source, from) {
   return lineEnd < 0 ? source.length : lineEnd + 1;
 }
 
-export function protect(source, format, { environments = new Map(), typstContainers = new Map(), typstFunctions = new Set() } = {}) {
+export function protect(source, format, { environments = new Map(), typstContainers = new Map(), typstFunctions = new Set(), quoteBlock = false } = {}) {
   if (format !== "latex" && format !== "typst") throw new Error(`Unsupported format ${format}`);
   const lines = splitLines(source);
   const offsets = [];
@@ -225,6 +229,7 @@ export function protect(source, format, { environments = new Map(), typstContain
   const typstScripts = format === "typst" ? scanTypstScripts(source) : [];
   let typstScriptCursor = 0;
   let inLatexBracketMath = false;
+  let typstQuoteBlock = quoteBlock;
   // Whole chunks are self-contained: prose never joins them, and they never join each other.
   // Blank lines after one still belong to it.
   const append = (raw, text, whole = false) => {
@@ -235,6 +240,10 @@ export function protect(source, format, { environments = new Map(), typstContain
   for (let i = 0; i < lines.length; i++) {
     let text = lines[i];
     const latex = format === "latex";
+    if (!latex) {
+      const quoteSetting = /^#set\s+quote\s*\(\s*block\s*:\s*(true|false)\s*\)$/.exec(text.trim());
+      if (quoteSetting) typstQuoteBlock = quoteSetting[1] === "true";
+    }
     const bracketDelimiters = latex ? latexBracketDelimiters(text) : [];
     if (latex && (inLatexBracketMath || bracketDelimiters.some(token => token.open))) {
       append(false, text);
@@ -325,7 +334,7 @@ export function protect(source, format, { environments = new Map(), typstContain
       // line once we know the expression never closes.
       if (depth > 0 && firstBlank >= 0) i = firstBlank;
       if (i > start) text = source.slice(offsets[start], offsets[i] + lines[i].length);
-      append(depth !== 0 || (latex ? isLatexUnsafe(text) : isTypstUnsafe(text, typstContainers)), text, firstBlank >= 0);
+      append(depth !== 0 || (latex ? isLatexUnsafe(text) : isTypstUnsafe(text, typstContainers, typstQuoteBlock)), text, firstBlank >= 0);
     } else append(false, text);
   }
   return chunks;

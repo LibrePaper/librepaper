@@ -1,0 +1,173 @@
+- id: typst.array.at-method
+  type: [and]
+  objects: ['#(10, 20).at(1)', '#(10, 20).at(5, default: 0)']
+
+- id: typst.str.split-method
+  objects: ['#"a,b,c".split(",").join(" | ")']
+
+- id: typst.str.trim-method
+  type: [and]
+  objects: ['#"  padded text  ".trim()', '#"--x--".trim("-")']
+
+- id: typst.dictionary.keys-method
+  objects: ['#(alpha: 1, beta: 2).keys().join(", ")']
+
+- id: typst.dictionary.at-method
+  type: [and]
+  objects: ['#(alpha: 1).at("alpha")', '#(alpha: 1).at("gamma", default: 0)']
+
+- id: typst.datetime.today-function
+  type: ['Printed on']
+  objects: ['#datetime.today().display("[day] [month repr:long] [year]")']
+
+- id: typst.function.with-method
+  hidden: ['#let red-text = text.with(fill: red)']
+
+- id: typst.arguments.pos-method
+  hidden: ['#let show-all(..args) = args.pos().join(" / ")']
+
+- id: typst.sys.inputs-dictionary
+  type: ['Title:']
+  objects: ['#sys.inputs.at("title", default: "untitled")']
+
+- id: typst.repr.function
+  type: [and]
+  objects: ['#repr((a: 1, b: "two"))', '#repr(1.5em)']
+
+- id: typst.color.hsv-method
+  type: ['Orange-ish text']
+  hidden: ['#text(fill: color.hsv(30deg, 50%, 100%))[', ']']
+
+- id: typst.outline-entry.show-rule
+  objects: ['#outline()']
+  hidden: ['#show outline.entry.where(level: 1): set block(above: 1.2em)']
+
+- id: typst.calc.round-function
+  type: [and]
+  objects: ['#calc.round(3.14159, digits: 2)', '#calc.round(2.5)']
+
+- id: typst.calc.abs-function
+  type: [and]
+  objects: ['#calc.abs(-4)', '#calc.abs(-2.5pt)']
+
+- id: typst.calc.max-function
+  objects: ['#calc.max(3, 9, 4)']
+
+- id: typst.calc.sqrt-function
+  type: [and]
+  objects: ['#calc.sqrt(16)', '#calc.sqrt(2.0)']
+
+- id: typst.raw.inline-language
+  type: ['This is', 'highlighted inline.']
+  objects: ['```typ *Typst*```']
+
+- id: typst.smartquote.disabled
+  type: ['These are', dumb, quotes.]
+  hidden: ['#set smartquote(enabled: false)']
+
+- id: typst.footnote.label-reuse
+  type: ['You can edit documents online.', 'Check the website.', 'And the app.']
+  objects: ['#footnote[https://typst.app/app] <fn>', '@fn', '#footnote(<fn>)']
+
+- id: typst.hyphenation.language-set
+  type: ['This text is justified and hyphenated, so the spacing between words stays even.']
+  hidden: ['#set page(width: 200pt)', '#set par(justify: true)', '#set text(lang: "en", hyphenate: true)']
+
+- id: typst.image.inline
+  type: ['A small icon', 'inside the text.']
+  objects: ['#box(image("figure.png", height: 1em))']
+
+- id: typst.horizontal-space.function
+  type: ['Left', 'Right', 'and a weak space', here.]
+  objects: ['#h(2em)', '#h(1em, weak: true)']
+
+- id: typst.layout.counter-page-update
+  type: ['Preface text.', 'Main text starts at page one.']
+  objects: ['#pagebreak()', '#counter(page).update(1)']
+  hidden: ['#set page(height: 120pt, numbering: "(i)")', '#set page(numbering: "1")']
+
+- id: typst.list.wide-tight
+  type: ['Tight items sit close together.', 'No blank line between them.', 'A blank line before this item makes the list wide.']
+
+- id: typst.list.with-math-item
+  type: ['The variance is', 'in this model.', 'The mean is']
+  objects: ['$sigma^2$', '$mu$']
+
+- id: typst.list.marker-set
+  type: ['A classic list', 'With en-dashes']
+  hidden: ['#set list(marker: [--])']
+
+- id: typst.enum.nested-numbering
+  type: [Different, Numbering, Nested, Items, Style]
+  hidden: ['#set enum(numbering: "1.a)")', '+', '  +']
+
+- id: typst.raw.block-from-file
+  objects: ['#raw(read("chapter.typ"), block: true, lang: "typ")']
+
+- id: typst.raw.line-show
+  objects:
+    - |-
+      ```python
+      a = 1
+      b = 2
+      ```
+  hidden: ['#show raw.line: it => {', 'text(fill: gray)[#it.number]', 'h(1em)', 'it.body', '}']
+
+- id: typst.verse.line-breaks
+  type: ["Shall I compare thee to a summer's day?", 'Thou art more lovely and more temperate.']
+  hidden: ['#align(center)[', '\', ']']
+
+- id: typst.paragraph.parbreak-function
+  objects: ['$whole']
+
+- id: typst.paragraph.leading-spacing
+  type: ['The space between lines is tighter than the space between paragraphs.', 'The next paragraph starts after a larger gap.']
+  hidden: ['#set par(leading: 0.8em, spacing: 1.4em)']
+
+- id: typst.break.pagebreak-weak
+  type: ['Text on the page.', 'Starts a new page only if the page is not already empty.']
+  objects: ['#pagebreak(weak: true)']
+
+- id: typst.break.pagebreak-parity
+  type: ['Chapter one ends here.', 'Chapter two starts on an odd page.']
+  objects: ['#pagebreak(to: "odd")']
+
+- id: typst.divider.default
+  type: ['She left without a word.', 'Three days later, she returned.']
+  objects: ['#divider()']
+
+- id: typst.sym.quote-family
+  type: ['Plain', quoted, 'and', {text: single, nth: 2}, here.]
+  hidden: ['#sym.quote.l.double', '#sym.quote.r.double', '#sym.quote.l.single', '#sym.quote.r.single']
+
+- id: typst.sym.arrow-family
+  type: ['Go', {text: or, nth: 1}, {text: or, nth: 2}, up, here.]
+  hidden: ['#sym.arrow.r', '#sym.arrow.l', '#sym.arrow.t']
+
+- id: typst.sym.checkmark-family
+  type: [Done, {text: and, nth: 1}, {text: heavy, nth: 1}, {text: and, nth: 2}, {text: light, nth: 1}, here.]
+  hidden: ['#sym.checkmark', '#sym.checkmark.heavy', '#sym.checkmark.light']
+
+- id: typst.emoji.face-family
+  type: [Smiling, and, {text: cool, nth: 1}, here.]
+  hidden: ['#emoji.face.halo', '#emoji.face.cool']
+
+- id: typst.dash.sym-function
+  type: ['Ranges use', and, breaks use]
+  hidden: ['#sym.dash.en', '#sym.dash.em']
+
+- id: typst.emoji.function
+  type: ['A happy face', and, a halo, here.]
+  hidden: ['#emoji.face', '#emoji.face.halo']
+
+- id: typst.quote.attribution-label
+  type: ['Plain statements of method help readers reproduce results.']
+  hidden: ['<smith2020>', '#set quote(block: true)', '#quote(attribution:', ')[', ']']
+
+- id: typst.quote.quotes-option
+  type: ['Block quote with marks.', 'Inline quote without marks.']
+  hidden: ['#quote(quotes: true, block: true)[', '#quote(quotes: false)[', ']']
+
+- id: typst.quote.block-set-rule
+  type: ['Everything that is visible is a shadow of something else.']
+  hidden: ['#set quote(block: true)', '#quote(attribution: [Plato])[', ']']

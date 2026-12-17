@@ -1,3 +1,8 @@
+- id: typst.label.footnote
+  type: [The estimate is uncertain., See the note at, {text: '.', nth: 3}]
+  objects: ['#footnote[Sample size was small.] <fn-sample>', '@fn-sample']
+  hidden: ['<fn-sample>']
+
 - id: typst.label.function
   type: [Strong result, and a reference by label.]
   objects: ['#context query(label("strong-result")).len()']
@@ -67,6 +72,11 @@
   hidden: ['#let array = (1, 2, 3, 4)']
   objects: ['#array.fold(0, (acc, x) => acc + x)']
 
+- id: typst.scripting.array-mutation
+  type: [Last removed:, {text: '.', nth: 5}]
+  objects: ['#last']
+  hidden: ['#let items = (1, 2)', '#items.push(3)', '#items.insert(0, 0)', '#let last = items.pop()', '#let _ = items.remove(1)']
+
 - id: typst.scripting.array-join-chunks
   objects: ['#("A", "B", "C").join(", ", last: " and ")']
 
@@ -115,6 +125,16 @@
   type: [Background is at:, Introduction, {text: Background, nth: 2}]
   objects: ['#context locate(<back>).position()', '#pagebreak()']
   hidden: ['\', '= ', '<intro>', '<back>']
+
+- id: typst.scripting.json-bytes
+  type: [is, {text: '.', nth: 3}]
+  objects: ['#data.name', '#data.age']
+  hidden: ['#let data = json(bytes("{\"name\": \"Ada\", \"age\": 36}"))']
+
+- id: typst.scripting.yaml-bytes
+  type: [{text: by, nth: 2}, {text: '.', nth: 3}]
+  objects: ['#cfg.title', '#cfg.author']
+  hidden: ['#let cfg = yaml(bytes("title: Notes\nauthor: Ada"))']
 
 - id: typst.scripting.read-text
   objects: ['#raw(read("data.csv"), block: true, lang: "csv")']

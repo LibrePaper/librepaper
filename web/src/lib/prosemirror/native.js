@@ -89,11 +89,12 @@ export function decodeMarkdownEscapes(value) {
 }
 
 /** Map each decoded text boundary to its source offset, or return null if it does not match. */
-export function markdownTextSourceOffsets(source, value, from) {
+export function markdownTextSourceOffsets(source, value, from, escapedSpaces = false) {
   const offsets = [0];
   let cursor = from;
   for (const character of value) {
-    if (character.length === 1 && markdownEscapable.has(character) &&
+    if (character === " " && escapedSpaces && source[cursor] === "\\" && source[cursor + 1] === " ") cursor += 2;
+    else if (character.length === 1 && markdownEscapable.has(character) &&
       source[cursor] === "\\" && source[cursor + 1] === character) cursor += 2;
     else if (source.startsWith(character, cursor)) cursor += character.length;
     else return null;

@@ -1,3 +1,7 @@
+- id: quarto.page.landscape
+  type: [This wide section appears on a landscape page.]
+  hidden: ['::: {.landscape}', ':::']
+
 - id: quarto.callout.collapse-false
   type: [Details, 'Visible at first, but the header can collapse it.']
   hidden: ['::: {.callout-note collapse="false"}', '## ', ':::']
@@ -33,6 +37,14 @@
       ```
   hidden: ['::: {.panel-tabset group="tool"}', '## ', ':::']
 
+- id: quarto.layout.nrow
+  type: [First item., Second item.]
+  hidden: ['::: {layout-nrow=2}', ':::']
+
+- id: quarto.layout.array
+  type: ['First row, left.', 'First row, right.', 'Second row, full width.']
+  hidden: ['::: {layout="[[1,1], [1]]"}', ':::']
+
 - id: quarto.column.aside
   type: [Main text continues here., This note appears in the margin., The main text resumes.]
   hidden: ['[', ']{.aside}']
@@ -48,6 +60,10 @@
 - id: quarto.page.column-screen-inset
   type: [Full screen width with inset margins.]
   hidden: ['::: {.column-screen-inset}', ':::']
+
+- id: quarto.page.column-screen-inset-shaded
+  type: ['Shaded background, full screen width.']
+  hidden: ['::: {.column-screen-inset-shaded}', ':::']
 
 - id: quarto.conditional.when-format-multiple
   type: [Shown in HTML and in RevealJS slides.]

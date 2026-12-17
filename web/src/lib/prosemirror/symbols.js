@@ -135,10 +135,12 @@ export function scanSymbols(source, format) {
   for (const match of source.matchAll(pattern)) {
     if (inRanges(ranges, match.index) || escaped(source, match.index)) continue;
     const raw = match[0];
-    const value = typstSymbols.get(raw);
-    const suffix = source.slice(match.index + raw.length);
+    const value = typstSymbols.get(raw === "#emoji.face" ? "#emoji.face.grin" : raw);
+    const end = match.index + raw.length;
+    const suffix = source.slice(end);
     if (value == null || /^(?:[\p{ID_Continue}(\[\-]|\.[\p{ID_Start}_])/u.test(suffix)) continue;
-    matches.push({ from: match.index, to: match.index + raw.length, raw, value });
+    const to = end + (source[end] === ";" ? 1 : 0);
+    matches.push({ from: match.index, to, raw: source.slice(match.index, to), value });
   }
   matches.push(...scanTypstMarkup(source, ranges));
   return matches.sort((a, b) => a.from - b.from || b.to - a.to);

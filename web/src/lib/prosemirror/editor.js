@@ -444,7 +444,7 @@ function containerNodeView({ node, view, getPos, label, actionLabel, format, ope
   kind.textContent = callout ? node.attrs.environment.slice("callout-".length) : node.attrs.environment;
   heading.append(frameAction, kind, title);
   dom.append(heading, contentDOM);
-  if (format === "typst" && node.attrs.environment === "quote" && node.attrs.titleMode === "typst-quote-attribution") {
+  if (format === "typst" && node.attrs.environment === "quote" && ["typst-quote-attribution", "typst-quote-label"].includes(node.attrs.titleMode)) {
     const attribution = document.createElement("div");
     attribution.className = "pm-typst-quote-attribution";
     attribution.append(title);
@@ -454,10 +454,23 @@ function containerNodeView({ node, view, getPos, label, actionLabel, format, ope
     const environment = String(current.attrs.environment || "");
     const latexLayout = format === "latex" && environment.startsWith("latex-layout-");
     const latexAbstract = format === "latex" && environment === "abstract";
-    const layout = format === "typst" && (["align", "block", "columns", "par", "quote", "figure", "scope", "rect", "typst-subfigures-grid"].includes(environment) || environment.startsWith("typst-list-") || environment.startsWith("typst-geometry-"));
-    const quoteAttribution = format === "typst" && environment === "quote" && current.attrs.titleMode === "typst-quote-attribution";
-    dom.className = `pm-container${latexLayout ? ` pm-latex-layout pm-${environment}` : ""}${latexAbstract ? " pm-latex-abstract" : ""}${layout ? ` pm-typst-layout pm-typst-${environment}` : ""}`;
+    const quartoLayout = format === "quarto" && environment === "quarto-layout" &&
+      (Number.isInteger(current.attrs.layoutNrow) || Array.isArray(current.attrs.layoutArray));
+    const descriptionList = (format === "markdown" || format === "quarto") && environment === "markdown-description-list";
+    const layout = descriptionList || quartoLayout || format === "typst" && (["align", "block", "columns", "par", "quote", "figure", "scope", "rect", "typst-subfigures-grid"].includes(environment) || environment.startsWith("typst-list-") || environment.startsWith("typst-geometry-"));
+    const quoteAttribution = format === "typst" && environment === "quote" && ["typst-quote-attribution", "typst-quote-label"].includes(current.attrs.titleMode);
+    const quartoStructure = format === "quarto" && environment.startsWith("quarto-");
+    dom.className = `pm-container${latexLayout ? ` pm-latex-layout pm-${environment}` : ""}${latexAbstract ? " pm-latex-abstract" : ""}${layout && format === "typst" ? ` pm-typst-layout pm-typst-${environment}` : ""}${descriptionList ? " pm-markdown-description-list" : ""}${quartoStructure ? ` pm-${environment}` : ""}`;
     dom.dataset.env = environment;
+    if (quartoLayout && Number.isInteger(current.attrs.layoutNrow)) {
+      dom.dataset.layoutNrow = String(current.attrs.layoutNrow);
+      dom.style.setProperty("--pm-quarto-layout-rows", String(current.attrs.layoutNrow));
+    } else {
+      delete dom.dataset.layoutNrow;
+      dom.style.removeProperty("--pm-quarto-layout-rows");
+    }
+    if (quartoLayout && Array.isArray(current.attrs.layoutArray)) dom.dataset.layoutArray = current.attrs.layoutArray.map(row => row.length).join("-");
+    else delete dom.dataset.layoutArray;
     if (format === "quarto" && environment === "quarto-table" && Number.isInteger(current.attrs.layoutNcol) && current.attrs.layoutNcol > 1) {
       dom.dataset.layoutNcol = String(current.attrs.layoutNcol);
     } else delete dom.dataset.layoutNcol;

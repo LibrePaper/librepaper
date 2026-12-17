@@ -27,3 +27,15 @@
 
 - id: markdown.smart.ellipsis
   type: ["Wait for it...", "and then the result appears."]
+
+- id: markdown.subscript.escaped-space
+  type: ["The index is", {text: "i", nth: 3}, "j", "in the matrix."]
+  hidden: ["~", "\\ "]
+
+- id: markdown.code.inline-attributes
+  type: ["The function", "lm()", "fits the model."]
+  hidden: ["`", "{.r}"]
+
+- id: markdown.span.native
+  type: ["native span", "inside a sentence."]
+  hidden: ['<span class="note">', "</span>"]

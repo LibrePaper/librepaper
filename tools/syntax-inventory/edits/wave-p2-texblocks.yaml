@@ -187,3 +187,11 @@
 
 - id: latex.theorem.thmtools-declaretheorem
   hidden: ['\declaretheorem[name=', ',numberwithin=section]{thm}']
+
+- id: latex.code.fancyvrb-verb
+  type: [Use, to print the coefficient table.]
+  objects: ['\Verb|summary()|']
+
+- id: latex.code.lstinline-braces
+  type: [The formula is, in this example.]
+  objects: ['\lstinline{y ~ x + z}']

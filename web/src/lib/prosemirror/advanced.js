@@ -446,14 +446,16 @@ export function typstContainerDeclarations(source) {
 }
 
 /** Validate a literal Typst block quote and optional plain-text attribution. */
-export function typstBlockQuoteArgs(text, { closed = false } = {}) {
-  const match = /^\s*#quote(?![\w-])[ \t]*\(/.exec(text);
+export function typstBlockQuoteArgs(text, { closed = false, blockSet = false } = {}) {
+  const match = /^\s*#quote(?![\w-])[ \t]*/.exec(text);
   if (!match) return null;
-  const open = match[0].length - 1;
-  const end = balancedGroupEnd(text, open, "(", ")");
-  if (end == null) return null;
-  const args = text.slice(open + 1, end - 1);
-  let at = end;
+  let at = match[0].length, args = "";
+  if (text[at] === "(") {
+    const end = balancedGroupEnd(text, at, "(", ")");
+    if (end == null) return null;
+    args = text.slice(at + 1, end - 1);
+    at = end;
+  } else if (!blockSet) return null;
   while (text[at] === " " || text[at] === "\t") at++;
   if (text[at] !== "[") return null;
   if (closed) {
@@ -482,12 +484,12 @@ export function typstBlockQuoteArgs(text, { closed = false } = {}) {
       if (named[2] !== "true") return null;
       block = true;
     } else if (named[1] === "attribution") {
-      if (!/^\[[^\[\]\r\n#@$`*_\\]+\]$/.test(named[2])) return null;
+      if (!/^(?:\[[^\[\]\r\n#@$`*_\\]+\]|<[A-Za-z_][\w:.-]*>)$/.test(named[2])) return null;
     } else if (named[2] !== "true" && named[2] !== "false") {
       return null;
     }
   }
-  return block ? args : null;
+  return block || blockSet ? args : null;
 }
 
 function typstQuoteAttribution(text) {
@@ -497,18 +499,20 @@ function typstQuoteAttribution(text) {
   const end = balancedGroupEnd(text, open, "(", ")");
   if (end == null) return null;
   const args = text.slice(open + 1, end - 1);
-  const match = /(?:^|,)\s*attribution\s*:\s*\[([^\[\]\r\n]+)\]/.exec(args);
+  const match = /(?:^|,)\s*attribution\s*:\s*(?:\[([^\[\]\r\n]+)\]|<([A-Za-z_][\w:.-]*)>)/.exec(args);
   if (!match) return null;
-  const from = open + 1 + match.index + match[0].lastIndexOf("[") + 1;
-  return { from, to: from + match[1].length, value: match[1] };
+  const value = match[1] ?? match[2];
+  const marker = match[1] == null ? "<" : "[";
+  const from = open + 1 + match.index + match[0].lastIndexOf(marker) + 1;
+  return { from, to: from + value.length, value, label: match[1] == null };
 }
 
 /** Parse directly editable Typst layout wrappers and locally proven wrappers. */
-export function parseTypstContainer(source, parseBlocks, declarations = new Map()) {
+export function parseTypstContainer(source, parseBlocks, declarations = new Map(), { quoteBlock = false } = {}) {
   const match = /^\s*#([A-Za-z_][\w-]*)\b/.exec(source);
   if (!match) return null;
   const environment = match[1];
-  const quote = environment === "quote" && typstBlockQuoteArgs(source, { closed: true }) != null;
+  const quote = environment === "quote" && typstBlockQuoteArgs(source, { closed: true, blockSet: quoteBlock }) != null;
   const builtin = ["align", "block", "columns", "par"].includes(environment) || quote;
   const declaration = declarations.get(environment);
   if (!builtin && !declaration) return null;
@@ -536,7 +540,7 @@ export function parseTypstContainer(source, parseBlocks, declarations = new Map(
       type: "container",
       attrs: {
         environment, args, raw: source, format: "typst", bodyStart, bodyEnd,
-        ...(attribution ? { title: attribution.value, titleMode: "typst-quote-attribution", titleFrom: attribution.from, titleTo: attribution.to } : {}),
+        ...(attribution ? { title: attribution.value, titleMode: attribution.label ? "typst-quote-label" : "typst-quote-attribution", titleFrom: attribution.from, titleTo: attribution.to } : {}),
       },
       content: content.length ? content : [{ type: "paragraph", content: [] }],
     };
