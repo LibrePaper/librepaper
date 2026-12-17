@@ -227,7 +227,7 @@ export function parseLatexContainer(source, declarations, parseBlocks) {
   const opening = /^\\begin\{([^{}]+)\}/.exec(source.slice(leading));
   if (!opening) return null;
   const environment = opening[1];
-  const builtin = new Set(["abstract", "keyword", "keywords", "IEEEkeywords", "questions", "parts", "choices", "oneparchoices", "solution", "proof", "theorem", "lemma", "proposition", "corollary", "definition", "example", "assumption"]);
+  const builtin = new Set(["abstract", "keyword", "keywords", "IEEEkeywords", "questions", "parts", "choices", "oneparchoices", "solution", "proof", "theorem", "lemma", "proposition", "corollary", "definition", "example", "assumption", "appendices", "refsection"]);
   const tutorialExample = environment === "ltgexample" || environment === "LTXexample";
   if (!builtin.has(environment) && !declarations?.has(environment)) return null;
   // A declared environment without a title argument takes no [..] after \begin.

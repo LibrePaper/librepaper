@@ -4,7 +4,8 @@ import { latexMetadataCommands } from "./metadata-title.js";
 
 const commandSet = new Set([
   "title", "author", "date", "keywords", "address", "affiliation", "institute", "curraddr", "email",
-  "IEEEauthorblockN", "IEEEauthorblockA", "institution", "city", "country", "affil", "ead", "cortext", "authornote",
+  "IEEEauthorblockN", "IEEEauthorblockA", "institution", "city", "country", "affil", "ead", "cortext", "authornote", "titlerunning", "authorrunning",
+  "subject", "dedication", "dedicatory", "subjclass", "setkomavar",
 ]);
 
 function argument(source, at, optional = false) {
@@ -67,6 +68,22 @@ function nestedFields(source, outerName, innerNames, kind) {
 export function findLatexMetadataFields(prefix) {
   const source = String(prefix ?? "");
   const fields = [...findLatexMetadataAuthors(source), ...findLatexClassFields(source)];
+  for (const [name, kind] of [["titlerunning", "running-title"], ["authorrunning", "running-author"], ["subject", "subject"], ["dedication", "dedication"], ["dedicatory", "dedicatory"], ["subjclass", "subjclass"]]) {
+    for (const match of latexMetadataCommands(source, name)) {
+      const parsed = argument(source, match.index + match[0].length, name === "subjclass");
+      if (!parsed) continue;
+      const field = literalField(source, parsed.valueFrom, parsed.valueTo, kind);
+      if (field) fields.push(field);
+    }
+  }
+  for (const match of latexMetadataCommands(source, "setkomavar")) {
+    const key = argument(source, match.index + match[0].length);
+    if (!key || source.slice(key.valueFrom, key.valueTo).trim() !== "subject") continue;
+    const value = argument(source, key.end, true);
+    if (!value) continue;
+    const field = literalField(source, value.valueFrom, value.valueTo, "subject");
+    if (field) fields.push(field);
+  }
   for (const match of latexMetadataCommands(source, "date")) {
     const parsed = argument(source, match.index + match[0].length);
     if (!parsed) continue;
@@ -108,7 +125,20 @@ export function parseLatexMetadataCommand(source, parseInline) {
   const leading = /^\s*/.exec(source)?.[0].length || 0;
   const head = /^\\([A-Za-z@]+)(?![A-Za-z@])[ \t]*/.exec(source.slice(leading));
   if (!head || !commandSet.has(head[1])) return null;
-  const optional = ["author", "address", "affil", "cortext"].includes(head[1]);
+  const optional = ["author", "address", "affil", "cortext", "subjclass"].includes(head[1]);
+  if (head[1] === "setkomavar") {
+    const key = argument(source, leading + head[0].length);
+    if (!key || source.slice(key.valueFrom, key.valueTo).trim() !== "subject") return null;
+    const parsedValue = argument(source, key.end, true);
+    if (!parsedValue || source.slice(parsedValue.end).trim()) return null;
+    const body = source.slice(parsedValue.valueFrom, parsedValue.valueTo);
+    if (/[\\{}%$]/.test(body)) return null;
+    return {
+      type: "paragraph",
+      attrs: { raw: source, format: "latex", leading: source.slice(0, parsedValue.valueFrom), trailing: source.slice(parsedValue.valueTo) },
+      content: parseInline(body),
+    };
+  }
   const parsed = argument(source, leading + head[0].length, optional);
   if (!parsed || source.slice(parsed.end).trim()) return null;
   const body = source.slice(parsed.valueFrom, parsed.valueTo);

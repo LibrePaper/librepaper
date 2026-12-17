@@ -116,6 +116,14 @@ export function parseLatexLayout(source, parseInline) {
 
   const leading = source.match(/^\s*/)?.[0].length || 0;
   const range = latexEnvironment(source, leading);
+  if (range && source.slice(range.end).trim() === "" && range.environment === "otherlanguage") {
+    const language = /^\s*\{\s*([A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8})*)\s*\}/.exec(source.slice(range.openEnd, range.closeStart));
+    if (!language) return null;
+    const bodyStart = range.openEnd + language[0].length;
+    const body = paragraphs(source, bodyStart, range.closeStart, parseInline);
+    if (!body.length || body.some(item => !item.node.attrs.raw || !safeProse(item.node.attrs.raw))) return null;
+    return layout(source, `otherlanguage-${language[1]}`, body.map(item => item.range), body.map(item => item.node));
+  }
   if (range && source.slice(range.end).trim() === "" && ["center", "flushleft", "flushright", "quote", "quotation", "multicols", "spacing", "landscape", "verse"].includes(range.environment)) {
     let bodyStart = range.openEnd;
     if (range.environment === "multicols") {

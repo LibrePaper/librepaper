@@ -284,7 +284,17 @@ function parseSubcaptionboxFigure(source, parseInline) {
   return makeFigure(source, "subcaptionbox", [...boxes, main], boxes.map(box => box.src), parseInline, range.environment, boxes.map(box => box.width), boxes.map(box => box.imageWidth));
 }
 
+function parseTufteMarginFigure(source, parseInline) {
+  const leading = source.match(/^\s*/)?.[0].length || 0;
+  const range = latexEnvironment(source, leading);
+  if (!range || range.environment !== "marginfigure" || source.slice(range.end).trim()) return null;
+  const parts = singleCaptionGraphic(source, range, range.openEnd, "caption");
+  if (!parts) return null;
+  return makeFigure(source, "tufte-marginfigure", [parts.captionRange], [parts.graphic.src], parseInline,
+    range.environment, [], [parts.graphic.width || "100%"]);
+}
+
 export function parseLatexFigureLayout(source, parseInline) {
   if (typeof source !== "string") return null;
-  return parseWrapFigure(source, parseInline) || parseStarredCaptionFigure(source, parseInline) || parseCaptionOfCenter(source, parseInline) || parseMinipageFigure(source, parseInline) || parseSubcaptionboxFigure(source, parseInline);
+  return parseTufteMarginFigure(source, parseInline) || parseWrapFigure(source, parseInline) || parseStarredCaptionFigure(source, parseInline) || parseCaptionOfCenter(source, parseInline) || parseMinipageFigure(source, parseInline) || parseSubcaptionboxFigure(source, parseInline);
 }

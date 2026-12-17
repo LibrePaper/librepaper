@@ -219,16 +219,17 @@ export function scanUnknownInline(source, format, known) {
   return matches;
 }
 export const supportedLatexCommands = new Set([
-  "section", "subsection", "subsubsection", "chapter", "textbf", "emph", "textit",
+  "section", "subsection", "subsubsection", "chapter", "textbf", "emph", "textit", "newthought",
   "cite", "citep", "citet", "citeauthor", "citeyear", "citealt", "citealp",
   "parencite", "textcite", "autocite", "smartcite", "cref", "Cref", "vref", "Vref",
   "label", "ref", "eqref", "pageref", "autoref", "includegraphics", "caption", "centering", "item",
   "begin", "end", "noindent", "linewidth", "columnwidth", "tau", "textwidth", "text", "mathrm", "frac", "left", "right",
   "bf", "it", "em", "bfseries", "itshape", "texttt", "textsc", "textrm", "textsf", "textsuperscript", "textsubscript", "underline", "textcolor", "href", "hyperref", "hypertarget", "hyperlink", "verbatim",
-  "opening", "closing", "question",
+  "opening", "closing", "question", "encl", "cc", "cvitemwithcomment", "cvlistitem",
   "captionof", "subcaptionbox",
   "hline", "toprule", "midrule", "bottomrule", "cline", "cmidrule", "multicolumn", "multirow", "resizebox", "raggedright", "arraybackslash",
   "lstinline", "verb", "Verb",
+  "printbibliography",
 ]);
 export const supportedTypstCommands = new Set([
   "strong", "emph", "overline", "upper", "lower", "figure", "cite", "ref", "show", "set", "let", "import", "include", "for", "assumption", "theorem", "proof",

@@ -16,9 +16,9 @@ import { findLinkCandidates } from "./links.js";
 // blocks. Classification happens on complete lines so command arguments are
 // never mistaken for independent commands.
 const supportedLatexEnvironments = new Set([
-  "figure", "figure*", "wrapfigure", "equation", "equation*", "align", "align*",
+  "figure", "figure*", "wrapfigure", "marginfigure", "equation", "equation*", "align", "align*", "otherlanguage",
   "gather", "gather*", "enumerate", "itemize", "abstract", "frontmatter", "questions", "letter", "theorem", "proof", "lemma",
-  "frame", "algorithm",
+  "frame", "algorithm", "appendices", "refsection",
   "proposition", "corollary", "definition", "example", "assumption", "parts", "choices", "oneparchoices", "solution", "IEEEkeywords", "tabular", "tabular*", "tabularx", "longtable", "center", "minipage", "flushleft", "flushright", "quote", "quotation", "multicols", "description", "spacing", "landscape", "verse",
 
 ]);
@@ -34,11 +34,14 @@ function isLatexUnsafe(line, environments = supportedLatexEnvironments) {
     }
   }
   if (/^\s*\\(?:footnotetext|marginpar|alert)\b/.test(line) && scanStyleInline(line.trim(), "latex").some(span => span.from === 0 && span.to === line.trim().length)) return false;
-  if (/^\s*\\(?:fbox|framebox|colorbox|fcolorbox|scalebox)\b/.test(line)) {
+  if (/^\s*\\(?:fbox|framebox|colorbox|fcolorbox|scalebox|raisebox|parbox)\b/.test(line)) {
     const value = line.trim();
     const boxes = scanStyleInline(value, "latex").filter(span => span.type === "latex_box");
     if (boxes.length && boxes[0].from === 0 && boxes.at(-1).to === value.length &&
         boxes.every((span, index) => index === 0 || !value.slice(boxes[index - 1].to, span.from).trim())) return false;
+  }
+  for (const box of scanStyleInline(line, "latex").filter(span => span.type === "latex_box").reverse()) {
+    line = line.slice(0, box.from) + line.slice(box.contentFrom, box.contentTo) + line.slice(box.to);
   }
   // A moderncv entry is safe when its editable description is; the fields are shown as structure.
   const entry = cvEntryRange(line);

@@ -180,3 +180,53 @@
 - id: latex.paragraphs-lists.setlist
   type: ['Set globally.']
   hidden: ['\setlist[itemize]{nosep,leftmargin=*}', '\begin{itemize}', '\item', '\end{itemize}']
+
+- id: latex.layout.raisebox
+  type: ['Score', '(adj.)', 'here.']
+  hidden: ['\raisebox{0.5ex}{\tiny ', '}']
+
+- id: latex.paragraphs-lists.parbox
+  type: ['Two notes sit side by side:', 'Short text in a box.']
+  hidden: ['\parbox[t]{4cm}{', '}']
+
+- id: latex.layout.polyglossia-setotherlanguage
+  type: ['The phrase', 'Bonjour tout le monde', 'is in French.']
+  hidden: ['\textfrench{', '}']
+
+- id: latex.classes.koma-subject
+  type: ['Working paper']
+  hidden: ['\subject{']
+
+- id: latex.classes.scrlttr2-setkomavar
+  type: ['Your application']
+  hidden: ['\setkomavar{subject}{']
+
+- id: latex.classes.amsart-subjclass
+  type: ['62D05; 62F12']
+  hidden: ['\subjclass[2020]{']
+
+- id: latex.classes.letter-cc-encl
+  type: [{text: 'Ms.', nth: 1}, 'Jo Lee', 'Example University', 'Dear Ms.', 'Lee,', 'Please find my application enclosed.', 'Best regards,', CV, 'Dean Office']
+  hidden: ['~', '\begin{letter}{', '\opening{', '\closing{', '\encl{', '\cc{', '\end{letter}']
+
+- id: latex.classes.moderncv-cvitemwithcomment
+  type: [Skills, Software, 'R, Python', advanced]
+  hidden: ['\section{', '\cvitemwithcomment{']
+
+- id: latex.classes.moderncv-cvlistitem
+  type: ['Publications', 'Bayesian models for tide gauges', 'Survey weights in field trials']
+  hidden: ['\section{', '\cvlistitem{']
+
+- id: latex.classes.tufte-newthought
+  type: ['In the spring', 'the survey began.']
+  hidden: ['\newthought{']
+
+- id: latex.classes.tufte-marginfigure
+  type: ['Sketch of the sampling frame.']
+  objects:
+    - |-
+      \begin{marginfigure}
+        \includegraphics[width=\linewidth]{figure.png}
+        \caption{Sketch of the sampling frame.}
+      \end{marginfigure}
+  hidden: ['\begin{marginfigure}', '\caption{', '\end{marginfigure}']

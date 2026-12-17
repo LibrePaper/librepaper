@@ -28,7 +28,7 @@ import { latexCommandArgumentAtoms, latexCommandDeclarations, latexEnvironmentDe
 import { parseLatexDrawnFigure, parseLatexSubfigureCaptions } from "./latex-figure.js";
 import { parseLatexFigureLayout } from "./latex-figure-layouts.js";
 import { scanTypstBareUrls, scanTypstCitations, scanTypstSemicolonWords, scanTypstMultilineMethodChains } from "./typst-inline-objects.js";
-import { cvEntryRange, parseLatexBodyClassField, parseLatexClassParagraph, parseLatexCvEntry, parseLatexCvItem, parseLatexFrontmatter, parseLatexLetter, scanLatexRuninHeading, scanLatexSidenotes } from "./latex-classes.js";
+import { cvEntryRange, parseLatexBodyClassField, parseLatexClassParagraph, parseLatexCvEntry, parseLatexCvItem, parseLatexCvItemWithComment, parseLatexCvListItem, parseLatexFrontmatter, parseLatexLetter, scanLatexRuninHeading, scanLatexSidenotes } from "./latex-classes.js";
 import { parseTypstContentCall, parseTypstScope, scanContentCall, scanTypstInlineObjects, typstFunctionDeclarations } from "./typst-content-calls.js";
 import { looksLikeTypstList, parseTypstList, serializeTypstList } from "./typst-lists.js";
 import { parseLatexBeamerOrAlgorithm } from "./latex-beamer.js";
@@ -86,14 +86,45 @@ export const markSpecs = {
   code: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" }, sourceId: { default: null }, sourceOrder: { default: null } }, toDOM: () => ["code", 0] },
   citation_locator: { attrs: { sourceOpen: { default: "[" }, sourceClose: { default: "]" }, sourceId: { default: null }, sourceOrder: { default: null } }, toDOM: () => ["span", { class: "pm-citation-locator" }, 0] },
   ...styleMarkSpecs,
-  latex_cv_label: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" } }, toDOM: () => ["strong", { class: "pm-latex-cv-label" }, 0] },
-  latex_cv_body: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" } }, toDOM: () => ["span", { class: "pm-latex-cv-body" }, 0] },
+  latex_cv_label: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" }, sourceId: { default: null } }, toDOM: () => ["strong", { class: "pm-latex-cv-label" }, 0] },
+  latex_cv_body: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" }, sourceId: { default: null } }, toDOM: () => ["span", { class: "pm-latex-cv-body" }, 0] },
   latex_runin_heading: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" }, sourceId: { default: null }, sourceOrder: { default: null } }, toDOM: () => ["strong", { class: "pm-latex-runin-heading" }, 0] },
   latex_sidenote: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" }, sourceId: { default: null }, sourceOrder: { default: null } }, toDOM: () => ["span", { class: "pm-latex-sidenote" }, 0] },
 };
 
 const textNode = text => text ? ({ type: "text", text }) : null;
 const node = (type, attrs = {}, content) => ({ type, ...(Object.keys(attrs).length ? { attrs } : {}), ...(content ? { content } : {}) });
+function latexOtherLanguageDeclarations(source) {
+  if (!source.includes("\\setotherlanguage")) return new Set();
+  const visible = source.split(/(?<=\n)/).map(line => {
+    for (let at = 0; at < line.length; at++) {
+      if (line[at] !== "%") continue;
+      let slashes = 0;
+      for (let before = at - 1; before >= 0 && line[before] === "\\"; before--) slashes++;
+      if (slashes % 2 === 0) return line.slice(0, at);
+    }
+    return line;
+  }).join("");
+  return new Set(Array.from(visible.matchAll(/\\setotherlanguage\s*\{\s*([A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8})*)\s*\}/g), match => match[1]));
+}
+
+function scanPrintBibliography(source) {
+  const matches = [];
+  for (const match of source.matchAll(/\\printbibliography(?![A-Za-z@])/g)) {
+    let slashes = 0;
+    for (let at = match.index - 1; at >= 0 && source[at] === "\\"; at--) slashes++;
+    if (slashes % 2) continue;
+    let end = match.index + match[0].length, option = end;
+    while (/[ \t]/.test(source[option] || "")) option++;
+    if (source[option] === "[") {
+      const optionEnd = balancedGroupEnd(source, option, "[", "]");
+      if (optionEnd == null || /[\r\n]/.test(source.slice(option, optionEnd))) continue;
+      end = optionEnd;
+    }
+    matches.push({ from: match.index, to: end, rawInline: true, value: source.slice(match.index, end) });
+  }
+  return matches;
+}
 // A named unknown call such as #title(): not a script (#{...}, #if) nor a bare #(expression).
 const isNamedCallAtom = item => item.type === "raw_inline" && /^#(?!if\b)[A-Za-z_][\w-]*/.test(item.attrs?.value || "");
 function plainInline(content = []) { return content.map(item => item.type === "text" ? item.text : item.attrs?.value || "").join(""); }
@@ -133,6 +164,7 @@ function parseInline(s, fmt, context = {}, markState = null) {
     ...(fmt === "latex" ? scanLatexLineBreaks(s) : []),
     ...(fmt === "latex" ? [...scanLatexSidenotes(s), ...(runinHeading ? [runinHeading] : [])] : []),
     ...(fmt === "latex" ? latexCommandArgumentAtoms(s, context.latexMacros).map(atom => ({ ...atom, raw: true })) : []),
+    ...(fmt === "latex" ? scanPrintBibliography(s) : []),
     ...scanInlineCode(s, fmt).map(span => ({ ...span, rawInline: true })),
     ...(fmt === "typst" ? scanTypstScripts(s).map(script => ({ ...script, script: true })) : []),
     ...(fmt === "typst" ? scanTypstBareUrls(s).map(url => ({ ...url, typstBareUrl: true })) : []),
@@ -339,6 +371,10 @@ function block(s, fmt, context = { theorems: new Map(), typstContainers: new Map
   const rawAttrs = { raw: s, format: fmt };
   let m;
   if (fmt === "latex") {
+    const bibliography = scanPrintBibliography(trim);
+    if (bibliography.length === 1 && bibliography[0].from === 0 && bibliography[0].to === trim.length) {
+      return node("raw_block", { value: s, format: fmt });
+    }
     const parseBlocks = value => paragraphs(value, fmt, context);
     const parseList = value => parseLatexList(value, { parseInline: inline => parseInline(inline, fmt, context), parseBlocks, parseList, listState: context });
     const list = parseList(s);
@@ -365,6 +401,10 @@ function block(s, fmt, context = { theorems: new Map(), typstContainers: new Map
     if (metadataCommand) return withOriginal(metadataCommand, s, fmt);
     const cvEntry = parseLatexCvEntry(s, inline => parseInline(inline, fmt, context));
     if (cvEntry) return withOriginal(cvEntry, s, fmt);
+    const cvItemWithComment = parseLatexCvItemWithComment(s, inline => parseInline(inline, fmt, context));
+    if (cvItemWithComment) return withOriginal(cvItemWithComment, s, fmt);
+    const cvListItem = parseLatexCvListItem(s, inline => parseInline(inline, fmt, context));
+    if (cvListItem) return withOriginal(cvListItem, s, fmt);
     const layoutFigure = parseLatexFigureLayout(s, inline => parseInline(inline, fmt, context));
     if (layoutFigure) return withOriginal(layoutFigure, s, fmt);
     const layout = parseLatexLayout(s, inline => parseInline(inline, fmt, context));
@@ -643,7 +683,7 @@ function splitBlocks(source, fmt, context = { theorems: new Map(), typstContaine
     }
     const metadataLine = fmt === "latex" && /^\\(?:title|author|date|keywords|address|affiliation|affil|institute|curraddr|email|ead|cortext|authornote|phone|homepage|IEEEauthorblockN|IEEEauthorblockA)\b/.test(t);
     const boundary = fmt === "latex"
-      ? latexHeadingBoundary(t) || cvEntryRange(line) || metadataLine || /^\\(?:opening|closing|question|part|choice|CorrectChoice)\b/.test(t) || parseLatexBodyClassField(line, () => []) || /^\\begin\{(?:frame|algorithm|letter|frontmatter|questions|parts|choices|oneparchoices|solution|IEEEkeywords|abstract|keyword|keywords|theorem|proof|lemma|proposition|corollary|definition|example|assumption|equation\*?|align\*?|gather\*?|figure\*?|wrapfigure|table\*?|enumerate|itemize|center|flushleft|flushright|quote|quotation|multicols|description|spacing|landscape|verse|tabular\*?|longtable)\}/.test(t) || [...(context.theorems?.keys?.() || [])].some(name => t.startsWith(`\\begin{${name}}`))
+      ? latexHeadingBoundary(t) || cvEntryRange(line) || metadataLine || /^\\(?:opening|closing|question|part|choice|CorrectChoice|encl|cc|cvitemwithcomment|cvlistitem)\b/.test(t) || parseLatexBodyClassField(line, () => []) || /^\\begin\{(?:frame|algorithm|letter|frontmatter|questions|parts|choices|oneparchoices|solution|IEEEkeywords|abstract|keyword|keywords|appendices|refsection|theorem|proof|lemma|proposition|corollary|definition|example|assumption|equation\*?|align\*?|gather\*?|figure\*?|wrapfigure|marginfigure|table\*?|enumerate|itemize|center|flushleft|flushright|quote|quotation|multicols|description|spacing|landscape|verse|otherlanguage|tabular\*?|longtable)\}/.test(t) || [...(context.theorems?.keys?.() || [])].some(name => t.startsWith(`\\begin{${name}}`))
       : /^(?:=+\s|#(?:set|show|let|import|include|for|list|enum|stack|align|block|columns|par|assumption|theorem|proof|lemma|proposition|corollary|definition|example|remark|figure|table|grid|page|pad|rect|square|circle)\b)/.test(t) || typstBlockQuoteArgs(t) != null || Boolean(parseTypstHeadingCall(t)) || typstLiteralRect(t) != null;
     if (!env && !typst && !typstCallDepth && pending.trim()) {
       const marker = str => /^([+-]|\d+\.|\/)\s/.exec(str.trimStart())?.[1];
@@ -658,7 +698,7 @@ function splitBlocks(source, fmt, context = { theorems: new Map(), typstContaine
     if (fmt === "latex") {
       if (!env) {
         const m = /^\\begin\{([^}]+)\}/.exec(t);
-        if (m && (/^(?:frame|algorithm|letter|frontmatter|questions|parts|choices|oneparchoices|solution|IEEEkeywords|abstract|keyword|keywords|theorem|proof|lemma|proposition|corollary|definition|example|assumption|equation\*?|align\*?|gather\*?|figure\*?|wrapfigure|table\*?|enumerate|itemize|center|flushleft|flushright|quote|quotation|multicols|description|spacing|landscape|verse|tabular\*?|longtable)$/.test(m[1]) || context.theorems?.has(m[1]))) { env = m[1]; depth = 0; }
+        if (m && (/^(?:frame|algorithm|letter|frontmatter|questions|parts|choices|oneparchoices|solution|IEEEkeywords|abstract|keyword|keywords|appendices|refsection|theorem|proof|lemma|proposition|corollary|definition|example|assumption|equation\*?|align\*?|gather\*?|figure\*?|wrapfigure|marginfigure|table\*?|enumerate|itemize|center|flushleft|flushright|quote|quotation|multicols|description|spacing|landscape|verse|otherlanguage|tabular\*?|longtable)$/.test(m[1]) || context.theorems?.has(m[1]))) { env = m[1]; depth = 0; }
       }
       if (env) {
         depth += line.split(`\\begin{${env}}`).length - 1;
@@ -961,6 +1001,7 @@ export function parse(source, format = "latex") {
     typstTextStyles: format === "typst" ? typstTextWithAliases(source) : new Map(),
     typstHeadingOffset: 0,
     latexMacros: format === "latex" ? latexCommandDeclarations(source) : undefined,
+    latexOtherLanguages: format === "latex" ? latexOtherLanguageDeclarations(source) : new Set(),
     latexBookLike: format === "latex" ? latexBookLike(source) : false,
   };
   const start = format === "latex" ? source.search(/\\begin\{document\}/) : -1;

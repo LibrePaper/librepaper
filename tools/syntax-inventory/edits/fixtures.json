@@ -26008,6 +26008,109 @@
     "beside": true
   },
   {
+    "id": "latex.inline.otherlanguage",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\usepackage[english,french]{babel}\n\\begin{document}\n\nBefore stays.\n\n\\begin{otherlanguage}{french}\nBonjour tout le monde. Ceci est un paragraphe.\n\\end{otherlanguage}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{otherlanguage}{french}\nBonjour tout le monde. Ceci est un paragraphe.\n\\end{otherlanguage}",
+    "offset": 92,
+    "type": [
+      {
+        "text": "Bonjour",
+        "at": 122
+      },
+      {
+        "text": "tout",
+        "at": 130
+      },
+      {
+        "text": "le",
+        "at": 135
+      },
+      {
+        "text": "monde.",
+        "at": 138
+      },
+      {
+        "text": "Ceci",
+        "at": 145
+      },
+      {
+        "text": "est",
+        "at": 150
+      },
+      {
+        "text": "un",
+        "at": 154
+      },
+      {
+        "text": "paragraphe.",
+        "at": 157
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\begin{otherlanguage}{french}",
+      "\\end{otherlanguage}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.inline.polyglossia",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\usepackage{polyglossia}\n\\setmainlanguage{english}\n\\setotherlanguage{french}\n\\begin{document}\n\nBefore stays.\n\nThe phrase \\textfrench{bonjour tout le monde} is short.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "The phrase \\textfrench{bonjour tout le monde} is short.",
+    "offset": 134,
+    "type": [
+      {
+        "text": "bonjour",
+        "at": 157
+      },
+      {
+        "text": "tout",
+        "at": 165
+      },
+      {
+        "text": "le",
+        "at": 170
+      },
+      {
+        "text": "monde",
+        "at": 173
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\textfrench{",
+      "}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.text.dedication-koma",
+    "format": "latex",
+    "context": "metadata",
+    "source": "\\documentclass{scrartcl}\n\\title{Rainfall and Crop Yield}\n\\author{Jane Doe}\n\\dedication{To my teachers}\n\\maketitle\n\n\\begin{document}\n\nBefore stays.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\title{Rainfall and Crop Yield}\n\\author{Jane Doe}\n\\dedication{To my teachers}\n\\maketitle",
+    "offset": 25,
+    "type": [
+      {
+        "text": "To my teachers",
+        "at": 87
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\dedication{",
+      "}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
     "id": "latex.layout.newgeometry",
     "format": "latex",
     "context": "block",
@@ -27067,6 +27170,320 @@
       "\\begin{itemize}",
       "\\item",
       "\\end{itemize}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.layout.raisebox",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\usepackage{graphicx}\n\\begin{document}\n\nBefore stays.\n\nScore \\raisebox{0.5ex}{\\tiny (adj.)} here.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "Score \\raisebox{0.5ex}{\\tiny (adj.)} here.",
+    "offset": 79,
+    "type": [
+      {
+        "text": "Score",
+        "at": 79
+      },
+      {
+        "text": "(adj.)",
+        "at": 108
+      },
+      {
+        "text": "here.",
+        "at": 116
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\raisebox{0.5ex}{\\tiny ",
+      "}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.paragraphs-lists.parbox",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\nTwo notes sit side by side: \\parbox[t]{4cm}{Short text in a box.}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "Two notes sit side by side: \\parbox[t]{4cm}{Short text in a box.}",
+    "offset": 57,
+    "type": [
+      {
+        "text": "Two notes sit side by side:",
+        "at": 57
+      },
+      {
+        "text": "Short text in a box.",
+        "at": 101
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\parbox[t]{4cm}{",
+      "}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.layout.polyglossia-setotherlanguage",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\usepackage{polyglossia}\n\\setotherlanguage{french}\n\\begin{document}\n\nBefore stays.\n\nThe phrase \\textfrench{Bonjour tout le monde} is in French.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "The phrase \\textfrench{Bonjour tout le monde} is in French.",
+    "offset": 108,
+    "type": [
+      {
+        "text": "The phrase",
+        "at": 108
+      },
+      {
+        "text": "Bonjour tout le monde",
+        "at": 131
+      },
+      {
+        "text": "is in French.",
+        "at": 154
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\textfrench{",
+      "}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.classes.koma-subject",
+    "format": "latex",
+    "context": "preamble",
+    "source": "\\documentclass{scrartcl}\n\\subject{Working paper}\n\n\\begin{document}\n\nBefore stays.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\subject{Working paper}",
+    "offset": 25,
+    "type": [
+      {
+        "text": "Working paper",
+        "at": 34
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\subject{"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.classes.scrlttr2-setkomavar",
+    "format": "latex",
+    "context": "preamble",
+    "source": "\\documentclass{scrlttr2}\n\\setkomavar{subject}{Your application}\n\n\\begin{document}\n\nBefore stays.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\setkomavar{subject}{Your application}",
+    "offset": 25,
+    "type": [
+      {
+        "text": "Your application",
+        "at": 46
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\setkomavar{subject}{"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.classes.amsart-subjclass",
+    "format": "latex",
+    "context": "preamble",
+    "source": "\\documentclass{amsart}\n\\subjclass[2020]{62D05; 62F12}\n\n\\begin{document}\n\nBefore stays.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\subjclass[2020]{62D05; 62F12}",
+    "offset": 23,
+    "type": [
+      {
+        "text": "62D05; 62F12",
+        "at": 40
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\subjclass[2020]{"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.classes.letter-cc-encl",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{letter}\n\\begin{document}\n\nBefore stays.\n\n\\begin{letter}{Ms.~Jo Lee \\\\ Example University}\n\\opening{Dear Ms.~Lee,}\nPlease find my application enclosed.\n\\closing{Best regards,}\n\\encl{CV}\n\\cc{Dean Office}\n\\end{letter}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{letter}{Ms.~Jo Lee \\\\ Example University}\n\\opening{Dear Ms.~Lee,}\nPlease find my application enclosed.\n\\closing{Best regards,}\n\\encl{CV}\n\\cc{Dean Office}\n\\end{letter}",
+    "offset": 56,
+    "type": [
+      {
+        "text": "Ms.",
+        "at": 71
+      },
+      {
+        "text": "Jo Lee",
+        "at": 75
+      },
+      {
+        "text": "Example University",
+        "at": 85
+      },
+      {
+        "text": "Dear Ms.",
+        "at": 114
+      },
+      {
+        "text": "Lee,",
+        "at": 123
+      },
+      {
+        "text": "Please find my application enclosed.",
+        "at": 129
+      },
+      {
+        "text": "Best regards,",
+        "at": 175
+      },
+      {
+        "text": "CV",
+        "at": 196
+      },
+      {
+        "text": "Dean Office",
+        "at": 204
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "~",
+      "\\begin{letter}{",
+      "\\opening{",
+      "\\closing{",
+      "\\encl{",
+      "\\cc{",
+      "\\end{letter}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.classes.moderncv-cvitemwithcomment",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{moderncv}\n\\moderncvstyle{classic}\n\\moderncvcolor{blue}\n\\name{Alex}{Morgan}\n\\begin{document}\n\nBefore stays.\n\n\\section{Skills}\n\\cvitemwithcomment{Software}{R, Python}{advanced}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\section{Skills}\n\\cvitemwithcomment{Software}{R, Python}{advanced}",
+    "offset": 123,
+    "type": [
+      {
+        "text": "Skills",
+        "at": 132
+      },
+      {
+        "text": "Software",
+        "at": 159
+      },
+      {
+        "text": "R, Python",
+        "at": 169
+      },
+      {
+        "text": "advanced",
+        "at": 180
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\section{",
+      "\\cvitemwithcomment{"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.classes.moderncv-cvlistitem",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{moderncv}\n\\moderncvstyle{classic}\n\\moderncvcolor{blue}\n\\name{Alex}{Morgan}\n\\begin{document}\n\nBefore stays.\n\n\\section{Publications}\n\\cvlistitem{Bayesian models for tide gauges}\n\\cvlistitem{Survey weights in field trials}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\section{Publications}\n\\cvlistitem{Bayesian models for tide gauges}\n\\cvlistitem{Survey weights in field trials}",
+    "offset": 123,
+    "type": [
+      {
+        "text": "Publications",
+        "at": 132
+      },
+      {
+        "text": "Bayesian models for tide gauges",
+        "at": 158
+      },
+      {
+        "text": "Survey weights in field trials",
+        "at": 203
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\section{",
+      "\\cvlistitem{"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.classes.tufte-newthought",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{tufte-handout}\n\\begin{document}\n\nBefore stays.\n\n\\newthought{In the spring} the survey began.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\newthought{In the spring} the survey began.",
+    "offset": 63,
+    "type": [
+      {
+        "text": "In the spring",
+        "at": 75
+      },
+      {
+        "text": "the survey began.",
+        "at": 90
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\newthought{"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.classes.tufte-marginfigure",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{tufte-handout}\n\\begin{document}\n\nBefore stays.\n\n\\begin{marginfigure}\n  \\includegraphics[width=\\linewidth]{figure.png}\n  \\caption{Sketch of the sampling frame.}\n\\end{marginfigure}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{marginfigure}\n  \\includegraphics[width=\\linewidth]{figure.png}\n  \\caption{Sketch of the sampling frame.}\n\\end{marginfigure}",
+    "offset": 63,
+    "type": [
+      {
+        "text": "Sketch of the sampling frame.",
+        "at": 144
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\begin{marginfigure}\n  \\includegraphics[width=\\linewidth]{figure.png}\n  \\caption{Sketch of the sampling frame.}\n\\end{marginfigure}",
+        "at": 63
+      }
+    ],
+    "hidden": [
+      "\\begin{marginfigure}",
+      "\\caption{",
+      "\\end{marginfigure}"
     ],
     "note": null,
     "beside": true
@@ -29595,6 +30012,149 @@
       "}{",
       "\\hyperlink{",
       "}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.references.refsection",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\usepackage[backend=biber,style=authoryear]{biblatex}\n\\addbibresource{references.bib}\n\\begin{document}\n\nBefore stays.\n\n\\begin{refsection}\nRainfall matters \\parencite{smith2020}.\n\\printbibliography\n\\end{refsection}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{refsection}\nRainfall matters \\parencite{smith2020}.\n\\printbibliography\n\\end{refsection}",
+    "offset": 143,
+    "type": [
+      {
+        "text": "Rainfall matters",
+        "at": 162
+      },
+      {
+        "text": ".",
+        "at": 200
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\parencite{smith2020}",
+        "at": 179
+      },
+      {
+        "text": "\\printbibliography",
+        "at": 202
+      }
+    ],
+    "hidden": [
+      "\\begin{refsection}",
+      "\\end{refsection}",
+      "smith2020"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.structure.appendix-environment",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\usepackage{appendix}\n\\begin{document}\n\nBefore stays.\n\n\\begin{appendices}\n\\section{Robustness checks}\nResults hold with alternative rainfall measures.\n\\end{appendices}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{appendices}\n\\section{Robustness checks}\nResults hold with alternative rainfall measures.\n\\end{appendices}",
+    "offset": 79,
+    "type": [
+      {
+        "text": "Robustness checks",
+        "at": 107
+      },
+      {
+        "text": "Results hold with alternative rainfall measures.",
+        "at": 126
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\begin{appendices}",
+      "\\section{",
+      "}",
+      "\\end{appendices}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.structure.amsart-dedicatory-subjclass",
+    "format": "latex",
+    "context": "metadata",
+    "source": "\\documentclass{amsart}\n\\title{Rainfall and Crop Yield}\n\\author{Jane Doe}\n\\subjclass{91B76}\n\\dedicatory{To my teachers}\n\\maketitle\n\n\\begin{document}\n\nBefore stays.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\title{Rainfall and Crop Yield}\n\\author{Jane Doe}\n\\subjclass{91B76}\n\\dedicatory{To my teachers}\n\\maketitle",
+    "offset": 23,
+    "type": [
+      {
+        "text": "Rainfall and Crop Yield",
+        "at": 30
+      },
+      {
+        "text": "Jane Doe",
+        "at": 63
+      },
+      {
+        "text": "91B76",
+        "at": 84
+      },
+      {
+        "text": "To my teachers",
+        "at": 103
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\maketitle",
+      "\\title{",
+      "\\author{",
+      "\\subjclass{",
+      "\\dedicatory{",
+      "}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.structure.llncs-running-titles",
+    "format": "latex",
+    "context": "metadata",
+    "source": "\\documentclass{llncs}\n\\title{Rainfall and Crop Yield in Sub-Saharan Africa}\n\\titlerunning{Rainfall and Yield}\n\\author{Jane Doe\\inst{1}}\n\\authorrunning{Doe}\n\\institute{Example University}\n\\maketitle\n\n\\begin{document}\n\nBefore stays.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\title{Rainfall and Crop Yield in Sub-Saharan Africa}\n\\titlerunning{Rainfall and Yield}\n\\author{Jane Doe\\inst{1}}\n\\authorrunning{Doe}\n\\institute{Example University}\n\\maketitle",
+    "offset": 22,
+    "type": [
+      {
+        "text": "Rainfall and Crop Yield in Sub-Saharan Africa",
+        "at": 29
+      },
+      {
+        "text": "Rainfall and Yield",
+        "at": 90
+      },
+      {
+        "text": "Jane Doe",
+        "at": 118
+      },
+      {
+        "text": "Doe",
+        "at": 151
+      },
+      {
+        "text": "Example University",
+        "at": 167
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\inst{1}",
+      "\\maketitle",
+      "\\title{",
+      "\\titlerunning{",
+      "\\author{",
+      "\\authorrunning{",
+      "\\institute{",
+      "}",
+      "1"
     ],
     "note": null,
     "beside": true

@@ -160,7 +160,7 @@ export function parseLatexCvEntry(source, parseInline) {
 /** Parse only bounded one-argument letter commands into editable paragraph content. */
 export function parseLatexClassParagraph(source, parseInline) {
   const leading = source.match(/^\s*/)?.[0].length || 0;
-  const command = /^\\(opening|closing|question|part|choice|CorrectChoice)\b/.exec(source.slice(leading));
+  const command = /^\\(opening|closing|question|part|choice|CorrectChoice|encl|cc)\b/.exec(source.slice(leading));
   if (!command) return null;
   let open = leading + command[0].length;
   while (/[ \t]/.test(source[open] || "")) open++;
@@ -216,6 +216,56 @@ export function parseLatexCvItem(source) {
       { type: "text", text: label, marks: [{ type: "latex_cv_label", attrs: { sourceOpen: source.slice(leading.length, firstOpen + 1), sourceClose: "}" } }] },
       { type: "text", text: content, marks: [{ type: "latex_cv_body", attrs: { sourceOpen: "{", sourceClose: "}" } }] },
     ],
+  };
+}
+
+/** Parse the three separately editable arguments of moderncv's commented item. */
+export function parseLatexCvItemWithComment(source, parseInline) {
+  const leading = source.match(/^\s*/)?.[0] || "";
+  const head = /^\\cvitemwithcomment(?![A-Za-z@])[ \t]*/.exec(source.slice(leading.length));
+  if (!head) return null;
+  let at = leading.length + head[0].length;
+  let previousEnd = at;
+  const fields = [];
+  for (let index = 0; index < 3; index++) {
+    while (/[ \t]/.test(source[at] || "")) at++;
+    if (source[at] !== "{") return null;
+    const end = balancedGroupEnd(source, at, "{", "}");
+    if (end == null) return null;
+    const value = source.slice(at + 1, end - 1);
+    const content = parseInline(value);
+    if (!value.trim() || !content.length || content.some(item => item.type !== "text" || item.marks?.length)) return null;
+    fields.push({ open: source.slice(index === 0 ? leading.length : previousEnd, at + 1), value, content, close: "}" });
+    at = end;
+    previousEnd = end;
+  }
+  if (source.slice(at).trim()) return null;
+  const attrs = { raw: source, format: "latex", leading, trailing: source.slice(at) };
+  const content = fields.map((field, index) => ({
+    type: "text", text: field.value,
+    marks: [{ type: index === 0 ? "latex_cv_label" : "latex_cv_body", attrs: {
+      sourceOpen: field.open, sourceClose: field.close, sourceId: `latex-cv-comment-field-${index}`,
+    } }],
+  }));
+  return { type: "paragraph", attrs, content };
+}
+
+/** Parse a moderncv bullet entry while leaving its prose directly editable. */
+export function parseLatexCvListItem(source, parseInline) {
+  const leading = source.match(/^\s*/)?.[0] || "";
+  const head = /^\\cvlistitem(?![A-Za-z@])[ \t]*/.exec(source.slice(leading.length));
+  if (!head) return null;
+  const open = leading.length + head[0].length;
+  if (source[open] !== "{") return null;
+  const end = balancedGroupEnd(source, open, "{", "}");
+  if (end == null || source.slice(end).trim()) return null;
+  const value = source.slice(open + 1, end - 1);
+  if (!value.trim()) return null;
+  const trailing = source.slice(end - 1);
+  return {
+    type: "paragraph",
+    attrs: { raw: source, format: "latex", leading: source.slice(0, open + 1), trailing },
+    content: parseInline(value),
   };
 }
 

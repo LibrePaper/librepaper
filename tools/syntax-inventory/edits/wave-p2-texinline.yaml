@@ -224,3 +224,15 @@
   type: [The, figure, is, shown.]
   objects: ['\glsfirst{yield}']
   hidden: [yield]
+
+- id: latex.inline.otherlanguage
+  type: [Bonjour, tout, le, monde., Ceci, est, un, paragraphe.]
+  hidden: ['\begin{otherlanguage}{french}', '\end{otherlanguage}']
+
+- id: latex.inline.polyglossia
+  type: [bonjour, tout, le, monde]
+  hidden: ['\textfrench{', '}']
+
+- id: latex.text.dedication-koma
+  type: ['To my teachers']
+  hidden: ['\dedication{', '}']

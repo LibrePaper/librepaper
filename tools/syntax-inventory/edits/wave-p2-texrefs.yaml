@@ -241,3 +241,20 @@
 - id: latex.references.hyperlink-target
   type: [Notes, 'are at the end.', See, 'the notes', 'for details.']
   hidden: ['\hypertarget{', '}{', '\hyperlink{', '}']
+
+- id: latex.references.refsection
+  type: ['Rainfall matters', '.']
+  objects: ['\parencite{smith2020}', '\printbibliography']
+  hidden: ['\begin{refsection}', '\end{refsection}', 'smith2020']
+
+- id: latex.structure.appendix-environment
+  type: ['Robustness checks', 'Results hold with alternative rainfall measures.']
+  hidden: ['\begin{appendices}', '\section{', '}', '\end{appendices}']
+
+- id: latex.structure.amsart-dedicatory-subjclass
+  type: ['Rainfall and Crop Yield', 'Jane Doe', '91B76', 'To my teachers']
+  hidden: ['\maketitle', '\title{', '\author{', '\subjclass{', '\dedicatory{', '}']
+
+- id: latex.structure.llncs-running-titles
+  type: ['Rainfall and Crop Yield in Sub-Saharan Africa', 'Rainfall and Yield', 'Jane Doe', {text: 'Doe', nth: 2}, 'Example University']
+  hidden: ['\inst{1}', '\maketitle', '\title{', '\titlerunning{', '\author{', '\authorrunning{', '\institute{', '}', '1']

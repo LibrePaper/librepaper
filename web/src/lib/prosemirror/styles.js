@@ -149,6 +149,25 @@ export const styleMarkSpecs = {
         const x = Number(scale(args[0]));
         style.push("display:inline-block", `font-size:${x * 100}%`, "vertical-align:middle");
       }
+      if (mark.attrs.variant === "raisebox") {
+        const length = /^(?:[-+]?(?:\d+(?:\.\d+)?|\.\d+)(?:pt|pc|in|cm|mm|em|ex|bp|dd|cc|sp))$/;
+        const raise = length.test(args[0] || "") ? args[0] : "0pt";
+        const size = args.find(value => /^size:(?:\d+(?:\.\d+)?|\.\d+)em$/.test(value || ""))?.slice(5);
+        style.push("display:inline-block", `vertical-align:${raise}`);
+        if (size) style.push(`font-size:${size}`);
+      }
+      if (mark.attrs.variant === "parbox") {
+        const options = args;
+        const rawWidth = options.at(-1);
+        const width = /^(?:\d+(?:\.\d+)?|\.\d+)\\(?:textwidth|linewidth)$/.test(rawWidth || "")
+          ? `${Number.parseFloat(rawWidth) * 100}%` : rawWidth;
+        const position = /^[tcb]$/.test(options[0] || "") ? options[0] : "c";
+        const height = options.length >= 3 ? options[1] : "";
+        const vertical = ({ t: "top", c: "middle", b: "bottom" })[position] || "middle";
+        style.push("display:inline-block", "box-sizing:border-box", "max-width:100%", "white-space:normal", `vertical-align:${vertical}`);
+        if (width) style.push(`width:min(100%, ${width.replace("\\textwidth", "100%").replace("\\linewidth", "100%")})`);
+        if (height && /^(?:\d+(?:\.\d+)?|\.\d+)(?:pt|pc|in|cm|mm|em|ex|bp|dd|cc|sp)$/.test(height)) style.push(`min-height:${height}`);
+      }
       if (style.length) attrs.style = style.join(";");
       return ["span", attrs, 0];
     },
@@ -187,7 +206,7 @@ const escapedAt = (source, index) => {
 export function scanStyleInline(source, format, context = {}) {
   const found = [];
   if (format === "latex") {
-    const boxes = /\\(fbox|framebox|colorbox|fcolorbox|scalebox)(?![A-Za-z@])[ \t]*/g;
+    const boxes = /\\(fbox|framebox|colorbox|fcolorbox|scalebox|raisebox|parbox)(?![A-Za-z@])[ \t]*/g;
     for (const match of source.matchAll(boxes)) {
       if (escapedAt(source, match.index)) continue;
       const name = match[1], args = [];
@@ -220,6 +239,19 @@ export function scanStyleInline(source, format, context = {}) {
         if (!readRequired()) continue;
       } else if (name === "fcolorbox") {
         if (!readRequired() || !readRequired()) continue;
+      } else if (name === "raisebox") {
+        if (!readRequired()) continue;
+        readOptional();
+        readOptional();
+        if (!/^(?:[-+]?(?:\d+(?:\.\d+)?|\.\d+)(?:pt|pc|in|cm|mm|em|ex|bp|dd|cc|sp))$/.test(args[0] || "") ||
+            !args.slice(1).every(value => /^(?:[-+]?(?:\d+(?:\.\d+)?|\.\d+)(?:pt|pc|in|cm|mm|em|ex|bp|dd|cc|sp))$/.test(value))) continue;
+      } else if (name === "parbox") {
+        readOptional();
+        if (source[cursor] === "[") readOptional();
+        if (source[cursor] === "[") readOptional();
+        if (!readRequired()) continue;
+        if (!/^(?:\d+(?:\.\d+)?|\.\d+)(?:pt|pc|in|cm|mm|em|ex|bp|dd|cc|sp|\\textwidth|\\linewidth)$/.test(args.at(-1) || "") ||
+            args.slice(0, -1).some((value, index) => index === 0 ? !/^[tcb]$/.test(value) : !/^(?:\d+(?:\.\d+)?|\.\d+)(?:pt|pc|in|cm|mm|em|ex|bp|dd|cc|sp)|[stcb]$/.test(value))) continue;
       }
       const options = args.slice();
       if (name === "scalebox" && (!/^(?:\d+(?:\.\d+)?|\.\d+)$/.test(options[0] || "") || Number(options[0]) <= 0 || Number(options[0]) > 5 ||
@@ -229,7 +261,18 @@ export function scanStyleInline(source, format, context = {}) {
       const contentFrom = cursor + 1;
       if (!readRequired(true)) continue;
       const contentEnd = cursor - 1;
-      const content = source.slice(contentFrom, contentEnd);
+      let visibleFrom = contentFrom;
+      let content = source.slice(contentFrom, contentEnd);
+      const styleArgs = args.slice(0, -1);
+      if (name === "raisebox") {
+        const tiny = /^\\(tiny|scriptsize|footnotesize|small|normalsize|large|Large|LARGE|huge|Huge)\b[ \t]+/.exec(content);
+        if (tiny) {
+          const sizes = new Map([["tiny", ".5em"], ["scriptsize", ".7em"], ["footnotesize", ".8em"], ["small", ".9em"], ["normalsize", "1em"], ["large", "1.2em"], ["Large", "1.44em"], ["LARGE", "1.73em"], ["huge", "2.07em"], ["Huge", "2.49em"]]);
+          styleArgs.push(`size:${sizes.get(tiny[1])}`);
+          visibleFrom += tiny[0].length;
+          content = source.slice(visibleFrom, contentEnd);
+        }
+      }
       if (!content.trim() || /[{}]/.test(content)) continue;
       let safeBody = true;
       for (let i = 0; i < content.length; i++) {
@@ -238,9 +281,9 @@ export function scanStyleInline(source, format, context = {}) {
         if (!"%$&_#{}".includes(next || "")) { safeBody = false; break; }
       }
       if (!safeBody) continue;
-      found.push({ from: match.index, to: cursor, contentFrom, contentTo: contentEnd,
-        type: "latex_box", variant: name, args: JSON.stringify(args.slice(0, -1)),
-        open: source.slice(match.index, contentFrom), close: "}" });
+      found.push({ from: match.index, to: cursor, contentFrom: visibleFrom, contentTo: contentEnd,
+        type: "latex_box", variant: name, args: JSON.stringify(styleArgs),
+        open: source.slice(match.index, visibleFrom), close: "}" });
     }
     for (const match of source.matchAll(/\\(alert|marginpar|footnotetext)(?![A-Za-z@])[ \t]*/g)) {
       if (escapedAt(source, match.index)) continue;
@@ -333,6 +376,24 @@ export function scanStyleInline(source, format, context = {}) {
       if (!safeLanguage(language)) continue;
       found.push({ from: match.index, to: end, contentFrom: languageEnd + 1, contentTo: end - 1, type: "text_style",
         open: source.slice(match.index, languageEnd + 1), close: "}", args: `lang:${language}` });
+    }
+    const polyglossia = /\\text([A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8})*)\s*\{/g;
+    for (const match of source.matchAll(polyglossia)) {
+      if (escapedAt(source, match.index) || !context.latexOtherLanguages?.has(match[1])) continue;
+      const openAt = match.index + match[0].lastIndexOf("{");
+      const end = balancedGroupEnd(source, openAt, "{", "}");
+      if (end == null || /[\r\n]/.test(source.slice(match.index, end))) continue;
+      found.push({ from: match.index, to: end, contentFrom: openAt + 1, contentTo: end - 1,
+        type: "text_style", open: source.slice(match.index, openAt + 1), close: "}", args: `lang:${match[1]}` });
+    }
+    const newthought = /\\newthought\s*\{/g;
+    for (const match of source.matchAll(newthought)) {
+      if (escapedAt(source, match.index)) continue;
+      const openAt = match.index + match[0].lastIndexOf("{");
+      const end = balancedGroupEnd(source, openAt, "{", "}");
+      if (end == null || /[\r\n]/.test(source.slice(match.index, end)) || !source.slice(openAt + 1, end - 1).trim()) continue;
+      found.push({ from: match.index, to: end, contentFrom: openAt + 1, contentTo: end - 1,
+        type: "smallcaps", open: source.slice(match.index, openAt + 1), close: "}" });
     }
     const scopedColor = /\{\s*\\color\s*\{/g;
     for (const match of source.matchAll(scopedColor)) {
