@@ -82,3 +82,26 @@ test("refresh retains previous math until native work resolves", async () => {
   assert.equal(dom.innerHTML, previous);
   cleanup();
 });
+
+test("only one inline LaTeX line separator is drawn as a break", () => {
+  const broken = object => { const dom = element(); renderObject(dom, object); return dom.classList.contains("pmv2-break"); };
+  for (const source of ["\\\\", "\\\\*", "\\\\[2pt] ", "\\\\ *\n[2pt]"]) {
+    assert.equal(broken({ source, format: "latex", inline: true }), true, source);
+    assert.equal(broken({ source, format: "latex", inline: false }), false, `block ${source}`);
+    for (const format of ["typst", "markdown", "quarto"]) assert.equal(broken({ source, format, inline: true }), false, `${format} ${source}`);
+  }
+  for (const source of ["\\\\(SE)", "\\\\[2pt](SE)", "\\\\\\\\", "\\\\[", "\\", "$x$", "\\(x\\)", "\\[x\\]", "\\ref{a}", "\\makecell{A\\\\B}"])
+    assert.equal(broken({ source, format: "latex", inline: true }), false, source);
+});
+test("the break goes away when its element shows another object", () => {
+  for (const next of ["\\ref{a}", "$x$", "$\\unknown{body}$"]) {
+    const dom = element();
+    renderObject(dom, { source: "\\\\", format: "latex", inline: true });
+    assert.equal(dom.classList.contains("pmv2-break"), true);
+    assert.equal(dom.textContent, "\\\\");
+    renderObject(dom, { source: next, format: "latex", inline: true });
+    assert.equal(dom.classList.contains("pmv2-break"), false, next);
+    renderObject(dom, { source: "\\\\*", format: "latex", inline: true });
+    assert.equal(dom.classList.contains("pmv2-break"), true, `back from ${next}`);
+  }
+});

@@ -9,6 +9,9 @@
 .pmv2-content table { border-collapse: collapse; margin: 1rem 0; }
 .pmv2-content td { border: 1px solid var(--color-border, GrayText); padding: .35rem .7rem; vertical-align: top; }
 .pmv2-opaque { font: .85em/1.5 monospace; background: color-mix(in srgb, var(--color-text, CanvasText) 5%, transparent); white-space: pre-wrap; }
+/* The separator between the lines of a \makecell stays visible, faintly, and ends its line. */
+td .pmv2-break { color: var(--color-text-secondary, GrayText); background: none; white-space: nowrap; }
+.pmv2-content td .pmv2-break::after { content: "\A"; white-space: pre; }
 .pmv2-content .ProseMirror-selectednode { outline: 2px solid Highlight; }
 .pmv2-content .pmv2-search-match { background: Highlight; color: HighlightText; scroll-margin-block: 5rem; }
 .pmv2-opaque[role="button"] { cursor: pointer; }

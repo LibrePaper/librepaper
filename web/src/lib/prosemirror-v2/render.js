@@ -4,6 +4,8 @@ import "katex/dist/katex.min.css";
 import "./render.css";
 
 const renders = new WeakMap();
+// One LaTeX line separator: \\, \\* or \\[2pt].
+const lineBreak = /^\s*\\\\\s*\*?\s*(?:\[[^[\]]*\])?\s*$/;
 
 /** Recognize one complete native formula; keep all other objects as source. */
 export function mathObject({ source, format, inline }) {
@@ -54,6 +56,7 @@ export function renderObject(dom, object, { renderTypst } = {}) {
     if (renders.get(dom) === cleanup) renders.delete(dom);
   };
   renders.set(dom, cleanup);
+  dom.classList.toggle("pmv2-break", object.format === "latex" && object.inline && lineBreak.test(object.source));
   const fallback = () => {
     if (!active) return;
     dom.textContent = object.source;
