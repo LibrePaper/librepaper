@@ -70,6 +70,12 @@ Before `1b5392266`, inserting “Reviewer ” before “Editable” in the [two-
 
 The [100-comment diagnostic](benchmarks/1b5392266-comments.jsonl) uses `MIRROR=/path/to/wasm-latex/mirror node tools/pm/workload-styles.mjs --comments 100 --trials 1`. Each trial installs annotations once. One covers “Stable” before the edit and 99 cover specific occurrences of “repeated” across the book. Outside timed samples the test checks all 100 texts and positions after every insertion, undo and redo. All twelve cases passed without sampled geometry shifts. Median main-thread work varied from 11.1 to 13.0 ms across cases. The highest p95 was 18.1 ms. This remains above budget. The fixture exercises the mounted editor with supplied ranges and does not measure the cost of resolving 100 threads in the Reader.
 
+### Typing with hidden source comments
+
+On three Markdown book inputs with matching SHA-256 hashes, median synchronous dispatch time went from 14.8 to 9.6 ms for plain text, 74.0 to 9.6 ms for bold and 16.0 to 9.5 ms for punctuation. Compare the [baseline](benchmarks/0afa048a6-hidden-md.jsonl) and [updated run](benchmarks/ede4bde99-hidden-md.jsonl). The editor reuses the projected position map for verified literal insertions in blocks away from hidden spans.
+
+The [four-format run](benchmarks/ede4bde99-hidden.jsonl) adds a multiline HTML comment containing a fence in Markdown and Quarto. Before `ede4bde99`, that fence could expose later comments. Run `node tools/pm/workload-styles.mjs --trials 1 --hidden-comments` with the mirror configured. All twelve cases kept the comment hidden, preserved the review anchor and passed source and history checks. Measured scroll shift was zero. Each case used ten warmup keys and twenty measured keys in one Chromium trial. Medians of 9.1–10.3 ms remain above the 8 ms target.
+
 ## Open gates
 
 - The [seeded planner run](planner.test.mjs) covers disjoint remote edits in ProseMirror history. The separate same-position tests above cover insertions. They do not establish convergence for arbitrary overlapping replacements.
