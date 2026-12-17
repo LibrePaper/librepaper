@@ -15,7 +15,9 @@ import { nativeDivBodyBounds } from "./markdown-native-div.js";
 // native source. The parser-owned raw slices are consumed in order; text is
 // never located by searching for a matching word.
 
-const rawOf = node => node.attrs?.raw ?? (node.type?.name === "raw_block" ? node.attrs?.value : null);
+const typeOf = node => node.type?.name || node.type;
+const childrenOf = node => Array.isArray(node.content) ? node.content : node.content?.content || [];
+const rawOf = node => node.attrs?.raw ?? (typeOf(node) === "raw_block" ? node.attrs?.value : null);
 const sizeOf = node => node.nodeSize;
 const isText = node => node.isText || node.type?.name === "text";
 const segmenter = typeof Intl.Segmenter === "function" ? new Intl.Segmenter(undefined, { granularity: "grapheme" }) : null;
@@ -165,7 +167,7 @@ function graphemeBoundaries(value) {
 }
 
 function inlineRange(block, raw, format) {
-  const type = block.type.name;
+  const type = typeOf(block);
   const attrs = block.attrs;
   if (type === "paragraph" || type === "heading" && isBlankText(raw)) {
     const lead = attrs.leading ?? raw.match(/^\s*/)?.[0] ?? "";
@@ -279,6 +281,81 @@ function locateSequential(source, cursor, raw, format) {
   if (source.startsWith(raw, cursor)) return cursor;
   const at = skipTrivia(source, cursor, format);
   return source.startsWith(raw, at) ? at : null;
+}
+
+// The same sequential owner resolution serves JSON fields and live mapping.
+function childSourceRange(source, cursor, node, end, format) {
+  const raw = rawOf(node), from = locateSequential(source, cursor, raw, format);
+  return from == null || from + raw.length > end ? null : [from, from + raw.length];
+}
+function tableEntries(table, raw, pmPos = null) {
+  const entries = [];
+  let rowPos = pmPos == null ? null : pmPos + 1;
+  for (const [rowIndex, row] of childrenOf(table).entries()) {
+    let cellPos = rowPos == null ? null : rowPos + 1;
+    for (const [cellIndex, cell] of childrenOf(row).entries()) {
+      const { sourceFrom: from, sourceTo: to } = cell.attrs, children = childrenOf(cell);
+      if (!Number.isInteger(from) || !Number.isInteger(to) || from < 0 || to < from || to > raw.length ||
+          children.length !== 1 || typeOf(children[0]) !== "paragraph") return null;
+      entries.push({ cell, paragraph: children[0], paragraphPos: cellPos == null ? null : cellPos + 1, from, to, rowIndex, cellIndex });
+      if (cellPos != null) cellPos += cell.nodeSize;
+    }
+    if (rowPos != null) rowPos += row.nodeSize;
+  }
+  const ordered = entries.slice().sort((a, b) => a.from - b.from || a.to - b.to);
+  if (ordered.some((entry, index) => index && entry.from < ordered[index - 1].to)) return null;
+  return { entries, ordered };
+}
+
+/** Exact native prose owners from parsed JSON; unsupported fields are omitted. */
+export function* proseFields(doc, source, format) {
+  const projection = projectComments(source, format), text = projection.text;
+  const sink = { hidden() {}, text() {}, atom() {} };
+  function* field(node, from, to, path, offsets = null) {
+    if (from >= to || !walkInline(node.content || [], text, from, to, format, sink, offsets)) return;
+    const start = projection.toNative(from, 1), end = projection.toNative(to, -1);
+    if (!Number.isInteger(start) || !Number.isInteger(end) || start > end ||
+        source.slice(start, end) !== text.slice(from, to)) return;
+    yield { node, from: start, to: end, path };
+  }
+  function* visit(node, start, end, path) {
+    const raw = text.slice(start, end), type = typeOf(node), children = childrenOf(node);
+    if (type === "paragraph") {
+      const range = inlineRange(node, raw, format);
+      if (range) yield* field(node, start + range[0], start + range[1], path);
+      return;
+    }
+    if (type === "table") {
+      if (/^markdown-(?:html|simple|multiline|grid)-table$/.test(node.attrs.environment)) return;
+      const table = tableEntries(node, raw);
+      if (!table) return;
+      for (const { paragraph, from, to, rowIndex, cellIndex } of table.entries) {
+        const attrs = paragraph.attrs || {};
+        yield* field(paragraph, start + from + (attrs.leading || "").length,
+          start + to - (attrs.trailing || "").length, [...path, rowIndex, cellIndex, 0]);
+      }
+      return;
+    }
+    if (type !== "doc" && type !== "container" && type !== "blockquote") return;
+    const ranges = node.attrs?.sourceRanges;
+    let cursor = start, limit = end;
+    if (type === "doc") cursor = Math.min((node.attrs?.prefix || "").length, end);
+    else if (type === "container" && !ranges) {
+      const body = containerRange(node, raw, format);
+      if (!body) return;
+      cursor += body[0];
+      limit = start + body[1];
+    }
+    for (const [index, child] of children.entries()) {
+      if (["metadata_title", "metadata_field"].includes(typeOf(child))) continue;
+      const range = ranges ? ranges[index]?.map(at => start + at) : childSourceRange(text, cursor, child, limit, format);
+      if (!range || range.length !== 2 || !range.every(Number.isInteger) || range[0] < cursor || range[1] < range[0] ||
+          range[1] > limit || text.slice(...range) !== rawOf(child)) return;
+      yield* visit(child, range[0], range[1], [...path, index]);
+      cursor = range[1];
+    }
+  }
+  yield* visit(doc, 0, text.length, []);
 }
 
 function createLiteralPositionMap(doc, source, format = doc.attrs?.format || "latex", onInline = null) {
@@ -618,8 +695,9 @@ function createLiteralPositionMap(doc, source, format = doc.attrs?.format || "la
         visual += child.nodeSize;
         continue;
       }
-      const at = locateSequential(source, sourceCursor, raw, format);
-      if (at == null || at + raw.length > end) return false;
+      const range = childSourceRange(source, sourceCursor, child, end, format);
+      if (!range) return false;
+      const [at] = range;
       if (at > sourceCursor) hidden(visual, sourceCursor, at);
       add(visual, at, -1);
       add(visual + child.nodeSize, at + raw.length, 1);
@@ -781,25 +859,10 @@ function createLiteralPositionMap(doc, source, format = doc.attrs?.format || "la
   };
 
   const mapTable = (table, pmPos, rawStart, raw) => {
-    const entries = [];
-    let rowPos = pmPos + 1;
-    for (let rowIndex = 0; rowIndex < table.childCount; rowIndex++) {
-      const row = table.child(rowIndex);
-      let cellPos = rowPos + 1;
-      for (let cellIndex = 0; cellIndex < row.childCount; cellIndex++) {
-        const cell = row.child(cellIndex);
-        const from = cell.attrs.sourceFrom, to = cell.attrs.sourceTo;
-        if (!Number.isInteger(from) || !Number.isInteger(to) || from < 0 || to < from || to > raw.length || cell.childCount !== 1) return false;
-        const paragraph = cell.child(0);
-        if (paragraph.type.name !== "paragraph") return false;
-        const paragraphPos = cellPos + 1;
-        entries.push({ cell, paragraph, paragraphPos, from, to });
-        cellPos += cell.nodeSize;
-      }
-      rowPos += row.nodeSize;
-    }
+    const tableEntriesResult = tableEntries(table, raw, pmPos);
+    if (!tableEntriesResult) return false;
     let sourceCursor = 0;
-    for (const { paragraph, paragraphPos, from, to } of entries.sort((a, b) => a.from - b.from || a.to - b.to)) {
+    for (const { paragraph, paragraphPos, from, to } of tableEntriesResult.ordered) {
       if (from < sourceCursor) return false;
       const leading = paragraph.attrs.leading || "", trailing = paragraph.attrs.trailing || "";
       // Cell delimiters map inward without extending an inline atom’s native range.

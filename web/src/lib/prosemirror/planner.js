@@ -1,5 +1,5 @@
-import { formattingKind, formattingMark, removesEmptyWrapper } from "./wrappers.js";
-import { replaceField, metadataFieldsFor } from "./source-edit.js";
+import { formattingKind, formattingMark, removesEmptyWrapper, markOpen, markClose, nativeOrder, wrapUncoveredText } from "./wrappers.js";
+import { replaceField, metadataFieldsFor, replaceNativeText } from "./source-edit.js";
 import { replaceMetadataTitle } from "./metadata-title.js";
 import { inlineChildrenOut } from "./markdown.js";
 import { terminateControlWords } from "./latex-control-word.js";
@@ -130,17 +130,6 @@ const activeMarks = (doc, from, to) => {
   });
   return marks || [];
 };
-const markOpen = (mark, format) => mark.attrs?.sourceOpen || (format === "latex"
-  ? mark.type.name === "strong" ? "\\textbf{" : "\\emph{"
-  : format === "typst" ? mark.type.name === "strong" ? "*" : "_"
-    : mark.type.name === "strong" ? "**" : "*");
-const markClose = (mark, format) => mark.attrs?.sourceClose || (format === "latex"
-  ? "}"
-  : format === "typst" ? mark.type.name === "strong" ? "*" : "_"
-    : mark.type.name === "strong" ? "**" : "*");
-// Wrappers open in source order, which can differ from the schema's mark order.
-const nativeOrder = marks => marks.map((mark, index) => ({ mark, order: mark.attrs?.sourceOrder ?? index }))
-  .sort((a, b) => a.order - b.order).map(({ mark }) => mark);
 const FIXED_WIDTH_TABLE = /^markdown-(simple|multiline|grid)-table$/;
 const hasGridAlignment = table => table.attrs.environment === "markdown-grid-table" && /^\+[-=+]*:/m.test(table.attrs.raw);
 const inAlignedGrid = $pos => $pos.depth > 3 && hasGridAlignment($pos.node(-3));
@@ -327,12 +316,7 @@ function markedTextPlan({ source, map, from, to, oldMarks, newMarks, oldText, fo
   const close = [...added].reverse().map(mark => markClose(mark, format)).join("");
   return [{ ...widened, expected: source.slice(widened.from, widened.to), insert: `${open}${inside}${close}` }];
 }
-function wrapUncoveredText(insert, marks, covered, format) {
-  const uncovered = nativeOrder(marks).filter(mark => !covered.some(existing => existing.type.name === mark.type.name));
-  return uncovered.length
-    ? uncovered.map(mark => markOpen(mark, format)).join("") + insert + [...uncovered].reverse().map(mark => markClose(mark, format)).join("")
-    : insert;
-}
+const nativeMarks = marks => marks.length ? marks.map(mark => ({ type: mark.type.name, attrs: mark.attrs })) : marks;
 function nativeTextSplice({ doc, nextDoc, from, to, range, edge, text, marks, source, format, map, baseFrom = from, baseTo = to, batch = false }) {
   let pipes = [];
   if (!text) {
@@ -346,14 +330,11 @@ function nativeTextSplice({ doc, nextDoc, from, to, range, edge, text, marks, so
   // An opening token already separates text from an expression before it.
   const boundary = range.from > edge ? { prefix: "", removePrevious: 0 }
     : typstInlineBoundaryChange(nextDoc, from, text, format, source, range.from);
-  const spliceFrom = range.from - boundary.removePrevious;
-  let insert = boundary.prefix + escapeNativeText(text, format, source.slice(0, spliceFrom));
-  if ((format === "markdown" || format === "quarto") && marks.some(mark =>
-    mark.attrs?.sourceOpen === "~" || mark.attrs?.sourceOpen === "^")) insert = insert.replaceAll(" ", "\\ ");
   const covered = range.covered || [...activeMarks(doc, from, to), ...activeMarks(doc, Math.max(0, from - 1), from),
     ...activeMarks(doc, to, Math.min(doc.content.size, to + 1))];
-  insert = wrapUncoveredText(insert, marks, covered, format);
-  return { splice: { from: spliceFrom, to: range.to, expected: source.slice(spliceFrom, range.to), insert }, pipes };
+  const splice = replaceNativeText({ source, format, from: range.from, to: range.to, text,
+    marks: nativeMarks(marks), covered: nativeMarks(covered), ...boundary });
+  return splice ? { splice, pipes } : null;
 }
 function replaceFieldPlan({ metadataParent, oldText, newText, range, marks, doc, from, to, source, format }) {
   const change = replaceField({ source, format, field: { type: metadataParent.type.name, attrs: metadataParent.attrs },
