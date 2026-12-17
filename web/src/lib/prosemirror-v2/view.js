@@ -1,5 +1,5 @@
 import { visualVim } from "../prosemirror/vim.js";
-import { Schema } from "prosemirror-model";
+import { schema, projection, visibleText } from "./projection.js";
 import { EditorState, TextSelection } from "prosemirror-state";
 import { EditorView } from "prosemirror-view";
 import { keymap } from "prosemirror-keymap";
@@ -15,90 +15,11 @@ import { loadTypst } from "../prosemirror/engines.js";
 import "./view.css";
 
 const segmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
-const schema = new Schema({
-  nodes: {
-    doc: { content: "block+" },
-    paragraph: { group: "block", content: "inline*", attrs: { emptyId: { default: null }, kind: { default: "prose" } },
-      toDOM: node => ["p", { "data-kind": node.attrs.kind }, 0] },
-    heading: { group: "block", content: "inline*", attrs: { level: { default: 1 }, emptyId: { default: null } },
-      toDOM: node => [`h${Math.max(1, Math.min(6, node.attrs.level))}`, 0] },
-    container: { group: "block", content: "block+", toDOM: () => ["section", 0] },
-    figure: { group: "block", content: "block+", isolating: true,
-      attrs: { owner: {}, raw: {}, image: { default: null } }, toDOM: () => ["figure", { class: "pmv2-figure" }, ["figcaption", 0]] },
-    table: { group: "block", content: "row+", toDOM: () => ["table", ["tbody", 0]] },
-    row: { content: "cell+", toDOM: () => ["tr", 0] },
-    cell: { content: "block+", toDOM: () => ["td", 0] },
-    opaque: { group: "block", atom: true, attrs: { text: { default: "" }, owner: { default: null } },
-      toDOM: node => ["pre", { contenteditable: "false", class: "pmv2-opaque" }, node.attrs.text] },
-    inline_opaque: { group: "inline", inline: true, atom: true, attrs: { text: { default: "" }, owner: { default: null } },
-      toDOM: node => ["span", { contenteditable: "false", class: "pmv2-opaque" }, node.attrs.text] },
-    text: { group: "inline" },
-  },
-  marks: {
-    owner: { attrs: { id: {} }, inclusive: false, toDOM: () => ["span", 0] },
-    strong: { toDOM: () => ["strong", 0] },
-    em: { toDOM: () => ["em", 0] },
-  },
-});
-
-const visibleText = field => field.value ?? field.text;
 // Decoded escape fields expose only their two proven native endpoints.
 const nativeLocal = (field, offset) => field.value == null ? offset
   : offset === 0 ? 0 : field.text.length;
 const visualLocal = (field, offset) => field.value == null ? offset
   : offset <= 0 ? 0 : visibleText(field).length;
-
-function projection(snapshot) {
-  const context = [], objects = new Map();
-  // Nodes carry only this ordinal, in document order. Their native range stays
-  // outside the document, so an earlier edit leaves later objects equal.
-  const own = ({ from, to }) => {
-    const id = `o${objects.size}`;
-    objects.set(id, { from, to });
-    return id;
-  };
-  const inline = block => {
-    const fields = block.inline || snapshot.fields.filter(field => field.from >= block.from && field.to <= block.to);
-    const content = fields.flatMap(field => field.kind === "opaque"
-      ? [schema.nodes.inline_opaque.create({ text: field.text ?? snapshot.source.slice(field.from, field.to), owner: own(field) })]
-      : visibleText(field) ? [schema.text(visibleText(field), [schema.marks.owner.create({ id: field.id }),
-        ...(field.marks || []).map(mark => schema.marks[mark]?.create()).filter(Boolean)])] : []);
-    return { content, emptyId: fields.length === 1 && fields[0].kind !== "opaque" && !visibleText(fields[0]) ? fields[0].id : null };
-  };
-  const blocks = values => values.map(block => {
-    if (["prose", "heading", "item", "metadata"].includes(block.kind)) {
-      const { content, emptyId } = inline(block);
-      return block.kind === "heading" ? schema.nodes.heading.create({ level: block.level || 1, emptyId }, content)
-        : schema.nodes.paragraph.create({ kind: block.kind, emptyId }, content);
-    }
-    if (block.kind === "opaque") {
-      const text = block.text ?? snapshot.source.slice(block.from, block.to);
-      if (snapshot.format === "typst" && /^\s*#(?:set|let|show|import|include)\b/.test(text)) context.push(text);
-      return schema.nodes.opaque.create({ text, owner: own(block) });
-    }
-    if (block.kind === "cell" && !block.children?.length) {
-      const { content, emptyId } = inline(block);
-      return schema.nodes.cell.create(null, schema.nodes.paragraph.create({ emptyId }, content));
-    }
-    if (block.role === "figure") return schema.nodes.figure.create({ owner: own(block),
-      raw: snapshot.source.slice(block.from, block.to), image: block.image }, blocks(block.children || []));
-    const type = schema.nodes[block.kind] || schema.nodes.container;
-    const children = blocks(block.children || []);
-    return type.create(null, children.length ? children : [schema.nodes.paragraph.create()]);
-  });
-  const content = blocks(snapshot.blocks);
-  const doc = schema.nodes.doc.create(null, content.length ? content : [schema.nodes.paragraph.create()]);
-  const ranges = new Map();
-  doc.descendants((node, pos) => {
-    if (node.isText) {
-      const id = node.marks.find(mark => mark.type === schema.marks.owner)?.attrs.id;
-      if (id == null) return;
-      const previous = ranges.get(id);
-      ranges.set(id, { from: previous?.from ?? pos, to: pos + node.nodeSize });
-    } else if (node.isTextblock && node.attrs.emptyId != null) ranges.set(node.attrs.emptyId, { from: pos + 1, to: pos + 1 });
-  });
-  return { doc, ranges, objects, context: context.join("\0") };
-}
 
 /** Lazily own the same native Typst compiler used by V1 previews. */
 export function createNativeMathRenderer(project = null, getSource = () => "") {
@@ -255,17 +176,17 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
   };
   const selectedPieces = (from, to) => {
     const pieces = [];
-    let valid = true;
+    for (const field of snapshot.fields) {
+      const range = ranges.get(field.id);
+      if (!range || range.from === range.to || range.to <= from || range.from >= to) continue;
+      pieces.push({ at: range.from, piece: { id: field.id,
+        from: nativeLocal(field, Math.max(from, range.from) - range.from),
+        to: nativeLocal(field, Math.min(to, range.to) - range.from) } });
+    }
     view.state.doc.nodesBetween(from, to, (node, pos) => {
-      if (node.isText) {
-        const id = node.marks.find(mark => mark.type === schema.marks.owner)?.attrs.id;
-        const field = snapshot.fields.find(item => item.id === id), range = ranges.get(id);
-        if (!field || !range) { valid = false; return; }
-        pieces.push({ id, from: nativeLocal(field, Math.max(from, pos) - range.from),
-          to: nativeLocal(field, Math.min(to, pos + node.nodeSize) - range.from) });
-      } else if (node.isAtom) pieces.push({ ...objects.get(node.attrs.owner) }); // No range refuses the copy.
+      if (node.isAtom && !node.isText) pieces.push({ at: pos, piece: { ...objects.get(node.attrs.owner) } });
     });
-    return valid ? pieces : null;
+    return pieces.sort((a, b) => a.at - b.at).map(({ piece }) => piece);
   };
   const selectedSource = (from, to) => {
     const pieces = selectedPieces(from, to);

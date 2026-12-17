@@ -18,6 +18,7 @@ const standalone = {
   metadata: ["v2-metadata-browser.mjs", "checkV2Metadata"],
   span: ["v2-span-browser.mjs", "checkV2Span"],
   stable: ["v2-stable-browser.mjs", "checkV2Stable"],
+  fieldless: ["v2-fieldless-browser.mjs", "checkV2Fieldless"],
 };
 export const standaloneCases = Object.freeze(Object.keys(standalone));
 
