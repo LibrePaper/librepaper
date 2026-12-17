@@ -149,8 +149,6 @@ async function checkFormat(page, format) {
 
   const withPeers = async (scenario, source = build()) => {
     try {
-      // The app turns V2 off while annotation verbs are offered, and the
-      // harness offers them by default, so this option must reach the Editors.
       await page.evaluate(spec => window.mountPeerPapers(spec), { format, ext: native.ext, source, untracked: true, annotating: false });
       await page.waitForFunction(() => ["left", "right"].every(side => {
         const pane = document.querySelector(`[data-peer="${side}"] .pm-paper`);
@@ -158,7 +156,7 @@ async function checkFormat(page, format) {
       }));
       for (const side of ["left", "right"]) {
         assert.equal(await page.evaluate(side => Boolean(document.querySelector(`[data-peer="${side}"] .pm-paper`).pmV2), side), true,
-          `${format}: ${side} fell back to V1 (mountPeerPapers must pass annotating: false to both Editors)`);
+          `${format}: ${side} fell back to V1`);
         await page.locator(`[data-peer="${side}"] .pmv2-content`).waitFor({ state: "visible" });
       }
       await expectBoth(source, "initial document");
@@ -452,6 +450,56 @@ async function checkFormat(page, format) {
     await redo("right", prefixes(right).map(value => at(left, value)), "only sustained right edits");
     await expectBoth(at(left, right), "sustained session restored independently by both authors");
   });
+
+  // Multiline paste and its next key stay separate from a disconnected peer's edits.
+  const originalAlpha = "Alpha first.\n\nSecond target.";
+  await withPeers(async () => {
+    const pastedAlpha = "Alpha two paragraphs.\n\nsecond paste target.", typedAlpha = pastedAlpha.replace("paste target", "paste Xtarget");
+    const remoteGamma = "GammaR target.", at = (alpha, gamma = remoteGamma) => build({ alpha, gamma });
+    await delay();
+    await caret("left", "Alpha", 0);
+    assert.equal(await page.evaluate(() => {
+      const view = document.querySelector('[data-peer="left"] .pm-paper').pmV2.view;
+      let from = null, to = null;
+      view.state.doc.descendants((node, pos) => {
+        if (node.isText && node.text.includes("Alpha first.")) from = pos + node.text.indexOf("first.");
+        if (node.isText && node.text.includes("Second target.")) to = pos + node.text.indexOf("target.");
+      });
+      if (from == null || to == null) return false;
+      view.dispatch(view.state.tr.setSelection(view.state.selection.constructor.create(view.state.doc, from, to)));
+      return view.state.doc.textBetween(from, to, "\n\n") === "first.\n\nSecond ";
+    }), true, `${format}: paste selection crosses exactly the plain paragraphs`);
+    assert.equal(await page.evaluate(() => {
+      const data = new DataTransfer(); data.setData("text/plain", "two paragraphs.\n\nsecond paste ");
+      const event = new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData: data });
+      if (event.clipboardData !== data) Object.defineProperty(event, "clipboardData", { value: data });
+      document.querySelector('[data-peer="left"] .pmv2-content').dispatchEvent(event);
+      return event.defaultPrevented;
+    }), true, `${format}: synthetic paste reaches and is handled by ProseMirror`);
+    await expectSides(at(pastedAlpha, "Gamma target."), at(originalAlpha, "Gamma target."), "paste accepted before the next key");
+    assert.deepEqual(await page.evaluate(() => {
+      const view = document.querySelector('[data-peer="left"] .pm-paper').pmV2.view;
+      let expected = null;
+      view.state.doc.descendants((node, pos) => {
+        if (node.isText && node.text.includes("second paste target.")) expected = pos + node.text.indexOf("second paste target.") + "second paste ".length;
+      });
+      const dom = getSelection();
+      return { found: expected != null, collapsed: view.state.selection.empty, caret: view.state.selection.head === expected,
+        native: Boolean(dom?.isCollapsed && dom.anchorNode && view.dom.contains(dom.anchorNode) && view.posAtDOM(dom.anchorNode, dom.anchorOffset) === expected) };
+    }), { found: true, collapsed: true, caret: true, native: true }, `${format}: paste leaves the native and PM caret before the preserved suffix`);
+    await page.keyboard.type("X");
+    await caret("right", "Gamma", 5);
+    await page.keyboard.type("R");
+    await expectSides(at(typedAlpha, "Gamma target."), at(originalAlpha), "paste, next key and peer edit while disconnected");
+    await reconnect();
+    await expectBoth(at(typedAlpha), "multiline paste converges with peer typing");
+    await undo("left", [at(typedAlpha), at(pastedAlpha)], "only the letter after multiline paste");
+    await undo("left", [at(pastedAlpha), at(originalAlpha)], "the paste while retaining the peer's Gamma edit");
+    await redo("left", [at(pastedAlpha), at(originalAlpha)], "the multiline paste");
+    await redo("left", [at(typedAlpha), at(pastedAlpha)], "the following letter");
+    await undo("right", [at(typedAlpha), at(typedAlpha, "Gamma target.")], "Gamma typing while retaining pasted paragraphs");
+    await redo("right", [at(typedAlpha), at(typedAlpha, "Gamma target.")], "Gamma typing beside restored paste");
+  }, build({ alpha: originalAlpha }));
 
   // A paragraph split is one isolated undo item beside concurrent typing.
   await withPeers(async () => {

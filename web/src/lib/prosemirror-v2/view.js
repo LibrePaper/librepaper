@@ -633,7 +633,7 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
         const plain = text.replace(/\r\n/g, "\n");
         if (valid && marked && (texts.join("\n") === plain || texts.join("\n\n") === plain)) plan = planStyledPaste(snapshot, field, localFrom, localTo, runs);
       }
-      if (!(plan ? commit(plan, true) : replace(from, to, text))) refusedEdit();
+      if (!(plan ? commit(plan, true) : replace(from, to, text, null, true))) refusedEdit();
       return true;
     },
     dispatchTransaction(transaction) {
