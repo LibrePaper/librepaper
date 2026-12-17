@@ -8,6 +8,7 @@ import { checkFixedEnter } from "../../../tools/pm/fixed-enter-browser.mjs";
 import { checkContainers } from "../../../tools/pm/container-browser.mjs";
 import { checkPercent } from "../../../tools/pm/percent-browser.mjs";
 import { checkStars } from "../../../tools/pm/stars-browser.mjs";
+import { checkPasteStyles } from "../../../tools/pm/paste-styles-browser.mjs";
 import { checkInlineContract } from "../../../tools/pm/inline-contract-browser.mjs";
 import { checkRotate } from "../../../tools/pm/rotate-browser.mjs";
 import { checkLeading } from "../../../tools/pm/leading-browser.mjs";
@@ -262,6 +263,7 @@ try {
       await checkFixedEnter(page);
       await checkPercent(page);
       await checkStars(page);
+      if (engineName === "chromium") await checkPasteStyles(page);
       await checkInlineContract(page);
       await checkRotate(page);
       await checkHtmlTable(page);

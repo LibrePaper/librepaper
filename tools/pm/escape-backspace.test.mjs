@@ -86,7 +86,7 @@ function session(format, body, preamble = "") {
   let source = preamble + wrap(format, body);
   let snapshot = toDoc(source, format);
   let state = EditorState.create({ schema, doc: snapshot });
-  let last = null;
+  let last = null, undoable = null;
   const step = (edits, nextBody, label) => {
     const transactions = [edits].flat();
     const expected = preamble + wrap(format, nextBody, tail);
@@ -109,6 +109,7 @@ function session(format, body, preamble = "") {
     assert.equal(applySourceChanges(expected, inverse), source, `${name}: source undo`);
     const fresh = toDoc(expected, format, after.doc);
     assert.equal(serialize(docFor(expected, format).toJSON(), format), expected, `${name}: round trip`);
+    undoable = { inverse, body };
     source = expected;
     snapshot = fresh;
     body = nextBody;
@@ -123,6 +124,16 @@ function session(format, body, preamble = "") {
     reopen() { snapshot = toDoc(source, format); state = EditorState.create({ schema, doc: snapshot }); },
     type(text, after, next) { step(state.tr.insertText(text, find(after) + after.length), next, `type ${text} after ${after}`); },
     typeBefore(text, before, next) { step(state.tr.insertText(text, find(before)), next, `type ${text} before ${before}`); },
+    /** Undo the last edit in the source, as the app does, and show the result. */
+    undo() {
+      source = applySourceChanges(source, undoable.inverse);
+      body = undoable.body;
+      snapshot = toDoc(source, format);
+      state = state.apply(applyProjectionUpdate(state.tr, snapshot));
+      assert.equal(state.doc.content.size, snapshot.content.size, `${format}: positions agree after undo`);
+    },
+    /** Type before a needle with the mark that the Bold command stores. */
+    typeBold(text, before, next) { step(state.tr.insert(find(before), schema.text(text, [schema.mark("strong")])), next, `type bold ${text} before ${before}`); },
     /** Type with the marks of the text found, at an offset in it. */
     typeStyled(text, beside, offset, next) {
       const pos = find(beside);
@@ -395,13 +406,50 @@ test("an emptied wrapper stays after a custom macro, whatever arguments it has",
   }
 });
 
-test("a longer selection never drops a wrapper that a command needs", () => {
-  const source = wrap("latex", String.raw`Set \foo$y$\textbf{Price}{x} here.`), doc = toDoc(source, "latex");
-  const before = EditorState.create({ schema, doc }), from = at(doc, "Price", "latex");
-  const tr = before.tr.delete(from - 1, from + "Price".length);
-  const result = planTransaction({ before, after: before.apply(tr), source, format: "latex",
-    map: createPositionMap(doc, source, "latex"), transactions: [tr] });
-  assert.equal(result.reason, "transaction-has-no-safe-native-mapping");
+test("a longer selection leaves one wrapper where a command needs it", () => {
+  for (const [format, source, selected, cleared] of [
+    ["latex", String.raw`\foo$y$\textbf{Price}{x}`, "\ufffcPrice", String.raw`\foo\textbf{}{x}`],
+    ["latex", String.raw`\foo \textbf{Price}$y$ [x]`, "Price\ufffc", String.raw`\foo \textbf{} [x]`],
+    ["latex", String.raw`\foo\textbf{5\%}{x}`, "5%", String.raw`\foo\textbf{}{x}`],
+    ["latex", String.raw`\foo\textbf{\%5}[x]`, "%5", String.raw`\foo\textbf{}[x]`],
+    ["latex", String.raw`\foo\fbox{Price}{x}`, "Price", String.raw`\foo\fbox{}{x}`],
+    ["latex", String.raw`\foo\textbf{a}\emph{b}[x]`, "ab", String.raw`\foo\textbf{}[x]`],
+    ["latex", String.raw`\foo\textbf{5\%\emph{b}}{x}`, "5%b", String.raw`\foo\textbf{}{x}`],
+    ["typst", "#foo$y$*Price*[x]", "\ufffcPrice", "#foo**[x]"],
+  ]) {
+    const edit = session(format, `Set ${source} here.`);
+    edit.remove(selected, `Set ${cleared} here.`);
+    edit.undo();
+    edit.remove(selected, `Set ${cleared} here.`);
+    edit.later();
+  }
+});
+
+test("a deletion that would take one token of a wrapper that stays is declined", () => {
+  for (const [format, body, selected] of [
+    ["latex", String.raw`Set \foo\emph{z}{\bf a b} here.`, "za "],
+    ["typst", "Set #emph[a *c*]z[x] here.", "cz"],
+  ]) {
+    const source = wrap(format, body), doc = toDoc(source, format), before = EditorState.create({ schema, doc });
+    const from = at(doc, selected, format), tr = before.tr.delete(from, from + selected.length);
+    const result = planTransaction({ before, after: before.apply(tr), source, format, map: createPositionMap(doc, source, format), transactions: [tr] });
+    assert.equal(result.reason, "transaction-has-no-safe-native-mapping", `${format}: ${selected}`);
+  }
+});
+
+test("Bold typed between an atom and styled text is saved as bold", () => {
+  for (const [format, source, typed] of [
+    ["latex", String.raw`$x$\textbf{bold}`, String.raw`$x$\textbf{sbold}`],
+    ["latex", String.raw`$x$\emph{\textbf{bold}}`, String.raw`$x$\textbf{s}\emph{\textbf{bold}}`],
+    ["typst", "$x$*bold*", "$x$*sbold*"],
+    ["markdown", "$x$**bold**", "$x$**sbold**"],
+    ["quarto", "$x$**bold**", "$x$**sbold**"],
+  ]) {
+    const edit = session(format, `Set ${source} here.`);
+    edit.typeBold("s", "bold", `Set ${typed} here.`);
+    if (typed.includes("sbold")) edit.typeStyled("t", "sbold", 1, `Set ${typed.replace("s", "st")} here.`);
+    edit.later();
+  }
 });
 
 test("deleting a needed wrapper's text character by character keeps the wrapper", () => {

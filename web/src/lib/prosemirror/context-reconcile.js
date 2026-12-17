@@ -157,6 +157,8 @@ export function transactionChangesContextDefinition(transactions, format) {
     // The atom's remaining source may parse as several nodes.
     if (transaction.getMeta?.("styleUnwrapped")) return true;
     for (const [index, step] of transaction.steps.entries()) {
+      // Dropped text in several styles can be saved plain, as pasted text can.
+      if (step.slice?.content.childCount > 1 && step.slice.content.firstChild.isInline) return true;
       const pos = Number.isInteger(step.from) ? step.from : step.pos;
       if (!Number.isInteger(pos)) continue;
       const doc = transaction.docs[index];

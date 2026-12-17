@@ -405,8 +405,8 @@ const pressCases = [
     "\\textbf{5\\%}", "\\emph{5\\%}", "\\textbf{\\emph{5\\%}}"],
   ["LaTeX prose", "latex", "Rate X holds.", "5\\%", between("Rate ", " holds"),
     "\\textbf{5\\%}", "\\emph{5\\%}", "\\textbf{\\emph{5\\%}}"],
-  ["Typst cell", "typst", cell("X"), stars, lastCell, `*${stars}*`, `_${stars}_`, `_*${stars}*_`],
-  ["Typst prose", "typst", "Estimate X here.", stars, between("Estimate ", " here"), `*${stars}*`, `_${stars}_`, `_*${stars}*_`],
+  ["Typst cell", "typst", cell("X"), stars, lastCell, `*${stars}*`, `_${stars}_`, `*_${stars}_*`],
+  ["Typst prose", "typst", "Estimate X here.", stars, between("Estimate ", " here"), `*${stars}*`, `_${stars}_`, `*_${stars}_*`],
   ...[
     ["one-star", "0.5\\*", "*0.5\\**", "_0.5\\*_", "*_0.5\\*_*"],
     ["trailing-underscore", "rate\\_", "*rate\\_*", "_rate\\__", "*_rate\\__*"],

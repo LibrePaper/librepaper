@@ -6,7 +6,7 @@ import { escapeNativeText } from "./native.js";
 // identity, so they stay distinguishable only by their source positions.
 const scripts = new Set(["superscript", "subscript"]);
 const nameOf = value => typeof value.type === "string" ? value.type : value.type.name;
-const inScript = item => (item.marks || []).some(mark => scripts.has(nameOf(mark)));
+export const inScript = item => (item.marks || []).some(mark => scripts.has(nameOf(mark)));
 
 export const isTypstEscape = item => item.attrs?.format === "typst" && escapedCharacter(item, "typst") != null;
 export const isScriptEscape = item => Boolean(item) && isTypstEscape(item) && inScript(item);
@@ -16,9 +16,10 @@ export const holdsTypstEscapes = (type, inner) => scripts.has(type) && inner.som
 /**
  * `#super[\*]#super[\*]`: a second identical wrapper would read as part of the
  * first, so it stays one source atom when either of them holds escapes.
+ * Bold or italic around the first one already keeps them apart.
  */
 export function repeatsTypstScript(out, candidate, escapes) {
-  const same = item => Boolean(item?.marks?.some(mark => mark.type === candidate.type && mark.attrs?.sourceOpen === candidate.open));
+  const same = item => item?.marks?.length === 1 && item.marks[0].type === candidate.type && item.marks[0].attrs?.sourceOpen === candidate.open;
   if (!scripts.has(candidate.type) || !same(out.at(-1))) return false;
   for (let i = out.length - 1; !escapes && same(out[i]); i--) escapes = isTypstEscape(out[i]);
   return escapes;

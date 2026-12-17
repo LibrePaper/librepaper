@@ -286,8 +286,12 @@ function parseInline(s, fmt, context = {}, markState = null) {
       // LaTeX line breaks stay editable inside wrappers; Typst keeps the old text-only rule.
       // Escapes do too, as typed ones are text in the live document.
       const innerOk = item => item.type === "text" || (fmt === "latex" && item.type === "hard_break") || escapedCharacter(item, fmt) != null;
-      if (!inner.length || inner.some(item => !innerOk(item) || (item.marks || []).some(mark =>
-        mark.type === candidate.markType || !["strong", "em", ...(fmt === "latex" ? ["normal"] : [])].includes(mark.type)))) {
+      // Typst bold and italic also stay editable around a script: `*0.52#super[\*]*`.
+      const innerMarks = ["strong", "em", ...(fmt === "latex" ? ["normal"] : ["strong", "em"].includes(candidate.markType) ? ["superscript", "subscript"] : [])];
+      // Two identical scripts side by side have no identity of their own and would merge on save.
+      const repeats = (item, previous) => item.type === "text" && previous?.type === "text" && item.marks && JSON.stringify(item.marks) === JSON.stringify(previous.marks);
+      if (!inner.length || inner.some((item, index) => !innerOk(item) || fmt === "typst" && repeats(item, inner[index - 1]) ||
+        (item.marks || []).some(mark => mark.type === candidate.markType || !innerMarks.includes(mark.type)))) {
         out.push(node("raw_inline", { value: s.slice(candidate.from, candidate.to), format: fmt }));
       } else {
         const sourceId = `pm-native-${++markState.sequence}`;
