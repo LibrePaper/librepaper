@@ -80,7 +80,31 @@ export async function checkV2Outputs(page) {
     if (undone !== source) await page.keyboard.press("Control+z");
     await exact(source); await checkOutputs();
     assert.equal(await page.locator(".pm-app-recovery").count(), 0);
+    const pencil = page.locator(".pmv2-sourced > .pmv2-figure-source");
+    const dialog = page.locator(".pmv2-source-overlay"), input = dialog.locator("textarea");
+    const cellStart = source.indexOf("```{r}"), cellEnd = source.indexOf("```", source.indexOf("caption_code()")) + 3;
+    const cell = source.slice(cellStart, cellEnd);
+    assert.equal(await pencil.count(), 1, "captioned executable cell owns one complete source pencil");
+    for (const [before, after, label] of [["caption_code()", "caption_code(2)", "code"], ["fig-demo", "fig-unmatched", "label"]]) {
+      await outputs.first().evaluate(element => { window.v2OutputPrevious = element; });
+      await pencil.click();
+      await dialog.waitFor({ state: "visible" });
+      assert.equal(await input.inputValue(), cell, `${label}: pencil opens the whole captioned cell`);
+      await input.fill(cell.replace(before, after));
+      await dialog.locator('[data-pmv2-object="apply"]').click();
+      await dialog.waitFor({ state: "hidden" });
+      await exact(source.replace(before, after));
+      await checkOutputs();
+      assert.equal(await outputs.first().evaluate(element => element === window.v2OutputPrevious), false,
+        `${label}: changed cell is rematched instead of reusing its old widget`);
+      // An unmatched label still receives an explicitly stale positional result when counts agree.
+      assert.equal(await outputs.first().evaluate(element => element.classList.contains("pm-quarto-cell-stale")), true);
+      await page.keyboard.press("Control+z");
+      await exact(source);
+      await checkOutputs();
+      assert.equal(await pencil.count(), 1, `${label}: undo restores whole-cell source access`);
+    }
   } finally {
-    await page.evaluate(url => { document.querySelector(".pmv2-content")?.removeEventListener("keyup", window.v2OutputKeyCheck); delete window.v2OutputKeyCheck; delete window.v2OutputKeyChecks; delete window.v2OutputActivated; history.replaceState(null, "", url); }, originalUrl);
+    await page.evaluate(url => { document.querySelector(".pmv2-content")?.removeEventListener("keyup", window.v2OutputKeyCheck); delete window.v2OutputKeyCheck; delete window.v2OutputKeyChecks; delete window.v2OutputActivated; delete window.v2OutputPrevious; history.replaceState(null, "", url); }, originalUrl);
   }
 }
