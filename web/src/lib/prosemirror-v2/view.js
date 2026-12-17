@@ -368,29 +368,30 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     });
     return pieces.sort((a, b) => a.at - b.at).map(({ piece }) => piece);
   };
-  const selectedSource = (from, to) => {
-    const pieces = selectedPieces(from, to);
+  const selectedSource = pieces => {
     const range = pieces && sourceRange(snapshot, pieces);
     return range && source.slice(range.from, range.to);
   };
   // The same text Ctrl+C would copy, or null when nothing is selected or it cannot be copied whole.
   const getSelectedSource = () => {
     const { from, to } = view.state.selection;
-    return from === to ? null : selectedSource(from, to) || null;
+    return from === to ? null : selectedSource(selectedPieces(from, to)) || null;
   };
   // A handled event never reaches ProseMirror's HTML serializer. A refused one
   // sets no data, which leaves both the source and the system clipboard alone.
-  const richClipboard = createRichClipboard();
+  let richClipboard = createRichClipboard();
   const writeClipboard = (event, cut) => {
     const { from, to } = view.state.selection;
     if (from === to) return false;
     event.preventDefault();
-    const data = event.clipboardData, text = data && selectedSource(from, to);
-    const token = text && richClipboard.copy(snapshot, selectedPieces(from, to), text);
+    const data = event.clipboardData, pieces = data && selectedPieces(from, to), text = data && selectedSource(pieces);
+    const candidate = createRichClipboard();
+    const token = text && candidate.copy(snapshot, pieces, text);
     if (text && (!cut || replace(from, to, "", null, true))) {
+      richClipboard = candidate;
       data.setData("text/plain", text);
       if (token) data.setData(richClipboardType, token);
-    }
+    } else if (cut && statusTimer == null) refusedEdit();
     return true;
   };
   const command = (kind, side) => {
@@ -487,7 +488,7 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
   const deleteSelection = () => {
     const { from, to } = view.state.selection;
     if (from === to || view.state.doc.resolve(from).sameParent(view.state.doc.resolve(to))) return false;
-    replace(from, to, "");
+    if (!replace(from, to, "") && statusTimer == null) refusedEdit();
     return true;
   };
   const documentEdge = direction => () => {
@@ -502,7 +503,7 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     "Mod-b": () => { toggleMark("strong"); return true; }, "Mod-i": () => { toggleMark("em"); return true; },
     "Mod-f": () => { onSearch(); return true; },
     "Mod-Home": documentEdge(1), "Mod-End": documentEdge(-1),
-    Enter: () => { if (!addParagraph("after")) command("split"); return true; },
+    Enter: () => { if (!addParagraph("after") && !command("split") && statusTimer == null) refusedEdit(); return true; },
     "Shift-Enter": () => addParagraph("before"),
     Delete: () => {
       if (deleteSelection()) return true;

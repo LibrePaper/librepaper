@@ -45,6 +45,42 @@ export async function checkV2Clipboard(page) {
   for (const [format, { bold: [open, close], escape, object, comment }] of Object.entries(spellings)) {
     await checkPlainMove(page, format, mount, sourceIs);
     const bold = `${open}bold words${close}`;
+    const preserved = `Alpha ${open}bold words${close} end.\n\nGamma delta.\n\nPaste here.`;
+    await mount(format, preserved);
+    await seed();
+    const boldAt = preserved.indexOf("bold words");
+    await select(boldAt, boldAt + "bold words".length);
+    await press("c", "copy", `${format}: save formatted clipboard before refused cut`);
+    await clipboardIs(`${open}bold words${close}`, `${format}: copied whole native style`);
+    const cross = [preserved.indexOf("end."), preserved.indexOf("Gamma") + "Gamma".length];
+    await page.evaluate(() => { window.v2ClipboardEvents.length = 0; });
+    await select(...cross);
+    await press("x", "cut", `${format}: refuse cross-paragraph cut after formatted copy`);
+    await sourceIs(preserved, `${format}: refused cut preserves exact source`);
+    await clipboardIs(bold, `${format}: refused cut preserves formatted clipboard`);
+    assert.match(await page.locator(".pmv2-edit-status").textContent(), /\S/, `${format}: refused cut has feedback`);
+    const pasteAt = preserved.indexOf("here.");
+    await select(pasteAt, pasteAt + 4);
+    await page.keyboard.press(`${modifier}+v`);
+    const formattedPaste = preserved.slice(0, pasteAt) + `${open}bold words${close}` + preserved.slice(pasteAt + 4);
+    await page.waitForFunction(value => window.pmV2Demo.source !== value, preserved);
+    await sourceIs(formattedPaste, `${format}: prior formatted paste survives refused cut`);
+    assert.equal(await page.locator(".pmv2-content p").filter({ hasText: "Paste" }).locator("strong").textContent(), "bold words");
+    await page.keyboard.press(`${modifier}+z`);
+    await sourceIs(preserved, `${format}: undo formatted paste restores exact source`);
+    await select(...cross);
+    await page.keyboard.press("Delete");
+    await sourceIs(preserved, `${format}: refused cross-paragraph Delete preserves source`);
+    await page.waitForFunction(() => Boolean(document.querySelector(".pmv2-edit-status")?.textContent.trim()));
+    const statusLink = format === "latex" ? String.raw`\href{https://example.org}{the paper}`
+      : format === "typst" ? '#link("https://example.org")[the paper]' : "[the paper](https://example.org)";
+    const linked = `Before ${statusLink} after.`;
+    await mount(format, linked);
+    const linkAt = linked.indexOf("paper") + 2;
+    await select(linkAt, linkAt);
+    await page.keyboard.press("Enter");
+    await sourceIs(linked, `${format}: refused split inside link preserves source`);
+    await page.waitForFunction(() => Boolean(document.querySelector(".pmv2-edit-status")?.textContent.trim()));
     const source = `Alpha beta ${bold} rate ${escape} see ${object} end.\n\n${comment}\n\nGamma delta.`;
     const span = (first, last = first) => {
       const from = source.indexOf(first);
