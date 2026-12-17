@@ -37,7 +37,8 @@ export function pasteText(snapshot, field, text) {
  */
 export function sourceRange({ source, fields, blocks, format }, pieces) {
   let from = -1, to = 0, previousStart = 0, previousEnd = 0, previousPiece, cellOwners;
-  const items = ownedItems(blocks), inverted = new Set();
+  const items = ownedItems(blocks), inverted = new Set(), byId = new Map();
+  for (const field of fields) if (!byId.has(field.id)) byId.set(field.id, field);
   const cellOwner = piece => {
     if (!cellOwners) {
       cellOwners = new Map();
@@ -50,7 +51,7 @@ export function sourceRange({ source, fields, blocks, format }, pieces) {
     return piece?.id && cellOwners.get(piece.id);
   };
   for (const piece of pieces) {
-    const field = piece.id == null ? { from: 0, to: source.length } : fields.find(item => item.id === piece.id);
+    const field = piece.id == null ? { from: 0, to: source.length } : byId.get(piece.id);
     if (!field || !Number.isInteger(piece.from) || !Number.isInteger(piece.to)) return null;
     const start = field.from + piece.from, end = field.from + piece.to;
     if (start < field.from || end <= start || end > field.to) return null;
@@ -121,8 +122,9 @@ export function createRichClipboard() {
       const enclosing = (first?.extents || []).filter(extent => extent.mark && range.from >= extent.bodyFrom && range.to <= extent.bodyTo);
       const native = enclosing.map(extent => snapshot.source.slice(extent.from, extent.bodyFrom)).join("") + text +
         [...enclosing].reverse().map(extent => snapshot.source.slice(extent.bodyTo, extent.to)).join("");
+      if (/[\r\n]/.test(native)) return null;
       const parsed = parseDocument(native, snapshot.format), block = parsed.blocks[0];
-      if (/[\r\n]/.test(native) || parsed.blocks.length !== 1 || block.kind !== "prose" || !block.inline?.length || !parsed.fields.some(field => field.marks.length) ||
+      if (parsed.blocks.length !== 1 || block.kind !== "prose" || !block.inline?.length || !parsed.fields.some(field => field.marks.length) ||
           block.inline.some(field => !field.id || !nativeField(field) || field.value != null ||
             field.marks.some(mark => !["strong", "em"].includes(mark)) || field.extents.some(extent => !["strong", "em"].includes(extent.mark))) ||
           projectComments(native, snapshot.format).spans.length) return null;
