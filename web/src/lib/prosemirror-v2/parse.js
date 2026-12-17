@@ -347,7 +347,7 @@ export function parseDocument(source, format) {
   /** `body` marks a LaTeX document body, where blank lines make paragraphs as at top level. */
   function typstTableBlock(table, from) {
     return !table.rows ? opaque(from, table.to) : { kind: "table", from, to: table.to, children: table.rows.map(row =>
-      ({ kind: "row", from: row[0].from, to: row.at(-1).to, children: row.map(({ from, to, body, kind }) => ({ kind: "cell", from, to,
+      ({ kind: "row", from: row[0].from, to: row.at(-1).to, children: row.map(({ from, to, body, kind, ...spans }) => ({ kind: "cell", from, to, ...spans,
         ...(kind === "list" ? { children: blocks(...body) } : { inline: kind === "code" ? [opaque(...body)] : inline(...body, "cell") }) })) })) };
   }
   function blocks(from, to, body = false) {

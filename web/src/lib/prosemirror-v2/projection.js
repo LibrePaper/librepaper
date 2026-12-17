@@ -14,7 +14,8 @@ export const schema = new Schema({
       attrs: { owner: {}, raw: {}, image: { default: null } }, toDOM: () => ["figure", { class: "pmv2-figure" }, ["figcaption", 0]] },
     table: { group: "block", content: "row+", attrs: { source: { default: null } }, toDOM: () => ["table", ["tbody", 0]] },
     row: { content: "cell+", toDOM: () => ["tr", 0] },
-    cell: { content: "block+", toDOM: () => ["td", 0] },
+    cell: { content: "block+", attrs: { colspan: { default: 1 }, rowspan: { default: 1 } },
+      toDOM: ({ attrs: { colspan, rowspan } }) => ["td", { colspan: colspan > 1 ? colspan : null, rowspan: rowspan > 1 ? rowspan : null }, 0] },
     opaque: { group: "block", atom: true, attrs: { text: { default: "" }, owner: { default: null } },
       toDOM: node => ["pre", { contenteditable: "false", class: "pmv2-opaque" }, node.attrs.text] },
     inline_opaque: { group: "inline", inline: true, atom: true, attrs: { text: { default: "" }, owner: { default: null } },
@@ -72,7 +73,7 @@ export function projection(snapshot) {
         if (snapshot.format === "typst" && /^\s*#(?:set|let|show|import|include)\b/.test(text)) context.push(text);
         node = schema.nodes.opaque.create({ text, owner: own(block) });
       } else if (block.kind === "cell" && !block.children?.length) {
-        node = schema.nodes.cell.create(null, schema.nodes.paragraph.create(null, inline(block, pos + 2)));
+        node = schema.nodes.cell.create(block, schema.nodes.paragraph.create(null, inline(block, pos + 2)));
       } else if (block.role === "figure") {
         node = schema.nodes.figure.create({ owner: own(block), raw: snapshot.source.slice(block.from, block.to), image: block.image }, blocks(block.children || [], pos + 1, true));
       } else {
@@ -81,7 +82,7 @@ export function projection(snapshot) {
         const sourced = !inside && (block.kind === "table" || block.role === "table-float" || block.role === "front-matter" || block.role === "listing");
         const source = sourced ? own({ from: block.from, to: block.from + snapshot.source.slice(block.from, block.to).trimEnd().length }) : null;
         const children = blocks(block.children || [], pos + 1, inside || sourced);
-        node = type.create(sourced ? { source } : null, children.length ? children : [schema.nodes.paragraph.create()]);
+        node = type.create(sourced ? { source } : block.kind === "cell" ? block : null, children.length ? children : [schema.nodes.paragraph.create()]);
       }
       pos += node.nodeSize;
       last = node;

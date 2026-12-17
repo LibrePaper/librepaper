@@ -5,6 +5,7 @@ const closers = { "(": ")", "[": "]", "{": "}", "$": "$" };
 export const statement = /(?:let|set|show|if|for|while|context|import|include|return|break|continue)(?![\p{L}\p{N}_-])/uy;
 const identifier = /[\p{L}_][\p{L}\p{N}_-]*/uy;
 const label = /<[\p{L}_][\w:.-]*>/uy;
+const argumentName = /^([\p{L}_][\p{L}\p{N}_-]*)\s*:/u;
 const track = /^(?:auto|(?:\d+(?:\.\d+)?|\.\d+)(?:fr|pt|mm|cm|in|em|%))$/;
 const list = /^(?:[ \t]*[-+] (?:\\[^\r\n]|\/(?![/*])|[^\\/$`#[\]\r\n])*(?:\r?\n|$))+$/;
 // Groups nested deeper than this would in time fill the call stack. Real documents stay far below it.
@@ -169,14 +170,55 @@ export function typstTableAt(source, start, limit, comments, code = false) {
     const body = [from + 1 + lead, to - 1 - tail];
     return { from, to, body, kind: scan.unclear ? "code" : list.test(source.slice(...body)) ? "list" : "text" };
   }
-  /** Cells in source order, or null when one may take other than one place. */
+  /** A `table.cell(...)` call with its literal spans, or null when its place is computed. */
+  function elementCell(from, to, args) {
+    /** @type {Record<string, number>} */
+    const spans = {}, body = args.at(-1) ?? [from, to];
+    let literal = source[body[0]] === "[" && body[1] === to;
+    for (const item of args) {
+      const text = item ? source.slice(...item) : "..";
+      // HTML stops at 1000 columns, so a longer span would be drawn wrong.
+      const span = /^(colspan|rowspan)\s*:\s*([1-9]\d{0,2})$/.exec(text);
+      if (span && !(span[1] in spans)) spans[span[1]] = Number(span[2]);
+      else if (/^(?:\.\.|(?:colspan|rowspan|x|y)\s*:)/.test(text)) return null;
+      else if (item !== body && !argumentName.test(text)) literal = false;
+    }
+    scan.unclear = false;
+    literal &&= groupEnd(body[0]) === to;
+    return { ...(literal ? literalCell(...body) : { body: [from, to], kind: "code" }), from, to, ...spans };
+  }
+  /** Rows of cells as Typst places them, or null unless every row, header and footer is exactly full. */
+  function place({ cells, edges }, columns) {
+    /** @type {any[][]} */
+    const rows = [[]];
+    /** @type {number[]} */
+    const filled = []; // The last row that each column is taken in, counted from one.
+    let column = 0;
+    for (let index = 0; index <= cells.length; index++) {
+      for (; column === columns || filled[column] >= rows.length; column++) {
+        if (column < columns) continue;
+        if (!rows.at(-1).length) return null; // Spans from above cover this whole row.
+        rows.push([]); column = -1;
+      }
+      if ((index === cells.length || edges.includes(index)) && filled.some(row => row >= rows.length)) return null;
+      if (index === cells.length) break;
+      const { colspan = 1, rowspan = 1 } = cells[index];
+      for (const end = column + colspan; column < end; column++) {
+        if (column >= columns || filled[column] >= rows.length) return null;
+        filled[column] = rows.length + rowspan - 1;
+      }
+      rows.at(-1).push(cells[index]);
+    }
+    return rows.slice(0, -1);
+  }
+  /** Cells in source order, or null when the place of one is computed. */
   function layout(args, nested) {
     const cells = [], edges = [];
     let columns = null;
     for (const arg of args) {
       if (!arg) return null;
       const [from, to] = arg, text = source.slice(from, to);
-      const named = /^([\p{L}_][\p{L}\p{N}_-]*)\s*:/u.exec(text);
+      const named = argumentName.exec(text);
       if (named) {
         if (nested || named[1] !== "columns") continue;
         if (columns != null) return null;
@@ -190,8 +232,9 @@ export function typstTableAt(source, start, limit, comments, code = false) {
         if (element[1] !== family || inner?.to !== to) return null;
         if (name === "hline" || name === "vline") continue;
         if (name === "cell") {
-          if (inner.args.some(item => !item || /^(?:\.\.|(?:colspan|rowspan|x|y)\s*:)/.test(source.slice(...item)))) return null;
-          cells.push({ from, to, body: arg, kind: "code" });
+          const cell = elementCell(from, to, inner.args);
+          if (!cell) return null;
+          cells.push(cell);
           continue;
         }
         const group = !nested && (name === "header" || name === "footer") ? layout(inner.args, true) : null;
@@ -215,9 +258,5 @@ export function typstTableAt(source, start, limit, comments, code = false) {
   const named = endOf(/[ \t]*<[\p{L}_][\w:.-]*>/uy, source, table.to);
   const to = named && named <= limit ? named : table.to;
   const found = layout(table.args, false), columns = found?.columns;
-  // Headers and footers hold whole rows, and so does the table.
-  if (!columns || !found.cells.length || [...found.edges, found.cells.length].some(edge => edge % columns)) return { to, rows: null };
-  const rows = [];
-  for (let at = 0; at < found.cells.length; at += columns) rows.push(found.cells.slice(at, at + columns));
-  return { to, rows };
+  return { to, rows: columns && found.cells.length ? place(found, columns) : null };
 }

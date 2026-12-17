@@ -25,7 +25,7 @@ const replace = (source, before, after) => replaceAt(source, source.indexOf(befo
 for (const id of ["table.columns-count", "table.columns-mixed", "table.columns-length", "table.columns-fr", "table.align-per-column",
   "table.header", "table.footer", "table.hline", "table.hline-partial", "table.booktabs", "table.regression-standard-errors",
   "table.stroke-function", "table.fill-array", "table.inset-sides", "table.column-gutter-row-gutter", "table.cell-trailing-block",
-  "table.cell-math", "table.cell-list", "layout.grid", "layout.grid-rule", "grid.vline-element"]) {
+  "table.cell-math", "table.cell-list", "table.cell-fill", "table.align-cell", "table.cell-colspan", "table.cell-rowspan", "table.grid-cell-span", "layout.grid", "layout.grid-rule", "grid.vline-element"]) {
   test(`real example typst.${id}: every literal cell takes consecutive exact edits`, () => {
     const { source, type } = fixtures.get(`typst.${id}`);
     for (const native of [source, source.replaceAll("\n", "\r\n")]) for (const { text, at } of type) {
@@ -36,8 +36,8 @@ for (const id of ["table.columns-count", "table.columns-mixed", "table.columns-l
     }
   });
 }
-for (const id of ["table.csv-rows", "table.header-repeat", "table.footer-repeat", "table.spread-generated-cells", "table.cell-colspan",
-  "table.cell-rowspan", "table.cell-rowspan-rotated", "table.grid-cell-span", "table.import-cell-header", "scripting.call-spread"]) {
+for (const id of ["table.csv-rows", "table.header-repeat", "table.footer-repeat", "table.spread-generated-cells",
+  "table.import-cell-header", "scripting.call-spread"]) {
   test(`real example typst.${id}: an uncertain layout stays one object`, () => {
     const { source, offset, example } = fixtures.get(`typst.${id}`), snapshot = parse(source);
     const from = source.search(/#(?:table|grid)\(/), to = offset + example.length;
@@ -45,8 +45,7 @@ for (const id of ["table.csv-rows", "table.header-repeat", "table.footer-repeat"
     assert.equal(snapshot.fields.some(field => field.from < to && field.to > from), false);
   });
 }
-for (const [id, editable, hidden] of [["cell-fill", "Status", "Passed"], ["align-cell", "Name", "Right aligned"],
-  ["cell-breakable", "Notes", "lorem"], ["rotated-header", "Note", "Score"], ["nested", "Outer", "columns"]]) {
+for (const [id, editable, hidden] of [["cell-breakable", "Notes", "lorem"], ["cell-rowspan-rotated", "104", "Units"], ["rotated-header", "Note", "Score"], ["nested", "Outer", "columns"]]) {
   test(`real example typst.table.${id}: a computed cell is protected beside literal ones`, () => {
     const { source } = fixtures.get(`typst.table.${id}`);
     assert.equal(parse(source).fields.some(field => field.text.includes(hidden)), false);
@@ -122,7 +121,7 @@ test("typed delimiters cannot close a cell", () => {
 test("computed cells take one place and stay protected", () => {
   const source = "#table(columns: 2, [A], total, [B], \"text\", [C], calc.round(2.5), [D], table.cell(fill: red)[Body], [E], [#(d)], [F], [<lab> x])";
   assert.deepEqual(shape(source), [2, 2, 2, 2, 2, 2]);
-  assert.deepEqual(texts(source), ["A", "B", "C", "D", "E", "F"]);
+  assert.deepEqual(texts(source), ["A", "B", "C", "D", "Body", "E", "F"]);
   replaceAt(source, source.indexOf("[E]") + 1, "E", "Zebra");
 });
 test("layouts that are not proven stay opaque", () => {
