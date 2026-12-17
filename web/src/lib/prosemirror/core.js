@@ -17,6 +17,7 @@ import { scanTypstScripts } from "./typst-script.js";
 import { parseTypstRect, typstLiteralRect } from "./typst-rect.js";
 import { blockquoteNodeSpec } from "./blockquote.js";
 import { scanSymbols } from "./symbols.js";
+import { parseLatexLongtable } from "./latex-longtable.js";
 import { latexEnvironment, latexListParts, latexTheoremDeclarations, parseLatexContainer, parseLatexFrame, parseLatexList, parseTypstContainer, typstBlockQuoteArgs, typstContainerDeclarations } from "./advanced.js";
 import { parseTable, serializeTable, tableNodeSpecs } from "./tables.js";
 import { parseLatexTableFloat } from "./texfloat.js";
@@ -394,6 +395,8 @@ function block(s, fmt, context = { theorems: new Map(), typstContainers: new Map
     if (frontmatter) return frontmatter.type === "raw_block" ? frontmatter : withOriginal(frontmatter, s, fmt);
     const tableFloat = parseLatexTableFloat(s, value => parseInline(value, fmt, context));
     if (tableFloat) return withOriginal(tableFloat, s, fmt);
+    const longtable = parseLatexLongtable(s, { parseTable, parseInline: value => parseInline(value, fmt, context) });
+    if (longtable) return withOriginal(longtable, s, fmt);
     const threeParttable = parseLatexThreeParttable(s, value => parseInline(value, fmt, context));
     if (threeParttable) return withOriginal(threeParttable, s, fmt);
     const inlineTitle = parseLatexInlineTitleContainer(s, value => parseInline(value, fmt, context), context.theorems);

@@ -106,7 +106,7 @@ export function documentFor(rec, example) {
 // An entry is a string, or {text, nth} when the text repeats (nth counts from 1).
 const entry = (value) => (typeof value === 'string' ? { text: value } : value);
 const isEntry = (value) => typeof value === 'string' ||
-  (value && typeof value.text === 'string' && Number.isInteger(value.nth) && Object.keys(value).length === 2);
+  (value && typeof value.text === 'string' && Number.isInteger(value.nth) && value.nth > 0 && Object.keys(value).length === 2);
 
 function nthIndex(text, part, nth = 1) {
   let at = -1;

@@ -321,6 +321,11 @@ export function protect(source, format, { environments = new Map(), typstContain
         append(!parseLatexThreeParttable(text, () => []), text);
         continue;
       }
+      // A longtable the table parser accepts is a whole block; its unparsed fallback is still raw.
+      if (range && env === "longtable" && parseLatexTableStructure(text)) {
+        append(false, text, true);
+        continue;
+      }
       if (range && env === "algorithm") {
         append(!parseLatexBeamerOrAlgorithm(text, () => []), text);
         continue;
@@ -361,7 +366,8 @@ export function protect(source, format, { environments = new Map(), typstContain
       if (depth > 0 && firstBlank >= 0) i = firstBlank;
       if (i > start) text = source.slice(offsets[start], offsets[i] + lines[i].length);
       const structuredTable = latex && parseLatexTableStructure(text);
-      append(depth !== 0 || (latex ? !structuredTable && isLatexUnsafe(text) : isTypstUnsafe(text, typstContainers, typstQuoteBlock)), text, firstBlank >= 0 || Boolean(structuredTable));
+      // Only a wrapped longtable gets here; the visual table has no form for its wrapper.
+      append(depth !== 0 || structuredTable?.environment === "longtable" || (latex ? !structuredTable && isLatexUnsafe(text) : isTypstUnsafe(text, typstContainers, typstQuoteBlock)), text, firstBlank >= 0 || Boolean(structuredTable));
     } else append(false, text);
   }
   return chunks;

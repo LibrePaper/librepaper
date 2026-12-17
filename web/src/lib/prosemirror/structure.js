@@ -71,7 +71,7 @@ const oneSplice = (from, to, expected, insert, spans) => {
 
 function tableDeleteObject(node) {
   if (node?.type?.name === "table") return true;
-  if (node?.type?.name !== "container" || !["figure", "table", "table*", "threeparttable"].includes(node.attrs?.environment)) return false;
+  if (node?.type?.name !== "container" || !["figure", "table", "table*", "threeparttable", "longtable"].includes(node.attrs?.environment)) return false;
   let count = 0;
   node.descendants(child => { if (child.type?.name === "table") count++; });
   return count === 1;

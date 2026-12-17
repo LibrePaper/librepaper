@@ -22374,6 +22374,85 @@
     "beside": true
   },
   {
+    "id": "latex.table.longtable",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\usepackage{longtable}\n\\begin{document}\n\nBefore stays.\n\n\\begin{longtable}{lrr}\n\\caption{Full list of respondents by wave.}\\label{tab:long}\\\\\n\\hline\nWave & Respondents & Dropped \\\\\n\\hline\n\\endfirsthead\n\\multicolumn{3}{c}{\\tablename\\ \\thetable{} -- continued} \\\\\n\\hline\nWave & Respondents & Dropped \\\\\n\\hline\n\\endhead\n\\hline\n\\multicolumn{3}{r}{Continued on next page} \\\\\n\\endfoot\n\\hline\n\\endlastfoot\n1 & 1200 & 14 \\\\\n2 & 1187 & 9 \\\\\n\\end{longtable}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{longtable}{lrr}\n\\caption{Full list of respondents by wave.}\\label{tab:long}\\\\\n\\hline\nWave & Respondents & Dropped \\\\\n\\hline\n\\endfirsthead\n\\multicolumn{3}{c}{\\tablename\\ \\thetable{} -- continued} \\\\\n\\hline\nWave & Respondents & Dropped \\\\\n\\hline\n\\endhead\n\\hline\n\\multicolumn{3}{r}{Continued on next page} \\\\\n\\endfoot\n\\hline\n\\endlastfoot\n1 & 1200 & 14 \\\\\n2 & 1187 & 9 \\\\\n\\end{longtable}",
+    "offset": 80,
+    "type": [
+      {
+        "text": "Full list of respondents by wave.",
+        "at": 112
+      },
+      {
+        "text": "Wave",
+        "at": 172
+      },
+      {
+        "text": "Respondents",
+        "at": 179
+      },
+      {
+        "text": "Dropped",
+        "at": 193
+      },
+      {
+        "text": "continued",
+        "at": 271
+      },
+      {
+        "text": "Wave",
+        "at": 292
+      },
+      {
+        "text": "Respondents",
+        "at": 299
+      },
+      {
+        "text": "Dropped",
+        "at": 313
+      },
+      {
+        "text": "Continued on next page",
+        "at": 366
+      },
+      {
+        "text": "1200",
+        "at": 426
+      },
+      {
+        "text": "14",
+        "at": 433
+      },
+      {
+        "text": "1187",
+        "at": 443
+      },
+      {
+        "text": "9",
+        "at": 450
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\begin{longtable}{lrr}",
+      "\\caption{",
+      "}\\label{tab:long}\\\\",
+      "\\hline",
+      "&",
+      "\\\\",
+      "\\endfirsthead",
+      "\\multicolumn",
+      "\\endhead",
+      "\\endfoot",
+      "\\endlastfoot",
+      "\\end{longtable}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
     "id": "latex.beamer.frame-option-plain",
     "format": "latex",
     "context": "block",
@@ -24613,14 +24692,65 @@
     "source": "\\documentclass{article}\n\\usepackage{longtable}\n\\begin{document}\n\nBefore stays.\n\n\\begin{longtable}{lr}\n\\hline\nVariable & Mean \\\\\n\\hline\n\\endfirsthead\n\\hline\nVariable & Mean \\\\\n\\hline\n\\endhead\n\\hline\n\\multicolumn{2}{r}{Continued} \\\\\n\\endfoot\n\\hline\n\\endlastfoot\nAge & 42.1 \\\\\nIncome & 51.7 \\\\\nEducation & 13.4 \\\\\n\\end{longtable}\n\nAfter stays.\n\n\\end{document}\n",
     "example": "\\begin{longtable}{lr}\n\\hline\nVariable & Mean \\\\\n\\hline\n\\endfirsthead\n\\hline\nVariable & Mean \\\\\n\\hline\n\\endhead\n\\hline\n\\multicolumn{2}{r}{Continued} \\\\\n\\endfoot\n\\hline\n\\endlastfoot\nAge & 42.1 \\\\\nIncome & 51.7 \\\\\nEducation & 13.4 \\\\\n\\end{longtable}",
     "offset": 80,
-    "type": [],
-    "objects": [
+    "type": [
       {
-        "text": "\\begin{longtable}{lr}\n\\hline\nVariable & Mean \\\\\n\\hline\n\\endfirsthead\n\\hline\nVariable & Mean \\\\\n\\hline\n\\endhead\n\\hline\n\\multicolumn{2}{r}{Continued} \\\\\n\\endfoot\n\\hline\n\\endlastfoot\nAge & 42.1 \\\\\nIncome & 51.7 \\\\\nEducation & 13.4 \\\\\n\\end{longtable}",
-        "at": 80
+        "text": "Variable",
+        "at": 109
+      },
+      {
+        "text": "Mean",
+        "at": 120
+      },
+      {
+        "text": "Variable",
+        "at": 156
+      },
+      {
+        "text": "Mean",
+        "at": 167
+      },
+      {
+        "text": "Continued",
+        "at": 217
+      },
+      {
+        "text": "Age",
+        "at": 260
+      },
+      {
+        "text": "42.1",
+        "at": 266
+      },
+      {
+        "text": "Income",
+        "at": 274
+      },
+      {
+        "text": "51.7",
+        "at": 283
+      },
+      {
+        "text": "Education",
+        "at": 291
+      },
+      {
+        "text": "13.4",
+        "at": 303
       }
     ],
-    "hidden": [],
+    "objects": [],
+    "hidden": [
+      "\\begin{longtable}{lr}",
+      "\\hline",
+      "&",
+      "\\\\",
+      "\\endfirsthead",
+      "\\endhead",
+      "\\multicolumn",
+      "\\endfoot",
+      "\\endlastfoot",
+      "\\end{longtable}"
+    ],
     "note": null,
     "beside": true
   },

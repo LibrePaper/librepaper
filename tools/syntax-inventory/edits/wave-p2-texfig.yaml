@@ -151,26 +151,8 @@
   hidden: ['\begin{tabular*}{\linewidth}{l@{\extracolsep{\fill}}rr}', '\hline', '\\', '\end{tabular*}']
 
 - id: latex.table.longtable-headers-footers
-  objects:
-    - |-
-      \begin{longtable}{lr}
-      \hline
-      Variable & Mean \\
-      \hline
-      \endfirsthead
-      \hline
-      Variable & Mean \\
-      \hline
-      \endhead
-      \hline
-      \multicolumn{2}{r}{Continued} \\
-      \endfoot
-      \hline
-      \endlastfoot
-      Age & 42.1 \\
-      Income & 51.7 \\
-      Education & 13.4 \\
-      \end{longtable}
+  type: [{text: Variable, nth: 1}, {text: Mean, nth: 1}, {text: Variable, nth: 2}, {text: Mean, nth: 2}, Continued, Age, '42.1', Income, '51.7', Education, '13.4']
+  hidden: ['\begin{longtable}{lr}', '\hline', '&', '\\', '\endfirsthead', '\endhead', '\multicolumn', '\endfoot', '\endlastfoot', '\end{longtable}']
 
 - id: latex.table.colortbl-rowcolor
   type: ['Model', 'N', 'OLS', '1200']

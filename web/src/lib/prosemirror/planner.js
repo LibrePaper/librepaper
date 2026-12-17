@@ -900,6 +900,10 @@ export function planTransaction({ before, after, source, format, map, transactio
   }
   const result = applySourceChanges(source, changes);
   if (result == null) return fail("source-guard-mismatch");
+  // TeX reads a `*` that starts a row as the star of the previous `\\`, so it would vanish from the table.
+  const starredRowEnds = text => text.match(/\\\\\s*\*/g)?.length || 0;
+  if (format === "latex" && window.oldChanged.some(({ node }) => node.attrs?.environment === "longtable") &&
+      starredRowEnds(result) > starredRowEnds(source)) return fail("longtable-starred-row-end");
   if (format === "latex" && breaksSubfloatCaption(window, map, source, result)) return fail("subfloat-caption-bracket");
   return { changes, source: result };
 }

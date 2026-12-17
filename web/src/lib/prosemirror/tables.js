@@ -1,3 +1,4 @@
+import { longtableCaptionCell, longtableCellInline, parseLongtableRows } from "./latex-longtable.js";
 import { Plugin } from "prosemirror-state";
 import { TextSelection } from "prosemirror-state";
 import { escapeNativeText, fingerprint, markdownTextSourceOffsets, minimalChange } from "./native.js";
@@ -327,11 +328,16 @@ function parseLatexTable(raw, format, parseInline, base) {
   if (/\\tabularnewline\b/.test(raw)) return null;
   const structure = parseLatexTableStructure(raw);
   if (!structure) return null;
-  const tableBody = raw.slice(structure.bodyStart, structure.closeStart);
+  const longtable = structure.environment === "longtable";
+  if (longtable && structure.wrapper) return null;
+  if (longtable) parseInline = longtableCellInline(parseInline);
+  const tableBody = raw.slice(base || structure.bodyStart, structure.closeStart);
+  // The star of a `\\*` row end would otherwise start the next cell.
+  if (longtable && /\\\\\s*\*/.test(tableBody)) return null;
   if (/%/.test(tableBody) || /\\\\\s*\[/.test(tableBody) || /\\(?:begin|end)\s*\{[^{}]+\}/.test(tableBody)) return null;
   const columnAlignments = structure.columnAlignments || parseLatexColumnSpec(structure.columnSpec);
   if (!columnAlignments) return null;
-  const rows = splitTexCells(raw, structure.bodyStart, structure.closeStart);
+  const rows = longtable ? parseLongtableRows(raw, base || structure.bodyStart, structure.closeStart, splitTexCells) : splitTexCells(raw, structure.bodyStart, structure.closeStart);
   if (!rows?.length) return null;
   const parsedRows = [];
   for (const row of rows) {
@@ -341,7 +347,9 @@ function parseLatexTable(raw, format, parseInline, base) {
     const cells = [];
     let column = 0;
     for (const range of row.cells) {
-      const multicolumn = parseLatexMulticolumn(range.raw);
+      const caption = longtable && /^\s*\\caption/.test(range.raw);
+      const multicolumn = caption ? longtableCaptionCell(range.raw, columnAlignments.length) : parseLatexMulticolumn(range.raw);
+      if (caption && !multicolumn) return null;
       if (/^[ \t]*\\multicolumn\b/.test(range.raw) && !multicolumn) return null;
       const multirow = !multicolumn && parseLatexMultirow(range.raw);
       if (/^[ \t]*\\multirow\b/.test(range.raw) && !multirow) return null;
@@ -356,7 +364,7 @@ function parseLatexTable(raw, format, parseInline, base) {
       column += span;
     }
     if (column !== columnAlignments.length) return null;
-    parsedRows.push(rowNode(row.raw, cells));
+    parsedRows.push(rowNode(row.raw, cells, row.header, false, row.footer ? { footer: true } : {}));
   }
   if (!parsedRows.length) return null;
   const coveredUntil = Array(columnAlignments.length).fill(-1);
@@ -377,8 +385,8 @@ function parseLatexTable(raw, format, parseInline, base) {
       column += span;
     }
   }
-  return tableNode(raw, format, parsedRows, {
-    environment: structure.environment, columnSpec: structure.columnSpec, openEnd: structure.openEnd, closeStart: structure.closeStart,
+  return tableNode(base ? raw.slice(base, structure.closeStart) : raw, format, parsedRows, {
+    environment: structure.environment, columnSpec: structure.columnSpec, openEnd: Math.max(0, structure.openEnd - base), closeStart: structure.closeStart - base,
     ...(structure.spacing?.latexArrayStretch ? { latexArrayStretch: structure.spacing.latexArrayStretch } : {}),
     ...(structure.spacing?.latexTabColSep ? { latexTabColSep: structure.spacing.latexTabColSep } : {}),
   });
@@ -783,12 +791,14 @@ function parseTypstTable(raw, format, parseInline, base) {
  *
  * @param {string} raw Native table source, including its boundary whitespace.
  * @param {string} format Source format.
- * @param {{parseInline?: (source: string, format: string) => any[], serializeInline?: (node: any, format: string) => string}} [options]
+ * @param {{parseInline?: (source: string, format: string) => any[], serializeInline?: (node: any, format: string) => string, bodyFrom?: number}} [options]
  *   Inline parser used for editable cell content. `serializeInline` is accepted
  *   by the matching serializer and is documented here to keep the shared table
  *   options contract consistent for core.js and markdown.js.
+ *   `bodyFrom` limits a LaTeX longtable to the rows after that offset; the
+ *   node's source and cell offsets then start there.
  */
-export function parseTable(raw, format, { parseInline = (text) => emptyInline(text) } = {}) {
+export function parseTable(raw, format, { parseInline = (text) => emptyInline(text), bodyFrom = 0 } = {}) {
   if (typeof raw !== "string" || !raw.trim()) return null;
   const leading = raw.match(/^\s*/)?.[0] || "";
   const trailing = raw.match(/\s*$/)?.[0] || "";
@@ -798,7 +808,7 @@ export function parseTable(raw, format, { parseInline = (text) => emptyInline(te
     const helpers = { cellNode, rowNode, tableNode };
     result = parsePandocTable(raw, format, parseInline, helpers) || parsePipeTable(raw, format, parseInline, base);
   }
-  else if (format === "latex") result = parseLatexTable(raw, format, parseInline, 0);
+  else if (format === "latex") result = parseLatexTable(raw, format, parseInline, bodyFrom);
   else if (format === "typst") result = parseTypstTable(raw, format, parseInline, 0);
   if (!result) return null;
   result.attrs.leading = leading;

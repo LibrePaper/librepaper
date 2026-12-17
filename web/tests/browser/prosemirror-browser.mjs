@@ -2,6 +2,7 @@ import { checkCitationInsertion } from "../../../tools/pm/citation-browser-cases
 // Verify the ProseMirror surface stays connected to the same collaborative
 // document as the existing CodeMirror editor.
 import { checkBoxEditing } from "../../../tools/pm/box-browser-cases.mjs";
+import { checkLongtable } from "../../../tools/pm/longtable-browser.mjs";
 import { checkEmptyRow } from "../../../tools/pm/empty-row-browser.mjs";
 import { checkThreepart } from "../../../tools/pm/threepart-browser.mjs";
 import { checkSubfloat } from "../../../tools/pm/subfloat-browser.mjs";
@@ -235,6 +236,7 @@ try {
       await runPunctuation(page);
       await runPreviewStyle(page);
       await runAccessibility(page);
+      await checkLongtable(page);
       await checkEmptyRow(page);
       await checkThreepart(page);
       await checkSubfloat(page);

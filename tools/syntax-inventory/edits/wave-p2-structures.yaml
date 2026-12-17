@@ -17,3 +17,7 @@
 - id: latex.table.threeparttable
   type: ['Summary statistics.', Variable, Mean, SD, Age, '42.1', '11.3', Income, '51.7', '19.8', 'Note: Estimates use weighted data.']
   hidden: ['\begin{threeparttable}', '\caption{', '\label{tab:summary}', '\begin{tabular}{lrr}', '\toprule', '&', '\\', '\midrule', '\bottomrule', '\end{tabular}', '\begin{tablenotes}', '\small', '\item', '\end{tablenotes}', '\end{threeparttable}']
+
+- id: latex.table.longtable
+  type: ["Full list of respondents by wave.", {text: Wave, nth: 1}, {text: Respondents, nth: 1}, {text: Dropped, nth: 1}, continued, {text: Wave, nth: 2}, {text: Respondents, nth: 2}, {text: Dropped, nth: 2}, "Continued on next page", "1200", "14", "1187", "9"]
+  hidden: ['\begin{longtable}{lrr}', '\caption{', '}\label{tab:long}\\', '\hline', '&', '\\', '\endfirsthead', '\multicolumn', '\endhead', '\endfoot', '\endlastfoot', '\end{longtable}']

@@ -133,7 +133,7 @@ export function parseLatexColumnSpec(spec) {
 }
 
 function tableEnvironment(source, start, limit) {
-  const begin = /^\\begin\{(tabularx?|tabular\*)\}/.exec(source.slice(start, limit));
+  const begin = /^\\begin\{(tabularx?|tabular\*|longtable)\}/.exec(source.slice(start, limit));
   if (!begin) return null;
   const environment = begin[1];
   const openEnd = start + begin[0].length;
@@ -176,7 +176,7 @@ export function parseLatexTableStructure(source) {
     tableSearch = outer.from + 1;
     groupSettings = true;
   }
-  const search = /\\begin\{(?:tabularx?|tabular\*)\}/g;
+  const search = /\\begin\{(?:tabularx?|tabular\*|longtable)\}/g;
   search.lastIndex = tableSearch;
   const match = search.exec(source);
   if (!match || match.index >= tableLimit) return null;
