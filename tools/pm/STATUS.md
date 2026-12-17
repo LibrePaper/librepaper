@@ -14,7 +14,7 @@ This is the target policy. Continue checking every inventory example for exact r
 
 - The standalone ProseMirror test suite covers parsing, native source round trips, mapping and transaction planning, comments, structures, lists, tables, styles, Typst equations and snapshots. The suite is listed in [`tools/pm/package.json`](package.json), with focused cases such as [`planner.test.mjs`](planner.test.mjs), [`fidelity.test.mjs`](fidelity.test.mjs), and [`snapshot.test.mjs`](snapshot.test.mjs). The planner file contains an optional seeded sequence test. The default suite skips it.
 - The integrated [ProseMirror browser test](../../web/tests/browser/prosemirror-browser.mjs) exercises the four primary formats, including Visual and Source switching, edits, undo, comments, review, navigation, tables, cells and two-client behavior through its imported browser cases.
-- With the app built from `b00ef5774`, the real-server, signed-in Reader test passed for LaTeX, Typst, Markdown and Quarto with a local pinned compiler mirror and disposable PostgreSQL. It covers comment and reply attribution, highlight removal and chosen colors across two clients, tracked edits, clean view, preview updates and persisted snapshots. See [`visual-review-browser.mjs`](../../web/tests/e2e/visual-review-browser.mjs), [`reader-review.mjs`](reader-review.mjs), and [`reader-tracking.mjs`](reader-tracking.mjs).
+- With the application code at `fc6985205`, the real-server, signed-in Reader test passed for LaTeX, Typst, Markdown and Quarto with a local pinned compiler mirror and disposable PostgreSQL. It covers comment and reply attribution, highlight removal and chosen colors across two clients, tracked edits, clean view, preview updates and persisted snapshots. A suggest-only client also edited a list item, undid it while preserving a nearby remote edit, and submitted a new suggestion for acceptance. See [`visual-review-browser.mjs`](../../web/tests/e2e/visual-review-browser.mjs), [`reader-review.mjs`](reader-review.mjs), and [`reader-tracking.mjs`](reader-tracking.mjs).
 
 ## Open gates
 
@@ -127,6 +127,15 @@ The first Chromium run on application code `f76fcb151` typed 576 characters acro
 | Quarto | 21.6 / 28.4 | 52.2 |
 
 These dispatch samples include history replay. All four missed the latency targets on this workload.
+
+Repeating the same sequence after broadening incremental updates for ordinary prose preserved source through all checkpoints and history replay. Dispatch medians improved, but p95 remained above the 16 ms target. These are single-run diagnostics on the development machine.
+
+| Format | Synchronous dispatch median / p95 (ms) | Approximate input-to-paint p95 (ms) |
+|---|---:|---:|
+| LaTeX | 2.7 / 27.7 | 52.3 |
+| Typst | 2.9 / 21.8 | 46.8 |
+| Markdown | 1.6 / 23.7 | 49.9 |
+| Quarto | 1.6 / 25.2 | 51.4 |
 
 For a repeatable long editing session across all four formats, use `LIBREPAPER_PM_LONG_SESSION=1`. Each format mounts a 1,531-paragraph chapter with one unique edit target per paragraph, makes 48 edits, checks exact native text after every edit, periodically checks undo/redo, then undoes and redoes the complete session. The report includes phase timings, dispatch and input-to-paint samples, heap samples when the browser exposes them, DOM node counts, and ProseMirror history depths when available. Set `LIBREPAPER_PM_LONG_SESSION_FORMATS` to a comma-separated format subset or `LIBREPAPER_PM_LONG_SESSION_OPERATIONS` to change the edit count. The fixture grows to provide at least 1,531 distinct paragraph targets. This is an opt-in diagnostic; heap availability varies by browser.
 

@@ -1032,7 +1032,8 @@ export function createPositionMap(doc, source, format = doc.attrs?.format || "la
   };
 }
 
-const plainAlphabet = /^[A-Za-z0-9 .,!?;:'"()-]+$/;
+const plainAlphabet = /^(?:[A-Za-z0-9 ,.!?:]|(?<=[A-Za-z0-9])-(?=[A-Za-z0-9]))+$/;
+export const safePlainText = value => plainAlphabet.test(value) && !/(?:https?|ftp):|www\./i.test(value);
 const asciiWord = /^[A-Za-z0-9]+$/;
 const wordChar = value => value != null && /[A-Za-z0-9]/.test(value);
 
@@ -1058,7 +1059,7 @@ export function advancePlainMap(baseMap, blockIndex, newParagraph, change) {
   const oldText = plainParagraphText(oldParagraph);
   const nextText = plainParagraphText(newParagraph);
   if (!entry || entry.start == null || entry.end == null || entry.node.type.name !== "paragraph" ||
-      oldText == null || nextText == null || !plainAlphabet.test(oldText) || !plainAlphabet.test(nextText)) return null;
+      oldText == null || nextText == null || !safePlainText(oldText) || !safePlainText(nextText)) return null;
   const attrs = oldParagraph.attrs || {};
   const nextAttrs = newParagraph.attrs || {};
   const leading = String(attrs.leading || ""), trailing = String(attrs.trailing || "");
@@ -1070,17 +1071,19 @@ export function advancePlainMap(baseMap, blockIndex, newParagraph, change) {
   const sourceTextStart = entry.start + leading.length;
   const localFrom = change.from - sourceTextStart;
   const localTo = change.to - sourceTextStart;
-  if (localFrom < 0 || localTo > oldText.length || oldText.slice(localFrom, localTo) !== change.expected ||
+  if (localFrom <= 0 || localTo > oldText.length || oldText.slice(localFrom, localTo) !== change.expected ||
       !asciiWord.test(change.expected) && change.expected !== "" ||
       !asciiWord.test(change.insert) && change.insert !== "" ||
       (!change.expected && !change.insert)) return null;
-  const before = oldText[localFrom - 1], after = oldText[localTo];
-  if (!wordChar(before) && !wordChar(after)) return null;
-  let wordStart = localFrom, wordEnd = localTo;
-  while (wordStart > 0 && wordChar(oldText[wordStart - 1])) wordStart--;
-  while (wordEnd < oldText.length && wordChar(oldText[wordEnd])) wordEnd++;
-  if (wordStart === wordEnd || !asciiWord.test(oldText.slice(wordStart, wordEnd)) ||
-      localFrom < wordStart || localTo > wordEnd) return null;
+  if (change.expected) {
+    const before = oldText[localFrom - 1], after = oldText[localTo];
+    if (!wordChar(before) && !wordChar(after)) return null;
+    let wordStart = localFrom, wordEnd = localTo;
+    while (wordStart > 0 && wordChar(oldText[wordStart - 1])) wordStart--;
+    while (wordEnd < oldText.length && wordChar(oldText[wordEnd])) wordEnd++;
+    if (wordStart === wordEnd || !asciiWord.test(oldText.slice(wordStart, wordEnd)) ||
+        localFrom < wordStart || localTo > wordEnd) return null;
+  }
   const expectedText = oldText.slice(0, localFrom) + change.insert + oldText.slice(localTo);
   if (expectedText !== nextText) return null;
 

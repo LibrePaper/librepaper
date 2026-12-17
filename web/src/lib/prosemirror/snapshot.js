@@ -1,5 +1,5 @@
 import { fingerprint, applySourceChanges } from "./native.js";
-import { advancePlainMap } from "./positions.js";
+import { advancePlainMap, safePlainText } from "./positions.js";
 
 const plainText = paragraph => {
   if (paragraph.type?.name !== "paragraph" || paragraph.childCount === 0) return null;
@@ -48,13 +48,10 @@ export function createSnapshotCache({ parse, map }) {
     if (!oldBlock.content.eq(baseBlock.content)) return null;
     const oldText = plainText(baseBlock), liveOldText = plainText(oldBlock), newText = plainText(newBlock);
     if (oldText !== liveOldText) return null;
-    // Keep edits on word characters only. In particular, don't cache a
-    // trailing space or a character that could start markup, a list prefix,
-    // a LaTeX ligature or Typst syntax. Existing plain punctuation is safe
-    // context and edits may sit directly beside it.
-    const plainAlphabet = /^(?:[A-Za-z0-9 ,.!?]|(?<=[A-Za-z0-9])-(?=[A-Za-z0-9]))+$/;
+    // Permit ordinary punctuation and word-internal hyphens, while excluding
+    // delimiters that can start markup, comments, commands, URLs, math, or code.
     const wordChars = /^[A-Za-z0-9]*$/;
-    if (oldText == null || newText == null || !plainAlphabet.test(oldText) || !plainAlphabet.test(newText)) return null;
+    if (oldText == null || newText == null || !safePlainText(oldText) || !safePlainText(newText)) return null;
     const attrs = baseBlock.attrs;
     const leading = String(attrs.leading || ""), trailing = String(attrs.trailing || "");
     if ((format === "markdown" || format === "quarto") && /^\s*\d+[.)][ \t]/.test(leading + newText)) return null;
@@ -68,8 +65,10 @@ export function createSnapshotCache({ parse, map }) {
         change.expected !== oldText.slice(from, to) || !wordChars.test(change.expected) || !wordChars.test(change.insert) ||
         (!change.expected && !change.insert) || oldText.slice(0, from) + change.insert + oldText.slice(to) !== newText ||
         applySourceChanges(source, plan.changes) !== plan.source) return null;
-    const before = oldText.slice(0, from), after = oldText.slice(to);
-    if (!/[A-Za-z0-9]$/.test(before) && !/^[A-Za-z0-9]/.test(after)) return null;
+    if (change.expected) {
+      const before = oldText.slice(0, from), after = oldText.slice(to);
+      if (!/[A-Za-z0-9]$/.test(before) && !/^[A-Za-z0-9]/.test(after)) return null;
+    }
 
     const paragraphAttrs = { ...baseBlock.attrs, raw: leading + newText + trailing, original: null };
     let paragraph = baseBlock.type.create(paragraphAttrs, newBlock.content, newBlock.marks);

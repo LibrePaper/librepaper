@@ -152,6 +152,61 @@ Alpha Beta
   }
 });
 
+test("ordinary prose with sentence colons and word-internal hyphens uses the exact fast path", () => {
+  const fixtures = {
+    latex: String.raw`\documentclass{article}
+\begin{document}
+Result: a well-known method.
+\end{document}`,
+    typst: "Result: a well-known method.",
+    markdown: "Result: a well-known method.",
+    quarto: "---\ntitle: Plain prose\n---\n\nResult: a well-known method.\n",
+  };
+  for (const [format, initialSource] of Object.entries(fixtures)) {
+    let parses = 0, maps = 0;
+    const cache = createSnapshotCache({
+      parse(value) { parses++; return docFor(value, format); },
+      map(doc, value) { maps++; return createPositionMap(doc, value, format); },
+    });
+    const colon = initialSource.lastIndexOf(":") + 1;
+    const colonEdit = makeInsertion(initialSource, format, cache, colon, "xy");
+    const afterColon = cache.advancePlainWordEdit({
+      source: initialSource, plan: colonEdit.plan, beforeDoc: colonEdit.before.doc, afterDoc: colonEdit.after.doc, format,
+    });
+    assert.ok(afterColon, `${format}: insertion after sentence colon advances`);
+    assert.equal(serialize(afterColon.doc.toJSON(), format), colonEdit.nextSource);
+    assertEquivalentMaps(afterColon.doc, colonEdit.nextSource, format, afterColon.map);
+
+    const hyphenOffset = colonEdit.nextSource.indexOf("well-known") + "well-".length + 1;
+    const hyphenEdit = makeInsertion(colonEdit.nextSource, format, cache, hyphenOffset, "x");
+    const afterHyphen = cache.advancePlainWordEdit({
+      source: colonEdit.nextSource, plan: hyphenEdit.plan, beforeDoc: hyphenEdit.before.doc, afterDoc: hyphenEdit.after.doc, format,
+    });
+    assert.ok(afterHyphen, `${format}: insertion inside a word-internal hyphenated phrase advances`);
+    assert.equal(serialize(afterHyphen.doc.toJSON(), format), hyphenEdit.nextSource);
+    assertEquivalentMaps(afterHyphen.doc, hyphenEdit.nextSource, format, afterHyphen.map);
+    assert.equal(parses, 1, `${format}: both safe edits reuse the initial parse`);
+    assert.equal(maps, 1, `${format}: both safe edits advance the initial map`);
+  }
+});
+
+test("URLs, Typst emoji, Markdown fences, and hard breaks keep the parse fallback", () => {
+  const fixtures = [
+    ["markdown", "Read https://example.test/docs now.", "https://"],
+    ["typst", "A plain emoji 😀 remains outside the ASCII fast path.", "emoji"],
+    ["markdown", "```text\nAlpha Beta\n```", "Alpha"],
+    ["markdown", "Alpha  \nBeta.", "Alpha"],
+  ];
+  for (const [format, source, needle] of fixtures) {
+    const cache = createSnapshotCache({ parse: value => docFor(value, format), map: (doc, value) => createPositionMap(doc, value, format) });
+    const sourceOffset = source.indexOf(needle) + Math.min(2, needle.length);
+    const edit = makeInsertion(source, format, cache, sourceOffset, "x");
+    assert.equal(cache.advancePlainWordEdit({
+      source, plan: edit.plan, beforeDoc: edit.before.doc, afterDoc: edit.after.doc, format,
+    }), null, `${format}: ${JSON.stringify(source)} declines fast advancement`);
+  }
+});
+
 test("uncertain and whitespace edits decline the snapshot fast path", () => {
   for (const [format, source] of Object.entries(formats)) {
     const cache = createSnapshotCache({ parse: value => docFor(value, format), map: (doc, value) => createPositionMap(doc, value, format) });
