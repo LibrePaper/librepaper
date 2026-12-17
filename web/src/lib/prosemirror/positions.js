@@ -304,7 +304,7 @@ function locateSequential(source, cursor, raw, format) {
   return source.startsWith(raw, at) ? at : null;
 }
 
-function createLiteralPositionMap(doc, source, format = doc.attrs?.format || "latex") {
+function createLiteralPositionMap(doc, source, format = doc.attrs?.format || "latex", ownership = null) {
   const visualPoints = [];
   const sourcePoints = [];
   const blocks = [];
@@ -333,7 +333,55 @@ function createLiteralPositionMap(doc, source, format = doc.attrs?.format || "la
     if (item.type.name === "citation") return format === "latex" ? `\\cite{${attrs.value}}` : `@${attrs.value}`;
     return null;
   };
+  // Consume only complete, literal parser partitions. Unsupported decoding keeps
+  // the established mapper, including its format-specific escape handling.
+  const mapOwnedInline = (parent, parentPos, start, end) => {
+    const owner = ownership?.nodes.get(parent);
+    if (!owner || owner.sourceLength !== end - start || owner.visualLength !== parent.content.size) return false;
+    let native = 0, visual = 0;
+    for (const run of owner.runs) {
+      const { sourceFrom, sourceTo, visualFrom, visualTo, kind } = run;
+      if (![sourceFrom, sourceTo, visualFrom, visualTo].every(Number.isSafeInteger) ||
+          sourceFrom !== native || visualFrom !== visual || sourceTo < sourceFrom || visualTo < visualFrom ||
+          sourceTo > owner.sourceLength || visualTo > owner.visualLength) return false;
+      if (kind === "hidden") {
+        if (visualTo !== visualFrom) return false;
+      } else if (kind === "text") {
+        if (sourceTo - sourceFrom !== visualTo - visualFrom || visualTo === visualFrom) return false;
+        let literal = true;
+        parent.nodesBetween(visualFrom, visualTo, node => { if (!isText(node)) literal = false; });
+        if (!literal || parent.textBetween(visualFrom, visualTo) !== source.slice(start + sourceFrom, start + sourceTo)) return false;
+      } else if (kind === "atom") {
+        const child = parent.nodeAt(visualFrom);
+        if (!child?.isInline || isText(child) || child.nodeSize !== visualTo - visualFrom ||
+            atomSource(child) !== source.slice(start + sourceFrom, start + sourceTo)) return false;
+      } else return false;
+      native = sourceTo;
+      visual = visualTo;
+    }
+    if (native !== owner.sourceLength || visual !== owner.visualLength) return false;
+    for (const run of owner.runs) {
+      const from = parentPos + 1 + run.visualFrom, to = parentPos + 1 + run.visualTo;
+      const sourceFrom = start + run.sourceFrom, sourceTo = start + run.sourceTo;
+      if (run.kind === "hidden") hidden(from, sourceFrom, sourceTo);
+      else if (run.kind === "atom") {
+        add(from, sourceFrom, -1, true);
+        sourceOnlyHidden(from, sourceFrom, sourceTo);
+        add(to, sourceTo, 1, true);
+      } else {
+        const text = parent.textBetween(run.visualFrom, run.visualTo);
+        hidden(from, sourceFrom, sourceFrom);
+        textIntervals.push({ visualStart: from, visualEnd: to, sourceStart: sourceFrom, sourceEnd: sourceTo,
+          boundaries: /[^\x20-\x7e]/.test(text) ? new Set(graphemeBoundaries(text)) : null });
+        hidden(to, sourceTo, sourceTo);
+      }
+    }
+    if (!parent.childCount) add(parentPos + 1, start);
+    ownership.count++;
+    return true;
+  };
   const mapInlineChildren = (parent, parentPos, start, end, metadataOffsets = null) => {
+    if (!metadataOffsets && mapOwnedInline(parent, parentPos, start, end)) return true;
     let visual = parentPos + 1;
     let sourceCursor = start;
     let active = [];
@@ -1055,16 +1103,40 @@ function createLiteralPositionMap(doc, source, format = doc.attrs?.format || "la
   return positionMap;
 }
 
+/** Experimental parser-provenance consumer; ordinary callers retain the legacy map. */
+export function createOwnedPositionMap(json, doc, source, format, ownershipOf) {
+  const ownership = { nodes: new WeakMap(), count: 0 };
+  const pair = (native, node) => {
+    if (!native || native.type !== node.type.name) return;
+    if (node.isTextblock) {
+      const owner = ownershipOf(native);
+      if (owner) ownership.nodes.set(node, owner);
+      return;
+    }
+    if (native.content?.length === node.childCount) {
+      for (let index = 0; index < node.childCount; index++) pair(native.content[index], node.child(index));
+    }
+  };
+  pair(json, doc);
+  const map = positionMapWithOwnership(doc, source, format, ownership);
+  map.ownedCount = ownership.count;
+  return map;
+}
+
 export function createPositionMap(doc, source, format = doc.attrs?.format || "latex") {
+  return positionMapWithOwnership(doc, source, format);
+}
+
+function positionMapWithOwnership(doc, source, format, ownership = null) {
   const nativeSource = source;
   const projection = projectComments(nativeSource, format);
   if (!projection || typeof projection.text !== "string" ||
       typeof projection.toNative !== "function" || typeof projection.toProjected !== "function") {
-    return createLiteralPositionMap(doc, nativeSource, format);
+    return createLiteralPositionMap(doc, nativeSource, format, ownership);
   }
   const spans = Array.isArray(projection.spans) ? projection.spans : [];
-  if (!spans.length) return createLiteralPositionMap(doc, nativeSource, format);
-  const projectedMap = createLiteralPositionMap(doc, projection.text, format);
+  if (!spans.length) return createLiteralPositionMap(doc, nativeSource, format, ownership);
+  const projectedMap = createLiteralPositionMap(doc, projection.text, format, ownership);
   return wrapProjectedMap(projectedMap, projection);
 }
 
