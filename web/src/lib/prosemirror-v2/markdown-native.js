@@ -216,6 +216,19 @@ export function markdownBlockAt(source, at, limit, continuation = false, afterTa
   }
   if (/^ {0,3}{{</.test(text)) { const end = source.indexOf(">}}", at); return opaque(end >= 0 && end + 3 <= limit ? end + 3 : limit); }
   if (/^ {0,3}\\begin\{/.test(text)) { const env = latexEnvironment(source, at + /^ */.exec(text)[0].length); return opaque(env && env.end <= limit ? env.end : line.to); }
+  // Listing captions are Markdown inside one literal HTML attribute.
+  if (/^ {0,3}<Listing(?:[ \t]+[\w:-]+=(?:"[^"<>&\r\n]*"|'[^'<>&\r\n]*'))+[ \t]*>$/.test(text)) {
+    const attrs = [...text.matchAll(/([\w:-]+)=("([^"<>]*)"|'([^'<>]*)')/g)];
+    const captions = attrs.filter(match => match[1] === "caption");
+    const close = /^ {0,3}<\/Listing>[ \t]*(?:\r?\n|$)/gm;
+    close.lastIndex = line.to;
+    const end = close.exec(source);
+    if (captions.length === 1 && new Set(attrs.map(match => match[1])).size === attrs.length && end && close.lastIndex <= limit) {
+      const caption = captions[0], bodyFrom = at + caption.index + caption[1].length + 2;
+      return { kind: "container", role: "listing", to: close.lastIndex, bodyFrom,
+        bodyTo: bodyFrom + (caption[3] ?? caption[4]).length, caption: { style: "html-attribute", quote: caption[2][0] } };
+    }
+  }
   if (/^ {0,3}<([A-Za-z][\w:-]*)\b/.test(text)) {
     const tag = /^ {0,3}<([A-Za-z][\w:-]*)\b/.exec(text)[1], end = source.indexOf(`</${tag}>`, at);
     return opaque(end >= 0 && end + tag.length + 3 <= limit ? end + tag.length + 3 : line.to);

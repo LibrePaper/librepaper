@@ -556,7 +556,13 @@ export function parseDocument(source, format) {
       if (nativeBlock) {
         if (nativeBlock.kind === "opaque") result.push(opaque(at, nativeBlock.to));
         else {
-          if (nativeBlock.kind === "container") result.push({ kind: "container", role: nativeBlock.role, from: at, to: nativeBlock.to,
+          if (nativeBlock.caption) {
+            const content = inline(nativeBlock.bodyFrom, nativeBlock.bodyTo, "prose");
+            for (const field of content) if (field.id) field.caption = nativeBlock.caption;
+            result.push({ kind: "container", role: nativeBlock.role, from: at, to: nativeBlock.to,
+              extents: [{ from: at, to: nativeBlock.to, bodyFrom: nativeBlock.bodyFrom, bodyTo: nativeBlock.bodyTo }],
+              children: [{ kind: "prose", caption: true, from: nativeBlock.bodyFrom, to: nativeBlock.bodyTo, inline: content }] });
+          } else if (nativeBlock.kind === "container") result.push({ kind: "container", role: nativeBlock.role, from: at, to: nativeBlock.to,
             children: (nativeBlock.parts || [nativeBlock]).map(part => ({ kind: "prose", from: part.bodyFrom, to: part.bodyTo,
               inline: inline(part.bodyFrom, part.bodyTo, "prose") })) });
           else result.push({ kind: nativeBlock.kind, from: at, to: nativeBlock.to,

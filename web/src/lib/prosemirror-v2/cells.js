@@ -84,6 +84,7 @@ export function captionEscape(source, at, quote) {
 
 /** Add YAML quoting to an edit that already carries its Markdown escapes. `quote` is a quote character or a scalar of cellValueLines. */
 export function encodeCaptionEdit(quote, encoded, source) {
+  if (quote?.style === "html-attribute") return unsafe.test(encoded.insert) || encoded.insert.includes(quote.quote) || /[<>&]/.test(encoded.insert) ? null : encoded;
   if (typeof quote === "object") {
     // Bare script markers would protect a block scalar, see captionText.
     const insert = quote.style === "block" ? encoded.insert.replace(/[\^~]/g, "\\$&") : encoded.insert;
