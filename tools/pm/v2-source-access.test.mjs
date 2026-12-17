@@ -62,11 +62,11 @@ test("other containers and protected blocks have no source of their own", () => 
 });
 test("source access is not object ownership, so copy, review and Enter ignore it", () => {
   for (const [source, format, word] of [[`Before.\n\n${float}\n\nAfter.`, "latex", "Regression"], [`${front}\n\nBody text.\n`, "quarto", "Jane Doe"]]) {
-    const { snapshot, doc, ranges, objects } = project(source, format);
+    const { snapshot, doc, nativeFields, visualFields, objects } = project(source, format);
     doc.descendants(node => { if (node.attrs.source != null) assert.equal("owner" in node.attrs, false); });
-    const map = reviewMap(snapshot, ranges, objects, doc), at = source.indexOf(word);
+    const map = reviewMap(snapshot, nativeFields, objects, doc), at = source.indexOf(word);
     const field = snapshot.fields.find(item => item.from <= at && at < item.to);
-    assert.equal(map.toVisual(at + 3, 1), ranges.get(field.id).from + at + 3 - field.from);
+    assert.equal(map.toVisual(at + 3, 1), visualFields.find(entry => entry.field === field).range.from + at + 3 - field.from);
     const hidden = source.indexOf(format === "latex" ? "tab:kept" : "jane@");
     assert.equal(map.toVisual(hidden, 1), null, "a hidden value has no review position");
   }

@@ -92,7 +92,7 @@ test("description label spacing keeps projection offsets exact and cross-boundar
   const snapshot = parseDocument(source, "latex"), label = snapshot.fields.find(field => field.text === "Label");
   const body = snapshot.fields.find(field => field.text.trim() === "Body.");
   assert.equal(Boolean(label?.optionEnd), true);
-  const projected = projection(snapshot), labelRange = projected.ranges.get(label.id), bodyRange = projected.ranges.get(body.id);
+  const projected = projection(snapshot), labelRange = projected.visualFields.find(entry => entry.field === label)?.range, bodyRange = projected.visualFields.find(entry => entry.field === body)?.range;
   assert.equal(labelRange.to - labelRange.from, label.text.length);
   assert.equal(bodyRange.from, labelRange.to, "spacing introduces no source-less PM character");
   const marked = projected.doc.nodeAt(labelRange.from);

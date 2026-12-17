@@ -6,7 +6,7 @@ import { fitReview, reviewMap, shiftAuthors } from "../../web/src/lib/prosemirro
 
 const mapFor = (source, format = "markdown") => {
   const snapshot = parseDocument(source, format), projected = projection(snapshot);
-  return reviewMap(snapshot, projected.ranges, projected.objects, projected.doc);
+  return reviewMap(snapshot, projected.nativeFields, projected.objects, projected.doc);
 };
 test("fit trims hidden ends and completes partly covered escapes, objects and clusters", () => {
   const source = "A **bold** \\* `code` 👩🏽‍🔬 end.\n\n<!-- secret -->\n\nTail.", map = mapFor(source);

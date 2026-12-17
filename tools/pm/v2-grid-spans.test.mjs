@@ -128,13 +128,15 @@ test("native inversions outside a merged grid remain refused", () => {
 for (const format of ["latex", "typst", "markdown", "quarto"]) test(`${format}: ordinary projection shares native and visual field order`, () => {
   const marked = format === "latex" ? "\\textbf{marked}" : format === "typst" ? "*marked*" : "**marked**";
   const snapshot = parseDocument(`Plain ${marked} $x$ tail.\n\nFollowing.`, format);
-  const { ranges, nativeFields, visualFields } = projection(snapshot);
+  const { nativeFields, visualFields } = projection(snapshot);
+  const ranges = new Map(visualFields.map(({ field, range }) => [field.id, range]));
   assert.deepEqual(nativeFields.map(entry => entry.field.id), snapshot.fields.filter(field => ranges.has(field.id)).map(field => field.id));
   assert.equal(nativeFields.every(entry => entry.field === snapshot.fields.find(field => field.id === entry.field.id) && entry.range === ranges.get(entry.field.id)), true);
   assert.equal(visualFields === nativeFields, true, "monotone fields reuse the same array");
 });
 for (const format of ["markdown", "quarto"]) test(`${format}: rowspan projection separates native and visual field order`, () => {
-  const snapshot = parseDocument(fixture.source, format), { ranges, nativeFields, visualFields } = projection(snapshot);
+  const snapshot = parseDocument(fixture.source, format), { nativeFields, visualFields } = projection(snapshot);
+  const ranges = new Map(visualFields.map(({ field, range }) => [field.id, range]));
   assert.deepEqual(nativeFields.map(entry => entry.field.id), snapshot.fields.filter(field => ranges.has(field.id)).map(field => field.id));
   assert.equal(nativeFields.some((entry, index) => index > 0 && nativeFields[index - 1].range.from > entry.range.from), true, "real rowspan fixture has an inversion");
   assert.equal(visualFields === nativeFields, false);

@@ -11,7 +11,7 @@ function rendered(source, format) {
   });
   assert.equal(snapshot.source, source);
   for (const field of snapshot.fields) {
-    const range = projected.ranges.get(field.id);
+    const range = projected.visualFields.find(entry => entry.field === field)?.range;
     assert.ok(range);
     assert.equal(projected.doc.textBetween(range.from, range.to, ""), field.value ?? field.text, "marker presentation adds no document characters");
   }
@@ -93,7 +93,7 @@ for (const [format, source] of [
   assert.deepEqual(texts, ["A", "B", "C", "D"]);
 });
 for (const format of ["markdown", "quarto"]) test(`${format}: special paragraph and inline presentation survives default-attrs sharing`, () => {
-  const snapshot = parseDocument("Alpha\nbeta **Bold** and _soft_ ^[Note].\n\n2. Item\n  - Nested", format), { doc, ranges } = projection(snapshot);
+  const snapshot = parseDocument("Alpha\nbeta **Bold** and _soft_ ^[Note].\n\n2. Item\n  - Nested", format), { doc, visualFields } = projection(snapshot);
   assert.equal(doc.child(0).attrs.continues, false);
   assert.equal(doc.child(1).attrs.continues, true);
   assert.notStrictEqual(doc.child(1).attrs, schema.nodes.paragraph.create().attrs);
@@ -105,7 +105,7 @@ for (const format of ["markdown", "quarto"]) test(`${format}: special paragraph 
   assert.deepEqual(items, [["Item", "2.", 0], ["Nested", "•", 2]]);
   assert.deepEqual(marked, [["Bold", ["strong"]], ["soft", ["em"]], ["Note", ["inline_note"]]]);
   for (const field of snapshot.fields) {
-    const range = ranges.get(field.id);
+    const range = visualFields.find(entry => entry.field === field)?.range;
     assert.ok(range);
     assert.equal(doc.textBetween(range.from, range.to, ""), field.value ?? field.text);
   }

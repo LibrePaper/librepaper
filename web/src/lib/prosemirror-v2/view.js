@@ -76,7 +76,7 @@ export function createNativeMathRenderer(project = null, getSource = () => "") {
  */
 export function createEditor(host, { source = "", format = "markdown", onChange = () => false,
   onUndo = () => false, onRedo = () => false, onRejectedDraft = null, recoveryDraft = null, review = null, vim = false, onMode = () => {}, onUnsupported = () => {}, onSearch = () => {}, onSelection = () => {}, renderTypst, resolveImage, cellOutputOptions = null } = {}) {
-  let snapshot, ranges, objects, view, overlay, renderContext = "";
+  let snapshot, objects, view, overlay, renderContext = "";
   let inputScrollFrame = 0;
   let landing = null, landingTimer = null;
   const clearLanding = () => { if (landingTimer != null) clearTimeout(landingTimer); landingTimer = null; landing = null; };
@@ -114,7 +114,7 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
   const reviewState = () => reviewSource === source && reviewData
     ? { ...reviewData, ...fitReview(reviewData, () => lookupReview().map), source, format } : null;
   const lookupReview = () => ({ source, format, doc: reviewDoc,
-    map: mappedReview ??= reviewMap(snapshot, ranges, objects, reviewDoc) });
+    map: mappedReview ??= reviewMap(snapshot, nativeFields, objects, reviewDoc) });
   // The shared plugin draws inline marks only; a comment over a protected block marks the block itself.
   const blockMarks = new Plugin({ props: { decorations: state => DecorationSet.create(state.doc,
     [...(landing ? [landing] : []),
@@ -176,9 +176,8 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
         entry = nativeFields[lowerBound(nativeFields, previous.field.to, item => item.field.to)];
       }
     }
-    const field = entry?.field;
+    const { field, range } = entry || {};
     if (!field) return TextSelection.atStart(doc);
-    const range = ranges.get(field.id);
     const text = visibleText(field);
     const local = snap(text, Math.min(text.length, Math.max(0, visualLocal(field, offset - field.from))), 1);
     return TextSelection.create(doc, range.from + local);
@@ -245,7 +244,6 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     format = nextFormat;
     snapshot = parseDocument(source, format);
     const projected = projection(snapshot);
-    ranges = projected.ranges;
     nativeFields = projected.nativeFields;
     visualFields = projected.visualFields;
     objects = projected.objects;
@@ -307,7 +305,7 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
         }
       }
     }
-    const field = fieldFor(from, to);
+    const { field, range } = visualOwner(from, to) || {};
     if (!field) {
       if (!view.state.doc.resolve(from).sameParent(view.state.doc.resolve(to))) {
         return commit(planParagraphSpan(snapshot, { from: nativeAt(from, 1), to: nativeAt(to, -1), text }), isolateUndo, transaction);
@@ -315,7 +313,6 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
       const pieces = selectedPieces(from, to);
       return pieces ? commit(planSpan(snapshot, { pieces, text }), isolateUndo, transaction) : false;
     }
-    const range = ranges.get(field.id);
     return commit(planEdit(snapshot, { kind: "replace", id: field.id, from: nativeLocal(field, from - range.from),
       to: nativeLocal(field, to - range.from), text }), isolateUndo, transaction);
   };
@@ -342,7 +339,7 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     const { storedMarks } = view.state, whitespace = /^\s+$/.test(text);
     if (from !== to || view.composing || !storedMarks && !whitespace) return replace(from, to, text);
     if (storedMarks && (storedMarks.length > 1 || storedMarks.some(mark => !["strong", "em"].includes(mark.type.name)))) return replace(from, to, text);
-    const field = fieldFor(from, to), range = field && ranges.get(field.id);
+    const { field, range } = visualOwner(from, to) || {};
     if (!typingStyleField(field)) return replace(from, to, text);
     const name = storedMarks ? storedMarks[0]?.type.name : field.marks[0];
     let plan;
@@ -401,9 +398,8 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     return true;
   };
   const command = (kind, side) => {
-    const { from, to } = view.state.selection, field = fieldFor(from, to);
+    const { from, to } = view.state.selection, { field, range } = visualOwner(from, to) || {};
     if (!field) return false;
-    const range = ranges.get(field.id);
     return edit({ kind, side, id: field.id, from: nativeLocal(field, from - range.from) });
   };
   const formatAction = accepted => {
@@ -413,17 +409,16 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     return Boolean(accepted);
   };
   const changeMark = mark => {
-    const { from, to } = view.state.selection, field = fieldFor(from, to);
+    const { from, to } = view.state.selection, { field, range } = visualOwner(from, to) || {};
     if (!field) return false;
     if (from === to) {
       if (!["strong", "em"].includes(mark) || !typingStyleField(field)) return false;
       const type = schema.marks[mark], marks = view.state.storedMarks ?? field.marks.map(name => schema.marks[name].create());
       if (marks.some(item => item.type !== type) || field.marks.length &&
-          (field.marks[0] !== mark || from !== ranges.get(field.id).to)) return false;
+          (field.marks[0] !== mark || from !== range.to)) return false;
       view.dispatch(view.state.tr.setStoredMarks(type.isInSet(marks) ? [] : [type.create()]));
       return true;
     }
-    const range = ranges.get(field.id);
     return edit({ kind: "mark", id: field.id, from: nativeLocal(field, from - range.from), to: nativeLocal(field, to - range.from), mark });
   };
   const toggleMark = mark => formatAction(changeMark(mark));
@@ -602,8 +597,7 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     handleDrop(current, event, slice, moved) {
       if (!moved) return false;
       const selection = current.state.selection, point = current.posAtCoords({ left: event.clientX, top: event.clientY });
-      const field = fieldFor(selection.from, selection.to), target = point && fieldFor(point.pos);
-      const range = field && ranges.get(field.id), targetRange = target && ranges.get(target.id);
+      const { field, range } = visualOwner(selection.from, selection.to) || {}, { field: target, range: targetRange } = point && visualOwner(point.pos) || {};
       const plan = selection instanceof TextSelection && !selection.empty && selection.content().eq(slice) && field && target &&
         planMove(snapshot, { id: field.id, from: nativeLocal(field, selection.from - range.from), to: nativeLocal(field, selection.to - range.from),
           targetId: target.id, at: nativeLocal(target, point.pos - targetRange.from) });
@@ -614,7 +608,7 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
       const data = event.clipboardData, text = data?.getData("text/plain");
       // An image or an empty clipboard is not a request to delete a selection.
       if (!text) return true;
-      const { from, to } = view.state.selection, field = fieldFor(from, to), range = field && ranges.get(field.id);
+      const { from, to } = view.state.selection, { field, range } = visualOwner(from, to) || {};
       const normalized = pasteText(snapshot, field, text);
       if (normalized == null) { refusedEdit(); return true; }
       if (normalized !== text) { if (!replace(from, to, normalized, null, true)) refusedEdit(); return true; }

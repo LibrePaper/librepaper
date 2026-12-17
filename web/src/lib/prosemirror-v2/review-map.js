@@ -5,14 +5,13 @@ const integer = Number.isInteger;
 
 
 /** Only proven visible owners translate native review ranges; hidden gaps do not. */
-export function reviewMap(snapshot, ranges, objects, doc) {
+export function reviewMap(snapshot, nativeFields, objects, doc) {
   const entries = [], wrappers = new Map(), source = snapshot.source;
   const add = (from, to, start, end, kind, text = "") => {
     entries.push({ from, to, start, end, kind, text });
   };
-  for (const field of snapshot.fields) {
-    const range = ranges.get(field.id), text = field.value ?? field.text;
-    if (!range) continue;
+  for (const { field, range } of nativeFields) {
+    const text = field.value ?? field.text;
     add(field.from, field.to, range.from, range.to, field.value == null ? "text" : "escape", text);
     for (const wrapper of styleExtents(field)) {
       const key = `${wrapper.from}:${wrapper.to}:${wrapper.bodyFrom}:${wrapper.bodyTo}`;

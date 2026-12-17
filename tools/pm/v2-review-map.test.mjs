@@ -6,7 +6,7 @@ import { reviewMap } from "../../web/src/lib/prosemirror-v2/review-map.js";
 
 function fixture(snapshot) {
   const projected = projection(snapshot);
-  return { ...projected, map: reviewMap(snapshot, projected.ranges, projected.objects, projected.doc) };
+  return { ...projected, ranges: new Map(projected.visualFields.map(({ field, range }) => [field.id, range])), map: reviewMap(snapshot, projected.nativeFields, projected.objects, projected.doc) };
 }
 for (const format of ["latex", "typst", "markdown", "quarto"]) {
   test(`${format}: exact repeated literal offsets map to their own paragraph`, () => {

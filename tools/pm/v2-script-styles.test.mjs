@@ -15,8 +15,9 @@ for (const format of ["latex", "typst", "markdown", "quarto"]) for (const mark o
     snapshot = parseDocument(marked, format);
     let target = snapshot.fields.find(field => field.text === "2");
     assert.equal(target.marks.includes(mark), true);
-    const { doc, ranges } = projection(snapshot);
-    assert.equal(ranges.get(target.id).to - ranges.get(target.id).from, 1);
+    const { doc, visualFields } = projection(snapshot), range = visualFields.find(entry => entry.field === target)?.range;
+    assert.ok(range);
+    assert.equal(range.to - range.from, 1);
     let projected = false;
     doc.descendants(node => { if (node.isText && node.text === "2" && node.marks.some(item => item.type.name === mark)) projected = true; });
     assert.equal(projected, true);
