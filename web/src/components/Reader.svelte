@@ -126,6 +126,7 @@
   import { createRenderDiagnostics } from "../lib/reader/render-diagnostics.js";
   import { createRenderCoordinator } from "../lib/reader/render-coordinator.js";
   import { createSourceSchedule } from "../lib/reader/source-schedule.js";
+  import { createVisualTrial } from "../lib/reader/visual-trial.js";
   import { createRenderStatus } from "../lib/reader/render-status.svelte.js";
   import { provide } from "../lib/support/providers.js";
   import { createSteadyBusy } from "../lib/reader/steady-busy.js";
@@ -3888,13 +3889,17 @@
   }
 
   function setVisual(on) {
-    visual = on;
+    if (visualTrial.configured) {
+      visualTrial.setVisual(editorFormat, Boolean(on));
+      return;
+    }
+    visualPreference = on;
   }
 
   async function editRejectedVisualInSource(recovery) {
     if (tracking || suggestOnly || !recovery || !Number.isInteger(recovery.from) || !Number.isInteger(recovery.to)) return;
     const id = openFile;
-    visual = false;
+    setVisual(false);
     await tick();
     if (id === openFile && editor?.text() === recovery.baseSource) {
       editor.selectIn(id, recovery.from, recovery.to, { focus: true });
@@ -3909,8 +3914,10 @@
   // `reader/preferences.svelte.js` for why those are one act and not two.
   const preferences = createPreferences();
   const prefs = preferences.state;
-  // Visual mode starts from the Editor setting on every open. The top-bar switch changes it for this session only.
-  let visual = $state(prefs.visual);
+  const visualTrial = createVisualTrial(import.meta.env?.VITE_VISUAL_TRIAL_FORMATS);
+  // Outside a trial the Editor preference remains the default. Trial mode
+  // derives synchronously from the current file format and session opt-ins.
+  let visualPreference = $state(prefs.visual);
   // Clean view is local to this Reader session, not collaborative review
   // state. Keeping it here lets the choice survive file switches and pane
   // remounts without affecting other collaborators.
@@ -4285,7 +4292,10 @@
   const setDialect = (value) => preferences.setDialect(value);
   const setCheck = (on) => preferences.setCheck(on);
   // The Editor setting also sets the session value, so the change shows at once.
-  const setVisualDefault = (on) => { preferences.setVisual(on); visual = on; };
+  const setVisualDefault = (on) => {
+    preferences.setVisual(on);
+    if (!visualTrial.configured) visualPreference = on;
+  };
 
   // What ":q" in Vim mode asks for: the document alone, set directly rather
   // than reached by cycling.
@@ -4632,6 +4642,7 @@
     target: { path: previewPath, reason: previewReason },
   }));
   const editorFormat = $derived(toolbarPath ? renderers.formatOf(toolbarPath) : sourceFormat);
+  const visual = $derived(visualTrial.configured ? visualTrial.visualFor(editorFormat) : visualPreference);
   // The visual layer draws only the formats in VISUAL_FORMATS, so the toggle is offered for those alone.
   // The visual layer reads Quarto as Markdown.
   const visualAvailable = $derived(VISUAL_FORMATS.has(editorFormat === "quarto" ? "markdown" : editorFormat));
@@ -5504,7 +5515,7 @@
   </div>
 {/snippet}
 {#snippet visualModeControl()}
-  {#if sourceOpen && mayEdit && visualAvailable && !tracking && !suggestOnly}
+  {#if sourceOpen && mayEdit && visualAvailable && (!visualTrial.configured || visualTrial.includes(editorFormat)) && !tracking && !suggestOnly}
     <label class="bar-toggle" data-tip={m.readerd_visual_mode_hint()}>
       <button type="button" role="switch" class="switch" aria-checked={visual} aria-label={m.common_visual_mode()} data-state={visual ? "checked" : "unchecked"} onclick={() => setVisual(!visual)}>
         <span class="switch-thumb" data-state={visual ? "checked" : "unchecked"}></span>
