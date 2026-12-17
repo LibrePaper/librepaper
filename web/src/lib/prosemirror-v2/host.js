@@ -55,18 +55,11 @@ export function createAppEditor(host, { source, format, onChange, onUndo, onRedo
       if (name === "displayMath") return editor.insertDisplayMath();
       if (name === "undo") return onUndo() === true;
       if (name === "redo") return onRedo() === true;
-      if (name === "bullet" || name === "ordered") {
-        const accepted = editor.applyPlan(planList(editor.getSnapshot(), editor.getSourceSelection(), name));
-        if (accepted) editor.focus();
-        return accepted;
-      }
-      if (name === "paragraph" || /^h[1-6]$/.test(name)) {
-        const accepted = editor.applyPlan(planHeading(editor.getSnapshot(), editor.getSourceSelection(), name === "paragraph" ? 0 : Number(name.slice(1))));
-        if (accepted) editor.focus();
-        return accepted;
-      }
       const mark = { bold: "strong", italic: "em", superscript: "superscript", subscript: "subscript" }[name];
-      if (mark) { const accepted = editor.toggleMark(mark); if (accepted) editor.focus(); return accepted; }
+      if (mark) return editor.toggleMark(mark);
+      if (name === "bullet" || name === "ordered") return editor.formatPlan(planList(editor.getSnapshot(), editor.getSourceSelection(), name));
+      if (name === "paragraph" || /^h[1-6]$/.test(name)) return editor.formatPlan(
+        planHeading(editor.getSnapshot(), editor.getSourceSelection(), name === "paragraph" ? 0 : Number(name.slice(1))));
       return false;
     },
   };

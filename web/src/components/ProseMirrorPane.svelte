@@ -336,7 +336,7 @@
 <div class="pm-app-pane" class:pm-app-v2={v2Active} spellcheck={spellcheck ? "true" : "false"}>
   <div class="pm-app-toolbar" role="toolbar" aria-label={m.pm_formatting()}>
     <label class="pm-heading-control">
-      <select aria-label={m.pm_heading_level()} value={blockStyle} onchange={event => editor?.command(event.currentTarget.value)}>
+      <select aria-label={m.pm_heading_level()} value={blockStyle} onchange={event => { if (editor?.command(event.currentTarget.value) === false && v2Active) event.currentTarget.value = blockStyle; }}>
         <option value="paragraph">{m.pm_paragraph()}</option>
         <option value="h1">{m.pm_heading1()}</option><option value="h2">{m.pm_heading2()}</option>
         <option value="h3">{m.pm_heading3()}</option>{#if maxHeading >= 4}<option value="h4">{m.pm_heading4()}</option>{/if}

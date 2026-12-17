@@ -401,7 +401,13 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     const range = ranges.get(field.id);
     return edit({ kind, side, id: field.id, from: nativeLocal(field, from - range.from) });
   };
-  const toggleMark = mark => {
+  const formatAction = accepted => {
+    if (accepted) clearEditStatus();
+    else if (statusTimer == null) refusedEdit();
+    view.focus();
+    return Boolean(accepted);
+  };
+  const changeMark = mark => {
     const { from, to } = view.state.selection, field = fieldFor(from, to);
     if (!field) return false;
     if (from === to) {
@@ -415,6 +421,7 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     const range = ranges.get(field.id);
     return edit({ kind: "mark", id: field.id, from: nativeLocal(field, from - range.from), to: nativeLocal(field, to - range.from), mark });
   };
+  const toggleMark = mark => formatAction(changeMark(mark));
   overlay = createSourceOverlay({ host, onDraft: retainDraft, readSource: () => source, onClose: () => view.focus(),
     replace(owner, text) {
       if (source !== owner.baseSource || source.slice(owner.from, owner.to) !== owner.expected) return false;
@@ -658,12 +665,12 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     },
   });
   host.pmV2 = { view, getSnapshot: () => snapshot };
-  return { view, resumeDraft(record) { const resumed = overlay.resume(record); if (resumed) { retainedDraft = null; clearEditStatus(); } return resumed; }, discardDraft() { retainedDraft = null; clearEditStatus(); }, getSnapshot: () => snapshot, applyPlan: plan => commit(plan, true), getSource: () => source, getSourceSelection, getActiveMarks: activeMarks, captureTypingStyle, setSource, toggleMark, focus: () => view.focus(),
+  return { view, resumeDraft(record) { const resumed = overlay.resume(record); if (resumed) { retainedDraft = null; clearEditStatus(); } return resumed; }, discardDraft() { retainedDraft = null; clearEditStatus(); }, getSnapshot: () => snapshot, applyPlan: plan => commit(plan, true), formatPlan: plan => formatAction(commit(plan, true)), getSource: () => source, getSourceSelection, getActiveMarks: activeMarks, captureTypingStyle, setSource, toggleMark, focus: () => view.focus(),
     getSelectedSource,
     insertDisplayMath() {
-      if (pendingSourceDraft()) return false;
+      if (pendingSourceDraft()) return formatAction(false);
       const plan = planDisplayMath(snapshot, getSourceSelection());
-      if (!plan || !commit(plan, true)) return false;
+      if (!plan || !commit(plan, true)) return formatAction(false);
       if (overlay.open(plan.object.from, plan.object.to)) {
         const input = host.querySelector(".pmv2-object-source");
         const at = plan.source.slice(plan.object.from, plan.object.from + plan.placeholder).replace(/\r\n/g, "\n").length;

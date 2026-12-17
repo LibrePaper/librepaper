@@ -37,7 +37,53 @@ export async function checkV2Styles(page) {
     }), word);
   };
   const toolbar = page.locator(".pm-app-toolbar");
+  const refused = async (source, label) => {
+    await sourceIs(source);
+    await page.waitForFunction(() => Boolean(document.querySelector(".pmv2-edit-status")?.textContent.trim()));
+    assert.equal(await page.evaluate(() => document.querySelector(".pm-paper").pmV2.view.hasFocus()), true, `${label}: editor keeps focus`);
+  };
+  const cleared = async label => assert.equal(await page.locator(".pmv2-edit-status").textContent(), "", `${label}: accepted typing clears feedback`);
   for (const format of ["latex", "typst", "markdown", "quarto"]) {
+    {
+      const item = format === "latex" ? "\\begin{itemize}\n\\item Entry text.\n\\end{itemize}\n\nFollowing." : "- Entry text.\n\nFollowing.";
+      await page.evaluate(({ format, source }) => window.mountCustomPaper(format, source, "default"), { format, source: item });
+      await page.locator(".pmv2-content").waitFor({ state: "visible" });
+      await caret("Entry", 5);
+      const level = page.locator(".pm-heading-control select");
+      await level.selectOption("h2");
+      await refused(item, `${format}: heading inside list item`);
+      assert.equal(await level.inputValue(), "paragraph", `${format}: refused heading restores native select`);
+      await page.keyboard.type("X");
+      await sourceIs(item.replace("Entry", "EntryX"));
+      await cleared(format);
+      await page.keyboard.press("Control+z");
+      await sourceIs(item);
+
+      const plain = "Start later.";
+      await page.evaluate(({ format, source }) => window.mountCustomPaper(format, source, "default"), { format, source: plain });
+      await page.locator(".pmv2-content").waitFor({ state: "visible" });
+      await caret("Start", 5);
+      await toolbar.getByRole("button", { name: "Superscript", exact: true }).click();
+      await refused(plain, `${format}: collapsed superscript`);
+      await page.keyboard.type("X");
+      await sourceIs("StartX later.");
+      await cleared(format);
+      await page.keyboard.press("Control+z");
+      await sourceIs(plain);
+
+      const bold = format === "latex" ? "\\textbf{sky}" : format === "typst" ? "*sky*" : "**sky**";
+      const mixed = `Start blue ${bold} later.`;
+      await page.evaluate(({ format, source }) => window.mountCustomPaper(format, source, "default"), { format, source: mixed });
+      await page.locator(".pmv2-content").waitFor({ state: "visible" });
+      await selectWord("blue sky", "blue");
+      await page.keyboard.press("Control+b");
+      await refused(mixed, `${format}: bold across fields`);
+      await page.keyboard.type("R");
+      await sourceIs("Start R later.");
+      await cleared(format);
+      await page.keyboard.press("Control+z");
+      await sourceIs(mixed);
+    }
     {
       const strong = format === "latex" ? "\\textbf{sky}" : format === "typst" ? "*sky*" : "**sky**";
       const source = `Start blue ${strong} later.`;
