@@ -142,13 +142,25 @@ function literalTextParts(source, from, to, comments, kind = "prose") {
 const textCalls = new Set(["align", "block", "quote", "text", "heading", "page", "pad", "move", "rotate", "scale", "skew", "underline", "overline", "strike", "highlight", "smallcaps", "emph", "strong", "super", "sub", "upper", "lower", "place", "rect", "ellipse", "circle", "square"]);
 // A box is inline content; at a line start it would become a block, so only the inline scanner knows it.
 const bodyCalls = new Set([...textCalls, "box"]);
+const itemCalls = new Set(["terms", "enum", "list"]);
+
+/** Content bodies of one `family.item[..]` argument, or null unless it is exactly that call: the number of an enum item stays code. */
+function itemBodies(source, a, b, family, comments) {
+  const head = new RegExp(`^${family}\\.item(?![\\w-])`).exec(source.slice(a, b));
+  if (!head) return null;
+  let at = a + head[0].length;
+  if (family === "enum" && source[at] === "(") at = groupEnd(source, at, b, comments) ?? b;
+  const bodies = [];
+  for (let end; source[at] === "[" && (end = groupEnd(source, at, b, comments)) != null; at = end) bodies.push([at + 1, end - 1]);
+  return at === b && bodies.length === (family === "terms" ? 2 : 1) && bodies.every(([x, y]) => x === y || hasText(source, x, y, comments)) ? bodies : null;
+}
 
 /** Literal text-bearing fields of known Typst calls; all other arguments stay native. */
 export function typstTextBlockAt(source, from, limit, comments = new Map()) {
   const rest = source.slice(from, limit);
   const template = /^#show\s*:\s*[A-Za-z_][\w-]*(?:\.[A-Za-z_][\w-]*)*\.with\s*\(/.exec(rest);
   const call = /^#([A-Za-z_][\w-]*)/.exec(rest);
-  if (!template && (!call || !textCalls.has(call[1]) && call[1] !== "figure" && call[1] !== "context")) return null;
+  if (!template && (!call || !textCalls.has(call[1]) && call[1] !== "figure" && call[1] !== "context" && !itemCalls.has(call[1]))) return null;
   let at = from + (template ? template[0].length - 1 : call[0].length), args = [];
   while (/[ \t\r\n]/.test(source[at] || "")) at++;
   if (source[at] === "(") {
@@ -185,6 +197,14 @@ export function typstTextBlockAt(source, from, limit, comments = new Map()) {
       }
       parts.sort((a, b) => a.from - b.from);
     }
+  } else if (itemCalls.has(call[1])) {
+    // Items with literal bodies; named arguments keep their bytes, and anything else keeps the whole call protected.
+    for (const [a, b] of args) {
+      if (/^[A-Za-z_][\w-]*\s*:/.test(source.slice(a, b))) continue;
+      const bodies = itemBodies(source, a, b, call[1], comments);
+      if (!bodies) return null;
+      bodies.forEach(([from, to], index) => parts.push({ from, to, kind: "prose", blocks: call[1] !== "terms" || index === 1, item: { from: a, to: b } }));
+    }
   } else {
     while (/[ \t\r\n]/.test(source[at] || "")) at++;
     if (source[at] === "[") {
@@ -206,7 +226,7 @@ export function typstTextBlockAt(source, from, limit, comments = new Map()) {
       if (literal) parts.push(...literal);
     }
   }
-  if (!parts.length || ["heading", "page"].includes(call?.[1]) && (source[at] === "." || source[at] === "[" || source[at] === "(")) return null;
+  if (!parts.length || ["heading", "page", ...itemCalls].includes(call?.[1]) && (source[at] === "." || source[at] === "[" || source[at] === "(")) return null;
   return { to: labelEnd(source, at, limit), role: template ? "template" : call[1] === "figure" ? "figure" : "text", parts, ...(image ? { image } : {}) };
 }
 

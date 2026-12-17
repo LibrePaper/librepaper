@@ -547,7 +547,10 @@ export function parseDocument(source, format) {
           const content = part.codec ? scalarInline(typstStringRuns(source, part.from, part.to), { kind: part.kind, codec: part.codec }) : inline(part.from, part.to, part.kind, part.mark ? [part.mark] : [], undefined, part.wrapper ? [part.wrapper] : []);
           return [{ kind: part.kind, from: part.from, to: part.to, ...(part.kind === "heading" ? { level: 1 } : {}), inline: content }];
         });
-        const extents = typstText.parts.filter(part => !part.mark).map(part => ({ from: start, to: typstText.to, bodyFrom: part.from, bodyTo: part.to }));
+        const own = typstText.parts.filter(part => !part.mark);
+        const extents = own.map(part => ({ from: part.item?.from ?? start, to: part.item?.to ?? typstText.to, bodyFrom: part.from, bodyTo: part.to }));
+        // Items are extents of their own inside the call, so that copying keeps each one whole.
+        if (own[0]?.item) extents.unshift({ from: start, to: typstText.to, bodyFrom: own[0].item.from, bodyTo: own.at(-1).item.to });
         result.push({ kind: "container", role: typstText.role, image: typstText.image, from: at, to: typstText.to, children, extents });
         at = typstText.to; continue;
       }
