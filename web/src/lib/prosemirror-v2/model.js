@@ -93,7 +93,9 @@ function spellEdit(snapshot, field, codec, text, from, to) {
 }
 function paste(snapshot, field, from, to, text) {
   const context = contextOf(snapshot.blocks, field), source = snapshot.source, format = snapshot.format;
-  if (!context || context.siblings !== snapshot.blocks || context.block.kind !== "prose" || field.kind !== "prose" ||
+  const documentBody = format === "latex" && context?.ancestors.length === 1 &&
+    context.ancestors[0].documentBody === true;
+  if (!context || context.siblings !== snapshot.blocks && !documentBody || context.block.kind !== "prose" || field.kind !== "prose" ||
       !plainBlock(source, context.block, field)) return null;
   const newline = source.includes("\r\n") ? "\r\n" : "\n", lines = text.replace(/\r\n?|\n/g, "\n").split("\n");
   if ((format === "markdown" || format === "quarto") && lines.some(line => /^(?: {4}|\t)/.test(line))) return null;
@@ -264,7 +266,7 @@ function leaveEmptyItem(snapshot, context, field) {
   if (format === "latex") {
     const list = ancestors.at(-1), name = list && /^\\begin\{(itemize|enumerate)\}/.exec(source.slice(list.from));
     if (!name || siblings.at(-1) !== block || ancestors.length > 2 ||
-        ancestors.length === 2 && !source.startsWith("\\begin{document}", ancestors[0].from)) return null;
+        ancestors.length === 2 && ancestors[0].documentBody !== true) return null;
     const close = `\\end{${name[1]}}`, end = list.to - close.length;
     if (!source.startsWith(close, end) || source.slice(field.from, end).trim()) return null;
     removeTo = end - /[ \t]*$/.exec(source.slice(field.from, end))[0].length;
@@ -502,7 +504,7 @@ function openParagraph({ source, format }, at) {
 /** One empty paragraph beside a protected block at top level or directly in a LaTeX document body. */
 export function planParagraph(snapshot, { from, to, side }) {
   const { source, format, blocks } = snapshot, after = side === "after";
-  const document = format === "latex" && blocks.find(item => /\\begin\{document\}/.test(source.slice(item.from, item.to)));
+  const document = format === "latex" && blocks.find(item => item.documentBody != null);
   const siblings = document ? document.children || [] : blocks;
   const index = siblings.findIndex(item => item.from <= from && to <= item.to), block = siblings[index];
   // Figures and captioned cells are one object; other containers would need their own syntax inside.

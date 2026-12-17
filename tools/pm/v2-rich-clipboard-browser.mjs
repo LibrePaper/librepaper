@@ -106,4 +106,66 @@ export async function checkV2RichClipboard(page) {
     assert.equal(await page.locator(".pmv2-content").textContent(), "Keep words.Following.");
   }
 
+  const caretIs = async at => assert.deepEqual(await page.evaluate(() => window.pmV2Demo.editor.getSourceSelection()), { anchor: at, head: at });
+  for (const [format, [bo, bc, eo, ec]] of Object.entries(canonical)) {
+    const open = format === "latex" ? "\\begin{document}\n" : "", close = format === "latex" ? "\n\\end{document}\n" : "";
+    const source = `${open}Before chosen after.\n\nFollowing.${close}`, at = source.indexOf("chosen");
+    await page.evaluate(({ format, source }) => window.pmV2Demo.mount(format, source), { format, source });
+    await select(at, at + "chosen".length);
+    await page.evaluate(async () => navigator.clipboard.write([new ClipboardItem({
+      "text/html": new Blob(["<p>one <strong>bold</strong></p><p><em>two</em> ends</p>"], { type: "text/html" }),
+      "text/plain": new Blob(["one bold\n\ntwo ends"], { type: "text/plain" }),
+    })]));
+    await page.keyboard.press(`${modifier}+v`);
+    const native = `one ${bo}bold${bc}\n\n${eo}two${ec} ends`;
+    const pasted = source.slice(0, at) + native + source.slice(at + "chosen".length), end = at + native.length;
+    await sourceIs(pasted);
+    await caretIs(end);
+    assert.deepEqual(await page.locator(".pmv2-content strong").allTextContents(), ["bold"]);
+    assert.deepEqual(await page.locator(".pmv2-content em").allTextContents(), ["two"]);
+    await page.keyboard.type("X");
+    const typed = pasted.slice(0, end) + "X" + pasted.slice(end);
+    await sourceIs(typed);
+    await caretIs(end + 1);
+    await page.keyboard.press(`${modifier}+z`);
+    await sourceIs(pasted);
+    await page.keyboard.press(`${modifier}+z`);
+    await sourceIs(source);
+    await page.keyboard.press(`${modifier}+Shift+z`);
+    await sourceIs(pasted);
+    await page.keyboard.press(`${modifier}+Shift+z`);
+    await sourceIs(typed);
+    const following = typed.indexOf("Following") + 9;
+    await select(following);
+    await page.keyboard.type("Y");
+    await sourceIs(typed.slice(0, following) + "Y" + typed.slice(following));
+    await caretIs(following + 1);
+  }
+  {
+    const source = "\\begin{document}\nBefore chosen after.\n\nFollowing.\n\\end{document}\n", at = source.indexOf("chosen");
+    await page.evaluate(source => window.pmV2Demo.mount("latex", source), source);
+    await select(at, at + 6);
+    await page.evaluate(() => navigator.clipboard.writeText("First\n\nSecond"));
+    await page.keyboard.press(`${modifier}+v`);
+    const pasted = source.replace("chosen", "First\n\nSecond"), end = at + "First\n\nSecond".length;
+    await sourceIs(pasted);
+    await caretIs(end);
+    await page.keyboard.type("X");
+    const typed = pasted.slice(0, end) + "X" + pasted.slice(end);
+    await sourceIs(typed);
+    await caretIs(end + 1);
+    await page.keyboard.press(`${modifier}+z`);
+    await sourceIs(pasted);
+    await page.keyboard.press(`${modifier}+z`);
+    await sourceIs(source);
+    await page.keyboard.press(`${modifier}+Shift+z`);
+    await sourceIs(pasted);
+    await page.keyboard.press(`${modifier}+Shift+z`);
+    await sourceIs(typed);
+    const following = typed.indexOf("Following") + 9;
+    await select(following);
+    await page.keyboard.type("Y");
+    await sourceIs(typed.slice(0, following) + "Y" + typed.slice(following));
+  }
+
 }

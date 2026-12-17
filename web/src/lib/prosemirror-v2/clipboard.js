@@ -1,3 +1,4 @@
+import { escapeAt } from "./escapes.js";
 import { styleDelimiter } from "./styles.js";
 import { parseDocument } from "./parse.js";
 import { planEdit } from "./model.js";
@@ -144,7 +145,8 @@ export function planStyledPaste(snapshot, field, from, to, runs) {
     else if (text) items.push({ text, marks, key });
   };
   for (const run of runs) {
-    if (typeof run?.text !== "string" || /[\r\n]/.test(run.text) || !Array.isArray(run.marks) ||
+    if (typeof run?.text !== "string" || !Array.isArray(run.marks) ||
+        /[\r\n]/.test(run.text) && (run.text !== "\n\n" || run.marks.length) ||
         run.marks.some(mark => !["strong", "em"].includes(mark))) return null;
     append(normalized, run.text, ["strong", "em"].filter(mark => run.marks.includes(mark)));
   }
@@ -153,29 +155,38 @@ export function planStyledPaste(snapshot, field, from, to, runs) {
   const plain = planEdit(snapshot, { kind: "replace", id: field.id, from, to, text });
   const change = plain?.changes[0];
   if (!change || plain.changes.length !== 1 || change.from !== start || change.to !== end) return null;
+  // Decode the one contextual spelling once, so run boundaries share its exact escapes.
+  const offsets = [0]; let nativeAt = 0, textAt = 0;
+  while (textAt < text.length) {
+    if (nativeAt >= change.insert.length) return null;
+    const escaped = escapeAt(change.insert, nativeAt, snapshot.format), crlf = change.insert.startsWith("\r\n", nativeAt);
+    const value = escaped?.value ?? (crlf ? "\n" : String.fromCodePoint(change.insert.codePointAt(nativeAt)));
+    if (!text.startsWith(value, textAt)) return null;
+    nativeAt = escaped?.to ?? nativeAt + (crlf ? 2 : value.length);
+    textAt += value.length; offsets[textAt] = nativeAt;
+  }
+  if (nativeAt !== change.insert.length) return null;
   const segments = /[^\x20-\x7e]/.test(text) ? new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(text) : null;
-  let escaped = "", insert = "", visible = 0;
+  let insert = "", visible = 0;
   for (const run of normalized) {
     if (visible && segments && segments.containing(visible)?.index !== visible || run.marks.length && run.text.trim() !== run.text) return null;
-    let spelling = run.text;
-    if (change.insert !== text) {
-      const part = planEdit(snapshot, { kind: "replace", id: field.id, from, to, text: run.text })?.changes[0];
-      if (!part || part.from !== start || part.to !== end) return null;
-      spelling = part.insert;
-    }
-    escaped += spelling;
+    if (offsets[visible] == null || offsets[visible + run.text.length] == null) return null;
+    const spelling = change.insert.slice(offsets[visible], offsets[visible + run.text.length]);
     const delimiters = run.marks.map(mark => styleDelimiter(snapshot.format, mark));
+    // Three adjacent stars are ambiguous. Use the alternate Markdown emphasis spelling inside bold.
+    if (delimiters.length === 2 && delimiters[0][0] === "**") delimiters[1] = ["_", "_"];
     insert += delimiters.map(pair => pair[0]).join("") + spelling + delimiters.reverse().map(pair => pair[1]).join("");
     visible += run.text.length;
   }
-  // Per-run escaping must agree with the contextual whole-text native edit.
-  if (escaped !== change.insert) return null;
   const source = snapshot.source.slice(0, start) + insert + snapshot.source.slice(end), limit = start + insert.length;
   const fresh = parseDocument(source, snapshot.format), actual = [];
+  let previousEnd = start;
   for (const item of fresh.fields) if (item.from < limit && item.to > start) {
     if (item.extents.some(extent => extent.from < start || extent.to > limit)) return null;
     if (item.value != null && (item.from < start || item.to > limit)) return null;
+    if (actual.length && /\r?\n[ \t]*\r?\n/.test(source.slice(previousEnd, item.from))) append(actual, "\n\n", []);
     append(actual, item.value ?? item.text.slice(Math.max(start, item.from) - item.from, Math.min(limit, item.to) - item.from), item.marks);
+    previousEnd = item.to;
   }
   if (JSON.stringify(actual) !== JSON.stringify(normalized)) return null;
   return { source, changes: [{ from: start, to: end, expected: change.expected, insert }], caret: limit };

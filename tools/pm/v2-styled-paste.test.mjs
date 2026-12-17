@@ -64,3 +64,42 @@ test("styled paste refuses invalid runs, grapheme splits and restricted native f
     assert.equal(planStyledPaste(parsed, target, 0, 6, [{ text: "New", marks: ["strong"] }]) === null, true);
   }
 });
+
+for (const [format, spec] of Object.entries(specs)) for (const newline of ["\n", "\r\n"]) {
+  test(`${format}: several ordinary styled paragraphs share one guarded native replacement (${newline.length})`, () => {
+    const source = sourceFor(format, false).replaceAll("\n", newline), snapshot = parseDocument(source, format), target = source.lastIndexOf("Target");
+    const field = snapshot.fields.find(item => item.from <= target && item.to >= target + 6);
+    const runs = [{ text: "Bold", marks: ["strong"] }, { text: " first.", marks: [] }, { text: "\n\n", marks: [] },
+      { text: "Second ", marks: [] }, { text: "soft", marks: ["em"] }, { text: " paragraph.", marks: [] }, { text: "\n\n", marks: [] },
+      { text: "Both", marks: ["strong", "em"] }];
+    const nested = spec.strong[0] === "**" ? ["_", "_"] : spec.em;
+    const native = spec.strong[0] + "Bold" + spec.strong[1] + " first." + newline.repeat(2) + "Second " + spec.em[0] + "soft" + spec.em[1] + " paragraph." + newline.repeat(2) +
+      spec.strong[0] + nested[0] + "Both" + nested[1] + spec.strong[1];
+    const plan = planStyledPaste(snapshot, field, target - field.from, target + 6 - field.from, runs);
+    const expected = source.slice(0, target) + native + source.slice(target + 6);
+    assert.equal(plan?.source, expected);
+    assert.deepEqual(plan.changes, [{ from: target, to: target + 6, expected: "Target", insert: native }]);
+    assert.equal(plan.caret, target + native.length);
+    const fresh = parseDocument(plan.source, format), soft = fresh.fields.find(item => item.text === "soft");
+    assert.deepEqual(soft.marks, ["em"]);
+    const edited = planEdit(fresh, { kind: "replace", id: soft.id, from: 0, to: 4, text: "gentle" });
+    assert.equal(edited?.source, expected.replace(spec.em[0] + "soft", spec.em[0] + "gentle"));
+    const next = parseDocument(edited.source, format), following = next.fields.find(item => item.text.includes("Following")), at = following.text.indexOf("Following") + 9;
+    assert.equal(planEdit(next, { kind: "replace", id: following.id, from: at, to: at, text: "X" })?.source, edited.source.replace("Following", "FollowingX"));
+  });
+}
+test("styled paragraph paste in direct LaTeX document body preserves preamble and document delimiters", () => {
+  const source = "\\documentclass{article}\n\\begin{document}\nBefore Target after.\n\nFollowing.\n\\end{document}";
+  const parsed = parseDocument(source, "latex"), field = parsed.fields.find(item => item.text.includes("Target")), at = field.text.indexOf("Target");
+  const plan = planStyledPaste(parsed, field, at, at + 6, [{ text: "First", marks: ["strong"] }, { text: "\n\n", marks: [] }, { text: "Second", marks: ["em"] }]);
+  assert.equal(plan?.source, source.replace("Target", "\\textbf{First}\n\n\\emph{Second}"));
+});
+test("paragraph boundaries cannot be embedded in marked runs or pasted into table cells", () => {
+  for (const format of Object.keys(specs)) {
+    const parsed = parseDocument(sourceFor(format, true), format), field = parsed.fields.find(item => item.text === "Target");
+    assert.ok(field);
+    assert.equal(planStyledPaste(parsed, field, 0, 6, [{ text: "A", marks: ["strong"] }, { text: "\n\n", marks: [] }, { text: "B", marks: ["em"] }]), null);
+    const plain = parseDocument("Target", format);
+    assert.equal(planStyledPaste(plain, plain.fields[0], 0, 6, [{ text: "A\n\nB", marks: ["strong"] }]), null);
+  }
+});

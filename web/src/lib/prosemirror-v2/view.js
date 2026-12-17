@@ -434,14 +434,23 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
       const localFrom = field && nativeLocal(field, from - range.from), localTo = field && nativeLocal(field, to - range.from);
       let plan = field && richClipboard.paste(snapshot, field, localFrom, localTo, text, data.getData(richClipboardType));
       if (!plan && field && data.getData("text/html") && slice?.content) {
-        const body = slice.content.childCount === 1 && slice.content.firstChild.type === schema.nodes.paragraph ? slice.content.firstChild.content : slice.content;
-        const runs = []; let valid = true, marked = false;
-        body.forEach(node => {
-          const marks = node.marks.map(mark => mark.type.name);
-          if (!node.isText || marks.some(mark => mark !== "strong" && mark !== "em")) valid = false;
-          else { runs.push({ text: node.text, marks }); marked ||= marks.length > 0; }
+        const paragraphs = []; let onlyParagraphs = slice.content.childCount > 0;
+        slice.content.forEach(node => { if (node.type !== schema.nodes.paragraph) onlyParagraphs = false; });
+        if (onlyParagraphs) slice.content.forEach(node => paragraphs.push(node.content));
+        else paragraphs.push(slice.content);
+        const runs = [], texts = []; let valid = true, marked = false;
+        paragraphs.forEach((body, index) => {
+          if (index) runs.push({ text: "\n\n", marks: [] });
+          let plain = "";
+          body.forEach(node => {
+            const marks = node.marks.map(mark => mark.type.name);
+            if (!node.isText || marks.some(mark => mark !== "strong" && mark !== "em")) valid = false;
+            else { runs.push({ text: node.text, marks }); plain += node.text; marked ||= marks.length > 0; }
+          });
+          texts.push(plain);
         });
-        if (valid && marked && runs.map(run => run.text).join("") === text) plan = planStyledPaste(snapshot, field, localFrom, localTo, runs);
+        const plain = text.replace(/\r\n/g, "\n");
+        if (valid && marked && (texts.join("\n") === plain || texts.join("\n\n") === plain)) plan = planStyledPaste(snapshot, field, localFrom, localTo, runs);
       }
       if (plan) commit(plan, true);
       else replace(from, to, text);

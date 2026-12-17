@@ -537,7 +537,13 @@ export function parseDocument(source, format) {
       }
       if (format === "latex" && line.startsWith("\\begin{")) {
         const env = environmentAt(source, start, to);
-        if (!env?.environment) { const finish = env?.end ?? lineEnd; result.push(opaque(at, finish)); at = finish; continue; }
+        if (!env?.environment) {
+          const unclosed = source.startsWith("\\begin{document}", start);
+          const finish = env?.end ?? lineEnd;
+          const block = opaque(at, finish);
+          result.push(unclosed ? { ...block, documentBody: false } : block);
+          at = finish; continue;
+        }
         let body = env.openEnd;
         if (source[body] === "[") body = endGroup(body) ?? env.closeStart;
         if (environments.get(env.environment) === "list") {
@@ -548,7 +554,7 @@ export function parseDocument(source, format) {
           result.push(children ? { kind: "container", from: at, to: env.end, children, ...(ordered ? { ordered: true } : {}) } : opaque(at, env.end));
         } else if (environments.has(env.environment)) {
           const children = proseChildren(source, env, { fields, comments, environments, blocks: (a, b) => blocks(a, b, env.environment === "document"), prose, inline, closeGroup: textGroupEnd });
-          result.push(children ? { kind: "container", from: at, to: env.end, children } : opaque(at, env.end));
+          result.push(children ? { kind: "container", from: at, to: env.end, children, ...(env.environment === "document" ? { documentBody: true } : {}) } : opaque(at, env.end));
         } else if (/^figure\*?$/.test(env.environment)) {
           const caption = ["\\includegraphics", "\\caption", "\\label"].some(name => macros.has(name)) ? null : latexFigureCaption(source, env, comments, true);
           // inline() reads the caption; it stays editable only if each piece is a field or an object captionObject allows.

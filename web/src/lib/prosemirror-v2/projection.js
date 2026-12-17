@@ -5,7 +5,7 @@ import { Schema } from "prosemirror-model";
 export const schema = new Schema({
   nodes: {
     doc: { content: "block+" },
-    paragraph: { group: "block", content: "inline*", attrs: { kind: { default: "prose" }, continues: { default: false }, marker: { default: "" }, indent: { default: 0 } },
+    paragraph: { group: "block", content: "inline*", parseDOM: [{ tag: "p" }], attrs: { kind: { default: "prose" }, continues: { default: false }, marker: { default: "" }, indent: { default: 0 } },
       toDOM: ({ attrs }) => ["p", {
         "data-kind": attrs.kind, ...(attrs.continues ? { "data-continues": "" } : {}),
         ...(attrs.kind === "item" ? { "data-marker": attrs.marker,
