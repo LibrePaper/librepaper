@@ -100,3 +100,69 @@ test("CSV archives without a dispatch_count column retain compatibility", () => 
   assert.deepEqual(records[0].sampleProblems, []);
   assert.deepEqual(evaluate(records[0]).failed, []);
 });
+
+const sourceHash = "a".repeat(64);
+const metadata = records => ({
+  benchmark: "prosemirror-section-8",
+  revision: "abc123",
+  parameters: { formats: ["markdown"], workloads: ["short-article"], keystrokesPerTrial: 20 },
+  records,
+});
+const metadataRecord = (record = liveRecord(), digest = sourceHash) => ({
+  ...record,
+  sourceSha256: digest,
+  warmTrials: record.warmTrials.map(trial => ({
+    ...trial,
+    transactions: 20,
+    sync: summary(20),
+    inputToPaint: summary(20),
+  })),
+  warmAggregate: {
+    synchronousTransactionMs: summary(record.warmTrials.length * 20),
+    inputToPaintApproximationMs: summary(record.warmTrials.length * 20),
+  },
+});
+const metadataPrefix = data => `PM_PERF_META ${JSON.stringify(data)}\n`;
+
+test("metadata bounds the expected pairs to its selected formats and workloads", () => {
+  const selected = metadataRecord();
+  const expected = metadata([
+    { format: "markdown", workload: "short-article", sourceSha256: sourceHash },
+    { format: "quarto", workload: "citation-heavy", sourceSha256: "b".repeat(64) },
+  ]);
+  const { records, problems } = parseRecords(
+    metadataPrefix(expected) + `PM_PERF ${JSON.stringify(selected)}\n`, "selected.log");
+  assert.equal(records.length, 1);
+  assert.equal(problems.length, 1);
+  assert.match(problems[0].message, /expected pair quarto\/citation-heavy/);
+
+  const partial = metadata([{ format: "markdown", workload: "short-article", sourceSha256: sourceHash }]);
+  const complete = parseRecords(metadataPrefix(partial) + `PM_PERF ${JSON.stringify(selected)}\n`, "partial.log");
+  assert.deepEqual(complete.problems, [], "unselected pairs are not required for a partial run");
+  assert.deepEqual(complete.records[0].sampleProblems, []);
+});
+
+test("metadata source digests must match the measured record", () => {
+  const record = metadataRecord(liveRecord(), "c".repeat(64));
+  const meta = metadata([{ format: record.format, workload: record.workload, sourceSha256: sourceHash }]);
+  const { records, problems } = parseRecords(metadataPrefix(meta) + `PM_PERF ${JSON.stringify(record)}\n`, "digest.log");
+  assert.deepEqual(problems, []);
+  assert.ok(records[0].sampleProblems.some(issue => /source digest .* does not match PM_PERF_META/.test(issue)));
+  assert.ok(evaluate(records[0]).failed.includes("measurement"));
+});
+
+test("metadata keystroke count catches equally short dispatch and paint samples", () => {
+  const record = metadataRecord(liveRecord(), sourceHash);
+  for (const trial of record.warmTrials) {
+    trial.transactions = 18;
+    trial.sync = summary(18);
+    trial.inputToPaint = summary(18);
+  }
+  record.warmAggregate.synchronousTransactionMs = summary(90);
+  record.warmAggregate.inputToPaintApproximationMs = summary(90);
+  const meta = metadata([{ format: record.format, workload: record.workload, sourceSha256: sourceHash }]);
+  const { records, problems } = parseRecords(metadataPrefix(meta) + `PM_PERF ${JSON.stringify(record)}\n`, "short-samples.log");
+  assert.deepEqual(problems, []);
+  assert.ok(evaluate(records[0]).failed.includes("measurement"));
+  assert.ok(records[0].sampleProblems.some(issue => /measured 18 transactions, fewer than 20 keystrokes/.test(issue)));
+});

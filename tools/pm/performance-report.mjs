@@ -18,7 +18,7 @@ export const GATES = { syncMedianMs: 8, syncP95Ms: 16, paintP95Ms: 50, geometryP
 const timing = value => ({ count: value?.count ?? null, medianMs: value?.medianMs ?? null, p95Ms: value?.p95Ms ?? null, maxMs: value?.maxMs ?? null });
 const positiveCount = value => Number.isSafeInteger(value) && value > 0;
 
-function logSampleProblems(item, { requireCounts = false } = {}) {
+function logSampleProblems(item, { requireCounts = false, keystrokesPerTrial = null, expectedSourceSha256 = null } = {}) {
   const issues = [];
   const trials = Array.isArray(item.warmTrials) ? item.warmTrials : null;
   const checkCount = (where, count, expected = null, required = false) => {
@@ -42,6 +42,9 @@ function logSampleProblems(item, { requireCounts = false } = {}) {
       hasTransactionCounts = false;
       if (requireCounts) issues.push(`trial ${index + 1} transactions must be a positive integer`);
     } else totalTransactions += expected;
+    if (positiveCount(keystrokesPerTrial) && validExpected && expected < keystrokesPerTrial) {
+      issues.push(`trial ${index + 1} measured ${expected} transactions, fewer than ${keystrokesPerTrial} keystrokes`);
+    }
     const required = requireCounts && validExpected;
     checkCount(`trial ${index + 1} sync`, trial?.sync?.count, validExpected ? expected : null, required);
     checkCount(`trial ${index + 1} input-to-paint`, trial?.inputToPaint?.count, validExpected ? expected : null, required);
@@ -52,6 +55,9 @@ function logSampleProblems(item, { requireCounts = false } = {}) {
   const requiredAggregate = requireCounts && expectedAggregate != null;
   checkCount("warm aggregate sync", aggregate.synchronousTransactionMs?.count, expectedAggregate, requiredAggregate);
   checkCount("warm aggregate input-to-paint", aggregate.inputToPaintApproximationMs?.count, expectedAggregate, requiredAggregate);
+  if (expectedSourceSha256 && item.sourceSha256 !== expectedSourceSha256) {
+    issues.push(`source digest ${item.sourceSha256 ?? "missing"} does not match PM_PERF_META ${expectedSourceSha256}`);
+  }
   return issues;
 }
 
@@ -99,7 +105,7 @@ function parseCsv(lines, name, problems) {
   return rows;
 }
 
-function logRow(item, name, line, live = false) {
+function logRow(item, name, line, live = false, metadataRecord = null, keystrokesPerTrial = null) {
   if (!item || !FORMATS.includes(item.format) || !WORKLOADS.includes(item.workload)) return null;
   const aggregate = item.warmAggregate ?? {};
   const trials = Array.isArray(item.warmTrials) ? item.warmTrials : null;
@@ -109,7 +115,11 @@ function logRow(item, name, line, live = false) {
     trials: trials ? trials.length : null, coldMountMs: item.coldMountMs ?? null,
     pasteWallMs: item.paste?.wallMs ?? null, remoteBurstWallMs: item.remoteBurst?.wallMs ?? null,
     sync: timing(aggregate.synchronousTransactionMs), paint: timing(aggregate.inputToPaintApproximationMs),
-    sampleProblems: logSampleProblems(item, { requireCounts: live }),
+    sampleProblems: logSampleProblems(item, {
+      requireCounts: live,
+      keystrokesPerTrial,
+      expectedSourceSha256: metadataRecord?.sourceSha256 ?? null,
+    }),
     trialSyncP95Ms: (trials ?? []).map(trial => trial?.sync?.p95Ms ?? null),
     geometry: item.layout ? { frames: item.layout.frames ?? null, components: item.layout.maxDeltaCssPx ?? null } : null,
   };
@@ -120,28 +130,70 @@ function parseLog(lines, name, problems) {
   // read only when the file has no live lines, to avoid counting twice.
   const marker = lines.some(line => line.includes("PM_PERF ")) ? "PM_PERF " : "PM_PERF_REPORT ";
   const rows = [];
-  lines.forEach((text, index) => {
-    const at = text.indexOf(marker);
-    if (at < 0) return;
+  let activeMetadata = null;
+  const metadataRuns = [];
+  for (const [index, text] of lines.entries()) {
     const line = index + 1;
+    const metaAt = text.indexOf("PM_PERF_META ");
+    if (metaAt >= 0) {
+      let parsed;
+      try {
+        parsed = JSON.parse(text.slice(metaAt + "PM_PERF_META ".length));
+      } catch (error) {
+        problems.push({ file: name, line, message: `malformed PM_PERF_META JSON: ${error.message}` });
+        activeMetadata = null;
+        continue;
+      }
+      if (!Array.isArray(parsed?.records)) {
+        problems.push({ file: name, line, message: "PM_PERF_META has no records array" });
+        activeMetadata = null;
+        continue;
+      }
+      const expected = new Map();
+      for (const record of parsed.records) {
+        if (!FORMATS.includes(record?.format) || !WORKLOADS.includes(record?.workload)) {
+          problems.push({ file: name, line, message: "PM_PERF_META record has unknown format or workload" });
+          continue;
+        }
+        expected.set(`${record.format}/${record.workload}`, record);
+      }
+      activeMetadata = { line, expected, observed: new Set(), parameters: parsed.parameters ?? {} };
+      metadataRuns.push(activeMetadata);
+      continue;
+    }
+
+    const at = text.indexOf(marker);
+    if (at < 0) continue;
     let parsed;
     try {
       parsed = JSON.parse(text.slice(at + marker.length));
     } catch (error) {
       problems.push({ file: name, line, message: `malformed JSON: ${error.message}` });
-      return;
+      continue;
     }
     const items = marker === "PM_PERF " ? [parsed] : parsed?.records;
     if (!Array.isArray(items)) {
       problems.push({ file: name, line, message: "PM_PERF_REPORT has no records array" });
-      return;
+      continue;
     }
     for (const item of items) {
-      const row = logRow(item, name, line, marker === "PM_PERF ");
+      const key = `${item?.format}/${item?.workload}`;
+      const metadataRecord = activeMetadata?.expected.get(key) ?? null;
+      if (activeMetadata?.expected.has(key)) activeMetadata.observed.add(key);
+      const row = logRow(item, name, line, marker === "PM_PERF ", metadataRecord,
+        activeMetadata?.parameters?.keystrokesPerTrial ?? null);
       if (row) rows.push(row);
       else problems.push({ file: name, line, message: "record has unknown format or workload" });
     }
-  });
+  }
+  for (const metadata of metadataRuns) {
+    for (const key of metadata.expected.keys()) {
+      if (!metadata.observed.has(key)) problems.push({
+        file: name, line: metadata.line,
+        message: `PM_PERF_META expected pair ${key}, but no corresponding performance record was found`,
+      });
+    }
+  }
   return rows;
 }
 
