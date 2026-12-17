@@ -56,7 +56,7 @@ async function main() {
   try {
     if (process.env.MIRROR) {
       mirror = await ephemeralMirror(process.env.MIRROR);
-      process.env.LATEXML_MIRROR_URL = mirror.url;
+      process.env.LATEXML_MIRROR_URL = mirror.latexUrl;
     }
     for (const variant of ["legacy", "pm"]) {
       const building = startHost(roots[variant], variant);
