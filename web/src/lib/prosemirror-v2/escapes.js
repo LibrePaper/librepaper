@@ -14,7 +14,12 @@ export function escapeAt(source, at, format) {
     return latexCharacters.has(source[at + 1]) ? { to: at + 2, value: source[at + 1] } : null;
   }
   const value = source[at + 1];
-  if (format === "typst") return typstCharacters.has(value) ? { to: at + 2, value } : null;
+  if (format === "typst") {
+    const point = source.codePointAt(at + 1);
+    if (point == null || value === "u" && source[at + 2] === "{") return null;
+    const literal = String.fromCodePoint(point);
+    return typstCharacters.has(literal) || /^[\p{L}\p{N}]$/u.test(literal) ? { to: at + 1 + literal.length, value: literal } : null;
+  }
   if (format === "markdown" || format === "quarto") return value != null && markdownPunctuation.test(value) ? { to: at + 2, value } : null;
   return null;
 }

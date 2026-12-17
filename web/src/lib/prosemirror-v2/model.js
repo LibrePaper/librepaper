@@ -402,7 +402,7 @@ function keepsTypstSeam(snapshot, field, change, typed) {
     : previous?.extents?.find(extent => extent.to === field.from && /[#@]/.test(snapshot.source[extent.from]));
   if (!owner || !/[#@]/.test(snapshot.source[owner.from])) return true;
   const prefix = snapshot.source.slice(owner.from, change.from);
-  const text = prefix + change.insert + snapshot.source.slice(change.to, field.to);
+  const text = prefix + change.insert + snapshot.source.slice(change.to, Math.max(field.to, change.to + 2));
   const terminated = change.insert.startsWith(";") && !typed.startsWith(";");
   try { return typstTokenAt(text, 0, text.length)?.to === field.from - owner.from + Number(terminated); }
   catch (error) { if (error instanceof TooDeep) return false; throw error; }

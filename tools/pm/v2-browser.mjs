@@ -31,6 +31,43 @@ export async function checkV2(page) {
     await expectSource(source);
     assert.deepEqual(await page.locator(".pmv2-content p").allTextContents(), before);
   }
+  {
+    const source = "See @fn-sample.\n\nFollowing.";
+    await mount("typst", source);
+    const period = source.indexOf(".");
+    assert.equal(await page.evaluate(at => window.pmV2Demo.editor.selectSource(at, at + 1), period), true);
+    const check = async word => {
+      const expected = source.replace(".", "\\" + word);
+      await expectSource(expected);
+      assert.deepEqual(await page.locator(".pmv2-content p").allTextContents(), [`See @fn-sample${word}`, "Following."]);
+      assert.deepEqual(await page.locator(".pmv2-content .pmv2-opaque").allTextContents(), ["@fn-sample"],
+        "typed letters stay prose outside the unchanged citation key");
+      const caret = await page.evaluate(() => window.pmV2Demo.editor.getSourceSelection());
+      assert.equal(caret.head, period + word.length + 1);
+    };
+    let word = "";
+    for (const key of "Zebra") {
+      await page.keyboard.type(key); word += key;
+      await check(word);
+    }
+    await page.keyboard.press("Backspace");
+    await check("Zebr");
+    await page.keyboard.type("a");
+    await check("Zebra");
+    await page.keyboard.press(`${modifier}+z`);
+    await check("Zebr");
+    await page.keyboard.press(`${modifier}+z`);
+    await check("Zebra");
+    for (const remaining of ["Zebr", "Zeb", "Ze", "Z"]) {
+      await page.keyboard.press(`${modifier}+z`);
+      await check(remaining);
+    }
+    await page.keyboard.press(`${modifier}+z`);
+    await expectSource(source);
+    assert.equal((await page.evaluate(() => window.pmV2Demo.editor.getSourceSelection())).head, period + 1);
+    assert.deepEqual(await page.locator(".pmv2-content p").allTextContents(), ["See @fn-sample.", "Following."]);
+    assert.deepEqual(await page.locator(".pmv2-content .pmv2-opaque").allTextContents(), ["@fn-sample"]);
+  }
   for (const format of ["latex", "typst", "markdown", "quarto"]) {
     const wrap = body => format === "latex" ? `\\documentclass{article}\n\\begin{document}\n${body}\n\\end{document}\n` : body;
     for (const offset of [0, 3, 6]) {

@@ -36,7 +36,7 @@ for (const format of ["latex", "typst", "markdown", "quarto"]) {
     }
   });
   test(`${format}: non-escapes and invalid bounds remain protected`, () => {
-    for (const source of ["plain", "\\", "\\alpha", "\\😀", "\\ ", "\\\n"]) assert.equal(escapeAt(source, 0, format), null);
+    for (const source of ["plain", "\\", ...(format === "typst" ? [] : ["\\alpha"]), "\\😀", "\\ ", "\\\n"]) assert.equal(escapeAt(source, 0, format), null);
     for (const at of [-1, 0.5, NaN, Infinity, 3]) assert.equal(escapeAt("\\*", at, format), null);
     assert.equal(escapeAt("\\*", 0, "org"), null);
   });
@@ -54,4 +54,14 @@ test("Typst slash guards protect comments and survive adjacent escapes", () => {
     assert.equal(first.to, 2);
     assert.equal(decode(source, "typst"), source === String.raw`\/` ? "/" : source === String.raw`\//` ? "//" : source === String.raw`\/\*` ? "/*" : "\\/");
   }
+});
+
+test("Typst escaped letters and numbers consume exactly one Unicode scalar", () => {
+  for (const value of ["a", "Z", "é", "漢", "𐐀", "١", "𝟙"]) {
+    assert.deepEqual(escapeAt("Before \\" + value + "tail", 7, "typst"), { to: 8 + value.length, value });
+    assert.equal(decode("\\" + value + "tail", "typst"), value + "tail");
+  }
+  assert.deepEqual(escapeAt(String.raw`\alpha`, 0, "typst"), { to: 2, value: "a" });
+  for (const source of [String.raw`\u{41}`, String.raw`\u{1f600}`, String.raw`\u{`, String.raw`\u{no}`])
+    assert.equal(escapeAt(source, 0, "typst"), null, "Unicode escape syntax stays protected");
 });
