@@ -148,7 +148,7 @@ function latexTitle(source) {
   const end = balancedGroupEnd(source, at, "{", "}");
   if (end == null) return null;
   const value = source.slice(at + 1, end - 1);
-  const residue = value.replace(/\\\\\*?(?:\[[^\]\r\n]*\])?(?:\r?\n)?/g, "");
+  const residue = value.replace(/\\(?:LaTeXe|LaTeX|TeX)(?![A-Za-z@])(?:\{\})?/g, "").replace(/\\\\\*?(?:\[[^\]\r\n]*\])?(?:\r?\n)?/g, "");
   if (!value.trim() || /[{}%$\r\n]/.test(residue) || /\\/.test(residue)) return null;
   return { kind: "latex", value, from: at + 1, to: end - 1, fieldFrom: matches[0].index, fieldTo: end };
 }
@@ -289,7 +289,7 @@ export function metadataPrefix(source, format) {
 
 export function encodeMetadataTitle(value, info) {
   if (info.kind === "latex") {
-    const residue = value.replace(/\\\\\*?(?:\[[^\]\r\n]*\])?(?:\r?\n)?/g, "");
+    const residue = value.replace(/\\(?:LaTeXe|LaTeX|TeX)(?![A-Za-z@])(?:\{\})?/g, "").replace(/\\\\\*?(?:\[[^\]\r\n]*\])?(?:\r?\n)?/g, "");
     return /[{}%$#&_\\\r\n]/.test(residue) ? null : value;
   }
   if (/[\r\n]/.test(value)) return null;

@@ -1,6 +1,8 @@
 // Probe native source coverage for annotated manuscript line spans.
 // Usage: node tools/pm/manuscript-coverage.mjs <fixture-root> [manifest.json]
 import fs from "node:fs";
+import { manuscriptExpectedReplacements } from "./manuscript-expected-replacements.mjs";
+import { manuscriptSpanRanges } from "./manuscript-span-ranges.mjs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
@@ -17,6 +19,8 @@ const manifestPath = process.argv[3] || path.join(here, "manuscript-spans.json")
 const documents = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
 const schema = new Schema({ nodes: nodeSpecs, marks: markSpecs });
 const totals = Object.fromEntries(["latex", "markdown", "quarto", "typst"].map(format => [format, { ok: 0, n: 0, misses: {}, failures: [] }]));
+
+const documentResults = [];
 
 const blockType = (doc, pos) => {
   const $pos = doc.resolve(pos);
@@ -35,13 +39,10 @@ for (const item of documents) {
   const before = EditorState.create({ doc });
   const map = createPositionMap(doc, source, format);
   const row = { ok: 0, n: 0, failures: [] };
-  const lines = source.split("\n");
-  for (const [startLine, endLine] of spans) {
-    if (startLine < 1 || endLine < startLine || endLine > lines.length) throw new Error(`${file}: invalid span ${startLine}-${endLine}`);
-    let offset = lines.slice(0, startLine - 1).reduce((sum, line) => sum + line.length + 1, 0);
-    for (let lineNo = startLine; lineNo <= endLine; lineNo++) {
-      const line = lines[lineNo - 1];
-      for (let local = 0; local < line.length;) {
+  const ranges = manuscriptSpanRanges(source, spans);
+  const expectedReplacements = manuscriptExpectedReplacements(source, ranges, item.expectedReplacements);
+  for (const { lineNo, from, to, offset, line } of ranges) {
+      for (let local = from; local < to;) {
         const char = String.fromCodePoint(line.codePointAt(local));
         const sourceOffset = offset + local;
         local += char.length;
@@ -53,22 +54,26 @@ for (const item of documents) {
           const replacement = char === "X" ? "Y" : "X";
           const tr = before.tr.insertText(replacement, visual, next);
           const plan = planTransaction({ before, after: before.apply(tr), source, format, map, transactions: [tr] });
-          ok = plan?.source === source.slice(0, sourceOffset) + replacement + source.slice(sourceOffset + char.length);
+          const nativeReplacement = expectedReplacements.get(`${lineNo}:${local - char.length}`) ?? replacement;
+          ok = plan?.source === source.slice(0, sourceOffset) + nativeReplacement + source.slice(sourceOffset + char.length);
         }
         const bucket = totals[format].misses[type] ??= { ok: 0, n: 0 };
         bucket.n++; totals[format].n++; row.n++;
         if (ok) { bucket.ok++; totals[format].ok++; row.ok++; }
         else { totals[format].failures.push(`${file}:${lineNo}:${local - char.length + 1}:${type}`); row.failures.push(`${lineNo}:${type}`); }
       }
-      offset += line.length + 1;
-    }
   }
+  documentResults.push({ file, format, ...row });
+  console.log(`${file} exclusions: ${item.exclusions || "not specified"}`);
   if (row.failures.length) console.log("Uneditable lines", [...new Set(row.failures)].join(", "));
   const percent = row.n ? (100 * row.ok / row.n).toFixed(1) : "n/a";
   console.log(`${url || file} [${format}]: ${row.ok}/${row.n} (${percent}%)`);
 }
 for (const [format, row] of Object.entries(totals)) {
   const pct = row.n ? (100 * row.ok / row.n).toFixed(1) : "n/a";
+  const candidates = documentResults.filter(item => item.format === format && item.n);
+  const worst = candidates.reduce((found, item) => !found || item.ok / item.n < found.ok / found.n ? item : found, null);
+  if (worst) console.log(`worst ${format}: ${worst.file}: ${worst.ok}/${worst.n} (${(100 * worst.ok / worst.n).toFixed(1)}%)`);
   console.log(`pooled ${format}: ${row.ok}/${row.n} (${pct}%)`);
   for (const [type, counts] of Object.entries(row.misses)) console.log(`  ${type}: ${counts.ok}/${counts.n}`);
   if (row.failures.length) console.log(`  failures: ${row.failures.slice(0, 12).join(", ")}${row.failures.length > 12 ? ` … ${row.failures.length - 12} more` : ""}`);
