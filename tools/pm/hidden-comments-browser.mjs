@@ -55,8 +55,9 @@ export async function checkHiddenComments(page) {
         const { doc, selection } = view.state;
         view.dispatch(view.state.tr.setSelection(selection.constructor.create(doc, 1, doc.content.size - 1)));
         const clipboardData = new DataTransfer();
-        view.dom.dispatchEvent(new ClipboardEvent(action, { bubbles: true, cancelable: true, clipboardData }));
-        return ["text/plain", "text/html"].map(type => clipboardData.getData(type));
+        const event = new ClipboardEvent(action, { bubbles: true, cancelable: true, clipboardData });
+        view.dom.dispatchEvent(event);
+        return ["text/plain", "text/html"].map(type => event.clipboardData.getData(type));
       }, action);
       for (const text of data) {
         assert.match(text, /Before inline/);

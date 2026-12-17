@@ -4,7 +4,7 @@ import { checkCitationInsertion } from "../../../tools/pm/citation-browser-cases
 import { checkDialogDraftRecovery } from "../../../tools/pm/dialog-drafts-browser-cases.mjs";
 import { checkListEnter } from "../../../tools/pm/list-enter-browser-cases.mjs";
 import { checkHiddenComments } from "../../../tools/pm/hidden-comments-browser.mjs";
-import { checkClipboard } from "../../../tools/pm/clipboard-browser-cases.mjs";
+import { checkClipboard, readCopyEventText } from "../../../tools/pm/clipboard-browser-cases.mjs";
 import { checkImeComposition } from "../../../tools/pm/ime-browser-cases.mjs";
 import { checkFrameControls } from "../../../tools/pm/frame-browser-cases.mjs";
 import { checkFigureGallery } from "../../../tools/pm/gallery-browser.mjs";
@@ -222,7 +222,9 @@ try {
     if (engineName === "chromium") await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin: `http://127.0.0.1:${address.port}` });
     // Opt-in section 8 harness: set LIBREPAPER_PM_PERF=1 and optionally
     // LIBREPAPER_PM_PERF_FORMATS / LIBREPAPER_PM_PERF_WORKLOADS to comma lists.
-    if (process.env.LIBREPAPER_PM_INTERACTIONS === "1") {
+    if (process.env.LIBREPAPER_PM_HELDOUT_ONLY === "1") {
+      await runHeldoutCases(page);
+    } else if (process.env.LIBREPAPER_PM_INTERACTIONS === "1") {
       await runTitlePresentation(page);
       await runPunctuation(page);
       await runPreviewStyle(page);
@@ -264,7 +266,7 @@ try {
       const report = await checkPerformance(page, performanceFilters());
       if (report.records.some(record => record.status !== "ok")) process.exitCode = 1;
     } else {
-      await runEditorCases(page);
+      await runEditorCases(page, engineName);
       await runHeldoutCases(page);
       for (const run of [run_a11ycheck, run_figcase, run_gridcase, run_vimcase, runFootnoteCases, runDeclarationCases]) await run(page);
     }
@@ -276,7 +278,7 @@ try {
   rmSync(temporary, {recursive:true,force:true});
 }
 
-async function runEditorCases(page) {
+async function runEditorCases(page, engineName) {
   for (const [name, spec] of Object.entries(samples)) {
     await page.evaluate(name => window.mountPaper(name), name);
     console.log(name);
@@ -357,8 +359,12 @@ Editable LaTeX paragraph with \mystery[short]{updated argument} intact.
 
     await editor.click();
     await page.keyboard.press("Control+a");
-    await page.keyboard.press("Control+c");
-    const copied = await page.evaluate(() => navigator.clipboard.readText());
+    let copied;
+    if (engineName === "webkit") copied = await readCopyEventText(page);
+    else {
+      await page.keyboard.press("Control+c");
+      copied = await page.evaluate(() => navigator.clipboard.readText());
+    }
     assert.doesNotMatch(copied, /inline note hidden from Visual|standalone note hidden from Visual|<!--|% inline note|\/\/ inline note/);
     assert.match(copied, /Edited Alpha/);
     assert.match(copied, /New beta/);
@@ -468,10 +474,11 @@ Editable LaTeX paragraph with \mystery[short]{updated argument} intact.
   await checkFigureGallery(page);
   await checkTypstFigureShapes(page);
   await checkDialogDraftRecovery(page);
-  await checkImeComposition(page);
+  if (engineName === "chromium") await checkImeComposition(page);
+  else console.log(engineName, "CDP composition test requires Chromium");
   await checkListEnter(page);
   await checkHiddenComments(page);
-  await checkClipboard(page);
+  await checkClipboard(page, {nativeRead: engineName !== "webkit"});
   await checkPeerReview(page);
   await checkLinkedNavigation(page);
   await checkHiddenLanguageMode(page);

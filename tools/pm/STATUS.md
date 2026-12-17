@@ -26,6 +26,8 @@ This is the target policy. Continue checking every inventory example for exact r
 
 ## Additional cross-browser and corpus evidence
 
+The integrated browser suite passed with application commit `aeb661923` in Chromium, Firefox and WebKit, including the held-out writing fixtures. Only Chromium ran the CDP composition test. WebKit verified plain text through the keyboard copy event because the browser disallowed reading the system clipboard. Native-source clipboard reads were checked in Chromium and Firefox.
+
 Run the strict inventory report from the repository root. Use `--json` for individual cases and `--names` for extracted name details.
 
 ```sh
