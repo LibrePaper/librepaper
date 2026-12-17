@@ -147,6 +147,7 @@ export function parseDocument(source, format) {
         const escaped = captionQuote ? captionEscape(source, at, captionQuote) : escapeAt(source, at, format);
         if (escaped && escaped.to <= to) return escaped;
       }
+      if (markdown && char === "@" && /[\w@]/.test(source[at - 1] || "")) return null;
       if (markdown && "![]^(@{`&-_~=*<".includes(char)) {
         const native = markdownInlineAt(source, at, to);
         if (native) return native;

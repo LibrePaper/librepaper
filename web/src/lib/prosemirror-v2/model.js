@@ -2,7 +2,7 @@ import { continuesLine } from "./softbreak.js";
 import { spelling } from "./field-spelling.js";
 import { parseDocument } from "./parse.js";
 import { styleMarks, styleDelimiter, styleExtents, scriptMark } from "./styles.js";
-import { markdownInlineAt } from "./markdown-native.js";
+import { markdownInlineAt, keepsCitationKey } from "./markdown-native.js";
 import { projectComments } from "../prosemirror/comments.js";
 import { encodeTypstString } from "./typst-string.js";
 import { encodeCaptionEdit } from "./cells.js";
@@ -266,7 +266,7 @@ export function planEdit(snapshot, op) {
   const field = plan && snapshot.fields[Number(op.id.slice(1))];
   if (plan && snapshot.format === "typst" && spelling(field) !== "typst-string" &&
       (movesTypstMarkup(snapshot.source, plan) || splitsBrackets(snapshot.source, plan))) return null;
-  if (plan && (snapshot.format === "markdown" || snapshot.format === "quarto") && !keepsSpans(snapshot.source, field, plan)) return null;
+  if (plan && (snapshot.format === "markdown" || snapshot.format === "quarto") && (!keepsSpans(snapshot.source, field, plan) || !keepsCitationKey(snapshot.source, field, plan))) return null;
   return plan && guardMathEdit(snapshot, guardLinkEdit(field, plan), field);
 }
 function ownedField(snapshot, id) {

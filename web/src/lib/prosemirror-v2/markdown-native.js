@@ -131,6 +131,22 @@ export function markdownMathEnd(source, at, limit, quote, kind) {
   return null;
 }
 
+/** A bare key owns internal dots/qualifiers, but not terminal punctuation. */
+export function markdownCitationEnd(source, at, limit = source.length) {
+  if (at + 1 >= limit || source[at] !== "@" || /[\w@\\]/.test(source[at - 1] || "") || !/[\w:.]/.test(source[at + 1] || "")) return null;
+  let end = at + 2;
+  while (end < limit && /[\w:.+-]/.test(source[end])) end++;
+  while (end > at + 1 && /[.:]/.test(source[end - 1])) end--;
+  return end > at + 1 ? end : null;
+}
+/** Prose beside a bare citation may not extend or shorten its protected key. */
+export function keepsCitationKey(source, field, plan) {
+  let at = field.from - 1;
+  while (at >= 0 && /[\w:.+-]/.test(source[at])) at--;
+  if (source[at] !== "@" || markdownCitationEnd(source, at, field.from) !== field.from) return true;
+  return markdownCitationEnd(plan.source, at, plan.source.length) === field.from;
+}
+
 /** Native inline objects and literal labels; no document parser or editor types. */
 export function markdownInlineAt(source, at, limit) {
   const rest = source.slice(at, limit);
@@ -138,6 +154,13 @@ export function markdownInlineAt(source, at, limit) {
   const link = imageOrLink(source, at, limit);
   if (link) return link.value != null ? { to: link.to, value: link.value } : (link.image || link.generated) ? { to: link.to } : link;
   if (source.startsWith("^[", at)) { const end = group(source, at + 1, limit, "[", "]"); if (end) return { to: end }; }
+  if (source[at] === "@" && source[at + 1] !== "{") {
+    let to = markdownCitationEnd(source, at, limit);
+    if (to != null) {
+      while (to < limit && source[to] === "[") to = group(source, to, limit, "[", "]") ?? limit;
+      return { to };
+    }
+  }
   const example = /^\(@[\w:-]+\)/.exec(rest), cite = /^@\{[^{}\r\n]+\}/.exec(rest);
   if (example || cite) return { to: at + (example || cite)[0].length };
   if (source.startsWith("{{<", at)) { const end = source.indexOf(">}}", at + 3); if (end >= 0 && end + 3 <= limit) return { to: end + 3 }; }
