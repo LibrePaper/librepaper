@@ -1,3 +1,4 @@
+import { latexTableRows } from "./latex-table.js";
 import { latexFigureCaption } from "./latex-figure.js";
 import { typstTableAt } from "./typsttable.js";
 import { typstStringRuns } from "./typst-string.js";
@@ -380,13 +381,12 @@ export function parseDocument(source, format) {
           if (!items.length || source.slice(body, body + items[0].index).trim()) result.push(opaque(at, env.end));
           else result.push({ kind: "container", from: at, to: env.end, children: items.map((item, index) =>
             ({ ...prose(body + item.index + item[0].length, body + (items[index + 1]?.index ?? env.closeStart - body), "item", { marker: item[0] }), from: body + item.index })) });
-        } else if (env.environment === "tabular" && source[body] === "{") {
-          const columnsEnd = endGroup(body), rows = columnsEnd && split(columnsEnd, env.closeStart, "\\\\");
-          const cells = rows?.map(([a, b]) => split(a, b, "&"));
-          if (!cells || cells.some(row => !row)) result.push(opaque(at, env.end));
-          else result.push({ kind: "table", from: at, to: env.end, children: cells.filter(row => row.some(([a, b]) => source.slice(a, b).trim())).map(row =>
-            ({ kind: "row", from: row[0][0], to: row.at(-1)[1], children: row.map(([a, b]) => ({ kind: "cell", from: a, to: b, inline: inline(...trim(a, b), "cell") })) })) });
-        } else result.push(opaque(at, env.end));
+        } else {
+          const rows = latexTableRows(source, env, { split, endGroup, comments });
+          result.push(!rows ? opaque(at, env.end) : { kind: "table", from: at, to: env.end, children: rows.map(row =>
+            ({ kind: "row", from: row[0].from, to: row.at(-1).to, children: row.map(cell => ({ kind: "cell", from: cell.from, to: cell.to,
+              inline: inline(cell.bodyFrom, cell.bodyTo, "cell") })) })) });
+        }
         if (env.environment === "document" && env.end < to) { if (source.slice(env.end, to).trim()) result.push(opaque(env.end, to)); at = to; }
         else at = env.end;
         continue;
