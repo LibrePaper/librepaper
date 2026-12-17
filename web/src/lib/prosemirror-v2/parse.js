@@ -15,8 +15,8 @@ import { fixedTableAt } from "./fixed.js";
 import { balancedGroupEnd } from "../prosemirror/inline-scanner.js";
 import { environmentAt, markdownBody, inlineCodeEnd, listItems, proseChildren, proseEnvironments } from "./latexenv.js";
 import { projectComments } from "../prosemirror/comments.js";
+import { supportsFormat } from "./formats.js";
 
-const formats = new Set(["latex", "typst", "markdown", "quarto"]);
 const groups = { "{": "}", "[": "]", "(": ")" };
 
 // Ordered, disjoint comment intervals: seek the first overlap, not every prior span.
@@ -32,7 +32,7 @@ export function commentIndex(spans, from, to) {
 
 /** Native-only projection. Every field is an exact, undecoded source slice. */
 export function parseDocument(source, format) {
-  if (typeof source !== "string" || !formats.has(format)) throw new TypeError("Unsupported native document");
+  if (typeof source !== "string" || !supportsFormat(format)) throw new TypeError("Unsupported native document");
   const possibleComment = format === "latex" ? source.includes("%") || source.includes("\\iffalse")
     : format === "typst" ? source.includes("//") || source.includes("/*") : source.includes("<!--");
   const commentSpans = possibleComment ? projectComments(source, format).spans : [];

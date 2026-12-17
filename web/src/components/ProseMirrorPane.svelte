@@ -1,5 +1,6 @@
 <script>
   import { onMount, tick, untrack } from "svelte";
+  import { supportsFormat } from "../lib/prosemirror-v2/formats.js";
   import { LANDING_FLASH_MS } from "../lib/landing-flash.js";
   import { EditorSelection } from "@codemirror/state";
   import { m } from "../lib/paraglide/messages.js";
@@ -17,7 +18,7 @@
   const commandMarks = /** @type {Record<string, string>} */ ({ bold: "strong", italic: "em", superscript: "superscript", subscript: "subscript" });
   let restartEditor;
   function wantsV2() {
-    return typeof location !== "undefined" && new URLSearchParams(location.search).get("visual") === "v2" &&
+    return supportsFormat(format) && typeof location !== "undefined" && new URLSearchParams(location.search).get("visual") === "v2" &&
       (!recoveryDraft || recoveryDraft.engine === "v2" && (
         recoveryDraft.kind === "object" && typeof recoveryDraft.draft === "string" ||
         ["composition", "hidden-comment"].includes(recoveryDraft.kind) && typeof recoveryDraft.source === "string"));
