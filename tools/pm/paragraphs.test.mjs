@@ -87,3 +87,40 @@ test("pending paragraph insertion preserves the separator before the following p
   const result = plan(source, "markdown", before, after, [pending, typed]);
   assert.equal(result.source, "Alpha\n\nx\n\nBeta");
 });
+
+test("typing after Enter at paragraph start inserts native prose before its neighbor", () => {
+  const cases = [
+    ["markdown", "**First** paragraph.\n\nSecond.", "X\n\n**First** paragraph.\n\nSecond."],
+    ["markdown", "  **First** paragraph.\n\nSecond.", "X\n\n  **First** paragraph.\n\nSecond."],
+    ["latex", String.raw`\documentclass{article}
+\begin{document}
+\textbf{First} paragraph.
+
+Second.
+\end{document}`, String.raw`\documentclass{article}
+\begin{document}
+X
+
+\textbf{First} paragraph.
+
+Second.
+\end{document}`],
+    ["typst", "*First* paragraph.\n\nSecond.", "X\n\n*First* paragraph.\n\nSecond."],
+    ["quarto", "---\ntitle: Draft\nformat: html\n---\n\n# Head\n\n**First** paragraph.\n", "---\ntitle: Draft\nformat: html\n---\n\n# Head\n\nX\n\n**First** paragraph.\n"],
+  ];
+  for (const [format, source, expected] of cases) {
+    const before = EditorState.create({ schema, doc: docFor(source, format) });
+    let firstParagraph = null;
+    before.doc.descendants((node, pos) => {
+      if (!firstParagraph && node.type.name === "paragraph" && node.textContent.includes("First")) firstParagraph = { node, pos };
+    });
+    assert.ok(firstParagraph, `${format}: target paragraph exists`);
+    const pending = before.tr.insert(firstParagraph.pos, schema.nodes.paragraph.create({ format }))
+      .setMeta("pendingParagraph", { action: "create", before: true, format });
+    const intermediate = before.apply(pending);
+    const typed = intermediate.tr.insertText("X", firstParagraph.pos + 1);
+    const after = intermediate.apply(typed);
+    const result = plan(source, format, before, after, [pending, typed]);
+    assert.equal(result.source, expected, `${format}: typed content precedes the complete native wrapper`);
+  }
+});

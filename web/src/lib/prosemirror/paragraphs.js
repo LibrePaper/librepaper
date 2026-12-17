@@ -60,6 +60,19 @@ function cancelPending(view, pending) {
   view.dispatch(tr);
   return true;
 }
+function startPendingBefore(view, format, block) {
+  const state = view.state;
+  const paragraph = state.schema.nodes.paragraph.create({ format });
+  const at = block.from;
+  const pending = { action: "create", before: true, format, from: at, pos: at, resumePos: at + 1 };
+  const tr = state.tr.insert(at, paragraph);
+  tr.setSelection(TextSelection.create(tr.doc, at + 1));
+  tr.setMeta(META, pending);
+  tr.setMeta(pendingKey, pending);
+  tr.setMeta("addToHistory", false);
+  view.dispatch(tr);
+  return true;
+}
 function splitParagraph(view, block) {
   const { state } = view;
   const text = block.node.textBetween(0, block.node.content.size, "", "\ufffc");
@@ -156,6 +169,7 @@ export function paragraphKeys({ format }) {
           if (empty && view.state.selection.empty && view.state.selection.from === pending.pos + 1) return true;
           const block = paragraphAt(view.state.selection);
           if (!block) return false;
+          if (block.depth === 1 && block.offset === 0 && block.node.content.size > 0) return startPendingBefore(view, format, block);
           if (block.offset === block.node.content.size) { startPending(view, format, block); return true; }
           if (view.state.selection.empty) return splitParagraph(view, block);
           return false;

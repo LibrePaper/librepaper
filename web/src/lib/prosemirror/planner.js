@@ -317,16 +317,28 @@ function splitParagraphPlan({ oldChanged, newChanged, source, format, map }) {
   return [{ from: boundary, to: boundary + removed.length, expected: removed, insert: separator + content }];
 }
 function pendingParagraphPlan({ window, source, format, map, transactions }) {
-  if (!transactions.some(tr => tr.getMeta?.("pendingParagraph")) || window.oldChanged.length !== 0 ||
+  const pending = transactions.map(tr => tr.getMeta?.("pendingParagraph")).find(Boolean);
+  if (!pending || window.oldChanged.length !== 0 ||
       window.newChanged.length !== 1 || blockType(window.newChanged[0]) !== "paragraph" ||
-      window.prefix < 1 || window.prefix + window.suffix !== window.oldBlocks.length) return null;
+      window.prefix + window.suffix !== window.oldBlocks.length) return null;
+  const content = serializeOneBlock(window.newChanged[0].node, format).trimEnd();
+  if (!content) return null;
+  const newline = nativeNewline(source);
+  if (pending.before) {
+    const following = window.oldBlocks[window.prefix];
+    if (blockType(following) !== "paragraph") return null;
+    const entry = mapBlockAt(map, following);
+    if (!entry || !Number.isInteger(entry.start)) return null;
+    const boundary = entry.start;
+    if (mapVisual(map, boundary, -1) !== following.from || source[boundary - 1] === "\\") return null;
+    return [{ from: boundary, to: boundary, expected: "", insert: content + newline.repeat(2) }];
+  }
+  if (window.prefix < 1) return null;
   const previous = window.oldBlocks[window.prefix - 1];
   if (blockType(previous) !== "paragraph" || !mapBlockAt(map, previous)) return null;
   const boundary = mapSource(map, previous.to - 1, -1);
   if (boundary == null || mapVisual(map, boundary, -1) !== previous.to - 1 || source[boundary - 1] === "\\") return null;
-  const content = serializeOneBlock(window.newChanged[0].node, format).trimEnd();
-  if (!content) return null;
-  return [{ from: boundary, to: boundary, expected: "", insert: nativeNewline(source).repeat(2) + content }];
+  return [{ from: boundary, to: boundary, expected: "", insert: newline.repeat(2) + content }];
 }
 function braceDepth(source) {
   let depth = 0, slash = false, comment = false;

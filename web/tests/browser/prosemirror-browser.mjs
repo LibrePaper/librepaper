@@ -3,6 +3,7 @@ import { checkCitationInsertion } from "../../../tools/pm/citation-browser-cases
 // document as the existing CodeMirror editor.
 import { checkBoxEditing } from "../../../tools/pm/box-browser-cases.mjs";
 import { checkBoldClear } from "../../../tools/pm/bold-clear-browser.mjs";
+import { checkLeading } from "../../../tools/pm/leading-browser.mjs";
 import { checkQuartoSpace } from "../../../tools/pm/quarto-space-browser.mjs";
 import { checkLatexItem } from "../../../tools/pm/latex-item-browser.mjs";
 import { checkHtmlDrop } from "../../../tools/pm/html-drop-browser.mjs";
@@ -245,6 +246,7 @@ try {
       await checkBoldClear(page);
       await checkQuartoSpace(page);
       await checkLatexItem(page);
+      await checkLeading(page);
       await checkHtmlTable(page);
       await checkLongtable(page);
       await checkEmptyRow(page);
