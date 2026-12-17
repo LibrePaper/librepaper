@@ -16,6 +16,44 @@ const DEFAULT_CSV = fileURLToPath(new URL("./dispatch-results.csv", import.meta.
 export const GATES = { syncMedianMs: 8, syncP95Ms: 16, paintP95Ms: 50, geometryPx: 1, minTrials: 5, trialNoteP95Ms: 16 };
 
 const timing = value => ({ count: value?.count ?? null, medianMs: value?.medianMs ?? null, p95Ms: value?.p95Ms ?? null, maxMs: value?.maxMs ?? null });
+const positiveCount = value => Number.isSafeInteger(value) && value > 0;
+
+function logSampleProblems(item, { requireCounts = false } = {}) {
+  const issues = [];
+  const trials = Array.isArray(item.warmTrials) ? item.warmTrials : null;
+  const checkCount = (where, count, expected = null, required = false) => {
+    if (count == null) {
+      if (required) issues.push(`${where} count is missing`);
+      return;
+    }
+    if (!positiveCount(count)) {
+      issues.push(`${where} count must be a positive integer`);
+      return;
+    }
+    if (expected != null && count !== expected) issues.push(`${where} count ${count} does not match ${expected} transactions`);
+  };
+
+  let totalTransactions = 0;
+  let hasTransactionCounts = Boolean(trials?.length);
+  for (const [index, trial] of (trials ?? []).entries()) {
+    const expected = trial?.transactions;
+    const validExpected = positiveCount(expected);
+    if (!validExpected) {
+      hasTransactionCounts = false;
+      if (requireCounts) issues.push(`trial ${index + 1} transactions must be a positive integer`);
+    } else totalTransactions += expected;
+    const required = requireCounts && validExpected;
+    checkCount(`trial ${index + 1} sync`, trial?.sync?.count, validExpected ? expected : null, required);
+    checkCount(`trial ${index + 1} input-to-paint`, trial?.inputToPaint?.count, validExpected ? expected : null, required);
+  }
+
+  const aggregate = item.warmAggregate ?? {};
+  const expectedAggregate = hasTransactionCounts ? totalTransactions : null;
+  const requiredAggregate = requireCounts && expectedAggregate != null;
+  checkCount("warm aggregate sync", aggregate.synchronousTransactionMs?.count, expectedAggregate, requiredAggregate);
+  checkCount("warm aggregate input-to-paint", aggregate.inputToPaintApproximationMs?.count, expectedAggregate, requiredAggregate);
+  return issues;
+}
 
 function parseCsv(lines, name, problems) {
   // The CSV has no quoted fields, so a plain comma split is enough.
@@ -33,6 +71,7 @@ function parseCsv(lines, name, problems) {
     const cell = key => cells[columns.indexOf(key)];
     // An empty cell is missing data (null), never zero.
     const number = key => {
+      if (!columns.includes(key)) return null;
       const text = cell(key);
       if (text === "") return null;
       const value = Number(text);
@@ -47,6 +86,8 @@ function parseCsv(lines, name, problems) {
         status: null, failedPhase: null, error: null, trials: number("trials"),
         coldMountMs: number("mount_ms"), pasteWallMs: number("paste_ms"), remoteBurstWallMs: number("remote_burst_ms"),
         sync: timing({ count: number("dispatch_count"), medianMs: number("dispatch_median_ms"), p95Ms: number("dispatch_p95_ms") }),
+        sampleProblems: number("dispatch_count") != null && !positiveCount(number("dispatch_count"))
+          ? ["CSV dispatch_count must be a positive integer when present"] : [],
         paint: timing({ p95Ms: number("paint_proxy_p95_ms") }),
         trialSyncP95Ms: [],
         geometry: { frames: number("frames"), components: { max_shift_css_px: number("max_shift_css_px") } },
@@ -58,7 +99,7 @@ function parseCsv(lines, name, problems) {
   return rows;
 }
 
-function logRow(item, name, line) {
+function logRow(item, name, line, live = false) {
   if (!item || !FORMATS.includes(item.format) || !WORKLOADS.includes(item.workload)) return null;
   const aggregate = item.warmAggregate ?? {};
   const trials = Array.isArray(item.warmTrials) ? item.warmTrials : null;
@@ -68,6 +109,7 @@ function logRow(item, name, line) {
     trials: trials ? trials.length : null, coldMountMs: item.coldMountMs ?? null,
     pasteWallMs: item.paste?.wallMs ?? null, remoteBurstWallMs: item.remoteBurst?.wallMs ?? null,
     sync: timing(aggregate.synchronousTransactionMs), paint: timing(aggregate.inputToPaintApproximationMs),
+    sampleProblems: logSampleProblems(item, { requireCounts: live }),
     trialSyncP95Ms: (trials ?? []).map(trial => trial?.sync?.p95Ms ?? null),
     geometry: item.layout ? { frames: item.layout.frames ?? null, components: item.layout.maxDeltaCssPx ?? null } : null,
   };
@@ -95,7 +137,7 @@ function parseLog(lines, name, problems) {
       return;
     }
     for (const item of items) {
-      const row = logRow(item, name, line);
+      const row = logRow(item, name, line, marker === "PM_PERF ");
       if (row) rows.push(row);
       else problems.push({ file: name, line, message: "record has unknown format or workload" });
     }
@@ -125,6 +167,7 @@ export function evaluate(row) {
   if (row.sync.medianMs == null || row.sync.p95Ms == null) reasons.push("missing sync timings");
   if (row.paint.p95Ms == null) reasons.push("missing paint timings");
   if (row.trialSyncP95Ms.some(value => value == null)) reasons.push("missing trial sync timings");
+  reasons.push(...(row.sampleProblems ?? []));
   if (row.trials == null || row.trials < GATES.minTrials) reasons.push(`${row.trials ?? "no"} warm trials, need ${GATES.minTrials}`);
   if (!row.geometry?.frames) reasons.push("no geometry frames");
   if (!components.length || components.some(([, value]) => value == null)) reasons.push("missing geometry components");
