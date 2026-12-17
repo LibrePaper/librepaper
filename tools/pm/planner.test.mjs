@@ -393,11 +393,22 @@ test("seeded edit sequences plan, reparse, undo and redo around syntax and inter
       const anchorText = remoteBefore ? "Lead." : "Tail.";
       // Locate the authored anchor independently in the source for each stage:
       // a length-changing local edit shifts the trailing anchor only.
-      const anchorEnd = value => (remoteBefore ? value.indexOf(anchorText) : value.lastIndexOf(anchorText)) + anchorText.length;
-      const remoteText = "!".repeat(1 + choose() % 7);
-      const remoteAt = anchorEnd(expectedLocal);
-      const expectedRemote = expectedLocal.slice(0, remoteAt) + remoteText + expectedLocal.slice(remoteAt);
-      const remoteTr = state.tr.insertText(remoteText, anchor.to).setMeta("addToHistory", false);
+      const anchorStart = value => remoteBefore ? value.indexOf(anchorText) : value.lastIndexOf(anchorText);
+      const remoteKind = index % 3; // Keep the prior insertion case in rotation.
+      // Consume exactly one random draw as in the original insertion suite,
+      // keeping all local targets and malformed inputs reproducible by index.
+      const sample = choose();
+      const unicode = ["e\u0301", "😀", "אבג", "عربي", "e\u0301😀אב", "👩🏽‍🔬", "🇨🇦"];
+      const remoteText = remoteKind === 0 ? "!".repeat(1 + sample % 7)
+        : remoteKind === 1 ? "" : unicode[sample % unicode.length].repeat(1 + (sample >>> 4) % 3);
+      const remoteFrom = remoteKind === 0 ? anchorText.length : 0;
+      const remoteTo = remoteKind === 0 ? anchorText.length : anchorText.length - 1;
+      const expectedFirstRemote = value => {
+        const at = anchorStart(value);
+        return value.slice(0, at + remoteFrom) + remoteText + value.slice(at + remoteTo);
+      };
+      const expectedRemote = expectedFirstRemote(expectedLocal);
+      const remoteTr = state.tr.insertText(remoteText, anchor.from + remoteFrom, anchor.from + remoteTo).setMeta("addToHistory", false);
       const remoteAfter = state.apply(remoteTr);
       const remoteMap = createPositionMap(docFor(source, format), source, format);
       const remotePlan = planTransaction({before: state, after: remoteAfter, source, format, map: remoteMap, transactions: [remoteTr]});
@@ -416,14 +427,34 @@ test("seeded edit sequences plan, reparse, undo and redo around syntax and inter
       const undoPlan = planTransaction({before: state, after: undoAfter, source, format, map: undoMap, transactions: [undone]});
       assert.equal(typeof undoPlan.reason, "undefined", `${format} sequence ${index} undo rejected`);
       source = undoPlan.source;
-      const undoRemoteAt = anchorEnd(initialSource);
-      const expectedUndo = initialSource.slice(0, undoRemoteAt) + remoteText + initialSource.slice(undoRemoteAt);
+      const expectedUndo = expectedFirstRemote(initialSource);
       assert.equal(source, expectedUndo, `${format} sequence ${index} independent undo result`);
       state = undoAfter;
-      assert(source.includes(anchorText + remoteText), `${format} sequence ${index} undo preserves interleaving`);
+
       const undoFresh = docFor(source, format);
       assert.equal(serialize(undoFresh.toJSON(), format), source, `${format} sequence ${index} undo fresh parse`);
       assert.deepEqual(semanticTree(state.doc), semanticTree(undoFresh), `${format} sequence ${index} live/fresh semantic tree after undo`);
+
+      // A second disjoint remote edit arrives after undo but before redo.
+      // It must map through the history branch without clearing redo.
+      const secondText = unicode[(sample >>> 8) % unicode.length];
+      const secondAnchorText = remoteBefore ? "Tail." : "Lead.";
+      const secondAnchor = textAt(state.doc, secondAnchorText);
+      const expectedSecondRemote = value => {
+        const at = remoteBefore ? value.lastIndexOf(secondAnchorText) : value.indexOf(secondAnchorText);
+        return value.slice(0, at) + secondText + value.slice(at + secondAnchorText.length - 1);
+      };
+      const secondTr = state.tr.insertText(secondText, secondAnchor.from, secondAnchor.to - 1).setMeta("addToHistory", false);
+      const secondAfter = state.apply(secondTr);
+      const secondPlan = planTransaction({before: state, after: secondAfter, source, format,
+        map: createPositionMap(docFor(source, format), source, format), transactions: [secondTr]});
+      assert.equal(typeof secondPlan.reason, "undefined", `${format} sequence ${index} second remote edit rejected`);
+      assert.equal(secondPlan.source, expectedSecondRemote(expectedUndo), `${format} sequence ${index} second remote source`);
+      source = secondPlan.source;
+      state = secondAfter;
+      const secondFresh = docFor(source, format);
+      assert.equal(serialize(secondFresh.toJSON(), format), source, `${format} sequence ${index} second remote reparse`);
+      assert.deepEqual(semanticTree(state.doc), semanticTree(secondFresh), `${format} sequence ${index} semantic equality between undo and redo`);
 
       let redone;
       assert(redo(state, transaction => { redone = transaction; }), `${format} sequence ${index} redo available`);
@@ -432,8 +463,7 @@ test("seeded edit sequences plan, reparse, undo and redo around syntax and inter
       const redoPlan = planTransaction({before: state, after: redoAfter, source, format, map: redoMap, transactions: [redone]});
       assert.equal(typeof redoPlan.reason, "undefined", `${format} sequence ${index} redo rejected`);
       source = redoPlan.source;
-      const redoRemoteAt = anchorEnd(expectedLocal);
-      const expectedRedo = expectedLocal.slice(0, redoRemoteAt) + remoteText + expectedLocal.slice(redoRemoteAt);
+      const expectedRedo = expectedSecondRemote(expectedFirstRemote(expectedLocal));
       assert.equal(source, expectedRedo, `${format} sequence ${index} independent redo result`);
       state = redoAfter;
       const redoFresh = docFor(source, format);
