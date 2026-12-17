@@ -75,20 +75,21 @@ export function parseDocument(source, format) {
     return null;
   }
   function closingMarker(from, to, token, kind) {
+    let escapedEnd = -1;
     for (let at = from; at < to; at++) {
       if (comments.has(at)) { at = comments.get(at) - 1; continue; }
       const link = linkEnd(at, to);
       if (link) { at = link - 1; continue; }
       const escaped = captionQuote && captionEscape(source, at, captionQuote);
-      if (escaped) { at = escaped.to - 1; continue; }
-      if (source[at] === "\\") { at++; continue; }
+      if (escaped) { escapedEnd = escaped.to; at = escaped.to - 1; continue; }
+      if (source[at] === "\\") { escapedEnd = at + 2; at++; continue; }
       if (source[at] === "`" || source[at] === "$") {
         const math = markdown && source[at] === "$", end = math ? markdownMathEnd(source, at, to, captionQuote, kind) : source.indexOf(source[at], at + 1) + 1;
         if (math && end == null) continue;
         if (!end || end > to) return -1;
         at = end - 1; continue;
       }
-      if (source.startsWith(token, at) && source[at - 1] !== token[0] && source[at + token.length] !== token[0] &&
+      if (source.startsWith(token, at) && (source[at - 1] !== token[0] || markdown && escapedEnd === at) && source[at + token.length] !== token[0] &&
           !(token === "_" && (format === "typst" ? typstPlainUnderscore(source, at) : /[\p{L}\p{N}]/u.test(source[at + token.length] || "")))) return at;
     }
     return -1;
