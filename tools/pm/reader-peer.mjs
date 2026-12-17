@@ -131,4 +131,40 @@ export async function checkReaderPeer(page, peer, format) {
   assert.ok(await paragraph(peer).textContent().then(text => text.includes(" Peer")));
   await assertAnchors(page, "after clean-view restore");
   await assertAnchors(peer, "after clean-view restore");
+
+  const restoredText = beforeText + " Owner Peer Remote";
+  assert.equal(await paragraph(page).textContent(), restoredText);
+  assert.equal(await paragraph(peer).textContent(), restoredText);
+  const remoteRow = client => client.locator(".change-row")
+    .filter({ has: client.locator(".insertion").filter({ hasText: "Remote" }) }).first();
+  const assertRemoteRecord = async phase => {
+    for (const client of [page, peer]) {
+      await remoteRow(client).waitFor({ state: "visible" });
+      assert.equal(await remoteRow(client).locator(".row-author").textContent(), client === peer ? "You" : "Visual Review Peer",
+        `${format}: ${phase} retains the peer's attributed pending insertion`);
+    }
+  };
+  await assertRemoteRecord("clean-view restore");
+  await paragraph(page).click();
+  await page.keyboard.press("End");
+  await page.keyboard.press("Control+z");
+  await page.waitForFunction(before => {
+    const text = document.querySelector(".pm-paper .ProseMirror p")?.textContent;
+    return text === before + " Owner Remote" || text === before + " Remote";
+  }, beforeText);
+  // Owner and Peer may be one Loro typing group. Neither outcome may consume
+  // the other client's Remote insertion or earlier accepted manuscript text.
+  const undoneText = await paragraph(page).textContent();
+  await peer.waitForFunction(expected => document.querySelector(".pm-paper .ProseMirror p")?.textContent === expected, undoneText);
+  await assertRemoteRecord("owner undo");
+  await assertAnchors(page, "owner undo after clean-view restore");
+  await assertAnchors(peer, "owner undo after clean-view restore");
+  await page.keyboard.press("Control+Shift+z");
+  for (const client of [page, peer]) {
+    await client.waitForFunction(expected => document.querySelector(".pm-paper .ProseMirror p")?.textContent === expected, restoredText);
+  }
+  await assertRemoteRecord("owner redo");
+  await assertAnchors(page, "owner redo after clean-view restore");
+  await assertAnchors(peer, "owner redo after clean-view restore");
+
 }

@@ -92,4 +92,59 @@ export async function checkReaderSuggest(owner, peer, format) {
     await editor(page).getByText("A second paragraph. Accepted Remote", {exact: true}).waitFor();
     assert.equal(await page.locator(".pm-app-recovery").count(), 0);
   }
+
+  // Insertions alone do not establish suggestion parity: a deletion must
+  // retain attribution, permissions, rejectability and local undo/redo while
+  // an unrelated owner edit arrives. Exercise literal structured prose.
+  const structuredText = "Structured list sentence. Accepted";
+  const removePrefix = async () => {
+    await editor(peer).getByText(structuredText, {exact: true}).click();
+    await peer.keyboard.press("Home");
+    for (let index = 0; index < "Structured ".length; index++) await peer.keyboard.press("Shift+ArrowRight");
+    await peer.keyboard.press("Backspace");
+  };
+  const deletion = page => page.locator(".change-row").filter({
+    has: page.locator(".deletion").filter({hasText: "Structured"}),
+  }).first();
+  await peer.waitForTimeout(1100);
+  await removePrefix();
+  await deletion(owner).waitFor({state: "visible"});
+  await deletion(peer).waitFor({state: "visible"});
+  assert.equal(await deletion(owner).locator(".row-author").textContent(), "Visual Review Peer");
+  assert.equal(await peer.locator(".row-action.accept").count(), 0, "suggester cannot accept a deletion");
+  assert.equal(await deletion(peer).locator(".row-action.reject").count(), 1, "suggester may withdraw their own deletion");
+
+  await editor(owner).getByText("A second paragraph. Accepted Remote", {exact: true}).click();
+  await owner.keyboard.press("End");
+  await owner.keyboard.type(" Nearby");
+  const unrelated = "A second paragraph. Accepted Remote Nearby";
+  await editor(peer).getByText(unrelated, {exact: true}).waitFor();
+  await peer.keyboard.press("Control+z");
+  for (const page of [owner, peer]) {
+    await deletion(page).waitFor({state: "detached"});
+    await editor(page).getByText(structuredText, {exact: true}).waitFor();
+    await editor(page).getByText(unrelated, {exact: true}).waitFor();
+  }
+  await peer.keyboard.press("Control+Shift+z");
+  await deletion(owner).waitFor({state: "visible"});
+  await deletion(owner).locator(".row-main").click();
+  await deletion(owner).locator(".row-action.reject").click();
+  for (const page of [owner, peer]) {
+    await deletion(page).waitFor({state: "detached"});
+    await editor(page).getByText(structuredText, {exact: true}).waitFor();
+    await editor(page).getByText(unrelated, {exact: true}).waitFor();
+  }
+
+  await peer.waitForTimeout(1100);
+  await removePrefix();
+  await deletion(owner).waitFor({state: "visible"});
+  await deletion(owner).locator(".row-main").click();
+  await deletion(owner).locator(".row-action.accept").click();
+  for (const page of [owner, peer]) {
+    await deletion(page).waitFor({state: "detached"});
+    await editor(page).getByText("list sentence. Accepted", {exact: true}).waitFor();
+    await editor(page).getByText(unrelated, {exact: true}).waitFor();
+    assert.equal(await page.locator(".pm-app-recovery").count(), 0, `${format}: deletion history and review preserve editable convergence`);
+  }
+
 }

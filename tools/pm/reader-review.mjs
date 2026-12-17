@@ -53,6 +53,37 @@ export async function checkReaderReview(page, format) {
   await reopen.click();
   await comment.getByRole("button", { name: "Resolve" }).waitFor({ state: "visible" });
 
+  // Independently anchored threads must navigate in both directions by
+  // keyboard, rather than always reopening the one first-created passage.
+  await selectPassage("A second paragraph.");
+  await page.locator('.pm-app-annotation-tools button[aria-label="Comment"]').click();
+  await commentField.waitFor({ state: "visible" });
+  const secondThreadText = `Navigation review thread: ${format}`;
+  await commentField.fill(secondThreadText);
+  await composer.locator("button[data-send]").click();
+  const secondThread = commentsPanel.locator("article.comment-card").filter({ hasText: secondThreadText }).first();
+  await secondThread.waitFor({ state: "visible" });
+  for (const [thread, passage] of [
+    [comment, "The first paragraph."],
+    [secondThread, "A second paragraph."],
+    [comment, "The first paragraph."],
+  ]) {
+    const action = thread.getByRole("button", { name: "Show in document" });
+    await action.focus();
+    await page.keyboard.press("Enter");
+    const selected = surface.locator("[data-review-comment].pm-review-selected");
+    await selected.filter({ hasText: passage }).waitFor({ state: "visible" });
+    assert.equal(await selected.count(), 1, `${format}: exactly one thread owns the navigation landing`);
+    assert.equal((await selected.textContent()).trim(), passage, `${format}: keyboard thread navigation targets its own passage`);
+    assert.equal(await visual.getAttribute("aria-checked"), "true", `${format}: navigating threads keeps Visual mode`);
+  }
+  assert.equal(await page.locator(".cm-content").evaluate(node => node.textContent), originalNativeSource,
+    `${format}: bidirectional thread navigation preserves native source`);
+  // Remove the extra thread so subsequent two-client scenarios keep their fixture.
+  await secondThread.getByRole("button", { name: "Delete comment" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Delete", exact: true }).click();
+  await secondThread.waitFor({ state: "detached" });
+
   await selectPassage("A second paragraph.");
   await page.locator('.pm-app-annotation-tools button[aria-label="Highlight"]').click();
   const highlight = page.locator(".ProseMirror [data-review-comment].pm-review-highlight").filter({ hasText: "A second paragraph." }).first();
