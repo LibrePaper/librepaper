@@ -321,31 +321,9 @@ function nativeTextSplice({ doc, nextDoc, from, to, range, edge, text, marks, so
   insert = wrapUncoveredText(insert, marks, covered, format);
   return { splice: { from: spliceFrom, to: range.to, expected: source.slice(spliceFrom, range.to), insert }, pipes };
 }
-function inlineTextPlan({ before, after, source, format, map, diff }) {
-  const { from, beforeTo, afterTo } = diff;
-  if (inlineParent(before.doc, from) !== inlineParent(before.doc, beforeTo) ||
-      !inlineParent(after.doc, from) || inlineParent(after.doc, from) !== inlineParent(after.doc, afterTo) ||
-      !noAtoms(before.doc, from, beforeTo) || !noAtoms(after.doc, from, afterTo)) return null;
-  const oldText = before.doc.textBetween(from, beforeTo, "\n", "\ufffc");
-  const newText = after.doc.textBetween(from, afterTo, "\n", "\ufffc");
-  if (oldText.includes("\ufffc") || newText.includes("\ufffc")) return null;
-  const range = sourceRangeFor(map, from, beforeTo);
-  if (!range) return null;
-  let { from: sourceFrom, to: sourceTo } = range;
-  let expected = source.slice(sourceFrom, sourceTo);
-  const html = htmlCellChange(before.doc, from, source, range, oldText, newText);
-  if (html !== undefined) return html && [html];
-  if (oldText === newText) {
-    const replacement = wrapperChange({ source, from: sourceFrom, to: sourceTo,
-      oldMarks: activeMarks(before.doc, from, beforeTo), newMarks: activeMarks(after.doc, from, afterTo),
-      text: oldText, format });
-    return replacement ? [replacement] : null;
-  }
-  const inner = from === beforeTo ? range : insideWrappers({ doc: before.doc, from, to: beforeTo, range, format, source,
-    marks: activeMarks(before.doc, from, beforeTo), inserted: newText ? activeMarks(after.doc, from, afterTo) : null });
-  ({ from: sourceFrom, to: sourceTo } = inner);
-  expected = source.slice(sourceFrom, sourceTo);
-  const metadataParent = inlineParent(after.doc, from);
+function replaceFieldPlan({ metadataParent, oldText, newText, range, marks, doc, from, to, source, format }) {
+  const { from: sourceFrom, to: sourceTo } = range;
+  const expected = source.slice(sourceFrom, sourceTo);
   const typstField = format === "typst" && metadataParent?.type.name === "metadata_field"
     ? typstFrontmatter(metadataPrefix(source, format))[metadataParent.attrs.fieldIndex] : null;
   const bracketTypst = (format !== "typst" && metadataParent?.attrs.kind === "abstract") || typstField?.encoding === "prose";
@@ -377,17 +355,65 @@ function inlineTextPlan({ before, after, source, format, map, diff }) {
       insert = encodeMetadataTitle(newText, { kind: format });
       if (insert == null) return null;
     }
-  } else {
-    const change = nativeTextSplice({ doc: before.doc, nextDoc: after.doc, from, to: beforeTo,
-      range: inner, edge: range.from, text: newText, marks: activeMarks(after.doc, from, afterTo), source, format });
-    return change ? [change.splice, ...change.pipes] : null;
   }
-  const marks = activeMarks(after.doc, from, afterTo);
-  const beforeMarks = [...activeMarks(before.doc, from, beforeTo), ...activeMarks(before.doc, Math.max(0, from - 1), from)];
-  const afterMarks = activeMarks(before.doc, beforeTo, Math.min(before.doc.content.size, beforeTo + 1));
-  insert = wrapUncoveredText(insert, marks, [...beforeMarks, ...afterMarks], format);
+  const covered = [...activeMarks(doc, from, to), ...activeMarks(doc, Math.max(0, from - 1), from),
+    ...activeMarks(doc, to, Math.min(doc.content.size, to + 1))];
+  insert = wrapUncoveredText(insert, marks, covered, format);
   return [{ from: sourceFrom, to: sourceTo, expected, insert }];
 }
+// Base ranges address the snapshot's native map; live ranges address this edit's
+// documents. A diff has identical base/live ranges but no transaction edge authority.
+function replaceTextPlan({ before, after, source, format, map, doc = before.doc, nextDoc = after.doc,
+  from, to, afterTo, baseFrom = from, baseTo = to, assoc = null, step = null, tr = null,
+  batch = false, allowInside = true, plain = false, insertedText = null }) {
+  const oldParent = inlineParent(doc, from), newParent = inlineParent(nextDoc, from);
+  if (!oldParent || oldParent !== inlineParent(doc, to) || !newParent || newParent !== inlineParent(nextDoc, afterTo) ||
+      !noAtoms(nextDoc, from, afterTo) || !step && !noAtoms(doc, from, to)) return null;
+  const field = ["metadata_field", "metadata_title"].includes(newParent.type.name);
+  // Fields use the net edit and their literal encoder, rather than batch fragments.
+  if (step && (["metadata_field", "metadata_title"].includes(oldParent.type.name) || field)) return null;
+  const oldText = step ? visibleInlineText(doc, from, to, format) : doc.textBetween(from, to, "\n", "\ufffc");
+  const newText = insertedText ?? nextDoc.textBetween(from, afterTo, "\n", "\ufffc");
+  if (oldText.includes("\ufffc") || newText.includes("\ufffc")) return null;
+  let range = sourceRangeFor(map, baseFrom, baseTo, assoc);
+  if (!range) return null;
+  const originalRange = range;
+  const oldMarks = activeMarks(doc, from, to), newMarks = activeMarks(nextDoc, from, afterTo);
+  const editedMarks = from === to ? newMarks : step ? activeMarks(before.doc, baseFrom, baseTo) : oldMarks;
+  const htmlTable = insideHtmlTable(doc, from);
+  if (step) {
+    // Explicit step edges can pass neighbouring wrappers and locate empty cells.
+    const outside = (pos, at) => outsideWrappers({ doc: before.doc, pos, at, marks: editedMarks, source, format });
+    range = { from: outside(baseFrom, range.from), to: outside(baseTo, range.to) };
+    if (from === to && !htmlTable) {
+      const at = emptyCellOffset({ doc, pos: from, basePos: baseFrom, source, at: range.from, format, map });
+      if (at !== range.from) range = { from: at, to: at };
+    }
+  }
+  const edge = range.from;
+  if (step ? !htmlTable && allowInside : from !== to) {
+    range = insideWrappers({ doc: before.doc, from: baseFrom, to: baseTo, range, marks: editedMarks,
+      inserted: newText ? newMarks : null, source, format });
+  }
+  const html = htmlCellChange(doc, from, source, step ? range : originalRange, oldText, newText);
+  if (html !== undefined) return html && !batch ? [html] : null;
+  if (!step && oldText === newText) {
+    const change = wrapperChange({ source, from: originalRange.from, to: originalRange.to, oldMarks, newMarks, text: oldText, format });
+    return change ? [change] : null;
+  }
+  if (field) return replaceFieldPlan({ metadataParent: newParent, oldText, newText, range, marks: newMarks, doc, from, to, source, format });
+  if (!spellsText(source.slice(range.from, range.to), oldText, format, source.slice(0, range.from))) return null;
+  const styled = step && !plain && doc === before.doc
+    ? styledRunsChange({ before, after, tr, step, range, source, format, map, from: baseFrom, to: baseTo }) : null;
+  if (styled) return [styled];
+  if (step && oldText === newText && noAtoms(doc, from, to)) {
+    return markedTextPlan({ source, format, map, from: baseFrom, to: baseTo, oldMarks, newMarks, oldText }) || [];
+  }
+  const change = nativeTextSplice({ doc, nextDoc, from, to, range, edge, text: newText, marks: newMarks,
+    source, format, useCoveredRange: !!step, batch });
+  return change ? step ? [...change.pipes, change.splice] : [change.splice, ...change.pipes] : null;
+}
+
 const blockType = block => block?.node?.type?.name || block?.node?.type;
 function mapBlockAt(map, block) {
   if (!map?.blocks) return null;
@@ -820,7 +846,9 @@ function sourceChangesForDiff({ before, after, source, format, map, window, tran
   if (pending) return pending;
   const split = splitParagraphPlan({ ...window, source, format, map });
   if (split) return split;
-  const inline = inlineTextPlan({ before, after, source, format, map, diff: cover(diff) });
+  const inlineDiff = cover(diff);
+  const inline = replaceTextPlan({ before, after, source, format, map,
+    from: inlineDiff.from, to: inlineDiff.beforeTo, afterTo: inlineDiff.afterTo });
   const $at = before.doc.resolve(diff.from);
   if (inline && $at.depth > 3 && FIXED_WIDTH_TABLE.test($at.node(-3).attrs.environment)) {
     // Composed text is fitted as typed text is. Inside a container, text without room still widens the row.
@@ -1108,63 +1136,15 @@ function transactionSplices({ before, after, source, format, map, transactions, 
       changes.push({ from: range.from, to: range.to, expected: raw, insert });
     }
     else if (operation === "replace") {
-      const oldParent = inlineParent(currentDoc, step.from);
-      // Metadata uses the literal encoder in inlineTextPlan, including escaped quotes.
-      if (oldParent?.type.name === "metadata_field" || oldParent?.type.name === "metadata_title") return null;
-      const oldEndParent = inlineParent(currentDoc, step.to);
-      const insertedSize = step.slice.size;
-      const newParent = inlineParent(tr.doc, step.from);
-      const newEndParent = inlineParent(tr.doc, step.from + insertedSize);
-      if (!oldParent || oldParent !== oldEndParent || !newParent || newParent !== newEndParent ||
-          !noAtoms(tr.doc, step.from, step.from + insertedSize)) return null;
       const assoc = step.from === step.to ? (tr.getMeta?.("sourceAssoc") ?? tr.getMeta?.("nativeAssoc") ?? 1) : null;
-      const baseFromResult = inverse.mapResult(step.from, assoc ?? 1);
-      const baseToResult = inverse.mapResult(step.to, assoc ?? -1);
-      if (baseFromResult.deleted || baseToResult.deleted) return null;
-      const baseFrom = baseFromResult.pos, baseTo = baseToResult.pos;
-      let range = sourceRangeFor(map, baseFrom, baseTo, assoc);
-      if (!range) return null;
-      const oldMarks = activeMarks(currentDoc, step.from, step.to);
-      const newMarks = activeMarks(tr.doc, step.from, step.from + insertedSize);
-      // The range is adjusted in this order, and each edge moves for one reason only:
-      // 1. outsideWrappers passes the tokens of neighbours whose marks the edited text does not have;
-      // 2. emptyCellOffset places text typed into an empty Markdown or Typst cell, which has no neighbours
-      //    (a LaTeX cell's padding is already split in the map);
-      // 3. insideWrappers passes the edited text's own tokens where an atom beside it holds the edge;
-      // 4. emptiedWrapperRange takes in the tokens of the deleted text's own marks;
-      // 5. clearedCellPipes reads the final range and adds separate splices.
-      // The source still spells the batch's first document, so neighbours are read there.
-      const editedMarks = step.from === step.to ? newMarks : activeMarks(before.doc, baseFrom, baseTo);
-      const outside = (pos, at) => outsideWrappers({ doc: before.doc, pos, at, marks: editedMarks, source, format });
-      range = { from: outside(baseFrom, range.from), to: outside(baseTo, range.to) };
-      if (step.from === step.to && !insideHtmlTable(currentDoc, step.from)) {
-        const at = emptyCellOffset({ doc: currentDoc, pos: step.from, basePos: baseFrom, source, at: range.from, format, map });
-        if (at !== range.from) range = { from: at, to: at };
-      }
-      const edge = range.from;
-      // A batch that also inserts is planned as one net change.
-      if (!insideHtmlTable(currentDoc, step.from) && (step.from === step.to || transactions.length === 1 || transactions.every(item => item.steps.every(({ slice }) => slice && !slice.size)))) {
-        range = insideWrappers({ doc: before.doc, from: baseFrom, to: baseTo, range, marks: editedMarks, inserted: insertedSize ? newMarks : null, source, format });
-      }
-      const oldText = visibleInlineText(currentDoc, step.from, step.to, format);
-      const newText = insertedText ?? step.slice.content.textBetween(0, step.slice.content.size, "\n", "\ufffc");
-      const expected = source.slice(range.from, range.to);
-      const html = htmlCellChange(currentDoc, step.from, source, range, oldText, newText);
-      // A batch in a cell is planned as one net change, so its pieces are checked together.
-      if (html === null || html && transactions.length > 1 || !html && !spellsText(expected, oldText, format, source.slice(0, range.from)) || oldText.includes("\ufffc") || newText.includes("\ufffc")) return null;
-      const styled = !plain && !html && currentDoc === before.doc
-        ? styledRunsChange({ before, after, tr, step, range, source, format, map, from: baseFrom, to: baseTo }) : null;
-      if (html) changes.push(html);
-      else if (styled) changes.push(styled);
-      else if (oldText === newText && noAtoms(currentDoc, step.from, step.to)) {
-        const change = markedTextPlan({ source, format, map, from: baseFrom, to: baseTo, oldMarks, newMarks, oldText });
-        if (change) changes.push(...change);
-      } else {
-        const change = nativeTextSplice({ doc: currentDoc, nextDoc: tr.doc, from: step.from, to: step.to,
-          range, edge, text: newText, marks: newMarks, source, format, useCoveredRange: true, batch: transactions.length > 1 });
-        if (!change) return null;
-        changes.push(...change.pipes, change.splice);
-      }
+      const baseFrom = inverse.mapResult(step.from, assoc ?? 1), baseTo = inverse.mapResult(step.to, assoc ?? -1);
+      if (baseFrom.deleted || baseTo.deleted) return null;
+      const change = replaceTextPlan({ before, after, source, format, map, doc: currentDoc, nextDoc: tr.doc,
+        from: step.from, to: step.to, afterTo: step.from + step.slice.size, baseFrom: baseFrom.pos, baseTo: baseTo.pos,
+        assoc, step, tr, plain, insertedText, batch: transactions.length > 1,
+        allowInside: step.from === step.to || transactions.length === 1 || transactions.every(item => item.steps.every(({ slice }) => slice && !slice.size)) });
+      if (!change) return null;
+      changes.push(...change);
     } else if ((operation === "addMark" || operation === "removeMark") && !insideHtmlTable(currentDoc, step.from)) {
       const baseFrom = inverse.map(step.from, 1), baseTo = inverse.map(step.to, -1);
       const oldMarks = activeMarks(currentDoc, step.from, step.to);
