@@ -10,7 +10,7 @@ import { ReplaceStep } from "prosemirror-transform";
 import { m } from "../paraglide/messages.js";
 import { parseDocument } from "./parse.js";
 import { planEdit, planParagraph, planSpan } from "./model.js";
-import { sourceRange } from "./clipboard.js";
+import { sourceRange, createRichClipboard, richClipboardType } from "./clipboard.js";
 import { createSourceOverlay } from "./overlay.js";
 import { renderObject } from "./render.js";
 import { createSearch } from "./search.js";
@@ -268,12 +268,17 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
   };
   // A handled event never reaches ProseMirror's HTML serializer. A refused one
   // sets no data, which leaves both the source and the system clipboard alone.
+  const richClipboard = createRichClipboard();
   const writeClipboard = (event, cut) => {
     const { from, to } = view.state.selection;
     if (from === to) return false;
     event.preventDefault();
     const data = event.clipboardData, text = data && selectedSource(from, to);
-    if (text && (!cut || replace(from, to, "", null, true))) data.setData("text/plain", text);
+    const token = text && richClipboard.copy(snapshot, selectedPieces(from, to), text);
+    if (text && (!cut || replace(from, to, "", null, true))) {
+      data.setData("text/plain", text);
+      if (token) data.setData(richClipboardType, token);
+    }
     return true;
   };
   const command = kind => {
@@ -391,7 +396,10 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     handlePaste(_view, event) {
       const text = event.clipboardData?.getData("text/plain");
       if (text == null) return false;
-      replace(view.state.selection.from, view.state.selection.to, text);
+      const { from, to } = view.state.selection, field = fieldFor(from, to), range = field && ranges.get(field.id);
+      const plan = field && richClipboard.paste(snapshot, field, nativeLocal(field, from - range.from), nativeLocal(field, to - range.from), text, event.clipboardData.getData(richClipboardType));
+      if (plan) commit(plan, true);
+      else replace(from, to, text);
       return true;
     },
     dispatchTransaction(transaction) {

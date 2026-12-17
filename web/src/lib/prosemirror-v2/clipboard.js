@@ -1,3 +1,8 @@
+import { parseDocument } from "./parse.js";
+import { planEdit } from "./model.js";
+import { nativeField } from "./field-spelling.js";
+import { projectComments } from "../prosemirror/comments.js";
+
 const ownedItems = blocks => blocks.flatMap(block => [block, ...(block.inline || []), ...ownedItems(block.children || [])]);
 
 /**
@@ -43,4 +48,44 @@ export function sourceRange({ source, fields, blocks }, pieces) {
     }
   }
   return { from, to };
+}
+
+export const richClipboardType = "application/x-librepaper-v2-inline";
+const paragraphs = blocks => blocks.flatMap(block => [block, ...paragraphs(block.children || [])]);
+// A clipped semantic signature, supplied by the real parser, not an HTML codec.
+const signature = (snapshot, from, to) => snapshot.fields.filter(field => field.from < to && field.to > from).map(field =>
+  [snapshot.source.slice(Math.max(from, field.from), Math.min(to, field.to)), field.marks]);
+/** One editor lifetime owns one trusted fragment. Clipboard data contains only its token. */
+export function createRichClipboard() {
+  let saved;
+  return {
+    copy(snapshot, pieces, text) {
+      saved = null;
+      if (!Array.isArray(pieces) || !pieces.length) return null;
+      const range = sourceRange(snapshot, pieces), first = pieces?.[0]?.id && snapshot.fields.find(field => field.id === pieces[0].id);
+      if (!range || first?.kind !== "prose" || !nativeField(first) || first.extents.some(extent => !["strong", "em"].includes(extent.mark)) || snapshot.source.slice(range.from, range.to) !== text) return null;
+      const enclosing = (first?.extents || []).filter(extent => extent.mark && range.from >= extent.bodyFrom && range.to <= extent.bodyTo);
+      const native = enclosing.map(extent => snapshot.source.slice(extent.from, extent.bodyFrom)).join("") + text +
+        [...enclosing].reverse().map(extent => snapshot.source.slice(extent.bodyTo, extent.to)).join("");
+      const parsed = parseDocument(native, snapshot.format), block = parsed.blocks[0];
+      if (/[\r\n]/.test(native) || parsed.blocks.length !== 1 || block.kind !== "prose" || !block.inline?.length || !parsed.fields.some(field => field.marks.length) ||
+          block.inline.some(field => !field.id || !nativeField(field) || field.value != null ||
+            field.marks.some(mark => !["strong", "em"].includes(mark)) || field.extents.some(extent => !["strong", "em"].includes(extent.mark))) ||
+          projectComments(native, snapshot.format).spans.length) return null;
+      saved = { token: crypto.randomUUID(), format: snapshot.format, text, native, signature: signature(parsed, 0, native.length) };
+      return saved.token;
+    },
+    paste(snapshot, field, from, to, text, token) {
+      if (!saved || saved.token !== token || saved.text !== text || saved.format !== snapshot.format ||
+          !field || !nativeField(field) || field.kind !== "prose" || field.extents.length || field.value != null ||
+          !paragraphs(snapshot.blocks).some(block => block.kind === "prose" && !block.caption && block.inline?.includes(field))) return null;
+      const proof = planEdit(snapshot, { kind: "replace", id: field.id, from, to, text: "" });
+      const change = proof?.changes[0], start = field.from + from, end = field.from + to;
+      if (!change || proof.changes.length !== 1 || change.from !== start || change.to !== end || change.insert) return null;
+      const source = snapshot.source.slice(0, start) + saved.native + snapshot.source.slice(end);
+      const fresh = parseDocument(source, snapshot.format);
+      if (JSON.stringify(signature(fresh, start, start + saved.native.length)) !== JSON.stringify(saved.signature)) return null;
+      return { source, changes: [{ from: start, to: end, expected: snapshot.source.slice(start, end), insert: saved.native }], caret: start + saved.native.length };
+    },
+  };
 }
