@@ -35,7 +35,7 @@ function cellNode(raw, sourceFrom, sourceTo, format, parseInline, extra = {}, ma
     attrs: {
       raw, format, sourceFrom, sourceTo,
       visibleText, alignment: "", header: false,
-      colspan: null, rowspan: null, coveredByRowspan: null,
+      colspan: null, rowspan: null, coveredByRowspan: null, stroke: null,
       original: fingerprint({ type: "table_cell", attrs: { ...extra }, content: [paragraph] }),
       ...extra,
     },
@@ -63,6 +63,27 @@ function typstFillCss(fill) {
   const lighten = /^([A-Za-z][\w-]*)\.lighten\(\s*(\d+(?:\.\d+)?)%\s*\)$/.exec(fill);
   if (lighten) return `color-mix(in srgb, ${lighten[1]} ${100 - Number(lighten[2])}%, white)`;
   return /^[A-Za-z][\w-]*$/.test(fill) ? fill : "";
+}
+
+function typstCellStrokeCss(stroke) {
+  if (typeof stroke !== "string") return "";
+  const match = /^\((top|right|bottom|left):\s*((?:\d+(?:\.\d+)?|\.\d+)(?:pt|pc|in|cm|mm|em|rem|px))\s*\+\s*(black|white|red|blue|green|gray|grey)\)$/.exec(stroke);
+  return match ? `border-${match[1]}: ${match[2]} solid ${match[3]}` : "";
+}
+
+function safeTypstTableOption(value) {
+  if (/^gutter\s*:\s*(?:\d+(?:\.\d+)?|\.\d+)(?:pt|pc|in|cm|mm|em|rem|px)$/.test(value)) return true;
+  if (/^inset\s*:\s*\(\s*x\s*:\s*(?:\d+(?:\.\d+)?|\.\d+)(?:pt|pc|in|cm|mm|em|rem|px)\s*,\s*y\s*:\s*(?:\d+(?:\.\d+)?|\.\d+)(?:pt|pc|in|cm|mm|em|rem|px)\s*\)$/.test(value)) return true;
+  if (/^stroke\s*:\s*\(\s*([A-Za-z_]\w*)\s*,\s*([A-Za-z_]\w*)\s*\)\s*=>\s*if\s+\2\s*==\s*0\s*\{\s*\(bottom:\s*(?:\d+(?:\.\d+)?|\.\d+)(?:pt|pc|in|cm|mm|em|rem|px)\)\s*\}$/.test(value)) return true;
+  const fill = /^fill\s*:\s*\((.*)\)$/.exec(value);
+  if (fill) {
+    const parts = splitTypstArgs(fill[1], 0, fill[1].length);
+    return Boolean(parts?.length && parts.every(part => {
+      const item = fill[1].slice(part.from, part.to).trim();
+      return /^(?:white|black|red|blue|green|gray|grey|[A-Za-z][\w-]*|luma\(\s*\d{1,3}\s*\))$/.test(item);
+    }));
+  }
+  return false;
 }
 
 function splitPipeRow(line, base) {
@@ -480,6 +501,7 @@ function parseTypstTable(raw, format, parseInline, base) {
       ...(span.rowspan != null ? { rowspan: span.rowspan } : {}),
       ...(span.fill ? { fill: span.fill } : {}),
       ...(span.inset ? { inset: span.inset } : {}),
+      ...(span.stroke ? { stroke: span.stroke } : {}),
       ...(span.alignment ? { alignment: span.alignment } : {}),
     });
   };
@@ -506,6 +528,22 @@ function parseTypstTable(raw, format, parseInline, base) {
     // Preserve ordinary table styling options such as `stroke: none` around
     // directly editable cells. Their values remain part of the raw table.
     if (/^stroke\s*:\s*none$/.test(value)) continue;
+    if (safeTypstTableOption(value)) continue;
+
+    const partialHline = /^table\.hline\(\s*start\s*:\s*(\d+)(?:\s*,\s*end\s*:\s*(\d+))?\s*\)$/.exec(value);
+    if (partialHline) {
+      const start = Number(partialHline[1]);
+      const finish = partialHline[2] == null ? columns : Number(partialHline[2]);
+      if (start >= columns || finish <= start || finish > columns || cells.length % columns !== 0) return null;
+      const rowIndex = (headerCells ? 1 : 0) + cells.length / columns - 1;
+      if (rowIndex < 0 || ruleBoundaries.has(rowIndex)) return null;
+      const boundaryCells = headerCells && cells.length === 0 ? headerCells : cells.slice(-columns);
+      for (let column = start; column < finish; column++) {
+        if (boundaryCells[column].attrs.stroke) return null;
+        boundaryCells[column].attrs.stroke = "(bottom: 1pt + black)";
+      }
+      continue;
+    }
 
     if (value.startsWith("table.header")) {
       if (headerCells) return null;
@@ -871,16 +909,17 @@ export const tableNodeSpecs = {
       alignment: { default: "" }, leading: { default: "" }, trailing: { default: "" }, header: { default: false }, original: { default: null },
       visibleText: { default: "" },
       colspan: { default: null }, rowspan: { default: null }, coveredByRowspan: { default: null },
-      fill: { default: null }, inset: { default: null },
+      fill: { default: null }, inset: { default: null }, stroke: { default: null },
     },
     toDOM: node => [node.attrs.header ? "th" : "td", {
       ...(node.attrs.coveredByRowspan ? { hidden: "hidden" } : {}),
       ...(node.attrs.alignment ? { "data-align": node.attrs.alignment } : {}),
       ...(node.attrs.colspan ? { colspan: node.attrs.colspan } : {}),
       ...(node.attrs.rowspan ? { rowspan: node.attrs.rowspan } : {}),
-      ...((typstFillCss(node.attrs.fill) || /^\d+(?:\.\d+)?(?:pt|pc|in|cm|mm|em|rem|px)$/.test(node.attrs.inset || "")) ? { style: [
+      ...((typstFillCss(node.attrs.fill) || /^\d+(?:\.\d+)?(?:pt|pc|in|cm|mm|em|rem|px)$/.test(node.attrs.inset || "") || typstCellStrokeCss(node.attrs.stroke)) ? { style: [
         ...(typstFillCss(node.attrs.fill) ? [`background-color: ${typstFillCss(node.attrs.fill)}`] : []),
         ...(node.attrs.inset ? [`padding: ${node.attrs.inset}`] : []),
+        ...(typstCellStrokeCss(node.attrs.stroke) ? [typstCellStrokeCss(node.attrs.stroke)] : []),
       ].join("; ") } : {}),
     }, 0],
   },

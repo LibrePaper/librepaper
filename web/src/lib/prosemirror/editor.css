@@ -305,6 +305,18 @@
 .pm-paper .pm-content h1.pm-document-title:has(+ .pm-document-author) { margin-bottom: .8rem; padding-bottom: 0; border: none; }
 .pm-paper .pm-content .pm-document-author { margin: .8rem 0 .2rem; font: 500 1rem var(--lp-sans); }
 .pm-paper .pm-content .pm-document-affiliation { margin: .2rem 0 1rem; font: .85rem/1.45 var(--lp-sans); color: var(--pm-muted); }
+.pm-paper .pm-content :is(.pm-document-author-name, .pm-document-author-given, .pm-document-author-family, .pm-document-author-dropping-particle) {
+  margin: .45rem 0 .05rem; font: 500 1rem/1.35 var(--lp-sans);
+}
+.pm-paper .pm-content :is(.pm-document-author-email, .pm-document-author-orcid) {
+  margin: 0; font: .85rem/1.35 var(--lp-sans); color: var(--pm-muted);
+}
+.pm-paper .pm-content .pm-document-author-affiliation-name {
+  margin: .35rem 0 .05rem; font: 500 .85rem/1.4 var(--lp-sans); color: var(--pm-muted);
+}
+.pm-paper .pm-content :is(.pm-document-author-affiliation-department, .pm-document-author-affiliation-address, .pm-document-author-affiliation-city, .pm-document-author-affiliation-state, .pm-document-author-affiliation-postal-code, .pm-document-author-affiliation-country) {
+  margin: 0; font: .82rem/1.35 var(--lp-sans); color: var(--pm-muted);
+}
 .pm-paper .pm-content .pm-document-abstract { margin: 1.25rem 0 .75rem; font-size: 1.0625rem; }
 .pm-paper .pm-content .pm-document-keyword { display: inline-block; margin: 0 .65em .35em 0; font: .875rem/1.5 var(--lp-sans); color: var(--pm-muted); }
 .pm-paper .pm-content math { font: 1.05em var(--lp-math); }

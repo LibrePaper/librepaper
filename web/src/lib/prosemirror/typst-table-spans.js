@@ -53,7 +53,7 @@ export function scanTypstTableSpanCell(source, from, to) {
   if (argsEnd == null) return null;
   const values = splitArgs(raw.slice(at + 1, argsEnd - 1));
   if (!values?.length) return null;
-  let colspan = null, rowspan = null, fill = "", inset = "", alignment = "";
+  let colspan = null, rowspan = null, fill = "", inset = "", stroke = "", alignment = "";
   for (const arg of values) {
     const match = /^(colspan|rowspan)\s*:\s*([1-9]\d*)$/.exec(arg);
     if (match) {
@@ -72,6 +72,8 @@ export function scanTypstTableSpanCell(source, from, to) {
     if (fillArg && !fill) { fill = fillArg[1]; continue; }
     const insetArg = /^inset\s*:\s*((?:\d+(?:\.\d+)?|\.\d+)(?:pt|pc|in|cm|mm|em|rem|px))$/.exec(arg);
     if (insetArg && !inset) { inset = insetArg[1]; continue; }
+    const strokeArg = /^stroke\s*:\s*\((top|right|bottom|left)\s*:\s*((?:\d+(?:\.\d+)?|\.\d+)(?:pt|pc|in|cm|mm|em|rem|px))\s*\+\s*(black|white|red|blue|green|gray|grey)\)$/.exec(arg);
+    if (strokeArg && !stroke) { stroke = `(${strokeArg[1]}: ${strokeArg[2]} + ${strokeArg[3]})`; continue; }
     const alignArg = /^align\s*:\s*(left|center|right)$/.exec(arg);
     if (alignArg && !alignment) { alignment = alignArg[1]; continue; }
     return null;
@@ -88,6 +90,7 @@ export function scanTypstTableSpanCell(source, from, to) {
     rowspan,
     fill,
     inset,
+    stroke,
     alignment,
   };
 }

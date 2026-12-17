@@ -3,7 +3,69 @@
 // values are left untouched.
 import { parseYamlBlockScalar, replaceYamlBlockScalar } from "./metadata-title.js";
 
-export function quartoMetadata(source, { includeAuthor = false } = {}) {
+const authorNameKinds = new Map([
+  ["name", "author-name"], ["given", "author-given"], ["family", "author-family"],
+  ["dropping-particle", "author-dropping-particle"], ["email", "author-email"], ["orcid", "author-orcid"],
+]);
+const affiliationKinds = new Map([
+  ["name", "author-affiliation-name"],
+  ["department", "author-affiliation-department"], ["address", "author-affiliation-address"],
+  ["city", "author-affiliation-city"], ["state", "author-affiliation-state"],
+  ["postal-code", "author-affiliation-postal-code"], ["country", "author-affiliation-country"],
+]);
+
+function yamlInlineValue(rest, valueStart) {
+  if (!rest || /^[|>{}\[\]&*!]/.test(rest) || /\\/.test(rest)) return null;
+  if (rest[0] === "'" || rest[0] === '"') {
+    const quote = rest[0], end = rest.indexOf(quote, 1);
+    if (end < 1 || !/^[ \t]*(?:#.*)?$/.test(rest.slice(end + 1))) return null;
+    return { value: rest.slice(1, end), from: valueStart + 1, to: valueStart + end, quote };
+  }
+  if (/(?:^|[ \t])#/.test(rest) || /:(?:[ \t]|$)/.test(rest)) return null;
+  const value = rest.replace(/[ \t]+$/, "");
+  if (!value) return null;
+  return { value, from: valueStart, to: valueStart + value.length, quote: "" };
+}
+
+function authorPlainScalar(value) {
+  return Boolean(value) && !/[\r\n]/.test(value) && !/^[\s]|[\s]$|^(?:[-?:](?:[\s]|$)|[,\[\]{}#&*!|>'"%@`])|(?:^|[\s])#|:(?:[\s]|$)|^(?:null|true|false|[-?])/i.test(value);
+}
+
+function authorMapFields(lines, headerIndex, headerOffset) {
+  const fields = [], stack = [];
+  let offset = headerOffset + lines[headerIndex].length, endIndex = headerIndex + 1;
+  for (let i = headerIndex + 1; i < lines.length - 1; i++) {
+    const raw = lines[i].replace(/\r?\n$/, "");
+    if (!raw.trim()) { offset += lines[i].length; endIndex = i + 1; continue; }
+    if (/^(?:---|\.\.\.)[ \t]*$/.test(raw)) break;
+    if (!/^\s/.test(raw)) break;
+    const entry = /^( *)(-\s+)?([A-Za-z_][\w-]*)[ \t]*:[ \t]*(.*)$/.exec(raw);
+    if (!entry) { offset += lines[i].length; endIndex = i + 1; continue; }
+    const indent = entry[1].length + (entry[2]?.length || 0);
+    const isListItem = Boolean(entry[2]), key = entry[3], rest = entry[4];
+    while (stack.length && stack.at(-1).indent >= indent) stack.pop();
+    const path = [...stack.map(item => item.key), key];
+    if (!rest || /^[|>]/.test(rest)) {
+      stack.push({ indent, key: rest ? null : key });
+      offset += lines[i].length;
+      endIndex = i + 1;
+      continue;
+    }
+    let kind = null;
+    if (path.length === 1 && ["name", "email", "orcid"].includes(key)) kind = authorNameKinds.get(key);
+    else if (path.length === 2 && path[0] === "name" && ["given", "family", "dropping-particle"].includes(key)) kind = authorNameKinds.get(key);
+    else if (path.length === 2 && path[0] === "affiliations") kind = affiliationKinds.get(key) || null;
+    const valueColumn = raw.indexOf(":", entry[1].length + (entry[2]?.length || 0)) + 1;
+    const whitespace = /^[ \t]*/.exec(raw.slice(valueColumn))[0].length;
+    const parsed = kind && yamlInlineValue(rest, offset + valueColumn + whitespace);
+    if (parsed) fields.push({ ...parsed, kind, fieldFrom: offset, fieldTo: offset + lines[i].length, line: offset, indent, ...(isListItem ? { listItem: true } : {}) });
+    offset += lines[i].length;
+    endIndex = i + 1;
+  }
+  return { fields, endIndex, fieldTo: offset };
+}
+
+export function quartoMetadata(source, { includeAuthor = true } = {}) {
   const front = /^---[ \t]*\r?\n[\s\S]*?^(?:---|\.\.\.)[ \t]*(?:\r?\n|$)/m.exec(source);
   if (!front || front.index !== 0) return [];
   const lines = front[0].match(/[^\n]*\n|[^\n]+$/g) || [];
@@ -11,9 +73,16 @@ export function quartoMetadata(source, { includeAuthor = false } = {}) {
   let offset = lines[0]?.length || 0;
   for (let i = 1; i < lines.length - 1; i++) {
     const line = lines[i].replace(/\r?\n$/, "");
-    const key = (includeAuthor ? /^(subtitle|date|abstract|keywords|author)[ \t]*:[ \t]*/ : /^(subtitle|date|abstract|keywords)[ \t]*:[ \t]*/).exec(line);
+    const key = (includeAuthor ? /^(subtitle|date|abstract|keywords|doi|author)[ \t]*:[ \t]*/ : /^(subtitle|date|abstract|keywords|doi)[ \t]*:[ \t]*/).exec(line);
     if (!key) { offset += lines[i].length; continue; }
     const kind = key[1], rest = line.slice(key[0].length);
+    if (includeAuthor && kind === "author" && rest === "") {
+      const parsed = authorMapFields(lines, i, offset);
+      fields.push(...parsed.fields);
+      offset = parsed.fieldTo;
+      i = parsed.endIndex - 1;
+      continue;
+    }
     const block = kind === "subtitle" && /^([>|])[+-]?[ \t]*$/.exec(rest);
     if (block) {
       const parsed = parseYamlBlockScalar(lines, i, offset, block[1]);
@@ -95,7 +164,8 @@ export function replaceQuartoMetadata(source, field, value) {
   if (field.kind === "abstract" && field.indent) {
     if (/[\r\n]/.test(value)) return null;
     encoded = value;
-  } else encoded = yamlScalar(value, field.quote, field.kind);
+  } else if (field.kind?.startsWith("author-") && !field.quote && authorPlainScalar(value)) encoded = value;
+  else encoded = yamlScalar(value, field.quote, field.kind);
   if (encoded == null) return null;
   return source.slice(0, field.from) + encoded + source.slice(field.to);
 }

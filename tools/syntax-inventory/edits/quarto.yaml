@@ -227,11 +227,13 @@
     - "title:"
 
 - id: quarto.metadata.author-string
+  type: ["Jane Doe"]
   hidden:
     - "---"
     - "author:"
 
 - id: quarto.metadata.author-list
+  type: ["Jane Doe", "John Smith"]
   hidden:
     - "author:"
     - "- name:"

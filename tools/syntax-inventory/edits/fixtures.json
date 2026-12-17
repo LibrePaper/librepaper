@@ -5896,7 +5896,12 @@
     "source": "---\nauthor: \"Jane Doe\"\n---\n\nBefore stays.\n\nAfter stays.\n",
     "example": "---\nauthor: \"Jane Doe\"\n---",
     "offset": 0,
-    "type": [],
+    "type": [
+      {
+        "text": "Jane Doe",
+        "at": 13
+      }
+    ],
     "objects": [],
     "hidden": [
       "---",
@@ -5912,7 +5917,16 @@
     "source": "---\nauthor:\n  - name: \"Jane Doe\"\n  - name: \"John Smith\"\n---\n\nBefore stays.\n\nAfter stays.\n",
     "example": "---\nauthor:\n  - name: \"Jane Doe\"\n  - name: \"John Smith\"\n---",
     "offset": 0,
-    "type": [],
+    "type": [
+      {
+        "text": "Jane Doe",
+        "at": 23
+      },
+      {
+        "text": "John Smith",
+        "at": 44
+      }
+    ],
     "objects": [],
     "hidden": [
       "author:",
@@ -20046,6 +20060,903 @@
     "beside": true
   },
   {
+    "id": "quarto.metadata.affiliation-ids",
+    "format": "quarto",
+    "context": "metadata",
+    "source": "---\nauthor:\n  - name: \"Jane Doe\"\n    affiliations:\n      - id: univ-a\n        name: \"University A\"\n        city: \"Boston\"\n        state: \"MA\"\n        country: \"USA\"\n---\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "---\nauthor:\n  - name: \"Jane Doe\"\n    affiliations:\n      - id: univ-a\n        name: \"University A\"\n        city: \"Boston\"\n        state: \"MA\"\n        country: \"USA\"\n---",
+    "offset": 0,
+    "type": [
+      {
+        "text": "Jane Doe",
+        "at": 23
+      },
+      {
+        "text": "Boston",
+        "at": 114
+      },
+      {
+        "text": "MA",
+        "at": 138
+      },
+      {
+        "text": "USA",
+        "at": 160
+      },
+      {
+        "text": "University A",
+        "at": 85
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "---",
+      "author:",
+      "name:",
+      "affiliations:",
+      "id:",
+      "univ-a",
+      "city:",
+      "state:",
+      "country:"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.metadata.author-corresponding",
+    "format": "quarto",
+    "context": "metadata",
+    "source": "---\nauthor:\n  - name: \"Jane Doe\"\n    corresponding: true\n    email: jane@example.com\n---\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "---\nauthor:\n  - name: \"Jane Doe\"\n    corresponding: true\n    email: jane@example.com\n---",
+    "offset": 0,
+    "type": [
+      {
+        "text": "Jane Doe",
+        "at": 23
+      },
+      {
+        "text": "jane@example.com",
+        "at": 68
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "---",
+      "author:",
+      "- name:",
+      "corresponding:",
+      "true",
+      "email:"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.metadata.author-orcid",
+    "format": "quarto",
+    "context": "metadata",
+    "source": "---\nauthor:\n  - name: \"Jane Doe\"\n    orcid: 0000-0002-1825-0097\n---\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "---\nauthor:\n  - name: \"Jane Doe\"\n    orcid: 0000-0002-1825-0097\n---",
+    "offset": 0,
+    "type": [
+      {
+        "text": "Jane Doe",
+        "at": 23
+      },
+      {
+        "text": "0000-0002-1825-0097",
+        "at": 44
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "---",
+      "author:",
+      "- name:",
+      "orcid:"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.metadata.author-email",
+    "format": "quarto",
+    "context": "metadata",
+    "source": "---\nauthor:\n  - name: \"Jane Doe\"\n    email: jane@example.com\n---\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "---\nauthor:\n  - name: \"Jane Doe\"\n    email: jane@example.com\n---",
+    "offset": 0,
+    "type": [
+      {
+        "text": "Jane Doe",
+        "at": 23
+      },
+      {
+        "text": "jane@example.com",
+        "at": 44
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "---",
+      "author:",
+      "- name:",
+      "email:"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.metadata.date-format",
+    "format": "quarto",
+    "context": "metadata",
+    "source": "---\ndate: 2005-03-07\ndate-format: long\n---\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "---\ndate: 2005-03-07\ndate-format: long\n---",
+    "offset": 0,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "---",
+      "date: 2005-03-07",
+      "date-format: long"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.metadata.doi",
+    "format": "quarto",
+    "context": "metadata",
+    "source": "---\ndoi: \"10.1234/example.5678\"\n---\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "---\ndoi: \"10.1234/example.5678\"\n---",
+    "offset": 0,
+    "type": [
+      {
+        "text": "10.1234/example.5678",
+        "at": 10
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "---",
+      "doi:"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.metadata.format-docx",
+    "format": "quarto",
+    "context": "metadata",
+    "source": "---\nformat:\n  docx:\n    reference-doc: template.docx\n    toc: true\n---\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "---\nformat:\n  docx:\n    reference-doc: template.docx\n    toc: true\n---",
+    "offset": 0,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "---",
+      "format:",
+      "docx:",
+      "reference-doc: template.docx",
+      "toc: true"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.metadata.execute-engine",
+    "format": "quarto",
+    "context": "metadata",
+    "source": "---\nexecute:\n  engine: knitr\n---\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "---\nexecute:\n  engine: knitr\n---",
+    "offset": 0,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "---",
+      "execute:",
+      "engine: knitr"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.metadata.citation-location",
+    "format": "quarto",
+    "context": "metadata",
+    "source": "---\ncitation-location: margin\n---\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "---\ncitation-location: margin\n---",
+    "offset": 0,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "---",
+      "citation-location: margin"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.metadata.reference-location",
+    "format": "quarto",
+    "context": "metadata",
+    "source": "---\nreference-location: margin\n---\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "---\nreference-location: margin\n---",
+    "offset": 0,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "---",
+      "reference-location: margin"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.metadata.number-sections",
+    "format": "quarto",
+    "context": "metadata",
+    "source": "---\nnumber-sections: true\nnumber-depth: 2\n---\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "---\nnumber-sections: true\nnumber-depth: 2\n---",
+    "offset": 0,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "---",
+      "number-sections: true",
+      "number-depth: 2"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.metadata.css",
+    "format": "quarto",
+    "context": "metadata",
+    "source": "---\ncss: styles.css\n---\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "---\ncss: styles.css\n---",
+    "offset": 0,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "---",
+      "css: styles.css"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.metadata.include-in-header",
+    "format": "quarto",
+    "context": "metadata",
+    "source": "---\nformat:\n  pdf:\n    include-in-header: preamble.tex\n---\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "---\nformat:\n  pdf:\n    include-in-header: preamble.tex\n---",
+    "offset": 0,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "---",
+      "format:",
+      "pdf:",
+      "include-in-header: preamble.tex"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.metadata.geometry",
+    "format": "quarto",
+    "context": "metadata",
+    "source": "---\nformat:\n  pdf:\n    geometry:\n      - margin=1in\n      - top=20mm\n---\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "---\nformat:\n  pdf:\n    geometry:\n      - margin=1in\n      - top=20mm\n---",
+    "offset": 0,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "---",
+      "format:",
+      "pdf:",
+      "geometry:",
+      "margin=1in",
+      "top=20mm"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.metadata.documentclass",
+    "format": "quarto",
+    "context": "metadata",
+    "source": "---\nformat:\n  pdf:\n    documentclass: scrartcl\n    classoption: [11pt, twocolumn]\n---\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "---\nformat:\n  pdf:\n    documentclass: scrartcl\n    classoption: [11pt, twocolumn]\n---",
+    "offset": 0,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "---",
+      "format:",
+      "pdf:",
+      "documentclass: scrartcl",
+      "classoption: [11pt, twocolumn]"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.metadata.pdf-engine",
+    "format": "quarto",
+    "context": "metadata",
+    "source": "---\nformat:\n  pdf:\n    pdf-engine: xelatex\n---\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "---\nformat:\n  pdf:\n    pdf-engine: xelatex\n---",
+    "offset": 0,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "---",
+      "format:",
+      "pdf:",
+      "pdf-engine: xelatex"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.metadata.code-annotations",
+    "format": "quarto",
+    "context": "metadata",
+    "source": "---\nformat:\n  html:\n    code-annotations: below\n---\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "---\nformat:\n  html:\n    code-annotations: below\n---",
+    "offset": 0,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "---",
+      "format:",
+      "html:",
+      "code-annotations: below"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.metadata.lang",
+    "format": "quarto",
+    "context": "metadata",
+    "source": "---\nlang: fr\n---\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "---\nlang: fr\n---",
+    "offset": 0,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "---",
+      "lang: fr"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.metadata.project-profile",
+    "format": "quarto",
+    "context": "metadata",
+    "source": "---\nprofile:\n  default: production\n\n  group:\n    - [development, production]\n---\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "profile:\n  default: production\n\n  group:\n    - [development, production]",
+    "offset": 4,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "profile:",
+      "default: production",
+      "group:",
+      "[development, production]"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.metadata.metadata-file",
+    "format": "quarto",
+    "context": "metadata",
+    "source": "---\nmetadata-files:\n  - _metadata.yml\n---\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "---\nmetadata-files:\n  - _metadata.yml\n---",
+    "offset": 0,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "---",
+      "metadata-files:",
+      "_metadata.yml"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.metadata.callout-appearance-document",
+    "format": "quarto",
+    "context": "metadata",
+    "source": "---\ncallout-appearance: simple\n---\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "---\ncallout-appearance: simple\n---",
+    "offset": 0,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "---",
+      "callout-appearance: simple"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.metadata.author-equal-contributor",
+    "format": "quarto",
+    "context": "metadata",
+    "source": "---\nauthor:\n  - name: \"Jane Doe\"\n    equal-contributor: true\n  - name: \"John Smith\"\n    equal-contributor: true\n    corresponding: true\n---\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "---\nauthor:\n  - name: \"Jane Doe\"\n    equal-contributor: true\n  - name: \"John Smith\"\n    equal-contributor: true\n    corresponding: true\n---",
+    "offset": 0,
+    "type": [
+      {
+        "text": "Jane Doe",
+        "at": 23
+      },
+      {
+        "text": "John Smith",
+        "at": 72
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "---",
+      "author:",
+      "- name:",
+      "equal-contributor: true",
+      "corresponding: true"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.metadata.author-name-parts",
+    "format": "quarto",
+    "context": "metadata",
+    "source": "---\nauthor:\n  - name:\n      given: Norah\n      family: Jones\n      dropping-particle: von\n---\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "---\nauthor:\n  - name:\n      given: Norah\n      family: Jones\n      dropping-particle: von\n---",
+    "offset": 0,
+    "type": [
+      {
+        "text": "von",
+        "at": 86
+      },
+      {
+        "text": "Norah",
+        "at": 35
+      },
+      {
+        "text": "Jones",
+        "at": 55
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "---",
+      "author:",
+      "name:",
+      "given:",
+      "family:",
+      "dropping-particle:"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.metadata.affiliation-fields",
+    "format": "quarto",
+    "context": "metadata",
+    "source": "---\nauthor:\n  - name: \"Bill Gates\"\n    affiliations:\n      - name: \"Bill & Melinda Gates Foundation\"\n        department: \"Policy\"\n        address: \"440 5th Ave N\"\n        city: \"Seattle\"\n        state: \"WA\"\n        postal-code: \"98109-4631\"\n        country: \"USA\"\n---\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "---\nauthor:\n  - name: \"Bill Gates\"\n    affiliations:\n      - name: \"Bill & Melinda Gates Foundation\"\n        department: \"Policy\"\n        address: \"440 5th Ave N\"\n        city: \"Seattle\"\n        state: \"WA\"\n        postal-code: \"98109-4631\"\n        country: \"USA\"\n---",
+    "offset": 0,
+    "type": [
+      {
+        "text": "Bill Gates",
+        "at": 23
+      },
+      {
+        "text": "Bill & Melinda Gates Foundation",
+        "at": 68
+      },
+      {
+        "text": "Policy",
+        "at": 122
+      },
+      {
+        "text": "440 5th Ave N",
+        "at": 148
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "---",
+      "author:",
+      "affiliations:",
+      "name:",
+      "department:",
+      "address:",
+      "city: \"Seattle\"",
+      "state: \"WA\"",
+      "postal-code: \"98109-4631\"",
+      "country: \"USA\""
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.revealjs.pause-markers",
+    "format": "quarto",
+    "context": "block",
+    "source": "Before stays.\n\nFirst part shown.\n\n. . .\n\nSecond part appears after a click.\n\nAfter stays.\n",
+    "example": "First part shown.\n\n. . .\n\nSecond part appears after a click.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "First part shown.",
+        "at": 15
+      },
+      {
+        "text": "Second part appears after a click.",
+        "at": 41
+      }
+    ],
+    "objects": [
+      {
+        "text": ". . .",
+        "at": 34
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.revealjs.fragment-index",
+    "format": "quarto",
+    "context": "block",
+    "source": "Before stays.\n\n::: {.fragment fragment-index=2}\nSecond in order.\n:::\n\n::: {.fragment fragment-index=1}\nFirst in order.\n:::\n\nAfter stays.\n",
+    "example": "::: {.fragment fragment-index=2}\nSecond in order.\n:::\n\n::: {.fragment fragment-index=1}\nFirst in order.\n:::",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Second in order.",
+        "at": 48
+      },
+      {
+        "text": "First in order.",
+        "at": 103
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "::: {.fragment fragment-index=2}",
+      ":::",
+      "::: {.fragment fragment-index=1}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.revealjs.background-image",
+    "format": "quarto",
+    "context": "block",
+    "source": "Before stays.\n\n## Cover slide {background-image=\"cover.jpg\"}\n\nText over a photo.\n\nAfter stays.\n",
+    "example": "## Cover slide {background-image=\"cover.jpg\"}\n\nText over a photo.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Cover slide",
+        "at": 18
+      },
+      {
+        "text": "Text over a photo.",
+        "at": 62
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "## ",
+      "{background-image=\"cover.jpg\"}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.revealjs.background-color",
+    "format": "quarto",
+    "context": "block",
+    "source": "Before stays.\n\n## Dark slide {background-color=\"#222244\"}\n\nLight text on dark.\n\nAfter stays.\n",
+    "example": "## Dark slide {background-color=\"#222244\"}\n\nLight text on dark.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Dark slide",
+        "at": 18
+      },
+      {
+        "text": "Light text on dark.",
+        "at": 59
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "## ",
+      "{background-color=\"#222244\"}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.revealjs.auto-animate-heading",
+    "format": "quarto",
+    "context": "block",
+    "source": "Before stays.\n\n## Step one {auto-animate=true}\n\nSmall text.\n\n## Step two {auto-animate=true}\n\nSmall text, moved and resized between slides.\n\nAfter stays.\n",
+    "example": "## Step one {auto-animate=true}\n\nSmall text.\n\n## Step two {auto-animate=true}\n\nSmall text, moved and resized between slides.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Step one",
+        "at": 18
+      },
+      {
+        "text": "Small text.",
+        "at": 48
+      },
+      {
+        "text": "Step two",
+        "at": 64
+      },
+      {
+        "text": "Small text, moved and resized between slides.",
+        "at": 94
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "## ",
+      "{auto-animate=true}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.revealjs.code-line-highlight",
+    "format": "quarto",
+    "context": "block",
+    "source": "Before stays.\n\n```{.python code-line-numbers=\"|6|9\"}\nimport numpy as np\nimport matplotlib.pyplot as plt\nr = np.arange(0, 2, 0.01)\ntheta = 2 * np.pi * r\nfig, ax = plt.subplots()\n```\n\nAfter stays.\n",
+    "example": "```{.python code-line-numbers=\"|6|9\"}\nimport numpy as np\nimport matplotlib.pyplot as plt\nr = np.arange(0, 2, 0.01)\ntheta = 2 * np.pi * r\nfig, ax = plt.subplots()\n```",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "```{.python code-line-numbers=\"|6|9\"}\nimport numpy as np\nimport matplotlib.pyplot as plt\nr = np.arange(0, 2, 0.01)\ntheta = 2 * np.pi * r\nfig, ax = plt.subplots()\n```",
+        "at": 15
+      }
+    ],
+    "hidden": [
+      "```{.python code-line-numbers=\"|6|9\"}",
+      "```"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.revealjs.title-slide-attributes",
+    "format": "quarto",
+    "context": "metadata",
+    "source": "---\ntitle: \"Talk\"\nformat:\n  revealjs:\n    title-slide-attributes:\n      data-background-image: \"cover.jpg\"\n      data-background-size: cover\n    center-title-slide: true\n---\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "---\ntitle: \"Talk\"\nformat:\n  revealjs:\n    title-slide-attributes:\n      data-background-image: \"cover.jpg\"\n      data-background-size: cover\n    center-title-slide: true\n---",
+    "offset": 0,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "---",
+      "title: \"Talk\"",
+      "format:",
+      "revealjs:",
+      "title-slide-attributes:",
+      "data-background-image: \"cover.jpg\"",
+      "data-background-size: cover",
+      "center-title-slide: true"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.revealjs.slide-number",
+    "format": "quarto",
+    "context": "metadata",
+    "source": "---\nformat:\n  revealjs:\n    slide-number: true\n    show-slide-number: all\n---\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "---\nformat:\n  revealjs:\n    slide-number: true\n    show-slide-number: all\n---",
+    "offset": 0,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "---",
+      "format:",
+      "revealjs:",
+      "slide-number: true",
+      "show-slide-number: all"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.revealjs.scrollable-smaller",
+    "format": "quarto",
+    "context": "block",
+    "source": "Before stays.\n\n## Long slide {.scrollable}\n\nContent that exceeds one screen.\n\n## Dense slide {.smaller}\n\nMore text in a smaller font.\n\nAfter stays.\n",
+    "example": "## Long slide {.scrollable}\n\nContent that exceeds one screen.\n\n## Dense slide {.smaller}\n\nMore text in a smaller font.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Long slide",
+        "at": 18
+      },
+      {
+        "text": "Content that exceeds one screen.",
+        "at": 44
+      },
+      {
+        "text": "Dense slide",
+        "at": 81
+      },
+      {
+        "text": "More text in a smaller font.",
+        "at": 105
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "## ",
+      "{.scrollable}",
+      "{.smaller}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.beamer.theme",
+    "format": "quarto",
+    "context": "metadata",
+    "source": "---\nformat:\n  beamer:\n    theme: metropolis\n    colortheme: seahorse\n    section-titles: true\n---\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "---\nformat:\n  beamer:\n    theme: metropolis\n    colortheme: seahorse\n    section-titles: true\n---",
+    "offset": 0,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "---",
+      "format:",
+      "beamer:",
+      "theme: metropolis",
+      "colortheme: seahorse",
+      "section-titles: true"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.website.listing",
+    "format": "quarto",
+    "context": "metadata",
+    "source": "---\ntitle: \"Posts\"\nlisting:\n  contents: posts\n  type: default\n---\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "---\ntitle: \"Posts\"\nlisting:\n  contents: posts\n  type: default\n---",
+    "offset": 0,
+    "type": [
+      {
+        "text": "Posts",
+        "at": 12
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "---",
+      "title:",
+      "listing:",
+      "contents: posts",
+      "type: default"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.book.appendices",
+    "format": "quarto",
+    "context": "metadata",
+    "source": "---\nbook:\n  appendices:\n    - appendix-a.qmd\n    - appendix-b.qmd\n---\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "book:\n  appendices:\n    - appendix-a.qmd\n    - appendix-b.qmd",
+    "offset": 4,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "book:",
+      "appendices:",
+      "appendix-a.qmd",
+      "appendix-b.qmd"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.dashboard.orientation",
+    "format": "quarto",
+    "context": "metadata",
+    "source": "---\nformat:\n  dashboard:\n    orientation: columns\n---\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "---\nformat:\n  dashboard:\n    orientation: columns\n---",
+    "offset": 0,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "---",
+      "format:",
+      "dashboard:",
+      "orientation: columns"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.revealjs.fragment-effects",
+    "format": "quarto",
+    "context": "block",
+    "source": "Before stays.\n\n::: {.fragment .fade-out}\nFade out.\n:::\n\n::: {.fragment .highlight-red}\nHighlight red.\n:::\n\n::: {.fragment .fade-up}\nSlide up while fading in.\n:::\n\nAfter stays.\n",
+    "example": "::: {.fragment .fade-out}\nFade out.\n:::\n\n::: {.fragment .highlight-red}\nHighlight red.\n:::\n\n::: {.fragment .fade-up}\nSlide up while fading in.\n:::",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Fade out.",
+        "at": 41
+      },
+      {
+        "text": "Highlight red.",
+        "at": 87
+      },
+      {
+        "text": "Slide up while fading in.",
+        "at": 132
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "::: {.fragment .fade-out}",
+      ":::",
+      "::: {.fragment .highlight-red}",
+      "::: {.fragment .fade-up}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "quarto.revealjs.incremental-div",
+    "format": "quarto",
+    "context": "block",
+    "source": "Before stays.\n\n::: {.nonincremental}\n- Eat spaghetti\n- Drink coffee\n:::\n\nAfter stays.\n",
+    "example": "::: {.nonincremental}\n- Eat spaghetti\n- Drink coffee\n:::",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Eat spaghetti",
+        "at": 39
+      },
+      {
+        "text": "Drink coffee",
+        "at": 55
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "::: {.nonincremental}",
+      "- ",
+      ":::"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
     "id": "latex.beamer.frame-option-plain",
     "format": "latex",
     "context": "block",
@@ -25248,6 +26159,1098 @@
     "beside": true
   },
   {
+    "id": "typst.graphics.rect-inset-outset",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\n#rect(inset: 10pt, outset: 2pt, stroke: 0.5pt)[Padded text]\n\nAfter stays.\n",
+    "example": "#rect(inset: 10pt, outset: 2pt, stroke: 0.5pt)[Padded text]",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Padded text",
+        "at": 62
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#rect(inset: 10pt, outset: 2pt, stroke: 0.5pt)[",
+      "]"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.graphics.ellipse-size",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\n#ellipse(width: 35%, height: 30pt, fill: teal.lighten(50%))\n\nAfter stays.\n",
+    "example": "#ellipse(width: 35%, height: 30pt, fill: teal.lighten(50%))",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "#ellipse(width: 35%, height: 30pt, fill: teal.lighten(50%))",
+        "at": 15
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.graphics.line-angle",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\n#line(length: 3cm, angle: 30deg, stroke: 0.8pt)\n\nAfter stays.\n",
+    "example": "#line(length: 3cm, angle: 30deg, stroke: 0.8pt)",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "#line(length: 3cm, angle: 30deg, stroke: 0.8pt)",
+        "at": 15
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.graphics.polygon",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\n#polygon(\n  fill: blue.lighten(80%),\n  stroke: blue,\n  (20%, 0pt),\n  (60%, 0pt),\n  (80%, 2cm),\n  (0%, 2cm),\n)\n\nAfter stays.\n",
+    "example": "#polygon(\n  fill: blue.lighten(80%),\n  stroke: blue,\n  (20%, 0pt),\n  (60%, 0pt),\n  (80%, 2cm),\n  (0%, 2cm),\n)",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "#polygon(\n  fill: blue.lighten(80%),\n  stroke: blue,\n  (20%, 0pt),\n  (60%, 0pt),\n  (80%, 2cm),\n  (0%, 2cm),\n)",
+        "at": 15
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.graphics.curve-cubic",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\n#curve(\n  fill: blue.lighten(80%),\n  stroke: blue,\n  curve.move((0pt, 50pt)),\n  curve.line((100pt, 50pt)),\n  curve.cubic(none, (90pt, 0pt), (50pt, 0pt)),\n  curve.close(),\n)\n\nAfter stays.\n",
+    "example": "#curve(\n  fill: blue.lighten(80%),\n  stroke: blue,\n  curve.move((0pt, 50pt)),\n  curve.line((100pt, 50pt)),\n  curve.cubic(none, (90pt, 0pt), (50pt, 0pt)),\n  curve.close(),\n)",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "#curve(\n  fill: blue.lighten(80%),\n  stroke: blue,\n  curve.move((0pt, 50pt)),\n  curve.line((100pt, 50pt)),\n  curve.cubic(none, (90pt, 0pt), (50pt, 0pt)),\n  curve.close(),\n)",
+        "at": 15
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.graphics.stroke-dictionary",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\n#line(length: 4cm, stroke: (paint: blue, thickness: 4pt, cap: \"round\"))\n\nAfter stays.\n",
+    "example": "#line(length: 4cm, stroke: (paint: blue, thickness: 4pt, cap: \"round\"))",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "#line(length: 4cm, stroke: (paint: blue, thickness: 4pt, cap: \"round\"))",
+        "at": 15
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.graphics.stroke-dash-named",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\n#line(length: 4cm, stroke: (paint: blue, thickness: 1pt, dash: \"dashed\"))\n\nAfter stays.\n",
+    "example": "#line(length: 4cm, stroke: (paint: blue, thickness: 1pt, dash: \"dashed\"))",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "#line(length: 4cm, stroke: (paint: blue, thickness: 1pt, dash: \"dashed\"))",
+        "at": 15
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.graphics.color-oklch",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\n#square(size: 1cm, fill: oklch(40%, 0.2, 160deg))\n\nAfter stays.\n",
+    "example": "#square(size: 1cm, fill: oklch(40%, 0.2, 160deg))",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "#square(size: 1cm, fill: oklch(40%, 0.2, 160deg))",
+        "at": 15
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.graphics.color-cmyk",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\n#square(size: 1cm, fill: cmyk(0%, 60%, 80%, 0%))\n\nAfter stays.\n",
+    "example": "#square(size: 1cm, fill: cmyk(0%, 60%, 80%, 0%))",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "#square(size: 1cm, fill: cmyk(0%, 60%, 80%, 0%))",
+        "at": 15
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.graphics.color-mix-method",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\n#block(fill: red.mix(blue), inset: 4pt)[Mixed]\n\nAfter stays.\n",
+    "example": "#block(fill: red.mix(blue), inset: 4pt)[Mixed]",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Mixed",
+        "at": 55
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#block(fill: red.mix(blue), inset: 4pt)[",
+      "]"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.graphics.color-mix-weighted",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\n#block(fill: color.mix((red, 70%), (blue, 30%)), inset: 4pt)[Weighted]\n\nAfter stays.\n",
+    "example": "#block(fill: color.mix((red, 70%), (blue, 30%)), inset: 4pt)[Weighted]",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Weighted",
+        "at": 76
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#block(fill: color.mix((red, 70%), (blue, 30%)), inset: 4pt)[",
+      "]"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.graphics.color-transparentize",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\n#block(fill: red.transparentize(50%), inset: 4pt)[Half red]\n\nAfter stays.\n",
+    "example": "#block(fill: red.transparentize(50%), inset: 4pt)[Half red]",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Half red",
+        "at": 65
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#block(fill: red.transparentize(50%), inset: 4pt)[",
+      "]"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.graphics.color-map",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\n#square(size: 2cm, fill: gradient.linear(..color.map.crest))\n\nAfter stays.\n",
+    "example": "#square(size: 2cm, fill: gradient.linear(..color.map.crest))",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "#square(size: 2cm, fill: gradient.linear(..color.map.crest))",
+        "at": 15
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.graphics.gradient-linear-map",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\n#rect(\n  width: 100%,\n  height: 20pt,\n  fill: gradient.linear(..color.map.viridis),\n)\n\nAfter stays.\n",
+    "example": "#rect(\n  width: 100%,\n  height: 20pt,\n  fill: gradient.linear(..color.map.viridis),\n)",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "#rect(\n  width: 100%,\n  height: 20pt,\n  fill: gradient.linear(..color.map.viridis),\n)",
+        "at": 15
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.graphics.gradient-radial",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\n#circle(radius: 40pt, fill: gradient.radial(aqua, white))\n\nAfter stays.\n",
+    "example": "#circle(radius: 40pt, fill: gradient.radial(aqua, white))",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "#circle(radius: 40pt, fill: gradient.radial(aqua, white))",
+        "at": 15
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.graphics.image-fit",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\n#image(\"figure.png\", width: 4cm, height: 3cm, fit: \"contain\")\n\nAfter stays.\n",
+    "example": "#image(\"figure.png\", width: 4cm, height: 3cm, fit: \"contain\")",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "#image(\"figure.png\", width: 4cm, height: 3cm, fit: \"contain\")",
+        "at": 15
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.image.page-pdf",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\n#image(\"figure.pdf\", page: 2, width: 60%)\n\nAfter stays.\n",
+    "example": "#image(\"figure.pdf\", page: 2, width: 60%)",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "#image(\"figure.pdf\", page: 2, width: 60%)",
+        "at": 15
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.image.svg-bytes",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\n#image(\n  bytes(\"<svg xmlns='http://www.w3.org/2000/svg' width='20' height='20'><circle cx='10' cy='10' r='8' fill='blue'/></svg>\"),\n  format: \"svg\",\n  width: 3cm,\n)\n\nAfter stays.\n",
+    "example": "#image(\n  bytes(\"<svg xmlns='http://www.w3.org/2000/svg' width='20' height='20'><circle cx='10' cy='10' r='8' fill='blue'/></svg>\"),\n  format: \"svg\",\n  width: 3cm,\n)",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "#image(\n  bytes(\"<svg xmlns='http://www.w3.org/2000/svg' width='20' height='20'><circle cx='10' cy='10' r='8' fill='blue'/></svg>\"),\n  format: \"svg\",\n  width: 3cm,\n)",
+        "at": 15
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.image.scaling",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\n#image(\"figure.png\", width: 3cm, scaling: \"pixelated\")\n\nAfter stays.\n",
+    "example": "#image(\"figure.png\", width: 3cm, scaling: \"pixelated\")",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "#image(\"figure.png\", width: 3cm, scaling: \"pixelated\")",
+        "at": 15
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.graphics.image-inline",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\nIcon #box(image(\"figure.png\", height: 1em)) in the text.\n\nAfter stays.\n",
+    "example": "Icon #box(image(\"figure.png\", height: 1em)) in the text.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Icon",
+        "at": 15
+      },
+      {
+        "text": "in the text.",
+        "at": 59
+      }
+    ],
+    "objects": [
+      {
+        "text": "#box(image(\"figure.png\", height: 1em))",
+        "at": 20
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.graphics.chart-bars-loop",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\n#let values = (30, 80, 55, 95)\n#stack(\n  dir: ltr,\n  spacing: 6pt,\n  ..values.map(v => rect(width: 20pt, height: v * 1pt, fill: navy)),\n)\n\nAfter stays.\n",
+    "example": "#let values = (30, 80, 55, 95)\n#stack(\n  dir: ltr,\n  spacing: 6pt,\n  ..values.map(v => rect(width: 20pt, height: v * 1pt, fill: navy)),\n)",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "#stack(\n  dir: ltr,\n  spacing: 6pt,\n  ..values.map(v => rect(width: 20pt, height: v * 1pt, fill: navy)),\n)",
+        "at": 46
+      }
+    ],
+    "hidden": [
+      "#let values = (30, 80, 55, 95)"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.layout.page-height-auto",
+    "format": "typst",
+    "context": "preamble",
+    "source": "#set page(height: auto)\n\nContent that keeps going until a page break is inserted.\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "#set page(height: auto)\n\nContent that keeps going until a page break is inserted.",
+    "offset": 0,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "#set page(height: auto)"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.layout.page-flipped",
+    "format": "typst",
+    "context": "preamble",
+    "source": "#set page(\"a5\", flipped: true)\n\nEvery page is in landscape.\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "#set page(\"a5\", flipped: true)\n\nEvery page is in landscape.",
+    "offset": 0,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "#set page(\"a5\", flipped: true)"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.layout.page-background-watermark",
+    "format": "typst",
+    "context": "preamble",
+    "source": "#set page(background: rotate(24deg,\n  text(18pt, fill: rgb(\"FFCBC4\"))[\n    *DRAFT*\n  ]\n))\n\nBody text sits on top of the watermark.\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "#set page(background: rotate(24deg,\n  text(18pt, fill: rgb(\"FFCBC4\"))[\n    *DRAFT*\n  ]\n))\n\nBody text sits on top of the watermark.",
+    "offset": 0,
+    "type": [
+      {
+        "text": "Body text sits on top of the watermark.",
+        "at": 91
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#set page(background: rotate(24deg,",
+      "text(18pt, fill: rgb(\"FFCBC4\"))[",
+      "*DRAFT*",
+      "]",
+      "))"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.layout.page-fill",
+    "format": "typst",
+    "context": "preamble",
+    "source": "#set page(fill: rgb(\"#f7f3ea\"))\n\nText on a cream page.\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "#set page(fill: rgb(\"#f7f3ea\"))\n\nText on a cream page.",
+    "offset": 0,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "#set page(fill: rgb(\"#f7f3ea\"))"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.layout.pagebreak-weak",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\n#pagebreak(weak: true)\nStarts a page unless the page is empty.\n\nAfter stays.\n",
+    "example": "#pagebreak(weak: true)\nStarts a page unless the page is empty.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Starts a page unless the page is empty.",
+        "at": 38
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#pagebreak(weak: true)"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.layout.pagebreak-to-odd",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\n#set page(height: 30pt)\n\nFirst.\n#pagebreak(to: \"odd\")\nThird.\n\nAfter stays.\n",
+    "example": "#set page(height: 30pt)\n\nFirst.\n#pagebreak(to: \"odd\")\nThird.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "First.",
+        "at": 40
+      },
+      {
+        "text": "Third.",
+        "at": 69
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#set page(height: 30pt)",
+      "#pagebreak(to: \"odd\")"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.layout.colbreak",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\n#set page(columns: 2, height: 5cm)\nFirst column text.\n#colbreak()\nSecond column text.\n\nAfter stays.\n",
+    "example": "#set page(columns: 2, height: 5cm)\nFirst column text.\n#colbreak()\nSecond column text.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "First column text.",
+        "at": 50
+      },
+      {
+        "text": "Second column text.",
+        "at": 81
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#set page(columns: 2, height: 5cm)",
+      "#colbreak()"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.layout.columns-gutter",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\n#columns(3, gutter: 12pt)[\n  #lorem(30)\n]\n\nAfter stays.\n",
+    "example": "#columns(3, gutter: 12pt)[\n  #lorem(30)\n]",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "#lorem(30)",
+        "at": 44
+      }
+    ],
+    "hidden": [
+      "#columns(3, gutter: 12pt)[",
+      "]"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.layout.h-weak",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\nWord#h(1em, weak: true) after a line break.\n\nAfter stays.\n",
+    "example": "Word#h(1em, weak: true) after a line break.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Word",
+        "at": 15
+      },
+      {
+        "text": "after a line break.",
+        "at": 39
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#h(1em, weak: true)"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.layout.v-weak",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\n#v(8pt, weak: true)\nText after weak space.\n\nAfter stays.\n",
+    "example": "#v(8pt, weak: true)\nText after weak space.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Text after weak space.",
+        "at": 35
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#v(8pt, weak: true)"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.layout.fr-dot-leader",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\nSign on the dotted line:\n#box(width: 1fr, repeat[.])\n\nAfter stays.\n",
+    "example": "Sign on the dotted line:\n#box(width: 1fr, repeat[.])",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Sign on the dotted line:",
+        "at": 15
+      }
+    ],
+    "objects": [
+      {
+        "text": "#box(width: 1fr, repeat[.])",
+        "at": 40
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.layout.block-spacing",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\n#block(above: 2em, below: 0.5em)[\n  Spaced away from its neighbours.\n]\n\nAfter stays.\n",
+    "example": "#block(above: 2em, below: 0.5em)[\n  Spaced away from its neighbours.\n]",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Spaced away from its neighbours.",
+        "at": 51
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#block(above: 2em, below: 0.5em)[",
+      "]"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.layout.box-baseline",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\nSmall #box(baseline: 40%, square(size: 1em)) square.\n\nAfter stays.\n",
+    "example": "Small #box(baseline: 40%, square(size: 1em)) square.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Small",
+        "at": 15
+      },
+      {
+        "text": "square.",
+        "at": 60
+      }
+    ],
+    "objects": [
+      {
+        "text": "#box(baseline: 40%, square(size: 1em))",
+        "at": 21
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.layout.place-offset",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\n#set page(height: 120pt)\nHello, world!\n\n#place(top + left, dx: -5pt)[#square(size: 5pt, fill: red)]\n\nAfter stays.\n",
+    "example": "#set page(height: 120pt)\nHello, world!\n\n#place(top + left, dx: -5pt)[#square(size: 5pt, fill: red)]",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Hello, world!",
+        "at": 40
+      }
+    ],
+    "objects": [
+      {
+        "text": "#place(top + left, dx: -5pt)[#square(size: 5pt, fill: red)]",
+        "at": 55
+      }
+    ],
+    "hidden": [
+      "#set page(height: 120pt)"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.layout.hide",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\nHello Jane \\\n#hide[Hello] Joe\n\nAfter stays.\n",
+    "example": "Hello Jane \\\n#hide[Hello] Joe",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Hello",
+        "at": 15
+      },
+      {
+        "text": "Joe",
+        "at": 41
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#hide[Hello]",
+      "\\"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.layout.par-hanging-indent",
+    "format": "typst",
+    "context": "preamble",
+    "source": "#set par(hanging-indent: 1em)\n\n#lorem(15)\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "#set par(hanging-indent: 1em)\n\n#lorem(15)",
+    "offset": 0,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "#set par(hanging-indent: 1em)"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.layout.block-spacing-set",
+    "format": "typst",
+    "context": "preamble",
+    "source": "#set block(spacing: 1.2em)\n#set par(first-line-indent: 1.5em, spacing: 0.65em)\n\nThe first paragraph is not affected.\n\nThe second one is indented.\n\nBefore stays.\n\nAfter stays.\n",
+    "example": "#set block(spacing: 1.2em)\n#set par(first-line-indent: 1.5em, spacing: 0.65em)\n\nThe first paragraph is not affected.\n\nThe second one is indented.",
+    "offset": 0,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "#set block(spacing: 1.2em)",
+      "#set par(first-line-indent: 1.5em, spacing: 0.65em)"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.table.stroke-function",
+    "format": "typst",
+    "context": "table",
+    "source": "Before stays.\n\n#table(\n  columns: 3,\n  stroke: (x, y) => if y == 0 { (bottom: 1pt) },\n  [Substance], [Subcritical], [Supercritical],\n  [Water], [374], [647],\n)\n\nAfter stays.\n",
+    "example": "#table(\n  columns: 3,\n  stroke: (x, y) => if y == 0 { (bottom: 1pt) },\n  [Substance], [Subcritical], [Supercritical],\n  [Water], [374], [647],\n)",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Substance",
+        "at": 89
+      },
+      {
+        "text": "Subcritical",
+        "at": 102
+      },
+      {
+        "text": "Supercritical",
+        "at": 117
+      },
+      {
+        "text": "Water",
+        "at": 136
+      },
+      {
+        "text": "374",
+        "at": 145
+      },
+      {
+        "text": "647",
+        "at": 152
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "stroke: (x, y) => if y == 0 { (bottom: 1pt) }"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.table.fill-array",
+    "format": "typst",
+    "context": "table",
+    "source": "Before stays.\n\n#table(\n  columns: 2,\n  fill: (luma(240), white),\n  [A], [B],\n  [C], [D],\n)\n\nAfter stays.\n",
+    "example": "#table(\n  columns: 2,\n  fill: (luma(240), white),\n  [A], [B],\n  [C], [D],\n)",
+    "offset": 15,
+    "type": [
+      {
+        "text": "A",
+        "at": 68
+      },
+      {
+        "text": "B",
+        "at": 73
+      },
+      {
+        "text": "C",
+        "at": 80
+      },
+      {
+        "text": "D",
+        "at": 85
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "fill: (luma(240), white)"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.table.inset-sides",
+    "format": "typst",
+    "context": "table",
+    "source": "Before stays.\n\n#table(\n  columns: 2,\n  inset: (x: 20pt, y: 10pt),\n  [Hello], [World],\n)\n\nAfter stays.\n",
+    "example": "#table(\n  columns: 2,\n  inset: (x: 20pt, y: 10pt),\n  [Hello], [World],\n)",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Hello",
+        "at": 69
+      },
+      {
+        "text": "World",
+        "at": 78
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "inset: (x: 20pt, y: 10pt)"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.table.gutter",
+    "format": "typst",
+    "context": "table",
+    "source": "Before stays.\n\n#table(\n  columns: 2,\n  gutter: 4pt,\n  [A], [B],\n  [C], [D],\n)\n\nAfter stays.\n",
+    "example": "#table(\n  columns: 2,\n  gutter: 4pt,\n  [A], [B],\n  [C], [D],\n)",
+    "offset": 15,
+    "type": [
+      {
+        "text": "A",
+        "at": 55
+      },
+      {
+        "text": "B",
+        "at": 60
+      },
+      {
+        "text": "C",
+        "at": 67
+      },
+      {
+        "text": "D",
+        "at": 72
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "gutter: 4pt"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.table.footer-repeat",
+    "format": "typst",
+    "context": "table",
+    "source": "Before stays.\n\n#set page(height: 8em)\n#table(\n  columns: 2,\n  table.header[Day][Hours],\n  ..range(1, 16).map(d => ([Day #d], [#(d)])).flatten(),\n  table.footer(repeat: true)[_Goal_][_42_],\n)\n\nAfter stays.\n",
+    "example": "#set page(height: 8em)\n#table(\n  columns: 2,\n  table.header[Day][Hours],\n  ..range(1, 16).map(d => ([Day #d], [#(d)])).flatten(),\n  table.footer(repeat: true)[_Goal_][_42_],\n)",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "#table(\n  columns: 2,\n  table.header[Day][Hours],\n  ..range(1, 16).map(d => ([Day #d], [#(d)])).flatten(),\n  table.footer(repeat: true)[_Goal_][_42_],\n)",
+        "at": 38
+      }
+    ],
+    "hidden": [
+      "#set page(height: 8em)"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.table.hline-partial",
+    "format": "typst",
+    "context": "table",
+    "source": "Before stays.\n\n#table(\n  columns: 3,\n  stroke: none,\n  [A], [B], [C],\n  table.hline(start: 1),\n  [D], [E], [F],\n)\n\nAfter stays.\n",
+    "example": "#table(\n  columns: 3,\n  stroke: none,\n  [A], [B], [C],\n  table.hline(start: 1),\n  [D], [E], [F],\n)",
+    "offset": 15,
+    "type": [
+      {
+        "text": "A",
+        "at": 56
+      },
+      {
+        "text": "B",
+        "at": 61
+      },
+      {
+        "text": "C",
+        "at": 66
+      },
+      {
+        "text": "D",
+        "at": 98
+      },
+      {
+        "text": "E",
+        "at": 103
+      },
+      {
+        "text": "F",
+        "at": 108
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "stroke: none",
+      "table.hline(start: 1)"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.table.cell-inset",
+    "format": "typst",
+    "context": "table",
+    "source": "Before stays.\n\n#table(\n  columns: 2,\n  [A], table.cell(inset: 0.06em)[B],\n)\n\nAfter stays.\n",
+    "example": "#table(\n  columns: 2,\n  [A], table.cell(inset: 0.06em)[B],\n)",
+    "offset": 15,
+    "type": [
+      {
+        "text": "A",
+        "at": 40
+      },
+      {
+        "text": "B",
+        "at": 70
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "table.cell(inset: 0.06em)[",
+      "]"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.table.cell-stroke",
+    "format": "typst",
+    "context": "table",
+    "source": "Before stays.\n\n#table(\n  columns: 2,\n  stroke: none,\n  table.cell(stroke: (bottom: 1pt + black))[Head],\n  [Body],\n)\n\nAfter stays.\n",
+    "example": "#table(\n  columns: 2,\n  stroke: none,\n  table.cell(stroke: (bottom: 1pt + black))[Head],\n  [Body],\n)",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Head",
+        "at": 97
+      },
+      {
+        "text": "Body",
+        "at": 107
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "stroke: none",
+      "table.cell(stroke: (bottom: 1pt + black))[",
+      "]"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.table.figure-breakable",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\n#show figure: set block(breakable: true)\n#figure(\n  table(\n    columns: 2,\n    table.header[Week][Hours],\n    ..range(1, 31).map(w => ([Week #w], [#(w * 2)])).flatten(),\n  ),\n  caption: [Hours per week.],\n)\n\nAfter stays.\n",
+    "example": "#show figure: set block(breakable: true)\n#figure(\n  table(\n    columns: 2,\n    table.header[Week][Hours],\n    ..range(1, 31).map(w => ([Week #w], [#(w * 2)])).flatten(),\n  ),\n  caption: [Hours per week.],\n)",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "#figure(\n  table(\n    columns: 2,\n    table.header[Week][Hours],\n    ..range(1, 31).map(w => ([Week #w], [#(w * 2)])).flatten(),\n  ),\n  caption: [Hours per week.],\n)",
+        "at": 56
+      }
+    ],
+    "hidden": [
+      "#show figure: set block(breakable: true)"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.table.csv-mapped-cells",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\n#let rows = csv(\"data.csv\")\n#table(\n  columns: rows.first().len(),\n  align: right,\n  ..rows.map(r => r.map(c => [#c])).flatten(),\n)\n\nAfter stays.\n",
+    "example": "#let rows = csv(\"data.csv\")\n#table(\n  columns: rows.first().len(),\n  align: right,\n  ..rows.map(r => r.map(c => [#c])).flatten(),\n)",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "#table(\n  columns: rows.first().len(),\n  align: right,\n  ..rows.map(r => r.map(c => [#c])).flatten(),\n)",
+        "at": 43
+      }
+    ],
+    "hidden": [
+      "#let rows = csv(\"data.csv\")"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.table.spread-generated-cells",
+    "format": "typst",
+    "context": "table",
+    "source": "Before stays.\n\n#table(\n  columns: 4,\n  ..range(12).map(i => [Cell #i]),\n)\n\nAfter stays.\n",
+    "example": "#table(\n  columns: 4,\n  ..range(12).map(i => [Cell #i]),\n)",
+    "offset": 15,
+    "type": [],
+    "objects": [
+      {
+        "text": "#table(\n  columns: 4,\n  ..range(12).map(i => [Cell #i]),\n)",
+        "at": 15
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.table.grid-cell-span",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\n#grid(\n  columns: 3,\n  gutter: 4pt,\n  grid.cell(colspan: 3)[Wide heading],\n  [Left], [Middle], [Right],\n)\n\nAfter stays.\n",
+    "example": "#grid(\n  columns: 3,\n  gutter: 4pt,\n  grid.cell(colspan: 3)[Wide heading],\n  [Left], [Middle], [Right],\n)",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Wide heading",
+        "at": 75
+      },
+      {
+        "text": "Left",
+        "at": 93
+      },
+      {
+        "text": "Middle",
+        "at": 101
+      },
+      {
+        "text": "Right",
+        "at": 111
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#grid(",
+      "columns: 3,",
+      "gutter: 4pt,",
+      "grid.cell(colspan: 3)[",
+      "],",
+      ")"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
     "id": "quarto.callout.collapse-true",
     "format": "quarto",
     "context": "block",
@@ -25781,18 +27784,28 @@
     "source": "---\nauthor:\n  name: \"Jane Doe\"\n  email: jane@example.com\n  url: https://janedoe.com\n  orcid: 0000-0000-0000-0000\n---\n\nBefore stays.\n\nAfter stays.\n",
     "example": "---\nauthor:\n  name: \"Jane Doe\"\n  email: jane@example.com\n  url: https://janedoe.com\n  orcid: 0000-0000-0000-0000\n---",
     "offset": 0,
-    "type": [],
+    "type": [
+      {
+        "text": "Jane Doe",
+        "at": 21
+      },
+      {
+        "text": "jane@example.com",
+        "at": 40
+      },
+      {
+        "text": "0000-0000-0000-0000",
+        "at": 93
+      }
+    ],
     "objects": [],
     "hidden": [
       "author:",
       "name:",
-      "\"Jane Doe\"",
       "email:",
-      "jane@example.com",
       "url:",
       "https://janedoe.com",
-      "orcid:",
-      "0000-0000-0000-0000"
+      "orcid:"
     ],
     "note": null,
     "beside": true
@@ -25804,19 +27817,39 @@
     "source": "---\nauthor:\n  - name: \"Jane Doe\"\n    email: jane@example.com\n    affiliations:\n      - name: \"University A\"\n        department: \"Statistics\"\n  - name: \"John Smith\"\n    affiliations:\n      - name: \"University B\"\n---\n\nBefore stays.\n\nAfter stays.\n",
     "example": "---\nauthor:\n  - name: \"Jane Doe\"\n    email: jane@example.com\n    affiliations:\n      - name: \"University A\"\n        department: \"Statistics\"\n  - name: \"John Smith\"\n    affiliations:\n      - name: \"University B\"\n---",
     "offset": 0,
-    "type": [],
+    "type": [
+      {
+        "text": "Jane Doe",
+        "at": 23
+      },
+      {
+        "text": "jane@example.com",
+        "at": 44
+      },
+      {
+        "text": "University A",
+        "at": 94
+      },
+      {
+        "text": "Statistics",
+        "at": 129
+      },
+      {
+        "text": "John Smith",
+        "at": 152
+      },
+      {
+        "text": "University B",
+        "at": 197
+      }
+    ],
     "objects": [],
     "hidden": [
       "author:",
       "name:",
-      "\"Jane Doe\"",
       "email:",
-      "jane@example.com",
       "affiliations:",
-      "\"University A\"",
-      "\"Statistics\"",
-      "\"John Smith\"",
-      "\"University B\""
+      "department:"
     ],
     "note": null,
     "beside": true

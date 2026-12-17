@@ -778,8 +778,11 @@ function parseBlock(raw, format, context, blockKind = "normal") {
     if (heading) {
       let title = heading[3];
       let suffix = "";
-      const ref = /([ \t]+\{(?:#[^{}\s]+(?:\s+[^{}]*)?|\.unnumbered|-|(?:height|width)=[^{}\s]+)\})$/.exec(title);
-      if (ref) { suffix = ref[1]; title = title.slice(0, -suffix.length); }
+      const attrBlock = /([ \t]+\{[^{}\r\n]+\})$/.exec(title);
+      if (attrBlock && (validCaptionAttributes(attrBlock[1].trim()) || attrBlock[1].trim() === "{-}")) {
+        suffix = attrBlock[1];
+        title = title.slice(0, -suffix.length);
+      }
       const closing = /([ \t]+#+[ \t]*)$/.exec(title);
       if (closing) { suffix = closing[1] + (suffix ? suffix : ""); title = title.slice(0, closing.index); }
       return withSource(node("heading", { level: heading[1].length, optional: suffix, format }, inline(title, format, context)), raw, format, lead, trail);
@@ -793,6 +796,7 @@ function parseBlock(raw, format, context, blockKind = "normal") {
   if ((format === "markdown" || format === "quarto") && /^(?: {0,3}(?:-[ \t]*){3,}| {0,3}(?:\*[ \t]*){3,}| {0,3}(?:_[ \t]*){3,})$/.test(body)) {
     return node("raw_block", { value: raw, format });
   }
+  if (format === "quarto" && /^\. \. \.$/.test(body)) return node("raw_block", { value: raw, format });
   const displayMath = format === "quarto"
     ? /^(\$\$[\s\S]*?\$\$)(?:[ \t]*(\{#[^{}\s]+\}))?$/.exec(body)
     : /^\$\$[\s\S]*\$\$$/.test(body) ? [body, body, ""] : null;

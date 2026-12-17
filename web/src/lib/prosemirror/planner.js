@@ -375,7 +375,17 @@ function sourceChangesForDiff({ before, after, source, format, map, window, tran
   if (diffStart == null) return [];
   const ends = before.doc.content.findDiffEnd(after.doc.content);
   if (!ends) return null;
-  const diff = { from: diffStart, beforeTo: ends.a, afterTo: ends.b };
+  let diff = { from: diffStart, beforeTo: ends.a, afterTo: ends.b };
+  if (diffStart > ends.a || diffStart > ends.b) {
+    const steps = transactions?.length === 1 ? transactions[0].steps : null;
+    const step = steps?.length === 1 ? steps[0] : null;
+    // Repeated adjacent characters can make findDiffStart/findDiffEnd choose
+    // overlapping windows. Only then use the transaction's explicit range;
+    // downstream planners still validate ownership and native spelling.
+    if (step?.jsonID === "replace" && step.slice?.openStart === 0 && step.slice.openEnd === 0) {
+      diff = { from: step.from, beforeTo: step.to, afterTo: step.from + step.slice.size };
+    }
+  }
   const removedAtom = styledAtomDeletePlan({ before, after, source, format, map, diff });
   if (removedAtom) return removedAtom;
   const pending = pendingParagraphPlan({ window, source, format, map, transactions });

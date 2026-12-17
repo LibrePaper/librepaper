@@ -52,4 +52,59 @@ export async function runCases(page) {
       assert.equal(await page.locator(".ProseMirror .katex").count(), 0, "Typst math does not use KaTeX");
     }
   }
+
+  const quartoSource = `---
+title: Two authors
+author:
+  - name: "Ada Lovelace"
+    affiliations:
+      - id: university-a
+        name: University A
+    email: ada@example.org
+  - name: "Norah Jones"
+    affiliations:
+      - id: institute-b
+        name: Institute B
+    email: norah@example.net
+---
+
+Body text.
+`;
+  await page.evaluate(source => window.mountCustomPaper("quarto", source), quartoSource);
+  const authorNames = page.locator(".ProseMirror .pm-document-author-name");
+  const authorEmails = page.locator(".ProseMirror .pm-document-author-email");
+  const affiliations = page.locator(".ProseMirror .pm-document-author-affiliation-name");
+  await authorNames.nth(1).waitFor({ state: "visible" });
+  await authorEmails.nth(1).waitFor({ state: "visible" });
+  await affiliations.nth(1).waitFor({ state: "visible" });
+  assert.deepEqual(await authorNames.allTextContents(), ["Ada Lovelace", "Norah Jones"]);
+  assert.deepEqual(await authorEmails.allTextContents(), ["ada@example.org", "norah@example.net"]);
+  assert.deepEqual(await affiliations.allTextContents(), ["University A", "Institute B"]);
+  const projectedText = await page.locator(".ProseMirror").innerText();
+  assert(!projectedText.includes("university-a"), "Quarto affiliation ID remains hidden");
+  assert(!projectedText.includes("institute-b"), "second Quarto affiliation ID remains hidden");
+  assert.equal(await page.evaluate(() => window.currentText()), quartoSource, "Quarto author maps mount without changing source");
+
+  await authorNames.nth(1).click();
+  await page.keyboard.press("Home");
+  await page.keyboard.press("Shift+End");
+  await page.keyboard.type("Norah Jones-Walker");
+  const renamed = quartoSource.replace('name: "Norah Jones"', 'name: "Norah Jones-Walker"');
+  assert.equal(await page.evaluate(() => window.currentText()), renamed, "typing in second author edits only that value and preserves its ID");
+  assert.deepEqual(await authorNames.allTextContents(), ["Ada Lovelace", "Norah Jones-Walker"]);
+  await page.keyboard.press("Control+z");
+  assert.equal(await page.evaluate(() => window.currentText()), quartoSource, "undo restores exact second author source");
+  assert.deepEqual(await authorNames.allTextContents(), ["Ada Lovelace", "Norah Jones"]);
+
+  await authorEmails.nth(1).click();
+  await page.keyboard.press("Home");
+  await page.keyboard.press("Shift+End");
+  await page.keyboard.type("norah.jones@example.net");
+  const changedEmail = quartoSource.replace("email: norah@example.net", "email: norah.jones@example.net");
+  assert.equal(await page.evaluate(() => window.currentText()), changedEmail, "typing in second author email changes only its YAML scalar");
+  await page.keyboard.press("Control+z");
+  assert.equal(await page.evaluate(() => window.currentText()), quartoSource, "undo restores exact second email source");
+  assert.deepEqual(await authorEmails.allTextContents(), ["ada@example.org", "norah@example.net"]);
+  const restoredText = await page.locator(".ProseMirror").innerText();
+  assert(!restoredText.includes("university-a") && !restoredText.includes("institute-b"), "internal IDs stay hidden after edits and undo");
 }

@@ -1,0 +1,143 @@
+- id: quarto.metadata.affiliation-ids
+  type: ['Jane Doe', 'Boston', 'MA', 'USA', 'University A']
+  hidden: ['---', 'author:', 'name:', 'affiliations:', 'id:', 'univ-a', 'city:', 'state:', 'country:']
+
+- id: quarto.metadata.author-corresponding
+  type: ['Jane Doe', 'jane@example.com']
+  hidden: ['---', 'author:', '- name:', 'corresponding:', 'true', 'email:']
+
+- id: quarto.metadata.author-orcid
+  type: ['Jane Doe', '0000-0002-1825-0097']
+  hidden: ['---', 'author:', '- name:', 'orcid:']
+
+- id: quarto.metadata.author-email
+  type: ['Jane Doe', jane@example.com]
+  hidden: ['---', 'author:', '- name:', 'email:']
+
+- id: quarto.metadata.date-format
+  hidden: ['---', 'date: 2005-03-07', 'date-format: long']
+
+- id: quarto.metadata.doi
+  type: ['10.1234/example.5678']
+  hidden: ['---', 'doi:']
+
+- id: quarto.metadata.format-docx
+  hidden: ['---', 'format:', 'docx:', 'reference-doc: template.docx', 'toc: true']
+
+- id: quarto.metadata.execute-engine
+  hidden: ['---', 'execute:', 'engine: knitr']
+
+- id: quarto.metadata.citation-location
+  hidden: ['---', 'citation-location: margin']
+
+- id: quarto.metadata.reference-location
+  hidden: ['---', 'reference-location: margin']
+
+- id: quarto.metadata.number-sections
+  hidden: ['---', 'number-sections: true', 'number-depth: 2']
+
+- id: quarto.metadata.css
+  hidden: ['---', 'css: styles.css']
+
+- id: quarto.metadata.include-in-header
+  hidden: ['---', 'format:', 'pdf:', 'include-in-header: preamble.tex']
+
+- id: quarto.metadata.geometry
+  hidden: ['---', 'format:', 'pdf:', 'geometry:', 'margin=1in', 'top=20mm']
+
+- id: quarto.metadata.documentclass
+  hidden: ['---', 'format:', 'pdf:', 'documentclass: scrartcl', 'classoption: [11pt, twocolumn]']
+
+- id: quarto.metadata.pdf-engine
+  hidden: ['---', 'format:', 'pdf:', 'pdf-engine: xelatex']
+
+- id: quarto.metadata.code-annotations
+  hidden: ['---', 'format:', 'html:', 'code-annotations: below']
+
+- id: quarto.metadata.lang
+  hidden: ['---', 'lang: fr']
+
+- id: quarto.metadata.project-profile
+  hidden: ['profile:', 'default: production', 'group:', '[development, production]']
+
+- id: quarto.metadata.metadata-file
+  hidden: ['---', 'metadata-files:', '_metadata.yml']
+
+- id: quarto.metadata.callout-appearance-document
+  hidden: ['---', 'callout-appearance: simple']
+
+- id: quarto.metadata.author-equal-contributor
+  type: ['Jane Doe', 'John Smith']
+  hidden: ['---', 'author:', '- name:', 'equal-contributor: true', 'corresponding: true']
+
+- id: quarto.metadata.author-name-parts
+  type: ['von', Norah, Jones]
+  hidden: ['---', 'author:', 'name:', 'given:', 'family:', 'dropping-particle:']
+
+- id: quarto.metadata.affiliation-fields
+  type: ['Bill Gates', 'Bill & Melinda Gates Foundation', Policy, '440 5th Ave N']
+  hidden: ['---', 'author:', 'affiliations:', 'name:', 'department:', 'address:', 'city: "Seattle"', 'state: "WA"', 'postal-code: "98109-4631"', 'country: "USA"']
+
+- id: quarto.revealjs.pause-markers
+  type: ['First part shown.', 'Second part appears after a click.']
+  objects: ['. . .']
+  hidden: []
+
+- id: quarto.revealjs.fragment-index
+  type: ['Second in order.', 'First in order.']
+  hidden: ['::: {.fragment fragment-index=2}', ':::', '::: {.fragment fragment-index=1}']
+
+- id: quarto.revealjs.background-image
+  type: ['Cover slide', 'Text over a photo.']
+  hidden: ['## ', '{background-image="cover.jpg"}']
+
+- id: quarto.revealjs.background-color
+  type: ['Dark slide', 'Light text on dark.']
+  hidden: ['## ', '{background-color="#222244"}']
+
+- id: quarto.revealjs.auto-animate-heading
+  type: ['Step one', 'Small text.', 'Step two', 'Small text, moved and resized between slides.']
+  hidden: ['## ', '{auto-animate=true}']
+
+- id: quarto.revealjs.code-line-highlight
+  objects:
+    - |-
+      ```{.python code-line-numbers="|6|9"}
+      import numpy as np
+      import matplotlib.pyplot as plt
+      r = np.arange(0, 2, 0.01)
+      theta = 2 * np.pi * r
+      fig, ax = plt.subplots()
+      ```
+  hidden: ['```{.python code-line-numbers="|6|9"}', '```']
+
+- id: quarto.revealjs.title-slide-attributes
+  hidden: ['---', 'title: "Talk"', 'format:', 'revealjs:', 'title-slide-attributes:', 'data-background-image: "cover.jpg"', 'data-background-size: cover', 'center-title-slide: true']
+
+- id: quarto.revealjs.slide-number
+  hidden: ['---', 'format:', 'revealjs:', 'slide-number: true', 'show-slide-number: all']
+
+- id: quarto.revealjs.scrollable-smaller
+  type: ['Long slide', 'Content that exceeds one screen.', 'Dense slide', 'More text in a smaller font.']
+  hidden: ['## ', '{.scrollable}', '{.smaller}']
+
+- id: quarto.beamer.theme
+  hidden: ['---', 'format:', 'beamer:', 'theme: metropolis', 'colortheme: seahorse', 'section-titles: true']
+
+- id: quarto.website.listing
+  type: [Posts]
+  hidden: ['---', 'title:', 'listing:', 'contents: posts', 'type: default']
+
+- id: quarto.book.appendices
+  hidden: ['book:', 'appendices:', 'appendix-a.qmd', 'appendix-b.qmd']
+
+- id: quarto.dashboard.orientation
+  hidden: ['---', 'format:', 'dashboard:', 'orientation: columns']
+
+- id: quarto.revealjs.fragment-effects
+  type: ['Fade out.', 'Highlight red.', 'Slide up while fading in.']
+  hidden: ['::: {.fragment .fade-out}', ':::', '::: {.fragment .highlight-red}', '::: {.fragment .fade-up}']
+
+- id: quarto.revealjs.incremental-div
+  type: ['Eat spaghetti', 'Drink coffee']
+  hidden: ['::: {.nonincremental}', '- ', ':::']

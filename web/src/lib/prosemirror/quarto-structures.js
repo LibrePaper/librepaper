@@ -9,6 +9,7 @@ const DIV_CLASSES = new Set([
   "callout-important", "callout-warning", "callout-caution",
 ]);
 const DIV_ATTRIBUTES = new Set(["layout-ncol", "layout-align"]);
+const REVEAL_FRAGMENT_EFFECTS = new Set(["fade-out", "highlight-red", "fade-up"]);
 
 function rows(raw) {
   const out = [];
@@ -100,13 +101,15 @@ function opening(line) {
     ["content-hidden", "content-visible"].includes(classes[0]) &&
     tokens.every(token => token === `.${classes[0]}` || /^(?:when|unless)-(?:format|profile|meta)=(?:"[\w.,-]+"|'[\w.,-]+')$/.test(token));
   const knownClass = classes.length === 1 && DIV_CLASSES.has(classes[0]);
+  const fragmentEffect = classes.length === 2 && ids.length === 0 && classes.includes("fragment") &&
+    classes.some(name => REVEAL_FRAGMENT_EFFECTS.has(name)) && tokens.every(token => classes.some(name => token === `.${name}`));
   const layout = classes.length === 0 && ids.length === 0 && tokens.length > 0 && tokens.every(token =>
     [...DIV_ATTRIBUTES].some(name => token.startsWith(`${name}=`)) && /^[\w-]+=(?:"[^"\r\n]*"|'[^'\r\n]*'|[^\s]+)$/.test(token));
   const labeled = ids.length === 1 && DIV_LABELS.test(ids[0]) && tokens.every(token =>
     token === `#${ids[0]}` || /^[\w-]+(?:=(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[^\s]+))?$/.test(token));
-  if (!conditional && !knownClass && !labeled && !layout) return null;
+  if (!conditional && !knownClass && !fragmentEffect && !labeled && !layout) return null;
   const prefix = ids[0]?.split("-")[0].toLowerCase();
-  const kind = conditional ? classes[0] : prefix === "fig" ? "figure" : prefix === "tbl" ? "table" :
+  const kind = fragmentEffect ? "fragment" : conditional ? classes[0] : prefix === "fig" ? "figure" : prefix === "tbl" ? "table" :
     labeled ? "theorem" : layout ? "layout" : classes[0];
   const columns = /(?:^|\s)layout-ncol=(?:"([1-8])"|'([1-8])'|([1-8]))(?:\s|$)/.exec(attrs);
   return { fence: match[2], kind, label: ids[0] || "", attrs, layoutNcol: Number(columns?.[1] || columns?.[2] || columns?.[3]) || null };

@@ -106,10 +106,12 @@
   hidden: ['::: {#def-term}', '## ', ':::', '{#def-term}']
 
 - id: quarto.metadata.author-detail
-  hidden: ['author:', 'name:', '"Jane Doe"', 'email:', 'jane@example.com', 'url:', 'https://janedoe.com', 'orcid:', '0000-0000-0000-0000']
+  type: ['Jane Doe', 'jane@example.com', '0000-0000-0000-0000']
+  hidden: ['author:', 'name:', 'email:', 'url:', 'https://janedoe.com', 'orcid:']
 
 - id: quarto.metadata.author-affiliations-inline
-  hidden: ['author:', 'name:', '"Jane Doe"', 'email:', 'jane@example.com', 'affiliations:', '"University A"', '"Statistics"', '"John Smith"', '"University B"']
+  type: ['Jane Doe', 'jane@example.com', 'University A', 'Statistics', 'John Smith', 'University B']
+  hidden: ['author:', 'name:', 'email:', 'affiliations:', 'department:']
 
 - id: quarto.revealjs.columns
   type: ['Two columns', 'Left side.', 'Right side.']
