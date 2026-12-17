@@ -18,10 +18,13 @@ async function adapter(root) {
   const schema = new Schema({ nodes: core.nodeSpecs, marks: core.markSpecs });
   return {
     core,
-    read(source, format) {
-      const json = core.parse(source, format);
+    read(source, format, owned = false) {
+      const parsed = owned ? core.parseWithOwnership(source, format) : null;
+      const json = parsed ? parsed.doc : core.parse(source, format);
       const doc = schema.nodeFromJSON(json);
-      return { json, doc, map: positions.createPositionMap(doc, source, format) };
+      return { json, doc, map: parsed
+        ? positions.createOwnedPositionMap(json, doc, source, format, parsed.ownershipOf)
+        : positions.createPositionMap(doc, source, format) };
     },
     insert(value, source, format, offset) {
       const position = value.map.toVisual(offset, 1);
@@ -62,45 +65,54 @@ async function main() {
   assert.notEqual(await realpath(root), await realpath(reference), "Reference must be a distinct checkout");
   const fixtures = JSON.parse(await readFile(join(root, "tools/syntax-inventory/edits/fixtures.json"), "utf8"));
   const [current, frozen] = await Promise.all([adapter(root), adapter(reference)]);
-  const counts = { fixtures: 0, edits: 0, endpointComparisons: 0, nonExactRoundtrips: 0, skips: {}, declines: {} };
+  const counts = { fixtures: 0, variantComparisons: 0, edits: 0, endpointComparisons: 0, nonExactRoundtrips: 0, skips: {}, declines: {}, ownedBlocks: 0, ownedFixtures: 0, ownedByFormat: {} };
   const skip = reason => { counts.skips[reason] = (counts.skips[reason] || 0) + 1; };
   for (const fixture of fixtures) {
     const { id, source, format } = fixture;
-    const a = current.read(source, format), b = frozen.read(source, format);
-    assert.deepEqual(comparable(a.json), comparable(b.json), `${id}: parse`);
-    const written = current.core.serialize(a.json, format);
-    const referenceWritten = frozen.core.serialize(b.json, format);
-    assert.equal(written, referenceWritten, `${id}: serialization`);
-    // The frozen parser determines whether this fixture supports exact roundtrip.
-    if (referenceWritten === source) assert.equal(written, source, `${id}: exact native roundtrip`);
-    else counts.nonExactRoundtrips++;
-    assert.equal(a.doc.content.size, b.doc.content.size, `${id}: visual size`);
-    for (const assoc of [-1, 1]) {
-      for (let offset = 0; offset <= source.length; offset++) {
-        for (const method of ["toVisual", "toVisualCaret"]) {
-          assert.equal(a.map[method](offset, assoc), b.map[method](offset, assoc), `${id}: ${method} ${offset} assoc ${assoc}`);
+    const ordinary = current.read(source, format), b = frozen.read(source, format);
+    const owned = current.read(source, format, true);
+    assert.equal(Number.isInteger(owned.map.ownedCount) && owned.map.ownedCount >= 0, true, `${id}: invalid owned count`);
+    counts.ownedBlocks += owned.map.ownedCount;
+    counts.ownedByFormat[format] = (counts.ownedByFormat[format] || 0) + owned.map.ownedCount;
+    if (owned.map.ownedCount > 0) counts.ownedFixtures++;
+    for (const [variant, a] of [["ordinary", ordinary], ["owned", owned]]) {
+      const label = `${id}/${variant}`;
+      counts.variantComparisons++;
+      assert.deepEqual(comparable(a.json), comparable(b.json), `${label}: parse`);
+      const written = current.core.serialize(a.json, format);
+      const referenceWritten = frozen.core.serialize(b.json, format);
+      assert.equal(written, referenceWritten, `${label}: serialization`);
+      // The frozen parser determines whether this fixture supports exact roundtrip.
+      if (referenceWritten === source) assert.equal(written, source, `${label}: exact native roundtrip`);
+      else counts.nonExactRoundtrips++;
+      assert.equal(a.doc.content.size, b.doc.content.size, `${label}: visual size`);
+      for (const assoc of [-1, 1]) {
+        for (let offset = 0; offset <= source.length; offset++) {
+          for (const method of ["toVisual", "toVisualCaret"]) {
+            assert.equal(a.map[method](offset, assoc), b.map[method](offset, assoc), `${label}: ${method} ${offset} assoc ${assoc}`);
+            counts.endpointComparisons++;
+          }
+        }
+        for (let position = 0; position <= a.doc.content.size; position++) {
+          assert.equal(a.map.toSource(position, assoc), b.map.toSource(position, assoc), `${label}: toSource ${position} assoc ${assoc}`);
           counts.endpointComparisons++;
         }
       }
-      for (let position = 0; position <= a.doc.content.size; position++) {
-        assert.equal(a.map.toSource(position, assoc), b.map.toSource(position, assoc), `${id}: toSource ${position} assoc ${assoc}`);
-        counts.endpointComparisons++;
-      }
-    }
-    const target = fixture.type?.[0];
-    if (!target) skip("no-annotated-prose");
-    else {
-      assert.equal(source.slice(target.at, target.at + target.text.length), target.text, `${id}: invalid annotation`);
-      const left = current.insert(a, source, format, target.at);
-      const right = frozen.insert(b, source, format, target.at);
-      assert.deepEqual(left, right, `${id}: annotated insertion`);
-      if (left.skipped) {
-        skip(left.skipped);
-        if (left.reason) counts.declines[left.reason] = (counts.declines[left.reason] || 0) + 1;
-      } else {
-        assert.notEqual(left.source, source, `${id}: successful insertion is a no-op`);
-        assert.equal(left.changes.length > 0, true, `${id}: successful insertion has no changes`);
-        counts.edits++;
+      const target = fixture.type?.[0];
+      if (!target) skip("no-annotated-prose");
+      else {
+        assert.equal(source.slice(target.at, target.at + target.text.length), target.text, `${label}: invalid annotation`);
+        const left = current.insert(a, source, format, target.at);
+        const right = frozen.insert(b, source, format, target.at);
+        assert.deepEqual(left, right, `${label}: annotated insertion`);
+        if (left.skipped) {
+          skip(left.skipped);
+          if (left.reason) counts.declines[left.reason] = (counts.declines[left.reason] || 0) + 1;
+        } else {
+          assert.notEqual(left.source, source, `${label}: successful insertion is a no-op`);
+          assert.equal(left.changes.length > 0, true, `${label}: successful insertion has no changes`);
+          counts.edits++;
+        }
       }
     }
     counts.fixtures++;

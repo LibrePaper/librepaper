@@ -346,58 +346,36 @@ function createLiteralPositionMap(doc, source, format = doc.attrs?.format || "la
     if (suffixEnd !== end) hidden(to, end, suffixEnd);
     add(to, suffixEnd, 1, true);
   };
-  // Consume only complete, literal parser partitions. Unsupported decoding keeps
-  // the established mapper, including its format-specific escape handling.
-  const mapOwnedInline = (parent, parentPos, start, end) => {
-    const owner = ownership?.nodes.get(parent);
-    if (!owner || owner.sourceLength !== end - start || owner.visualLength !== parent.content.size) return false;
-    let native = 0, visual = 0;
-    for (const run of owner.runs) {
-      const { sourceFrom, sourceTo, visualFrom, visualTo, kind } = run;
-      if (![sourceFrom, sourceTo, visualFrom, visualTo].every(Number.isSafeInteger) ||
-          sourceFrom !== native || visualFrom !== visual || sourceTo < sourceFrom || visualTo < visualFrom ||
-          sourceTo > owner.sourceLength || visualTo > owner.visualLength) return false;
-      if (kind === "hidden") {
-        if (visualTo !== visualFrom) return false;
-      } else if (kind === "text") {
-        if (sourceTo - sourceFrom !== visualTo - visualFrom || visualTo === visualFrom) return false;
-        let literal = true;
-        parent.nodesBetween(visualFrom, visualTo, node => { if (!isText(node)) literal = false; });
-        if (!literal || parent.textBetween(visualFrom, visualTo) !== source.slice(start + sourceFrom, start + sourceTo)) return false;
-      } else if (kind === "atom") {
-        const child = parent.nodeAt(visualFrom);
-        if (!child?.isInline || isText(child) || child.nodeSize !== visualTo - visualFrom ||
-            inlineAtomSource(child, format) !== source.slice(start + sourceFrom, start + sourceTo)) return false;
-      } else return false;
-      native = sourceTo;
-      visual = visualTo;
+  // JSON ownership is usable only for the same native slice and inline projection.
+  const ownsInline = (owner, parent, start, end) => {
+    if (!owner || owner.source !== source.slice(start, end) || owner.visualLength !== parent.content.size ||
+        owner.content.length !== parent.childCount) return false;
+    for (let index = 0; index < parent.childCount; index++) {
+      const native = owner.content[index], child = parent.child(index);
+      if (native.type !== child.type.name || (isText(child) ? native.text !== child.text
+        : !child.isInline || child.nodeSize !== 1 || native.nodeSize != null ||
+          inlineAtomSource(native, format) !== inlineAtomSource(child, format) ||
+          (native.attrs?.raw ?? null) !== (child.attrs?.raw ?? null) ||
+          (native.attrs?.value ?? null) !== (child.attrs?.value ?? null))) return false;
+      const marks = native.marks || [];
+      if (marks.length !== child.marks.length || marks.some((mark, index) => {
+        const current = child.marks[index];
+        return mark.type !== current.type.name || !current.eq(current.type.create(mark.attrs));
+      })) return false;
     }
-    if (native !== owner.sourceLength || visual !== owner.visualLength) return false;
-    for (let index = 0; index < owner.runs.length; index++) {
-      const run = owner.runs[index];
-      const from = parentPos + 1 + run.visualFrom, to = parentPos + 1 + run.visualTo;
-      const sourceFrom = start + run.sourceFrom, sourceTo = start + run.sourceTo;
-      if (run.kind === "hidden") hidden(from, sourceFrom, sourceTo);
-      else if (run.kind === "atom") {
-        const suffix = owner.runs[index + 1];
-        const hasSuffix = suffix?.kind === "hidden" && suffix.suffix === true;
-        emitAtom(from, to, sourceFrom, sourceTo, hasSuffix ? start + suffix.sourceTo : sourceTo);
-        if (hasSuffix) index++;
-      }
-      else emitText(parent.textBetween(run.visualFrom, run.visualTo), from, sourceFrom, sourceTo);
-    }
-    if (!parent.childCount) add(parentPos + 1, start);
-    ownership.count++;
     return true;
   };
   const mapInlineChildren = (parent, parentPos, start, end, metadataOffsets = null) => {
-    if (!metadataOffsets && mapOwnedInline(parent, parentPos, start, end)) return true;
+    const owner = !metadataOffsets && ownership?.nodes.get(parent);
+    const owned = ownsInline(owner, parent, start, end);
     const base = parentPos + 1;
-    return walkInline(parent, source, start, end, format, {
+    const ok = walkInline(owned ? owner.content : parent, source, start, end, format, {
       hidden: (visual, from, to) => parent.childCount ? hidden(base + visual, from, to) : add(base + visual, from),
       text: (text, visual, from, to, offsets, before) => emitText(text, base + visual, from, to, offsets, before),
       atom: (from, to, start, end, suffixEnd) => emitAtom(base + from, base + to, start, end, suffixEnd),
     }, metadataOffsets);
+    if (owned && ok) ownership.count++;
+    return ok;
   };
 
   const mapQuoteList = (list, listPos, rawStart, raw, start = 0) => {

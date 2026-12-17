@@ -110,3 +110,43 @@ test("Typst atom suffix keeps the semicolon inside both associated atom edges", 
     }
   }
 });
+
+for (const format of ["latex", "typst", "markdown", "quarto"]) {
+  for (const mutation of ["same-width text", "mark delimiters"]) {
+    test(`${format}: stale ownership rejects differing live ${mutation}`, () => {
+      const source = format === "latex" ? String.raw`Before \textbf{Alpha} after.`
+        : format === "typst" ? "Before *Alpha* after." : "Before **Alpha** after.";
+      const parsed = parseWithOwnership(source, format);
+      const json = JSON.parse(JSON.stringify(parsed.doc));
+      let changed = false;
+      const visit = node => {
+        if (node.type === "text" && node.text === "Alpha") {
+          if (mutation === "same-width text") node.text = "Omega";
+          else {
+            const mark = node.marks.find(mark => mark.type === "strong");
+            mark.attrs = { ...mark.attrs,
+              sourceOpen: format === "latex" ? String.raw`\textit{` : format === "typst" ? "_" : "__",
+              sourceClose: format === "latex" ? "}" : format === "typst" ? "_" : "__" };
+          }
+          changed = true;
+        }
+        for (const child of node.content || []) visit(child);
+      };
+      visit(json);
+      assert.equal(changed, true, "fixture must mutate an actual marked text node");
+      const doc = schema.nodeFromJSON(json);
+      const live = createPositionMap(doc, source, format);
+      const owned = createOwnedPositionMap(parsed.doc, doc, source, format, parsed.ownershipOf);
+      assert.equal(owned.ownedCount, 0, "mismatched live content must use the ordinary mapper");
+      for (const assoc of [-1, 1]) {
+        for (let offset = 0; offset <= source.length; offset++) {
+          assert.equal(owned.toVisual(offset, assoc), live.toVisual(offset, assoc), `source ${offset}/${assoc}`);
+          assert.equal(owned.toVisualCaret(offset, assoc), live.toVisualCaret(offset, assoc), `caret ${offset}/${assoc}`);
+        }
+        for (let position = 0; position <= doc.content.size; position++) {
+          assert.equal(owned.toSource(position, assoc), live.toSource(position, assoc), `visual ${position}/${assoc}`);
+        }
+      }
+    });
+  }
+}
