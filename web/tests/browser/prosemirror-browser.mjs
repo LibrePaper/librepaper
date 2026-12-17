@@ -5,7 +5,7 @@ import { checkDialogDraftRecovery } from "../../../tools/pm/dialog-drafts-browse
 import { checkListEnter } from "../../../tools/pm/list-enter-browser-cases.mjs";
 import { checkHiddenComments } from "../../../tools/pm/hidden-comments-browser.mjs";
 import { checkClipboard, readCopyEventText } from "../../../tools/pm/clipboard-browser-cases.mjs";
-import { checkImeComposition } from "../../../tools/pm/ime-browser-cases.mjs";
+import { checkImeComposition, checkPortableComposition } from "../../../tools/pm/ime-browser-cases.mjs";
 import { checkFrameControls } from "../../../tools/pm/frame-browser-cases.mjs";
 import { checkFigureGallery } from "../../../tools/pm/gallery-browser.mjs";
 import { checkTypstFigureShapes } from "../../../tools/pm/typst-figure-shapes-browser.mjs";
@@ -474,6 +474,7 @@ Editable LaTeX paragraph with \mystery[short]{updated argument} intact.
   await checkFigureGallery(page);
   await checkTypstFigureShapes(page);
   await checkDialogDraftRecovery(page);
+  await checkPortableComposition(page);
   if (engineName === "chromium") await checkImeComposition(page);
   else console.log(engineName, "CDP composition test requires Chromium");
   await checkListEnter(page);

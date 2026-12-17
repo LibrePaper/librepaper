@@ -238,6 +238,62 @@ async function checkFormat(page, format, failures) {
     await expectSource("5 width", after5);
   }
 
+  // A decoded image arriving after selection must not shift the figure or
+  // displace the user's caret. Use data URLs so this is deterministic offline.
+  await mount("default");
+  const lateImage = await page.evaluate(needle => {
+    const img = document.querySelector(".ProseMirror .pm-figure img");
+    if (!img) return null;
+    const svg = (width, height) => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="100%" height="100%" fill="steelblue"/></svg>`)}`;
+    img.src = svg(3, 1);
+    return { loaded: svg(1200, 400), resized: svg(900, 500) };
+  }, BETWEEN);
+  if (!lateImage) throw new Error(`${format}: missing figure image for late-load stability case`);
+  await page.waitForFunction(() => {
+    const img = document.querySelector(".ProseMirror .pm-figure img");
+    return Boolean(img?.complete && img.naturalWidth === 3);
+  });
+  await arrange();
+  const imageSelection = await page.evaluate(needle => {
+    const pm = document.querySelector(".pm-paper").pmEditor;
+    let textPos = null;
+    pm.state.doc.descendants((node, at) => {
+      if (textPos == null && node.isText && node.text.includes(needle)) textPos = at + node.text.indexOf(needle) + 3;
+    });
+    if (textPos == null) return null;
+    const TextSelection = pm.state.selection.constructor;
+    pm.dispatch(pm.state.tr.setSelection(TextSelection.create(pm.state.doc, textPos)));
+    pm.focus();
+    return { head: pm.state.selection.head, paragraph: pm.state.selection.$head.parent.textContent };
+  }, BETWEEN);
+  if (!imageSelection) throw new Error(`${format}: could not place caret beside late-loading figure`);
+  const imageSample = await sampleStep(page, failures, label("8 late image load"), visibleSpecs, async () => {
+    await page.locator(".ProseMirror .pm-figure img").evaluate((img, src) => { img.src = src; }, lateImage.loaded);
+    await page.waitForFunction(() => {
+      const img = document.querySelector(".ProseMirror .pm-figure img");
+      return Boolean(img?.complete && img.naturalWidth === 1200);
+    });
+  });
+  stillCheck(failures, label("8 late image load"), imageSample);
+  // A changed aspect ratio legitimately moves the caption and following
+  // text. Check the unaffected anchors and the active line above the image.
+  const resize = await sampleStep(page, failures, label("8 changed aspect ratio"),
+    [tracked.above, tracked.between, { ...tracked.figure, props: ["top"] }], async () => {
+      await page.locator(".ProseMirror .pm-figure img").evaluate(async (img, src) => {
+        img.src = src;
+        await img.decode();
+      }, lateImage.resized);
+    });
+  stillCheck(failures, label("8 changed aspect ratio"), resize);
+  const selectionAfterImage = await page.evaluate(() => {
+    const selection = document.querySelector(".pm-paper").pmEditor.state.selection;
+    return { head: selection.head, paragraph: selection.$head.parent.textContent };
+  });
+  if (selectionAfterImage.head !== imageSelection.head || selectionAfterImage.paragraph !== imageSelection.paragraph) {
+    failures.push(`${label("8 late image load")} changed text selection`);
+  }
+  await expectSource("8 late image load", pristine);
+
   // Vim keys on the pristine source. Step 6 tracks everything: every target is already visible.
   await mount("vim");
   await arrange();

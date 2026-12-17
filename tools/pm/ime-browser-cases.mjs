@@ -55,4 +55,29 @@ export async function checkImeComposition(page) {
   } finally {
     await cancelCdp.detach();
   }
+
+}
+
+/** Portable DOM composition-event coverage for Chromium, Firefox, and WebKit. */
+export async function checkPortableComposition(page) {
+  const source = "Earlier prose.\n\nText here.";
+  for (const format of ["latex", "typst", "markdown", "quarto"]) {
+    await page.evaluate(({ format, source }) => window.mountCustomPaper(format, source), { format, source });
+    const editor = page.locator(".ProseMirror");
+    await editor.waitFor();
+    assert.equal(await page.evaluate(() => window.caretAt("Text here.", 5)), true, `${format} caret is placed before portable composition`);
+    await editor.evaluate(element => {
+      element.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true, data: "" }));
+      element.dispatchEvent(new CompositionEvent("compositionupdate", { bubbles: true, data: "仮名" }));
+      element.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true, data: "仮名" }));
+    });
+    assert.equal(await page.evaluate(() => window.currentText()), source, `${format} synthetic composition does not leak provisional text`);
+    await page.keyboard.type("followup");
+    const edited = source.replace("Text here.", "Text followuphere.");
+    await page.waitForFunction(value => window.currentText() === value, edited);
+    assert.equal(await page.evaluate(() => window.currentText()), edited, `${format} typing after composition maps to exact native source`);
+    await page.keyboard.press("Control+z");
+    await page.waitForFunction(value => window.currentText() === value, source);
+    assert.equal(await page.evaluate(() => window.currentText()), source, `${format} undo restores source after composition follow-up`);
+  }
 }

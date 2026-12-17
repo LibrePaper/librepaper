@@ -39,4 +39,48 @@ export async function runCases(page) {
     await dialog.waitFor({ state: "detached" });
     assert.equal(await page.evaluate(() => window.currentText()), body, `${format}: keyboard inspection preserves source`);
   }
+
+  const zoomed = await page.context().browser().newPage();
+  try {
+    await zoomed.goto(page.url());
+    await checkZoom(zoomed);
+  } finally {
+    await zoomed.close();
+  }
+}
+
+async function checkZoom(page) {
+  await page.evaluate(() => {
+    document.documentElement.dataset.mode = "dark";
+    document.documentElement.dataset.palette = "librepaper";
+    document.documentElement.style.zoom = "200%";
+  });
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.evaluate(([name, source]) => window.mountCustomPaper(name, source), ["markdown", forms.markdown.body]);
+  const control = page.locator(".pm-figure .pm-frame-action").first();
+  await control.waitFor();
+  const paper = page.locator(".pm-content");
+  const bounds = await paper.boundingBox();
+  assert(bounds && bounds.width > 0 && bounds.x < 375, "narrow, zoomed paper remains in the viewport");
+  assert.equal(await page.locator("html").getAttribute("data-mode"), "dark", "uses the app's dark mode attribute");
+  await page.evaluate(() => window.caretAt("Sample prose", 2));
+  for (let step = 0; step < 12 && !await control.evaluate(el => el === document.activeElement); step++) {
+    await page.keyboard.press("Tab");
+  }
+  assert(await control.evaluate(el => el === document.activeElement), "Tab reaches the zoomed pencil");
+  assert(await control.evaluate(el => el.getBoundingClientRect().width >= 24 && el.getBoundingClientRect().height >= 24), "edit control retains a usable target at zoom");
+  assert(await control.evaluate(el => {
+    const rect = el.getBoundingClientRect();
+    const text = el.closest(".pm-figure")?.querySelector(".pm-caption")?.getBoundingClientRect();
+    if (!text) return false;
+    return rect.right <= text.left || rect.left >= text.right || rect.bottom <= text.top || rect.top >= text.bottom;
+  }), "zoomed pencil does not cover the figure caption");
+  await page.keyboard.press("Enter");
+  const zoomDialog = page.locator("dialog[open]");
+  await zoomDialog.waitFor();
+  const field = zoomDialog.locator("textarea, input, [contenteditable=true]").first();
+  assert(await field.isVisible(), "source dialog field remains visible at narrow zoom");
+  assert(await field.evaluate(el => el.getBoundingClientRect().width > 100 && el.getBoundingClientRect().height > 30), "source dialog field remains usable at narrow zoom");
+  await page.keyboard.press("Escape");
+  await zoomDialog.waitFor({ state: "detached" });
 }
