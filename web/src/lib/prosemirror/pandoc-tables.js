@@ -1,3 +1,5 @@
+import { fingerprint } from "./native.js";
+
 const lineRecords = source => {
   const lines = [];
   for (let from = 0; from < source.length;) {
@@ -15,6 +17,22 @@ const isRule = text => /^[ \t-]+$/.test(text) && dashRuns(text).length > 0;
 const isFullRule = text => /^[ \t]*-{3,}[ \t]*$/.test(text);
 const isMultiColumnRule = text => isRule(text) && dashRuns(text).length >= 2;
 const isGridBorder = text => /^\+[=+\-]+\+$/.test(text);
+
+/** Preserve the actual horizontal rule suffix when a spanning cell is shortened. */
+export function fitPandocGridCellLine(raw, replacement, fitFallback) {
+  const rule = /\+(?:[-=]+\+)+$/.exec(raw)?.[0];
+  if (rule && replacement.endsWith(rule)) {
+    const difference = raw.length - replacement.length;
+    const prefix = replacement.slice(0, -rule.length);
+    if (difference > 0) return prefix + " ".repeat(difference) + rule;
+    if (difference < 0) {
+      const extra = -difference;
+      const padding = / *$/.exec(prefix)?.[0].length || 0;
+      if (padding >= extra) return prefix.slice(0, prefix.length - extra) + rule;
+    }
+  }
+  return fitFallback(raw, replacement);
+}
 
 function makeCell(source, from, to, format, parseInline, header, alignment = "") {
   const left = Math.max(0, Math.min(source.length, from));
@@ -243,10 +261,122 @@ function parseGrid(raw, format, parseInline, helpers) {
   });
 }
 
+// Bounded Pandoc grid parser for rows whose plus signs and vertical bars do
+// not align at every column boundary. A missing vertical separator joins
+// adjacent base columns into one editable cell; separator characters remain
+// outside the cell's native source range.
+function parseSpannedGrid(raw, format, parseInline, helpers) {
+  const lines = lineRecords(raw);
+  const first = lines.findIndex(line => line.text.trim());
+  const last = lines.findLastIndex(line => line.text.trim());
+  if (first < 0 || !isGridBorder(lines[first]?.text || "") || !isGridBorder(lines[last]?.text || "") ||
+      lines.slice(0, first).some(line => line.text.trim())) return null;
+  const width = lines[first].text.length;
+  const boundaries = [...new Set(lines.slice(first, last + 1).flatMap(line => {
+    if (isGridBorder(line.text)) return [...line.text.matchAll(/\+/g)].map(match => match.index);
+    return [...line.text.matchAll(/\+/g)].filter(match =>
+      line.text.slice(Math.max(0, match.index - 2), match.index).endsWith("--") ||
+      line.text.slice(match.index + 1, match.index + 3).startsWith("--"))
+      .map(match => match.index);
+  }))].sort((a, b) => a - b);
+  if (boundaries.length < 3 || boundaries[0] !== 0 || boundaries.at(-1) !== width - 1 ||
+      lines.slice(first, last + 1).some(line => line.text.length !== width)) return null;
+  const parsedRows = [];
+  const firstColumnRule = line => {
+    const segment = line.text.slice(boundaries[0] + 1, boundaries[1]);
+    return /^[ \t=-]+$/.test(segment) && /[-=]/.test(segment);
+  };
+  let header = true;
+  for (let lineIndex = first + 1; lineIndex < last; lineIndex++) {
+    const line = lines[lineIndex];
+    if (isGridBorder(line.text)) {
+      if (line.text.includes("=")) header = false;
+      continue;
+    }
+    if (line.text[0] !== "|" || !/[|+]$/.test(line.text)) return null;
+    const cells = [];
+    let lineHasContent = false;
+    let hasMixedRule = false;
+    let startIndex = boundaries.findIndex(position => line.text[position] === "|");
+    if (startIndex < 0) return null;
+    let start = startIndex;
+    for (let boundaryIndex = startIndex + 1; boundaryIndex < boundaries.length; boundaryIndex++) {
+      const position = boundaries[boundaryIndex];
+      if (line.text[position] !== "|" && line.text[position] !== "+") continue;
+      const from = line.from + boundaries[start] + 1;
+      const to = line.from + position;
+      const segment = raw.slice(from, to);
+      const ruleSegment = /^[ \t-]+$/.test(segment) && segment.includes("-") &&
+        line.text[boundaries[start]] === "+" && line.text[position] === "+";
+      hasMixedRule ||= ruleSegment;
+      if (!ruleSegment) {
+        lineHasContent ||= Boolean(segment.trim());
+        cells.push({ column: start, span: boundaryIndex - start, from, to, raw: segment,
+          range: { from: boundaries[start] + 1, to: position } });
+      }
+      start = boundaryIndex;
+    }
+    if (cells.length && lineHasContent) parsedRows.push({ line, lineIndex, cells, header, hasMixedRule });
+  }
+  if (!parsedRows.length) return null;
+  const rows = [];
+  const makeCells = (items, isHeader) => items.map(item => helpers.cellNode(item.raw, item.from, item.to, format, parseInline, {
+    header: isHeader, ...(item.span > 1 ? { colspan: item.span } : {}),
+  }));
+  for (let rowIndex = 0; rowIndex < parsedRows.length; rowIndex++) {
+    const current = parsedRows[rowIndex];
+    const mixed = parsedRows[rowIndex + 1];
+    const continuation = parsedRows[rowIndex + 2];
+    const spanCell = mixed?.cells[0], continuationCell = continuation?.cells[0];
+    const mergeFirstColumn = !current.header && current.cells.length >= 2 && !current.cells[0].raw.trim() &&
+      mixed?.hasMixedRule && mixed.cells.length === 1 && mixed.cells[0].column === 0 && mixed.cells[0].raw.trim() &&
+      continuation && !continuation.header && continuation.cells.length >= 2 && continuationCell.column === 0 &&
+      current.cells.slice(1).every(cell => cell.raw.trim());
+    if (mergeFirstColumn) {
+      const closingLine = lines.findIndex((line, index) => index > current.lineIndex && firstColumnRule(line));
+      if (closingLine < 0) return null;
+      const spanGroupRows = parsedRows.filter(row => row.lineIndex >= current.lineIndex && row.lineIndex < closingLine && !row.header);
+      const spanRows = spanGroupRows.filter(row => !row.hasMixedRule).length;
+      if (spanRows < 2) return null;
+      const unexpectedFirstColumnText = spanGroupRows.some(row => row !== current && row !== mixed && row !== continuation &&
+        row.cells.some(cell => cell.column === 0 && cell.raw.trim()));
+      if (unexpectedFirstColumnText) {
+        rows.push(helpers.rowNode(current.line.text, makeCells(current.cells, false), false));
+        continue;
+      }
+      const rangesByLine = [[], []];
+      rangesByLine[0][0] = spanCell.range;
+      rangesByLine[1][0] = continuationCell.range;
+      const merged = cellFromSegments(raw, [mixed.line, continuation.line], rangesByLine, 0, format, parseInline, false, helpers);
+      merged.attrs.rowspan = spanRows;
+      merged.attrs.original = fingerprint(merged);
+      const firstRow = [merged, ...makeCells(current.cells.slice(1), false)];
+      rows.push(helpers.rowNode(current.line.text, firstRow, false));
+      for (let nextIndex = rowIndex + 1; nextIndex < parsedRows.length && parsedRows[nextIndex].lineIndex < closingLine; nextIndex++) {
+        const row = parsedRows[nextIndex];
+        if (row.hasMixedRule) continue;
+        const remaining = row.cells.filter(cell => cell.column > 0);
+        if (!remaining.length) continue;
+        rows.push(helpers.rowNode(row.line.text, makeCells(remaining, false), false));
+      }
+      const lastConsumed = parsedRows.findLastIndex(row => row.lineIndex < closingLine);
+      if (lastConsumed < rowIndex) return null;
+      rowIndex = lastConsumed;
+      continue;
+    }
+    rows.push(helpers.rowNode(current.line.text, makeCells(current.cells, current.header), current.header));
+  }
+  return helpers.tableNode(raw, format, rows, {
+    environment: "markdown-grid-table", rowEnding: raw.includes("\r\n") ? "\r\n" : "\n",
+  });
+}
+
 /** Parse the bounded simple, multiline and grid forms of Pandoc tables. */
 export function parsePandocTable(raw, format, parseInline, helpers) {
   if (format !== "markdown" && format !== "quarto") return null;
   const grid = parseGrid(raw, format, parseInline, helpers);
   if (grid) return grid;
+  const spanned = parseSpannedGrid(raw, format, parseInline, helpers);
+  if (spanned) return spanned;
   return parseSimple(raw, format, parseInline, helpers);
 }

@@ -1,4 +1,5 @@
 import { fitFixedColumnCell, tableCellRanges } from "./tables.js";
+import { fitPandocGridCellLine } from "./pandoc-tables.js";
 import { structuralChanges } from "./structure.js";
 import { serialize } from "./core.js";
 import { Mapping } from "prosemirror-transform";
@@ -351,7 +352,7 @@ function fixedWidthTableCellSplices(table, start, changes, source) {
     if (change.to > to || /[\r\n]/.test(change.insert)) return null;
     const raw = source.slice(from, to);
     const replacement = source.slice(from, change.from) + change.insert + source.slice(change.to, to);
-    const fitted = fitFixedColumnCell(raw, replacement);
+    const fitted = grid ? fitPandocGridCellLine(raw, replacement, fitFixedColumnCell) : fitFixedColumnCell(raw, replacement);
     return fitted == null ? null : minimalChange(raw, fitted, from);
   });
 }

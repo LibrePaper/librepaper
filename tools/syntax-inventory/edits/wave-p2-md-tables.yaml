@@ -35,3 +35,7 @@
 - id: markdown.table.caption-attributes
   type: ["Prices in dollars."]
   hidden: ["{#tbl-prices .wide}", ":"]
+
+- id: markdown.table.grid-spans
+  type: ["Property", {text: "Earth", nth: 1}, "Temperature", "1961-1990", "min", "mean", "max"]
+  hidden: ["+", "|", "---", "==="]

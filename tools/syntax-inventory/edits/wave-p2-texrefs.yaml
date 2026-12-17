@@ -237,3 +237,7 @@
 
 - id: latex.macro.atbegindocument
   hidden: ['\AtBeginDocument{\setlength{\parskip}{0.5ex}}']
+
+- id: latex.references.hyperlink-target
+  type: [Notes, 'are at the end.', See, 'the notes', 'for details.']
+  hidden: ['\hypertarget{', '}{', '\hyperlink{', '}']

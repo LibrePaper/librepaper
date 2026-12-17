@@ -18071,6 +18071,34 @@
     "beside": true
   },
   {
+    "id": "markdown.line-block.basic",
+    "format": "markdown",
+    "context": "block",
+    "source": "Before stays.\n\n| The Lord of the Rings\n|   A poem for the ages\n| Your name here\n\nAfter stays.\n",
+    "example": "| The Lord of the Rings\n|   A poem for the ages\n| Your name here",
+    "offset": 15,
+    "type": [
+      {
+        "text": "The Lord of the Rings",
+        "at": 17
+      },
+      {
+        "text": "A poem for the ages",
+        "at": 43
+      },
+      {
+        "text": "Your name here",
+        "at": 65
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "| "
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
     "id": "markdown.emphasis.intraword-star",
     "format": "markdown",
     "context": "inline",
@@ -19024,6 +19052,53 @@
     "hidden": [
       "{#tbl-prices .wide}",
       ":"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.table.grid-spans",
+    "format": "markdown",
+    "context": "table",
+    "source": "Before stays.\n\n+---------------------+----------+\n| Property            | Earth    |\n+=============+=======+==========+\n|             | min   | -89.2 °C |\n| Temperature +-------+----------+\n| 1961-1990   | mean  | 14 °C    |\n|             +-------+----------+\n|             | max   | 56.7 °C  |\n+-------------+-------+----------+\n\nAfter stays.\n",
+    "example": "+---------------------+----------+\n| Property            | Earth    |\n+=============+=======+==========+\n|             | min   | -89.2 °C |\n| Temperature +-------+----------+\n| 1961-1990   | mean  | 14 °C    |\n|             +-------+----------+\n|             | max   | 56.7 °C  |\n+-------------+-------+----------+",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Property",
+        "at": 52
+      },
+      {
+        "text": "Earth",
+        "at": 74
+      },
+      {
+        "text": "Temperature",
+        "at": 157
+      },
+      {
+        "text": "1961-1990",
+        "at": 192
+      },
+      {
+        "text": "min",
+        "at": 136
+      },
+      {
+        "text": "mean",
+        "at": 206
+      },
+      {
+        "text": "max",
+        "at": 276
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "+",
+      "|",
+      "---",
+      "==="
     ],
     "note": null,
     "beside": true
@@ -22384,13 +22459,13 @@
       {
         "text": "Effect size is 0.3.",
         "at": 185
+      },
+      {
+        "text": "Jump to the results",
+        "at": 100
       }
     ],
     "objects": [
-      {
-        "text": "\\hyperlink{results}{Jump to the results}",
-        "at": 80
-      },
       {
         "text": "\\hypertarget{results}{}",
         "at": 159
@@ -29486,6 +29561,45 @@
     "beside": true
   },
   {
+    "id": "latex.references.hyperlink-target",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\usepackage{hyperref}\n\\begin{document}\n\nBefore stays.\n\n\\hypertarget{notes}{Notes} are at the end.\nSee \\hyperlink{notes}{the notes} for details.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\hypertarget{notes}{Notes} are at the end.\nSee \\hyperlink{notes}{the notes} for details.",
+    "offset": 79,
+    "type": [
+      {
+        "text": "Notes",
+        "at": 99
+      },
+      {
+        "text": "are at the end.",
+        "at": 106
+      },
+      {
+        "text": "See",
+        "at": 122
+      },
+      {
+        "text": "the notes",
+        "at": 144
+      },
+      {
+        "text": "for details.",
+        "at": 155
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\hypertarget{",
+      "}{",
+      "\\hyperlink{",
+      "}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
     "id": "typst.figure.custom-kind",
     "format": "typst",
     "context": "block",
@@ -33260,6 +33374,143 @@
       "#enum(",
       "start: 3,",
       ","
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.terms.item-element",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\n#terms(\n  terms.item[Ligature][A merged glyph.],\n  terms.item[Kerning][A spacing adjustment.],\n)\n\nAfter stays.\n",
+    "example": "#terms(\n  terms.item[Ligature][A merged glyph.],\n  terms.item[Kerning][A spacing adjustment.],\n)",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Ligature",
+        "at": 36
+      },
+      {
+        "text": "A merged glyph.",
+        "at": 46
+      },
+      {
+        "text": "Kerning",
+        "at": 77
+      },
+      {
+        "text": "A spacing adjustment.",
+        "at": 86
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#terms(",
+      "terms.item[",
+      "][",
+      "],",
+      ")"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.strong.delta",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\n#strong(delta: 300)[Heavier than usual] and #strong(delta: -100)[lighter]\n\nAfter stays.\n",
+    "example": "#strong(delta: 300)[Heavier than usual] and #strong(delta: -100)[lighter]",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Heavier than usual",
+        "at": 35
+      },
+      {
+        "text": "lighter",
+        "at": 80
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#strong(delta: 300)[",
+      "] and #strong(delta: -100)[",
+      "]"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.overline.function",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\n#overline[Overlined words] in a line.\n\nAfter stays.\n",
+    "example": "#overline[Overlined words] in a line.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Overlined words",
+        "at": 25
+      },
+      {
+        "text": "in a line.",
+        "at": 42
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#overline[",
+      "]"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.case.upper",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\n#upper[shouting text] in a line.\n\nAfter stays.\n",
+    "example": "#upper[shouting text] in a line.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "shouting text",
+        "at": 22
+      },
+      {
+        "text": "in a line.",
+        "at": 37
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#upper[",
+      "]"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.case.lower",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\n#lower[QUIET TEXT] in a line.\n\nAfter stays.\n",
+    "example": "#lower[QUIET TEXT] in a line.",
+    "offset": 15,
+    "type": [
+      {
+        "text": "QUIET TEXT",
+        "at": 22
+      },
+      {
+        "text": "in a line.",
+        "at": 34
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#lower[",
+      "]"
     ],
     "note": null,
     "beside": true

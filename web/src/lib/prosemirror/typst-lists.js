@@ -21,6 +21,31 @@ function squareGroups(source, from, to) {
   return groups.length ? groups : null;
 }
 
+function termItems(source, from, to) {
+  const ranges = [];
+  for (let at = from; at < to;) {
+    while (/[\s,]/.test(source[at] || "")) at++;
+    if (at >= to) break;
+    if (!source.startsWith("terms.item", at)) return null;
+    at += "terms.item".length;
+    while (/\s/.test(source[at] || "")) at++;
+    const termStart = at;
+    if (source[at] !== "[") return null;
+    const termEnd = balancedGroupEnd(source, at, "[", "]");
+    if (termEnd == null || termEnd > to) return null;
+    ranges.push({ from: termStart + 1, to: termEnd - 1, kind: "term", level: 0 });
+    at = termEnd;
+    while (/\s/.test(source[at] || "")) at++;
+    const definitionStart = at;
+    if (source[at] !== "[") return null;
+    const definitionEnd = balancedGroupEnd(source, at, "[", "]");
+    if (definitionEnd == null || definitionEnd > to) return null;
+    ranges.push({ from: definitionStart + 1, to: definitionEnd - 1, kind: "paragraph", level: 0 });
+    at = definitionEnd;
+  }
+  return ranges.length && ranges.length % 2 === 0 ? ranges : null;
+}
+
 function enumArguments(source, from, to) {
   const parts = [];
   let start = from, square = 0, paren = 0, brace = 0, quote = false, escaped = false;
@@ -138,17 +163,17 @@ export function parseTypstList(source, { parseInline }) {
   const trimmedEnd = source.length - tail;
   const body = source.slice(leading, trimmedEnd);
   let kind, ranges;
-  const call = /^#(list|enum)\s*\(/.exec(body);
+  const call = /^#(list|enum|terms)\s*\(/.exec(body);
   if (call) {
     const open = leading + call[0].lastIndexOf("(");
     const close = balancedGroupEnd(source, open, "(", ")");
     if (close !== trimmedEnd) return null;
     kind = call[1];
-    ranges = kind === "enum"
+    ranges = kind === "terms" ? termItems(source, open + 1, close - 1) : kind === "enum"
       ? enumArguments(source, open + 1, close - 1)
       : squareGroups(source, open + 1, close - 1);
     if (!ranges) return null;
-    ranges = ranges.map((range, index) => ({ ...range, marker: kind === "enum" ? range.marker : "•" }));
+    if (kind !== "terms") ranges = ranges.map((range, index) => ({ ...range, marker: kind === "enum" ? range.marker : "•" }));
   } else if (/^#enum\s*\[/.test(body)) {
     kind = "enum";
     const start = leading + body.indexOf("[");
@@ -190,8 +215,8 @@ export function parseTypstList(source, { parseInline }) {
 export function looksLikeTypstList(source) {
   const leading = source.match(/^\s*/)?.[0] || "";
   const content = source.slice(leading.length);
-  if (leading && !/^#(?:list|enum)\b/.test(content)) return false;
-  return /^(?:#(?:list|enum)\b|(?:[-+]\s+|\d+\.\s+|\/\s+))/.test(content);
+  if (leading && !/^#(?:list|enum|terms)\b/.test(content)) return false;
+  return /^(?:#(?:list|enum|terms)\b|(?:[-+]\s+|\d+\.\s+|\/\s+))/.test(content);
 }
 
 export function serializeTypstList(block, renderBlock) {

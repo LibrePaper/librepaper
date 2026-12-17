@@ -89,6 +89,16 @@ export const styleMarkSpecs = {
   underline: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" }, sourceId: { default: null }, variant: { default: null } }, toDOM: mark => ["span", { class: "pm-underline", ...(mark.attrs.variant ? { "data-variant": mark.attrs.variant } : {}) }, 0] },
   strike: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" }, sourceId: { default: null }, variant: { default: null } }, toDOM: mark => ["span", { class: "pm-strike", ...(mark.attrs.variant ? { "data-variant": mark.attrs.variant } : {}) }, 0] },
   smallcaps: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" }, sourceId: { default: null } }, toDOM: () => ["span", { class: "pm-smallcaps" }, 0] },
+  overline: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" }, sourceId: { default: null } }, toDOM: () => ["span", { class: "pm-typst-overline" }, 0] },
+  typst_upper: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" }, sourceId: { default: null } }, toDOM: () => ["span", { class: "pm-typst-upper" }, 0] },
+  typst_lower: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" }, sourceId: { default: null } }, toDOM: () => ["span", { class: "pm-typst-lower" }, 0] },
+  typst_strong_delta: {
+    attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" }, sourceId: { default: null }, delta: { default: 300 } },
+    toDOM(mark) {
+      const weight = Math.max(1, Math.min(1000, 400 + Number(mark.attrs.delta || 0)));
+      return ["span", { class: "pm-typst-strong-delta", style: `font-weight:${weight}` }, 0];
+    },
+  },
   highlight: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" } }, toDOM: () => ["mark", { class: "pm-highlight" }, 0] },
   subscript: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" } }, toDOM: () => ["sub", 0] },
   superscript: { attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" } }, toDOM: () => ["sup", 0] },
@@ -409,6 +419,32 @@ export function scanStyleInline(source, format, context = {}) {
     if (!type) continue;
     const open = source.slice(match.index, cursor + 1);
     found.push({ from: match.index, to: end, contentFrom: cursor + 1, contentTo: end - 1, type, open, close: "]", args });
+  }
+  if (format === "typst") {
+    for (const match of source.matchAll(/#(strong|overline|upper|lower)\b/g)) {
+      if (escapedAt(source, match.index)) continue;
+      let cursor = match.index + match[0].length, delta = null;
+      while (/[ \t]/.test(source[cursor] || "")) cursor++;
+      if (match[1] === "strong" && source[cursor] !== "(") continue;
+      if (match[1] === "strong" && source[cursor] === "(") {
+        const argsEnd = balancedGroupEnd(source, cursor, "(", ")");
+        if (argsEnd == null || /[\r\n]/.test(source.slice(match.index, argsEnd))) continue;
+        const args = /^\s*delta\s*:\s*(-?\d+)\s*$/.exec(source.slice(cursor + 1, argsEnd - 1));
+        if (!args) continue;
+        delta = Number(args[1]);
+        if (!Number.isSafeInteger(delta) || delta < -999 || delta > 600) continue;
+        cursor = argsEnd;
+        while (/[ \t]/.test(source[cursor] || "")) cursor++;
+      } else if (match[1] !== "strong" && source[cursor] === "(") continue;
+      if (source[cursor] !== "[") continue;
+      const end = balancedGroupEnd(source, cursor, "[", "]");
+      if (end == null || /[\r\n]/.test(source.slice(match.index, end))) continue;
+      const body = source.slice(cursor + 1, end - 1);
+      if (!body.trim() || /\/\/|\/\*/.test(body)) continue;
+      const type = match[1] === "strong" ? "typst_strong_delta" : match[1] === "overline" ? "overline" : `typst_${match[1]}`;
+      found.push({ from: match.index, to: end, contentFrom: cursor + 1, contentTo: end - 1,
+        type, open: source.slice(match.index, cursor + 1), close: "]", ...(delta == null ? {} : { delta }) });
+    }
   }
   for (let at = 0; at < source.length - 1; at++) {
     if (!source.startsWith("#[", at) || escapedAt(source, at)) continue;

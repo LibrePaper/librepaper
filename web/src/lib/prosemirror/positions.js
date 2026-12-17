@@ -819,8 +819,8 @@ function createLiteralPositionMap(doc, source, format = doc.attrs?.format || "la
   };
 
   const mapTable = (table, pmPos, rawStart, raw) => {
+    const entries = [];
     let rowPos = pmPos + 1;
-    let sourceCursor = 0;
     for (let rowIndex = 0; rowIndex < table.childCount; rowIndex++) {
       const row = table.child(rowIndex);
       let cellPos = rowPos + 1;
@@ -831,16 +831,21 @@ function createLiteralPositionMap(doc, source, format = doc.attrs?.format || "la
         const paragraph = cell.child(0);
         if (paragraph.type.name !== "paragraph") return false;
         const paragraphPos = cellPos + 1;
-        if (from < sourceCursor) return false;
-        // Cell delimiters map inward without extending an inline atom’s native range.
-        sourceOnlyHidden(paragraphPos + 1, rawStart + sourceCursor, rawStart + from + (paragraph.attrs.leading || "").length);
-        if (!mapInlineChildren(paragraph, paragraphPos, rawStart + from + (paragraph.attrs.leading || "").length,
-          rawStart + to - (paragraph.attrs.trailing || "").length)) return false;
-        sourceOnlyHidden(paragraphPos + paragraph.nodeSize - 1, rawStart + to - (paragraph.attrs.trailing || "").length, rawStart + to);
-        sourceCursor = to;
+        entries.push({ cell, paragraph, paragraphPos, from, to });
         cellPos += cell.nodeSize;
       }
       rowPos += row.nodeSize;
+    }
+    let sourceCursor = 0;
+    for (const { paragraph, paragraphPos, from, to } of entries.sort((a, b) => a.from - b.from || a.to - b.to)) {
+      if (from < sourceCursor) return false;
+      const leading = paragraph.attrs.leading || "", trailing = paragraph.attrs.trailing || "";
+      // Cell delimiters map inward without extending an inline atom’s native range.
+      sourceOnlyHidden(paragraphPos + 1, rawStart + sourceCursor, rawStart + from + leading.length);
+      if (!mapInlineChildren(paragraph, paragraphPos, rawStart + from + leading.length,
+        rawStart + to - trailing.length)) return false;
+      sourceOnlyHidden(paragraphPos + paragraph.nodeSize - 1, rawStart + to - trailing.length, rawStart + to);
+      sourceCursor = to;
     }
     hidden(pmPos + table.nodeSize - 1, rawStart + sourceCursor, rawStart + raw.length);
     return true;

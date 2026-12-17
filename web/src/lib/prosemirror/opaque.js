@@ -22,7 +22,7 @@ const supportedLatexEnvironments = new Set([
   "proposition", "corollary", "definition", "example", "assumption", "parts", "choices", "oneparchoices", "solution", "IEEEkeywords", "tabular", "tabular*", "tabularx", "longtable", "center", "minipage", "flushleft", "flushright", "quote", "quotation", "multicols", "description", "spacing", "landscape", "verse",
 
 ]);
-const supportedTypstBlockCommands = new Set([...supportedTypstCommands, "align", "block", "columns", "par", "list", "enum", "stack", "table"]);
+const supportedTypstBlockCommands = new Set([...supportedTypstCommands, "align", "block", "columns", "par", "list", "enum", "terms", "stack", "table"]);
 function isLatexUnsafe(line, environments = supportedLatexEnvironments) {
   // These bounded class fields are projected as literal body paragraphs.
   if (parseLatexBodyClassField(line, () => [])) return false;

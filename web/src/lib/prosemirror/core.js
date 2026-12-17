@@ -284,7 +284,8 @@ function parseInline(s, fmt, context = {}, markState = null) {
           ...("args" in candidate ? { args: candidate.args } : {}),
           ...("color" in candidate ? { color: candidate.color } : {}),
           ...("variant" in candidate ? { variant: candidate.variant } : {}),
-          ...(["box", "latex_box", "underline", "strike", "normal", "text_style", "enquote", "typst_quote", "beamer_overlay"].includes(candidate.type) ? { sourceId: `pm-native-${++markState.sequence}` } : {}),
+          ...(["box", "latex_box", "underline", "strike", "normal", "text_style", "enquote", "typst_quote", "overline", "typst_upper", "typst_lower", "typst_strong_delta", "beamer_overlay"].includes(candidate.type) ? { sourceId: `pm-native-${++markState.sequence}` } : {}),
+          ...(typeof candidate === "object" && "delta" in candidate && candidate.delta != null ? { delta: candidate.delta } : {}),
         };
         for (const item of sharedRuns ? inner : [inner[0]]) out.push({ ...item, marks: [{ type: candidate.type, attrs }] });
       }

@@ -224,14 +224,14 @@ export const supportedLatexCommands = new Set([
   "parencite", "textcite", "autocite", "smartcite", "cref", "Cref", "vref", "Vref",
   "label", "ref", "eqref", "pageref", "autoref", "includegraphics", "caption", "centering", "item",
   "begin", "end", "noindent", "linewidth", "columnwidth", "tau", "textwidth", "text", "mathrm", "frac", "left", "right",
-  "bf", "it", "em", "bfseries", "itshape", "texttt", "textsc", "textrm", "textsf", "textsuperscript", "textsubscript", "underline", "textcolor", "href", "verbatim",
+  "bf", "it", "em", "bfseries", "itshape", "texttt", "textsc", "textrm", "textsf", "textsuperscript", "textsubscript", "underline", "textcolor", "href", "hyperref", "hypertarget", "hyperlink", "verbatim",
   "opening", "closing", "question",
   "captionof", "subcaptionbox",
   "hline", "toprule", "midrule", "bottomrule", "cline", "cmidrule", "multicolumn", "multirow", "resizebox", "raggedright", "arraybackslash",
   "lstinline", "verb", "Verb",
 ]);
 export const supportedTypstCommands = new Set([
-  "strong", "emph", "figure", "cite", "ref", "show", "set", "let", "import", "include", "for", "assumption", "theorem", "proof",
+  "strong", "emph", "overline", "upper", "lower", "figure", "cite", "ref", "show", "set", "let", "import", "include", "for", "assumption", "theorem", "proof",
   "lemma", "proposition", "corollary", "definition", "example", "remark", "underline", "strike", "smallcaps", "text", "highlight", "super", "sub",
 ]);
 /** Find bounded strong/emphasis wrappers and keep their native nesting order. */

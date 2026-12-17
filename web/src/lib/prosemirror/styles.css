@@ -13,6 +13,9 @@
 .pm-paper .pm-upright { font-style: normal; }
 .pm-paper .pm-medium { font-weight: normal; }
 .pm-paper .pm-enquote { quotes: "“" "”" "‘" "’"; }
+.pm-paper .pm-typst-overline { text-decoration-line: overline; }
+.pm-paper .pm-typst-upper { text-transform: uppercase; }
+.pm-paper .pm-typst-lower { text-transform: lowercase; }
 .pm-paper .pm-text-style { white-space: inherit; }
 .pm-paper .pm-link { color: var(--color-link); text-decoration: underline; }
 .pm-paper .pm-typst-box { box-shadow: 0 0 0 1px color-mix(in srgb, currentColor 22%, transparent); border-radius: 2px; }

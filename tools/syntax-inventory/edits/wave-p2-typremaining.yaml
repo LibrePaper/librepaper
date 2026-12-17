@@ -179,3 +179,23 @@
 - id: typst.enum.start-option
   type: [Skipping, Ahead]
   hidden: ['#enum(', 'start: 3,', ',']
+
+- id: typst.terms.item-element
+  type: [Ligature, 'A merged glyph.', Kerning, 'A spacing adjustment.']
+  hidden: ['#terms(', 'terms.item[', '][', '],', ')']
+
+- id: typst.strong.delta
+  type: ['Heavier than usual', lighter]
+  hidden: ['#strong(delta: 300)[', '] and #strong(delta: -100)[', ']']
+
+- id: typst.overline.function
+  type: ['Overlined words', 'in a line.']
+  hidden: ['#overline[', ']']
+
+- id: typst.case.upper
+  type: ['shouting text', 'in a line.']
+  hidden: ['#upper[', ']']
+
+- id: typst.case.lower
+  type: ['QUIET TEXT', 'in a line.']
+  hidden: ['#lower[', ']']

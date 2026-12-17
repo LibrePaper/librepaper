@@ -71,6 +71,9 @@
 .pm-paper .pm-content .pm-container[data-layout-ncol="3"] > .pm-container-body { --pm-quarto-layout-ncol: 3; }
 .pm-paper .pm-content .pm-container[data-layout-ncol="4"] > .pm-container-body { --pm-quarto-layout-ncol: 4; }
 .pm-paper .pm-content .pm-container[data-env="quarto-table"][data-layout-ncol] > .pm-container-body > p { grid-column: 1 / -1; }
+.pm-paper .pm-content .pm-container[data-env="typst-list-terms"] { border: 0; margin: 1rem 0; padding: 0; }
+.pm-paper .pm-content .pm-container[data-env="typst-list-terms"] .pm-typst-term { font-weight: 650; }
+.pm-paper .pm-content .pm-container[data-env="typst-list-terms"] .pm-typst-terms { margin-inline-start: 1.25rem; }
 .pm-paper .pm-content .pm-container.pm-quarto-layout {
   border: 0;
   margin: 1rem 0;

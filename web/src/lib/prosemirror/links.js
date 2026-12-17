@@ -106,7 +106,7 @@ export function parseReferenceLinkAt(source, start, definitions) {
 }
 
 function latexHrefAt(source, start) {
-  const command = /^\\(href|hyperref)(?![A-Za-z@])[ \t]*/.exec(source.slice(start));
+  const command = /^\\(href|hyperref|hypertarget|hyperlink)(?![A-Za-z@])[ \t]*/.exec(source.slice(start));
   if (!command) return null;
   const targetStart = start + command[0].length;
   const [open, close] = command[1] === "hyperref" ? "[]" : "{}";
@@ -156,7 +156,7 @@ export function parseLinkAt(source, start, format) {
 }
 
 export function findLinkCandidates(source, format) {
-  const prefix = format === "latex" ? /\\(?:href|hyperref)/g : format === "typst" ? /#link\b/g : /(?<!!)\[/g;
+  const prefix = format === "latex" ? /\\(?:href|hyperref|hypertarget|hyperlink)/g : format === "typst" ? /#link\b/g : /(?<!!)\[/g;
   const found = [];
   for (const match of source.matchAll(prefix)) {
     const link = parseLinkAt(source, match.index, format);

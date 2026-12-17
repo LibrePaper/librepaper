@@ -2,7 +2,7 @@ import { Plugin } from "prosemirror-state";
 import { TextSelection } from "prosemirror-state";
 import { escapeNativeText, fingerprint, markdownTextSourceOffsets, minimalChange } from "./native.js";
 import { layoutTypstSpanCells, scanTypstTableSpanCell } from "./typst-table-spans.js";
-import { parsePandocTable } from "./pandoc-tables.js";
+import { fitPandocGridCellLine, parsePandocTable } from "./pandoc-tables.js";
 import { parseLatexColumnSpec, parseLatexTableStructure } from "./latex-tables.js";
 
 const textNode = text => text ? { type: "text", text } : null;
@@ -817,7 +817,7 @@ export function serializeTable(table, format = table.attrs?.format, options = {}
   if (table.attrs?.original && fingerprint(table.toJSON ? table.toJSON() : table) === table.attrs.original) return source;
   const edits = [];
   const rows = nodeChildren(table);
-  for (const range of tableCellRanges(table)) {
+  for (const range of tableCellRanges(table).sort((a, b) => a.from - b.from || a.to - b.to)) {
     if (!Number.isInteger(range.from) || !Number.isInteger(range.to) || range.from < 0 || range.to < range.from || range.to > source.length) return null;
     const cell = range.node;
     let replacement = serializeCell(cell, format, options);
@@ -831,8 +831,11 @@ export function serializeTable(table, format = table.attrs?.format, options = {}
       if (lines.length !== edited.length) return null;
       for (let i = 0; i < lines.length; i++) {
         const ending = lines[i].endsWith("\r") ? "\r" : "";
-        const fit = fitFixedColumnCell(lines[i].slice(0, lines[i].length - ending.length),
-          edited[i].slice(0, edited[i].length - ending.length));
+        const originalLine = lines[i].slice(0, lines[i].length - ending.length);
+        const replacementLine = edited[i].slice(0, edited[i].length - ending.length);
+        const fit = fixedGrid
+          ? fitPandocGridCellLine(originalLine, replacementLine, fitFixedColumnCell)
+          : fitFixedColumnCell(originalLine, replacementLine);
         if (fit == null) return null;
         edited[i] = fit + ending;
       }

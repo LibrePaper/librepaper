@@ -108,6 +108,9 @@ function removedBlock(source, from, to, preserveParagraphs = false) {
 function markerOffset(text) {
   // Edit inside the leading string, leaving a chained call syntactically intact.
   if (/^#\("\S/.test(text)) return 3;
+  // Keep an empty hypertarget empty when the object-source fixture edits it.
+  const emptyTarget = /^\\hypertarget\{([^{}]+)\}\{\}$/.exec(text);
+  if (emptyTarget) return text.indexOf("{") + 1 + Math.floor(emptyTarget[1].length / 2);
   const lines = text.split("\n");
   if (lines.length > 2) return lines[0].length + 1 + lines[1].replace(/[\\\s]+$/, "").length;
   // Escaped closers such as \} are content, not delimiters.

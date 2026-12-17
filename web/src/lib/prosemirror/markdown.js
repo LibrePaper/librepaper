@@ -7,6 +7,7 @@ import { parseMarkdownDiv, parseQuartoDiv, serializeMarkdownDiv, serializeQuarto
 import { quartoCaption, replaceQuartoCaption } from "./quarto-caption.js";
 import { findMetadataTitle, pandocPercentTitleBlock, replaceMetadataTitle } from "./metadata-title.js";
 import { parseBlockquote, serializeBlockquote } from "./blockquote.js";
+import { parseMarkdownLineBlock } from "./markdown-line-block.js";
 import { markdownMetadataFields, quartoMetadata, replaceQuartoMetadata } from "./quarto-metadata.js";
 import { listTrail, markdownListMarker, needsNestedRender, nextMarkdownListMarker, parseNestedList, renderNestedList, validMarkdownListRows } from "./markdown-lists.js";
 import { parseMarkdownDefinitionList, serializeMarkdownDefinitionList } from "./markdown-definition-list.js";
@@ -846,6 +847,8 @@ function parseBlock(raw, format, context, blockKind = "normal") {
   if (format === "markdown" || format === "quarto") {
     const table = parseTable(raw, format, { parseInline: text => inline(text, format, context) });
     if (table) return table;
+    const lineBlock = parseMarkdownLineBlock(body, format, text => inline(text, format, context));
+    if (lineBlock) return withSource(lineBlock, raw, format, lead + lineBlock.attrs.leading, trail);
     const listTable = parseMarkdownListWithTable(body, format, context);
     if (listTable) return withSource(listTable, raw, format, lead, trail);
     const definition = parseMarkdownDefinitionList(raw, format, text => inline(text, format, context));

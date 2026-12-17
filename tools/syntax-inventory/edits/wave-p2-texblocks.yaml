@@ -54,9 +54,9 @@
   hidden: ['\appendix', '\begin{frame}[noframenumbering]{', '\end{frame}']
 
 - id: latex.beamer.hyperlink-frame
-  type: [Agenda, Results, Effect size is 0.3.]
+  type: [Agenda, Results, Effect size is 0.3., 'Jump to the results']
   hidden: ['\begin{frame}{', '\end{frame}']
-  objects: ['\hyperlink{results}{Jump to the results}', '\hypertarget{results}{}']
+  objects: ['\hypertarget{results}{}']
 
 - id: latex.beamer.againframe
   type: [Results, Effect is positive., Recap]

@@ -115,3 +115,7 @@
 - id: markdown.description-list.multi-paragraph-definition
   type: ["Term", "The first paragraph of the definition.", "A second paragraph, indented four spaces.", "a nested item", "another nested item"]
   hidden: [":   ", "- "]
+
+- id: markdown.line-block.basic
+  type: ["The Lord of the Rings", "A poem for the ages", "Your name here"]
+  hidden: ["| "]
