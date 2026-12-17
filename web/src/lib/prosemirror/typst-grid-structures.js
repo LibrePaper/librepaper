@@ -177,7 +177,7 @@ export function parseTypstStackHorizontal(source, parseInline) {
     const option = /^([A-Za-z][\w-]*)\s*:\s*(.*?)\s*$/.exec(raw);
     if (!option) return null;
     if (option[1] === "dir" && !direction) direction = option[2];
-    else if (option[1] === "spacing" && !spacing && /^(?:\d+(?:\.\d+)?|\.\d+)(?:pt|pc|in|cm|mm|em|rem|px|%)$/.test(option[2])) spacing = true;
+    else if (option[1] === "spacing" && !spacing && /^(?:\d+(?:\.\d+)?|\.\d+)(?:pt|pc|in|cm|mm|em|rem|px|%|fr)$/.test(option[2])) spacing = true;
     else return null;
   }
   if (direction !== "ltr" || !spacing || cells.length < 2) return null;

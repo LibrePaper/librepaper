@@ -482,6 +482,13 @@ function block(s, fmt, context = { theorems: new Map(), typstContainers: new Map
     };
     const contentNode = parseTypstContentCall(s, contentHelpers) || parseTypstScope(s, contentHelpers);
     if (contentNode) return contentNode;
+    const label = /^([ \t]*)([^\r\n]*?)([ \t]+<([A-Za-z_][\w:.-]*)>)([ \t\r\n]*)$/.exec(s);
+    if (label && label[2].trim() && !/^[#=]/.test(label[2].trim()) &&
+        !/```|`|\/\/|\/\*/.test(label[2])) {
+      return withOriginal(node("paragraph", {
+        ...rawAttrs, leading: label[1], trailing: label[3] + label[5],
+      }, parseInline(label[2], fmt, context)), s, fmt);
+    }
   }
   const resizebox = fmt === "latex" && /^\s*\\resizebox\b/.test(s);
   if (resizebox || fmt === "latex" && /^\s*\{\s*\\(?:renewcommand|setlength)\b/.test(s) && /\\begin\{tabular/.test(s) ||

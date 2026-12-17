@@ -110,3 +110,11 @@
 - id: latex.macro.makeatletter
   hidden: ['\makeatletter', '\def\@deptname{Department of Ecology}', '\makeatother', '\@deptname']
   type: ['Report from the', '.']
+
+- id: typst.layout.stack-fr-spacing
+  type: [Start, Middle, End]
+  hidden: ['#stack(', 'dir: ltr,', 'spacing: 1fr,', '[', ']', ')']
+
+- id: typst.label.generic-element
+  type: ['Key result', 'the effect is large.']
+  hidden: ['<result>']

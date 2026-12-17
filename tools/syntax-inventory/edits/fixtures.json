@@ -37338,6 +37338,63 @@
     "beside": true
   },
   {
+    "id": "typst.layout.stack-fr-spacing",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\n#stack(\n  dir: ltr,\n  spacing: 1fr,\n  [Start], [Middle], [End],\n)\n\nAfter stays.\n",
+    "example": "#stack(\n  dir: ltr,\n  spacing: 1fr,\n  [Start], [Middle], [End],\n)",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Start",
+        "at": 54
+      },
+      {
+        "text": "Middle",
+        "at": 63
+      },
+      {
+        "text": "End",
+        "at": 73
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#stack(",
+      "dir: ltr,",
+      "spacing: 1fr,",
+      "[",
+      "]",
+      ")"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.label.generic-element",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\n*Key result:* the effect is large. <result>\n\nAfter stays.\n",
+    "example": "*Key result:* the effect is large. <result>",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Key result",
+        "at": 16
+      },
+      {
+        "text": "the effect is large.",
+        "at": 29
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "<result>"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
     "id": "latex.beamer.framesubtitle",
     "format": "latex",
     "context": "block",
