@@ -27,13 +27,46 @@ export async function checkReaderPeer(page, peer, format) {
   await assertAnchors(page, "initial");
   await assertAnchors(peer, "initial");
   const peerVisual = peer.getByRole("switch", { name: "Visual mode" });
-  if (await peerVisual.getAttribute("aria-checked") === "true") {
-    await peerVisual.click();
-    await peer.locator(".cm-content").waitFor({ state: "visible" });
-    await peerVisual.click();
-    await peer.locator(".pm-paper .ProseMirror").waitFor({ state: "visible" });
-  }
+  const thread = client => client.locator(".comments-panel article.comment-card")
+    .filter({ hasText: `Visual review thread: ${format}` }).first();
+  const commentMark = client => client.locator('.pm-paper .ProseMirror [data-review-comment]:not(.pm-review-highlight)')
+    .filter({ hasText: "The first paragraph." }).first();
+  const openPeerThread = async () => {
+    await commentMark(peer).click();
+    await peerThread.waitFor({ state: "visible" });
+  };
+  await commentMark(page).click();
+  await commentMark(peer).click();
+  const ownerThread = thread(page), peerThread = thread(peer);
+  await ownerThread.waitFor({ state: "visible" });
+  await peerThread.waitFor({ state: "visible" });
+  await peer.getByRole("button", { name: /Which comments to show/ }).click();
+  await peer.getByRole("menuitemradio", { name: "All", exact: true }).click();
+
+  // Resolve from one signed-in client and reopen from the other. The thread
+  // status must converge across clients and survive a Source/Visual switch.
+  await ownerThread.getByRole("button", { name: "Resolve" }).click();
+  await ownerThread.getByRole("button", { name: "Reopen" }).waitFor({ state: "visible" });
+  await peerThread.getByRole("button", { name: "Reopen" }).waitFor({ state: "visible" });
+  if (await peerVisual.getAttribute("aria-checked") === "true") await peerVisual.click();
+  await peer.locator(".cm-content").waitFor({ state: "visible" });
+  await peerVisual.click();
+  await peer.locator(".pm-paper .ProseMirror").waitFor({ state: "visible" });
+  await openPeerThread();
+  await peerThread.getByRole("button", { name: "Reopen" }).waitFor({ state: "visible" });
+  await peerThread.getByRole("button", { name: "Reopen" }).click();
+  await peerThread.getByRole("button", { name: "Resolve" }).waitFor({ state: "visible" });
+  await ownerThread.getByRole("button", { name: "Resolve" }).waitFor({ state: "visible" });
+  await peerVisual.click();
+  await peer.locator(".cm-content").waitFor({ state: "visible" });
+  await peerVisual.click();
+  await peer.locator(".pm-paper .ProseMirror").waitFor({ state: "visible" });
+  await openPeerThread();
+  await peerThread.getByRole("button", { name: "Resolve" }).waitFor({ state: "visible" });
   await assertAnchors(peer, "after mode switch");
+
+  const ownerChanges = page.locator("button[aria-label='Changes'],button[data-tip='Changes']").first();
+  if (await ownerChanges.getAttribute("aria-expanded") !== "true") await ownerChanges.click();
 
   // Create a pending edit after checkReaderTracking has resolved its changes.
   const beforeText = await paragraph(page).textContent();
