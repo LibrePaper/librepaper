@@ -5,9 +5,10 @@ import { Schema } from "prosemirror-model";
 export const schema = new Schema({
   nodes: {
     doc: { content: "block+" },
-    paragraph: { group: "block", content: "inline*", parseDOM: [{ tag: "p" }], attrs: { kind: { default: "prose" }, continues: { default: false }, marker: { default: "" }, indent: { default: 0 } },
+    paragraph: { group: "block", content: "inline*", parseDOM: [{ tag: "p" }], attrs: { kind: { default: "prose" }, continues: { default: false }, continued: { default: false }, marker: { default: "" }, indent: { default: 0 } },
       toDOM: ({ attrs }) => ["p", {
         "data-kind": attrs.kind, ...(attrs.continues ? { "data-continues": "" } : {}),
+        ...(attrs.continued ? { "data-continued": "" } : {}),
         ...(attrs.kind === "item" ? { "data-marker": attrs.marker,
           style: `--pmv2-list-indent:${attrs.indent}ch;--pmv2-marker-width:${Math.max(2, attrs.marker.length)}ch` } : {}),
       }, 0] },
@@ -92,12 +93,14 @@ export function projection(snapshot) {
       numbers.set(indent, number);
       return { marker: String(number) + (decimal?.[2] || "."), indent };
     };
-    return values.map((block, index) => {
+    const result = [];
+    values.forEach((block, index) => {
       let node;
       if (block.kind !== "item" && block.role !== "item-continuation") numbers?.clear();
       if (["prose", "heading", "item", "metadata"].includes(block.kind)) {
         const content = inline(block, pos + 1);
         const continues = content.length > 0 && last?.childCount > 0 && continuesLine(snapshot, values[index - 1], block);
+        if (continues) result[index - 1] = last.type.create({ ...last.attrs, continued: true }, last.content, last.marks);
         node = block.kind === "heading" ? schema.nodes.heading.create({ level: block.level || 1, title: block.inline?.some(field => field.yaml) || false }, content)
           : schema.nodes.paragraph.create(block.kind === "prose" && !continues ? null : { kind: block.kind, ...itemAttrs(block), continues }, content);
       } else if (block.kind === "opaque") {
@@ -118,8 +121,9 @@ export function projection(snapshot) {
       }
       pos += node.nodeSize;
       last = node;
-      return node;
+      result.push(node);
     });
+    return result;
   };
   const content = blocks(snapshot.blocks);
   const doc = schema.nodes.doc.create(null, content.length ? content : [schema.nodes.paragraph.create()]);

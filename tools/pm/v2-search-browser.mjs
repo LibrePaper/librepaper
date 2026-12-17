@@ -121,13 +121,16 @@ export async function checkV2Search(page) {
     // Source lines of one paragraph look like one paragraph, and a match may cross them.
     const wrapped = `First line\nsecond ${open}line${close}.\n\nLast.`;
     await mount(format, wrapped);
-    const gaps = await page.evaluate(() => {
-      const boxes = [...document.querySelectorAll(".pmv2-content p")].map(node => node.getBoundingClientRect());
-      return boxes.slice(1).map((box, index) => Math.round(box.top - boxes[index].bottom));
-    });
-    assert.equal(gaps.length, 2);
-    assert.equal(Math.abs(gaps[0]) < 1, true, `${format}: no paragraph gap at a soft line break`);
-    assert.equal(gaps[1] > 0, true, `${format}: a blank line keeps its paragraph gap`);
+    const spacing = async label => {
+      const gaps = await page.evaluate(() => {
+        const boxes = [...document.querySelectorAll(".pmv2-content p")].map(node => node.getBoundingClientRect());
+        return boxes.slice(1).map((box, index) => box.top - boxes[index].bottom);
+      });
+      assert.equal(gaps.length, 2);
+      assert.ok(Math.abs(gaps[0]) < 1, `${format} ${label}: no extra gap between soft lines`);
+      assert.ok(gaps[1] > 1, `${format} ${label}: blank line keeps a normal paragraph gap`);
+    };
+    await spacing("initial");
     await page.keyboard.press("Control+f");
     await input.fill("line second li");
     await counted(1, 1);
@@ -135,6 +138,17 @@ export async function checkV2Search(page) {
     assert.equal(await highlight.allTextContents().then(parts => parts.join("|")), "line|second |li");
     await page.keyboard.press("Escape");
     await sourceIs(wrapped);
+    await page.locator(".pmv2-content p").first().click();
+    await page.keyboard.press("Control+Home");
+    await page.waitForFunction(() => {
+      const selection = window.getSelection();
+      return selection.isCollapsed && selection.anchorOffset === 0 && document.querySelector(".pmv2-content p").contains(selection.anchorNode);
+    });
+    await page.keyboard.type("X");
+    await sourceIs("X" + wrapped);
+    await page.keyboard.press("Control+z");
+    await sourceIs(wrapped);
+    await spacing("after undo");
 
     const long = Array.from({ length: 80 }, (_, index) => `Filler ${index}.`).join("\n\n") + "\n\nThe needle is here.\n\nLast.";
     await mount(format, long, "vim");
