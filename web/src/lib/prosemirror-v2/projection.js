@@ -5,8 +5,8 @@ export const schema = new Schema({
     doc: { content: "block+" },
     paragraph: { group: "block", content: "inline*", attrs: { kind: { default: "prose" }, continues: { default: false } },
       toDOM: node => ["p", { "data-kind": node.attrs.kind, ...(node.attrs.continues ? { "data-continues": "" } : {}) }, 0] },
-    heading: { group: "block", content: "inline*", attrs: { level: { default: 1 } },
-      toDOM: node => [`h${Math.max(1, Math.min(6, node.attrs.level))}`, 0] },
+    heading: { group: "block", content: "inline*", attrs: { level: { default: 1 }, title: { default: false } },
+      toDOM: node => [`h${Math.max(1, Math.min(6, node.attrs.level))}`, node.attrs.title ? { class: "pm-document-title pmv2-document-title" } : {}, 0] },
     // `source` only says what the pencil opens. `owner` marks one whole object for copying, review and Enter.
     container: { group: "block", content: "block+", attrs: { source: { default: null } }, toDOM: () => ["section", 0] },
     figure: { group: "block", content: "block+", isolating: true,
@@ -75,7 +75,7 @@ export function projection(snapshot) {
       let node;
       if (["prose", "heading", "item", "metadata"].includes(block.kind)) {
         const content = inline(block, pos + 1);
-        node = block.kind === "heading" ? schema.nodes.heading.create({ level: block.level || 1 }, content)
+        node = block.kind === "heading" ? schema.nodes.heading.create({ level: block.level || 1, title: block.inline?.some(field => field.yaml) || false }, content)
           : schema.nodes.paragraph.create({ kind: block.kind,
             continues: content.length > 0 && last?.childCount > 0 && continuesLine(snapshot, values[index - 1], block) }, content);
       } else if (block.kind === "opaque") {

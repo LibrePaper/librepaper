@@ -80,6 +80,7 @@ export function figureNodeView(node, { resolveImage, openSource }) {
   missing.className = "pmv2-figure-missing";
   missing.contentEditable = "false";
   const contentDOM = document.createElement("figcaption");
+  contentDOM.className = "pm-caption";
   const { pencil, ...view } = sourcePencil(contentDOM, () => openSource(current.attrs.owner));
   dom.append(pencil, image, missing, contentDOM);
   const refresh = () => {

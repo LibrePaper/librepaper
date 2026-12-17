@@ -24,7 +24,7 @@
 .pmv2-sourced { position: relative; }
 .pmv2-figure-source { position: absolute; inset-inline-start: -1.6rem; top: 0; width: 1.5rem; min-height: 1.5rem; padding: .1rem; border: 0; background: transparent; color: inherit; cursor: pointer; }
 .pmv2-figure-source:focus-visible { outline: 2px solid Highlight; outline-offset: 1px; }
-.pmv2-figure figcaption { min-height: 1.5em; text-align: center; }
+.pmv2-figure figcaption { min-height: 1.5em; font: var(--lp-caption-font); text-align: left; }
 .pmv2-figure figcaption > p { margin: .35rem 0; }
 .pmv2-figure-missing { display: block; padding: 1rem; background: #8881; color: var(--color-muted, GrayText); text-align: center; }
 .pmv2-figure-missing[hidden] { display: none; }
@@ -59,3 +59,7 @@
 }
 
 .pmv2-option-end { margin-inline-end: .5em; }
+
+.pm-paper .pm-content.pmv2-content h1.pmv2-document-title { margin: 0 0 .4rem; padding: 0; border: 0; }
+.pmv2-content section:has(> .pmv2-document-title) { margin: 0 0 2rem; padding: 0 0 1.5rem; border-inline-start: 0; border-bottom: 1px solid var(--pm-rule); }
+.pm-paper .pm-content .pmv2-figure:has(img[style*="%"]) .pm-caption { text-align: center; }
