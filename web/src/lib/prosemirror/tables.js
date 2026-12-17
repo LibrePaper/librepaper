@@ -190,9 +190,11 @@ function splitTexCells(source, start, end) {
   };
   rowStart = cellStart = skipRules(start);
   const finishCell = at => { cells.push({ from: cellStart, to: at, raw: source.slice(cellStart, at) }); cellStart = at + 1; };
-  const finishRow = at => {
+  const finishRow = (at, explicit = false) => {
     if (cellStart <= at || cells.length) cells.push({ from: cellStart, to: at, raw: source.slice(cellStart, at) });
-    if (cells.some(cell => cell.raw.trim())) rows.push({ from: rowStart, to: at, raw: source.slice(rowStart, at), cells });
+    // A row with `&` or a closing `\\` exists even when every cell is empty.
+    // skipRules consumes rules, so a blank tail before `\end` is not a row.
+    if (explicit || cells.length > 1 || cells.some(cell => cell.raw.trim())) rows.push({ from: rowStart, to: at, raw: source.slice(rowStart, at), cells });
     cells = []; rowStart = at; cellStart = at;
   };
   for (let i = start; i < end; i++) {
@@ -200,7 +202,7 @@ function splitTexCells(source, start, end) {
     if (escaped) { escaped = false; continue; }
     if (char === "\\") {
       if (source[i + 1] === "\\" && depth === 0) {
-        finishRow(i);
+        finishRow(i, true);
         i++;
         rowStart = cellStart = skipRules(i + 1);
         i = rowStart - 1;
@@ -333,6 +335,9 @@ function parseLatexTable(raw, format, parseInline, base) {
   if (!rows?.length) return null;
   const parsedRows = [];
   for (const row of rows) {
+    // A blank row without a cell for every column, such as a bare `\\`, is
+    // only vertical space: it stays in the source between rows.
+    if (row.cells.length !== columnAlignments.length && row.cells.every(cell => !cell.raw.trim())) continue;
     const cells = [];
     let column = 0;
     for (const range of row.cells) {
@@ -353,6 +358,7 @@ function parseLatexTable(raw, format, parseInline, base) {
     if (column !== columnAlignments.length) return null;
     parsedRows.push(rowNode(row.raw, cells));
   }
+  if (!parsedRows.length) return null;
   const coveredUntil = Array(columnAlignments.length).fill(-1);
   for (let rowIndex = 0; rowIndex < parsedRows.length; rowIndex++) {
     let column = 0;

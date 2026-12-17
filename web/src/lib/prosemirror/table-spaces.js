@@ -1,9 +1,10 @@
 import { fingerprint } from "./native.js";
+import { cellNode, rowNode } from "./tables.js";
 
 /**
  * Reconcile a cell that the parser cannot split on its own: one holding only
- * spaces, or a LaTeX row's first cell, whose leading spaces the parser skips
- * as indentation.
+ * spaces, an emptied LaTeX cell, or a LaTeX row's first cell, whose leading
+ * spaces the parser skips as indentation.
  *
  * Edits land between the live cell's own padding, so that padding still says
  * which spaces are the user's: live leading + visible text + live trailing is
@@ -17,7 +18,8 @@ function reconcileCell(table, cell, live) {
   const visible = shown.textContent;
   const left = /^[ \t]*/.exec(visible)[0];
   // An atom or line break has no text, so positions would not line up.
-  if (!left || shown.content.size !== visible.length) return;
+  if (shown.content.size !== visible.length) return;
+  if (!left && (visible || table.attrs.format !== "latex")) return;
   const blank = left === visible;
   if (blank && paragraph.content?.length) return;
   const leading = shown.attrs.leading || "", trailing = shown.attrs.trailing || "";
@@ -44,12 +46,29 @@ function reconcileCell(table, cell, live) {
   }
   attrs.leading = raw.slice(0, at);
   attrs.trailing = raw.slice(at + visible.length);
-  paragraph.content = [{ type: "text", text: visible }];
+  paragraph.content = visible ? [{ type: "text", text: visible }] : [];
   cell.attrs.visibleText = visible;
   cell.attrs.original = fingerprint(cell);
 }
 
+/**
+ * An emptied last LaTeX row without `&` or `\\` parses as the blank tail before
+ * `\end`. Restore it while the live table still shows it and its exact padding
+ * is there, directly after a row end.
+ */
+function restoreLastRow(table, live) {
+  if (table.attrs.format !== "latex" || live.childCount !== table.content.length + 1 || live.lastChild.childCount !== 1) return;
+  const cell = live.lastChild.firstChild, shown = cell.firstChild, visible = shown.textContent;
+  // The live row must itself have been unterminated when it was parsed.
+  if (cell.attrs.sourceTo !== live.attrs.closeStart || visible.trim() || shown.content.size !== visible.length) return;
+  const { raw, closeStart: to } = table.attrs, padding = shown.attrs.leading + visible + shown.attrs.trailing;
+  const from = to - padding.length, rowEnd = table.content.at(-1).content.at(-1).attrs.sourceTo;
+  if (padding.trim() || from < rowEnd + 2 || !raw.startsWith("\\\\", rowEnd) || raw.slice(from, to) !== padding) return;
+  table.content.push(rowNode(padding, [cellNode(padding, from, to, "latex", () => [], { alignment: cell.attrs.alignment })]));
+}
+
 function reconcileCells(table, live) {
+  restoreLastRow(table, live);
   if (table.content?.length !== live.childCount) return;
   table.content.forEach((row, r) => {
     const liveRow = live.child(r);
