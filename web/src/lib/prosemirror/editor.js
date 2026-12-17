@@ -450,7 +450,7 @@ function containerNodeView({ node, view, getPos, label, actionLabel, format, ope
     const environment = String(current.attrs.environment || "");
     const latexLayout = format === "latex" && environment.startsWith("latex-layout-");
     const latexAbstract = format === "latex" && environment === "abstract";
-    const layout = format === "typst" && (["align", "block", "columns", "par", "quote", "figure", "scope", "rect", "typst-subfigures-grid"].includes(environment) || environment.startsWith("typst-list-"));
+    const layout = format === "typst" && (["align", "block", "columns", "par", "quote", "figure", "scope", "rect", "typst-subfigures-grid"].includes(environment) || environment.startsWith("typst-list-") || environment.startsWith("typst-geometry-"));
     const quoteAttribution = format === "typst" && environment === "quote" && current.attrs.titleMode === "typst-quote-attribution";
     dom.className = `pm-container${latexLayout ? ` pm-latex-layout pm-${environment}` : ""}${latexAbstract ? " pm-latex-abstract" : ""}${layout ? ` pm-typst-layout pm-typst-${environment}` : ""}`;
     dom.dataset.env = environment;

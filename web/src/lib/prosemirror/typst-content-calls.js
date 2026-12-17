@@ -29,7 +29,7 @@ function escapedAt(source, at) {
 }
 
 function safeInlineArgs(name, args) {
-  if (name === "rotate") return /^\s*[-+]?(?:\d+(?:\.\d+)?|\.\d+)(?:deg|rad|turn)\s*$/.test(args);
+  if (name === "rotate") return /^\s*[-+]?(?:\d+(?:\.\d+)?|\.\d+)(?:deg|rad|turn)(?:\s*,\s*reflow:\s*(?:true|false))?\s*$/.test(args);
   if (name === "link") return /^\s*(?:"(?:[^"\\]|\\.)*"|<[A-Za-z_][\w:.-]*>)\s*$/.test(args);
   if (name === "box") {
     const parts = args.split(",").map(part => /^\s*(width|height|stroke)\s*:\s*((?:\d+(?:\.\d+)?|\.\d+)(?:pt|pc|in|cm|mm|em|rem|px|%))\s*$/.exec(part));

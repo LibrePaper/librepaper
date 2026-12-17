@@ -108,7 +108,7 @@ export const styleMarkSpecs = {
   typst_rotate: {
     attrs: { sourceOpen: { default: "" }, sourceClose: { default: "" }, sourceId: { default: null }, sourceOrder: { default: null }, args: { default: "" } },
     toDOM(mark) {
-      const angle = /^\s*[-+]?(?:\d+(?:\.\d+)?|\.\d+)(?:deg|rad|turn)\s*$/.test(mark.attrs.args) ? mark.attrs.args.trim() : "";
+      const angle = /^\s*([-+]?(?:\d+(?:\.\d+)?|\.\d+)(?:deg|rad|turn))(?:\s*,\s*reflow:\s*(?:true|false))?\s*$/.exec(mark.attrs.args)?.[1] || "";
       return ["span", { class: "pm-typst-rotate", style: angle ? `display:inline-block;transform:rotate(${angle})` : "" }, 0];
     },
   },

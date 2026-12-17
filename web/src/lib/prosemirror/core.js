@@ -5,6 +5,7 @@ import { parseTypstTableFigure } from "./typst-table-figure.js";
 import { parseTypstCaptionFigure } from "./typst-figure.js";
 import { parseTypstTheoremFigure } from "./typst-theorem-figure.js";
 import { parseTypstGridCells, parseTypstStackHorizontal, parseTypstTitleBlock, parseTypstSubfiguresGrid } from "./typst-grid-structures.js";
+import { parseTypstGeometry } from "./typst-geometry.js";
 import { findLinkCandidates } from "./links.js";
 import { fingerprint, joinBlocks } from "./native.js";
 import { parseMarkdown, serializeMarkdown } from "./markdown.js";
@@ -368,6 +369,8 @@ function block(s, fmt, context = { theorems: new Map(), typstContainers: new Map
       const list = parseTypstList(s, { parseInline: value => parseInline(value, fmt, context) });
       if (list) return withOriginal(list, s, fmt);
     }
+    const geometry = parseTypstGeometry(s, value => paragraphs(value, fmt, context), withOriginal);
+    if (geometry) return geometry;
     if (/^#(?:\{|if\b)/.test(trim) && scanTypstScripts(trim)[0]?.to === trim.length) {
       return node("raw_block", { value: s, format: fmt });
     }
@@ -629,7 +632,7 @@ function splitBlocks(source, fmt, context = { theorems: new Map(), typstContaine
     const metadataLine = fmt === "latex" && /^\\(?:title|author|date|keywords|address|affiliation|institute|curraddr|email|phone|homepage|IEEEauthorblockN|IEEEauthorblockA)\b/.test(t);
     const boundary = fmt === "latex"
       ? latexHeadingBoundary(t) || cvEntryRange(line) || metadataLine || /^\\(?:opening|closing|question|part|choice|CorrectChoice)\b/.test(t) || parseLatexBodyClassField(line, () => []) || /^\\begin\{(?:frame|algorithm|letter|frontmatter|questions|parts|choices|oneparchoices|solution|IEEEkeywords|abstract|keyword|keywords|theorem|proof|lemma|proposition|corollary|definition|example|assumption|equation\*?|align\*?|gather\*?|figure\*?|table\*?|enumerate|itemize|center|flushleft|quote|multicols|description|tabular\*?|longtable)\}/.test(t) || [...(context.theorems?.keys?.() || [])].some(name => t.startsWith(`\\begin{${name}}`))
-      : /^(?:=+\s|#(?:set|show|let|import|include|for|list|enum|stack|align|block|columns|par|assumption|theorem|proof|lemma|proposition|corollary|definition|example|remark|figure|table|grid)\b)/.test(t) || typstBlockQuoteArgs(t) != null || Boolean(parseTypstHeadingCall(t)) || typstLiteralRect(t) != null;
+      : /^(?:=+\s|#(?:set|show|let|import|include|for|list|enum|stack|align|block|columns|par|assumption|theorem|proof|lemma|proposition|corollary|definition|example|remark|figure|table|grid|page|pad|rect|square|circle)\b)/.test(t) || typstBlockQuoteArgs(t) != null || Boolean(parseTypstHeadingCall(t)) || typstLiteralRect(t) != null;
     if (!env && !typst && !typstCallDepth && pending.trim()) {
       const marker = str => /^([+-]|\d+\.|\/)\s/.exec(str.trimStart())?.[1];
       const pendingIsTypstList = /^\s*(?:[-+]\s|\d+\.\s|\/\s)/.test(pending);
@@ -664,7 +667,7 @@ function splitBlocks(source, fmt, context = { theorems: new Map(), typstContaine
         if (typstCallDepth <= 0) { push(); typstCallDepth = 0; }
         continue;
       }
-      if (/^#(?:align|block|columns|par|assumption|theorem|proof|lemma|proposition|corollary|definition|example|remark|figure)\b/.test(t) || typstBlockQuoteArgs(t) != null || typst > 0) {
+      if (/^#(?:align|block|columns|par|assumption|theorem|proof|lemma|proposition|corollary|definition|example|remark|figure|page|pad|rect|square|circle)\b/.test(t) || typstBlockQuoteArgs(t) != null || typst > 0) {
         typst += (line.match(/\[/g) || []).length - (line.match(/\]/g) || []).length;
         if (typst <= 0 && /\]\s*(?:<[^>]+>)?\s*$/.test(t)) { push(); typst = 0; }
       }

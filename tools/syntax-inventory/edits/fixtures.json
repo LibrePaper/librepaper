@@ -23711,6 +23711,832 @@
     "beside": true
   },
   {
+    "id": "latex.layout.newgeometry",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\usepackage{geometry}\n\\begin{document}\n\nBefore stays.\n\n\\newgeometry{margin=1in}\n\\section{Wide appendix table}\nContent with extra room.\n\\restoregeometry\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\newgeometry{margin=1in}\n\\section{Wide appendix table}\nContent with extra room.\n\\restoregeometry",
+    "offset": 79,
+    "type": [
+      {
+        "text": "Wide appendix table",
+        "at": 113
+      },
+      {
+        "text": "Content with extra room.",
+        "at": 134
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\newgeometry{margin=1in}",
+      "\\section{",
+      "\\restoregeometry"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.layout.thispagestyle",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\n\\thispagestyle{empty}\nTitle page content without a page number.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\thispagestyle{empty}\nTitle page content without a page number.",
+    "offset": 57,
+    "type": [
+      {
+        "text": "Title page content without a page number.",
+        "at": 79
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\thispagestyle{empty}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.layout.setcounter-page",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\n\\setcounter{page}{5}\nThe next page is numbered five.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\setcounter{page}{5}\nThe next page is numbered five.",
+    "offset": 57,
+    "type": [
+      {
+        "text": "The next page is numbered five.",
+        "at": 78
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\setcounter{page}{5}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.layout.fancyhdr-headrulewidth",
+    "format": "latex",
+    "context": "preamble",
+    "source": "\\documentclass{article}\n\\usepackage{fancyhdr}\n\\renewcommand{\\headrulewidth}{0pt}\n\n\\begin{document}\n\nBefore stays.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\renewcommand{\\headrulewidth}{0pt}",
+    "offset": 46,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "\\renewcommand{\\headrulewidth}{0pt}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.layout.titlesec-titleformat",
+    "format": "latex",
+    "context": "preamble",
+    "source": "\\documentclass{article}\n\\usepackage{titlesec}\n\\titleformat{\\section}{\\large\\bfseries\\scshape}{\\thesection}{1em}{}\n\n\\begin{document}\n\nBefore stays.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\titleformat{\\section}{\\large\\bfseries\\scshape}{\\thesection}{1em}{}",
+    "offset": 46,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "\\titleformat{\\section}{\\large\\bfseries\\scshape}{\\thesection}{1em}{}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.layout.tocloft-setup",
+    "format": "latex",
+    "context": "preamble",
+    "source": "\\documentclass{article}\n\\usepackage{tocloft}\n\\renewcommand{\\cftsecfont}{\\bfseries}\n\\setlength{\\cftbeforesecskip}{6pt}\n\n\\begin{document}\n\nBefore stays.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\renewcommand{\\cftsecfont}{\\bfseries}\n\\setlength{\\cftbeforesecskip}{6pt}",
+    "offset": 45,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "\\renewcommand{\\cftsecfont}{\\bfseries}",
+      "\\setlength{\\cftbeforesecskip}{6pt}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.layout.linespread",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\n\\linespread{1.3}\\selectfont\nLines are spaced by a factor of 1.3 from here on.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\linespread{1.3}\\selectfont\nLines are spaced by a factor of 1.3 from here on.",
+    "offset": 57,
+    "type": [
+      {
+        "text": "Lines are spaced by a factor of 1.3 from here on.",
+        "at": 85
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\linespread{1.3}\\selectfont"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.layout.twocolumn",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\n\\twocolumn\nText in two columns after this command.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\twocolumn\nText in two columns after this command.",
+    "offset": 57,
+    "type": [
+      {
+        "text": "Text in two columns after this command.",
+        "at": 68
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\twocolumn"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.layout.onecolumn",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\n\\twocolumn\nTwo column text.\n\\onecolumn\nFull width text again.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\twocolumn\nTwo column text.\n\\onecolumn\nFull width text again.",
+    "offset": 57,
+    "type": [
+      {
+        "text": "Two column text.",
+        "at": 68
+      },
+      {
+        "text": "Full width text again.",
+        "at": 96
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\twocolumn",
+      "\\onecolumn"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.layout.columnbreak",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\usepackage{multicol}\n\\begin{document}\n\nBefore stays.\n\n\\begin{multicols}{2}\nFirst column.\n\\columnbreak\nSecond column.\n\\end{multicols}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{multicols}{2}\nFirst column.\n\\columnbreak\nSecond column.\n\\end{multicols}",
+    "offset": 79,
+    "type": [
+      {
+        "text": "First column.",
+        "at": 100
+      },
+      {
+        "text": "Second column.",
+        "at": 127
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\begin{multicols}{2}",
+      "\\columnbreak",
+      "\\end{multicols}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.layout.cleardoublepage",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\nEnd of the first part.\n\\cleardoublepage\nStart of the second part on a right-hand page.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "End of the first part.\n\\cleardoublepage\nStart of the second part on a right-hand page.",
+    "offset": 57,
+    "type": [
+      {
+        "text": "End of the first part.",
+        "at": 57
+      },
+      {
+        "text": "Start of the second part on a right-hand page.",
+        "at": 97
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\cleardoublepage"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.layout.pagebreak",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\nThe paragraph ends here.\\pagebreak\nThe next paragraph starts a new page.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "The paragraph ends here.\\pagebreak\nThe next paragraph starts a new page.",
+    "offset": 57,
+    "type": [
+      {
+        "text": "The paragraph ends here.",
+        "at": 57
+      },
+      {
+        "text": "The next paragraph starts a new page.",
+        "at": 92
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\pagebreak",
+        "at": 81
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.layout.raggedbottom",
+    "format": "latex",
+    "context": "preamble",
+    "source": "\\documentclass{article}\n\\raggedbottom\n\n\\begin{document}\n\nBefore stays.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\raggedbottom",
+    "offset": 24,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "\\raggedbottom"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.layout.hyphenation",
+    "format": "latex",
+    "context": "preamble",
+    "source": "\\documentclass{article}\n\\hyphenation{re-search pa-ram-e-ter}\n\n\\begin{document}\n\nBefore stays.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\hyphenation{re-search pa-ram-e-ter}",
+    "offset": 24,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "\\hyphenation{re-search pa-ram-e-ter}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.layout.microtype",
+    "format": "latex",
+    "context": "preamble",
+    "source": "\\documentclass{article}\n\\usepackage{microtype}\n\\microtypesetup{protrusion=false}\n\n\\begin{document}\n\nBefore stays.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\microtypesetup{protrusion=false}",
+    "offset": 47,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "\\microtypesetup{protrusion=false}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.layout.unicode-math-setmathfont",
+    "format": "latex",
+    "context": "preamble",
+    "source": "\\documentclass{article}\n\\usepackage{unicode-math}\n\\setmathfont{Latin Modern Math}\n\n\\begin{document}\n\nBefore stays.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\setmathfont{Latin Modern Math}",
+    "offset": 50,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "\\setmathfont{Latin Modern Math}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.layout.linenumbers",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\usepackage{lineno}\n\\begin{document}\n\nBefore stays.\n\n\\linenumbers\nNumbered line of text in the margin.\n\\nolinenumbers\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\linenumbers\nNumbered line of text in the margin.\n\\nolinenumbers",
+    "offset": 77,
+    "type": [
+      {
+        "text": "Numbered line of text in the margin.",
+        "at": 90
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\linenumbers",
+      "\\nolinenumbers"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.layout.nolinenumbers",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\usepackage{lineno}\n\\begin{document}\n\nBefore stays.\n\n\\linenumbers Numbered text.\\nolinenumbers\nUnnumbered text.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\linenumbers Numbered text.\\nolinenumbers\nUnnumbered text.",
+    "offset": 77,
+    "type": [
+      {
+        "text": "Numbered text.",
+        "at": 90
+      },
+      {
+        "text": "Unnumbered text.",
+        "at": 119
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\linenumbers",
+      "\\nolinenumbers"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.layout.draft-option",
+    "format": "latex",
+    "context": "preamble",
+    "source": "\\documentclass{article}\n\\PassOptionsToPackage{draft}{graphicx}\n\n\\begin{document}\n\nBefore stays.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\PassOptionsToPackage{draft}{graphicx}",
+    "offset": 24,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "\\PassOptionsToPackage{draft}{graphicx}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.layout.dotfill",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\nTotal\\dotfill 42\\par\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "Total\\dotfill 42\\par",
+    "offset": 57,
+    "type": [
+      {
+        "text": "Total",
+        "at": 57
+      },
+      {
+        "text": "42",
+        "at": 71
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\dotfill",
+      "\\par"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.layout.hrulefill",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\nSignature\\hrulefill\\par\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "Signature\\hrulefill\\par",
+    "offset": 57,
+    "type": [
+      {
+        "text": "Signature",
+        "at": 57
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\hrulefill",
+      "\\par"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.layout.smash",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\nStacked \\smash{Lg} text keeps its line.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "Stacked \\smash{Lg} text keeps its line.",
+    "offset": 57,
+    "type": [
+      {
+        "text": "Stacked",
+        "at": 57
+      },
+      {
+        "text": "text keeps its line.",
+        "at": 76
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\smash{Lg}",
+        "at": 65
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.layout.phantom",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\nEntry \\phantom{0}7 in the table.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "Entry \\phantom{0}7 in the table.",
+    "offset": 57,
+    "type": [
+      {
+        "text": "Entry",
+        "at": 57
+      },
+      {
+        "text": "7 in the table.",
+        "at": 74
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\phantom{0}",
+        "at": 63
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.layout.textwidth",
+    "format": "latex",
+    "context": "preamble",
+    "source": "\\documentclass{article}\n\\setlength{\\textwidth}{6.5in}\n\n\\begin{document}\n\nBefore stays.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\setlength{\\textwidth}{6.5in}",
+    "offset": 24,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "\\setlength{\\textwidth}{6.5in}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.classes.letter-address",
+    "format": "latex",
+    "context": "preamble",
+    "source": "\\documentclass{letter}\n\\address{Harbor Lab \\\\ 12 Quay Road \\\\ Lisbon}\n\n\\begin{document}\n\nBefore stays.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\address{Harbor Lab \\\\ 12 Quay Road \\\\ Lisbon}",
+    "offset": 23,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "\\address{Harbor Lab \\\\ 12 Quay Road \\\\ Lisbon}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.classes.memoir-chapterstyle",
+    "format": "latex",
+    "context": "preamble",
+    "source": "\\documentclass{memoir}\n\\chapterstyle{bianchi}\n\n\\begin{document}\n\nBefore stays.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\chapterstyle{bianchi}",
+    "offset": 23,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "\\chapterstyle{bianchi}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.classes.memoir-typeblock",
+    "format": "latex",
+    "context": "preamble",
+    "source": "\\documentclass{memoir}\n\\settypeblocksize{500pt}{300pt}{*}\n\\checkandfixthelayout\n\n\\begin{document}\n\nBefore stays.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\settypeblocksize{500pt}{300pt}{*}\n\\checkandfixthelayout",
+    "offset": 23,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "\\settypeblocksize{500pt}{300pt}{*}",
+      "\\checkandfixthelayout"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.classes.koma-setkomafont",
+    "format": "latex",
+    "context": "preamble",
+    "source": "\\documentclass{scrartcl}\n\\setkomafont{section}{\\rmfamily\\bfseries}\n\n\\begin{document}\n\nBefore stays.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\setkomafont{section}{\\rmfamily\\bfseries}",
+    "offset": 25,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "\\setkomafont{section}{\\rmfamily\\bfseries}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.classes.book-part",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{book}\n\\begin{document}\n\nBefore stays.\n\n\\part{Foundations}\n\\chapter{Models}\nModels simplify the world.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\part{Foundations}\n\\chapter{Models}\nModels simplify the world.",
+    "offset": 54,
+    "type": [
+      {
+        "text": "Foundations",
+        "at": 60
+      },
+      {
+        "text": "Models",
+        "at": 82
+      },
+      {
+        "text": "Models simplify the world.",
+        "at": 90
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\part{",
+      "\\chapter{"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.classes.standalone-config",
+    "format": "latex",
+    "context": "preamble",
+    "source": "\\documentclass{standalone}\n\\standaloneconfig{border=5pt}\n\n\\begin{document}\n\nBefore stays.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\standaloneconfig{border=5pt}",
+    "offset": 27,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "\\standaloneconfig{border=5pt}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.classes.standalone-tikz-figure",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{standalone}\n\\usepackage{tikz}\n\\begin{document}\n\nBefore stays.\n\n\\begin{tikzpicture}\n  \\draw (0,0) -- (2,1) -- (1,2) -- cycle;\n\\end{tikzpicture}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{tikzpicture}\n  \\draw (0,0) -- (2,1) -- (1,2) -- cycle;\n\\end{tikzpicture}",
+    "offset": 78,
+    "type": [],
+    "objects": [
+      {
+        "text": "\\begin{tikzpicture}\n  \\draw (0,0) -- (2,1) -- (1,2) -- cycle;\n\\end{tikzpicture}",
+        "at": 78
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.classes.acmart-settopmatter",
+    "format": "latex",
+    "context": "preamble",
+    "source": "\\documentclass{acmart}\n\\settopmatter{printacmref=false}\n\n\\begin{document}\n\nBefore stays.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\settopmatter{printacmref=false}",
+    "offset": 23,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "\\settopmatter{printacmref=false}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.classes.llncs-running-heads",
+    "format": "latex",
+    "context": "preamble",
+    "source": "\\documentclass{llncs}\n\\titlerunning{Sampling Bias}\n\\authorrunning{Morgan et al.}\n\n\\begin{document}\n\nBefore stays.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\titlerunning{Sampling Bias}\n\\authorrunning{Morgan et al.}",
+    "offset": 22,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "\\titlerunning{Sampling Bias}",
+      "\\authorrunning{Morgan et al.}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.classes.amsart-keywords",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{amsart}\n\\title{Bias in Sampling}\n\\author{Alex Morgan}\n\\begin{document}\n\nBefore stays.\n\n\\begin{abstract}\nWe study estimator bias.\n\\end{abstract}\n\\keywords{sampling, bias}\n\\maketitle\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{abstract}\nWe study estimator bias.\n\\end{abstract}\n\\keywords{sampling, bias}\n\\maketitle",
+    "offset": 102,
+    "type": [
+      {
+        "text": "We study estimator bias.",
+        "at": 119
+      },
+      {
+        "text": "sampling, bias",
+        "at": 169
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\maketitle",
+        "at": 185
+      }
+    ],
+    "hidden": [
+      "\\begin{abstract}",
+      "\\end{abstract}",
+      "\\keywords{"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.paragraphs-lists.linebreak-nolinebreak",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\nThe model\\linebreak[4] estimates yields.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "The model\\linebreak[4] estimates yields.",
+    "offset": 57,
+    "type": [
+      {
+        "text": "The model",
+        "at": 57
+      },
+      {
+        "text": "estimates yields.",
+        "at": 80
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\linebreak[4]",
+        "at": 66
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.paragraphs-lists.pagebreak-nopagebreak",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\nThe model is estimated below.\n\\pagebreak[4]\n\\section{Results}\nYields rise after wet seasons.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "The model is estimated below.\n\\pagebreak[4]\n\\section{Results}\nYields rise after wet seasons.",
+    "offset": 57,
+    "type": [
+      {
+        "text": "The model is estimated below.",
+        "at": 57
+      },
+      {
+        "text": "Results",
+        "at": 110
+      },
+      {
+        "text": "Yields rise after wet seasons.",
+        "at": 119
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\pagebreak[4]",
+        "at": 87
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.paragraphs-lists.parindent-parskip",
+    "format": "latex",
+    "context": "preamble",
+    "source": "\\documentclass{article}\n\\setlength{\\parindent}{0pt}\n\\setlength{\\parskip}{1ex}\n\n\\begin{document}\n\nBefore stays.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\setlength{\\parindent}{0pt}\n\\setlength{\\parskip}{1ex}",
+    "offset": 24,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "\\setlength{\\parindent}{0pt}",
+      "\\setlength{\\parskip}{1ex}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.paragraphs-lists.quad",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\nCase A\\quad Case B\\qquad Case C\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "Case A\\quad Case B\\qquad Case C",
+    "offset": 57,
+    "type": [
+      {
+        "text": "Case A",
+        "at": 57
+      },
+      {
+        "text": "Case B",
+        "at": 69
+      },
+      {
+        "text": "Case C",
+        "at": 82
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\quad",
+      "\\qquad"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.paragraphs-lists.multicols",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\usepackage{multicol}\n\\begin{document}\n\nBefore stays.\n\n\\begin{multicols}{2}\nRainfall data come from 120 stations across the region.\nEach station reports daily totals.\n\\end{multicols}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{multicols}{2}\nRainfall data come from 120 stations across the region.\nEach station reports daily totals.\n\\end{multicols}",
+    "offset": 79,
+    "type": [
+      {
+        "text": "Rainfall data come from 120 stations across the region.",
+        "at": 100
+      },
+      {
+        "text": "Each station reports daily totals.",
+        "at": 156
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\begin{multicols}{2}",
+      "\\end{multicols}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.paragraphs-lists.setlist",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\usepackage{enumitem}\n\\begin{document}\n\nBefore stays.\n\n\\setlist[itemize]{nosep,leftmargin=*}\n\\begin{itemize}\n\\item Set globally.\n\\end{itemize}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\setlist[itemize]{nosep,leftmargin=*}\n\\begin{itemize}\n\\item Set globally.\n\\end{itemize}",
+    "offset": 79,
+    "type": [
+      {
+        "text": "Set globally.",
+        "at": 139
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\setlist[itemize]{nosep,leftmargin=*}",
+      "\\begin{itemize}",
+      "\\item",
+      "\\end{itemize}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
     "id": "latex.math.double-dollar",
     "format": "latex",
     "context": "block",
@@ -26180,6 +27006,59 @@
     "beside": true
   },
   {
+    "id": "typst.graphics.square-content",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\n#square[\n  Automatically \\\n  sized to fit.\n]\n\nAfter stays.\n",
+    "example": "#square[\n  Automatically \\\n  sized to fit.\n]",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Automatically",
+        "at": 26
+      },
+      {
+        "text": "sized to fit.",
+        "at": 44
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#square[",
+      "\\",
+      "]"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.graphics.circle-content",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\n#circle[\n  #set align(center + horizon)\n  Automatically \\\n  sized to fit.\n]\n\nAfter stays.\n",
+    "example": "#circle[\n  #set align(center + horizon)\n  Automatically \\\n  sized to fit.\n]",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Automatically",
+        "at": 57
+      },
+      {
+        "text": "sized to fit.",
+        "at": 75
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#circle[",
+      "#set align(center + horizon)",
+      "\\",
+      "]"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
     "id": "typst.graphics.ellipse-size",
     "format": "typst",
     "context": "inline",
@@ -26629,6 +27508,27 @@
     "beside": true
   },
   {
+    "id": "typst.layout.page-explicit-body",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\n#page(margin: 3cm)[\n  A page with wider margins than the rest of the document.\n]\n\nAfter stays.\n",
+    "example": "#page(margin: 3cm)[\n  A page with wider margins than the rest of the document.\n]",
+    "offset": 15,
+    "type": [
+      {
+        "text": "A page with wider margins than the rest of the document.",
+        "at": 37
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#page(margin: 3cm)[",
+      "]"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
     "id": "typst.layout.pagebreak-weak",
     "format": "typst",
     "context": "block",
@@ -26855,6 +27755,56 @@
     ],
     "hidden": [
       "#set page(height: 120pt)"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.layout.pad",
+    "format": "typst",
+    "context": "block",
+    "source": "Before stays.\n\n#pad(x: 1em, y: 0.5em)[\n  Padded on both sides.\n]\n\nAfter stays.\n",
+    "example": "#pad(x: 1em, y: 0.5em)[\n  Padded on both sides.\n]",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Padded on both sides.",
+        "at": 41
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#pad(x: 1em, y: 0.5em)[",
+      "]"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "typst.layout.rotate-reflow",
+    "format": "typst",
+    "context": "inline",
+    "source": "Before stays.\n\nHello #rotate(90deg, reflow: true)[World]!\n\nAfter stays.\n",
+    "example": "Hello #rotate(90deg, reflow: true)[World]!",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Hello",
+        "at": 15
+      },
+      {
+        "text": "World",
+        "at": 50
+      },
+      {
+        "text": "!",
+        "at": 56
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "#rotate(90deg, reflow: true)[",
+      "]"
     ],
     "note": null,
     "beside": true

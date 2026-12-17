@@ -2,6 +2,14 @@
   type: [Padded text]
   hidden: ['#rect(inset: 10pt, outset: 2pt, stroke: 0.5pt)[', ']']
 
+- id: typst.graphics.square-content
+  type: ['Automatically', 'sized to fit.']
+  hidden: ['#square[', '\', ']']
+
+- id: typst.graphics.circle-content
+  type: ['Automatically', 'sized to fit.']
+  hidden: ['#circle[', '#set align(center + horizon)', '\', ']']
+
 - id: typst.graphics.ellipse-size
   objects: ['#ellipse(width: 35%, height: 30pt, fill: teal.lighten(50%))']
 
@@ -116,6 +124,10 @@
 - id: typst.layout.page-fill
   hidden: ['#set page(fill: rgb("#f7f3ea"))']
 
+- id: typst.layout.page-explicit-body
+  type: ['A page with wider margins than the rest of the document.']
+  hidden: ['#page(margin: 3cm)[', ']']
+
 - id: typst.layout.pagebreak-weak
   type: ['Starts a page unless the page is empty.']
   hidden: ['#pagebreak(weak: true)']
@@ -156,6 +168,14 @@
   type: ['Hello, world!']
   objects: ['#place(top + left, dx: -5pt)[#square(size: 5pt, fill: red)]']
   hidden: ['#set page(height: 120pt)']
+
+- id: typst.layout.pad
+  type: ['Padded on both sides.']
+  hidden: ['#pad(x: 1em, y: 0.5em)[', ']']
+
+- id: typst.layout.rotate-reflow
+  type: ['Hello', World, '!']
+  hidden: ['#rotate(90deg, reflow: true)[', ']']
 
 - id: typst.layout.hide
   type: [{text: Hello, nth: 1}, Joe]
