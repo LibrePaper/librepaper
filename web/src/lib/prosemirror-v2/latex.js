@@ -99,10 +99,17 @@ export function shadowed(source, name, macros) {
 }
 export const inlineObjects = new Set(["LaTeX", "LaTeXe", "TeX", "LuaLaTeX", "XeLaTeX", "XeTeX", "BibTeX", "pdfTeX",
   "cite", "citet", "citep", "citeauthor", "citeyear", "autocite", "parencite", "textcite",
+  "citealt", "citealp", "citenum", "citetext", "citeyearpar", "citefullauthor", "citetitle", "citedate", "citeurl", "citefield",
+  "smartcite", "supercite", "footcite", "footfullcite", "fullcite", "volcite", "pvolcite", "notecite", "pnotecite",
+  "cites", "parencites", "textcites", "smartcites", "autocites", "footcites", "supercites",
+  "Cite", "Citet", "Citep", "Citealt", "Citealp", "Citeauthor", "Parencite", "Textcite", "Smartcite", "Autocite",
+  "Cites", "Parencites", "Textcites", "Autocites", "Smartcites",
   "textquotedblleft", "textquotedblright", "textquoteleft", "textquoteright",
   "ref", "pageref", "eqref", "autoref", "cref", "Cref", "zcref", "Zcref", "cpageref", "Cpageref", "vref", "Vref"]);
 const textCommands = new Set(["textbf", "emph", "textit", "textsc", "textrm", "textsf", "texttt", "textnormal", "textup", "textmd", "textsl", "underline", "enquote", "textsuperscript", "textsubscript", "alert", "beamerbutton", "todo", "TODO", "fixme", "FIXME", "placeholder"]);
 const linkCommands = new Set(["href", "hyperlink"]);
+// polyglossia's \text<language> commands print literal text; the preamble is never read.
+const polyglossiaLanguages = ["french", "german", "english", "spanish", "italian", "portuguese", "dutch", "russian", "greek", "latin", "polish", "czech", "swedish", "danish", "norwegian", "finnish", "turkish", "arabic", "hebrew"];
 /** Literal body scanner; callers retain their additional forbidden native characters. */
 export function latexLiteralBody(source, from, to, extra) {
   for (let at = from; at < to; at++) {
@@ -114,7 +121,7 @@ export function latexLiteralBody(source, from, to, extra) {
 }
 // Number of protected mandatory arguments before the literal text argument.
 const textShapes = new Map(/** @type {[string, number][]} */ ([
-  ...["MakeUppercase", "MakeLowercase", "uppercase", "lowercase", "uline", "uuline", "uwave", "sout", "xout", "dashuline", "dotuline", "ul", "st", "hl", "so", "textquote"].map(name => [name, 0]),
+  ...["MakeUppercase", "MakeLowercase", "uppercase", "lowercase", "uline", "uuline", "uwave", "sout", "xout", "dashuline", "dotuline", "ul", "st", "hl", "so", "textquote", "citetext", ...polyglossiaLanguages.map(language => `text${language}`)].map(name => [name, 0]),
   ...["textcolor", "colorbox", "foreignlanguage", "foreignquote"].map(name => [name, 1]), ["fcolorbox", 2],
 ]));
 /** Known textual arguments, not macro expansion: options and link targets stay native. */
