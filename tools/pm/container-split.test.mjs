@@ -105,17 +105,6 @@ class Session {
     assert.equal(serialize(fresh.toJSON(), this.format), source, `${label}: round trip`);
     return this;
   }
-  declines(label) {
-    const { source } = this;
-    return {
-      key: key => {
-        this.result = null;
-        this.key(key);
-        assert.equal(typeof this.result?.reason, "string", label);
-        assert.equal(this.source, source, label);
-      },
-    };
-  }
 }
 
 // [name, format, opening, line prefix, closing]
@@ -490,9 +479,15 @@ test("breaks without a correct native spelling decline", () => {
     ["latex", "\\begin{description}\n\\item[Term] Alpha beta\n\\end{description}\n", "Term"],
   ]) {
     const session = new Session(source, format).caret(at, at === "Term" ? 2 : 0);
-    session.declines(source).key("Enter");
+    const before = session.state;
+    session.key("Enter");
+    assert.ok(session.state === before, "Enter leaves the fixed layout unchanged");
+    session.dispatch(before.tr.split(before.selection.from));
+    assert.equal(typeof session.result?.reason, "string", source);
+    assert.equal(session.source, source);
   }
 });
+
 
 test("a top-level heading keeps its one-line break and a title is never truncated", () => {
   for (const [format, marker] of [["markdown", "# "], ["typst", "= "]]) {

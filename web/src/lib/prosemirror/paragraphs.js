@@ -27,6 +27,17 @@ function paragraphAt(selection) {
     offset: $from.parentOffset,
   };
 }
+function unsupportedEnter(selection, format) {
+  const { $from, $to } = selection;
+  if (insideTable($from) || insideTable($to)) return true;
+  for (let depth = $from.depth; depth > 0; depth--) {
+    if ($from.node(depth).type.name === "list_item") return false;
+  }
+  if ($from.parent.type.name === "metadata_title" || format === "latex" && $from.parent.type.name === "heading") return true;
+  if (!$from.sameParent($to)) return false;
+  if (format === "typst" && $from.parent.type.name === "paragraph" && $from.parent.attrs.listKind) return false;
+  return $from.parent.type.name === "paragraph" && !takesParagraphs($from, $to, format);
+}
 function setCaret(tr, pos, bias = 1) {
   const safe = Math.max(0, Math.min(pos, tr.doc.content.size));
   try { tr.setSelection(Selection.near(tr.doc.resolve(safe), bias)); }
@@ -172,12 +183,10 @@ export function paragraphKeys({ format }) {
         if (event.key === "Enter" && !event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey) {
           const empty = emptyPending(view, pending);
           if (empty && view.state.selection.empty && view.state.selection.from === pending.pos + 1) return true;
+          if (unsupportedEnter(view.state.selection, format)) return true;
           const block = paragraphAt(view.state.selection);
           if (!block) return false;
-          if (block.offset === 0 && block.node.content.size > 0) {
-            if (!takesParagraphs(view.state.selection.$from, view.state.selection.$to, format)) return false;
-            return startPending(view, format, block, true);
-          }
+          if (block.offset === 0 && block.node.content.size > 0) return startPending(view, format, block, true);
           if (block.offset === block.node.content.size) { startPending(view, format, block); return true; }
           if (view.state.selection.empty) return splitParagraph(view, block);
           return false;

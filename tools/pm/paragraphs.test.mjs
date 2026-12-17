@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Schema } from "prosemirror-model";
-import { EditorState } from "prosemirror-state";
+import { EditorState, TextSelection } from "prosemirror-state";
 import { parse, nodeSpecs, markSpecs } from "../../web/src/lib/prosemirror/core.js";
 import { createPositionMap } from "../../web/src/lib/prosemirror/positions.js";
 import { planTransaction } from "../../web/src/lib/prosemirror/planner.js";
+import { paragraphKeys } from "../../web/src/lib/prosemirror/paragraphs.js";
 
 const schema = new Schema({ nodes: nodeSpecs, marks: markSpecs });
 const docFor = (source, format) => schema.nodeFromJSON(parse(source, format));
@@ -19,6 +20,82 @@ function textPosition(doc, text) {
 function plan(source, format, before, after, transactions) {
   return planTransaction({ before, after, source, format, map: createPositionMap(before.doc, source, format), transactions });
 }
+function pressEnter(source, format, target, offset = 0) {
+  const plugin = paragraphKeys({ format });
+  let state = EditorState.create({ schema, doc: docFor(source, format), plugins: [plugin] });
+  const position = textPosition(state.doc, target) + offset;
+  state = state.apply(state.tr.setSelection(TextSelection.create(state.doc, position)));
+  const initial = state.doc;
+  let dispatched = false;
+  const handled = plugin.props.handleKeyDown({ get state() { return state; }, dispatch(tr) {
+    dispatched = true;
+    state = state.apply(tr);
+  } }, { key: "Enter" });
+  return { handled, dispatched, unchanged: state.doc.eq(initial) };
+}
+function pressEnterRange(source, format, fromText, toText) {
+  const plugin = paragraphKeys({ format });
+  let state = EditorState.create({ schema, doc: docFor(source, format), plugins: [plugin] });
+  const from = textPosition(state.doc, fromText), to = textPosition(state.doc, toText) + toText.length;
+  state = state.apply(state.tr.setSelection(TextSelection.create(state.doc, from, to)));
+  const initial = state.doc;
+  let dispatched = false;
+  const handled = plugin.props.handleKeyDown({ get state() { return state; }, dispatch(tr) {
+    dispatched = true;
+    state = state.apply(tr);
+  } }, { key: "Enter" });
+  return { handled, dispatched, unchanged: state.doc.eq(initial) };
+}
+
+test("Enter is consumed where structural splits have no native paragraph form", () => {
+  for (const [format, source, target] of [
+    ["latex", String.raw`\begin{figure}
+\centering
+\includegraphics[width=\linewidth]{image.png}
+\caption{Caption text}
+\end{figure}`, "Caption text"],
+    ["latex", String.raw`\begin{theorem}[Named]
+Alpha beta
+\end{theorem}`, "Alpha beta"],
+    ["markdown", "| Head | Value |\n| --- | --- |\n| Cell text | 4 |", "Cell text"],
+    ["markdown", "- Item with a table:\n\n  | Key | Value |\n  |-----|-------|\n  | a   | Cell text |\n", "Cell text"],
+    ["latex", String.raw`\documentclass{article}
+\title{Title text}
+\author{Ada Example}
+\begin{document}
+\maketitle
+Body.
+\end{document}`, "Title text"],
+  ]) {
+    const outcome = pressEnter(source, format, target, target.length);
+    assert.deepEqual(outcome, { handled: true, dispatched: false, unchanged: true }, `${format}: ${target}`);
+  }
+  const heading = pressEnter(String.raw`\section{Heading text}`, "latex", "Heading text", "Heading text".length);
+  assert.deepEqual(heading, { handled: true, dispatched: false, unchanged: true }, "LaTeX heading");
+});
+
+test("Enter still passes through for list items and supported non-LaTeX headings", () => {
+  const list = pressEnter("- Alpha", "markdown", "Alpha", 2);
+  assert.equal(list.handled, false, "list split remains available to the editor keymap");
+  assert.equal(list.dispatched, false);
+  const heading = pressEnter("# Heading text", "markdown", "Heading text", "Heading text".length);
+  assert.equal(heading.handled, false, "supported heading split remains available to the editor keymap");
+  assert.equal(heading.dispatched, false);
+  const typstBullet = pressEnter("- Alpha beta\n- Gamma", "typst", "Alpha beta", 5);
+  assert.equal(typstBullet.handled, false, "Typst bullet item split remains available to the editor keymap");
+  assert.equal(typstBullet.dispatched, false);
+  const typstTerm = pressEnter("/ Alpha beta: one\n/ X: two", "typst", "Alpha beta", 5);
+  assert.equal(typstTerm.handled, true, "Typst term paragraph split remains available");
+  assert.equal(typstTerm.dispatched, true);
+  const selected = pressEnterRange("First paragraph.\n\nSecond paragraph.", "markdown", "First", "Second paragraph.");
+  assert.deepEqual(selected, { handled: false, dispatched: false, unchanged: true }, "cross-paragraph selection remains available to base keymap");
+});
+
+test("a table inside a list item is protected before list fallback", () => {
+  const source = "- Item with a table:\n\n  | Key | Value |\n  |-----|-------|\n  | a   | Cell text |\n";
+  const outcome = pressEnter(source, "markdown", "Cell text", "Cell text".length);
+  assert.deepEqual(outcome, { handled: true, dispatched: false, unchanged: true });
+});
 
 test("Enter in the middle of a paragraph creates a native paragraph separator", () => {
   for (const [format, source, expected] of [
