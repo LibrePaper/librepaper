@@ -25657,6 +25657,1190 @@
     "beside": true
   },
   {
+    "id": "latex.references.phantomsection",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\usepackage{hyperref}\n\\begin{document}\n\nBefore stays.\n\n\\phantomsection\n\\addcontentsline{toc}{section}{Notes}\n\\section*{Notes}\nText of the notes.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\phantomsection\n\\addcontentsline{toc}{section}{Notes}\n\\section*{Notes}\nText of the notes.",
+    "offset": 79,
+    "type": [
+      {
+        "text": "Notes",
+        "at": 143
+      },
+      {
+        "text": "Text of the notes.",
+        "at": 150
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\phantomsection",
+        "at": 79
+      }
+    ],
+    "hidden": [
+      "\\addcontentsline{toc}{section}{Notes}",
+      "\\section*{",
+      "}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.references.cleveref-range",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\usepackage{hyperref}\n\\usepackage{cleveref}\n\\begin{document}\n\nBefore stays.\n\nThe results are in \\crefrange{tab:a}{tab:c}.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "The results are in \\crefrange{tab:a}{tab:c}.",
+    "offset": 101,
+    "type": [
+      {
+        "text": "The results are in",
+        "at": 101
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\crefrange{tab:a}{tab:c}",
+        "at": 120
+      }
+    ],
+    "hidden": [
+      "tab:a",
+      "tab:c"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.references.cleveref-cref-starred",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\usepackage{hyperref}\n\\usepackage{cleveref}\n\\begin{document}\n\nBefore stays.\n\nThe map is listed as \\cref*{fig:map} in the appendix.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "The map is listed as \\cref*{fig:map} in the appendix.",
+    "offset": 101,
+    "type": [
+      {
+        "text": "The map is listed as",
+        "at": 101
+      },
+      {
+        "text": "in the appendix.",
+        "at": 138
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\cref*{fig:map}",
+        "at": 122
+      }
+    ],
+    "hidden": [
+      "fig:map"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.references.cleveref-cpageref",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\usepackage{hyperref}\n\\usepackage{cleveref}\n\\begin{document}\n\nBefore stays.\n\nThe map is on \\cpageref{fig:map}.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "The map is on \\cpageref{fig:map}.",
+    "offset": 101,
+    "type": [
+      {
+        "text": "The map is on",
+        "at": 101
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\cpageref{fig:map}",
+        "at": 115
+      }
+    ],
+    "hidden": [
+      "fig:map"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.references.cleveref-name-only",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\usepackage{hyperref}\n\\usepackage{cleveref}\n\\begin{document}\n\nBefore stays.\n\nThe \\namecref{fig:map} is shown first. See \\labelcref{fig:map}.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "The \\namecref{fig:map} is shown first. See \\labelcref{fig:map}.",
+    "offset": 101,
+    "type": [
+      {
+        "text": "The",
+        "at": 101
+      },
+      {
+        "text": "is shown first. See",
+        "at": 124
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\namecref{fig:map}",
+        "at": 105
+      },
+      {
+        "text": "\\labelcref{fig:map}",
+        "at": 144
+      }
+    ],
+    "hidden": [
+      "fig:map"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.references.vref",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\usepackage{varioref}\n\\begin{document}\n\nBefore stays.\n\nThe table is summarised in \\vref{tab:stats}.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "The table is summarised in \\vref{tab:stats}.",
+    "offset": 79,
+    "type": [
+      {
+        "text": "The table is summarised in",
+        "at": 79
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\vref{tab:stats}",
+        "at": 106
+      }
+    ],
+    "hidden": [
+      "tab:stats"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.references.natbib-setcitestyle",
+    "format": "latex",
+    "context": "preamble",
+    "source": "\\documentclass{article}\n\\usepackage{natbib}\n\\setcitestyle{square,semicolon}\n\n\\begin{document}\n\nBefore stays.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\setcitestyle{square,semicolon}",
+    "offset": 44,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "\\setcitestyle{square,semicolon}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.references.biblatex-capitalized",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\usepackage[backend=biber,style=authoryear]{biblatex}\n\\addbibresource{references.bib}\n\\begin{document}\n\nBefore stays.\n\n\\Textcite{jones2019} found the same result.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\Textcite{jones2019} found the same result.",
+    "offset": 143,
+    "type": [
+      {
+        "text": "found the same result.",
+        "at": 164
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\Textcite{jones2019}",
+        "at": 143
+      }
+    ],
+    "hidden": [
+      "jones2019"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.references.biblatex-footcite",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\usepackage[backend=biber,style=authoryear]{biblatex}\n\\addbibresource{references.bib}\n\\begin{document}\n\nBefore stays.\n\nRainfall matters for yields.\\footcite{smith2020}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "Rainfall matters for yields.\\footcite{smith2020}",
+    "offset": 143,
+    "type": [
+      {
+        "text": "Rainfall matters for yields.",
+        "at": 143
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\footcite{smith2020}",
+        "at": 171
+      }
+    ],
+    "hidden": [
+      "smith2020"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.references.biblatex-supercite",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\usepackage[backend=biber,style=authoryear]{biblatex}\n\\addbibresource{references.bib}\n\\begin{document}\n\nBefore stays.\n\nRainfall matters for yields.\\supercite{smith2020}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "Rainfall matters for yields.\\supercite{smith2020}",
+    "offset": 143,
+    "type": [
+      {
+        "text": "Rainfall matters for yields.",
+        "at": 143
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\supercite{smith2020}",
+        "at": 171
+      }
+    ],
+    "hidden": [
+      "smith2020"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.references.biblatex-fullcite",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\usepackage[backend=biber,style=authoryear]{biblatex}\n\\addbibresource{references.bib}\n\\begin{document}\n\nBefore stays.\n\nThe full entry is \\fullcite{smith2020}.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "The full entry is \\fullcite{smith2020}.",
+    "offset": 143,
+    "type": [
+      {
+        "text": "The full entry is",
+        "at": 143
+      },
+      {
+        "text": ".",
+        "at": 181
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\fullcite{smith2020}",
+        "at": 161
+      }
+    ],
+    "hidden": [
+      "smith2020"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.references.biblatex-citetitle",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\usepackage[backend=biber,style=authoryear]{biblatex}\n\\addbibresource{references.bib}\n\\begin{document}\n\nBefore stays.\n\nThe paper \\citetitle{smith2020} is well known.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "The paper \\citetitle{smith2020} is well known.",
+    "offset": 143,
+    "type": [
+      {
+        "text": "The paper",
+        "at": 143
+      },
+      {
+        "text": "is well known.",
+        "at": 175
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\citetitle{smith2020}",
+        "at": 153
+      }
+    ],
+    "hidden": [
+      "smith2020"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.references.glossary-reference",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\usepackage{glossaries}\n\\newglossaryentry{yield}{name={yield},description={harvest per hectare}}\n\\makeglossaries\n\\begin{document}\n\nBefore stays.\n\nThe \\gls{yield} rose in 2019.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "The \\gls{yield} rose in 2019.",
+    "offset": 170,
+    "type": [
+      {
+        "text": "The",
+        "at": 170
+      },
+      {
+        "text": "rose in 2019.",
+        "at": 186
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\gls{yield}",
+        "at": 174
+      }
+    ],
+    "hidden": [
+      "yield"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.references.glossary-entry",
+    "format": "latex",
+    "context": "preamble",
+    "source": "\\documentclass{article}\n\\usepackage{glossaries}\n\\makeglossaries\n\\newglossaryentry{yield}{name={yield},description={harvest per hectare}}\n\n\\begin{document}\n\nBefore stays.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\newglossaryentry{yield}{name={yield},description={harvest per hectare}}",
+    "offset": 64,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "\\newglossaryentry{yield}{name={yield},description={harvest per hectare}}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.references.printglossaries",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\usepackage{glossaries}\n\\newglossaryentry{yield}{name={yield},description={harvest per hectare}}\n\\makeglossaries\n\\begin{document}\n\nBefore stays.\n\n\\printglossaries\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\printglossaries",
+    "offset": 170,
+    "type": [],
+    "objects": [
+      {
+        "text": "\\printglossaries",
+        "at": 170
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.references.acronym-environment",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\usepackage{acronym}\n\\begin{document}\n\nBefore stays.\n\n\\begin{acronym}\n\\acro{API}{application programming interface}\n\\end{acronym}\nWe use an \\ac{API} here.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{acronym}\n\\acro{API}{application programming interface}\n\\end{acronym}\nWe use an \\ac{API} here.",
+    "offset": 78,
+    "type": [
+      {
+        "text": "We use an",
+        "at": 154
+      },
+      {
+        "text": "here.",
+        "at": 173
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\begin{acronym}\n\\acro{API}{application programming interface}\n\\end{acronym}",
+        "at": 78
+      },
+      {
+        "text": "\\ac{API}",
+        "at": 164
+      }
+    ],
+    "hidden": [
+      "API"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.references.acronym-reference",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\usepackage{acronym}\n\\begin{document}\n\nBefore stays.\n\n\\begin{acronym}\n\\acro{API}{application programming interface}\n\\end{acronym}\nThe \\acf{API} is used. Later the \\acs{API} and \\acl{API} appear.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{acronym}\n\\acro{API}{application programming interface}\n\\end{acronym}\nThe \\acf{API} is used. Later the \\acs{API} and \\acl{API} appear.",
+    "offset": 78,
+    "type": [
+      {
+        "text": "The",
+        "at": 154
+      },
+      {
+        "text": "is used. Later the",
+        "at": 168
+      },
+      {
+        "text": "and",
+        "at": 197
+      },
+      {
+        "text": "appear.",
+        "at": 211
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\begin{acronym}\n\\acro{API}{application programming interface}\n\\end{acronym}",
+        "at": 78
+      },
+      {
+        "text": "\\acf{API}",
+        "at": 158
+      },
+      {
+        "text": "\\acs{API}",
+        "at": 187
+      },
+      {
+        "text": "\\acl{API}",
+        "at": 201
+      }
+    ],
+    "hidden": [
+      "API"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.references.glossaries-acronym",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\usepackage{glossaries}\n\\newacronym{api}{API}{application programming interface}\n\\makeglossaries\n\\begin{document}\n\nBefore stays.\n\nThe \\acrfull{api} is used. The \\acrshort{api} is shorter. The \\acrlong{api} is the long form.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "The \\acrfull{api} is used. The \\acrshort{api} is shorter. The \\acrlong{api} is the long form.",
+    "offset": 154,
+    "type": [
+      {
+        "text": "The",
+        "at": 154
+      },
+      {
+        "text": "is used. The",
+        "at": 172
+      },
+      {
+        "text": "is shorter. The",
+        "at": 200
+      },
+      {
+        "text": "is the long form.",
+        "at": 230
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\acrfull{api}",
+        "at": 158
+      },
+      {
+        "text": "\\acrshort{api}",
+        "at": 185
+      },
+      {
+        "text": "\\acrlong{api}",
+        "at": 216
+      }
+    ],
+    "hidden": [
+      "api"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.references.makeindex-entry",
+    "format": "latex",
+    "context": "inline",
+    "source": "\\documentclass{article}\n\\usepackage{makeidx}\n\\makeindex\n\\begin{document}\n\nBefore stays.\n\nRainfall matters for yields.\\index{rainfall}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "Rainfall matters for yields.\\index{rainfall}",
+    "offset": 89,
+    "type": [
+      {
+        "text": "Rainfall matters for yields.",
+        "at": 89
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\index{rainfall}",
+        "at": 117
+      }
+    ],
+    "hidden": [
+      "rainfall"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.references.printindex",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\usepackage{makeidx}\n\\makeindex\n\\begin{document}\n\nBefore stays.\n\nRainfall matters for yields.\\index{rainfall}\n\\printindex\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "Rainfall matters for yields.\\index{rainfall}\n\\printindex",
+    "offset": 89,
+    "type": [
+      {
+        "text": "Rainfall matters for yields.",
+        "at": 89
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\index{rainfall}",
+        "at": 117
+      },
+      {
+        "text": "\\printindex",
+        "at": 134
+      }
+    ],
+    "hidden": [
+      "rainfall"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.structure.documentclass-publisher-classes",
+    "format": "latex",
+    "context": "preamble",
+    "source": "\\documentclass[preprint,12pt]{elsarticle}\n\\begin{document}\n\nBefore stays.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\documentclass[preprint,12pt]{elsarticle}",
+    "offset": 0,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "\\documentclass[preprint,12pt]{elsarticle}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.structure.authblk-author",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\usepackage{authblk}\n\\title{Rainfall and Crop Yield}\n\\begin{document}\n\nBefore stays.\n\n\\author[1]{Jane Doe}\n\\author[2]{John Roe}\n\\maketitle\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\author[1]{Jane Doe}\n\\author[2]{John Roe}\n\\maketitle",
+    "offset": 110,
+    "type": [
+      {
+        "text": "Jane Doe",
+        "at": 121
+      },
+      {
+        "text": "John Roe",
+        "at": 142
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\maketitle",
+        "at": 152
+      }
+    ],
+    "hidden": [
+      "\\author[1]{",
+      "\\author[2]{",
+      "}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.structure.front-main-back-matter",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{book}\n\\begin{document}\n\nBefore stays.\n\n\\frontmatter\n\\chapter*{Preface}\nThe preface is unnumbered.\n\\mainmatter\n\\chapter{Introduction}\nRainfall shapes harvests.\n\\backmatter\n\\chapter*{Index of notation}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\frontmatter\n\\chapter*{Preface}\nThe preface is unnumbered.\n\\mainmatter\n\\chapter{Introduction}\nRainfall shapes harvests.\n\\backmatter\n\\chapter*{Index of notation}",
+    "offset": 54,
+    "type": [
+      {
+        "text": "Preface",
+        "at": 77
+      },
+      {
+        "text": "The preface is unnumbered.",
+        "at": 86
+      },
+      {
+        "text": "Introduction",
+        "at": 134
+      },
+      {
+        "text": "Rainfall shapes harvests.",
+        "at": 148
+      },
+      {
+        "text": "Index of notation",
+        "at": 196
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\frontmatter",
+      "\\mainmatter",
+      "\\backmatter",
+      "\\chapter*{",
+      "\\chapter{",
+      "}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.structure.listoffigures",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\usepackage{graphicx}\n\\begin{document}\n\nBefore stays.\n\n\\listoffigures\n\\begin{figure}\n\\centering\n\\includegraphics[width=0.5\\linewidth]{figure.png}\n\\caption{Rainfall by county}\n\\end{figure}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\listoffigures\n\\begin{figure}\n\\centering\n\\includegraphics[width=0.5\\linewidth]{figure.png}\n\\caption{Rainfall by county}\n\\end{figure}",
+    "offset": 79,
+    "type": [
+      {
+        "text": "Rainfall by county",
+        "at": 179
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\listoffigures",
+        "at": 79
+      },
+      {
+        "text": "\\begin{figure}\n\\centering\n\\includegraphics[width=0.5\\linewidth]{figure.png}\n\\caption{Rainfall by county}\n\\end{figure}",
+        "at": 94
+      }
+    ],
+    "hidden": [
+      "\\centering",
+      "\\includegraphics[width=0.5\\linewidth]{figure.png}",
+      "\\caption{",
+      "}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.structure.listoftables",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\n\\listoftables\n\\begin{table}\n\\centering\n\\caption{Summary statistics}\n\\begin{tabular}{lr}\nMean & 3.2 \\\\\n\\end{tabular}\n\\end{table}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\listoftables\n\\begin{table}\n\\centering\n\\caption{Summary statistics}\n\\begin{tabular}{lr}\nMean & 3.2 \\\\\n\\end{tabular}\n\\end{table}",
+    "offset": 57,
+    "type": [
+      {
+        "text": "Summary statistics",
+        "at": 105
+      },
+      {
+        "text": "Mean",
+        "at": 145
+      },
+      {
+        "text": "3.2",
+        "at": 152
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\listoftables",
+        "at": 57
+      }
+    ],
+    "hidden": [
+      "\\begin{table}",
+      "\\centering",
+      "\\caption{",
+      "}",
+      "\\begin{tabular}{lr}",
+      "\\\\",
+      "\\end{tabular}",
+      "\\end{table}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.structure.addcontentsline",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\n\\section*{Notes}\n\\addcontentsline{toc}{section}{Notes}\nText of the notes.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\section*{Notes}\n\\addcontentsline{toc}{section}{Notes}\nText of the notes.",
+    "offset": 57,
+    "type": [
+      {
+        "text": "Notes",
+        "at": 67
+      },
+      {
+        "text": "Text of the notes.",
+        "at": 112
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\section*{",
+      "\\addcontentsline{toc}{section}{Notes}",
+      "}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.structure.includeonly",
+    "format": "latex",
+    "context": "preamble",
+    "source": "\\documentclass{article}\n\\includeonly{chapter}\n\n\\begin{document}\n\nBefore stays.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\includeonly{chapter}",
+    "offset": 24,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "\\includeonly{chapter}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.structure.subfiles",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\usepackage{subfiles}\n\\begin{document}\n\nBefore stays.\n\n\\subfile{chapter}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\subfile{chapter}",
+    "offset": 79,
+    "type": [],
+    "objects": [
+      {
+        "text": "\\subfile{chapter}",
+        "at": 79
+      }
+    ],
+    "hidden": [
+      "chapter"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.structure.import",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\usepackage{import}\n\\begin{document}\n\nBefore stays.\n\n\\import{./}{chapter}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\import{./}{chapter}",
+    "offset": 77,
+    "type": [],
+    "objects": [
+      {
+        "text": "\\import{./}{chapter}",
+        "at": 77
+      }
+    ],
+    "hidden": [
+      "./",
+      "chapter"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.structure.comment-environment",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\usepackage{verbatim}\n\\begin{document}\n\nBefore stays.\n\n\\begin{comment}\nThis paragraph is a draft note and does not print.\n\\end{comment}\nPrinted text follows.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{comment}\nThis paragraph is a draft note and does not print.\n\\end{comment}\nPrinted text follows.",
+    "offset": 79,
+    "type": [
+      {
+        "text": "Printed text follows.",
+        "at": 160
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\begin{comment}",
+      "This paragraph is a draft note and does not print.",
+      "\\end{comment}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.macro.newcommand-starred",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\n\\newcommand*{\\keyterm}[1]{\\textit{#1}}\nA \\keyterm{prior} is updated with each new observation.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\newcommand*{\\keyterm}[1]{\\textit{#1}}\nA \\keyterm{prior} is updated with each new observation.",
+    "offset": 57,
+    "type": [
+      {
+        "text": "A",
+        "at": 96
+      },
+      {
+        "text": "is updated with each new observation.",
+        "at": 114
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\newcommand*{\\keyterm}[1]{\\textit{#1}}",
+        "at": 57
+      },
+      {
+        "text": "\\keyterm{prior}",
+        "at": 98
+      }
+    ],
+    "hidden": [
+      "\\keyterm"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.macro.gdef",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\n{\\gdef\\studytag{Study B}}\nThe \\studytag{} data were collected in spring.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "{\\gdef\\studytag{Study B}}\nThe \\studytag{} data were collected in spring.",
+    "offset": 57,
+    "type": [
+      {
+        "text": "The",
+        "at": 83
+      },
+      {
+        "text": "data were collected in spring.",
+        "at": 99
+      }
+    ],
+    "objects": [
+      {
+        "text": "{\\gdef\\studytag{Study B}}",
+        "at": 57
+      },
+      {
+        "text": "\\studytag{}",
+        "at": 87
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.macro.xdef",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\n\\def\\shortlabel{B}\n\\xdef\\cohort{Cohort \\shortlabel}\nParticipants in \\cohort{} were followed up.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\def\\shortlabel{B}\n\\xdef\\cohort{Cohort \\shortlabel}\nParticipants in \\cohort{} were followed up.",
+    "offset": 57,
+    "type": [
+      {
+        "text": "Participants in",
+        "at": 109
+      },
+      {
+        "text": "were followed up.",
+        "at": 135
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\def\\shortlabel{B}",
+        "at": 57
+      },
+      {
+        "text": "\\xdef\\cohort{Cohort \\shortlabel}",
+        "at": 76
+      },
+      {
+        "text": "\\cohort{}",
+        "at": 125
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.macro.newdocumentcommand-delimited-r",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\n\\NewDocumentCommand{\\tagged}{r<> m}{\\textsf{[#1]} #2}\n\\tagged<draft>{Results pending review.}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\NewDocumentCommand{\\tagged}{r<> m}{\\textsf{[#1]} #2}\n\\tagged<draft>{Results pending review.}",
+    "offset": 57,
+    "type": [],
+    "objects": [
+      {
+        "text": "\\NewDocumentCommand{\\tagged}{r<> m}{\\textsf{[#1]} #2}",
+        "at": 57
+      },
+      {
+        "text": "\\tagged<draft>{Results pending review.}",
+        "at": 111
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.macro.renewdocumentcommand",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\n\\NewDocumentCommand{\\unit}{m}{#1~kg}\n\\RenewDocumentCommand{\\unit}{m}{#1~g}\nThe sample weighed \\unit{3}.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\NewDocumentCommand{\\unit}{m}{#1~kg}\n\\RenewDocumentCommand{\\unit}{m}{#1~g}\nThe sample weighed \\unit{3}.",
+    "offset": 57,
+    "type": [
+      {
+        "text": "The sample weighed",
+        "at": 132
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\NewDocumentCommand{\\unit}{m}{#1~kg}",
+        "at": 57
+      },
+      {
+        "text": "\\RenewDocumentCommand{\\unit}{m}{#1~g}",
+        "at": 94
+      },
+      {
+        "text": "\\unit{3}",
+        "at": 151
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.macro.newdocumentenvironment",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\n\\NewDocumentEnvironment{warning}{O{Warning}}\n  {\\par\\medskip\\noindent\\textbf{#1:}\\quad}\n  {\\par\\medskip}\n\n\\begin{warning}[Check]\nSample weights were not normalised.\n\\end{warning}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\NewDocumentEnvironment{warning}{O{Warning}}\n  {\\par\\medskip\\noindent\\textbf{#1:}\\quad}\n  {\\par\\medskip}\n\n\\begin{warning}[Check]\nSample weights were not normalised.\n\\end{warning}",
+    "offset": 57,
+    "type": [],
+    "objects": [
+      {
+        "text": "\\NewDocumentEnvironment{warning}{O{Warning}}\n  {\\par\\medskip\\noindent\\textbf{#1:}\\quad}\n  {\\par\\medskip}",
+        "at": 57
+      }
+    ],
+    "hidden": [],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.macro.etoolbox-patch",
+    "format": "latex",
+    "context": "preamble",
+    "source": "\\documentclass{article}\n\\usepackage{etoolbox}\n\\apptocmd{\\maketitle}{\\thispagestyle{empty}}{}{}\n\n\\begin{document}\n\nBefore stays.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\apptocmd{\\maketitle}{\\thispagestyle{empty}}{}{}",
+    "offset": 46,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "\\apptocmd{\\maketitle}{\\thispagestyle{empty}}{}{}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.macro.newif",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\n\\newif\\ifdraft\n\\drafttrue\n\\ifdraft Draft: numbers may change. \\else Final numbers. \\fi\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\newif\\ifdraft\n\\drafttrue\n\\ifdraft Draft: numbers may change. \\else Final numbers. \\fi",
+    "offset": 57,
+    "type": [
+      {
+        "text": "Draft: numbers may change.",
+        "at": 92
+      },
+      {
+        "text": "Final numbers.",
+        "at": 125
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\newif\\ifdraft",
+      "\\drafttrue",
+      "\\ifdraft",
+      "\\else",
+      "\\fi"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.macro.if-else-fi",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\n\\iftrue\nShown in the printed copy.\n\\else\nShown only on the web.\n\\fi\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\iftrue\nShown in the printed copy.\n\\else\nShown only on the web.\n\\fi",
+    "offset": 57,
+    "type": [
+      {
+        "text": "Shown in the printed copy.",
+        "at": 65
+      },
+      {
+        "text": "Shown only on the web.",
+        "at": 98
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\iftrue",
+      "\\else",
+      "\\fi"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.macro.counter-addtocounter",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\n\\newcounter{exercise}\n\\setcounter{exercise}{4}\n\\addtocounter{exercise}{3}\nExercise \\theexercise\\ is the last one.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\newcounter{exercise}\n\\setcounter{exercise}{4}\n\\addtocounter{exercise}{3}\nExercise \\theexercise\\ is the last one.",
+    "offset": 57,
+    "type": [
+      {
+        "text": "Exercise",
+        "at": 131
+      },
+      {
+        "text": "is the last one.",
+        "at": 154
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\theexercise",
+        "at": 140
+      }
+    ],
+    "hidden": [
+      "\\newcounter{exercise}",
+      "\\setcounter{exercise}{4}",
+      "\\addtocounter{exercise}{3}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.macro.counter-style-roman",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\n\\newcounter{phase}\n\\renewcommand{\\thephase}{\\Roman{phase}}\n\\setcounter{phase}{3}\nPhase \\thephase{} begins here.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\newcounter{phase}\n\\renewcommand{\\thephase}{\\Roman{phase}}\n\\setcounter{phase}{3}\nPhase \\thephase{} begins here.",
+    "offset": 57,
+    "type": [
+      {
+        "text": "Phase",
+        "at": 138
+      },
+      {
+        "text": "begins here.",
+        "at": 156
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\thephase{}",
+        "at": 144
+      }
+    ],
+    "hidden": [
+      "\\newcounter{phase}",
+      "\\renewcommand{\\thephase}{\\Roman{phase}}",
+      "\\setcounter{phase}{3}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.macro.length-newlength",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\begin{document}\n\nBefore stays.\n\n\\newlength{\\gapsize}\n\\setlength{\\gapsize}{1em}\nWord\\hspace{\\gapsize}Gap.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\newlength{\\gapsize}\n\\setlength{\\gapsize}{1em}\nWord\\hspace{\\gapsize}Gap.",
+    "offset": 57,
+    "type": [
+      {
+        "text": "Word",
+        "at": 104
+      },
+      {
+        "text": "Gap.",
+        "at": 125
+      }
+    ],
+    "objects": [
+      {
+        "text": "\\hspace{\\gapsize}",
+        "at": 108
+      }
+    ],
+    "hidden": [
+      "\\newlength{\\gapsize}",
+      "\\setlength{\\gapsize}{1em}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.macro.length-addtolength",
+    "format": "latex",
+    "context": "preamble",
+    "source": "\\documentclass{article}\n\\addtolength{\\parskip}{1pt}\n\n\\begin{document}\n\nBefore stays.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\addtolength{\\parskip}{1pt}",
+    "offset": 24,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "\\addtolength{\\parskip}{1pt}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "latex.macro.atbegindocument",
+    "format": "latex",
+    "context": "preamble",
+    "source": "\\documentclass{article}\n\\AtBeginDocument{\\setlength{\\parskip}{0.5ex}}\n\n\\begin{document}\n\nBefore stays.\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\AtBeginDocument{\\setlength{\\parskip}{0.5ex}}",
+    "offset": 24,
+    "type": [],
+    "objects": [],
+    "hidden": [
+      "\\AtBeginDocument{\\setlength{\\parskip}{0.5ex}}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
     "id": "typst.figure.custom-kind",
     "format": "typst",
     "context": "block",

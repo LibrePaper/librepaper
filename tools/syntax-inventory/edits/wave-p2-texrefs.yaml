@@ -1,0 +1,218 @@
+- id: latex.references.phantomsection
+  type: [{text: Notes, nth: 2}, 'Text of the notes.']
+  objects: ['\phantomsection']
+  hidden: ['\addcontentsline{toc}{section}{Notes}', '\section*{', '}']
+
+- id: latex.references.cleveref-range
+  type: ['The results are in']
+  objects: ['\crefrange{tab:a}{tab:c}']
+  hidden: ['tab:a', 'tab:c']
+
+- id: latex.references.cleveref-cref-starred
+  type: ['The map is listed as', 'in the appendix.']
+  objects: ['\cref*{fig:map}']
+  hidden: ['fig:map']
+
+- id: latex.references.cleveref-cpageref
+  type: ['The map is on']
+  objects: ['\cpageref{fig:map}']
+  hidden: ['fig:map']
+
+- id: latex.references.cleveref-name-only
+  type: [{text: 'The', nth: 1}, 'is shown first. See']
+  objects: ['\namecref{fig:map}', '\labelcref{fig:map}']
+  hidden: ['fig:map']
+
+- id: latex.references.vref
+  type: ['The table is summarised in']
+  objects: ['\vref{tab:stats}']
+  hidden: ['tab:stats']
+
+- id: latex.references.natbib-setcitestyle
+  hidden: ['\setcitestyle{square,semicolon}']
+
+- id: latex.references.biblatex-capitalized
+  type: ['found the same result.']
+  objects: ['\Textcite{jones2019}']
+  hidden: ['jones2019']
+
+- id: latex.references.biblatex-footcite
+  type: ['Rainfall matters for yields.']
+  objects: ['\footcite{smith2020}']
+  hidden: ['smith2020']
+
+- id: latex.references.biblatex-supercite
+  type: ['Rainfall matters for yields.']
+  objects: ['\supercite{smith2020}']
+  hidden: ['smith2020']
+
+- id: latex.references.biblatex-fullcite
+  type: ['The full entry is', '.']
+  objects: ['\fullcite{smith2020}']
+  hidden: ['smith2020']
+
+- id: latex.references.biblatex-citetitle
+  type: ['The paper', 'is well known.']
+  objects: ['\citetitle{smith2020}']
+  hidden: ['smith2020']
+
+- id: latex.references.glossary-reference
+  type: ['The', 'rose in 2019.']
+  objects: ['\gls{yield}']
+  hidden: ['yield']
+
+- id: latex.references.glossary-entry
+  hidden: ['\newglossaryentry{yield}{name={yield},description={harvest per hectare}}']
+
+- id: latex.references.printglossaries
+  objects: ['\printglossaries']
+  hidden: []
+
+- id: latex.references.acronym-environment
+  type: ['We use an', 'here.']
+  objects:
+    - |-
+      \begin{acronym}
+      \acro{API}{application programming interface}
+      \end{acronym}
+    - '\ac{API}'
+  hidden: ['API']
+
+- id: latex.references.acronym-reference
+  type: ['The', 'is used. Later the', 'and', 'appear.']
+  objects:
+    - |-
+      \begin{acronym}
+      \acro{API}{application programming interface}
+      \end{acronym}
+    - '\acf{API}'
+    - '\acs{API}'
+    - '\acl{API}'
+  hidden: ['API']
+
+- id: latex.references.glossaries-acronym
+  type: [{text: The, nth: 1}, 'is used. The', 'is shorter. The', 'is the long form.']
+  objects: ['\acrfull{api}', '\acrshort{api}', '\acrlong{api}']
+  hidden: ['api']
+
+- id: latex.references.makeindex-entry
+  type: ['Rainfall matters for yields.']
+  objects: ['\index{rainfall}']
+  hidden: ['rainfall']
+
+- id: latex.references.printindex
+  type: ['Rainfall matters for yields.']
+  objects: ['\index{rainfall}', '\printindex']
+  hidden: ['rainfall']
+
+- id: latex.structure.documentclass-publisher-classes
+  hidden: ['\documentclass[preprint,12pt]{elsarticle}']
+
+- id: latex.structure.authblk-author
+  type: ['Jane Doe', 'John Roe']
+  objects: ['\maketitle']
+  hidden: ['\author[1]{', '\author[2]{', '}']
+
+- id: latex.structure.front-main-back-matter
+  type: ['Preface', 'The preface is unnumbered.', 'Introduction', 'Rainfall shapes harvests.', 'Index of notation']
+  hidden: ['\frontmatter', '\mainmatter', '\backmatter', '\chapter*{', '\chapter{', '}']
+
+- id: latex.structure.listoffigures
+  type: ['Rainfall by county']
+  objects:
+    - '\listoffigures'
+    - |-
+      \begin{figure}
+      \centering
+      \includegraphics[width=0.5\linewidth]{figure.png}
+      \caption{Rainfall by county}
+      \end{figure}
+  hidden: ['\centering', '\includegraphics[width=0.5\linewidth]{figure.png}', '\caption{', '}']
+
+- id: latex.structure.listoftables
+  type: ['Summary statistics', Mean, '3.2']
+  objects: ['\listoftables']
+  hidden: ['\begin{table}', '\centering', '\caption{', '}', '\begin{tabular}{lr}', '\\', '\end{tabular}', '\end{table}']
+
+- id: latex.structure.addcontentsline
+  type: [{text: 'Notes', nth: 1}, 'Text of the notes.']
+  hidden: ['\section*{', '\addcontentsline{toc}{section}{Notes}', '}']
+
+- id: latex.structure.includeonly
+  hidden: ['\includeonly{chapter}']
+
+- id: latex.structure.subfiles
+  objects: ['\subfile{chapter}']
+  hidden: ['chapter']
+
+- id: latex.structure.import
+  objects: ['\import{./}{chapter}']
+  hidden: ['./', 'chapter']
+
+- id: latex.structure.comment-environment
+  type: ['Printed text follows.']
+  hidden: ['\begin{comment}', 'This paragraph is a draft note and does not print.', '\end{comment}']
+
+- id: latex.macro.newcommand-starred
+  type: ['A', 'is updated with each new observation.']
+  objects: ['\newcommand*{\keyterm}[1]{\textit{#1}}', '\keyterm{prior}']
+  hidden: ['\keyterm']
+
+- id: latex.macro.gdef
+  type: ['The', 'data were collected in spring.']
+  objects: ['{\gdef\studytag{Study B}}', '\studytag{}']
+  hidden: []
+
+- id: latex.macro.xdef
+  type: ['Participants in', 'were followed up.']
+  objects: ['\def\shortlabel{B}', '\xdef\cohort{Cohort \shortlabel}', '\cohort{}']
+  hidden: []
+
+- id: latex.macro.newdocumentcommand-delimited-r
+  objects: ['\NewDocumentCommand{\tagged}{r<> m}{\textsf{[#1]} #2}', '\tagged<draft>{Results pending review.}']
+  hidden: []
+
+- id: latex.macro.renewdocumentcommand
+  type: ['The sample weighed']
+  objects: ['\NewDocumentCommand{\unit}{m}{#1~kg}', '\RenewDocumentCommand{\unit}{m}{#1~g}', '\unit{3}']
+  hidden: []
+
+- id: latex.macro.newdocumentenvironment
+  objects:
+    - |-
+      \NewDocumentEnvironment{warning}{O{Warning}}
+        {\par\medskip\noindent\textbf{#1:}\quad}
+        {\par\medskip}
+  hidden: []
+
+- id: latex.macro.etoolbox-patch
+  hidden: ['\apptocmd{\maketitle}{\thispagestyle{empty}}{}{}']
+
+- id: latex.macro.newif
+  type: ['Draft: numbers may change.', 'Final numbers.']
+  hidden: ['\newif\ifdraft', '\drafttrue', '\ifdraft', '\else', '\fi']
+
+- id: latex.macro.if-else-fi
+  type: ['Shown in the printed copy.', 'Shown only on the web.']
+  hidden: ['\iftrue', '\else', '\fi']
+
+- id: latex.macro.counter-addtocounter
+  type: ['Exercise', 'is the last one.']
+  objects: ['\theexercise']
+  hidden: ['\newcounter{exercise}', '\setcounter{exercise}{4}', '\addtocounter{exercise}{3}']
+
+- id: latex.macro.counter-style-roman
+  type: ['Phase', 'begins here.']
+  objects: ['\thephase{}']
+  hidden: ['\newcounter{phase}', '\renewcommand{\thephase}{\Roman{phase}}', '\setcounter{phase}{3}']
+
+- id: latex.macro.length-newlength
+  type: ['Word', 'Gap.']
+  objects: ['\hspace{\gapsize}']
+  hidden: ['\newlength{\gapsize}', '\setlength{\gapsize}{1em}']
+
+- id: latex.macro.length-addtolength
+  hidden: ['\addtolength{\parskip}{1pt}']
+
+- id: latex.macro.atbegindocument
+  hidden: ['\AtBeginDocument{\setlength{\parskip}{0.5ex}}']
