@@ -54,6 +54,8 @@ import { checkGridEditing } from "../../../tools/pm/grid-browser-cases.mjs";
 import { checkSessionDraftRecovery } from "../../../tools/pm/session-drafts-browser.mjs";
 import { checkDialogDraftRecovery } from "../../../tools/pm/dialog-drafts-browser-cases.mjs";
 import { checkListEnter } from "../../../tools/pm/list-enter-browser-cases.mjs";
+import { checkUnicodeVim } from "../../../tools/pm/unicode-vim-browser.mjs";
+import { checkUnicodeSearch } from "../../../tools/pm/unicode-search-browser.mjs";
 import { checkHiddenComments } from "../../../tools/pm/hidden-comments-browser.mjs";
 import { checkClipboard, readCopyEventText } from "../../../tools/pm/clipboard-browser-cases.mjs";
 import { checkImeComposition, checkPortableComposition } from "../../../tools/pm/ime-browser-cases.mjs";
@@ -629,6 +631,8 @@ Editable LaTeX paragraph with \mystery[short]{updated argument} intact.
   else console.log(engineName, "CDP composition test requires Chromium");
   await checkListEnter(page);
   await checkHiddenComments(page);
+  await checkUnicodeSearch(page);
+  await checkUnicodeVim(page);
   await checkClipboard(page, {nativeRead: engineName !== "webkit"});
   await checkPeerReview(page);
   await checkLinkedNavigation(page);

@@ -1,3 +1,4 @@
+import { snapCaret, graphemeSegments } from "./caret-boundary.js";
 import { Plugin, NodeSelection, Selection, TextSelection } from "prosemirror-state";
 import { undo, redo } from "prosemirror-history";
 
@@ -8,47 +9,61 @@ const safeCall = (fn, ...args) => { try { fn?.(...args); } catch { /* UI callbac
 function textMap(doc) {
   const chars = [];
   const positions = [];
-  const append = (value, pos) => {
-    for (let i = 0; i < value.length; i++) {
-      chars.push(value[i]);
-      positions.push(pos + i);
+  let pendingText = "", pendingPos = 0;
+  const flush = () => {
+    if (/^[\x00-\x7f]*$/.test(pendingText)) {
+      for (let i = 0; i < pendingText.length; i++) { chars.push(pendingText[i]); positions.push(pendingPos + i); }
+    } else {
+      // Only this contiguous text run is segmented; retain strings/positions,
+      // never Intl's per-segment objects for the whole book.
+      const parts = graphemeSegments(pendingText);
+      for (const part of parts) { chars.push(part.segment); positions.push(pendingPos + part.index); }
     }
+    pendingText = "";
+  };
+  const append = (value, pos) => {
+    if (pendingText && pendingPos + pendingText.length !== pos) flush();
+    if (!pendingText) pendingPos = pos;
+    pendingText += value;
   };
   const walk = (node, pos, root = false) => {
     if (node.isText) { append(node.text, pos); return; }
-    if (node.isAtom) { append("\ufffc", pos); return; }
+    if (node.isAtom) { flush(); chars.push("\ufffc"); positions.push(pos); return; }
     let childPos = pos + (root ? 0 : 1);
     for (let i = 0; i < node.childCount; i++) {
       const child = node.child(i);
       if (i && child.isBlock) {
+        flush();
         chars.push("\n");
         positions.push(childPos);
       }
       walk(child, childPos);
       childPos += child.nodeSize;
     }
+    if (node.isBlock) flush();
   };
   walk(doc, 0, true);
-  return { text: chars.join(""), positions };
+  flush();
+  return { text: chars, positions };
 }
-function wordTarget(doc, pos, direction) {
-  const flat = textMap(doc);
+function wordTarget(doc, pos, direction, flat) {
   const { text, positions } = flat;
+  const word = index => isWord(text[index]);
   if (!text.length) return null;
   let i = positions.findIndex(at => at >= pos);
   if (i < 0) i = text.length - 1;
   if (direction > 0) {
-    if (isWord(text[i])) while (i < text.length && isWord(text[i])) i++;
-    while (i < text.length && !isWord(text[i])) i++;
+    if (word(i)) while (i < text.length && word(i)) i++;
+    while (i < text.length && !word(i)) i++;
   } else {
     if (i === text.length || positions[i] >= pos) i--;
-    while (i >= 0 && !isWord(text[i])) i--;
-    while (i > 0 && isWord(text[i - 1])) i--;
+    while (i >= 0 && !word(i)) i--;
+    while (i > 0 && word(i - 1)) i--;
   }
   return i >= 0 && i < positions.length ? positions[i] : direction > 0 ? doc.content.size - 1 : 0;
 }
 function textSelectionAt(doc, pos, bias = 1) {
-  const bounded = Math.max(0, Math.min(pos, doc.content.size));
+  const bounded = snapCaret(doc, Math.max(0, Math.min(pos, doc.content.size)), bias);
   try { return Selection.near(doc.resolve(bounded), bias); }
   catch { return Selection.atStart(doc); }
 }
@@ -214,25 +229,14 @@ function innerWord(doc, pos) {
   try { $head = doc.resolve(pos); } catch { return null; }
   const parent = $head.parent;
   if (!parent.isTextblock) return null;
-  const blockStart = $head.start();
-  let text = "";
-  const positions = [];
-  parent.descendants((node, offset) => {
-    if (node.isText) {
-      for (let i = 0; i < node.text.length; i++) { text += node.text[i]; positions.push(blockStart + offset + i); }
-    } else if (node.isAtom && node.isInline) {
-      text += "\ufffc"; positions.push(blockStart + offset);
-    }
-  });
-  let index = positions.findIndex(at => at >= pos);
+  const { text, positions } = textMap(parent);
+  let index = positions.findIndex((at, i) => at + text[i].length > $head.parentOffset);
   if (index < 0) index = text.length - 1;
-  if (!isWord(text[index])) return null;
-  if (index < 0) return null;
-  let from = index, to = index + 1;
+  if (index < 0 || !isWord(text[index])) return null;
+  let from = index, to = index;
   while (from > 0 && isWord(text[from - 1])) from--;
-  while (to < text.length && isWord(text[to])) to++;
-  const first = positions[from], last = positions[to - 1];
-  return Number.isInteger(first) && Number.isInteger(last) ? { from: first, to: last + 1 } : null;
+  while (to + 1 < text.length && isWord(text[to + 1])) to++;
+  return { from: $head.start() + positions[from], to: $head.start() + positions[to] + text[to].length };
 }
 
 /** A small, source-aware Vim keymap for the ProseMirror visual surface. */
@@ -281,8 +285,9 @@ export function visualVim({ onUndo, onRedo, onSearch, onMode, onUnsupported }) {
   };
   const moveWords = (view, direction, count) => {
     let selection = view.state.selection;
+    const flat = textMap(view.state.doc);
     for (let i = 0; i < count; i++) {
-      const target = wordTarget(view.state.doc, selection.head, direction);
+      const target = wordTarget(view.state.doc, selection.head, direction, flat);
       if (target == null) break;
       selection = textSelectionAt(view.state.doc, target, direction);
     }

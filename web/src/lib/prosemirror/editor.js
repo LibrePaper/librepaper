@@ -1,3 +1,4 @@
+import { graphemeSelection, foldedSearchText, snapCaret } from "./caret-boundary.js";
 import { projectComments } from "./comments.js";
 import { iconElement } from "../icons.js";
 import katex from "katex";
@@ -652,7 +653,7 @@ function makeObjectEditor(view, labels, { getSource, onDraft }) {
       const tr = view.state.tr;
       if (footnoteDefinition(currentNode) && !value.trim()) {
         tr.delete(pos, pos + currentNode.nodeSize);
-        tr.setSelection(Selection.near(tr.doc.resolve(Math.min(pos, tr.doc.content.size))));
+        tr.setSelection(Selection.near(tr.doc.resolve(snapCaret(tr.doc, Math.min(pos, tr.doc.content.size)))));
       } else {
         if (footnoteDefinition(currentNode)) {
           const format = currentNode.attrs.format;
@@ -1075,7 +1076,7 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
     const anchor = initialMap.toVisual(initialSourceSelection.anchor, initialSourceSelection.anchorAssoc ?? 1);
     const head = initialMap.toVisual(initialSourceSelection.head, initialSourceSelection.headAssoc ?? 1);
     if (anchor != null && head != null) {
-      initialState = initialState.apply(initialState.tr.setSelection(TextSelection.between(initialDoc.resolve(anchor), initialDoc.resolve(head))));
+      initialState = initialState.apply(initialState.tr.setSelection(graphemeSelection(initialDoc, anchor, head, initialSourceSelection.anchorAssoc ?? -1, initialSourceSelection.headAssoc ?? 1)));
     }
   }
   const objectEditor = { open: (..._args) => false, close: (_options = {}) => false };
@@ -1338,9 +1339,9 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
     }
     if (!restoredNodeSelection) {
       if (visualAnchor != null && visualHead != null) {
-        tr.setSelection(TextSelection.between(tr.doc.resolve(visualAnchor), tr.doc.resolve(visualHead)));
+        tr.setSelection(graphemeSelection(tr.doc, visualAnchor, visualHead, anchorAssoc, headAssoc));
       } else {
-        tr.setSelection(Selection.near(tr.doc.resolve(Math.min(selection.from, tr.doc.content.size))));
+        tr.setSelection(Selection.near(tr.doc.resolve(snapCaret(tr.doc, Math.min(selection.from, tr.doc.content.size)))));
       }
     }
     tr.setMeta("addToHistory", false).setMeta("contextReconcile", true);
@@ -1776,9 +1777,9 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
     for (const [key, value] of Object.entries(doc.attrs)) tr.setDocAttribute(key, value);
     if (plannerMode) tr.setMeta("addToHistory", false);
     if (visualAnchor != null && visualHead != null) {
-      tr.setSelection(TextSelection.between(tr.doc.resolve(visualAnchor), tr.doc.resolve(visualHead)));
+      tr.setSelection(graphemeSelection(tr.doc, visualAnchor, visualHead, anchorAssoc, headAssoc));
     } else {
-      tr.setSelection(Selection.near(tr.doc.resolve(Math.min(oldSelection.from, tr.doc.content.size))));
+      tr.setSelection(Selection.near(tr.doc.resolve(snapCaret(tr.doc, Math.min(oldSelection.from, tr.doc.content.size)))));
     }
     updating = true;
     try {
@@ -1866,12 +1867,15 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
         });
         return false;
       });
-      const haystack = searchable.toLocaleLowerCase();
+      const folded = foldedSearchText(searchable);
+      const haystack = folded.value;
       const queryText = needle.toLocaleLowerCase();
       const matches = [];
       for (let at = haystack.indexOf(queryText); at >= 0; at = haystack.indexOf(queryText, at + Math.max(1, queryText.length))) {
-        const from = starts[at], to = ends[at + queryText.length - 1];
-        if (from != null && to != null) matches.push({ at, from, to });
+        const originalAt = folded.starts ? folded.starts[at] : at;
+        const originalEnd = folded.ends ? folded.ends[at + queryText.length - 1] : at + queryText.length;
+        const from = starts[originalAt], to = ends[originalEnd - 1];
+        if (from != null && to != null) matches.push({ at: originalAt, from, to });
       }
       if (!matches.length) return { current: 0, total: 0 };
       const selection = view.state.selection;
@@ -1881,7 +1885,7 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
         ? [...matches].reverse().find(match => match.at < cursor) ?? matches[matches.length - 1]
         : matches.find(match => match.at >= cursor) ?? matches[0];
       const index = matches.indexOf(found);
-      view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, found.from, found.to)).scrollIntoView());
+      view.dispatch(view.state.tr.setSelection(graphemeSelection(view.state.doc, found.from, found.to)).scrollIntoView());
       return { current: index + 1, total: matches.length };
     },
     setVim(enabled) {
@@ -1906,7 +1910,7 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
       const visualAnchor = map.toVisual(anchor, anchorAssoc);
       const visualHead = map.toVisual(head, headAssoc);
       if (visualAnchor == null || visualHead == null) return false;
-      const tr = view.state.tr.setSelection(TextSelection.between(doc.resolve(visualAnchor), doc.resolve(visualHead)));
+      const tr = view.state.tr.setSelection(graphemeSelection(doc, visualAnchor, visualHead, anchorAssoc, headAssoc));
       const { $head } = tr.selection;
       if (landingTimer) {
         clearTimeout(landingTimer);
