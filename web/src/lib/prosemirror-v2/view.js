@@ -74,6 +74,8 @@ export function createNativeMathRenderer(project = null, getSource = () => "") {
 export function createEditor(host, { source = "", format = "markdown", onChange = () => false,
   onUndo = () => false, onRedo = () => false, onRejectedDraft = () => {}, recoveryDraft = null, review = null, vim = false, onMode = () => {}, onUnsupported = () => {}, onSearch = () => {}, onSelection = () => {}, renderTypst, resolveImage } = {}) {
   let snapshot, ranges, objects, view, overlay, renderContext = "";
+  let inputScrollFrame = 0;
+
   const editStatus = document.createElement("div");
   editStatus.className = "pmv2-edit-status";
   editStatus.setAttribute("role", "status");
@@ -445,6 +447,28 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
       return true;
     },
     handleDOMEvents: {
+      beforeinput(current, event) {
+        const selection = current.state.selection, handler = current.props.handleTextInput;
+        if (!(event instanceof InputEvent) || !event.cancelable || event.defaultPrevented || event.inputType !== "insertText" ||
+            event.isComposing || current.composing || typeof event.data !== "string" || !event.data || /[\r\n]/.test(event.data) ||
+            !(selection instanceof TextSelection) || !selection.empty || typeof event.getTargetRanges !== "function" || !handler) return false;
+        const targets = event.getTargetRanges(), target = targets.length === 1 ? targets[0] : null;
+        if (!target || target.startContainer !== target.endContainer || target.startOffset !== target.endOffset ||
+            target.startContainer.nodeType !== Node.TEXT_NODE || !current.dom.contains(target.startContainer) ||
+            target.startContainer.parentElement?.closest('[contenteditable="false"]')) return false;
+        let position;
+        try { position = current.posAtDOM(target.startContainer, target.startOffset); } catch { return false; }
+        if (position !== selection.head) return false;
+        const before = source, text = event.data;
+        if (handler(current, position, position, text, () => current.state.tr.insertText(text, position)) !== true) return false;
+        event.preventDefault();
+        // Coalesce caret visibility with the next frame rather than measuring it for each key.
+        if (source !== before && !inputScrollFrame) inputScrollFrame = requestAnimationFrame(() => {
+          inputScrollFrame = 0;
+          if (current.hasFocus()) current.dispatch(current.state.tr.scrollIntoView());
+        });
+        return true;
+      },
       copy: (_view, event) => writeClipboard(event, false),
       cut: (_view, event) => writeClipboard(event, true),
     },
@@ -561,5 +585,5 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
       if (focus) view.focus();
       return true;
     },
-    destroy() { clearEditStatus(); editStatus.remove(); overlay.destroy(); delete host.pmV2; view.destroy(); nativeMath?.destroy(); } };
+    destroy() { if (inputScrollFrame) cancelAnimationFrame(inputScrollFrame); clearEditStatus(); editStatus.remove(); overlay.destroy(); delete host.pmV2; view.destroy(); nativeMath?.destroy(); } };
 }

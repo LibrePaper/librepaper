@@ -21,6 +21,49 @@ export async function checkV2Ime(page) {
   };
   try {
     for (const format of ["latex", "typst", "markdown", "quarto"]) {
+      // A real collapsed mid-word input must take the guarded path once.
+      await mount(format);
+      await page.evaluate(() => {
+        window.pmV2Demo.editor.selectSource(3);
+        window.v2OrdinaryEvents = [];
+        const root = document.querySelector(".pmv2-content");
+        for (const type of ["beforeinput", "input"]) root.addEventListener(type, event => {
+          window.v2OrdinaryEvents.push({ type, inputType: event.inputType, data: event.data, prevented: event.defaultPrevented });
+        });
+      });
+      await page.keyboard.type("x");
+      await sourceIs("Befxore after.");
+      assert.equal((await page.evaluate(() => window.pmV2Demo.editor.getSourceSelection())).head, 4);
+      const ordinary = await page.evaluate(() => window.v2OrdinaryEvents);
+      assert.deepEqual(ordinary, [{ type: "beforeinput", inputType: "insertText", data: "x", prevented: true }], `${format}: guarded input once`);
+      const modifier = await page.evaluate(() => /Mac/.test(navigator.platform) ? "Meta" : "Control");
+      await page.keyboard.press(`${modifier}+z`);
+      await sourceIs("Before after.");
+      await page.keyboard.press(`${modifier}+z`);
+      await sourceIs("Before after.");
+
+      for (const variant of ["noncancelable", "composing", "replacement", "nonmatching", "missing", "noncollapsed"]) {
+        await mount(format);
+        const result = await page.evaluate(variant => {
+          const root = document.querySelector(".pmv2-content"), selection = window.getSelection(), range = selection.getRangeAt(0);
+          const target = new StaticRange({ startContainer: range.startContainer, startOffset: range.startOffset,
+            endContainer: range.endContainer, endOffset: range.endOffset });
+          const changed = new StaticRange({ startContainer: range.startContainer,
+            startOffset: variant === "nonmatching" ? range.startOffset - 1 : range.startOffset,
+            endContainer: range.endContainer, endOffset: variant === "noncollapsed" ? range.endOffset + 1 : variant === "nonmatching" ? range.endOffset - 1 : range.endOffset });
+          const event = new InputEvent("beforeinput", { bubbles: true, cancelable: variant !== "noncancelable",
+            inputType: variant === "replacement" ? "insertReplacementText" : "insertText", data: "x", isComposing: variant === "composing" });
+          Object.defineProperty(event, "getTargetRanges", { value: () => variant === "missing" ? [] : [variant === "nonmatching" || variant === "noncollapsed" ? changed : target] });
+          const before = window.pmV2Demo.source, caret = window.pmV2Demo.editor.getSourceSelection().head;
+          root.dispatchEvent(event);
+          return { prevented: event.defaultPrevented, before, after: window.pmV2Demo.source, caret,
+            afterCaret: window.pmV2Demo.editor.getSourceSelection().head };
+        }, variant);
+        assert.equal(result.prevented, false, `${format}: ${variant} passes through`);
+        assert.equal(result.after, result.before, `${format}: ${variant} does not commit`);
+        assert.equal(result.afterCaret, result.caret, `${format}: ${variant} keeps caret`);
+        await sourceIs("Before after.");
+      }
       await mount(format);
       for (const text of ["か", "かん", "漢"]) {
         await cdp.send("Input.imeSetComposition", { text, selectionStart: text.length, selectionEnd: text.length });

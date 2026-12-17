@@ -77,7 +77,7 @@ export async function checkV2AppBench(page) {
           const probe = { current: null, original, view };
           probe.listener = event => {
             if (event.key.length !== 1 || event.ctrlKey || event.metaKey || event.altKey) return;
-            const record = { start: performance.now(), handlerMs: 0, calls: 0 };
+            const record = { start: performance.now(), handlerMs: 0, calls: 0, beforeinput: 0, prevented: 0 };
             probe.current = record;
             record.done = new Promise(resolve => requestAnimationFrame(() => {
               const channel = new MessageChannel();
@@ -90,10 +90,17 @@ export async function checkV2AppBench(page) {
             try { return original(...args); }
             finally { if (probe.current) { probe.current.handlerMs += performance.now() - start; probe.current.calls++; } }
           } });
+          probe.beforeinput = event => {
+            if (event.inputType !== "insertText" || !probe.current) return;
+            probe.current.beforeinput++;
+            if (event.defaultPrevented) probe.current.prevented++;
+          };
+          window.addEventListener("beforeinput", probe.beforeinput);
           window.addEventListener("keydown", probe.listener, true);
           window.__v2AppBench = probe;
         });
         const frame = [], handler = [];
+        let beforeinput = 0, defaultPrevented = 0;
         try {
           for (let sample = 0; sample < 30; sample++) {
             await page.keyboard.type("x");
@@ -101,20 +108,21 @@ export async function checkV2AppBench(page) {
               const record = window.__v2AppBench.current;
               if (!record) throw new Error("App benchmark keydown missing");
               const frameMs = await record.done;
-              return { frameMs, handlerMs: record.handlerMs, calls: record.calls };
+              return { frameMs, handlerMs: record.handlerMs, calls: record.calls, beforeinput: record.beforeinput, prevented: record.prevented };
             });
             expected = expected.slice(0, caret) + "x" + expected.slice(caret); caret++;
             await exact(expected);
             assert.equal(timing.calls, 1, "one native text handler measures the synchronous local edit");
             frame.push(timing.frameMs); handler.push(timing.handlerMs);
+            beforeinput += timing.beforeinput; defaultPrevented += timing.prevented;
           }
         } finally {
           await page.evaluate(() => {
             const probe = window.__v2AppBench;
-            if (probe) { window.removeEventListener("keydown", probe.listener, true); probe.view.setProps({ handleTextInput: probe.original }); delete window.__v2AppBench; }
+            if (probe) { window.removeEventListener("keydown", probe.listener, true); window.removeEventListener("beforeinput", probe.beforeinput); probe.view.setProps({ handleTextInput: probe.original }); delete window.__v2AppBench; }
           });
         }
-        results.push({ format, kind, ...(doc.markers ? { workload: "dense-shared", units: doc.units, formulas: doc.formulas } : {}), characters: doc.source.length, frame: stats(frame), inputHandler: stats(handler) });
+        results.push({ format, kind, ...(doc.markers ? { workload: "dense-shared", units: doc.units, formulas: doc.formulas } : {}), characters: doc.source.length, frame: stats(frame), inputHandler: stats(handler), insertTextBeforeinput: { count: beforeinput, defaultPrevented } });
       }
     }
   } finally { await page.evaluate(url => history.replaceState(null, "", url), originalUrl); }
