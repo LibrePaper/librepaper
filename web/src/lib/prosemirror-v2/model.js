@@ -1,3 +1,4 @@
+import { fitFixedEdit } from "./fixed.js";
 import { escapeNativeText, paragraphStartEscape } from "../prosemirror/native.js";
 
 const formats = new Set(["latex", "typst", "markdown", "quarto"]);
@@ -149,6 +150,7 @@ export function planEdit(snapshot, op) {
     if (!validText(op.text)) return null;
     if (/[\r\n]/.test(op.text)) return paste(snapshot, field, from, to, op.text);
     if (!op.text && localFrom === 0 && localTo === field.text.length && marks.length) {
+      if (field.fixed) return null;
       if (!wrappers.length) return null;
       let start = from, end = to;
       for (let index = wrappers.length - 1; index >= 0; index--) {
@@ -162,9 +164,11 @@ export function planEdit(snapshot, op) {
           format === "typst" && /#[A-Za-z_][\w.-]*$/.test(before) && /^[\p{L}\p{N}_[(]/u.test(source.slice(end))) return null;
       return finish(source, start, end, "");
     }
-    const encoded = encode(op.text, format, source, from, to, field.kind);
+    let encoded = encode(op.text, format, source, from, to, field.kind);
+    if (encoded && field.fixed) encoded = fitFixedEdit(source, field, encoded);
     return encoded ? finish(source, encoded.from, encoded.to, encoded.insert, encoded.caret) : null;
   }
+  if (field.fixed) return null;
   if (op.kind === "mark") {
     if (!["strong", "em"].includes(op.mark)) return null;
     if (marks.includes(op.mark)) return localFrom === 0 && localTo === field.text.length

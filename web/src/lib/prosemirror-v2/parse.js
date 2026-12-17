@@ -1,4 +1,5 @@
 import { escapeAt } from "./escapes.js";
+import { fixedTableAt } from "./fixed.js";
 import { balancedGroupEnd } from "../prosemirror/inline-scanner.js";
 import { latexEnvironment } from "../prosemirror/advanced.js";
 import { projectComments } from "../prosemirror/comments.js";
@@ -190,6 +191,19 @@ export function parseDocument(source, format) {
         const close = /^---[ \t]*$/gm; close.lastIndex = lineEnd;
         const found = close.exec(source), finish = found ? found.index + found[0].length : to;
         result.push(opaque(at, finish)); at = finish; continue;
+      }
+      if (format === "markdown" || format === "quarto") {
+        const fixed = fixedTableAt(source, at, to);
+        if (fixed) {
+          if (fixed.opaque) result.push(opaque(at, fixed.to));
+          else result.push({ kind: "table", from: at, to: fixed.to, children: fixed.rows.map(row => ({ kind: "row", from: row.from, to: row.to,
+            children: row.cells.map(cell => {
+              const content = inline(cell.textFrom, cell.textTo, "cell");
+              for (const field of content) if (field.id) field.fixed = cell.fixed;
+              return { kind: "cell", from: cell.from, to: cell.to, inline: content };
+            }) })) });
+          at = fixed.to; continue;
+        }
       }
       if ((format === "markdown" || format === "quarto") && line.startsWith("|")) {
         const rowParts = (a, b) => { const row = split(a, b, "|"); if (!row) return null; row.shift(); if (source[b - 1] === "|") row.pop(); return row; };
