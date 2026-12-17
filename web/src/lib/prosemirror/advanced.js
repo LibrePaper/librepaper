@@ -221,6 +221,9 @@ export function latexTheoremDeclarations(source) {
   return declarations;
 }
 
+/** Literal code environments: their lines must stay source, never editable prose. */
+export const latexCodeEnvironmentPattern = /\\begin\{(?:verbatim\*?|lstlisting|minted|comment|tcblisting|Verbatim|filecontents\*?)\}/;
+
 /** Parse a theorem-like LaTeX wrapper once its complete range is known. */
 export function parseLatexContainer(source, declarations, parseBlocks) {
   const leading = source.match(/^\s*/)?.[0].length || 0;
@@ -258,7 +261,7 @@ export function parseLatexContainer(source, declarations, parseBlocks) {
   const bodySource = source.slice(at, range.closeStart);
   // These tutorial environments display source examples. Their prose remains
   // editable, while nested literal/code listings and shell escapes stay opaque.
-  if (tutorialExample && /\\begin\{(?:verbatim\*?|lstlisting|minted|comment|tcblisting|Verbatim)\}|\\(?:input|include|write18|immediate\s*\\write18)\b/.test(bodySource)) {
+  if (tutorialExample && (latexCodeEnvironmentPattern.test(bodySource) || /\\(?:input|include|write18|immediate\s*\\write18)\b/.test(bodySource))) {
     return { type: "raw_block", attrs: { value: source, format: "latex" } };
   }
   const labelMatch = /\\label\s*\{([^{}]*)\}\s*$/.exec(bodySource);

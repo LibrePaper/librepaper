@@ -425,7 +425,7 @@ function containerNodeView({ node, view, getPos, label, cardLabel = "", actionLa
   dom.className = "pm-container";
   const title = document.createElement("input");
   title.className = "pm-container-title";
-  const sourceFrameTitle = format === "latex" && ["frame", "letter", "frontmatter", "questions", "parts", "choices", "oneparchoices", "solution", "IEEEkeywords", "cventry", "table", "table*"].includes(node.attrs.environment);
+  const sourceFrameTitle = format === "latex" && ["frame", "letter", "frontmatter", "questions", "parts", "choices", "oneparchoices", "solution", "IEEEkeywords", "cventry", "tcolorbox", "table", "table*"].includes(node.attrs.environment);
   title.type = "text";
   title.value = String(node.attrs.title ?? "");
   let titleBaseRaw = node.attrs.raw;
@@ -470,7 +470,7 @@ function containerNodeView({ node, view, getPos, label, cardLabel = "", actionLa
     const quartoLayout = format === "quarto" && environment === "quarto-layout" &&
       (Number.isInteger(current.attrs.layoutNrow) || Array.isArray(current.attrs.layoutArray));
     const descriptionList = (format === "markdown" || format === "quarto") && environment === "markdown-description-list";
-    const layout = descriptionList || quartoLayout || format === "typst" && (["align", "block", "columns", "par", "quote", "figure", "scope", "rect", "typst-subfigures-grid"].includes(environment) || environment.startsWith("typst-list-") || environment.startsWith("typst-geometry-"));
+    const layout = environment === "native-div" || descriptionList || quartoLayout || format === "typst" && (["align", "block", "columns", "par", "quote", "figure", "scope", "rect", "typst-subfigures-grid"].includes(environment) || environment.startsWith("typst-list-") || environment.startsWith("typst-geometry-"));
     const quoteAttribution = format === "typst" && environment === "quote" && ["typst-quote-attribution", "typst-quote-label"].includes(current.attrs.titleMode);
     const quartoStructure = format === "quarto" && environment.startsWith("quarto-");
     dom.className = `pm-container${latexLayout ? ` pm-latex-layout pm-${environment}` : ""}${latexAbstract ? " pm-latex-abstract" : ""}${layout && format === "typst" ? ` pm-typst-layout pm-typst-${environment}` : ""}${descriptionList ? " pm-markdown-description-list" : ""}${quartoStructure ? ` pm-${environment}` : ""}`;
@@ -487,7 +487,7 @@ function containerNodeView({ node, view, getPos, label, cardLabel = "", actionLa
     if (format === "quarto" && environment === "quarto-table" && Number.isInteger(current.attrs.layoutNcol) && current.attrs.layoutNcol > 1) {
       dom.dataset.layoutNcol = String(current.attrs.layoutNcol);
     } else delete dom.dataset.layoutNcol;
-    if (format === "latex" && environment === "cventry") kind.textContent = String(current.attrs.title || environment);
+    if (format === "latex" && ["cventry", "tcolorbox"].includes(environment)) kind.textContent = String(current.attrs.title || environment);
     if (format === "quarto" && environment === "quarto-card") {
       // The card title is display-only: the header and the hidden input show it, never the raw environment name.
       const text = String(current.attrs.title || cardLabel);

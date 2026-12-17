@@ -5,6 +5,7 @@ import { parseTable, serializeTable } from "./tables.js";
 import { parseQuartoCell, renderQuartoCell } from "./cells.js";
 import { parseMarkdownDiv, parseQuartoDiv, serializeMarkdownDiv, serializeQuartoDiv, isQuartoDivOpening } from "./quarto-structures.js";
 import { parseQuartoListTable } from "./quarto-list-table.js";
+import { isSingleDivBlock, nativeDivEnd, parseNativeDiv, serializeNativeDiv } from "./markdown-native-div.js";
 import { quartoCaption, replaceQuartoCaption } from "./quarto-caption.js";
 import { findMetadataTitle, pandocPercentTitleBlock, replaceMetadataTitle } from "./metadata-title.js";
 import { parseBlockquote, serializeBlockquote } from "./blockquote.js";
@@ -683,6 +684,15 @@ function splitBlocks(source, format, blockKinds = null) {
       if (!divFences.length) push(end);
       continue;
     }
+    const nativeEnd = (format === "markdown" || format === "quarto") && !inQuote ? nativeDivEnd(source, lineStart) : null;
+    if (nativeEnd != null) {
+      if (source.slice(start, lineStart).trim()) push(lineStart);
+      push(nativeEnd);
+      inList = false;
+      afterList = false;
+      while (i + 1 < lines.length && lines[i + 1].start < nativeEnd) i++;
+      continue;
+    }
     const refs = format !== "org" && refsDivOpening(value.replace(/\r?\n$/, ""));
     if (refs) {
       if (source.slice(start, lineStart).trim()) push(lineStart);
@@ -825,6 +835,17 @@ function parseBlock(raw, format, context, blockKind = "normal") {
     if (div) return div;
     if (isQuartoCalloutOpening(body.split("\n", 1)[0])) return node("raw_block", { value: raw, format });
     if (isQuartoDivOpening(body.split("\n", 1)[0])) return node("raw_block", { value: raw, format });
+  }
+  if (format === "markdown" || format === "quarto") {
+    const native = parseNativeDiv(raw, format, inner => {
+      const outer = context.nativeBody;
+      context.nativeBody = true;
+      try { return parseBlockList(inner, format, context); } finally { context.nativeBody = outer; }
+    });
+    if (native) return native;
+    // A complete div (one or more lines, no blank lines) inside a native div stays exact raw source.
+    // Prose beside it, as in two divs separated by prose, stays editable.
+    if (context.nativeBody && isSingleDivBlock(body)) return node("raw_block", { value: raw, format });
   }
   if ((format === "markdown" || format === "quarto") && /^<section\b[\s\S]*<\/section\s*>$/i.test(body)) {
     return node("raw_block", { value: raw, format });
@@ -1139,6 +1160,9 @@ function renderBlock(value, format) {
   }
   if (value.type === "container" && attrs.environment === "markdown-div") {
     return serializeMarkdownDiv(value, renderBlock);
+  }
+  if (value.type === "container" && attrs.environment === "native-div") {
+    return serializeNativeDiv(value, renderBlock);
   }
   const children = value.content || [];
   let rendered;

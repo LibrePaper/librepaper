@@ -1,4 +1,5 @@
 import { fingerprint, joinBlocks, nativeNewline } from "./native.js";
+import { nativeDivBodyBounds } from "./markdown-native-div.js";
 
 const DIV_LABELS = /^(?:thm|lem|cor|prp|def|exm|rem|cnj|proof|fig|tbl)-[\w:.-]+$/i;
 const DIV_CLASSES = new Set([
@@ -52,9 +53,8 @@ export function parseMarkdownDiv(raw, parseBody) {
   const bodyStart = lines[first].end;
   const bodyEnd = lines[close].start;
   const body = raw.slice(bodyStart, bodyEnd);
-  const leading = body.match(/^\s*/)?.[0] || "";
-  const trailing = body.match(/\s*$/)?.[0] || "";
-  const inner = body.slice(leading.length, body.length - trailing.length || body.length);
+  const bounds = nativeDivBodyBounds(body);
+  const inner = body.slice(bounds.start, bounds.end);
   if (!inner.trim()) return null;
   const info = head.info.replace(/^\{\s*|\s*\}$/g, "");
   const title = info.split(/\s+/).map(part => part.replace(/^[.#]/, "")).filter(Boolean).join(" ");
@@ -83,8 +83,7 @@ export function serializeMarkdownDiv(value, renderBlock) {
   const bodyStart = linesList[first].end;
   const bodyEnd = linesList[last].start;
   const originalBody = raw.slice(bodyStart, bodyEnd);
-  const leading = originalBody.match(/^\s*/)?.[0] || "";
-  const trailing = originalBody.match(/\s*$/)?.[0] || "";
+  const { leading, trailing } = nativeDivBodyBounds(originalBody);
   const rendered = value.content?.length
     ? joinBlocks((child, format) => renderBlock(child, format), value.content, "markdown", nativeNewline(raw)).replace(/^(?:\r?\n)+|(?:\r?\n)+$/g, "")
     : "";
@@ -191,9 +190,8 @@ export function parseQuartoDiv(raw, parseBody) {
   const bodyStart = lines[first].end;
   const bodyEnd = lines[last].start;
   const body = raw.slice(bodyStart, bodyEnd);
-  const leading = body.match(/^\s*/)?.[0] || "";
-  const trailing = body.match(/\s*$/)?.[0] || "";
-  const inner = body.slice(leading.length, body.length - trailing.length || body.length);
+  const bounds = nativeDivBodyBounds(body);
+  const inner = body.slice(bounds.start, bounds.end);
   if (!inner.trim()) return null;
   const content = inner ? parseBody(inner) : [];
   const value = {
@@ -229,8 +227,7 @@ export function serializeQuartoDiv(value, renderBlock) {
   const bodyStart = linesList[first].end;
   const bodyEnd = linesList[last].start;
   const originalBody = raw.slice(bodyStart, bodyEnd);
-  const leading = originalBody.match(/^\s*/)?.[0] || "";
-  const trailing = originalBody.match(/\s*$/)?.[0] || "";
+  const { leading, trailing } = nativeDivBodyBounds(originalBody);
   const rendered = value.content?.length
     ? joinBlocks((child, format) => renderBlock(child, format), value.content, "quarto", nativeNewline(raw)).replace(/^(?:\r?\n)+|(?:\r?\n)+$/g, "")
     : "";

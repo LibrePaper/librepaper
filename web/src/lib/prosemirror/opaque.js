@@ -20,7 +20,7 @@ const supportedLatexEnvironments = new Set([
   "figure", "figure*", "wrapfigure", "marginfigure", "equation", "equation*", "align", "align*", "otherlanguage",
   "gather", "gather*", "enumerate", "itemize", "abstract", "frontmatter", "questions", "letter", "theorem", "proof", "lemma",
   "frame", "algorithm", "appendices", "refsection",
-  "proposition", "corollary", "definition", "example", "assumption", "parts", "choices", "oneparchoices", "solution", "IEEEkeywords", "tabular", "tabular*", "tabularx", "longtable", "center", "minipage", "flushleft", "flushright", "quote", "quotation", "multicols", "description", "spacing", "landscape", "verse",
+  "proposition", "corollary", "definition", "example", "assumption", "parts", "choices", "oneparchoices", "solution", "IEEEkeywords", "tabular", "tabular*", "tabularx", "longtable", "center", "minipage", "flushleft", "flushright", "quote", "quotation", "multicols", "description", "spacing", "landscape", "verse", "tcolorbox",
 
 ]);
 const supportedTypstBlockCommands = new Set([...supportedTypstCommands, "align", "block", "columns", "par", "list", "enum", "terms", "stack", "table"]);

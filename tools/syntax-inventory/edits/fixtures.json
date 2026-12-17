@@ -22186,6 +22186,85 @@
     "beside": true
   },
   {
+    "id": "latex.graphics.tcolorbox",
+    "format": "latex",
+    "context": "block",
+    "source": "\\documentclass{article}\n\\usepackage{tcolorbox}\n\\begin{document}\n\nBefore stays.\n\n\\begin{tcolorbox}[title={Key result}, colback=blue!5, colframe=blue!50!black]\n  The estimated effect is positive in all three waves, with a standard error of 0.02.\n\\end{tcolorbox}\n\nAfter stays.\n\n\\end{document}\n",
+    "example": "\\begin{tcolorbox}[title={Key result}, colback=blue!5, colframe=blue!50!black]\n  The estimated effect is positive in all three waves, with a standard error of 0.02.\n\\end{tcolorbox}",
+    "offset": 80,
+    "type": [
+      {
+        "text": "The estimated effect is positive in all three waves, with a standard error of 0.02.",
+        "at": 160
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "\\begin{tcolorbox}[title={Key result}, colback=blue!5, colframe=blue!50!black]",
+      "\\end{tcolorbox}"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.div.native",
+    "format": "markdown",
+    "context": "block",
+    "source": "Before stays.\n\n<div id=\"intro\" class=\"note\">\n\nNative div with *Markdown* inside.\n\n</div>\n\nAfter stays.\n",
+    "example": "<div id=\"intro\" class=\"note\">\n\nNative div with *Markdown* inside.\n\n</div>",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Native div with ",
+        "at": 46
+      },
+      {
+        "text": "Markdown",
+        "at": 63
+      },
+      {
+        "text": " inside.",
+        "at": 72
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "<div id=\"intro\" class=\"note\">",
+      "</div>"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
+    "id": "markdown.raw-html.markdown-attribute",
+    "format": "markdown",
+    "context": "block",
+    "source": "Before stays.\n\n<div class=\"box\" markdown=\"1\">\n\nMarkdown inside a *raw* HTML wrapper.\n\n</div>\n\nAfter stays.\n",
+    "example": "<div class=\"box\" markdown=\"1\">\n\nMarkdown inside a *raw* HTML wrapper.\n\n</div>",
+    "offset": 15,
+    "type": [
+      {
+        "text": "Markdown inside a ",
+        "at": 47
+      },
+      {
+        "text": "raw",
+        "at": 66
+      },
+      {
+        "text": " HTML wrapper.",
+        "at": 70
+      }
+    ],
+    "objects": [],
+    "hidden": [
+      "<div class=\"box\" markdown=\"1\">",
+      "</div>"
+    ],
+    "note": null,
+    "beside": true
+  },
+  {
     "id": "latex.beamer.frame-option-plain",
     "format": "latex",
     "context": "block",

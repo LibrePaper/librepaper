@@ -1,0 +1,11 @@
+- id: latex.graphics.tcolorbox
+  type: ['The estimated effect is positive in all three waves, with a standard error of 0.02.']
+  hidden: ['\begin{tcolorbox}[title={Key result}, colback=blue!5, colframe=blue!50!black]', '\end{tcolorbox}']
+
+- id: markdown.div.native
+  type: ['Native div with ', Markdown, ' inside.']
+  hidden: ['<div id="intro" class="note">', '</div>']
+
+- id: markdown.raw-html.markdown-attribute
+  type: ['Markdown inside a ', raw, ' HTML wrapper.']
+  hidden: ['<div class="box" markdown="1">', '</div>']

@@ -11,6 +11,7 @@ import { findLatexMetadataFields } from "./latex-metadata.js";
 import { listTrail, parseNestedListTree } from "./markdown-lists.js";
 import { markdownTextSourceOffsets } from "./native.js";
 import { quartoCaption, quartoVisibleTextFields } from "./quarto-caption.js";
+import { nativeDivBodyBounds } from "./markdown-native-div.js";
 // Position translation between the ProseMirror document and its original
 // native source. The parser-owned raw slices are consumed in order; text is
 // never located by searching for a matching word.
@@ -144,15 +145,14 @@ function inlineRange(block, raw, format) {
 
 function containerRange(block, raw, format) {
   if ((format === "quarto" && block.attrs.environment?.startsWith("quarto-")) ||
-      (format === "markdown" && block.attrs.environment === "markdown-div")) {
+      (format === "markdown" && block.attrs.environment === "markdown-div") ||
+      ((format === "markdown" || format === "quarto") && block.attrs.environment === "native-div")) {
     const bodyStart = block.attrs.bodyStart;
     const bodyEnd = block.attrs.bodyEnd;
     if (!Number.isInteger(bodyStart) || !Number.isInteger(bodyEnd) || bodyStart < 0 || bodyEnd < bodyStart || bodyEnd > raw.length) return null;
-    const body = raw.slice(bodyStart, bodyEnd);
-    const leading = body.match(/^\s*/)?.[0].length || 0;
-    const trailing = body.match(/\s*$/)?.[0].length || 0;
-    if (leading + trailing >= body.length) return null;
-    return [bodyStart + leading, bodyEnd - trailing];
+    const bounds = nativeDivBodyBounds(raw.slice(bodyStart, bodyEnd));
+    if (bounds.start >= bounds.end) return null;
+    return [bodyStart + bounds.start, bodyStart + bounds.end];
   }
   if (format === "latex") {
     const env = block.attrs.environment;
@@ -164,7 +164,7 @@ function containerRange(block, raw, format) {
     const leading = raw.match(/^\s*/)?.[0].length || 0;
     const range = latexEnvironment(raw, leading);
     if (!range || range.environment !== env || raw.slice(range.end).trim()) return null;
-    if (env === "frame" || env === "letter") {
+    if (env === "frame" || env === "letter" || env === "tcolorbox") {
       const bodyStart = block.attrs.bodyStart, bodyEnd = block.attrs.bodyEnd;
       return Number.isInteger(bodyStart) && Number.isInteger(bodyEnd) && bodyStart >= range.openEnd && bodyEnd === range.closeStart && bodyStart <= bodyEnd
         ? [bodyStart, bodyEnd] : null;
