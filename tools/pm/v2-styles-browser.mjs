@@ -44,6 +44,26 @@ export async function checkV2Styles(page) {
   };
   const cleared = async label => assert.equal(await page.locator(".pmv2-edit-status").textContent(), "", `${label}: accepted typing clears feedback`);
   for (const format of ["latex", "typst", "markdown", "quarto"]) {
+    if (format !== "latex") {
+      const heading = format === "typst" ? "== + Results" : "## 1. Results", source = heading + "\n\nFollowing.";
+      await page.evaluate(({ format, source }) => window.mountCustomPaper(format, source, "default"), { format, source });
+      await page.locator(".pmv2-content").waitFor({ state: "visible" });
+      await caret("Results", 7);
+      const level = page.locator(".pm-heading-control select");
+      assert.equal(await level.inputValue(), "h2");
+      await level.selectOption("paragraph");
+      await refused(source, `${format}: demotion cannot reinterpret heading text as a list`);
+      assert.equal(await level.inputValue(), "h2", `${format}: refused demotion restores heading selection`);
+      assert.equal(await page.locator(".pmv2-content h2").textContent(), heading.slice(3));
+      await page.keyboard.type("X");
+      await sourceIs(source.replace("Results", "ResultsX"));
+      await cleared(`${format}: accepted heading typing`);
+      assert.equal(await page.locator(".pmv2-content h2").textContent(), heading.slice(3) + "X");
+      assert.equal(await level.inputValue(), "h2");
+      await page.keyboard.press("Control+z");
+      await sourceIs(source);
+      assert.equal(await page.locator(".pmv2-content h2").textContent(), heading.slice(3));
+    }
     {
       const item = format === "latex" ? "\\begin{itemize}\n\\item Entry text.\n\\end{itemize}\n\nFollowing." : "- Entry text.\n\nFollowing.";
       await page.evaluate(({ format, source }) => window.mountCustomPaper(format, source, "default"), { format, source: item });

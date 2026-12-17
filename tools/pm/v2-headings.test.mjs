@@ -48,3 +48,51 @@ test("cells, protected blocks and cross-block selections refuse heading conversi
   const prose = parseDocument("First\n\nSecond", "typst");
   assert.equal(planHeading(prose, { anchor: 0, head: 10 }, 1), null);
 });
+
+for (const [format, heading, prefix] of [["quarto", "## 1. Results", "## "], ["markdown", "# - Item", "# "],
+  ["typst", "= + One", "= "], ["markdown", "## # Hello", "## "], ["quarto", "## # Hello", "## "]]) {
+  test(`${format}: demotion refuses reinterpreting ${heading}`, () => {
+    const source = heading + "\n\nFollowing.", snapshot = parseDocument(source, format);
+    const from = prefix.length + 1, to = heading.length - 1;
+    for (const selection of [{ anchor: from, head: from }, { anchor: from, head: to }, { anchor: to, head: from }])
+      assert.equal(planHeading(snapshot, selection, 0) === null, true, "demotion must preserve prose meaning");
+    assert.equal(snapshot.source, source);
+  });
+}
+for (const format of ["typst", "markdown", "quarto"]) {
+  test(`${format}: numbered titles without list markers still demote exactly`, () => {
+    const prefix = format === "typst" ? "== " : "## ";
+    for (const title of ["1 Results", "1.2 Results"]) for (const newline of ["\n", "\r\n"]) {
+      const source = prefix + title + newline.repeat(2) + "Following.", snapshot = parseDocument(source, format);
+      const selection = { anchor: prefix.length + title.length - 1, head: prefix.length + 1 };
+      const plan = planHeading(snapshot, selection, 0);
+      assert.equal(plan?.source, title + newline.repeat(2) + "Following.");
+      assert.deepEqual(plan?.changes, [{ from: 0, to: prefix.length, expected: prefix, insert: "" }]);
+      assert.deepEqual(plan?.caret, { anchor: selection.anchor - prefix.length, head: selection.head - prefix.length });
+      assert.equal(parseDocument(plan.source, format).blocks[0].kind, "prose");
+    }
+  });
+}
+
+test("Typst: indented item-continuation heading demotes to its original native line", () => {
+  const source = "- First\n  lines here\n- Last", snapshot = parseDocument(source, "typst");
+  const at = source.indexOf("lines") + 2, selection = { anchor: at, head: at };
+  const raised = planHeading(snapshot, selection, 2);
+  const expected = "- First\n  == lines here\n- Last";
+  assert.equal(raised?.source, expected);
+  assert.deepEqual(raised?.caret, { anchor: at + 3, head: at + 3 });
+  const fresh = parseDocument(expected, "typst");
+  assert.equal(headingState(fresh, raised.caret).level, 2);
+  const restored = planHeading(fresh, raised.caret, 0);
+  assert.equal(restored?.source, source);
+  assert.deepEqual(restored?.caret, selection);
+  assert.equal(parseDocument(restored.source, "typst").fields.some(field => field.text.includes("lines here")), true);
+});
+
+test("Typst: heading conversion inside text calls refuses instead of inserting literal markers", () => {
+  const source = "#strong[Bold with _markup emphasis_ inside] and #emph[Text]", snapshot = parseDocument(source, "typst");
+  const from = source.indexOf("Bold"), to = from + "Bold".length;
+  for (const selection of [{ anchor: from, head: to }, { anchor: to, head: from }, { anchor: from + 2, head: from + 2 }])
+    assert.equal(planHeading(snapshot, selection, 2) === null, true);
+  assert.equal(snapshot.source, source);
+});

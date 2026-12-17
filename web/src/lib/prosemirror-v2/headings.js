@@ -1,3 +1,4 @@
+import { parseDocument } from "./parse.js";
 import { nativeField } from "./field-spelling.js";
 import { projectComments } from "../prosemirror/comments.js";
 
@@ -62,5 +63,8 @@ export function planHeading(snapshot, selection, level) {
   let next = source;
   for (const change of [...changes].reverse()) next = next.slice(0, change.from) + change.insert + next.slice(change.to);
   const caret = { anchor: prefixFrom + prefix.length + selection.anchor - bodyStart, head: prefixFrom + prefix.length + selection.head - bodyStart };
+  const nextBlock = ownerAt(parseDocument(next, format).blocks, caret);
+  if (!nextBlock || nextBlock.kind !== (level ? "heading" : "prose") || level && nextBlock.level !== level) return null;
+  if (nextBlock.from + /^[ \t]*/.exec(next.slice(nextBlock.from, nextBlock.to))[0].length !== prefixFrom) return null;
   return { changes, source: next, caret };
 }
