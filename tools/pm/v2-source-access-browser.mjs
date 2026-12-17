@@ -115,6 +115,31 @@ export async function checkV2SourceAccess(page) {
     assert.equal(await pencil.count(), 1, `${label}: undo brings the pencil back`);
   }
 
+  {
+    const cell = '```{r}\n#| label: fig-source\n#| echo: false\n#| fig-cap: "Native caption."\nplot(1)\n```';
+    const wrap = body => `Before.\n\n${body}\n\nAfter.`;
+    await mount("quarto", wrap(cell));
+    assert.equal(await pencil.count(), 1, "captioned executable cell has one whole-source pencil");
+    await select(wrap(cell).indexOf("caption") + "caption".length);
+    await page.keyboard.type("X");
+    const typed = cell.replace("caption.", "captionX.");
+    await sourceIs(wrap(typed), "cell caption edits preserve fence, options and code");
+    assert.equal(await page.locator(".pmv2-content p").filter({ hasText: /^Native captionX\.$/ }).count(), 1);
+    assert.equal(await pencil.count(), 1, "inline caption edit keeps one pencil");
+    await pencil.click();
+    await opened(typed, "cell pencil opens the complete executable cell");
+    const revised = typed.replace("captionX.", "description.").replace("plot(1)", "plot(2)");
+    await input.fill(revised);
+    await finish("apply");
+    await sourceIs(wrap(revised), "one source edit changes caption and code together exactly");
+    assert.equal(await page.locator(".pmv2-content p").filter({ hasText: /^Native description\.$/ }).count(), 1);
+    assert.equal(await pencil.count(), 1);
+    await press(`${modifier}+z`);
+    await sourceIs(wrap(typed), "one undo restores both cell source changes");
+    await press(`${modifier}+z`);
+    await sourceIs(wrap(cell), "next undo restores the direct caption edit");
+  }
+
   for (const format of ["markdown", "quarto", "latex"]) {
     const body = "Before ^[Review **carefully** and $x$.] after.\n\nFollowing.";
     const wrap = text => format === "latex" ? `\\begin{markdown}\n${text}\n\\end{markdown}` : text;

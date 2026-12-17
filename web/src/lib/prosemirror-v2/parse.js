@@ -517,7 +517,7 @@ export function parseDocument(source, format) {
             cursor = to;
           }
           children.push(opaque(cursor, finish));
-          protect({ kind: "container", from: start, to: finish, children });
+          protect({ kind: "container", role: "listing", from: start, to: finish, children });
         } else protect(opaque(start, finish));
         continue;
       }
