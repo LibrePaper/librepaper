@@ -1,0 +1,94 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { authored, classify } from "./v2-authored.mjs";
+
+const spans = (text, format) => {
+  const known = authored(text, format);
+  return known && [known.category, ...known.spans.map(span => text.slice(span.from, span.to))];
+};
+const at = (source, text) => ({ from: source.indexOf(text), to: source.indexOf(text) + text.length });
+const field = (source, text, value) => ({ ...at(source, text), text, ...(value == null ? {} : { value }) });
+// A minimal correct Typst editor: escape what is typed, then decode the same field after the edit.
+const escaped = text => text.replace(/[\\[\]{}#$`]|\/(?=\/)/g, char => "\\" + char);
+function judge(source, object, fields, overrides = {}) {
+  const [first] = fields;
+  return classify({ source, format: "typst", target: at(source, object), fields, owners: [],
+    edit: (field, offset, text) => text.includes("\n") ? null : source.slice(0, field.from + offset) + escaped(text) + source.slice(field.from + offset),
+    reparse: output => {
+      const range = { from: first.from, to: first.to + output.length - source.length };
+      return [{ ...range, text: output.slice(range.from, range.to), value: output.slice(range.from, range.to).replace(/\\([^\w\s])/g, "$1") }];
+    }, ...overrides });
+}
+
+test("grammar finds only authored text", () => {
+  const cases = [
+    ["quarto", '```{r}\n#| label: fig-a\n#| fig-cap: "A `b` plot."\nplot(x)\n```', ["nested", "A ", " plot."]],
+    ["quarto", "```{r}\n#| fig-cap: !expr paste(\"a\")\nplot(x)\n```", ["nested"]],
+    ["markdown", '![A [b] caption](a.png){width="60%"}', ["nested", "A [b] caption"]],
+    ["markdown", "![](a.png)", ["nested", ""]],
+    ["markdown", "[^1]: See [@lee, p. 5] for `x`.", ["footnote", "See ", " for ", "."]],
+    ["latex", "\\begin{figure}\n\\includegraphics[width=1cm]{a.png}\n\\caption[Short]{Up 5\\% in \\textbf{all} $x$.\\label{fig:a}}\n\\end{figure}",
+      ["nested", "Up 5\\% in ", "all", " ", "."]],
+    ["typst", '#figure(\n  image("a, [b].png"),\n  caption: [A #emph[curious] figure, @ref.],\n) <fig>', ["nested", "A ", "curious", " figure, ", "."]],
+    ["typst", "#table(\n  columns: 2,\n  fill: (x, y) => if x == 0 { red },\n  table.header[H][I],\n  [A], table(columns: 1, [b]),\n  [C $x$], [D],\n)",
+      ["nested", "H", "I", "A", "C ", "D"]],
+    ["typst", "#context [\n  Now: #counter(heading).get() \\\n]", ["context", "\n  Now: ", " \\\n"]],
+    ["typst", "#place(top, dx: 1pt)[\n  #rect(width: 1cm)[Note]\n]", ["place", "\n  ", "Note", "\n"]],
+    ["typst", "#place(top, text(size: 8pt)[Computed])", ["place"]],
+    ["typst", "https://typst.app/docs", ["bareUrl", "https://typst.app/docs"]],
+  ];
+  for (const [format, text, expected] of cases) assert.deepEqual(spans(text, format), expected, text);
+});
+test("code and math hold no authored text, and unknown constructs are unknown", () => {
+  for (const [format, text] of [["markdown", "> ```python\n> x\n> ```"], ["markdown", "    code"], ["typst", "$ x $"], ["latex", "\\[ x \\]"]])
+    assert.deepEqual(spans(text, format), ["nested"], text);
+  for (const [format, text] of [["typst", "#mystery[Text]"], ["typst", "#context text.lang"], ["typst", "#place(top)[a].field"], ["latex", "\\mystery{Text}"], ["markdown", "<div>Text</div>"]])
+    assert.equal(spans(text, format), null, text);
+});
+
+const figure = '#figure(image("a.png"), caption: [A plain caption])', source = `Before.\n\n${figure}\n\nAfter.`, caption = field(source, "A plain caption");
+test("a correctly guarded caption passes and an untouched object has no status", () => {
+  assert.deepEqual(judge(source, figure, [caption]), { status: "nested" });
+  assert.equal(judge(source, figure, [field(source, "After.")]), null);
+});
+test("native syntax in a field is exposed", () => {
+  assert.equal(judge(source, figure, [field(source, '"a.png"')]).status, "exposed");
+  assert.equal(judge(source, figure, [field(source, "caption: [A plain caption]")]).status, "exposed");
+  assert.equal(judge(source, figure, [field(source, source)]).status, "exposed", "a field reaching outside the object");
+  const quoted = '> ```python\n> print("x")\n> ```';
+  assert.equal(judge(quoted, quoted, [field(quoted, 'print("x")')], { format: "markdown" }).status, "exposed");
+  const cell = '```{r}\n#| fig-cap: "Caption"\nplot(x)\n```';
+  assert.equal(judge(cell, cell, [field(cell, "plot(x)")], { format: "quarto" }).status, "exposed");
+  const context = "#context [Now: #counter(heading).get()]";
+  assert.equal(judge(context, context, [field(context, "Now: #counter(heading).get()")]).status, "exposed");
+});
+test("an unknown construct is unproven even when its edits would be safe", () => {
+  const call = "#mystery[Text]";
+  assert.equal(judge(call, call, [field(call, "Text")]).status, "unproven");
+});
+test("overlapping owners conflict", () => {
+  assert.equal(judge(source, figure, [caption], { owners: [at(source, "plain")] }).status, "conflict");
+  assert.equal(judge(source, figure, [caption, field(source, "plain")]).status, "conflict");
+});
+test("only an exact, correctly decoded escape is decoded", () => {
+  const text = "Cost \\$12.";
+  assert.deepEqual(judge(text, "\\$", [field(text, "\\$", "$")]), { status: "decoded" });
+  assert.equal(judge(text, "\\$", [field(text, "\\$", "x")]).status, "unproven");
+});
+test("a proven region still fails when an edit is unsafe", () => {
+  const raw = (field, offset, text) => source.slice(0, field.from + offset) + text + source.slice(field.from + offset);
+  assert.equal(judge(source, figure, [caption], { edit: raw }).reason, "surrounding syntax changed");
+  assert.equal(judge(source, figure, [caption], { edit: (...args) => "x" + raw(...args) }).reason, "bytes outside the authored text changed");
+  assert.equal(judge(source, figure, [caption], { reparse: () => [] }).reason, "text is no longer editable");
+  const thrown = judge(source, figure, [caption], { edit: () => { throw new Error("stale native guard"); } });
+  assert.deepEqual([thrown.status, thrown.reason], ["unsafe", "stale native guard"]);
+});
+test("refusing plain text is reported apart from corruption", () => {
+  assert.deepEqual(judge(source, figure, [caption], { edit: () => null }), { status: "refused" });
+});
+test("a bare URL may sit in longer prose, but in one undecoded field", () => {
+  const text = "See https://typst.app/docs now.", url = "https://typst.app/docs";
+  assert.deepEqual(judge(text, url, [field(text, text)]), { status: "bareUrl" });
+  assert.equal(judge(text, url, [field(text, "See https://typst"), field(text, ".app/docs now.")]).status, "exposed");
+  assert.equal(judge(text, url, [field(text, text)], { reparse: () => [field(text, "See ")] }).status, "unsafe");
+});
