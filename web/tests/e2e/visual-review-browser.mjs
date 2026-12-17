@@ -183,12 +183,15 @@ try {
         await checkIncluded(page, deployment, format);
         console.log(format, "included file passed");
       }
-      const navigation = await deployment.publish({title: `Navigation ${format}`, source_format: format, source: linkedSource(format)});
-      await page.goto(new URL(`/docs/${navigation.slug}`, deployment.browserBase).href);
-      await checkLinked(page, format);
-      await checkMobile(page, format);
-      console.log(format, "linked navigation passed");
     }
+    const navigation = await deployment.publish({title: `Navigation ${format}`, source_format: format, source: linkedSource(format)});
+    await page.goto(reviewUrl(new URL(`/docs/${navigation.slug}`, deployment.browserBase).href));
+    await requireV2(page);
+    await checkLinked(page, format);
+    await requireV2(page);
+    await checkMobile(page, format, v2Review);
+    await requireV2(page);
+    console.log(format, "linked navigation passed");
     const document = await deployment.publish({ title: `Visual review ${format}`, source_format: format, source: sourceFor(format) });
     const editorUrl = reviewUrl(await share(document.slug, "editor"));
     await page.goto(reviewUrl(new URL(`/docs/${document.slug}`, deployment.browserBase).href));

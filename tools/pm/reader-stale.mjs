@@ -23,11 +23,12 @@ export async function checkReaderStale(page, deployment, format, readSource) {
     });
     gatePages.add(page);
   }
+  const v2 = process.env.LIBREPAPER_PM_V2_REVIEW === "1" && process.env.LIBREPAPER_PM_STALE_PREVIEW === "1";
   for (const mode of ['source', 'visual']) {
     const source = staleSource(format);
     const doc = await deployment.publish({title:`Stale ${format} ${mode}`,source_format:format,source});
-    await page.goto(new URL(`/docs/${doc.slug}`,deployment.browserBase).href);
-    await page.locator(".pm-paper .ProseMirror").waitFor({ state: "visible" });
+    await page.goto(new URL(`/docs/${doc.slug}${v2 ? "?visual=v2" : ""}`,deployment.browserBase).href);
+    await page.locator(v2 ? ".pm-paper .pmv2-content" : ".pm-paper .ProseMirror").waitFor({ state: "visible" });
     const visual = page.getByRole('switch',{name:'Visual mode'});
     if ((await visual.getAttribute('aria-checked')==='true') !== (mode==='visual')) await visual.click();
     const toggle = page.getByRole('button',{name:'Keep in step'});
@@ -38,7 +39,7 @@ export async function checkReaderStale(page, deployment, format, readSource) {
     await page.evaluate(()=>{window.staleClickGate.armed=true;});
     await target.click();
     await page.waitForFunction(()=>Boolean(window.staleClickGate.held));
-    const selector = mode==='visual'?'.pm-paper .ProseMirror p':'.cm-line';
+    const selector = mode==='visual' ? (v2 ? '.pm-paper .pmv2-content p' : '.pm-paper .ProseMirror p') : '.cm-line';
     await page.locator(selector).filter({hasText:duplicate}).first().click();
     await page.keyboard.press('Home');
     await page.keyboard.press('Shift+End');
@@ -77,7 +78,10 @@ export async function checkReaderStale(page, deployment, format, readSource) {
     assert.equal(await page.evaluate(() => document.activeElement?.tagName), 'IFRAME', `${format} ${mode}: fresh single click keeps preview focus`);
     // The iframe still owns focus, so read the visual editor's own selection.
     if (mode === "visual") {
-      assert.equal(await page.evaluate(() => document.querySelector(".pm-paper").pmEditor.state.selection.$head.parent.textContent),
+      assert.equal(await page.evaluate(v2 => {
+        const paper = document.querySelector(".pm-paper");
+        return (v2 ? paper.pmV2.view : paper.pmEditor).state.selection.$head.parent.textContent;
+      }, v2),
         duplicate, `${format}: fresh visual click targets the surviving passage`);
     } else {
       await page.locator(".cm-content").first().focus();
