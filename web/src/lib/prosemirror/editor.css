@@ -1,6 +1,7 @@
 @import "prosemirror-view/style/prosemirror.css";
 @import "../../styles/document-typography.css";
 .pm-paper {
+  container: pm-paper / inline-size;
   --pm-ink: var(--color-text);
   --pm-muted: var(--color-text-secondary);
   --pm-rule: var(--color-border);
@@ -166,7 +167,7 @@
 }
 .pm-paper .pm-content .pm-document-title:not(:empty) ~ .pm-raw-frame.pm-latex-maketitle { display: none; }
 .pm-paper .pm-content .pm-container.pm-typst-layout > .pm-container-body { min-width: 0; }
-.pm-paper .pm-content .pm-container.pm-typst-layout .pm-container.pm-typst-layout > .pm-frame-action { display: none; }
+.pm-paper .pm-content .pm-container.pm-typst-layout .pm-container.pm-typst-layout .pm-env-heading > .pm-frame-action { display: block; }
 .pm-paper .pm-content .pm-container.pm-typst-layout:is([data-env="typst-geometry-rect"], [data-env="typst-geometry-square"], [data-env="typst-geometry-circle"]) {
   box-sizing: border-box;
   min-width: 0;
@@ -210,6 +211,17 @@
   font-style: italic;
   text-align: end;
 }
+
+/* Keep source controls available for nested structures without stacking them
+on top of the outer frame's pencil. */
+.pm-paper .pm-content .pm-container .pm-container .pm-frame-action,
+.pm-paper .pm-content .pm-container .pm-table-frame > .pm-frame-action {
+  inset-inline-start: -2rem;
+}
+.pm-paper .pm-content .pm-container.pm-typst-layout .pm-container.pm-typst-layout .pm-env-heading > .pm-frame-action {
+  inset-inline-start: -2rem;
+}
+.pm-paper .pm-content .pm-frame-action { transition: opacity .12s ease, background-color .12s ease, color .12s ease; }
 .pm-paper .pm-content .pm-figure { margin: 2.25rem auto; text-align: center; }
 .pm-paper .pm-content .pm-figure img {
   display: block;
@@ -296,17 +308,23 @@
 .pm-paper .pm-content .ProseMirror-selectednode { outline: 2px solid var(--pm-accent); outline-offset: 3px; }
 
 .pm-paper .pm-content .pm-review-comment {
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
   text-decoration: underline;
   text-decoration-color: var(--color-brand);
   text-decoration-thickness: 1px;
   text-underline-offset: 2px;
 }
 .pm-paper .pm-content .pm-review-highlight {
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
   background: color-mix(in srgb, var(--pm-review-color, var(--color-brand)) 22%, transparent);
   border-radius: var(--radius-base);
   text-decoration: none;
 }
 .pm-paper .pm-content .pm-review-selected {
+  border-radius: .15rem;
+  box-decoration-break: clone;
   outline: 2px solid var(--color-focus);
   outline-offset: 1px;
 }
@@ -375,7 +393,7 @@
 .pm-paper .pm-content { min-height: 60vh; }
 .pm-paper .pm-content > :first-child { margin-top: 0; }
 .pm-paper .pm-content h1.pm-document-title {
-  font-size: clamp(1.8rem, 1.2rem + 2.4cqw, 2.5rem);
+  font-size: var(--lp-title-size);
   font-weight: var(--lp-title-weight);
   line-height: var(--lp-title-leading);
   letter-spacing: var(--lp-title-spacing);
@@ -506,3 +524,32 @@
   justify-content: center;
 }
 .pm-paper .pm-content .pm-figure-captionof-center .pm-caption { text-align: center; }
+
+@container pm-paper (max-width: 640px) {
+  .pm-paper .pm-content .pm-figure {
+    max-width: 100%;
+    margin-block: 1.35rem;
+  }
+  .pm-paper .pm-content .pm-figure:is(.pm-figure-wrapfigure-left, .pm-figure-wrapfigure-right, .pm-figure-tufte-marginfigure) {
+    float: none;
+    clear: both;
+    width: auto !important;
+    max-width: 100%;
+    margin-inline: auto;
+  }
+  .pm-paper .pm-content .pm-figure-images {
+    gap: .65rem;
+  }
+  .pm-paper .pm-content .pm-figure-multiple-minipage .pm-caption,
+  .pm-paper .pm-content .pm-figure-subcaptionbox .pm-caption {
+    gap: .35rem;
+  }
+  .pm-paper .pm-content .pm-figure-image-cell img,
+  .pm-paper .pm-content .pm-figure img { max-width: 100%; }
+
+  /* Retain the left-margin pencil convention on narrow pages and stagger
+     nested controls so each structure still has its own source action. */
+  .pm-paper .pm-content .pm-frame-action { inset-inline-start: -1.7rem; }
+  .pm-paper .pm-content .pm-container .pm-container .pm-frame-action,
+  .pm-paper .pm-content .pm-container .pm-table-frame > .pm-frame-action { inset-inline-start: -1.7rem; }
+}

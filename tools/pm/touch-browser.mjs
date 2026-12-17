@@ -74,6 +74,65 @@ export async function runCases(page) {
       assert(await action.evaluate(el => el === document.activeElement), `${format}: pencil has visible keyboard focus target`);
       console.log(`Touch ${format}: edit, undo, no overflow, labeled pencil open/close, keyboard focus`);
     }
+
+    const wrappedFigure = String.raw`\documentclass{article}
+\begin{document}
+Text before the wrapped figure.
+
+\begin{wrapfigure}{r}{0.4\textwidth}
+  \includegraphics[width=\linewidth]{plot.svg}
+  \caption{A wrapped figure caption.}
+\end{wrapfigure}
+
+This paragraph follows the wrapped figure and remains readable on a narrow page.
+\end{document}`;
+    await mobile.evaluate(source => window.mountCustomPaper("latex", source), wrappedFigure);
+    const wrapped = mobile.locator(".pm-figure-wrapfigure-right");
+    await wrapped.waitFor();
+    const wrappedAction = wrapped.locator(":scope > .pm-frame-action");
+    const wrappedGeometry = await wrappedAction.evaluate(button => {
+      const frame = button.closest("figure");
+      const content = frame.closest(".pm-content");
+      const action = button.getBoundingClientRect();
+      const figure = frame.getBoundingClientRect();
+      const contentBox = content.getBoundingClientRect();
+      return { action: { left: action.left, right: action.right, width: action.width, height: action.height },
+        figure: { width: figure.width, float: getComputedStyle(frame).float },
+        content: { left: contentBox.left, right: contentBox.right },
+        viewport: innerWidth, pageWidth: document.documentElement.scrollWidth };
+    });
+    assert.equal(wrappedGeometry.figure.float, "none", `wrapped figures stop floating on a narrow paper: ${JSON.stringify(wrappedGeometry)}`);
+    assert(wrappedGeometry.figure.width <= wrappedGeometry.content.right - wrappedGeometry.content.left + 1, `wrapped figure fits the paper: ${JSON.stringify(wrappedGeometry)}`);
+    assert(wrappedGeometry.action.left >= 0 && wrappedGeometry.action.right <= wrappedGeometry.viewport, `wrapped figure pencil stays visible in the left gutter: ${JSON.stringify(wrappedGeometry)}`);
+    assert(wrappedGeometry.action.width >= 24 && wrappedGeometry.action.height >= 24, `wrapped figure pencil has a touch target: ${JSON.stringify(wrappedGeometry)}`);
+    assert(wrappedGeometry.action.right <= wrappedGeometry.content.left + 1, `wrapped figure pencil does not cover prose: ${JSON.stringify(wrappedGeometry)}`);
+    assert(wrappedGeometry.pageWidth <= wrappedGeometry.viewport, `wrapped figure does not widen the page: ${JSON.stringify(wrappedGeometry)}`);
+    await wrappedAction.tap();
+    const wrappedDialog = mobile.locator(".pm-frame-source-editor[open]");
+    await wrappedDialog.waitFor();
+    assert((await wrappedDialog.locator("textarea").inputValue()).includes("A wrapped figure caption."));
+    await wrappedDialog.getByRole("button", { name: "Cancel", exact: true }).tap();
+
+    const mobileTableSource = "| A | B | C | D | E | F | G |\n| --- | --- | --- | --- | --- | --- | --- |\n| 1 | 2 | 3 | 4 | 5 | 6 | finalcell |\n";
+    await mobile.evaluate(source => window.mountCustomPaper("markdown", source), mobileTableSource);
+    const tableFrame = mobile.locator(".pm-table-frame");
+    const tableAction = tableFrame.locator(":scope > .pm-frame-action");
+    await tableAction.waitFor();
+    const tableGeometry = await tableAction.evaluate(button => {
+      const frame = button.closest(".pm-table-frame");
+      const action = button.getBoundingClientRect();
+      const table = frame.querySelector("table").getBoundingClientRect();
+      return { action: { left: action.left, right: action.right, width: action.width, height: action.height },
+        table: { left: table.left, right: table.right }, viewport: innerWidth };
+    });
+    assert(tableGeometry.action.left >= 0 && tableGeometry.action.right <= tableGeometry.viewport, `table pencil stays visible in the left gutter: ${JSON.stringify(tableGeometry)}`);
+    assert(tableGeometry.action.width >= 24 && tableGeometry.action.height >= 24, `table pencil has a touch target: ${JSON.stringify(tableGeometry)}`);
+    assert(tableGeometry.action.right <= tableGeometry.table.left + 1, `table pencil does not cover a cell: ${JSON.stringify(tableGeometry)}`);
+    await tableAction.tap();
+    const tableDialog = mobile.locator(".pm-frame-source-editor[open]");
+    await tableDialog.waitFor();
+    assert((await tableDialog.locator("textarea").inputValue()).includes("finalcell"));
+    await tableDialog.getByRole("button", { name: "Cancel", exact: true }).tap();
   } finally { await context.close(); }
 
   const tableSource = "| A | B | C | D | E | F | G |\n| --- | --- | --- | --- | --- | --- | --- |\n| 1 | 2 | 3 | 4 | 5 | 6 | finalcell |\n";
