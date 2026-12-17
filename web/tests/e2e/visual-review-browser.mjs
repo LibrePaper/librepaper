@@ -15,7 +15,7 @@ import { checkWriting } from "../../../tools/pm/writing-session.mjs";
 import { checkReaderComments } from "../../../tools/pm/reader-comments.mjs";
 import { checkMobile } from "../../../tools/pm/reader-mobile.mjs";
 import { checkIncluded } from "../../../tools/pm/reader-include.mjs";
-import { checkRemoteReviewAnchor } from "../../../tools/pm/review-gap-browser.mjs";
+import { checkRemoteReviewAnchor, checkDeletedReviewAnchor } from "../../../tools/pm/review-gap-browser.mjs";
 import { checkReaderSync } from "../../../tools/pm/reader-sync.mjs";
 import { checkLinked, linkedSource } from "../../../tools/pm/reader-linked.mjs";
 import { checkReaderReview } from "../../../tools/pm/reader-review.mjs";
@@ -171,9 +171,11 @@ try {
     const texts = await snapshot(document.slug);
     assert.ok(Object.values(texts).some(text => text.includes("The first paragraph.")));
     assert.ok(Object.values(texts).some(text => text.includes(edited)));
-    await checkReaderTracking(page, format);
     await peer.goto(editorUrl);
     await peer.locator(".pm-paper .ProseMirror").waitFor({ state: "visible", timeout: 60000 });
+    await checkDeletedReviewAnchor(page, peer, format, async () =>
+      Object.values(await snapshot(document.slug)).find(text => text.includes("A second paragraph.")));
+    await checkReaderTracking(page, format);
     await checkReaderPeer(page, peer, format);
     await checkRemoteReviewAnchor(page, peer, format);
     const suggestion = await deployment.publish({ title: `Visual suggestion ${format}`, source_format: format, source: sourceFor(format, {structured: true}) });
