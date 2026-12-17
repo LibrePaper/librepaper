@@ -18,8 +18,8 @@ for (const format of ["latex", "typst", "markdown", "quarto"]) for (const nl of 
     }
   });
 }
-test("forward soft join never crosses blank paragraphs or structural siblings", () => {
-  for (const [format, source] of [["markdown", "Alpha\n\nbeta."], ["markdown", "Alpha\n# Heading"], ["markdown", "Alpha\n- Item"], ["typst", "Alpha\n#unknown[body]"], ["latex", "Alpha\n\\section{Heading}"]]) {
+test("forward joins never cross structural siblings", () => {
+  for (const [format, source] of [["markdown", "Alpha\n# Heading"], ["markdown", "Alpha\n- Item"], ["typst", "Alpha\n#unknown[body]"], ["latex", "Alpha\n\\section{Heading}"]]) {
     const parsed = parseDocument(source, format), first = parsed.fields.find(field => field.text === "Alpha");
     assert.ok(first);
     assert.equal(planEdit(parsed, { kind: "join", side: "next", id: first.id, from: first.text.length }), null);
@@ -118,5 +118,40 @@ for (const nl of ["\n", "\r\n"]) {
     assert.ok(typed);
     assert.equal(typed.source, left + native + right + nl.repeat(2) + "Following.");
     assert.ok(parseDocument(typed.source, format).fields.some(field => field.text.includes("Following")));
+  });
+}
+
+for (const format of ["latex", "typst", "markdown", "quarto"]) for (const nl of ["\n", "\r\n"]) {
+  test(`${format}: forward ordinary paragraph join matches Backspace (${nl.length})`, () => {
+    const source = `Alpha${nl}${nl}beta.`, snapshot = parseDocument(source, format);
+    const first = snapshot.fields.find(field => field.text === "Alpha"), second = snapshot.fields.find(field => field.text === "beta.");
+    assert.ok(first); assert.ok(second);
+    const forward = planEdit(snapshot, { kind: "join", side: "next", id: first.id, from: 5 });
+    const backward = planEdit(snapshot, { kind: "join", id: second.id });
+    assert.ok(forward); assert.deepEqual(forward, backward);
+    assert.equal(forward.source, "Alphabeta.");
+    assert.deepEqual(forward.changes, [{ from: 5, to: 5 + nl.length * 2, expected: nl.repeat(2), insert: "" }]);
+    assert.equal(forward.caret, 5);
+    for (const from of [undefined, -1, 0, 4, 6, 4.5]) assert.equal(planEdit(snapshot, { kind: "join", side: "next", id: first.id, from }), null);
+  });
+  for (const lines of [3, 4]) test(`${format}: forward paragraph join removes at most the adjacent empty paragraph (${lines} x ${nl.length})`, () => {
+    const source = `Alpha${nl.repeat(lines)}beta.`, snapshot = parseDocument(source, format);
+    const first = snapshot.fields.find(field => field.text === "Alpha");
+    assert.ok(first);
+    assert.ok(snapshot.fields.some(field => field.text === ""), "fixture contains a real empty paragraph");
+    const plan = planEdit(snapshot, { kind: "join", side: "next", id: first.id, from: 5 });
+    assert.ok(plan);
+    assert.equal(plan.source, `Alpha${nl.repeat(2)}beta.`);
+    assert.equal(plan.caret, 5);
+    assert.equal(parseDocument(plan.source, format).blocks.filter(block => block.kind === "prose").length, 2);
+  });
+}
+for (const [format, source] of [["markdown", "Alpha\n\n<!-- hidden -->\n\nbeta."], ["quarto", "Alpha\n\n<!-- hidden -->\n\nbeta."],
+  ["latex", "Alpha\n\n% hidden\n\nbeta."], ["typst", "Alpha\n\n// hidden\n\nbeta."],
+  ["typst", "A/\n\n/b disappears."], ["markdown", "See @smith\n\nNext words."], ["quarto", "A<\n\nspan>hidden"]]) {
+  for (const nl of ["\n", "\r\n"]) test(`${format}: forward ordinary join retains hidden or syntax-sensitive boundary ${JSON.stringify(source)}, EOL ${nl.length}`, () => {
+    const snapshot = parseDocument(source.replaceAll("\n", nl), format), first = snapshot.fields.find(field => field.kind === "prose");
+    assert.ok(first);
+    assert.equal(planEdit(snapshot, { kind: "join", side: "next", id: first.id, from: first.text.length }), null);
   });
 }

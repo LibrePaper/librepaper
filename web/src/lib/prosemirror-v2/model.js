@@ -236,7 +236,9 @@ function proseStructure(snapshot, op, field, wrappers, context) {
   if (!expected || JSON.stringify(expected) !== JSON.stringify(signature(joined.blocks[0]?.inline || [], left + right))) return null;
   if (/[\\*_`~#@]$/.test(left) || /^[*_`~]/.test(right) ||
       format === "latex" && /\\[A-Za-z@]+$/.test(left)) return null;
-  return finish(source, before.to, bounds.from, "");
+  const newline = /^\r?\n/.exec(gap)?.[0] || "", following = context.siblings[context.index + 1];
+  const blank = newline && bounds.from === bounds.to && gap === newline.repeat(2) && following?.kind === "prose" && source.slice(bounds.to, following.from) === newline;
+  return finish(source, before.to, blank ? before.to + newline.length : bounds.from, "");
 }
 
 // Quoting a plain YAML value puts a quote at the edge of the cell source beside it, which changes no math.
@@ -352,7 +354,13 @@ function embeddedEdit(snapshot, field, op) {
 
 /** Apply a semantic operation to one immutable native-source snapshot. */
 export function planEdit(snapshot, op) {
-  const gap = op && ownedField(snapshot, op.id)?.field;
+  let gap = op && ownedField(snapshot, op.id)?.field;
+  if (gap && op.kind === "join" && op.side === "next") {
+    const context = contextOf(snapshot.blocks, gap), next = context?.siblings[context.index + 1];
+    if (gap.kind !== "prose" || op.from !== gap.text.length || context?.block.inline.at(-1) !== gap || next?.kind !== "prose" || !next.inline?.[0]?.id) return null;
+    op = { kind: "join", id: next.inline[0].id };
+    gap = ownedField(snapshot, op.id)?.field;
+  }
   if (gap?.codec === "embedded") return embeddedEdit(snapshot, gap, op);
   if (gap?.gap) {
     const opened = (op.kind === "split" || op.kind === "replace" && op.text) && openParagraph(snapshot, gap.from);
@@ -408,11 +416,6 @@ function planChange(snapshot, op) {
   if (!owned) return null;
   const { source, format } = snapshot, { field, marks, wrappers } = owned;
   if (field.codec === "embedded") return null;
-  if (op.kind === "join" && op.side === "next") {
-    const context = contextOf(snapshot.blocks, field), next = context?.siblings[context.index + 1];
-    if (op.from !== field.text.length || context?.block.inline.at(-1) !== field || !continuesLine(snapshot, context.block, next || {})) return null;
-    return planChange(snapshot, { kind: "join", id: next.inline[0]?.id });
-  }
   const codec = spelling(field);
   if (!spellings.has(codec) || codec === "typst-string" && format !== "typst") return null;
   if (codec !== "native" && (op.kind !== "replace" || typeof op.text !== "string" || /[\r\n]/.test(op.text))) return null;

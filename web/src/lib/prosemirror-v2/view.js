@@ -504,6 +504,14 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     if (!replace(from, to, "") && statusTimer == null) refusedEdit();
     return true;
   };
+  const joinBoundary = next => () => {
+    if (deleteSelection()) return true;
+    const { from, empty, $from } = view.state.selection;
+    if (!empty || !$from.parent.isTextblock || $from.parentOffset !== (next ? $from.parent.content.size : 0)) return false;
+    const edge = TextSelection.findFrom(view.state.doc.resolve(next ? view.state.doc.content.size : 0), next ? -1 : 1, true)?.from;
+    if (!command("join", next ? "next" : undefined) && from !== edge && statusTimer == null) refusedEdit();
+    return true;
+  };
   const documentEdge = direction => () => {
     const { state } = view;
     const selection = TextSelection.findFrom(state.doc.resolve(direction > 0 ? 0 : state.doc.content.size), direction, true);
@@ -540,20 +548,7 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     "Mod-Home": documentEdge(1), "Mod-End": documentEdge(-1),
     Enter: () => { if (!addParagraph("after") && !command("split") && statusTimer == null) refusedEdit(); return true; },
     "Shift-Enter": () => addParagraph("before"),
-    Delete: () => {
-      if (deleteSelection()) return true;
-      const { from, to, $from } = view.state.selection;
-      return from === to && $from.parentOffset === $from.parent.content.size ? command("join", "next") : false;
-    },
-    Backspace: () => {
-      if (deleteSelection()) return true;
-      const { from, to, $from } = view.state.selection;
-      if (from === to && $from.parentOffset === 0) {
-        if (!command("join") && from > (TextSelection.findFrom(view.state.doc.resolve(0), 1, true)?.from ?? from) && statusTimer == null) refusedEdit();
-        return true;
-      }
-      return false;
-    },
+    Delete: joinBoundary(true), Backspace: joinBoundary(false),
   })];
   const sourceView = node => sourceNodeView(node, openObject);
   const initial = setSource(source, format);

@@ -3,15 +3,21 @@ import assert from "node:assert/strict";
 /** Standalone V2: real boundary Backspace/Delete, native source and next key. */
 export async function checkV2SoftBreaks(page) {
   await page.waitForFunction(() => Boolean(window.pmV2Demo));
-  for (const format of ["latex", "typst", "markdown", "quarto"]) for (const nl of ["\n", "\r\n"]) for (const key of ["Backspace", "Delete"]) {
-    const source = `Alpha${nl}beta.${nl}${nl}Following.`;
+  for (const format of ["latex", "typst", "markdown", "quarto"]) for (const nl of ["\n", "\r\n"]) for (const key of ["Backspace", "Delete"]) for (const lines of [1, 2]) {
+    const gap = nl.repeat(lines), source = `Alpha${gap}beta.${nl}${nl}Following.`;
     await page.evaluate(({ format, source }) => window.pmV2Demo.mount(format, source), { format, source });
-    await page.evaluate(at => window.pmV2Demo.editor.selectSource(at), key === "Backspace" ? 5 + nl.length : 5);
+    await page.evaluate(at => window.pmV2Demo.editor.selectSource(at), key === "Backspace" ? 5 + gap.length : 5);
     await page.keyboard.press(key);
-    const joined = source.replace(nl, "");
-    assert.equal(await page.evaluate(() => window.pmV2Demo.source), joined, `${format}: ${key} ${nl.length}`);
+    const joined = source.replace(gap, "");
+    assert.equal(await page.evaluate(() => window.pmV2Demo.source), joined, `${format}: ${key} ${lines} EOLs of width ${nl.length}`);
+    assert.deepEqual(await page.evaluate(() => window.pmV2Demo.editor.getSourceSelection()), { anchor: 5, head: 5 });
     await page.keyboard.type("X");
     assert.equal(await page.evaluate(() => window.pmV2Demo.source), joined.replace("Alphabeta", "AlphaXbeta"));
+    assert.deepEqual(await page.evaluate(() => window.pmV2Demo.editor.getSourceSelection()), { anchor: 6, head: 6 });
+    await page.keyboard.press("Control+z");
+    assert.equal(await page.evaluate(() => window.pmV2Demo.source), joined, "undo next letter preserves joined paragraphs");
+    await page.keyboard.press("Control+z");
+    assert.equal(await page.evaluate(() => window.pmV2Demo.source), source, "one undo restores exact paragraph separator bytes");
   }
   for (const format of ["latex", "typst", "markdown", "quarto"]) for (const nl of ["\n", "\r\n"]) for (const key of ["Backspace", "Delete"]) {
     const bold = format === "latex" ? "\\textbf{Bold}" : format === "typst" ? "*Bold*" : "**Bold**";
@@ -34,13 +40,13 @@ export async function checkV2SoftBreaks(page) {
   }
   for (const [format, first, second] of [["typst", "A/", "/b disappears."],
     ["markdown", "See @smith", "Next words."], ["quarto", "See @smith", "Next words."]]) {
-    for (const newline of ["\n", "\r\n"]) {
-      const source = first + newline.repeat(2) + second, at = first.length + newline.length * 2;
+    for (const newline of ["\n", "\r\n"]) for (const key of format === "typst" ? ["Backspace", "Delete"] : ["Backspace"]) {
+      const source = first + newline.repeat(2) + second, at = first.length + (key === "Backspace" ? newline.length * 2 : 0);
       await page.evaluate(({ format, source }) => window.pmV2Demo.mount(format, source), { format, source });
       await page.evaluate(at => window.pmV2Demo.editor.selectSource(at), at);
-      await page.keyboard.press("Backspace");
-      assert.equal(await page.evaluate(() => window.pmV2Demo.source), source, `${format}: unsafe paragraph join is refused`);
-      assert.equal((await page.evaluate(() => window.pmV2Demo.editor.getSourceSelection())).head, at, "refusal retains second-paragraph caret");
+      await page.keyboard.press(key);
+      assert.equal(await page.evaluate(() => window.pmV2Demo.source), source, `${format}: unsafe paragraph ${key} join is refused`);
+      assert.equal((await page.evaluate(() => window.pmV2Demo.editor.getSourceSelection())).head, at, "refusal retains its original paragraph caret");
       assert.match(await page.locator(".pmv2-edit-status").textContent(), /\S/, `${format}: refused join is announced`);
       await page.keyboard.type("X");
       assert.equal(await page.evaluate(() => window.pmV2Demo.source), source.slice(0, at) + "X" + source.slice(at), `${format}: safe typing immediately follows refusal`);
