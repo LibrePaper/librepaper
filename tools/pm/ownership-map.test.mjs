@@ -91,3 +91,22 @@ for (const format of ["latex", "typst", "markdown", "quarto"]) {
     }
   }
 }
+
+
+test("Typst atom suffix keeps the semicolon inside both associated atom edges", () => {
+  const source = 'Before stays.\n\n#let word = "cat"\nThe plural is #word;s here.\n\nAfter stays.\n';
+  const parsed = parseWithOwnership(source, "typst");
+  const doc = schema.nodeFromJSON(parsed.doc);
+  const legacy = createPositionMap(doc, source, "typst");
+  const owned = createOwnedPositionMap(parsed.doc, doc, source, "typst", parsed.ownershipOf);
+  assert.equal(owned.ownedCount > 0, true);
+  assert.equal(serialize(doc.toJSON(), "typst"), source);
+  assert.equal(owned.toSource(33, -1), 53);
+  for (const assoc of [-1, 1]) {
+    for (let pos = 0; pos <= doc.content.size; pos++) assert.equal(owned.toSource(pos, assoc), legacy.toSource(pos, assoc));
+    for (let offset = 0; offset <= source.length; offset++) {
+      assert.equal(owned.toVisual(offset, assoc), legacy.toVisual(offset, assoc));
+      assert.equal(owned.toVisualCaret(offset, assoc), legacy.toVisualCaret(offset, assoc));
+    }
+  }
+});

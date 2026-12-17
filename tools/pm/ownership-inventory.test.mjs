@@ -48,7 +48,10 @@ for (const item of selected) {
         const atom = paragraph.nodeAt(run.visualFrom);
         assert.equal(Boolean(atom?.isAtom && !atom.isText), true, `${where}: no actual atom`);
         assert.equal(run.visualTo - run.visualFrom, atom.nodeSize, `${where}: atom width differs`);
-        const written = serialize({ type: 'doc', content: [{ type: 'paragraph', content: [atom.toJSON()] }] }, item.format);
+        // Marks own surrounding wrapper syntax, not the atom's native spelling.
+        const unmarked = atom.toJSON();
+        delete unmarked.marks;
+        const written = serialize({ type: 'doc', content: [{ type: 'paragraph', content: [unmarked] }] }, item.format);
         assert.equal(written, native, `${where}: atom does not retain its exact native owner`);
       } else {
         row.opaque++;
@@ -59,6 +62,13 @@ for (const item of selected) {
     }
     assert.equal(nativeEnd, source.length, `${item.id}: native tail unowned`);
     assert.equal(visualEnd, paragraph.content.size, `${item.id}: visual tail unowned`);
+    // For annotated, fully described marked prose, verify the wrappers together
+    // with their contents as well as each isolated unmarked atom above.
+    if (item.type?.length && result.content.some(value => value.marks?.length) &&
+        result.runs.every(run => run.kind !== 'opaque')) {
+      const written = serialize({ type: 'doc', content: [paragraph.toJSON()] }, item.format);
+      assert.equal(written, source, `${item.id}: complete marked textblock does not retain exact native source`);
+    }
     // Inventory hidden entries describe whole spellings that must not appear
     // as editable manuscript text, not a ban on prose inside their native span.
     // This matches edits-lib's textblock includes() contract.

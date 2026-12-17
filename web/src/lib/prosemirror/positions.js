@@ -1,4 +1,4 @@
-import { textWrappers, sameTextWrapper } from "./wrappers.js";
+import { walkInline, inlineAtomSource } from "./inline-walk.js";
 import { figureNoteRange, parseLatexSubfigureCaptions } from "./latex-figure.js";
 import { markdownMetadataFields, quartoMetadata } from "./quarto-metadata.js";
 import { typstFrontmatter } from "./typst-frontmatter.js";
@@ -11,7 +11,7 @@ import { parseLatexHeading, parseTypstHeading } from "./headings.js";
 import { findMetadataTitle, metadataPrefix } from "./metadata-title.js";
 import { findLatexMetadataFields } from "./latex-metadata.js";
 import { listTrail, parseNestedListTree } from "./markdown-lists.js";
-import { isBlankText, markdownTextSourceOffsets } from "./native.js";
+import { isBlankText } from "./native.js";
 import { quartoCaption, quartoVisibleTextFields } from "./quarto-caption.js";
 import { nativeDivBodyBounds } from "./markdown-native-div.js";
 // Position translation between the ProseMirror document and its original
@@ -325,13 +325,26 @@ function createLiteralPositionMap(doc, source, format = doc.attrs?.format || "la
     sourcePoints.push({ source: start, visual, association: -1 });
     if (end !== start) sourcePoints.push({ source: end, visual, association: 1 });
   };
-  const atomSource = item => {
-    const attrs = item.attrs;
-    if (attrs.raw != null) return attrs.raw;
-    if (item.type.name === "raw_inline") return attrs.value;
-    if (item.type.name === "math_inline") return `$${attrs.value}$`;
-    if (item.type.name === "citation") return format === "latex" ? `\\cite{${attrs.value}}` : `@${attrs.value}`;
-    return null;
+  const emitText = (text, visual, start, end, offsets = null, beforeWrappers = start) => {
+    hidden(visual, beforeWrappers, start);
+    const boundaries = /[^\x20-\x7e]/.test(text) ? new Set(graphemeBoundaries(text)) : null;
+    let nativeSurrogates = null;
+    if (offsets && boundaries && /[\ud800-\udbff]/.test(text)) for (let index = 0; index + 2 < offsets.length; index++) {
+      const from = offsets[index], to = offsets[index + 2];
+      if (from == null || to !== from + 2 || offsets[index + 1] != null) continue;
+      const high = source.charCodeAt(start + from), low = source.charCodeAt(start + from + 1);
+      if (high >= 0xd800 && high <= 0xdbff && low >= 0xdc00 && low <= 0xdfff) (nativeSurrogates ??= new Set()).add(index + 1);
+    }
+    textIntervals.push({ visualStart: visual, visualEnd: visual + text.length, sourceStart: start, sourceEnd: end, boundaries,
+      ...(offsets ? { sourceOffsets: offsets, nativeSurrogates } : {}) });
+    hidden(visual + text.length, end, end);
+  };
+  const emitAtom = (from, to, start, end, suffixEnd = end) => {
+    // The atom's own edges win over wrapper tokens at the same position.
+    add(from, start, -1, true);
+    sourceOnlyHidden(from, start, end);
+    if (suffixEnd !== end) hidden(to, end, suffixEnd);
+    add(to, suffixEnd, 1, true);
   };
   // Consume only complete, literal parser partitions. Unsupported decoding keeps
   // the established mapper, including its format-specific escape handling.
@@ -354,27 +367,24 @@ function createLiteralPositionMap(doc, source, format = doc.attrs?.format || "la
       } else if (kind === "atom") {
         const child = parent.nodeAt(visualFrom);
         if (!child?.isInline || isText(child) || child.nodeSize !== visualTo - visualFrom ||
-            atomSource(child) !== source.slice(start + sourceFrom, start + sourceTo)) return false;
+            inlineAtomSource(child, format) !== source.slice(start + sourceFrom, start + sourceTo)) return false;
       } else return false;
       native = sourceTo;
       visual = visualTo;
     }
     if (native !== owner.sourceLength || visual !== owner.visualLength) return false;
-    for (const run of owner.runs) {
+    for (let index = 0; index < owner.runs.length; index++) {
+      const run = owner.runs[index];
       const from = parentPos + 1 + run.visualFrom, to = parentPos + 1 + run.visualTo;
       const sourceFrom = start + run.sourceFrom, sourceTo = start + run.sourceTo;
       if (run.kind === "hidden") hidden(from, sourceFrom, sourceTo);
       else if (run.kind === "atom") {
-        add(from, sourceFrom, -1, true);
-        sourceOnlyHidden(from, sourceFrom, sourceTo);
-        add(to, sourceTo, 1, true);
-      } else {
-        const text = parent.textBetween(run.visualFrom, run.visualTo);
-        hidden(from, sourceFrom, sourceFrom);
-        textIntervals.push({ visualStart: from, visualEnd: to, sourceStart: sourceFrom, sourceEnd: sourceTo,
-          boundaries: /[^\x20-\x7e]/.test(text) ? new Set(graphemeBoundaries(text)) : null });
-        hidden(to, sourceTo, sourceTo);
+        const suffix = owner.runs[index + 1];
+        const hasSuffix = suffix?.kind === "hidden" && suffix.suffix === true;
+        emitAtom(from, to, sourceFrom, sourceTo, hasSuffix ? start + suffix.sourceTo : sourceTo);
+        if (hasSuffix) index++;
       }
+      else emitText(parent.textBetween(run.visualFrom, run.visualTo), from, sourceFrom, sourceTo);
     }
     if (!parent.childCount) add(parentPos + 1, start);
     ownership.count++;
@@ -382,83 +392,12 @@ function createLiteralPositionMap(doc, source, format = doc.attrs?.format || "la
   };
   const mapInlineChildren = (parent, parentPos, start, end, metadataOffsets = null) => {
     if (!metadataOffsets && mapOwnedInline(parent, parentPos, start, end)) return true;
-    let visual = parentPos + 1;
-    let sourceCursor = start;
-    let active = [];
-    const hiddenToken = (atVisual, token) => {
-      if (!token || !source.startsWith(token, sourceCursor)) return false;
-      hidden(atVisual, sourceCursor, sourceCursor + token.length);
-      sourceCursor += token.length;
-      return true;
-    };
-    const transition = (desired, atVisual) => {
-      let common = 0;
-      while (common < active.length && common < desired.length && sameTextWrapper(active[common], desired[common])) common++;
-      for (let i = active.length - 1; i >= common; i--) if (!hiddenToken(atVisual, active[i].close)) return false;
-      active = active.slice(0, common);
-      for (let i = common; i < desired.length; i++) {
-        if (!hiddenToken(atVisual, desired[i].open)) return false;
-        active.push(desired[i]);
-      }
-      return true;
-    };
-    for (let index = 0; index < parent.childCount; index++) {
-      const child = parent.child(index);
-      if (isText(child)) {
-        const beforeWrappers = sourceCursor;
-        if (!transition(textWrappers(child, format), visual)) return false;
-        const matchedDirectly = !metadataOffsets && source.startsWith(child.text, sourceCursor) &&
-          !((format === "markdown" || format === "quarto") && child.text.includes("\\"));
-        const mappedText = matchedDirectly
-          ? { end: sourceCursor + child.text.length, offsets: null }
-          : typeof metadataOffsets === "function"
-            ? metadataOffsets(source, child.text, sourceCursor)
-          : metadataOffsets && metadataOffsets.length === child.text.length + 1
-            ? { end: sourceCursor + metadataOffsets.at(-1), offsets: metadataOffsets }
-          : format === "markdown" || format === "quarto"
-            ? markdownTextSourceOffsets(source, child.text, sourceCursor,
-              textWrappers(child, format).some(wrapper => wrapper.open === "~" || wrapper.open === "^"), true)
-            : null;
-        if (!mappedText) return false;
-        const textStart = sourceCursor;
-        hidden(visual, beforeWrappers, textStart);
-        const boundaries = /[^\x20-\x7e]/.test(child.text) ? new Set(graphemeBoundaries(child.text)) : null;
-        let nativeSurrogates = null;
-        if (mappedText.offsets && boundaries && /[\ud800-\udbff]/.test(child.text)) for (let index = 0; index + 2 < mappedText.offsets.length; index++) {
-          const from = mappedText.offsets[index], to = mappedText.offsets[index + 2];
-          if (from == null || to !== from + 2 || mappedText.offsets[index + 1] != null) continue;
-          const high = source.charCodeAt(textStart + from), low = source.charCodeAt(textStart + from + 1);
-          if (high >= 0xd800 && high <= 0xdbff && low >= 0xdc00 && low <= 0xdfff) (nativeSurrogates ??= new Set()).add(index + 1);
-        }
-        textIntervals.push({ visualStart: visual, visualEnd: visual + child.text.length, sourceStart: textStart, sourceEnd: mappedText.end, boundaries,
-          ...(mappedText.offsets ? { sourceOffsets: mappedText.offsets, nativeSurrogates } : {}) });
-        sourceCursor = mappedText.end;
-        hidden(visual + child.text.length, sourceCursor, sourceCursor);
-      } else if (child.isInline) {
-        if (!transition(textWrappers(child, format), visual)) return false;
-        const raw = atomSource(child);
-        if (raw == null || !source.startsWith(raw, sourceCursor)) return false;
-        // The atom's own edges win over the wrapper tokens that share its visual position.
-        add(visual, sourceCursor, -1, true);
-        sourceOnlyHidden(visual, sourceCursor, sourceCursor + raw.length);
-        sourceCursor += raw.length;
-        if (format === "typst" && child.type.name === "raw_inline" &&
-            /^#[A-Za-z_][\w-]*(?:\.[A-Za-z_][\w-]*)*$/.test(child.attrs?.value || "") && source[sourceCursor] === ";") {
-          hidden(visual + child.nodeSize, sourceCursor, sourceCursor + 1);
-          sourceCursor++;
-        } else if (format === "typst" && child.type.name === "citation" && child.attrs?.raw?.startsWith("@") &&
-            source[sourceCursor] === "\\" && /[\p{L}\p{N}_]/u.test(source[sourceCursor + 1] || "")) {
-          hidden(visual + child.nodeSize, sourceCursor, sourceCursor + 1);
-          sourceCursor++;
-        }
-        add(visual + child.nodeSize, sourceCursor, 1, true);
-      } else return false;
-      visual += child.nodeSize;
-    }
-    if (!transition([], visual)) return false;
-    if (sourceCursor !== end) return false;
-    if (!parent.childCount) add(visual, sourceCursor);
-    return true;
+    const base = parentPos + 1;
+    return walkInline(parent, source, start, end, format, {
+      hidden: (visual, from, to) => parent.childCount ? hidden(base + visual, from, to) : add(base + visual, from),
+      text: (text, visual, from, to, offsets, before) => emitText(text, base + visual, from, to, offsets, before),
+      atom: (from, to, start, end, suffixEnd) => emitAtom(base + from, base + to, start, end, suffixEnd),
+    }, metadataOffsets);
   };
 
   const mapQuoteList = (list, listPos, rawStart, raw, start = 0) => {

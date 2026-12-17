@@ -1,7 +1,7 @@
-import { inlineSize } from "./ownership.js";
+import { describeInline } from "./ownership.js";
 
-export function rememberInlineOwnership(owners, content, sourceLength, runs) {
-  const descriptor = { content, sourceLength, visualLength: inlineSize(content), runs };
+export function rememberInlineOwnership(owners, content, source, format) {
+  const descriptor = describeInline(source, content, format);
   owners.set(content, descriptor);
   // Some block adapters filter the array without changing its inline nodes.
   // Retain provenance through that operation only when every node still matches.
