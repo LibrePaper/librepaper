@@ -71,4 +71,26 @@ export async function checkV2Citation(page) {
     await dialog.waitFor({ state: "hidden" });
     await sourceIs(remote.replace("Body", `Bo${syntax}dy`));
   }
+  for (const format of ["markdown", "quarto"]) {
+    const source = "Read @smith2020 now.\n\nFollowing prose.";
+    await page.evaluate(({ format, source, bib }) => window.mountCustomPaper(format, source, "default", { citationFixture: bib }), { format, source, bib });
+    await page.locator(".pmv2-content").waitFor({ state: "visible" });
+    await caret("Read ", 4);
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.type("X");
+    await sourceIs(source);
+    const status = page.locator(".pmv2-edit-status");
+    await status.waitFor({ state: "visible" });
+    assert.match(await status.textContent(), /\S/);
+    assert.equal(await page.locator(".pmv2-content .pmv2-opaque").filter({ hasText: "smith2020" }).count(), 1,
+      `${format}: refused citation-boundary typing preserves the citation object`);
+    assert.equal(await page.locator(".pmv2-content p").first().textContent(), "Read @smith2020 now.");
+    await caret("Following", 9);
+    await page.keyboard.type("Y");
+    await sourceIs(source.replace("Following", "FollowingY"));
+    await page.keyboard.press("Control+z");
+    await sourceIs(source);
+    assert.equal(await page.locator(".pmv2-content p").first().textContent(), "Read @smith2020 now.");
+  }
+
 }

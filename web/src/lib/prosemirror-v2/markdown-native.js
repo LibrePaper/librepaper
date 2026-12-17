@@ -141,6 +141,14 @@ export function markdownCitationEnd(source, at, limit = source.length) {
 }
 /** Prose beside a bare citation may not extend or shorten its protected key. */
 export function keepsCitationKey(source, field, plan) {
+  let shift = 0;
+  for (const change of plan.changes) {
+    shift += change.insert.length - (change.to - change.from);
+    if (source[change.to] !== "@") continue;
+    const end = markdownCitationEnd(source, change.to);
+    if (end == null) continue; // An email or already literal @ is not a citation.
+    if (markdownCitationEnd(plan.source, change.to + shift) !== end + shift) return false;
+  }
   let at = field.from - 1;
   while (at >= 0 && /[\w:.+-]/.test(source[at])) at--;
   if (source[at] !== "@" || markdownCitationEnd(source, at, field.from) !== field.from) return true;

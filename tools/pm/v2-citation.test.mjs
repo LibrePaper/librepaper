@@ -37,3 +37,32 @@ test("LaTeX title and Typst template metadata refuse native citations", () => {
     assert.equal(planCitation(snapshot, { anchor: at, head: at }, "smith2020"), null);
   }
 });
+
+for (const format of ["markdown", "quarto"]) {
+  test(`${format}: bare citations retain both native seams`, () => {
+    const edit = (source, from, to, text) => {
+      const snapshot = parseDocument(source, format), field = snapshot.fields.find(item => item.from <= from && item.to >= to);
+      assert.equal(Boolean(field), true, `literal owner for ${JSON.stringify([source, from, to])}`);
+      return planEdit(snapshot, { kind: "replace", id: field.id, from: from - field.from, to: to - field.from, text });
+    };
+    for (const [source, citation] of [["Read @smith now.", "@smith"], ["See @sec-one.", "@sec-one"]]) {
+      const start = source.indexOf(citation), end = start + citation.length;
+      for (const [from, to, text] of [[start - 1, start, ""], [start - 1, start, "X"], [start, start, "X"], [end, end, "X"]]) {
+        assert.equal(edit(source, from, to, text), null,
+          `refuse citation absorption ${JSON.stringify([citation, from, to, text])}`);
+      }
+      if (source[end] === " ") assert.equal(edit(source, end, end + 1, ""), null, "do not extend a citation into the following word");
+      for (const [from, to, text] of [[start - 1, start, ","], [start, start, "("], [0, start, "R "]]) {
+        const expected = source.slice(0, from) + text + source.slice(to), plan = edit(source, from, to, text);
+        assert.equal(plan?.source, expected, "punctuation and a retained space keep the citation protected");
+        assert.deepEqual(plan?.changes, [{ from, to, expected: source.slice(from, to), insert: text }]);
+        const fresh = parseDocument(expected, format);
+        assert.equal(fresh.fields.some(field => field.text.includes(citation)), false, "citation is still protected after reparse");
+      }
+    }
+    const email = "Mail jane@example.org for details.", at = email.indexOf("@");
+    assert.equal(edit(email, at, at, "X")?.source, "Mail janeX@example.org for details.");
+    const name = email.indexOf("jane");
+    assert.equal(edit(email, name, name + 4, "jo")?.source, "Mail jo@example.org for details.");
+  });
+}
