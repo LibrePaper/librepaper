@@ -7,7 +7,7 @@ import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
 
 /** Build and serve a revision's real Editor; the caller owns browser and measurement policy. */
-export async function startHost(root, variant) {
+export async function startHost(root, variant, { comment = false } = {}) {
   if (!isAbsolute(root) || !['legacy', 'pm'].includes(variant)) throw new Error('Expected absolute root and legacy or pm variant');
   const require = createRequire(join(root, 'web/package.json'));
   const load = name => import(pathToFileURL(require.resolve(name)).href);
@@ -61,6 +61,24 @@ window.mountTrial = async (format, source) => {
   await tick();
   await new Promise(done => requestAnimationFrame(done));
   while (!window.trialRoot()) await new Promise(done => requestAnimationFrame(done));
+  if (${JSON.stringify(variant === 'pm' && comment)}) {
+    const anchor = 'Stable unaffected paragraph';
+    const from = source.indexOf(anchor);
+    if (from < 0) throw Error('Comment comparison requires the stable paragraph anchor');
+    component.setCommentMarks([{ id: 'comparison-stable-comment', file, from, to: from + 6,
+      highlight: false, color: null, selected: false }]);
+    await tick();
+    const deadline = performance.now() + 15000;
+    let mark;
+    do {
+      mark = host.querySelector('.ProseMirror [data-review-comment="comparison-stable-comment"]');
+      if (mark && mark.textContent === 'Stable' && mark.getClientRects().length &&
+          getComputedStyle(mark).visibility !== 'hidden' && getComputedStyle(mark).display !== 'none') break;
+      if (performance.now() > deadline) throw Error('Stable comparison comment is not visible with exact content');
+      await new Promise(done => requestAnimationFrame(done));
+    } while (true);
+    if (session.textOf(file).toString() !== source) throw Error('Installing the comparison comment changed source');
+  }
   if (${JSON.stringify(variant)} === "legacy") {
     // Match the PM page's 760 px minus two 40 px margins, accounting for the legacy gutter.
     const content = window.trialRoot();

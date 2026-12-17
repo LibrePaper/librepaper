@@ -1166,7 +1166,7 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
     ...reviewSnapshot(),
     onComment: id => reviewData.onComment?.(id),
     onChangeSelect: id => reviewData.onChangeSelect?.(id),
-  });
+  }, (source, requestedFormat) => requestedFormat === format ? snapshots.peek(source) : null);
   const landingKey = new PluginKey("pm-landing-flash");
   let landingTimer = 0;
   const landingPlugin = new Plugin({

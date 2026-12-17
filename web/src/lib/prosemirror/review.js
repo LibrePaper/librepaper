@@ -17,14 +17,28 @@ function mappedRange(map, from, to, length) {
   return a < b ? [a, b] : null;
 }
 
-function reviewDecorations(doc, review) {
+// Source attributes can lag after a local edit; compare positional structure
+// while skipping immutable subtrees shared with the cached parsed document.
+function samePositions(a, b) {
+  if (a === b) return true;
+  if (!a || !b || a.type !== b.type || a.nodeSize !== b.nodeSize || a.childCount !== b.childCount || a.text !== b.text) return false;
+  for (let index = 0; index < a.childCount; index++) if (!samePositions(a.child(index), b.child(index))) return false;
+  return true;
+}
+export function cachedReviewMap(doc, review, candidate) {
+  return candidate?.source === review.source && (candidate.format == null || candidate.format === review.format) &&
+    samePositions(doc, candidate.doc) ? candidate.map : null;
+}
+function reviewDecorations(doc, review, lookup) {
   if (!review || review.clean === true || typeof review.source !== "string") return empty;
   if (!review.comments?.length && !review.authors?.spans?.length && !review.authors?.length &&
       !review.changes?.length && !review.changes?.changes?.length && !review.gaps?.length && !review.changes?.gaps?.length) return empty;
-  let map;
+  let map = cachedReviewMap(doc, review, lookup?.(review.source, review.format));
   try {
-    const parsed = doc.type.schema.nodeFromJSON(parse(review.source, review.format));
-    map = createPositionMap(parsed, review.source, review.format);
+    if (!map) {
+      const parsed = doc.type.schema.nodeFromJSON(parse(review.source, review.format));
+      map = createPositionMap(parsed, review.source, review.format);
+    }
   }
   catch { return empty; }
   const length = doc.content.size;
@@ -105,14 +119,14 @@ function readState(state) {
 }
 
 /** Create review decorations using native-source offsets and the current PM map. */
-export function createReviewPlugin(review) {
+export function createReviewPlugin(review, lookup = null) {
   return new Plugin({
     key,
     state: {
-      init: (_, state) => ({ review, decorations: reviewDecorations(state.doc, review) }),
+      init: (_, state) => ({ review, decorations: reviewDecorations(state.doc, review, lookup) }),
       apply(tr, value, _oldState, newState) {
         const next = tr.getMeta(key);
-        if (next !== undefined) return { review: next, decorations: reviewDecorations(newState.doc, next) };
+        if (next !== undefined) return { review: next, decorations: reviewDecorations(newState.doc, next, lookup) };
         if (tr.docChanged) return { review: value.review, decorations: value.decorations.map(tr.mapping, tr.doc) };
         return value;
       },

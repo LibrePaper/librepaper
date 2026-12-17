@@ -457,3 +457,34 @@ Tail paragraph.
     }
   }
 });
+
+for (const [name, corrupt] of [
+  ['prefix', plan => ({...plan, source:'Z'+plan.source.slice(1)})],
+  ['suffix', plan => ({...plan, source:plan.source.slice(0,-1)+'!'})],
+  ['inserted segment', plan => ({...plan, source:plan.source.replace('Alpxha','Alpyha')})],
+  ['extra length', plan => ({...plan, source:plan.source+'x'})],
+  ['wrong expected', plan => ({...plan, changes:[{...plan.changes[0],expected:'x'}]})],
+  ['non-string insertion', plan => ({...plan, changes:[{...plan.changes[0],insert:1}]})],
+  ['string offset', plan => ({...plan, changes:[{...plan.changes[0],from:String(plan.changes[0].from)}]})],
+]) test(`plain snapshot segment verification rejects ${name}`, () => {
+  const source='Alpha Beta.\n\nFollowing paragraph.';
+  const cache=createSnapshotCache({parse:value=>docFor(value,'markdown'),map:(doc,value)=>createPositionMap(doc,value,'markdown')});
+  const edit=makeInsertion(source,'markdown',cache,3,'x');
+  assert.equal(cache.advancePlainWordEdit({source,plan:corrupt(edit.plan),beforeDoc:edit.before.doc,afterDoc:edit.after.doc,format:'markdown'}),null);
+  const valid=cache.advancePlainWordEdit({source,plan:edit.plan,beforeDoc:edit.before.doc,afterDoc:edit.after.doc,format:'markdown'});
+  assert.equal(valid?.source,edit.nextSource,'a rejected supplied result does not poison a valid subsequent advance');
+});
+
+for (const insert of ['', 'p', 'longer']) test(`single-splice snapshot verifies replacement ${JSON.stringify(insert)}`,()=>{
+  const source='Alpha Beta.\n\nFollowing paragraph.';
+  const cache=createSnapshotCache({parse:value=>docFor(value,'markdown'),map:(doc,value)=>createPositionMap(doc,value,'markdown')});
+  const base=cache.get(source),before=EditorState.create({schema,doc:base.doc});
+  const from=2,to=4;
+  const transaction=before.tr.insertText(insert,base.map.toVisual(from),base.map.toVisual(to));
+  const after=before.apply(transaction);
+  const expected=source.slice(0,from)+insert+source.slice(to);
+  const plan={source:expected,changes:[{from,to,expected:source.slice(from,to),insert}]};
+  const next=cache.advancePlainWordEdit({source,plan,beforeDoc:before.doc,afterDoc:after.doc,format:'markdown',transactions:[transaction]});
+  assert.equal(next?.source,expected);
+  assert.equal(next.doc.textContent,docFor(expected,'markdown').textContent);
+});

@@ -1,5 +1,19 @@
-import { fingerprint, applySourceChanges } from "./native.js";
+import { fingerprint } from "./native.js";
 import { advancePlainMap, safePlainEdit } from "./positions.js";
+
+// Verify one splice against the supplied result without constructing another
+// whole-document string (which would then also need hashing for equality).
+const matchesSourceChange = (source, next, change) => {
+  if (!change || !Number.isInteger(change.from) || !Number.isInteger(change.to) ||
+      change.from < 0 || change.to < change.from || change.to > source.length ||
+      typeof change.insert !== "string" || typeof change.expected !== "string" ||
+      source.slice(change.from, change.to) !== change.expected) return false;
+  const {from, to, insert} = change;
+  return next.length === source.length - (to - from) + insert.length &&
+    next.startsWith(insert, from) &&
+    next.slice(0, from) === source.slice(0, from) &&
+    next.slice(from + insert.length) === source.slice(to);
+};
 
 const plainText = paragraph => {
   if (paragraph.type?.name !== "paragraph" || paragraph.childCount === 0) return null;
@@ -90,11 +104,11 @@ export function createSnapshotCache({ parse, map }) {
     const entry = base.map.blocks[changedIndex];
     if (!entry || entry.node.type.name !== "paragraph" || !entry.node.eq(baseBlock) || !Number.isInteger(entry.start) || !Number.isInteger(entry.end) || source.slice(entry.start, entry.end) !== attrs.raw) return null;
     const change = plan.changes[0];
+    if (!matchesSourceChange(source, plan.source, change)) return null;
     const paragraphStart = entry.start + leading.length;
     const from = change.from - paragraphStart, to = change.to - paragraphStart;
     if (!Number.isInteger(from) || !Number.isInteger(to) || from <= 0 || to < from || to > oldText.length ||
-        !safePlainEdit(oldText, newText, change, from, to) ||
-        applySourceChanges(source, plan.changes) !== plan.source) return null;
+        !safePlainEdit(oldText, newText, change, from, to)) return null;
 
     const paragraphAttrs = { ...baseBlock.attrs, raw: leading + newText + trailing, original: null };
     let paragraph = baseBlock.type.create(paragraphAttrs, newBlock.content, newBlock.marks);
@@ -105,5 +119,5 @@ export function createSnapshotCache({ parse, map }) {
     return remember({ source: plan.source, doc, map: nextMap });
   };
 
-  return { get, set, clear, advancePlainWordEdit };
+  return { get, set, clear, advancePlainWordEdit, peek: source => snapshots.get(source) };
 }
