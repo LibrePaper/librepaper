@@ -1,3 +1,4 @@
+import { sameTextLayout } from "./context-reconcile.js";
 import { formattingKind, formattingMark, removesEmptyWrapper, markOpen, markClose, nativeOrder, wrapUncoveredText } from "./wrappers.js";
 import { replaceField, replaceTitle, replaceNativeText } from "./source-edit.js";
 import { inlineChildrenOut } from "./markdown.js";
@@ -16,7 +17,7 @@ import { parse, serializeBlock, renderInlineChildren } from "./core.js";
 import { Mapping } from "prosemirror-transform";
 import { Slice } from "prosemirror-model";
 import { inScript, isScriptEscape } from "./typst-script-escapes.js";
-import { joinBlocks, applySourceChanges, escapeNativeText, joinChangesAtSameStart, minimalChange, nativeNewline, paragraphStartEscape } from "./native.js";
+import { applySourceChanges, escapeNativeText, joinChangesAtSameStart, minimalChange, nativeNewline, paragraphStartEscape } from "./native.js";
 import { quartoCaption, replaceQuartoCaption, quartoVisibleTextFields, spellQuartoVisibleText } from "./quarto-caption.js";
 import { projectComments } from "./comments.js";
 import { scanInlineCode, typstLinks } from "./inline-scanner.js";
@@ -547,7 +548,7 @@ function pendingParagraphPlan({ window, source, format, map, transactions }) {
   if (window.prefix < 1) return null;
   const previous = window.oldBlocks[window.prefix - 1];
   if (["ordered_list", "bullet_list"].includes(blockType(previous))) {
-    return afterListPlan({ owner: mapBlockAt(map, previous), oldList: previous.node, nextList: previous.node, paragraph: prose, source, format });
+    return afterListPlan({ owner: mapBlockAt(map, previous), oldList: previous.node, paragraph: prose, source, format });
   }
   if (blockType(previous) !== "paragraph" || !mapBlockAt(map, previous)) return null;
   let boundary = mapSource(map, previous.to - 1, -1);
@@ -716,7 +717,46 @@ function separatePadding(changes, transactions) {
   });
 }
 
+/** Remove only a final empty item's owned marker and the preceding line ending. */
+function emptyLastItemSplice({ listPos, source, format, map, list }) {
+  const last = list?.lastChild;
+  if (!["ordered_list", "bullet_list"].includes(list?.type.name) || list.childCount < 2 ||
+      last?.childCount !== 1 || last.firstChild.type.name !== "paragraph" || last.firstChild.content.size) return null;
+  const paragraph = last.firstChild, caret = listPos + list.nodeSize - last.nodeSize + 1;
+  const start = mapSource(map, caret, -1), mappedEnd = mapSource(map, caret, 1);
+  if (start == null || mappedEnd == null || mappedEnd < start) return null;
+  const marker = format === "latex" ? last.attrs.marker : last.attrs.raw;
+  const blank = paragraph.attrs.raw ?? "";
+  if (typeof marker !== "string" || !marker || /[^ \t]/.test(blank)) return null;
+  const owned = marker + blank, end = start + owned.length;
+  if (source.slice(start, end) !== owned || end > mappedEnd ||
+      end !== mappedEnd && source.slice(end, mappedEnd) !== (last.attrs.trailing || "")) return null;
+  const lineStart = source.lastIndexOf("\n", start - 1) + 1;
+  if (/[^ \t]/.test(source.slice(lineStart, start))) return null;
+  const lineEnd = source.indexOf("\n", end);
+  let from = lineStart;
+  // Keep a following hidden comment on its own line rather than joining it to a sibling.
+  if (from && !/[^ \t\r]/.test(source.slice(end, lineEnd < 0 ? source.length : lineEnd))) {
+    from -= source[from - 2] === "\r" ? 2 : 1;
+  }
+  return { from, to: end, expected: source.slice(from, end), insert: "" };
+}
+
 function sourceChangesForDiff({ before, after, source, format, map, window, transactions, cover = diff => diff }) {
+  if (transactions?.length === 1 && transactions[0].steps?.length === 1) {
+    const tr = transactions[0], step = tr.steps[0];
+    if (closedReplace(step) && !step.slice.size && tr.before === before.doc && tr.doc === after.doc) {
+      const $from = before.doc.resolve(step.from), item = $from.nodeAfter;
+      if (item?.type.name === "list_item" && step.to === step.from + item.nodeSize &&
+          ["ordered_list", "bullet_list"].includes($from.parent.type.name) && $from.index() === $from.parent.childCount - 1) {
+        const listPos = $from.before();
+        const owner = $from.depth === 1 ? map.blocks[$from.index(0)] : null;
+        if (owner && (owner.from !== listPos || owner.node.type !== $from.parent.type || owner.node.nodeSize !== $from.parent.nodeSize)) return null;
+        const change = emptyLastItemSplice({ listPos, source, format, map, list: owner?.node ?? $from.parent });
+        if (change) return [change];
+      }
+    }
+  }
   if (!htmlTablesArePlain(window.newChanged)) return null;
   const blankHeading = blankHeadingPlan({ window, map, source, format, serializeBlock: (node, attrs) => serializeNewBlock(node, attrs, format) });
   if (blankHeading) return blankHeading;
@@ -1272,34 +1312,36 @@ function listExitPlan({ oldChanged, newChanged, source, format, map }) {
       oldList.childCount < 2 || nextList.childCount !== oldList.childCount - 1 || textOf(paragraph) == null ||
       oldLast?.childCount !== 1 || oldLast.firstChild?.type.name !== "paragraph" || oldLast.firstChild.content.size !== 0 ||
       Array.from({ length: nextList.childCount }, (_, index) => oldList.child(index).eq(nextList.child(index))).some(equal => !equal)) return null;
-  return afterListPlan({ owner: mapBlockAt(map, oldChanged[0]), oldList, nextList, paragraph, source, format });
+  const owner = mapBlockAt(map, oldChanged[0]);
+  if (!owner) return null;
+  const removal = emptyLastItemSplice({ listPos: oldChanged[0].from, list: owner.node, source, format, map });
+  return removal && afterListPlan({ owner, oldList, paragraph, source, format, removal });
 }
-/** Write a list, as it was or without its empty last item, with a paragraph after it. */
-function afterListPlan({ owner, oldList, nextList, paragraph, source, format }) {
-  if (!owner || !Number.isInteger(owner.start) || !Number.isInteger(owner.end)) return null;
-  const oldSource = source.slice(owner.start, owner.end);
-  if (serializeOneBlock(oldList, format) !== oldSource) return null;
-  const newline = nativeNewline(source);
-  let projected, terminal;
-  if (format === "markdown" || format === "quarto") {
-    const list = serializeOneBlock(nextList, format), listText = list.slice(0, list.length - listTrail(list, true).length);
-    const paragraphText = serializeOneBlock(paragraph, format).replace(/^(?:\r?\n)+|(?:\r?\n)+$/g, "");
-    terminal = listTrail(oldSource, true);
-    projected = `${listText}${newline}${newline}${paragraphText}${terminal}`;
-  } else {
-    projected = joinBlocks(serializeBlock, [nextList, paragraph].map(asJSON), format, newline);
-    terminal = /(?:\r?\n)+$/.exec(oldSource)?.[0] || "";
-    if (terminal && !projected.endsWith(terminal)) projected += terminal;
+/** Insert the waiting paragraph at the exact native suffix of its list owner. */
+function afterListPlan({ owner, oldList, paragraph, source, format, removal = null }) {
+  if (!owner || !Number.isInteger(owner.start) || !Number.isInteger(owner.end) ||
+      owner.start < 0 || owner.end < owner.start || owner.end > source.length ||
+      oldList.type !== owner.node.type || oldList.childCount !== owner.node.childCount || !sameTextLayout(oldList, owner.node)) return null;
+  const raw = source.slice(owner.start, owner.end);
+  if (owner.node.attrs.raw !== raw) return null;
+  if (removal && (removal.from < owner.start || removal.to > owner.end || removal.insert ||
+      source.slice(removal.from, removal.to) !== removal.expected)) return null;
+  const retained = removal ? raw.slice(0, removal.from - owner.start) + raw.slice(removal.to - owner.start) : raw;
+  const newline = nativeNewline(source), markdown = format === "markdown" || format === "quarto";
+  const terminal = markdown ? listTrail(retained, true) : /(?:\r?\n)+$/.exec(retained)?.[0] || "";
+  const at = owner.end - terminal.length;
+  if (removal && removal.to > at) return null;
+  let text = serializeOneBlock(paragraph, format), insert;
+  if (markdown) insert = newline.repeat(2) + text.replace(/^(?:\r?\n)+|(?:\r?\n)+$/g, "");
+  else {
+    const boundary = /\s*$/.exec(retained)[0] + /^\s*/.exec(text)[0];
+    let suffix = terminal + newline.repeat(Math.max(0, 1 - (boundary.match(/\n/g)?.length || 0))) + text;
+    if (terminal && !suffix.endsWith(terminal)) suffix += terminal;
+    insert = terminal ? suffix.slice(0, -terminal.length) : suffix;
   }
-  if (typeof projected !== "string" || !projected) return null;
-  if (nextList === oldList) {
-    // Only an insertion, right after the last item, so that the caret maps to the end of the text.
-    const end = oldSource.length - terminal.length, at = owner.start + end;
-    return projected.startsWith(oldSource.slice(0, end))
-      ? [{ from: at, to: at, expected: "", insert: projected.slice(end, projected.length - terminal.length) }] : null;
-  }
-  const change = minimalChange(oldSource, projected, owner.start);
-  return change.expected || change.insert ? [change] : null;
+  const changes = removal ? [removal] : [];
+  if (insert) changes.push({ from: at, to: at, expected: "", insert });
+  return changes.length ? changes : null;
 }
 function sameNodeType(a, b) {
   const type = node => node?.type?.name || node?.type;

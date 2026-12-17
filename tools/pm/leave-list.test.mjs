@@ -501,3 +501,55 @@ for (const format of ["markdown", "latex"]) {
     }
   });
 }
+
+for (const format of formats) {
+  for (const eol of ["\n", "\r\n"]) {
+    test(`${format}: planner removes only the final empty item without serializing siblings ${eol.length === 2 ? "CRLF" : "LF"}`, () => {
+      const styled = format === "latex" ? String.raw`\textbf{Same \emph{words}}`
+        : format === "typst" ? "*Same _words_*" : "**Same _words_**";
+      const list = format === "latex"
+        ? `\\begin{itemize}\n\\item ${styled}\n\\item ${styled}\n\\item \n\\end{itemize}`
+        : `- ${styled}\n- ${styled}\n- `;
+      const source = `${styled} before.\n\n${list}\n\n${styled} after.\n`.replaceAll("\n", eol);
+      const doc = schema.nodeFromJSON(parse(source, format));
+      let emptyPos = null;
+      doc.descendants((node, position) => {
+        if (node.type.name === "paragraph" && !node.content.size) emptyPos = position + 1;
+      });
+      assert.equal(Number.isInteger(emptyPos), true);
+      const state = EditorState.create({ schema, doc, selection: TextSelection.create(doc, emptyPos) });
+      const { $from } = state.selection, depth = $from.depth - 1;
+      assert.equal($from.node(depth).type.name, "list_item");
+      const owner = $from.node(depth - 1);
+      assert.equal(owner.childCount, 3);
+      const map = createPositionMap(doc, source, format);
+      const transaction = state.tr.delete($from.before(depth), $from.after(depth)).setMeta("isolateUndo", true);
+      transaction.setSelection(Selection.near(transaction.doc.resolve($from.before(depth)), -1));
+      const after = state.apply(transaction);
+      // Instance-local traps prove untouched siblings are not serialized. Both
+      // documents share these nodes; no package prototype or global is changed.
+      const siblings = [owner.child(0), owner.child(1), doc.firstChild, doc.lastChild];
+      let serialized = 0;
+      for (const sibling of siblings) Object.defineProperty(sibling, "toJSON", {
+        configurable: true, value() { serialized++; throw new Error("Untouched sibling serialization"); },
+      });
+      let plan;
+      try {
+        plan = planTransaction({ before: state, after, source, format, map, transactions: [transaction] });
+      } finally {
+        for (const sibling of siblings) delete sibling.toJSON;
+      }
+      assert.equal(serialized, 0, "no retained list item or adjacent paragraph is serialized");
+      assert.equal(plan.reason, undefined);
+      const marker = format === "latex" ? "\\item " : "- ";
+      const from = source.lastIndexOf(eol + marker);
+      const expected = eol + marker;
+      assert.equal(from >= 0, true);
+      assert.equal(JSON.stringify(plan.changes), JSON.stringify([{ from, to: from + expected.length, expected, insert: "" }]),
+        "one narrow guarded deletion owns only the last marker and its preceding line ending");
+      assert.equal(plan.source, source.slice(0, from) + source.slice(from + expected.length),
+        "identical styled siblings, inline delimiter bytes and line endings remain exact");
+      assert.equal(sameTextLayout(after.doc, schema.nodeFromJSON(parse(plan.source, format))), true);
+    });
+  }
+}
