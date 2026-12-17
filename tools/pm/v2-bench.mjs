@@ -130,7 +130,9 @@ async function keystroke(page, m, label, keys, op) {
   if (PROFILE) {
     const phases = await page.evaluate(() => window.__v2Timing.last);
     if (!phases) throw new Error(`${m.where}: ${label}: missing phase timings`);
-    (m.phaseSamples ??= []).push(phases);
+    const category = op.undo || op.redo || op.delete || /[\r\n]/.test(op.insert || "") ? "structural"
+      : keys.length === 1 && /^[A-Za-z ]$/.test(keys) ? "words" : "special";
+    (m.phaseSamples ??= []).push({ ...phases, category, frameMs: ms });
   }
   return ms;
 }
@@ -154,6 +156,56 @@ function stats(values) {
   return { count: sorted.length, p50: at(0.5), p95: at(0.95), max: sorted.length ? round(sorted.at(-1)) : null };
 }
 
+function kindStats(samples) {
+  return Object.fromEntries(["words", "special", "structural"].map(kind => {
+    const selected = samples.filter(sample => sample.category === kind);
+    return [kind, { frame: stats(selected.map(sample => sample.frameMs)), phases: phaseStats(selected, stats) }];
+  }));
+}
+
+// An isolated page with the same mounted document. This bypasses dispatch and
+// source/model/host work deliberately; it is a rendering floor, not an editor.
+async function bareFloor(browser, format, size, doc) {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  const errors = [];
+  page.on("pageerror", error => errors.push(error.message));
+  try {
+    await page.addInitScript(installTiming);
+    await page.goto(`http://127.0.0.1:${PORT}/v2.html`);
+    await page.waitForFunction(() => Boolean(window.pmV2Demo));
+    await page.addStyleTag({ content: "#v2-source{display:none!important}" });
+    await mount(page, format, doc.source, doc.paragraphs);
+    const samples = await page.evaluate(async ({ marker, count }) => {
+      const editor = window.pmV2Demo.editor, view = editor.view, source = window.pmV2Demo.source;
+      let position = null;
+      view.state.doc.descendants((node, at) => {
+        if (position == null && node.isText && node.text.includes(marker)) position = at + node.text.indexOf(marker) + marker.length;
+      });
+      if (position == null) throw new Error("Bare PM floor marker missing");
+      const { node } = view.domAtPos(position);
+      (node.nodeType === 3 ? node.parentElement : node).scrollIntoView({ block: "center" });
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      const values = [], initialSize = view.state.doc.content.size;
+      for (let index = 0; index < count + 3; index++) {
+        const start = performance.now();
+        view.updateState(view.state.apply(view.state.tr.insertText("x", position)));
+        await new Promise(resolve => requestAnimationFrame(() => {
+          const channel = new MessageChannel();
+          channel.port1.onmessage = () => { channel.port1.close(); channel.port2.close(); resolve(); };
+          channel.port2.postMessage(null);
+        }));
+        if (index >= 3) values.push(performance.now() - start);
+        position++;
+      }
+      if (window.pmV2Demo.source !== source || view.state.doc.content.size !== initialSize + count + 3) throw new Error("Bare PM floor escaped its disposable projection");
+      return values;
+    }, { marker: `Paragraph ${Math.ceil(doc.paragraphs / 2)} opens`, count: Math.min(30, SESSION_OPS) });
+    if (errors.length) throw new Error(`Bare PM floor page errors: ${errors.join("; ")}`);
+    return { format, size, position: "middle", frame: stats(samples),
+      method: "Disposable page; direct state.apply(tr.insertText) + view.updateState, 3 warmups; no native parsing/model/source sync/history. Frame timing starts in evaluate, not keydown: diagnostic floor, not identical end-to-end latency." };
+  } finally { await page.close(); }
+}
+
 /// Types the fixed string at three paragraphs: near the start, middle and end.
 async function typing(page, format, size, doc) {
   const special = SPECIAL[format];
@@ -173,7 +225,7 @@ async function typing(page, format, size, doc) {
         samples.push(await keystroke(page, m, `type ${JSON.stringify(char)} at ${position}`, char, { insert: char === special ? `\\${char}` : char }));
       }
     }
-    cells.push({ position, ...stats(samples), ...(PROFILE ? { phases: phaseStats(m.phaseSamples, stats) } : {}) });
+    cells.push({ position, ...stats(samples), ...(PROFILE ? { phases: phaseStats(m.phaseSamples, stats), byKind: kindStats(m.phaseSamples) } : {}) });
   }
   return cells;
 }
@@ -209,7 +261,7 @@ async function session(page, format, size, doc, modifier) {
   }
   const third = Math.floor(samples.length / 3);
   return {
-    ...(PROFILE ? { phases: { all: phaseStats(m.phaseSamples, stats), early: phaseStats(m.phaseSamples.slice(0, third), stats), late: phaseStats(m.phaseSamples.slice(samples.length - third), stats) } } : {}),
+    ...(PROFILE ? { byKind: kindStats(m.phaseSamples), phases: { all: phaseStats(m.phaseSamples, stats), early: phaseStats(m.phaseSamples.slice(0, third), stats), late: phaseStats(m.phaseSamples.slice(samples.length - third), stats) } } : {}),
     operations: samples.length,
     all: stats(samples),
     early: stats(samples.slice(0, third)),
@@ -298,6 +350,11 @@ async function main() {
       results.session.push({ format, size: largest, ...(await session(page, format, largest, doc, modifier)) });
     }
     if (pageErrors.length) throw new Error(`page errors: ${pageErrors.join("; ")}`);
+    // All genuine editing/source assertions finish before disposable PM mutation.
+    if (PROFILE) {
+      results.barePMFloor = [];
+      for (const format of FORMATS) results.barePMFloor.push(await bareFloor(browser, format, largest, docs.get(`${format}/${largest}`)));
+    }
   } catch (error) {
     failure = error;
   } finally {
@@ -314,8 +371,9 @@ async function main() {
     printTable(results);
     if (PROFILE) {
       console.log("\nInstrumented exclusive phase times (ms); instrumentation overhead is included.");
-      for (const row of results.typing) console.log(JSON.stringify({ format: row.format, size: row.size, position: row.position, phases: row.phases }));
-      for (const row of results.session) console.log(JSON.stringify({ format: row.format, size: row.size, sessionPhases: row.phases }));
+      for (const row of results.typing) console.log(JSON.stringify({ format: row.format, size: row.size, position: row.position, phases: row.phases, byKind: row.byKind }));
+      for (const row of results.session) console.log(JSON.stringify({ format: row.format, size: row.size, sessionPhases: row.phases, byKind: row.byKind }));
+      for (const row of results.barePMFloor) console.log(JSON.stringify({ barePMFloor: row }));
     }
   }
 }
