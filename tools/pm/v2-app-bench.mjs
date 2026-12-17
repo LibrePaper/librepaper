@@ -32,9 +32,12 @@ export async function checkV2AppBench(page) {
     const url = new URL(location.href); url.searchParams.set("visual", "v2"); history.replaceState(null, "", url);
   });
   const exact = async expected => {
-    await page.waitForFunction(value => window.currentText() === value, expected);
-    assert.equal(await page.evaluate(() => window.currentText()), expected);
-    assert.equal(await page.locator(".pmv2-content").count(), 1);
+    const result = await page.evaluate(expected => {
+      const source = window.currentText();
+      return { ...(source === expected ? {} : { mismatch: source }), count: document.querySelectorAll(".pmv2-content").length };
+    }, expected);
+    if ("mismatch" in result) assert.equal(result.mismatch, expected);
+    assert.equal(result.count, 1);
   };
   try {
     const formats = ["latex", "typst", "markdown", "quarto"];
