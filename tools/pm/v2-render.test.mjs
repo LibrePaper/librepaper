@@ -5,7 +5,8 @@ import test from "node:test";
 // Node has no stylesheet loader; keep the real rendering implementation and
 // installed KaTeX, omitting only the browser's static stylesheet imports.
 const styles = registerHooks({ load(url, context, nextLoad) {
-  return url.endsWith(".css") ? { format: "module", source: "", shortCircuit: true } : nextLoad(url, context);
+  return new URL(url).pathname.endsWith(".css")
+    ? { format: "module", source: url.endsWith("?inline") ? 'export default "";' : "", shortCircuit: true } : nextLoad(url, context);
 } });
 const { renderObject, mathObject } = await import("../../web/src/lib/prosemirror-v2/render.js");
 test.after(() => styles.deregister());

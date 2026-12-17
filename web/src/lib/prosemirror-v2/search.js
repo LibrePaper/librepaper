@@ -52,7 +52,10 @@ export function searchMatches(doc, query, objectText = node => node.attrs.text) 
 }
 
 /** KaTeX also holds a hidden MathML copy with the TeX source. */
-const shownText = dom => (dom?.querySelector(".katex-html") ?? dom)?.textContent ?? "";
+const shownText = dom => {
+  const root = dom?.firstElementChild?.shadowRoot ?? dom;
+  return (root?.querySelector(".katex-html") ?? root)?.textContent ?? "";
+};
 
 /** @param {import("prosemirror-view").EditorView} view */
 export function createSearch(view) {

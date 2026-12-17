@@ -2,9 +2,12 @@ import katex from "katex";
 import DOMPurify from "dompurify";
 import { projectComments } from "../prosemirror/comments.js";
 import "katex/dist/katex.min.css";
+import katexCss from "katex/dist/katex.min.css?inline";
 import "./render.css";
 
 const renders = new WeakMap();
+// Keep KaTeX descendants outside the editable DOM traversal when the browser moves the caret.
+let inlineSheet;
 // One LaTeX line separator: \\, \\* or \\[2pt].
 const lineBreak = /^\s*\\\\\s*\*?\s*(?:\[[^[\]]*\])?\s*$/;
 
@@ -70,7 +73,16 @@ export function renderObject(dom, object, { renderTypst } = {}) {
   if (!dom.classList.contains("pmv2-rendered-math")) dom.textContent = object.source;
   const install = html => {
     if (!active) return;
-    dom.innerHTML = html;
+    if (math.inline && object.format !== "typst" && dom.ownerDocument && typeof ShadowRoot !== "undefined" && "adoptedStyleSheets" in ShadowRoot.prototype) {
+      if (!inlineSheet) {
+        inlineSheet = new CSSStyleSheet();
+        inlineSheet.replaceSync(katexCss + "\n.katex{font-size:1.05em}");
+      }
+      const host = dom.ownerDocument.createElement("span"), root = host.attachShadow({ mode: "open" });
+      root.adoptedStyleSheets = [inlineSheet];
+      root.innerHTML = html;
+      dom.replaceChildren(host);
+    } else dom.innerHTML = html;
     dom.classList.add("pmv2-rendered-math");
     dom.classList.toggle("pmv2-rendered-display", !math.inline);
     const spoken = math.expression.includes("%") && (object.format === "markdown" || object.format === "quarto") ? projectComments(math.expression, "latex").text : math.expression;
