@@ -36,7 +36,7 @@ This is the target policy. Continue checking every inventory example for exact r
 ## Open gates
 
 - The [seeded planner run](planner.test.mjs) passed 10,000 sequences per format with variable-length replacements, deletions and remote insertions. Run `PM_SEQUENCE_COUNT=10000 node --test tools/pm/planner.test.mjs` from the repository root. Cases include marked prose, repeated text, nested structures, hidden comments and malformed syntax before and after prose. Each sequence checks independent source edits and live versus freshly parsed content after a local replacement, a simulated remote insertion before or after the target, undo and redo. Broader remote interleavings and held-out writing sessions still need coverage.
-- Extended writing sessions, additional input methods and operating systems, the desktop shell, physical mobile devices, screen readers and varied keyboard layouts remain unverified. Hardware and workload parity with the existing editor also remain to be established.
+- Extended writing sessions, additional input methods and operating systems, physical mobile devices, varied keyboard layouts and broader desktop and screen-reader coverage remain open. Hardware and workload parity with the existing editor also remain to be established.
 - The performance harness measures synchronous `docChanged` dispatch work. Additional main-thread key-event work falls outside that window. The interval from `beforeinput` to the second animation frame approximates paint latency. Display presentation time remains unmeasured. The RAF geometry sample covers the measured scroller and one unaffected paragraph in this Chromium run. `performance.memory` is Chromium-specific when available.
 - Per-format opt-in, rollback and default-selection decisions remain open until every hard gate in [§8](../../SPEC-visual-editor.md) has evidence.
 
@@ -88,6 +88,14 @@ The Linux Chromium 157 trial used IBus 1.5.33 and Anthy 1.5.17. In each of the f
 Two early attempts timed out waiting for a Quarto commit. One trace ended before any composition-end event. With 90 ms spacing for the native keys and an explicit wait for trusted composing input, three consecutive runs passed in all four formats. The cause of the missed event has not been isolated.
 
 The Chromium accessibility check in [reading-order.mjs](reading-order.mjs) inspects inline and display equations in the accessibility tree. Each keeps its localized action name and exposes its expression as a description without source comments. The test also checks heading order and a single caption. A screen reader still needs to verify how these expressions are announced.
+
+## Linux desktop and screen-reader trials
+
+The three X11 launchers share a temporary display, home and D-Bus setup. Each invocation starts a separate session. The desktop and screen-reader checks use the same X11 dependencies as the native input check, without requiring IBus or Anthy.
+
+- Run `tools/pm/desktop-linux-x11.sh` with the debug Tauri and CLI binaries built, or set `LIBREPAPER_PM_DESKTOP_BIN` and `LIBREPAPER_BIN` to the executables. The real Linux Tauri shell loads the editor harness from a loopback server. In LaTeX, Typst, Markdown and Quarto a trusted native keystroke beside a hidden comment preserved headings, adjacent bold text, exact source and focus. Undo restored the source. The first trial exposed a rejected edit immediately before a LaTeX comment followed by bold text. [Regression tests](comment-mark-edge.test.mjs) cover plain and styled insertion at that boundary.
+- Run `tools/pm/orca-x11.sh` with Chromium, Orca, gdbus, at-spi2-registryd, speech-dispatcher and sd_dummy on PATH. The accessibility bus service must be discoverable through XDG_DATA_DIRS. Orca 50.3 with Chromium 157 delivered three paragraphs in order in all four formats with Ctrl+Home and Ctrl+Down. Its speech log contained no hidden comment text and traversal preserved the source. Speech Dispatcher uses a dummy output module. This checks the words Orca requests, without assessing audio quality.
+- Plain Down sometimes reached the last paragraph without Orca announcing it. The debug log showed a caret event for that paragraph that Orca ignored because it considered the focus document different. The cause remains open. These short trials do not establish usability over a writing session or screen-reader handling of equations, tables and dialogs.
 
 ## Local Chromium measurements
 

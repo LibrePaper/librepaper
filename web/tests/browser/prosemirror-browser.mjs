@@ -1,3 +1,5 @@
+import { checkOrca } from "../../../tools/pm/orca-browser.mjs";
+import { createDesktopLinuxTrial } from "../../../tools/pm/desktop-linux.mjs";
 import { checkNativeIme } from "../../../tools/pm/native-ime.mjs";
 import { checkCitationInsertion } from "../../../tools/pm/citation-browser-cases.mjs";
 // Verify the ProseMirror surface stays connected to the same collaborative
@@ -225,7 +227,7 @@ const pageSource = [
 ].join("\n");
 writeFileSync(entry, pageSource);
 
-let server, browser;
+let server, browser, desktopTrial;
 try {
   await build({
     configFile: false, root: join(root, "web"),
@@ -245,10 +247,13 @@ try {
     }
     const file = join(output, path.slice(1));
     if (file.startsWith(output + sep) && existsSync(file)) { response.setHeader("Content-Type", contentType(file)); response.end(readFileSync(file)); return; }
-    response.setHeader("Content-Type", "text/html"); response.end('<link rel="stylesheet" href="/prosemirror-check.css"><script type="module" src="/prosemirror-check.js"></script>');
+    response.setHeader("Content-Type", "text/html"); response.end('<link rel="stylesheet" href="/prosemirror-check.css"><script type="module" src="/prosemirror-check.js"></script>' + (desktopTrial && (path === '/' || path === '/index.html') ? '<script type="module">' + desktopTrial.script + '</script>' : ''));
   });
   await new Promise((resolve, reject) => { server.once("error", reject); server.listen(0, "127.0.0.1", resolve); });
-  if (process.env.LIBREPAPER_PM_NATIVE_WEBKIT === "1") {
+  if (process.env.LIBREPAPER_PM_DESKTOP_LINUX === "1") {
+    desktopTrial = await createDesktopLinuxTrial({ origin: `http://127.0.0.1:${server.address().port}/` });
+    await desktopTrial.run();
+  } else if (process.env.LIBREPAPER_PM_NATIVE_WEBKIT === "1") {
     process.env.LIBREPAPER_PM_ORIGIN = `http://127.0.0.1:${server.address().port}/`;
     await import("../../../tools/pm/native-webkit.mjs");
   } else {
@@ -256,9 +261,19 @@ try {
     const engine = { chromium, firefox, webkit }[engineName];
     assert(engine, `Unknown LIBREPAPER_PM_PLATFORM: ${engineName}`);
     const nativeIme = process.env.LIBREPAPER_PM_NATIVE_IME === "1";
-    assert(!nativeIme || engineName === "chromium", "Native IME trial requires Chromium");
-    assert(!nativeIme || !process.env.LIBREPAPER_PM_WS, "Native IME trial launches its own headed X11 Chromium");
-    browser = process.env.LIBREPAPER_PM_WS ? await engine.connect(process.env.LIBREPAPER_PM_WS) : await engine.launch({ ...(engineName === "chromium" ? { executablePath: requireChromiumExecutable() } : {}), headless: !nativeIme, ...(nativeIme ? { args: ["--ozone-platform=x11", "--gtk-version=3"] } : {}) });
+    const orca = process.env.LIBREPAPER_PM_ORCA === "1";
+    const nativeX11 = nativeIme || orca;
+    assert(!nativeX11 || engineName === "chromium", "Native IME and Orca trials require Chromium");
+    assert(!nativeX11 || !process.env.LIBREPAPER_PM_WS, "Native IME and Orca trials launch their own headed X11 Chromium");
+    if (nativeX11) {
+      assert(process.env.DISPLAY, "Native trials require an isolated X11 DISPLAY");
+      assert.match(process.env.XAUTHORITY ?? "", /\/librepaper-x11\.[^/]+\/Xauthority$/, "Use a private X11 launcher");
+    }
+    browser = process.env.LIBREPAPER_PM_WS ? await engine.connect(process.env.LIBREPAPER_PM_WS) : await engine.launch({
+      ...(engineName === "chromium" ? { executablePath: requireChromiumExecutable() } : {}),
+      headless: !nativeX11,
+      ...(nativeX11 ? { args: ["--ozone-platform=x11", "--gtk-version=3", ...(orca ? ["--force-renderer-accessibility"] : [])] } : {}),
+    });
     const page = await browser.newPage();
     page.setDefaultTimeout(15000);
     const errors = [];
@@ -268,7 +283,8 @@ try {
     if (engineName === "chromium") await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin: `http://127.0.0.1:${address.port}` });
     // Opt-in section 8 harness: set LIBREPAPER_PM_PERF=1 and optionally
     // LIBREPAPER_PM_PERF_FORMATS / LIBREPAPER_PM_PERF_WORKLOADS to comma lists.
-    if (nativeIme) await checkNativeIme(page);
+    if (orca) await checkOrca(page);
+    else if (nativeIme) await checkNativeIme(page);
     else if (process.env.LIBREPAPER_PM_HELDOUT_ONLY === "1") {
       await runHeldoutCases(page);
     } else if (process.env.LIBREPAPER_PM_INTERACTIONS === "1") {
@@ -365,6 +381,7 @@ try {
     assert.deepEqual(errors, []);
   }
 } finally {
+  await desktopTrial?.close();
   await browser?.close();
   if (server) await new Promise(resolve => server.close(resolve));
   rmSync(temporary, {recursive:true,force:true});

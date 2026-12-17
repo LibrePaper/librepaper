@@ -67,7 +67,7 @@ function inlineOnly(transactions) {
 }
 
 /**
- * Text typed inside the wrapper at a paragraph's first or last position, where
+ * Text typed at a wrapper boundary, where
  * the map answers with both sides of the wrapper's token. This runs on every
  * such keystroke, so it is proven from the tokens beside the splice alone.
  */
@@ -75,10 +75,29 @@ function wrappedEdgeTyping({ before, source, format, map, transactions, opens, c
   const step = onlyReplace(transactions);
   if (!step || step.from !== step.to || step.slice.openStart || step.slice.openEnd || step.slice.content.childCount !== 1) return null;
   const typed = step.slice.content.firstChild;
-  if (!typed.isText || !typed.marks.length) return null;
+  if (!typed.isText || !typed.marks.length && !map.spans?.length) return null;
   const $at = before.doc.resolve(step.from);
-  const atStart = $at.parentOffset === 0;
-  if (!isParagraph($at.parent) || !atStart && $at.parentOffset !== $at.parent.content.size) return null;
+  if (!isParagraph($at.parent)) return null;
+  if (!typed.marks.length) {
+    // TeX consumes a comment and its newline. If the next visible character
+    // starts a mark, plain text belongs before the comment, outside the mark.
+    if (format !== "latex" || !$at.nodeBefore?.isText || $at.nodeBefore.marks.length ||
+        !$at.nodeAfter?.isText || !$at.nodeAfter.marks.length || /[\r\n]/.test(typed.text)) return null;
+    const from = map.toSource(step.from, -1);
+    const span = map.spans.find(item => item.from === from);
+    const token = opens(wrappers($at.nodeAfter));
+    if (!span || !token || !source.startsWith(token, span.to) ||
+        span.to + token.length !== map.toSource(step.from, 1)) return null;
+    return [{ from, to: from, expected: "", insert: escapeNativeText(typed.text, format) }];
+  }
+  let atStart = $at.parentOffset === 0;
+  // Hidden comments can prevent a whole-paragraph rewrite. Use the same
+  // exact token check at a boundary between styled and plain prose.
+  if (!atStart && $at.parentOffset !== $at.parent.content.size) {
+    if (!map.spans?.length || !$at.nodeBefore?.isText || !$at.nodeAfter?.isText) return null;
+    atStart = !$at.nodeBefore.marks.length;
+    if (!atStart && $at.nodeAfter.marks.length) return null;
+  }
   const edge = atStart ? $at.nodeAfter : $at.nodeBefore;
   if (!edge?.isText || edge.marks.length !== typed.marks.length || !edge.marks.every(mark => mark.isInSet(typed.marks))) return null;
   // Escaped text and spaces beside a Markdown delimiter are left to the serializer.
