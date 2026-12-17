@@ -33,6 +33,8 @@ This is the target policy. Continue checking every inventory example for exact r
 
 - The clean section 8 benchmark at application revision `98b6c1954` completed the same 24 format/workload pairs and five 20-key warm trials per pair. Against `480142930`, maximum dispatch median fell from 5.8 to 4.9 ms, worst dispatch p95 from 14.7 to 7.7 ms, and maximum paint-proxy p95 from 41.6 to 37.9 ms. Measured geometry shift remained 0 px. All 24 records reported `ok`. The [saved log](benchmarks/98b6c1954.txt) records the same AMD Ryzen AI 7 PRO 450 and headless Chromium 157.0.8103.78. Per-workload sources are identified by SHA-256 in the log metadata. The paint measurement remains an approximation, and this run does not establish the full performance gate.
 
+Immediate Home after clicking a document title, Control+Home from a later paragraph and Home on a wrapped visual line passed in Chromium, Firefox and WebKit. The initial failure came from ProseMirror’s 200 ms focus-reset guard. The editor clears the internal focus timestamp on explicit Home or End navigation. Rerun `LIBREPAPER_PM_TEMPLATE_PROSE=1 node tools/pm/platforms.mjs` when updating prosemirror-view.
+
 ## Open gates
 
 - The [seeded planner run](planner.test.mjs) passed 10,000 sequences per format with variable-length replacements, deletions and remote insertions. Run `PM_SEQUENCE_COUNT=10000 node --test tools/pm/planner.test.mjs` from the repository root. Cases include marked prose, repeated text, nested structures, hidden comments and malformed syntax before and after prose. Each sequence checks independent source edits and live versus freshly parsed content after a local replacement, a simulated remote insertion before or after the target, undo and redo. Broader remote interleavings and held-out writing sessions still need coverage.
@@ -80,6 +82,8 @@ With editable Quarto figure descriptions and Typst bracket titles and multiline 
 | Markdown | 5,752/5,752 | 4,878/4,878 | 10,630/10,630 (100%) | Both (100%) |
 | Quarto | 9,904/9,920 | 8,037/8,221 | 17,941/18,141 (98.9%) | missing-values.qmd (97.8%) |
 | Typst | 2,856/3,059 | 2,921/3,603 | 5,777/6,662 (86.7%) | apa.typ (81.1%) |
+
+Allowing the caption before or after a literal Typst table and recognizing bounded row styles brought packages.typ to 3,001/3,059 (98.1%). The held-out apa.typ remained the worst at 2,921/3,603 (81.1%). Together they reached 5,922/6,662 (88.9%). The editor retains the styling functions in source without evaluating them.
 
 The manifest records inclusive line windows and exclusions. Annotations include literal text inside custom LaTeX review commands, table labels, abstracts, captions and Quarto figure descriptions. Source comments are excluded. Some template-specific commands intentionally remain protected, and their annotated text counts as missed. The JSON report counts top-level ProseMirror blocks and non-text atoms throughout each full document. Failure lines are one-based, offsets and columns are zero-based UTF-16. Each probe starts from the original document.
 

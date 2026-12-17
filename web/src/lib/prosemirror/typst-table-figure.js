@@ -32,21 +32,24 @@ export function parseTypstTableFigure(source, { parseTable, parseInline }) {
   const parts = args.map(arg => trimRange(source, arg.from, arg.to));
   if (parts.some(part => part.from === part.to)) return null;
 
-  // The first argument must be exactly one positional table(...) call.
-  const tableStart = parts[0].from;
-  const call = /^table\s*\(/.exec(source.slice(tableStart, parts[0].to));
+  // Exactly one positional table call can occur among named arguments.
+  const tableParts = parts.filter(part => /^table\s*\(/.test(source.slice(part.from, part.to)));
+  if (tableParts.length !== 1) return null;
+  const tablePart = tableParts[0];
+  const tableStart = tablePart.from;
+  const call = /^table\s*\(/.exec(source.slice(tableStart, tablePart.to));
   if (!call) return null;
   const callEnd = balancedGroupEnd(source, tableStart + call[0].length - 1, "(", ")");
-  if (callEnd == null || callEnd > parts[0].to) return null;
+  if (callEnd == null || callEnd > tablePart.to) return null;
   // The positional table argument can continue with bracket cells after `table(...)`.
   // Let the table parser validate that suffix and partition it from the caption.
-  const tableEnd = parts[0].to;
+  const tableEnd = tablePart.to;
   const table = parseTable(source.slice(tableStart, tableEnd), "typst", { parseInline });
   if (!table) return null;
 
   // Exactly one caption, given as a whole bracket group; the other arguments must be named.
   let caption = null;
-  for (const part of parts.slice(1)) {
+  for (const part of parts.filter(part => part !== tablePart)) {
     const text = source.slice(part.from, part.to);
     const opening = /^caption\s*:\s*\[/.exec(text);
     if (opening) {
@@ -54,27 +57,28 @@ export function parseTypstTableFigure(source, { parseTable, parseInline }) {
       const open = part.from + opening[0].length - 1;
       const end = balancedGroupEnd(source, open, "[", "]");
       if (end !== part.to) return null;
-      caption = { open, end, text: source.slice(open + 1, end - 1) };
+      caption = { from: part.from, open, end, text: source.slice(open + 1, end - 1) };
       continue;
     }
     if (!/^[A-Za-z_][\w-]*\s*:/.test(text)) return null;
   }
   if (!caption || /\n[ \t\r]*\n/.test(caption.text)) return null;
 
-  // The caption raw starts at the table's end, so the two children partition the body.
+  const captionFirst = caption.from < tableStart;
+  const paragraphStart = captionFirst ? caption.from : tableEnd;
+  const paragraphEnd = captionFirst ? tableStart : caption.end;
   const paragraph = {
     type: "paragraph",
-    attrs: {
-      raw: source.slice(tableEnd, caption.end),
-      format: "typst",
-      leading: source.slice(tableEnd, caption.open + 1),
-      trailing: "]",
-    },
+    attrs: { raw: source.slice(paragraphStart, paragraphEnd), format: "typst",
+      leading: source.slice(paragraphStart, caption.open + 1),
+      trailing: source.slice(caption.end - 1, paragraphEnd) },
     content: parseInline(caption.text) ?? [],
   };
   return {
     type: "container",
-    attrs: { environment: "figure", raw: source, format: "typst", label: tail[1] || "", bodyStart: tableStart, bodyEnd: caption.end },
-    content: [table, paragraph],
+    attrs: { environment: "figure", raw: source, format: "typst", label: tail[1] || "",
+      bodyStart: captionFirst ? caption.from : tableStart,
+      bodyEnd: captionFirst ? tableEnd : caption.end },
+    content: captionFirst ? [paragraph, table] : [table, paragraph],
   };
 }

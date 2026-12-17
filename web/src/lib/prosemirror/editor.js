@@ -1630,6 +1630,18 @@ export function createEditor(host, { source, format, initialSourceSelection = nu
       return false;
     },
     handleDOMEvents: {
+      keydown(currentView, event) {
+        if ((event.key === "Home" || event.key === "End") && !event.isComposing && !currentView.composing) {
+          // ProseMirror's recent-focus guard treats a DOM selection at the
+          // document start as an accidental browser reset. Home immediately
+          // after a click is intentional navigation, including in the first
+          // title. Disarm only that guard and let the browser perform its
+          // native wrapped-line, bidi and Shift-selection movement.
+          const input = /** @type {any} */ (currentView).input;
+          if (typeof input?.lastFocus === "number") input.lastFocus = 0;
+        }
+        return false;
+      },
       beforeinput(_view, event) {
         if (!event.cancelable || event.isComposing || view.composing || event.inputType !== "insertText" || event.data !== " ") return false;
         const selection = view.state.selection;

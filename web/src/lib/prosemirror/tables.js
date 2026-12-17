@@ -1,3 +1,4 @@
+import { literalTypstRowStyle } from "./typst-table-style.js";
 import { Mapping } from "prosemirror-transform";
 import { serializeHtmlTable } from "./markdown-html-table.js";
 import { longtableCaptionCell, longtableCellInline, parseLongtableRows } from "./latex-longtable.js";
@@ -82,9 +83,9 @@ function typstCellStrokeCss(stroke) {
 }
 
 function safeTypstTableOption(value) {
+  if (literalTypstRowStyle(value)) return true;
   if (/^(?:gutter|column-gutter|row-gutter)\s*:\s*(?:\d+(?:\.\d+)?|\.\d+)(?:pt|pc|in|cm|mm|em|rem|px)$/.test(value)) return true;
   if (/^inset\s*:\s*\(\s*x\s*:\s*(?:\d+(?:\.\d+)?|\.\d+)(?:pt|pc|in|cm|mm|em|rem|px)\s*,\s*y\s*:\s*(?:\d+(?:\.\d+)?|\.\d+)(?:pt|pc|in|cm|mm|em|rem|px)\s*\)$/.test(value)) return true;
-  if (/^stroke\s*:\s*\(\s*([A-Za-z_]\w*)\s*,\s*([A-Za-z_]\w*)\s*\)\s*=>\s*if\s+\2\s*==\s*0\s*\{\s*\(bottom:\s*(?:\d+(?:\.\d+)?|\.\d+)(?:pt|pc|in|cm|mm|em|rem|px)\)\s*\}$/.test(value)) return true;
   const fill = /^fill\s*:\s*\((.*)\)$/.exec(value);
   if (fill) {
     const parts = splitTypstArgs(fill[1], 0, fill[1].length);

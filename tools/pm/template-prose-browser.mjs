@@ -25,7 +25,6 @@ export async function checkTemplateProse(page) {
   await mount("typst", typst);
   const title = editor.locator(".pm-document-title");
   await title.click();
-  await page.waitForTimeout(250); // ProseMirror ignores native moves to document start within 200 ms of focus.
   await page.keyboard.press("Home");
   await page.waitForFunction(() => document.querySelector(".pm-paper").pmEditor.state.selection.from === 1);
   for (let i = 0; i < 4; i++) await page.keyboard.press("ArrowRight");
@@ -42,6 +41,48 @@ export async function checkTemplateProse(page) {
   await undo(revised);
   assert.equal(await title.textContent(), "Rainfall and fields");
   assert.ok((await abstract.textContent()).endsWith("Second revised paragraph."));
+
+  // A click in the second paragraph must not suppress the very next native
+  // document-start key, even when the editor was previously unfocused.
+  const navigation = "First paragraph stays.\n\nSecond paragraph stays.\n";
+  await mount("markdown", navigation);
+  await editor.locator("p").filter({ hasText: /^Second paragraph stays\.$/ }).click();
+  await page.keyboard.press("Control+Home");
+  await page.keyboard.type("Start ");
+  await sourceIs("Start " + navigation);
+
+  // Find an actual wrapped visual line from DOM geometry, independently of
+  // ProseMirror selection mapping. Home should edit its start, not the block start.
+  const wrappedText = "A field survey records rainfall and harvest outcomes across many villages while researchers compare seasonal changes and explain the resulting estimates in ordinary prose.";
+  const wrapped = "Earlier paragraph.\n\n" + wrappedText + "\n";
+  await mount("markdown", wrapped);
+  const paragraph = editor.locator("p").filter({ hasText: wrappedText });
+  const width = await page.addStyleTag({ content: ".pm-paper .ProseMirror p { max-width: 280px !important; }" });
+  try {
+    const line = await paragraph.evaluate(element => {
+      const text = [...element.childNodes].find(node => node.nodeType === Node.TEXT_NODE);
+      if (!text) throw Error("Wrapped prose has no DOM text");
+      const positions = [];
+      for (let offset = 0; offset < text.length; offset++) {
+        const range = document.createRange();
+        range.setStart(text, offset); range.setEnd(text, offset + 1);
+        const rect = range.getBoundingClientRect();
+        positions.push({ offset, top: rect.top, left: rect.left, right: rect.right, height: rect.height });
+      }
+      const next = positions.find(position => position.top > positions[0].top + 1);
+      if (!next) throw Error("Prose did not wrap");
+      const sameLine = positions.filter(position => Math.abs(position.top - next.top) < 1);
+      const click = sameLine[Math.min(8, sameLine.length - 1)];
+      return { start: next.offset, x: (click.left + click.right) / 2, y: click.top + click.height / 2 };
+    });
+    await page.mouse.click(line.x, line.y);
+    await page.keyboard.press("Home");
+    await page.keyboard.type("Line ");
+    const changed = wrappedText.slice(0, line.start) + "Line " + wrappedText.slice(line.start);
+    await sourceIs(wrapped.replace(wrappedText, changed));
+  } finally {
+    await width.evaluate(style => style.remove());
+  }
 
   const quarto = 'Before stays.\n\n```{r}\n#| fig-alt: |\n#|   Blue dots indicate observations.  \n#|   A line indicates their trend.\nplot(x)\n```\n\nFollowing body.\n';
   await mount("quarto", quarto);
