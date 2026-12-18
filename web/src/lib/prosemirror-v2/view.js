@@ -298,12 +298,12 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     }
     return written === plan.source;
   };
-  const commit = (plan, isolateUndo = false, transaction = null) => {
+  const commit = (plan, isolateUndo = false, transaction = null, selection = plan?.caret) => {
     if (!guarded(plan)) return false;
     const baseSource = source;
     try { if (onChange({ ...plan, baseSource, isolateUndo }) !== true) return false; }
     catch { return false; }
-    setSource(plan.source, format, plan.caret, transaction);
+    setSource(plan.source, format, selection, transaction);
     clearEditStatus();
     return true;
   };
@@ -425,7 +425,7 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     return Boolean(accepted);
   };
   const changeMark = mark => {
-    const { from, to } = view.state.selection, { field, range } = visualOwner(from, to) || {};
+    const { from, to, anchor, head } = view.state.selection, { field, range } = visualOwner(from, to) || {};
     if (!field) return false;
     if (from === to) {
       if (!["strong", "em"].includes(mark) || !typingStyleField(field)) return false;
@@ -435,7 +435,13 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
       view.dispatch(view.state.tr.setStoredMarks(type.isInSet(marks) ? [] : [type.create()]));
       return true;
     }
-    return edit({ kind: "mark", id: field.id, from: nativeLocal(field, from - range.from), to: nativeLocal(field, to - range.from), mark });
+    const start = nativeLocal(field, from - range.from), end = nativeLocal(field, to - range.from);
+    const plan = planEdit(snapshot, { kind: "mark", id: field.id, from: start, to: end, mark });
+    if (!plan) return false;
+    // The edit only changes delimiters. Its caret is the end of the same native text.
+    const stop = plan.caret, begin = stop - (end - start);
+    const selection = anchor <= head ? { anchor: begin, head: stop } : { anchor: stop, head: begin };
+    return commit(plan, true, null, selection);
   };
   const toggleMark = mark => formatAction(changeMark(mark));
   overlay = createSourceOverlay({ host, onDraft: retainDraft, readSource: () => source, onClose: () => view.focus(),

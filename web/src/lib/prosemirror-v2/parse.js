@@ -170,6 +170,13 @@ export function parseDocument(source, format, { caret = -1 } = {}) {
         }
         literal(start, bodyTo, bodyFrom === bodyTo, null, owned);
       }
+      else if (token.combinedEmphasis) {
+        const { bodyFrom, bodyTo } = token;
+        const emphasis = { mark: "em", from: at, to: token.to, bodyFrom: at + 1, bodyTo: token.to - 1 };
+        const strong = { mark: "strong", from: at + 1, to: token.to - 1, bodyFrom, bodyTo };
+        const nextMarks = [...new Set([...marks, "em", "strong"])];
+        for (const child of inline(bodyFrom, bodyTo, kind, nextMarks, marker, [...extents, emphasis, strong], inYaml)) result.push(child);
+      }
       else if (token.bodyFrom != null) {
         const mark = token.mark;
         const nextMarks = mark && !marks.includes(mark) ? [...marks, mark] : marks;
