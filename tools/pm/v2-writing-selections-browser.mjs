@@ -41,18 +41,17 @@ export async function checkWritingSelections(page) {
     assert.deepEqual(await content.locator("p").allTextContents(), ["Alpha bold after."]);
     await undo(paragraphs);
 
-    const passage = `Alpha ${bold("bold words")} end.\n\nPaste here.`;
+    const passage = `Before Alpha ${bold("boldword")} end.\n\nPaste here.`;
     await mount(passage);
-    const cutAt = passage.indexOf("bold") + 1;
-    await select(cutAt, cutAt + 2);
+    await select(passage.indexOf("Alpha"), passage.indexOf("word"));
     await page.keyboard.press("ControlOrMeta+x");
-    const cut = passage.replace("bold", "bd");
-    await sourceIs(cut, "cut removes only the selected characters");
+    const cut = `Before ${bold("word")} end.\n\nPaste here.`;
+    await sourceIs(cut, "cut removes only the mixed partial selection");
     const target = cut.indexOf("here");
     await select(target, target + 4);
     await page.keyboard.press("ControlOrMeta+v");
-    await sourceIs(cut.replace("here", bold("ol")), "pasting a partial passage retains bold");
-    assert.deepEqual(await content.locator("strong").allTextContents(), ["bd", "ol"]);
+    await sourceIs(cut.replace("here", `Alpha ${bold("bold")}`), "pasting retains bold on just the selected text");
+    assert.deepEqual(await content.locator("strong").allTextContents(), ["word", "bold"]);
     await undo(cut);
     await undo(passage);
 
@@ -60,7 +59,14 @@ export async function checkWritingSelections(page) {
     await mount(nested);
     assert.deepEqual(await content.locator("strong em").allTextContents(), ["inner"]);
     await select(nested.indexOf("inner") + "inner".length);
-    for (const char of " tail ") await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("ControlOrMeta+i");
+    await page.keyboard.insertText(" next");
+    await sourceIs(nested.replace(" tail", " next tail"), "exiting inner emphasis keeps the outer bold");
+    assert.deepEqual(await content.locator("strong em").allTextContents(), ["inner"]);
+    assert.deepEqual(await content.locator("strong").allTextContents(), ["outer inner next tail"]);
+    await undo(nested);
+    await select(nested.indexOf("inner") + "inner".length);
+    for (let step = 0; step < " tail ".length; step++) await page.keyboard.press("ArrowRight");
     await page.keyboard.type("X");
     await sourceIs(nested.replace(" after.", " Xafter."), "typing after leaving nested styling stays plain");
     assert.deepEqual(await content.locator("strong").allTextContents(), ["outer inner tail"]);
