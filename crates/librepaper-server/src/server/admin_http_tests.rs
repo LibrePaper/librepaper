@@ -686,7 +686,7 @@ async fn app_sign_out_ends_the_admin_session() {
     };
     let cookie = f.session_cookie_as(
         OPERATOR_ID,
-        "app-sign-out",
+        "operator",
         librepaper_base::util::now_unix() + 3600,
     );
     let before = f
@@ -697,8 +697,33 @@ async fn app_sign_out_ends_the_admin_session() {
         .unwrap();
     assert_eq!(before.status().as_u16(), 200);
 
-    // The operator fixture signs in as "operator".
-    crate::server::graphs::routes::end_admin_sessions("app-sign-out");
+    let app_cookie = f.owner_cookie();
+    let out = f
+        .post(READER_HOST, "/auth/logout")
+        .header("origin", READER)
+        .header("cookie", &app_cookie)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(out.status().as_u16(), 200);
+    let cookies = set_cookies(&out);
+    assert!(cookies.iter().any(|line| {
+        line.starts_with("__Host-librepaper_session=")
+            && line.contains("Max-Age=0")
+            && line.contains("Path=/")
+    }), "the app session cookie is cleared: {cookies:?}");
+
+    // Cookie clearing signs the browser out; it does not revoke the signed
+    // app credential server-side. Replaying it still authenticates.
+    let replay = f.server.authenticated_identity(
+        &{
+            let mut headers = axum::http::HeaderMap::new();
+            headers.insert("cookie", app_cookie.parse().unwrap());
+            headers
+        },
+        &f.server.origins.resolve(READER_HOST).unwrap(),
+    ).await;
+    assert!(replay.is_ok(), "app logout currently clears only the app cookie");
 
     let after = f
         .get(ADMIN_HOST, "/session")

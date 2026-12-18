@@ -310,3 +310,39 @@ async fn a_listing_cursor_cannot_probe_a_slug_the_caller_cannot_read() {
         unknown.unwrap_err().to_string()
     );
 }
+
+#[tokio::test]
+#[ignore = "requires LIBREPAPER_TEST_POSTGRES_URL"]
+async fn duplicate_display_names_do_not_share_document_ownership() {
+    let Some(deployment) = deployment("duplicate-display-name-owner").await else {
+        return;
+    };
+    let other = deployment
+        .catalog
+        .create_account(NewAccount {
+            kind: "registered".into(),
+            provider: Some("test".into()),
+            provider_subject: Some(format!("other-{}", Uuid::new_v4())),
+            handle: "other".into(),
+            display_name: "Owner".into(),
+            email: None,
+        })
+        .await
+        .unwrap();
+    assert_ne!(other.id, deployment.owner_id);
+    let mut other_context = context(&deployment);
+    let identity = other_context.authentication.as_mut().unwrap();
+    identity.id = other.id.to_string();
+    identity.handle = "other".into();
+    // Both authenticated identities deliberately retain the same display name.
+    assert_eq!(identity.name, "Owner");
+    let store = &deployment.server.documents.store;
+    let entry = store.get_result(&deployment.slug).await.unwrap().unwrap();
+    let cursor = Some((entry.updated_at.as_str(), deployment.slug.as_str()));
+    assert!(store.visible_page_with_options(
+        Some(&deployment.owner_id.to_string()), cursor, 10, false,
+    ).await.is_ok());
+    assert!(store.visible_page_with_options(
+        Some(&other.id.to_string()), cursor, 10, false,
+    ).await.is_err(), "a matching display name must not confer ownership");
+}
