@@ -7,11 +7,6 @@ vim.opt.rtp:prepend(runtime)
 vim.cmd("runtime plugin/librepaper.lua")
 
 local lp = require("librepaper")
--- LPFiles uses the normal Neovim picker. Keep the acceptance run headless
--- while still exercising that public command and the values it presents.
-vim.ui.select = function(items, _, on_choice)
-  on_choice(items and items[1])
-end
 lp.setup({
   cmd = { vim.env.LIBREPAPER_BUN or "bun", vim.env.LIBREPAPER_BRIDGE },
 })
@@ -24,7 +19,7 @@ assert(table.concat(vim.fn.readfile(unrelated), "\n") == "ordinary Neovim file")
 vim.cmd("bwipeout!")
 vim.fn.delete(unrelated)
 
-vim.cmd("LP " .. vim.env.LIBREPAPER_NEVIM_SLUG)
+vim.cmd("LPProject open " .. vim.env.LIBREPAPER_NEVIM_SLUG)
 
 local function wait_for(predicate, message)
   assert(vim.wait(10000, predicate, 50), message)
@@ -50,7 +45,7 @@ wait_for(function()
   return false
 end, "Neovim did not create a project buffer")
 
-vim.cmd("LPComments")
+vim.cmd("LPComment")
 wait_for(function() return #vim.fn.getqflist() > 0 end, "no source comment in quickfix")
 assert(vim.fn.getqflist()[1].bufnr == buffer)
 vim.cmd("cclose")
@@ -109,6 +104,50 @@ wait_for(function() return phase() == "save" end, "save phase was not requested"
 vim.cmd("write")
 wait_for(function() return lp.status() == "synced" end, "Neovim save did not become synced")
 mark({ "saved", lp.status(), marker_text(buffer_text()) })
+
+-- Directory commands operate on a newly added project buffer and must retain
+-- its CRDT file id while changing its project-relative path.
+vim.cmd("LPFile add headless-added.md")
+wait_for(function()
+  local config = vim.api.nvim_win_get_config(0)
+  if config.relative ~= "" then
+    vim.api.nvim_feedkeys(vim.keycode("<CR>"), "mx", false)
+    return true
+  end
+  return false
+end, "LPFile picker did not open")
+local added
+lp.rpc("files", {}, function(result, err)
+  assert(not err, err)
+  for _, item in ipairs(result or {}) do
+    if item.path == "headless-added.md" then added = item end
+  end
+end)
+wait_for(function()
+  return added ~= nil
+end, "LPFile add did not create a project file")
+local added_id = added.id
+wait_for(function() return lp.file() == added_id end, "LPFile add did not open the new project buffer")
+vim.cmd("LPFile rename headless-renamed.md")
+local renamed = false
+lp.rpc("files", {}, function(result, err)
+  assert(not err, err)
+  for _, item in ipairs(result or {}) do
+    if item.id == added_id and item.path == "headless-renamed.md" then renamed = true end
+  end
+end)
+wait_for(function()
+  return renamed
+end, "LPFile rename did not update the project path")
+vim.cmd("LPFile move headless/moved.md")
+local moved = false
+lp.rpc("files", {}, function(result, err)
+  assert(not err, err)
+  for _, item in ipairs(result or {}) do
+    if item.id == added_id and item.path == "headless/moved.md" then moved = true end
+  end
+end)
+wait_for(function() return moved end, "LPFile move did not update the project path")
 
 wait_for(function() return phase() == "quit" end, "quit phase was not requested")
 print("headless Neovim bridge acceptance passed")

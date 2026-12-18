@@ -210,6 +210,27 @@ test("real bridge, Neovim-facing RPC, and browser edits converge on a deployment
     const files = await transport.call("files");
     const file = files.find((entry) => entry.path === "document.md");
     assert.ok(file, "bridge lists the published source file");
+
+    // Directory RPCs return the complete listing plus the item affected by
+    // the operation.  Rename/move/duplicate must preserve the CRDT id, while
+    // delete returns a null item; paths outside the project are rejected.
+    const added = await transport.call("file", { action: "add", file: file.id, path: "editor-added.md" });
+    assert.ok(Array.isArray(added.files));
+    assert.equal(added.file.path, "editor-added.md");
+    const addedId = added.file.id;
+    const renamed = await transport.call("file", { action: "rename", file: addedId, path: "editor-renamed.md" });
+    assert.equal(renamed.file.id, addedId);
+    assert.equal(renamed.file.path, "editor-renamed.md");
+    const moved = await transport.call("file", { action: "move", file: addedId, path: "editor/moved.md" });
+    assert.equal(moved.file.id, addedId);
+    assert.equal(moved.file.path, "editor/moved.md");
+    const duplicated = await transport.call("file", { action: "duplicate", file: addedId, path: "editor/copy.md" });
+    assert.notEqual(duplicated.file.id, addedId);
+    assert.equal(duplicated.file.path, "editor/copy.md");
+    const deleted = await transport.call("file", { action: "delete", file: duplicated.file.id });
+    assert.equal(deleted.file, null);
+    await assert.rejects(() => transport.call("file", { action: "rename", file: addedId, path: "../outside.md" }));
+
     const before = await transport.call("read", { file: file.id });
     assert.match(before.text, /share this source/);
 
@@ -324,7 +345,7 @@ test("real bridge, Neovim-facing RPC, and browser edits converge on a deployment
     nvimProcess = spawn(nvim, ["--headless", "-u", "NONE", "-l", headless], {
       cwd: repository,
       env: {
-        ...process.env,
+        ...bridgeEnv,
         LIBREPAPER_NVIM_RUNTIME: join(repository, "editors/neovim"),
         LIBREPAPER_BRIDGE: bridge,
         LIBREPAPER_BUN: bun,
