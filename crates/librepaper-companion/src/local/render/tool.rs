@@ -165,6 +165,7 @@ const DEFAULTS: &[(Format, Output, &[&str], &str)] = &[
         Output::Pdf,
         &[
             "latexmk",
+            "-norc",
             "-pdf",
             "-cd",
             "-synctex=1",
@@ -250,10 +251,13 @@ impl Record {
     /// path relative to the workspace root.
     pub fn expand(&self, input: &str) -> Result<Expanded, String> {
         let stem = stem_of(input);
+        // A path beginning with `-` can be parsed as an option by renderers.
+        // Make it an explicit relative path while retaining its workspace meaning.
+        let input = if input.starts_with('-') { format!("./{input}") } else { input.to_string() };
         let command = self
             .command
             .iter()
-            .map(|argument| expand_template(argument, input, stem))
+            .map(|argument| expand_template(argument, &input, stem))
             .collect::<Result<Vec<_>, _>>()?;
         let result = expand_template(&self.result, input, stem)?;
         if !RelPath::is_local(&result) {
@@ -365,6 +369,7 @@ mod tests {
             latex.command,
             [
                 "latexmk",
+                "-norc",
                 "-pdf",
                 "-cd",
                 "-synctex=1",
@@ -430,6 +435,13 @@ mod tests {
             .unwrap();
         assert_eq!(&typst.command[2..], ["paper.typ", "--format", "pdf"]);
         assert_eq!(typst.result, "paper.pdf");
+    }
+
+    #[test]
+    fn leading_dash_inputs_are_explicit_relative_paths() {
+        let expanded = default_record(Key::parse("latex.pdf").unwrap())
+            .unwrap().expand("-unsafe.tex").unwrap();
+        assert_eq!(expanded.command.last().unwrap(), "./-unsafe.tex");
     }
 
     #[test]
