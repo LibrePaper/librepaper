@@ -15,6 +15,7 @@
 // are fetched on the first PDF and never by the reader shell, which has no
 // use for them.
 
+import { createTexyon } from "../lib/pdf/texyon.js";
 import { watchPinch } from "../lib/pinch.js";
 import { createSidebar, SIDEBAR_WIDTH } from "../lib/pdf/sidebar.js";
 import { createFind } from "../lib/pdf/find.js";
@@ -24,6 +25,8 @@ import { markDocumentLanguage } from "../lib/locale.js";
 
 markDocumentLanguage();
 
+const texyon = createTexyon();
+let texyonActive = false;
 let viewer = null; // the render module, once something has needed it
 let stage = null;
 let note = null;
@@ -384,7 +387,18 @@ async function paint(bytes, frameGeneration = 0) {
   }
 }
 
+function paintTexyon(frameGeneration = drawnGeneration) {
+  const anchor = forcedAnchor ?? captureAnchor(0, 0);
+  texyon.render(ready(), scaleMode, presenting);
+  settle(anchor);
+  drawnGeneration = frameGeneration;
+  currentPage = measureCurrent();
+  report();
+  if (readerOrigin) parent.postMessage({ librepaper: true, type: "viewer-drawn", frameGeneration }, readerOrigin);
+}
+
 const redraw = () => {
+  if (texyonActive) { paintTexyon(); return; }
   if (drawn) void paint(drawn);
 };
 
@@ -698,7 +712,8 @@ addEventListener("message", async (event) => {
     if (presenting || !validMode(message.mode)) return;
     scaleMode = String(message.mode);
     forcedAnchor = null;
-    if (drawn) await paint(drawn);
+    if (texyonActive) paintTexyon();
+    else if (drawn) await paint(drawn);
     else report();
     return;
   }
@@ -784,7 +799,21 @@ addEventListener("message", async (event) => {
     report(true);
     return;
   }
+  if (message.type === "texyon-pages") {
+    if (!Number.isInteger(message.count) || message.count < 0 || !Array.isArray(message.changed)) return;
+    ++paintGeneration;
+    if (!texyonActive) { stage?.replaceChildren(); retire(null); void sidebar.setDocument(null); }
+    texyonActive = true;
+    drawn = new Uint8Array();
+    painting = false;
+    texyon.update(message);
+    pageCount = message.count;
+    paintTexyon(message.frameGeneration);
+    return;
+  }
   if (message.type !== "preview" || !message.pdf) return;
+  if (texyonActive) { texyon.clear(); texyonActive = false; }
+
 
   // The bytes cross the frame boundary as an ArrayBuffer -- structured clone
   // takes one whole, where a PDF re-encoded as a string would not survive the
