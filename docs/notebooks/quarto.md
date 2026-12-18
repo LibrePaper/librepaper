@@ -57,6 +57,25 @@ Downloading as HTML, PDF or DOCX also runs the code. Previews: HTML, RevealJS an
 
 Published results show what your code made from your data, and count against the document owner's storage. Delete them in **Settings → Account → Account storage → Storage by document → Delete shared results**.
 
+## Custom formats and extensions
+
+A [Quarto extension](https://quarto.org/docs/extensions/) goes in an `_extensions/<name>/` folder next to the document, with its `_extension.yml`. Name its format in the document's YAML:
+
+```yaml
+format:
+  myext-typst: default
+```
+
+**Run code** renders the PDF format the document names: the first of `pdf`, `typst`, `beamer`, or a name ending in `-pdf`, `-typst` or `-beamer`. It looks in the front matter first, then in `_quarto.yml`. If you changed the Quarto PDF command in **Settings → Rendering**, your command runs as written instead.
+
+The live preview is a draft drawn by the browser, which cannot run Quarto or its extensions. It always has LibrePaper's default look. To see your format while you write, set **Settings → Rendering → Quarto → Preview shows** to **Quarto output**. The preview then keeps the page from your last **Run code** and says when it is out of date. Press **Run code** to update it. This needs the desktop app. For a Typst or PDF format, set your default preview to PDF.
+
+If your YAML lists more than one format, Quarto adds an "Other Formats" list of links to the HTML page. **Run code** makes only the output you asked for, so those links lead nowhere. Hide them with:
+
+```yaml
+format-links: false
+```
+
 ## Edit text on the web
 
 Collaborators without the desktop app edit in the browser. They see text, math and code, with the last [published](#publish-results) results under each cell.
