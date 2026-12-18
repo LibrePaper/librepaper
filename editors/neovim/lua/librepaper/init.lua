@@ -134,8 +134,16 @@ local function notify(method, params)
     if ui and ui.notify then ui.notify(method, params) end
   elseif method == "changed" then
     if params and params.file then buffer.remote(params.file, params.text or "", params.rev) end
-  elseif method == "filesChanged" then
-    files_cache = {}
+  elseif method == "files" or method == "filesChanged" then
+    local files = nil
+    if type(params) == "table" and type(params.files) == "table" then files = params.files end
+    if type(params) == "table" and type(params.items) == "table" then files = params.items end
+    if not files and type(params) == "table" and #params > 0 then files = params end
+    if type(files) == "table" then
+      files_cache = files
+      buffer.set_files(files_cache)
+    end
+    if ui and ui.notify then ui.notify(method, params) end
   elseif ui and ui.notify then
     ui.notify(method, params)
   end
@@ -211,18 +219,7 @@ end
 local function display_files(list)
   files_cache = list or {}
   buffer.set_files(files_cache)
-  if #files_cache == 0 then return end
-  if not vim.ui or not vim.ui.select then return end
-  local choices = {}
-  for _, file in ipairs(files_cache) do
-    if file.kind == "text" then choices[#choices + 1] = file end
-  end
-  vim.ui.select(choices, {
-    prompt = "LibrePaper files",
-    format_item = function(item) return item.path or tostring(item.id) end,
-  }, function(choice)
-    if choice then buffer.open(choice) end
-  end)
+  require("librepaper.files").pick(files_cache)
 end
 
 local function choose_project()
@@ -420,7 +417,7 @@ function M.login()
   end
   local server = current_server()
   if not server then
-    show_error("set a server first with :LPServer https://librepaper.example.org")
+    show_error("set a server first with :LPSignIn https://librepaper.example.org")
     return
   end
   local browser_opened = { value = false }
@@ -441,7 +438,7 @@ function M.login()
         if code == 0 then
           show_info("signed in to " .. server)
           if current_server() == server then choose_project()
-          else show_info("server selection changed; run :LP to choose a project") end
+          else show_info("server selection changed; run :LPProject to choose a project") end
         else
           show_error("librepaper login failed (exit " .. tostring(code) .. ")")
         end
@@ -507,28 +504,75 @@ function M.preview()
 end
 
 function M._install_commands()
-  vim.api.nvim_create_user_command("LP", function(opts)
-    if opts.args == "" then
-      choose_project()
-    else
-      M.open(opts.args, function(_, open_err)
+  local project_actions = { "open", "status", "disconnect", "people", "follow", "history", "checkpoint" }
+  local file_actions = { "add", "rename", "move", "delete", "duplicate" }
+  local function complete_from(values, arglead)
+    local matches = {}
+    for _, value in ipairs(values) do
+      if value:sub(1, #arglead) == arglead then matches[#matches + 1] = value end
+    end
+    return matches
+  end
+  local function action_completion(values)
+    return function(arglead, cmdline, cursorpos)
+      local before_cursor = cmdline:sub(1, cursorpos)
+      if before_cursor:match("%S+%s+%S+%s") then return {} end
+      return complete_from(values, arglead)
+    end
+  end
+  vim.api.nvim_create_user_command("LPProject", function(opts)
+    local action = opts.fargs[1]
+    local argument = #opts.fargs > 1 and table.concat(opts.fargs, " ", 2) or nil
+    if not action or action == "" then return choose_project() end
+    if action == "open" then
+      if not argument or argument == "" then return choose_project() end
+      return M.open(argument, function(_, open_err)
         if not open_err then M.files() else show_error(open_err) end
       end)
+    elseif action == "status" then
+      return print(M.status())
+    elseif action == "disconnect" then
+      return M.disconnect()
+    elseif action == "people" then
+      return ui and ui.people_picker and ui.people_picker()
+    elseif action == "follow" then
+      return ui and ui.follow and ui.follow(argument)
+    elseif action == "history" then
+      return ui and ui.history and ui.history()
+    elseif action == "checkpoint" then
+      return ui and ui.checkpoint and ui.checkpoint()
     end
-  end, { nargs = "?" })
-  vim.api.nvim_create_user_command("LPServer", function(opts)
-    if opts.args == "" then
-      print("LibrePaper server: " .. (current_server() or "(not set)"))
-    else
-      M.set_server(opts.args)
+    show_error("unknown LPProject action: " .. action)
+  end, {
+    nargs = "*",
+    complete = action_completion(project_actions),
+  })
+  vim.api.nvim_create_user_command("LPFile", function(opts)
+    local action = opts.fargs[1]
+    local path = #opts.fargs > 1 and table.concat(opts.fargs, " ", 2) or nil
+    require("librepaper.files").run(action, path)
+  end, {
+    nargs = "*",
+    complete = action_completion(file_actions),
+  })
+  vim.api.nvim_create_user_command("LPSignIn", function(opts)
+    local server = trim(opts.args)
+    if server ~= "" then
+      local origin, err = M.set_server(server)
+      if not origin then return show_error(err) end
+    elseif not current_server() then
+      if not vim.ui or not vim.ui.input then return show_error("a server is required") end
+      return vim.ui.input({ prompt = "LibrePaper server: " }, function(value)
+        if not value or trim(value) == "" then return end
+        local origin, err = M.set_server(value)
+        if not origin then return show_error(err) end
+        M.login()
+      end)
     end
+    M.login()
   end, { nargs = "?" })
-  vim.api.nvim_create_user_command("LPLogin", function() M.login() end, {})
-  vim.api.nvim_create_user_command("LPLogout", function() M.logout() end, {})
-  vim.api.nvim_create_user_command("LPFiles", function() M.files() end, {})
-  vim.api.nvim_create_user_command("LPDisconnect", function() M.disconnect() end, {})
+  vim.api.nvim_create_user_command("LPSignOut", function() M.logout() end, {})
   vim.api.nvim_create_user_command("LPPreview", function() M.preview() end, {})
-  vim.api.nvim_create_user_command("LPStatus", function() print(M.status()) end, {})
   vim.api.nvim_create_autocmd("VimLeavePre", {
     callback = function() if rpc.running() then rpc.close() end end,
   })
