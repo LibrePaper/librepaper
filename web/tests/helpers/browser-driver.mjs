@@ -196,21 +196,32 @@ async function launch(name, directory, port) {
       return result.result.value;
     };
     const frames = new Map();
+    const getFrameCommand = async () => {
+      const { frameTree } = await command("Page.getFrameTree");
+      const frameId = frameTree.childFrames?.[0]?.frame.id;
+      const currentUrl = await evaluate('document.querySelector("iframe[title=Document]")?.src');
+      const { targetInfos } = await send("Target.getTargets");
+      const target = targetInfos.find((one) => one.type === "iframe" && one.targetId === frameId)
+        || targetInfos.find((one) => one.type === "iframe" && one.url === currentUrl);
+      if (!target) return null;
+      if (!frames.has(target.targetId)) frames.set(target.targetId, (await send("Target.attachToTarget", { targetId: target.targetId, flatten: true })).sessionId);
+      const frameSession = frames.get(target.targetId);
+      return async (method, params, timeout) => {
+        try {
+          return await send(method, params, frameSession, timeout);
+        } catch (error) {
+          if (frames.get(target.targetId) === frameSession) frames.delete(target.targetId);
+          throw error;
+        }
+      };
+    };
     return {
-      close, evaluate, command,
+      close, evaluate, command, getFrameCommand,
       setCookie: (name, value, url) => command("Network.setCookie", { name, value, url }),
       frameEvaluate: async (expression) => {
-        const { frameTree } = await command("Page.getFrameTree");
-        const frameId = frameTree.childFrames?.[0]?.frame.id;
-        const currentUrl = await evaluate('document.querySelector("iframe[title=Document]")?.src');
-        const { targetInfos } = await send("Target.getTargets");
-        const target = targetInfos.find((one) => one.type === "iframe" && one.targetId === frameId)
-          || targetInfos.find((one) => one.type === "iframe" && one.url === currentUrl);
-        if (!target) return null;
-        if (!frames.has(target.targetId)) frames.set(target.targetId, (await send("Target.attachToTarget", { targetId: target.targetId, flatten: true })).sessionId);
-        let result;
-        try { result = await send("Runtime.evaluate", { expression, returnByValue: true }, frames.get(target.targetId), 5000); }
-        catch (error) { frames.delete(target.targetId); throw error; }
+        const frameCommand = await getFrameCommand();
+        if (!frameCommand) return null;
+        const result = await frameCommand("Runtime.evaluate", { expression, returnByValue: true }, 5000);
         if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description || result.exceptionDetails.text);
         return result.result.value;
       },

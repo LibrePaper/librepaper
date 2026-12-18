@@ -8,7 +8,9 @@
 //
 // FORMAT=latex|typst|markdown|quarto (latex), LINES=1500, CHARS=150, GAP=100 (ms
 // between keystrokes), CPU=4 (Chromium CPU throttling, a stand-in for a
-// slower engine), PROFILE=path to write the raw .cpuprofile, TOP=30.
+// slower engine), PROFILE=path to write the page .cpuprofile, TOP=30.
+// FRAME_PROFILE=path captures the cross-origin preview iframe .cpuprofile
+// and also applies CPU throttling to that iframe when CPU > 1. Chromium only.
 //
 // FORMAT=quarto generates its source here (no docs/examples): sections of
 // paragraphs with inline math, numbered display equations with @eq references,
@@ -41,6 +43,7 @@ const LINES = Number(process.env.LINES || 1500);
 const CHARS = Number(process.env.CHARS || 150);
 const GAP = Number(process.env.GAP || 100);
 const CPU = Number(process.env.CPU || 1);
+const FRAME_PROFILE = process.env.FRAME_PROFILE;
 const TOP = Number(process.env.TOP || 30);
 const WEBKIT = process.env.BROWSER === "webkit";
 const COMMENTS = Number(process.env.COMMENTS || 0);
@@ -286,6 +289,7 @@ try {
   const keys = Array.from({ length: CHARS }, (_, i) => text[i % text.length]);
   let profile = null;
   if (WEBKIT) {
+    if (FRAME_PROFILE) console.log("FRAME_PROFILE skipped: WebKit offers no CPU profile here");
     console.log("focus before:", await tab.evaluate(`document.activeElement?.className + " hasFocus=" + document.hasFocus()`));
     await tab.clickCaret();
     console.log("focus after click:", await tab.evaluate(`document.activeElement?.className + " hasFocus=" + document.hasFocus()`));
@@ -299,21 +303,38 @@ try {
       await tab.command("Input.dispatchKeyEvent", { type: "keyUp", key, code, windowsVirtualKeyCode: vk, modifiers: shift ? 8 : 0 });
     };
     if (prefs["librepaper-keymap"] === "vim") { await press("A", "KeyA", 65, true); await pause(300); }
-    if (CPU > 1) await tab.command("Emulation.setCPUThrottlingRate", { rate: CPU });
-    await tab.command("Profiler.enable");
-    await tab.command("Profiler.setSamplingInterval", { interval: 200 });
-    await tab.command("Profiler.start");
-    for (const c of keys) {
-      const code = c === " " ? "Space" : `Key${c.toUpperCase()}`;
-      const vk = c === " " ? 32 : c.toUpperCase().charCodeAt(0);
-      await tab.command("Input.dispatchKeyEvent", { type: "keyDown", key: c, text: c, unmodifiedText: c, code, windowsVirtualKeyCode: vk });
-      await tab.command("Input.dispatchKeyEvent", { type: "keyUp", key: c, code, windowsVirtualKeyCode: vk });
-      await pause(GAP);
+    let frameCommand;
+    if (FRAME_PROFILE) {
+      await until("the preview frame target to attach", async () => {
+        frameCommand = await tab.getFrameCommand();
+        return Boolean(frameCommand);
+      }, 20000);
     }
-    await pause(1500);
-    ({ profile } = await tab.command("Profiler.stop"));
-    if (CPU > 1) await tab.command("Emulation.setCPUThrottlingRate", { rate: 1 });
+    const targets = frameCommand ? [tab.command, frameCommand] : [tab.command];
+    let frameProfile;
+    try {
+      for (const command of targets) {
+        if (CPU > 1) await command("Emulation.setCPUThrottlingRate", { rate: CPU });
+        await command("Profiler.enable");
+        await command("Profiler.setSamplingInterval", { interval: 200 });
+        await command("Profiler.start");
+      }
+      for (const c of keys) {
+        const code = c === " " ? "Space" : `Key${c.toUpperCase()}`;
+        const vk = c === " " ? 32 : c.toUpperCase().charCodeAt(0);
+        await tab.command("Input.dispatchKeyEvent", { type: "keyDown", key: c, text: c, unmodifiedText: c, code, windowsVirtualKeyCode: vk });
+        await tab.command("Input.dispatchKeyEvent", { type: "keyUp", key: c, code, windowsVirtualKeyCode: vk });
+        await pause(GAP);
+      }
+      await pause(1500);
+      const [page, frame] = await Promise.all(targets.map((command) => command("Profiler.stop")));
+      profile = page.profile;
+      frameProfile = frame?.profile;
+    } finally {
+      if (CPU > 1) await Promise.all(targets.map((command) => command("Emulation.setCPUThrottlingRate", { rate: 1 })));
+    }
     if (process.env.PROFILE) writeFileSync(process.env.PROFILE, JSON.stringify(profile));
+    if (frameProfile) writeFileSync(FRAME_PROFILE, JSON.stringify(frameProfile));
   }
   if (marksOn) {
     const read = "JSON.stringify(performance.getEntriesByType('measure').map((e) => [e.name, e.duration]))";
