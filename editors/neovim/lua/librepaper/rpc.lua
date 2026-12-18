@@ -7,6 +7,7 @@ local state = {
   line = "",
   on_notification = nil,
   on_exit = nil,
+  stderr = "",
 }
 
 local function encode(value)
@@ -61,13 +62,22 @@ end
 
 local function exited(_, code)
   local message = "bridge exited"
-  if code and code ~= 0 then message = ("bridge exited (%d)"):format(code) end
+  if code and code ~= 0 then
+    local detail = state.stderr:gsub("%s+$", "")
+    if code == 2 and (detail == "" or (detail:lower():match("unrecognized subcommand") and detail:lower():match("bridge"))) then
+      message = "LibrePaper CLI is outdated and does not support the bridge command; update LibrePaper"
+    else
+      message = ("bridge exited (%d)"):format(code)
+      if detail ~= "" then message = message .. ": " .. detail end
+    end
+  end
   for id, callback in pairs(state.pending) do
     state.pending[id] = nil
     callback(nil, message)
   end
   state.job = nil
   state.line = ""
+  state.stderr = ""
   if state.on_exit then state.on_exit(message) end
 end
 
@@ -77,12 +87,20 @@ function M.start(command, opts)
   state.on_notification = opts.on_notification
   state.on_exit = opts.on_exit
   state.line = ""
+  state.stderr = ""
+
+  local function stderr(_, data)
+    for _, chunk in ipairs(data or {}) do
+      if chunk and chunk ~= "" then state.stderr = state.stderr .. tostring(chunk) .. "\n" end
+    end
+  end
 
   local ok, job = pcall(vim.fn.jobstart, command, {
     stdin = "pipe",
     stdout = "pipe",
     stderr = "pipe",
     on_stdout = stdout,
+    on_stderr = stderr,
     on_exit = exited,
   })
   if not ok or not job or job <= 0 then

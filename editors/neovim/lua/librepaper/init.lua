@@ -307,7 +307,10 @@ function M.setup(opts)
   options = opts or {}
   server_loaded = false
   local ok, loaded = pcall(require, "librepaper.ui")
-  if ok then ui = loaded end
+  if ok then
+    ui = loaded
+    ui.setup()
+  end
   buffer.setup({ request = request, on_write = save_buffer, status = function(kind, message)
     current_status = kind
     if ui and ui.notify then ui.notify("status", { state = kind, message = message }) end
@@ -499,9 +502,9 @@ function M.logout()
   )
   if answer ~= 1 then return end
   if not confirm_project_disconnect("Logging out") then return end
-  disconnect_bridge()
   local command, command_err = resolved_cli()
   if not command then show_error(command_err); return end
+  disconnect_bridge()
   command[#command + 1] = "logout"
   local logout_streams = { stdout = {}, stderr = {} }
   local no_browser = { value = true }
