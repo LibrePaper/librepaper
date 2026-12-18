@@ -13,6 +13,7 @@ are in the next release.
 - PDF accessibility report groups issues and gives clearer guidance with source examples.
 - Outline sections expand to the current heading and can be folded by hand.
 - Tab and Shift+Tab move between table cells in Visual mode.
+- Quarto: a Preview shows setting keeps the page from your last Run code on screen while you edit, so custom formats and extensions look right.
 
 ### Changed
 
@@ -22,6 +23,7 @@ are in the next release.
 - The privacy notice explains when librepaper.org keeps records or shares data with law enforcement.
 - Live preview redraws only what changed, so long documents update faster.
 - Backspace at the start of a Visual mode list item turns it into a paragraph.
+- Quarto Run code to PDF uses the PDF format the document names, such as Typst or an extension's format, instead of always Quarto's standard PDF.
 
 ### Fixed
 
