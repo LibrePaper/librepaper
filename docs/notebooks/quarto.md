@@ -171,12 +171,10 @@ survey <- read.csv("data/survey.csv")
 | Way in | Included | Left out |
 |---|---|---|
 | Upload of a folder or zip | `.qmd`, `.md`, `.bib`, `.csl`, `.yml`, `.css`, images, `.lua` filters | Scripts (`.R`, `.py`, `.jl`), data such as `.csv`, rendered output, generated folders |
-| Git sync | Files the project accepts, including data such as `.csv` | Scripts, and files excluded with `.gitignore` or the `-librepaper` attribute |
+| [Git sync](../git.html#what-syncs) | Files the project accepts, including data such as `.csv` | Scripts, and files excluded with `.gitignore` or the `-librepaper` attribute |
 
 To include a file an upload leaves out, list it in `.librepaper-share.json` at the top of the folder:
 
 ```json
 {"include": ["data/public.csv"]}
 ```
-
-For Git, see [What syncs](../git.html#what-syncs).
