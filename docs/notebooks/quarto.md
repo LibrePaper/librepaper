@@ -128,6 +128,19 @@ Make the folder available offline.
 
 To edit the `.qmd` in your own editor too, [connect the project to the repository](../git.html#connect-a-repository). See the [Git guide](../git.html).
 
+## What goes into the project
+
+| Way in | Included | Left out |
+|---|---|---|
+| Upload of a folder or zip | `.qmd`, `.md`, `.bib`, `.csl`, `.yml`, `.css`, images, `.lua` filters | Scripts (`.R`, `.py`, `.jl`), data such as `.csv`, rendered output, generated folders |
+| [Git sync](../git.html#what-syncs) | Files the project accepts, including data such as `.csv` | Scripts, and files excluded with `.gitignore` or the `-librepaper` attribute |
+
+To include a file an upload leaves out, list it in `.librepaper-share.json` at the top of the folder:
+
+```json
+{"include": ["data/public.csv"]}
+```
+
 ## Extensions
 
 [Quarto extensions](https://quarto.org/docs/extensions/) give a document a new look: a journal's template, your institution's report style, or your own Typst design. **Run code** uses them, so the PDF you get from LibrePaper is the one the extension makes.
@@ -170,15 +183,15 @@ survey <- read.csv(file.path(data_root, "survey.csv"))
 
 A coauthor sets `HARVEST_DATA=/path/to/their/data` in their `~/.Renviron`; everyone else gets `data`.
 
-**Windows network drives.** Markdown cannot see Run directory files there. See [Technical details](#technical-details).
+**Windows network drives.** The desktop app cannot link files from a Run directory on a network drive. Code still runs, but Markdown does not see those files, such as figures or included files. Use a folder on a local disk.
 
-## Technical details
+## Files and paths
 
-### How the rendering environment is assembled
+### What the Run directory leaves out
 
-The desktop app writes the LibrePaper directory's files into the rendering environment, then links in each Run directory entry at the same relative path. The environment persists between runs, so Quarto's caches and `_freeze` survive.
+Quarto does not see hidden files and folders in the Run directory, its Quarto configuration such as `_quarto.yml`, or generated folders (`*_files`, `*_cache`, `_freeze`, `_site`). Keep `_quarto.yml` in the project.
 
-Not linked: hidden files and folders, `_quarto.yml` and other Quarto config, and generated folders (`*_files`, `*_cache`, `_freeze`, `_site`). On a Windows network drive, links fail: code runs, but Markdown does not see Run directory files.
+The rendering environment persists between runs, so Quarto's caches and `_freeze` survive.
 
 ### Conflicting files
 
@@ -195,16 +208,3 @@ survey <- read.csv("data/survey.csv")
 
 ![Map](../figures/map.png)
 ````
-
-### What goes into the project
-
-| Way in | Included | Left out |
-|---|---|---|
-| Upload of a folder or zip | `.qmd`, `.md`, `.bib`, `.csl`, `.yml`, `.css`, images, `.lua` filters | Scripts (`.R`, `.py`, `.jl`), data such as `.csv`, rendered output, generated folders |
-| [Git sync](../git.html#what-syncs) | Files the project accepts, including data such as `.csv` | Scripts, and files excluded with `.gitignore` or the `-librepaper` attribute |
-
-To include a file an upload leaves out, list it in `.librepaper-share.json` at the top of the folder:
-
-```json
-{"include": ["data/public.csv"]}
-```
