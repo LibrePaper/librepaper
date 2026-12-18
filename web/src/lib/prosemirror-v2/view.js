@@ -340,7 +340,7 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
       reason: "transaction-crosses-hidden-comment" }, "transaction-crosses-hidden-comment");
     return true;
   };
-  const replace = (from, to, text, transaction = null, isolateUndo = from < to && !view.state.selection.empty) => {
+  const replace = (from, to, text, transaction = null, isolateUndo = text === "" && !view.state.selection.empty) => {
     if (from < to && !text) {
       const paragraphs = deleteParagraphs(from, to);
       if (paragraphs) return commit(paragraphs, isolateUndo);
