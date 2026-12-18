@@ -189,7 +189,7 @@ A coauthor sets `HARVEST_DATA=/path/to/their/data` in their `~/.Renviron`; every
 
 ### What the Run directory leaves out
 
-Quarto does not see hidden files and folders in the Run directory, its Quarto configuration such as `_quarto.yml`, or generated folders (`*_files`, `*_cache`, `_freeze`, `_site`). Keep `_quarto.yml` in the project.
+The rendering environment leaves out hidden files and folders in the Run directory, Quarto configuration such as `_quarto.yml`, and generated folders (`*_files`, `*_cache`, `_freeze`, `_site`). Your code can still read them, but Quarto ignores a `_quarto.yml` there: keep it in the project.
 
 The rendering environment persists between runs, so Quarto's caches and `_freeze` survive.
 
