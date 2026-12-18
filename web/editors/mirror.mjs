@@ -140,7 +140,9 @@ export function createMirror({ root, notify = () => {} }) {
   }
 
   const schedule = (job) => {
-    queue = queue.then(job, job);
+    queue = queue.then(job, job).catch((error) => {
+      report(`could not update project mirror: ${error?.message || error}`);
+    });
     return queue;
   };
 

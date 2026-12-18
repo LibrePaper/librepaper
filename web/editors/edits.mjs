@@ -1,25 +1,21 @@
 import { createMirror } from "./mirror.mjs";
+import { UndoManager } from "loro-crdt";
 
-const encoder = new TextEncoder();
-const bytes = (text) => encoder.encode(text).byteLength;
+const bytes = (text) => Buffer.byteLength(text, "utf8");
+const MAX_SNAPSHOTS = 256;
 
 // Loro's text API addresses JavaScript strings (UTF-16 code units), while the
 // bridge contract deliberately speaks UTF-8 byte offsets.  Keep the conversion
 // at this boundary; all operation history below is byte based as well.
 function byteToUnits(text, wanted, right = false) {
-  const target = Math.max(0, Math.min(bytes(text), Number(wanted) || 0));
-  let atBytes = 0;
-  let atUnits = 0;
-  for (const character of text) {
-    const width = bytes(character);
-    if (target < atBytes + width || (target === atBytes + width && right)) {
-      return right && target > atBytes ? atUnits + character.length : atUnits;
-    }
-    atBytes += width;
-    atUnits += character.length;
-    if (atBytes === target) return atUnits;
+  const body = Buffer.from(text, "utf8");
+  let target = Math.max(0, Math.min(body.length, Number(wanted) || 0));
+  const continuation = (value) => (value & 0xc0) === 0x80;
+  if (target > 0 && target < body.length && continuation(body[target])) {
+    if (right) while (target < body.length && continuation(body[target])) target++;
+    else while (target > 0 && continuation(body[target])) target--;
   }
-  return text.length;
+  return body.subarray(0, target).toString("utf8").length;
 }
 
 function unitsToByte(text, units) {
@@ -32,6 +28,13 @@ function replacement(before, after) {
   let suffix = 0;
   while (suffix < before.length - prefix && suffix < after.length - prefix
     && before[before.length - suffix - 1] === after[after.length - suffix - 1]) suffix++;
+  // Never make a patch boundary between the two UTF-16 code units of an
+  // astral character.  Loro uses the same code-unit indexing as JavaScript.
+  if (prefix > 0 && prefix < before.length && prefix < after.length
+    && /[\uDC00-\uDFFF]/.test(before[prefix]) && /[\uD800-\uDBFF]/.test(before[prefix - 1])) prefix--;
+  while (suffix > 0 && before.length - suffix > 0 && after.length - suffix > 0
+    && /[\uDC00-\uDFFF]/.test(before[before.length - suffix])
+    && /[\uD800-\uDBFF]/.test(before[before.length - suffix - 1])) suffix--;
   const oldEnd = before.length - suffix;
   const newEnd = after.length - suffix;
   return {
@@ -66,6 +69,11 @@ export function createEdits({ session, notify = () => {}, root, request, slug = 
   const states = new Map();
   const watched = new Set();
   const mirror = root ? createMirror({ root, notify }) : null;
+  // One manager per document is intentional: this is the same local-only
+  // manager used by the browser editor.  Directory transactions are excluded,
+  // and a zero merge interval makes each bridge RPC an undo step.
+  const undoManager = new UndoManager(session.doc, { excludeOriginPrefixes: ["directory"] });
+  undoManager.setMergeInterval(0);
   let closed = false;
 
   const entry = (id) => session.list().find((file) => file.id === id) || null;
@@ -84,8 +92,6 @@ export function createEdits({ session, notify = () => {}, root, request, slug = 
         text,
         snapshots: new Map([[0, text]]),
         operations: [],
-        undo: [],
-        redo: [],
         pending: null,
       };
       states.set(id, state);
@@ -108,7 +114,7 @@ export function createEdits({ session, notify = () => {}, root, request, slug = 
     const patch = pending && pending.expected === current
       ? pending.operation
       : replacement(before, current);
-    state.pending = pending && pending.expected === current ? null : null;
+    state.pending = null;
     const operation = {
       start: patch.start,
       deletedBytes: bytes(patch.deleted),
@@ -123,10 +129,9 @@ export function createEdits({ session, notify = () => {}, root, request, slug = 
     state.operations.push(operation);
     state.text = current;
     state.snapshots.set(state.rev, current);
-    if (operation.local && pending.role === "edit") {
-      state.undo.push(operation);
-      state.redo.length = 0;
-    }
+    const oldest = Math.max(0, state.rev - MAX_SNAPSHOTS + 1);
+    for (const revision of state.snapshots.keys()) if (revision < oldest) state.snapshots.delete(revision);
+    while (state.operations.length && state.operations[0].toRev < oldest) state.operations.shift();
     announce(id, state);
     return true;
   }
@@ -136,8 +141,19 @@ export function createEdits({ session, notify = () => {}, root, request, slug = 
     let to = end;
     for (const operation of state.operations) {
       if (operation.fromRev < revision) continue;
-      from = moveOffset(from, operation, "left");
-      to = moveOffset(to, operation, "right");
+      const opStart = operation.start;
+      const opEnd = opStart + operation.deletedBytes;
+      const point = from === to;
+      const overlaps = operation.deletedBytes > 0
+        ? (point ? from > opStart && from < opEnd : from < opEnd && to > opStart)
+        : (from < opStart && opStart < to);
+      if (overlaps) throw new Error("stale edit overlaps a concurrent change");
+      // A point edit must move right over a peer insertion at the same byte;
+      // otherwise the insertion is immediately deleted by the stale replace.
+      // A range uses right at its start and left at its end, preserving peer
+      // insertions exactly on either boundary.
+      from = moveOffset(from, operation, "right");
+      to = moveOffset(to, operation, point ? "right" : "left");
     }
     return [from, Math.max(from, to)];
   }
@@ -148,7 +164,7 @@ export function createEdits({ session, notify = () => {}, root, request, slug = 
     return file;
   }
 
-  function applyAtUnits(id, start, end, inserted, role) {
+  async function applyAtUnits(id, start, end, inserted, role) {
     const state = stateFor(id);
     const text = textFor(id);
     const before = state.text;
@@ -166,6 +182,7 @@ export function createEdits({ session, notify = () => {}, root, request, slug = 
     if (inserted) text.insert(start, inserted);
     session.doc.commit();
     recordCurrent(id, state, state.pending);
+    await mirror?.flush();
     return snapshot(id, state);
   }
 
@@ -189,39 +206,16 @@ export function createEdits({ session, notify = () => {}, root, request, slug = 
     return applyAtUnits(id, from, Math.max(from, to), inserted, "edit");
   }
 
-  function locate(operation, state) {
-    const start = operation.start;
-    const end = start + operation.insertedBytes;
-    return transformRange(state, operation.toRev, start, end);
-  }
-
   async function undo(params = {}) {
     const id = String(params.file || "");
     currentEntry(id);
     const state = stateFor(id);
     watched.add(id);
-    const original = state.undo.pop();
-    if (!original) return snapshot(id, state);
-    const [startByte, endByte] = locate(original, state);
-    const current = state.text;
-    let from = byteToUnits(current, startByte, false);
-    let to = byteToUnits(current, endByte, true);
-    const segment = current.slice(from, to);
-    // Delete precisely our insertion where possible.  If a peer edited inside
-    // it, keep that peer's text and restore only the deleted local material.
-    if (original.inserted && segment !== original.inserted) {
-      const found = segment.indexOf(original.inserted);
-      if (found >= 0) {
-        from += found;
-        to = from + original.inserted.length;
-      } else {
-        to = from;
-      }
-    }
-    const result = applyAtUnits(id, from, to, original.deleted, "undo");
-    const inverse = state.operations[state.operations.length - 1];
-    state.redo.push({ original, inverse });
-    return result;
+    if (!undoManager.canUndo()) return snapshot(id, state);
+    undoManager.undo();
+    recordCurrent(id, state, state.pending);
+    await mirror?.flush();
+    return snapshot(id, state);
   }
 
   async function redo(params = {}) {
@@ -229,23 +223,11 @@ export function createEdits({ session, notify = () => {}, root, request, slug = 
     currentEntry(id);
     const state = stateFor(id);
     watched.add(id);
-    const item = state.redo.pop();
-    if (!item) return snapshot(id, state);
-    const [startByte, endByte] = locate(item.inverse, state);
-    const current = state.text;
-    let from = byteToUnits(current, startByte, false);
-    let to = byteToUnits(current, endByte, true);
-    const segment = current.slice(from, to);
-    if (item.original.deleted && segment !== item.original.deleted) {
-      const found = segment.indexOf(item.original.deleted);
-      if (found >= 0) {
-        from += found;
-        to = from + item.original.deleted.length;
-      } else {
-        to = from;
-      }
-    }
-    return applyAtUnits(id, from, to, item.original.inserted, "redo");
+    if (!undoManager.canRedo()) return snapshot(id, state);
+    undoManager.redo();
+    recordCurrent(id, state, state.pending);
+    await mirror?.flush();
+    return snapshot(id, state);
   }
 
   async function fetchAsset(sha) {
@@ -309,6 +291,7 @@ export function createEdits({ session, notify = () => {}, root, request, slug = 
     close() {
       closed = true;
       unsubscribe?.();
+      undoManager.free();
       return mirror?.flush();
     },
     message() {},
