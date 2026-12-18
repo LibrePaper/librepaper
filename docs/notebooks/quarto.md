@@ -33,13 +33,7 @@ The Run directory is the folder on your computer that holds your scripts and dat
 - If the folder is moved or deleted, the menu says it is missing. Choose it again.
 - Each coauthor chooses their own copy. See [Sync code and data](#sync-code-and-data).
 
-### Publish results
-
-**Publish results**, in the menu beside **Run code**, is on by default. Each run to HTML then sends its tables, figures and printed values (not inline values) to the server, and collaborators see them under each cell.
-
-Published results show what your code made from your data, and count against the document owner's storage. Delete them in **Settings → Account → Account storage → Storage by document → Delete shared results**.
-
-## Two directories, one rendering environment
+### Two directories, one rendering environment
 
 The files you share and the files your code uses live apart. A run brings them together on your computer.
 
@@ -69,6 +63,12 @@ We surveyed `r nrow(survey)` farms [@smith2020].
 ````
 
 For a `.qmd` in a subfolder, see [Nested documents](#nested-documents).
+
+### Publish results
+
+**Publish results**, in the menu beside **Run code**, is on by default. Each run to HTML then sends its tables, figures and printed values (not inline values) to the server, and collaborators see them under each cell.
+
+Published results show what your code made from your data, and count against the document owner's storage. Delete them in **Settings → Account → Account storage → Storage by document → Delete shared results**.
 
 ## Sync code and data
 
