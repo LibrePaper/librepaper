@@ -32,6 +32,7 @@
 // pool's limit.
 import assert from "node:assert/strict";
 import { build } from "vite";
+import { svelte } from "@sveltejs/vite-plugin-svelte";
 import { spawn } from "node:child_process";
 import http from "node:http";
 import net from "node:net";
@@ -230,8 +231,11 @@ try {
   await build({
     configFile: false,
     root: resolve(import.meta.dirname, "../.."),
+    plugins: [svelte()],
     build: { outDir: fixtureRoot, emptyOutDir: true,
-      lib: { entry: resolve(import.meta.dirname, "../fixtures/recovery-browser-entry.js"), formats: ["es"], fileName: () => "recovery.js" } },
+      lib: { entry: resolve(import.meta.dirname, "../fixtures/recovery-browser-entry.js"), formats: ["es"], fileName: () => "recovery.js" },
+      rollupOptions: { output: { codeSplitting: false } },
+    },
     logLevel: "error",
   });
   pages = await origin(Number(new URL(deployment.base).port), fixtureRoot);
