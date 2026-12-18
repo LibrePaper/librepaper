@@ -10,6 +10,7 @@ on:
       - 'Cargo.lock'
       - 'desktop/Cargo.toml'
       - 'desktop/Cargo.lock'
+      - 'crates/*/Cargo.toml'
       - 'web/package.json'
       - 'web/bun.lock'
       - '.github/workflows/dependency-audit.yml'
@@ -20,16 +21,17 @@ permissions:
 jobs:
   rust:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        working-directory: ['.', 'desktop']
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - uses: dtolnay/rust-toolchain@stable
       - name: Install cargo-audit
-        run: cargo install cargo-audit --locked
-      - name: Audit root Rust dependencies
-        run: cargo audit --deny vulnerability
-      - name: Audit desktop Rust dependencies
-        working-directory: desktop
-        run: cargo audit --deny vulnerability
+        run: cargo install cargo-audit --version 0.22.1 --locked
+      - name: Audit Rust dependencies
+        working-directory: ${{ matrix.working-directory }}
+        run: cargo audit
 
   javascript:
     runs-on: ubuntu-latest
@@ -38,7 +40,6 @@ jobs:
         working-directory: web
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - uses: oven-sh/setup-bun@v2
-      - run: bun install --frozen-lockfile
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
       - name: Audit JavaScript dependencies
-        run: bun audit --audit-level=high
+        run: bun audit --audit-level high
