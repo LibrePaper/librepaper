@@ -581,7 +581,8 @@ impl Server {
         Ok(librepaper_engine::storage::postgres::Authority {
             principal_key: owner.id.clone(),
             policy_edit: ceiling.edit,
-            policy_comment: ceiling.comment || ceiling.suggest,
+            policy_suggest: ceiling.suggest,
+            policy_comment: ceiling.comment,
             ..credentials
         })
     }
