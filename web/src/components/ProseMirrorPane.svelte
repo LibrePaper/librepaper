@@ -303,7 +303,11 @@
           if (source == null && recoveryDraft?.kind) return;
           onRecovery(fileId, source == null ? null : typeof source === "object" ? source : {source, reason});
         },
-        onUndo: () => undo(target), onRedo: () => redo(target),
+        onUndo: () => undo(target), onRedo: () => {
+          const accepted = redo(target);
+          if (useV2 && accepted) isolatedManager = target.state.field(undoManagerField, false);
+          return accepted;
+        },
       });
       if (pendingSourceSelection) {
         const pending = pendingSourceSelection;

@@ -11,7 +11,7 @@ const formats = {
 };
 
 /** Two V2 app Editors on two real Loro sessions: convergence, carets and per-author undo. */
-export async function checkV2Peers(page) {
+export async function checkV2Peers(page, scenario) {
   const originalUrl = await page.evaluate(() => location.href);
   await page.evaluate(() => {
     const url = new URL(location.href);
@@ -36,7 +36,7 @@ export async function checkV2Peers(page) {
     };
   });
   try {
-    for (const format of Object.keys(formats)) await checkFormat(page, format);
+    for (const format of Object.keys(formats)) await checkFormat(page, format, scenario);
   } finally {
     await page.evaluate(url => {
       delete window.readV2Peer;
@@ -45,7 +45,7 @@ export async function checkV2Peers(page) {
   }
 }
 
-async function checkFormat(page, format) {
+async function checkFormat(page, format, scenario) {
   const native = formats[format];
   const open = native.open ?? "", close = native.close ?? "";
   const build = ({ alpha = "Alpha target.", beta = "Beta", gamma = "Gamma target." } = {}) =>
@@ -165,6 +165,8 @@ async function checkFormat(page, format) {
       await page.evaluate(() => window.disposePeerPapers());
     }
   };
+
+  if (scenario) return withPeers(() => scenario({ format, build, expectSides, expectBoth, focus, delay, reconnect }));
 
   // Keep native tentative IME text local while another real Loro session edits.
   await withPeers(async () => {

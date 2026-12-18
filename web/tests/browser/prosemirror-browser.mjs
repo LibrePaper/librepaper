@@ -18,6 +18,7 @@ import { checkV2Review } from "../../../tools/pm/v2-review-browser.mjs";
 import { checkV2Vim } from "../../../tools/pm/v2-vim-browser.mjs";
 import { checkV2FigureTex } from "../../../tools/pm/v2-figuretex-browser.mjs";
 import { checkV2Peers } from "../../../tools/pm/v2-peers-browser.mjs";
+import { checkV2PeerFuzz } from "../../../tools/pm/v2-peer-fuzz.mjs";
 import { checkV2Figure } from "../../../tools/pm/v2-figure-browser.mjs";
 import { checkV2Bridge } from "../../../tools/pm/v2-bridge-browser.mjs";
 import { checkConcurrentPeer } from "../../../tools/pm/concurrent-peer.mjs";
@@ -351,7 +352,8 @@ try {
     if (process.env.LIBREPAPER_PM_V2_WRITING) {
       const root = process.env.LIBREPAPER_PM_V2_WRITING;
       await checkWriting(page, root); await checkStructure(page, root); await checkWritingPeers(page, root);
-    } else if (process.env.LIBREPAPER_PM_V2_BENCH === "1") await checkV2AppBench(page);
+    } else if (process.env.LIBREPAPER_PM_V2_FUZZ === "1") await checkV2PeerFuzz(page);
+    else if (process.env.LIBREPAPER_PM_V2_BENCH === "1") await checkV2AppBench(page);
     else if (nativeIme) await checkNativeIme(page);
     else if (orca) await checkOrca(page);
     else if (process.env.LIBREPAPER_PM_V2 === "1") { await checkV2Outputs(page); await checkV2Recovery(page); await checkV2Preview(page); await checkV2Lists(page); await checkV2Citation(page); await checkV2Display(page); await checkV2Annotations(page); await checkV2Styles(page); await checkV2Search(page); await checkV2CopySource(page); await checkV2Bridge(page); await checkV2Figure(page); await checkV2FigureTex(page); await checkV2Vim(page); await checkV2PeerReview(page); await checkV2Review(page); await checkV2Peers(page);

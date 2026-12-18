@@ -58,6 +58,10 @@ export async function checkV2Bridge(page) {
     await sourceIs(source);
     await page.keyboard.press("Control+Shift+z");
     await sourceIs(local);
+    await page.keyboard.type("Y");
+    await sourceIs(source.replace("Alpha", "AlphaXY"));
+    await page.keyboard.press("Control+z");
+    await sourceIs(local);
     await page.evaluate(() => window.remoteInsert("Remote ", 0));
     const remote = "Remote " + local;
     await sourceIs(remote);
