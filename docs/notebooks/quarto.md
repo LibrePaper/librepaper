@@ -105,7 +105,9 @@ A coauthor sets `HARVEST_DATA=/path/to/their/data` in their `~/.Renviron`; every
 
 ## Extensions
 
-A [Quarto extension](https://quarto.org/docs/extensions/) goes in an `_extensions/<name>/` folder next to the document, with its `_extension.yml`. Name its format in the document's YAML:
+[Quarto extensions](https://quarto.org/docs/extensions/) give a document a new look: a journal's template, your institution's report style, or your own Typst design. **Run code** uses them, so the PDF you get from LibrePaper is the one the extension makes.
+
+To use one, put it in an `_extensions/<name>/` folder next to the document, with its `_extension.yml`, and name its format in the document's YAML:
 
 ```yaml
 format:
