@@ -1,13 +1,37 @@
 // Run the real TeXyoN worker through preview, an edit and PDF export.
 import assert from "node:assert/strict";
-import { mkdtempSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
-import { createServer } from "vite";
+import { extname, join, resolve } from "node:path";
+import { createServer } from "node:http";
+import { assertFreshDist } from "../helpers/fresh-dist.mjs";
 import { browser, until, removeTemporary } from "../helpers/browser-driver.mjs";
 
-async function smoke() {
-  const adapter = await import("/src/lib/latex/texyon.js");
+const dist = resolve(import.meta.dirname, "../../dist");
+if (!existsSync(join(dist, "viewer.html"))) {
+  console.log("texyon-browser: no built viewer at web/dist; skipping (run `bun run build` in web/)");
+  process.exit(0);
+}
+assertFreshDist("texyon-browser");
+const chunk = readdirSync(join(dist, "assets")).find((name) => /^texyon-.*\.js$/.test(name));
+assert.ok(chunk, "Missing TeXyoN adapter in web/dist/assets");
+
+async function smoke(url) {
+  const adapter = await import(url);
+  const frame = document.querySelector("iframe");
+  const doc = frame.contentDocument;
+  let generation = 0;
+  const send = (message) => new Promise((resolve) => {
+    const frameGeneration = ++generation;
+    function drawn({ source, data }) {
+      if (source !== frame.contentWindow || data?.type !== "viewer-drawn" || data.frameGeneration !== frameGeneration) return;
+      removeEventListener("message", drawn);
+      resolve();
+    }
+    addEventListener("message", drawn);
+    frame.contentWindow.postMessage({ librepaper: true, frameGeneration, ...message }, location.origin);
+  });
+  let previous = [];
   const project = "texyon-smoke";
   const tree = (word) => ({
     main: "main.tex",
@@ -34,7 +58,15 @@ Page ${word}.
     onTail(result.texyonPages);
     const pages = await allPages;
     if (!pages.every((page) => page.svg?.includes("<svg"))) throw new Error("Missing page SVG");
-    return pages[0].svg;
+    const changed = pages.flatMap(({ svg, size }, index) =>
+      previous[index] === pages[index] ? [] : [{ index, svg, size }]);
+    await send({ type: "texyon-pages", count: pages.length, changed });
+    previous = pages;
+    const images = [...doc.querySelectorAll("img.page")];
+    if (images.length !== 3) throw new Error("Expected three SVG images");
+    await Promise.all(images.map((image) => image.decode()));
+    if (images.some((image) => !image.naturalWidth || !image.clientWidth)) throw new Error("Empty SVG image");
+    return images[0];
   };
   try {
     const first = await preview(tree("one"));
@@ -42,44 +74,59 @@ Page ${word}.
     const changed = await preview(edited);
     const exported = await adapter.compile(edited, { project });
     if (!exported.ok) throw new Error(exported.log);
-    return { changed: first !== changed, header: new TextDecoder().decode(exported.pdf.slice(0, 5)) };
+    await send({ type: "preview", pdf: exported.pdf.slice().buffer });
+    return {
+      changed: first !== changed,
+      header: new TextDecoder().decode(exported.pdf.slice(0, 5)),
+      images: doc.querySelectorAll("img.page").length,
+      pdfPages: doc.querySelectorAll(".page[data-page]").length,
+      canvas: Boolean(doc.querySelector(".page canvas")),
+    };
   } finally {
     await adapter.cancel();
   }
 }
 
+const types = {
+  ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript",
+  ".css": "text/css", ".wasm": "application/wasm", ".svg": "image/svg+xml",
+};
+const server = createServer((request, response) => {
+  const path = new URL(request.url, base).pathname;
+  if (path === "/") {
+    response.writeHead(200, { "content-type": "text/html" });
+    response.end('<!doctype html><iframe src="/viewer.html" width="900" height="800"></iframe>');
+    return;
+  }
+  const file = join(dist, path);
+  if (!existsSync(file)) return response.writeHead(404).end();
+  response.setHeader("content-type", types[extname(file)] || "application/octet-stream");
+  if (path === "/viewer.html") {
+    response.end(readFileSync(file, "utf8").replace("</body>", `<script src="/frame.js?reader=${base}"></script></body>`));
+    return;
+  }
+  response.end(readFileSync(file));
+});
+
 const scratch = mkdtempSync(join(tmpdir(), "librepaper-texyon-browser-"));
-let server, tab;
+let base, tab;
 try {
-  server = await createServer({
-    root: resolve(import.meta.dirname, "../.."),
-    configFile: false,
-    server: { host: "127.0.0.1", port: 0 },
-    // The worker, module and support pack resolve relative to the package.
-    optimizeDeps: { noDiscovery: true },
-    plugins: [{
-      name: "texyon-smoke",
-      configureServer(server) {
-        server.middlewares.use("/", (request, response, next) => {
-          if (request.url !== "/") return next();
-          response.setHeader("Content-Type", "text/html");
-          response.end("<!doctype html><body></body>");
-        });
-      },
-    }],
+  await new Promise((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", resolve);
   });
-  await server.listen();
+  base = `http://127.0.0.1:${server.address().port}`;
   tab = await browser(process.argv[2] || "chromium", join(scratch, "profile"), 23000 + Math.floor(Math.random() * 1000));
-  await tab.navigate(server.resolvedUrls.local[0]);
+  await tab.navigate(base);
   // A cold worker can outlast the driver's single evaluation timeout.
-  await tab.evaluate(`void (${smoke})().then(
+  await tab.evaluate(`void (${smoke})("/assets/${chunk}").then(
     result => { window.smoke = result; },
     error => { window.smoke = { error: String(error.stack || error) }; }
   )`);
   const result = await until("TeXyoN preview and export", () => tab.evaluate("window.smoke"), 120000);
-  assert.deepEqual(result, { changed: true, header: "%PDF-" });
+  assert.deepEqual(result, { changed: true, header: "%PDF-", images: 0, pdfPages: 3, canvas: true });
 } finally {
   await tab?.close();
-  await server?.close();
+  server.close();
   removeTemporary(scratch);
 }

@@ -46,3 +46,32 @@ test("preview returns pages without exporting and suppresses stale tail", async 
   await new Promise((resolve) => setTimeout(resolve, 50));
   assert.equal(tails, 0);
 });
+
+test("failed engine initialization can be retried", async () => {
+  let attempts = 0;
+  const api = await adapter({ TexyonEngine: { create: async () => {
+    if (++attempts === 1) throw new Error("startup failed");
+    return { compile: async () => result(), exportPdf: async () => ({ pdf: new Uint8Array([1]), result: result() }) };
+  } } });
+  const tree = { main: "main.tex", texts: { "main.tex": "x" } };
+  await assert.rejects(api.compile(tree, { project: "one" }), /startup failed/);
+  assert.equal((await api.compile(tree, { project: "one" })).ok, true);
+  assert.equal(attempts, 2);
+});
+
+test("bundle failure wakes a provisional compile", async () => {
+  let calls = 0;
+  const api = await adapter({ TexyonEngine: { create: async (options) => ({
+    compile: async () => {
+      if (++calls === 1) {
+        setTimeout(() => options.onLog({ level: "error", message: "could not load the bundle index from test, only the pack is available" }), 0);
+        return result({ provisional: true });
+      }
+      return result();
+    },
+    exportPdf: async () => ({ pdf: new Uint8Array([1]), result: result() }),
+  }) } });
+  const output = await api.compile({ main: "main.tex", texts: { "main.tex": "x" } }, { project: "one" });
+  assert.equal(output.ok, true);
+  assert.equal(calls, 2);
+});

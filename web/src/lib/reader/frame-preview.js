@@ -70,8 +70,7 @@ export function createFramePreview({
     if (disposed) return false;
     const first = readyEpoch !== epoch;
     readyEpoch = epoch;
-    if (first) sentFigures.clear();
-    sentPages = [];
+    if (first) forgetFigures();
     return first;
   }
 

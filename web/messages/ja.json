@@ -1,6 +1,4 @@
 {
-  "buildsettings_texyon": "TeXyoN（実験的）",
-  "buildsettings_texyon_warning": "XeTeX ベースです。参考文献には .bbl ファイルを用意してください。追加パッケージは bundles.texyon.org からダウンロードされます。",
   "overlay_source_changed": "ソースが変更されました。ここにあるテキストはコピーできますが、適用できません。",
   "pm_edit_not_applied": "この変更は適用されませんでした。ソースを編集してみてください。",
   "$schema": "https://inlang.com/schema/inlang-message-format",
@@ -300,6 +298,8 @@
   "boundary_unknown_error": "不明なエラー",
   "buildsettings_description": "自動の場合は、% !TEX programの行、次にドキュメントが読み込むパッケージの順に調べます。",
   "buildsettings_title": "エンジン",
+  "buildsettings_texyon": "TeXyoN（実験的）",
+  "buildsettings_texyon_warning": "XeTeX ベースです。参考文献には .bbl ファイルを用意してください。追加パッケージは bundles.texyon.org からダウンロードされます。",
   "catalog_templates_need_format": "テンプレートにはLaTeX、Typst、Markdown、Quartoのいずれかが必要です。",
   "changes_accept": "承諾",
   "changes_accept_addition": "この追加を承諾",

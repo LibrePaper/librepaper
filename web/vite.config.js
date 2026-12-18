@@ -23,6 +23,19 @@ import { MERMAID_PATH } from "./tools/mermaid-path.mjs";
 const clearOwnOutput = {
   name: "librepaper-clear-own-output",
   buildStart() {
+    const texyonRoot = resolve(import.meta.dirname, "node_modules/@texyon/wasm");
+    const notices = ["LICENSE", "THIRD_PARTY_NOTICES.md", "licenses/AGPL-3.0.txt", "licenses/GPL-2.0.txt", "licenses/LGPL-2.1.txt"]
+      .map((file) => `===== ${file} =====\n${readFileSync(resolve(texyonRoot, file), "utf8")}`);
+    this.emitFile({
+      type: "asset",
+      fileName: "assets/texyon-0.4.0-notices.txt",
+      source: [
+        "TeXyoN @texyon/wasm 0.4.0",
+        "Release source: https://github.com/texyon-org/texyon/tree/wasm-v0.4.0",
+        "Vendored dependencies: https://github.com/texyon-org/texyon/releases/tag/vendor-deps",
+        ...notices,
+      ].join("\n\n"),
+    });
     const out = resolve(import.meta.dirname, "dist");
     rmSync(resolve(out, "assets"), { recursive: true, force: true });
     for (const page of ["index", "reader", "404", "signin", "device", "connect", "try", "viewer"]) {

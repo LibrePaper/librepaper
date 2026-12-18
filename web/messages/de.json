@@ -1,6 +1,4 @@
 {
-  "buildsettings_texyon": "TeXyoN (experimentell)",
-  "buildsettings_texyon_warning": "Basiert auf XeTeX. Stellen Sie für Literaturverzeichnisse eine .bbl-Datei bereit. Zusätzliche Pakete werden von bundles.texyon.org heruntergeladen.",
   "overlay_source_changed": "Der Quelltext wurde geändert. Sie können Ihren Text hier kopieren, aber nicht anwenden.",
   "pm_edit_not_applied": "Diese Änderung wurde nicht angewendet. Versuchen Sie, den Quelltext zu bearbeiten.",
   "$schema": "https://inlang.com/schema/inlang-message-format",
@@ -300,6 +298,8 @@
   "boundary_unknown_error": "Ein unbekannter Fehler",
   "buildsettings_description": "„Automatisch“ liest eine Zeile „% !TEX program“ und danach die Pakete, die das Dokument lädt.",
   "buildsettings_title": "Engine",
+  "buildsettings_texyon": "TeXyoN (experimentell)",
+  "buildsettings_texyon_warning": "Basiert auf XeTeX. Stellen Sie für Literaturverzeichnisse eine .bbl-Datei bereit. Zusätzliche Pakete werden von bundles.texyon.org heruntergeladen.",
   "catalog_templates_need_format": "Vorlagen erfordern LaTeX, Typst, Markdown oder Quarto.",
   "changes_accept": "Annehmen",
   "changes_accept_addition": "Diese Ergänzung annehmen",

@@ -335,13 +335,13 @@ export function createPreviewRenderer({
           && capturedSource === at.source && capturedMain === tree().main
           && at.paintsTheFrame && at.latexOutput !== "html"
           && at.buildPreferences.engine === "texyon"
-          && (coordinator.isCommitted(ticket) || !coordinator.superseded(guard));
+          && at.localExecution === start.localExecution;
       };
       /** @type {{ viewport: [number, number], onTail: (pages: readonly import("@texyon/wasm").Page[]) => void } | undefined} */
       const texyonPreview = liveTexyon ? {
         viewport: [Math.max(0, (start.viewerPage || 1) - 1), Math.max(0, start.viewerPage || 1)],
         onTail: (pages) => {
-          if (liveCurrent()) framePreview.publish({ kind: "texyon", pages, sha: identity }, capturedSource);
+          if (coordinator.isCommitted(ticket) && liveCurrent() && pages.length) framePreview.publish({ kind: "texyon", pages, sha: identity }, capturedSource);
         },
       } : undefined;
       rendered = await renderers.render(source, title, { ...options, ...(texyonPreview ? { texyonPreview } : {}), buildPreferences: build, project: slug });
@@ -382,7 +382,7 @@ export function createPreviewRenderer({
       // Typst may show that intermediate progress while the queued render
       // catches up. Navigation and main-file changes still invalidate it;
       // LaTeX keeps its strict source guard.
-      if (JSON.stringify(facts().buildPreferences) !== JSON.stringify(start.buildPreferences)) return;
+      if (format === "latex" && facts().buildPreferences.engine !== start.buildPreferences.engine) return;
       if (coordinator.superseded(guard)) {
         // Collaboration can emit a bookkeeping-only commit while a
         // slow compile is running. Accept the result when the canonical tree

@@ -7,8 +7,7 @@
 
   let { format = "latex", userId = "anonymous", onpreferences } = $props();
 
-  // The browser compiler ships pdfTeX, XeTeX and LuaTeX, so those are the
-  // engines; the first choice is what an untouched preference means.
+  // Automatic remains the default. TeXyoN is available only by explicit choice.
   const ROW = {
     id: "render-latex-engine", title: m.buildsettings_title(), label: m.common_latex_engine(),
     description: m.buildsettings_description(),

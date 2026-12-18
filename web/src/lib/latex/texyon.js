@@ -1,6 +1,10 @@
 import { dirname, relativePath, resolvePath } from "../completion/paths.js";
 
 const BUNDLE_URL = "https://bundles.texyon.org/texlive2026.ttb";
+/** @typedef {{viewport: [number, number], onTail: (pages: readonly import('@texyon/wasm').Page[]) => void}} TexyonPreview */
+/** @typedef {{main: string, texts: Record<string, string>, assets?: Record<string, Uint8Array | ArrayBuffer>}} CompileTree */
+/** @typedef {{key: string, ready: boolean, wake: (() => void) | null, promise: Promise<import('@texyon/wasm').TexyonEngine> | null}} Resident */
+/** @type {Resident | undefined} */
 let resident;
 let generation = 0;
 const superseded = () => Object.assign(new Error("Compile superseded"), { name: "Superseded" });
@@ -11,11 +15,15 @@ export async function cancel() {
   resident = undefined;
   old?.wake?.();
   if (old) {
-    const engine = await old.promise.catch(() => null);
+    const engine = await old.promise?.catch(() => null);
     if (engine) { await engine.cancel().catch(() => {}); await engine.close(); }
   }
 }
 
+/**
+ * @param {CompileTree} tree
+ * @param {{project?: string, texyonPreview?: TexyonPreview}} options
+ */
 export async function compile(tree, { project, texyonPreview } = {}) {
   const ticket = ++generation;
   const current = () => { if (generation !== ticket) throw superseded(); };
@@ -25,8 +33,9 @@ export async function compile(tree, { project, texyonPreview } = {}) {
   if (resident?.key !== key) {
     const old = resident;
     resident = undefined;
-    if (old) await (await old.promise).close();
+    if (old) await (await old.promise?.catch(() => null))?.close();
     current();
+    /** @type {Resident} */
     const state = { key, ready: false, wake: null, promise: null };
     state.promise = import("@texyon/wasm").then(({ TexyonEngine }) => TexyonEngine.create({
       primary, bundleUrl: BUNDLE_URL,
@@ -40,8 +49,17 @@ export async function compile(tree, { project, texyonPreview } = {}) {
     resident = state;
   }
   const state = resident;
-  const engine = await state.promise;
+  let engine;
+  try {
+    engine = await state.promise;
+  } catch (error) {
+    if (resident === state) resident = undefined;
+    current();
+    throw error;
+  }
+  if (!engine) throw new Error("TeXyoN initialization did not finish");
   current();
+  /** @type {import('@texyon/wasm').ProjectFiles} */
   const files = {};
   for (const [path, text] of Object.entries(tree.texts ?? {})) {
     const relative = relativePath(directory, path);
@@ -51,11 +69,12 @@ export async function compile(tree, { project, texyonPreview } = {}) {
     files[relativePath(directory, path)] = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
   }
   const start = performance.now();
+  /** @param {[number, number] | undefined} viewport */
   const run = async (viewport) => {
     let result = await engine.compile(files, viewport);
     current();
     if (result.provisional) {
-      if (!state.ready) await new Promise((resolve) => { state.wake = resolve; });
+      if (!state.ready) await new Promise((resolve) => { state.wake = () => resolve(undefined); });
       state.wake = null;
       current();
       result = await engine.compile(files, viewport);
@@ -64,6 +83,7 @@ export async function compile(tree, { project, texyonPreview } = {}) {
     return result;
   };
   let result = await run(texyonPreview?.viewport);
+  /** @type {Uint8Array | null} */
   let pdf = null;
   if (!texyonPreview && !result.aborted) {
     const exported = await engine.exportPdf();
@@ -75,7 +95,7 @@ export async function compile(tree, { project, texyonPreview } = {}) {
     ...d, file: d.path ? resolvePath(directory, d.path) : null,
     path: d.path ? resolvePath(directory, d.path) : null,
   }));
-  const ok = result.outcome !== "errors" && !result.aborted && !diagnostics.some((d) => d.severity === "error");
+  const ok = result.outcome !== "errors" && !Boolean(result.aborted) && !diagnostics.some((d) => d.severity === "error");
   if (texyonPreview && result.tailPending) {
     setTimeout(async () => {
       try {

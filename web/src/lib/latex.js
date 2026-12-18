@@ -298,14 +298,12 @@ export function configure({ project, settings: nextSettings } = {}) {
   const changedEngine = next.engine !== currentSettings.engine;
   if (changedProject || changedEngine) {
     cancel();
-    retireWorker();
-    texyonModulePromise?.then(module => module.cancel()).catch(() => {});
+    if (next.engine === "texyon") retireWorker();
   }
   currentProject = project;
   currentSettings = next;
   delete currentSettings.release;
   if (changedProject) {
-    cancel();
     jobGeneration = 0;
     newestResolvedGeneration = -1;
     bibCache.clear();
@@ -733,7 +731,7 @@ function createRecorder(steps) {
   };
 }
 
-/** @param {{ tree: any, jobGeneration: number, token: any, startedAt: number, steps?: any }} job */
+/** @param {{ tree: any, jobGeneration: number, token: any, startedAt: number, steps?: any, texyonPreview?: import("./latex/texyon.js").TexyonPreview }} job */
 async function runCompile({ steps, texyonPreview = undefined, ...args }) {
   const rec = createRecorder(steps);
   activeRecorder = rec;
@@ -1314,7 +1312,7 @@ export function debounce() {
 /// either way; the reader is the one that decides when to call this.
 /// `steps` is an optional build-steps recorder. When a newer call replaces a
 /// queued one, the job runs once and records into the newest call's recorder.
-/** @param {any} tree @param {{ manual?: boolean, steps?: any, texyonPreview?: {viewport: [number, number], onTail: (pages: any) => void} }} [options] */
+/** @param {any} tree @param {{ manual?: boolean, steps?: any, texyonPreview?: import("./latex/texyon.js").TexyonPreview }} [options] */
 export function compile(tree, { manual = false, steps = null, texyonPreview = undefined } = {}) {
   if (!currentProject) return Promise.reject(new Error("no LaTeX project configured"));
   return new Promise((resolve, reject) => {
@@ -1337,6 +1335,8 @@ export function compile(tree, { manual = false, steps = null, texyonPreview = un
 /// answers, and the next job waits for the orphans before it reuses the worker
 /// (see `ensureWorker`). An orphan whose timer fires retires the worker.
 export function cancel() {
+  // A completed viewport compile can still have a tail running.
+  if (currentSettings.engine === "texyon") texyonModulePromise?.then(module => module.cancel()).catch(() => {});
   const error = supersededError();
   const discarded = Boolean(queued) || Boolean(activeToken && !activeToken.cancelled);
   if (queued) {
@@ -1346,7 +1346,6 @@ export function cancel() {
   if (activeToken && !activeToken.cancelled) {
     activeToken.cancelled = true;
     activeToken.abort.abort();
-    if (currentSettings.engine === "texyon") texyonModulePromise?.then((module) => module.cancel?.()).catch(() => {});
     if (activeCallbacks) for (const reject of activeCallbacks.failing) reject(error);
     activeCallbacks = null;
     for (const [, pending] of pendingCalls) {

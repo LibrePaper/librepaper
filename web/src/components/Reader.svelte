@@ -560,6 +560,7 @@
     if (latexOutput === next) return;
     buildSettings.state.latexOutput = next;
     setBuildPreferences(updateBuildPreferences(buildScope(), "latex", { output: next }));
+    renderedIdentity = "";
     target.bump();
     renderers.cancelPreview({ keepWarm: true });
     latex.cancel();
@@ -585,6 +586,7 @@
   // Everything in flight stops: a render that finishes after the renderer, or
   // the reader, has changed must not reach the pane.
   function stopRendering() {
+    renderedIdentity = "";
     target.bump();
     renderers.cancelPreview({ keepWarm: true });
     latex.cancel();
@@ -2445,7 +2447,7 @@
     editing: () => editing,
     format: () => sourceFormat,
     latexDebounce: () => latex.debounce(),
-    continuous: () => latexContinuous() || (previewPreferences.engine === "texyon" && latexOutput !== "html"),
+    continuous: () => latexContinuous() || (sourceFormat === "latex" && previewPreferences.engine === "texyon" && latexOutput === "pdf" && !localExecution),
     paint: () => paintPreview(),
     retarget: () => target.update(),
   });

@@ -389,7 +389,7 @@ async function paint(bytes, frameGeneration = 0) {
 
 function paintTexyon(frameGeneration = drawnGeneration) {
   const anchor = forcedAnchor ?? captureAnchor(0, 0);
-  texyon.render(ready(), scaleMode, presenting);
+  texyon.render(ready(), scaleMode, presenting, spread, sidebarOffset());
   settle(anchor);
   drawnGeneration = frameGeneration;
   currentPage = measureCurrent();
@@ -802,7 +802,14 @@ addEventListener("message", async (event) => {
   if (message.type === "texyon-pages") {
     if (!Number.isInteger(message.count) || message.count < 0 || !Array.isArray(message.changed)) return;
     ++paintGeneration;
-    if (!texyonActive) { stage?.replaceChildren(); retire(null); void sidebar.setDocument(null); }
+    if (!texyonActive) {
+      // A PDF.js draw already in flight may still swap its own stage.
+      stage?.remove();
+      stage = null;
+      globalThis.librepaperViewer = undefined;
+      retire(null);
+      void sidebar.setDocument(null);
+    }
     texyonActive = true;
     drawn = new Uint8Array();
     painting = false;
@@ -813,7 +820,6 @@ addEventListener("message", async (event) => {
   }
   if (message.type !== "preview" || !message.pdf) return;
   if (texyonActive) { texyon.clear(); texyonActive = false; }
-
 
   // The bytes cross the frame boundary as an ArrayBuffer -- structured clone
   // takes one whole, where a PDF re-encoded as a string would not survive the

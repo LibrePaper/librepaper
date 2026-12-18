@@ -13,13 +13,15 @@ Unsupported file types are skipped and listed after the upload. Only the files c
 
 ## How do I try TeXyoN?
 
-Choose **TeXyoN (experimental)** under **Settings > Rendering > LaTeX engine**, then open the PDF preview. This browser preference applies to your LaTeX documents. Choose **Automatic** to return to the default compiler.
+Choose **TeXyoN (experimental)** under **Settings > Rendering > LaTeX engine**, then select PDF preview. This browser preference applies to your LaTeX documents. Choose **Automatic** to return to the default compiler.
 
-TeXyoN is based on XeTeX. It does not run BibTeX or Biber: supply the generated `.bbl` file alongside your document when using a bibliography. It is experimental, and documents that require pdfTeX or LuaTeX features may not compile.
+The live preview displays SVG pages. It does not support text selection, text search or SyncTeX navigation. Compile manually to view the complete PDF. Downloading a PDF also builds the complete document when needed.
 
-Missing package files are downloaded directly from the third-party service `bundles.texyon.org` using HTTP range requests for package data. That service receives those requests and normal connection metadata; your project files are not uploaded. Compilation takes place in your browser.
+TeXyoN is based on XeTeX. It does not run BibTeX or Biber. Supply the generated `.bbl` file alongside your document when using a bibliography. It is experimental, and documents that require pdfTeX or LuaTeX features may not compile.
 
-The integration uses npm `@texyon/wasm` version `0.4.0`. Its JavaScript wrapper is MIT licensed; the WebAssembly engine is AGPL-3.0-or-later. The corresponding upstream release source and licence files are available at [TeXyoN wasm-v0.4.0](https://github.com/texyon-org/texyon/tree/wasm-v0.4.0).
+Missing package files are downloaded directly from the third-party service `bundles.texyon.org` using HTTP range requests for package data. That service receives those requests and normal connection metadata. Your project files are not uploaded. Compilation takes place in your browser.
+
+The integration uses npm `@texyon/wasm` version `0.4.0`. Its JavaScript wrapper is MIT licensed. The WebAssembly engine is AGPL-3.0-or-later. The corresponding upstream release source and licence files are available at [TeXyoN wasm-v0.4.0](https://github.com/texyon-org/texyon/tree/wasm-v0.4.0).
 
 ## How do I use my own fonts in LaTeX and Typst?
 

@@ -1,3 +1,5 @@
+import { viewerScale } from "./fit.js";
+
 // SVGs are image resources: document scripts and foreign content never enter
 // the viewer's DOM. Keep unchanged image nodes through incremental updates.
 export function createTexyon() {
@@ -27,15 +29,18 @@ export function createTexyon() {
     for (const page of pages.slice(message.count)) if (page) { URL.revokeObjectURL(page.url); page.element.remove(); }
     pages.length = message.count;
   }
-  function render(stage, mode, presenting) {
+  function render(stage, mode, presenting, spread, sidebar) {
     if (!column) { column = document.createElement("div"); column.className = "pages"; stage.replaceChildren(column); }
-    const width = Math.max(1, document.documentElement.clientWidth - 32);
-    const first = pages.find(Boolean);
-    const scale = Number(mode) > 0 ? Number(mode) : mode === "page-actual" ? 1 : first ? Math.min(width / (first.size[0] * 96 / 72), mode === "page-fit" ? innerHeight / (first.size[1] * 96 / 72) : Infinity) : 1;
-    column.dataset.scale = String(scale);
+    column.className = spread ? "pages spread" : "pages";
+    const widest = Math.max(1, ...pages.map(page => page.size[0]));
+    const tallest = Math.max(1, ...pages.map(page => page.size[1]));
+    const scale = viewerScale(mode, document.documentElement.clientWidth,
+      document.documentElement.clientHeight, widest, tallest,
+      { columns: spread ? 2 : 1, sidebar, bleed: presenting });
+    column.dataset.scale = String(scale / (96 / 72));
     for (const page of pages) {
       if (!page) continue;
-      page.element.style.cssText = `display:block;width:${page.size[0] * 96 / 72 * scale}px;height:${page.size[1] * 96 / 72 * scale}px;margin:0 auto ${presenting ? 0 : 16}px;background:white`;
+      page.element.style.cssText = `display:block;width:${page.size[0] * scale}px;height:${page.size[1] * scale}px;margin:0 auto`;
       if (page.element.parentNode !== column) column.append(page.element);
     }
   }

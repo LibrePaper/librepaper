@@ -1,6 +1,4 @@
 {
-  "buildsettings_texyon": "TeXyoN (experimental)",
-  "buildsettings_texyon_warning": "Baseado em XeTeX. Forneça um arquivo .bbl para bibliografias. Os pacotes adicionais são baixados de bundles.texyon.org.",
   "overlay_source_changed": "O código-fonte mudou. Você pode copiar seu texto aqui, mas não pode aplicá-lo.",
   "pm_edit_not_applied": "Esta alteração não foi aplicada. Tente editar o código-fonte.",
   "$schema": "https://inlang.com/schema/inlang-message-format",
@@ -300,6 +298,8 @@
   "boundary_unknown_error": "Um erro desconhecido",
   "buildsettings_description": "O modo automático lê uma linha % !TEX program e depois os pacotes que o documento carrega.",
   "buildsettings_title": "Motor",
+  "buildsettings_texyon": "TeXyoN (experimental)",
+  "buildsettings_texyon_warning": "Baseado em XeTeX. Forneça um arquivo .bbl para bibliografias. Os pacotes adicionais são baixados de bundles.texyon.org.",
   "catalog_templates_need_format": "Os modelos exigem LaTeX, Typst, Markdown ou Quarto.",
   "changes_accept": "Aceitar",
   "changes_accept_addition": "Aceitar esta adição",
