@@ -1638,7 +1638,7 @@ mod comment_traversal {
             session_generation: Some(owner.session_generation),
             link_hash: None,
             policy_edit: true,
-        policy_suggest: true,
+            policy_suggest: true,
             policy_comment: true,
             automation: false,
         };

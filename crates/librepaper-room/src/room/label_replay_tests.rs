@@ -99,7 +99,7 @@ impl Deployment {
             link_hash: None,
             session_generation: Some(1),
             policy_edit: true,
-        policy_suggest: true,
+            policy_suggest: true,
             policy_comment: true,
             automation: false,
         }
