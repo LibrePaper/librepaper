@@ -6,8 +6,6 @@ title: "Quarto"
 
 Everyone you invite edits the same [Quarto](https://quarto.org) document, in the browser or the desktop app, and sees changes and the preview update as they type. Press **Run code**, and the desktop app runs the code chunks on your computer.
 
-Working with Typst instead? See [Calepin](calepin.html).
-
 ## Two directories, one rendering environment
 
 The files you share and the files your code uses live apart. A run brings them together on your computer.
