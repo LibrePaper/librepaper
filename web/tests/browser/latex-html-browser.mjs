@@ -227,8 +227,7 @@ See equation~\eqref{eq:test}.
     })()`));
     assert.equal(created.status, 201, JSON.stringify(created.body));
     const { slug } = created.body;
-    const buildPreferenceKey = `librepaper-build-v2:${JSON.stringify([appBase, "github:browser-test", slug])}`;
-    await tab.evaluate(`localStorage.setItem(${JSON.stringify(buildPreferenceKey)}, ${JSON.stringify(JSON.stringify({ selection: "tool", backend: "browser", output: "html", format: "latex" }))})`);
+    // HTML is the current default preview for LaTeX.
     await tab.resize(1300, 900);
     await tab.navigate(`${appBase}/docs/${slug}`);
     await until("initial HTML frame", () => tab.evaluate(`document.querySelector('iframe')?.src.includes('/raw/')`));
@@ -251,7 +250,7 @@ See equation~\eqref{eq:test}.
     await until("remembered content", async () => (await tab.text()).includes("Third app paragraph"), 245000);
     await choose("PDF");
     await until("PDF frame", () => tab.evaluate(`document.querySelector('iframe').src.includes('/pdf/')`));
-    console.log("latex-html-browser: PostgreSQL document creation, successive edits, remembered HTML choice and PDF route switch passed");
+    console.log("latex-html-browser: PostgreSQL document creation, successive edits, default HTML preview and PDF route switch passed");
   }
 } catch (error) {
   if (appLog) console.error("Application log:\n", appLog);
