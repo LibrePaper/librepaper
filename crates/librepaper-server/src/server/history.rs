@@ -408,8 +408,7 @@ struct TrimRetained {
     referenced: Vec<Vec<u8>>,
     /// The ids in the room's chat buffer, read under the chat lock.
     buffered_chat: Vec<uuid::Uuid>,
-    /// The trimming account. Chat is deleted only if it owns the document.
-    chat_owner: Option<uuid::Uuid>,
+    owner: Option<uuid::Uuid>,
 }
 
 impl librepaper_engine::log::Command for TrimRetained {
@@ -417,6 +416,10 @@ impl librepaper_engine::log::Command for TrimRetained {
 
     fn name(&self) -> &'static str {
         "history-trim"
+    }
+
+    fn authority(&self) -> librepaper_engine::log::sequencer::Rung {
+        librepaper_engine::log::sequencer::Rung::Owner
     }
 
     fn evaluate(
@@ -452,7 +455,7 @@ impl librepaper_engine::log::Command for TrimRetained {
                     self.document_id,
                     &self.referenced,
                     &self.buffered_chat,
-                    self.chat_owner,
+                    self.owner,
                 )
                 .await
                 .map_err(librepaper_engine::log::CommandError::from)
@@ -1210,7 +1213,7 @@ impl Server {
             return write_json(403, &cross_site_refusal());
         }
         let auth = match self
-            .authorize::<access::rung::Edit>(context, request.headers(), slug, None)
+            .authorize::<access::rung::Owner>(context, request.headers(), slug, None)
             .await
         {
             Ok(auth) => auth,
@@ -1261,8 +1264,7 @@ impl Server {
                         &self.background,
                         &self.config,
                         room.document_id,
-                        librepaper_engine::log::sequencer::SnapshotMode::Shallow,
-                        Some(frontier.as_slice()),
+                        Some((&authority, frontier.as_slice())),
                     )
                     .await;
                     match result {
@@ -1296,19 +1298,16 @@ impl Server {
                     catalog: self.store.catalog.clone(),
                     referenced: Vec::new(),
                     buffered_chat: chat.ids(),
-                    chat_owner: current_who.account_id(),
+                    owner: current_who.account_id(),
                 };
                 let outcome = match room.command(&authority, &mut command).await {
                     Ok(outcome) => outcome,
                     Err(error) => return command_reply("trim history", error),
                 };
-                // Only the owner's trim deletes chat. An editor's trim leaves it alone.
-                if outcome.chat_cleared {
-                    chat.discard();
-                    room.chat_discarded();
-                    room.broadcast_chat(None, &json!({"type": "chat-cleared"}))
-                        .await;
-                }
+                chat.discard();
+                room.chat_discarded();
+                room.broadcast_chat(None, &json!({"type": "chat-cleared"}))
+                    .await;
                 drop(chat);
                 write_json(
                     200,

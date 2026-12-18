@@ -96,7 +96,7 @@ async fn restore_rechecks_editor_access_after_the_body_is_read() {
 
 #[tokio::test]
 #[ignore = "requires LIBREPAPER_TEST_POSTGRES_URL"]
-async fn trim_rechecks_editor_access_after_the_body_is_read() {
+async fn trim_rechecks_owner_access_after_the_body_is_read() {
     let Some(deployment) = deployment(
         DocumentInput {
             slug: "history-trim-auth-revoked".into(),

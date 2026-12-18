@@ -12,7 +12,6 @@
 use time::OffsetDateTime;
 use uuid::Uuid;
 
-use super::chat::ChatCleared;
 use super::usage::{lock_storage_usage, usage_bytes, Sources, UsageScope};
 use super::write_tx::{Fence, Lock};
 use super::{Error, PostgresCatalog, Result};
@@ -86,9 +85,6 @@ pub struct TrimOutcome {
     /// The buffered chat ids that were already stored, which the caller must
     /// not credit again from its buffer.
     pub chat_stored_buffered: Vec<Uuid>,
-    /// Whether the chat was deleted. It is false when the trimming account
-    /// did not own the document, in which case the chat fields stay empty.
-    pub chat_cleared: bool,
 }
 
 const SELECT: &str = "SELECT l.id,l.document_id,l.sequence,l.source_sequence,l.vector,l.frontier,l.tree_digest,\
@@ -577,16 +573,23 @@ impl PostgresCatalog {
     /// may be about to be named. Note that 0001_catalog.sql's "nothing deletes
     /// from this table" on document_assets now has this one exception besides
     /// the document's own cascade. Runs inside the caller's fenced command
-    /// transaction. The chat is deleted too, but only when `chat_owner` is the
-    /// account that owns the document, checked here under a row lock.
+    /// transaction. Check ownership before deleting anything, including chat.
     pub async fn trim_retained_in_transaction(
         &self,
         tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
         document_id: Uuid,
         referenced: &[Vec<u8>],
         buffered_chat: &[Uuid],
-        chat_owner: Option<Uuid>,
+        trimmer: Option<Uuid>,
     ) -> Result<TrimOutcome> {
+        let owner: Uuid = sqlx::query_scalar("SELECT owner_id FROM documents WHERE id=$1 FOR UPDATE")
+            .bind(document_id)
+            .fetch_optional(&mut **tx)
+            .await?
+            .ok_or(Error::NotFound)?;
+        if trimmer != Some(owner) {
+            return Err(Error::Conflict("ownership changed".into()));
+        }
         // Labels first: document_labels has an FK (document_id, archive_key) ->
         // document_archives ON DELETE CASCADE, so deleting labels first lets
         // rows_affected count every label.
@@ -611,21 +614,9 @@ impl PostgresCatalog {
         .bind(referenced.to_vec())
         .fetch_all(&mut **tx)
         .await?;
-        let mut chat_cleared = false;
-        let mut chat = ChatCleared::default();
-        if let Some(trimmer) = chat_owner {
-            let owner: Option<Uuid> =
-                sqlx::query_scalar("SELECT owner_id FROM documents WHERE id=$1 FOR UPDATE")
-                    .bind(document_id)
-                    .fetch_optional(&mut **tx)
-                    .await?;
-            if owner == Some(trimmer) {
-                chat = self
-                    .clear_chat_in_transaction(tx, document_id, buffered_chat)
-                    .await?;
-                chat_cleared = true;
-            }
-        }
+        let chat = self
+            .clear_chat_in_transaction(tx, document_id, buffered_chat)
+            .await?;
         Ok(TrimOutcome {
             versions,
             version_bytes: archive_bytes.iter().sum(),
@@ -634,7 +625,6 @@ impl PostgresCatalog {
             chat_messages: chat.rows,
             chat_bytes: chat.bytes,
             chat_stored_buffered: chat.stored_buffered,
-            chat_cleared,
         })
     }
 

@@ -430,6 +430,7 @@ impl PostgresCatalog {
             .unwrap_or(Role::Reader);
         let editor = actor.policy_edit && (owner || granted.at_least(Role::Editor));
         let allowed = match rung {
+            Rung::Owner => owner && actor.policy_edit,
             Rung::Editor => editor,
             Rung::Suggester => actor.policy_suggest && (owner || granted.at_least(Role::Suggester)),
             Rung::Commenter => {
