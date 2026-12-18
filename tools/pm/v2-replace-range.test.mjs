@@ -9,10 +9,6 @@ function field(snapshot, text) {
   assert.ok(result, `missing field ${text}`);
   return result;
 }
-function plan(snapshot, text, from = 0, to = text.length, extra = {}) {
-  const item = field(snapshot, text);
-  return planReplaceRange(snapshot, { pieces: [{ id: item.id, from, to }], from: item.from + from, to: item.from + to, text, ...extra });
-}
 function apply(snapshot, result) {
   assert.ok(result && Array.isArray(result.changes));
   let source = snapshot.source;
