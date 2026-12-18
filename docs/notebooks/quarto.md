@@ -14,6 +14,8 @@ Collaborators without the desktop app edit in the browser. They see text, math a
 
 ## Run code locally
 
+In the desktop app, **Run code** runs the document's R or Python on your computer, with your own data and packages, and shows the output in the preview. To set it up:
+
 1. Install the [desktop app](../desktop-app.html), Quarto, and R or Python.
 2. Put your data and scripts in a folder. This is your Run directory.
 3. Press **Run code** and choose that folder.
