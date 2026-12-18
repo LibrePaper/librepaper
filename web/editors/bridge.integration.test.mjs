@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -17,6 +17,7 @@ function rpcProcess(env = process.env) {
   let buffer = "";
   let stderr = "";
   let nextId = 0;
+  const notifications = [];
   const pending = new Map();
   child.stdout.setEncoding("utf8");
   child.stderr.setEncoding("utf8");
@@ -46,7 +47,10 @@ function rpcProcess(env = process.env) {
       buffer = buffer.slice(lineEnd + 1);
       if (!line.trim()) continue;
       const frame = JSON.parse(line);
-      if (!Object.hasOwn(frame, "id")) continue;
+      if (!Object.hasOwn(frame, "id")) {
+        notifications.push(frame);
+        continue;
+      }
       const job = pending.get(frame.id);
       if (!job) continue;
       pending.delete(frame.id);
@@ -73,6 +77,7 @@ function rpcProcess(env = process.env) {
   return {
     child,
     call,
+    notifications,
     async close() {
       for (const { reject, timer } of pending.values()) {
         clearTimeout(timer);
@@ -120,9 +125,12 @@ test("real bridge, Neovim-facing RPC, and browser edits converge on a deployment
   if (!deployment || deployment.unavailable) return t.skip(deployment?.unavailable || "deployment unavailable");
   const profile = await mkdtemp(join(tmpdir(), "librepaper-nvim-bridge-browser-"));
   const bridgeCache = await mkdtemp(join(tmpdir(), "librepaper-nvim-bridge-cache-"));
+  const phaseFile = join(bridgeCache, "nvim-phase");
+  const markerFile = join(bridgeCache, "nvim-marker");
   const cookie = deployment.cookie;
   let page;
   let transport;
+  let nvimProcess;
   const bridgeEnv = { ...process.env, LIBREPAPER_NEOVIM_CACHE: bridgeCache };
   try {
     const paper = await deployment.publish({
@@ -178,6 +186,20 @@ test("real bridge, Neovim-facing RPC, and browser edits converge on a deployment
     const saved = await transport.call("save");
     assert.ok(["synced", "pending"].includes(saved.state), `unexpected save state: ${JSON.stringify(saved)}`);
 
+    // Restart the real deployment while the bridge remains open. A synced
+    // notification after the restart proves the reconnect path, and the read
+    // proves that local persistence did not replace the durable project with
+    // an empty session during the outage.
+    const syncedBeforeRestart = transport.notifications.filter((frame) =>
+      frame.method === "status" && frame.params?.state === "synced").length;
+    await deployment.restart();
+    await until("bridge reconnect after deployment restart", () =>
+      transport.notifications.filter((frame) => frame.method === "status" && frame.params?.state === "synced").length > syncedBeforeRestart,
+      45000);
+    const afterRestart = await transport.call("read", { file: file.id });
+    assert.match(afterRestart.text, /share this document/);
+    assert.equal(typeof afterRestart.rev, "number", "reconnect must retain a durable revision");
+
     await transport.close();
     transport = rpcProcess(bridgeEnv);
     const reopened = await transport.call("open", { slug, server: deployment.base, token, name: "Neovim acceptance" });
@@ -196,7 +218,7 @@ test("real bridge, Neovim-facing RPC, and browser edits converge on a deployment
     await transport.close();
     transport = null;
     const headless = join(repository, "editors/neovim/tests/headless.lua");
-    const nvimProcess = spawn(nvim, ["--headless", "-u", "NONE", "-l", headless], {
+    nvimProcess = spawn(nvim, ["--headless", "-u", "NONE", "-l", headless], {
       cwd: repository,
       env: {
         ...process.env,
@@ -207,12 +229,43 @@ test("real bridge, Neovim-facing RPC, and browser edits converge on a deployment
         LIBREPAPER_TOKEN: token,
         LIBREPAPER_NEVIM_SLUG: slug,
         LIBREPAPER_NEOVIM_CACHE: bridgeCache,
+        LIBREPAPER_NVIM_PHASE: phaseFile,
+        LIBREPAPER_NVIM_MARKER: markerFile,
       },
       stdio: ["ignore", "pipe", "pipe"],
     });
     let nvimOutput = "";
     nvimProcess.stdout.setEncoding("utf8").on("data", (chunk) => { nvimOutput += chunk; });
     nvimProcess.stderr.setEncoding("utf8").on("data", (chunk) => { nvimOutput += chunk; });
+    const readMarker = async () => {
+      try { return await readFile(markerFile, "utf8"); } catch { return ""; }
+    };
+    const waitMarker = (label, predicate) => until(label, async () => predicate(await readMarker()), 45000);
+    await waitMarker("headless Neovim ready", (marker) => marker.startsWith("ready\n"));
+    await until("browser shows initial headless edit", () => page.evaluate("document.querySelector('.cm-content')?.textContent.includes('headless Neovim')"));
+    await writeFile(phaseFile, "browser\n");
+    await page.insert(" Browser peer edit");
+    await waitMarker("headless Neovim sees browser edit", (marker) => marker.startsWith("seen\n"));
+    const seenMarker = await readMarker();
+    assert.match(seenMarker, /Browser peer edit/);
+
+    await writeFile(phaseFile, "undo\n");
+    await waitMarker("headless Neovim undo", (marker) => marker.startsWith("undo\n"));
+    const undoMarker = await readMarker();
+    assert.match(undoMarker, /Browser peer edit/, "Neovim undo must preserve peer text");
+
+    await writeFile(phaseFile, "redo\n");
+    await waitMarker("headless Neovim redo", (marker) => marker.startsWith("redo\n"));
+    const redoMarker = await readMarker();
+    assert.match(redoMarker, /Browser peer edit/, "Neovim redo must preserve peer text");
+
+    await writeFile(phaseFile, "save\n");
+    await waitMarker("headless Neovim save", (marker) => marker.startsWith("saved\n"));
+    const savedMarker = await readMarker();
+    assert.match(savedMarker, /synced/);
+    await until("saved Neovim text in browser", () => page.evaluate("document.querySelector('.cm-content')?.textContent.includes('Browser peer edit')"));
+    await writeFile(phaseFile, "quit\n");
+
     const exit = await new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
         nvimProcess.kill("SIGKILL");
@@ -228,6 +281,10 @@ test("real bridge, Neovim-facing RPC, and browser edits converge on a deployment
     assert.match(nvimOutput, /headless Neovim bridge acceptance passed/);
     await until("headless Neovim edit in browser", () => page.evaluate("document.querySelector('.cm-content')?.textContent.includes('headless Neovim')"));
   } finally {
+    if (nvimProcess && nvimProcess.exitCode === null && nvimProcess.signalCode === null) {
+      nvimProcess.kill("SIGKILL");
+      await new Promise((resolve) => nvimProcess.once("close", resolve));
+    }
     await transport?.close().catch(() => {});
     await page?.close().catch(() => {});
     await deployment.stop();

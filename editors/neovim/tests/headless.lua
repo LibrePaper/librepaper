@@ -16,14 +16,13 @@ lp.setup({
   cmd = { vim.env.LIBREPAPER_BUN or "bun", vim.env.LIBREPAPER_BRIDGE },
 })
 
-local unrelated = vim.fn.tempname()
-local handle = assert(io.open(unrelated, "w"))
-handle:write("ordinary Neovim file\n")
-handle:close()
-local read_handle = assert(io.open(unrelated, "r"))
-assert(read_handle:read("*a") == "ordinary Neovim file\n")
-read_handle:close()
-assert(os.remove(unrelated))
+local unrelated = vim.fn.tempname() .. ".txt"
+vim.cmd("edit " .. vim.fn.fnameescape(unrelated))
+vim.api.nvim_buf_set_lines(0, 0, -1, false, { "ordinary Neovim file" })
+vim.cmd("write")
+assert(table.concat(vim.fn.readfile(unrelated), "\n") == "ordinary Neovim file")
+vim.cmd("bwipeout!")
+vim.fn.delete(unrelated)
 
 vim.cmd("LP " .. vim.env.LIBREPAPER_NEVIM_SLUG)
 
@@ -64,5 +63,48 @@ lp.rpc("read", { file = entry.id }, function(result, err)
 end)
 wait_for(function() return observed end, "Neovim buffer edit did not reach the bridge")
 assert(lp.status() ~= "error", "Neovim bridge entered an error state")
+
+local phase_file = vim.env.LIBREPAPER_NVIM_PHASE
+local marker_file = vim.env.LIBREPAPER_NVIM_MARKER
+assert(phase_file and marker_file, "Neovim phase and marker paths are required")
+local function phase()
+  local ok, lines = pcall(vim.fn.readfile, phase_file)
+  return ok and lines[1] or ""
+end
+local function mark(lines)
+  vim.fn.writefile(lines, marker_file)
+end
+local function buffer_text()
+  return table.concat(vim.api.nvim_buf_get_lines(buffer, 0, -1, false), "\n")
+end
+local function marker_text(text)
+  local compact = (text or ""):gsub("\n", "\\n")
+  return compact
+end
+
+mark({ "ready" })
+wait_for(function() return phase() == "browser" end, "browser phase was not requested")
+wait_for(function() return buffer_text():find("Browser peer edit", 1, true) ~= nil end,
+  "Neovim did not receive the browser edit")
+mark({ "seen", marker_text(buffer_text()) })
+
+wait_for(function() return phase() == "undo" end, "undo phase was not requested")
+vim.cmd("normal u")
+vim.wait(500)
+local after_undo = buffer_text()
+assert(after_undo:find("Browser peer edit", 1, true), "undo removed the peer edit")
+mark({ "undo", marker_text(after_undo) })
+
+wait_for(function() return phase() == "redo" end, "redo phase was not requested")
+vim.api.nvim_feedkeys(vim.keycode("<C-r>"), "mx", false)
+vim.wait(500)
+mark({ "redo", marker_text(buffer_text()) })
+
+wait_for(function() return phase() == "save" end, "save phase was not requested")
+vim.cmd("write")
+wait_for(function() return lp.status() == "synced" end, "Neovim save did not become synced")
+mark({ "saved", lp.status(), marker_text(buffer_text()) })
+
+wait_for(function() return phase() == "quit" end, "quit phase was not requested")
 print("headless Neovim bridge acceptance passed")
 vim.cmd("qa!")
