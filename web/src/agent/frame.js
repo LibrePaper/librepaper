@@ -878,6 +878,19 @@ import { morphChildren } from "./morph.js";
     if (!READER || event.source !== parent || event.origin !== READER) return;
     const message = event.data;
     if (!message || message.librepaper !== true) return;
+    if (message.type === "scroll-progress") {
+      const progress = message.progress;
+      if (typeof progress === "number" && Number.isFinite(progress)) {
+        readerScrolledAt = -Infinity;
+        pendingProgress = undefined;
+        cancelAnimationFrame(locateSettle);
+        locateSettle = 0;
+        const el = document.scrollingElement || document.documentElement;
+        const max = Math.max(0, el.scrollHeight - el.clientHeight);
+        scrollTo({ top: Math.max(0, Math.min(1, progress)) * max, behavior: "instant" });
+      }
+      return;
+    }
     if (message.type === "figures") addFigures(message.items);
     // The frame can finish loading and publish before Svelte has bound the
     // iframe element used to authenticate its message source. The reader
@@ -1348,6 +1361,7 @@ import { morphChildren } from "./morph.js";
   let pendingScrollDelta = 0;
   let pendingScrollTop = 0;
   let pendingScrollBottom = Infinity;
+  let pendingProgress;
   function onScroll(event) {
     const target = event.target;
     let top = null;
@@ -1363,12 +1377,14 @@ import { morphChildren } from "./morph.js";
     if (top === null) return;
 
     const key = target === document ? document : target;
-    const previous = scrollOffsets.get(key) ?? top;
+    const manual = target === document && (pointerHeld || performance.now() - readerScrolledAt < 400);
+    const previous = scrollOffsets.get(key) ?? (manual ? 0 : top);
     scrollOffsets.set(key, top);
     const delta = top - previous;
     if (delta === 0) return;
     if (pointerHeld) readerScrolledAt = performance.now();
 
+    pendingProgress = manual && top + bottom > 0 ? Math.max(0, Math.min(1, top / (top + bottom))) : undefined;
     pendingScrollDelta += delta;
     pendingScrollTop = top;
     pendingScrollBottom = bottom;
@@ -1381,8 +1397,10 @@ import { morphChildren } from "./morph.js";
           delta: Math.round(pendingScrollDelta),
           top: Math.round(pendingScrollTop),
           bottom: Math.round(pendingScrollBottom),
+          ...(pendingProgress === undefined ? {} : { progress: pendingProgress }),
         });
         pendingScrollDelta = 0;
+        pendingProgress = undefined;
       });
     }
   }

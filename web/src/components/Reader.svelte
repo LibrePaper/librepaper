@@ -936,6 +936,15 @@
         selectedAnnotation = "";
         break;
       case "scroll":
+        if (Number.isFinite(message.progress) && linked && editing && !compact && comparing === "" && layout === "split") {
+          const scroller = document.querySelector("#reader-source .pm-app-v2 .pm-app-scroll");
+          if (scroller) {
+            editorScrollUntil = 0;
+            clearTimeout(stepTimer);
+            const max = scroller.scrollHeight - scroller.clientHeight;
+            scroller.scrollTo({ top: Math.max(0, max) * Math.max(0, Math.min(1, message.progress)), behavior: "instant" });
+          }
+        }
         noteScroll(
           Number(message.delta) || 0,
           Number(message.top) || 0,
@@ -943,6 +952,27 @@
         );
         break;
     }
+  }
+
+  let editorScrollUntil = 0;
+  function linkedEditorScroll(node) {
+    const markUser = () => { editorScrollUntil = performance.now() + 400; };
+    const onScroll = (event) => {
+      const target = event.target;
+      if (performance.now() >= editorScrollUntil || !(target instanceof Element) || !target.matches(".pm-app-v2 .pm-app-scroll")) return;
+      if (!linked || !editing || compact || comparing !== "" || layout !== "split") return;
+      clearTimeout(stepTimer);
+      const max = target.scrollHeight - target.clientHeight;
+      tell({ type: "scroll-progress", progress: max > 0 ? target.scrollTop / max : 0 });
+    };
+    node.addEventListener("wheel", markUser, { passive: true });
+    node.addEventListener("touchmove", markUser, { passive: true });
+    node.addEventListener("scroll", onScroll, { capture: true, passive: true });
+    return { destroy() {
+      node.removeEventListener("wheel", markUser);
+      node.removeEventListener("touchmove", markUser);
+      node.removeEventListener("scroll", onScroll, true);
+    } };
   }
 
   /* --------------------------------------------------------------- selection */
@@ -5866,7 +5896,7 @@
 
   {#if sourceOpen}
     <!-- svelte-ignore a11y_no_static_element_interactions -->
-    <section id="reader-source" class="editorpane" class:away={!shown.source} class:comparing={comparing !== ""}
+    <section id="reader-source" use:linkedEditorScroll class="editorpane" class:away={!shown.source} class:comparing={comparing !== ""}
              role={compact && modeSwitchShown ? "tabpanel" : undefined} aria-labelledby={compact && modeSwitchShown ? "mode-tab-source" : undefined}
              ondragover={(event) => event.preventDefault()} ondrop={dropped}>
       <!-- A figure has no editor. Choosing one shows it: an image as itself,

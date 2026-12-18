@@ -180,7 +180,8 @@ export function validateFrameMessage(input) {
       // rather than rejecting the whole message.
       if (!finite(input.delta, -MAX_SCROLL, MAX_SCROLL) || !finite(input.top, -MAX_SCROLL, MAX_SCROLL)) return null;
       const bottom = finite(input.bottom, -MAX_SCROLL, MAX_SCROLL) ? input.bottom : undefined;
-      return { type: "scroll", delta: input.delta, top: input.top, ...(bottom === undefined ? {} : { bottom }) };
+      const progress = finite(input.progress, 0, 1) ? input.progress : undefined;
+      return { type: "scroll", delta: input.delta, top: input.top, ...(bottom === undefined ? {} : { bottom }), ...(progress === undefined ? {} : { progress }) };
     }
     default:
       return null;

@@ -10,6 +10,44 @@ export function linkedSource(format) {
   throw new Error(`Unsupported linked navigation format: ${format}`);
 }
 
+/** Check real wheel scrolling in both panes without changing the active editor. */
+export async function checkLinkedWheel(page, format) {
+  const preview = page.frameLocator('iframe[title="Document"]');
+  const frame = page.locator('iframe[title="Document"]');
+  const toggle = page.getByRole("button", { name: "Keep in step" });
+  const visual = page.getByRole("switch", { name: "Visual mode" });
+  if (await visual.getAttribute("aria-checked") !== "true") await visual.click();
+  if (await toggle.getAttribute("aria-pressed") !== "true") await toggle.click();
+  const source = page.locator(".pm-app-v2 .pm-app-scroll");
+  const target = preview.locator("body");
+  await source.waitFor({state: "visible"});
+  await target.waitFor({state: "visible"});
+  const sourceScroll = () => source.evaluate(el => el.scrollTop);
+  const previewScroll = () => target.evaluate(el => el.ownerDocument.defaultView.scrollY);
+  await source.evaluate(el => { el.scrollTop = 0; });
+  await target.evaluate(el => { el.ownerDocument.defaultView.scrollTo(0, 0); });
+  const sourceBefore = await sourceScroll(), previewBefore = await previewScroll();
+  await source.hover(); await page.mouse.wheel(0, 180);
+  await page.waitForTimeout(300);
+  assert.ok(await sourceScroll() > sourceBefore, `${format}: source wheel scrolls source`);
+  assert.ok(await previewScroll() > previewBefore, `${format}: linked source wheel scrolls preview`);
+  const active = await page.evaluate(() => ({tag: document.activeElement?.tagName, cls: document.activeElement?.className}));
+  const selection = await source.evaluate(el => JSON.stringify(el.querySelector(".pm-paper").pmV2.view.state.selection.toJSON()));
+  const p0 = await previewScroll(), s0 = await sourceScroll();
+  await frame.hover(); await page.mouse.wheel(0, -100); await page.waitForTimeout(300);
+  assert.ok(await previewScroll() < p0, `${format}: preview wheel scrolls preview`);
+  assert.ok(await sourceScroll() < s0, `${format}: linked preview wheel scrolls source`);
+  assert.deepEqual(await page.evaluate(() => ({tag: document.activeElement?.tagName, cls: document.activeElement?.className})), active, `${format}: wheel preserves focus`);
+  assert.equal(await source.evaluate(el => JSON.stringify(el.querySelector(".pm-paper").pmV2.view.state.selection.toJSON())), selection, `${format}: wheel preserves selection`);
+  await toggle.click();
+  const detached = await sourceScroll();
+  await frame.hover(); await page.mouse.wheel(0, 420); await page.waitForTimeout(300);
+  assert.equal(await sourceScroll(), detached, `${format}: unlinked preview wheel leaves source still`);
+  await toggle.click();
+  await source.evaluate(el => { el.scrollTop = 0; });
+  await target.evaluate(el => { el.ownerDocument.defaultView.scrollTo(0, 0); });
+}
+
 /** Run real Reader navigation checks on a signed-in document with linkedSource(format). */
 export async function checkLinked(page, format) {
   const visual = page.getByRole("switch", { name: "Visual mode" });
@@ -80,4 +118,5 @@ export async function checkLinked(page, format) {
     assert.equal(await toggle.getAttribute("aria-pressed"), "false");
     await toggle.click();
   }
+  if (await page.locator(".pm-app-v2").count()) await checkLinkedWheel(page, format);
 }
