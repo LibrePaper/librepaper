@@ -109,22 +109,18 @@ To edit the `.qmd` in your own editor too, [connect the project to the repositor
 
 ## YAML header
 
-Where an option sits in the YAML header decides when it applies.
+The live preview supports a large but incomplete set of Quarto's YAML options, such as `title`, `bibliography` or `toc` at the top of the header. It ignores everything under `format:`.
 
-- **Top-level options**, such as `title`, `bibliography` or `toc`, apply everywhere: in the live preview and whenever Quarto runs.
-- **Options under `format:`** apply only when Quarto runs: with **Run code**, a download, or the [Quarto output](#live-preview) preview. The live preview ignores them.
+To take full advantage of Quarto's options, set `format:` to a format that produces an HTML or PDF document, then choose [**Quarto output**](#live-preview) and the matching **Default preview**. The preview then shows the page Quarto made, with every option applied.
 
 ```yaml
 title: "Harvest survey"
-toc: true              # live preview and Quarto
 format:
-  html:
-    theme: cosmo       # Quarto, HTML only
   typst:
-    papersize: a4      # Quarto, PDF only
+    papersize: a4
 ```
 
-Quarto uses the options of one format at a time: `html` for HTML, the first PDF format the document names for PDF (`pdf`, `typst` or an [extension](#extensions)'s), and `docx` for Word. Whether the preview is HTML or PDF comes from **Default preview** and the **View** menu, not from `format:`.
+Quarto uses the options of one format at a time: `html` for HTML, the first PDF format the document names for PDF (`pdf`, `typst` or an [extension](#extensions)'s), and `docx` for Word.
 
 ## Quarto command
 
