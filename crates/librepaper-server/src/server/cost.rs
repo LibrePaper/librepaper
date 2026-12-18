@@ -537,7 +537,7 @@ async fn middleware_inner(
     // request addressed elsewhere is a proxy rewriting `Host`, a stray DNS
     // record, or a visitor naming a host we do not serve, and answering it on
     // a guess is what collapses the boundary between reader and document.
-    let Some(arrival) = server.origins.resolve(&host) else {
+    let Some(mut arrival) = server.origins.resolve(&host) else {
         return plain(421, "this host is not served by this deployment");
     };
     // Liveness stays independent of database and writer health. Readiness is
@@ -691,6 +691,7 @@ async fn middleware_inner(
             return reply;
         }
     }
+    arrival.client_network.clone_from(&network);
     // Authenticate before request-budget admission so the budget can be
     // keyed on the authenticated principal rather than only the network.
     let authentication = server
