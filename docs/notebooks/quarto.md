@@ -72,25 +72,6 @@ For a `.qmd` in a subfolder, see [Nested documents](#nested-documents).
 
 Published results show what your code made from your data, and count against the document owner's storage. Delete them in **Settings → Account → Account storage → Storage by document → Delete shared results**.
 
-## Sync code and data
-
-Each coauthor needs their own copy of the scripts and data.
-
-### Dropbox or another sync service
-
-1. Share a Dropbox folder with your scripts and data (not the `.qmd`).
-2. Each person picks their copy as the Run directory.
-3. Edits sync; the next run uses them.
-
-Make the folder available offline.
-
-### Git
-
-1. Each person picks their clone as the Run directory.
-2. Commit, push and pull as usual. Runs use the files on disk, whatever the branch.
-
-To edit the `.qmd` in your own editor too, [connect the project to the repository](../git.html#connect-a-repository). See the [Git guide](../git.html).
-
 ## Safety
 
 <div class="warning" role="note">
@@ -110,6 +91,25 @@ The preview has two modes. Choose one in **Settings → Rendering → Quarto →
 - **Quarto output** shows the page Quarto made on your last **Run code**, exactly as Quarto rendered it. It stays while you edit, until you run again.
 
 **Quarto output** needs the desktop app. In the browser, the preview is always the live draft.
+
+## Sync code and data
+
+Each coauthor needs their own copy of the scripts and data.
+
+### Dropbox or another sync service
+
+1. Share a Dropbox folder with your scripts and data (not the `.qmd`).
+2. Each person picks their copy as the Run directory.
+3. Edits sync; the next run uses them.
+
+Make the folder available offline.
+
+### Git
+
+1. Each person picks their clone as the Run directory.
+2. Commit, push and pull as usual. Runs use the files on disk, whatever the branch.
+
+To edit the `.qmd` in your own editor too, [connect the project to the repository](../git.html#connect-a-repository). See the [Git guide](../git.html).
 
 ## The Quarto command
 
