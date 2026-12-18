@@ -4,7 +4,7 @@ title: "Quarto"
 
 <p class="lead">Edit Quarto documents live with your coauthors.<br>Run R and Python locally, with your own data and packages.</p>
 
-LibrePaper lets you write a [Quarto](https://quarto.org) document together with your coauthors. Everyone edits the same `.qmd`, in the browser or the desktop app, and sees each change and the preview as they type. The code works differently: it runs only on your own computer, in the desktop app, with data that never leaves it. Your coauthors see the results you publish.
+LibrePaper lets you write a [Quarto](https://quarto.org) document together with your coauthors. Everyone edits the same `.qmd`, in the browser or the desktop app, and sees each change and the preview as they type. Code can be executed from the LibrePaper desktop app, which uses your own Quarto, R or Python, and your own data, on your computer. Your coauthors see the results you publish.
 
 ## Edit text on the web
 
