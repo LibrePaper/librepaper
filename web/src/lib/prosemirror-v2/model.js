@@ -316,6 +316,78 @@ function leaveEmptyItem(snapshot, context, field, marker = field.marker) {
     ? { source: next, changes, caret } : null;
 }
 
+function unlistItem(snapshot, context, field) {
+  const { source, format } = snapshot, { block, ancestors, siblings, index } = context;
+  const nextBlock = siblings.slice(index + 1).find(item => item.from < item.to);
+  if (block.inline[0] !== field || block.children?.length || block.role || block.extents?.length ||
+      block.inline.some(item => !item.id || item.option || item.optionEnd) ||
+      nextBlock && (nextBlock.role === "item-continuation" ||
+        format !== "latex" && nextBlock.kind === "item" && indentation(source, nextBlock) > indentation(source, block))) return null;
+  const contentFrom = Math.min(field.from, ...(field.extents || []).map(extent => extent.from));
+  const contentTo = Math.max(...block.inline.flatMap(item => [item.to, ...(item.extents || []).map(extent => extent.to)]));
+  const lineFrom = source.lastIndexOf("\n", Math.max(-1, block.from - 1)) + 1;
+  const prefix = source.slice(lineFrom, contentFrom);
+  const marker = prefix.replace(/^[ \t]*/, "");
+  const raw = source.slice(contentFrom, contentTo);
+  if (/[\r\n]/.test(raw) || source.slice(contentTo, block.to).trim() ||
+      projectComments(raw, format).spans.length) return null;
+
+  if (!raw) {
+    const existing = leaveEmptyItem(snapshot, context, field, marker);
+    if (existing) return existing;
+  }
+  const newline = source.includes("\r\n") ? "\r\n" : "\n";
+  const spacing = (gap, hasNeighbor) => hasNeighbor
+    ? newline.repeat(Math.max(0, 2 - (gap.match(/\n/g)?.length ?? 0))) : "";
+  const changes = [];
+  const change = (from, to, insert) => changes.push({ from, to, expected: source.slice(from, to), insert });
+  let newBody;
+  if (format === "latex") {
+    const list = ancestors.at(-1);
+    const name = list && /^\\begin\{(itemize|enumerate)\}/.exec(source.slice(list.from));
+    if (!name || ancestors.length > 2 || ancestors.length === 2 && !ancestors[0].documentBody ||
+        !/^\\item[ \t]*(?:\{\}[ \t]+\[[ xX/\-]\][ \t]*)?$/.test(marker) || siblings.some(item => item.kind !== "item")) return null;
+    const close = `\\end{${name[1]}}`;
+    const closeFrom = list.to - close.length;
+    if (!source.startsWith(close, closeFrom) || source.slice(list.from + name[0].length, siblings[0].from).trim() ||
+        index === siblings.length - 1 && source.slice(contentTo, closeFrom).trim()) return null;
+    const preceding = source.slice(0, list.from);
+    const before = index ? close + newline.repeat(2)
+      : spacing(/[ \t\r\n]*$/.exec(preceding)[0], Boolean(preceding.trim()));
+    change(index ? lineFrom : list.from, contentFrom, before);
+    newBody = changes[0].from + before.length;
+    const following = source.slice(list.to);
+    const after = nextBlock ? newline.repeat(2) + name[0] + newline
+      : spacing(/^[ \t\r\n]*/.exec(following)[0], Boolean(following.trim()));
+    const tail = nextBlock ? source.lastIndexOf("\n", nextBlock.from - 1) + 1 : list.to;
+    if (tail < contentTo || nextBlock && source.slice(contentTo, nextBlock.from).trim()) return null;
+    change(contentTo, tail, after);
+  } else {
+    if (ancestors.length || indentation(source, block) ||
+        !/^(?:[-+*]|[1-9]\d*[.)])[ \t]+(?:\[[ xX/\-]\][ \t]*)?$/.test(marker) ||
+        !block.task && marker !== (block.marker ?? field.marker)) return null;
+    const before = source.slice(0, lineFrom), after = source.slice(contentTo);
+    const opening = spacing(/[ \t\r\n]*$/.exec(before)[0], Boolean(before.trim()));
+    change(lineFrom, contentFrom, opening);
+    newBody = lineFrom + opening.length;
+    const closing = spacing(/^[ \t\r\n]*/.exec(after)[0], Boolean(after.trim()));
+    if (closing) change(contentTo, contentTo, closing);
+  }
+  let next = source;
+  for (const edit of [...changes].reverse()) next = next.slice(0, edit.from) + edit.insert + next.slice(edit.to);
+  if (!raw && !next.trim()) return finish(source, 0, source.length, "");
+  const at = newBody + field.from - contentFrom;
+  const fresh = parseDocument(next, format);
+  const found = fresh.fields.find(item => item.kind === "prose" && (raw ? !item.gap && item.from === at :
+    item.from === item.to && item.from >= at && item.from <= at + newline.length * 3));
+  const paragraph = found && contextOf(fresh.blocks, found)?.block;
+  return paragraph?.kind === "prose" && paragraph.inline.length === block.inline.length &&
+    paragraph.inline.every((item, index) => {
+      const old = block.inline[index];
+      return item.text === old.text && item.value === old.value && item.marks.join() === old.marks.join();
+    }) ? { source: next, changes, caret: found.from } : null;
+}
+
 function splitItemMarker(source, format, context, field) {
   if (format === "latex") return field.marker;
   if (/^[ \t]*\//.test(field.marker)) return null;
@@ -542,6 +614,9 @@ function planChange(snapshot, op) {
   const context = contextOf(snapshot.blocks, field);
   if (!context) return null;
   if (context.block.kind === "prose") return proseStructure(snapshot, op, field, wrappers, context);
+  if (op.kind === "join" && op.side == null && localFrom === 0 && context.block.kind === "item") {
+    return unlistItem(snapshot, context, field);
+  }
   if (op.kind === "split" && context.block.kind === "item" && localFrom === field.text.length &&
       (context.block.task || marks.length || context.block.inline.length > 1)) return splitItemEnd(snapshot, context, field, wrappers);
   if (context.block.inline?.length !== 1 || context.block.inline[0].id !== field.id || marks.length) return null;

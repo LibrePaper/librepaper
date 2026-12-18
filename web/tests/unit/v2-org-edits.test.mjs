@@ -51,3 +51,42 @@ test("Org heading and list commands preserve the body", () => {
   assert.equal(list?.source, "- Body\n");
   assert.equal(planList(parseDocument(list.source, "org"), list.caret, "bullet")?.source, source);
 });
+
+for (const newline of ["\n", "\r\n"]) {
+  const lineEnding = newline === "\n" ? "LF" : "CRLF";
+  for (const [items, target] of [
+    [["First item", "Second item", "Third item"], "First item"],
+    [["First item", "Second item", "Third item"], "Second item"],
+    [["First item", "Second item"], "Second item"],
+    [["First item", "[X] Second item"], "Second item"],
+    [["First item", ""], ""],
+    [[""], ""],
+  ]) {
+    test(`Org ${lineEnding}: Backspace on ${JSON.stringify(items)} at "${target}"`, () => {
+      const source = [...items.map(text => "- " + text), "", "Following prose."].join(newline);
+      const snapshot = parseDocument(source, "org");
+      const field = snapshot.fields.find(field => field.kind === "item" && field.text === target);
+      assert.ok(field);
+      const operation = { id: field.id, from: 0, to: 0 };
+      const plan = planEdit(snapshot, { kind: "join", ...operation });
+      if (!target && items.length > 1) {
+        assert.deepEqual(plan, planEdit(snapshot, { kind: "split", ...operation }));
+      }
+      assert.ok(plan);
+      let rebuilt = source;
+      for (const change of [...plan.changes].reverse()) {
+        assert.equal(source.slice(change.from, change.to), change.expected);
+        rebuilt = rebuilt.slice(0, change.from) + change.insert + rebuilt.slice(change.to);
+      }
+      assert.equal(plan.source, rebuilt);
+      assert.ok(plan.source.endsWith(newline + "Following prose."));
+      if (newline === "\r\n") assert.doesNotMatch(plan.source.replaceAll(newline, ""), /[\r\n]/);
+      const fresh = parseDocument(plan.source, "org");
+      assert.ok(fresh.fields.some(field => field.kind === "prose" && field.text === target &&
+        !field.gap && field.from === plan.caret));
+      assert.deepEqual(fresh.fields.filter(field => field.kind === "item").map(field => field.text),
+        items.filter(text => text.replace(/^\[X\] /, "") !== target));
+      assert.equal(plan.source.includes("[X]"), false);
+    });
+  }
+}

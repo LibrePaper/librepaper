@@ -13,11 +13,6 @@ function* siblings(node) {
 /** Maps the shared Org syntax tree onto the existing source-backed editor blocks and fields. */
 export function orgBlocks(source, { field, opaque }) {
   const tree = orgSyntax()?.parse(source);
-  if (!tree?.topNode.firstChild) {
-    const first = source.search(/\S/);
-    return first >= 0 ? [opaque(0, source.length)] : [textBlock(source.length, source.length)];
-  }
-
   const text = node => node ? source.slice(node.from, node.to) : "";
   const key = node => text(node.getChild("KeywordKey")).toLowerCase();
   const startLine = at => at <= 0 ? 0 : source.lastIndexOf("\n", at - 1) + 1;
@@ -28,6 +23,11 @@ export function orgBlocks(source, { field, opaque }) {
   };
   const contentEnd = (from, to) => from + source.slice(from, to).replace(/\r?\n$/, "").length;
   const adjacent = (before, after) => /^[ \t]*$/.test(source.slice(endLine(before.to), after.from));
+
+  if (!tree?.topNode.firstChild) {
+    const first = source.search(/\S/);
+    return first >= 0 ? [opaque(0, source.length)] : [textBlock(source.length, source.length)];
+  }
 
   function content(from, to, node, kind, extra, styles = [], extents = []) {
     const result = [];

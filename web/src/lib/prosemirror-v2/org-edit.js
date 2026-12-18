@@ -67,8 +67,11 @@ export function guardOrgEdit(snapshot, op, field, plan) {
   for (const token of syntaxOf(snapshot).values()) {
     const overlap = changes.filter(change => change.from < token.to && change.to > token.from);
     if (overlap.length) {
-      if (splitItem && !field.text && token.kind === "item" && token.to === field.from &&
-          changes.length === 1 && overlap[0].from === token.from && overlap[0].to === token.to) continue;
+      const unlist = op.kind === "join" && op.side == null && op.from === 0 && field.kind === "item";
+      const body = Math.min(field.from, ...(field.extents || []).map(extent => extent.from));
+      if ((unlist || splitItem && !field.text) && token.kind === "item" && token.to === body &&
+          (overlap[0].from === token.from && overlap[0].to === token.to ||
+            unlist && !field.text && !plan.source)) continue;
       if (!token.style || !overlap.some(change => change.from <= token.from && change.to >= token.to)) return null;
       continue;
     }

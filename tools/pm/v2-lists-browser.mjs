@@ -179,4 +179,42 @@ export async function checkV2Lists(page) {
     assert.equal(await page.locator(".pmv2-content").count(), 1);
   }
 
+  for (const format of ["latex", "markdown", "quarto", "typst", "org"]) {
+    const latex = format === "latex";
+    const marker = latex ? "\\item " : "- ";
+    const list = latex ? "\\begin{itemize}\n\\item One\n\\end{itemize}" : "- One";
+    const source = `${list}\n\nFollowing.`;
+    await page.evaluate(({ format, source }) => window.mountCustomPaper(format, source), { format, source });
+    await page.locator(".pmv2-content").waitFor({ state: "visible" });
+
+    await caretAt("One", 0);
+    await page.keyboard.press("Backspace");
+    const prose = "One\n\nFollowing.";
+    await sourceIs(prose);
+    assert.equal(await items.count(), 0);
+    await caretIs(0, "prose", "One", 0);
+    await page.keyboard.type("X");
+    await sourceIs("X" + prose);
+    await page.keyboard.press(`${modifier}+z`);
+    await sourceIs(prose);
+    await page.keyboard.press(`${modifier}+z`);
+    await sourceIs(source);
+    assert.equal(await items.count(), 1);
+
+    await caretAt("One", 3);
+    await page.keyboard.press("Enter");
+    const entered = source.replace(marker + "One", marker + "One\n" + marker);
+    await sourceIs(entered);
+    assert.equal(await items.count(), 2);
+    await caretIs(entered.lastIndexOf(marker) + marker.length, "item", "", 0);
+    await page.keyboard.press("Backspace");
+    await sourceIs(`${list}\n\n\n\nFollowing.`);
+    assert.equal(await items.count(), 1);
+    await caretIs(list.length + 2, "prose", "", 0);
+    await page.keyboard.type("New");
+    await sourceIs(`${list}\n\nNew\n\nFollowing.`);
+    await caretIs(list.length + 5, "prose", "New", 3);
+    assert.equal(await items.count(), 1);
+  }
+
 }
