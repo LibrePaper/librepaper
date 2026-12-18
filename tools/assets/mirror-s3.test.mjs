@@ -248,3 +248,10 @@ test('wasm preflight accepts only <sha256>/<pinned file> files whose directory i
     await rm(root, { recursive: true, force: true });
   }
 });
+
+// The TeXyoN pack is already gzip data, so transport must preserve its bytes.
+test('TeXyoN pack has no transport content encoding', () => {
+  const metadata = metadataFor(`wasm/${'a'.repeat(64)}/texyon-pack.tar.gz`);
+  assert.equal(metadata.contentType, 'application/gzip');
+  assert.equal(metadata.contentEncoding, undefined);
+});

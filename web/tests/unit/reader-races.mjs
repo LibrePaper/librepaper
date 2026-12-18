@@ -1478,3 +1478,46 @@ console.log("reader-races: an unchanged file is painted from memory");
   }
 }
 console.log("reader-races: an empty frame gets the stored page as a stand-in");
+
+// TeXyoN tails can finish after the initial page commit, but never after edits.
+{
+  let tail;
+  let requested;
+  let manual = false;
+  const pages = [{ width: 100, height: 200 }];
+  const harness = preview({
+    facts: { format: "latex", viewerPage: 3, buildPreferences: { engine: "texyon", backend: "browser", output: "pdf" } },
+    tree: () => ({ main: "paper.tex", texts: { "paper.tex": "x" }, digests: {} }),
+    takeManual: () => manual,
+    renderers: {
+      previewFormatOf: () => "latex", producesPdf: () => true,
+      render: async (_source, _title, options) => {
+        requested = options;
+        tail = options.texyonPreview?.onTail;
+        return manual ? { ok: true, pdf: new Uint8Array([1]), diagnostics: [] }
+          : { ok: true, texyonPages: pages, diagnostics: [] };
+      },
+      failurePage: async () => "",
+    },
+  });
+  await harness.paint();
+  assert.deepEqual(requested.texyonPreview.viewport, [2, 3]);
+  assert.equal(harness.published[0].kind, "texyon");
+  assert.equal(harness.remembered.length, 0);
+  tail(pages);
+  assert.equal(harness.published.length, 2, "tail publishes after initial commit");
+  const failedTail = { ok: false, diagnostics: [{ severity: "error", message: "Undefined command on page four", file: "paper.tex", line: 40 }], log: "tail failed" };
+  tail([], failedTail);
+  assert.equal(harness.state.failure, true, "tail error replaces initial success");
+  assert.equal(harness.state.lastLatexResult.log, "tail failed");
+  assert.equal(harness.diagnostics.at(-1).diagnostics[0].message, failedTail.diagnostics[0].message);
+  assert.equal(harness.published.length, 2, "worker failure preserves existing pages");
+  harness.facts.source++;
+  tail(pages, { ok: true, diagnostics: [], log: "" });
+  assert.equal(harness.state.failure, true, "stale tail cannot clear failure");
+  assert.equal(harness.published.length, 2, "edit rejects the old tail");
+  manual = true;
+  await harness.paint();
+  assert.equal(requested.texyonPreview, undefined, "manual compile requests a PDF");
+  assert.equal(harness.published.at(-1).kind, "pdf");
+}

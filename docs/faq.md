@@ -11,6 +11,20 @@ The browser compiler has pdfLaTeX, XeLaTeX and LuaLaTeX. The engine is chosen in
 
 Unsupported file types are skipped and listed after the upload. Only the files come across. Overleaf comments, tracked changes and history do not.
 
+## How do I try TeXyoN?
+
+Choose **TeXyoN (experimental)** under **Settings > Rendering > LaTeX engine**, then select PDF preview. This browser preference applies to your LaTeX documents. Choose **Automatic** to return to the default compiler.
+
+The live preview displays SVG pages. Use **Show in preview** to find a source line or double-click a page to jump back to the source. Live SVG pages do not support text selection or text search. Compile manually to view the complete PDF. Downloading a PDF also builds the complete document when needed.
+
+TeXyoN is based on XeTeX. Its bibliography support uses a separate XeLaTeX pass, which can make the first preview slower. LibrePaper runs BibTeX, Biber or MakeIndex as needed and passes the resulting files to TeXyoN. Compile manually to refresh generated bibliography references and the index. TeXyoN is experimental, and documents that require pdfTeX or LuaTeX features may not compile.
+
+TeXyoN’s engine (`texyon.wasm`) and initial data pack (`texyon-pack.tar.gz`) are pinned in `assets.lock` and fetched from `wasm/<sha256>/<file>` on the asset mirror. Its JavaScript worker ships with the web app.
+
+Missing package files are downloaded directly from the third-party service `bundles.texyon.org` using HTTP range requests for package data. That service receives those requests and normal connection metadata. Your project files are not uploaded. Compilation takes place in your browser.
+
+The integration uses npm `@texyon/wasm` version `0.4.0`. Its JavaScript wrapper is MIT licensed. The WebAssembly engine is AGPL-3.0-or-later. The corresponding upstream release source and licence files are available at [TeXyoN wasm-v0.4.0](https://github.com/texyon-org/texyon/tree/wasm-v0.4.0).
+
 ## How do I use my own fonts in LaTeX and Typst?
 
 - Upload `.ttf` or `.otf` files into the project. A `fonts/` folder keeps them out of the way.

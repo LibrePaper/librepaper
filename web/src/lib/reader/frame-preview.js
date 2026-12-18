@@ -6,10 +6,10 @@
 /** `sources` maps each `data-sourcepos` source tag to a project-relative path, or null. It is optional and absent when the engine did not return it. */
 /** `figures` are the raster images and PDFs the HTML names by reference. The frame gets their bytes once per frame, ahead of the first page that needs them. */
 /** @typedef {{ sha: string, type: string, bytes: Uint8Array }} FramePreviewFigure */
-/** @typedef {{ kind: "html", html: string, sha?: string, presentation?: "document", sources?: Array<string | null>, figures?: FramePreviewFigure[] } | { kind: "pdf", sha: string | null, bytes: Uint8Array }} FramePreviewContent */
+/** @typedef {{ kind: "html", html: string, sha?: string, presentation?: "document", sources?: Array<string | null>, figures?: FramePreviewFigure[] } | { kind: "texyon", sha: string, pages: readonly import("@texyon/wasm").Page[] } | { kind: "pdf", sha: string | null, bytes: Uint8Array }} FramePreviewContent */
 /** @typedef {FramePreviewContent & { generation: number }} FramePreviewPayload */
-/** @typedef {{ kind: "html", html: string, sha?: string, presentation?: "document", sources?: Array<string | null>, figures?: FramePreviewFigure[] } | { kind: "pdf", sha?: string | null, bytes: Uint8Array | ArrayBuffer }} FramePreviewInput */
-/** @typedef {{ type: "preview", html?: string, pdf?: ArrayBuffer, frameGeneration: number, presentation?: "document", sources?: Array<string | null> } | { type: "figures", items: FramePreviewFigure[] }} FrameMessage */
+/** @typedef {{ kind: "html", html: string, sha?: string, presentation?: "document", sources?: Array<string | null>, figures?: FramePreviewFigure[] } | { kind: "texyon", sha: string, pages: readonly import("@texyon/wasm").Page[] } | { kind: "pdf", sha?: string | null, bytes: Uint8Array | ArrayBuffer }} FramePreviewInput */
+/** @typedef {{ type: "texyon-pages", count: number, changed: Array<{ index: number, svg: string | null, size: readonly [number, number] }>, frameGeneration: number } | { type: "preview", html?: string, pdf?: ArrayBuffer, frameGeneration: number, presentation?: "document", sources?: Array<string | null> } | { type: "figures", items: FramePreviewFigure[] }} FrameMessage */
 
 /** @param {{
  * slug: string, getDocsOrigin: () => string | null, framePath: () => string,
@@ -45,6 +45,7 @@ export function createFramePreview({
   // has lost them, so the set is emptied wherever the frame is replaced or
   // reloaded: the same places readiness is.
   const sentFigures = new Set();
+  let sentPages = [];
 
   function navigate(force = false) {
     const docsOrigin = getDocsOrigin();
@@ -57,6 +58,7 @@ export function createFramePreview({
     readyEpoch = -1;
     deliveredGeneration = 0;
     sentFigures.clear();
+    sentPages = [];
     onNavigate({ epoch, kind });
     const base = `${docsOrigin}/${kind}/${slug}/?v=${++generation}`;
     source = base;
@@ -68,13 +70,14 @@ export function createFramePreview({
     if (disposed) return false;
     const first = readyEpoch !== epoch;
     readyEpoch = epoch;
-    if (first) sentFigures.clear();
+    if (first) forgetFigures();
     return first;
   }
 
   /** @param {FramePreviewInput | null | undefined} payload @returns {FramePreviewContent | null} */
   function normalize(payload) {
-    if (!payload || (payload.kind !== "pdf" && payload.kind !== "html")) return null;
+    if (!payload || (payload.kind !== "pdf" && payload.kind !== "html" && payload.kind !== "texyon")) return null;
+    if (payload.kind === "texyon") return { kind: "texyon", sha: payload.sha, pages: payload.pages.slice() };
     if (payload.kind === "html") return {
       kind: "html", html: payload.html,
       ...(payload.sha ? { sha: payload.sha } : {}),
@@ -88,12 +91,17 @@ export function createFramePreview({
 
   /** @param {FramePreviewPayload | null} [payload] */
   function deliver(payload = latest) {
-    const payloadKind = payload?.kind === "html" ? "raw" : payload?.kind;
+    const payloadKind = payload?.kind === "html" ? "raw" : payload?.kind === "texyon" ? "pdf" : payload?.kind;
     try {
       if (localStorage.getItem("librepaper-latex-debug")) console.debug("preview: deliver", payloadKind, kind, readyEpoch, epoch, Boolean(payload));
     } catch { /* diagnostics are optional */ }
     if (disposed || !payload || readyEpoch !== epoch || payloadKind !== kind) return false;
-    if (payload.kind === "pdf") {
+    if (payload.kind === "texyon") {
+      const changed = payload.pages.flatMap((page, index) => sentPages[index] === page ? [] : [{ index, svg: page.svg, size: page.size }]);
+      send({ type: "texyon-pages", count: payload.pages.length, changed, frameGeneration: payload.generation });
+      sentPages = payload.pages.slice();
+    } else if (payload.kind === "pdf") {
+      sentPages = [];
       const buffer = payload.bytes.slice().buffer;
       send({ type: "preview", pdf: buffer, frameGeneration: payload.generation }, [buffer]);
     } else {
@@ -151,6 +159,7 @@ export function createFramePreview({
   function invalidate() {
     readyEpoch = -1;
     sentFigures.clear();
+    sentPages = [];
   }
 
   function dispose() {
@@ -158,6 +167,7 @@ export function createFramePreview({
     latest = null;
     readyEpoch = -1;
     sentFigures.clear();
+    sentPages = [];
   }
 
   // The frame's document loaded again. A reload can keep the same address and
@@ -165,6 +175,7 @@ export function createFramePreview({
   // none of the figures the old one was sent.
   function forgetFigures() {
     sentFigures.clear();
+    sentPages = [];
   }
 
   return {

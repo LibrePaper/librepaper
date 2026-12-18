@@ -14,6 +14,23 @@ import { execFileSync } from "node:child_process";
 import { KATEX_PATH } from "./tools/katex-path.mjs";
 import { MERMAID_PATH } from "./tools/mermaid-path.mjs";
 
+// Mirror URLs are supplied by the adapter; leave the same-origin worker asset
+// alone while preventing Vite from copying the two unused large defaults.
+const texyonMirrorAssets = {
+  name: "librepaper-texyon-mirror-assets",
+  enforce: "pre",
+  transform(code, id) {
+    const fileId = id.replaceAll("\\", "/");
+    if (!fileId.endsWith("/node_modules/@texyon/wasm/dist/index.js")) return;
+    if (!code.includes('this.#worker = worker;')) throw new Error("The pinned TeXyoN worker hook changed");
+    code = code.replace('this.#worker = worker;', 'this.#worker = worker; options.onWorker?.(worker);');
+    for (const file of ["texyon_wasm.wasm", "texyon-pack.tar.gz"]) {
+      code = code.replace(`new URL("./${file}", import.meta.url).href`, '""');
+    }
+    return { code, map: null };
+  },
+};
+
 // What this build owns in the output directory, and clears before it writes.
 // The directory is shared -- the renderers and the README are put there by
 // other parts of the build -- so it cannot simply be emptied; but leaving what
@@ -23,6 +40,19 @@ import { MERMAID_PATH } from "./tools/mermaid-path.mjs";
 const clearOwnOutput = {
   name: "librepaper-clear-own-output",
   buildStart() {
+    const texyonRoot = resolve(import.meta.dirname, "node_modules/@texyon/wasm");
+    const notices = ["LICENSE", "THIRD_PARTY_NOTICES.md", "licenses/AGPL-3.0.txt", "licenses/GPL-2.0.txt", "licenses/LGPL-2.1.txt"]
+      .map((file) => `===== ${file} =====\n${readFileSync(resolve(texyonRoot, file), "utf8")}`);
+    this.emitFile({
+      type: "asset",
+      fileName: "assets/texyon-0.4.0-notices.txt",
+      source: [
+        "TeXyoN @texyon/wasm 0.4.0",
+        "Release source: https://github.com/texyon-org/texyon/tree/wasm-v0.4.0",
+        "Vendored dependencies: https://github.com/texyon-org/texyon/releases/tag/vendor-deps",
+        ...notices,
+      ].join("\n\n"),
+    });
     const out = resolve(import.meta.dirname, "dist");
     rmSync(resolve(out, "assets"), { recursive: true, force: true });
     for (const page of ["index", "reader", "404", "signin", "device", "connect", "try", "viewer"]) {
@@ -66,7 +96,7 @@ export default defineConfig({
   // The messages compile into src/lib/paraglide (generated, not committed); the
   // plugin recompiles them when a message file changes under --watch.
   // message-modules keeps the on-disk files the tests import, not virtual modules.
-  plugins: [clearOwnOutput, vendorWatchAssets, paraglideVitePlugin({ project: resolve(import.meta.dirname, "project.inlang"), outdir: resolve(import.meta.dirname, "src/lib/paraglide"), outputStructure: "message-modules" }), tailwindcss(), svelte({ configFile: false })],
+  plugins: [texyonMirrorAssets, clearOwnOutput, vendorWatchAssets, paraglideVitePlugin({ project: resolve(import.meta.dirname, "project.inlang"), outdir: resolve(import.meta.dirname, "src/lib/paraglide"), outputStructure: "message-modules" }), tailwindcss(), svelte({ configFile: false })],
   // The pages are served from the site root by the Go-free Rust server, which
   // knows nothing about this build beyond where the files are.
   base: "/",

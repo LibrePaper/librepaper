@@ -586,6 +586,26 @@ async function run() {
     Math.abs(two.top - (two.inner - two.height) / 2) < 2, JSON.stringify(two));
   await tab.eval("window.ask({ type: 'viewer-present', on: false })");
   await until(tab, "window.state().presenting === false");
+
+  // A PDF delivery starts loading before the following SVG delivery retires it.
+  await tab.eval(`
+    const bytes = await fetch('/pdf/features').then(r => r.arrayBuffer());
+    window.ask({ type: 'preview', pdf: bytes });
+    window.ask({ type: 'texyon-pages', count: 1, changed: [{
+      index: 0, size: [300, 400],
+      svg: '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="400"/>'
+    }] });
+  `);
+  await until(tab, "window.doc().querySelectorAll('img.page').length === 1");
+  await wait(1000);
+  const svgState = await tab.eval(`return {
+    images: window.doc().querySelectorAll('img.page').length,
+    canvases: window.doc().querySelectorAll('.page canvas').length,
+    pages: window.state().pages
+  }`);
+  check("an SVG delivery retires an in-flight PDF draw",
+    svgState.images === 1 && svgState.canvases === 0 && svgState.pages === 1,
+    JSON.stringify(svgState));
 }
 
 await new Promise((resolve) => server.listen(0, "localhost", resolve));

@@ -130,6 +130,11 @@ async function withDocument(bytes, fn) {
   }
 }
 
+export function invalidate() {
+  generation++;
+  stopLazy();
+}
+
 /// Draw `bytes` into `root`, replacing whatever was there.
 ///
 /// A second `preview` arrives on every recompile, so this has to be safe to
@@ -270,6 +275,7 @@ export async function render(bytes, root, options = {}) {
     }
 
     const anchor = beforeswap?.();
+    if (stale()) return null;
     // The previous document's lazy work stops here, before its pages go.
     stopLazy();
     releaseCanvases(root);

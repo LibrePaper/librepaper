@@ -1047,7 +1047,8 @@ import { morphChildren } from "./morph.js";
       return;
     }
     if (message.type === "synctex-locate") {
-      globalThis.librepaperViewer?.locatePoint?.(message.page, message.x, message.y);
+      if (message.flash === false && performance.now() - readerScrolledAt < FOLLOW_PAUSE_MS) return;
+      globalThis.librepaperViewer?.locatePoint?.(message.page, message.x, message.y, message.flash);
       return;
     }
 
