@@ -2445,7 +2445,7 @@
     editing: () => editing,
     format: () => sourceFormat,
     latexDebounce: () => latex.debounce(),
-    continuous: () => latexContinuous(),
+    continuous: () => latexContinuous() || (previewPreferences.engine === "texyon" && latexOutput !== "html"),
     paint: () => paintPreview(),
     retarget: () => target.update(),
   });
@@ -3629,6 +3629,7 @@
       runDirectoryHas,
       latexContinuous: latexContinuous(),
       projectDigest: mayEdit ? "" : projection.state.project?.project_digest || "",
+      viewerPage: viewerView?.page ?? 1,
     }),
     tree: () => treeNow(),
     gather: (digests, options) => gatherFigures(digests, options),

@@ -26,7 +26,7 @@ import { fillFigures, referenceFigures } from "../missing-figures.js";
 // arguments now, and the guards are gone with them.
 
 /** @typedef {ReturnType<ReturnType<typeof import("../project-session.js").createProjectSession>["tree"]> & { main?: string, assets?: Record<string, Uint8Array>, urls?: Record<string, string>, quartoResults?: { cells: unknown[], inlines?: unknown[], note?: string } | null, calepinResults?: { files: any[] } | null }} PreviewTree */
-/** @typedef {{ disposed: boolean, navigation: number, source: number, everPainted: boolean, format: string, hasSession: boolean, paintsTheFrame: boolean, latexOutput: string, typstOutput: string, buildPreferences: { selection?: string, backend?: string, tool?: string, output?: string, [key: string]: unknown }, localExecution: boolean, runDirectory?: string, runResults?: { path?: string, updatedAt?: string, note?: string, cells?: unknown[], inlines?: unknown[], files?: any[] } | null, runDirectoryHas?: Set<string> | null, latexContinuous?: boolean, projectDigest?: string }} PreviewFacts */
+/** @typedef {{ disposed: boolean, navigation: number, source: number, everPainted: boolean, format: string, hasSession: boolean, paintsTheFrame: boolean, latexOutput: string, typstOutput: string, buildPreferences: { selection?: string, backend?: string, tool?: string, output?: string, [key: string]: unknown }, localExecution: boolean, runDirectory?: string, runResults?: { path?: string, updatedAt?: string, note?: string, cells?: unknown[], inlines?: unknown[], files?: any[] } | null, runDirectoryHas?: Set<string> | null, latexContinuous?: boolean, projectDigest?: string, viewerPage?: number }} PreviewFacts */
 /** @typedef {Awaited<ReturnType<typeof import("../renderers.js").render>>} PreviewResult */
 /** @typedef {ReturnType<typeof import("./render-status.svelte.js").createRenderStatus>} PreviewStatus */
 /** @typedef {ReturnType<typeof import("./render-coordinator.js").createRenderCoordinator>} PreviewCoordinator */
@@ -242,7 +242,7 @@ export function createPreviewRenderer({
       // An empty pane gets the last page this file drew rather than nothing
       // while the new one compiles. The stored page is not awaited here, so a
       // fast render is never delayed by it.
-      if (!facts().everPainted) {
+      if (!facts().everPainted && !(format === "latex" && !htmlPreview && start.buildPreferences.engine === "texyon")) {
         if (held) framePreview.publish(fresh(held.page));
         else {
           void lastPage(source.main).then((record) => {
@@ -327,7 +327,24 @@ export function createPreviewRenderer({
       // are always drawn here as a draft, and their code runs only when Run
       // is pressed.
       const build = !explicitRun && current.localExecution ? current.buildPreferences : { ...current.buildPreferences, backend: "browser" };
-      rendered = await renderers.render(source, title, { ...options, buildPreferences: build, project: slug });
+      const liveTexyon = !manual && !htmlPreview && format === "latex"
+        && build.engine === "texyon" && build.backend === "browser";
+      const liveCurrent = () => {
+        const at = facts();
+        return !at.disposed && capturedNavigation === at.navigation
+          && capturedSource === at.source && capturedMain === tree().main
+          && at.paintsTheFrame && at.latexOutput !== "html"
+          && at.buildPreferences.engine === "texyon"
+          && (coordinator.isCommitted(ticket) || !coordinator.superseded(guard));
+      };
+      /** @type {{ viewport: [number, number], onTail: (pages: readonly import("@texyon/wasm").Page[]) => void } | undefined} */
+      const texyonPreview = liveTexyon ? {
+        viewport: [Math.max(0, (start.viewerPage || 1) - 1), Math.max(0, start.viewerPage || 1)],
+        onTail: (pages) => {
+          if (liveCurrent()) framePreview.publish({ kind: "texyon", pages, sha: identity }, capturedSource);
+        },
+      } : undefined;
+      rendered = await renderers.render(source, title, { ...options, ...(texyonPreview ? { texyonPreview } : {}), buildPreferences: build, project: slug });
       debug("preview: result", Boolean(rendered?.pdf), rendered?.ok, rendered?.failure?.message || "");
       if (facts().disposed) return;
       // The compile queue merges jobs: this render may have been replaced by
@@ -365,6 +382,7 @@ export function createPreviewRenderer({
       // Typst may show that intermediate progress while the queued render
       // catches up. Navigation and main-file changes still invalidate it;
       // LaTeX keeps its strict source guard.
+      if (JSON.stringify(facts().buildPreferences) !== JSON.stringify(start.buildPreferences)) return;
       if (coordinator.superseded(guard)) {
         // Collaboration can emit a bookkeeping-only commit while a
         // slow compile is running. Accept the result when the canonical tree
@@ -374,7 +392,17 @@ export function createPreviewRenderer({
           && identity === await snapshotDigest(tree());
         if (!unchanged) return;
       }
+      if (liveTexyon && !liveCurrent()) return;
       coordinator.commit(ticket);
+      if (rendered.ok !== false && rendered.texyonPages?.length) {
+        onsynctex(null);
+        status.clearDocx();
+        status.succeeded();
+        framePreview.publish({ kind: "texyon", pages: rendered.texyonPages, sha: identity }, capturedSource);
+        onRendered(identity, capturedProjectDigest);
+        diagnostics.rendered({ page: false, diagnostics: contextual });
+        return;
+      }
       if (artifact && artifactKind === "docx" && rendered.ok !== false) {
         const buffer = artifact.buffer
           ? artifact.buffer.slice(artifact.byteOffset, artifact.byteOffset + artifact.byteLength)
