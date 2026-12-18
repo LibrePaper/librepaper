@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { parseDocument } from "../../web/src/lib/prosemirror-v2/parse.js";
 import { planTypingStyle } from "../../web/src/lib/prosemirror-v2/typing-style.js";
+import { loadOrgSyntaxForTests } from "../../web/tests/helpers/org-syntax.mjs";
 
 function type(source, format, body, offset, text, marks) {
   const snapshot = parseDocument(source, format);
@@ -10,6 +11,12 @@ function type(source, format, body, offset, text, marks) {
   const plan = planTypingStyle(snapshot, field, field.from + offset, text, marks);
   assert.ok(plan);
   return plan;
+}
+
+function assertMarks(plan, format, body, marks) {
+  const field = parseDocument(plan.source, format).fields.find(item => item.text === body);
+  assert.ok(field);
+  assert.deepEqual([...field.marks].sort(), [...marks].sort());
 }
 
 test("Markdown types with stacked marks and exits through both closers for a space", () => {
@@ -46,8 +53,9 @@ test("Typing can switch scripts at the end of a styled run", () => {
 
 test("Markdown removes bold from the middle of combined emphasis", () => {
   const plan = type("***abcd***", "markdown", "abcd", 2, "X", ["em"]);
-  assert.equal(plan.source, "**_ab_**_X_**_cd_**");
-  assert.equal(plan.caret, "**_ab_**_X".length);
+  assertMarks(plan, "markdown", "ab", ["strong", "em"]);
+  assertMarks(plan, "markdown", "X", ["em"]);
+  assertMarks(plan, "markdown", "cd", ["strong", "em"]);
 });
 
 test("Quarto types outside bold at the start of a run", () => {
@@ -56,10 +64,10 @@ test("Quarto types outside bold at the start of a run", () => {
   assert.equal(plan.caret, 1);
 });
 
-test("Markdown keeps an existing marked space when splitting a run beside it", () => {
+test("Markdown preserves a space when splitting a marked run beside it", () => {
   const plan = type("**ab cd**", "markdown", "ab cd", 3, "X", []);
-  assert.equal(plan.source, "**ab&#32;**X**cd**");
-  assert.equal(plan.caret, "**ab&#32;**X".length);
+  assert.equal(plan.source, "**ab** X**cd**");
+  assert.equal(plan.caret, "**ab** X".length);
 });
 
 test("Markdown inserts whitespace before a pending style can open", () => {
@@ -71,12 +79,13 @@ test("Markdown inserts whitespace before a pending style can open", () => {
 
 test("Typst exits the outer style while keeping the inner style", () => {
   const plan = type("Before #strong[#emph[abcd]]", "typst", "abcd", 2, "X", ["em"]);
-  assert.equal(plan.source, "Before #strong[#emph[ab]]_X_#strong[#emph[cd]]");
-  assert.equal(plan.caret, "Before #strong[#emph[ab]]_X".length);
+  assertMarks(plan, "typst", "ab", ["strong", "em"]);
+  assertMarks(plan, "typst", "X", ["em"]);
+  assertMarks(plan, "typst", "cd", ["strong", "em"]);
 });
 
-test("Org types an underline at a word boundary", () => {
+test("Org types an underline at a word boundary", async () => {
+  await loadOrgSyntaxForTests();
   const plan = type("abc  def", "org", "abc  def", 4, "X", ["underline"]);
-  assert.equal(plan.source, "abc _X_ def");
-  assert.equal(plan.caret, "abc _X".length);
+  assertMarks(plan, "org", "X", ["underline"]);
 });

@@ -1,8 +1,9 @@
-import { applySourceChanges, escapeNativeText, minimalChange } from "../prosemirror-shared/native.js";
+import { escapeNativeText } from "../prosemirror-shared/native.js";
 import { edge } from "./graphemes.js";
 import { nativeField } from "./field-spelling.js";
 import { planEdit } from "./model.js";
 import { parseDocument } from "./parse.js";
+import { planReplaceRange } from "./replace-range.js";
 import { scriptMark, styleDelimiter, styleMarks } from "./styles.js";
 
 export const typingStyleField = field => nativeField(field) && field.kind === "prose" &&
@@ -109,68 +110,9 @@ function insertStyled(snapshot, field, at, text, desired) {
   return null;
 }
 
-// Delimiter runs can fuse when closing a style and immediately opening
-// another one. Try an equivalent spelling of the surrounding wrapper first.
-function alternateWrappers(snapshot, field) {
-  const { source, format } = snapshot;
-  const [outer, inner] = field.extents;
-  if (markdownFormat(format) && outer && inner && outer.mark === "em" && inner.mark === "strong" &&
-      outer.bodyFrom === inner.from && outer.bodyTo === inner.to &&
-      source.slice(outer.from, inner.bodyFrom) === "***" && source.slice(inner.bodyTo, outer.to) === "***") {
-    return [[{ from: outer.from, to: inner.bodyFrom, insert: "**_" },
-      { from: inner.bodyTo, to: outer.to, insert: "_**" }]];
-  }
-  const spellings = field.extents.flatMap(extent => {
-    const open = source.slice(extent.from, extent.bodyFrom);
-    const close = source.slice(extent.bodyTo, extent.to);
-    const alternate = format === "typst" && open === "*" ? ["#strong[", "]"]
-      : format === "typst" && open === "_" ? ["#emph[", "]"]
-      : markdownFormat(format) && open === "*" ? ["_", "_"]
-      : markdownFormat(format) && open === "_" ? ["*", "*"] : null;
-    return alternate && (open !== alternate[0] || close !== alternate[1]) ? [[
-      { from: extent.from, to: extent.bodyFrom, insert: alternate[0] },
-      { from: extent.bodyTo, to: extent.to, insert: alternate[1] },
-    ]] : [];
-  });
-  return spellings.length > 1 ? [...spellings, spellings.flat()] : spellings;
-}
-
-function whitespaceSpellings(snapshot, field, at, desired) {
-  if (!markdownFormat(snapshot.format) || field.marks.every(mark => desired.includes(mark))) return [];
-  const local = at - field.from;
-  const left = /[ \t]+$/.exec(field.text.slice(0, local))?.[0] || "";
-  const right = /^[ \t]+/.exec(field.text.slice(local))?.[0] || "";
-  const encode = (from, text) => ({ from, to: from + text.length,
-    insert: text.replace(/[ \t]/g, char => char === " " ? "&#32;" : "&#9;") });
-  return [left && encode(at - left.length, left), right && encode(at, right)].filter(Boolean);
-}
-
-// A delimiter rewrite is allowed only if the old visible runs survive.
-function visibleRuns(snapshot) {
-  return JSON.stringify(signature(snapshot.fields, 0, snapshot.source.length).map(({ text, kind, marks }) => [text, kind, marks]));
-}
-
 function planAtCaret(snapshot, field, at, text, desired) {
-  const direct = insertStyled(snapshot, field, at, text, desired);
-  if (direct) return direct;
-  const wrappers = alternateWrappers(snapshot, field);
-  const whitespace = whitespaceSpellings(snapshot, field, at, desired);
-  const rewrites = whitespace.length ? [...wrappers, whitespace, ...wrappers.map(changes => [...changes, ...whitespace])] : wrappers;
-  for (const delimiters of rewrites) {
-    const { source, format } = snapshot;
-    const changes = delimiters.map(change => ({ ...change, expected: source.slice(change.from, change.to) }));
-    const rewritten = applySourceChanges(source, changes);
-    const fresh = parseDocument(rewritten, format);
-    if (visibleRuns(fresh) !== visibleRuns(snapshot)) continue;
-    const shift = changes.filter(change => change.to <= at).reduce((size, change) => size + change.insert.length - change.expected.length, 0);
-    const mapped = at + shift;
-    const target = fresh.fields.find(item => typingStyleField(item) && item.from <= mapped && mapped <= item.to &&
-      sameMarks(item.marks, field.marks));
-    if (!typingStyleField(target)) continue;
-    const typed = insertStyled(fresh, target, mapped, text, desired);
-    if (typed) return { ...typed, changes: [minimalChange(source, typed.source)] };
-  }
-  return null;
+  return insertStyled(snapshot, field, at, text, desired) ??
+    planReplaceRange(snapshot, { pieces: [], from: at, to: at, text, runs: [{ text, marks: desired }] });
 }
 
 /** Type with the desired styles at one native source position. */
