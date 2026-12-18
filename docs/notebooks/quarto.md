@@ -88,25 +88,6 @@ The preview has two modes. Choose one in **Settings → Rendering → Quarto →
 
 **Quarto output** needs the desktop app. In the browser, the preview is always the live draft.
 
-## Sync code and data
-
-Each coauthor needs their own copy of the scripts and data.
-
-### Dropbox or another sync service
-
-1. Share a Dropbox folder with your scripts and data (not the `.qmd`).
-2. Each person picks their copy as the Run directory.
-3. Edits sync; the next run uses them.
-
-Make the folder available offline.
-
-### Git
-
-1. Each person picks their clone as the Run directory.
-2. Commit, push and pull as usual. Runs use the files on disk, whatever the branch.
-
-To edit the `.qmd` in your own editor too, [connect the project to the repository](../git.html#connect-a-repository). See the [Git guide](../git.html).
-
 ## YAML preamble
 
 The [live preview](#live-preview) supports a large but incomplete set of Quarto's YAML options, such as `title`, `bibliography` or `toc` at the top of the preamble. It ignores everything under `format:`.
@@ -127,6 +108,25 @@ Quarto uses the options of one format at a time: `html` for HTML, the first PDF 
 **Run code** and downloads call Quarto with the commands in **Settings → Rendering → Quarto**, one each for HTML, PDF and DOCX. By default, they follow [the YAML preamble](#yaml-preamble).
 
 Changing a command overrides this: it runs exactly as written, for every Quarto document on this computer, whatever their YAML says. Reset it to go back to the default.
+
+## Sync code and data
+
+Each coauthor needs their own copy of the scripts and data.
+
+### Dropbox or another sync service
+
+1. Share a Dropbox folder with your scripts and data (not the `.qmd`).
+2. Each person picks their copy as the Run directory.
+3. Edits sync; the next run uses them.
+
+Make the folder available offline.
+
+### Git
+
+1. Each person picks their clone as the Run directory.
+2. Commit, push and pull as usual. Runs use the files on disk, whatever the branch.
+
+To edit the `.qmd` in your own editor too, [connect the project to the repository](../git.html#connect-a-repository). See the [Git guide](../git.html).
 
 ## Extensions
 
