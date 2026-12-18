@@ -348,20 +348,24 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     if (crossesHiddenComment(from, to, text)) return false;
     const { field, range } = visualOwner(from, to) || {};
     const target = from < to ? replacementTarget(from, to) : null;
-    const styledEdge = target && field?.marks.length && typingStyleField(field) &&
-      (from === range.from || to === range.to);
-    if (styledEdge) {
-      const replacement = planReplaceRange(snapshot, { ...target, text });
-      if (replacement) return commit(replacement, isolateUndo, transaction);
-      const remaining = field.text.slice(0, nativeLocal(field, from - range.from)) + text +
-        field.text.slice(nativeLocal(field, to - range.from));
-      if ((format === "markdown" || format === "quarto") &&
-          (from === range.from && /^\s/.test(remaining) || to === range.to && /\s$/.test(remaining))) return false;
+    const localFrom = field && nativeLocal(field, from - range.from);
+    const localTo = field && nativeLocal(field, to - range.from);
+    let styledEdge = false;
+    if (target && field?.marks.length && typingStyleField(field) && (from === range.from || to === range.to)) {
+      const remaining = field.text.slice(0, localFrom) + text + field.text.slice(localTo);
+      const whitespaceSeam = (format === "markdown" || format === "quarto") &&
+        (from === range.from && /^\s/.test(remaining) || to === range.to && /\s$/.test(remaining));
+      styledEdge = !text || whitespaceSeam;
+      if (styledEdge) {
+        const replacement = planReplaceRange(snapshot, { ...target, text,
+          runs: text ? [{ text, marks: field.marks }] : undefined });
+        if (replacement) return commit(replacement, isolateUndo, transaction);
+        if (whitespaceSeam) return false;
+      }
     }
     const sameParent = view.state.doc.resolve(from).sameParent(view.state.doc.resolve(to));
     const plan = field
-      ? planEdit(snapshot, { kind: "replace", id: field.id, from: nativeLocal(field, from - range.from),
-        to: nativeLocal(field, to - range.from), text })
+      ? planEdit(snapshot, { kind: "replace", id: field.id, from: localFrom, to: localTo, text })
       : sameParent
         ? target && planSpan(snapshot, { pieces: target.pieces, text })
         : planParagraphSpan(snapshot, { from: nativeAt(from, 1), to: nativeAt(to, -1), text });
@@ -733,7 +737,8 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
       if (normalized == null) { refusedEdit(); return true; }
       if (normalized !== text) { if (!replace(from, to, normalized, null, true)) refusedEdit(); return true; }
       const localFrom = field && nativeLocal(field, from - range.from), localTo = field && nativeLocal(field, to - range.from);
-      const target = from < to ? replacementTarget(from, to) : undefined;
+      const at = field && field.from + localFrom;
+      const target = from < to ? replacementTarget(from, to) : at == null ? undefined : { pieces: [], from: at, to: at };
       const token = data.getData(richClipboardType);
       let plan = richClipboard.paste(snapshot, field, localFrom, localTo, text, token, target);
       if (!plan && (field || target) && data.getData("text/html") && slice?.content) {
