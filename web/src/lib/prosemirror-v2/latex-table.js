@@ -3,7 +3,7 @@ import { shadowed, latexLiteralBody, skipLatexGap } from "./latex.js";
 // Source-backed cells only: no width evaluation, span expansion or TeX execution.
 const widths = new Set(["tabular*", "tabularx", "tabulary"]);
 const families = new Set(["tabular", ...widths, "longtable"]);
-export function latexTableRows(source, env, { split, endGroup, comments, macros }) {
+export function latexTableRows(source, env, { split, endGroup, comments, macros, caretPaddingEnd }) {
   if (!families.has(env.environment)) return undefined;
   let cursor = env.openEnd, limit = env.closeStart;
   const gap = () => { cursor = skipLatexGap(source, cursor, env.closeStart, comments); };
@@ -90,12 +90,14 @@ export function latexTableRows(source, env, { split, endGroup, comments, macros 
     const cells = split(cursor, to, "&");
     if (!cells) return null;
     const row = cells.map(([a, b], index) => {
+      const cellEnd = b;
       while (a < b && /\s/.test(source[a])) a++;
       while (b > a && /\s/.test(source[b - 1])) b--;
       // A complete grouping brace in a cell is a literal text envelope (e.g. S headers).
       const grouped = source[a] === "{" && endGroup(a) === b;
-      return { span: fixedColumns ? spanning(a, b) : null, cell: stacked(a, b) ?? { from: a, to: b, extents: [],
-        lines: [{ from: a + (grouped ? 1 : 0), to: b - (grouped ? 1 : 0), bracket: index || grouped ? "" : bracket }] } };
+      const textEnd = grouped ? b : caretPaddingEnd(b, cellEnd);
+      return { span: fixedColumns ? spanning(a, b) : null, cell: stacked(a, b) ?? { from: a, to: textEnd, extents: [],
+        lines: [{ from: a + (grouped ? 1 : 0), to: textEnd - (grouped ? 1 : 0), bracket: index || grouped ? "" : bracket }] } };
     });
     const proven = row.some(({ span }) => span) && row.reduce((sum, { span }) => sum + (span?.colspan || 1), 0) === fixedColumns &&
       row.every(({ span, cell }) => span || latexLiteralBody(source, cell.from, cell.to, "_"));

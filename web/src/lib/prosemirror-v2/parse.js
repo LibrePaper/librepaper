@@ -305,12 +305,16 @@ export function parseDocument(source, format, { caret = -1 } = {}) {
     if ((format === "markdown" || format === "quarto") && source[to - 1] === "\n") end -= / {2,}$/.exec(source.slice(start, end))?.[0].length || 0;
     return { kind, from, to, ...extra, inline: inline(start, end, kind, [], extra.marker) };
   }
-  function pipeCell(from, to, header) {
-    const [start, end] = trim(from, to);
-    // Keep authored padding hidden, except for the whitespace just typed up to the native caret.
+  // Keep authored padding hidden, except for the whitespace just typed up to the native caret.
+  function caretPaddingEnd(end, limit = source.length) {
+    if (caret > limit) return end;
     let textTo = end;
     while (textTo < caret && (source[textTo] === " " || source[textTo] === "\t")) textTo++;
-    if (textTo !== caret) textTo = end;
+    return textTo === caret ? textTo : end;
+  }
+  function pipeCell(from, to, header) {
+    const [start, end] = trim(from, to);
+    const textTo = caretPaddingEnd(end);
     return { kind: "cell", header, from, to: Math.max(to, textTo), inline: inline(start, textTo, "cell") };
   }
   function split(from, to, token) {
@@ -333,7 +337,7 @@ export function parseDocument(source, format, { caret = -1 } = {}) {
       return index ? [{ ...opaque(...trim(line.after, line.from)), extents }, ...content] : content;
     });
   }
-  const latexRows = env => latexTableRows(source, env, { split, endGroup: textGroupEnd, comments, macros });
+  const latexRows = env => latexTableRows(source, env, { split, endGroup: textGroupEnd, comments, macros, caretPaddingEnd });
   const latexTable = (from, to, rows) => ({ kind: "table", from, to, children: rows.map(row =>
     ({ kind: "row", from: row[0].from, to: row.at(-1).to, children: row.map(cell => ({ kind: "cell", from: cell.from, to: cell.to, ...(cell.colspan ? { colspan: cell.colspan } : {}),
       inline: latexCell(cell) })) })) });

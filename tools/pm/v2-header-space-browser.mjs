@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 
-/** A Quarto pipe-table header keeps the caret after a newly typed space. */
+/** Table headers keep the caret after a newly typed space. */
 export async function checkV2HeaderSpace(page) {
   await page.waitForFunction(() => Boolean(window.pmV2Demo));
   const source = [
@@ -49,4 +49,30 @@ export async function checkV2HeaderSpace(page) {
   await select(elsewhere);
   await page.keyboard.type("X");
   await expectSource(insertAt(elsewhere, "X"), "typing in a different header after undo");
+
+  for (const [label, heading] of [["plain", "Role"], ["bold", String.raw`\textbf{Role}`]]) {
+    const latex = [
+      "Before the table.", "",
+      String.raw`\begin{tabular}{ll}`,
+      String.raw`\toprule`,
+      String.raw`Name & ${heading} \\`,
+      String.raw`\midrule`,
+      String.raw`Ada & Lead \\`,
+      String.raw`\bottomrule`,
+      String.raw`\end{tabular}`,
+      "", "After the table.", "",
+    ].join("\n");
+    const offset = latex.indexOf("Role") + "Role".length;
+    const withText = text => latex.slice(0, offset) + text + latex.slice(offset);
+    await page.evaluate(value => window.pmV2Demo.mount("latex", value), latex);
+    const cell = page.locator(".pmv2-content tr").first().locator("td, th").nth(1);
+    await cell.waitFor({ state: "visible" });
+    assert.equal(await cell.textContent(), "Role", `${label} LaTeX header`);
+    await select(offset);
+    await page.keyboard.press("Space");
+    await expectSource(withText(" "), `space at the end of the ${label} LaTeX header`);
+    await page.keyboard.type("name");
+    await expectSource(withText(" name"), `word follows the space in the ${label} LaTeX header`);
+    assert.equal(await cell.textContent(), "Role name", `${label} LaTeX header after typing`);
+  }
 }
