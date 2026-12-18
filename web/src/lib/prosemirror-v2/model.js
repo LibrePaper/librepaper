@@ -765,7 +765,8 @@ export function planDeleteParagraphs(snapshot, { from, to, next }) {
   }
   if (next != null) {
     const following = blocks.slice(last + 1).find(block => block.from < block.to || prose(block) && block.from === next);
-    if (!prose(following) || (edgeOf(following, "from") ?? following.from) !== next ||
+    const heading = following?.kind === "heading" && Array.isArray(following.inline);
+    if (!(prose(following) || heading) || (edgeOf(following, "from") ?? following.from) !== next ||
         !whitespaceOutsideComments(end, following.from)) return null;
     end = following.from;
   }
@@ -775,21 +776,18 @@ export function planDeleteParagraphs(snapshot, { from, to, next }) {
     if (from < to) changes.push({ from, to, expected: source.slice(from, to), insert: "" });
   };
   let cursor = start;
-  for (const comment of comments) {
+  for (let index = 0; index < comments.length; index++) {
+    const comment = comments[index];
     if (comment.to <= start) continue;
     if (comment.from >= end) break;
     cut(cursor, comment.from);
     cursor = comment.to;
-    // A retained line comment must still end before the next paragraph.
-    if (source[cursor - 1] !== "\n") {
-      const newline = source.indexOf("\n", cursor);
-      if (newline >= 0 && newline < end) {
-        const lineBreak = newline - Number(source[newline - 1] === "\r");
-        if (!comments.some(other => other.from < newline && other.from >= cursor)) {
-          cut(cursor, lineBreak);
-          cursor = newline + 1;
-        }
-      }
+    // Keep the original line ending when the comment becomes standalone.
+    if (source[cursor - 1] === "\n") continue;
+    const newline = source.indexOf("\n", cursor);
+    if (newline >= 0 && newline < Math.min(end, comments[index + 1]?.from ?? end)) {
+      cut(cursor, newline - Number(source[newline - 1] === "\r"));
+      cursor = newline + 1;
     }
   }
   cut(cursor, end);
@@ -814,8 +812,10 @@ export function planDeleteParagraphs(snapshot, { from, to, next }) {
       mapped(block.from) !== item.from || mapped(block.to) !== item.to;
   })) return null;
   const saved = fresh.commentSpans || [];
-  if (comments.length !== saved.length || comments.some((comment, index) =>
-    source.slice(comment.from, comment.to) !== result.slice(saved[index].from, saved[index].to))) return null;
+  // Standalone comment spans may also claim the unchanged line ending.
+  const commentText = (source, { from, to }) => source.slice(from, to).replace(/\r?\n$/, "");
+  if (comments.length !== saved.length ||
+      comments.some((comment, index) => commentText(source, comment) !== commentText(result, saved[index]))) return null;
   return { changes, source: result, caret: next == null ? start : mapped(next) };
 }
 
