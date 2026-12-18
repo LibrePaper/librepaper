@@ -51,7 +51,7 @@ function rpcProcess(env = process.env) {
       if (!job) continue;
       pending.delete(frame.id);
       clearTimeout(job.timer);
-      if (frame.error) job.reject(new Error(frame.error));
+      if (frame.error) job.reject(new Error(job.method + " " + frame.error));
       else job.resolve(frame.result);
     }
   });
@@ -61,7 +61,7 @@ function rpcProcess(env = process.env) {
       pending.delete(id);
       reject(new Error(`bridge RPC timed out: ${method}; stderr: ${stderr.trim()}`));
     }, 30000);
-    pending.set(id, { resolve, reject, timer });
+    pending.set(id, { resolve, reject, timer, method });
     try {
       child.stdin.write(`${JSON.stringify({ id, method, params })}\n`);
     } catch (error) {
@@ -79,7 +79,7 @@ function rpcProcess(env = process.env) {
         reject(new Error(`bridge closed${stderr ? `: ${stderr.trim()}` : ""}`));
       }
       pending.clear();
-      child.kill("SIGTERM");
+      if (child.exitCode != null || child.signalCode) return; child.kill("SIGTERM");
       await new Promise((resolve) => child.once("close", resolve));
     },
   };
@@ -157,7 +157,7 @@ test("real bridge, Neovim-facing RPC, and browser edits converge on a deployment
       text: "share this document",
     });
     await until("bridge edit in browser", () => page.evaluate("document.querySelector('.cm-content')?.textContent.includes('share this document')"));
-    await page.insert("and Neovim", true);
+    await page.insert("# Bridge acceptance\n\nWe share this document with the browser and Neovim.", true);
     await until("browser edit in bridge", async () => (await transport.call("read", { file: file.id })).text.includes("and Neovim"));
 
     assert.ok(bridgeEdit.rev > before.rev);
