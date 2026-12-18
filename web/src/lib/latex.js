@@ -780,10 +780,9 @@ export function texyonHelperInputs(tree) {
     }
   };
   visit(tree.main);
-  const source = sources.join("\n");
+  const source = sources.join("\n").replace(/\\csname\s*(bibliography|addbibresource|printbibliography|makeindex|printindex|index)\s*\\endcsname\b/g, (_, name) => "\\" + name);
   const commands = source.match(/\\(?:[a-zA-Z]*cite[a-zA-Z]*|nocite|bibliography|bibliographystyle|addbibresource|printbibliography|index|makeindex|printindex)\*?(?:\s*\[[^\]]*\])*(?:\s*\{[^}]*\})?/g) || [];
   return {
-    indirect: /\\(?:def|newcommand|renewcommand|providecommand|csname)\b/.test(source),
     bibliography: /\\(?:bibliography|addbibresource|printbibliography)\b/.test(source),
     index: /\\(?:makeindex|printindex|index)\b/.test(source),
     identity: JSON.stringify([commands, Object.entries(texts).filter(([path]) => /\.(bib|bst)$/i.test(path))]),
@@ -805,12 +804,13 @@ async function runTexyon({ tree, jobGeneration: generation, token, startedAt, re
     checkpoint();
     const inputs = texyonHelperInputs(tree);
     const stem = tree.main.replace(/\.[^.\/]+$/, "");
-    const needed = [inputs.bibliography && !Object.hasOwn(tree.texts || {}, `${stem}.bbl`) && !Object.hasOwn(tree.assets || {}, `${stem}.bbl`) && "bbl",
-      inputs.index && !Object.hasOwn(tree.texts || {}, `${stem}.ind`) && !Object.hasOwn(tree.assets || {}, `${stem}.ind`) && "ind"].filter(Boolean);
+    const supplied = path => Object.hasOwn(tree.texts || {}, path) || Object.hasOwn(tree.assets || {}, path);
+    const authored = ["bbl", "ind"].filter(ext => supplied(`${stem}.${ext}`));
+    const needed = [inputs.bibliography && "bbl", inputs.index && "ind"].filter(ext => ext && !authored.includes(ext));
     let helper = null;
     let compileTree = tree;
-    const key = JSON.stringify([currentProject, tree.main]);
-    if (needed.length || texyonHelpers.has(key) || (!texyonPreview && inputs.indirect)) {
+    if (needed.length) {
+      const key = JSON.stringify([currentProject, tree.main, needed, authored]);
       let cached = texyonHelpers.get(key);
       if (!texyonPreview || cached?.identity !== inputs.identity) {
         let generated = {};
@@ -820,7 +820,7 @@ async function runTexyon({ tree, jobGeneration: generation, token, startedAt, re
         if (!helper.ok) return { ...helper, pdf: null, synctex: null };
         const texts = {};
         for (const ext of ["bbl", "ind"]) {
-          if (Object.hasOwn(tree.texts || {}, `${stem}.${ext}`) || Object.hasOwn(tree.assets || {}, `${stem}.${ext}`)) continue;
+          if (authored.includes(ext)) continue;
           const name = `${stem.split("/").pop()}.${ext}`;
           const bytes = generated[name] ?? generated[`${stem}.${ext}`];
           if (bytes != null) texts[`${stem}.${ext}`] = typeof bytes === "string" ? bytes : new TextDecoder().decode(bytes);
@@ -828,9 +828,7 @@ async function runTexyon({ tree, jobGeneration: generation, token, startedAt, re
         cached = { identity: inputs.identity, texts, provenance: helper.provenance };
         texyonHelpers.set(key, cached);
       }
-      const generatedTexts = Object.fromEntries(Object.entries(cached.texts).filter(([path]) =>
-        !Object.hasOwn(tree.texts || {}, path) && !Object.hasOwn(tree.assets || {}, path)));
-      compileTree = { ...tree, texts: { ...tree.texts, ...generatedTexts } };
+      compileTree = { ...tree, texts: { ...tree.texts, ...cached.texts } };
       helper ||= { provenance: cached.provenance };
     }
     statusStore.set({ phase: "compiling", message: m.latex_compiling(), backend: "browser", engine: "texyon", release: null, progress: null });

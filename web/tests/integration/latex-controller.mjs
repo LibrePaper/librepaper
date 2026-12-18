@@ -1616,3 +1616,32 @@ console.log("latex controller: queue, bibliography reuse, routing and lifecycle 
   assert.equal(result.ok, true);
   latex._testing.reset();
 }
+
+// Ordinary macros do not create a dependency on the helper compiler.
+{
+  latex._testing.reset();
+  latex._testing.inject({ texyon: { compile: async () => ({ ok: true, pdf: PDF }), cancel() {} },
+    fetch() { throw new Error("ordinary macros must not load XeLaTeX"); } });
+  latex.configure({ project: nextProject(), settings: { engine: "texyon" } });
+  const input = tree("main.tex", "\\newcommand{\\name}{Example} Plain document");
+  assert.equal((await latex.compile(input, { manual: true })).ok, true);
+  latex._testing.reset();
+}
+
+// Removing an authored output changes the required helper extensions.
+{
+  latex._testing.reset();
+  const received = [];
+  latex._testing.inject({ worker: FakeWorker, fetch: fakeFetch, texyon: {
+    compile: async input => { received.push(input); return { ok: true, pdf: PDF }; }, cancel() {},
+  } });
+  latex.configure({ project: nextProject(), settings: { engine: "texyon", release: "r1" } });
+  FakeWorker.nextTexReplies = [{ status: 0, pdf: PDF, log: "", outputs: { "main.bbl": enc.encode("regenerated bibliography"), "main.ind": enc.encode("generated index") } }];
+  const input = tree("main.tex", "\\bibliography{refs}\\makeindex\\index{entry}");
+  input.texts["main.bbl"] = "authored bibliography";
+  assert.equal((await latex.compile(input, { manual: true })).ok, true);
+  delete input.texts["main.bbl"];
+  assert.equal((await latex.compile(input, { texyonPreview: { viewport: [0, 1], onTail() {} } })).ok, true);
+  assert.equal(received.at(-1).texts["main.bbl"], "regenerated bibliography");
+  latex._testing.reset();
+}
