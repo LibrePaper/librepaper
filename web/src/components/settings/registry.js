@@ -100,6 +100,7 @@ export const CATEGORIES = [
     entries: [
       { id: "remote-status", says: m.common_remote_connection(), terms: m.registry_remote_status_terms() },
       { id: "storage-account", says: m.common_account_storage(), terms: m.registry_storage_account_terms(), offered: account },
+      { id: "account-sessions", says: m.sessionsettings_title(), terms: m.sessionsettings_everywhere(), offered: account },
       { id: "account-erase", says: m.common_erase_this_account(), terms: m.registry_account_erase_terms(), offered: account },
     ],
   },
