@@ -615,7 +615,7 @@ test('the site and redirect blocks go to caddy/local.d/librepaper-org.caddy, onc
       '\t\tStrict-Transport-Security "max-age=31536000; includeSubDomains"',
       '\t\tX-Content-Type-Options nosniff',
       '\t\tReferrer-Policy strict-origin-when-cross-origin',
-      '\t\tContent-Security-Policy "frame-ancestors \'none\'; base-uri \'none\'; object-src \'none\'; form-action \'self\'"',
+      '\t\tContent-Security-Policy "frame-ancestors \'none\'; base-uri \'none\'; object-src \'none\'; form-action \'self\'; script-src \'self\'"',
       '\t}',
       '\tredir /install.html /desktop-app.html permanent',
       '\tredir /local-app.html /desktop-app.html permanent',
@@ -654,7 +654,7 @@ test('site installs the Caddy site block and reloads Caddy without touching the 
       '\t\tStrict-Transport-Security "max-age=31536000; includeSubDomains"',
       '\t\tX-Content-Type-Options nosniff',
       '\t\tReferrer-Policy strict-origin-when-cross-origin',
-      '\t\tContent-Security-Policy "frame-ancestors \'none\'; base-uri \'none\'; object-src \'none\'; form-action \'self\'"',
+      '\t\tContent-Security-Policy "frame-ancestors \'none\'; base-uri \'none\'; object-src \'none\'; form-action \'self\'; script-src \'self\'"',
       '\t}',
       '\tredir /install.html /desktop-app.html permanent',
       '\tredir /local-app.html /desktop-app.html permanent',
@@ -1049,6 +1049,10 @@ test('check-replica never puts a credential in a command argument', () => {
 
 test('check-replica unlocks the age identity once and hands it only to sops', () => {
   const f = fixture();
+  mockCommand(path.join(f.root, 'bin'), 'env', `
+for arg do printf 'env\\t%s\\n' "$arg" >> "$EVENTS_FILE"; done
+exec /usr/bin/env "$@"
+`);
   const counter = path.join(f.root, 'unlocks');
   const sopsSeen = path.join(f.root, 'sops-age');
   // The real SOPS_AGE_KEY_CMD asks for a passphrase each time it runs.
@@ -1062,8 +1066,8 @@ test('check-replica unlocks the age identity once and hands it only to sops', ()
     const seen = read(sopsSeen).trim().split('\n');
     assert.ok(seen.length > 1);
     for (const line of seen) assert.equal(line, 'AGE-SECRET-KEY-1TEST|', 'sops did not get the unlocked identity alone');
-    for (const call of events(f).filter(([kind]) => kind === 'aws' || kind === 'restic')) {
-      assert.ok(!call.join('\t').includes('AGE-SECRET-KEY'), `${call[0]} saw the identity`);
+    for (const call of events(f)) {
+      assert.ok(!call.join('\t').includes('AGE-SECRET-KEY'), `${call[0]} saw the identity in argv`);
     }
   } finally {
     f.cleanup();

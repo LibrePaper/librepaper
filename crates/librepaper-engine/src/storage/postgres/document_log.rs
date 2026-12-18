@@ -622,7 +622,7 @@ impl PostgresCatalog {
         vector: &[u8],
         snapshot: NewSnapshot,
         predecessor_delete_after: OffsetDateTime,
-        replace_equal: bool,
+        trim_owner: Option<&super::Authority>,
     ) -> Result<Option<ActivatedLogBase>> {
         use sqlx::Row as _;
         let NewSnapshot {
@@ -633,9 +633,22 @@ impl PostgresCatalog {
         if through_update_sequence < 0 || snapshot_bytes < 0 || snapshot_key.is_empty() {
             return Err(Error::Invalid("invalid collaboration base".into()));
         }
-        let mut tx = self
-            .begin_write(Fence::Required, &[Lock::Document(document_id)])
+        // A shallow base removes history. Recheck ownership after the blob
+        // upload, under the same locks as the log deletion.
+        let mut tx = if let Some(actor) = trim_owner {
+            let mut tx = self.begin_write(Fence::Required, &[]).await?;
+            Self::authorize_mutation_rung(
+                &mut tx,
+                document_id,
+                actor,
+                crate::log::sequencer::Rung::Owner,
+            )
             .await?;
+            tx
+        } else {
+            self.begin_write(Fence::Required, &[Lock::Document(document_id)])
+                .await?
+        };
         let (head, owner_id) = sqlx::query_as::<_, (i64, Uuid)>(
             "SELECT update_sequence,owner_id FROM documents WHERE id=$1",
         )
@@ -651,7 +664,7 @@ impl PostgresCatalog {
         // The document lock serializes activations, including the first base
         // when there is no snapshot row yet. A stale retry must not retire the
         // current snapshot or extend any predecessor's grace period. When
-        // replace_equal is true (for shallow bases replacing full ones), only
+        // an owner trims a full base, only
         // a strictly greater current through is a no-op, so equal bases are replaced.
         let current_through = sqlx::query_scalar!(
             r#"SELECT through_update_sequence AS "through_update_sequence!"
@@ -661,7 +674,7 @@ impl PostgresCatalog {
         .fetch_optional(&mut **tx)
         .await?;
         if current_through.is_some_and(|through| {
-            if replace_equal {
+            if trim_owner.is_some() {
                 through > through_update_sequence
             } else {
                 through >= through_update_sequence

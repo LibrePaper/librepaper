@@ -1,0 +1,435 @@
+import assert from "node:assert/strict";
+import { spawn, spawnSync } from "node:child_process";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { isAbsolute, join, resolve } from "node:path";
+import test from "node:test";
+import { browser, pause, removeTemporary, until } from "../tests/helpers/browser-driver.mjs";
+import { deploymentBinary, startDeployment } from "../tests/helpers/deployment.mjs";
+
+const repository = resolve(import.meta.dirname, "../..");
+const bridge = join(repository, "web/editors/bridge.mjs");
+const testBridgeCli = process.env.LIBREPAPER_TEST_BRIDGE_CLI;
+
+function bridgeCommand() {
+  return testBridgeCli ? [testBridgeCli, "bridge"] : [process.env.BUN || "bun", bridge];
+}
+
+function rpcProcess(env = process.env) {
+  const [command, ...args] = bridgeCommand();
+  const child = spawn(command, args, { cwd: repository, env, stdio: ["pipe", "pipe", "pipe"] });
+  let buffer = "";
+  let stderr = "";
+  let nextId = 0;
+  const notifications = [];
+  const pending = new Map();
+  child.stdout.setEncoding("utf8");
+  child.stderr.setEncoding("utf8");
+  child.stderr.on("data", (chunk) => { stderr += chunk; });
+  child.once("error", (error) => {
+    for (const { reject, timer } of pending.values()) {
+      clearTimeout(timer);
+      reject(error);
+    }
+    pending.clear();
+  });
+  child.once("close", (code, signal) => {
+    const message = signal === "SIGTERM"
+      ? "bridge closed"
+      : `bridge exited (${signal || code}): ${stderr.trim()}`;
+    for (const { reject, timer } of pending.values()) {
+      clearTimeout(timer);
+      reject(new Error(message));
+    }
+    pending.clear();
+  });
+  child.stdout.on("data", (chunk) => {
+    buffer += chunk;
+    while (buffer.includes("\n")) {
+      const lineEnd = buffer.indexOf("\n");
+      const line = buffer.slice(0, lineEnd);
+      buffer = buffer.slice(lineEnd + 1);
+      if (!line.trim()) continue;
+      const frame = JSON.parse(line);
+      if (!Object.hasOwn(frame, "id")) {
+        notifications.push(frame);
+        continue;
+      }
+      const job = pending.get(frame.id);
+      if (!job) continue;
+      pending.delete(frame.id);
+      clearTimeout(job.timer);
+      if (frame.error) job.reject(new Error(job.method + " " + frame.error));
+      else job.resolve(frame.result);
+    }
+  });
+  const call = (method, params = {}) => new Promise((resolve, reject) => {
+    const id = ++nextId;
+    const timer = setTimeout(() => {
+      pending.delete(id);
+      reject(new Error(`bridge RPC timed out: ${method}; stderr: ${stderr.trim()}`));
+    }, 30000);
+    pending.set(id, { resolve, reject, timer, method });
+    try {
+      child.stdin.write(`${JSON.stringify({ id, method, params })}\n`);
+    } catch (error) {
+      clearTimeout(timer);
+      pending.delete(id);
+      reject(error);
+    }
+  });
+  return {
+    child,
+    call,
+    notifications,
+    async close() {
+      for (const { reject, timer } of pending.values()) {
+        clearTimeout(timer);
+        reject(new Error(`bridge closed${stderr ? `: ${stderr.trim()}` : ""}`));
+      }
+      pending.clear();
+      if (child.exitCode != null || child.signalCode) return;
+      const closed = new Promise((resolve) => child.once("close", resolve));
+      child.stdin.end();
+      assert.equal(await closed, 0, `bridge shutdown failed: ${stderr}`);
+    },
+  };
+}
+
+async function mintDeviceToken(deployment) {
+  const json = { "content-type": "application/json", "x-librepaper-client": "1" };
+  const askedResponse = await fetch(new URL("/api/auth/device", deployment.base), {
+    method: "POST", headers: json, body: "{}",
+  });
+  const asked = await askedResponse.json();
+  assert.equal(askedResponse.status, 200, JSON.stringify(asked));
+  const approved = await fetch(new URL("/api/auth/device/approve", deployment.base), {
+    method: "POST",
+    headers: { ...json, cookie: deployment.cookie },
+    body: JSON.stringify({ user_code: asked.user_code }),
+  });
+  assert.equal(approved.status, 200, await approved.text());
+  const claimedResponse = await fetch(new URL("/api/auth/device/token", deployment.base), {
+    method: "POST", headers: json, body: JSON.stringify({ device_code: asked.device_code }),
+  });
+  const claimed = await claimedResponse.json();
+  assert.equal(claimedResponse.status, 200, JSON.stringify(claimed));
+  assert.match(claimed.token || "", /^lp_/, JSON.stringify(claimed));
+  return claimed.token;
+}
+
+async function signedInIdentity(deployment) {
+  const response = await fetch(new URL("/api/me", deployment.base), {
+    headers: { "x-librepaper-client": "1", cookie: deployment.cookie },
+  });
+  const body = await response.json();
+  assert.equal(response.status, 200, JSON.stringify(body));
+  assert.ok(body.id, JSON.stringify(body));
+  assert.ok(body.name, JSON.stringify(body));
+  return body;
+}
+
+test("headless Neovim connection commands use an isolated stub CLI", async (t) => {
+  const nvim = process.env.NVIM || "nvim";
+  if (spawnSync(nvim, ["--version"], { stdio: "ignore" }).status !== 0) return t.skip("Neovim is not installed");
+  const sandbox = await mkdtemp(join(tmpdir(), "librepaper-nvim-commands-"));
+  const headless = join(repository, "editors/neovim/tests/commands.lua");
+  const child = spawn(nvim, ["--headless", "-u", "NONE", "-l", headless], {
+    cwd: repository,
+    env: {
+      ...process.env,
+      LIBREPAPER_NVIM_RUNTIME: repository,
+      XDG_STATE_HOME: join(sandbox, "state"),
+      XDG_CONFIG_HOME: join(sandbox, "config"),
+    },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  let output = "";
+  child.stdout.setEncoding("utf8").on("data", (chunk) => { output += chunk; });
+  child.stderr.setEncoding("utf8").on("data", (chunk) => { output += chunk; });
+  try {
+    const exit = await new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        child.kill("SIGKILL");
+        reject(new Error(`headless Neovim command regression timed out: ${output}`));
+      }, 15000);
+      child.once("error", reject);
+      child.once("close", (code, signal) => {
+        clearTimeout(timer);
+        resolve({ code, signal });
+      });
+    });
+    assert.equal(exit.code, 0, `headless Neovim command regression failed (${exit.signal}): ${output}`);
+    assert.match(output, /headless Neovim command regression passed/);
+  } finally {
+    if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
+    await rm(sandbox, { recursive: true, force: true });
+  }
+});
+
+test("real bridge, Neovim-facing RPC, and browser edits converge on a deployment", async (t) => {
+  if (testBridgeCli) {
+    assert.ok(isAbsolute(testBridgeCli), "LIBREPAPER_TEST_BRIDGE_CLI must be an absolute path");
+    assert.ok(existsSync(testBridgeCli), "LIBREPAPER_TEST_BRIDGE_CLI does not exist");
+  }
+  if (!existsSync(bridge)) return t.skip("bridge.mjs is supplied by the transport implementation");
+  const bun = process.env.BUN || "bun";
+  if (!testBridgeCli && spawnSync(bun, ["--version"], { stdio: "ignore" }).status !== 0) {
+    return t.skip("Bun is not installed");
+  }
+  const nvim = process.env.NVIM || "nvim";
+  if (spawnSync(nvim, ["--version"], { stdio: "ignore" }).status !== 0) return t.skip("Neovim is not installed");
+  const binary = process.env.LIBREPAPER_TEST_BINARY || deploymentBinary();
+  if (!existsSync(binary)) return t.skip("set LIBREPAPER_TEST_BINARY to run the deployment acceptance test");
+
+  const deployment = await startDeployment({ label: "nvim_bridge", binary });
+  if (!deployment || deployment.unavailable) return t.skip(deployment?.unavailable || "deployment unavailable");
+  const profile = await mkdtemp(join(tmpdir(), "librepaper-nvim-bridge-browser-"));
+  const bridgeCache = await mkdtemp(join(tmpdir(), "librepaper-nvim-bridge-cache-"));
+  const phaseFile = join(bridgeCache, "nvim-phase");
+  const markerFile = join(bridgeCache, "nvim-marker");
+  const cookie = deployment.cookie;
+  let page;
+  let transport;
+  let nvimProcess;
+  const bridgeEnv = {
+    ...process.env,
+    LIBREPAPER_NEOVIM_CACHE: bridgeCache,
+    XDG_STATE_HOME: join(bridgeCache, "state"),
+    XDG_CONFIG_HOME: join(bridgeCache, "config"),
+  };
+  try {
+    const paper = await deployment.publish({
+      title: "Neovim bridge acceptance",
+      source_format: "markdown",
+      source: "# Bridge acceptance\n\nThe browser and Neovim share this source.\n",
+    });
+    const slug = paper.slug;
+    const identity = await signedInIdentity(deployment);
+    const token = await mintDeviceToken(deployment);
+
+    page = await browser("chromium", join(profile, "browser"), 31000 + Math.floor(Math.random() * 10000));
+    await page.setCookie("librepaper_session", cookie.slice(cookie.indexOf("=") + 1), deployment.browserBase);
+    await page.navigate(new URL(`/docs/${slug}?edit=1`, deployment.browserBase).href);
+    await until("browser editor", () => page.evaluate("document.querySelector('.cm-content')?.textContent.includes('share this source')"));
+
+    transport = rpcProcess(bridgeEnv);
+    const projects = await transport.call("list", { server: deployment.base, token });
+    assert.ok(projects.some(item => item.slug === slug));
+    const project = await transport.call("open", { slug, server: deployment.base, token });
+    assert.equal(project.slug, slug);
+    const files = await transport.call("files");
+    const file = files.find((entry) => entry.path === "document.md");
+    assert.ok(file, "bridge lists the published source file");
+
+    // Directory RPCs return the complete listing plus the item affected by
+    // the operation.  Rename and move preserve the ID, duplicate gets a new one, and
+    // delete returns a null item; paths outside the project are rejected.
+    const added = await transport.call("file", { action: "add", file: file.id, path: "editor-added.md" });
+    assert.ok(Array.isArray(added.files));
+    assert.equal(added.file.path, "editor-added.md");
+    const addedId = added.file.id;
+    const renamed = await transport.call("file", { action: "rename", file: addedId, path: "editor-renamed.md" });
+    assert.equal(renamed.file.id, addedId);
+    assert.equal(renamed.file.path, "editor-renamed.md");
+    const moved = await transport.call("file", { action: "move", file: addedId, path: "editor/moved.md" });
+    assert.equal(moved.file.id, addedId);
+    assert.equal(moved.file.path, "editor/moved.md");
+    const duplicated = await transport.call("file", { action: "duplicate", file: addedId, path: "editor/copy.md" });
+    assert.notEqual(duplicated.file.id, addedId);
+    assert.equal(duplicated.file.path, "editor/copy.md");
+    const deleted = await transport.call("file", { action: "delete", file: duplicated.file.id });
+    assert.equal(deleted.file, null);
+    await assert.rejects(() => transport.call("file", { action: "rename", file: addedId, path: "../outside.md" }));
+
+    const before = await transport.call("read", { file: file.id });
+    assert.match(before.text, /share this source/);
+
+    // A bridge edit must repaint a real browser editor, not just update the
+    // bridge's mirror. The reverse direction then exercises the same socket.
+    const bridgeEdit = await transport.call("edit", {
+      file: file.id,
+      rev: before.rev,
+      start: before.text.indexOf("share this source"),
+      end: before.text.indexOf("share this source") + "share this source".length,
+      text: "share this document",
+    });
+    await until("bridge edit in browser", () => page.evaluate("document.querySelector('.cm-content')?.textContent.includes('share this document')"));
+    const typeAtEnd = async (text) => {
+      await page.evaluate(`(() => {
+        const editor = document.querySelector(".cm-content");
+        editor.focus();
+        const line = [...editor.querySelectorAll(".cm-line")].filter(el => el.textContent).at(-1);
+        const range = document.createRange();
+        range.selectNodeContents(line);
+        range.collapse(false);
+        getSelection().removeAllRanges();
+        getSelection().addRange(range);
+      })()`);
+      await pause(150);
+      await page.command("Input.insertText", {text});
+      await until("browser inserted peer text", () => page.evaluate(
+        "document.querySelector('.cm-content').textContent.includes(" + JSON.stringify(text.trim()) + ")"
+      ), 5000);
+    };
+    await typeAtEnd(" Browser contribution");
+    await until("browser edit in bridge", async () => (await transport.call("read", { file: file.id })).text.includes("Browser contribution"), 7000);
+
+    assert.ok(bridgeEdit.rev > before.rev);
+    const presence = await transport.call("presence", {file: file.id, offset: 3, selection_end: 9});
+    assert.equal(presence.local.file, file.id);
+    assert.equal(presence.local.name, identity.name, "bridge presence uses the signed-in display name");
+    assert.match(presence.local.color || "", /^#[0-9a-f]{6}$/i,
+      "bridge presence has the signed-in person's colour");
+    const caretClass = `user-color-${presence.local.color.slice(1).toLowerCase()}`;
+    await until("signed-in bridge caret in CodeMirror", () => page.evaluate(`(() => {
+      const caret = document.querySelector(".cm-editor .loro-cursor");
+      if (!caret) return false;
+      const label = caret.style.getPropertyValue("--name");
+      return label === ${JSON.stringify(JSON.stringify(identity.name))}
+        && caret.classList.contains(${JSON.stringify(caretClass)});
+    })()`));
+
+    const comment = await transport.call("comment", {
+      file: file.id,
+      start: 0,
+      end: "# Bridge acceptance".length,
+      exact: "# Bridge acceptance",
+      motivation: "review",
+      body: "Bridge comment survives reconnect.",
+    });
+    assert.equal(comment.type, "comment");
+    const bridgeComments = await transport.call("comments");
+    assert.ok(bridgeComments.comments.some((item) => item.body === "Bridge comment survives reconnect."));
+    const thread = bridgeComments.comments.find(item => item.body === "Bridge comment survives reconnect.");
+    await transport.call("reply", {comment_id: thread.id, body: "Reply from the editor"});
+    await transport.call("resolve", {comment_id: thread.id, resolved: true});
+    await transport.call("resolve", {comment_id: thread.id, resolved: false});
+    const checkpoint = await transport.call("checkpoint", { label: "Bridge checkpoint" });
+    assert.equal(checkpoint.label, "Bridge checkpoint");
+    const history = await transport.call("history");
+    assert.ok(history.labels.some(row => row.sha === checkpoint.sha));
+    const snapshot = await transport.call("historyRead", {sha: checkpoint.sha});
+    assert.match(snapshot.texts[file.path], /share this document/);
+    const saved = await transport.call("save");
+    assert.ok(["synced", "pending"].includes(saved.state), `unexpected save state: ${JSON.stringify(saved)}`);
+
+    // Restart the real deployment while the bridge remains open. A synced
+    // notification after the restart proves the reconnect path, and the read
+    // proves that local persistence did not replace the durable project with
+    // an empty session during the outage.
+    const syncedBeforeRestart = transport.notifications.filter((frame) =>
+      frame.method === "status" && frame.params?.state === "synced").length;
+    const beforeRestart = await transport.call("read", {file: file.id});
+    const restart = deployment.restart();
+    await until("socket dropped", () => transport.notifications.some(frame =>
+      frame.method === "status" && frame.params.state === "offline"), 5000);
+    const end = Buffer.byteLength(beforeRestart.text);
+    await transport.call("edit", {file: file.id, rev: beforeRestart.rev, start: end, end, text: " Recovered text"});
+    await restart;
+    await until("bridge reconnect after deployment restart", () =>
+      transport.notifications.filter((frame) => frame.method === "status" && frame.params?.state === "synced").length > syncedBeforeRestart,
+      45000);
+    const afterRestart = await transport.call("read", { file: file.id });
+    assert.match(afterRestart.text, /Recovered text/);
+    await until("reconnected edit in browser", () => page.evaluate("document.querySelector('.cm-content').textContent.includes('Recovered text')"));
+    assert.equal(typeof afterRestart.rev, "number", "reconnect must retain a durable revision");
+
+    await transport.close();
+    transport = rpcProcess(bridgeEnv);
+    const reopened = await transport.call("open", { slug, server: deployment.base, token });
+    assert.equal(reopened.slug, slug);
+    const reopenedFiles = await transport.call("files");
+    const reopenedFile = reopenedFiles.find((entry) => entry.id === file.id);
+    assert.ok(reopenedFile, "bridge re-open lists the same file");
+    const reopenedText = await transport.call("read", { file: reopenedFile.id });
+    assert.match(reopenedText.text, /share this document/);
+    assert.ok((await transport.call("comments")).comments.some((item) => item.body === "Bridge comment survives reconnect."));
+    assert.ok((await transport.call("save")).state);
+
+    // Exercise the actual Neovim runtime in a separate process. Its plugin
+    // starts its own bridge transport, opens the shared source buffer, and
+    // changes that buffer; the browser remains the observable peer.
+    await transport.close();
+    transport = null;
+    const headless = join(repository, "editors/neovim/tests/headless.lua");
+    nvimProcess = spawn(nvim, ["--headless", "-u", "NONE", "-l", headless], {
+      cwd: repository,
+      env: {
+        ...bridgeEnv,
+        LIBREPAPER_NVIM_RUNTIME: repository,
+        LIBREPAPER_BRIDGE: bridge,
+        LIBREPAPER_BUN: bun,
+        LIBREPAPER_NVIM_BRIDGE_CLI: testBridgeCli || "",
+        LIBREPAPER_SERVER: deployment.base,
+        LIBREPAPER_TOKEN: token,
+        LIBREPAPER_NEVIM_SLUG: slug,
+        LIBREPAPER_NEOVIM_CACHE: bridgeCache,
+        LIBREPAPER_NVIM_PHASE: phaseFile,
+        LIBREPAPER_NVIM_MARKER: markerFile,
+      },
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    let nvimOutput = "";
+    nvimProcess.stdout.setEncoding("utf8").on("data", (chunk) => { nvimOutput += chunk; });
+    nvimProcess.stderr.setEncoding("utf8").on("data", (chunk) => { nvimOutput += chunk; });
+    const readMarker = async () => {
+      if (nvimProcess.exitCode !== null) throw Object.assign(new Error(nvimOutput), {fatal:true});
+      try { return await readFile(markerFile, "utf8"); } catch { return ""; }
+    };
+    const waitMarker = (label, predicate) => until(label, async () => predicate(await readMarker()), 16000);
+    await waitMarker("headless Neovim ready", (marker) => marker.startsWith("ready\n"));
+    await until("browser shows initial headless edit", () => page.evaluate("document.querySelector('.cm-content')?.textContent.includes('headless Neovim')"));
+    await writeFile(phaseFile, "browser\n");
+    await typeAtEnd(" Browser peer edit");
+    await waitMarker("headless Neovim sees browser edit", (marker) => marker.startsWith("seen\n"));
+    const seenMarker = await readMarker();
+    assert.match(seenMarker, /Browser peer edit/);
+
+    await writeFile(phaseFile, "undo\n");
+    await waitMarker("headless Neovim undo", (marker) => marker.startsWith("undo\n"));
+    const undoMarker = await readMarker();
+    assert.doesNotMatch(undoMarker, /headless Neovim/);
+    assert.match(undoMarker, /Browser peer edit/, "Neovim undo must preserve peer text");
+
+    await writeFile(phaseFile, "redo\n");
+    await waitMarker("headless Neovim redo", (marker) => marker.startsWith("redo\n"));
+    const redoMarker = await readMarker();
+    assert.match(redoMarker, /headless Neovim/);
+    assert.match(redoMarker, /Browser peer edit/, "Neovim redo must preserve peer text");
+
+    await writeFile(phaseFile, "save\n");
+    await waitMarker("headless Neovim save", (marker) => marker.startsWith("saved\n"));
+    const savedMarker = await readMarker();
+    assert.match(savedMarker, /synced/);
+    await until("saved Neovim text in browser", () => page.evaluate("document.querySelector('.cm-content')?.textContent.includes('Browser peer edit')"));
+
+    const exited = new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        nvimProcess.kill("SIGKILL");
+        reject(new Error(`headless Neovim timed out: ${nvimOutput}`));
+      }, 45000);
+      nvimProcess.once("error", reject);
+      nvimProcess.once("close", (code, signal) => {
+        clearTimeout(timer);
+        resolve({ code, signal });
+      });
+    });
+    await writeFile(phaseFile, "quit\n");
+    const exit = await exited;
+    assert.equal(exit.code, 0, `headless Neovim failed (${exit.signal}): ${nvimOutput}`);
+    assert.match(nvimOutput, /headless Neovim bridge acceptance passed/);
+    await until("headless Neovim edit in browser", () => page.evaluate("document.querySelector('.cm-content')?.textContent.includes('headless Neovim')"));
+  } finally {
+    if (nvimProcess && nvimProcess.exitCode === null && nvimProcess.signalCode === null) {
+      nvimProcess.kill("SIGKILL");
+      await new Promise((resolve) => nvimProcess.once("close", resolve));
+    }
+    await transport?.close().catch(() => {});
+    await page?.close().catch(() => {});
+    await deployment.stop();
+    await rm(bridgeCache, { recursive: true, force: true });
+    removeTemporary(profile);
+  }
+});

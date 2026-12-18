@@ -87,7 +87,7 @@ fn pictures_travel_in_current_credentials() {
     );
     assert_eq!(who.picture_url(), who.picture);
     let session = sign_session(&key, &who, expiry);
-    assert!(session.starts_with("v2."));
+    assert!(session.starts_with("v3."));
     assert_eq!(read_session(&key, &session), who);
     assert_eq!(read_device(&key, &sign_device(&key, &who, expiry)), who);
 
@@ -116,19 +116,33 @@ fn pictures_travel_in_current_credentials() {
         );
     }
 
-    // Relabelling the current payload with a retired version fails rather
-    // than selecting another parser.
-    let v2_payload = session
-        .strip_prefix("v2.")
-        .unwrap()
-        .split_once('.')
-        .unwrap()
-        .0;
-    assert!(!read_session(
-        &key,
-        &format!("v1.{v2_payload}.{}", sign(&key, "session-v2", v2_payload))
-    )
-    .is_signed_in());
+    // The version is part of the signed purpose.
+    assert!(!read_session(&key, &session.replacen("v3.", "v2.", 1)).is_signed_in());
+    assert!(!read_session(&key, &session.replacen("v3.", "v1.", 1)).is_signed_in());
+}
+
+#[test]
+fn credentials_are_unique_and_previous_versions_keep_their_deadlines() {
+    let key = [17; 32];
+    let who = Identity::github("alice", "42");
+    let expiry = now_unix() + 3600;
+    let session = sign_session(&key, &who, expiry);
+    let device = sign_device(&key, &who, expiry);
+    assert_ne!(session, sign_session(&key, &who, expiry));
+    assert_ne!(device, sign_device(&key, &who, expiry));
+    assert_eq!(session_deadline(&key, &session), Some(expiry));
+    assert_eq!(device_deadline(&key, &device), Some(expiry));
+
+    let payload = base64url(format!("github|alice|github:42|||alice|{expiry}").as_bytes());
+    let legacy = format!("v2.{payload}.{}", sign(&key, "session-v2", &payload));
+    let terminal = format!(
+        "{DEVICE_TOKEN_PREFIX}v2.{payload}.{}",
+        sign(&key, "device-v2", &payload)
+    );
+    assert_eq!(read_session(&key, &legacy), who);
+    assert_eq!(read_device(&key, &terminal), who);
+    assert_eq!(session_deadline(&key, &legacy), Some(expiry));
+    assert_eq!(device_deadline(&key, &terminal), Some(expiry));
 }
 
 fn account(provider: &str, handle: &str) -> Identity {

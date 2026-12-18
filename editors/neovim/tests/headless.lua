@@ -1,0 +1,164 @@
+-- Headless acceptance harness. The JavaScript deployment test supplies the
+-- server, slug and token; this file deliberately uses the public plugin API
+-- instead of reaching into the bridge process.
+local runtime = vim.env.LIBREPAPER_NVIM_RUNTIME
+assert(runtime and runtime ~= "", "LIBREPAPER_NVIM_RUNTIME is required")
+vim.opt.rtp:prepend(runtime)
+vim.cmd("runtime plugin/librepaper.lua")
+
+local lp = require("librepaper")
+local bridge_cli = vim.env.LIBREPAPER_NVIM_BRIDGE_CLI
+if bridge_cli and bridge_cli ~= "" then
+  lp.setup({ cli = bridge_cli })
+else
+  lp.setup({ cmd = { vim.env.LIBREPAPER_BUN or "bun", vim.env.LIBREPAPER_BRIDGE } })
+end
+
+local unrelated = vim.fn.tempname() .. ".txt"
+vim.cmd("edit " .. vim.fn.fnameescape(unrelated))
+vim.api.nvim_buf_set_lines(0, 0, -1, false, { "ordinary Neovim file" })
+vim.cmd("write")
+assert(table.concat(vim.fn.readfile(unrelated), "\n") == "ordinary Neovim file")
+vim.cmd("bwipeout!")
+vim.fn.delete(unrelated)
+
+vim.cmd("LPProject open " .. vim.env.LIBREPAPER_NEVIM_SLUG)
+
+local function wait_for(predicate, message)
+  assert(vim.wait(10000, predicate, 50), message)
+end
+
+local entries
+lp.rpc("files", {}, function(result, err)
+  assert(not err, err)
+  entries = result
+end)
+wait_for(function() return lp.project() ~= nil and entries and #entries > 0 end, "Neovim did not open the project")
+local entry = entries[1]
+assert(entry and entry.kind == "text", "Neovim did not list a text file")
+
+local follow_url = lp.project().url
+local project_url = follow_url:gsub("[?#].*$", "")
+local opened_url
+vim.ui.open = function(url)
+  opened_url = url
+  return true
+end
+vim.cmd("LPProject web")
+assert(opened_url == project_url, "LPProject web must open the project URL without query or hash")
+opened_url = nil
+vim.cmd("LPPreview")
+assert(opened_url == follow_url, "LPPreview must open the original follow URL")
+
+wait_for(function() return vim.api.nvim_win_get_config(0).relative ~= "" end, "LPFile picker did not open")
+vim.api.nvim_feedkeys(vim.keycode("<CR>"), "mx", false)
+local buffer
+wait_for(function()
+  for _, candidate in ipairs(vim.api.nvim_list_bufs()) do
+    if lp.file(candidate) == entry.id then
+      buffer = candidate
+      return true
+    end
+  end
+  return false
+end, "Neovim did not create a project buffer")
+
+vim.cmd("LPComment")
+wait_for(function() return #vim.fn.getqflist() > 0 end, "no source comment in quickfix")
+assert(vim.fn.getqflist()[1].bufnr == buffer)
+vim.cmd("cclose")
+vim.api.nvim_set_current_buf(buffer)
+vim.api.nvim_buf_set_lines(buffer, 0, -1, false, {
+  "# Bridge acceptance",
+  "",
+  "The source was changed from headless Neovim.",
+})
+
+local observed = false
+lp.rpc("read", { file = entry.id }, function(result, err)
+  assert(not err, err)
+  observed = result and result.text and result.text:find("headless Neovim", 1, true) ~= nil
+end)
+wait_for(function() return observed end, "Neovim buffer edit did not reach the bridge")
+assert(lp.status() ~= "error", "Neovim bridge entered an error state")
+
+local phase_file = vim.env.LIBREPAPER_NVIM_PHASE
+local marker_file = vim.env.LIBREPAPER_NVIM_MARKER
+assert(phase_file and marker_file, "Neovim phase and marker paths are required")
+local function phase()
+  local ok, lines = pcall(vim.fn.readfile, phase_file)
+  return ok and lines[1] or ""
+end
+local function mark(lines)
+  vim.fn.writefile(lines, marker_file)
+end
+local function buffer_text()
+  return table.concat(vim.api.nvim_buf_get_lines(buffer, 0, -1, false), "\n")
+end
+local function marker_text(text)
+  local compact = (text or ""):gsub("\n", "\\n")
+  return compact
+end
+
+mark({ "ready" })
+wait_for(function() return phase() == "browser" end, "browser phase was not requested")
+wait_for(function() return buffer_text():find("Browser peer edit", 1, true) ~= nil end,
+  "Neovim did not receive the browser edit")
+mark({ "seen", marker_text(buffer_text()) })
+
+wait_for(function() return phase() == "undo" end, "undo phase was not requested")
+vim.cmd("normal u")
+wait_for(function() return not buffer_text():find("headless Neovim", 1, true) end, "undo did not remove local text")
+local after_undo = buffer_text()
+assert(after_undo:find("Browser peer edit", 1, true), "undo removed the peer edit")
+mark({ "undo", marker_text(after_undo) })
+
+wait_for(function() return phase() == "redo" end, "redo phase was not requested")
+vim.api.nvim_feedkeys(vim.keycode("<C-r>"), "mx", false)
+wait_for(function() return buffer_text():find("headless Neovim", 1, true) ~= nil end, "redo did not restore local text")
+mark({ "redo", marker_text(buffer_text()) })
+
+wait_for(function() return phase() == "save" end, "save phase was not requested")
+vim.cmd("write")
+wait_for(function() return lp.status() == "synced" end, "Neovim save did not become synced")
+mark({ "saved", lp.status(), marker_text(buffer_text()) })
+
+-- Directory commands operate on a newly added project buffer and must retain
+-- its CRDT file id while changing its project-relative path.
+vim.cmd("LPFile add headless-added.md")
+local added
+lp.rpc("files", {}, function(result, err)
+  assert(not err, err)
+  for _, item in ipairs(result or {}) do
+    if item.path == "headless-added.md" then added = item end
+  end
+end)
+wait_for(function()
+  return added ~= nil
+end, "LPFile add did not create a project file")
+local added_id = added.id
+wait_for(function() return lp.file() == added_id end, "LPFile add did not open the new project buffer")
+vim.cmd("LPFile rename headless-renamed.md")
+local renamed = false
+lp.rpc("files", {}, function(result, err)
+  assert(not err, err)
+  for _, item in ipairs(result or {}) do
+    if item.id == added_id and item.path == "headless-renamed.md" then renamed = true end
+  end
+end)
+wait_for(function()
+  return renamed
+end, "LPFile rename did not update the project path")
+vim.cmd("LPFile move headless/moved.md")
+local moved = false
+lp.rpc("files", {}, function(result, err)
+  assert(not err, err)
+  for _, item in ipairs(result or {}) do
+    if item.id == added_id and item.path == "headless/moved.md" then moved = true end
+  end
+end)
+wait_for(function() return moved end, "LPFile move did not update the project path")
+
+wait_for(function() return phase() == "quit" end, "quit phase was not requested")
+print("headless Neovim bridge acceptance passed")
+vim.cmd("qa!")

@@ -25,6 +25,7 @@ pub struct TokenCache {
     in_flight: Arc<AtomicUsize>,
     provider_slots: Arc<Semaphore>,
     provider_budget: governor::DefaultDirectRateLimiter,
+    source_budgets: governor::DefaultKeyedRateLimiter<String>,
     provider_cooldown: Mutex<Option<Instant>>,
 }
 
@@ -115,6 +116,9 @@ pub const TOKEN_CHECK_CONCURRENCY: usize = 16;
 
 /// A provider outage must not turn into an unbounded stream of checks.
 pub const TOKEN_CHECK_RATE_LIMIT: usize = 60;
+/// One network can spend at most a sixth of the shared check rate, with a
+/// burst smaller than the provider concurrency limit.
+const TOKEN_SOURCE_RATE_LIMIT: usize = 10;
 pub const TOKEN_CHECK_RATE_WINDOW: Duration = Duration::from_secs(60);
 pub const TOKEN_CHECK_COOLDOWN_FALLBACK: Duration = Duration::from_secs(60);
 pub const TOKEN_CHECK_COOLDOWN_MAX: Duration = Duration::from_secs(15 * 60);
@@ -159,6 +163,10 @@ impl TokenCache {
                 provider_limit,
                 provider_window,
             )),
+            source_budgets: governor::RateLimiter::keyed(provider_quota(
+                TOKEN_SOURCE_RATE_LIMIT,
+                TOKEN_CHECK_RATE_WINDOW,
+            )),
             provider_cooldown: Mutex::new(None),
         }
     }
@@ -196,6 +204,26 @@ impl TokenCache {
         F: FnOnce(String) -> Fut,
         Fut: Future<Output = Result<Option<Identity>, ProviderError>>,
     {
+        self.verify_from(None, check, token).await
+    }
+
+    /// Forget fully replenished networks on the server's housekeeping tick.
+    pub fn housekeep(&self) {
+        self.source_budgets.retain_recent();
+    }
+
+    /// Network admission runs only for a cache miss leader, before taking
+    /// any shared provider allowance. The network comes from the trusted peer.
+    pub async fn verify_from<F, Fut>(
+        &self,
+        network: Option<&str>,
+        check: F,
+        token: &str,
+    ) -> Result<Identity, ProviderError>
+    where
+        F: FnOnce(String) -> Fut,
+        Fut: Future<Output = Result<Option<Identity>, ProviderError>>,
+    {
         if token.is_empty() {
             return Ok(Identity::anonymous());
         }
@@ -207,6 +235,11 @@ impl TokenCache {
         let answer = self
             .entries
             .try_get_with(key, async {
+                if network
+                    .is_some_and(|key| self.source_budgets.check_key(&key.to_owned()).is_err())
+                {
+                    return Err(ProviderError::Busy);
+                }
                 let _slot = FlightSlot::admit(&self.in_flight)?;
                 self.check_once(check, token).await
             })
@@ -746,6 +779,44 @@ mod tests {
         assert!(calls.load(Ordering::SeqCst) <= TOKEN_CHECK_CONCURRENCY);
         assert!(maximum.load(Ordering::SeqCst) <= TOKEN_CHECK_CONCURRENCY);
         assert_eq!(active.load(Ordering::SeqCst), 0);
+    }
+
+    #[tokio::test]
+    async fn network_limit_preserves_cached_answers_and_other_networks_budget() {
+        let cache = TokenCache::with_config(
+            Duration::from_secs(60),
+            Duration::from_secs(60),
+            super::TOKEN_SOURCE_RATE_LIMIT + 1,
+            Duration::from_secs(60),
+        );
+        let network = String::from("192.0.2.1");
+        for index in 0..super::TOKEN_SOURCE_RATE_LIMIT {
+            cache
+                .verify_from(
+                    Some(&network),
+                    |_| async { Ok(None) },
+                    &format!("bad-{index}"),
+                )
+                .await
+                .unwrap();
+        }
+        async fn unexpected(_: String) -> Result<Option<super::Identity>, ProviderError> {
+            panic!("unexpected provider check")
+        }
+        cache
+            .verify_from(Some(&network), unexpected, "bad-0")
+            .await
+            .unwrap();
+        assert_eq!(
+            cache.verify_from(Some(&network), unexpected, "fresh").await,
+            Err(ProviderError::Busy)
+        );
+        // The refusal spent no shared allowance and did not cache a negative.
+        let other = String::from("192.0.2.2");
+        cache
+            .verify_from(Some(&other), |_| async { Ok(None) }, "fresh")
+            .await
+            .unwrap();
     }
 
     #[tokio::test]

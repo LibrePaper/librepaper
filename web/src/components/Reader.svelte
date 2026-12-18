@@ -560,6 +560,7 @@
     if (latexOutput === next) return;
     buildSettings.state.latexOutput = next;
     setBuildPreferences(updateBuildPreferences(buildScope(), "latex", { output: next }));
+    renderedIdentity = "";
     target.bump();
     renderers.cancelPreview({ keepWarm: true });
     latex.cancel();
@@ -585,6 +586,7 @@
   // Everything in flight stops: a render that finishes after the renderer, or
   // the reader, has changed must not reach the pane.
   function stopRendering() {
+    renderedIdentity = "";
     target.bump();
     renderers.cancelPreview({ keepWarm: true });
     latex.cancel();
@@ -857,6 +859,10 @@
         const selectionStart = perfStart();
         applySelection();
         perfEnd("lp:reader:selection", selectionStart);
+        // A Neovim preview can ask this reader to follow that session's caret.
+        // The peer may have arrived before the frame did, so retry after the
+        // document is ready instead of requiring another awareness update.
+        if (FOLLOW_PEER) void tick().then(() => { if (!readerDisposed) refreshPeers(); });
         if (first) {
           void paintPreview();
         }
@@ -2066,8 +2072,15 @@
   // found the project by one of its files. Honoured once the directory has
   // arrived, and once only.
   const ARRIVED_FILE = new URLSearchParams(location.search).get("file") || "";
+  // LPPreview adds this peer id to the reader URL. Keep it as text: Loro peer
+  // ids are numeric on the wire but may be wider than JavaScript's safe integer
+  // range, and session.caretOf uses the canonical string key.
+  const FOLLOW_PEER = (() => {
+    const value = new URLSearchParams(location.search).get("followPeer") || "";
+    return /^\d+$/.test(value) ? value : "";
+  })();
   // The New project page asks for the editor, so a project just made opens on its source.
-  const ARRIVED_TO_EDIT = new URLSearchParams(location.search).get("edit") === "1";
+  const ARRIVED_TO_EDIT = new URLSearchParams(location.search).get("edit") === "1" || Boolean(FOLLOW_PEER);
 
   const loadHistory = () => timeline.load();
 
@@ -2445,7 +2458,7 @@
     editing: () => editing,
     format: () => sourceFormat,
     latexDebounce: () => latex.debounce(),
-    continuous: () => latexContinuous(),
+    continuous: () => latexContinuous() || (sourceFormat === "latex" && previewPreferences.engine === "texyon" && latexOutput === "pdf" && !localExecution),
     paint: () => paintPreview(),
     retarget: () => target.update(),
   });
@@ -3629,6 +3642,7 @@
       runDirectoryHas,
       latexContinuous: latexContinuous(),
       projectDigest: mayEdit ? "" : projection.state.project?.project_digest || "",
+      viewerPage: viewerView?.page ?? 1,
     }),
     tree: () => treeNow(),
     gather: (digests, options) => gatherFigures(digests, options),
@@ -3753,22 +3767,40 @@
   // Shows the document at the place the caret is in the source, whether or not
   // the two are kept in step. The caret-following path does not flash; the
   // Show in preview command does, so the reader can see where it landed.
-  function showCaretInDocument({ flash = false } = {}) {
+  let sourceSearchGeneration = 0;
+  async function showCaretInDocument({ flash = false, override = null } = {}) {
     if (!editing || docText === null || !editor) return;
+    const sourceFile = override?.file || openFile;
+    const sourceText = typeof override?.text === "string" ? override.text : editor.text();
+    const sourceOffset = Number.isFinite(override?.offset) ? override.offset : editor.caret();
     // The format of the file being edited, which is not always the
     // document's: a .bib beside a .tex has comments of its own kind, and
     // stripping .tex comments out of it would blank the wrong runs.
-    const openPath = session?.paths?.get(openFile) || "";
+    const openPath = session?.paths?.get(sourceFile) || "";
     const format = openPath ? renderers.formatOf(openPath) : sourceFormat;
+    const searchTicket = ++sourceSearchGeneration;
+    if (format === "latex" && framePreview.preview()?.kind === "texyon") {
+      const preview = framePreview.preview();
+      const file = openFile;
+      const caret = editor.caret();
+      try {
+        const api = await import("../lib/latex/texyon.js");
+        const precise = await api.forwardSearch(openPath, synctexLineAt(sourceText, sourceOffset));
+        if (precise && searchTicket === sourceSearchGeneration && file === openFile &&
+            editor?.caret() === caret && framePreview.preview() === preview) {
+          tell({ type: "synctex-locate", ...precise, flash });
+        }
+      } catch { /* A retired engine cannot locate its preview. */ }
+      return;
+    }
     if (format === "latex" && painted.synctex) {
-      const path = session?.paths?.get(openFile) || "";
-      const precise = painted.synctex.forward(path, synctexLineAt(editor.text(), editor.caret()));
+      const precise = painted.synctex.forward(openPath, synctexLineAt(sourceText, sourceOffset));
       if (precise) {
         tell({ type: "synctex-locate", page: precise.page, x: precise.x, y: precise.y });
         return;
       }
     }
-    const place = sync.documentPlaceFor(editor.text(), editor.caret(), docText, format);
+    const place = sync.documentPlaceFor(sourceText, sourceOffset, docText, format);
     if (place) {
       tell({ type: "locate", start: place.at, length: place.length, flash });
       return;
@@ -3799,7 +3831,18 @@
   async function jumpToSource(offset, pdfPoint = null) {
     if (!editing || docText === null || !editor) return;
     if ((offset === null || offset === undefined) && !pdfPoint) return;
-    const synctex = pdfTarget(pdfPoint);
+    const preview = framePreview.preview();
+    const ticket = ++sourceSearchGeneration;
+    let synctex = pdfTarget(pdfPoint);
+    if (pdfPoint && preview?.kind === "texyon") {
+      try {
+        const api = await import("../lib/latex/texyon.js");
+        const precise = await api.backwardSearch(pdfPoint);
+        if (ticket !== sourceSearchGeneration || framePreview.preview() !== preview) return;
+        const id = precise && session.idOf(precise.path);
+        synctex = id ? { id, line: precise.line } : null;
+      } catch { return; }
+    }
     let text = null;
     if (!synctex && offset !== null && offset !== undefined) {
       const found = sync.sourcePlaceInTree(docText, offset, treeNow(), {
@@ -3898,6 +3941,11 @@
     clearTimeout(stepTimer);
     previewPlacing = true;
     try {
+      // Moving the source caret below normally publishes it through the
+      // CodeMirror/Loro binding. Refresh the file presence as well when this
+      // page was opened for LPFollow, so the reverse direction can resolve the
+      // browser's existing caret even when the click lands in the same file.
+      if (FOLLOW_PEER) session.inFile?.(openFile);
       editor.goTo(at, { focus: false });
     } finally {
       previewPlacing = false;
@@ -4850,6 +4898,12 @@
   function refreshPeers() {
     workspace.refreshPeers();
     participants = ws.participants;
+    if (!FOLLOW_PEER || !session) return;
+    const caret = session.caretOf(FOLLOW_PEER);
+    if (!caret?.file || !Number.isFinite(caret.anchor)) return;
+    const text = session.textOf(caret.file)?.toString?.();
+    if (typeof text !== "string") return;
+    showCaretInDocument({ override: { file: caret.file, text, offset: caret.anchor } });
   }
 
   // Whether the document pane is showing the open file in place of the

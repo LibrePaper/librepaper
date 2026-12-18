@@ -66,6 +66,7 @@ Administrators are able to read every account and document. They open a document
 - **Object storage:** Your browser downloads project images and other binary files directly from OVHcloud's object storage, through links that expire after five minutes. That storage sees your IP address and the time of each download.
 - **Sign-in:** GitHub or Google sees your sign-in and tells librepaper.org who you are. Neither one sees your documents.
 - **LaTeX mirror:** Your browser downloads the typesetting engines, LaTeX packages and optional editor fonts from the LibrePaper mirror. The mirror sees your IP address and the files you request, which can reveal the packages a document uses. It never sees the source.
+- **TeXyoN bundles** If you opt in to **TeXyoN (experimental)** in Settings > Rendering, your browser fetches missing package files directly from the third-party service `bundles.texyon.org`. HTTP range requests retrieve package data only. The service sees your IP address and requested bundle ranges, which can reveal the packages being used. Your project files are not uploaded. Compilation runs in your browser.
 - **Desktop app:** The [desktop app](desktop-app.html) runs on your computer. Inside the desktop app, the page asks the app for local features such as backups and Git. An ordinary browser cannot use them.
 - **DOI lookup:** When you add a reference by DOI, your browser asks doi.org for its details. For an agent, `librepaper mcp` asks from your computer. doi.org and the registry it forwards to, such as Crossref or DataCite, see your IP address and the DOI. librepaper.org is not involved.
 - **Zotero:** The desktop app reads your library from Zotero running on your computer. The library does not leave your computer; only the entries you import are added to the project.
@@ -103,7 +104,7 @@ The browser also keeps data of its own on your device.
 - **Agent tokens** stop working when they expire or are revoked. Their records, expired and revoked ones included, are removed when the project is purged.
 - **Moderation records** have no automatic expiry. They stay after the account or project they concern is gone, so that a block stays in force and the reason for an action can be shown later. A banned handle stays listed until the ban is lifted or becomes an account block.
 - **Copyright notices:** records that identify an account named in a copyright notice are kept for six months, or one year when the Copyright Act requires it. The account is kept blocked, not erased, for that time. See the [terms of service](terms.html#moderation).
-- **Sessions** end after 30 days. Signing out clears this browser's cookie but does not cancel a copied one. Erasing the account ends every session.
+- **Sessions** end after 30 days. Signing out invalidates this session, including copies of its cookie. The server keeps a hash of the revoked credential until it expires and the next cleanup runs. Other sessions stay active. To end all your sessions on this server and invalidate your command-line and agent tokens, choose **Settings > Account > Sign out everywhere** and confirm. This does not erase local files on other devices. Erasing the account also ends every session.
 - **Operational numbers** are kept for 400 days and are not backed up.
 
 ## Backups

@@ -13,6 +13,9 @@ The official production config points to an OVH bucket in `bhs`.
   `fonts/<sha256>/<font>.woff2` and
   `latex/<sha256>/<release files>`. LaTeX `release.json` uses format 2; its
   engine records and bundle index identify the files in that release.
+  Copy `release.json` byte for byte. The browser checks its SHA-256 against
+  `web/src/lib/latex/release-pin.js` before parsing it. Even reformatting
+  the JSON breaks this check.
 - `node tools/assets/pins.mjs fetch` verifies pinned module, font and CodeMirror source bytes.
   It writes WASM to `web/wasm/`, fonts to `web/fonts/` and the binding to ignored build output under
   `web/vendor/`.
@@ -21,7 +24,7 @@ The official production config points to an OVH bucket in `bhs`.
 
 Update only the pins for assets that changed; an application release does not
 require new renderer and LaTeX releases.
-If `assets.lock` is unchanged, there is no mirror update to publish.
+If both `assets.lock` and `web/src/lib/latex/release-pin.js` are unchanged, there is no mirror update to publish.
 
 1. For each changed release repository (a renderer or `editor-fonts`), publish
    its tagged release, then update that repository's rows. For example:
@@ -39,6 +42,7 @@ If `assets.lock` is unchanged, there is no mirror update to publish.
    node tools/assets/pins.mjs update latex
    ```
 
+   Commit the generated `web/src/lib/latex/release-pin.js` alongside any changes to `assets.lock`.
    Both commands default to `../wasm-latex/mirror`. For another directory,
    pass its path to `pins update latex` and set `MIRROR` for `mirror build`,
    `check`, and `publish`.

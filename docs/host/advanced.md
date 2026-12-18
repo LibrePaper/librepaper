@@ -461,9 +461,11 @@ The kit ships its own Caddy, which answers on ports 80 and 443. Many VPS already
 Four facts shape this setup:
 
 - The bundled Caddy stays, because `./manage` validates and reloads it. Without host ports it costs one idle container.
-- LibrePaper trusts forwarded client addresses only from the edge network, `172.29.0.0/16` (`[proxy] trusted_networks`). Both setups below put your Caddy inside that network, so `librepaper.toml` does not change. Do not widen `trusted_networks`.
-- LibrePaper answers 421 to names it is not configured for, so your Caddy must pass `Host` through unchanged. Caddy's `reverse_proxy` does this by default.
+- LibrePaper trusts forwarded client addresses only from the edge network, `172.29.0.0/16` (`[proxy] trusted_networks`). Both setups below put your Caddy inside that network, so `librepaper.toml` does not change. Do not widen `trusted_networks`. If LibrePaper sees only the proxy address, everyone shares one network allowance for checking new GitHub tokens.
+- LibrePaper answers 421 to names it is not configured for, so your Caddy must pass `Host` through unchanged. Caddy's `reverse_proxy` does this by default. Preserve the app's `Cross-Origin-Opener-Policy: same-origin` response header so preview popups lose access to the window that opened them.
 - Upgrades replace `compose.yaml` but keep `compose.override.yaml`. Put every change below in that one override file, next to `compose.yaml`. If you already use it (for example for [Database elsewhere](#database-elsewhere)), add these keys to it.
+
+If uploads return HTTP 408, check for stalls between the client, proxy and server. LibrePaper stops waiting after 15 seconds without data. The total time to read a request body is one minute plus one second per 64 KiB of declared size, up to one hour.
 
 Both setups start the same way. Create `compose.override.yaml` in the `librepaper/` directory. Compose merges it with `compose.yaml`, and `!reset []` removes the bundled Caddy's published ports, so your Caddy keeps 80 and 443.
 

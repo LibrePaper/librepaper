@@ -96,3 +96,11 @@ test("Typst: heading conversion inside text calls refuses instead of inserting l
     assert.equal(planHeading(snapshot, selection, 2) === null, true);
   assert.equal(snapshot.source, source);
 });
+
+test("Typst: inline style calls only guard selections inside their content", () => {
+  const source = "Plain #emph[styled] text", snapshot = parseDocument(source, "typst");
+  const from = source.indexOf("styled"), to = from + "styled".length;
+  assert.equal(planHeading(snapshot, { anchor: to, head: from }, 1), null);
+  assert.equal(planHeading(snapshot, { anchor: 2, head: 2 }, 1)?.source, "= " + source);
+  assert.equal(planHeading(snapshot, { anchor: 0, head: source.length }, 1)?.source, "= " + source);
+});

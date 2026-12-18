@@ -3,8 +3,10 @@ import assert from "node:assert/strict";
 /** App toolbar and native source host, with real browser selections. */
 export async function checkV2Styles(page) {
   const sourceIs = async expected => {
-    await page.waitForFunction(value => window.currentText() === value, expected);
-    assert.equal(await page.evaluate(() => window.currentText()), expected);
+    const acceptable = Array.isArray(expected) ? expected : [expected];
+    await page.waitForFunction(values => values.includes(window.currentText()), acceptable);
+    const actual = await page.evaluate(() => window.currentText());
+    assert.ok(acceptable.includes(actual), `Expected one of ${JSON.stringify(acceptable)}, got ${JSON.stringify(actual)}`);
     assert.equal(await page.locator(".pmv2-content").count(), 1, "the case remains in V2");
   };
   const caret = async (text, offset = 0) => {
@@ -39,6 +41,37 @@ export async function checkV2Styles(page) {
   };
   const cleared = async label => assert.equal(await page.locator(".pmv2-edit-status").textContent(), "", `${label}: accepted typing clears feedback`);
   for (const format of ["latex", "typst", "markdown", "quarto"]) {
+    {
+      const markedMiddle = format === "latex" ? String.raw`\emph{Remove} \textbf{this} paragraph.`
+        : format === "typst" ? "_Remove_ *this* paragraph." : "*Remove* **this** paragraph.";
+      const visibleMiddle = "Remove this paragraph.";
+      const before = "First paragraph.", after = "Last paragraph.";
+      const paragraphs = page.locator(".pmv2-content p");
+      for (const [middle, trailingBreak] of [[markedMiddle, false], [visibleMiddle, true]]) {
+        const source = [before, middle, after].join("\n\n");
+        await page.evaluate(({ format, source }) => window.mountCustomPaper(format, source, "default"), { format, source });
+        await page.locator(".pmv2-content").waitFor({ state: "visible" });
+        await sourceIs(source);
+        await selectWord(visibleMiddle, "Remove");
+        if (trailingBreak) {
+          await page.keyboard.press("Shift+ArrowRight");
+          await page.waitForFunction(({ middle, after }) => {
+            const { $from, $to } = document.querySelector(".pm-paper").pmV2.view.state.selection;
+            return $from.parent.textContent === middle && $from.parentOffset === 0 &&
+              $to.parent.textContent === after && $to.parentOffset === 0;
+          }, { middle: visibleMiddle, after });
+        }
+
+        await page.keyboard.press("Delete");
+        if (trailingBreak) await sourceIs(`${before}\n\n${after}`);
+        else await page.waitForFunction(source => window.currentText() !== source, source);
+        assert.deepEqual((await paragraphs.allTextContents()).filter(text => text.trim()), [before, after]);
+        await cleared(`${format}: paragraph Delete`);
+        await page.keyboard.press("Control+z");
+        await sourceIs(source);
+        assert.deepEqual(await paragraphs.allTextContents(), [before, visibleMiddle, after]);
+      }
+    }
     if (format !== "latex") {
       const heading = format === "typst" ? "== + Results" : "## 1. Results", source = heading + "\n\nFollowing.";
       await page.evaluate(({ format, source }) => window.mountCustomPaper(format, source, "default"), { format, source });
@@ -73,31 +106,66 @@ export async function checkV2Styles(page) {
       await cleared(format);
       await page.keyboard.press("Control+z");
       await sourceIs(item);
-
-      const plain = "Start later.";
-      await page.evaluate(({ format, source }) => window.mountCustomPaper(format, source, "default"), { format, source: plain });
+    }
+    {
+      const italicize = text => format === "latex" ? `\\emph{${text}}` : format === "typst" ? `_${text}_` : `*${text}*`;
+      const source = `Start blue ${italicize("sky high")} later.`;
+      await page.evaluate(({ format, source }) => window.mountCustomPaper(format, source, "default"), { format, source });
       await page.locator(".pmv2-content").waitFor({ state: "visible" });
-      await caret("Start", 5);
-      await toolbar.getByRole("button", { name: "Superscript", exact: true }).click();
-      await refused(plain, `${format}: collapsed superscript`);
-      await page.keyboard.type("X");
-      await sourceIs("StartX later.");
-      await cleared(format);
-      await page.keyboard.press("Control+z");
-      await sourceIs(plain);
+      const italic = toolbar.getByRole("button", { name: "Italic", exact: true });
+      const bold = toolbar.getByRole("button", { name: "Bold", exact: true });
+      const markedText = async tag => (await page.locator(`.pmv2-content ${tag}`).allTextContents()).join(" ").replace(/\s+/g, " ").trim();
+      const selection = () => page.evaluate(() => {
+        const { doc, selection } = document.querySelector(".pm-paper").pmV2.view.state;
+        return doc.textBetween(selection.from, selection.to);
+      });
 
-      const bold = format === "latex" ? "\\textbf{sky}" : format === "typst" ? "*sky*" : "**sky**";
-      const mixed = `Start blue ${bold} later.`;
-      await page.evaluate(({ format, source }) => window.mountCustomPaper(format, source, "default"), { format, source: mixed });
-      await page.locator(".pmv2-content").waitFor({ state: "visible" });
+      await selectWord("high");
+      await italic.click();
+      await page.waitForFunction(source => window.currentText() !== source, source);
+      const partlyItalic = await page.evaluate(() => window.currentText());
+      assert.equal(await markedText("em"), "sky");
+      assert.equal(await selection(), "high");
+
       await selectWord("blue sky", "blue");
-      await page.keyboard.press("Control+b");
-      await refused(mixed, `${format}: bold across fields`);
-      await page.keyboard.type("R");
-      await sourceIs("Start R later.");
-      await cleared(format);
+      assert.equal(await italic.getAttribute("aria-pressed"), "mixed", `${format}: italic applies to part of the selection`);
+      await bold.click();
+      await page.waitForFunction(source => window.currentText() !== source, partlyItalic);
+      assert.equal(await markedText("strong"), "blue sky");
+      assert.equal(await markedText("em"), "sky");
+      assert.equal(await selection(), "blue sky");
+      assert.equal(await bold.getAttribute("aria-pressed"), "true");
+      assert.equal(await italic.getAttribute("aria-pressed"), "mixed");
+
       await page.keyboard.press("Control+z");
-      await sourceIs(mixed);
+      await sourceIs(partlyItalic);
+      assert.equal(await markedText("strong"), "");
+      assert.equal(await markedText("em"), "sky");
+      await page.keyboard.press("Control+z");
+      await sourceIs(source);
+      assert.equal(await markedText("em"), "sky high");
+    }
+    {
+      const source = "Start  later.";
+      await page.evaluate(({ format, source }) => window.mountCustomPaper(format, source, "default"), { format, source });
+      await page.locator(".pmv2-content").waitFor({ state: "visible" });
+      await caret(source, 6);
+      const styles = [["Bold", "strong"], ["Italic", "em"], ["Superscript", "sup"]];
+      for (const [label] of styles) {
+        const button = toolbar.getByRole("button", { name: label, exact: true });
+        await button.click();
+        assert.equal(await button.getAttribute("aria-pressed"), "true", `${format}: pending ${label} is announced`);
+      }
+      await sourceIs(source);
+      await page.keyboard.type("Ion");
+      await page.waitForFunction(() => document.querySelector(".pmv2-content").textContent === "Start Ion later.");
+      for (const [label, tag] of styles) {
+        assert.deepEqual(await page.locator(`.pmv2-content ${tag}`).allTextContents(), ["Ion"]);
+        const button = toolbar.getByRole("button", { name: label, exact: true });
+        assert.equal(await button.getAttribute("aria-pressed"), "true", `${format}: pending ${label} survives typing`);
+      }
+      assert.notEqual(await page.evaluate(() => window.currentText()), source);
+      await cleared(format);
     }
     {
       const strong = format === "latex" ? "\\textbf{sky}" : format === "typst" ? "*sky*" : "**sky**";
@@ -167,6 +235,48 @@ export async function checkV2Styles(page) {
       await page.keyboard.press("Control+Shift+z");
       await sourceIs(marked);
       assert.equal((await markedWords()).join(" ").replace(/\s+/g, " "), "Word two plain");
+    }
+
+    {
+      const styles = [
+        { label: "Bold", tag: "strong" },
+        { label: "Italic", tag: "em" },
+        { label: "Superscript", tag: "sup" },
+      ];
+      const spellings = {
+        latex: [String.raw`\textbf{Ion}`, String.raw`\textbf{\emph{Ion}}`, String.raw`\textbf{\emph{\textsuperscript{Ion}}}`,
+          String.raw`\textbf{\textsuperscript{Ion}}`, String.raw`\textsuperscript{Ion}`],
+        typst: ["*Ion*", "*_Ion_*", "*_#super[Ion]_*", "*#super[Ion]*", "#super[Ion]"],
+        markdown: ["**Ion**", ["***Ion***", "**_Ion_**", "__*Ion*__"], ["***^Ion^***", "**_^Ion^_**", "__*^Ion^*__"],
+          ["**^Ion^**", "__^Ion^__"], "^Ion^"],
+      };
+      const [bold, boldItalic, all, boldSuper, superOnly] = spellings[format === "quarto" ? "markdown" : format];
+      const source = "Before Ion after.";
+      await page.evaluate(({ format, source }) => window.mountCustomPaper(format, source, "default"), { format, source });
+      await page.locator(".pmv2-content").waitFor({ state: "visible" });
+      await selectWord("Ion");
+
+      for (const [toggle, spelling, active] of [
+        ["Bold", bold, ["Bold"]],
+        ["Italic", boldItalic, ["Bold", "Italic"]],
+        ["Superscript", all, ["Bold", "Italic", "Superscript"]],
+        ["Italic", boldSuper, ["Bold", "Superscript"]],
+        ["Bold", superOnly, ["Superscript"]],
+        ["Superscript", "Ion", []],
+      ]) {
+        await toolbar.getByRole("button", { name: toggle, exact: true }).click();
+        await sourceIs([spelling].flat().map(value => source.replace("Ion", value)));
+        assert.equal(await page.evaluate(() => {
+          const { doc, selection } = document.querySelector(".pm-paper").pmV2.view.state;
+          return doc.textBetween(selection.from, selection.to);
+        }), "Ion", `${format}: selection after toggling ${toggle}`);
+        for (const { label, tag } of styles) {
+          const enabled = active.includes(label);
+          const button = toolbar.getByRole("button", { name: label, exact: true });
+          assert.equal(await button.getAttribute("aria-pressed"), String(enabled), `${format}: ${label} after toggling ${toggle}`);
+          assert.deepEqual(await page.locator(`.pmv2-content ${tag}`).allTextContents(), enabled ? ["Ion"] : []);
+        }
+      }
     }
 
     if (page.context().browser()?.browserType().name() === "chromium") {

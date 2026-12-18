@@ -390,7 +390,7 @@ pub fn validate_serve_options(options: &ServeOptions) -> Result<(), String> {
     Ok(())
 }
 
-/// One pass of the janitor: expired documents, then inactive accounts.
+/// One pass of the janitor for expired credentials, documents and inactive accounts.
 async fn retention_pass(
     server: &Server,
     now: i64,
@@ -398,6 +398,9 @@ async fn retention_pass(
     expire_from: &str,
     inactive_after: i64,
 ) {
+    if let Err(error) = server.store.catalog.forget_expired_sessions(now).await {
+        tracing::warn!("could not clean up expired session revocations: {error}");
+    }
     if retention > 0 {
         server.delete_expired(now, retention, expire_from).await;
     }
@@ -720,8 +723,8 @@ pub async fn serve(options: ServeOptions) {
             describe_seconds(inactive_after)
         );
     }
-    // One hourly janitor serves both settings; a deployment with neither runs no timer.
-    if retention > 0 || inactive_after > 0 {
+    // Session revocations expire even on deployments with no document retention.
+    {
         retention_pass(
             &instance,
             librepaper_base::util::now_unix(),
@@ -777,6 +780,7 @@ pub async fn serve(options: ServeOptions) {
             let sweeper = sweeper.clone();
             async move {
                 sweeper.cost.housekeep();
+                sweeper.tokens.housekeep();
                 if !sweeper.rooms.registry().all().await.is_empty() {
                     sweeper.rooms.housekeep().await;
                 }

@@ -1463,6 +1463,12 @@ fn prompt_for(
     path: &str,
     body: &[u8],
 ) -> Result<Option<Prompt>, Box<Response<Vec<u8>>>> {
+    if path.contains('\\') {
+        return Err(Box::new(json_error(
+            StatusCode::BAD_REQUEST,
+            "backslashes are not allowed in paths",
+        )));
+    }
     let local = route(path, "/librepaper/local");
     if *method == Method::PUT && local.first() == Some(&"renderers") {
         return renderer_prompt(origin, &local, body);
@@ -1955,6 +1961,12 @@ mod tests {
         .ok()
         .flatten();
         assert!(prompt.is_some());
+    }
+
+    #[test]
+    fn a_backslash_path_is_rejected_before_forwarding() {
+        let path = "/librepaper/local\\renderers/latex.pdf";
+        assert!(prompt_for(ORIGIN, &Method::PUT, path, RENDERER).is_err());
     }
 
     #[test]

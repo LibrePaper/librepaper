@@ -433,7 +433,7 @@ async fn compaction_can_shrink_over_quota_storage_but_cannot_grow_it() {
                 bytes: 60,
             },
             grace,
-            false,
+            None,
         )
         .await
         .unwrap();
@@ -451,7 +451,7 @@ async fn compaction_can_shrink_over_quota_storage_but_cannot_grow_it() {
                 bytes: 90,
             },
             grace,
-            true,
+            Some(&mutation_authorization(&owner)),
         )
         .await;
     assert!(growth.is_err());

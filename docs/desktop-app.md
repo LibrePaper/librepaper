@@ -45,6 +45,10 @@ The app checks for updates at startup and when its window regains focus, at most
 
 The app runs the programs that a render command names, such as latexmk, Typst, Quarto or Calepin. A command in **Settings → Rendering** is either a program name, which the app looks up on PATH, or an absolute path.
 
+The default LaTeX command uses `latexmk -norc` to skip automatic configuration files, including a project's `latexmkrc`. These files can run commands on your computer. If you customize the command in **Settings → Rendering**, keep `-norc` unless you trust the configuration files that latexmk will load.
+
+If the main LaTeX file or any folder in its project path starts with a dash, rename it before building with `latexmk`. A leading dash can make a file name look like a command option.
+
 On macOS and Linux, apps opened from Finder or a desktop launcher do not read shell startup files. The app reads the PATH that your login shell sets and keeps it for up to a day. Restart the app to read it again. On Windows, the app uses your user and system PATH. Open the app again after an installer changes PATH.
 
 The app keeps what it found until you press **Rescan** in **Settings → Tools**, PATH changes, or a found program changes on disk. If you install a tool while the app is open, press **Rescan**.

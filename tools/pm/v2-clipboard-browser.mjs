@@ -45,17 +45,18 @@ export async function checkV2Clipboard(page) {
   for (const [format, { bold: [open, close], escape, object, comment }] of Object.entries(spellings)) {
     await checkPlainMove(page, format, mount, sourceIs);
     const bold = `${open}bold words${close}`;
-    const preserved = `Alpha ${open}bold words${close} end.\n\nGamma delta.\n\nPaste here.`;
+    const preserved = `Alpha ${open}bold words${close} ${object} end.\n\nGamma delta.\n\nPaste here.`;
     await mount(format, preserved);
     await seed();
     const boldAt = preserved.indexOf("bold words");
     await select(boldAt, boldAt + "bold words".length);
     await press("c", "copy", `${format}: save formatted clipboard before refused cut`);
     await clipboardIs(`${open}bold words${close}`, `${format}: copied whole native style`);
-    const cross = [preserved.indexOf("end."), preserved.indexOf("Gamma") + "Gamma".length];
+    const protectedAt = preserved.indexOf(object);
+    const protectedRange = [protectedAt, protectedAt + object.length];
     await page.evaluate(() => { window.v2ClipboardEvents.length = 0; });
-    await select(...cross);
-    await press("x", "cut", `${format}: refuse cross-paragraph cut after formatted copy`);
+    await select(...protectedRange);
+    await press("x", "cut", `${format}: refuse cut of protected object after formatted copy`);
     await sourceIs(preserved, `${format}: refused cut preserves exact source`);
     await clipboardIs(bold, `${format}: refused cut preserves formatted clipboard`);
     assert.match(await page.locator(".pmv2-edit-status").textContent(), /\S/, `${format}: refused cut has feedback`);
@@ -68,9 +69,9 @@ export async function checkV2Clipboard(page) {
     assert.equal(await page.locator(".pmv2-content p").filter({ hasText: "Paste" }).locator("strong").textContent(), "bold words");
     await page.keyboard.press(`${modifier}+z`);
     await sourceIs(preserved, `${format}: undo formatted paste restores exact source`);
-    await select(...cross);
+    await select(...protectedRange);
     await page.keyboard.press("Delete");
-    await sourceIs(preserved, `${format}: refused cross-paragraph Delete preserves source`);
+    await sourceIs(preserved, `${format}: refused protected-object Delete preserves source`);
     await page.waitForFunction(() => Boolean(document.querySelector(".pmv2-edit-status")?.textContent.trim()));
     const statusLink = format === "latex" ? String.raw`\href{https://example.org}{the paper}`
       : format === "typst" ? '#link("https://example.org")[the paper]' : "[the paper](https://example.org)";
@@ -93,7 +94,7 @@ export async function checkV2Clipboard(page) {
       ["reversed selection", span("beta").reverse(), "beta"],
       ["whole bold", span("bold words"), bold],
       ["part of bold", span("words"), "words"],
-      ["across a bold delimiter", span("beta", "bold"), `beta ${bold}`],
+      ["across a bold delimiter", span("beta", "bold"), "beta bold"],
       ["escape", span(escape), escape],
       ["opaque object", span(object), object],
       ["text around an object", span("see", "end"), `see ${object} end`],
@@ -185,8 +186,7 @@ export async function checkV2Clipboard(page) {
     assert.equal(await page.locator(".pmv2-content strong").textContent(), "bold words");
 
     const visible = await page.locator(".pmv2-content").textContent();
-    for (const [name, range] of [["opaque object", span(object)], ["across a bold delimiter", span("beta", "bold")],
-      ["several blocks", span("end", "Gamma")]]) {
+    for (const [name, range] of [["opaque object", span(object)], ["across a comment block", span("end", "Gamma")]]) {
       const label = `${format}: refused cut of ${name}`;
       await seed();
       await select(...range);

@@ -165,6 +165,7 @@ const DEFAULTS: &[(Format, Output, &[&str], &str)] = &[
         Output::Pdf,
         &[
             "latexmk",
+            "-norc",
             "-pdf",
             "-cd",
             "-synctex=1",
@@ -250,6 +251,19 @@ impl Record {
     /// path relative to the workspace root.
     pub fn expand(&self, input: &str) -> Result<Expanded, String> {
         let stem = stem_of(input);
+        // latexmk -cd removes the directory before passing the file to TeX,
+        // so even a nested filename can become a command-line option.
+        let latexmk = self
+            .command
+            .first()
+            .and_then(|program| std::path::Path::new(program).file_name())
+            .and_then(|name| name.to_str())
+            .is_some_and(|name| {
+                name.eq_ignore_ascii_case("latexmk") || name.eq_ignore_ascii_case("latexmk.exe")
+            });
+        if latexmk && input.split('/').any(|component| component.starts_with('-')) {
+            return Err("LaTeX input path components cannot begin with a dash".into());
+        }
         let command = self
             .command
             .iter()
@@ -365,6 +379,7 @@ mod tests {
             latex.command,
             [
                 "latexmk",
+                "-norc",
                 "-pdf",
                 "-cd",
                 "-synctex=1",
@@ -430,6 +445,19 @@ mod tests {
             .unwrap();
         assert_eq!(&typst.command[2..], ["paper.typ", "--format", "pdf"]);
         assert_eq!(typst.result, "paper.pdf");
+    }
+
+    #[test]
+    fn latex_rejects_leading_dash_path_components() {
+        let mut latex = default_record(Key::parse("latex.pdf").unwrap()).unwrap();
+        assert!(latex.expand("-unsafe.tex").is_err());
+        assert!(latex.expand("chapters/-unsafe.tex").is_err());
+        assert!(latex.expand("chapters/safe.tex").is_ok());
+        latex.command[0] = "/usr/bin/latexmk".into();
+        assert!(latex.expand("-unsafe.tex").is_err());
+
+        let typst = default_record(Key::parse("typst.pdf").unwrap()).unwrap();
+        assert!(typst.expand("-safe.typ").is_ok());
     }
 
     #[test]

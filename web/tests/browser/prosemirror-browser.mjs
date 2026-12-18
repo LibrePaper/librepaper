@@ -1,6 +1,7 @@
 import { checkV2TableNavigation } from "../../../tools/pm/v2-table-navigation-browser.mjs";
 import { checkV2Explore } from "../../../tools/pm/v2-explore-browser.mjs";
 import { checkWriting } from "../../../tools/pm/v2-writing-browser.mjs";
+import { checkWritingSelections } from "../../../tools/pm/v2-writing-selections-browser.mjs";
 import { checkStructure } from "../../../tools/pm/v2-writing-structure.mjs";
 import { checkWritingPeers } from "../../../tools/pm/v2-writing-peers.mjs";
 import { checkV2Outputs } from "../../../tools/pm/v2-outputs-browser.mjs";
@@ -212,6 +213,7 @@ try {
       await checkV2Display(page);
       await checkV2Annotations(page);
       await checkV2Styles(page);
+      if (engineName === "chromium") await checkWritingSelections(page);
       await checkV2Search(page);
       await checkV2CopySource(page);
       await checkV2Bridge(page);

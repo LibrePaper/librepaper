@@ -43,6 +43,7 @@ writeFileSync(harness, `
   <QuotaSettings />
 {:else}
   <SettingsDialog bind:open bind:category userId="user"
+                  account={location.pathname === "/plain/account" ? { provider: "github", handle: "user" } : {}}
                   onbuildpreferences={(format, next) => { window.applied.push(next); }}
                   remoteConnected={true} />
 {/if}
@@ -109,10 +110,18 @@ await build({
 const page = `<!doctype html><html data-theme="librepaper"><head><meta charset="utf-8"><link rel="stylesheet" href="/check.css"><title>settings pages check</title></head><body><script type="module" src="/check.js"></script></body></html>`;
 // Inside the desktop app the page global exists; the plain page is a browser.
 const desktopPage = page.replace("<body>", "<body><script>window.__LIBREPAPER_DESKTOP__ = { base: 'x', version: 'test' }</script>");
+const signOuts = [];
 let storageRequests = 0;
 let releaseStorageRefresh;
 const heldStorageRefresh = new Promise((resolve) => { releaseStorageRefresh = resolve; });
 const server = createServer((request, response) => {
+  if (request.url === "/auth/logout-all") {
+    signOuts.push([request.method, request.headers["x-librepaper-client"]]);
+    response.setHeader("content-type", "application/json");
+    response.statusCode = signOuts.length === 1 ? 503 : 200;
+    response.end(JSON.stringify({ logged_out: response.statusCode === 200, revoked: response.statusCode === 200 }));
+    return;
+  }
   if (request.url === "/api/account/storage") {
     storageRequests += 1;
     const payload = JSON.stringify({ usage: {
@@ -172,7 +181,7 @@ try {
   const everything = ["render-latex-preview", "render-latex-engine", "render-latex-where", "render-latex-files", "render-typst-preview", "render-typst-where", "render-markdown-preview", "render-markdown-where", "render-quarto-preview", "render-quarto-html", "render-quarto-pdf", "render-quarto-docx", "render-typst-pdf", "render-accessibility-check",
     "tools-programs", "tools-latexmk", "tools-typst", "tools-quarto", "tools-zotero",
     "tools-activity", "diagnostics-report",
-    "remote-status", "remote-address", "storage-account", "account-erase"];
+    "remote-status", "remote-address", "storage-account", "account-sessions", "account-erase"];
   // Every format is in the browser, so only Quarto, which has no browser engine, shows its commands.
   const renderingRows = ["render-latex-preview", "render-latex-engine", "render-latex-where", "render-latex-files", "render-typst-preview", "render-typst-where", "render-markdown-preview", "render-markdown-where", "render-quarto-preview", "render-quarto-html", "render-quarto-pdf", "render-quarto-docx", "render-accessibility-check"];
   const renderingSections = ["LaTeX", "Typst", "Markdown", "Quarto", "Accessibility"];
@@ -316,6 +325,25 @@ try {
   releaseStorageRefresh();
   await until("trim refresh completes", () => b.evaluate(`document.querySelector("#storage-account").textContent.includes("1 KiB of")`), 5000);
   assert.equal(await rowShowsBothSizes(), true);
+
+  // Only a confirmed account-wide sign-out clears local data and leaves.
+  await b.navigate(`http://127.0.0.1:${port}/plain/account`);
+  await until("signed-in harness", () => b.evaluate("typeof window.show === 'function'"), 5000);
+  await show("account", "quarto", "Account");
+  const clickSession = (selector) => b.evaluate(`document.querySelector("#account-sessions " + ${JSON.stringify(selector)}).click()`);
+  await b.evaluate(`localStorage.setItem("librepaper-keys", "test")`);
+  await clickSession("button");
+  assert.match(await b.evaluate(`document.querySelector("#account-sessions").textContent`), /agent tokens/);
+  await clickSession("button");
+  assert.deepEqual(signOuts, []);
+  await clickSession("button");
+  await clickSession(".lp-control-danger");
+  await until("failed sign-out reported", () => b.evaluate(`Boolean(document.querySelector("#account-sessions [role=alert]"))`), 5000);
+  assert.equal(await b.evaluate(`localStorage.getItem("librepaper-keys")`), "test");
+  await clickSession(".lp-control-danger");
+  await until("signed out", () => b.evaluate(`location.pathname + location.search === "/auth/login?signed_out=1"`), 5000);
+  assert.deepEqual(signOuts, [["POST", "shell"], ["POST", "shell"]]);
+  assert.equal(await b.evaluate(`localStorage.getItem("librepaper-keys") === null`), true);
 
   console.log("settings-pages-browser: Rendering shows one section per format with a default preview and, in the desktop app, where it renders and its commands, Tools lists the programs, a browser gets one notice on each desktop page, and a browser has Diagnostics on General");
 } finally {

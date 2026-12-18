@@ -28,6 +28,8 @@ TYPST_SYNTAX := web/wasm/typst-syntax.wasm
 PANDOC  := web/wasm/pandoc.wasm
 HARPER  := web/wasm/harper.wasm
 PAGE    := web/wasm/page.wasm
+TEXYON  := web/wasm/texyon.wasm
+TEXYON_PACK := web/wasm/texyon-pack.tar.gz
 # The pages. web/dist is entirely a build output, so it is an input to
 # nothing: what the pages are built from lives in web/src and web/public.
 SHELL_OUT := web/dist/index.html
@@ -40,7 +42,7 @@ LCM_DIR := web/vendor/loro-codemirror
 LCM     := $(LCM_DIR)/index.ts $(LCM_DIR)/sync.ts $(LCM_DIR)/undo.ts \
            $(LCM_DIR)/awareness.ts $(LCM_DIR)/ephemeral.ts $(LCM_DIR)/utils.ts
 # Everything tools/assets/pins.mjs fetch writes; see the pinned inputs section below.
-PINNED  := $(WASM) $(ORG) $(BIB) $(CITES) $(TYPST) $(TYPST_SYNTAX) $(PANDOC) $(HARPER) $(PAGE) $(LCM)
+PINNED  := $(WASM) $(ORG) $(BIB) $(CITES) $(TYPST) $(TYPST_SYNTAX) $(PANDOC) $(HARPER) $(PAGE) $(TEXYON) $(TEXYON_PACK) $(LCM)
 # web/src/site is deliberately not in this list. The marketing page and the
 # docs chrome are built by vite.site.config.js into docs/_site, which the
 # binary does not embed, and no page under web/pages reaches them. Counting
@@ -81,9 +83,9 @@ desktop: $(BIN)  ## Build the desktop app (desktop/target/release/librepaper-des
 	fi
 
 # Rebuilt whenever any source or page changes.
-$(BIN): $(SOURCES) $(SHELL_OUT)
+$(BIN): $(SOURCES) $(SHELL_OUT) $(wildcard web/editors/*.mjs)
 	@mkdir -p $(dir $@)
-	@cargo build --profile $(CARGO_PROFILE) -p librepaper
+	@LIBREPAPER_BUILD_BRIDGE=1 cargo build --profile $(CARGO_PROFILE) -p librepaper
 	@# Copied beside and renamed over: a server running from the old binary
 	@# keeps its file open, which makes an overwrite fail with "text file
 	@# busy" while a rename just leaves it holding the old inode.

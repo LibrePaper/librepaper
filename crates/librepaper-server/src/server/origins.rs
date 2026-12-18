@@ -242,7 +242,7 @@ impl Origins {
             if let Some(admin) = self
                 .admin
                 .as_ref()
-                .filter(|admin| admin.matches(&authority))
+                .filter(|admin| admin.matches(&authority) && !has_trailing_dot(host))
             {
                 return Some(Arrival::settled(
                     Side::Admin,
@@ -296,7 +296,7 @@ impl Origins {
         };
         self.admin
             .as_ref()
-            .is_some_and(|admin| admin.matches(&authority))
+            .is_some_and(|admin| admin.matches(&authority) && !has_trailing_dot(host))
     }
 
     /// A loopback request stands on its own origin pair, derived from the name
@@ -331,6 +331,12 @@ fn split_authority(authority: &str) -> (&str, Option<u16>) {
         },
         None => (authority, None),
     }
+}
+
+// Keep the admin route consistent with the exact host restriction at the proxy.
+fn has_trailing_dot(authority: &str) -> bool {
+    let authority = authority.trim();
+    authority.ends_with('.') || split_authority(authority).0.ends_with('.')
 }
 
 /// An IPv6 authority is bracketed, so the last colon is part of the address
@@ -373,6 +379,7 @@ fn is_loopback_name(name: &str) -> bool {
 #[derive(Clone, Debug)]
 pub struct Arrival {
     pub scheme: &'static str,
+    pub(super) client_network: String,
     side: Side,
     here: Origin,
     reader: Origin,
@@ -385,6 +392,7 @@ impl Arrival {
     fn settled(side: Side, here: Origin, reader: Origin, docs: Origin) -> Arrival {
         Arrival {
             scheme: here.scheme,
+            client_network: String::new(),
             side,
             here,
             reader,
@@ -799,6 +807,10 @@ mod tests {
         for host in [
             "admin.paper.example:8443",
             "admin.paper.example.evil.example",
+            "admin.paper.example.",
+            "admin.paper.example.:443",
+            "admin.paper.example..",
+            "admin.paper.example:443.",
         ] {
             assert!(origins.resolve(host).is_none(), "{host:?}");
         }
@@ -816,6 +828,8 @@ mod tests {
         assert!(origins.is_admin_authority("admin.paper.example:443"));
         for host in [
             "paper.example",
+            "admin.paper.example.",
+            "admin.paper.example.:443",
             "docs.paper.example",
             "localhost:8080",
             "evil.example",

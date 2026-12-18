@@ -7,6 +7,7 @@ use std::sync::Arc;
 
 use uuid::Uuid;
 
+use super::agent::suggestion_owner;
 use super::source_change::{client_seq_of, label_for_request};
 use librepaper_document::document::track;
 use librepaper_engine::log::sequencer::{Command, CommandError, Evidence, Head, PreparedSource};
@@ -51,7 +52,7 @@ pub struct AgentWithdrawCommand {
     document_id: Uuid,
     request_id: Uuid,
     change_ids: Vec<String>,
-    /// The stable author key stored with each change, `agent:<name>`.
+    /// The stable author key stored with each change.
     who: String,
     author_account_id: Option<Uuid>,
     author_label: String,
@@ -60,13 +61,13 @@ pub struct AgentWithdrawCommand {
 }
 
 impl AgentWithdrawCommand {
-    /// `who` is the full author key, `agent:<name>`.
+    /// `principal` comes from the authenticated viewer, independent of the label.
     pub fn new(
         catalog: Arc<PostgresCatalog>,
         document_id: Uuid,
         request_id: Uuid,
         change_ids: Vec<String>,
-        who: String,
+        principal: String,
         author_account_id: Option<Uuid>,
         author_label: String,
     ) -> Result<Self, String> {
@@ -81,7 +82,7 @@ impl AgentWithdrawCommand {
             document_id,
             request_id,
             change_ids,
-            who,
+            who: suggestion_owner(document_id, &principal),
             author_account_id,
             author_label,
             withdrawn: Vec::new(),
@@ -223,6 +224,33 @@ mod tests {
         let doc = new_doc();
         let id = tracked(&doc, "agent:Bot", "Bot", 7, 5);
         assert_eq!(check_ownership(&pending(&doc), &[id], "agent:Bot"), Ok(()));
+    }
+
+    #[test]
+    fn duplicate_agent_labels_do_not_confer_pending_change_ownership() {
+        let doc = new_doc();
+        // The visible agent label is identical, while the stored author key
+        // identifies the originating credential independently of that label.
+        let project = Uuid::now_v7();
+        let first = suggestion_owner(project, "token:one");
+        let second = suggestion_owner(project, "token:two");
+        let id = tracked(&doc, &first, "Same agent", 7, 5);
+        let changes = pending(&doc);
+        assert_eq!(
+            check_ownership(&changes, std::slice::from_ref(&id), &first),
+            Ok(())
+        );
+        let error = check_ownership(&changes, &[id], &second).unwrap_err();
+        assert!(error.contains("was not made by you"), "{error}");
+        assert_ne!(first, suggestion_owner(Uuid::now_v7(), "token:one"));
+    }
+
+    #[test]
+    fn a_legacy_display_name_cannot_establish_ownership() {
+        let doc = new_doc();
+        let id = tracked(&doc, "agent:Bot", "Bot", 7, 5);
+        let key = suggestion_owner(Uuid::now_v7(), "token:Bot");
+        assert!(check_ownership(&pending(&doc), &[id], &key).is_err());
     }
 
     #[test]

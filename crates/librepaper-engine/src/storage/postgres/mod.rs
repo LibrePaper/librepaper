@@ -498,7 +498,7 @@ mod tests {
                 vector,
                 written,
                 crate::storage::collaboration::superseded_base_deadline(),
-                false,
+                None,
             )
             .await
             .unwrap()

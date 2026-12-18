@@ -269,6 +269,15 @@ install_real="$(cd "$boot_dir/install" && pwd -P)"
 boot_out="$(cd "$boot_dir/install" && LIBREPAPER_KIT="$boot_dir/kit.tar.gz" bash ./manage upgrade v1.2.3 2>&1)" || fail "manage upgrade did not hand over to the kit's helper: $boot_out"
 [[ "$boot_out" == *"kit helper in $install_real: upgrade v1.2.3"* ]] || fail "the kit's helper did not run from the install directory: $boot_out"
 [[ -z "$(ls "$boot_dir/install"/.manage.kit.* 2>/dev/null)" ]] || fail 'the temporary kit helper was left behind'
+# A differing helper must not run before the installed helper checks the kit.
+boot_out="$(cd "$boot_dir/install" && LIBREPAPER_KIT="$boot_dir/kit.tar.gz" bash ./manage upgrade v9.9.9 2>&1)" && fail 'differing helper bypassed the requested version guard'
+[[ "$boot_out" == *"the kit pins v1.2.3, not v9.9.9"* ]] || fail "missing version mismatch diagnostic: $boot_out"
+[[ "$boot_out" != *"kit helper in"* ]] || fail 'mismatched kit helper ran'
+printf 'services:\n  librepaper:\n    image: ghcr.io/librepaper/librepaper:v1.2.4\n' > "$boot_dir/install/compose.yaml"
+boot_out="$(cd "$boot_dir/install" && LIBREPAPER_KIT="$boot_dir/kit.tar.gz" bash ./manage upgrade 2>&1)" && fail 'differing helper bypassed downgrade guard'
+[[ "$boot_out" == *"older than the current v1.2.4"* ]] || fail "missing downgrade diagnostic: $boot_out"
+[[ "$boot_out" != *"kit helper in"* ]] || fail 'older kit helper ran'
+printf 'services:\n  librepaper:\n    image: ghcr.io/librepaper/librepaper:v1.2.2\n' > "$boot_dir/install/compose.yaml"
 cp "$root/deploy/manage" "$boot_dir/kit/librepaper/manage"
 tar -C "$boot_dir/kit" -czf "$boot_dir/kit.tar.gz" librepaper
 boot_out="$(cd "$boot_dir/install" && LIBREPAPER_KIT="$boot_dir/kit.tar.gz" bash ./manage upgrade v9.9.9 2>&1)" && fail 'manage upgrade accepted a kit that pins another version'

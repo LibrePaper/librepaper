@@ -3,6 +3,7 @@
 // Only absent optional server/database configuration is skipped; setup errors fail.
 import assert from "node:assert/strict";
 import { build } from "vite";
+import { svelte } from "@sveltejs/vite-plugin-svelte";
 import http from "node:http";
 import net from "node:net";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
@@ -126,8 +127,11 @@ try {
   await build({
     configFile: false,
     root: resolve(import.meta.dirname, "../.."),
+    plugins: [svelte()],
     build: { outDir: fixtureRoot, emptyOutDir: true,
-      lib: { entry: resolve(import.meta.dirname, "../fixtures/recovery-browser-entry.js"), formats: ["es"], fileName: () => "recovery.js" } },
+      lib: { entry: resolve(import.meta.dirname, "../fixtures/recovery-browser-entry.js"), formats: ["es"], fileName: () => "recovery.js" },
+      rollupOptions: { output: { codeSplitting: false } },
+    },
     logLevel: "error",
   });
   const targetPort = Number(new URL(deployment.base).port);

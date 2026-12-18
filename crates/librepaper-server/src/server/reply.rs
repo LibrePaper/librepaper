@@ -393,6 +393,9 @@ pub(super) fn write_asset(asset: &ShellFile, headers: &HeaderMap) -> Reply {
     // already names the one origin allowed to frame it.
     if asset.kind.starts_with("text/html") {
         set(&mut response, "content-security-policy", SHELL_POLICY);
+        // A popup opened by the cross-origin preview must lose its opener
+        // before the reader can switch to another project in the same tab.
+        set(&mut response, "cross-origin-opener-policy", "same-origin");
     }
     privacy_headers(&mut response);
     if asset.immutable {
@@ -480,6 +483,10 @@ mod asset_tests {
             .to_str()
             .unwrap();
         assert_eq!(csp, SHELL_POLICY);
+        assert_eq!(
+            response.headers()["cross-origin-opener-policy"],
+            "same-origin"
+        );
         let script_src = csp
             .split("; ")
             .find(|d| d.starts_with("script-src "))

@@ -1,9 +1,8 @@
 # Releasing
 
-Releasing a version publishes downloadable artifacts. It does not deploy
-librepaper.org; that is an operator command described in the private runbook
-(`tools/deploy/runbook`). Upgrade downtime and host updates are in
-[VPS maintenance](dev/vps-maintenance.md).
+Releasing a version publishes downloadable artifacts. Deploying librepaper.org
+is a separate operator step described in the private runbook
+(`tools/deploy/runbook`).
 
 ## Release a version
 

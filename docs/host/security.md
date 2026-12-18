@@ -143,7 +143,8 @@ The setup takes seven steps.
    If you run [your own Caddy](advanced.html#behind-your-own-caddy) in front of LibrePaper, put this block in that Caddy instead, with the upstream from that section. Its site block for LibrePaper must then leave out the admin name.
 
 6. On your own machines, point the admin name at the server's tailnet address. Add a line such as `100.64.0.10 admin.paper.example` to `/etc/hosts`. A browser that uses DNS over HTTPS may ignore `/etc/hosts` and get a 403 from the public address. In Firefox, add the name to `ExcludedDomains` in the `DNSOverHTTPS` policy.
-7. Once SSH works over the tailnet, remove the SSH rule from the provider firewall.
+7. From outside the tailnet, confirm that both `admin.paper.example` and `admin.paper.example.` (with a final dot) are refused before sign-in. On the tailnet, open the ordinary name in a private browser window and confirm that the console still requires sign-in with an authorized account.
+8. Once SSH works over the tailnet, remove the SSH rule from the provider firewall.
 
 If Tailscale fails on the server, you can still get in through the public address. Practice this once before you need it:
 

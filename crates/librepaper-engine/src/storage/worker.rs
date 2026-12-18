@@ -280,12 +280,9 @@ fn enqueue_due_rescan(
 /// housekeeping pass, which drops any sequencer with no subscribers and an
 /// empty buffer.
 ///
-/// `expected_frontier` is the head's oplog frontier as the caller last read it,
-/// after the last change the caller made (healing comment anchors, for one). If
-/// the head has moved since, nothing is captured or written and the result is
-/// `Ok(None)`, the same answer an edit waiting in the buffer gets. `None` skips
-/// the check.
-#[allow(clippy::too_many_arguments)]
+/// Ordinary compaction preserves history. A trim supplies the owner and
+/// the frontier after healing comment anchors. A moved frontier returns
+/// `Ok(None)` without installing a base.
 pub async fn compact_document(
     catalog: &Arc<PostgresCatalog>,
     blobs: &Arc<dyn BlobStore>,
@@ -293,9 +290,13 @@ pub async fn compact_document(
     handle: &Handle,
     config: &librepaper_base::config::Configuration,
     document_id: Uuid,
-    mode: crate::log::sequencer::SnapshotMode,
-    expected_frontier: Option<&[u8]>,
+    trim: Option<(&super::postgres::Authority, &[u8])>,
 ) -> Result<Option<u64>, String> {
+    use crate::log::sequencer::SnapshotMode;
+    let (mode, expected_frontier) = match trim {
+        Some((_, frontier)) => (SnapshotMode::Shallow, Some(frontier)),
+        None => (SnapshotMode::Full, None),
+    };
     let sequencer = match sequencers.resident(document_id).await {
         Some(sequencer) => sequencer,
         None => {
@@ -370,7 +371,7 @@ pub async fn compact_document(
             &log_vector,
             written,
             super::collaboration::superseded_base_deadline(),
-            mode == crate::log::sequencer::SnapshotMode::Shallow,
+            trim.map(|(owner, _)| owner),
         )
         .await;
     let activation = match activation {
@@ -835,7 +836,6 @@ impl Worker {
             &self.handle,
             &self.config,
             document_id,
-            crate::log::sequencer::SnapshotMode::Full,
             None,
         )
         .await

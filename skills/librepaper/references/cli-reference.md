@@ -28,6 +28,7 @@ This document contains the help content for the `librepaper` command-line progra
 * [`librepaper pull`](#librepaper-pull)
 * [`librepaper push`](#librepaper-push)
 * [`librepaper mcp`](#librepaper-mcp)
+* [`librepaper bridge`](#librepaper-bridge)
 
 ## `librepaper`
 
@@ -50,6 +51,7 @@ To sign in from this terminal, set the deployment and run `librepaper login`:
 * `pull`: Bring a project's named versions into a directory
 * `push`: Send a directory's changes to a project as one named version
 * `mcp`: Serve a project's document tools to an MCP client over stdio
+* `bridge`: Run the Neovim document bridge bundled with this installation
 
 
 
@@ -418,6 +420,14 @@ Register it with Claude Code once with `claude mcp add librepaper --scope user -
 * `--link <URL>`: A share link to the project. The agent works as you, with your `librepaper login` sign-in, at that link's role. For collaborators, who cannot issue agent tokens
 * `--server <URL>`: Deployment to talk to
 * `--token <TOKEN>`: A credential to use instead of the one `login` stored
+
+
+
+## `librepaper bridge`
+
+Run the Neovim document bridge bundled with this installation
+
+**Usage:** `librepaper bridge`
 
 
 

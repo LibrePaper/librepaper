@@ -417,6 +417,20 @@ async fn the_admin_host_sends_a_stranger_to_github_and_answers_nothing_else() {
         assert_private_headers(&response, what);
     }
 
+    // Equivalent spellings of the configured admin host pass through the
+    // same anonymous authentication gate, with the same response boundary.
+    let canonical = f.get(ADMIN_HOST, "/data?points=10").send().await.unwrap();
+    for host in ["Admin.Paper.Example", "admin.paper.example:443"] {
+        let response = f.get(host, "/data?points=10").send().await.unwrap();
+        assert_eq!(response.status(), canonical.status(), "{host}");
+        assert_eq!(
+            header(&response, "www-authenticate"),
+            header(&canonical, "www-authenticate"),
+            "{host}"
+        );
+        assert_private_headers(&response, host);
+    }
+
     let page = f.get_as_operator(ADMIN_HOST, "/").send().await.unwrap();
     assert_eq!(page.status().as_u16(), 200);
     assert_private_headers(&page, "the page");
@@ -686,7 +700,7 @@ async fn app_sign_out_ends_the_admin_session() {
     };
     let cookie = f.session_cookie_as(
         OPERATOR_ID,
-        "app-sign-out",
+        "owner",
         librepaper_base::util::now_unix() + 3600,
     );
     let before = f
@@ -697,9 +711,28 @@ async fn app_sign_out_ends_the_admin_session() {
         .unwrap();
     assert_eq!(before.status().as_u16(), 200);
 
-    // The operator fixture signs in as "operator".
-    crate::server::graphs::routes::end_admin_sessions("app-sign-out");
+    let app_cookie = f.owner_cookie();
+    let out = f
+        .post(READER_HOST, "/auth/logout")
+        .header("origin", READER)
+        .header("x-librepaper-client", "test")
+        .header("cookie", &app_cookie)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(out.status().as_u16(), 200);
+    let cookies = set_cookies(&out);
+    assert!(
+        cookies.iter().any(|line| {
+            line.starts_with("__Host-librepaper_session=")
+                && line.contains("Max-Age=0")
+                && line.contains("Path=/")
+        }),
+        "the app session cookie is cleared: {cookies:?}"
+    );
 
+    // The app cookie is cleared here; the following replay of the admin
+    // cookie independently establishes server-side admin revocation.
     let after = f
         .get(ADMIN_HOST, "/session")
         .header("cookie", &cookie)
@@ -1509,11 +1542,7 @@ async fn host_spellings_that_name_the_admin_origin_are_the_admin_side() {
         return;
     };
 
-    for host in [
-        "Admin.Paper.Example",
-        "admin.paper.example.",
-        "admin.paper.example:443",
-    ] {
+    for host in ["Admin.Paper.Example", "admin.paper.example:443"] {
         let response = f.get(host, "/").send().await.unwrap();
         assert_eq!(response.status().as_u16(), 302, "{host}");
         let location = header(&response, "location").unwrap_or_default();
@@ -1523,6 +1552,7 @@ async fn host_spellings_that_name_the_admin_origin_are_the_admin_side() {
         );
     }
     for host in [
+        "admin.paper.example.",
         "admin.paper.example:8443",
         "xadmin.paper.example",
         "admin.paper.example.evil.example",
@@ -1829,4 +1859,77 @@ async fn only_the_prefixed_cookie_name_is_read_and_junk_around_it_does_not_hide_
         401,
         "case 3: the operator token under the unprefixed name"
     );
+}
+
+#[tokio::test]
+#[ignore = "requires LIBREPAPER_TEST_POSTGRES_URL"]
+async fn logout_revokes_only_the_presented_credential_until_logout_all() {
+    let Some(mut f) = fixture().await else {
+        return;
+    };
+    let expires = librepaper_base::util::now_unix() + 3600;
+    let device = || librepaper_base::auth::sign_device(&f.server.key, &f.owner, expires);
+    let first_token = device();
+    let second_token = device();
+    let first = f.owner_cookie();
+    let second = f.owner_cookie();
+    let me = || f.get(READER_HOST, "/api/me");
+    let logout = |path| {
+        f.post(READER_HOST, path)
+            .header("origin", READER)
+            .header("x-librepaper-client", "test")
+    };
+
+    async fn account(request: reqwest::RequestBuilder) -> String {
+        let response = request.send().await.unwrap();
+        assert_eq!(response.status().as_u16(), 200);
+        let value: Value = response.json().await.unwrap();
+        value["id"].as_str().unwrap().to_owned()
+    }
+    async fn status(request: reqwest::RequestBuilder) -> u16 {
+        request.send().await.unwrap().status().as_u16()
+    }
+
+    assert_eq!(account(me().header("cookie", &first)).await, f.owner.id);
+    assert_eq!(account(me().bearer_auth(&first_token)).await, f.owner.id);
+    assert_eq!(
+        status(logout("/auth/logout").header("cookie", &first)).await,
+        200
+    );
+    assert_eq!(account(me().header("cookie", &first)).await, "");
+    assert_eq!(account(me().header("cookie", &second)).await, f.owner.id);
+    assert_eq!(account(me().bearer_auth(&first_token)).await, f.owner.id);
+    assert_eq!(
+        status(logout("/auth/logout").bearer_auth(&first_token)).await,
+        200
+    );
+    assert_eq!(account(me().bearer_auth(&first_token)).await, "");
+    assert_eq!(account(me().bearer_auth(&second_token)).await, f.owner.id);
+
+    let all = "/auth/logout-all";
+    assert_eq!(status(logout(all)).await, 401);
+    assert_eq!(status(logout(all).bearer_auth(&second_token)).await, 401);
+    let foreign = f
+        .post(READER_HOST, all)
+        .header("origin", DOCS)
+        .header("x-librepaper-client", "test")
+        .header("cookie", &second);
+    assert_eq!(status(foreign).await, 403);
+    assert_eq!(account(me().header("cookie", &second)).await, f.owner.id);
+    let third = f.owner_cookie();
+    assert_eq!(status(logout(all).header("cookie", &second)).await, 200);
+    assert_eq!(account(me().header("cookie", &second)).await, "");
+    assert_eq!(account(me().header("cookie", &third)).await, "");
+    assert_eq!(account(me().bearer_auth(&second_token)).await, "");
+
+    // Sign in again using the account's new generation.
+    let row = super::account_row(&f.server.store.catalog, &f.owner.id)
+        .await
+        .unwrap()
+        .unwrap();
+    f.owner.session_generation = row.session_generation.to_string();
+    let fresh = f
+        .get(READER_HOST, "/api/me")
+        .header("cookie", f.owner_cookie());
+    assert_eq!(account(fresh).await, f.owner.id);
 }

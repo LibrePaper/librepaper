@@ -28,6 +28,8 @@ The manual lives at **[librepaper.org](https://librepaper.org)**: notebooks,
 sharing and review, agents, the CLI, and self-hosting.
 Its source is in [`docs/`](docs/), and `make site` builds it.
 
+The Neovim integration is documented in [`editors/neovim/README.md`](editors/neovim/README.md).
+
 The ordinary CLI covers `login`, `logout`, `list`, and one-shot `export`.
 `admin` operates a deployment, and `mcp` serves a document's tools to an agent.
 

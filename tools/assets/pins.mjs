@@ -194,7 +194,8 @@ async function updateLatexPin(args) {
   const releaseDir = join(mirrorDir, releaseId);
   const manifestSha = digest(await readFile(join(releaseDir, "MANIFEST.json")));
   if (manifestSha !== releaseId) throw new Error(`MANIFEST.json sha256 (${manifestSha}) does not match directory name (${releaseId})`);
-  const releaseJson = JSON.parse(await readFile(join(releaseDir, "release.json"), "utf8"));
+  const releaseBytes = await readFile(join(releaseDir, "release.json"));
+  const releaseJson = JSON.parse(releaseBytes.toString("utf8"));
   const sourceUrl = releaseJson?.source?.corresponding_source?.url;
   if (!sourceUrl) throw new Error("release.json missing source.corresponding_source.url");
   const match = sourceUrl.match(/\/releases\/download\/([^/]+)\//);
@@ -207,6 +208,9 @@ async function updateLatexPin(args) {
   if (!matchLine) throw new Error("latex row in assets.lock is malformed");
   const [, indent, module, s1, repo, s2, oldTag, s3, oldSha, restLine] = matchLine;
   if (repo !== latex.repo) throw new Error("latex row in assets.lock is malformed");
+  const pinDir = join(root, "web/src/lib/latex");
+  await mkdir(pinDir, { recursive: true });
+  await writeFile(join(pinDir, "release-pin.js"), `export const LATEX_RELEASE_SHA256 = "${digest(releaseBytes)}";\n`);
   if (oldTag === match[1] && oldSha === manifestSha) { console.log(`latex: already pinned ${match[1]} ${manifestSha}`); return; }
   lines[i] = `${indent}${module}${s1}${repo}${s2}${match[1]}${s3}${manifestSha}${restLine}`;
   await writeFile(lockPath, lines.join("\n"));

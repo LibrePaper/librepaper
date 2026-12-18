@@ -177,39 +177,20 @@ fn now_unix() -> i64 {
         .as_secs() as i64
 }
 fn token(key: &[u8], account: &librepaper::postgres::AccountRecord) -> String {
-    let device = sign_device(
-        key,
-        &Identity {
-            provider: PROVIDER_GITHUB.into(),
-            id: account.id.to_string(),
-            handle: account.handle.clone(),
-            name: account.handle.clone(),
-            picture: String::new(),
-            session_generation: account.session_generation.to_string(),
-        },
-        now_unix() + 7200,
-    );
+    let identity = Identity {
+        provider: PROVIDER_GITHUB.into(),
+        id: account.id.to_string(),
+        handle: account.handle.clone(),
+        name: account.handle.clone(),
+        picture: String::new(),
+        session_generation: account.session_generation.to_string(),
+    };
+    let expires = now_unix() + 7200;
     if std::env::var("FRUGAL_MIXED_AUTH").as_deref() == Ok("bearer") {
-        return format!("Bearer {device}");
+        return format!("Bearer {}", sign_device(key, &identity, expires));
     }
-    // Use the production identity envelope, signed with the fixture key in
-    // the session domain. This exercises cookie authentication without
-    // exporting another internal auth API solely for this benchmark.
-    use base64::Engine;
-    use hmac::{KeyInit, Mac};
-    let payload = device
-        .split_once("v2.")
-        .expect("v2 fixture token")
-        .1
-        .split('.')
-        .next()
-        .unwrap();
-    let mut mac = hmac::Hmac::<sha2::Sha256>::new_from_slice(key).expect("fixture key");
-    mac.update(b"session-v2\0");
-    mac.update(payload.as_bytes());
-    let signature =
-        base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(mac.finalize().into_bytes());
-    format!("librepaper_session=v2.{payload}.{signature}")
+    let session = librepaper_base::auth::sign_session(key, &identity, expires);
+    format!("librepaper_session={session}")
 }
 fn auth_header(credential: &str) -> &'static str {
     if credential.starts_with("Bearer ") {

@@ -76,7 +76,7 @@ docker exec librepaper-librepaper-1 wget -qO- http://127.0.0.1:8080/api/status |
 
 ## The operating system
 
-Unattended upgrades, Docker live restore (so a Docker update does not stop the containers) and pending reboots are in `docs/dev/vps-maintenance.md`. It was written for librepaper.org, and its steps apply to any Ubuntu VPS running the kit.
+Enable unattended security updates and schedule required reboots. See [Maintenance](https://librepaper.org/host/security.html#maintenance) for host upkeep.
 
 ## Other apps on the same server
 

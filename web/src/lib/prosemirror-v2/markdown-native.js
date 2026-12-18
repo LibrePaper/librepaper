@@ -207,6 +207,7 @@ export function markdownInlineAt(source, at, limit) {
         if (script && !/^(?:\\ |\\[^\s]|[^\s\\])*$/.test(source.slice(at + token.length, end))) return { to: end + token.length };
         return {
         to: end + token.length, bodyFrom: at + token.length, bodyTo: end, mark: styleMark("markdown", token),
+        combinedEmphasis: token === "***",
         };
       }
       end += token.length;

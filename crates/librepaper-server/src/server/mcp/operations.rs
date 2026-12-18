@@ -1155,7 +1155,7 @@ impl Server {
                 room.document_id,
                 request_id,
                 edits,
-                creator.clone(),
+                who.principal_key(),
                 pass,
                 uuid::Uuid::parse_str(&who.id.id).ok(),
                 creator,
@@ -1265,7 +1265,7 @@ impl Server {
             room.document_id,
             request_id,
             change_ids,
-            format!("agent:{creator}"),
+            current.principal_key(),
             uuid::Uuid::parse_str(&current.id.id).ok(),
             creator,
         )

@@ -13,6 +13,7 @@
   let host = $state(null);
   let editor;
   let activeMarks = $state(/** @type {string[]} */ ([]));
+  let mixedMarks = $state(/** @type {string[]} */ ([]));
   const commandMarks = /** @type {Record<string, string>} */ ({ bold: "strong", italic: "em", superscript: "superscript", subscript: "subscript" });
   let pendingSourceSelection = null;
   let applying = false;
@@ -276,6 +277,7 @@
         onUnsupported: keys => { unsupportedKeys = keys; },
         onSelect: selection => {
           activeMarks = selection.activeMarks ?? [];
+          mixedMarks = selection.mixedMarks ?? [];
           maxHeading = selection.maxHeading;
           blockStyle = selection.level ? "h" + selection.level : "paragraph";
           selectedText = selection.from < selection.to;
@@ -327,7 +329,7 @@
       </select>
     </label>
     {#each toolbar as [command, label, icon]}
-      <button type="button" data-tip={label} aria-label={label} data-pmv2-style={commandMarks[command] ? "" : undefined} aria-pressed={commandMarks[command] ? activeMarks.includes(commandMarks[command]) : undefined} onclick={() => editor?.command(command)}>
+      <button type="button" data-tip={label} aria-label={label} data-pmv2-style={commandMarks[command] ? "" : undefined} aria-pressed={commandMarks[command] ? mixedMarks.includes(commandMarks[command]) ? "mixed" : activeMarks.includes(commandMarks[command]) : undefined} onclick={() => editor?.command(command)}>
         {#if command === "bold"}<strong>{icon}</strong>
         {:else if command === "italic"}<em>{icon}</em>
         {:else}{icon}{/if}
@@ -430,6 +432,7 @@
   .pm-app-toolbar button { width:1.9rem; height:2rem; padding:0; border:1px solid transparent; border-radius:.35rem; background:transparent; color:inherit; cursor:pointer; }
   .pm-app-toolbar select { width:7rem; height:2rem; padding:0 .25rem; border:1px solid var(--color-border); border-radius:.35rem; background:var(--color-raised); color:inherit; }
   .pm-app-toolbar button[data-pmv2-style][aria-pressed="true"] { border-color:var(--color-brand); background:color-mix(in srgb, var(--color-brand) 10%, transparent); }
+  .pm-app-toolbar button[data-pmv2-style][aria-pressed="mixed"] { border-color:var(--color-brand); border-style:dashed; }
   .pm-app-toolbar button:disabled { cursor:default; opacity:.5; }
   .pm-app-toolbar button:hover { border-color:var(--color-border); background:var(--color-row-hover); }
   .pm-citation-picker { width:min(34rem,calc(100vw - 2rem)); max-height:min(75vh,42rem); padding:0; border:1px solid var(--color-border); border-radius:.65rem; background:var(--color-raised); color:var(--color-text); box-shadow:0 12px 40px color-mix(in srgb,var(--color-text) 20%,transparent); }
@@ -470,5 +473,18 @@
   :global(.pm-typst-list-item)::before { position:absolute; inset-inline-start:-1.5em; width:1.2em; content:attr(data-list-marker); font-weight:400; }
   :global(.pm-typst-term) { font-weight:650; }
   @container (max-width:640px) { .pm-app-page { padding:1.5rem 20px 1.5rem 40px; } }
-  @container (min-width:901px) { .pm-app-page { margin-block:1.25rem; } }
+  @container (min-width:901px) {
+    .pm-app-page { margin-block:1.25rem; }
+    :global(main.reader.no-preview.no-comments:not(.adapted)) .pm-app-page {
+      width:min(100%, 66rem);
+      padding:1.5rem 40px;
+      --lp-prose-font:1rem/1.45 var(--lp-serif);
+      --lp-paragraph-gap:.75em;
+      --lp-title-size:2rem;
+      --lp-h1-size:1.5rem;
+      --lp-h2-size:1.25rem;
+      --lp-h1-before:.9em;
+      --lp-h2-before:.75em;
+    }
+  }
 </style>

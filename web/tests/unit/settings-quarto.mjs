@@ -66,7 +66,7 @@ assert.doesNotMatch(dialog, /render-folder/);
 assert.doesNotMatch(build, /desktop\/client/);
 assert.match(build, /id: "render-latex-engine"/);
 assert.deepEqual([...build.matchAll(/value: "(\w+)", says/g)].map((match) => match[1]), [
-  "automatic", "pdflatex", "xelatex", "lualatex",
+  "automatic", "pdflatex", "xelatex", "texyon", "lualatex",
 ]);
 assert.match(dialog, /<BuildSettings format="latex"/);
 for (const format of ["typst", "markdown", "quarto"]) assert.doesNotMatch(dialog, new RegExp(`<BuildSettings format="${format}"`));

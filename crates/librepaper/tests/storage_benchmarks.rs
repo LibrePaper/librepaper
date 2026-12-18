@@ -1161,7 +1161,7 @@ async fn compaction_cost_release_benchmark() {
                 &log_vector,
                 written,
                 librepaper::collaboration::superseded_base_deadline(),
-                false,
+                None,
             )
             .await
             .expect("activate the base");
@@ -1507,7 +1507,7 @@ async fn compact_seeded_document(
             &log_vector,
             written,
             librepaper::collaboration::superseded_base_deadline(),
-            false,
+            None,
         )
         .await
         .expect("activate the base");

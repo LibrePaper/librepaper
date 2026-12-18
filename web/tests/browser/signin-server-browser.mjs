@@ -14,7 +14,7 @@ const root = dirname(dirname(dirname(dirname(fileURLToPath(import.meta.url)))));
 const temp = mkdtempSync(join(tmpdir(), "librepaper-signin-server-browser-"));
 const entry = join(temp, "entry.js"), out = join(temp, "build");
 const bodies = [];
-let server, tab;
+let server, provider, tab;
 try {
   writeFileSync(entry, `
     import ${JSON.stringify(join(root, "web/src/styles/app.css"))};
@@ -36,7 +36,16 @@ try {
   server = createServer((request, response) => {
     const url = new URL(request.url, "http://127.0.0.1");
     const path = url.pathname;
-    if (path === "/" || path === "/desktop/") { response.setHeader("content-type", "text/html"); response.end(shell(path === "/desktop/")); return; }
+    if (path === "/" || path === "/desktop/") {
+      response.setHeader("cross-origin-opener-policy", "same-origin");
+      response.setHeader("content-type", "text/html");
+      response.end(shell(path === "/desktop/"));
+      return;
+    }
+    if (path === "/auth/login/github") {
+      response.writeHead(302, { location: `http://127.0.0.1:${provider.address().port}/authorize` }).end();
+      return;
+    }
     if (path === "/__lp/shell/servers" && request.method === "GET") {
       response.setHeader("content-type", "application/json");
       response.end(JSON.stringify({ current: "https://lab.example.org", servers: ["https://lab.example.org"] }));
@@ -64,6 +73,12 @@ try {
   });
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   const origin = `http://127.0.0.1:${server.address().port}`;
+  // Model a provider page on a second origin, followed by a same-tab return.
+  provider = createServer((request, response) => {
+    response.setHeader("content-type", "text/html");
+    response.end(`<!doctype html><a id="return" href="${origin}/?returned">Continue</a>`);
+  });
+  await new Promise((resolve) => provider.listen(0, "127.0.0.1", resolve));
   const port = 31000 + Math.floor(Math.random() * 1000);
   tab = await browser("chromium", join(temp, "profile"), port);
 
@@ -84,6 +99,11 @@ try {
   assert.equal(await tab.evaluate("Array.from(document.querySelectorAll('.signin-provider'), (link) => link.textContent.trim()).join('|')"), "Continue with GitHub|Continue with Contoso|Continue with Example SSO");
   assert.equal(await tab.evaluate("Boolean(document.querySelectorAll('.signin-provider')[2].querySelector('svg'))"), true, "a custom provider gets the key icon");
   assert.equal(await tab.evaluate("Boolean(document.querySelector('.signin-server-change'))"), false, "a browser offers no server choice");
+
+  await tab.evaluate("document.querySelector('.signin-provider').click()");
+  await until("provider in the same tab", () => tab.evaluate(`location.origin === 'http://127.0.0.1:${provider.address().port}' && !!document.querySelector('#return')`));
+  await tab.evaluate("document.querySelector('#return').click()");
+  await until("return to the isolated app", () => tab.evaluate(`location.href === '${origin}/?returned' && !!document.querySelector('.signin-provider')`));
 
   // The desktop app offers the choice in the switch dialog, which always lists
   // app.librepaper.org beside the servers the shell knows.
@@ -108,6 +128,7 @@ try {
   assert.deepEqual(bodies.find((body) => body.url === "https://app.librepaper.org"), { url: "https://app.librepaper.org" });
 } finally {
   await tab?.close();
+  provider?.close();
   server?.close();
   removeTemporary(temp);
 }

@@ -77,3 +77,5 @@ web/project.inlang/cache/
 
 # LibreOffice lock files
 .~lock.*#
+
+/librepaper-backups/

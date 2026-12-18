@@ -1,6 +1,6 @@
 # LibrePaper sync
 
-A composite action that keeps a Git repository and a LibrePaper web project in step. It downloads a pinned `librepaper` release and runs its `push` and `pull` commands. Nothing else needs installing.
+A composite action that keeps a Git repository and a LibrePaper web project in step. It downloads a pinned `librepaper` release, verifies the archive against the release's required `.sha256` file, and runs its `push` and `pull` commands. Nothing else needs installing.
 
 ## What it does
 
@@ -58,7 +58,7 @@ jobs:
       contents: write
       pull-requests: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # checkout 4.4.0
         with:
           ref: main
           fetch-depth: 0
