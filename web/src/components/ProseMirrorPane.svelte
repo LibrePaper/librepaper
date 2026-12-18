@@ -465,7 +465,7 @@
   .pm-app-pane .pm-app-recovery-actions { flex-wrap:wrap; }
   .pm-app-pane .pm-app-scroll { min-height:min(8rem, 30%); min-width:0; }
   .pm-app-scroll { min-height:0; flex:1; overflow:auto; container-type:inline-size; }
-  .pm-app-page { box-sizing:border-box; width:min(100%, 54rem); min-height:100%; margin:0 auto; padding:2rem 40px; background:var(--color-raised); box-shadow:0 2px 16px color-mix(in srgb,var(--color-text) 7%,transparent); }
+  .pm-app-page { box-sizing:border-box; width:min(100%, 68rem); min-height:100%; margin:0 auto; padding:1.5rem 32px; background:var(--color-raised); box-shadow:0 2px 16px color-mix(in srgb,var(--color-text) 7%,transparent); }
   :global(.pm-typst-list-item) { position:relative; }
   :global(.pm-typst-list-item)::before { position:absolute; inset-inline-start:-1.5em; width:1.2em; content:attr(data-list-marker); font-weight:400; }
   :global(.pm-typst-term) { font-weight:650; }
