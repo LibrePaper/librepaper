@@ -13,6 +13,7 @@ import { stdin, stdout } from "node:process";
 
 import { createApi } from "./api.mjs";
 import { createEdits } from "./edits.mjs";
+import { createProjectSession } from "../src/lib/project-session.js";
 import { presenceColour } from "../src/lib/presence-colour.js";
 
 const reconnectBase = 250;
@@ -158,12 +159,6 @@ function filePersistence(path) {
     },
   };
 }
-
-async function loadSessionModule() {
-  return import("../src/lib/project-session.js");
-}
-
-const { createProjectSession } = await loadSessionModule();
 
 let active = null;
 
@@ -509,3 +504,9 @@ async function run() {
 }
 
 await run();
+// Bun can keep WebSocket and timer handles alive after stdin reaches EOF. Give
+// stdout a final drain first so the close/status response is not truncated.
+await new Promise((resolve, reject) => {
+  stdout.write("", (error) => error ? reject(error) : resolve());
+});
+process.exit(0);

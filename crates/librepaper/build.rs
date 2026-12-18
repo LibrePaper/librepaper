@@ -30,8 +30,8 @@ fn main() {
     } else {
         "librepaper-bridge"
     };
-    let output = Path::new(&env::var("OUT_DIR").expect("Cargo did not provide OUT_DIR"))
-        .join(output_name);
+    let output =
+        Path::new(&env::var("OUT_DIR").expect("Cargo did not provide OUT_DIR")).join(output_name);
     let status = Command::new("bun")
         .current_dir(&web)
         .arg("editors/build-bridge.mjs")
@@ -50,4 +50,3 @@ fn main() {
     }
     println!("cargo:rustc-cfg=librepaper_bridge_embedded");
 }
-

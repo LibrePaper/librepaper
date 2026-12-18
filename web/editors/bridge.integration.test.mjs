@@ -90,8 +90,9 @@ function rpcProcess(env = process.env) {
       }
       pending.clear();
       if (child.exitCode != null || child.signalCode) return;
-      child.kill("SIGTERM");
-      await new Promise((resolve) => child.once("close", resolve));
+      const closed = new Promise((resolve) => child.once("close", resolve));
+      child.stdin.end();
+      assert.equal(await closed, 0, `bridge shutdown failed: ${stderr}`);
     },
   };
 }
