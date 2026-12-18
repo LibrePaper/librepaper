@@ -221,16 +221,6 @@ impl Origins {
     /// pointed at, and a document reached over loopback is still served only
     /// under the document side of the pair below.
     pub fn resolve(&self, host: &str) -> Option<Arrival> {
-        // The admin host is restricted by its exact DNS spelling. A trailing
-        // root dot has the same DNS target but bypasses the public-name gate.
-        if split_authority(host.trim()).0.ends_with('.')
-            && self.admin.as_ref().is_some_and(|admin| {
-                let (name, _) = split_authority(host.trim());
-                name.trim_end_matches('.').eq_ignore_ascii_case(admin.host())
-            })
-        {
-            return None;
-        }
         let authority = normalize(host)?;
         if let Some((reader, docs)) = &self.configured {
             if reader.matches(&authority) {
@@ -343,6 +333,7 @@ fn split_authority(authority: &str) -> (&str, Option<u16>) {
     }
 }
 
+// Keep the admin route consistent with the exact host restriction at the proxy.
 fn has_trailing_dot(authority: &str) -> bool {
     let authority = authority.trim();
     authority.ends_with('.') || split_authority(authority).0.ends_with('.')
@@ -819,7 +810,7 @@ mod tests {
             "admin.paper.example.",
             "admin.paper.example.:443",
             "admin.paper.example..",
-            "admin.paper.example.",
+            "admin.paper.example:443.",
         ] {
             assert!(origins.resolve(host).is_none(), "{host:?}");
         }
