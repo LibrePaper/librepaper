@@ -9,10 +9,10 @@ local active_server = nil
 local files_cache = {}
 local current_status = "offline"
 local ui
-local server_loaded = false
 local configured_server = nil
 local login_job = nil
 local commands_installed = false
+local default_server = "https://app.librepaper.org"
 
 local function show_error(message)
   if not message then return end
@@ -46,38 +46,17 @@ local function validate_server(value)
   return scheme:lower() .. "://" .. authority
 end
 
-local function server_state_path()
-  return vim.fn.stdpath("state") .. "/librepaper/server"
-end
-
-local function load_server()
-  if server_loaded then return configured_server end
-  server_loaded = true
-  local ok, lines = pcall(vim.fn.readfile, server_state_path())
-  if ok and type(lines) == "table" and lines[1] then
-    configured_server = validate_server(lines[1])
-  end
-  if not configured_server then
-    configured_server = validate_server(options.server or vim.env.LIBREPAPER_SERVER)
-  end
-  return configured_server
-end
-
-local function current_server()
-  return load_server()
+local function current_server(slug)
+  local selected = configured_server or options.server or vim.env.LIBREPAPER_SERVER
+  if selected and selected ~= "" then return validate_server(selected) end
+  -- Let the bridge resolve links and agent tokens that supply their own origin.
+  if slug and (slug:match("^https?://") or slug:match("^lpt_")) then return nil end
+  return default_server
 end
 
 local function set_server(value)
   local origin, err = validate_server(value)
   if not origin then return nil, err end
-  local path = server_state_path()
-  local directory = vim.fn.fnamemodify(path, ":h")
-  if vim.fn.mkdir(directory, "p") ~= 1 and vim.fn.isdirectory(directory) ~= 1 then
-    return nil, "could not create Neovim state directory"
-  end
-  local ok, write_err = pcall(vim.fn.writefile, { origin }, path)
-  if not ok then return nil, tostring(write_err) end
-  server_loaded = true
   configured_server = origin
   return origin
 end
@@ -241,7 +220,7 @@ end
 local function request(method, params, callback)
   params = params or {}
   if (method == "list" or method == "open") and params.server == nil then
-    params = vim.tbl_extend("force", { server = current_server() }, params)
+    params = vim.tbl_extend("force", { server = current_server(params.slug) }, params)
   end
   local ok, err = ensure_started()
   if not ok then
@@ -297,7 +276,6 @@ function M.setup(opts)
     if opts and not rpc.running() then
       for key, value in pairs(opts) do options[key] = value end
       if opts.server then
-        server_loaded = false
         configured_server = nil
       end
     end
@@ -305,7 +283,6 @@ function M.setup(opts)
   end
   configured = true
   options = opts or {}
-  server_loaded = false
   local ok, loaded = pcall(require, "librepaper.ui")
   if ok then
     ui = loaded
@@ -321,7 +298,7 @@ end
 
 function M.open(slug, callback)
   M.setup()
-  local target_server = current_server()
+  local target_server = current_server(slug)
   local ok, err = ensure_started()
   if not ok then if callback then callback(nil, err) end; return end
   if project_state and not slug then
@@ -600,18 +577,7 @@ function M._install_commands()
   })
   vim.api.nvim_create_user_command("LPSignIn", function(opts)
     local server = trim(opts.args)
-    if server ~= "" then
-      local origin, err = M.set_server(server)
-      if not origin then return show_error(err) end
-    elseif not current_server() then
-      if not vim.ui or not vim.ui.input then return show_error("a server is required") end
-      return vim.ui.input({ prompt = "LibrePaper server: " }, function(value)
-        if not value or trim(value) == "" then return end
-        local origin, err = M.set_server(value)
-        if not origin then return show_error(err) end
-        M.login()
-      end)
-    end
+    if not M.set_server(server ~= "" and server or default_server) then return end
     M.login()
   end, { nargs = "?" })
   vim.api.nvim_create_user_command("LPSignOut", function() M.logout() end, {})
