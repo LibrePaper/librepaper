@@ -20,6 +20,7 @@ end
 local function notify(method, params)
   if method == "status" then
     current_status = params and params.state or current_status
+    if current_status == "error" then show_error(params.message) end
     if ui and ui.notify then ui.notify(method, params) end
   elseif method == "changed" then
     if params and params.file then buffer.remote(params.file, params.text or "", params.rev) end
@@ -73,7 +74,7 @@ local function display_files(list)
   if not vim.ui or not vim.ui.select then return end
   local choices = {}
   for _, file in ipairs(files_cache) do
-    choices[#choices + 1] = file
+    if file.kind == "text" then choices[#choices + 1] = file end
   end
   vim.ui.select(choices, {
     prompt = "LibrePaper files",

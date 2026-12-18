@@ -197,7 +197,7 @@ local function send_next(state)
     local inflight, inflight_base = state.inflight, state.inflight_base
     state.inflight, state.inflight_base = nil, nil
     if err then
-      state.queued = desired
+      state.queued = state.queued or desired
       if status then status("error", err) end
       -- An edit can race an edit from another client. Read the authoritative
       -- snapshot before retrying so byte offsets and revision agree again.
@@ -256,7 +256,7 @@ local function on_lines(_, buf)
   local current_eol = state.eol
   pcall(function() current_eol = vim.bo[buf].eol end)
   local new_text = text_of(buf, current_eol)
-  if new_text == state.text then return end
+  if new_text == state.text and not state.sending and not state.reading then return end
   state.eol = current_eol
   state.queued = new_text
   state.rebased = false
@@ -273,7 +273,10 @@ end
 local function attach(state)
   buffers[state.buf] = state
   vim.api.nvim_buf_attach(state.buf, false, {
-    on_lines = on_lines,
+    on_lines = function(event, buf)
+      if state.detached then return true end
+      on_lines(event, buf)
+    end,
     on_detach = function(_, buf) detach(buf) end,
   })
   if vim.keymap and vim.keymap.set then
@@ -307,6 +310,12 @@ end
 function M.reset()
   for _, id in ipairs(write_autocmds) do pcall(vim.api.nvim_del_autocmd, id) end
   write_autocmds = {}
+  for buf, state in pairs(buffers) do
+    state.detached = true
+    for _, key in ipairs({ "u", "<C-r>", "[c", "]c" }) do
+      pcall(vim.keymap.del, "n", key, { buffer = buf })
+    end
+  end
   buffers, files = {}, {}
   root = nil
 end
@@ -367,7 +376,16 @@ function M.open(item, callback)
     local text = result.text or ""
     local path = item.path or tostring(item.id)
     local name = root and join_path(root, path) or path
-    local buf = vim.api.nvim_create_buf(true, false)
+    local buf = vim.fn.bufnr(name)
+    if buf < 0 then
+      buf = vim.api.nvim_create_buf(true, false)
+      vim.api.nvim_buf_set_name(buf, name)
+    elseif vim.bo[buf].modified then
+      vim.notify("Save your local changes before opening this project file", vim.log.levels.ERROR)
+      return
+    elseif not vim.api.nvim_buf_is_loaded(buf) then
+      vim.fn.bufload(buf)
+    end
     local state = {
       buf = buf,
       id = item.id,
@@ -380,7 +398,6 @@ function M.open(item, callback)
     local lines, eol = lines_for(text)
     state.eol = eol
     vim.api.nvim_buf_set_lines(buf, 0, -1, false, lines)
-    pcall(vim.api.nvim_buf_set_name, buf, name)
     pcall(function() vim.bo[buf].eol = eol end)
     pcall(vim.api.nvim_buf_call, buf, function() vim.cmd("filetype detect") end)
     state.applying = false
