@@ -1,3 +1,4 @@
+import { TASK_LINE } from "../tasks/grammar.js";
 import { styleMark, scriptMark } from "./styles.js";
 import { balancedGroupEnd } from "../prosemirror/inline-scanner.js";
 import { markdownEntityAt } from "../prosemirror/markdown-inline-source.js";
@@ -228,11 +229,18 @@ function followedByTable(source, at, limit) {
 export function markdownBlockAt(source, at, limit, continuation = false, afterTable = false) {
   const line = lineAt(source, at, limit), text = line.text;
   const opaque = to => ({ kind: "opaque", to });
+  const item = (marker, role) => {
+    const head = TASK_LINE.exec(text);
+    const task = head ? { box: head[2], boxAt: at + head[0].length - 2 } : null;
+    const bodyFrom = at + (head ? head[0].length + /^[ \t]*/.exec(text.slice(head[0].length))[0].length : marker.length);
+    return { kind: "item", marker, to: line.to, bodyFrom, bodyTo: at + text.length,
+      ...(task ? { task } : {}), ...(role ? { role } : {}) };
+  };
   if (continuation && /^(?: {4}|\t)/.test(text)) {
     const indent = /^[ \t]+/.exec(text)[0];
     const nested = listMarker.exec(text.slice(indent.length)), marker = nested ? indent + nested[0] : null;
-    return { kind: nested ? "item" : "prose", role: "item-continuation", ...(marker ? { marker } : {}),
-      to: line.to, bodyFrom: at + indent.length + (nested?.[0].length || 0), bodyTo: at + text.length };
+    if (marker) return item(marker, "item-continuation");
+    return { kind: "prose", role: "item-continuation", to: line.to, bodyFrom: at + indent.length, bodyTo: at + text.length };
   }
   const caption = /^ {0,3}(?:Table:[ \t]*|:[ \t]+)/.exec(text);
   if (caption && (afterTable || followedByTable(source, line.to, limit))) return {
@@ -300,9 +308,12 @@ export function markdownBlockAt(source, at, limit, continuation = false, afterTa
   const marker = /^ {0,3}(?:>|\||%|[:~]|[-+*]|(?:\(?)(?:\d+|[A-Za-z]|[ivxlcdmIVXLCDM]+|#)[.)]|\(@[\w:-]+\))[ \t]+/.exec(text);
   if (quote) {
     const nested = listMarker.exec(text.slice(quote[0].length));
-    if (nested) return { kind: "item", marker: quote[0] + nested[0], to: line.to, bodyFrom: at + quote[0].length + nested[0].length, bodyTo: at + text.length };
+    if (nested) return item(quote[0] + nested[0]);
   }
-  if (marker) return { kind: /^ {0,3}(?:>|\||%)/.test(marker[0]) ? "prose" : "item", marker: marker[0], to: line.to, bodyFrom: at + marker[0].length, bodyTo: at + text.length };
+  if (marker) {
+    if (!/^ {0,3}(?:>|\||%)/.test(marker[0])) return item(marker[0]);
+    return { kind: "prose", marker: marker[0], to: line.to, bodyFrom: at + marker[0].length, bodyTo: at + text.length };
+  }
   if (/^(?: {0,3}(?:[-*_][ \t]*){3,}|[ \t]*\. \. \.[ \t]*)$/.test(text)) return opaque(line.to);
   return null;
 }

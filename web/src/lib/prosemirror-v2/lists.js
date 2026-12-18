@@ -32,7 +32,7 @@ function plan(snapshot, selection, kind, allowUnwrap) {
   const { blocks, parent, siblings, first, last } = found;
   if (allowUnwrap && blocks.length && blocks.every(block => block.kind === "item")) {
     if (siblings[first - 1]?.kind === "item" || siblings[last + 1]?.kind === "item" ||
-        parent && parent.children.length !== blocks.length || blocks.some(block => !block.marker || !block.inline?.length || block.inline.some(field => !nativeField(field)))) return null;
+        parent && parent.children.length !== blocks.length || blocks.some(block => block.task || !block.marker || !block.inline?.length || block.inline.some(field => !nativeField(field)))) return null;
     const bodyEnd = block => {
       const field = block.inline.at(-1);
       return (field.extents || []).reduce((end, extent) => Math.max(end, extent.to), field.to);

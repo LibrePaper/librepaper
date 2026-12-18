@@ -25,7 +25,7 @@ export const schema = new Schema({
     row: { content: "cell+", toDOM: () => ["tr", 0] },
     cell: { content: "block+", attrs: { colspan: { default: 1 }, rowspan: { default: 1 } },
       toDOM: ({ attrs: { colspan, rowspan } }) => ["td", { colspan: colspan > 1 ? colspan : null, rowspan: rowspan > 1 ? rowspan : null }, 0] },
-    opaque: { group: "block", atom: true, attrs: { text: { default: "" }, owner: { default: null } },
+    opaque: { group: "block", atom: true, attrs: { text: { default: "" }, owner: { default: null }, presentation: { default: null }, include: { default: null }, count: { default: null } },
       toDOM: node => ["pre", { contenteditable: "false", class: "pmv2-opaque" }, node.attrs.text] },
     inline_opaque: { group: "inline", inline: true, atom: true, attrs: { text: { default: "" }, owner: { default: null } },
       toDOM: node => ["span", { contenteditable: "false", class: "pmv2-opaque" }, node.attrs.text] },
@@ -56,7 +56,7 @@ const marksFor = field => {
 
 
 export function projection(snapshot, previousDoc = null) {
-  const context = [], objects = new Map(), visualFields = [];
+  const context = [], objects = new Map(), visualFields = [], tasks = [];
   let ordered = true;
   // Only objects need an ordinal in PM; literal ownership stays in field entries.
   const own = ({ from, to }) => {
@@ -93,11 +93,11 @@ export function projection(snapshot, previousDoc = null) {
       for (const depth of numbers.keys()) if (depth > indent) numbers.delete(depth);
       const marker = block.marker?.trim() || "", decimal = /^(\d+)([.)])$/.exec(marker);
       const automatic = snapshot.format === "typst" && marker === "+" || snapshot.format === "latex" && latexOrdered && /^\\item\s*$/.test(marker);
-      if (!decimal && !automatic) { numbers.delete(indent); return { marker: "•", indent }; }
+      if (!decimal && !automatic) { numbers.delete(indent); return { marker: block.task ? "" : "•", indent }; }
       const written = decimal ? Number(decimal[1]) : 1;
       const number = (automatic || snapshot.format !== "typst" && written === 1) && numbers.has(indent) ? numbers.get(indent) + 1 : written;
       numbers.set(indent, number);
-      return { marker: String(number) + (decimal?.[2] || "."), indent };
+      return { marker: block.task ? "" : String(number) + (decimal?.[2] || "."), indent };
     };
     const result = [];
     values.forEach((block, index) => {
@@ -105,6 +105,7 @@ export function projection(snapshot, previousDoc = null) {
       if (block.kind !== "item" && block.role !== "item-continuation") numbers?.clear();
       if (["prose", "heading", "item", "metadata"].includes(block.kind)) {
         const content = inline(block, pos + 1);
+        if (block.task) tasks.push({ ...block.task, pos: pos + 1 });
         const continues = content.length > 0 && last?.childCount > 0 && continuesLine(snapshot, values[index - 1], block);
         if (continues) result[index - 1] = last.type.create({ ...last.attrs, continued: true }, last.content, last.marks);
         const role = block.role === "title" || block.role === "subtitle" ? block.role : snapshot.format === "quarto" && block.kind === "heading" && block.level === 1 ? "section" : null;
@@ -114,7 +115,7 @@ export function projection(snapshot, previousDoc = null) {
       } else if (block.kind === "opaque") {
         const text = block.text ?? snapshot.source.slice(block.from, block.to);
         if (snapshot.format === "typst" && /^\s*#(?:set|let|show|import|include)\b/.test(text)) context.push(text);
-        node = schema.nodes.opaque.create({ text, owner: own(block) });
+        node = schema.nodes.opaque.create({ text, owner: own(block), presentation: block.presentation, include: block.include, count: block.count });
       } else if (block.kind === "cell" && !block.children?.length) {
         node = schema.nodes.cell.create(cellAttrs(block), schema.nodes.paragraph.create(null, inline(block, pos + 2)));
       } else if (block.role === "figure") {
@@ -148,5 +149,5 @@ export function projection(snapshot, previousDoc = null) {
     nativeFields = snapshot.fields.map(field => entries.get(field.id)).filter(Boolean);
     if (nativeFields.length === visualFields.length && nativeFields.every((entry, index) => entry === visualFields[index])) nativeFields = visualFields;
   }
-  return { doc, objects, nativeFields, visualFields, context: context.join("\0") };
+  return { doc, objects, nativeFields, visualFields, tasks, context: context.join("\0") };
 }

@@ -3,4 +3,20 @@
 .pmv2-rendered-display { display: block; max-width: 100%; overflow-x: auto; overflow-y: visible; padding: .3rem; text-align: center; }
 .pmv2-rendered-display .katex-display { margin: .65rem 0; }
 .pmv2-rendered-math math { font-size: 1.05em; }
-.pmv2-content pre.pmv2-compact-source { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--pm-muted, GrayText); font-size: .8rem; margin-block: .4rem; }
+.pmv2-content pre.pmv2-source-pill {
+  display: table;
+  margin-block: .5rem;
+  padding: .2rem .65rem;
+  border: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+  border-radius: 999px;
+  color: var(--pm-accent, var(--color-brand, LinkText));
+  background: color-mix(in srgb, currentColor 7%, transparent);
+  font: 600 .8rem/1.4 var(--lp-sans);
+}
+.pmv2-content pre.pmv2-make-title {
+  display: table;
+  margin-block: .25rem;
+  color: var(--pm-muted, GrayText);
+  background: transparent;
+  font-size: .75rem;
+}

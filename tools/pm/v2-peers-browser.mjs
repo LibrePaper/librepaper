@@ -4,7 +4,7 @@ const HIDDEN = "hidden note";
 const formats = {
   latex: { ext: "tex", comment: `% ${HIDDEN}`, inline: String.raw`\unknown{kept}`, bold: String.raw`\textbf{target}`,
     block: "\\begin{verbatim}\nkept block\n\\end{verbatim}", open: "\\documentclass{article}\n\\begin{document}\n", close: "\n\\end{document}",
-    preamble: ["\\documentclass{article}"] },
+    preamble: ["Preamble"] },
   typst: { ext: "typ", comment: `// ${HIDDEN}`, inline: "#unknown(kept)", bold: "*target*", block: "```text\nkept block\n```" },
   markdown: { ext: "md", comment: `<!-- ${HIDDEN} -->`, inline: "`kept`", bold: "**target**", block: "```text\nkept block\n```" },
   quarto: { ext: "qmd", comment: `<!-- ${HIDDEN} -->`, inline: "`kept`", bold: "**target**", block: "```text\nkept block\n```" },

@@ -54,6 +54,12 @@ td .pmv2-break { color: var(--color-text-secondary, GrayText); background: none;
 .pmv2-figure-source:focus-visible { outline: 2px solid Highlight; outline-offset: 1px; }
 .pmv2-figure figcaption { min-height: 1.5em; font: var(--lp-caption-font); text-align: left; }
 .pmv2-figure figcaption > p { margin: .35rem 0; }
+/* Keep the editable text in the layout tree so entering it can reveal the description. */
+.pmv2-figure-compact-description:not(:hover, :focus-within) > img:not([hidden]) ~ figcaption {
+  height: 0;
+  min-height: 0;
+  overflow: hidden;
+}
 .pmv2-figure-missing { display: block; padding: 1rem; background: color-mix(in srgb, var(--color-text, CanvasText) 5%, transparent); color: var(--color-text-secondary, GrayText); text-align: center; }
 .pmv2-figure-missing[hidden] { display: none; }
 
@@ -105,3 +111,16 @@ td .pmv2-break { color: var(--color-text-secondary, GrayText); background: none;
 
 /* Isolate formula layout without clipping tall equations. */
 .pmv2-content p:has(.pmv2-rendered-math) { contain: layout style; }
+.pmv2-content .pmv2-task-box {
+  position: absolute;
+  inset-inline-start: var(--pmv2-list-indent, 0ch);
+  inline-size: calc(var(--pmv2-list-padding) - .4rem);
+  border: 0;
+  padding: 0;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  text-align: end;
+  cursor: pointer;
+}
+.pmv2-include-preview { font: inherit; white-space: normal; padding: .5em 1em; }

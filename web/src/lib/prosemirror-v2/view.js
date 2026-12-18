@@ -1,3 +1,4 @@
+import { planTaskCycle, taskDecorations } from "./tasks.js";
 import headings from "../../styles/document-headings.css?raw";
 import "../../styles/document-typography.css";
 import { snap, changedMiddle } from "./graphemes.js";
@@ -6,6 +7,8 @@ import { planDisplayMath } from "./display.js";
 import { createReviewPlugin, updateReview } from "./review.js";
 import { reviewMap, fitReview, shiftAuthors } from "./review-map.js";
 import { visualVim } from "../prosemirror/vim.js";
+import { includedSource } from "./includes.js";
+import { DOMSerializer } from "prosemirror-model";
 import { schema, projection, visibleText } from "./projection.js";
 import { EditorState, Plugin, NodeSelection, TextSelection } from "prosemirror-state";
 import { Decoration, DecorationSet, EditorView } from "prosemirror-view";
@@ -20,7 +23,7 @@ import { styleMarks } from "./styles.js";
 import { createSourceOverlay } from "./overlay.js";
 import { renderObject } from "./render.js";
 import { createSearch } from "./search.js";
-import { figureNodeView, sourceNodeView } from "./figure.js";
+import { compactFigureDescriptions, figureNodeView, sourceNodeView } from "./figure.js";
 import { loadTypst } from "../prosemirror/engines.js";
 import "./view.css";
 
@@ -61,6 +64,7 @@ export function createNativeMathRenderer(project = null, getSource = () => "") {
  * @property {(record: any, reason: string) => void} [onRejectedDraft]
  * @property {any} [recoveryDraft]
  * @property {any} [cellOutputOptions]
+ * @property {() => {main: string, texts: Record<string, string>} | null} [includeProject]
  * @property {any} [review]
  * @property {boolean} [vim]
  * @property {(mode: string) => void} [onMode]
@@ -77,7 +81,7 @@ export function createNativeMathRenderer(project = null, getSource = () => "") {
  * @param {EditorOptions} options
  */
 export function createEditor(host, { source = "", format = "markdown", onChange = () => false,
-  onUndo = () => false, onRedo = () => false, onRejectedDraft = null, recoveryDraft = null, review = null, vim = false, onMode = () => {}, onUnsupported = () => {}, onSearch = () => {}, onSelection = () => {}, renderTypst, resolveImage, cellOutputOptions = null } = {}) {
+  onUndo = () => false, onRedo = () => false, onRejectedDraft = null, recoveryDraft = null, review = null, vim = false, onMode = () => {}, onUnsupported = () => {}, onSearch = () => {}, onSelection = () => {}, renderTypst, resolveImage, includeProject, cellOutputOptions = null } = {}) {
   let snapshot, objects, view, overlay, renderContext = "";
   let inputScrollFrame = 0;
   let landing = null, landingTimer = null;
@@ -132,10 +136,10 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
         class: `pm-review-comment${comment.highlight ? " pm-review-highlight" : ""}${comment.selected ? " pm-review-selected" : ""}`,
         "data-review-comment": String(comment.id), style: /^#[0-9a-f]{6}$/i.test(comment.color) ? `--pm-review-color: ${comment.color}` : undefined })))]) } });
   /** @type {Set<() => void>} */
-  const objectRefreshers = new Set();
+  const objectRefreshers = new Set(), includeRefreshers = new Set();
   const nativeMath = format === "typst" && !renderTypst ? createNativeMathRenderer(null, () => source) : null;
   const renderNative = renderTypst ?? nativeMath?.render;
-  let nativeFields = [], visualFields = [];
+  let nativeFields = [], visualFields = [], tasks = [];
   // Native order and visual order can differ inside spanning grid cells.
   // Inclusive endpoints intentionally keep the original first/last tie rules.
   const lowerBound = (entries, offset, key, after = false) => {
@@ -255,6 +259,7 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     const projected = projection(snapshot, view && sameFormat ? view.state.doc : null);
     nativeFields = projected.nativeFields;
     visualFields = projected.visualFields;
+    tasks = projected.tasks;
     objects = projected.objects;
     if (cellOutputOptions) {
       const placed = sameFormat && outputSaved ? outputPlace(projected.doc, objects, source, outputSaved) : null;
@@ -456,7 +461,7 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     return true;
   };
   const opaqueView = (node, _view, getPos) => {
-    const dom = document.createElement(node.type === schema.nodes.opaque ? "pre" : "span");
+    const dom = document.createElement(node.type === schema.nodes.opaque ? node.attrs.include ? "div" : "pre" : "span");
     dom.className = "pmv2-opaque";
     dom.textContent = node.attrs.text;
     dom.contentEditable = "false";
@@ -475,27 +480,42 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     });
     // Presentation uses the parser's comment-filtered spelling. The overlay
     // still owns the complete, untouched native from/to range.
-    let renderedText = node.attrs.text, renderedFormat = format, renderedContext = renderContext;
-    const render = () => renderObject(dom, { source: node.attrs.text, format,
-      inline: node.type === schema.nodes.inline_opaque }, { renderTypst: renderNative });
+    let renderedText = node.attrs.text, renderedPresentation = node.attrs.presentation, renderedFormat = format, renderedContext = renderContext;
+    const readInclude = project => node.attrs.include
+      ? includedSource(project === undefined ? includeProject?.() : project, node.attrs.include, format) : null;
+    let included = readInclude(undefined);
+    const render = () => {
+      if (!node.attrs.include) return renderObject(dom, { source: node.attrs.text, format,
+        inline: node.type === schema.nodes.inline_opaque, presentation: node.attrs.presentation, count: node.attrs.count }, { renderTypst: renderNative });
+      dom.title = node.attrs.text;
+      dom.classList.toggle("pmv2-include-preview", included !== null);
+      dom.replaceChildren(included === null ? node.attrs.text : DOMSerializer.fromSchema(schema)
+        .serializeFragment(projection(parseDocument(included, format)).doc.content, { document: dom.ownerDocument }));
+      return () => {};
+    };
     let cleanup = render();
-    const refresh = () => {
-      if (node.attrs.text === renderedText && format === renderedFormat && renderContext === renderedContext) return;
+    const refresh = (project = undefined) => {
+      const nextIncluded = readInclude(project);
+      if (node.attrs.text === renderedText && node.attrs.presentation === renderedPresentation && format === renderedFormat && renderContext === renderedContext && nextIncluded === included) return;
+      included = nextIncluded;
+      cleanup();
       renderedText = node.attrs.text;
+      renderedPresentation = node.attrs.presentation;
       renderedFormat = format;
       renderedContext = renderContext;
       cleanup = render();
     };
     objectRefreshers.add(refresh);
+    if (node.attrs.include) includeRefreshers.add(refresh);
     return {
       dom,
       update(next) {
-        if (next.type !== node.type) return false;
+        if (next.type !== node.type || Boolean(node.attrs.include) !== Boolean(next.attrs.include)) return false;
         node = next; // The owner id may have shifted.
         refresh();
         return true;
       },
-      destroy() { objectRefreshers.delete(refresh); cleanup(); },
+      destroy() { objectRefreshers.delete(refresh); includeRefreshers.delete(refresh); cleanup(); },
       stopEvent: event => event.type === "click" || event.type === "keydown",
     };
   };
@@ -545,7 +565,12 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
   const outputPlugin = cellOutputOptions && new Plugin({
     props: { decorations: state => format === "quarto" && outputDoc === state.doc ? outputSet : null },
   });
-  const plugins = () => [createReviewPlugin(reviewState(), lookupReview), blockMarks, ...(outputPlugin ? [outputPlugin] : []), ...(vimEnabled ? [vimPlugin ??= makeVim()] : []), keymap({
+  const taskBoxes = new Plugin({ props: { decorations: state =>
+    taskDecorations(state.doc, tasks, task => commit(planTaskCycle(source, task), true)) } });
+  const figureDescriptions = new Plugin({
+    props: { decorations: state => format === "markdown" && objects.size ? compactFigureDescriptions(state) : null },
+  });
+  const plugins = () => [figureDescriptions, taskBoxes, createReviewPlugin(reviewState(), lookupReview), blockMarks, ...(outputPlugin ? [outputPlugin] : []), ...(vimEnabled ? [vimPlugin ??= makeVim()] : []), keymap({
     "Mod-z": () => onUndo() === true, "Mod-Shift-z": () => onRedo() === true, "Mod-y": () => onRedo() === true,
     "Mod-b": () => { toggleMark("strong"); return true; }, "Mod-i": () => { toggleMark("em"); return true; },
     "Mod-f": () => { onSearch(); return true; },
@@ -559,7 +584,7 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
   view = new EditorView(host, {
     state: initial,
     nodeViews: { opaque: opaqueView, inline_opaque: opaqueView, container: sourceView, table: sourceView,
-      figure: node => figureNodeView(node, { resolveImage, openSource: openObject }) },
+      figure: node => figureNodeView(node, { resolveImage, openSource: openObject, isMarkdown: () => format === "markdown" }) },
     attributes: { class: "pm-content pmv2-content", role: "textbox", "aria-multiline": "true", "aria-label": m.pm_document() },
     handleTextInput(_view, from, to, text, defaultTr) {
       // IME updates may replace the entire DOM text node; its native default
@@ -702,6 +727,11 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
       return true;
     },
     find: createSearch(view),
+    refreshProject() {
+      if (!includeRefreshers.size) return;
+      const project = includeProject?.() ?? null;
+      for (const refresh of includeRefreshers) refresh(project);
+    },
     setQuartoResults(next) {
       if (!cellOutputOptions) return;
       outputResults = next;

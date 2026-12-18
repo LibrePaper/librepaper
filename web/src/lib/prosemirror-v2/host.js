@@ -28,19 +28,20 @@ export function mapHostSelection(before, after, selection, changes = null) {
 }
 
 /** Adapt only actual V2 capabilities to the app's native source/undo host. */
-export function createAppEditor(host, { source, format, onChange, onUndo, onRedo, onSelect, onRejectedDraft, recoveryDraft, initialSourceSelection, review = null, vim = false, onMode, onUnsupported, onSearch, project = null, quartoResults = null, labels = {} }) {
+export function createAppEditor(host, { source, format, onChange, onUndo, onRedo, onSelect, onRejectedDraft, recoveryDraft, initialSourceSelection, review = null, vim = false, onMode, onUnsupported, onSearch, project = null, subscribeProject = null, quartoResults = null, labels = {} }) {
   const nativeMath = format === "typst" ? createNativeMathRenderer(project, () => editor.getSource()) : null;
   let editor;
   const ime = createImeHost({ source, format, editor: () => editor, accept: onChange, reject: (record, reason) => editor.retainDraft(record, reason), mapSelection: mapHostSelection });
-  editor = createEditor(host, { source, format, onChange: ime.change, onUndo, onRedo, onRejectedDraft, recoveryDraft, review, vim, onMode, onUnsupported, onSearch, renderTypst: nativeMath?.render, resolveImage: path => figureAsset(project, path), cellOutputOptions: format === "quarto" ? { results: quartoResults, project, labels } : null,
+  editor = createEditor(host, { source, format, onChange: ime.change, onUndo, onRedo, onRejectedDraft, recoveryDraft, review, vim, onMode, onUnsupported, onSearch, renderTypst: nativeMath?.render, resolveImage: path => figureAsset(project, path), includeProject: project, cellOutputOptions: format === "quarto" ? { results: quartoResults, project, labels } : null,
     onSelection(selection) { if (!ime.active) onSelect?.({ ...selection, ...headingState(host.pmV2?.getSnapshot(), selection), maxHeading: maxHeadingLevel(format) }); } });
+  const detachProject = subscribeProject?.(editor.refreshProject);
   const detachIme = ime.attach(editor.view.dom);
   if (initialSourceSelection) editor.selectSource(initialSourceSelection.anchor, initialSourceSelection.head, false);
   const initial = editor.getSourceSelection();
   onSelect?.({ ...initial, activeMarks: editor.getActiveMarks(), from: initial && Math.min(initial.anchor, initial.head), to: initial && Math.max(initial.anchor, initial.head), ...headingState(editor.getSnapshot(), initial), maxHeading: maxHeadingLevel(format) });
   return {
     resumeDraft: editor.resumeDraft, discardDraft: editor.discardDraft,
-    view: editor.view, focus: editor.focus, setQuartoResults: editor.setQuartoResults, setReview: ime.setReview, setVim: editor.setVim, destroy() { detachIme(); editor.destroy(); nativeMath?.destroy(); }, getSource: ime.getSource,
+    view: editor.view, focus: editor.focus, setQuartoResults: editor.setQuartoResults, setReview: ime.setReview, setVim: editor.setVim, destroy() { detachProject?.(); detachIme(); editor.destroy(); nativeMath?.destroy(); }, getSource: ime.getSource,
     getSourceSelection: () => ime.active ? null : editor.getSourceSelection(), selectSource: editor.selectSource, setSource: ime.sync,
     insertCitation(key, target = { source: editor.getSource(), selection: editor.getSourceSelection() }) {
       if (ime.active || editor.view.composing || !target) return false;

@@ -12,6 +12,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 // the real app/session harness and belong to prosemirror-browser.mjs instead.
 const standalone = {
   core: ["v2-browser.mjs", "checkV2"],
+  task: ["v2-task-browser.mjs", "checkV2Task"],
   clipboard: ["v2-clipboard-browser.mjs", "checkV2Clipboard"],
   rich: ["v2-rich-clipboard-browser.mjs", "checkV2RichClipboard"],
   ime: ["v2-ime-browser.mjs", "checkV2Ime"],

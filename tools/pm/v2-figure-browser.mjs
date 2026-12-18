@@ -24,20 +24,46 @@ export async function checkV2Figure(page) {
     await page.locator(".pmv2-figure").waitFor({ state: "visible" });
     await sourceIs(source);
   };
-  const caret = async (text, offset) => {
-    const point = await page.evaluate(({ text, offset }) => {
+  const caret = async (text, offset, exact = false) => {
+    const point = await page.evaluate(({ text, offset, exact }) => {
       const view = document.querySelector(".pm-paper").pmV2.view;
       let position = null;
       view.state.doc.descendants((node, at) => {
-        if (node.isText && node.text.includes(text)) position = at + node.text.indexOf(text) + offset;
+        if (node.isText && (exact ? node.text === text : node.text.includes(text))) position = at + node.text.indexOf(text) + offset;
       });
       if (position == null) return null;
       const rect = view.coordsAtPos(position);
       return { x: rect.left, y: (rect.top + rect.bottom) / 2 };
-    }, { text, offset });
+    }, { text, offset, exact });
     assert.equal(Boolean(point), true);
     await page.mouse.click(point.x, point.y);
   };
+  const withCaption = "Intro.\n\n![The demo chart](images/chart.svg)\n\n*The demo chart, loaded as a relative project asset.*";
+  await mount("markdown", withCaption);
+  const compactFigure = page.locator(".pmv2-figure");
+  const description = compactFigure.locator("figcaption");
+  await compactFigure.getByRole("img", { name: "The demo chart" }).waitFor();
+  await caret("Intro.", 1);
+  await page.waitForFunction(() => document.querySelector(".pmv2-figure figcaption").getBoundingClientRect().height === 0);
+  assert.equal(await page.locator(".pmv2-content > p > em").innerText(), "The demo chart, loaded as a relative project asset.");
+  await compactFigure.hover();
+  await caret("The demo chart", 8, true);
+  await page.keyboard.type("X");
+  await sourceIs(withCaption.replace("demo chart]", "demoX chart]"));
+  assert.equal(await compactFigure.locator("img").getAttribute("alt"), "The demoX chart");
+  assert.equal(await description.innerText(), "The demoX chart");
+  await caret("Intro.", 1);
+  const compactPencil = compactFigure.getByRole("button");
+  await compactPencil.focus();
+  await page.keyboard.press("Enter");
+  const compactOverlay = page.locator(".pmv2-source-overlay");
+  assert.equal(await compactOverlay.locator("textarea").inputValue(), "![The demoX chart](images/chart.svg)");
+  await compactOverlay.locator('[data-pmv2-object="cancel"]').click();
+
+  await mount("quarto", withCaption);
+  assert.equal(await page.locator(".pmv2-figure-compact-description").count(), 0);
+  assert.equal(await page.locator(".pmv2-figure figcaption").innerText(), "The demo chart");
+
   for (const format of ["markdown", "quarto"]) {
     const figure = "![A clear caption](images/chart.svg){#fig-careful width=50%}";
     const source = `Before stays.\n\n${figure}\n\nAfter stays.`;

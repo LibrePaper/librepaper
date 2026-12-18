@@ -10,7 +10,7 @@
   import { VERBS } from "../lib/annotating.js";
   import { rankEntries, entryLabel, entryDetail } from "../lib/bibliography.js";
 
-  let { target, format, spellcheck = false, project, sourcePath = null, fileId, activeFile, bibliography = [], keys = "default", review = null, recoveryDraft = null, quartoResults = null, resultsRevision = "", onRecovery = () => {}, onCaret = () => {}, onEditInSource = null, canEditInSource = false } = $props();
+  let { target, format, spellcheck = false, project, subscribeProject = null, sourcePath = null, fileId, activeFile, bibliography = [], keys = "default", review = null, recoveryDraft = null, quartoResults = null, resultsRevision = "", onRecovery = () => {}, onCaret = () => {}, onEditInSource = null, canEditInSource = false } = $props();
   let host = $state(null);
   let editor;
   let v2Active = $state(false);
@@ -279,7 +279,7 @@
       v2Active = useV2;
       searchOpen = false;
       editor = createEditor(host, {
-        source: currentSource, format, project, vim: keys === "vim",
+        source: currentSource, format, project, ...(useV2 ? { subscribeProject } : {}), vim: keys === "vim",
         quartoResults: currentQuartoResults(), resultsRevision,
         review, recoveryDraft,
         initialSourceSelection: { anchor: selection.anchor, head: selection.head, anchorAssoc: selection.assoc ?? 1, headAssoc: selection.assoc ?? 1 },

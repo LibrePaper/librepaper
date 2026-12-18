@@ -1,5 +1,6 @@
 import katex from "katex";
 import DOMPurify from "dompurify";
+import { m } from "../paraglide/messages.js";
 import { projectComments } from "../prosemirror/comments.js";
 import "katex/dist/katex.min.css";
 import katexCss from "katex/dist/katex.min.css?inline";
@@ -46,7 +47,7 @@ export function mathObject({ source, format, inline }) {
 /**
  * Render only presentation, never native source or owner identity.
  * @param {HTMLElement} dom Dedicated object-content element; its listeners stay with the caller.
- * @param {{source: string, format: string, inline: boolean}} object
+ * @param {{source: string, format: string, inline: boolean, presentation?: string | null, count?: number | null}} object
  * @param {{renderTypst?: (source: string, options: {inline: boolean, signal: AbortSignal}) => string | null | Promise<string | null>}} options
  * @returns {() => void} Invalidate pending work without clearing a newer render.
  */
@@ -61,15 +62,14 @@ export function renderObject(dom, object, { renderTypst } = {}) {
   };
   renders.set(dom, cleanup);
   dom.classList.toggle("pmv2-break", object.format === "latex" && object.inline && lineBreak.test(object.source));
-  // Compact setup directives visually. The same button still owns the full source.
-  const compactSource = !object.inline && (object.format === "latex"
-    ? /^\\(?:documentclass|usepackage|maketitle)\b/.test(object.source.trim())
-    : (object.format === "markdown" || object.format === "quarto") &&
-      /^---\r?\n(?:(?:bibliography|bibliography-style):[^\r\n]*\r?\n)+---$/.test(object.source.trim()));
-  dom.classList.toggle("pmv2-compact-source", compactSource);
+  const label = object.presentation === "preamble" ? m.folds_preamble()
+    : object.presentation === "front-matter" ? m.markdown_widgets_frontmatter_keys({ count: object.count ?? 0 }) : null;
+  dom.classList.toggle("pmv2-source-pill", Boolean(label));
+  dom.classList.toggle("pmv2-make-title", object.presentation === "make-title");
+  dom.setAttribute("aria-label", label ?? m.pm_edit_source());
   const fallback = () => {
     if (!active) return;
-    dom.textContent = object.source;
+    dom.textContent = label ?? object.source;
     dom.classList.remove("pmv2-rendered-math", "pmv2-rendered-display");
     dom.removeAttribute("aria-description");
   };

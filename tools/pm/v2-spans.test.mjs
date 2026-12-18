@@ -52,7 +52,7 @@ for (const format of ["markdown", "quarto"]) {
       ["See [a]{} now", "See ⟦[a]⟧⟦{}⟧ now"], ["See [a]{text} now", "See ⟦[a]⟧⟦{text}⟧ now"], ["See [a]{=html} now", "See ⟦[a]⟧⟦{=html}⟧ now"],
       ["See [a]{{< meta x >}} now", "See ⟦[a]⟧⟦{{< meta x >}}⟧ now"], ["See [a] {.x} now", "See ⟦[a]⟧  now"], ["See []{#a} now", "See ⟦[]⟧ now"],
       ["See ^[note]{.x} now", "See ⟦^[note]⟧ now"], ["See [^1]{.x} now", "See ⟦[^1]⟧ now"], ["See [@key] now", "See ⟦[@key]⟧ now"],
-      ["See [see @key]{.x} now", "See ⟦[see @key]⟧ now"], ["- [ ] todo", "⟦[ ]⟧ todo"], ["See \\[a]{.x} now", "See [a] now"],
+      ["See [see @key]{.x} now", "See ⟦[see @key]⟧ now"], ["- [ ] todo", "todo"], ["See \\[a]{.x} now", "See [a] now"],
     ]) assert.equal(shown(source, format), visible);
     for (const source of ["See [a](b){.c} now", "See [a][b]{.c} now"]) {
       const { fields } = parseDocument(source, format);

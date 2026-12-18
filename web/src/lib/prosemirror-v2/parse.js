@@ -1,3 +1,4 @@
+import { literalInclude } from "./includes.js";
 import { columns } from "./indentation.js";
 import { typstLinkEnd, typstPlainUnderscore } from "./typst-links.js";
 import { styleMark, scriptMark } from "./styles.js";
@@ -55,7 +56,7 @@ export function parseDocument(source, format) {
       const copy = Array.isArray(value) ? [] : {};
       lifted.set(value, copy);
       for (const [key, item] of Object.entries(value)) copy[key] =
-        /^(?:from|to|bodyFrom|bodyTo|textFrom|textTo|headTo)$/.test(key) && Number.isInteger(item) ? item + body.from : lift(item);
+        /^(?:from|to|bodyFrom|bodyTo|textFrom|textTo|headTo|boxAt)$/.test(key) && Number.isInteger(item) ? item + body.from : lift(item);
       return copy;
     };
     for (const field of inner.fields) {
@@ -436,11 +437,13 @@ export function parseDocument(source, format) {
     /** @type {any[]} */
     const result = []; let at = from;
     const topLevel = from === 0 && to === source.length;
+    let beforeTitle = topLevel;
     // A protected block indented into a list item leaves the item open for the lines after it.
     const protect = block => { result.push(itemColumn(result, block.from) ? { ...block, role: "item-continuation" } : block); at = block.to; };
     while (at < to) {
       const newline = source.indexOf("\n", at), lineEnd = newline < 0 ? to : Math.min(to, newline + 1);
       const [start, end] = trim(at, lineEnd), line = source.slice(start, end);
+      if (format === "latex" && /^\\(?:title(?![A-Za-z@])|begin\{document\})/.test(line)) beforeTitle = false;
       // Many blocks end before their last line does. The rest of that line is not a blank line.
       if (!line && (body || at > from) && source[at - 1] !== "\n") { at = lineEnd; continue; }
       if (!line && (topLevel || body) && !/[ \t]/.test(source.slice(at, lineEnd))) {
@@ -526,12 +529,22 @@ export function parseDocument(source, format) {
         const { to: finish } = fenceEnd(end, to, quoted[2], 0, 3, quoted[1].split(">").length - 1);
         protect({ ...opaque(start, finish), text: source.slice(start, finish) }); continue;
       }
+      const include = (topLevel || body) && (at === 0 || source[at - 1] === "\n") && !continuation &&
+        commentAt(start, end) === commentSpans.length
+        ? literalInclude(line, format) : null;
+      if (include && (!include.command || !macros.has(include.command))) {
+        result.push({ ...opaque(at, end), include: include.path });
+        at = lineEnd; continue;
+      }
       if ((format === "markdown" || format === "quarto") && at === 0 && line === "---") {
         const close = /^---[ \t]*$/gm; close.lastIndex = lineEnd;
         const found = close.exec(source), finish = found ? found.index + found[0].length : to;
         const metadata = found && yamlFrontMatter(source, found.index, format);
+        const settings = found && /^---\r?\n(?:(?:bibliography|bibliography-style):[^\r\n]*\r?\n)+---$/.test(source.slice(at, finish).trim());
         result.push(metadata ? { kind: "container", role: "front-matter", from: at, to: finish, children: metadata.map(block => block.yaml
-          ? { kind: block.kind, ...(block.role ? { role: block.role } : {}), from: block.from, to: block.to, level: 1, inline: yamlInline(block) } : opaque(block.from, block.to)) } : opaque(at, finish));
+          ? { kind: block.kind, ...(block.role ? { role: block.role } : {}), from: block.from, to: block.to, level: 1, inline: yamlInline(block) } : opaque(block.from, block.to)) } : settings
+            ? { ...opaque(at, finish), presentation: "front-matter", count: source.slice(at, finish).split("\n").length - 2 }
+            : opaque(at, finish));
         at = finish; continue;
       }
       if (format === "markdown" || format === "quarto") {
@@ -684,9 +697,9 @@ export function parseDocument(source, format) {
             children: (nativeBlock.parts || [nativeBlock]).map(part => ({ kind: "prose", from: part.bodyFrom, to: part.bodyTo,
               inline: inline(part.bodyFrom, part.bodyTo, "prose") })) });
           else result.push({ kind: nativeBlock.kind, from: at, to: nativeBlock.to,
-            inline: inline(nativeBlock.bodyFrom, nativeBlock.bodyTo, nativeBlock.kind, [], nativeBlock.marker),
+            inline: inline(nativeBlock.bodyFrom, nativeBlock.bodyTo, nativeBlock.kind, [], nativeBlock.task ? undefined : nativeBlock.marker),
             ...(nativeBlock.level ? { level: nativeBlock.level } : {}), ...(nativeBlock.marker ? { marker: nativeBlock.marker } : {}),
-            ...(nativeBlock.role ? { role: nativeBlock.role } : {}) });
+            ...(nativeBlock.role ? { role: nativeBlock.role } : {}), ...(nativeBlock.task ? { task: nativeBlock.task } : {}) });
         }
         at = nativeBlock.to; continue;
       }
@@ -737,7 +750,28 @@ export function parseDocument(source, format) {
       if (item) result.push({ ...prose(start + item[0].length, lineEnd, "item", { marker: item[0] }), from: at, to: lineEnd });
       else if ((format === "markdown" || format === "quarto") && /^<\/?[A-Za-z][\w:-]*(?:\s|>)/.test(line) || format === "latex" && /^\\/.test(line) && !escapeAt(source, start, format) && !/^\\(?:textbf|emph|textit)\{/.test(line) || format === "typst" && /^#/.test(line) && !bodied && !/^#(?:strong|emph)\[/.test(line) || /^(?:```|~~~|:::|---$)/.test(line)) {
         const finish = protectedEnd(start, lineEnd, to);
-        result.push(opaque(at, finish)); at = finish; continue;
+        const block = opaque(at, finish);
+        const setup = format === "latex" && beforeTitle && /^\\(?:documentclass|usepackage)(?=\s|\[|\{)/.exec(block.text.trimStart());
+        let standalone = false;
+        if (setup) {
+          let argument = trim(start + setup[0].length, finish)[0];
+          if (source[argument] === "[") argument = trim(markedGroupEnd(argument, finish) ?? finish, finish)[0];
+          if (source[argument] === "{") {
+            const close = markedGroupEnd(argument, finish);
+            standalone = close != null && !opaque(close, finish).text.trim();
+          }
+        }
+        if (standalone) {
+          const previous = result.at(-1);
+          if (previous?.presentation === "preamble" && previous.to === at) {
+            previous.to = finish;
+            previous.text += block.text;
+          } else result.push({ ...block, presentation: "preamble" });
+        } else {
+          result.push(format === "latex" && block.text.trim() === "\\maketitle"
+            ? { ...block, presentation: "make-title" } : block);
+        }
+        at = finish; continue;
       }
       else result.push(prose(format === "typst" && continuation ? start : at, lineEnd));
       at = lineEnd;
