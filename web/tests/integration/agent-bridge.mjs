@@ -175,7 +175,7 @@ try {
   assert.equal(changes[0].inserted, "The revised");
   assert.equal(changes[0].deleted, "first", "the change keeps the words it replaced");
   assert.equal(changes[0].author, "Opus 5.5", "the change carries the model name");
-  assert.match(changes[0].who, /^agent:/, "and an agent key, not an account");
+  assert.match(changes[0].who, /^agent-v2:[0-9a-f]{64}$/, "and a versioned agent digest, not an account");
   assert.ok(changes[0].run, "a pass tags its changes with a run");
   page.close();
   const stored = await fetch(`${deployment.base}/api/documents/${slug}/comments`, {
