@@ -27,13 +27,14 @@ LibrePaper is open source, under the MIT licence. Anyone can read the code, test
 ## What the design limits
 
 - **Documents are never compiled on the server.** LaTeX, Typst, Quarto and friends never run there. Typesetting runs as WebAssembly inside the browser's sandbox, which gives you some protection from a hostile document.
+- **The preview runs on a separate origin.** LibrePaper asks the browser to sever the link between a popup opened by the preview and the tab that opened it. This keeps the popup from following you to another project's preview through that link.
 - **The server runs no AI model.** An agent reaches LibrePaper only through an API, with a token and a permission that the project owner sets. It cannot run code on the server. A host can turn agent access off for the whole server with `agents = false` in `librepaper.toml`; see [Agents and local builds](https://librepaper.org/host/advanced.html#agents-and-local-builds). The switch closes the server's own agent access. It cannot stop a person from pasting a document into a chat app, or from pointing an agent at files they downloaded.
 - **Code runs only on your own computer, and only when you ask.** Notebooks such as [Quarto](https://librepaper.org/notebooks/quarto.html) and [Calepin](https://librepaper.org/notebooks/calepin.html) run R or Python code, for example to draw a figure. That code runs only in the [desktop app](https://librepaper.org/desktop-app.html), never in a web browser, and only when you press **Run code**. An agent can start a run only if you allow it for that project. A host can stop pages from their server from running code with `local_builds = false` in `librepaper.toml`; see [Agents and local builds](https://librepaper.org/host/advanced.html#agents-and-local-builds). The switch is a policy for a healthy server: the page stops offering **Run code**, and a compromised server could offer it again.
 
 ## What it does not protect
 
 - **The operator can read everything.** Nothing is end-to-end encrypted. Whoever runs the server can read every document, comment and account, and so can anyone who breaks into it. Do not put confidential material on a server you do not control. The [privacy page](https://librepaper.org/privacy.html) says what librepaper.org stores.
-- **Run code for computational notebooks is not sandboxed.** The code runs as you. It can read your files and reach the internet. Every editor of a document can change its code, and a compromised server could start a run. Press **Run code** only on documents whose editors you trust, and use the desktop app only with a server you trust.
+- **Run code for computational notebooks is not sandboxed.** The code runs as you. It can read your files and reach the internet. Every editor of a document can change its code, and a compromised server could start a run. Local builds also run programs with your permissions. Build locally or press **Run code** only on documents whose editors you trust, and use the desktop app only with a server you trust.
 
 ## Hosting a server
 
