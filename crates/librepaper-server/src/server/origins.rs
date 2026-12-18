@@ -390,6 +390,7 @@ fn is_loopback_name(name: &str) -> bool {
 #[derive(Clone, Debug)]
 pub struct Arrival {
     pub scheme: &'static str,
+    pub(super) client_network: String,
     side: Side,
     here: Origin,
     reader: Origin,
@@ -402,6 +403,7 @@ impl Arrival {
     fn settled(side: Side, here: Origin, reader: Origin, docs: Origin) -> Arrival {
         Arrival {
             scheme: here.scheme,
+            client_network: String::new(),
             side,
             here,
             reader,

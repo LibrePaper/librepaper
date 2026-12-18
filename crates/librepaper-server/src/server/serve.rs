@@ -777,6 +777,7 @@ pub async fn serve(options: ServeOptions) {
             let sweeper = sweeper.clone();
             async move {
                 sweeper.cost.housekeep();
+                sweeper.tokens.housekeep();
                 if !sweeper.rooms.registry().all().await.is_empty() {
                     sweeper.rooms.housekeep().await;
                 }

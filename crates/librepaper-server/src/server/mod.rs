@@ -1117,7 +1117,8 @@ impl Server {
                 let app = self.app.clone();
                 let identity = self
                     .tokens
-                    .verify(
+                    .verify_from(
+                        Some(&arrival.client_network),
                         move |token| async move { app.check_token(&token).await },
                         &token,
                     )
