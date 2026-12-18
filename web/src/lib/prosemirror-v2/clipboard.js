@@ -161,8 +161,9 @@ function inlineSelection(snapshot, pieces, range) {
   const from = first.from + pieces[0].from, to = last.from + pieces.at(-1).to;
   const text = runs.map(run => run.text).join("");
   if (!text) return null;
-  const clipped = inline.some(field => field.to > range.from && field.from < from ||
-    field.from < range.to && field.to > to);
+  const clipped = inline.some(field =>
+    Math.max(field.from, range.from) < Math.min(field.to, from) ||
+    Math.max(field.from, to) < Math.min(field.to, range.to));
   const native = first.extents.map(extent => source.slice(extent.from, extent.bodyFrom)).join("") +
     source.slice(from, to) +
     [...last.extents].reverse().map(extent => source.slice(extent.bodyTo, extent.to)).join("");
