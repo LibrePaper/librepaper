@@ -72,23 +72,6 @@ For a `.qmd` in a subfolder, see [Nested documents](#nested-documents).
 
 Published results show what your code made from your data, and count against the document owner's storage. Delete them in **Settings → Account → Account storage → Storage by document → Delete shared results**.
 
-### Live draft or Quarto output
-
-The preview has two modes. Choose one in **Settings → Rendering → Quarto → Preview shows**.
-
-<img src="../images/quarto-preview-settings.png" width="560" alt="The Quarto section of Settings, Rendering. Default preview is set to PDF and Preview shows is set to Quarto output.">
-
-- **Live draft**, the default, is drawn by the browser. It follows every keystroke and shows your last run's output under each cell, in LibrePaper's own style. The browser cannot run Quarto, so your format's template and extensions do not apply.
-- **Quarto output** shows the page Quarto made on your last **Run code**, exactly as Quarto rendered it. It stays while you edit, until you run again.
-
-**Quarto output** needs the desktop app. In the browser, the preview is always the live draft.
-
-### The Quarto command
-
-**Run code** and downloads call Quarto with the commands in **Settings → Rendering → Quarto**, one each for HTML, PDF and DOCX. By default, the PDF command renders the PDF format your document names, such as `typst` or an [extension](#extensions)'s format, and Quarto's standard PDF when it names none.
-
-Changing a command overrides this: it runs exactly as written, for every Quarto document on this computer, whatever their YAML says. Reset it to go back to the default.
-
 ## Sync code and data
 
 Each coauthor needs their own copy of the scripts and data.
@@ -117,26 +100,22 @@ To edit the `.qmd` in your own editor too, [connect the project to the repositor
 
 Quarto runs as you: it can read your files, use your packages and reach the internet. The Run directory is not a sandbox. Code runs when you press **Run code**, when you download with a Run directory set, and when a connected agent runs a chunk while LibrePaper is open. Every editor can change the code. A host can [turn **Run code** off](../host/advanced.html#agents-and-local-builds) for everyone on its server.
 
-## Troubleshooting
+## Live draft or Quarto output
 
-**Quarto is not found.** **Settings → Tools** shows what the desktop app found on PATH and in Positron's or RStudio's bundled copy. Install Quarto or [point the app to it](../desktop-app.html#how-the-app-finds-your-tools), then press **Rescan**.
+The preview has two modes. Choose one in **Settings → Rendering → Quarto → Preview shows**.
 
-**Code cannot find a file.** Code reads only from the Run directory, including images loaded with `knitr::include_graphics()`. See [Relative paths](#relative-paths).
+<img src="../images/quarto-preview-settings.png" width="560" alt="The Quarto section of Settings, Rendering. Default preview is set to PDF and Preview shows is set to Quarto output.">
 
-**Output is stale after data changed.** With `cache: true`, Quarto does not notice a changed data file. Choose **Run without cache** in the menu beside **Run code**, or in R add `#| cache.extra: !expr tools::md5sum("data/survey.csv")` to the cell.
+- **Live draft**, the default, is drawn by the browser. It follows every keystroke and shows your last run's output under each cell, in LibrePaper's own style. The browser cannot run Quarto, so your format's template and extensions do not apply.
+- **Quarto output** shows the page Quarto made on your last **Run code**, exactly as Quarto rendered it. It stays while you edit, until you run again.
 
-**An included file is one run behind.** Quarto reads `{{< include >}}` before code runs, so a file your code writes is included from the next run.
+**Quarto output** needs the desktop app. In the browser, the preview is always the live draft.
 
-**Coauthors keep data in different places.** Read the location from a variable:
+## The Quarto command
 
-```r
-data_root <- Sys.getenv("HARVEST_DATA", "data")
-survey <- read.csv(file.path(data_root, "survey.csv"))
-```
+**Run code** and downloads call Quarto with the commands in **Settings → Rendering → Quarto**, one each for HTML, PDF and DOCX. By default, the PDF command renders the PDF format your document names, such as `typst` or an [extension](#extensions)'s format, and Quarto's standard PDF when it names none.
 
-A coauthor sets `HARVEST_DATA=/path/to/their/data` in their `~/.Renviron`; everyone else gets `data`.
-
-**Windows network drives.** Markdown cannot see Run directory files there. See [Technical details](#technical-details).
+Changing a command overrides this: it runs exactly as written, for every Quarto document on this computer, whatever their YAML says. Reset it to go back to the default.
 
 ## Extensions
 
@@ -160,6 +139,27 @@ The preview now shows the PDF your extension made, and keeps it while you edit. 
 If you changed the Quarto PDF command, your extension is not used: see [The Quarto command](#the-quarto-command).
 
 If your YAML lists more than one format, Quarto adds an "Other Formats" list of links to HTML output. Those files are not made here, so the links lead nowhere. Hide them with `format-links: false`.
+
+## Troubleshooting
+
+**Quarto is not found.** **Settings → Tools** shows what the desktop app found on PATH and in Positron's or RStudio's bundled copy. Install Quarto or [point the app to it](../desktop-app.html#how-the-app-finds-your-tools), then press **Rescan**.
+
+**Code cannot find a file.** Code reads only from the Run directory, including images loaded with `knitr::include_graphics()`. See [Relative paths](#relative-paths).
+
+**Output is stale after data changed.** With `cache: true`, Quarto does not notice a changed data file. Choose **Run without cache** in the menu beside **Run code**, or in R add `#| cache.extra: !expr tools::md5sum("data/survey.csv")` to the cell.
+
+**An included file is one run behind.** Quarto reads `{{< include >}}` before code runs, so a file your code writes is included from the next run.
+
+**Coauthors keep data in different places.** Read the location from a variable:
+
+```r
+data_root <- Sys.getenv("HARVEST_DATA", "data")
+survey <- read.csv(file.path(data_root, "survey.csv"))
+```
+
+A coauthor sets `HARVEST_DATA=/path/to/their/data` in their `~/.Renviron`; everyone else gets `data`.
+
+**Windows network drives.** Markdown cannot see Run directory files there. See [Technical details](#technical-details).
 
 ## Technical details
 
