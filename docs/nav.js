@@ -30,6 +30,12 @@ export const nav = [
   { path: "agents", label: "Agents" },
   { path: "cli", label: "Command line" },
   {
+    label: "Editors",
+    pages: [
+      { path: "editors/neovim", label: "Neovim" },
+    ],
+  },
+  {
     label: "Self-hosting",
     pages: [
       { path: "host/simple", label: "Simple deployment" },

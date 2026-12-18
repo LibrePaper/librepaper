@@ -2,8 +2,35 @@
 
 The Neovim plugin opens a LibrePaper project in ordinary Neovim buffers. Edits
 made in a project buffer are sent to the project session while you type, so
-there is no save step for collaborators to see them. The bridge is
-`web/editors/bridge.mjs`, run with Bun over JSON-lines stdio.
+there is no save step for collaborators to see them. The bridge is supplied by
+new LibrePaper CLI releases. Desktop packages include the CLI and
+bridge, so packaged users do not need Bun; on macOS the plugin also discovers
+the CLI inside LibrePaper.app in `/Applications` or `~/Applications`. See the
+[CLI installation guide](../../docs/cli.md#install).
+
+## Packaged installation
+
+Install the plugin with your Neovim package manager. For lazy.nvim in this
+monorepo, use:
+
+```lua
+{
+  "LibrePaper/librepaper",
+  opts = {},
+}
+```
+
+With a native package layout, clone the repository into a `start` package:
+
+```sh
+git clone https://github.com/LibrePaper/librepaper \
+  ~/.local/share/nvim/site/pack/librepaper/start/librepaper
+```
+
+Check the installed CLI with `librepaper bridge --help`.
+
+The plugin defaults to the packaged `librepaper` command. If it is not on
+PATH, set `cli` to its absolute path in `setup`.
 
 ## Local checkout
 
@@ -25,9 +52,10 @@ require("librepaper").setup({
 })
 ```
 
-The default command is the bridge under the repository's `web` directory, so
-`cmd` is only needed when the checkout is elsewhere or Bun needs a custom
-invocation. The plugin starts one bridge for the project session.
+The explicit `cmd` override is required for a source checkout: it runs the
+bridge directly with Bun. The plugin starts one bridge for the project
+session. Packaged users should omit `cmd`; use `cli` only when the packaged
+CLI is not discoverable.
 
 The bridge uses the LibrePaper CLI login by default. `:LPSignIn [server]`
 selects and persists an HTTP(S) origin in Neovim's state directory. If the
