@@ -41,6 +41,7 @@ import json
 import os
 import re
 import secrets
+import stat
 import shlex
 import sys
 import tempfile
@@ -131,14 +132,53 @@ def describe(value, path, source):
     }
 
 
+def private_directory(directory, create=False):
+    if create:
+        os.makedirs(directory, mode=0o700, exist_ok=True)
+    info = os.lstat(directory)
+    if (not stat.S_ISDIR(info.st_mode)
+            or info.st_mode & 0o077
+            or (hasattr(os, "getuid") and info.st_uid != os.getuid())):
+        raise OSError("unsafe token directory")
+    # Reject symlink ancestors as well as the store itself.
+    parent = os.path.abspath(directory)
+    while parent != os.path.dirname(parent):
+        if stat.S_ISLNK(os.lstat(parent).st_mode):
+            raise OSError("symlink in token directory")
+        parent = os.path.dirname(parent)
+
+
+def read_private(path):
+    private_directory(os.path.dirname(path))
+    info = os.lstat(path)
+    if (not stat.S_ISREG(info.st_mode) or info.st_mode & 0o077
+            or (hasattr(os, "getuid") and info.st_uid != os.getuid())):
+        raise OSError("unsafe token file")
+    fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+    with os.fdopen(fd, encoding="utf-8") as handle:
+        return handle.read()
+
+
+def remove_private(path):
+    private_directory(os.path.dirname(path))
+    if stat.S_ISLNK(os.lstat(path).st_mode):
+        raise OSError("symlink token file")
+    os.remove(path)
+
+
 def write_private(path, text):
     directory = os.path.dirname(path)
-    if directory:
-        os.makedirs(directory, mode=0o700, exist_ok=True)
-    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(fd, "w") as handle:
-        handle.write(text)
-    os.chmod(path, 0o600)
+    private_directory(directory, create=True)
+    if os.path.lexists(path) and stat.S_ISLNK(os.lstat(path).st_mode):
+        raise OSError("symlink token file")
+    fd, temporary = tempfile.mkstemp(prefix=".lp-", dir=directory)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            handle.write(text)
+        os.replace(temporary, path)
+    finally:
+        if os.path.exists(temporary):
+            os.unlink(temporary)
 
 
 def store_private(name, text):
@@ -157,6 +197,7 @@ def stored_tokens():
     found, seen = [], set()
     for directory in (primary_dir(), fallback_dir()):
         try:
+            private_directory(directory)
             names = sorted(os.listdir(directory))
         except OSError:
             continue
@@ -165,8 +206,7 @@ def stored_tokens():
                 continue
             path = os.path.join(directory, name)
             try:
-                with open(path, encoding="utf-8") as handle:
-                    value = handle.read().strip()
+                value = read_private(path).strip()
             except (OSError, ValueError):
                 continue
             parsed = parse_token(value)
@@ -235,8 +275,7 @@ def agent_label(origin, slug):
     name = token_name(origin, slug) + ".model"
     for directory in (primary_dir(), fallback_dir()):
         try:
-            with open(os.path.join(directory, name), encoding="utf-8") as handle:
-                label = clean_label(handle.read())
+            label = clean_label(read_private(os.path.join(directory, name)))
         except (OSError, ValueError):
             continue
         if label:
@@ -665,7 +704,7 @@ def disconnect():
         die("the token comes from LIBREPAPER_AGENT_TOKEN, so there is no stored file to delete")
     for path in (found["path"], found["epoch"]):
         try:
-            os.remove(path)
+            remove_private(path)
         except FileNotFoundError:
             pass
         except OSError as error:
@@ -675,7 +714,7 @@ def disconnect():
     for directory in (primary_dir(), fallback_dir()):
         path = os.path.join(directory, name)
         try:
-            os.remove(path)
+            remove_private(path)
         except FileNotFoundError:
             pass
         except OSError as error:
