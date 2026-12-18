@@ -5735,7 +5735,9 @@
 
   {#snippet outlinePanel()}
     <PanelBoundary name="the outline">
-    <Outline headings={outlineHeadings} counts={outlineSections} activeFrom={outlineActiveFrom} onselect={openOutlineHeading} canMove={canMoveSections(outlineFormat)} onmove={moveOutlineSection} />
+    {#key toolbarPath}
+      <Outline headings={outlineHeadings} counts={outlineSections} activeFrom={outlineActiveFrom} onselect={openOutlineHeading} canMove={canMoveSections(outlineFormat)} onmove={moveOutlineSection} />
+    {/key}
     </PanelBoundary>
   {/snippet}
 

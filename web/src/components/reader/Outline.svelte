@@ -25,6 +25,7 @@
 
   // The filter lives only as long as the panel: it is not remembered.
   let filter = $state(OUTLINE_FILTER_ALL);
+  let expansionOverrides = $state(new Map());
 
   // The heading being dragged, and the index a drop would move it before
   // (headings.length for the end of the document).
@@ -46,12 +47,14 @@
   const firstLevel = $derived(headings.reduce((level, heading) => Math.min(level, heading.level), headings[0]?.level ?? 1));
   const activeHeading = $derived.by(() => {
     if (activeFrom == null) return null;
-    let active = null;
+    let from = null;
+    let section = null;
     for (const heading of headings) {
       if (heading.from > activeFrom) break;
-      active = heading;
+      from = heading.from;
+      if (heading.level === firstLevel) section = heading.from;
     }
-    return active?.from ?? null;
+    return { from, section };
   });
 
   // The filter control is offered only when the headings have TODO states or
@@ -63,16 +66,42 @@
       ? filter
       : OUTLINE_FILTER_ALL,
   );
-  const rows = $derived(filterOutline(headings, filterable ? activeFilter : OUTLINE_FILTER_ALL));
-  // Sections can move only when every heading is listed: a filtered outline
-  // would hide the sections a move has to go around.
-  const movable = $derived(canMove && !!onmove && (!filterable || activeFilter === OUTLINE_FILTER_ALL));
+  const filtering = $derived(filterable && activeFilter !== OUTLINE_FILTER_ALL);
+  const rows = $derived(filterOutline(headings, filtering ? activeFilter : OUTLINE_FILTER_ALL));
+  const visibleRows = $derived.by(() => {
+    let expanded = true;
+    return rows.flatMap((row) => {
+      const section = !filtering && row.heading.level === firstLevel;
+      const next = headings[row.index + 1];
+      const hasChildren = section && next != null && next.level > firstLevel;
+      if (section) {
+        expanded = expansionOverrides.get(sectionKey(row.heading))
+          ?? (row.heading.from === activeHeading?.section);
+      }
+      return section || expanded ? [{ ...row, expanded: hasChildren ? expanded : null }] : [];
+    });
+  });
+
+  function sectionKey(heading) {
+    return `${heading.from}:${heading.title}`;
+  }
+
+  function toggleSection(heading, expanded) {
+    const overrides = new Map(expansionOverrides);
+    overrides.set(sectionKey(heading), !expanded);
+    expansionOverrides = overrides;
+  }
+
+  // Moves always refer to the full source outline. Filtering hides arbitrary
+  // headings, so moves are only offered in the unfiltered view.
+  const movable = $derived(canMove && !!onmove && !filtering);
 
   // A row inside the dragged section (the heading itself, or the headings
   // after it up to the next heading of the same or higher level) is no target.
   function isInDraggedSection(index) {
     if (dragging == null || index < dragging) return false;
-    const level = headings[dragging].level;
+    const level = headings[dragging]?.level;
+    if (level == null) return false;
     let end = dragging + 1;
     while (end < headings.length && headings[end].level > level) end++;
     return index < end;
@@ -115,11 +144,15 @@
 
   function drop(event, target) {
     event.preventDefault();
-    if (dragging == null) return;
+    if (!movable || dragging == null) return;
     const index = dragging;
     // A collaborator's edit may have refreshed the outline mid-drag, so the
     // index may now name another heading. Then the drop does nothing.
     if (headings[index]?.from !== draggedFrom || headings[index]?.title !== draggedTitle) {
+      clearDrag();
+      return;
+    }
+    if (isInDraggedSection(target)) {
       clearDrag();
       return;
     }
@@ -182,39 +215,50 @@
         </select>
       </div>
     {/if}
-    {#if rows.length}
+    {#if visibleRows.length}
       <div class="outline-list" role="presentation" bind:this={list} ondragleave={dragLeave}>
-        {#each rows as row (row.heading.from)}
+        {#each visibleRows as row (row.heading.from)}
           {@const heading = row.heading}
-          <button
-            type="button"
-            class="outline-heading"
-            class:outline-heading-context={row.context}
-            class:outline-drop-before={movable && dropTarget === row.index}
-            style="--outline-indent: {Math.max(0, heading.level - firstLevel)}"
-            aria-current={activeHeading === heading.from ? "location" : undefined}
-            aria-keyshortcuts={movable ? "Alt+ArrowUp Alt+ArrowDown" : undefined}
-            aria-describedby={movable ? "outline-move-hint" : undefined}
-            data-from={heading.from}
-            draggable={movable ? "true" : undefined}
-            data-tip-wait="long" data-tip={heading.title}
-            onclick={() => choose(heading)}
-            ondragstart={movable ? (event) => dragStart(event, row) : undefined}
-            ondragover={movable ? (event) => dragOver(event, row.index) : undefined}
-            ondrop={movable ? (event) => drop(event, row.index) : undefined}
-            ondragend={movable ? dragEnd : undefined}
-            onkeydown={movable ? (event) => keyDown(event, row.index) : undefined}
-          >
-            {#if heading.todo}<span class="outline-todo" class:outline-todo-done={heading.done}>{heading.todo}</span>{/if}
-            {#if heading.priority}<span class="outline-priority">{`[#${heading.priority}]`}</span>{/if}
-            <span class="outline-title">{heading.title}</span>
-            {#if heading.tags?.length}
-              <span class="outline-tags">
-                {#each heading.tags as tag (tag)}<span class="outline-tag">{tag}</span>{/each}
-              </span>
+          <div class="outline-row" class:outline-row-gutter={!filtering}>
+            {#if row.expanded != null}
+              <button
+                type="button"
+                class="outline-collapse"
+                aria-label={heading.title}
+                aria-expanded={row.expanded}
+                onclick={() => toggleSection(heading, row.expanded)}
+              ><span aria-hidden="true">{row.expanded ? "▾" : "▸"}</span></button>
             {/if}
-            {#if counts[row.index] != null}{@const words = counts[row.index].toLocaleString(locale())}<span class="outline-count" aria-hidden="true" data-tip={m.outline_section_words({ count: counts[row.index], words })}>{words}</span><span class="sr-only">{m.outline_section_words({ count: counts[row.index], words })}</span>{/if}
-          </button>
+            <button
+              type="button"
+              class="outline-heading"
+              class:outline-heading-context={row.context}
+              class:outline-drop-before={movable && dropTarget === row.index}
+              style="--outline-indent: {Math.max(0, heading.level - firstLevel)}"
+              aria-current={activeHeading?.from === heading.from ? "location" : undefined}
+              aria-keyshortcuts={movable ? "Alt+ArrowUp Alt+ArrowDown" : undefined}
+              aria-describedby={movable ? "outline-move-hint" : undefined}
+              data-from={heading.from}
+              draggable={movable ? "true" : undefined}
+              data-tip-wait="long" data-tip={heading.title}
+              onclick={() => choose(heading)}
+              ondragstart={movable ? (event) => dragStart(event, row) : undefined}
+              ondragover={movable ? (event) => dragOver(event, row.index) : undefined}
+              ondrop={movable ? (event) => drop(event, row.index) : undefined}
+              ondragend={movable ? dragEnd : undefined}
+              onkeydown={movable ? (event) => keyDown(event, row.index) : undefined}
+            >
+              {#if heading.todo}<span class="outline-todo" class:outline-todo-done={heading.done}>{heading.todo}</span>{/if}
+              {#if heading.priority}<span class="outline-priority">{`[#${heading.priority}]`}</span>{/if}
+              <span class="outline-title">{heading.title}</span>
+              {#if heading.tags?.length}
+                <span class="outline-tags">
+                  {#each heading.tags as tag (tag)}<span class="outline-tag">{tag}</span>{/each}
+                </span>
+              {/if}
+              {#if counts[row.index] != null}{@const words = counts[row.index].toLocaleString(locale())}<span class="outline-count" aria-hidden="true" data-tip={m.outline_section_words({ count: counts[row.index], words })}>{words}</span><span class="sr-only">{m.outline_section_words({ count: counts[row.index], words })}</span>{/if}
+            </button>
+          </div>
         {/each}
         {#if dragging != null}
           <div
@@ -241,6 +285,15 @@
   .outline-filter .select { width: 100%; font-size: var(--text-sm); }
   /* The pane supplies the padding; the list only scrolls. */
   .outline-list { flex: 1 1 0; min-height: 0; overflow: auto; padding: 0; }
+  .outline-row { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .outline-row-gutter { grid-template-columns: 1.5rem minmax(0, 1fr); }
+  .outline-row-gutter .outline-heading { grid-column: 2; }
+  .outline-collapse {
+    color: var(--color-text-secondary);
+    border-radius: var(--radius-base);
+  }
+  .outline-collapse:hover, .outline-collapse:focus-visible { background: var(--color-divider); }
+  .outline-collapse:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
   .outline-heading {
     display: flex;
     width: 100%;

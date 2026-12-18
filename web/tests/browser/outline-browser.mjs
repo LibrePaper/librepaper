@@ -278,6 +278,9 @@ try {
   await until("Outline tooltip", () => tab.evaluate("[...document.querySelectorAll('[role=tooltip]')].some(node => node.textContent.trim() === 'Outline' && node.getClientRects().length)"), 5000);
   await clickHeading("HTML heading");
 
+  const toggleFor = (title) => `button.outline-collapse[aria-label=${JSON.stringify(title)}]`;
+  const headingVisible = (title) => tab.evaluate(`[...document.querySelectorAll('.outline .outline-title')].some(node => node.textContent.trim() === ${JSON.stringify(title)})`);
+
   // Every supported source syntax gets the same user-visible jump behavior.
   for (const [path, title, child, next] of [
     ["notes.md", "Markdown heading", "Markdown subsection", "Markdown next"],
@@ -292,7 +295,18 @@ try {
     assert.equal(await tab.evaluate(`document.querySelector('.outline .outline-heading[aria-current="location"] .outline-title')?.textContent.trim()`), child);
     await clickHeading(next);
     assert.equal(await tab.evaluate(`document.querySelector('.outline .outline-heading[aria-current="location"] .outline-title')?.textContent.trim()`), next, "active heading follows the next top-level heading");
-    assert.equal(await tab.evaluate(`Boolean([...document.querySelectorAll('.outline .outline-heading[aria-current="location"]')].find(node => node.textContent.includes(${JSON.stringify(child)})))`), false, "a previous subsection is no longer active");
+    await until("the previous section collapses", async () => !(await headingVisible(child)), 5000);
+    if (path === "notes.md") {
+      const toggle = toggleFor(title);
+      assert.equal(await tab.evaluate(`document.querySelector(${JSON.stringify(toggle)}).getAttribute("aria-expanded")`), "false");
+      await click(toggle);
+      await until("a manual toggle opens an inactive section", () => headingVisible(child), 5000);
+      await clickHeading(child);
+      await click(toggle);
+      await until("a manual toggle closes the active section", async () => !(await headingVisible(child)), 5000);
+      await click(toggle);
+      await until("the active section can be reopened", () => headingVisible(child), 5000);
+    }
   }
 
   // Empty and unsupported files do not inherit headings from the previous file.
@@ -358,6 +372,9 @@ try {
   await key("z", "KeyZ", 90, 2);
   await until("one more undo restores the original text", async () => (await tab.evaluate("window.editorState().text")) === quartoBefore, 5000);
   await until("the outline follows the second undo", () => tab.evaluate("document.querySelector('.outline .outline-heading .outline-title')?.textContent.trim() === 'Quarto heading'"), 5000);
+
+  await clickHeading("Quarto heading");
+  await waitHeading("Quarto subsection");
 
   // Dragging the first section onto the end zone moves it, subsection and all,
   // to the end of the file.
