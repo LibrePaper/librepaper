@@ -14,12 +14,9 @@ local comment_ns = api.nvim_create_namespace("librepaper.comments")
 local state = {
   ready = false,
   comments = {},
-  people = {},
-  following = nil,
   presence_timer = nil,
   managed_buffers = {},
   files = {},
-  jumping = false,
 }
 M.state = state
 
@@ -89,15 +86,6 @@ end
 local function file_entry(id)
   if type(state.files) ~= "table" then return nil end
   for _, item in ipairs(state.files) do if type(item) == "table" and item.id == id then return item end end
-end
-
-local function jump_to(file, offset)
-  if not present(file) or not present(offset) then return end
-  local ok, lp = pcall(require, "librepaper")
-  if not ok or type(lp.jump) ~= "function" then return end
-  state.jumping = true
-  pcall(lp.jump, file, offset)
-  vim.defer_fn(function() state.jumping = false end, 120)
 end
 
 local function text_lines(buf)
@@ -413,73 +401,13 @@ local function render_remote(person)
 end
 
 function M.refresh_presence(items)
-  state.people = {}
   for _, buf in ipairs(api.nvim_list_bufs()) do if api.nvim_buf_is_valid(buf) and managed_buffer(buf) then api.nvim_buf_clear_namespace(buf, remote_ns, 0, -1) end end
   local people = type(items) == "table" and first_present(items.participants, items.people, items.presence, items.users, items) or {}
   if type(people) ~= "table" then return end
   for _, person in ipairs(people) do
     local id = first_present(person.id, person.user_id, person.presence_id)
-    if present(id) then state.people[#state.people + 1] = person; render_remote(person) end
+    if present(id) then render_remote(person) end
   end
-  if state.following then
-    for _, person in ipairs(state.people) do
-      local id = first_present(person.id, person.user_id, person.presence_id)
-      local fid = first_present(person.file, person.file_id)
-      local offset = first_present(person.offset, person.byte_offset, person.cursor)
-      if id == state.following and present(fid) and present(offset) then
-        jump_to(fid, offset)
-        break
-      end
-    end
-  end
-end
-
-function M.people_picker(should_follow)
-  local people = state.people
-  if #people == 0 then
-    call("presence", {}, function(result, err)
-      if err then notify(err); return end
-      M.refresh_presence(result)
-      if #state.people == 0 then notify("No other participants are connected") else M.people_picker(should_follow) end
-    end)
-    return
-  end
-  local labels = {}
-  for _, person in ipairs(people) do labels[#labels + 1] = remote_name(person) .. "  [" .. text_value(person.status, "online") .. "]" end
-  vim.ui.select(labels, {prompt = "LibrePaper people"}, function(_, index)
-    local person = index and people[index]
-    if not person then return end
-    local fid = first_present(person.file, person.file_id)
-    local offset = first_present(person.offset, person.byte_offset, person.cursor)
-    if present(fid) and present(offset) then jump_to(fid, offset) end
-    if should_follow then state.following = first_present(person.id, person.user_id, person.presence_id) end
-  end)
-end
-
-function M.follow(name)
-  if state.following then state.following = nil; notify("Stopped following") return end
-  if name and name ~= "" and #state.people == 0 then
-    call("presence", {}, function(result, err)
-      if err then notify(err); return end
-      M.refresh_presence(result)
-      if #state.people == 0 then notify("No other participants are connected") else M.follow(name) end
-    end)
-    return
-  end
-  if name and name ~= "" then
-    for _, person in ipairs(state.people) do
-      if remote_name(person):lower() == name:lower() then
-        state.following = first_present(person.id, person.user_id, person.presence_id)
-        local fid = first_present(person.file, person.file_id)
-        local offset = first_present(person.offset, person.byte_offset, person.cursor)
-        if present(fid) and present(offset) then jump_to(fid, offset) end
-        return
-      end
-    end
-    notify("Participant not found: " .. name)
-    return
-  end
-  M.people_picker(true)
 end
 
 function M.quickfix_comments()
@@ -521,74 +449,6 @@ function M.refresh_files(items)
   state.files = type(list) == "table" and list or {}
 end
 
-local function history_text(result, item)
-  if type(result) ~= "table" then return nil end
-  if type(result.text) == "string" then return result.text end
-  if type(result.texts) == "table" then
-    local path = item and item.path
-    if path and type(result.texts[path]) == "string" then return result.texts[path] end
-    return nil
-  end
-  if type(result.files) == "table" then
-    local fid = item and first_present(item.file, item.file_id)
-    local f = fid and result.files[fid] or result.files[1]
-    if type(f) == "table" then return f.text or f.source end
-  end
-end
-
-function M.history()
-  call("history", {}, function(result, err)
-    if err then notify(err); return end
-    local rows = type(result) == "table" and first_present(result.labels, result.versions, result.history, result.items, result) or {}
-    if type(rows) ~= "table" or #rows == 0 then notify("No history available"); return end
-    local labels = {}
-    for _, item in ipairs(rows) do
-      if type(item) == "table" then labels[#labels + 1] = text_value(first_present(item.label, item.name, item.message, item.sha, item.id), "version") end
-    end
-    vim.ui.select(labels, {prompt = "LibrePaper history"}, function(_, index)
-      local item = index and rows[index]
-      if not item then return end
-      call("historyRead", {sha = first_present(item.sha, item.id, item.version)}, function(snapshot, e)
-        if e then notify(e); return end
-        local current_buf = api.nvim_get_current_buf()
-        local current_file = file_id(current_buf)
-        local current_entry = file_entry(current_file)
-        local current_path = current_entry and current_entry.path
-        if not current_path then
-          local ok, lp = pcall(require, "librepaper")
-          local project = ok and lp.project() or nil
-          local name = api.nvim_buf_get_name(current_buf)
-          if project and project.root and name:sub(1, #project.root) == project.root then current_path = name:sub(#project.root + 2) end
-        end
-        local text = history_text(snapshot, {path = current_path, file = current_file})
-        if not text then notify("That history entry has no source text"); return end
-        local current = api.nvim_get_current_buf()
-        local original_win = api.nvim_get_current_win()
-        local old = api.nvim_buf_get_name(current)
-        vim.cmd("vnew")
-        local view = api.nvim_get_current_buf()
-        api.nvim_buf_set_name(view, (old ~= "" and old or "LibrePaper") .. " [history]")
-        api.nvim_buf_set_lines(view, 0, -1, false, vim.split(text, "\n", {plain = true}))
-        vim.bo[view].buftype, vim.bo[view].bufhidden, vim.bo[view].swapfile = "nofile", "wipe", false
-        vim.bo[view].filetype = vim.bo[current].filetype
-        vim.bo[view].modifiable = false
-        vim.cmd("diffthis")
-        if api.nvim_win_is_valid(original_win) then api.nvim_set_current_win(original_win) end
-        vim.cmd("diffthis")
-      end)
-    end)
-  end)
-end
-
-function M.checkpoint()
-  vim.ui.input({prompt = "Checkpoint name (optional): "}, function(label)
-    if label == nil then return end
-    call("checkpoint", {label = label}, function(_, checkpoint_err)
-      if checkpoint_err then notify(checkpoint_err) else notify("Checkpoint saved") end
-    end)
-  end)
-end
-
 local function publish_presence()
   state.presence_timer = (state.presence_timer or 0) + 1
   local token = state.presence_timer
@@ -618,17 +478,9 @@ function M.notify(method, params)
     if type(params) ~= "table" or params.state == "offline" or params.state == "error" then
       clear_comment_marks()
       for _, buf in ipairs(api.nvim_list_bufs()) do if api.nvim_buf_is_valid(buf) and managed_buffer(buf) then api.nvim_buf_clear_namespace(buf, remote_ns, 0, -1) end end
-      state.comments, state.people, state.following, state.managed_buffers, state.files = {}, {}, nil, {}, {}
+      state.comments, state.managed_buffers, state.files = {}, {}, {}
     end
     return
-  end
-  if type(params) == "table" and state.following then
-    local id = first_present(params.id, params.user_id, params.presence_id)
-    if id == state.following then
-      render_remote(params)
-      local off = first_present(params.offset, params.byte_offset)
-      if type(off) == "number" then jump_to(first_present(params.file, params.file_id), off) end
-    end
   end
 end
 
@@ -676,7 +528,6 @@ function M.setup()
   local group = api.nvim_create_augroup("LibrePaperPresence", {clear = true})
   api.nvim_create_autocmd({"CursorMoved", "CursorMovedI"}, {callback = publish_presence, group = group})
   api.nvim_create_autocmd("BufEnter", {group = group, callback = function(args)
-    if state.jumping then return end
     publish_presence()
     if not file_id(args.buf) then return end
     call("files", {}, function(files, files_err)

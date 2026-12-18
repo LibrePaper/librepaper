@@ -521,11 +521,18 @@ function M.preview()
   return project_state.url
 end
 
+function M.web()
+  if not project_state or not project_state.url then return nil, "no project is open" end
+  local url = project_state.url:gsub("[?#].*$", "")
+  open_external(url)
+  return url
+end
+
 function M._install_commands()
   if commands_installed then return end
   commands_installed = true
-  local project_actions = { "open", "status", "disconnect", "people", "follow", "history", "checkpoint" }
-  local file_actions = { "add", "rename", "move", "delete", "duplicate" }
+  local project_actions = { "open", "status", "web" }
+  local file_actions = { "add", "rename", "move", "delete" }
   local function complete_from(values, arglead)
     local matches = {}
     for _, value in ipairs(values) do
@@ -551,16 +558,8 @@ function M._install_commands()
       end)
     elseif action == "status" then
       return print(M.status())
-    elseif action == "disconnect" then
-      return M.disconnect()
-    elseif action == "people" then
-      return ui and ui.people_picker and ui.people_picker()
-    elseif action == "follow" then
-      return ui and ui.follow and ui.follow(argument)
-    elseif action == "history" then
-      return ui and ui.history and ui.history()
-    elseif action == "checkpoint" then
-      return ui and ui.checkpoint and ui.checkpoint()
+    elseif action == "web" then
+      return M.web()
     end
     show_error("unknown LPProject action: " .. action)
   end, {

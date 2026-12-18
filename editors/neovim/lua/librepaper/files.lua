@@ -2,7 +2,7 @@ local M = {}
 
 local buffer = require("librepaper.buffer")
 local picker = nil
-local actions = { add = true, rename = true, move = true, delete = true, duplicate = true }
+local actions = { add = true, rename = true, move = true, delete = true }
 
 local function project_files(list)
   local result = {}
@@ -29,7 +29,7 @@ local function close_picker()
 end
 
 local function show_help()
-  vim.notify("LibrePaper files: Enter open, a add, r rename, m move, d delete, y duplicate, q close, ? help")
+  vim.notify("LibrePaper files: Enter open, a add, r rename, m move, d delete, q close, ? help")
 end
 
 local function show(list)
@@ -61,7 +61,7 @@ local function show(list)
     close_picker()
     if item then buffer.open(item) end
   end, opts)
-  for key, action in pairs({ a = "add", r = "rename", m = "move", d = "delete", y = "duplicate" }) do
+  for key, action in pairs({ a = "add", r = "rename", m = "move", d = "delete" }) do
     vim.keymap.set("n", key, function()
       local row = vim.api.nvim_win_get_cursor(0)[1]
       M.run(action, nil, picker.list, picker.list[row])
@@ -70,7 +70,7 @@ local function show(list)
 end
 
 local function destination(action)
-  local labels = { add = "New file path: ", rename = "New path: ", move = "Destination path: ", duplicate = "Duplicate path: " }
+  local labels = { add = "New file path: ", rename = "New path: ", move = "Destination path: " }
   local value = vim.fn.input(labels[action] or "Path: ")
   return value ~= "" and value or nil
 end
