@@ -108,6 +108,14 @@ mark({ "saved", lp.status(), marker_text(buffer_text()) })
 -- Directory commands operate on a newly added project buffer and must retain
 -- its CRDT file id while changing its project-relative path.
 vim.cmd("LPFile add headless-added.md")
+wait_for(function()
+  local config = vim.api.nvim_win_get_config(0)
+  if config.relative ~= "" then
+    vim.api.nvim_feedkeys(vim.keycode("<CR>"), "mx", false)
+    return true
+  end
+  return false
+end, "LPFile picker did not open")
 local added
 lp.rpc("files", {}, function(result, err)
   assert(not err, err)

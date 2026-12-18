@@ -46,6 +46,15 @@ local function has_completion(command, expected)
   return false
 end
 
+local command_names = {}
+for name in pairs(vim.api.nvim_get_commands({ builtin = false })) do
+  if name:match("^LP") then command_names[#command_names + 1] = name end
+end
+table.sort(command_names)
+assert(vim.deep_equal(command_names, {
+  "LPComment", "LPFile", "LPPreview", "LPProject", "LPSignIn", "LPSignOut",
+}), "the plugin must expose exactly the six LP commands: " .. vim.inspect(command_names))
+
 assert(has_completion("LPProject ", "open"), "LPProject completion must include open")
 assert(has_completion("LPProject ", "history"), "LPProject completion must include history")
 assert(has_completion("LPFile ", "rename"), "LPFile completion must include rename")
