@@ -32,7 +32,8 @@ test("preserve a hidden inline comment and its line break while deleting prose",
   const [, paragraph, following] = snapshot.blocks;
   const plan = planDeleteParagraphs(snapshot, { ...rangeOf(paragraph), next: rangeOf(following).from });
   assert.equal(plan?.source, "Before.\n\n<!-- keep this -->\nAfter.");
-  assert.equal(plan.changes.length, 2);
+  const [comment] = snapshot.commentSpans;
+  assert.ok(plan.changes.every(change => change.to <= comment.from || change.from >= comment.to));
 });
 
 test("refuse partial ranges and ranges spanning a protected block", () => {
