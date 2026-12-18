@@ -3374,6 +3374,7 @@ async fn a_command_with_no_scratch_is_refused_before_it_opens_a_transaction() {
         link_hash: None,
         session_generation: None,
         policy_edit: false,
+        policy_suggest: false,
         policy_comment: false,
         automation: false,
     };

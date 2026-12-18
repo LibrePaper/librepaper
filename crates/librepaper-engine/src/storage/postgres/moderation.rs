@@ -922,6 +922,7 @@ mod tests {
             session_generation: Some(1),
             link_hash: None,
             policy_edit: true,
+            policy_suggest: true,
             policy_comment: true,
             automation: false,
         };

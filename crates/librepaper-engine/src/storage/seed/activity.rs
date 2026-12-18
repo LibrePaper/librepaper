@@ -490,6 +490,7 @@ pub async fn simulate(
         link_hash: None,
         session_generation: Some(author_session_generation),
         policy_edit: true,
+        policy_suggest: true,
         policy_comment: true,
         automation: false,
     };

@@ -326,9 +326,7 @@ impl PostgresCatalog {
         rung: crate::log::sequencer::Rung,
     ) -> Result<sqlx::Transaction<'static, sqlx::Postgres>> {
         let mut tx = self.begin_write(Fence::Required, &[]).await?;
-        let require_editor = matches!(rung, crate::log::sequencer::Rung::Editor);
-        PostgresCatalog::authorize_mutation(&mut tx, document_id, authority, require_editor)
-            .await?;
+        PostgresCatalog::authorize_mutation_rung(&mut tx, document_id, authority, rung).await?;
         Ok(tx.into_inner())
     }
 
@@ -340,8 +338,7 @@ impl PostgresCatalog {
         rung: crate::log::sequencer::Rung,
     ) -> Result<()> {
         self.check_writer_epoch(tx).await?;
-        let require_editor = matches!(rung, crate::log::sequencer::Rung::Editor);
-        PostgresCatalog::authorize_mutation(tx, document_id, authority, require_editor).await
+        PostgresCatalog::authorize_mutation_rung(tx, document_id, authority, rung).await
     }
 
     /// §5.1: one transaction, one row.

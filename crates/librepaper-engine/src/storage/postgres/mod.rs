@@ -588,6 +588,7 @@ mod tests {
                 session_generation: generation,
                 link_hash,
                 policy_edit,
+                policy_suggest: policy_edit,
                 policy_comment,
                 automation,
             }
@@ -606,6 +607,51 @@ mod tests {
                 .await
                 .is_err(),
             "a publisher ceiling cannot grant an unrelated account editor access"
+        );
+
+        let suggestion_actor = make_actor(
+            Some(named.id),
+            Some(named.session_generation),
+            None,
+            false,
+            false,
+            false,
+        );
+        let suggest = crate::log::sequencer::Rung::Suggester;
+        catalog
+            .set_grant(document.id, named.id, Role::Suggester)
+            .await
+            .unwrap();
+        assert!(
+            catalog
+                .begin_document_command(document.id, &suggestion_actor, suggest)
+                .await
+                .is_err(),
+            "a live suggester grant still needs the deployment policy"
+        );
+        let suggestion_actor = Authority {
+            policy_suggest: true,
+            ..suggestion_actor
+        };
+        let mut tx = catalog
+            .begin_document_command(document.id, &suggestion_actor, suggest)
+            .await
+            .unwrap();
+        catalog
+            .check_document_command(&mut tx, document.id, &suggestion_actor, suggest)
+            .await
+            .unwrap();
+        tx.rollback().await.unwrap();
+        catalog
+            .set_grant(document.id, named.id, Role::Commenter)
+            .await
+            .unwrap();
+        assert!(
+            catalog
+                .begin_document_command(document.id, &suggestion_actor, suggest)
+                .await
+                .is_err(),
+            "a downgrade to commenter revokes suggestion access"
         );
 
         // An account that already has a direct editor grant must keep it when
@@ -1060,6 +1106,7 @@ mod tests {
             session_generation: Some(account.session_generation),
             link_hash: None,
             policy_edit: true,
+            policy_suggest: true,
             policy_comment: true,
             automation: false,
         };
@@ -1607,6 +1654,7 @@ mod tests {
             session_generation: Some(collaborator.session_generation),
             link_hash: None,
             policy_edit: false,
+            policy_suggest: false,
             policy_comment: true,
             automation: false,
         };
@@ -1706,6 +1754,7 @@ mod tests {
             session_generation: Some(account.session_generation),
             link_hash: None,
             policy_edit: true,
+            policy_suggest: true,
             policy_comment: true,
             automation: false,
         };
@@ -3544,6 +3593,7 @@ mod tests {
             link_hash: None,
             session_generation: Some(account.session_generation),
             policy_edit: true,
+            policy_suggest: true,
             policy_comment: true,
             automation: false,
         };

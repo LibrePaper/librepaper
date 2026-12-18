@@ -28,6 +28,7 @@ pub struct Authority {
     pub link_hash: Option<[u8; 32]>,
     /// Deployment ceilings resolved from the authenticated identity.
     pub policy_edit: bool,
+    pub policy_suggest: bool,
     pub policy_comment: bool,
     /// In automation mode the account is used for attribution and session
     /// validity, and only the presented live link grants access.
