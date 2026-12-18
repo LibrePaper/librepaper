@@ -221,6 +221,16 @@ impl Origins {
     /// pointed at, and a document reached over loopback is still served only
     /// under the document side of the pair below.
     pub fn resolve(&self, host: &str) -> Option<Arrival> {
+        // The admin host is restricted by its exact DNS spelling. A trailing
+        // root dot has the same DNS target but bypasses the public-name gate.
+        if split_authority(host.trim()).0.ends_with('.')
+            && self.admin.as_ref().is_some_and(|admin| {
+                let (name, _) = split_authority(host.trim());
+                name.trim_end_matches('.').eq_ignore_ascii_case(admin.host())
+            })
+        {
+            return None;
+        }
         let authority = normalize(host)?;
         if let Some((reader, docs)) = &self.configured {
             if reader.matches(&authority) {
@@ -336,7 +346,14 @@ fn split_authority(authority: &str) -> (&str, Option<u16>) {
 /// An IPv6 authority is bracketed, so the last colon is part of the address
 /// rather than a port separator unless it follows the closing bracket.
 fn normalize(host: &str) -> Option<String> {
-    let host = host.trim().trim_end_matches('.');
+    // A single DNS root dot is equivalent for origin matching. Multiple
+    // trailing dots are malformed and must not be collapsed into a trusted
+    // configured hostname.
+    let host = host.trim();
+    let host = host.strip_suffix('.').unwrap_or(host);
+    if host.ends_with('.') {
+        return None;
+    }
     if host.is_empty() || host.len() > 255 || host.contains('/') || host.contains('@') {
         return None;
     }
@@ -799,6 +816,8 @@ mod tests {
         for host in [
             "admin.paper.example:8443",
             "admin.paper.example.evil.example",
+            "admin.paper.example..",
+            "admin.paper.example.",
         ] {
             assert!(origins.resolve(host).is_none(), "{host:?}");
         }

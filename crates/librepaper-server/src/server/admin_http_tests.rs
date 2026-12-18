@@ -422,7 +422,6 @@ async fn the_admin_host_sends_a_stranger_to_github_and_answers_nothing_else() {
     let canonical = f.get(ADMIN_HOST, "/data?points=10").send().await.unwrap();
     for host in [
         "Admin.Paper.Example",
-        "admin.paper.example.",
         "admin.paper.example:443",
     ] {
         let response = f.get(host, "/data?points=10").send().await.unwrap();
@@ -1548,7 +1547,6 @@ async fn host_spellings_that_name_the_admin_origin_are_the_admin_side() {
 
     for host in [
         "Admin.Paper.Example",
-        "admin.paper.example.",
         "admin.paper.example:443",
     ] {
         let response = f.get(host, "/").send().await.unwrap();
@@ -1560,6 +1558,7 @@ async fn host_spellings_that_name_the_admin_origin_are_the_admin_side() {
         );
     }
     for host in [
+        "admin.paper.example.",
         "admin.paper.example:8443",
         "xadmin.paper.example",
         "admin.paper.example.evil.example",
