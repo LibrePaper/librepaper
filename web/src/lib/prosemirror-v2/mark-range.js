@@ -1,5 +1,6 @@
 import { nativeField } from "./field-spelling.js";
 import { edge } from "./graphemes.js";
+import { planEdit } from "./model.js";
 import { parseDocument } from "./parse.js";
 import { scriptMark, styleDelimiter, styleExtents, styleMarks } from "./styles.js";
 
@@ -7,11 +8,12 @@ const eligible = field => nativeField(field) && ["prose", "heading", "cell", "it
 const whitespace = text => /^\s*$/u.test(text);
 const markdown = format => format === "markdown" || format === "quarto";
 
-function selection(snapshot, pieces) {
+function selection(snapshot, pieces, allowEmbedded = false) {
   const selected = new Map();
   for (const { id, from, to } of pieces) {
     const field = id && snapshot.fields[Number(id.slice(1))];
-    if (!field || field.id !== id || !eligible(field) || from >= to ||
+    const embedded = allowEmbedded && pieces.length === 1 && field?.codec === "embedded" && !field.marks.includes("code");
+    if (!field || field.id !== id || !(eligible(field) || embedded) || from >= to ||
         !edge(field.text, from) || !edge(field.text, to) ||
         field.value != null && (from !== 0 || to !== field.text.length)) continue;
     selected.set(id, [from, to]);
@@ -20,7 +22,7 @@ function selection(snapshot, pieces) {
 }
 
 export function markState(snapshot, pieces) {
-  const spans = [...selection(snapshot, pieces)].map(([id, [from, to]]) => {
+  const spans = [...selection(snapshot, pieces, true)].map(([id, [from, to]]) => {
     const field = snapshot.fields[Number(id.slice(1))];
     return { field, value: field.value ?? field.text.slice(from, to) };
   }).filter(({ value }) => !whitespace(value));
@@ -137,6 +139,7 @@ function inlineChanges(source, format, atoms, attempt) {
     while (pos < right.from && edits.get(pos)?.to > pos) pos = edits.get(pos).to;
     return pos === right.from;
   };
+  const spaces = new Map();
   for (let index = 0; index < atoms.length; index++) {
     const first = atoms[index];
     if (!first.space) continue;
@@ -144,9 +147,9 @@ function inlineChanges(source, format, atoms, attempt) {
     while (atoms[end]?.space && continuous(atoms[end - 1], atoms[end])) end++;
     const left = atoms[index - 1], right = atoms[end];
     for (const atom of atoms.slice(index, end)) {
-      atom.marks = atom.marks.filter(mark => !styleMarks.includes(mark) ||
+      spaces.set(atom, atom.marks.filter(mark => !styleMarks.includes(mark) ||
         left && right && continuous(left, first) && continuous(atoms[end - 1], right) &&
-        left.marks.includes(mark) && right.marks.includes(mark));
+        left.marks.includes(mark) && right.marks.includes(mark)));
     }
     index = end - 1;
   }
@@ -157,11 +160,11 @@ function inlineChanges(source, format, atoms, attempt) {
   }
   for (const atom of atoms) {
     if (previous && !continuous(previous, atom)) closeTo(0);
-    const wanted = atom.marks.filter(mark => styleMarks.includes(mark));
+    const wanted = (spaces.get(atom) || atom.marks).filter(mark => styleMarks.includes(mark));
     let shared = 0;
     while (shared < stack.length && wanted.includes(stack[shared].mark)) shared++;
     closeTo(shared);
-    for (const mark of wanted) {
+    for (const mark of atom.space ? [] : wanted) {
       if (stack.some(entry => entry.mark === mark)) continue;
       const extent = atom.extents.find(item => item.mark === mark);
       const [open, close] = delimiters(source, format, mark, extent || known.get(mark), attempt);
@@ -222,7 +225,17 @@ function signature(blocks, source, planned) {
 export function planMarkRange(snapshot, pieces, mark) {
   const { source, format } = snapshot;
   if (!styleDelimiter(format, mark)) return null;
-  const selected = selection(snapshot, pieces);
+  const selected = selection(snapshot, pieces, true);
+  if (pieces.length === 1 && selected.size === 1) {
+    const [[id, [from, to]]] = selected;
+    const field = snapshot.fields[Number(id.slice(1))];
+    if (field.codec === "embedded") {
+      const text = field.text.slice(from, to);
+      if (!text.trim()) return null;
+      return planEdit(snapshot, { kind: "mark", id, mark,
+        from: from + text.length - text.trimStart().length, to: from + text.trimEnd().length });
+    }
+  }
   const state = markState(snapshot, pieces);
   if (![...selected].some(([id, [from, to]]) => {
     const field = snapshot.fields[Number(id.slice(1))];
