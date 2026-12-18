@@ -41,7 +41,7 @@ end
 -- Keep the bridge stub separate from the CLI recorder. An accidental picker
 -- refresh cannot start a real Bun process or append fake bridge frames to the
 -- CLI log used for the exact argument assertions below.
-lp.setup({ cli = { cli }, cmd = { "/bin/true" } })
+lp.setup({ cli = { cli }, cmd = { "true" } })
 
 local server = "https://example.test"
 vim.cmd("LPServer " .. server)
