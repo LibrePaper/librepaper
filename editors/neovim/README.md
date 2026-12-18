@@ -29,41 +29,40 @@ The default command is the bridge under the repository's `web` directory, so
 `cmd` is only needed when the checkout is elsewhere or Bun needs a custom
 invocation. The plugin starts one bridge for the project session.
 
-The bridge uses the LibrePaper CLI login by default. Select the deployment
-before logging in. `LPServer` stores only the HTTP(S) origin in Neovim's state
-directory, so it applies to future `LP` list/open requests without changing a
-project that is already open:
-
-```vim
-:LPServer https://example.org
-:LPLogin
-```
-
-`:LPLogin` runs `librepaper login --server URL` with argument-based server
-selection, displays the device link and code, opens the link in a browser, and
-offers the project picker after sign-in succeeds. It uses the CLI's normal
-origin-scoped token cache; tokens are never copied into Neovim configuration.
+The bridge uses the LibrePaper CLI login by default. `:LPSignIn [server]`
+selects and persists an HTTP(S) origin in Neovim's state directory. If the
+server is omitted and none has been persisted, the command prompts for it. It
+then displays the device link and code, opens the link in a browser, and uses
+the CLI's normal origin-scoped token cache; tokens are never copied into
+Neovim configuration.
 If you prefer a different executable, pass `cli = "/path/to/librepaper"` to
 `setup` (or a list such as `{ "/path/to/librepaper" }`).
 
 If a project token is required, provide it through Neovim's environment rather
-than putting it in `:LP`, `:lua`, a Lua file committed to the repository, or a
-shell command. In particular, do not put secrets in Neovim's Ex history or
-shell history.
+than putting it in `:LPProject`, `:lua`, a Lua file committed to the repository,
+or a shell command. In particular, do not put secrets in Neovim's Ex history
+or shell history.
 
-## Open and edit a project
+## Project and file commands
 
-Use a slug or a project URL that contains no credentials.
-
-```vim
-:LP my-project-slug
-```
-
-With no argument, `:LP` opens the project picker. Choose a project and then a text file to open it in a normal buffer. `LPFiles` selects another project file:
+Open a project by slug, or use the project picker:
 
 ```vim
-:LPFiles
+:LPProject open my-project-slug
+:LPProject open
 ```
+
+`:LPProject [open SLUG|disconnect|status|people|follow [name]|history|checkpoint]`
+provides project navigation, connection state, collaborators, history, and
+checkpoints.
+
+Bare `:LPProject` opens the project picker. Bare `:LPFile` opens the file
+picker, and bare `:LPComment` lists comments in the quickfix window.
+
+`:LPFile [add|rename|move|delete|duplicate] [destinationpath]` operates on
+text files in the current project. The file picker uses Enter to open, `a` to
+add, `r` to rename, `m` to move, `d` to delete, `y` to duplicate, `q` to quit,
+and `?` to show help.
 
 Project-buffer edits are live. Normal Neovim undo and redo use the project
 session's local, document-wide Loro undo history. An undo can therefore affect
@@ -78,55 +77,48 @@ external process changes a mirrored file, that change is preserved and the
 bridge reports the conflict instead of overwriting it. Make the change in the
 project buffer when it should become a project edit.
 
-## Connection and preview commands
+## Sign-in, sign-out, and preview
 
 ```vim
-:LPServer      " show the selected deployment origin
-:LPLogin       " sign in to the selected deployment
-:LPLogout      " sign out of every cached CLI deployment
-:LPStatus      " show synced, pending, offline, or error
-:LPPreview     " open the returned browser preview URL
-:LPDisconnect  " close the project bridge
+:LPSignIn [server]
+:LPSignOut
+:LPPreview
 ```
 
-`:LPDisconnect` only closes the current project bridge. `:LPLogout` is broader:
-the CLI logout command clears and attempts to revoke every cached deployment
-sign-in, not just the selected server, and then closes the current bridge.
-Mirrored project buffers and their unsent local edits remain in Neovim after
-either command; reconnect and reopen the project to continue. The logout
-confirmation does not affect an inherited `LIBREPAPER_TOKEN` environment
-variable.
+`:LPProject disconnect` closes the current project bridge but keeps cached
+credentials and command tab completion available. `:LPSignOut` requires
+confirmation and runs the global CLI logout: it clears and attempts to revoke
+every cached deployment sign-in, not just the selected server. It also closes
+the current bridge. Mirrored buffers and unsent local edits remain in Neovim;
+reconnect and reopen the project to continue.
 
 When the connection is temporarily unavailable, local project edits remain in
-the session and are sent when the bridge reconnects. `LPStatus` reports the
-offline or pending state until the server confirms the edits. Opening a project
+the session and are sent when the bridge reconnects. `:LPProject status`
+reports the offline or pending state until the server confirms the edits.
+Opening a project
 requires a connection. Leave the bridge running while working offline and use
 `:w` to flush the local copy before quitting.
 
-`:LPPreview` opens the project in the browser. Sign in there separately.
-A server with the preview integration follows the Neovim cursor when it can
-map the source to the displayed page. To jump back, use `:LPPeople` to
-select the browser collaborator or `:LPFollow` to follow their cursor.
-Run `:LPFollow` again to stop.
+`:LPPreview` opens the project in the browser. Sign in there separately. The
+preview follows the Neovim cursor when it can map the source to the displayed
+page. To follow a browser collaborator in the other direction, use
+`:LPProject follow [name]`; run it again to stop.
 
-## Review and history
+## Comments
 
 ```vim
-:LPComments    " place comment marks and refresh the comment list
-:LPComment     " comment on the selected source range
-:LPCommentShow " show the comment at the cursor
-:LPReply       " reply to the comment at the cursor
-:LPResolve     " resolve the comment at the cursor
-:LPPeople      " list collaborators and their cursors
-:LPFollow      " follow a collaborator's cursor
-:LPHistory     " browse named history entries
-:LPDiff        " open the history/diff view
-:LPCheckpoint  " name the current document revision
+:LPComment add
+:LPComment show
+:LPComment reply
+:LPComment resolve
+:LPComment reopen
 ```
 
-Use `]c` and `[c` to move between comments. In the comment window, use
-`r` to reply, `R` to toggle resolution and `q` to close. Select text in
-Visual mode before invoking `:LPComment`.
+Select text in Visual mode before `:LPComment add`. The other actions apply to
+the comment at the cursor.
+
+Use `]c` and `[c` to move between comments. In the comment window, use `r` to
+reply, `R` to toggle resolution, and `q` to close.
 
 ## Lua API
 
