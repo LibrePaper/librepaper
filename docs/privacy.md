@@ -61,6 +61,7 @@ Administrators are able to read every account and document. They open a document
 
 ## What leaves librepaper.org
 
+- **Law enforcement:** The operator verifies each request and directs foreign authorities to the appropriate Canadian legal channels. The operator shares your data with law enforcement only when Canadian law requires it or when the law permits it and disclosure is necessary to prevent imminent serious harm. In either case, the operator shares only what is necessary.
 - **Hosting:** OVHcloud runs the machines and the storage that hold librepaper.org, your files and the backups, all in Canada.
 - **Object storage:** Your browser downloads project images and other binary files directly from OVHcloud's object storage, through links that expire after five minutes. That storage sees your IP address and the time of each download.
 - **Sign-in:** GitHub or Google sees your sign-in and tells librepaper.org who you are. Neither one sees your documents.
