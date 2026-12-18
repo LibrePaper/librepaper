@@ -122,7 +122,6 @@ export function createEdits({ session, notify = () => {}, root, request, slug = 
       deleted: patch.deleted,
       inserted: patch.inserted,
       fromRev: state.rev,
-      local: Boolean(pending && pending.expected === current),
     };
     state.rev += 1;
     operation.toRev = state.rev;
@@ -164,7 +163,7 @@ export function createEdits({ session, notify = () => {}, root, request, slug = 
     return file;
   }
 
-  async function applyAtUnits(id, start, end, inserted, role) {
+  async function applyAtUnits(id, start, end, inserted) {
     const state = stateFor(id);
     const text = textFor(id);
     const before = state.text;
@@ -177,7 +176,7 @@ export function createEdits({ session, notify = () => {}, root, request, slug = 
       deleted,
       inserted,
     };
-    state.pending = { expected, operation, role };
+    state.pending = { expected, operation };
     if (end > start) text.delete(start, end - start);
     if (inserted) text.insert(start, inserted);
     session.doc.commit();
@@ -203,7 +202,7 @@ export function createEdits({ session, notify = () => {}, root, request, slug = 
     const current = state.text;
     const from = byteToUnits(current, fromByte, false);
     const to = byteToUnits(current, toByte, true);
-    return applyAtUnits(id, from, Math.max(from, to), inserted, "edit");
+    return applyAtUnits(id, from, Math.max(from, to), inserted);
   }
 
   async function undo(params = {}) {

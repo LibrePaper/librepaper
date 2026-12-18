@@ -89,7 +89,7 @@ export function createMirror({ root, notify = () => {} }) {
     return { clean, target };
   };
 
-  async function put(projectPath, bytes, expected = "") {
+  async function put(projectPath, bytes) {
     const { clean, target } = targetFor(projectPath);
     const body = Buffer.from(bytes);
     await directory(root, dirname(relative(root, target)) === "." ? "" : dirname(relative(root, target)));
@@ -97,10 +97,6 @@ export function createMirror({ root, notify = () => {} }) {
     const oldDigest = old && digest(old);
     const previous = known.get(clean);
     if (old && (!previous || oldDigest !== previous)) {
-      report(`external change kept out of ${clean}`);
-      return false;
-    }
-    if (old && expected && oldDigest !== expected) {
       report(`external change kept out of ${clean}`);
       return false;
     }
@@ -129,7 +125,7 @@ export function createMirror({ root, notify = () => {} }) {
       return true;
     }
     const previous = known.get(clean);
-    if (previous && digest(old) !== previous) {
+    if (!previous || digest(old) !== previous) {
       report(`external change kept out of ${clean}`);
       return false;
     }
@@ -156,6 +152,8 @@ export function createMirror({ root, notify = () => {} }) {
         await put(clean, new TextEncoder().encode(entry.text || ""));
       } else if (entry.sha && fetchAsset) {
         try {
+          const existing = await regularFile(join(root, ...clean.split("/")));
+          if (existing && known.get(clean) === entry.sha && digest(existing) === entry.sha.toLowerCase()) continue;
           const bytes = await fetchAsset(entry.sha);
           // Asset digests are content addresses.  A bad server response is
           // skipped rather than making the text workspace unusable.
