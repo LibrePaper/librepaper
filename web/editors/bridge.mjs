@@ -403,7 +403,7 @@ async function openProject(params = {}) {
   }
 
   modules = {
-    api: createApi({ session, notify, root: paths.root, request, slug, server, send }),
+    api: createApi({ session, notify, request, slug, save: saveProject }),
     edits: createEdits({ session, notify, root: paths.root, request, slug, server, send }),
   };
   async function saveProject() {

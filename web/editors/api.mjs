@@ -5,7 +5,7 @@
 
 import { cursorAt } from "../src/lib/loro-cursor.js";
 
-/** @typedef {{ session: object, notify?: (method: string, params?: unknown) => void, root?: string, request: (path: string, init?: RequestInit) => Promise<Response>, slug: string, server?: string, send: (frame: object) => unknown }} ApiOptions */
+/** @typedef {{ session: object, notify?: (method: string, params?: unknown) => void, root?: string, request: (path: string, init?: RequestInit) => Promise<Response>, slug: string, server?: string, save?: () => Promise<unknown> }} ApiOptions */
 
 const COMMENT_EVENTS = new Set([
   "comment", "reply", "resolve", "delete", "edit", "refine", "accept", "reject", "comments-changed",
@@ -65,19 +65,11 @@ function localPresence(session) {
 
 function utf8ToUtf16(value, bytes) {
   const wanted = Math.max(0, Number(bytes) || 0);
-  let used = 0;
-  let units = 0;
-  for (const character of text(value)) {
-    const length = new TextEncoder().encode(character).byteLength;
-    if (used + length > wanted) break;
-    used += length;
-    units += character.length;
-  }
-  return units;
+  return Buffer.from(text(value)).subarray(0, wanted).toString("utf8").length;
 }
 
 function utf16ToUtf8(value, units) {
-  return new TextEncoder().encode(text(value).slice(0, Math.max(0, Number(units) || 0))).byteLength;
+  return Buffer.byteLength(text(value).slice(0, Math.max(0, Number(units) || 0)), "utf8");
 }
 
 function fileIdFor(session, file) {
@@ -128,11 +120,9 @@ function normalizeHistoryPage(body) {
  *
  * @param {ApiOptions} options
  */
-export function createApi({ session, notify = () => {}, request, slug, send }) {
+export function createApi({ session, notify = () => {}, request, slug, save }) {
   if (typeof request !== "function") throw new TypeError("createApi requires request");
-  if (typeof send !== "function") throw new TypeError("createApi requires send");
 
-  const pendingLabels = new Map();
   let unsubscribeAwareness = null;
   const publishPresence = () => notify("presence", presenceSnapshot(session));
   if (typeof session?.ephemeral?.subscribe === "function") {
@@ -190,16 +180,6 @@ export function createApi({ session, notify = () => {}, request, slug, send }) {
     return result;
   }
 
-  function waitForLabel(requestId) {
-    return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => {
-        pendingLabels.delete(requestId);
-        reject(new Error("timed out waiting for doc-label"));
-      }, 20_000);
-      pendingLabels.set(requestId, { resolve: (frame) => { clearTimeout(timer); resolve(frame); }, reject });
-    });
-  }
-
   const api = {
     presence(params = {}) {
       if (Object.prototype.hasOwnProperty.call(params, "name") && typeof session?.rename === "function") {
@@ -248,15 +228,15 @@ export function createApi({ session, notify = () => {}, request, slug, send }) {
       return getJson(request, pathFor(slug, `/history/${encoded(sha)}${query}`));
     },
 
-    /** Create a current label over the socket, then name that label over HTTP. */
+    /** Flush local state, then atomically create and name the current label. */
     async checkpoint(params = {}) {
+      // The current route takes its snapshot from the room. Flushing the local
+      // adapter first prevents a checkpoint request racing a just-written
+      // local update when the bridge is backed by offline persistence.
+      const saved = await save();
+      if (saved.state !== "synced") throw new Error("Wait for synchronization before creating a checkpoint.");
       const requestId = crypto.randomUUID();
-      const frame = waitForLabel(requestId);
-      await send({ type: "doc-label", why: "label", request_id: requestId });
-      const labelFrame = await frame;
-      const sha = labelFrame.sha;
-      if (!sha) throw new Error("doc-label did not return sha");
-      const result = await getJson(request, pathFor(slug, `/history/${encoded(sha)}`), {
+      const result = await getJson(request, pathFor(slug, "/history/current"), {
         method: "PATCH",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ label: text(params.label), request_id: requestId }),
@@ -270,10 +250,6 @@ export function createApi({ session, notify = () => {}, request, slug, send }) {
       if (!frame || typeof frame !== "object") return;
       if (frame.type === "doc-presence") {
         publishPresence();
-      } else if (frame.type === "doc-label" && pendingLabels.has(frame.request_id)) {
-        const waiter = pendingLabels.get(frame.request_id);
-        pendingLabels.delete(frame.request_id);
-        waiter.resolve(frame);
       } else if (COMMENT_EVENTS.has(frame.type)) {
         notify("commentsChanged", frame);
       } else if (frame.type === "source-changed") {
@@ -293,8 +269,6 @@ export function createApi({ session, notify = () => {}, request, slug, send }) {
   api.close = () => {
     unsubscribeAwareness?.();
     unsubscribeAwareness = null;
-    for (const pending of pendingLabels.values()) pending.reject(new Error("bridge closed"));
-    pendingLabels.clear();
   };
   return api;
 }
