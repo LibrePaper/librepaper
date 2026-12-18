@@ -251,17 +251,15 @@ impl Record {
     /// path relative to the workspace root.
     pub fn expand(&self, input: &str) -> Result<Expanded, String> {
         let stem = stem_of(input);
-        // A path beginning with `-` can be parsed as an option by renderers.
-        // Make it an explicit relative path while retaining its workspace meaning.
-        let command_input = if input.starts_with('-') {
-            format!("./{input}")
-        } else {
-            input.to_string()
-        };
+        if self.command.first().is_some_and(|program| program == "latexmk")
+            && input.split('/').any(|component| component.starts_with('-'))
+        {
+            return Err("LaTeX input path components cannot begin with a dash".into());
+        }
         let command = self
             .command
             .iter()
-            .map(|argument| expand_template(argument, &command_input, stem))
+            .map(|argument| expand_template(argument, input, stem))
             .collect::<Result<Vec<_>, _>>()?;
         let result = expand_template(&self.result, input, stem)?;
         if !RelPath::is_local(&result) {
@@ -442,10 +440,15 @@ mod tests {
     }
 
     #[test]
-    fn leading_dash_inputs_are_explicit_relative_paths() {
+    fn latex_rejects_leading_dash_path_components() {
         let expanded = default_record(Key::parse("latex.pdf").unwrap())
-            .unwrap().expand("-unsafe.tex").unwrap();
-        assert_eq!(expanded.command.last().unwrap(), "./-unsafe.tex");
+            .unwrap();
+        assert!(expanded.expand("-unsafe.tex").is_err());
+        assert!(expanded.expand("chapters/-unsafe.tex").is_err());
+        assert!(expanded.expand("chapters/safe.tex").is_ok());
+
+        let typst = default_record(Key::parse("typst.pdf").unwrap()).unwrap();
+        assert!(typst.expand("-safe.typ").is_ok());
     }
 
     #[test]
