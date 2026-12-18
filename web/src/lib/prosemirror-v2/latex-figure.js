@@ -1,21 +1,15 @@
 import { escapeAt } from "./escapes.js";
 import { environmentAt } from "./latexenv.js";
 import { figureWidth } from "../prosemirror/figure-width.js";
-import { inlineObjects, shadowed } from "./latex.js";
+import { commentedGroupEnd, inlineObjects, shadowed, skipLatexGap } from "./latex.js";
 
 function group(source, from, limit, comments, open = "{", close = "}") {
   if (source[from] !== open) return null;
-  let depth = 0;
-  for (let at = from; at < limit; at++) {
-    if (comments.has(at)) { at = comments.get(at) - 1; continue; }
-    if (source[at] === "\\") { at++; continue; }
-    if (source[at] === open) depth++;
-    else if (source[at] === close && --depth === 0) return { from: from + 1, to: at, end: at + 1 };
-  }
-  return null;
+  const end = commentedGroupEnd(source, from, limit, comments, open, close);
+  return end == null ? null : { from: from + 1, to: end - 1, end };
 }
 function literalCaption(source, from, to, comments) {
-  if (/\r?\n[ \t]*\r?\n/.test(source.slice(from, to))) return false;
+  if (!unbroken(source, from, to)) return false;
   for (let at = from; at < to; at++) {
     if (comments.has(at)) { at = comments.get(at) - 1; continue; }
     if (source[at] === "\\") {
@@ -34,15 +28,6 @@ function literalCaption(source, from, to, comments) {
 function unbroken(source, from, to) { return !/\r?\n[ \t]*\r?\n/.test(source.slice(from, to)); }
 /** Protected inline objects a figure caption may keep, by source text: closed math, tilde, dashes, quotes, labels, citations, references, logos. */
 export const captionObject = new RegExp(String.raw`^(?:\$(?!\$)(?:[^$\\]|\\[\s\S])*\$|~|-{2,3}|''|\x60\x60|\x60|\\(?:label\{[^{}]*\}|(?:${[...inlineObjects].join("|")})(?![A-Za-z@])(?:\[[^\]\r\n]*\])*(?:\{[^{}]*\})?))$`);
-/** The next offset that is neither blank nor inside a comment, or the limit. */
-function skipGap(source, at, limit, comments) {
-  while (at < limit) {
-    if (comments.has(at)) at = comments.get(at);
-    else if (/\s/.test(source[at])) at++;
-    else break;
-  }
-  return at;
-}
 const dimension = String.raw`(?:(?:\d+(?:\.\d+)?|\.\d+)(?:pt|pc|in|cm|mm|em|ex)|(?:\d+(?:\.\d+)?|\.\d+)?\\(?:textwidth|linewidth|columnwidth|textheight))`;
 const literalSize = new RegExp(`^(?:!|${dimension})$`), graphicsSize = new RegExp(`^(?:width|height)\\s*=\\s*${dimension}$`);
 function simpleGraphicsOptions(text) {
@@ -63,7 +48,7 @@ const tableCommand = /^\\(centering|tiny|scriptsize|footnotesize|small|normalsiz
 function scanFloat(source, env, comments, commands, bodyAt = null, notesAt = null, captionText = literalCaption) {
   const limit = env.closeStart;
   let at = env.openEnd, body = null, caption = null, notes = null;
-  const space = () => { at = skipGap(source, at, limit, comments); };
+  const space = () => { at = skipLatexGap(source, at, limit, comments); };
   space();
   if (source[at] === "[") {
     const placement = group(source, at, limit, comments, "[", "]");
@@ -130,12 +115,12 @@ export function latexResizedTable(source, at, limit, comments, rowsOf) {
   if (!command) return null;
   let cursor = at + command[0].length, argument = null;
   for (let index = 0; index < 3; index++) {
-    argument = group(source, skipGap(source, cursor, limit, comments), limit, comments);
+    argument = group(source, skipLatexGap(source, cursor, limit, comments), limit, comments);
     if (!argument || index < 2 && !literalSize.test(source.slice(argument.from, argument.to).trim())) return null;
     cursor = argument.end;
   }
-  const table = latexTableAt(source, skipGap(source, argument.from, argument.to, comments), argument.to, rowsOf);
-  return table && skipGap(source, table.to, argument.to, comments) === argument.to ? { from: at, to: argument.end, rows: table.rows } : null;
+  const table = latexTableAt(source, skipLatexGap(source, argument.from, argument.to, comments), argument.to, rowsOf);
+  return table && skipLatexGap(source, table.to, argument.to, comments) === argument.to ? { from: at, to: argument.end, rows: table.rows } : null;
 }
 
 const noteSize = /^\\(?:tiny|scriptsize|footnotesize|small|normalsize)(?![A-Za-z@])/;
@@ -150,7 +135,7 @@ function latexNotes(source, at, limit, comments) {
     from = option.end;
   }
   while (true) {
-    from = skipGap(source, from, env.closeStart, comments);
+    from = skipLatexGap(source, from, env.closeStart, comments);
     const size = noteSize.exec(source.slice(from, env.closeStart));
     if (!size) break;
     from += size[0].length;

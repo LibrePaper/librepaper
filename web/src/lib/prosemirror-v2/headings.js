@@ -1,8 +1,10 @@
+import { supportsFormat } from "./formats.js";
 import { parseDocument } from "./parse.js";
 import { nativeField } from "./field-spelling.js";
 import { projectComments } from "../prosemirror/comments.js";
 
 export const maxHeadingLevel = format => format === "latex" ? 3 : 6;
+const headingMarker = format => format === "typst" ? "=" : format === "org" ? "*" : "#";
 function ownerAt(blocks, selection) {
   for (let index = 0; index < (blocks || []).length; index++) {
     const block = blocks[index], next = blocks[index + 1];
@@ -24,8 +26,9 @@ export function planHeading(snapshot, selection, level) {
   if (!snapshot || typeof snapshot.source !== "string" || !selection || !Number.isInteger(selection.anchor) || !Number.isInteger(selection.head) ||
       !Number.isInteger(level) || level < 0 || level > maxHeadingLevel(snapshot.format)) return null;
   const { source, format } = snapshot, block = ownerAt(snapshot.blocks, selection);
-  if (!block || !block.inline?.length || block.inline.some(field => !nativeField(field)) || block.caption || !["latex", "typst", "markdown", "quarto"].includes(format)) return null;
+  if (!block || !block.inline?.length || block.inline.some(field => !nativeField(field)) || block.caption || !supportsFormat(format)) return null;
   const raw = source.slice(block.from, block.to), lead = /^[ \t]*/.exec(raw)[0].length;
+  if (format === "org" && (lead || /[\r\n]/.test(raw.trimEnd()))) return null;
   let end = raw.length - /[ \t\r\n]*$/.exec(raw)[0].length;
   let bodyFrom = lead, bodyTo = end, prefix = "", close = "";
   if (block.kind === "heading") {
@@ -37,14 +40,14 @@ export function planHeading(snapshot, selection, level) {
       bodyFrom += heading[0].length; bodyTo = end - 1;
       if (level) prefix = `\\${["section", "subsection", "subsubsection"][level - 1]}${heading[2]}{`, close = "}";
     } else {
-      const heading = /^(=+|#+)([ \t]+)/.exec(raw.slice(lead));
+      const heading = /^(=+|#+|\*+)([ \t]+)/.exec(raw.slice(lead));
       if (!heading) return null;
       bodyFrom += heading[0].length;
-      if (level) prefix = (format === "typst" ? "=" : "#").repeat(level) + heading[2];
+      if (level) prefix = headingMarker(format).repeat(level) + heading[2];
     }
   } else if (level) {
     prefix = format === "latex" ? `\\${["section", "subsection", "subsubsection"][level - 1]}{`
-      : (format === "typst" ? "=" : "#").repeat(level) + " ";
+      : headingMarker(format).repeat(level) + " ";
     close = format === "latex" ? "}" : "";
   }
   const bodyStart = block.from + bodyFrom, bodyEnd = block.from + bodyTo;
@@ -66,5 +69,9 @@ export function planHeading(snapshot, selection, level) {
   const nextBlock = ownerAt(parseDocument(next, format).blocks, caret);
   if (!nextBlock || nextBlock.kind !== (level ? "heading" : "prose") || level && nextBlock.level !== level) return null;
   if (nextBlock.from + /^[ \t]*/.exec(next.slice(nextBlock.from, nextBlock.to))[0].length !== prefixFrom) return null;
+  if (format === "org") {
+    const inline = (block, start) => block.inline?.map(field => [field.from - start, field.to - start, field.marks, field.value]);
+    if (JSON.stringify(inline(block, bodyStart)) !== JSON.stringify(inline(nextBlock, prefixFrom + prefix.length))) return null;
+  }
   return { changes, source: next, caret };
 }

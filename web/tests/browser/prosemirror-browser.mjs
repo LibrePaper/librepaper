@@ -1,3 +1,4 @@
+import { checkV2Explore } from "../../../tools/pm/v2-explore-browser.mjs";
 import { checkWriting } from "../../../tools/pm/v2-writing-browser.mjs";
 import { checkStructure } from "../../../tools/pm/v2-writing-structure.mjs";
 import { checkWritingPeers } from "../../../tools/pm/v2-writing-peers.mjs";
@@ -138,7 +139,8 @@ const temporary = mkdtempSync(join(tmpdir(), "librepaper-prosemirror-browser-"))
 const output = join(temporary, "build");
 const entry = join(temporary, "entry.js");
 const katexDist = join(root, "web/node_modules/katex/dist");
-const wasm = Object.fromEntries(["typst", "typst-syntax"].map(name => {
+const exploreV2 = process.env.LIBREPAPER_PM_V2_EXPLORE === "1";
+const wasm = Object.fromEntries(["typst", "typst-syntax", "org"].map(name => {
   const bytes = readFileSync(join(root, "web/wasm", name + ".wasm"));
   const digest = createHash("sha256").update(bytes).digest("hex");
   return [name, { bytes, digest }];
@@ -188,6 +190,7 @@ const pageSource = [
   `import { LoroDoc } from "loro-crdt";`,
   `import * as trialLatex from ${JSON.stringify(join(root, "web/src/lib/latex.js"))}; window.configureLateLayoutLatex = url => trialLatex.at(url);`,
   `import { listChanges, reject, accept } from ${JSON.stringify(join(root, "web/src/lib/track-changes.js"))};`,
+  `import { documentFonts } from ${JSON.stringify(join(root, "web/src/lib/document-fonts.js"))}; window.documentFonts = documentFonts;`,
   `import houseCss from ${JSON.stringify(join(root, "web/src/lib/house-css.js"))}; window.houseCss = houseCss;`,
   `import Editor from ${JSON.stringify(join(root, "web/src/components/Editor.svelte"))};`,
   `import { createPositionMap } from ${JSON.stringify(join(root, "web/src/lib/prosemirror/positions.js"))};`,
@@ -351,7 +354,8 @@ try {
     if (engineName === "chromium") await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin: `http://127.0.0.1:${address.port}` });
     // Opt-in section 8 harness: set LIBREPAPER_PM_PERF=1 and optionally
     // LIBREPAPER_PM_PERF_FORMATS / LIBREPAPER_PM_PERF_WORKLOADS to comma lists.
-    if (process.env.LIBREPAPER_PM_V2_WRITING) {
+    if (exploreV2) await checkV2Explore(page, process.env.LIBREPAPER_PM_V2_EXPLORE_SCREENSHOTS);
+    else if (process.env.LIBREPAPER_PM_V2_WRITING) {
       const root = process.env.LIBREPAPER_PM_V2_WRITING;
       await checkWriting(page, root); await checkStructure(page, root); await checkWritingPeers(page, root);
     } else if (process.env.LIBREPAPER_PM_V2_FUZZ === "1") await checkV2PeerFuzz(page);

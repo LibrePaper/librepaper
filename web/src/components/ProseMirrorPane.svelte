@@ -17,8 +17,9 @@
   let activeMarks = $state(/** @type {string[]} */ ([]));
   const commandMarks = /** @type {Record<string, string>} */ ({ bold: "strong", italic: "em", superscript: "superscript", subscript: "subscript" });
   let restartEditor;
+  let v2Unavailable = false;
   function wantsV2() {
-    return supportsFormat(format) && typeof location !== "undefined" && new URLSearchParams(location.search).get("visual") === "v2" &&
+    return !v2Unavailable && supportsFormat(format) && typeof location !== "undefined" && new URLSearchParams(location.search).get("visual") === "v2" &&
       (!recoveryDraft || recoveryDraft.engine === "v2" && (
         recoveryDraft.kind === "object" && typeof recoveryDraft.draft === "string" ||
         ["composition", "hidden-comment"].includes(recoveryDraft.kind) && typeof recoveryDraft.source === "string"));
@@ -265,13 +266,18 @@
     let disposed = false, generation = 0, restarting = false;
     async function start() {
       const token = ++generation, useV2 = wantsV2();
-      const orgPresentation = format === "org" && new URLSearchParams(location.search).get("visual") === "v2"
-        ? await import("../lib/org-visual/presentation.js") : null;
-      const createEditor = useV2 ? (await import("../lib/prosemirror-v2/host.js")).createAppEditor
-        : (await import("../lib/prosemirror/editor.js")).createEditor;
-      if (token !== generation) return;
-      if (useV2 !== wantsV2()) { void start(); return; }
       if (disposed || !host || !target) return;
+      const v2 = useV2 ? await import("../lib/prosemirror-v2/host.js") : null;
+      if (disposed || token !== generation || !host || !target) return;
+      if (v2 && format === "org") {
+        const ready = await v2.prepareAppEditor(format, sourceString(target.state.doc));
+        if (disposed || token !== generation) return;
+        if (!ready) v2Unavailable = true;
+      }
+      if (useV2 !== wantsV2()) { void start(); return; }
+      const createEditor = v2?.createAppEditor ?? (await import("../lib/prosemirror/editor.js")).createEditor;
+      if (disposed || token !== generation || !host || !target) return;
+      if (useV2 !== wantsV2()) { void start(); return; }
       const currentSource = sourceString(target.state.doc);
       comparisonSource = currentSource;
       if (recoveryDraft?.kind && !recoveryDraft.stale && recoveryDraft.baseSource !== currentSource) {
@@ -311,7 +317,6 @@
           return accepted;
         },
       });
-      orgPresentation?.installOrgPresentation(editor.view, labels.editSource, project);
       if (pendingSourceSelection) {
         const pending = pendingSourceSelection;
         pendingSourceSelection = null;

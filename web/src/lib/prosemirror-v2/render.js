@@ -14,7 +14,7 @@ const lineBreak = /^\s*\\\\\s*\*?\s*(?:\[[^[\]]*\])?\s*$/;
 
 /** Recognize one complete native formula; keep all other objects as source. */
 export function mathObject({ source, format, inline }) {
-  if (typeof source !== "string" || !["latex", "typst", "markdown", "quarto"].includes(format)) return null;
+  if (typeof source !== "string" || !["latex", "typst", "markdown", "quarto", "org"].includes(format)) return null;
   const raw = source.trim();
   let expression = null;
   if (format === "typst") {
@@ -32,7 +32,7 @@ export function mathObject({ source, format, inline }) {
         break;
       }
     }
-    if (expression == null && format === "latex" && !inline) {
+    if (expression == null && (format === "latex" || format === "org") && !inline) {
       const environment = /^\\begin\{(equation\*?|align\*?|gather\*?|displaymath)\}([\s\S]*)\\end\{\1\}$/.exec(raw);
       if (environment) {
         const body = environment[2].replace(/\\label\s*\{[^{}]*\}/g, "");
@@ -47,7 +47,7 @@ export function mathObject({ source, format, inline }) {
 /**
  * Render only presentation, never native source or owner identity.
  * @param {HTMLElement} dom Dedicated object-content element; its listeners stay with the caller.
- * @param {{source: string, format: string, inline: boolean, presentation?: string | null, count?: number | null}} object
+ * @param {{source: string, format: string, inline: boolean, presentation?: string | null, displayText?: string | null, count?: number | null}} object
  * @param {{renderTypst?: (source: string, options: {inline: boolean, signal: AbortSignal}) => string | null | Promise<string | null>}} options
  * @returns {() => void} Invalidate pending work without clearing a newer render.
  */
@@ -63,14 +63,17 @@ export function renderObject(dom, object, { renderTypst } = {}) {
   renders.set(dom, cleanup);
   dom.classList.toggle("pmv2-break", object.format === "latex" && object.inline && lineBreak.test(object.source));
   const label = object.presentation === "preamble" ? m.folds_preamble()
+    : object.presentation === "org-include" ? m.folds_include()
+    : object.presentation === "org-bibliography" ? m.insert_bibliography()
     : object.presentation === "front-matter" ? m.markdown_widgets_frontmatter_keys({ count: object.count ?? 0 }) : null;
   const makeTitle = object.presentation === "make-title";
   const logo = object.format === "latex" && object.inline
     ? /^\\(LaTeX|TeX)(?:\{\})?$/.exec(object.source.trim())?.[1] : null;
   const editSource = m.pm_edit_source();
-  const codeBlock = !object.inline && (object.format === "latex"
+  const orgSource = object.presentation === "org-source";
+  const codeBlock = !object.inline && (orgSource || (object.format === "latex"
     ? /^\\begin\{(?:verbatim\*?|lstlisting|minted)\}/.test(object.source.trimStart())
-    : /^(?:>\s*)*(?:`{3,}|~{3,})/.test(object.source.trimStart()));
+    : /^(?:>\s*)*(?:`{3,}|~{3,})/.test(object.source.trimStart())));
   dom.classList.toggle("pmv2-code-block", codeBlock);
   dom.classList.toggle("pmv2-source-pill", Boolean(label));
   dom.classList.toggle("pmv2-make-title", makeTitle);
@@ -80,7 +83,12 @@ export function renderObject(dom, object, { renderTypst } = {}) {
   dom.setAttribute("aria-label", label ?? editSource);
   const fallback = () => {
     if (!active) return;
-    dom.textContent = makeTitle ? "✎" : (logo ?? label ?? object.source);
+    dom.textContent = makeTitle ? "✎" : (logo ?? label ?? object.displayText ?? object.source);
+    if (orgSource) {
+      const code = dom.ownerDocument.createElement("code");
+      code.textContent = dom.textContent;
+      dom.replaceChildren(code);
+    }
     if (logo) {
       // Use the same raised A and lowered E as the HTML preview.
       const letter = value => {
@@ -94,7 +102,7 @@ export function renderObject(dom, object, { renderTypst } = {}) {
     if (logo || makeTitle) dom.setAttribute("aria-description", logo ?? object.source);
     else dom.removeAttribute("aria-description");
   };
-  const math = mathObject(object);
+  const math = orgSource || object.presentation === "code" ? null : mathObject(object);
   if (!math) { fallback(); return cleanup; }
   // Retain the previous rendering while a native compiler request is pending.
   if (!dom.classList.contains("pmv2-rendered-math")) dom.textContent = object.source;

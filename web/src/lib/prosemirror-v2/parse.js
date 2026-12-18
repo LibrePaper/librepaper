@@ -8,7 +8,7 @@ import { TooDeep, typstTableAt } from "./typsttable.js";
 import { typstStringRuns } from "./typst-string.js";
 import { captionEscape, cellCaptions } from "./cells.js";
 import { yamlFrontMatter } from "./yaml.js";
-import { latexDeclaration, latexOpaqueEnd, latexTextArgument, latexInlineStart, latexFrontBlock } from "./latex.js";
+import { commentedGroupEnd, latexDeclaration, latexOpaqueEnd, latexTextArgument, latexInlineStart, latexFrontBlock } from "./latex.js";
 import { bracketEnd, markdownCodeEnd, markdownMathEnd, markdownInlineAt, markdownBlockAt, markdownTableDivider, markdownWordBeforeAt } from "./markdown-native.js";
 import { groupEnd as typstGroupEnd, typstTokenAt, typstTextBlockAt } from "./typst.js";
 import { escapeAt } from "./escapes.js";
@@ -17,6 +17,7 @@ import { balancedGroupEnd } from "../prosemirror/inline-scanner.js";
 import { environmentAt, markdownBody, inlineCodeEnd, listItems, proseChildren, proseEnvironments } from "./latexenv.js";
 import { projectComments } from "../prosemirror/comments.js";
 import { supportsFormat } from "./formats.js";
+import { orgBlocks } from "./org.js";
 
 const groups = { "{": "}", "[": "]", "(": ")" };
 
@@ -34,8 +35,8 @@ export function commentIndex(spans, from, to) {
 /** Native-only projection. Every field is an exact, undecoded source slice. */
 export function parseDocument(source, format) {
   if (typeof source !== "string" || !supportsFormat(format)) throw new TypeError("Unsupported native document");
-  const possibleComment = format === "latex" ? source.includes("%") || source.includes("\\iffalse")
-    : format === "typst" ? source.includes("//") || source.includes("/*") : source.includes("<!--");
+  const possibleComment = format !== "org" && (format === "latex" ? source.includes("%") || source.includes("\\iffalse")
+    : format === "typst" ? source.includes("//") || source.includes("/*") : source.includes("<!--"));
   const commentSpans = possibleComment ? projectComments(source, format).spans : [];
   const fields = [], comments = new Map(commentSpans.map(span => [span.from, span.to]));
   const macros = new Map(), markdown = format === "markdown" || format === "quarto";
@@ -88,15 +89,7 @@ export function parseDocument(source, format) {
     return [from, to];
   };
   function markedGroupEnd(from, limit) {
-    const open = source[from], close = groups[open];
-    let depth = 0;
-    for (let at = from; at < limit; at++) {
-      if (comments.has(at)) { at = comments.get(at) - 1; continue; }
-      if (source[at] === "\\") { at++; continue; }
-      if (source[at] === open) depth++;
-      else if (source[at] === close && --depth === 0) return at + 1;
-    }
-    return null;
+    return commentedGroupEnd(source, from, limit, comments, source[from], groups[source[from]]);
   }
   function closingMarker(from, to, token, kind) {
     let escapedEnd = -1;
@@ -628,7 +621,8 @@ export function parseDocument(source, format) {
           result.push(children ? { kind: "container", list: true, from: at, to: env.end, children, ...(ordered ? { ordered: true } : {}) } : opaque(at, env.end));
         } else if (environments.has(env.environment)) {
           const children = proseChildren(source, env, { fields, comments, environments, blocks: (a, b) => blocks(a, b, env.environment === "document"), prose, inline, closeGroup: textGroupEnd });
-          result.push(children ? { kind: "container", from: at, to: env.end, children, ...(env.environment === "document" ? { documentBody: true } : {}) } : opaque(at, env.end));
+          result.push(children ? { kind: "container", from: at, to: env.end, children, ...(env.environment === "document" ? { documentBody: true } : {}),
+            ...(/^(?:quote|quotation)$/.test(env.environment) ? { role: "quote" } : {}) } : opaque(at, env.end));
         } else if (/^figure\*?$/.test(env.environment)) {
           const caption = ["\\includegraphics", "\\caption", "\\label"].some(name => macros.has(name)) ? null : latexFigureCaption(source, env, comments, true);
           // inline() reads the caption; it stays editable only if each piece is a field or an object captionObject allows.
@@ -672,11 +666,15 @@ export function parseDocument(source, format) {
         at = typstText.to; continue;
       }
       if (format === "typst" && /^#(?:block|quote)\b/.test(line)) {
-        const call = /^#(?:block|quote)/.exec(line); let body = start + call[0].length;
+        const call = /^#(block|quote)/.exec(line); let body = start + call[0].length;
         if (source[body] === "(") body = endGroup(body) ?? to;
         while (/\s/.test(source[body] || "")) body++;
         const finish = source[body] === "[" ? endGroup(body) : null;
-        if (finish != null && finish <= to) { result.push({ kind: "container", from: at, to: finish, children: blocks(body + 1, finish - 1) }); at = finish; continue; }
+        if (finish != null && finish <= to) {
+          result.push({ kind: "container", from: at, to: finish, children: blocks(body + 1, finish - 1),
+            ...(call[1] === "quote" ? { role: "quote" } : {}) });
+          at = finish; continue;
+        }
       }
       if ((format === "markdown" || format === "quarto") && /^:::\s*\{[^{}]*\}$/.test(line)) {
         const close = /^:::[ \t]*$/gm; close.lastIndex = lineEnd;
@@ -780,6 +778,13 @@ export function parseDocument(source, format) {
     if ((topLevel || body) && !result.length) { result.push(prose(to, to)); result[0].inline[0].gap = true; }
     if (!topLevel && !body && /(?:\r?\n)[ \t]*(?:\r?\n)$/.test(source.slice(from, to)) && result.at(-1)?.to < to) result.push(prose(to, to));
     return result;
+  }
+  if (format === "org") {
+    const content = orgBlocks(source, { field: scalarInline, opaque });
+    // Empty paragraphs are filled in between Org nodes after mapping the tree.
+    fields.sort((a, b) => a.from - b.from);
+    fields.forEach((field, index) => { field.id = `f${index}`; });
+    return { source, format, blocks: content, fields, commentSpans };
   }
   /** @type {any[]} */
   let content;

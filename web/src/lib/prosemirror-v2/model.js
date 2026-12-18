@@ -1,3 +1,5 @@
+import { supportsFormat } from "./formats.js";
+import { guardOrgEdit } from "./org-edit.js";
 import { edge } from "./graphemes.js";
 import { embeddedBodySafe } from "./latexenv.js";
 import { indentation } from "./indentation.js";
@@ -17,7 +19,6 @@ import { guardLinkEdit, keepsSpans, linkExtent, spansOf } from "./links.js";
 import { movesTypstMarkup, typstLinkTest } from "./typst-links.js";
 import { escapeNativeText, paragraphStartEscape } from "../prosemirror/native.js";
 
-const formats = new Set(["latex", "typst", "markdown", "quarto"]);
 const validText = text => {
   if (typeof text !== "string") return false;
   for (let index = 0; index < text.length; index++) {
@@ -30,6 +31,8 @@ const validText = text => {
   return true;
 };
 function encode(text, format, source, from, to, kind, preserveMarker = true) {
+  // Org has no general-purpose backslash escape. Its parser checks edits for new syntax.
+  if (format === "org") return { from, to, insert: text, caret: from + text.length };
   const lineStart = source.lastIndexOf("\n", from - 1) + 1, before = source.slice(lineStart, from);
   const lineEnd = source.indexOf("\n", to), tail = source.slice(to, lineEnd < 0 ? source.length : lineEnd);
   let insert = escapeNativeText(text, format, before);
@@ -373,10 +376,11 @@ export function planEdit(snapshot, op) {
   if (plan && snapshot.format === "typst" && spelling(field) !== "typst-string" &&
       (movesTypstMarkup(snapshot.source, plan) || splitsBrackets(snapshot.source, plan))) return null;
   if (plan && (snapshot.format === "markdown" || snapshot.format === "quarto") && (!keepsSpans(snapshot.source, field, plan) || !keepsCitationKey(snapshot.source, field, plan))) return null;
+  if (plan && snapshot.format === "org") return guardOrgEdit(snapshot, op, field, plan);
   return plan && guardMathEdit(snapshot, guardLinkEdit(field, plan), field);
 }
 function ownedField(snapshot, id) {
-  if (!snapshot || typeof snapshot.source !== "string" || !formats.has(snapshot.format) ||
+  if (!snapshot || typeof snapshot.source !== "string" || !supportsFormat(snapshot.format) ||
       !Array.isArray(snapshot.fields) || !Array.isArray(snapshot.blocks)) return null;
   const { source, format } = snapshot;
   if (typeof id !== "string" || !/^f(?:0|[1-9]\d*)$/.test(id)) return null;
@@ -418,6 +422,8 @@ function planChange(snapshot, op) {
   if (field.codec === "embedded") return null;
   const codec = spelling(field);
   if (!spellings.has(codec) || codec === "typst-string" && format !== "typst") return null;
+  if (format === "org" && (field.orgCell || field.orgKeyword) &&
+      (op.kind === "split" || op.kind === "join" || op.kind === "replace" && /[\r\n]/.test(op.text))) return null;
   if (codec !== "native" && (op.kind !== "replace" || typeof op.text !== "string" || /[\r\n]/.test(op.text))) return null;
   if (codec === "option" && /[\[\]]/.test(op.text)) return null;
   const localFrom = op.from, localTo = op.kind === "split" ? localFrom : op.to;
@@ -459,7 +465,9 @@ function planChange(snapshot, op) {
     if (text.trim() !== text || /[\r\n]/.test(text)) return null;
     if (format === "typst" && !scriptMark(op.mark) && /[\p{L}\p{N}]/u.test((field.text[localFrom - 1] || "") + (field.text[localTo] || ""))) return null;
     if (scriptMark(op.mark) && (marks.some(scriptMark) || (format === "markdown" || format === "quarto") && /\s/.test(text))) return null;
-    const [open, close] = styleDelimiter(format, op.mark);
+    const delimiters = styleDelimiter(format, op.mark);
+    if (!delimiters) return null;
+    const [open, close] = delimiters;
     if (format === "typst") {
       const before = source.slice(source.lastIndexOf("\n", from - 1) + 1, from), linked = typstLinkTest(before + open + text + close);
       if (linked(before.length) || linked(before.length + open.length + text.length)) return null;

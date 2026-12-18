@@ -1,3 +1,4 @@
+import { supportsFormat } from "./formats.js";
 import { parseDocument } from "./parse.js";
 import { nativeField } from "./field-spelling.js";
 import { projectComments } from "../prosemirror/comments.js";
@@ -7,7 +8,7 @@ export const planList = (snapshot, selection, kind) => plan(snapshot, selection,
 
 function plan(snapshot, selection, kind, allowUnwrap) {
   if (!snapshot || !selection || !["bullet", "ordered"].includes(kind) ||
-      !["latex", "typst", "markdown", "quarto"].includes(snapshot.format)) return null;
+      !supportsFormat(snapshot.format)) return null;
   const { source, format } = snapshot;
   const { anchor, head } = selection;
   if (![anchor, head].every(Number.isInteger) || Math.min(anchor, head) < 0 || Math.max(anchor, head) > source.length) return null;
@@ -79,5 +80,14 @@ function wrapParagraphs(snapshot, selection, kind, blocks) {
   let next = source;
   for (const change of [...changes].reverse()) next = next.slice(0, change.from) + change.insert + next.slice(change.to);
   const map = offset => offset + changes.reduce((total, change) => total + (change.from < offset || change.from === offset && !change.insert.startsWith(`${newline}\\end{`) ? change.insert.length : 0), 0);
+  if (format === "org") {
+    const fresh = parseDocument(next, format);
+    if (blocks.some(block => {
+      const start = map(block.from);
+      return !fresh.blocks.some(item => item.kind === "item" && !item.task &&
+        item.inline?.[0]?.from === start + (block.inline[0].from - block.from) &&
+        next.slice(start, item.to).trimEnd() === source.slice(block.from, block.to).trimEnd());
+    })) return null;
+  }
   return { source: next, changes, caret: { anchor: map(anchor), head: map(head) } };
 }

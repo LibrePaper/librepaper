@@ -2,13 +2,23 @@ import { indentation } from "./indentation.js";
 import { continuesLine } from "./softbreak.js";
 import { Schema } from "prosemirror-model";
 
-const roleClasses = {
+export const roleClasses = {
   title: "pm-document-title pmv2-document-title", subtitle: "pmv2-document-subtitle",
   author: "pmv2-document-author", affiliation: "pmv2-document-affiliation", date: "pmv2-document-date",
+  "title-block": "pmv2-title-block", quote: "pmv2-quote", footnote: "pmv2-footnote",
   section: "pmv2-quarto-section", document: "pmv2-document-body", list: "pmv2-list",
 };
 const titleBlockRoles = new Set(["title", "subtitle", "author", "affiliation", "date"]);
 const roleAttrs = role => role ? { class: roleClasses[role] } : {};
+
+/** @param {"td" | "th"} tag @returns {import("prosemirror-model").NodeSpec} */
+const cell = tag => ({
+  group: "table_cell", content: "block+", attrs: { colspan: { default: 1 }, rowspan: { default: 1 } },
+  toDOM: ({ attrs: { colspan, rowspan } }) => [tag, {
+    ...(tag === "th" ? { scope: "col" } : {}),
+    colspan: colspan > 1 ? colspan : null, rowspan: rowspan > 1 ? rowspan : null,
+  }, 0],
+});
 
 export const schema = new Schema({
   nodes: {
@@ -27,13 +37,14 @@ export const schema = new Schema({
     figure: { group: "block", content: "block+", isolating: true,
       attrs: { owner: {}, raw: {}, image: { default: null } }, toDOM: () => ["figure", { class: "pmv2-figure" }, ["figcaption", 0]] },
     table: { group: "block", content: "row+", attrs: { source: { default: null } }, toDOM: () => ["table", ["tbody", 0]] },
-    row: { content: "cell+", toDOM: () => ["tr", 0] },
-    cell: { content: "block+", attrs: { colspan: { default: 1 }, rowspan: { default: 1 } },
-      toDOM: ({ attrs: { colspan, rowspan } }) => ["td", { colspan: colspan > 1 ? colspan : null, rowspan: rowspan > 1 ? rowspan : null }, 0] },
-    opaque: { group: "block", atom: true, attrs: { text: { default: "" }, owner: { default: null }, presentation: { default: null }, include: { default: null }, count: { default: null } },
-      toDOM: node => ["pre", { contenteditable: "false", class: "pmv2-opaque" }, node.attrs.text] },
-    inline_opaque: { group: "inline", inline: true, atom: true, attrs: { text: { default: "" }, owner: { default: null } },
-      toDOM: node => ["span", { contenteditable: "false", class: "pmv2-opaque" }, node.attrs.text] },
+    row: { content: "table_cell+", toDOM: () => ["tr", 0] },
+    cell: cell("td"),
+    header_cell: cell("th"),
+    opaque: { group: "block", atom: true, attrs: { text: { default: "" }, owner: { default: null }, presentation: { default: null }, displayText: { default: null }, include: { default: null }, count: { default: null } },
+      toDOM: ({ attrs }) => ["pre", { contenteditable: "false", class: "pmv2-opaque" },
+        attrs.presentation === "org-source" ? ["code", attrs.displayText ?? attrs.text] : attrs.text] },
+    inline_opaque: { group: "inline", inline: true, atom: true, attrs: { text: { default: "" }, owner: { default: null }, presentation: { default: null }, displayText: { default: null } },
+      toDOM: ({ attrs }) => [attrs.presentation === "code" ? "code" : "span", { contenteditable: "false", class: "pmv2-opaque" }, attrs.displayText ?? attrs.text] },
     text: { group: "inline" },
   },
   marks: {
@@ -42,12 +53,15 @@ export const schema = new Schema({
     strong: { parseDOM: [{ tag: "strong" }, { tag: "b", getAttrs: node => node.style.fontWeight !== "normal" && null },
       { style: "font-weight", getAttrs: value => /^(?:bold(?:er)?|[5-9]\d{2,})$/.test(value) && null }], toDOM: () => ["strong", 0] },
     em: { parseDOM: [{ tag: "em" }, { tag: "i" }, { style: "font-style=italic" }], toDOM: () => ["em", 0] },
+    underline: { toDOM: () => ["u", 0] },
+    strike: { toDOM: () => ["s", 0] },
     superscript: { toDOM: () => ["sup", 0] },
     subscript: { toDOM: () => ["sub", 0] },
   },
 });
 
 export const visibleText = field => field.value ?? field.text;
+const cellType = block => block.header ? schema.nodes.header_cell : schema.nodes.cell;
 const cellAttrs = block => (block.colspan === undefined || block.colspan === 1) &&
   (block.rowspan === undefined || block.rowspan === 1) ? null : block;
 const marksFor = field => {
@@ -75,7 +89,11 @@ export function projection(snapshot, previousDoc = null) {
     let pos = start;
     for (const field of fields) {
       if (field.kind === "opaque") {
-        content.push(schema.nodes.inline_opaque.create({ text: field.text ?? snapshot.source.slice(field.from, field.to), owner: own(field) }, null, marksFor(field)));
+        const text = field.text ?? snapshot.source.slice(field.from, field.to);
+        const simpleCode = ["markdown", "quarto", "typst"].includes(snapshot.format) && /^`[^`\r\n]+`$/.test(text);
+        content.push(schema.nodes.inline_opaque.create({ text, owner: own(field),
+          presentation: field.presentation ?? (simpleCode ? "code" : null),
+          displayText: field.displayText ?? (simpleCode ? text.slice(1, -1) : null) }, null, marksFor(field)));
         pos++;
       } else {
         const text = visibleText(field);
@@ -113,26 +131,31 @@ export function projection(snapshot, previousDoc = null) {
         if (block.task) tasks.push({ ...block.task, pos: pos + 1 });
         const continues = content.length > 0 && last?.childCount > 0 && continuesLine(snapshot, values[index - 1], block);
         if (continues) result[index - 1] = last.type.create({ ...last.attrs, continued: true }, last.content, last.marks);
-        const role = titleBlockRoles.has(block.role) ? block.role : snapshot.format === "quarto" && block.kind === "heading" && block.level === 1 ? "section" : null;
+        const quoted = (snapshot.format === "markdown" || snapshot.format === "quarto") && /^ {0,3}>/.test(block.marker || "");
+        const role = titleBlockRoles.has(block.role) ? block.role : quoted ? "quote"
+          : snapshot.format === "quarto" && block.kind === "heading" && block.level === 1 ? "section" : null;
         node = (block.kind === "heading" || role === "title") && role !== "subtitle" ? schema.nodes.heading.create({
           level: (block.level || 1) + (snapshot.format === "latex" && block.extents?.length ? 1 : 0), role }, content)
           : schema.nodes.paragraph.create(block.kind === "prose" && !continues && !role ? null : { kind: block.kind, ...itemAttrs(block), continues, role }, content);
       } else if (block.kind === "opaque") {
         const text = block.text ?? snapshot.source.slice(block.from, block.to);
         if (snapshot.format === "typst" && /^\s*#(?:set|let|show|import|include)\b/.test(text)) context.push(text);
-        node = schema.nodes.opaque.create({ text, owner: own(block), presentation: block.presentation, include: block.include, count: block.count });
+        node = schema.nodes.opaque.create({ text, owner: own(block), presentation: block.presentation, displayText: block.displayText, include: block.include, count: block.count });
       } else if (block.kind === "cell" && !block.children?.length) {
-        node = schema.nodes.cell.create(cellAttrs(block), schema.nodes.paragraph.create(null, inline(block, pos + 2)));
+        node = cellType(block).create(cellAttrs(block), schema.nodes.paragraph.create(null, inline(block, pos + 2)));
       } else if (block.role === "figure") {
         node = schema.nodes.figure.create({ owner: own(block), raw: snapshot.source.slice(block.from, block.to), image: block.image }, blocks(block.children || [], pos + 1, true));
       } else {
-        const type = schema.nodes[block.kind] || schema.nodes.container;
+        const type = block.kind === "cell" ? cellType(block) : schema.nodes[block.kind] || schema.nodes.container;
         // Only the outermost block opens its source, without the line break that ends a pipe table.
         const sourced = !inside && (block.kind === "table" || block.role === "table-float" || block.role === "front-matter" || block.role === "listing" || block.role === "embedded");
         const source = sourced ? own({ from: block.from, to: block.from + snapshot.source.slice(block.from, block.to).trimEnd().length }) : null;
         const children = blocks(block.children || [], pos + 1, inside || sourced, block.ordered === true);
 
-        node = type.create(sourced ? { source } : block.documentBody === true ? { role: "document" } : block.list ? { role: "list" } : block.kind === "cell" ? cellAttrs(block) : null, children.length ? children : [schema.nodes.paragraph.create()]);
+        const role = block.role === "front-matter" && block.children?.some(child => child.role === "title") ? "title-block"
+          : block.role === "quote" || block.role === "footnote" ? block.role
+          : block.documentBody === true ? "document" : block.list ? "list" : null;
+        node = type.create(block.kind === "cell" ? cellAttrs(block) : { source, role }, children.length ? children : [schema.nodes.paragraph.create()]);
       }
       pos += node.nodeSize;
       last = node;

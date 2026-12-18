@@ -23,6 +23,7 @@ import { createSourceOverlay } from "./overlay.js";
 import { renderObject } from "./render.js";
 import { createSearch } from "./search.js";
 import { figureNodeView, sourceNodeView } from "./figure.js";
+import { bindSourceControl } from "./source-control.js";
 import { loadTypst } from "../prosemirror/engines.js";
 import "./view.css";
 
@@ -438,10 +439,14 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     },
   });
   // An equal node keeps its view without update(), so look the range up when used.
-  const openObject = id => {
+  const openObject = (id, position) => {
     if (pendingSourceDraft()) return false;
     const range = objects.get(id);
-    return range ? overlay.open(range.from, range.to) : false;
+    if (!range) return false;
+    if (position != null) {
+      view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, position)));
+    }
+    return overlay.open(range.from, range.to);
   };
   // Only a block selected in the editor; a focused object button keeps its own keys.
   const addParagraph = side => {
@@ -454,46 +459,41 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     return true;
   };
   const opaqueView = (node, _view, getPos) => {
-    const dom = document.createElement(node.type === schema.nodes.opaque ? node.attrs.include ? "div" : "pre" : "span");
+    const dom = document.createElement(node.type === schema.nodes.opaque ? node.attrs.include ? "div" : "pre" : node.attrs.presentation === "code" ? "code" : "span");
     dom.className = "pmv2-opaque";
     dom.textContent = node.attrs.text;
-    dom.contentEditable = "false";
-    dom.tabIndex = 0;
-    dom.setAttribute("role", "button");
-    dom.setAttribute("aria-label", m.pm_edit_source());
-    const open = () => {
-      // Closing the source then returns to this block, not to an unrelated caret.
-      const pos = node.isBlock ? getPos() : null;
-      if (pos != null) view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, pos)));
-      openObject(node.attrs.owner);
-    };
-    dom.addEventListener("click", event => { event.preventDefault(); event.stopPropagation(); if (dom.dataset.reviewComment) reviewData?.onComment?.(dom.dataset.reviewComment); open(); });
-    dom.addEventListener("keydown", event => {
-      if (event instanceof KeyboardEvent && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); event.stopPropagation(); open(); }
+    const stopEvent = bindSourceControl(dom, () => {
+      if (dom.dataset.reviewComment) reviewData?.onComment?.(dom.dataset.reviewComment);
+      // Return to this block when closing the source dialog.
+      openObject(node.attrs.owner, node.isBlock ? getPos() : undefined);
     });
     // Presentation uses the parser's comment-filtered spelling. The overlay
     // still owns the complete, untouched native from/to range.
-    let renderedText = node.attrs.text, renderedPresentation = node.attrs.presentation, renderedFormat = format, renderedContext = renderContext;
+    let renderedAttrs = node.attrs, renderedFormat = format, renderedContext = renderContext;
     const readInclude = project => node.attrs.include
       ? includedSource(project === undefined ? includeProject?.() : project, node.attrs.include, format) : null;
     let included = readInclude(undefined);
     const render = () => {
       if (!node.attrs.include) return renderObject(dom, { source: node.attrs.text, format,
-        inline: node.type === schema.nodes.inline_opaque, presentation: node.attrs.presentation, count: node.attrs.count }, { renderTypst: renderNative });
+        inline: node.type === schema.nodes.inline_opaque, presentation: node.attrs.presentation, displayText: node.attrs.displayText, count: node.attrs.count }, { renderTypst: renderNative });
       dom.title = node.attrs.text;
       dom.classList.toggle("pmv2-include-preview", included !== null);
-      dom.replaceChildren(included === null ? node.attrs.text : DOMSerializer.fromSchema(schema)
+      const serializer = DOMSerializer.fromSchema(schema);
+      const preview = new DOMSerializer({ ...serializer.nodes, opaque: item => item.attrs.presentation === "preamble"
+        ? ["pre", { class: "pmv2-source-pill" }, m.folds_preamble()] : serializer.nodes.opaque(item) }, serializer.marks);
+      dom.replaceChildren(included === null ? node.attrs.text : preview
         .serializeFragment(projection(parseDocument(included, format)).doc.content, { document: dom.ownerDocument }));
       return () => {};
     };
     let cleanup = render();
     const refresh = (project = undefined) => {
       const nextIncluded = readInclude(project);
-      if (node.attrs.text === renderedText && node.attrs.presentation === renderedPresentation && format === renderedFormat && renderContext === renderedContext && nextIncluded === included) return;
+      const { text, displayText, presentation, count } = node.attrs;
+      if (text === renderedAttrs.text && displayText === renderedAttrs.displayText && presentation === renderedAttrs.presentation &&
+          count === renderedAttrs.count && format === renderedFormat && renderContext === renderedContext && nextIncluded === included) return;
       included = nextIncluded;
       cleanup();
-      renderedText = node.attrs.text;
-      renderedPresentation = node.attrs.presentation;
+      renderedAttrs = node.attrs;
       renderedFormat = format;
       renderedContext = renderContext;
       cleanup = render();
@@ -503,13 +503,14 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     return {
       dom,
       update(next) {
-        if (next.type !== node.type || Boolean(node.attrs.include) !== Boolean(next.attrs.include)) return false;
+        if (next.type !== node.type || (node.isInline && (next.attrs.presentation === "code") !== (node.attrs.presentation === "code")) ||
+          Boolean(node.attrs.include) !== Boolean(next.attrs.include)) return false;
         node = next; // The owner id may have shifted.
         refresh();
         return true;
       },
       destroy() { objectRefreshers.delete(refresh); includeRefreshers.delete(refresh); cleanup(); },
-      stopEvent: event => event.type === "click" || event.type === "keydown",
+      stopEvent,
     };
   };
   let vimEnabled = Boolean(vim);

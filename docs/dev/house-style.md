@@ -19,6 +19,16 @@ Keep HTML-only renderer adapters and print rules in `document.css`.
 The browser cases in `tools/pm/v2-org-browser.mjs` and `tools/pm/v2-preview-browser.mjs`
 compare computed styles against HTML rendered with the actual `houseCss` bundle.
 
+Run the visual comparison for the five tutorial projects from `web/` with the pinned browser
+test dependencies and WASM assets available:
+
+```sh
+LIBREPAPER_PM_V2_EXPLORE=1 node tests/browser/prosemirror-browser.mjs
+```
+
+The comparison covers narrow and wide viewports in light and dark mode. Set
+`LIBREPAPER_PM_V2_EXPLORE_SCREENSHOTS` to an output directory to save the editor screenshots.
+
 ## Tokens
 - `--lp-serif`: "Source Serif 4", Charter, "Bitstream Charter", "Source Serif Pro", "Sitka Text", "Noto Serif", Cambria, Georgia, serif  (drop "Iowan Old Style": old-style face)
 - `--lp-sans` (new): Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif

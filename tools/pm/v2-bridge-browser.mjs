@@ -155,28 +155,23 @@ export async function checkV2Bridge(page) {
     await action("apply").click();
     await sourceIs(blockSource.replace("kept", "revised"));
   }
-  // Unsupported formats fall back on the same mounted Editor, then return to V2.
+  // Switch between two native formats in the same mounted Editor.
   const markdownSource = "Markdown paragraph.\n\nFollowing Markdown.";
   const orgSource = "Org paragraph.\n\nFollowing Org.";
   await mount("markdown", markdownSource);
   const markdownFile = await page.evaluate(() => window.activeFile());
-  const orgFile = await page.evaluate(source => window.addTestFile("fallback.org", source), orgSource);
+  const orgFile = await page.evaluate(source => window.addTestFile("notes.org", source), orgSource);
   await page.evaluate(file => window.showTestFile(file, "org"), orgFile);
-  const legacy = page.locator(".pm-paper .ProseMirror:not(.pmv2-content)");
-  await legacy.waitFor({ state: "visible" });
-  assert.equal(await page.locator(".pmv2-content").count(), 0, "Org uses the V1 visual fallback");
+  const visual = page.locator(".pmv2-content");
+  await visual.getByText("Org paragraph.", { exact: true }).waitFor({ state: "visible" });
   await sourceIs(orgSource);
-  const orgParagraph = legacy.locator("p").filter({ hasText: /^Org paragraph\.$/ }).first();
-  await orgParagraph.click();
-  await orgParagraph.selectText();
-  await page.keyboard.press("ArrowRight");
+  await caret("Org paragraph.", "Org paragraph.".length);
   await page.keyboard.type("X");
   await sourceIs(orgSource.replace("Org paragraph.", "Org paragraph.X"));
   await page.keyboard.press("Control+z");
   await sourceIs(orgSource);
   await page.evaluate(file => window.showTestFile(file, "markdown"), markdownFile);
-  await page.locator(".pmv2-content").waitFor({ state: "visible" });
-  assert.equal(await legacy.count(), 0, "returning to Markdown removes the fallback");
+  await visual.getByText("Markdown paragraph.", { exact: true }).waitFor({ state: "visible" });
   await sourceIs(markdownSource);
   await caret("Markdown", 8);
   await page.keyboard.type("X");

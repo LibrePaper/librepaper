@@ -1,4 +1,4 @@
-import { shadowed, latexLiteralBody } from "./latex.js";
+import { shadowed, latexLiteralBody, skipLatexGap } from "./latex.js";
 
 // Source-backed cells only: no width evaluation, span expansion or TeX execution.
 const widths = new Set(["tabular*", "tabularx", "tabulary"]);
@@ -6,13 +6,7 @@ const families = new Set(["tabular", ...widths, "longtable"]);
 export function latexTableRows(source, env, { split, endGroup, comments, macros }) {
   if (!families.has(env.environment)) return undefined;
   let cursor = env.openEnd, limit = env.closeStart;
-  const gap = () => {
-    while (cursor < env.closeStart) {
-      if (/\s/.test(source[cursor])) cursor++;
-      else if (comments.has(cursor)) cursor = comments.get(cursor);
-      else break;
-    }
-  };
+  const gap = () => { cursor = skipLatexGap(source, cursor, env.closeStart, comments); };
   const argument = open => {
     gap();
     if (source[cursor] !== open) return false;

@@ -55,6 +55,13 @@ Written with \TeX{} tools.
     await logos.nth(index).click();
     await cancelSource(command, document, `${command} opens its exact command spelling`);
   }
-  await page.getByRole("button").and(page.locator(".pmv2-source-pill")).click();
+  const pill = page.getByRole("button").and(page.locator(".pmv2-source-pill"));
+  await pill.click();
   await cancelSource(preamble, document, "preamble button opens the complete preamble");
+  for (const key of ["Enter", "Space"]) {
+    await pill.press(key);
+    await cancelSource(preamble, document, `${key} on the preamble button opens the complete preamble`);
+    await logos.nth(1).press(key);
+    await cancelSource(String.raw`\TeX{}`, document, `${key} on an inline object opens its exact spelling`);
+  }
 }

@@ -14,6 +14,9 @@ const figureSource = [
 ].join("\n");
 const proseSource = "Open =librepaper.md=, or type ~@~ to cite.";
 const sourceCode = "mean(c(1,2))";
+const sourceBlock = `#+BEGIN_SRC R
+${sourceCode}
+#+END_SRC`;
 const tableSource = [
   "| Format   | Main file       |",
   "|----------+-----------------|",
@@ -36,9 +39,7 @@ ${tableSource}
 
 This file is Org.
 
-#+BEGIN_SRC R
-${sourceCode}
-#+END_SRC
+${sourceBlock}
 `;
 
 const previewTable = `<table>
@@ -103,90 +104,114 @@ async function checkTableStyles(page, table) {
   }
 }
 
-async function typeAndUndo(page, needle, offset) {
-  assert.equal(await page.evaluate(({ needle, offset }) => window.caretAt(needle, offset), { needle, offset }), true);
-  const edited = needle.slice(0, offset) + "X" + needle.slice(offset);
-  await page.keyboard.type("X");
-  await page.waitForFunction(expected => window.currentText() === expected, source.replace(needle, edited));
+async function undoChange(page, expected) {
+  await page.waitForFunction(value => window.currentText() === value, expected);
   await page.keyboard.press("Control+z");
-  await page.waitForFunction(expected => window.currentText() === expected, source);
+  await page.waitForFunction(value => window.currentText() === value, source);
 }
 
-/** The app's visual fallback displays Org objects and edits their native source. */
+async function typeAndUndo(page, needle, offset) {
+  assert.equal(await page.evaluate(({ needle, offset }) => window.caretAt(needle, offset), { needle, offset }), true);
+  await page.keyboard.type("X");
+  const edited = needle.slice(0, offset) + "X" + needle.slice(offset);
+  await undoChange(page, source.replace(needle, edited));
+}
+
+async function openSource(page, target) {
+  await target.click();
+  const dialog = page.locator(".pmv2-source-overlay[open]");
+  await dialog.waitFor({ state: "visible" });
+  return dialog;
+}
+
+async function editSourceAndUndo(page, target, original, replacement) {
+  const dialog = await openSource(page, target);
+  const input = dialog.locator("textarea");
+  const actual = await input.inputValue();
+  assert.ok(actual === original || actual === original + "\n", "overlay shows the exact native slice");
+  await input.fill(actual.replace(original, replacement));
+  await dialog.locator('[data-pmv2-object="apply"]').click();
+  await undoChange(page, source.replace(original, replacement));
+}
+
+/** Org objects, direct editing, source overlays, and project assets in V2. */
 export async function checkV2Org(page) {
   const url = page.url();
   await page.evaluate(() => history.replaceState(null, "", "?visual=v2"));
-  const icon = await readFile(new URL("../../docs/examples/tutorial-org/librepaper-icon.png", import.meta.url));
-  const digest = createHash("sha256").update(icon).digest("hex");
-  const iconUrl = `data:image/png;base64,${icon.toString("base64")}`;
-  await page.evaluate(({ source, iconPath, digest, iconUrl }) => window.mountCustomPaper("org", source, "default", {
-    assetFixture: { [iconPath]: digest },
-    imageUrl: async path => path === iconPath ? iconUrl : null,
-  }), { source, iconPath, digest, iconUrl });
-  const paper = page.locator(".pm-paper .ProseMirror:not(.pmv2-content)");
-  await paper.getByText("Welcome to LibrePaper.", { exact: true }).click();
+  try {
+    const icon = await readFile(new URL("../../docs/examples/tutorial-org/librepaper-icon.png", import.meta.url));
+    const digest = createHash("sha256").update(icon).digest("hex");
+    const iconUrl = `data:image/png;base64,${icon.toString("base64")}`;
+    await page.evaluate(({ source, iconPath, digest, iconUrl }) => window.mountCustomPaper("org", source, "default", {
+      assetFixture: { [iconPath]: digest },
+      imageUrl: async path => path === iconPath ? iconUrl : null,
+    }), { source, iconPath, digest, iconUrl });
 
-  const heading = paper.locator('[data-org-preview="title"] h1');
-  await heading.waitFor({ state: "visible" });
-  assert.equal((await heading.innerText()).trim(), title);
-  assert.deepEqual(await paper.locator('[data-org-preview="title"] .pm-org-preamble').allTextContents(), ["Preamble"]);
-  assert.doesNotMatch(await paper.innerText(), /#\+TITLE:/i);
+    const paper = page.locator(".pm-paper .pmv2-content");
+    await paper.getByText("Welcome to LibrePaper.", { exact: true }).waitFor({ state: "visible" });
 
-  const table = paper.getByRole("table");
-  await table.getByRole("cell", { name: "Org", exact: true }).waitFor({ state: "visible" });
-  const mixed = table.getByRole("cell", { name: "Open librepaper.org or type help.", exact: true });
-  await mixed.waitFor({ state: "visible" });
-  assert.deepEqual(await mixed.locator("code").allTextContents(), ["librepaper.org", "help"]);
-  const code = paper.locator('[data-org-preview="source"] pre code');
-  await code.waitFor({ state: "visible" });
-  assert.equal(await code.textContent(), sourceCode);
-  for (const kind of ["title", "figure", "table", "source"]) {
-    assert.equal(await paper.locator(`[data-org-preview="${kind}"] button.pm-org-edit`).count(), 1, kind);
+    const heading = paper.locator("h1.pmv2-document-title");
+    await heading.waitFor({ state: "visible" });
+    assert.equal((await heading.innerText()).trim(), title);
+    const titleBlock = paper.locator(".pmv2-title-block");
+    assert.equal((await titleBlock.locator(".pmv2-document-author").innerText()).trim(), "LibrePaper");
+    const preamble = titleBlock.locator("pre.pmv2-source-pill");
+    assert.deepEqual(await preamble.allTextContents(), ["Preamble"]);
+    assert.doesNotMatch(await paper.innerText(), /#\+(?:TITLE|AUTHOR|bibliography):/i);
+    const preambleDialog = await openSource(page, preamble);
+    assert.equal((await preambleDialog.locator("textarea").inputValue()).trimEnd(), "#+bibliography: references.bib");
+    await preambleDialog.locator('[data-pmv2-object="cancel"]').click();
+
+    const table = paper.getByRole("table");
+    await table.getByRole("cell", { name: "Org", exact: true }).waitFor({ state: "visible" });
+    const mixed = table.locator("td").filter({ hasText: /^Open librepaper\.org or type help\.$/ });
+    await mixed.waitFor({ state: "visible" });
+    assert.deepEqual(await mixed.locator("code").allTextContents(), ["librepaper.org", "help"]);
+    const codeBlock = paper.locator("pre.pmv2-code-block");
+    await codeBlock.waitFor({ state: "visible" });
+    assert.equal(await codeBlock.locator("code").textContent(), sourceCode);
+    assert.equal(await page.evaluate(() => window.currentText()), source);
+
+    await page.mouse.move(0, 0);
+    await checkTableStyles(page, table);
+    await typeAndUndo(page, title, 5);
+
+    const figure = paper.locator("figure.pmv2-figure");
+    await figure.waitFor({ state: "visible" });
+    await page.waitForFunction(expected => {
+      const image = document.querySelector(".pmv2-content .pmv2-figure > img");
+      return image?.getAttribute("src") === expected && image.complete && image.naturalWidth > 0;
+    }, iconUrl);
+    assert.equal(await figure.locator("img").evaluate(image => image.style.width), "24%");
+    assert.equal(await figure.locator("figcaption").innerText(), caption);
+    await typeAndUndo(page, caption, 3);
+    const figureDialog = await openSource(page, figure.locator("button.pmv2-figure-source"));
+    const figureRaw = await figureDialog.locator("textarea").inputValue();
+    assert.ok(figureRaw === figureSource || figureRaw === figureSource + "\n", "figure source retains its directives");
+    await figureDialog.locator('[data-pmv2-object="cancel"]').click();
+
+    const prose = paper.locator("p").filter({ hasText: "to cite." });
+    assert.deepEqual(await prose.locator("code").allTextContents(), ["librepaper.md", "@"]);
+    assert.equal(await prose.innerText(), "Open librepaper.md, or type @ to cite.");
+    await editSourceAndUndo(page, prose.locator("code").first(), "=librepaper.md=", "=libXrepaper.md=");
+    await editSourceAndUndo(page, prose.locator("code").last(), "~@~", "~X@~");
+
+    await typeAndUndo(page, "Markdown", 4);
+    await editSourceAndUndo(page, mixed.locator("code").first(), "=librepaper.org=", "=libXrepaper.org=");
+    await editSourceAndUndo(page, mixed.locator("code").last(), "~help~", "~heXlp~");
+    const tableDialog = await openSource(page, paper.locator(".pmv2-sourced").filter({ has: page.getByRole("table") }).locator(":scope > button.pmv2-figure-source"));
+    const tableRaw = await tableDialog.locator("textarea").inputValue();
+    assert.ok(tableRaw === tableSource || tableRaw === tableSource + "\n", "table source retains its separator and native cells");
+    await tableDialog.locator('[data-pmv2-object="cancel"]').click();
+
+    await editSourceAndUndo(page, codeBlock, sourceBlock, sourceBlock.replace(sourceCode, "sum(c(1,2))"));
+
+    await page.evaluate(({ source, iconUrl }) => window.mountCustomPaper("org", source, "default", {
+      imageUrl: async () => iconUrl,
+    }), { source, iconUrl });
+    await figure.locator(".pmv2-figure-missing").waitFor({ state: "visible" });
+    assert.equal(await figure.locator("img").getAttribute("src"), null);
+  } finally {
+    await page.evaluate(url => history.replaceState(null, "", url), url);
   }
-  assert.equal(await page.evaluate(() => window.currentText()), source);
-
-  await page.mouse.move(0, 0);
-  await checkTableStyles(page, table);
-
-  await heading.click();
-  await page.keyboard.press("End");
-  await page.keyboard.type("!");
-  await page.waitForFunction(expected => window.currentText() === expected, source.replace(title, title + "!"));
-  await page.keyboard.press("Control+z");
-  await page.waitForFunction(expected => window.currentText() === expected, source);
-  const figure = paper.locator('[data-org-preview="figure"] figure');
-  await figure.waitFor({ state: "visible" });
-  await page.waitForFunction(expected => {
-    const image = document.querySelector('[data-org-preview="figure"] figure > img');
-    return image?.getAttribute("src") === expected && image.complete && image.naturalWidth > 0;
-  }, iconUrl);
-  assert.equal(await figure.locator("img").evaluate(image => image.style.width), "24%");
-  assert.equal(await figure.locator("figcaption").innerText(), caption);
-  await figure.locator("figcaption").click();
-  await figure.waitFor({ state: "hidden" });
-  await paper.getByText("#+ATTR_HTML: :width 24%", { exact: false }).waitFor({ state: "visible" });
-  await typeAndUndo(page, caption, 3);
-
-  const prose = paper.locator("p").filter({ hasText: "to cite." });
-  // Move the focus entirely outside the editable surface before inspecting
-  // prose so the native delimiters are not exposed at the caret.
-  await paper.evaluate(element => element.blur());
-  await prose.locator("code").last().waitFor({ state: "visible" });
-  assert.deepEqual(await prose.locator("code").allTextContents(), ["librepaper.md", "@"]);
-  assert.equal(await prose.innerText(), "Open librepaper.md, or type @ to cite.");
-  await typeAndUndo(page, "=librepaper.md=", 4);
-  await typeAndUndo(page, "~@~", 1);
-
-  await mixed.click();
-  await table.waitFor({ state: "hidden" });
-  await typeAndUndo(page, "=librepaper.org=", 4);
-  await typeAndUndo(page, "~help~", 3);
-
-  await page.evaluate(({ source, iconUrl }) => window.mountCustomPaper("org", source, "default", {
-    imageUrl: async () => iconUrl,
-  }), { source, iconUrl });
-  await paper.locator('[data-org-preview="figure"] span.pmv2-figure-missing').waitFor({ state: "visible" });
-  assert.equal(await figure.locator("img").getAttribute("src"), null);
-
-  await page.evaluate(url => history.replaceState(null, "", url), url);
 }

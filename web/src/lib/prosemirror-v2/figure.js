@@ -1,7 +1,9 @@
+import { roleClasses } from "./projection.js";
 import { balancedGroupEnd } from "../prosemirror/inline-scanner.js";
 import { bracketEnd } from "./markdown-native.js";
 import { dirname, resolvePath } from "../completion/paths.js";
 import { m } from "../paraglide/messages.js";
+import { sourcePencil } from "./source-control.js";
 
 /** A local image path: non-empty, no URL scheme, no absolute path, no control character or backslash. */
 export function safeImagePath(path) {
@@ -31,27 +33,12 @@ export function imageInfo(source) {
 }
 
 /** Resolve a local reference through the same project asset API as V1. */
-export function figureAsset(project, path) {
+export function figureAsset(project, path, format = "") {
   const current = project?.();
   const resolved = resolvePath(dirname(current?.main || ""), path);
   if (resolved === ".." || resolved.startsWith("../")) return null;
+  if (format === "org" && (path.startsWith("~") || current?.assets && !Object.hasOwn(current.assets, resolved))) return null;
   return current?.assetUrl?.(resolved) ?? null;
-}
-
-/** The pencil that opens a block's complete source. It is not content: ProseMirror sees none of its events or changes. */
-function sourcePencil(contentDOM, open) {
-  const pencil = document.createElement("button");
-  pencil.type = "button";
-  pencil.className = "pmv2-figure-source";
-  pencil.contentEditable = "false";
-  pencil.textContent = "✎";
-  pencil.title = m.pm_edit_source();
-  pencil.setAttribute("aria-label", m.pm_edit_source());
-  pencil.addEventListener("mousedown", event => event.preventDefault());
-  pencil.addEventListener("click", event => { event.preventDefault(); open(); });
-  return { pencil,
-    stopEvent: event => event.target instanceof Node && pencil.contains(event.target),
-    ignoreMutation: mutation => mutation.type !== "selection" && !contentDOM.contains(mutation.target) };
 }
 
 /** A container or table that opens its own source. Without one, null keeps the plain schema rendering. */
@@ -60,11 +47,12 @@ export function sourceNodeView(node, openSource) {
   const table = node.type.name === "table", dom = document.createElement(table ? "div" : "section");
   const contentDOM = document.createElement(table ? "tbody" : "div");
   const { pencil, ...view } = sourcePencil(contentDOM, () => openSource(node.attrs.source));
-  dom.className = "pmv2-sourced";
+  const updateClass = () => { dom.className = ["pmv2-sourced", roleClasses[node.attrs.role]].filter(Boolean).join(" "); };
+  updateClass();
   dom.append(pencil, table ? document.createElement("table") : contentDOM);
   if (table) dom.lastElementChild.append(contentDOM);
   return { dom, contentDOM, ...view,
-    update(next) { if (next.attrs.source == null) return false; node = next; return true; } };
+    update(next) { if (next.attrs.source == null) return false; node = next; updateClass(); return true; } };
 }
 
 /** A real contentDOM keeps the authored caption editable. */
@@ -79,7 +67,6 @@ export function figureNodeView(node, { resolveImage, openSource, isMarkdown }) {
   missing.className = "pmv2-figure-missing";
   missing.contentEditable = "false";
   const contentDOM = document.createElement("figcaption");
-  contentDOM.className = "pm-caption";
   const { pencil, ...view } = sourcePencil(contentDOM, () => openSource(current.attrs.owner));
   dom.append(pencil, image, missing, contentDOM);
   const refresh = () => {

@@ -5,12 +5,14 @@
   --lp-mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
   --lp-math:"STIX Two Math","Cambria Math","Latin Modern Math","New Computer Modern Math",math;
   --lp-type-size:1.125rem; --lp-type-leading:1.6;
+  --lp-prose-font:var(--lp-type-size)/var(--lp-type-leading) var(--lp-serif);
   --lp-h1-size:1.9rem; --lp-h1-before:2.8rem; --lp-h1-after:.8rem;
   --lp-h2-size:1.5rem; --lp-h2-before:2.75rem; --lp-h2-after:.7rem;
   --lp-h3-size:1.2rem; --lp-h3-before:2rem; --lp-h3-after:.5rem;
   --lp-h4-size:1.05rem; --lp-h4-before:1.5rem; --lp-h4-after:.4rem;
   --lp-h56-size:1rem; --lp-h56-before:1.2rem; --lp-h56-after:.3rem;
   --lp-heading-weight:650; --lp-heading-leading:1.2; --lp-heading-spacing:-.017em;
+  --lp-paragraph-gap:1em; --lp-equation-margin:1.4rem;
   --lp-list-indent:1.4rem; --lp-list-gap:.25rem;
   --lp-table-size:.9rem; --lp-table-leading:1.4; --lp-table-padding:.5rem .75rem;
   --lp-code-block-margin:1rem;

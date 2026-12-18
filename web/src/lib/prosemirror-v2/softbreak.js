@@ -1,7 +1,7 @@
 // Syntax at the end of a source line that breaks the printed line too. A LaTeX "%" right after a word joins two words instead.
 const markdownBreak = /(?:^|[^\\])(?:\\\\)*\\\s*$| {2,}\r?\n$/;
 const lineBreaks = { latex: /(?:\\\\\*?(?:\[[^\]\r\n]*\])?|\\(?:newline|linebreak|par)(?![A-Za-z@]))\s*(?:%.*)?\s*$/,
-  typst: /(?:^|[^\\])(?:\\\\)*\\\s*$/, markdown: markdownBreak, quarto: markdownBreak };
+  typst: /(?:^|[^\\])(?:\\\\)*\\\s*$/, markdown: markdownBreak, quarto: markdownBreak, org: /\\[ \t]*\r?\n$/ };
 /** Is this prose the next source line of the same native paragraph? */
 export function continuesLine({ source, format }, previous, block) {
   if (previous?.kind !== "prose" || block.kind !== "prose" || previous.to !== block.from || previous.caption || block.caption ||

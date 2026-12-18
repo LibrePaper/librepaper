@@ -1,16 +1,41 @@
-/* Shared document code, tables, and figures. Preview adapters and print rules live in document.css. */
+/* Shared document prose, code, tables, figures, notes, and math. */
+p,ul,ol,dl,.pmv2-list{margin:0 0 var(--lp-paragraph-gap)}
+strong,b{font-weight:650}em,i{font-style:italic}
+sub,sup{font-size:.75em;line-height:0}
+.footnote-ref{font:.7em var(--lp-sans)}.footnote-ref a,a.footnote-ref{color:var(--lp-accent);text-decoration:none}
+blockquote,.ltx_quote,.pmv2-quote{margin:1.5rem 0;padding:.1rem 0 .1rem 1.1rem;border-left:3px solid var(--lp-rule);color:color-mix(in srgb,var(--lp-ink) 85%,var(--lp-paper));font-style:normal}
+:is(blockquote,.pmv2-quote)>:last-child{margin-bottom:0}blockquote :is(footer,cite){font:normal .85rem var(--lp-sans);color:var(--lp-muted)}
+ul,ol{padding-left:var(--lp-list-indent)}li::marker,[data-kind="item"]::before{color:var(--lp-muted)}li+li{margin-top:var(--lp-list-gap)}li>p{margin-bottom:.4rem}li>:is(ul,ol){margin:.25rem 0}
+dl dt{font-weight:650;margin-top:.9rem}dl dd{margin:.2rem 0 0 1.25rem}dl>dt>p,dl>dd>p{margin:0}
 code,samp{font:.875em var(--lp-mono);background:var(--lp-code-bg);color:var(--lp-code-ink);padding:.1em .3em;border:0;border-radius:3px}
-pre:where(:not(.pmv2-opaque), .pmv2-code-block){margin:var(--lp-code-block-margin) 0;background:var(--lp-code-bg);color:var(--lp-code-ink);border:1px solid var(--lp-rule);border-radius:var(--lp-code-block-radius);padding:var(--lp-code-block-padding);overflow-x:auto;font:var(--lp-code-block-font);letter-spacing:normal;hanging-punctuation:none}
+pre:where(:not(.pmv2-opaque,.pmv2-source-pill), .pmv2-code-block){margin:var(--lp-code-block-margin) 0;background:var(--lp-code-bg);color:var(--lp-code-ink);border:1px solid var(--lp-rule);border-radius:var(--lp-code-block-radius);padding:var(--lp-code-block-padding);overflow-x:auto;font:var(--lp-code-block-font);letter-spacing:normal;hanging-punctuation:none}
 pre code{background:none;padding:0;border-radius:0;font:inherit;letter-spacing:inherit}
 table{margin:0 0 1em;border-inline:none;border-collapse:collapse;font-size:var(--lp-table-size);font-variant-numeric:lining-nums tabular-nums;border-top:1px solid color-mix(in srgb,var(--lp-ink) 85%,var(--lp-paper));border-bottom:1px solid color-mix(in srgb,var(--lp-ink) 85%,var(--lp-paper))}
 table:not([class*=ltx_]){display:block;width:max-content;max-width:100%;overflow-x:auto;line-height:var(--lp-table-leading);font-family:var(--lp-sans)}
 table:not([class*=ltx_]):has(>colgroup){display:table;width:100%}
 table:not([class*=ltx_]) tbody tr+tr>:is(td,th){border-top:1px solid var(--lp-rule)}
 th,td{padding:var(--lp-table-padding);text-align:left;vertical-align:baseline;border:0;background:none;text-wrap:wrap;overflow-wrap:break-word;hyphens:auto}
-th,thead td{font-family:var(--lp-sans);font-weight:600;color:var(--lp-ink)}thead :is(th,td){vertical-align:bottom;text-wrap:balance;font-size:.82rem;color:var(--lp-muted)}
+th,thead td{font-family:var(--lp-sans);font-weight:600;color:var(--lp-ink)}thead :is(th,td),th[scope=col]{vertical-align:bottom;text-wrap:balance;font-size:.82rem;color:var(--lp-muted)}
 :is(th,td):first-child{padding-left:0}:is(th,td):last-child{padding-right:0}
-thead :is(th,td),tr:first-child>th{border-bottom:1px solid color-mix(in srgb,var(--lp-ink) 60%,var(--lp-paper))}
+thead :is(th,td),th[scope=col],tr:first-child>th{border-bottom:1px solid color-mix(in srgb,var(--lp-ink) 60%,var(--lp-paper))}
 td[align=right],th[align=right]{text-align:right;white-space:nowrap}td[align=center],th[align=center]{text-align:center}
 img{max-width:100%;height:auto;background:var(--lp-img-background)}
 figure img{display:block;margin:0 auto;box-sizing:border-box;padding:var(--lp-img-pad);border-radius:6px;outline:1px solid var(--lp-rule);outline-offset:0;filter:var(--lp-img-filter)}
-figcaption{font:var(--lp-caption-font);color:color-mix(in srgb,var(--lp-ink) 78%,var(--lp-paper));margin-top:.75rem;text-align:left}
+figcaption,.ltx_caption{font:var(--lp-caption-font);color:color-mix(in srgb,var(--lp-ink) 78%,var(--lp-paper));margin-top:.75rem;text-align:left}
+.pmv2-figure figcaption > p:last-child{margin-bottom:0}
+figure,.ltx_figure,.ltx_table,.ltx_float{margin:2.25rem 0;text-align:center}
+.caption-label{font-weight:600;color:var(--lp-ink);margin-right:.3em}
+figure:has(img[style*="%"]):not([class~="table"],.margin,.subfigure,.figure-grid,.figure-layout)>figcaption:not(.margin-caption){text-align:center}
+/* footnotes */
+.footnotes{margin-top:3rem;padding-top:1rem;border-top:1px solid var(--lp-rule);font:.85rem/1.5 var(--lp-sans);color:var(--lp-muted)}
+.ltx_note_content,.pmv2-footnote{display:block;margin:.3rem 0 .5rem;padding:0 0 0 .7rem;border:0;border-left:1px solid var(--lp-rule);color:var(--lp-muted);font:normal .85em var(--lp-sans);text-indent:0}
+.pmv2-footnote>p:last-child{margin-bottom:0}
+.footnotes ol{padding-left:1.25rem;margin:0}.footnotes p{margin:0 0 .3rem}.footnote-backref{color:var(--lp-accent);text-decoration:none;margin-left:0}
+.references,.ltx_bibliography{margin-top:2rem}.references .reference,.ltx_bibitem{margin:0 0 .5rem;padding-left:2em;text-indent:-2em;font-size:.92rem}.references .csl-entry{margin-bottom:.5rem;font-size:.92rem}
+/* equations */
+.equation{display:flex;align-items:center;justify-content:space-between;gap:1rem;margin:var(--lp-equation-margin) 0;overflow-x:auto}
+.equation>[data-math-style]{flex:1;text-align:center}
+.equation-number{flex:none;text-align:right;color:var(--lp-muted);font-variant-numeric:lining-nums tabular-nums}
+math{font-family:var(--lp-math);font-size:1.05em}math[display=block]{display:block math;margin:var(--lp-equation-margin) 0;overflow-x:auto}
+.math.display,.pmv2-rendered-display{display:block;overflow-x:auto;margin:var(--lp-equation-margin) 0;text-align:center}
+.pmv2-rendered-display .katex-display{margin:0}

@@ -5,6 +5,26 @@ import { latexEnvironment } from "../prosemirror/advanced.js";
 
 const space = (source, at) => { while (/\s/.test(source[at] || "")) at++; return at; };
 const group = (source, at) => balancedGroupEnd(source, at, source[at], source[at] === "[" ? "]" : "}");
+/** End of a literal group, ignoring native comments and escaped delimiters. */
+export function commentedGroupEnd(source, from, limit, comments, open, close) {
+  let depth = 0;
+  for (let at = from; at < limit; at++) {
+    if (comments.has(at)) { at = comments.get(at) - 1; continue; }
+    if (source[at] === "\\") { at++; continue; }
+    if (source[at] === open) depth++;
+    else if (source[at] === close && --depth === 0) return at + 1;
+  }
+  return null;
+}
+/** First offset beyond whitespace and comments, starting at a token boundary. */
+export function skipLatexGap(source, at, limit, comments) {
+  while (at < limit) {
+    if (comments.has(at)) at = comments.get(at);
+    else if (/\s/.test(source[at])) at++;
+    else break;
+  }
+  return at;
+}
 /** End of a Beamer overlay specification such as <2-> at an offset, or null. */
 export function overlayEnd(source, at) {
   const overlay = /<[^<>\r\n]*>/y;

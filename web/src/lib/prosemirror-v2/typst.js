@@ -228,7 +228,7 @@ export function typstTextBlockAt(source, from, limit, comments = new Map()) {
     }
   }
   if (!parts.length || ["heading", "page", ...itemCalls].includes(call?.[1]) && (source[at] === "." || source[at] === "[" || source[at] === "(")) return null;
-  return { to: labelEnd(source, at, limit), role: template ? "template" : call[1] === "figure" ? "figure" : "text", parts, ...(image ? { image } : {}) };
+  return { to: labelEnd(source, at, limit), role: template ? "template" : call[1] === "figure" || call[1] === "quote" ? call[1] : "text", parts, ...(image ? { image } : {}) };
 }
 
 /** The figure's single positional argument, when it is one image("literal-path", width: ...) call. */
