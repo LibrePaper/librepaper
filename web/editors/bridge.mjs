@@ -43,6 +43,20 @@ async function cachedToken(server) {
   } catch { return ""; }
 }
 
+async function authToken(server, params = {}, fallback = "", allowBearer = true) {
+  if (allowBearer) {
+    const explicit = String(params.token || "").trim();
+    if (explicit) return explicit;
+    const configuredServer = String(process.env.LIBREPAPER_SERVER || "").trim();
+    if (configuredServer && originOf(configuredServer) === originOf(server)) {
+      const configuredToken = String(process.env.LIBREPAPER_TOKEN || "").trim();
+      if (configuredToken) return configuredToken;
+    }
+    if (fallback) return fallback;
+  }
+  return cachedToken(server);
+}
+
 function parseLink(value) {
   try {
     const url = new URL(value);
@@ -198,7 +212,7 @@ async function jsonRequest(request, path, init) {
 
 async function listProjects(params = {}) {
   const server = serverUrl(params.server || process.env.LIBREPAPER_SERVER);
-  const token = String(params.token || process.env.LIBREPAPER_TOKEN || await cachedToken(server));
+  const token = await authToken(server, params);
   const request = requestFactory(server, token, "");
   const rows = [];
   let cursor = "";
@@ -223,14 +237,27 @@ async function openProject(params = {}) {
   }
   const server = serverUrl(requestedServer || pasted?.server || agent?.server);
   const slug = safeSlug(pasted?.slug || agent?.slug || params.slug);
-  const explicitToken = params.token || process.env.LIBREPAPER_TOKEN || "";
   const bearerAllowed = !pasted || Boolean(requestedServer && originOf(requestedServer) === pasted.server);
-  const token = String((bearerAllowed && (explicitToken || agent?.token)) || await cachedToken(server));
+  const agentToken = agent && originOf(agent.server) === originOf(server) ? agent.token : "";
+  const token = await authToken(server, params, agentToken, bearerAllowed);
   const key = String(params.key || pasted?.key || "");
   const request = requestFactory(server, token, key);
   const detail = await jsonRequest(request, `/api/documents/${encodeURIComponent(slug)}`);
   if (detail.can_edit === false) throw new Error("project is not editable");
   const identity = { documentId: detail.document_id || detail.documentId || "", access: key };
+  let accountId = "";
+  let authenticatedName = "";
+  if (token) {
+    try {
+      const me = await jsonRequest(request, "/api/me");
+      accountId = String(me?.id || "").trim();
+      authenticatedName = String(me?.name || "").trim();
+    } catch {
+      // Opening the document remains useful when identity lookup is temporarily
+      // unavailable; the explicit or link-derived name is still safe to use.
+    }
+  }
+  const name = params.name || authenticatedName || detail.commenting_as || "Neovim";
   const paths = projectPaths(server, slug, identity);
   await ensureDir(paths.root);
   const ws = new URL(`${server.replace(/^http/, "ws")}/ws/${encodeURIComponent(slug)}`);
@@ -254,8 +281,8 @@ async function openProject(params = {}) {
   };
   session = createProjectSession({
     send,
-    name: params.name || "Neovim",
-    accountId: "",
+    name,
+    accountId,
     presenceColour,
     mayEdit: detail.can_edit !== false,
     persistence: filePersistence(paths.metadata),

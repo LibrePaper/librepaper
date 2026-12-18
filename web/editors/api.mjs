@@ -72,6 +72,11 @@ function utf16ToUtf8(value, units) {
   return Buffer.byteLength(text(value).slice(0, Math.max(0, Number(units) || 0)), "utf8");
 }
 
+function colourClassName(value) {
+  const colour = text(value).trim().toLowerCase();
+  return /^#[0-9a-f]{6}$/.test(colour) ? `user-color-${colour.slice(1)}` : colour;
+}
+
 function fileIdFor(session, file) {
   if (!file) return "";
   const direct = typeof session?.textOf === "function" ? session.textOf(file) : null;
@@ -148,6 +153,15 @@ export function createApi({ session, notify = () => {}, request, slug, save }) {
     });
   }
 
+  function publishUser() {
+    const local = localPresence(session);
+    if (!local?.peer || typeof session?.ephemeral?.set !== "function") return;
+    session.ephemeral.set(`${local.peer}-cm-user`, {
+      name: local.name || "Anonymous",
+      colorClassName: colourClassName(local.color),
+    });
+  }
+
   async function writeComment(type, params = {}) {
     const input = { ...params };
     delete input.read;
@@ -183,8 +197,15 @@ export function createApi({ session, notify = () => {}, request, slug, save }) {
   const api = {
     presence(params = {}) {
       if (Object.prototype.hasOwnProperty.call(params, "name") && typeof session?.rename === "function") {
-        session.rename(text(params.name), text(params.account || params.account_id));
+        const local = localPresence(session);
+        const account = Object.prototype.hasOwnProperty.call(params, "account")
+          ? text(params.account)
+          : Object.prototype.hasOwnProperty.call(params, "account_id")
+            ? text(params.account_id)
+            : text(local?.account);
+        session.rename(text(params.name), account);
       }
+      publishUser();
       publishCaret(params);
       const snapshot = presenceSnapshot(session);
       notify("presence", snapshot);
