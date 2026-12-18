@@ -3,9 +3,9 @@
 // preview waits for a pause. Setup follows latex-html-browser.mjs; skips when
 // no engine build is present.
 import assert from "node:assert/strict";
-import { createHash, createHmac } from "node:crypto";
+import { createHmac } from "node:crypto";
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, readFileSync, writeFileSync, readdirSync, symlinkSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync, readdirSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { resolve, join } from "node:path";
 import { tmpdir } from "node:os";
 import { browser, until, removeTemporary } from "../helpers/browser-driver.mjs";
@@ -13,12 +13,11 @@ import { ephemeralMirror } from "../helpers/ephemeral-mirror.mjs";
 import { postgresTestDatabase } from "../helpers/postgres-test.mjs";
 
 const root = resolve(import.meta.dirname, "../../..");
-const engineRoot = resolve(process.env.LATEXML_DIST || join(root, "../wasm-latex/wasm-build/dist"));
 const mirror = resolve(process.env.MIRROR || join(root, "../wasm-latex/mirror"));
 const hostedMirrorUrl = process.env.LATEXML_MIRROR_URL?.replace(/\/?$/, "/");
 if (hostedMirrorUrl && !/^https:\/\//i.test(hostedMirrorUrl)) throw new Error("LATEXML_MIRROR_URL must use HTTPS");
-if (!existsSync(engineRoot) || (!hostedMirrorUrl && !existsSync(mirror))) {
-  console.log("live-preview-browser: no wasm-latex engine build or mirror next to this checkout; skipping (build wasm-latex, or set LATEXML_DIST and LATEXML_MIRROR_URL)");
+if (!hostedMirrorUrl && !existsSync(mirror)) {
+  console.log("live-preview-browser: no wasm-latex mirror next to this checkout; skipping (build the mirror, or set MIRROR or LATEXML_MIRROR_URL)");
   process.exit(0);
 }
 // The local mirror is served over HTTPS from a throwaway self-signed cert,
@@ -39,53 +38,15 @@ if (!hostedMirrorUrl && localIds.length !== 1) throw new Error(`expected exactly
 const release = structuredClone(hostedMirrorUrl
   ? await (await fetch(new URL("release.json", hostedMirrorUrl))).json()
   : JSON.parse(readFileSync(join(mirror, localIds[0], "release.json"), "utf8")));
-// Exercise the actual deployment release when checking an assembled mirror.
-// Otherwise overlay freshly built artifacts for engine development.
-const legacyRelease = "legacy-release";
-const useMirror = Boolean(hostedMirrorUrl) || process.env.LATEXML_USE_MIRROR === "1";
-const engineFiles = [
-  "latexml.worker.js", "latexml.js", "latexml.wasm", "kpse-resolve.js", "bundle-mode.js", "latexml.css",
-  "LaTeXML.css", "LaTeXML-blue.css", "LaTeXML-marginpar.css", "LaTeXML-navbar-left.css", "LaTeXML-navbar-right.css",
-  "ltx-amsart.css", "ltx-apj.css", "ltx-article.css", "ltx-book.css", "ltx-listings.css",
-  "ltx-report.css", "ltx-svjour.css", "ltx-ulem.css", "latexml.build.json",
-];
-if (useMirror) {
-  assert.ok(release.engines.latexml, "the deployment mirror must advertise LaTeXML");
-} else {
-  // The synthetic release lists the freshly built engine files by their bare
-  // names, as a published release does: `createHtmlCompiler` requires the worker
-  // to be one of `spec.files`, and every path resolves against the release
-  // directory. The overlay below symlinks the engine files into that directory,
-  // so this is the same layout as a published release without copying its
-  // large WASM files.
-  release.engines.latexml = { worker: "latexml.worker.js", files: engineFiles };
-  release.files = { ...release.files, ...Object.fromEntries(engineFiles.map((name) => {
-    const bytes = readFileSync(join(engineRoot, name));
-    return [name, { url: name, size: bytes.length, sha256: createHash("sha256").update(bytes).digest("hex") }];
-  })) };
-}
-let mirrorRoot = mirror;
+// Bundled application code authenticates the published metadata bytes.
+assert.ok(release.engines.latexml, "the deployment mirror must advertise LaTeXML");
 let mirrorServer = null;
 let mirrorBase = hostedMirrorUrl;
-let overlay = null;
 if (!hostedMirrorUrl) {
-  // Keep development overlays isolated from the assembled mirror. Symlinks
-  // avoid copying several gigabytes while the HTTPS server still exposes a
-  // normal static mirror layout to a cross-origin browser.
-  if (!useMirror) {
-    overlay = mkdtempSync(join(tmpdir(), "librepaper-latexml-mirror-"));
-    const overlayRelease = join(overlay, localIds[0]);
-    mkdirSync(overlayRelease);
-    for (const name of readdirSync(join(mirror, localIds[0]))) {
-      if (name !== "release.json" && !engineFiles.includes(name)) symlinkSync(join(mirror, localIds[0], name), join(overlayRelease, name));
-    }
-    for (const name of engineFiles) symlinkSync(join(engineRoot, name), join(overlayRelease, name));
-    writeFileSync(join(overlayRelease, "release.json"), JSON.stringify(release));
-    mirrorRoot = overlay;
-  }
-  mirrorServer = await ephemeralMirror(mirrorRoot);
+  mirrorServer = await ephemeralMirror(mirror);
   mirrorBase = mirrorServer.latexUrl;
-}const scratch = mkdtempSync(join(tmpdir(), "librepaper-live-preview-"));
+}
+const scratch = mkdtempSync(join(tmpdir(), "librepaper-live-preview-"));
 const appData = join(scratch, "app-data");
 mkdirSync(appData, { recursive: true });
 let tab;
@@ -285,6 +246,5 @@ Last paragraph closes the document.
     await new Promise((done) => mirrorServer.server.close(done));
     rmSync(mirrorServer.tls, { recursive: true, force: true });
   }
-  if (overlay) rmSync(overlay, { recursive: true, force: true });
   removeTemporary(scratch);
 }
