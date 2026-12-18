@@ -1463,6 +1463,12 @@ fn prompt_for(
     path: &str,
     body: &[u8],
 ) -> Result<Option<Prompt>, Box<Response<Vec<u8>>>> {
+    if path.contains('\\') {
+        return Err(Box::new(json_error(
+            StatusCode::BAD_REQUEST,
+            "backslashes are not allowed in paths",
+        )));
+    }
     let local = route(path, "/librepaper/local");
     if *method == Method::PUT && local.first() == Some(&"renderers") {
         return renderer_prompt(origin, &local, body);
@@ -1477,12 +1483,6 @@ fn prompt_for(
 // Splits the path the way the local service routes it, empty segments
 // dropped, so a doubled slash cannot reach a route without the prompt.
 fn route<'a>(path: &'a str, prefix: &str) -> Vec<&'a str> {
-    // URL paths may contain backslashes in their raw spelling. The local
-    // service treats them as separators on some platforms, so refuse to
-    // classify such requests as safe routes for prompt purposes.
-    if path.contains('\\') {
-        return Vec::new();
-    }
     path.strip_prefix(prefix)
         .map(|rest| {
             rest.split('/')
@@ -1964,9 +1964,9 @@ mod tests {
     }
 
     #[test]
-    fn a_backslash_renderer_path_is_not_treated_as_safe() {
+    fn a_backslash_path_is_rejected_before_forwarding() {
         let path = "/librepaper/local\\renderers/latex.pdf";
-        assert!(route(path, "/librepaper/local").is_empty());
+        assert!(prompt_for(ORIGIN, &Method::PUT, path, RENDERER).is_err());
     }
 
     #[test]
