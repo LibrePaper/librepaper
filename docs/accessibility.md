@@ -7,15 +7,15 @@ This page is about making the documents you write accessible to readers who use 
 | Format | PDF |
 |---|---|
 | LaTeX | Tagged with LuaLaTeX and the LaTeX tagging project |
-| Typst | Tagged. PDF/UA check on your own computer |
+| Typst | Tagged. PDF/UA check in the preview or on your own computer |
 | Markdown | Tagged, through Pandoc and Typst |
 | Quarto | Tagged in the browser. PDF/UA check with the desktop app |
 
 ## Check in LibrePaper
 
-To check each PDF preview against PDF/UA-1, turn on the **Check PDF accessibility** tick box in **Settings → Rendering → Accessibility**. It is off by default, and the setting is kept for you in this browser. The check covers LaTeX previews and Typst previews that show as PDF. It runs in your browser, with [page](https://github.com/JosephBARBIERDARNAL/page), an open-source PDF/UA validator.
+To check each PDF preview against PDF/UA-1, turn on the **Check PDF accessibility** tick box in **Settings → Rendering → Accessibility**. It is off by default, and the setting is kept for you in this browser. Choose PDF preview to run the check. It runs in your browser, with [page](https://github.com/JosephBARBIERDARNAL/page), an open-source PDF/UA validator.
 
-PDF accessibility findings appear in their own collapsible **PDF accessibility** section in Issues. The PDF is still shown. Expand a finding for its technical rule details. Markdown and Quarto previews are HTML, so they are not checked, and neither are their PDF downloads.
+PDF accessibility findings appear in their own collapsible **PDF accessibility** section in Issues. The PDF is still shown. Expand a finding for its technical rule details. The check runs on PDF previews. HTML previews and direct downloads skip it.
 
 - Similar failures may be grouped. Expand a finding to see each distinct rule record, including its page when the validator provides one.
 - It does not test the two rules about claiming PDF/UA conformance: the PDF/UA identifier in the metadata and showing the document title in the viewer. Every tagged PDF that does not claim PDF/UA fails them, so they are left out.
@@ -32,7 +32,7 @@ PDF accessibility findings appear in their own collapsible **PDF accessibility**
 
 ## LaTeX
 
-LuaLaTeX tagged PDF support is available through the LaTeX tagging project. Enable tagging and declare the document language and PDF version before `\documentclass`:
+LuaLaTeX tagged PDF support is available through the LaTeX tagging project. Enable tagging and declare the document language and PDF version before `\documentclass`.
 
 ```latex
 \DocumentMetadata{

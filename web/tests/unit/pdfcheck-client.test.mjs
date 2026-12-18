@@ -15,7 +15,7 @@ test("conformance-claim rules are dropped", () => {
 
 test("content failures are grouped with original distinct rule records", () => {
   const failures = [
-    { rule: "ISO 14289-1:2014:7.1:9", message: "figure has no alternative text" },
+    { rule: "ISO 14289-1:2014:7.1:9", message: "missing document title" },
     { rule: "ISO 14289-1:2014:7.2:1", message: "reading order is wrong" },
   ];
   const diagnostics = diagnosticsOf(failures);
@@ -50,9 +50,12 @@ test("ISO structure bundle applies when the structure root is missing", () => {
   const diagnostics = diagnosticsOf(failures);
   assert.equal(diagnostics.length, 1);
   assert.equal(diagnostics[0].details.length, 3);
+  assert.equal(diagnosticsOf(failures.slice(1)).length, 2);
+  const [latex] = diagnosticsOf(failures, "latex");
+  assert.ok(latex.hints.some((hint) => hint.includes(String.raw`\DocumentMetadata{tagging=on`)));
 });
 
-test("metadata title and language failures are grouped when metadata is absent", () => {
+test("metadata and title failures are grouped when metadata is absent", () => {
   const failures = [
     { rule: "ISO 14289-1:2014:7.1:8", message: "Metadata missing" },
     { rule: "ISO 14289-1:2014:7.1:9", message: "Title missing" },
@@ -88,6 +91,6 @@ test("unknown failures retain their validator guidance", () => {
   };
   const [diagnostic] = diagnosticsOf([failure]);
   assert.deepEqual(diagnostic.details, [{ rule: failure.rule, message: failure.message }]);
-  assert.ok(diagnostic.hints.includes(failure.possible_cause));
+  assert.ok(diagnostic.message === failure.possible_cause);
   assert.ok(diagnostic.hints.includes(failure.suggested_fix));
 });

@@ -75,6 +75,7 @@ function request(bytes, timeoutMs) {
 /** @typedef {{rule: string, message: string, possible_cause?: string, suggested_fix?: string}} Failure */
 /** @typedef {{severity: "error"|"warning", accessibility: true, message: string, hints: string[], details: Array<{rule: string, message: string}>}} Diagnostic */
 
+const MISSING_STRUCTURE = "ISO 14289-1:2014:7.1:11";
 const GROUPS = [
   {
     rules: ["ISO 14289-1:2014:6.2:1", "ISO 14289-1:2014:7.1:11", "ISO 14289-1:2014:7.1:3"],
@@ -82,15 +83,13 @@ const GROUPS = [
     hint: m.pdfcheck_tags_hint,
     latexHint: m.pdfcheck_latex_tags,
     latex: String.raw`\DocumentMetadata{tagging=on, lang=en, pdfversion=1.7}`,
-    needs: "ISO 14289-1:2014:7.1:11",
+    needs: MISSING_STRUCTURE,
   },
   {
     rules: ["ISO 14289-1:2014:7.1:8", "ISO 14289-1:2014:7.1:9"],
     title: m.pdfcheck_metadata,
     hint: m.pdfcheck_metadata_hint,
-    latex: String.raw`\DocumentMetadata{tagging=on}
-\documentclass{article}
-\title{…}`,
+    latex: String.raw`\title{…}`,
     typst: '#set document(title: "…")',
     needs: "ISO 14289-1:2014:7.1:8",
   },
@@ -104,6 +103,7 @@ const GROUPS = [
   {
     rules: ["ISO 14289-1:2014:7.2:34"],
     title: m.pdfcheck_language,
+    coveredByTaggingExample: true,
     hint: m.pdfcheck_language_hint,
     latex: String.raw`\DocumentMetadata{lang=en}`,
     typst: '#set text(lang: "en")',
@@ -144,16 +144,20 @@ const GROUPS = [
 export function diagnosticsOf(failures, format = "") {
   const relevant = failures.filter(({ rule }) => !rule.startsWith(CONFORMANCE_RULE_PREFIX) && rule !== CONFORMANCE_RULE);
   const used = new Set();
+  /** @type {Diagnostic[]} */
   const result = [];
   for (const group of GROUPS) {
     const grouped = relevant.filter((failure) => group.rules.includes(failure.rule) && !used.has(failure));
     if (!grouped.length) continue;
     if (group.needs && !grouped.some(({ rule }) => rule === group.needs)) continue;
     grouped.forEach((failure) => used.add(failure));
-    const hint = format === "latex" && group.latexHint ? group.latexHint : group.hint;
+    /** @type {string[]} */
+    const hints = [group.hint()];
+    if (format === "latex" && group.latexHint) hints.push(group.latexHint());
     const example = format === "latex" ? group.latex : format === "typst" ? group.typst : undefined;
-    const hints = [hint({ format })];
-    if (example) hints.push(example);
+    // The tagging example already declares the language. Avoid suggesting
+    // a second DocumentMetadata declaration in the same preamble.
+    if (example && !(format === "latex" && group.coveredByTaggingExample && relevant.some((f) => f.rule === MISSING_STRUCTURE))) hints.push(example);
     result.push({
       severity: "error",
       accessibility: true,
