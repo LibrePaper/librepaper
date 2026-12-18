@@ -93,4 +93,4 @@ Run the helper's `connect` command with the token ([agent.md](agent.md), Step 1b
 
 ## When it stops working
 
-A token stops at its expiry, when revoked (trash button in the Agent panel's Connect tab), when the project changes owner, or when the owner's account is blocked or erased. Signing out does not stop it. A 401 means one of these, so ask the owner for a new token.
+A token stops at its expiry, when revoked (trash button in the Agent panel's Connect tab), when the project changes owner, or when the owner's account is blocked or erased. Signing out on one device leaves tokens active. When the owner chooses **Sign out everywhere**, all their existing agent tokens stop working. On a 401, ask the owner for a new token.
