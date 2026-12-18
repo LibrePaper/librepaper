@@ -12,6 +12,7 @@
 
 import { sha256Hex } from "../digest.js";
 import { bytesOrEmpty } from "../bytes.js";
+import { dirname, resolvePath } from "../completion/paths.js";
 
 const encoder = new TextEncoder();
 
@@ -21,30 +22,19 @@ function textOf(value) {
   return new TextDecoder().decode(bytesOrEmpty(value));
 }
 
-function dirname(path) {
-  const at = String(path || "").lastIndexOf("/");
-  return at === -1 ? "" : path.slice(0, at);
-}
-
-function join(dir, name) {
-  return dir ? `${dir}/${name}` : name;
-}
-
 /// Resolves a bibliography-adjacent name (a `.bib`, a `.bst`, a biber config)
-/// the way TeX itself would from the main file: relative to the main file's
-/// own directory first, then the project root. Returns the tree-relative
-/// path that actually exists, or `null` when neither does -- a name real
+/// relative to the main file's directory. Returns the tree-relative
+/// path that actually exists, or `null` when it is absent -- a name real
 /// files and diagnostics named but the tree does not have is not silently
 /// invented into an identity input.
 function resolve(name, tree, mainDir) {
   const exists = (path) =>
     Boolean(tree?.texts && Object.prototype.hasOwnProperty.call(tree.texts, path)) ||
     Boolean(tree?.assets && Object.prototype.hasOwnProperty.call(tree.assets, path));
-  const candidates = [join(mainDir, name), name];
-  for (const candidate of candidates) {
-    if (exists(candidate)) return candidate;
-  }
-  return null;
+  if (typeof name !== "string" || !name || name.startsWith("/") || /[\\\x00-\x1f\x7f]/.test(name)) return null;
+  const candidate = resolvePath(mainDir, name);
+  if (!candidate || candidate.startsWith("../")) return null;
+  return exists(candidate) ? candidate : null;
 }
 
 function withExtension(name, ext) {
@@ -176,11 +166,11 @@ export function inspect({ stem, outputs = {}, log = "", tree = {} }) {
   const allTreePaths = new Set([...Object.keys(tree?.texts || {}), ...Object.keys(tree?.assets || {})]);
   for (const path of allTreePaths) {
     const base = path.slice(path.lastIndexOf("/") + 1);
-    if (base === "biber.conf" || base === ".bibrc" || /\.(bbx|cbx|lbx)$/i.test(base)) configFiles.push(path);
+    if (dirname(path) === mainDir && (base === "biber.conf" || base === ".bibrc" || /\.(bbx|cbx|lbx)$/i.test(base))) configFiles.push(path);
   }
   for (const name of bibNames) {
     const found = resolve(name, tree, mainDir);
-    bibFiles.push(found || name);
+    if (found) bibFiles.push(found);
   }
   for (const name of bstNames) {
     const found = resolve(name, tree, mainDir);

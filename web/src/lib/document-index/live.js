@@ -4,6 +4,7 @@
 
 import { createProjectIndex } from "./project.js";
 import { indexFile } from "./adapters/index.js";
+import { previewTarget } from "../opening.js";
 
 /** @typedef {import("./project.js").ProjectIndex} ProjectIndex */
 
@@ -39,7 +40,14 @@ function sameList(a, b) {
  * }}
  */
 export function createLiveIndex() {
-  const project = createProjectIndex();
+  let latestTexts = {};
+  const entries = new Map();
+  const project = createProjectIndex({
+    latexEntry(fromPath) {
+      if (!entries.has(fromPath)) entries.set(fromPath, previewTarget({ open: fromPath, locked: null, texts: latestTexts }).path ?? fromPath);
+      return entries.get(fromPath);
+    },
+  });
   /** @type {Map<string, string>} path to the text it was last indexed from */
   const seen = new Map();
   /** @type {string[] | null | undefined} undefined until the first refresh */
@@ -68,6 +76,10 @@ export function createLiveIndex() {
      * @returns {boolean} true when the index or what it answers from changed
      */
     refresh({ texts, files, bibliography }) {
+      // Entry selection depends on the current texts. Cache it per path for
+      // this snapshot so repeated include and asset lookups are inexpensive.
+      entries.clear();
+      latestTexts = texts;
       let changed = false;
 
       for (const path of [...seen.keys()]) {

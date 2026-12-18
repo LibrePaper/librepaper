@@ -63,11 +63,39 @@ const enc = new TextEncoder();
 // --- Project-local bib beside a nested main file ----------------------------
 {
   const aux = enc.encode("\\bibdata{local}\n\\citation{a}\n");
-  const outputs = { "paper/main.aux": aux };
-  const log = "No file paper/main.bbl.\n";
+  const outputs = { "main.aux": aux };
+  const log = "No file main.bbl.\n";
   const tree = { main: "paper/main.tex", texts: {}, assets: { "paper/local.bib": enc.encode("") } };
-  const found = bibliography.inspect({ stem: "paper/main", outputs, log, tree });
+  const found = bibliography.inspect({ stem: "main", outputs, log, tree });
   assert.deepEqual(found.bibFiles, ["paper/local.bib"]);
+}
+
+// Biber and BibTeX may name a file one level above the main file. Resolve
+// that path against the main directory while keeping the canonical project
+// path in the identity and worker payload.
+{
+  const outputs = { "main.aux": enc.encode("\\bibdata{../shared/refs}\n") };
+  const tree = { main: "paper/main.tex", texts: {}, assets: { "shared/refs.bib": enc.encode("refs") } };
+  const found = bibliography.inspect({ stem: "main", outputs, log: "No file main.bbl.\n", tree });
+  assert.deepEqual(found.bibFiles, ["shared/refs.bib"]);
+}
+
+// For a nested main file, an unresolved sibling reference must not fall back
+// to a root-level decoy with the same name.
+{
+  const outputs = { "main.aux": enc.encode("\\bibdata{refs}\n") };
+  const tree = { main: "paper/main.tex", texts: {}, assets: { "refs.bib": enc.encode("root decoy") } };
+  const found = bibliography.inspect({ stem: "main", outputs, log: "No file main.bbl.\n", tree });
+  assert.deepEqual(found.bibFiles, []);
+}
+
+// Traversal above the project is discarded, even when a matching root file
+// exists.
+{
+  const outputs = { "main.aux": enc.encode("\\bibdata{../../outside}\n") };
+  const tree = { main: "paper/main.tex", texts: {}, assets: { "outside.bib": enc.encode("unrelated") } };
+  const found = bibliography.inspect({ stem: "main", outputs, log: "No file main.bbl.\n", tree });
+  assert.deepEqual(found.bibFiles, []);
 }
 
 // --- makeindex and configuration/style files --------------------------------

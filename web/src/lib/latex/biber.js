@@ -14,6 +14,15 @@ const TIMEOUT_MS = 120000;
 function abortError() { return new DOMException('Biber canceled', 'AbortError'); }
 function checkSignal(signal) { if (signal?.aborted) throw abortError(); }
 
+function workerFromMainDirectory(source) {
+  const insertion = "    const args = ['/opt/perl-wasm/bin/biber', '--input-directory', `${root}/${parent}`,";
+  if (source.split(insertion).length !== 2) {
+    throw new Error('Biber worker does not have the expected main-directory invocation');
+  }
+  return source.replace(insertion,
+    "    if (parent !== '.') { module.FS.mkdirTree(`${root}/${parent}`); module.FS.chdir(`${root}/${parent}`); }\n" + insertion);
+}
+
 /** @param {string} base @param {BiberRelease} release @param {AbortSignal} [signal] @param {(progress: BiberProgress) => void} [onProgress] */
 async function load(base, release, signal, onProgress) {
   const key = `${base}:${release.digest}`;
@@ -41,7 +50,7 @@ async function load(base, release, signal, onProgress) {
         onProgress?.({ done: ++done, total: names.length, scope: 'biber' });
       }));
       return {
-        worker: new TextDecoder().decode(bytes[spec.worker]),
+        worker: workerFromMainDirectory(new TextDecoder().decode(bytes[spec.worker])),
         glue: new TextDecoder().decode(bytes['biber.js']),
         wasm: await WebAssembly.compile(bytes['biber.wasm']),
         data: bytes['biber.data'],

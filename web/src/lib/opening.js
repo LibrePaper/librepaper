@@ -174,7 +174,7 @@ function includedNames(format, body) {
 
 /// The project path that `name`, included from the file `from`, refers to, or
 /// null when `texts` (`{ [path]: body }`) has no such text. LaTeX adds `.tex` to
-/// a name without an extension and looks beside `from`, then at the root.
+/// a name without an extension and looks beside the standalone document.
 /// Typst reads a leading `/` as the root and any other name as beside `from`.
 /// Quarto and Markdown read every name as beside `from`.
 export function resolveInclude(format, from, name, texts) {
@@ -182,7 +182,7 @@ export function resolveInclude(format, from, name, texts) {
   const found = (candidate) => (candidate !== null && Object.hasOwn(texts, candidate) ? candidate : null);
   if (format === "latex") {
     const named = baseName(name).includes(".") ? name : `${name}.tex`;
-    return found(join(folder, named)) ?? found(join("", named));
+    return found(join(folder, named));
   }
   if (format === "typst" && name.startsWith("/")) return found(join("", name.slice(1)));
   return found(join(folder, name));
@@ -193,14 +193,28 @@ export function resolveInclude(format, from, name, texts) {
 /// file never includes itself.
 export function includersOf(texts) {
   const found = new Map();
-  for (const [path, body] of Object.entries(texts)) {
+  const paths = Object.keys(texts);
+  const stack = paths.flatMap((path) => {
+    const format = formatOf(path);
+    if (format === "latex" && hasDocumentClass(texts[path])) {
+      return [[path, path]];
+    }
+    return format && format !== "latex" ? [[path, null]] : [];
+  });
+  const visited = new Set();
+  while (stack.length) {
+    const [path, entry] = stack.pop();
+    const key = `${path}\0${entry ? folderOf(entry) : ""}`;
+    if (visited.has(key)) continue;
+    visited.add(key);
     const format = formatOf(path);
     if (!format) continue;
-    for (const name of includedNames(format, body)) {
-      const target = resolveInclude(format, path, name, texts);
+    for (const name of includedNames(format, texts[path])) {
+      const target = resolveInclude(format, entry || path, name, texts);
       if (target === null || target === path) continue;
       if (!found.has(target)) found.set(target, new Set());
       found.get(target).add(path);
+      if (format === "latex" && formatOf(target) === "latex") stack.push([target, entry]);
     }
   }
   const out = new Map();
@@ -210,12 +224,12 @@ export function includersOf(texts) {
 
 /// The files `path` includes directly, in the order the source names them,
 /// each once. Only paths present in `texts` appear, and never `path` itself.
-export function includesOf(path, texts) {
+export function includesOf(path, texts, entry = path) {
   const format = formatOf(path);
   if (!format || !Object.hasOwn(texts, path)) return [];
   const out = [];
   for (const name of includedNames(format, texts[path])) {
-    const target = resolveInclude(format, path, name, texts);
+    const target = resolveInclude(format, format === "latex" ? entry : path, name, texts);
     if (target === null || target === path || out.includes(target)) continue;
     out.push(target);
   }

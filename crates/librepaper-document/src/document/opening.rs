@@ -15,14 +15,34 @@ use super::render::document_format;
 /// appear, and a file never includes itself.
 pub fn includers(texts: &BTreeMap<String, String>) -> BTreeMap<String, Vec<String>> {
     let mut found: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
-    for (path, body) in texts {
-        let Some(format) = document_format(path) else {
+    let mut stack: Vec<(String, Option<String>)> = texts
+        .iter()
+        .filter_map(|(path, body)| match document_format(path) {
+            Some("latex") if has_document_class(body) => Some((path.clone(), Some(path.clone()))),
+            Some(format) if format != "latex" => Some((path.clone(), None)),
+            _ => None,
+        })
+        .collect();
+    let mut visited = BTreeSet::new();
+    while let Some((path, entry)) = stack.pop() {
+        let entry_dir = entry.as_deref().map(folder_of).unwrap_or_default();
+        if !visited.insert((path.clone(), entry_dir.to_owned())) {
+            continue;
+        }
+        let Some(format) = document_format(&path) else {
             continue;
         };
-        for name in included_names(format, body) {
-            if let Some(target) = resolve(format, path, &name, texts) {
-                if &target != path {
-                    found.entry(target).or_default().insert(path.clone());
+        for name in included_names(format, &texts[&path]) {
+            if let Some(target) = resolve(format, entry.as_deref().unwrap_or(&path), &name, texts) {
+                if target == path {
+                    continue;
+                }
+                found
+                    .entry(target.clone())
+                    .or_default()
+                    .insert(path.clone());
+                if format == "latex" && document_format(&target) == Some("latex") {
+                    stack.push((target, entry.clone()));
                 }
             }
         }
@@ -135,7 +155,7 @@ fn resolve(
             } else {
                 format!("{name}.tex")
             };
-            found(join(folder, &name)).or_else(|| found(join("", &name)))
+            found(join(folder, &name))
         }
         "typst" => match name.strip_prefix('/') {
             Some(rooted) => found(join("", rooted)),

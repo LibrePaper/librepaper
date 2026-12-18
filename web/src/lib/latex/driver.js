@@ -67,13 +67,13 @@ const WORKING_SET_LIMIT = 64 * 1024 * 1024;
 const BUNDLE_CAPABLE = new Set(["pdftex", "xetex", "luatex", "dvipdfm", "bibtex", "bibtex8", "makeindex", "latexml"]);
 
 /** @typedef {{url: string, sha256: string, size: number, gz?: boolean}} EngineFormat */
-/** @param {{kind: string, url: string, base?: string, texliveUrl?: string, format?: EngineFormat|null, release?: object|null, assets?: Record<string, object>|null, workerName?: string|null, onProgress?: (progress: object) => void, onDownload?: (download: object) => void}} options */
-export function createEngine({ kind, url, base, texliveUrl, format, release, assets, workerName, onProgress, onDownload }) {
-  return new EngineDriver(kind, url, base, texliveUrl, format, release, assets, workerName, onProgress, onDownload);
+/** @param {{kind: string, url: string, base?: string, texliveUrl?: string, format?: EngineFormat|null, release?: object|null, assets?: Record<string, object>|null, workerName?: string|null, workdir?: string, onProgress?: (progress: object) => void, onDownload?: (download: object) => void}} options */
+export function createEngine({ kind, url, base, texliveUrl, format, release, assets, workerName, workdir, onProgress, onDownload }) {
+  return new EngineDriver(kind, url, base, texliveUrl, format, release, assets, workerName, workdir, onProgress, onDownload);
 }
 
 class EngineDriver {
-  constructor(kind, url, base, texliveUrl, format, release, assets, workerName, onProgress, onDownload) {
+  constructor(kind, url, base, texliveUrl, format, release, assets, workerName, workdir, onProgress, onDownload) {
     this.kind = kind;
     this.url = url;
     this.base = base || new URL("./", url).href;
@@ -82,6 +82,7 @@ class EngineDriver {
     this.release = release ?? null;
     this.assets = assets ?? null;
     this.workerName = workerName ?? null;
+    this.workdir = workdir || "";
     this.onProgress = onProgress;
     this.onDownload = onDownload;
     this.worker = null;
@@ -185,7 +186,22 @@ class EngineDriver {
       // payload is intentionally named `latexml.wasm`.
       if (assetUrls["latexml.wasm"]) assetUrls["latexml_wasm.wasm"] = assetUrls["latexml.wasm"];
       const source = new TextDecoder().decode(verified[this.workerName]);
-      const withLocateFile = source.replace(
+      // The pinned controllers use WORKROOT for both chdir and file I/O.
+      // Set it before startup so every pass sees the same virtual directory.
+      let withWorkroot = source;
+      if (this.workdir) {
+        const root = JSON.stringify(`/work/${this.workdir}`);
+        // Kpathsea looks for its executable stubs and configuration by absolute path.
+        // Keep those in /work even when the document lives below it.
+        const directory = /WORKROOT = ["']\/work["']/;
+        if (!directory.test(source) || !source.includes("FS.mkdir(WORKROOT)")) {
+          throw new Error("Unsupported TeX working directory");
+        }
+        withWorkroot = source.replace("FS.mkdir(WORKROOT)", "FS.mkdirTree(WORKROOT)")
+          .replace(directory, () => `WORKROOT = ${root}`);
+        withWorkroot = withWorkroot.replace(/\$\{WORKROOT\}\/(xetex|luahbtex|xdvipdfmx|texmf\.cnf)`/g, "/work/$1`");
+      }
+      const withLocateFile = withWorkroot.replace(
         /var Module = self\.Module = \{\}/g,
         "var Module = self.Module = { locateFile: self.__librepaperLocateFile };",
       ).replace(

@@ -34,8 +34,9 @@ function extensionOf(path) {
 }
 
 /**
- * @param {{ resolveFile?: ResolveFile }} [options] `resolveFile` replaces the
- *   default include and asset resolution.
+ * @param {{ resolveFile?: ResolveFile, latexEntry?: (fromPath: string) => string }} [options]
+ *   `resolveFile` replaces the default resolution; `latexEntry` selects the
+ *   standalone LaTeX entry used as the base for includes and assets.
  * @returns {{
  *   update: (fileIndex: FileIndex) => void,
  *   remove: (path: string) => void,
@@ -145,9 +146,8 @@ export function createProjectIndex(options = {}) {
    * Resolve a name written relative to the directory of `fromPath`. Tries the
    * name as written, then, when the name has no extension, the image
    * extensions for an asset or the extension of `fromPath` for anything else.
-   * LaTeX reads \input and \includegraphics names from the project root (the
-   * folder the main file compiles in), so there the root-relative path is tried
-   * first and the path beside `fromPath` second, as opening.js does. A file
+   * LaTeX reads \input and \includegraphics names from the directory of the
+   * selected standalone entry. A file
    * `link` (kind "link") resolves like an include: the same directory rules,
    * and the extension of `fromPath` when the name has none, but no image
    * extensions and no search of other folders.
@@ -156,9 +156,9 @@ export function createProjectIndex(options = {}) {
   function resolveFileDefault(fromPath, name, kind) {
     const known = fileSet;
     if (!known) return null;
+    if (sourceFormatOf(fromPath) === "latex" && options.latexEntry) fromPath = options.latexEntry(fromPath);
     // A name with a leading slash is relative to the project root, as in HTML.
     const bases = name.startsWith("/") ? [normalizePath(name)] : [resolvePath(dirname(fromPath), name)];
-    if (!name.startsWith("/") && sourceFormatOf(fromPath) === "latex") bases.unshift(normalizePath(name));
     const hasExtension = /\.[^./]+$/.test(name.slice(name.lastIndexOf("/") + 1));
     const extension = extensionOf(fromPath);
     const candidates = [...new Set(bases)].flatMap((base) => {

@@ -319,19 +319,25 @@ async function main(browserName) {
     // Run it through latex.js so the check covers browser Biber selection,
     // the real biber.worker.js protocol, and the result provenance.
     {
-      const tree = treeOf("e2e/biber", "main.tex");
-      const result = await runJob(
-        driver,
-        `__librepaperControllerCompile(${JSON.stringify(releaseUrl)}, ${JSON.stringify(tree)}).then(r => ({ ...r, pdf: __librepaperBytes(r.pdf), synctex: __librepaperBytes(r.synctex) }))`,
-      );
-      const pdfBytes = result.pdf ? Buffer.from(result.pdf, "base64") : null;
-      const inspected = inspectPdfBytes(pdfBytes, scratch);
-      log(browserName, `biber: ok=${result.ok} bibliography=${result.provenance?.bibliography} pages=${inspected.pages}`);
-      if (!result.ok || result.provenance?.bibliography !== "browser-biber") {
-        throw new Error(`biber: controller did not use browser Biber (provenance=${JSON.stringify(result.provenance)}, attempts=${JSON.stringify(result.attempts)})\n${result.log?.slice(-3000) || ""}`);
-      }
-      if (!inspected.pdf || !inspected.text.includes("Knuth") || /undefined citations|Citation .*undefined/i.test(result.log || "")) {
-        throw new Error(`biber: citation was not resolved in the PDF\n${result.log?.slice(-3000) || ""}`);
+      const sample = treeOf("e2e/biber", "main.tex");
+      const nested = { ...sample, main: "paper/main.tex", texts: {
+        "paper/main.tex": sample.texts["main.tex"].replace("{refs.bib}", "{../refs.bib}"),
+        "refs.bib": sample.texts["refs.bib"],
+      } };
+      for (const tree of [sample, nested]) {
+        const result = await runJob(
+          driver,
+          `__librepaperControllerCompile(${JSON.stringify(releaseUrl)}, ${JSON.stringify(tree)}).then(r => ({ ...r, pdf: __librepaperBytes(r.pdf), synctex: __librepaperBytes(r.synctex) }))`,
+        );
+        const pdfBytes = result.pdf ? Buffer.from(result.pdf, "base64") : null;
+        const inspected = inspectPdfBytes(pdfBytes, scratch);
+        log(browserName, `biber: ok=${result.ok} bibliography=${result.provenance?.bibliography} pages=${inspected.pages}`);
+        if (!result.ok || result.provenance?.bibliography !== "browser-biber") {
+          throw new Error(`biber: controller did not use browser Biber (provenance=${JSON.stringify(result.provenance)}, attempts=${JSON.stringify(result.attempts)})\n${result.log?.slice(-3000) || ""}`);
+        }
+        if (!inspected.pdf || !inspected.text.includes("Knuth") || /undefined citations|Citation .*undefined/i.test(result.log || "")) {
+          throw new Error(`biber: citation was not resolved in the PDF\n${result.log?.slice(-3000) || ""}`);
+        }
       }
     }
 
@@ -423,6 +429,37 @@ async function main(browserName) {
       log(browserName, `subfolder xelatex: ok=${result.ok} pages=${inspected.pages}`);
       if (!result.ok || !inspected.pdf || inspected.pages !== 1 || !inspected.text.includes("Hello") || !inspected.text.includes("from a subfolder") || /not loadable/.test(result.log)) {
         throw new Error(`subfolder xelatex: expected a one-page PDF in the default font containing "Hello from a subfolder" (ok=${result.ok}, pages=${inspected.pages})\n${result.log.slice(-2000)}`);
+      }
+    }
+
+    // Entry-directory lookup mirrors `latexmk -cd`: local inputs and
+    // bibliography files resolve from the selected main.tex directory.
+    {
+      const tree = {
+        main: "paper/main.tex",
+        texts: {
+          "paper/main.tex": "\\documentclass{article}\n\\usepackage{mystyle}\n\\usepackage{makeidx}\\makeindex\n\\begin{document}\\index{UniqueEntry}\\input{sibling}\\cite{entry}\\bibliographystyle{plain}\\bibliography{../refs}\\printindex\\end{document}\n",
+          "paper/mystyle.sty": "\\newcommand{\\localstyle}{LOCALSTYLE}\n",
+          "mystyle.sty": "\\newcommand{\\localstyle}{ROOTDECOY}\n",
+          "paper/sibling.tex": "\\localstyle{}\n",
+          "paper/refs.bib": "@book{entry, author={Root Decoy}, title={Root Decoy}, year={2000}}\n",
+          "refs.bib": "@book{entry, author={Alice Author}, title={Sibling Reference}, year={2020}}\n",
+          "sibling.tex": "ROOT DECOY\n",
+        }, assets: {},
+      };
+      for (const engine of ["pdflatex", "xelatex", ...(hasLuatex ? ["lualatex"] : [])]) {
+        const compiled = await runJob(driver, `__librepaperCompile(${JSON.stringify(engine)}, ${JSON.stringify(tree)}).then(${SUMMARY})`);
+        const pdf = inspectPdfBytes(compiled.pdf ? Buffer.from(compiled.pdf, "base64") : null, scratch);
+        if (!compiled.ok || !pdf.pdf || !pdf.text.includes("LOCALSTYLE") || pdf.text.includes("ROOT DECOY") || !pdf.text.includes("Author") || !pdf.text.includes("2020") || !pdf.text.includes("UniqueEntry")) {
+          throw new Error(`${engine} entry-directory TeX lookup failed:\n${compiled.log.slice(-2000)}\n${pdf.text}`);
+        }
+      }
+
+      const missing = { ...tree, texts: { ...tree.texts } };
+      delete missing.texts["paper/sibling.tex"];
+      const failed = await runJob(driver, `__librepaperCompile("pdflatex", ${JSON.stringify(missing)}).then(${SUMMARY})`);
+      if (!/sibling.*not found|not found.*sibling|no file sibling/i.test(failed.log) || failed.pdf) {
+        throw new Error(`missing paper/sibling.tex unexpectedly fell back to a root file:\n${failed.log.slice(-2000)}`);
       }
     }
 

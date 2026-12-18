@@ -39,7 +39,7 @@ import { fillFigures, referenceFigures } from "../missing-figures.js";
  * diagnostics: PreviewDiagnostics, renderers: PreviewRendererRegistry,
  * snapshotDigest: (tree: PreviewTree) => Promise<string>,
  * diagnosticContext: (item: NonNullable<PreviewResult["diagnostics"]>[number] | {severity: string, message: string}, tree: PreviewTree, identity: string) => NonNullable<PreviewResult["diagnostics"]>[number],
- * parseSynctex?: (data: Uint8Array | string, files: string[]) => Promise<unknown>,
+ * parseSynctex?: (data: Uint8Array | string, files: string[], main: string) => Promise<unknown>,
  * checkPdf?: (bytes: Uint8Array, options?: {format: string}) => Promise<Array<{severity: string, message: string}>>,
  * rememberPreview?: (path: string, page: { kind: "html", html: string, sources?: Array<string | null> } | { kind: "pdf", sha: string, bytes: Uint8Array }, identity: string) => void,
  * lastPage?: (path: string) => Promise<{ kind: string, identity?: string, bytes?: Uint8Array, html?: string, sources?: Array<string | null> } | null>,
@@ -411,7 +411,7 @@ export function createPreviewRenderer({
         // Large maps can take long enough to decompress and index that
         // awaiting them here left a finished PDF behind the placeholder.
         if (pdf && format === "latex" && synctex && parseSynctex) {
-          void parseSynctex(synctex, Object.keys(source.texts || {})).then((parsed) => {
+          void parseSynctex(synctex, Object.keys(source.texts || {}), source.main).then((parsed) => {
             // The same map serves the next visit, if this render is still the
             // one kept for the file.
             if (finished.get(capturedMain) === done) done.synctex = parsed;

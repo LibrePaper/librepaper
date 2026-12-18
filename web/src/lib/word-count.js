@@ -104,7 +104,7 @@ export function documentFiles(root, texts) {
   const visit = (path) => {
     seen.add(path);
     files.push(path);
-    for (const next of includesOf(path, texts)) {
+    for (const next of includesOf(path, texts, root)) {
       if (!seen.has(next)) visit(next);
     }
   };

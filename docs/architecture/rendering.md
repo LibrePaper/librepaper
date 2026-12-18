@@ -19,6 +19,8 @@ LaTeX engines and TeX Live packages are fetched from `latex/<sha256>/` on the mi
 
 LaTeX waits for a pause in typing before it compiles. Turn on **Update the preview while typing** in Settings, under LaTeX, to compile continuously. Changes show sooner, at the cost of one busy processor core while you type.
 
+Browser TeX compiles from the directory containing the selected entry `.tex` file. Package and input lookup, including `\bibliography`, starts there. A same-named file elsewhere in the project is not a fallback. Nested chapter paths stay relative to the entry file. For example, `paper/main.tex` can use `\input{chapters/intro}` with the chapter at `paper/chapters/intro.tex`. If shared files are at the project root, move them beside the entry or update the references, such as `\usepackage{../mystyle}` and `\bibliography{../refs}`.
+
 ## Downloads
 
 **File > Download** offers HTML, PDF and DOCX for every format, plus the source file and [comments](review.html#comments). Each file is made in the browser from the live source and is never stored. Org has a PDF too, made by Pandoc and LaTeX, or by Pandoc and Typst where no LaTeX compiler is available.

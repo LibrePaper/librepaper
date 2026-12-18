@@ -417,15 +417,14 @@ test("levenshtein counts single-character edits", () => {
   assert.equal(levenshtein("same", "same"), 0);
 });
 
-test("LaTeX includes resolve from the project root, then beside the including file", () => {
+test("LaTeX includes and assets resolve from the selected standalone entry", () => {
   const project = createProjectIndex();
   project.setFiles(["main.tex", "chapters/ch1.tex", "chapters/sec1.tex", "chapters/figs/a.png", "figs/b.png"]);
-  assert.equal(project.resolveFile("chapters/ch1.tex", "chapters/sec1"), "chapters/sec1.tex");
-  // Beside the including file still works, as opening.js allows.
+  assert.equal(project.resolveFile("main.tex", "chapters/sec1"), "chapters/sec1.tex");
   assert.equal(project.resolveFile("chapters/ch1.tex", "sec1"), "chapters/sec1.tex");
-  assert.equal(project.resolveFile("chapters/ch1.tex", "figs/b", "asset"), "figs/b.png");
-  assert.equal(project.resolveFile("chapters/ch1.tex", "figs/a.png", "asset"), "chapters/figs/a.png");
-  assert.equal(project.resolveFile("chapters/ch1.tex", "nope"), null);
+  assert.equal(project.resolveFile("main.tex", "figs/b", "asset"), "figs/b.png");
+  assert.equal(project.resolveFile("main.tex", "chapters/figs/a.png", "asset"), "chapters/figs/a.png");
+  assert.equal(project.resolveFile("main.tex", "nope"), null);
 });
 
 test("a LaTeX missing-file quick fix suggests the root-relative path", () => {

@@ -8,7 +8,7 @@
 //                                 the project root.
 //   Typst                         relative to the file that writes the image;
 //                                 a leading "/" is the project root.
-//   LaTeX                         from the project root, then beside the file,
+//   LaTeX                         from the entry file’s directory,
 //                                 with graphicx's extension guessing (the
 //                                 document index's own resolver).
 
@@ -25,14 +25,14 @@ const SCHEME = /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i;
 
 /**
  * The project path an image named `name`, written in `file`, refers to. Null
- * for a name that is a URL. The path may be absent from the project; LaTeX
- * returns the root-relative name when no file matches.
+ * for a name that is a URL. An absent LaTeX asset keeps its entry-relative
+ * path so callers can report the missing reference.
  * @param {{ format: string, file: string, main: string, name: string, resolveFile?: (from: string, name: string, kind?: string) => string | null }} options
  * @returns {string | null}
  */
 export function figurePath({ format, file, main, name, resolveFile }) {
   if (!name || SCHEME.test(name)) return null;
-  if (format === "latex") return resolveFile?.(file, name, "asset") ?? normalizePath(name);
+  if (format === "latex") return resolveFile?.(main, name, "asset") ?? (resolvePath(dirname(main), name) || normalizePath(name));
   if (name.startsWith("/")) return normalizePath(name);
   return resolvePath(dirname(format === "typst" ? file : main), name) || null;
 }
@@ -287,7 +287,7 @@ export function referencedFigures(tree) {
         const path = figurePath({ format, file, main, name: item.name, resolveFile: project.resolveFile });
         if (path) out.push({ path, name: item.name, file, line: lineOf(starts, item.range[0]) });
       } else if (item.kind === "include" && index.format !== "html") {
-        const target = project.resolveFile(file, item.name, "include");
+        const target = project.resolveFile(format === "latex" ? main : file, item.name, "include");
         if (target && !seen.has(target)) queue.push(target);
       }
     }

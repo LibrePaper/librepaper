@@ -109,3 +109,17 @@ test("invalidate makes the next refresh index unchanged files again", () => {
   live.refresh(snapshot);
   assert.notEqual(live.project.file("b.tex"), b, "without a filter every file is indexed again");
 });
+
+test("LaTeX asset lookup in a nested chapter uses its standalone entry directory", () => {
+  const live = createLiveIndex();
+  live.refresh({
+    texts: {
+      "chapters/book.tex": "\\documentclass{book}\n\\begin{document}\n\\input{sub/chapter.tex}\n\\end{document}\n",
+      "chapters/sub/chapter.tex": "\\includegraphics{plot}\n",
+    },
+    files: ["chapters/book.tex", "chapters/sub/chapter.tex", "chapters/plot.png", "chapters/sub/plot.png", "plot.png"],
+    bibliography: null,
+  });
+
+  assert.equal(live.project.resolveFile("chapters/sub/chapter.tex", "plot", "asset"), "chapters/plot.png");
+});
