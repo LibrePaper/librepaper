@@ -368,7 +368,7 @@ async fn run(command: Command, postgres_env: Option<&server_config::PostgresEnvS
     }
     match command {
         Command::Login { deployment } => login(deployment.server).await,
-        Command::Logout => logout(),
+        Command::Logout => logout().await,
         Command::Admin { command } => run_admin(command, postgres_env).await,
         Command::List { deployment } => list_documents(deployment.server, deployment.token).await,
         Command::Export {
