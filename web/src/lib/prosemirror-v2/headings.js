@@ -1,5 +1,6 @@
 import { supportsFormat } from "./formats.js";
 import { parseDocument } from "./parse.js";
+import { styleExtents } from "./styles.js";
 import { nativeField } from "./field-spelling.js";
 import { projectComments } from "../prosemirror-shared/comments.js";
 
@@ -27,6 +28,11 @@ export function planHeading(snapshot, selection, level) {
       !Number.isInteger(level) || level < 0 || level > maxHeadingLevel(snapshot.format)) return null;
   const { source, format } = snapshot, block = ownerAt(snapshot.blocks, selection);
   if (!block || !block.inline?.length || block.inline.some(field => !nativeField(field)) || block.caption || !supportsFormat(format)) return null;
+  // Single-line Typst style calls share their paragraph's prose block.
+  // A selection confined to a call still belongs to its content.
+  if (format === "typst" && block.inline.some(field => styleExtents(field).some(extent =>
+      source[extent.from] === "#" && extent.bodyFrom <= Math.min(selection.anchor, selection.head) &&
+      Math.max(selection.anchor, selection.head) <= extent.bodyTo))) return null;
   const raw = source.slice(block.from, block.to), lead = /^[ \t]*/.exec(raw)[0].length;
   if (format === "org" && (lead || /[\r\n]/.test(raw.trimEnd()))) return null;
   let end = raw.length - /[ \t\r\n]*$/.exec(raw)[0].length;
