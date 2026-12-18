@@ -20,7 +20,7 @@
 //!    of them. A wrong answer here is a comment about the wrong sentence, so
 //!    this one has no allowance at all.
 
-use super::locate::{Candidate, Quote, locate};
+use super::locate::{locate, Candidate, Quote};
 
 /// How far apart to sample the rendered page: every twenty characters, a
 /// selection of three to twelve words, cycling. The tutorials are a couple of
