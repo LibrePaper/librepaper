@@ -1,6 +1,6 @@
 //! HTTP-layer coverage for history trim: compaction and cleanup.
 //!
-//! `POST /api/documents/{slug}/history/trim` (body `{}`, editor auth) compacts
+//! `POST /api/documents/{slug}/history/trim` (body `{}`, owner auth) compacts
 //! the document to a shallow snapshot and deletes every version label, archive,
 //! and unreferenced figure that is more than one hour old. Fresh unreferenced
 //! uploads are kept as a grace period. The response is JSON with counts of
@@ -404,7 +404,6 @@ async fn a_trim_deletes_every_version_and_every_unused_figure() {
 #[tokio::test]
 #[ignore = "requires LIBREPAPER_TEST_POSTGRES_URL"]
 async fn periodic_compaction_of_a_trimmed_document_keeps_working() {
-    use librepaper_engine::log::sequencer::SnapshotMode;
     use librepaper_engine::log::{FlushReason, Ingested};
 
     let Some(deployment) = deployment("trim-then-periodic-compaction").await else {
@@ -514,7 +513,6 @@ async fn periodic_compaction_of_a_trimmed_document_keeps_working() {
         &documents.background,
         &deployment.server.config,
         document_id,
-        SnapshotMode::Full,
         None,
     )
     .await;

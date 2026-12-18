@@ -37,7 +37,7 @@ same moment both keep their write. Two kinds, told apart by `kind`:
 { kind: "change",
   file:   string,          // file id, a key of `files`
   author: string,          // display name, as comments show it
-  who:    string,          // stable author key: account id when signed in, else the display name; agents use "agent:<name>"
+  who:    string,          // stable author key: account id when signed in, else the display name; agents use "agent-v2:<digest>"
   at:     number,          // ms since epoch of the last edit to this change
   run:    string | null,   // optional group tag
   start:  Uint8Array|null, // Cursor on the first inserted character, null when nothing is inserted
@@ -53,6 +53,12 @@ same moment both keep their write. Two kinds, told apart by `kind`:
   who, author, run, at     // copied from the change, so an orphan can stand on its own
 }
 ```
+
+For agent suggestions the server derives `who` from the document ID and
+the authenticated principal (token, account or link). Only that principal
+can withdraw the suggestion. Two tokens with the same name have distinct
+keys. An editor can still review older suggestions with `agent:<name>`
+keys, but the server cannot establish their original principal for withdrawal.
 
 **Gaps are derived, not stored.** The fragments of a file that resolve to one
 offset form the gap at that point, in `rank` order (then by id). No record is

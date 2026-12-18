@@ -399,6 +399,8 @@ pub enum Rung {
     Suggester,
     /// May change what the document says.
     Editor,
+    /// May permanently delete the project's history.
+    Owner,
 }
 
 /// One semantic command: anything that writes relational state whose meaning
@@ -2658,7 +2660,7 @@ impl Sequencer {
     }
 
     /// Clears the unreadable mark. An operator does this after raising a
-    /// limit; it also happens naturally after an editor trims the document.
+    /// limit; it also happens naturally after the owner trims the document.
     pub async fn recover(&self) {
         self.inner.lock().await.unreadable = None;
     }

@@ -618,7 +618,6 @@ mod tests {
             .await
             .unwrap();
         tx.commit().await.unwrap();
-        assert!(outcome.chat_cleared);
         assert_eq!(outcome.chat_messages, 1);
         assert_eq!(outcome.chat_bytes, charged);
         assert_eq!(chat_bytes(&catalog, document).await, 0);
@@ -628,7 +627,7 @@ mod tests {
 
     #[tokio::test]
     #[ignore = "requires LIBREPAPER_TEST_POSTGRES_URL"]
-    async fn trim_by_a_non_owner_keeps_the_chat() {
+    async fn trim_by_a_non_owner_is_refused_before_deleting_anything() {
         let catalog = catalog().await;
         let _writer = catalog.claim_writer().await.unwrap();
         let owner = account(&catalog).await;
@@ -642,15 +641,12 @@ mod tests {
             .charged;
         for trimmer in [None, Some(editor.id)] {
             let mut tx = catalog.begin_write(Fence::Required, &[]).await.unwrap();
-            let outcome = catalog
+            let error = catalog
                 .trim_retained_in_transaction(&mut tx, document, &[], &[], trimmer)
                 .await
-                .unwrap();
+                .unwrap_err();
+            assert!(matches!(error, super::Error::Conflict(_)));
             tx.commit().await.unwrap();
-            assert!(!outcome.chat_cleared);
-            assert_eq!(outcome.chat_messages, 0);
-            assert_eq!(outcome.chat_bytes, 0);
-            assert!(outcome.chat_stored_buffered.is_empty());
             assert_eq!(chat_bytes(&catalog, document).await, charged);
             let (left, _) = catalog.chat_page(document, None, 10).await.unwrap();
             assert_eq!(left.len(), 1);

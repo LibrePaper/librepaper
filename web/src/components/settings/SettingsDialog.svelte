@@ -19,6 +19,7 @@
   import QuartoPreviewSourceSetting from "./QuartoPreviewSourceSetting.svelte";
   import LiveCompileSetting from "./LiveCompileSetting.svelte";
   import AccessibilitySetting from "./AccessibilitySetting.svelte";
+  import SessionSettings from "./SessionSettings.svelte";
   import AccountSettings from "./AccountSettings.svelte";
   import RemoteSettings from "./RemoteSettings.svelte";
   import BackupsSettings from "./BackupsSettings.svelte";
@@ -176,6 +177,7 @@
         {:else if shown.id === "account"}
           <RemoteSettings {remoteConnected} {remoteNote} />
           {#if row("storage-account")}<QuotaSettings />{/if}
+          {#if row("account-sessions")}<SessionSettings />{/if}
           {#if row("account-erase")}<AccountSettings {account} />{/if}
         {:else if shown.id === "tools"}
           <ToolsSettings {view} {runDirectory} {onchooserundirectory} />

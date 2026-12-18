@@ -310,3 +310,62 @@ async fn a_listing_cursor_cannot_probe_a_slug_the_caller_cannot_read() {
         unknown.unwrap_err().to_string()
     );
 }
+
+#[tokio::test]
+#[ignore = "requires LIBREPAPER_TEST_POSTGRES_URL"]
+async fn an_editor_link_allows_edits_but_not_history_trimming() {
+    use librepaper_base::auth::{sign_device, Identity, Policy, PROVIDER_GITHUB};
+
+    let Some(mut deployment) = deployment("authz-editor-trim").await else {
+        return;
+    };
+    deployment.server.editors = Policy::allowing("github", &["editor"]);
+    let editor = deployment
+        .catalog
+        .create_account(NewAccount {
+            kind: "registered".into(),
+            provider: Some("test".into()),
+            provider_subject: Some("editor".into()),
+            handle: "editor".into(),
+            display_name: "Editor".into(),
+            email: None,
+        })
+        .await
+        .unwrap();
+    let identity = Identity {
+        provider: PROVIDER_GITHUB.into(),
+        id: editor.id.to_string(),
+        handle: editor.handle,
+        name: editor.display_name,
+        picture: String::new(),
+        session_generation: editor.session_generation.to_string(),
+    };
+    let token = sign_device(
+        &[0u8; 32],
+        &identity,
+        librepaper_base::util::now_unix() + 3600,
+    );
+    let request = Request::builder()
+        .method("POST")
+        .header("authorization", format!("Bearer {token}"))
+        .header("x-librepaper-key", mint_editor_link(&deployment).await)
+        .body(Body::from("{}"))
+        .unwrap();
+    let context = RequestContext::resolved(
+        &deployment.server,
+        request.headers(),
+        Origins::loopback_only().resolve("localhost").unwrap(),
+        "127.0.0.1:4321".parse().unwrap(),
+    )
+    .await;
+    assert!(deployment
+        .server
+        .authorize::<super::access::rung::Edit>(&context, request.headers(), &deployment.slug, None)
+        .await
+        .is_ok());
+    let response = deployment
+        .server
+        .handle_history_trim(request, &context, &deployment.slug)
+        .await;
+    assert_eq!(response.status(), 404);
+}

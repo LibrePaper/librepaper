@@ -27,10 +27,10 @@ Most commands take the server address as `--server URL` or in `LIBREPAPER_SERVER
 ```sh
 export LIBREPAPER_SERVER="https://app.librepaper.org"
 librepaper login      # shows a URL and a code to approve in your browser
-librepaper logout     # forget the stored sign-in on this computer
+librepaper logout     # sign out of every cached server
 ```
 
-`login` stores a token that lasts 90 days. `logout` forgets the stored sign-in for every server. Tokens copied elsewhere remain usable until they expire or are revoked. Removing the local token does not revoke them.
+`login` stores a token that lasts 90 days. `logout` removes all stored sign-ins from this computer, then asks each server to revoke its token. Revocation invalidates copies too. If a server is offline or too old to confirm revocation, the CLI warns you that a copy may still work. Credentials passed through `--token` or `LIBREPAPER_TOKEN` are unaffected.
 
 ## Documents
 

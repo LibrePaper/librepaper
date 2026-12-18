@@ -2,11 +2,11 @@
 //! under the state home, the device flow that fills it, and `logout`.
 
 use super::*;
-#[cfg(test)]
-use librepaper_companion::local::credentials::read_tokens;
+use librepaper_base::auth::DEVICE_TOKEN_PREFIX;
+use librepaper_base::site::SiteUrl;
 pub(crate) use librepaper_companion::local::credentials::write_private_file;
 use librepaper_companion::local::credentials::{
-    librepaper_dir, lock_tokens, store_token_at, stored_token_at, tokens_path,
+    librepaper_dir, lock_tokens, read_tokens, store_token_at, stored_token_at, tokens_path,
 };
 pub(crate) use librepaper_companion::local::paths::state_home_or_die as state_home;
 
@@ -83,24 +83,52 @@ pub async fn login(server: Option<String>) {
 
 /// Signs out of every cached deployment at once: `logout` takes no `--server`
 /// of its own, so there is no single origin to clear selectively.
-pub fn logout() {
+pub async fn logout() {
     let base = state_home();
-    if logout_at(&base).unwrap_or_else(|err| die(err)) {
-        println!("signed out");
-    } else {
+    let Some(tokens) = logout_at(&base).unwrap_or_else(|err| die(err)) else {
         println!("not signed in");
+        return;
+    };
+    println!("signed out locally");
+    for (server, token) in tokens {
+        if !revoke_device(&server, &token).await {
+            eprintln!("Warning: could not confirm device token revocation. A copy may still work.");
+        }
     }
 }
 
-fn logout_at(base: &Path) -> Result<bool, String> {
+async fn revoke_device(server: &str, token: &str) -> bool {
+    let Ok(site) = server.parse::<SiteUrl>() else {
+        return false;
+    };
+    if site.as_str() != server || !token.starts_with(DEVICE_TOKEN_PREFIX) {
+        return false;
+    }
+    // The credentialed client never follows redirects. Older servers clear
+    // only a browser cookie, so a 200 alone does not confirm revocation.
+    matches!(
+        post_json(&site.join("/auth/logout"), &json!({}), token, Duration::from_secs(5)).await,
+        Ok((200, body)) if body["revoked"] == true
+    )
+}
+
+// Snapshot and remove under the same lock. A slow or offline deployment
+// cannot keep local credentials on disk or block a new login.
+fn logout_at(base: &Path) -> Result<Option<std::collections::HashMap<String, String>>, String> {
     if !librepaper_dir(base).exists() {
-        return Ok(false);
+        return Ok(None);
     }
     let _lock = lock_tokens(base)?;
     let path = tokens_path(base);
+    let tokens = read_tokens(base);
     match std::fs::remove_file(&path) {
-        Ok(()) => Ok(true),
-        Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(false),
+        Ok(()) => {
+            if tokens.is_err() {
+                eprintln!("Warning: unreadable token cache removed. Could not revoke its tokens.");
+            }
+            Ok(Some(tokens.unwrap_or_default()))
+        }
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(None),
         Err(err) => Err(format!("could not remove {}: {err}", path.display())),
     }
 }
@@ -206,6 +234,30 @@ mod cache_tests {
             }
         });
         assert_eq!(read_tokens(base.path()).unwrap().len(), 8);
+    }
+
+    #[tokio::test]
+    async fn logout_clears_the_cache_before_contacting_its_origin() {
+        use axum::{http::HeaderMap, routing::post, Json, Router};
+        let app = Router::new().route(
+            "/auth/logout",
+            post(|headers: HeaderMap| async move {
+                assert_eq!(headers["x-librepaper-client"], "cli");
+                assert_eq!(headers["authorization"], "Bearer lp_test");
+                Json(json!({"logged_out": true, "revoked": true}))
+            }),
+        );
+        let socket = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let origin = format!("http://{}", socket.local_addr().unwrap());
+        let server = tokio::spawn(async move { axum::serve(socket, app).await.unwrap() });
+        let base = tempfile::tempdir().unwrap();
+        store_token_at(base.path(), &origin, "lp_test").unwrap();
+        let tokens = logout_at(base.path()).unwrap().unwrap();
+        assert!(!tokens_path(base.path()).exists());
+        assert!(revoke_device(&origin, &tokens[&origin]).await);
+        assert!(!revoke_device(&origin, "legacy").await);
+        assert!(!revoke_device(&format!("{origin}/path"), "lp_test").await);
+        server.abort();
     }
 
     #[test]

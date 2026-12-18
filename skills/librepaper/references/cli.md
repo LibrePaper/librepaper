@@ -26,7 +26,7 @@ Three environment variables matter. The two token variables hold different crede
 | `LIBREPAPER_SERVER` | Not a credential: the server's address, such as `https://app.librepaper.org` | `login`, `list`, `export`, and `push --title`. `pull` and `push` otherwise take the server from the project address |
 
 - `librepaper login` signs this computer in for 90 days. It prints a code and a URL, and the user approves it in a browser. An agent cannot finish it alone, so hand it to the user. A signed-in computer can `list`, `export`, `pull` and `push` the projects the person can reach.
-- `librepaper logout` forgets the stored sign-in on this computer. A token copied elsewhere keeps working until it expires or is revoked.
+- `librepaper logout` removes all stored sign-ins on this computer and asks each issuing server to revoke its device token. Revocation also invalidates copies. If the CLI warns that revocation was unconfirmed, a copy may still work.
 - Never print a token whole or write it into a file the user did not ask for. Read it into the environment without echo, as [agent-setup.md](agent-setup.md) shows.
 
 ## List and export

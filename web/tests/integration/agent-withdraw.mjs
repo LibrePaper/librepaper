@@ -170,8 +170,8 @@ try {
   assert.equal(again.isError, true, `a decided change cannot be withdrawn again: ${JSON.stringify(again)}`);
   assert.match(JSON.stringify(again), /not pending/, "the refusal says the change is not pending");
 
-  // Another author's change is not yours to withdraw.
-  const two = startBridge((await mint("Agent two")).token);
+  // A second token with the same display name must not inherit ownership.
+  const two = startBridge((await mint("Agent one")).token);
   await two.start();
   // Every write needs a read first, which gives the bridge its epoch.
   await two.call("document_read", { queries: [{ kind: "manifest" }] });
@@ -188,6 +188,7 @@ try {
   assert.equal(stolen.isError, true, `agent two cannot withdraw agent one's change: ${JSON.stringify(stolen)}`);
   assert.match(JSON.stringify(stolen), /was not made by you/, "the refusal names ownership");
   assert.equal((await pendingChanges()).length, 1, "the change is still pending");
+  assert.notEqual((await withdraw(one, smallIds)).isError, true, "the original token still owns the change");
 
   console.log("agent-withdraw: minimal proposal, withdrawal restores the text, repeat and cross-author withdrawals refused");
 } finally {

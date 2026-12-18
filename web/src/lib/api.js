@@ -135,10 +135,26 @@ export const signedOutHref = () => "/auth/login?signed_out=1";
 export async function signOut() {
   // A GET can be forced onto a signed-in reader cross-site, so signing out is
   // a POST carrying the same header every other state change does.
-  const response = await fetch("/auth/logout", { method: "POST", headers: SHELL_HEADERS }).catch(() => null);
-  // Only a confirmed sign-out clears what this browser kept. If the request
-  // failed, the session cookie survives and so must the local copies.
-  if (response?.ok) await forgetLocalData();
+  const result = await post("/auth/logout", {}).catch(() => null);
+  // Keep the page and its local copies until the server confirms sign-out.
+  if (result?.logged_out !== true) {
+    const { say } = await import("./toast.svelte.js");
+    say(m.api_sign_out_failed(), { kind: "problem", id: "sign-out" });
+    return;
+  }
+  await finishSignOut();
+}
+
+// Separate from signOut so an event passed by a click handler can never
+// turn an ordinary sign-out into account-wide revocation.
+export async function signOutEverywhere() {
+  const result = await post("/auth/logout-all", {});
+  if (result?.revoked !== true || result.logged_out !== true) throw new Error(m.sessionsettings_failed());
+  await finishSignOut();
+}
+
+async function finishSignOut() {
+  await forgetLocalData();
   // The sign-in page, not this one. Reloading left you wherever you happened
   // to be signing out from -- a project you can no longer open, a panel with
   // nothing in it -- and somebody who has just signed out is a stranger
