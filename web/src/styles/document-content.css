@@ -1,4 +1,4 @@
-/* Shared document code and tables. Preview adapters and print rules live in document.css. */
+/* Shared document code, tables, and figures. Preview adapters and print rules live in document.css. */
 code,samp{font:.875em var(--lp-mono);background:var(--lp-code-bg);color:var(--lp-code-ink);padding:.1em .3em;border:0;border-radius:3px}
 pre:where(:not(.pmv2-opaque), .pmv2-code-block){margin:var(--lp-code-block-margin) 0;background:var(--lp-code-bg);color:var(--lp-code-ink);border:1px solid var(--lp-rule);border-radius:var(--lp-code-block-radius);padding:var(--lp-code-block-padding);overflow-x:auto;font:var(--lp-code-block-font);letter-spacing:normal;hanging-punctuation:none}
 pre code{background:none;padding:0;border-radius:0;font:inherit;letter-spacing:inherit}
@@ -11,3 +11,6 @@ th,thead td{font-family:var(--lp-sans);font-weight:600;color:var(--lp-ink)}thead
 :is(th,td):first-child{padding-left:0}:is(th,td):last-child{padding-right:0}
 thead :is(th,td),tr:first-child>th{border-bottom:1px solid color-mix(in srgb,var(--lp-ink) 60%,var(--lp-paper))}
 td[align=right],th[align=right]{text-align:right;white-space:nowrap}td[align=center],th[align=center]{text-align:center}
+img{max-width:100%;height:auto;background:var(--lp-img-background)}
+figure img{display:block;margin:0 auto;box-sizing:border-box;padding:var(--lp-img-pad);border-radius:6px;outline:1px solid var(--lp-rule);outline-offset:0;filter:var(--lp-img-filter)}
+figcaption{font:var(--lp-caption-font);color:color-mix(in srgb,var(--lp-ink) 78%,var(--lp-paper));margin-top:.75rem;text-align:left}

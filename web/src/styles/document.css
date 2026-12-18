@@ -21,7 +21,7 @@ mark,.mark{background:var(--lp-mark);color:inherit;padding:0 .1em;border-radius:
 sub,sup{font-size:.75em;line-height:0}
 .footnote-ref{font:.7em var(--lp-sans)}.footnote-ref a,a.footnote-ref{color:var(--lp-accent);text-decoration:none}
 hr{border:0;border-top:1px solid var(--lp-rule);margin:2.5rem 0}
-img,video{max-width:100%;height:auto}img{background:var(--lp-img-background)}
+video{max-width:100%;height:auto}
 /* blocks */
 blockquote{margin:1.5rem 0;padding:.1rem 0 .1rem 1.1rem;border-left:3px solid var(--lp-rule);color:color-mix(in srgb,var(--lp-ink) 85%,var(--lp-paper));font-style:normal}
 blockquote>:last-child{margin-bottom:0}blockquote :is(footer,cite){font:normal .85rem var(--lp-sans);color:var(--lp-muted)}
@@ -66,11 +66,10 @@ pre+.cell-output,div.sourceCode+.cell-output,details+.cell-output{margin-top:-.7
 .footnotes{margin-top:3rem;padding-top:1rem;border-top:1px solid var(--lp-rule);font:.85rem/1.5 var(--lp-sans);color:var(--lp-muted)}
 .footnotes ol{padding-left:1.25rem;margin:0}.footnotes p{margin:0 0 .3rem}.footnote-backref{color:var(--lp-accent);text-decoration:none;margin-left:0}
 /* figures and tables */
-figure{margin:2.25rem 0;text-align:center}figure img{display:block;margin:0 auto;box-sizing:border-box;padding:var(--lp-img-pad);border-radius:6px;outline:1px solid var(--lp-rule);outline-offset:0;filter:var(--lp-img-filter)}
+figure{margin:2.25rem 0;text-align:center}
 figure:is(:has(>img),:has(>p>img),:has(>a>img),:has(>div>img)):not(.table,.margin,.subfigure,.figure-grid,.figure-layout,[class*=column-]):not(:has(img[style*="%"])){width:fit-content;min-width:min(100%,26rem);max-width:100%;margin-left:auto;margin-right:auto}
 figure:is(:has(>img),:has(>p>img),:has(>a>img),:has(>div>img)):not(.table,.margin,.subfigure,.figure-grid,.figure-layout,[class*=column-]):not(:has(img[style*="%"]))>figcaption:not(.margin-caption){contain:inline-size}figure:is(:has(>img),:has(>p>img),:has(>a>img),:has(>div>img)):not(.table,.margin,.subfigure,.figure-grid,.figure-layout,[class*=column-]):not(:has(img[style*="%"])) img{margin-left:0}
 figure:has(img[style*="%"]):not(.table,.margin,.subfigure,.figure-grid,.figure-layout)>figcaption:not(.margin-caption){text-align:center}
-figcaption{font:var(--lp-caption-font);color:color-mix(in srgb,var(--lp-ink) 78%,var(--lp-paper));margin-top:.75rem;text-align:left}
 .caption-label{font-weight:600;color:var(--lp-ink);margin-right:.3em}
 .figure-grid{display:grid;grid-template-columns:repeat(var(--lp-cols,2),1fr);gap:1rem;align-items:start}
 .figure-grid>figcaption{grid-column:1/-1}.subfigure{margin:0}

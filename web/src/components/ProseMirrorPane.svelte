@@ -311,7 +311,7 @@
           return accepted;
         },
       });
-      orgPresentation?.installOrgPresentation(editor.view, labels.editSource);
+      orgPresentation?.installOrgPresentation(editor.view, labels.editSource, project);
       if (pendingSourceSelection) {
         const pending = pendingSourceSelection;
         pendingSourceSelection = null;

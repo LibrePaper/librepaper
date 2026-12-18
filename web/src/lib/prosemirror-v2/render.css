@@ -12,16 +12,6 @@
 }
 .pmv2-latex-logo > span { font-variant: small-caps; vertical-align: .4ex; }
 .pmv2-latex-logo > span:last-of-type { vertical-align: -.2ex; font-size: 120%; }
-.pmv2-content pre.pmv2-source-pill {
-  display: table;
-  margin-block: .5rem;
-  padding: .2rem .65rem;
-  border: 1px solid color-mix(in srgb, currentColor 20%, transparent);
-  border-radius: 999px;
-  color: var(--pm-accent, var(--color-brand, LinkText));
-  background: color-mix(in srgb, currentColor 7%, transparent);
-  font: 600 .8rem/1.4 var(--lp-sans);
-}
 .pmv2-content pre.pmv2-make-title {
   display: table;
   margin-block: .25rem;

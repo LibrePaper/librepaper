@@ -6,46 +6,21 @@
   position: relative;
   margin-block: 1rem;
   cursor: text;
-  overflow-x: auto;
 }
 
 .pm-paper .pm-org-preview[data-org-preview="title"] {
   margin-block-start: 0;
 }
 
-.pm-paper .pm-org-preview .pm-org-title {
-  margin-block: 0 .4em;
-  font: var(--lp-title-weight) var(--lp-title-size)/var(--lp-title-leading) var(--lp-sans);
-  letter-spacing: var(--lp-title-spacing);
+.pm-org-content .pm-org-code-delimiter {
+  display: none;
 }
 
-.pm-paper .pm-org-preview .pm-org-author {
-  color: var(--color-muted);
+.pm-paper .pm-org-preview[data-org-preview="figure"] figure {
+  margin: 0;
+  text-align: center;
 }
 
-.pm-paper .pm-org-preview .pm-org-preamble {
-  display: flex;
-  flex-wrap: wrap;
-  gap: .3rem;
-  font-size: .8em;
-  color: var(--color-muted);
-}
-
-.pm-paper .pm-org-preview .pm-org-preamble code {
-  padding: .1em .55em;
-  border: 1px solid var(--color-border);
-  border-radius: 1em;
-  background: var(--color-subtle);
-}
-
-.pm-paper .pm-org-preview .pm-org-edit {
-  position: absolute;
-  inset-block-start: .15rem;
-  inset-inline-end: .15rem;
-  opacity: 0;
-}
-
-.pm-paper .pm-org-preview:hover .pm-org-edit,
-.pm-paper .pm-org-preview .pm-org-edit:focus-visible {
-  opacity: 1;
+.pm-paper .pm-org-preview[data-org-preview="figure"] figcaption {
+  text-align: center;
 }
