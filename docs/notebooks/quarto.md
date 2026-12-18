@@ -151,7 +151,7 @@ To use one:
 
 The preview now shows the PDF your extension made, and keeps it while you edit. Press **Run code** again to update it.
 
-If you changed the Quarto PDF command, your extension is not used: see [The Quarto command](#quarto-command).
+If you changed the Quarto PDF command, your extension is not used: see [Quarto command](#quarto-command).
 
 If your YAML lists more than one format, Quarto adds an "Other Formats" list of links to HTML output. Those files are not made here, so the links lead nowhere. Hide them with `format-links: false`.
 
