@@ -734,6 +734,94 @@ function bodyBlocks({ format, blocks }) {
   return document ? document.children || [] : blocks;
 }
 
+/** Delete complete prose blocks, leaving their hidden native comments in place. */
+export function planDeleteParagraphs(snapshot, { from, to, next }) {
+  const { source, format } = snapshot;
+  const blocks = bodyBlocks(snapshot);
+  const prose = block => block?.kind === "prose" && !block.caption && !block.role && Array.isArray(block.inline);
+  const edgeOf = (block, side) => {
+    const visible = block.inline.filter(item => item.kind === "opaque" || (item.value ?? item.text)?.length);
+    return (side === "from" ? visible[0] : visible.at(-1))?.[side];
+  };
+  if (!Number.isInteger(from) || !Number.isInteger(to) || from >= to) return null;
+  const first = blocks.findIndex(block => prose(block) && edgeOf(block, "from") === from);
+  const last = blocks.findIndex(block => prose(block) && edgeOf(block, "to") === to);
+  if (first < 0 || last < first || !blocks.slice(first, last + 1).every(prose)) return null;
+
+  const comments = snapshot.commentSpans || projectComments(source, format).spans;
+  const whitespaceOutsideComments = (start, end) => {
+    for (const { from, to } of comments) {
+      if (to <= start) continue;
+      if (from >= end) break;
+      if (source.slice(start, from).trim()) return false;
+      start = to;
+    }
+    return !source.slice(start, end).trim();
+  };
+  const start = blocks[first].from;
+  let end = blocks[last].to;
+  for (let index = first; index < last; index++) {
+    if (!whitespaceOutsideComments(blocks[index].to, blocks[index + 1].from)) return null;
+  }
+  if (next != null) {
+    const following = blocks.slice(last + 1).find(block => block.from < block.to || prose(block) && block.from === next);
+    const heading = following?.kind === "heading" && Array.isArray(following.inline);
+    if (!(prose(following) || heading) || (edgeOf(following, "from") ?? following.from) !== next ||
+        !whitespaceOutsideComments(end, following.from)) return null;
+    end = following.from;
+  } else if (source[end - 1] === "\n") {
+    // Selecting the content leaves its paragraph boundary in place.
+    end -= source[end - 2] === "\r" ? 2 : 1;
+  }
+
+  const changes = [];
+  const cut = (from, to) => {
+    if (from < to) changes.push({ from, to, expected: source.slice(from, to), insert: "" });
+  };
+  let cursor = start;
+  for (let index = 0; index < comments.length; index++) {
+    const comment = comments[index];
+    if (comment.to <= start) continue;
+    if (comment.from >= end) break;
+    cut(cursor, comment.from);
+    cursor = comment.to;
+    // Keep the original line ending when the comment becomes standalone.
+    if (source[cursor - 1] === "\n") continue;
+    const newline = source.indexOf("\n", cursor);
+    if (newline >= 0 && newline < Math.min(end, comments[index + 1]?.from ?? end)) {
+      cut(cursor, newline - Number(source[newline - 1] === "\r"));
+      cursor = newline + 1;
+    }
+  }
+  cut(cursor, end);
+  if (!changes.length) return null;
+  let result = "", at = 0;
+  for (const change of changes) {
+    result += source.slice(at, change.from);
+    at = change.to;
+  }
+  result += source.slice(at);
+
+  // Verify that the cut did not turn neighboring source into different block
+  // syntax, or turn an existing hidden comment into visible content.
+  const fresh = parseDocument(result, format);
+  const mapped = offset => offset - changes.reduce((sum, change) => sum + (change.to <= offset ? change.to - change.from : 0), 0);
+  const substantial = block => block.from < block.to && (!prose(block) || block.inline.some(item => item.from < item.to));
+  const remaining = [...blocks.slice(0, first), ...blocks.slice(last + 1)].filter(substantial);
+  const reparsed = bodyBlocks(fresh).filter(substantial);
+  if (remaining.length !== reparsed.length || remaining.some((block, index) => {
+    const item = reparsed[index];
+    return block.kind !== item.kind || block.role !== item.role || block.level !== item.level ||
+      mapped(block.from) !== item.from || mapped(block.to) !== item.to;
+  })) return null;
+  const saved = fresh.commentSpans || [];
+  // Standalone comment spans may also claim the unchanged line ending.
+  const commentText = (source, { from, to }) => source.slice(from, to).replace(/\r?\n$/, "");
+  if (comments.length !== saved.length ||
+      comments.some((comment, index) => commentText(source, comment) !== commentText(result, saved[index]))) return null;
+  return { changes, source: result, caret: next == null ? start : mapped(next) };
+}
+
 /** Replace across owned top-level plain paragraphs; native gaps must be whitespace. */
 export function planParagraphSpan(snapshot, { from, to, text }) {
   if (!snapshot || !Number.isInteger(from) || !Number.isInteger(to) || from >= to || !validText(text)) return null;

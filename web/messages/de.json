@@ -1,6 +1,7 @@
 {
   "overlay_source_changed": "Der Quelltext wurde geändert. Sie können Ihren Text hier kopieren, aber nicht anwenden.",
   "pm_edit_not_applied": "Diese Änderung wurde nicht angewendet. Versuchen Sie, den Quelltext zu bearbeiten.",
+  "pm_format_unavailable": "Diese Formatierung lässt sich hier nicht anwenden, ohne die Dokumentstruktur zu ändern. Wählen Sie einen kürzeren Abschnitt aus oder bearbeiten Sie den Quelltext.",
   "$schema": "https://inlang.com/schema/inlang-message-format",
   "pm_hidden_comment_conflict": "Diese Bearbeitung überschneidet einen ausgeblendeten Kommentar. Der Quelltext bleibt unverändert. Öffnen Sie den Quellmodus, um den Kommentar herum zu bearbeiten.",
   "pm_edit_in_source": "Im Quellmodus bearbeiten",

@@ -715,6 +715,20 @@ export function parseDocument(source, format, { caret = -1 } = {}) {
       if (resized) { result.push(latexTable(at, resized.to, resized.rows)); at = resized.to; continue; }
       const typstText = format === "typst" ? typstTextBlockAt(source, start, to, comments) : null;
       if (typstText) {
+        const [part] = typstText.parts;
+        // A native inline style can occupy an entire prose line. Keep its
+        // paragraph owner so applying or removing the style preserves selection.
+        if (part.mark && part.wrapper.to === typstText.to && typstText.to <= end &&
+            /^#(?:strong|emph|super|sub)\[$/.test(source.slice(start, part.from)) &&
+            (!source[typstText.to] || /\s/.test(source[typstText.to]))) {
+          const body = source.slice(part.from, part.to).trim();
+          if (body && !/[\r\n]/.test(source.slice(part.from, part.to)) &&
+              !/^(?:#(?!\b(?:strong|emph|super|sub)\[)|={1,6}\s|[-+/]\s|\d+[.)]\s|```|\$\s)/.test(body)) {
+            result.push(prose(continuation ? start : at, lineEnd));
+            at = lineEnd;
+            continue;
+          }
+        }
         const children = typstText.parts.flatMap(part => {
           if (part.table) return [typstTableBlock(part.table, part.from)];
           if (part.blocks && !part.role && part.kind !== "heading") {

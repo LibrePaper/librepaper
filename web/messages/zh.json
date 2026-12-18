@@ -1,6 +1,7 @@
 {
   "overlay_source_changed": "源码已更改。你可以复制这里的文本，但无法应用它。",
   "pm_edit_not_applied": "未应用此修改。请尝试编辑源码。",
+  "pm_format_unavailable": "在此处应用此格式会改变文档结构。请缩小选区或编辑源码。",
   "$schema": "https://inlang.com/schema/inlang-message-format",
   "pm_hidden_comment_conflict": "此编辑跨越了隐藏的评论。源代码未更改。请打开源代码模式，在评论周围进行编辑。",
   "pm_edit_in_source": "在源代码模式下编辑",
