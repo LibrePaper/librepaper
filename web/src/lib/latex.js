@@ -222,7 +222,7 @@ async function loadRelease() {
 /// Starts the PDF engine's downloads before the first compile: the release,
 /// then the engine files, bundle index and core bundle together. Never rejects.
 export async function warm() {
-  if (!base) return;
+  if (!base || currentSettings.engine === "texyon") return;
   try {
     const entry = await loadRelease();
     const resources = await getResources();
@@ -294,8 +294,15 @@ async function makeJobWithinDeadline({ tree, generation, engine, release, deadli
 /** @param {{project?: string|null, settings?: object}} [options] */
 export function configure({ project, settings: nextSettings } = {}) {
   const changedProject = project !== currentProject;
+  const next = normalizeSettings(nextSettings);
+  const changedEngine = next.engine !== currentSettings.engine;
+  if (changedProject || changedEngine) {
+    cancel();
+    retireWorker();
+    texyonModulePromise?.then(module => module.cancel()).catch(() => {});
+  }
   currentProject = project;
-  currentSettings = normalizeSettings(nextSettings);
+  currentSettings = next;
   delete currentSettings.release;
   if (changedProject) {
     cancel();
@@ -328,7 +335,7 @@ export function settings() {
 function normalizeSettings(next = {}) {
   const backend = ["auto", "browser", "local"].includes(next.backend) ? next.backend : "auto";
   const tool = typeof next.tool === "string" && next.tool ? next.tool : "tex";
-  const engine = ["auto", "pdflatex", "xelatex", "lualatex"].includes(next.engine) ? next.engine : "auto";
+  const engine = ["auto", "pdflatex", "xelatex", "lualatex", "texyon"].includes(next.engine) ? next.engine : "auto";
   return { engine, backend, tool, output: next.output || "html", options: next.options && typeof next.options === "object" ? { ...next.options } : {} };
 }
 
@@ -727,11 +734,13 @@ function createRecorder(steps) {
 }
 
 /** @param {{ tree: any, jobGeneration: number, token: any, startedAt: number, steps?: any }} job */
-async function runCompile({ steps, ...args }) {
+async function runCompile({ steps, texyonPreview = undefined, ...args }) {
   const rec = createRecorder(steps);
   activeRecorder = rec;
   try {
-    const result = await runCompileSteps({ ...args, rec });
+    const result = currentSettings.engine === "texyon"
+      ? await runTexyon({ ...args, rec, texyonPreview })
+      : await runCompileSteps({ ...args, rec });
     rec.sweep(result.ok ? "done" : result.failure?.kind === "timeout" ? "timeout" : "failed");
     return result;
   } catch (error) {
@@ -739,6 +748,38 @@ async function runCompile({ steps, ...args }) {
     throw error;
   } finally {
     if (activeRecorder === rec) activeRecorder = null;
+  }
+}
+
+// Load the experimental compiler only when explicitly selected. This keeps
+// its npm/WASM dependencies out of sessions using the established engine.
+let texyonModulePromise = null;
+async function runTexyon({ tree, jobGeneration: generation, token, startedAt, rec, texyonPreview }) {
+  const checkpoint = () => { if (token.cancelled) throw supersededError(); };
+  checkpoint();
+  const step = rec.begin({ kind: "engine", label: m.latex_step_engine(), detail: "TeXyoN" });
+  statusStore.set({ phase: "compiling", message: m.latex_compiling(), backend: "browser", engine: "texyon" });
+  try {
+    texyonModulePromise ||= import("./latex/texyon.js");
+    const module = await texyonModulePromise;
+    checkpoint();
+    const result = await module.compile(tree, { project: currentProject, texyonPreview });
+    checkpoint();
+    step.end(result?.ok ? "done" : "failed", { log: result?.log || "" });
+    const answer = {
+      ...result,
+      attempts: result?.attempts || [],
+      seconds: result?.seconds ?? (nowImpl() - startedAt) / 1000,
+      job: result?.job || { id: `${currentProject}:${generation}`, project: currentProject, generation },
+      provenance: result?.provenance || { backend: "browser", engine: "texyon", release: null, tools: {} },
+      diagnostics: result?.diagnostics || [],
+      failure: result?.failure || null,
+    };
+    return answer;
+  } catch (error) {
+    checkpoint();
+    step.end("failed");
+    return buildResult({ job: { id: `${currentProject}:${generation}`, project: currentProject, generation }, attempts: [], startedAt, ok: false, failure: { kind: "engine", message: String(error?.message || error), stage: "browser" }, provenance: { backend: "browser", engine: "texyon", release: null, tools: {} } });
   }
 }
 
@@ -1221,7 +1262,7 @@ function settled(result) {
 
 function pump() {
   if (running || !queued) return;
-  const { tree, waiting, failing, steps } = queued;
+  const { tree, waiting, failing, steps, texyonPreview } = queued;
   queued = null;
   running = true;
   jobGeneration += 1;
@@ -1231,7 +1272,7 @@ function pump() {
   activeCallbacks = { waiting, failing };
   const startedAt = nowImpl();
 
-  runCompile({ tree, jobGeneration: mine, token, startedAt, steps })
+  runCompile({ tree, jobGeneration: mine, token, startedAt, steps, texyonPreview })
     .then((result) => {
       if (token.cancelled) return;
       lastPassMs = Math.max(0, nowImpl() - startedAt);
@@ -1273,15 +1314,15 @@ export function debounce() {
 /// either way; the reader is the one that decides when to call this.
 /// `steps` is an optional build-steps recorder. When a newer call replaces a
 /// queued one, the job runs once and records into the newest call's recorder.
-/** @param {any} tree @param {{ manual?: boolean, steps?: any }} [options] */
-export function compile(tree, { manual = false, steps = null } = {}) {
+/** @param {any} tree @param {{ manual?: boolean, steps?: any, texyonPreview?: {viewport: [number, number], onTail: (pages: any) => void} }} [options] */
+export function compile(tree, { manual = false, steps = null, texyonPreview = undefined } = {}) {
   if (!currentProject) return Promise.reject(new Error("no LaTeX project configured"));
   return new Promise((resolve, reject) => {
     if (queued) {
       const stale = queued;
-      queued = { tree, manual: manual || stale.manual, steps: steps || stale.steps, waiting: [...stale.waiting, resolve], failing: [...stale.failing, reject] };
+      queued = { tree, manual: manual || stale.manual, steps: steps || stale.steps, texyonPreview: manual || stale.manual || !stale.texyonPreview ? undefined : texyonPreview, waiting: [...stale.waiting, resolve], failing: [...stale.failing, reject] };
     } else {
-      queued = { tree, manual, steps, waiting: [resolve], failing: [reject] };
+      queued = { tree, manual, steps, texyonPreview: manual ? undefined : texyonPreview, waiting: [resolve], failing: [reject] };
     }
     pump();
   });
@@ -1305,6 +1346,7 @@ export function cancel() {
   if (activeToken && !activeToken.cancelled) {
     activeToken.cancelled = true;
     activeToken.abort.abort();
+    if (currentSettings.engine === "texyon") texyonModulePromise?.then((module) => module.cancel?.()).catch(() => {});
     if (activeCallbacks) for (const reject of activeCallbacks.failing) reject(error);
     activeCallbacks = null;
     for (const [, pending] of pendingCalls) {
@@ -1353,8 +1395,9 @@ export const resources = {
 /// Test-only injection. Not part of the public contract --
 /// `latex-controller.mjs` is the only caller.
 export const _testing = {
-  /** @param {{ worker?: any, biber?: any, bibliographyIdentity?: (input: any) => Promise<string>, snapshotDigest?: (tree: any) => Promise<string>, resources?: any, fetch?: typeof fetch, now?: () => number, deadlineMs?: number, stepMs?: number }} [options] */
-  inject({ worker: WorkerOverride, biber: browserBiberModule, bibliographyIdentity, snapshotDigest: snapshotDigestImpl, resources: resourcesModule, fetch: fetchOverride, now, deadlineMs: deadlineOverride, stepMs: stepOverride } = {}) {
+  /** @param {{ worker?: any, biber?: any, bibliographyIdentity?: (input: any) => Promise<string>, snapshotDigest?: (tree: any) => Promise<string>, resources?: any, texyon?: any, fetch?: typeof fetch, now?: () => number, deadlineMs?: number, stepMs?: number }} [options] */
+  inject({ worker: WorkerOverride, biber: browserBiberModule, bibliographyIdentity, snapshotDigest: snapshotDigestImpl, resources: resourcesModule, texyon: texyonOverride, fetch: fetchOverride, now, deadlineMs: deadlineOverride, stepMs: stepOverride } = {}) {
+    if (texyonOverride !== undefined) texyonModulePromise = Promise.resolve(texyonOverride);
     if (WorkerOverride !== undefined) WorkerClass = WorkerOverride;
     if (browserBiberModule !== undefined) biberOverride = browserBiberModule;
     if (bibliographyIdentity !== undefined) bibliographyIdentityOverride = bibliographyIdentity;
@@ -1386,6 +1429,8 @@ export const _testing = {
     biberModule?.cancel();
     biberModule = undefined;
     resourcesOverride = undefined;
+    texyonModulePromise?.then(module => module.cancel()).catch(() => {});
+    texyonModulePromise = null;
     fetchImpl = (input, init) => fetch(input, init);
     nowImpl = () => Date.now();
     deadlineMs = DEADLINE_MS;
