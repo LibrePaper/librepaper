@@ -1477,6 +1477,12 @@ fn prompt_for(
 // Splits the path the way the local service routes it, empty segments
 // dropped, so a doubled slash cannot reach a route without the prompt.
 fn route<'a>(path: &'a str, prefix: &str) -> Vec<&'a str> {
+    // URL paths may contain backslashes in their raw spelling. The local
+    // service treats them as separators on some platforms, so refuse to
+    // classify such requests as safe routes for prompt purposes.
+    if path.contains('\\') {
+        return Vec::new();
+    }
     path.strip_prefix(prefix)
         .map(|rest| {
             rest.split('/')
@@ -1955,6 +1961,12 @@ mod tests {
         .ok()
         .flatten();
         assert!(prompt.is_some());
+    }
+
+    #[test]
+    fn a_backslash_renderer_path_is_not_treated_as_safe() {
+        let path = "/librepaper/local\\renderers/latex.pdf";
+        assert!(route(path, "/librepaper/local").is_empty());
     }
 
     #[test]
