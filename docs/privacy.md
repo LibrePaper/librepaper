@@ -22,7 +22,7 @@ librepaper.org uses your data to run the service: to sign you in, to store and t
 
 - There is no advertising, and there are no analytics or tracking scripts.
 - Your data is not sold, and it is not shared with anyone for marketing.
-- librepaper.org does not use your documents to train AI models. A document that is reported or suspected of breaking the [terms of service](terms.html) may be sent to a large language model for a first assessment, as described under [what leaves librepaper.org](#what-leaves-librepaperorg). A [writing assistant](#what-leaves-librepaperorg) you start yourself sends what it reads to the AI service you chose, under that service's own terms.
+- librepaper.org does not use your documents to train AI models. A document that is reported or suspected of breaking the [terms of service](terms.html) may be sent to a large language model for a first assessment, subject to the [exception below](#what-leaves-librepaperorg). A [writing assistant](#what-leaves-librepaperorg) you start yourself sends what it reads to the AI service you chose, under that service's own terms.
 
 ## What librepaper.org stores
 
@@ -57,7 +57,7 @@ Published results are visible to anyone who can read the document.
 
 Edit and suggest links always require sign-in. Read and comment links require it too, unless the owner chose "Anyone with the link" for that link and the host allows it. Someone who is not signed in can never edit or suggest. Project chat is visible to people with a comment or edit link, and to the owner. Read links never show it.
 
-Administrators are able to read every account and document. They open a document only to act on an abuse report or a suspected breach of the [terms of service](terms.html), to meet a legal obligation, to fix a fault, or when its owner asks for help.
+Administrators are able to read every account and document. They open a document only to act on an abuse report or a suspected breach of the [terms of service](terms.html), to meet a legal obligation, to fix a fault, or when its owner asks for help. The operator never opens suspected child sexual abuse material for review.
 
 ## What leaves librepaper.org
 
@@ -71,7 +71,7 @@ Administrators are able to read every account and document. They open a document
 - **Zotero:** The desktop app reads your library from Zotero running on your computer. The library does not leave your computer; only the entries you import are added to the project.
 - **Writing assistant:** An assistant you start runs on your computer through the desktop app. Its access covers one document and expires after five minutes. The browser renews it while the page is open. The AI service behind the assistant sees what the assistant reads.
 - **Local backups:** The desktop app downloads your projects, including those shared with you, and writes ZIP files to a folder you choose. The desktop app shows the folder's path in its backup settings. The path is not sent to librepaper.org. The ZIP files stay on your computer when you turn backups off or delete a project. See [local backups](backups.html).
-- **Moderation review:** When a document is reported, or the operator suspects that it breaks the [terms of service](terms.html), the operator may send its files to a third party for a first assessment. That third party is a moderation or copyright specialist, or the provider of a large language model. It sees the document, and it handles it under its own terms. The operator sends files to a third party for this assessment only.
+- **Moderation review:** When a document is reported, or the operator suspects that it breaks the [terms of service](terms.html), the operator may send its files to a third party for a first assessment. That third party is a moderation or copyright specialist, or the provider of a large language model. It sees the document, and it handles it under its own terms. The operator sends files to a third party for this assessment only. The operator never opens suspected child sexual abuse material for review and never sends it to an AI service or outside reviewer.
 - **Git hosts:** When you connect a project to a Git repository, your computer sends the project's files to that repository's host, such as GitHub, and reads its changes, under the host's terms. The desktop app asks before a project may reach a given remote. LibrePaper never receives your Git sign-in, which stays with Git on your computer. See [Git](git.html).
 - **Email:** A message you send to admin@librepaper.org is ordinary email. It is kept in the administrator's mailbox, not on librepaper.org, for as long as the administrator needs it. There is no fixed period.
 - **Embedded resources:** A document can load images, fonts, scripts or data from other websites. Those sites see your IP address, your browser and when you opened the document, so an author can learn who read it. Authors can avoid this with PDFs or `embed-resources: true` in Quarto.
@@ -92,6 +92,7 @@ The browser also keeps data of its own on your device.
 
 ## Data retention
 
+- **Required preservation:** Normal retention periods may be extended when Canadian law requires preservation. When the obligation ends, the operator destroys copies and records kept solely for that purpose as required by law. Normal retention periods continue to apply to other records.
 - **Accounts** that have not signed in for 365 days are erased, unless they are blocked. Every sign-in resets the clock. See [erasing an account](#erasing-an-account).
 - **Documents** stay until their owner deletes them or the owner's account is erased.
 - **Deleted projects** stay in the trash for seven days. Then the project is purged with its files, comments, replies, chat, history and share links. Emptying the trash purges it at once.
