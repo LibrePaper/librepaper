@@ -83,8 +83,8 @@ The preview has two modes. Choose one in **Settings → Rendering → Quarto →
 
 <img src="../images/quarto-preview-settings.png" width="560" alt="The Quarto section of Settings, Rendering. Default preview is set to PDF and Preview shows is set to Quarto output.">
 
-- **Live draft**, the default, is drawn by the browser. It follows every keystroke and shows your last run's output under each cell, in LibrePaper's own style. The browser cannot run Quarto, so your format's template and extensions do not apply.
-- **Quarto output** shows the page Quarto made on your last **Run code**, exactly as Quarto rendered it. It stays while you edit, until you run again.
+- **Live draft**, the default, is drawn by the browser. It updates instantly as you type, needs no run, and looks the same for every coauthor, in the browser or the desktop app. It shows your last run's output under each cell, in LibrePaper's own style. The browser cannot run Quarto, so your format's template and extensions do not apply.
+- **Quarto output** shows the page Quarto made on your last **Run code**, exactly as Quarto rendered it: your format, template, extensions and every YAML option. It is the document you will submit or share. It stays while you edit, until you run again.
 
 **Quarto output** needs the desktop app. In the browser, the preview is always the live draft.
 
