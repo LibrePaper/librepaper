@@ -6,8 +6,6 @@
   font-variant-numeric: lining-nums proportional-nums;
   padding: 1.5rem;
   container-type: inline-size;
-  /* Dense academic prose needs more words per line and less vertical air. */
-  --lp-prose-font: 1rem/1.45 var(--typo-base--font-family, serif);
 }
 .pm-app-page .pm-paper .pm-content.pmv2-content { padding: 0; }
 /* The source lines of one paragraph. */
