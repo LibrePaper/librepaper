@@ -590,7 +590,7 @@ impl Server {
                     .await,
                 )
             }
-            "/auth/logout" => {
+            "/auth/logout" | "/auth/logout-all" => {
                 // A GET here would be a plain link or a browser prefetch either
                 // could trigger from a hostile page, and cookies alone do not
                 // stop that on a same-site document host; POST plus rule A's
@@ -603,20 +603,10 @@ impl Server {
                 if cross_site_refused(headers, arrival) {
                     return Some(write_json(403, &cross_site_refusal()));
                 }
-                // Signing out of the app also signs the same GitHub account out
-                // of the admin console, which keeps its own cookie on its own
-                // origin. A failed lookup still clears the cookie below.
-                if let Ok(who) = self.authenticated_identity(headers, arrival).await {
-                    if who.provider == PROVIDER_GITHUB {
-                        crate::server::graphs::routes::end_admin_sessions(&who.handle);
-                    }
-                }
-                let mut response = write_json(200, &json!({"logged_out": true}));
-                add_cookie(
-                    &mut response,
-                    &clear_cookie(&cookie_name(https, SESSION_COOKIE), https),
-                );
-                Some(response)
+                Some(
+                    self.log_out(headers, arrival, path == "/auth/logout-all")
+                        .await,
+                )
             }
             // Where the terminal sends the person. It is a page rather than an
             // API because the person has to see the code and the account
@@ -762,6 +752,65 @@ impl Server {
                 None
             }
         }
+    }
+
+    /// A bearer takes precedence over any cookie. Only a browser session
+    /// can sign the account out everywhere, and only locally issued device
+    /// tokens can be revoked by the terminal.
+    async fn log_out(&self, headers: &HeaderMap, arrival: &Arrival, all: bool) -> Reply {
+        let https = arrival.is_https();
+        let name = cookie_name(https, SESSION_COOKIE);
+        let authorization = header_of(headers, "authorization");
+        let device = authorization.is_some();
+        let credential = match authorization {
+            Some(value) => match value.strip_prefix("Bearer ") {
+                Some(token) if !all && token.starts_with(DEVICE_TOKEN_PREFIX) => token.to_owned(),
+                _ => return plain(401, "a valid browser session is required"),
+            },
+            None => cookie(headers, &name).unwrap_or_default(),
+        };
+        let unavailable = || plain(503, "authentication service temporarily unavailable");
+        let who = match self.authenticated_identity(headers, arrival).await {
+            Ok(who) => who,
+            Err(AuthenticationFailure::Unavailable) => return unavailable(),
+            Err(AuthenticationFailure::Invalid) => Identity::anonymous(),
+        };
+        if !who.is_signed_in() && (device || all) {
+            return plain(401, "a valid credential is required");
+        }
+        if who.is_signed_in() {
+            let catalog = &self.store.catalog;
+            if all {
+                let (Ok(id), Ok(generation)) = (who.id.parse(), who.session_generation.parse()) else {
+                    return plain(401, "a valid browser session is required");
+                };
+                match catalog.revoke_all_sessions(id, generation).await {
+                    Ok(true) => {}
+                    Ok(false) => return plain(401, "session already ended"),
+                    Err(_) => return unavailable(),
+                }
+            } else {
+                let Some(deadline) = self.credential_deadline(headers, arrival) else {
+                    return plain(401, "credential expired");
+                };
+                let digest = Sha256::digest(credential.as_bytes());
+                if catalog.revoke_session(&digest, deadline).await.is_err() {
+                    return unavailable();
+                }
+            }
+            // The admin console keeps its own cookie on its own origin.
+            if !device && who.provider == PROVIDER_GITHUB {
+                crate::server::graphs::routes::end_admin_sessions(&who.handle);
+            }
+        }
+        let mut response = write_json(
+            200,
+            &json!({"logged_out": true, "revoked": who.is_signed_in()}),
+        );
+        if !device {
+            add_cookie(&mut response, &clear_cookie(&name, https));
+        }
+        response
     }
 
     /// When the credential on this request stops being valid: the session
