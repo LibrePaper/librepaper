@@ -231,7 +231,7 @@ mod tests {
         let doc = new_doc();
         // The visible agent label is identical, while the stored author key
         // identifies the originating credential independently of that label.
-        let project = Uuid::new_v4();
+        let project = Uuid::now_v7();
         let first = suggestion_owner(project, "token:one");
         let second = suggestion_owner(project, "token:two");
         let id = tracked(&doc, &first, "Same agent", 7, 5);
@@ -242,14 +242,14 @@ mod tests {
         );
         let error = check_ownership(&changes, &[id], &second).unwrap_err();
         assert!(error.contains("was not made by you"), "{error}");
-        assert_ne!(first, suggestion_owner(Uuid::new_v4(), "token:one"));
+        assert_ne!(first, suggestion_owner(Uuid::now_v7(), "token:one"));
     }
 
     #[test]
     fn a_legacy_display_name_cannot_establish_ownership() {
         let doc = new_doc();
         let id = tracked(&doc, "agent:Bot", "Bot", 7, 5);
-        let key = suggestion_owner(Uuid::new_v4(), "token:Bot");
+        let key = suggestion_owner(Uuid::now_v7(), "token:Bot");
         assert!(check_ownership(&pending(&doc), &[id], &key).is_err());
     }
 

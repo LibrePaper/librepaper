@@ -60,7 +60,6 @@ can withdraw the suggestion. Two tokens with the same name have distinct
 keys. An editor can still review older suggestions with `agent:<name>`
 keys, but the server cannot establish their original principal for withdrawal.
 
-
 **Gaps are derived, not stored.** The fragments of a file that resolve to one
 offset form the gap at that point, in `rank` order (then by id). No record is
 ever moved from one gap to another: a gap merges with its neighbour when the
