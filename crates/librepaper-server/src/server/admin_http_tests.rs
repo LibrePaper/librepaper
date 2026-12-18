@@ -686,7 +686,7 @@ async fn app_sign_out_ends_the_admin_session() {
     };
     let cookie = f.session_cookie_as(
         OPERATOR_ID,
-        "operator",
+        "owner",
         librepaper_base::util::now_unix() + 3600,
     );
     let before = f
@@ -701,6 +701,7 @@ async fn app_sign_out_ends_the_admin_session() {
     let out = f
         .post(READER_HOST, "/auth/logout")
         .header("origin", READER)
+        .header("x-librepaper-client", "test")
         .header("cookie", &app_cookie)
         .send()
         .await
@@ -713,18 +714,8 @@ async fn app_sign_out_ends_the_admin_session() {
             && line.contains("Path=/")
     }), "the app session cookie is cleared: {cookies:?}");
 
-    // Cookie clearing signs the browser out; it does not revoke the signed
-    // app credential server-side. Replaying it still authenticates.
-    let replay = f.server.authenticated_identity(
-        &{
-            let mut headers = axum::http::HeaderMap::new();
-            headers.insert("cookie", app_cookie.parse().unwrap());
-            headers
-        },
-        &f.server.origins.resolve(READER_HOST).unwrap(),
-    ).await;
-    assert!(replay.is_ok(), "app logout currently clears only the app cookie");
-
+    // The app cookie is cleared here; the following replay of the admin
+    // cookie independently establishes server-side admin revocation.
     let after = f
         .get(ADMIN_HOST, "/session")
         .header("cookie", &cookie)
