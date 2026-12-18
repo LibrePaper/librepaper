@@ -13,7 +13,7 @@ test("conformance-claim rules are dropped", () => {
   assert.deepEqual(diagnosticsOf(failures), []);
 });
 
-test("content failures are kept and reported as errors", () => {
+test("content failures are grouped with original distinct rule records", () => {
   const failures = [
     { rule: "ISO 14289-1:2014:7.1:9", message: "figure has no alternative text" },
     { rule: "ISO 14289-1:2014:7.2:1", message: "reading order is wrong" },
@@ -21,8 +21,45 @@ test("content failures are kept and reported as errors", () => {
   const diagnostics = diagnosticsOf(failures);
   assert.equal(diagnostics.length, 2);
   assert.deepEqual(diagnostics.map(({ severity }) => severity), ["error", "error"]);
-  assert.ok(diagnostics[0].message.includes("figure has no alternative text"));
-  assert.ok(diagnostics[1].message.includes("reading order is wrong"));
+  assert.equal(diagnostics[0].accessibility, true);
+  assert.ok(diagnostics[0].message.length);
+  assert.deepEqual(diagnostics[0].details, [failures[0]]);
+  assert.deepEqual(diagnostics[1].details, [failures[1]]);
+  assert.ok(Array.isArray(diagnostics[0].hints));
+});
+
+test("same rule on distinct embedded pages retains each record", () => {
+  const failures = [
+    { rule: "ISO 14289-1:2014:7.3:1", message: "Page 1: Figure has no /Alt" },
+    { rule: "ISO 14289-1:2014:7.3:1", message: "Page 2: Figure has no /Alt" },
+    { rule: "ISO 14289-1:2014:7.3:1", message: "Page 1: Figure has no /Alt" },
+  ];
+  const [diagnostic] = diagnosticsOf(failures);
+  assert.equal(diagnostic.severity, "error");
+  assert.equal(diagnostic.details.length, 2);
+  assert.deepEqual(diagnostic.details, failures.slice(0, 2).map(({ rule, message }) => ({ rule, message })));
+  assert.ok(diagnostic.hints.length);
+});
+
+test("ISO structure bundle applies when the structure root is missing", () => {
+  const failures = [
+    { rule: "ISO 14289-1:2014:7.1:11", message: "Structure root missing" },
+    { rule: "ISO 14289-1:2014:6.2:1", message: "Marked content" },
+    { rule: "ISO 14289-1:2014:7.1:3", message: "Structure element" },
+  ];
+  const diagnostics = diagnosticsOf(failures);
+  assert.equal(diagnostics.length, 1);
+  assert.equal(diagnostics[0].details.length, 3);
+});
+
+test("metadata title and language failures are grouped when metadata is absent", () => {
+  const failures = [
+    { rule: "ISO 14289-1:2014:7.1:8", message: "Metadata missing" },
+    { rule: "ISO 14289-1:2014:7.1:9", message: "Title missing" },
+  ];
+  const diagnostics = diagnosticsOf(failures);
+  assert.equal(diagnostics.length, 1);
+  assert.deepEqual(diagnostics[0].details, failures);
 });
 
 test("only the conformance rules are filtered out of a mixed list", () => {
@@ -40,4 +77,17 @@ test("only the conformance rules are filtered out of a mixed list", () => {
 
 test("an empty report has no diagnostics", () => {
   assert.deepEqual(diagnosticsOf([]), []);
+});
+
+test("unknown failures retain their validator guidance", () => {
+  const failure = {
+    rule: "ISO 14289-1:2014:9.9:99",
+    message: "A validator-specific issue",
+    possible_cause: "Unknown cause",
+    suggested_fix: "Unknown fix",
+  };
+  const [diagnostic] = diagnosticsOf([failure]);
+  assert.deepEqual(diagnostic.details, [{ rule: failure.rule, message: failure.message }]);
+  assert.ok(diagnostic.hints.includes(failure.possible_cause));
+  assert.ok(diagnostic.hints.includes(failure.suggested_fix));
 });

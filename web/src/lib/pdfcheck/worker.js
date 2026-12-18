@@ -28,7 +28,12 @@ function load(url) {
 async function handle(data) {
   await load(data.url);
   const report = JSON.parse(glue.validatePdfBytes(data.bytes, "ua1"));
-  return report.failures.map((failure) => ({ rule: failure.rule_id, message: failure.message }));
+  return report.failures.map((failure) => ({
+    rule: failure.rule_id,
+    message: failure.message,
+    ...(failure.guidance?.possible_cause ? { possible_cause: failure.guidance.possible_cause } : {}),
+    ...(failure.guidance?.suggested_fix ? { suggested_fix: failure.guidance.suggested_fix } : {}),
+  }));
 }
 
 // Imported by tests in Node, where there is no worker scope to listen on.
