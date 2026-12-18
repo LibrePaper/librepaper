@@ -2590,7 +2590,7 @@
     local: () => [...localAppDiagnostics, ...backupDiagnostics, ...previewNoteItems],
     failure: () => buildFailure,
     update: (list) => (diagnostics = list),
-    deliver: (list) => editor?.setDiagnostics?.(list),
+    deliver: (list) => editor?.setDiagnostics?.(list.filter((item) => !item.accessibility)),
   });
   const diagnosticPainter = diagnosticsController.painter;
   // What the preview frame shows, and what it has shown since it last loaded.
@@ -2620,9 +2620,10 @@
     });
   }
 
-  const errorCount = $derived(diagnostics.filter((d) => d.severity !== "warning" && d.severity !== "info").length);
-  const warningCount = $derived(diagnostics.filter((d) => d.severity === "warning").length);
-  const diagnosticBadge = $derived(
+  const errorCount = $derived(diagnostics.filter((d) => !d.accessibility && d.severity !== "warning" && d.severity !== "info").length);
+  const warningCount = $derived(diagnostics.filter((d) => !d.accessibility && d.severity === "warning").length);
+  const accessibilityCount = $derived(diagnostics.filter((d) => d.accessibility).length);
+  const buildDiagnosticBadge = $derived(
     errorCount && warningCount
       ? m.readerb_count_both({ errors: m.readerb_count_errors({ count: errorCount }), warnings: m.readerb_count_warnings({ count: warningCount }) })
       : errorCount
@@ -2631,6 +2632,12 @@
           ? m.readerb_count_warnings({ count: warningCount })
           : "",
   );
+
+  const accessibilityBadge = $derived(accessibilityCount ? new Intl.NumberFormat(locale()).format(accessibilityCount) : "");
+  const diagnosticBadge = $derived([
+    buildDiagnosticBadge,
+    accessibilityBadge ? `${m.pdfcheck_section()} (${accessibilityBadge})` : "",
+  ].filter(Boolean).join(", "));
 
   // What the rail says about a panel beyond its name: a fuller label for a
   // screen reader, counts to print under the icon, a dot to mark it. Written
@@ -2659,6 +2666,7 @@
         ? [
             errorCount ? { tone: "errors", of: errorCount } : null,
             warningCount ? { tone: "warnings", of: warningCount } : null,
+            accessibilityBadge ? { tone: "neutral", of: accessibilityBadge } : null,
           ].filter(Boolean)
         : [],
     },
@@ -3550,7 +3558,7 @@
     diagnosticContext,
     parseSynctex,
     // Read at each render, so ticking the box applies from the next one.
-    checkPdf: (bytes) => (readAccessibilityCheck(buildScope()) ? checkPdf(bytes) : Promise.resolve([])),
+    checkPdf: (bytes, options) => (readAccessibilityCheck(buildScope()) ? checkPdf(bytes, options) : Promise.resolve([])),
     // The page this file last drew stands in for an empty pane until the
     // render replaces it.
     lastPage: lastCachedPage,

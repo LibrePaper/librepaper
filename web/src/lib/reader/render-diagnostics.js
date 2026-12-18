@@ -17,6 +17,7 @@ export function createRenderDiagnostics({ active, local, update, deliver, painte
     if (!active()) return;
     const seen = new Set();
     const combined = [...rendered, ...bibliography, ...local()].filter((item) => {
+      if (item.accessibility) return true;
       const key = JSON.stringify([item.file, item.line, item.column, item.message]);
       if (seen.has(key)) return false;
       seen.add(key);
@@ -24,7 +25,7 @@ export function createRenderDiagnostics({ active, local, update, deliver, painte
     });
     // A build that failed with nothing a diagnostic could carry is still told.
     const failureMessage = failure();
-    if (failureMessage && !combined.some((item) => item.severity !== "warning" && item.severity !== "info")) {
+    if (failureMessage && !combined.some((item) => !item.accessibility && item.severity !== "warning" && item.severity !== "info")) {
       combined.push({ severity: "error", message: failureMessage, source: "preview" });
     }
     update(combined);

@@ -39,7 +39,8 @@
   } = $props();
   // Repeated diagnostics are folded into groups, and typesetting noise is set
   // apart in a collapsed section; see lib/diagnostic-groups.js.
-  const arranged = $derived(arrange(diagnostics, { entry }));
+  const accessibility = $derived(diagnostics.filter((item) => item.accessibility));
+  const arranged = $derived(arrange(diagnostics.filter((item) => !item.accessibility), { entry }));
   function noiseTotal(section) {
     return section.noise.reduce((sum, row) => sum + row.count, 0);
   }
@@ -138,7 +139,7 @@
       {/if}
     </div>
     <p class="whitespace-pre-wrap break-words">{item.message}</p>
-    {#if item.file || item.line > 0}
+    {#if !item.accessibility && (item.file || item.line > 0)}
       <div class="panel-meta mt-2 break-all">
         {@render location(item)}
       </div>
@@ -147,6 +148,19 @@
       <ul class="panel-muted mt-2 space-y-1">
         {#each item.hints as hint}<li class="whitespace-pre-wrap break-words">{hint}</li>{/each}
       </ul>
+    {/if}
+    {#if item.accessibility && item.details?.length}
+      <details class="mt-2">
+        <summary class="panel-meta">{m.pdfcheck_details()}</summary>
+        <ul class="mt-2 space-y-2">
+          {#each item.details as detail}
+            <li class="panel-muted whitespace-pre-wrap break-words">
+              <code>{detail.rule}</code>
+              <p>{detail.message}</p>
+            </li>
+          {/each}
+        </ul>
+      </details>
     {/if}
   </li>
 {/snippet}
@@ -193,7 +207,7 @@
   <PanelTabs id="diagnostics" label={m.diagnostics_section_label()} tabs={TABS} value={current} onchange={(next) => (picked = next)}>
     <Tabs.Content value="problems">
       <div class="diagnostics-body">
-  {#if arranged.errors.count === 0 && arranged.warnings.count === 0}
+  {#if arranged.errors.count === 0 && arranged.warnings.count === 0 && !accessibility.length}
     <p class="panel-muted">{m.diagnostics_no_problems()}</p>
   {/if}
   {#each [{ title: m.diagnostics_group_errors(), section: arranged.errors, tone: "error" }, { title: m.diagnostics_group_warnings(), section: arranged.warnings, tone: "warning" }, { title: m.diagnostics_group_notes(), section: arranged.notes, tone: "neutral" }] as group}
@@ -218,6 +232,16 @@
       {/if}
     {/if}
   {/each}
+  {#if accessibility.length}
+    <details class="mb-4" open>
+      <summary class="panel-section-title">{m.pdfcheck_section()} ({new Intl.NumberFormat(locale()).format(accessibility.length)})</summary>
+      <ul class="space-y-3 mt-2">
+        {#each accessibility as item}
+          {@render card(item, item.severity)}
+        {/each}
+      </ul>
+    </details>
+  {/if}
       </div>
     </Tabs.Content>
     {#if hasBuild}
