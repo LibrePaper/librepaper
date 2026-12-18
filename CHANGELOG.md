@@ -9,6 +9,8 @@ are in the next release.
 
 ### Added
 
+- Neovim opens live project buffers with synced edits, comments, tracked changes, previews and project/file actions.
+- Experimental TeXyoN rendering gives LaTeX documents incremental in-browser PDF previews with source mapping.
 - Agents with Suggest access can publish and withdraw their own tracked changes.
 - PDF accessibility report groups issues and gives clearer guidance with source examples.
 - Outline sections expand to the current heading and can be folded by hand.
@@ -17,6 +19,8 @@ are in the next release.
 
 ### Changed
 
+- Visual mode preserves inline formatting when you type, paste, select or delete text.
+- Account settings can revoke the current session or sign out everywhere, including command-line and agent tokens.
 - Visual mode no longer offers a switch back to the previous editor.
 - Editor, preview and split view now use matching layout icons.
 - The browser checks available storage before uploading files.
