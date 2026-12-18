@@ -74,9 +74,23 @@ local function diff(old, new)
   while prefix < limit and old:byte(prefix + 1) == new:byte(prefix + 1) do
     prefix = prefix + 1
   end
+  local function continuation(byte)
+    return byte and byte >= 0x80 and byte <= 0xbf
+  end
+  while prefix > 0 and (continuation(old:byte(prefix + 1)) or continuation(new:byte(prefix + 1))) do
+    prefix = prefix - 1
+  end
   local old_tail, new_tail = #old, #new
   while old_tail > prefix and new_tail > prefix and old:byte(old_tail) == new:byte(new_tail) do
     old_tail, new_tail = old_tail - 1, new_tail - 1
+  end
+  while old_tail < #old and continuation(old:byte(old_tail + 1)) do
+    old_tail = old_tail + 1
+    if new_tail < #new then new_tail = new_tail + 1 end
+  end
+  while new_tail < #new and continuation(new:byte(new_tail + 1)) do
+    new_tail = new_tail + 1
+    if old_tail < #old then old_tail = old_tail + 1 end
   end
   return prefix, old_tail, new:sub(prefix + 1, new_tail)
 end
@@ -163,7 +177,7 @@ local function rebase(base, desired, authoritative)
 end
 
 local function send_next(state)
-  if state.sending or not state.queued then return end
+  if state.sending or state.reading or not state.queued then return end
   if not request then return end
   local desired = state.queued
   state.queued = nil
@@ -191,10 +205,15 @@ local function send_next(state)
         or tostring(err):lower():find("revision", 1, true)
         or tostring(err):lower():find("conflict", 1, true)
       if not stale then return end
+      if state.rebased then return end
+      state.rebased = true
+      state.reading = true
       request("read", { file = state.id }, function(snapshot, read_err)
+        state.reading = false
         if not read_err and type(snapshot) == "table" then
           local authoritative_snapshot = snapshot.text or ""
-          local rebased = rebase(inflight_base or state.text, desired, authoritative_snapshot)
+          local desired_now = state.queued or desired
+          local rebased = rebase(inflight_base or state.text, desired_now, authoritative_snapshot)
           state.text = authoritative_snapshot
           state.rev = tonumber(snapshot.rev) or state.rev
           state.eol = authoritative_snapshot:sub(-1) == "\n"
@@ -206,6 +225,7 @@ local function send_next(state)
       return
     end
     if type(result) ~= "table" then return end
+    state.rebased = false
     local returned_rev = tonumber(result.rev) or state.rev
     local authoritative = result.text or sent_text
     if state.remote and state.remote.rev >= returned_rev then
@@ -239,6 +259,7 @@ local function on_lines(_, buf)
   if new_text == state.text then return end
   state.eol = current_eol
   state.queued = new_text
+  state.rebased = false
   if status then status("pending") end
   send_next(state)
 end
