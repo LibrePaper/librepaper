@@ -107,16 +107,16 @@ end
 
 local function login_output(stream, data, browser_opened)
   stream.buffer = stream.buffer or ""
-  for _, chunk in ipairs(data or {}) do
+  for index, chunk in ipairs(data or {}) do
     stream.buffer = stream.buffer .. tostring(chunk or "")
-    if chunk == "" or _ < #(data or {}) then
+    if chunk == "" or index < #(data or {}) then
       local line = stream.buffer:gsub("\r", "")
       stream.buffer = ""
       if line ~= "" and line:gsub("%.", "") ~= "" then
         vim.schedule(function() show_info(line) end)
         if not browser_opened.value then
-          local url = line:match("https://[^%s%]%),;]+")
-            or line:match("http://[^%s%]%),;]+")
+          local url = line:match("^%s+Open%s+(https://[^%s%]%),;]+)")
+            or line:match("^%s+Open%s+(http://[^%s%]%),;]+)")
           if url then
             browser_opened.value = true
             vim.schedule(function() open_external(url) end)
