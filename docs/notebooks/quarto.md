@@ -168,6 +168,8 @@ If your YAML lists more than one format, Quarto adds an "Other Formats" list of 
 
 **Quarto is not found.** **Settings → Tools** shows what the desktop app found on PATH and in Positron's or RStudio's bundled copy. Install Quarto or [point the app to it](../desktop-app.html#how-the-app-finds-your-tools), then press **Rescan**.
 
+**The PDF or HTML file is not in my folder.** A run renders in the desktop app's own folder, not in the project or the Run directory. To save the file, choose **File → Download PDF**, **Download HTML** or **Download DOCX**, which also runs the code.
+
 **Code cannot find a file.** Code reads only from the Run directory, including images loaded with `knitr::include_graphics()`. See [Relative paths](#relative-paths).
 
 **Output is stale after data changed.** With `cache: true`, Quarto does not notice a changed data file. Choose **Run without cache** in the menu beside **Run code**, or in R add `#| cache.extra: !expr tools::md5sum("data/survey.csv")` to the cell.
