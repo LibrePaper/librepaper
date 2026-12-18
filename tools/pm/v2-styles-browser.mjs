@@ -41,6 +41,37 @@ export async function checkV2Styles(page) {
   };
   const cleared = async label => assert.equal(await page.locator(".pmv2-edit-status").textContent(), "", `${label}: accepted typing clears feedback`);
   for (const format of ["latex", "typst", "markdown", "quarto"]) {
+    {
+      const markedMiddle = format === "latex" ? String.raw`\emph{Remove} \textbf{this} paragraph.`
+        : format === "typst" ? "_Remove_ *this* paragraph." : "*Remove* **this** paragraph.";
+      const visibleMiddle = "Remove this paragraph.";
+      const before = "First paragraph.", after = "Last paragraph.";
+      const paragraphs = page.locator(".pmv2-content p");
+      for (const [middle, trailingBreak] of [[markedMiddle, false], [visibleMiddle, true]]) {
+        const source = [before, middle, after].join("\n\n");
+        await page.evaluate(({ format, source }) => window.mountCustomPaper(format, source, "default"), { format, source });
+        await page.locator(".pmv2-content").waitFor({ state: "visible" });
+        await sourceIs(source);
+        await selectWord(visibleMiddle, "Remove");
+        if (trailingBreak) {
+          await page.keyboard.press("Shift+ArrowRight");
+          await page.waitForFunction(({ middle, after }) => {
+            const { $from, $to } = document.querySelector(".pm-paper").pmV2.view.state.selection;
+            return $from.parent.textContent === middle && $from.parentOffset === 0 &&
+              $to.parent.textContent === after && $to.parentOffset === 0;
+          }, { middle: visibleMiddle, after });
+        }
+
+        await page.keyboard.press("Delete");
+        if (trailingBreak) await sourceIs(`${before}\n\n${after}`);
+        else await page.waitForFunction(source => window.currentText() !== source, source);
+        assert.deepEqual((await paragraphs.allTextContents()).filter(text => text.trim()), [before, after]);
+        await cleared(`${format}: paragraph Delete`);
+        await page.keyboard.press("Control+z");
+        await sourceIs(source);
+        assert.deepEqual(await paragraphs.allTextContents(), [before, visibleMiddle, after]);
+      }
+    }
     if (format !== "latex") {
       const heading = format === "typst" ? "== + Results" : "## 1. Results", source = heading + "\n\nFollowing.";
       await page.evaluate(({ format, source }) => window.mountCustomPaper(format, source, "default"), { format, source });
