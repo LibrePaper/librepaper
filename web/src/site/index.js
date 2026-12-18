@@ -13,3 +13,37 @@ import "@fontsource-variable/source-serif-4/opsz.css";
 import SiteBar from "./SiteBar.svelte";
 
 mount(SiteBar, { target: document.getElementById("siteBar"), props: { mark: false } });
+
+// Keep the landing page's lightbox behavior in the bundle so the public
+// site's script-src policy can allow same-origin scripts only.
+(function () {
+  var opened = false;
+  document.addEventListener("click", function (event) {
+    var shot = event.target.closest && event.target.closest("a.shot");
+    if (!shot) return;
+    opened = true;
+    var href = shot.getAttribute("href") || "";
+    var video = href.charAt(0) === "#" ? document.querySelector(href + " video") : null;
+    if (video && video.hasAttribute("data-manual-play")) video.play().catch(function () {});
+  });
+  document.addEventListener("keydown", function (event) {
+    if (event.key !== "Escape" || !document.querySelector(".lightbox:target")) return;
+    if (opened) {
+      opened = false;
+      history.back();
+    } else {
+      location.hash = "";
+    }
+  });
+  function syncVideos() {
+    document.querySelectorAll(".lightbox video").forEach(function (video) {
+      if (!video.closest(".lightbox:target")) {
+        video.pause();
+      } else if (!video.hasAttribute("data-manual-play")) {
+        video.play().catch(function () {});
+      }
+    });
+  }
+  window.addEventListener("hashchange", syncVideos);
+  syncVideos();
+})();
