@@ -1130,7 +1130,8 @@ impl Server {
                 (identity, token, true)
             }
         } else {
-            let Some(value) = cookie(headers, &cookie_name(arrival.is_https(), SESSION_COOKIE)) else {
+            let Some(value) = cookie(headers, &cookie_name(arrival.is_https(), SESSION_COOKIE))
+            else {
                 return Ok(Identity::anonymous());
             };
             (read_session(&self.key, &value), value, false)

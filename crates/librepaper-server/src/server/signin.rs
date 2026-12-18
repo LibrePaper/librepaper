@@ -781,7 +781,8 @@ impl Server {
         if who.is_signed_in() {
             let catalog = &self.store.catalog;
             if all {
-                let (Ok(id), Ok(generation)) = (who.id.parse(), who.session_generation.parse()) else {
+                let (Ok(id), Ok(generation)) = (who.id.parse(), who.session_generation.parse())
+                else {
                     return plain(401, "a valid browser session is required");
                 };
                 match catalog.revoke_all_sessions(id, generation).await {

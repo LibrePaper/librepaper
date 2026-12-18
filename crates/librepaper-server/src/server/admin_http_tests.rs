@@ -1928,6 +1928,8 @@ async fn logout_revokes_only_the_presented_credential_until_logout_all() {
         .unwrap()
         .unwrap();
     f.owner.session_generation = row.session_generation.to_string();
-    let fresh = f.get(READER_HOST, "/api/me").header("cookie", f.owner_cookie());
+    let fresh = f
+        .get(READER_HOST, "/api/me")
+        .header("cookie", f.owner_cookie());
     assert_eq!(account(fresh).await, f.owner.id);
 }

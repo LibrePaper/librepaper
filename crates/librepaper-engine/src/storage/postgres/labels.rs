@@ -582,11 +582,12 @@ impl PostgresCatalog {
         buffered_chat: &[Uuid],
         trimmer: Option<Uuid>,
     ) -> Result<TrimOutcome> {
-        let owner: Uuid = sqlx::query_scalar("SELECT owner_id FROM documents WHERE id=$1 FOR UPDATE")
-            .bind(document_id)
-            .fetch_optional(&mut **tx)
-            .await?
-            .ok_or(Error::NotFound)?;
+        let owner: Uuid =
+            sqlx::query_scalar("SELECT owner_id FROM documents WHERE id=$1 FOR UPDATE")
+                .bind(document_id)
+                .fetch_optional(&mut **tx)
+                .await?
+                .ok_or(Error::NotFound)?;
         if trimmer != Some(owner) {
             return Err(Error::Conflict("ownership changed".into()));
         }
