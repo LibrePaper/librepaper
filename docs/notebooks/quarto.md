@@ -100,7 +100,7 @@ To edit the `.qmd` in your own editor too, [connect the project to the repositor
 
 Quarto runs as you: it can read your files, use your packages and reach the internet. The Run directory is not a sandbox. Code runs when you press **Run code**, when you download with a Run directory set, and when a connected agent runs a chunk while LibrePaper is open. Every editor can change the code. A host can [turn **Run code** off](../host/advanced.html#agents-and-local-builds) for everyone on its server.
 
-## Live draft or Quarto output
+## Live preview
 
 The preview has two modes. Choose one in **Settings → Rendering → Quarto → Preview shows**.
 
@@ -131,7 +131,7 @@ To use one:
      myext-typst: default
    ```
 
-3. In **Settings → Rendering → Quarto**, set **Default preview** to **PDF** and **Preview shows** to [**Quarto output**](#live-draft-or-quarto-output).
+3. In **Settings → Rendering → Quarto**, set **Default preview** to **PDF** and **Preview shows** to [**Quarto output**](#live-preview).
 4. Press **Run code**.
 
 The preview now shows the PDF your extension made, and keeps it while you edit. Press **Run code** again to update it.
