@@ -325,6 +325,29 @@ end
 function M.set_files(list)
   files = {}
   for _, item in ipairs(list or {}) do files[item.id] = item end
+  for buf, state in pairs(buffers) do
+    local item = files[state.id]
+    -- A few backends identify a renamed path by a new id.  Preserve the
+    -- editor buffer by matching the old path before treating it as deleted.
+    if not item and state.path then
+      for _, candidate in pairs(files) do
+        if candidate.path == state.path then item = candidate; break end
+      end
+    end
+    if item then
+      state.id, state.path = item.id, item.path
+      local old_name = root and join_path(root, state.path) or state.path
+      if vim.api.nvim_buf_is_valid(buf) and vim.api.nvim_buf_get_name(buf) ~= old_name then
+        pcall(vim.api.nvim_buf_set_name, buf, old_name)
+      end
+    else
+      -- Keep the buffer and its text (including unsent edits), but stop
+      -- sending edits for a file that no longer exists remotely.
+      state.detached = true
+      buffers[buf] = nil
+      if vim.api.nvim_buf_is_valid(buf) then pcall(function() vim.bo[buf].buftype = "" end) end
+    end
+  end
 end
 
 function M.file(buf)
