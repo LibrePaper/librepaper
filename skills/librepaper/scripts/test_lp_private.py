@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
 lp = types.SimpleNamespace(**runpy.run_path(str(Path(__file__).with_name("lp"))))
 
@@ -44,3 +45,30 @@ class PrivateStorage(unittest.TestCase):
                     operation()
             self.assertEqual(target.read_text(), "original")
             self.assertTrue(link.is_symlink())
+
+    def test_explicit_file_in_public_directory(self):
+        with tempfile.TemporaryDirectory() as root:
+            os.chmod(root, 0o755)
+            path = Path(root) / "chosen-token"
+            lp.write_private(str(path), "secret", managed=False)
+            self.assertEqual(path.read_text(), "secret")
+            self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+
+    def test_fallback_store_accepts_only_private_directory(self):
+        with tempfile.TemporaryDirectory() as root:
+            primary = Path(root) / "primary"
+            fallback = Path(root) / "fallback"
+            primary.mkdir(mode=0o755)
+            fallback.mkdir(mode=0o700)
+            token = "lpt_aHR0cHM6Ly9leGFtcGxlLmNvbQ.project.secret"
+            namespace = lp.store_private.__globals__
+            with patch.dict(namespace, primary_dir=lambda: str(primary),
+                            fallback_dir=lambda: str(fallback)):
+                path = lp.store_private("sample.token", token)
+                self.assertEqual(Path(path).parent, fallback)
+                self.assertEqual(lp.stored_tokens()[0]["value"], token)
+                os.chmod(fallback, 0o755)
+                self.assertEqual(lp.stored_tokens(), [])
+                with self.assertRaises(SystemExit):
+                    lp.store_private("sample.token", "replacement")
+                self.assertEqual(Path(path).read_text(), token)
