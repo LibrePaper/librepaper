@@ -74,34 +74,54 @@ function request(bytes, timeoutMs) {
 
 /**
  * The failures a PDF/UA check reports, as shown to the writer. Conformance
- * rules are dropped; each remaining failure becomes an error.
- * failures: Array<{ rule: string, message: string }>.
- * @returns {Array<{severity: "error", message: string}>}
+ * rules are dropped; remaining failures are grouped into reader-facing reports.
+ * @param {Array<{rule: string, message: string, possible_cause?: string, suggested_fix?: string}>} failures
+ * @param {string} [format]
+ * @returns {Array<{severity: "error", accessibility: true, message: string, hints: string[], details: Array<{rule: string, message: string}>}>}
  */
-const TITLES = {
-  tags: ["ISO 14289-1:2014:6.2:1", "ISO 14289-1:2014:7.1:11", "ISO 14289-1:2014:7.1:3"],
-  metadata: ["ISO 14289-1:2014:7.1:8", "ISO 14289-1:2014:7.1:9"],
-  title: ["ISO 14289-1:2014:7.1:9"], language: ["ISO 14289-1:2014:7.2:34"],
-  image: ["ISO 14289-1:2014:7.3:1"], formula: ["ISO 14289-1:2014:7.7:1"],
-  heading: ["ISO 14289-1:2014:7.4.2:1"], version: ["ISO 14289-1:2014:6.1:1"],
-};
+const GROUPS = [
+  { rules: ["ISO 14289-1:2014:6.2:1", "ISO 14289-1:2014:7.1:11", "ISO 14289-1:2014:7.1:3"], title: () => m.pdfcheck_tags(), hint: (format) => m.pdfcheck_tags_hint({ format }), needs: "ISO 14289-1:2014:7.1:11" },
+  { rules: ["ISO 14289-1:2014:7.1:8", "ISO 14289-1:2014:7.1:9"], title: () => m.pdfcheck_metadata(), hint: () => m.pdfcheck_metadata_hint(), needs: "ISO 14289-1:2014:7.1:8" },
+  { rules: ["ISO 14289-1:2014:7.1:9"], title: () => m.pdfcheck_title(), hint: () => m.pdfcheck_title_hint() },
+  { rules: ["ISO 14289-1:2014:7.2:34"], title: () => m.pdfcheck_language(), hint: () => m.pdfcheck_language_hint() },
+  { rules: ["ISO 14289-1:2014:7.3:1"], title: () => m.pdfcheck_image(), hint: (format) => m.pdfcheck_image_hint({ format }) },
+  { rules: ["ISO 14289-1:2014:7.7:1"], title: () => m.pdfcheck_formula(), hint: () => m.pdfcheck_formula_hint() },
+  { rules: ["ISO 14289-1:2014:7.4.2:1"], title: () => m.pdfcheck_heading(), hint: () => m.pdfcheck_heading_hint() },
+  { rules: ["ISO 14289-1:2014:6.1:1"], title: () => m.pdfcheck_version(), hint: () => m.pdfcheck_version_hint() },
+];
 export function diagnosticsOf(failures, format = "") {
   const relevant = failures.filter(({ rule }) => !rule.startsWith(CONFORMANCE_RULE_PREFIX) && rule !== CONFORMANCE_RULE);
   const used = new Set();
   const result = [];
-  for (const [tag, rules] of Object.entries(TITLES)) {
-    const grouped = relevant.filter((failure) => rules.includes(failure.rule) && !used.has(failure));
+  for (const group of GROUPS) {
+    const grouped = relevant.filter((failure) => group.rules.includes(failure.rule) && !used.has(failure));
     if (!grouped.length) continue;
-    if (tag === "tags" && !grouped.some(({ rule }) => rule.endsWith(":7.1:11"))) continue;
-    if (tag === "metadata" && !grouped.some(({ rule }) => rule.endsWith(":7.1:8"))) continue;
+    if (group.needs && !grouped.some(({ rule }) => rule === group.needs)) continue;
     grouped.forEach((failure) => used.add(failure));
-    result.push({ severity: "error", accessibility: true, message: m[`pdfcheck_${tag}`](), hints: [m[`pdfcheck_${tag}_hint`]({ format })], details: grouped.map(({ rule, message }) => ({ rule, message })) });
+    result.push({ severity: "error", accessibility: true, message: group.title(), hints: [group.hint(format)], details: uniqueDetails(grouped) });
   }
+  const unknown = new Map();
   for (const failure of relevant) {
     if (used.has(failure)) continue;
-    result.push({ severity: "error", accessibility: true, message: failure.possible_cause || m.pdfcheck_failure({ message: failure.message }), hints: failure.suggested_fix ? [failure.suggested_fix] : [], details: [{ rule: failure.rule, message: failure.message }] });
+    const records = unknown.get(failure.rule) || [];
+    records.push(failure);
+    unknown.set(failure.rule, records);
+  }
+  for (const records of unknown.values()) {
+    const failure = records[0];
+    result.push({ severity: "error", accessibility: true, message: failure.possible_cause || m.pdfcheck_failure({ message: failure.message }), hints: failure.suggested_fix ? [failure.suggested_fix] : [], details: uniqueDetails(records) });
   }
   return result;
+}
+
+function uniqueDetails(records) {
+  const seen = new Set();
+  return records.flatMap(({ rule, message }) => {
+    const key = `${rule}\0${message}`;
+    if (seen.has(key)) return [];
+    seen.add(key);
+    return [{ rule, message }];
+  });
 }
 
 /**
