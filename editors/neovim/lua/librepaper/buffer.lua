@@ -298,6 +298,7 @@ local function attach(state)
       buffer = state.buf,
       callback = function(event) on_write(event.buf) end,
     })
+    state.write_autocmd = id
     write_autocmds[#write_autocmds + 1] = id
   end
 end
@@ -327,13 +328,6 @@ function M.set_files(list)
   for _, item in ipairs(list or {}) do files[item.id] = item end
   for buf, state in pairs(buffers) do
     local item = files[state.id]
-    -- A few backends identify a renamed path by a new id.  Preserve the
-    -- editor buffer by matching the old path before treating it as deleted.
-    if not item and state.path then
-      for _, candidate in pairs(files) do
-        if candidate.path == state.path then item = candidate; break end
-      end
-    end
     if item then
       state.id, state.path = item.id, item.path
       local old_name = root and join_path(root, state.path) or state.path
@@ -345,7 +339,18 @@ function M.set_files(list)
       -- sending edits for a file that no longer exists remotely.
       state.detached = true
       buffers[buf] = nil
-      if vim.api.nvim_buf_is_valid(buf) then pcall(function() vim.bo[buf].buftype = "" end) end
+      if state.write_autocmd then
+        pcall(vim.api.nvim_del_autocmd, state.write_autocmd)
+        state.write_autocmd = nil
+      end
+      if vim.api.nvim_buf_is_valid(buf) then
+        pcall(function() vim.bo[buf].buftype = "" end)
+        for _, key in ipairs({ "u", "<C-r>" }) do pcall(vim.keymap.del, "n", key, { buffer = buf }) end
+        -- Keep local text accessible while freeing the project path for a
+        -- newly-created file with the same name.
+        local name = vim.api.nvim_buf_get_name(buf)
+        if name ~= "" then pcall(vim.api.nvim_buf_set_name, buf, name .. " (deleted)") end
+      end
     end
   end
 end

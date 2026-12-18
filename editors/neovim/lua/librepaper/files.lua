@@ -2,6 +2,7 @@ local M = {}
 
 local buffer = require("librepaper.buffer")
 local picker = nil
+local actions = { add = true, rename = true, move = true, delete = true, duplicate = true }
 
 local function project_files(list)
   local result = {}
@@ -34,7 +35,6 @@ end
 local function show(list)
   close_picker()
   list = project_files(list)
-  if #list == 0 then return vim.notify("LibrePaper: no text files") end
   local buf = vim.api.nvim_create_buf(false, true)
   local lines = {}
   for _, item in ipairs(list) do lines[#lines + 1] = item.path or tostring(item.id) end
@@ -42,12 +42,15 @@ local function show(list)
   local width = 0
   for _, line in ipairs(lines) do width = math.max(width, #line) end
   local height = math.min(#lines, 18)
+  if height < 1 then height = 1 end
   local win = vim.api.nvim_open_win(buf, true, {
     relative = "editor", row = math.floor((vim.o.lines - height) / 2) - 1,
     col = math.floor((vim.o.columns - math.min(width + 4, 100)) / 2),
-    width = math.min(width + 4, 100), height = height, style = "minimal", border = "rounded",
+    width = math.max(30, math.min(width + 4, 100)), height = height, style = "minimal", border = "rounded",
+    title = " LibrePaper files ", title_pos = "center",
   })
   picker = { buf = buf, win = win, list = list }
+  vim.bo[buf].bufhidden = "wipe"
   vim.bo[buf].modifiable = false
   local opts = { buffer = buf, silent = true, nowait = true }
   vim.keymap.set("n", "q", close_picker, opts)
@@ -59,7 +62,10 @@ local function show(list)
     if item then buffer.open(item) end
   end, opts)
   for key, action in pairs({ a = "add", r = "rename", m = "move", d = "delete", y = "duplicate" }) do
-    vim.keymap.set("n", key, function() M.run(action, nil, picker.list) end, opts)
+    vim.keymap.set("n", key, function()
+      local row = vim.api.nvim_win_get_cursor(0)[1]
+      M.run(action, nil, picker.list, picker.list[row])
+    end, opts)
   end
 end
 
@@ -74,11 +80,12 @@ function M.pick(list)
   show(list)
 end
 
-function M.run(action, path, list)
+function M.run(action, path, list, selected)
   local lp = require("librepaper")
   if action == nil then return lp.files() end
+  if not actions[action] then return vim.notify("LibrePaper: unknown file action " .. tostring(action), vim.log.levels.ERROR) end
   list = list or {}
-  local item = current_file(list)
+  local item = selected or current_file(list)
   if action ~= "add" and not item then return vim.notify("LibrePaper: current buffer is not a project file", vim.log.levels.ERROR) end
   if action == "delete" then
     if vim.fn.confirm("Delete " .. (item.path or "file") .. "?", "&Delete\n&Cancel", 2) ~= 1 then return end
@@ -91,8 +98,12 @@ function M.run(action, path, list)
     if type(result) ~= "table" then return end
     local updated = type(result.files) == "table" and result.files or {}
     buffer.set_files(updated)
-    if picker then show(updated) end
-    if type(result.file) == "table" and action == "add" then buffer.open(result.file) end
+    if action == "add" and type(result.file) == "table" then
+      close_picker()
+      buffer.open(result.file)
+    elseif picker then
+      show(updated)
+    end
   end)
 end
 
