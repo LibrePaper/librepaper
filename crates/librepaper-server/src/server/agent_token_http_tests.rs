@@ -1120,6 +1120,92 @@ async fn the_share_api_accepts_every_role_and_a_suggest_token_cannot_apply() {
 
 #[tokio::test]
 #[ignore = "requires LIBREPAPER_TEST_POSTGRES_URL"]
+async fn a_suggest_token_can_publish_and_withdraw_its_own_tracked_change() {
+    let Some(served) = serve("token-suggest-withdraw").await else {
+        return;
+    };
+    let (suggest, token_id) = served.mint_token("suggest", "Writing bot").await;
+    let (other, _) = served.mint_token("suggest", "Reviewing bot").await;
+    let (_, other_epoch, _) = served.read(&other, "interval covers").await;
+    let (view, epoch, range) = served.read(&suggest, "interval covers").await;
+    let (status, read) = served
+        .call(
+            &suggest,
+            "document_read",
+            json!({"queries": [{"kind": "source", "path": "paper.md", "start": 0, "end": 5}]}),
+        )
+        .await;
+    assert_eq!(status, 200, "{read}");
+    assert_eq!(read["result"]["permissions"]["suggest"], true);
+    assert_eq!(read["result"]["permissions"]["apply"], false);
+
+    let propose = |publish: &str| {
+        json!({
+            "view_id": view,
+            "operation": operation(&epoch),
+            "publish": publish,
+            "validation": "source",
+            "patches": [{"range_id": range, "replacement": "interval spans"}]
+        })
+    };
+    let (status, staged) = served
+        .call(&suggest, "document_propose", propose("private"))
+        .await;
+    assert_eq!(status, 200, "{staged}");
+    let candidate = staged["result"]["candidate_id"].as_str().unwrap();
+    let (status, refused) = served
+        .call(
+            &suggest,
+            "document_apply",
+            json!({"candidate_id": candidate, "operation": operation(&epoch)}),
+        )
+        .await;
+    assert_eq!(status, 200, "{refused}");
+    assert!(refused["error"].is_object(), "{refused}");
+
+    let (status, published) = served
+        .call(&suggest, "document_propose", propose("suggestions"))
+        .await;
+    assert_eq!(status, 200, "{published}");
+    assert_eq!(published["result"]["published"], true);
+    let change = &published["result"]["effects"][0];
+    assert_eq!(change["kind"], "change");
+    let change_id = change["id"].as_str().unwrap();
+
+    let withdraw = |epoch: &str| json!({"change_ids": [change_id], "operation": operation(epoch)});
+    let (status, refused) = served
+        .call(&other, "document_withdraw", withdraw(&other_epoch))
+        .await;
+    assert_eq!(status, 200, "{refused}");
+    assert!(refused["error"].is_object(), "{refused}");
+    let (status, withdrawn) = served
+        .call(&suggest, "document_withdraw", withdraw(&epoch))
+        .await;
+    assert_eq!(status, 200, "{withdrawn}");
+    assert_eq!(
+        withdrawn["result"]["effects"],
+        json!([{"kind": "withdrawn", "id": change_id}])
+    );
+    let room = served
+        .server
+        .documents
+        .rooms
+        .get(&served.slug)
+        .await
+        .unwrap();
+    let snapshot = room.agent_query_snapshot().await.unwrap();
+    assert_eq!(snapshot.texts()["paper.md"], PAPER);
+
+    let (status, _) = served.share(json!({"revoke": {"id": token_id}})).await;
+    assert_eq!(status, 200);
+    let (status, _) = served
+        .call(&suggest, "document_withdraw", withdraw(&epoch))
+        .await;
+    assert_eq!(status, 401);
+}
+
+#[tokio::test]
+#[ignore = "requires LIBREPAPER_TEST_POSTGRES_URL"]
 async fn an_edit_token_proposes_and_applies_its_own_proposal() {
     let Some(served) = serve("token-edit-apply").await else {
         return;
