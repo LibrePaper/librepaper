@@ -41,6 +41,7 @@ use crate::local::protocol::{
 
 mod calepin;
 pub mod discovery;
+mod quarto_format;
 pub mod records;
 mod run_figures;
 pub mod tool;
@@ -142,7 +143,9 @@ async fn run_with(
         Ok(key) => key,
         Err(error) => return failed(&request, &error),
     };
-    let mut expanded = match records::get(key).record.expand(&request.entrypoint) {
+    let resolved = records::get(key);
+    let record_edited = resolved.edited;
+    let mut expanded = match resolved.record.expand(&request.entrypoint) {
         Ok(expanded) => expanded,
         Err(error) => return failed(&request, &error),
     };
@@ -228,6 +231,13 @@ async fn run_with(
     // The check that the entry file exists comes after the uploads are in place.
     if let Err(error) = BindingStore::require_entrypoint_file(&root, &request.entrypoint) {
         return failed(&request, &error);
+    }
+    // The built-in command says `--to pdf`, which would override the format
+    // the document asks for. An edited command runs as the user wrote it.
+    if key.format == Format::Quarto && key.output == Output::Pdf && !record_edited {
+        if let Some(name) = quarto_format::document_pdf_format(&root, &request.entrypoint) {
+            quarto_format::replace_pdf_target(&mut expanded.command, &name);
+        }
     }
 
     let _ = progress.send(JobStatus {

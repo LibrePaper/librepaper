@@ -305,6 +305,23 @@
 .prose blockquote > * + * {
   margin-top: --spacing(3);
 }
+/* A warning a reader must not miss, written as raw HTML in the page's markdown:
+   <div class="warning" role="note"><p class="warning-title">Warning</p><p>…</p></div>. */
+.prose .warning {
+  margin: --spacing(5) 0;
+  padding: --spacing(3) --spacing(4);
+  border: 1px solid var(--color-warning-border);
+  border-left: 3px solid var(--color-warning-solid);
+  border-radius: var(--radius-base);
+  background: var(--color-warning-bg);
+}
+.prose .warning > * + * {
+  margin-top: --spacing(1);
+}
+.prose .warning-title {
+  font-weight: 600;
+  color: var(--color-warning-text);
+}
 
 /* Inline code, and the block that must not inherit its decoration. */
 .prose code {

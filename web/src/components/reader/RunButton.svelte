@@ -16,7 +16,7 @@
   let {
     phase = "idle", stale = 0, lastRunAt = "", onrun = () => {}, onstop = () => {}, ondirectory = () => {},
     share = true, onshare = () => {}, directoryName = "", directoryPath = "", directoryMissing = false,
-    canViewLast = false, onviewlast = () => {}, canRefresh = false, onrefresh = () => {},
+    canViewLast = false, onviewlast = () => {}, canRefresh = false, onrefresh = () => {}, emphasis = false,
   } = $props();
 
   const running = $derived(phase === "running");
@@ -36,7 +36,7 @@
 </script>
 
 <div class="run-button" role="group" aria-label={m.readerd_run_code()}>
-  <button type="button" class="run-main" data-tip={primaryTip} onclick={() => (running ? onstop() : onrun())}>
+  <button type="button" class="run-main" class:run-emphasis={emphasis && !running} data-tip={primaryTip} onclick={() => (running ? onstop() : onrun())}>
     {#if running}
       <span class="run-spin"><Icon name="loader-circle" size="0.875rem" /></span>
       <span class="run-label">{m.runbutton_stop()}</span>
@@ -138,6 +138,14 @@
   :global(.run-chevron:hover),
   :global(.run-chevron[data-state="open"]) {
     background: var(--color-row-hover);
+  }
+  /* The preview shows an out-of-date Quarto page: Run is the next step. */
+  .run-main.run-emphasis {
+    background: var(--color-row-selected);
+    color: var(--color-text);
+  }
+  .run-main.run-emphasis:hover {
+    background: var(--color-tonal-hover);
   }
   .run-main:focus-visible,
   :global(.run-chevron:focus-visible) {

@@ -82,6 +82,23 @@ export function writeLiveCompile(scope, format, value) {
   return on;
 }
 
+// What the Quarto preview shows: the live draft (the default), or the output
+// of the last Run code, which stays on screen until the next run. Per person,
+// for every Quarto document in this browser.
+const quartoPreviewSource = "quarto-preview-source";
+
+export function readQuartoPreviewSource(scope) {
+  try {
+    return storage()?.getItem(key(scope, quartoPreviewSource)) === JSON.stringify("run") ? "run" : "draft";
+  } catch { return "draft"; }
+}
+
+export function writeQuartoPreviewSource(scope, value) {
+  const source = value === "run" ? "run" : "draft";
+  try { storage()?.setItem(key(scope, quartoPreviewSource), JSON.stringify(source)); } catch { /* private mode/quota */ }
+  return source;
+}
+
 // Accessibility check: check each PDF preview against PDF/UA-1 and list the
 // failures. Off unless this person turns it on; it applies to every format.
 const accessibilityCheck = "accessibility-check";
