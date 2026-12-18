@@ -125,22 +125,26 @@ A coauthor sets `HARVEST_DATA=/path/to/their/data` in their `~/.Renviron`; every
 
 [Quarto extensions](https://quarto.org/docs/extensions/) give a document a new look: a journal's template, your institution's report style, or your own Typst design. **Run code** uses them, so the PDF you get from LibrePaper is the one the extension makes.
 
-To use one, put it in an `_extensions/<name>/` folder next to the document, with its `_extension.yml`, and name its format in the document's YAML:
+To use one:
 
-```yaml
-format:
-  myext-typst: default
-```
+1. Put the extension in an `_extensions/<name>/` folder next to the document, with its `_extension.yml`.
+2. Name its format in the document's YAML:
 
-**Run code** renders the PDF format your document names, such as `typst` or an extension's format. It looks in the front matter first, then in `_quarto.yml`. If it names none, for example only `docx`, you get Quarto's standard PDF, and the HTML preview is always Quarto's standard HTML. If you changed the Quarto PDF command in **Settings → Rendering**, your command runs as written instead.
+   ```yaml
+   format:
+     myext-typst: default
+   ```
 
-The live preview is a draft drawn by the browser, which cannot run Quarto or its extensions. It always has LibrePaper's default look. To see your format while you write, set **Settings → Rendering → Quarto → Preview shows** to **Quarto output**. The preview then keeps the page from your last **Run code** until you run again. For a Typst or PDF format, set your default preview to PDF.
+3. In **Settings → Rendering → Quarto**, set **Default preview** to **PDF** and **Preview shows** to **Quarto output**.
+4. Press **Run code**.
 
-If your YAML lists more than one format, Quarto adds an "Other Formats" list of links to the HTML page. **Run code** makes only the output you asked for, so those links lead nowhere. Hide them with:
+The preview now shows the PDF your extension made, and keeps it while you edit. Press **Run code** again to update it. With **Live draft** instead, the preview follows every keystroke, but in LibrePaper's default look: the browser cannot run Quarto or its extensions.
 
-```yaml
-format-links: false
-```
+Good to know:
+
+- If you changed the Quarto PDF command in **Settings → Rendering**, it runs as written and ignores the format in your YAML. Reset it to use your extension.
+- A document that names no PDF format, for example only `docx`, gets Quarto's standard PDF.
+- If your YAML lists more than one format, Quarto adds an "Other Formats" list of links to HTML output. Those files are not made here, so the links lead nowhere. Hide them with `format-links: false`.
 
 ## Technical details
 
