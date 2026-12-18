@@ -81,6 +81,12 @@ The preview has two modes. Choose one in **Settings → Rendering → Quarto →
 
 **Quarto output** needs the desktop app. In the browser, the preview is always the live draft.
 
+### The Quarto command
+
+**Run code** and downloads call Quarto with the commands in **Settings → Rendering → Quarto**, one each for HTML, PDF and DOCX. By default, the PDF command renders the PDF format your document names, such as `typst` or an [extension](#extensions)'s format, and Quarto's standard PDF when it names none.
+
+Changing a command overrides this: it runs exactly as written, for every Quarto document on this computer, whatever their YAML says. Reset it to go back to the default.
+
 ## Sync code and data
 
 Each coauthor needs their own copy of the scripts and data.
@@ -149,11 +155,9 @@ To use one:
 
 The preview now shows the PDF your extension made, and keeps it while you edit. Press **Run code** again to update it.
 
-Good to know:
+If you changed the Quarto PDF command, your extension is not used: see [The Quarto command](#the-quarto-command).
 
-- If you changed the Quarto PDF command in **Settings → Rendering**, it runs as written and ignores the format in your YAML. Reset it to use your extension.
-- A document that names no PDF format, for example only `docx`, gets Quarto's standard PDF.
-- If your YAML lists more than one format, Quarto adds an "Other Formats" list of links to HTML output. Those files are not made here, so the links lead nowhere. Hide them with `format-links: false`.
+If your YAML lists more than one format, Quarto adds an "Other Formats" list of links to HTML output. Those files are not made here, so the links lead nowhere. Hide them with `format-links: false`.
 
 ## Technical details
 
