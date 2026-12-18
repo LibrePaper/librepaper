@@ -20,9 +20,18 @@ Collaborators without the desktop app edit in the browser. They see text, math a
 
 <img src="../images/quarto-run-code.png" width="320" alt="The editor toolbar with the Visual mode switch and the Run code button, with its menu arrow beside it.">
 
-Each press runs the whole document. Output appears under each cell and fades when its code changes. **Stop** ends a run. To change folders, choose **Run directory** in the menu beside **Run code**.
+Each press runs the whole document. Output appears under each cell and fades when its code changes. **Stop** ends a run.
 
 Downloading as HTML, PDF or DOCX also runs the code.
+
+### Run directory
+
+The Run directory is the folder on your computer that holds your scripts and data. Your code runs there and reads its files from there. LibrePaper never uploads it.
+
+- Each project has its own, chosen once on each computer. The first time you press **Run code**, the app suggests `~/LibrePaper/<project>`. Use it or choose another folder.
+- To change it, choose **Run directory** in the menu beside **Run code**.
+- If the folder is moved or deleted, the menu says it is missing. Choose it again.
+- Each coauthor chooses their own copy. See [Sync code and data](#sync-code-and-data).
 
 ### Publish results
 
