@@ -22,11 +22,16 @@ vim.env.XDG_CONFIG_HOME = root .. "/config"
 vim.env.LIBREPAPER_NVIM_CLI = cli
 vim.env.LIBREPAPER_CLI = cli
 vim.env.LIBREPAPER_NVIM_CLI_LOG = log
+vim.env.LIBREPAPER_SERVER = nil
+local server_state = vim.fn.stdpath("state") .. "/librepaper/server"
+vim.fn.mkdir(vim.fn.fnamemodify(server_state, ":h"), "p")
+vim.fn.writefile({ "https://old.example" }, server_state)
 
 -- The monorepo plugin is allowed to load after setup has already happened.
 -- Loading the runtime plugin calls setup again, so this also covers the
 -- startup idempotence guarantee.
 lp.setup({ cli = cli })
+assert(lp.server() == "https://app.librepaper.org", "old server preference must be ignored")
 vim.cmd("runtime plugin/librepaper.lua")
 
 local function lines()
@@ -78,12 +83,42 @@ vim.fn.writefile({}, log)
 lp.setup({ cmd = { "true" } })
 
 local server = "https://example.test"
+local public_server = "https://app.librepaper.org"
+local notifications = {}
+vim.notify = function(message) notifications[#notifications + 1] = tostring(message) end
+
+-- An old release may have left a server preference behind. Bare sign-in must
+-- ignore it and use the public deployment instead.
 vim.cmd("LPSignIn " .. server)
 wait_for(function()
   return vim.deep_equal(lines(), { "login", "--server", server })
 end, "LPSignIn did not invoke the configured CLI for the selected server")
 assert_args({ "login", "--server", server }, "LPSignIn arguments")
+wait_for(function()
+  for _, message in ipairs(notifications) do
+    if message:find("signed in to " .. server, 1, true) then return true end
+  end
+  return false
+end, "LPSignIn did not finish before the next login")
 
+vim.fn.writefile({}, log)
+vim.cmd("LPSignIn")
+wait_for(function()
+  return vim.deep_equal(lines(), { "login", "--server", public_server })
+end, "bare LPSignIn did not target the public server")
+assert_args({ "login", "--server", public_server }, "bare LPSignIn arguments")
+wait_for(function()
+  for _, message in ipairs(notifications) do
+    if message:find("signed in to " .. public_server, 1, true) then return true end
+  end
+  return false
+end, "bare LPSignIn did not finish before logout")
+
+-- Explicit URLs are session-only; a sign-in must not create a Neovim server
+-- preference (and must not rewrite one left by an older plugin release).
+assert(vim.fn.readfile(server_state)[1] == "https://old.example",
+  "LPSignIn must not create or rewrite a server preference")
+vim.fn.writefile({}, log)
 local before_cancel = #lines()
 vim.fn.confirm = function() return 2 end
 vim.cmd("LPSignOut")
@@ -93,9 +128,9 @@ assert(#lines() == before_cancel, "cancelled LPSignOut must not invoke the CLI")
 vim.fn.confirm = function() return 1 end
 vim.cmd("LPSignOut")
 wait_for(function()
-  return vim.deep_equal(lines(), { "login", "--server", server, "logout" })
+  return vim.deep_equal(lines(), { "logout" })
 end, "accepted LPSignOut did not invoke the configured CLI")
-assert_args({ "login", "--server", server, "logout" }, "LPSignOut arguments")
+assert_args({ "logout" }, "LPSignOut arguments")
 
 -- Disconnect only tears down the bridge. It must not be an alias for the
 -- account-wide CLI logout command (and remains safe when no bridge ran).

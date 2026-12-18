@@ -57,12 +57,9 @@ bridge directly with Bun. The plugin starts one bridge for the project
 session. Packaged users should omit `cmd`; use `cli` only when the packaged
 CLI is not discoverable.
 
-The bridge uses the LibrePaper CLI login by default. `:LPSignIn [server]`
-selects and persists an HTTP(S) origin in Neovim's state directory. If the
-server is omitted and none has been persisted, the command prompts for it. It
-then displays the device link and code, opens the link in a browser, and uses
-the CLI's normal origin-scoped token cache; tokens are never copied into
-Neovim configuration.
+`:LPSignIn` always uses `https://app.librepaper.org`. Pass an HTTP(S) origin
+to select another server for the current session. Neovim does not save
+the server choice. The CLI caches credentials separately for each server.
 If you prefer a different executable, pass `cli = "/path/to/librepaper"` to
 `setup` (or a list such as `{ "/path/to/librepaper" }`).
 
