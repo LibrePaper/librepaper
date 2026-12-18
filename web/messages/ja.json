@@ -9,6 +9,7 @@
   "accessibilitysetting_section": "アクセシビリティ",
   "accessibilitysetting_title": "PDFのアクセシビリティをチェック",
   "accessibilitysetting_description": "各PDFプレビューを、アクセシビリティの標準であるPDF/UA-1に照らしてチェックし、他の問題とあわせて不合格の項目を一覧表示します。LaTeXとTypstがPDFとしてプレビューする場合に適用されます。",
+  "api_sign_out_failed": "サインアウトしたことを確認できませんでした。接続を確認して、もう一度お試しください。",
   "sessionsettings_title": "セッション",
   "sessionsettings_everywhere": "すべてのデバイスからサインアウト",
   "sessionsettings_warning": "このデバイスを含むすべてのデバイスからサインアウトします。コマンドライン用のトークンとエージェントトークンは使えなくなります。",

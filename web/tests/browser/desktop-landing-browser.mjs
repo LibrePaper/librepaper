@@ -28,6 +28,11 @@ try {
     globalThis.fetch = async (url, init) => {
       const path = String(url);
       if (path === '/api/me') return Response.json(signedIn ? { name: 'Tester', can_publish: true, providers } : { providers });
+      if (path === '/auth/logout') {
+        if (window.logoutOffline) throw new TypeError('offline');
+        if (window.logoutUnavailable) return Response.json({}, { status: 503 });
+        return Response.json({ logged_out: true });
+      }
       if (path.startsWith('/api/list')) return Response.json({ documents: [] });
       return Response.json({});
     };
@@ -90,6 +95,16 @@ try {
   await pasteLink(`${origin}/desktop/?in&opened#k=abc`);
   await until("pasted link opened", () => tab.evaluate("location.search === '?in&opened' && location.hash === '#k=abc'"));
   await until("project browser again", () => tab.evaluate("typeof window.signOut === 'function' && Boolean(document.querySelector('.projects'))"));
+
+  // A failed sign-out must not leave the page or discard local data.
+  await tab.evaluate("localStorage.setItem('librepaper-keys', 'test')");
+  for (const flag of ["logoutUnavailable", "logoutOffline"]) {
+    await tab.evaluate(`window.${flag} = true; window.signOut()`);
+    await until("failure reported", () => tab.evaluate("document.querySelector('.toast-card')?.textContent.includes('Could not confirm sign-out')"));
+    assert.equal(await at(), "/desktop/?in&opened");
+    assert.equal(await tab.evaluate("localStorage.getItem('librepaper-keys')"), "test");
+    await tab.evaluate(`window.${flag} = false`);
+  }
 
   // Signing out stays on the server, not the marketing site.
   await tab.evaluate("window.signOut()");
