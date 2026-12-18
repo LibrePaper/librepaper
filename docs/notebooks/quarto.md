@@ -37,11 +37,11 @@ We surveyed `r nrow(survey)` farms [@smith2020].
 
 For a `.qmd` in a subfolder, see [Nested documents](#nested-documents).
 
-## Edit on the web
+## Edit text on the web
 
 Collaborators without the desktop app edit in the browser. They see text, math and code, with the last [published](#publish-results) results under each cell.
 
-## Edit and run locally
+## Run code locally
 
 1. Install the [desktop app](../desktop-app.html), Quarto, and R or Python.
 2. Put your data and scripts in a folder. This is your Run directory.
