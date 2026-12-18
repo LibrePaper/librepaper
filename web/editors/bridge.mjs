@@ -13,6 +13,7 @@ import { stdin, stdout } from "node:process";
 
 import { createApi } from "./api.mjs";
 import { createEdits } from "./edits.mjs";
+import { presenceColour } from "../src/lib/presence-colour.js";
 
 const rootDir = resolve(import.meta.dirname, "..");
 const reconnectBase = 250;
@@ -49,7 +50,7 @@ function parseLink(value) {
     const docs = parts.indexOf("docs");
     if (docs < 0 || !parts[docs + 1]) return null;
     const hash = new URLSearchParams(url.hash.replace(/^#/, ""));
-    return { server: url.origin, slug: decodeURIComponent(parts[docs + 1]), key: hash.get("k") || "" };
+    return { server: url.origin, slug: decodeURIComponent(parts[docs + 1]), key: hash.get("k") || parts[docs + 2] || "" };
   } catch { return null; }
 }
 
@@ -99,7 +100,7 @@ function filePersistence(path) {
         if (timer !== null) return;
         timer = setTimeout(() => {
           timer = null;
-          void flush?.();
+          void Promise.resolve(flush?.()).catch((error) => events.failed(error));
         }, 250);
       };
       current.subscribe(() => schedule());
@@ -161,7 +162,6 @@ async function loadSessionModule() {
 const { createProjectSession } = await loadSessionModule();
 
 let active = null;
-let requestCounter = 0;
 
 function sendReply(id, result, error = null) {
   if (id === undefined || id === null) return;
@@ -180,11 +180,13 @@ function statusFor(session, socketState, message, snapshot = null) {
 function requestFactory(server, token, key) {
   return async (path, init = {}) => {
     const url = new URL(path, `${server}/`);
+    if (url.origin !== originOf(server)) throw new Error("refused request to a foreign origin");
     const headers = new Headers(init.headers || {});
     if (token) headers.set("authorization", `Bearer ${token}`);
-    headers.set("x-librepaper-client", "neovim");
+    headers.set("x-librepaper-client", "1");
     if (key) headers.set("x-librepaper-key", key);
-    const response = await fetch(url, { ...init, headers });
+    const response = await fetch(url, { ...init, headers, redirect: "error" });
+    if (originOf(response.url) !== originOf(server)) throw new Error("refused redirect to a foreign origin");
     return response;
   };
 }
@@ -218,6 +220,9 @@ async function openProject(params = {}) {
   const pasted = parseLink(params.slug);
   const agent = parseAgentToken(params.slug) || parseAgentToken(params.token);
   const requestedServer = params.server || process.env.LIBREPAPER_SERVER;
+  if (pasted && requestedServer && originOf(requestedServer) !== pasted.server) {
+    throw new Error("project link belongs to a different server");
+  }
   const server = serverUrl(requestedServer || pasted?.server || agent?.server);
   const slug = safeSlug(pasted?.slug || agent?.slug || params.slug);
   const explicitToken = params.token || process.env.LIBREPAPER_TOKEN || "";
@@ -231,8 +236,6 @@ async function openProject(params = {}) {
   const paths = projectPaths(server, slug, identity);
   await ensureDir(paths.root);
   const ws = new URL(`${server.replace(/^http/, "ws")}/ws/${encodeURIComponent(slug)}`);
-  if (key) ws.searchParams.set("k", key);
-  ++requestCounter;
   let socket = null;
   let socketState = "offline";
   let reconnectTimer = null;
@@ -241,6 +244,7 @@ async function openProject(params = {}) {
   let modules;
   let session;
   let lastState = { joined: false, pending: 1 };
+  const durableWaiters = new Set();
   let joinedResolve;
   let joinedReject;
   const joinedPromise = new Promise((resolve, reject) => { joinedResolve = resolve; joinedReject = reject; });
@@ -253,6 +257,7 @@ async function openProject(params = {}) {
     send,
     name: params.name || "Neovim",
     accountId: "",
+    presenceColour,
     mayEdit: detail.can_edit !== false,
     persistence: filePersistence(paths.metadata),
     fetchReference: async (reference) => {
@@ -266,6 +271,10 @@ async function openProject(params = {}) {
       lastState = state;
       statusFor(session, socketState, state.localError, state);
       if (state.joined) joinedResolve?.();
+      if (state.joined && !state.pending) {
+        for (const resolve of durableWaiters) resolve();
+        durableWaiters.clear();
+      }
     },
     onUnjoinable: () => {
       const error = new Error("project could not be joined");
@@ -277,22 +286,40 @@ async function openProject(params = {}) {
   const project = { root: paths.root, slug, url: `${server}/docs/${encodeURIComponent(slug)}?followPeer=${encodeURIComponent(session.doc.peerIdStr)}` };
   const socketUrl = ws.toString();
 
+  async function verifyIdentity() {
+    if (!identity.documentId) return;
+    const current = await jsonRequest(request, `/api/documents/${encodeURIComponent(slug)}`);
+    const currentId = current.document_id || current.documentId || "";
+    if (currentId !== identity.documentId) throw new Error("remote project identity changed");
+  }
+
   async function connect() {
     if (closed) return;
     socketState = "pending";
     statusFor(session, socketState);
     try {
-      socket = new WebSocket(socketUrl, { headers: token ? { Authorization: `Bearer ${token}`, "X-LibrePaper-Client": "neovim" } : { "X-LibrePaper-Client": "neovim" } });
+      socket = new WebSocket(socketUrl, { headers: {
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...(key ? { "X-LibrePaper-Key": key } : {}),
+        "X-LibrePaper-Client": "1",
+      } });
     } catch (error) {
       socketState = "offline";
       scheduleReconnect(error);
       return;
     }
-    socket.onopen = () => {
-      socketState = "online";
-      reconnectDelay = reconnectBase;
-      statusFor(session, socketState);
-      send(session.open());
+    socket.onopen = async () => {
+      try {
+        await verifyIdentity();
+        socketState = "online";
+        reconnectDelay = reconnectBase;
+        statusFor(session, socketState);
+        send(session.open());
+      } catch (error) {
+        notify("status", { state: "error", message: String(error.message || error) });
+        joinedReject?.(error);
+        await closeProject();
+      }
     };
     socket.onmessage = (event) => {
       let frame;
@@ -344,6 +371,7 @@ async function openProject(params = {}) {
         case "error":
           await modules.api?.message?.(frame);
           await modules.edits?.message?.(frame);
+          if (frame.retryable) session.pressure?.(frame.vector);
           return notify("status", { state: "error", message: frame.message || frame.error || "server error" });
         default:
           await modules.api?.message?.(frame);
@@ -358,21 +386,35 @@ async function openProject(params = {}) {
     api: createApi({ session, notify, root: paths.root, request, slug, server, send }),
     edits: createEdits({ session, notify, root: paths.root, request, slug, server, send }),
   };
-  active = { session, project, modules, close: closeProject };
+  async function saveProject() {
+    await session.persist?.();
+    if (socketState === "offline") return { state: "offline" };
+    if (lastState.joined && !lastState.pending) return { state: "synced" };
+    let timeout;
+    let resolveDurable;
+    const waitForDurable = new Promise((resolve) => { resolveDurable = resolve; durableWaiters.add(resolve); });
+    const waitLimit = new Promise((resolve) => { timeout = setTimeout(() => { durableWaiters.delete(resolveDurable); resolve(); }, 2_000); });
+    await Promise.race([waitForDurable, waitLimit]);
+    clearTimeout(timeout);
+    return { state: socketState === "offline" ? "offline" : lastState.pending ? "pending" : "synced" };
+  }
+  active = { session, project, modules, close: closeProject, save: saveProject };
   await connect();
-  await Promise.race([
-    joinedPromise,
-    new Promise((_, reject) => setTimeout(() => reject(new Error("timed out joining project")), 30_000)),
-  ]);
+  const joinTimeout = setTimeout(() => joinedReject?.(new Error("timed out joining project")), 30_000);
+  try { await joinedPromise; } catch (error) { clearTimeout(joinTimeout); await closeProject(); throw error; }
+  clearTimeout(joinTimeout);
   return project;
 
   async function closeProject() {
+    if (closed) return;
     closed = true;
     if (reconnectTimer !== null) clearTimeout(reconnectTimer);
     reconnectTimer = null;
     try { await session.persist?.(); } catch { /* best effort on close */ }
-    await modules.api?.close?.();
-    await modules.edits?.close?.();
+    try { await modules.api?.close?.(); } catch { /* close the transport below */ }
+    try { await modules.edits?.close?.(); } catch { /* close the transport below */ }
+    for (const resolve of durableWaiters) resolve();
+    durableWaiters.clear();
     session.leave();
     if (socket) socket.close();
     socket = null;
@@ -392,8 +434,7 @@ async function dispatch(method, params) {
   if (method === "status") return active?.session?.joinTrace?.() || { state: "offline" };
   if (method === "save") {
     if (!active) throw new Error("no project is open");
-    await active.session.persist?.();
-    return { state: !lastState.joined ? "pending" : lastState.pending ? "pending" : "synced" };
+    return active.save();
   }
   if (!active) throw new Error("no project is open");
   if (method === "refresh") {
