@@ -41,7 +41,7 @@ writeFileSync(entry, [
   "import { checkPdf } from " + imports("web/src/lib/pdfcheck/client.js") + ";",
   `globalThis.LIBREPAPER_MODULES = { page: ${JSON.stringify(pageUrl)} };`,
   "const fixture = async (name) => new Uint8Array(await (await fetch('/fixtures/' + name)).arrayBuffer());",
-  "window.check = async (name) => { const bytes = await fixture(name); const before = bytes.byteLength; const diagnostics = await checkPdf(bytes); return { diagnostics, before, after: bytes.byteLength }; };",
+  "window.check = async (name, format = 'pdf') => { const bytes = await fixture(name); const before = bytes.byteLength; const diagnostics = await checkPdf(bytes, { format }); return { diagnostics, before, after: bytes.byteLength }; };",
   "window.unsetPageModule = () => { delete globalThis.LIBREPAPER_MODULES.page; return true; };",
 ].join("\n"));
 let server, browser, socket;
@@ -83,6 +83,9 @@ try {
   assert.equal(missing.diagnostics[0].severity, "error");
   assert.match(missing.diagnostics[0].message, /Figure/, "the diagnostic names the figure");
   assert.match(missing.diagnostics[0].message, /\/Alt/, "the diagnostic names the missing /Alt");
+  assert.equal(missing.diagnostics[0].accessibility, true);
+  assert.equal(missing.diagnostics[0].details[0].rule, "ISO 14289-1:2014:7.3:1");
+  assert.ok(missing.diagnostics[0].hints.length);
   console.log("pdfcheck-browser: missing-alt.pdf reports one error for the figure without /Alt");
 
   assert.equal(missing.after, missing.before, "the caller's bytes are not detached by checkPdf");

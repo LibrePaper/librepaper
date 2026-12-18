@@ -15,9 +15,9 @@ This page is about making the documents you write accessible to readers who use 
 
 To check each PDF preview against PDF/UA-1, turn on the **Check PDF accessibility** tick box in **Settings → Rendering → Accessibility**. It is off by default, and the setting is kept for you in this browser. The check covers LaTeX previews and Typst previews that show as PDF. It runs in your browser, with [page](https://github.com/JosephBARBIERDARNAL/page), an open-source PDF/UA validator.
 
-Each failure appears with the other problems, as an error that begins "Accessibility (PDF/UA-1):". The PDF is still shown. Markdown and Quarto previews are HTML, so they are not checked, and neither are their PDF downloads.
+PDF accessibility findings appear in their own collapsible **PDF accessibility** section in Issues. The PDF is still shown. Expand a finding for its technical rule details. Markdown and Quarto previews are HTML, so they are not checked, and neither are their PDF downloads.
 
-- The check reports what fails, not where. It gives no page or source line.
+- The check reports what fails, not where. It gives no page or source line. Similar failures may be grouped; expand the finding to see each distinct rule record.
 - It does not test the two rules about claiming PDF/UA conformance: the PDF/UA identifier in the metadata and showing the document title in the viewer. Every tagged PDF that does not claim PDF/UA fails them, so they are left out.
 - If the check takes more than 10 seconds, it stops with a warning.
 
@@ -32,9 +32,7 @@ Each failure appears with the other problems, as an error that begins "Accessibi
 
 ## LaTeX
 
-<!-- To be written with the LuaTeX engine work. -->
-
-A tagged PDF from LaTeX needs LuaLaTeX and the LaTeX tagging project, enabled with `\DocumentMetadata`. LibrePaper is adding a LuaLaTeX engine. This section will describe how to use it when it ships.
+LuaLaTeX tagged PDF support is available through the LaTeX tagging project. Add `\DocumentMetadata` before `\documentclass` to enable tagging, then use semantic headings and provide alternative text for figures. Support depends on the packages used; check the resulting PDF with the accessibility checker and inspect its tag tree.
 
 ## Typst
 
