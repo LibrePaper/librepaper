@@ -103,7 +103,7 @@
     import RunDirectoryPrompt from "./reader/RunDirectoryPrompt.svelte";
   import { leaf } from "../lib/reader/run-directory.js";
   import { createRunDirectory } from "../lib/reader/run-directory-state.svelte.js";
-  import { buildPreferenceUser, readAccessibilityCheck, readDefaultPreview, readLiveCompile, readShareResults, writeShareResults, readAgentRun, writeAgentRun, update as updateBuildPreferences } from "../lib/build-preferences.js";
+  import { buildPreferenceUser, readAccessibilityCheck, readDefaultPreview, readQuartoPreviewSource, readLiveCompile, readShareResults, writeShareResults, readAgentRun, writeAgentRun, update as updateBuildPreferences } from "../lib/build-preferences.js";
   import { checkPdf } from "../lib/pdfcheck/client.js";
   import { locale } from "../lib/locale.js";
   import { createSharedResults, publishProblem } from "../lib/reader/shared-results.svelte.js";
@@ -610,6 +610,7 @@
     setBuildPreferences(updateBuildPreferences(buildScope(), sourceFormat, { output: next }));
     target.bump();
     renderers.cancelPreview({ keepWarm: true });
+    runPageShown = false;
     framePreview?.clear();
     painted.reset({ keepSynctex: true });
     renderStatus.resetFailure();
@@ -1904,7 +1905,7 @@
     configure: (format) => configureLatex(format, format ? (session || readerProjectOwner) : undefined),
     warm: (format, text) => warmEngine(format, text),
     invalidate: () => renderCoordinator.invalidate(),
-    clearFrame: () => framePreview.clear(),
+    clearFrame: () => { runPageShown = false; framePreview.clear(); },
     navigateFrame: () => { if (docsOrigin) navigateFrame(); },
     cancelDebounce: () => schedule.cancel(),
     resetStatus: () => renderStatus.resetFailure(),
@@ -2858,6 +2859,31 @@
       : buildPreferences,
   );
   const buildScope = () => buildSettings.scopeFor(buildUserId);
+  // Quarto output mode: the preview is the page Quarto made on the last Run,
+  // not the browser's draft, which cannot show a custom format's layout. It
+  // holds only once a Run has made a page for this file in the output now
+  // chosen, so the pane is never blank. Typst is left out: its draft is real
+  // Typst.
+  let quartoPreviewSource = $state(readQuartoPreviewSource(buildScope()));
+  // An edit has come since the page the pane shows was made. `schedule.generation`
+  // is not reactive, so the flag carries it.
+  let quartoOutputStale = $state(false);
+  // The frame shows the run's page now, so edits need not publish it again.
+  let runPageShown = false;
+  const quartoOutputMode = $derived(
+    sourceFormat === "quarto" && quartoPreviewSource === "run" && runCodeOffered && Boolean(lastRunPage)
+      && lastRunPage.path === previewPath
+      && lastRunPage.page.kind === (buildPreferences.output === "pdf" ? "pdf" : "html"),
+  );
+  function setQuartoPreviewSource(value) {
+    quartoPreviewSource = value;
+    if (value === "run" && quartoOutputMode) showLastRun();
+    else {
+      quartoOutputStale = false;
+      runPageShown = false;
+      void paintPreview();
+    }
+  }
   $effect(() => {
     const format = sourceFormat;
     const user = buildUserId;
@@ -3025,6 +3051,7 @@
         schedule.cancel();
         renderCoordinator.claim();
         target.bump();
+        runPageShown = true;
         framePreview?.publish(page, source);
       }
     };
@@ -3122,6 +3149,7 @@
         const digest = await renderers.snapshotDigest(tree);
         if (gone()) return none("stopped", true);
         lastRunPage = { path: tree.main, sourceGeneration: source, page: { kind: "pdf", sha: digest, bytes: new Uint8Array(rendered.pdf).slice() } };
+        quartoOutputStale = source !== schedule.generation;
         // The run's figures are published with the cell outputs of the last
         // HTML run of this file, which a PDF run cannot split out.
         const record = pdfRunRecord({ path: tree.main, own: ownResults, shared: sharedResults.state.record, files: runFiguresOf(rendered.results) });
@@ -3147,6 +3175,7 @@
       const split = await splitResults(rendered.exportHtml ?? rendered.html, tree.texts[tree.main] ?? "", { path: tree.main, files: tree.texts });
       if (gone()) return none("stopped", true);
       lastRunPage = { path: tree.main, sourceGeneration: source, page: { kind: "html", html: rendered.html } };
+      quartoOutputStale = source !== schedule.generation;
       if (split.ok) {
         const held = split.record.inlines ?? [];
         const inlinesHeld = held.length === inlineCount && held.every((entry) => entry.html);
@@ -3155,7 +3184,8 @@
         runPhase = "idle";
         // The next edit's draft carries the outputs either way (ownResults);
         // a repaint now would replace the page that shows the inline results.
-        if (inlineCount > 0 && !inlinesHeld) showRunPage(tree, { kind: "html", html: rendered.html });
+        // In Quarto output mode the run's page is the preview, whatever came back.
+        if ((inlineCount > 0 && !inlinesHeld) || (quartoOutputMode && !quartoOutputStale)) showRunPage(tree, { kind: "html", html: rendered.html });
         else {
           stopRendering();
           void paintPreview();
@@ -3225,6 +3255,7 @@
     schedule.cancel();
     renderCoordinator.claim();
     target.bump();
+    runPageShown = true;
     framePreview?.publish(page, last.sourceGeneration ?? null);
   }
   function stopRun() {
@@ -3537,7 +3568,17 @@
     previousConnected = connected;
   });
 
+  // In Quarto output mode an edit does not redraw the pane: the draft would
+  // replace the real layout. The run's page is put back only if something else
+  // is on screen, and the note says it is out of date.
   async function paintPreview() {
+    if (quartoOutputMode) {
+      if (lastRunPage.sourceGeneration !== schedule.generation) quartoOutputStale = true;
+      if (!runPageShown) showLastRun();
+      return;
+    }
+    runPageShown = false;
+    quartoOutputStale = false;
     return renderCoordinator.request();
   }
 
@@ -5573,11 +5614,12 @@
   {/if}
 {/snippet}
 {#snippet runStatus()}
-  {#if runPhase === "running"}<RunStatus since={runStartedAt} onstop={stopRun} tool={sourceFormat === "typst" ? "calepin" : "quarto"} />{/if}
+  {#if runPhase === "running"}<RunStatus since={runStartedAt} onstop={stopRun} tool={sourceFormat === "typst" ? "calepin" : "quarto"} />
+  {:else if quartoOutputMode && quartoOutputStale}<p class="quarto-output-stale">{m.readerd_quarto_output_stale()}</p>{/if}
 {/snippet}
 {#snippet localExecutionControl()}
   {#if runCodeOffered && runsExplicitly}
-    <RunButton phase={runPhase} stale={staleCount} {lastRunAt} onrun={runCode} onstop={stopRun}
+    <RunButton emphasis={quartoOutputMode && quartoOutputStale} phase={runPhase} stale={staleCount} {lastRunAt} onrun={runCode} onstop={stopRun}
       canRefresh={sourceFormat === "quarto"} onrefresh={() => runCode({ refreshCache: true })}
       share={shareResults} onshare={setShareResults}
       directoryName={runDir.status?.path ? leaf(runDir.status.path) : ""}
@@ -6303,6 +6345,7 @@
                   commands={commandContext}
                   userId={buildUserId}
                   runDirectory={runDir} onchooserundirectory={openRunDirPage}
+                  onquartopreview={setQuartoPreviewSource}
                   onbuildpreferences={(format, next) => { if (format === sourceFormat) setBuildPreferences(next); }}
                   account={me} />
 {/if}
@@ -6335,6 +6378,17 @@
 <Toasts />
 
 <style>
+  /* Placed where the running status sits, but plain text: no fill, no icon. */
+  .quarto-output-stale {
+    position: absolute;
+    right: calc(var(--spacing) * 3);
+    bottom: calc(var(--spacing) * 3);
+    z-index: 9;
+    margin: 0;
+    color: var(--color-text-secondary);
+    font-size: var(--text-xs);
+    pointer-events: none;
+  }
   .demo-banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--spacing) calc(var(--spacing) * 3); padding: calc(var(--spacing) * 1.5) var(--panel-padding, calc(var(--spacing) * 4)); border-bottom: 1px solid var(--color-border-strong); background: var(--color-subtle); color: var(--color-text); font-size: var(--text-sm); }
   .demo-banner-actions { display: inline-flex; align-items: center; gap: calc(var(--spacing) * 2); }
   .editorpane.comparing { grid-template-rows: auto minmax(0, 1fr); }
