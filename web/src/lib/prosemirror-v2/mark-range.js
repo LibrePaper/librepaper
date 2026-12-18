@@ -65,6 +65,40 @@ function changeMarks(atoms, mark, remove, format) {
   }
 }
 
+// Include an existing wrapper when the selection cuts it, or when applying
+// the same mark immediately beside it would make two runs touch.
+function affectedRuns(atoms, mark, remove) {
+  const affected = new Set(atoms.filter(atom => atom.selected));
+  const extents = new Set();
+  const include = atom => {
+    affected.add(atom);
+    for (const extent of atom.extents) extents.add(extentKey(extent));
+  };
+  for (const atom of affected) include(atom);
+  for (let grew = true; grew;) {
+    grew = false;
+    for (let index = 0; index < atoms.length; index++) {
+      const atom = atoms[index];
+      if (affected.has(atom)) continue;
+      const left = atoms[index - 1], right = atoms[index + 1];
+      const adjacent = !remove && atom.extents.some(extent => extent.mark === mark &&
+        (left && affected.has(left) && left.to === extent.from || right && affected.has(right) && extent.to === right.from));
+      if (adjacent || atom.extents.some(extent => extents.has(extentKey(extent)))) {
+        include(atom);
+        grew = true;
+      }
+    }
+  }
+  const runs = [];
+  let run;
+  for (const atom of atoms) {
+    if (!affected.has(atom)) run = undefined;
+    else if (run) run.push(atom);
+    else runs.push(run = [atom]);
+  }
+  return runs;
+}
+
 const extentKey = extent => `${extent.from}:${extent.to}:${extent.mark}`;
 
 function delimiters(source, format, mark, known, attempt) {
@@ -194,13 +228,15 @@ export function planMarkRange(snapshot, pieces, mark) {
     const field = snapshot.fields[Number(id.slice(1))];
     return !whitespace(field.value ?? field.text.slice(from, to));
   })) return null;
-  const planned = new Map();
+  const planned = new Map(), runs = [];
+  const remove = state.activeMarks.includes(mark);
   const visit = blocks => {
     for (const block of blocks) {
       if (block.inline?.some(item => selected.has(item.id))) {
         const atoms = atomsFor(block.inline, selected, source);
         if (atoms.some(atom => atom.selected && !atom.space)) {
-          changeMarks(atoms, mark, state.activeMarks.includes(mark), format);
+          runs.push(...affectedRuns(atoms, mark, remove));
+          changeMarks(atoms, mark, remove, format);
           planned.set(block, atoms);
         }
       }
@@ -212,7 +248,7 @@ export function planMarkRange(snapshot, pieces, mark) {
   let stop = 0;
   for (const [id, [, to]] of selected) stop = Math.max(stop, snapshot.fields[Number(id.slice(1))].from + to);
   for (const attempt of [0, 1, 2]) {
-    const edits = [...planned.values()].flatMap(atoms => inlineChanges(source, format, atoms, attempt));
+    const edits = runs.flatMap(atoms => inlineChanges(source, format, atoms, attempt));
     const changes = combineChanges(source, edits);
     if (!changes.length) continue;
     let result = "", from = 0, caret = stop;
