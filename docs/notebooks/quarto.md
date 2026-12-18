@@ -26,6 +26,11 @@ Each press runs the whole document. Output appears under each cell and fades whe
 
 Downloading as HTML, PDF or DOCX also runs the code.
 
+<div class="warning" role="note">
+<p class="warning-title">Warning</p>
+<p><strong>Run code</strong> runs whatever code is in the document, on your computer, as you. Run only documents whose editors you trust.</p>
+</div>
+
 ### Run directory
 
 The Run directory is the folder on your computer that holds your scripts and data. Your code runs there and reads its files from there. LibrePaper never uploads it.
@@ -71,15 +76,6 @@ For a `.qmd` in a subfolder, see [Nested documents](#nested-documents).
 **Publish results**, in the menu beside **Run code**, is on by default. Each run to HTML then sends its tables, figures and printed values (not inline values) to the server, and collaborators see them under each cell.
 
 Published results show what your code made from your data, and count against the document owner's storage. Delete them in **Settings → Account → Account storage → Storage by document → Delete shared results**.
-
-## Safety
-
-<div class="warning" role="note">
-<p class="warning-title">Warning</p>
-<p><strong>Run code</strong> runs whatever code is in the document, on your computer, as you. Run only documents whose editors you trust.</p>
-</div>
-
-Quarto runs as you: it can read your files, use your packages and reach the internet. The Run directory is not a sandbox. Code runs when you press **Run code**, when you download with a Run directory set, and when a connected agent runs a chunk while LibrePaper is open. Every editor can change the code. A host can [turn **Run code** off](../host/advanced.html#agents-and-local-builds) for everyone on its server.
 
 ## Live preview
 
