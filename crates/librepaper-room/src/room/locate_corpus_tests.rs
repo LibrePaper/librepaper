@@ -280,7 +280,12 @@ fn prose(text: &str, html: bool) -> String {
         }
         out
     } else {
-        text.to_string()
+        // Markdown list bullets and task checkboxes are rendered as controls
+        // or markers rather than text in the selection.
+        let list_marker =
+            regex::Regex::new(r"(?m)^[ \t]*(?:[-+*]|[0-9]+[.)])[ \t]+(?:\[[ xX]\][ \t]+)?")
+                .expect("list marker pattern");
+        list_marker.replace_all(text, "").into_owned()
     };
     strip_markup(&text)
 }

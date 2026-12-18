@@ -371,16 +371,16 @@
       </select>
     </label>
     {#each toolbar as [command, label, icon]}
-      <button type="button" title={label} aria-label={label} data-pmv2-style={v2Active && commandMarks[command] ? "" : undefined} aria-pressed={v2Active && commandMarks[command] ? activeMarks.includes(commandMarks[command]) : undefined} onclick={() => editor?.command(command)}>
+      <button type="button" data-tip={label} aria-label={label} data-pmv2-style={v2Active && commandMarks[command] ? "" : undefined} aria-pressed={v2Active && commandMarks[command] ? activeMarks.includes(commandMarks[command]) : undefined} onclick={() => editor?.command(command)}>
         {#if command === "bold"}<strong>{icon}</strong>
         {:else if command === "italic"}<em>{icon}</em>
         {:else}{icon}{/if}
       </button>
     {/each}
-    <button type="button" data-pm-copy-native-source disabled={!canCopyNativeSource} title={m.pm_copy_native_source()} aria-label={m.pm_copy_native_source()} onclick={copyNativeSource}>
+    <button type="button" data-pm-copy-native-source disabled={!canCopyNativeSource} data-tip={m.pm_copy_native_source()} aria-label={m.pm_copy_native_source()} onclick={copyNativeSource}>
       ⧉
     </button>
-    <button type="button" data-pm-insert-citation title={m.pm_insert_citation()} aria-label={m.pm_insert_citation()} onclick={() => void openCitationPicker()}>
+    <button type="button" data-pm-insert-citation data-tip={m.pm_insert_citation()} aria-label={m.pm_insert_citation()} onclick={() => void openCitationPicker()}>
       <Icon name="quote" size="18" />
     </button>
     {#if nativeCopyFailed}<span role="status">{m.pm_copy_native_failed()}</span>{/if}
@@ -388,7 +388,7 @@
   <dialog bind:this={citationDialog} class="pm-citation-picker" aria-label={m.pm_insert_citation()} onclose={() => { citationOpen = false; }} oncancel={event => { event.preventDefault(); closeCitationPicker(); }}>
     <header>
       <strong>{m.pm_insert_citation()}</strong>
-      <button type="button" aria-label={m.common_close()} title={m.common_close()} onclick={closeCitationPicker}>×</button>
+      <button type="button" aria-label={m.common_close()} data-tip={m.common_close()} onclick={closeCitationPicker}>×</button>
     </header>
     <input bind:this={citationInput} data-pm-citation-search type="search" aria-label={m.pm_search_citations()} placeholder={m.pm_search_citations()} bind:value={citationQuery} />
     {#if citationFailed}<p role="alert">{m.pm_citation_insert_failed()}</p>{/if}
@@ -407,7 +407,7 @@
   {#if review?.annotating && selectedText && !review.clean && !annotationDismissedFor}
     <div class="pm-app-annotation-tools" role="toolbar" aria-label={m.pm_annotation_tools()}>
       {#each VERBS as verb}
-        <button type="button" title={verb.title} aria-label={verb.label} onclick={() => annotateSelection(verb.id)}>{verb.label}</button>
+        <button type="button" data-tip={verb.title} aria-label={verb.label} onclick={() => annotateSelection(verb.id)}>{verb.label}</button>
       {/each}
     </div>
   {/if}
@@ -427,9 +427,9 @@
       <span data-pm-search-status data-search-matches={searchResult?.total ? "true" : "false"} aria-live="polite">
         {#if searchResult?.total}{m.previewcontrols_find_count({current: searchResult.current, total: searchResult.total})}{:else if searchQuery}{m.pm_search_no_matches()}{/if}
       </span>
-      <button type="button" data-pm-search-previous aria-label={m.previewcontrols_previous_match()} title={m.previewcontrols_previous_match()} onclick={() => search(-1)}>↑</button>
-      <button type="button" data-pm-search-next aria-label={m.previewcontrols_next_match()} title={m.previewcontrols_next_match()} onclick={() => search(1)}>↓</button>
-      <button type="button" aria-label={m.common_close_search()} title={m.common_close_search()} onclick={closeSearch}>×</button>
+      <button type="button" data-pm-search-previous aria-label={m.previewcontrols_previous_match()} data-tip={m.previewcontrols_previous_match()} onclick={() => search(-1)}>↑</button>
+      <button type="button" data-pm-search-next aria-label={m.previewcontrols_next_match()} data-tip={m.previewcontrols_next_match()} onclick={() => search(1)}>↓</button>
+      <button type="button" aria-label={m.common_close_search()} data-tip={m.common_close_search()} onclick={closeSearch}>×</button>
     </div>
   {/if}
   {#if keys === "vim"}

@@ -17,7 +17,7 @@ ln -s "$LATEX_RELEASE" dist/latex
 bun run start
 ```
 
-Open http://127.0.0.1:4179/. Use the Typst module and LaTeX release pinned in `assets.lock`. Create the links after each build, using absolute paths to trusted local assets. The browser loads the compilers on demand. Without those files, or when opening `dist/index.html` directly, unsupported constructs stay in source form. Run `node --test browser.test.mjs` from this directory with the server running, both compilers present and Chromium on PATH.
+Open http://127.0.0.1:4179/. Use the Typst module and LaTeX release pinned in `assets.lock`. Create the links after each build, using absolute paths to trusted local assets. The browser loads the compilers on demand. Without those files, or when opening `dist/index.html` directly, unsupported constructs stay in source form. Run `bun run test:browser` from this directory with the server running, both compilers present and Chromium on PATH.
 
 Browser storage is specific to the origin. Download any work you want to keep before resetting or loading another document of the same format.
 

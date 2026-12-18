@@ -283,9 +283,51 @@
       "rewritten": false
     },
     {
-      "kind": "Heading",
+      "kind": "Paragraph",
       "from": 1744,
-      "to": 1780,
+      "to": 1774,
+      "render": true,
+      "firstLine": "Checklist for a first session:",
+      "counters": {
+        "part": 0,
+        "chapter": 0,
+        "section": 3,
+        "subsection": 0,
+        "subsubsection": 0,
+        "equation": 1,
+        "figure": 1,
+        "table": 0,
+        "footnote": 0
+      },
+      "appendix": false,
+      "prelude": "\\setcounter{section}{3}\n\\setcounter{equation}{1}\n\\setcounter{figure}{1}\n",
+      "rewritten": false
+    },
+    {
+      "kind": "Environment",
+      "from": 1775,
+      "to": 2017,
+      "render": true,
+      "firstLine": "\\begin{itemize}",
+      "counters": {
+        "part": 0,
+        "chapter": 0,
+        "section": 3,
+        "subsection": 0,
+        "subsubsection": 0,
+        "equation": 1,
+        "figure": 1,
+        "table": 0,
+        "footnote": 0
+      },
+      "appendix": false,
+      "prelude": "\\setcounter{section}{3}\n\\setcounter{equation}{1}\n\\setcounter{figure}{1}\n",
+      "rewritten": false
+    },
+    {
+      "kind": "Heading",
+      "from": 2019,
+      "to": 2055,
       "render": true,
       "firstLine": "\\section{Working with other clients}",
       "counters": {
@@ -305,8 +347,8 @@
     },
     {
       "kind": "Paragraph",
-      "from": 1782,
-      "to": 2144,
+      "from": 2057,
+      "to": 2419,
       "render": true,
       "firstLine": "A document previews as HTML by default; choose PDF in the Fo",
       "counters": {
@@ -326,8 +368,8 @@
     },
     {
       "kind": "Paragraph",
-      "from": 2146,
-      "to": 2197,
+      "from": 2421,
+      "to": 2472,
       "render": true,
       "firstLine": "\\bibliographystyle{plain}",
       "counters": {
@@ -347,8 +389,8 @@
     },
     {
       "kind": "End",
-      "from": 2199,
-      "to": 2214,
+      "from": 2474,
+      "to": 2489,
       "render": false,
       "firstLine": "\\end{document}"
     }

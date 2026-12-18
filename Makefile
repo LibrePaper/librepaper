@@ -120,6 +120,7 @@ test-web-types: pins $(SHELL_OUT)
 	@cd web && bun run check:types
 
 test-tools: pins $(SHELL_OUT)
+	@cd tools/pm && bun install --frozen-lockfile --silent
 	@node --test 'web/tools/*.test.mjs' 'tools/**/*.test.mjs'
 
 # The crate embeds web/dist, which is why this waits for the pages. Clippy runs

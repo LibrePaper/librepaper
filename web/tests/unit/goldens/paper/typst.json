@@ -157,9 +157,29 @@
       "sha": "bfe3e04d2b099fac"
     },
     {
-      "kind": "Heading",
+      "kind": "Text",
       "from": 1603,
-      "to": 1632,
+      "to": 1633,
+      "render": true,
+      "firstLine": "Checklist for a first session:",
+      "drawn": true,
+      "lone": true,
+      "sha": "3abe63c468d06b0a"
+    },
+    {
+      "kind": "ListItem",
+      "from": 1635,
+      "to": 1821,
+      "render": true,
+      "firstLine": "- [x] Open this file in the browser",
+      "drawn": true,
+      "lone": false,
+      "sha": "ea2b81784a043828"
+    },
+    {
+      "kind": "Heading",
+      "from": 1823,
+      "to": 1852,
       "render": true,
       "firstLine": "== Working with other clients",
       "drawn": true,
@@ -168,8 +188,8 @@
     },
     {
       "kind": "Text",
-      "from": 1634,
-      "to": 2094,
+      "from": 1854,
+      "to": 2314,
       "render": true,
       "firstLine": "A document previews as HTML by default; choose Typst PDF pre",
       "drawn": true,
@@ -178,8 +198,8 @@
     },
     {
       "kind": "FuncCall",
-      "from": 2096,
-      "to": 2172,
+      "from": 2316,
+      "to": 2392,
       "render": true,
       "firstLine": "#bibliography(\"references.bib\", style: \"american-psychologic",
       "drawn": true,

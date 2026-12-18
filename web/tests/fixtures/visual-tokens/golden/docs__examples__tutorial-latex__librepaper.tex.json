@@ -240,7 +240,7 @@
     "args": [],
     "body": {
       "from": 203,
-      "to": 2199
+      "to": 2474
     },
     "children": [
       {
@@ -767,118 +767,221 @@
       {
         "from": 1645,
         "kind": "text",
-        "to": 1744
-      },
-      {
-        "body": {
-          "from": 1753,
-          "to": 1779
-        },
-        "children": [
-          {
-            "from": 1753,
-            "kind": "text",
-            "to": 1779
-          }
-        ],
-        "from": 1744,
-        "kind": "heading",
-        "level": 1,
-        "name": "section",
-        "to": 1780
-      },
-      {
-        "from": 1780,
-        "kind": "text",
-        "to": 2125
+        "to": 1775
       },
       {
         "args": [],
-        "from": 2125,
+        "body": {
+          "from": 1790,
+          "to": 2004
+        },
+        "children": [
+          {
+            "from": 1790,
+            "kind": "text",
+            "to": 1793
+          },
+          {
+            "from": 1793,
+            "kind": "item",
+            "to": 1798
+          },
+          {
+            "body": {
+              "from": 1799,
+              "to": 1799
+            },
+            "children": [],
+            "from": 1798,
+            "kind": "group",
+            "to": 1800
+          },
+          {
+            "from": 1800,
+            "kind": "text",
+            "to": 1837
+          },
+          {
+            "from": 1837,
+            "kind": "item",
+            "to": 1842
+          },
+          {
+            "body": {
+              "from": 1843,
+              "to": 1843
+            },
+            "children": [],
+            "from": 1842,
+            "kind": "group",
+            "to": 1844
+          },
+          {
+            "from": 1844,
+            "kind": "text",
+            "to": 1882
+          },
+          {
+            "from": 1882,
+            "kind": "item",
+            "to": 1887
+          },
+          {
+            "body": {
+              "from": 1888,
+              "to": 1888
+            },
+            "children": [],
+            "from": 1887,
+            "kind": "group",
+            "to": 1889
+          },
+          {
+            "from": 1889,
+            "kind": "text",
+            "to": 1939
+          },
+          {
+            "from": 1939,
+            "kind": "item",
+            "to": 1944
+          },
+          {
+            "body": {
+              "from": 1945,
+              "to": 1945
+            },
+            "children": [],
+            "from": 1944,
+            "kind": "group",
+            "to": 1946
+          },
+          {
+            "from": 1946,
+            "kind": "text",
+            "to": 2004
+          }
+        ],
+        "from": 1775,
+        "kind": "container",
+        "name": "itemize",
+        "to": 2017
+      },
+      {
+        "from": 2017,
+        "kind": "text",
+        "to": 2019
+      },
+      {
+        "body": {
+          "from": 2028,
+          "to": 2054
+        },
+        "children": [
+          {
+            "from": 2028,
+            "kind": "text",
+            "to": 2054
+          }
+        ],
+        "from": 2019,
+        "kind": "heading",
+        "level": 1,
+        "name": "section",
+        "to": 2055
+      },
+      {
+        "from": 2055,
+        "kind": "text",
+        "to": 2400
+      },
+      {
+        "args": [],
+        "from": 2400,
         "kind": "command",
         "name": "LaTeX",
-        "to": 2131
+        "to": 2406
       },
       {
         "body": {
-          "from": 2132,
-          "to": 2132
+          "from": 2407,
+          "to": 2407
         },
         "children": [],
-        "from": 2131,
+        "from": 2406,
         "kind": "group",
-        "to": 2133
+        "to": 2408
       },
       {
-        "from": 2133,
+        "from": 2408,
         "kind": "text",
-        "to": 2146
+        "to": 2421
       },
       {
         "args": [
           {
-            "from": 2165,
-            "to": 2170
+            "from": 2440,
+            "to": 2445
           }
         ],
         "body": {
-          "from": 2165,
-          "to": 2170
+          "from": 2440,
+          "to": 2445
         },
         "children": [
           {
-            "from": 2165,
+            "from": 2440,
             "kind": "text",
-            "to": 2170
+            "to": 2445
           }
         ],
-        "from": 2146,
+        "from": 2421,
         "kind": "command",
         "name": "bibliographystyle",
-        "to": 2171
+        "to": 2446
       },
       {
-        "from": 2171,
+        "from": 2446,
         "kind": "text",
-        "to": 2172
+        "to": 2447
       },
       {
         "args": [
           {
-            "from": 2186,
-            "to": 2196
+            "from": 2461,
+            "to": 2471
           }
         ],
         "body": {
-          "from": 2186,
-          "to": 2196
+          "from": 2461,
+          "to": 2471
         },
         "children": [
           {
-            "from": 2186,
+            "from": 2461,
             "kind": "text",
-            "to": 2196
+            "to": 2471
           }
         ],
-        "from": 2172,
+        "from": 2447,
         "kind": "command",
         "name": "bibliography",
-        "to": 2197
+        "to": 2472
       },
       {
-        "from": 2197,
+        "from": 2472,
         "kind": "text",
-        "to": 2199
+        "to": 2474
       }
     ],
     "from": 187,
     "kind": "container",
     "name": "document",
-    "to": 2213
+    "to": 2488
   },
   {
-    "from": 2213,
+    "from": 2488,
     "kind": "text",
-    "to": 2214
+    "to": 2489
   }
 ]
