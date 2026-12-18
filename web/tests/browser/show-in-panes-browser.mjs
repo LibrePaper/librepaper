@@ -160,7 +160,16 @@ try {
   const paragraphOf = (n) => `[...d.querySelectorAll('p')].find(node => node.textContent.includes(${JSON.stringify(`Paragraph ${n} says`)}))`;
   const frameScroll = () => b.evaluate(frame('return w.scrollY;'));
   const scrollFrame = (top) => b.evaluate(frame(`w.scrollTo({ top: ${top}, behavior: "instant" }); return true;`));
-  const paragraphTop = (n) => b.evaluate(frame(`const p = ${paragraphOf(n)}; return p ? p.getBoundingClientRect().top + w.scrollY : null;`));
+  // The frame samples the reading position 80 px below its top edge. A jump
+  // can change the heights of newly visible blocks, so measure again after layout.
+  const scrollToReadingParagraph = (n) => {
+    const distance = `const p = ${paragraphOf(n)}; const r = p.getBoundingClientRect(); const delta = r.top + r.height / 2 - 80;`;
+    return until(`Paragraph ${n} at the preview reading position`, async () => {
+      await b.evaluate(frame(`${distance} w.scrollBy({ top: delta, behavior: "instant" }); return true;`));
+      await flush();
+      return await b.evaluate(frame(`${distance} return Math.abs(delta) <= 2;`));
+    }, 5000);
+  };
   const paragraphInView = (n) => b.evaluate(frame(`const p = ${paragraphOf(n)}; if (!p) return false; const r = p.getBoundingClientRect(); return r.top >= 0 && r.bottom <= w.innerHeight;`));
   const frameHasParagraph = (n) => b.evaluate(frame(`return Boolean(${paragraphOf(n)});`));
 
@@ -232,10 +241,9 @@ try {
 
   // 4. Show in source: the preview's reading place goes to the source caret,
   // with Keep in step still off.
-  await scrollFrame((await paragraphTop(10)) - 40);
-  await flush();
   await setCaret((await b.evaluate('window.EditorView.findFromDOM(document.querySelector(".cm-editor")).state.doc.length')));
   await flush();
+  await scrollToReadingParagraph(10);
   await click('.grip-pill-button[aria-label="Show in source"]');
   await until("the source caret at the passage near the top of the preview", async () => /\b(Section|Paragraph) (9|10|11)\b/.test(await caretLine()), 10000);
   assert.match(await caretLine(), /\b(Section|Paragraph) (9|10|11)\b/, "Show in source moves the source caret to the passage at the top of the preview (Section or Paragraph 10, within one)");
@@ -246,12 +254,11 @@ try {
   // the preview: Ctrl+Alt+K reaches the Reader through the frame, not through
   // the window. The source caret starts at the end of the document, and the
   // preview is scrolled so Paragraph 15 is near its top.
-  await scrollFrame((await paragraphTop(15)) - 40);
-  await flush();
   await setCaret((await b.evaluate('window.EditorView.findFromDOM(document.querySelector(".cm-editor")).state.doc.length')));
   await flush();
   await b.evaluate(`(() => { const f = document.querySelector('iframe[title=Document]'); f.focus(); f.contentWindow.focus(); f.contentDocument.body.focus(); return true; })()`);
   await flush();
+  await scrollToReadingParagraph(15);
   // The chord must be heard inside the frame, not by the Reader's own window,
   // or this would only test the shortcut the Reader already had.
   await b.evaluate(frame(`w.__keys = []; d.addEventListener('keydown', e => w.__keys.push(e.key)); return true;`));
