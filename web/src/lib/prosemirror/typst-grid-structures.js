@@ -1,5 +1,5 @@
-import { balancedGroupEnd, coverTypstLinks } from "./inline-scanner.js";
-import { fingerprint } from "./native.js";
+import { balancedGroupEnd, coverTypstLinks } from "../prosemirror-shared/inline-scanner.js";
+import { fingerprint } from "../prosemirror-shared/native.js";
 import { layoutTypstSpanCells } from "./typst-table-spans.js";
 import { splitTypstArgs } from "./tables.js";
 import { parseTypstCaptionFigure } from "./typst-figure.js";

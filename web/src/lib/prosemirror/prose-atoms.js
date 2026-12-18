@@ -2,7 +2,7 @@ import { Mapping, StepMap, Transform } from "prosemirror-transform";
 import { parse } from "./core.js";
 import { logoSource } from "./markdown-raw-latex.js";
 import { referenceSource } from "./markdown-references.js";
-import { fingerprint } from "./native.js";
+import { fingerprint } from "../prosemirror-shared/native.js";
 import { createPositionMap } from "./positions.js";
 
 /**

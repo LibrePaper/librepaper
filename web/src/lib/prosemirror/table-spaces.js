@@ -1,4 +1,4 @@
-import { fingerprint, pairCommittedChildren } from "./native.js";
+import { fingerprint, pairCommittedChildren } from "../prosemirror-shared/native.js";
 import { cellNode, rowNode } from "./tables.js";
 
 /**

@@ -1,4 +1,4 @@
-import { balancedGroupEnd } from "./inline-scanner.js";
+import { balancedGroupEnd } from "../prosemirror-shared/inline-scanner.js";
 
 const inside = (ranges, at) => ranges.some(([from, to]) => from <= at && at < to);
 

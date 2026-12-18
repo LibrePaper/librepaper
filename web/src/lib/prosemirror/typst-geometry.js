@@ -1,4 +1,4 @@
-import { balancedGroupEnd } from "./inline-scanner.js";
+import { balancedGroupEnd } from "../prosemirror-shared/inline-scanner.js";
 
 const CALLS = new Set(["page", "pad", "rect", "square", "circle"]);
 const LENGTH = /^(?:\d+(?:\.\d+)?|\.\d+)(?:pt|pc|in|cm|mm|em|rem|px|%)$/;

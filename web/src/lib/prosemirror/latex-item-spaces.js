@@ -1,6 +1,6 @@
 import { MapMode } from "@codemirror/state";
 import { sourceChangeBetween } from "./context-reconcile.js";
-import { refreshOriginal } from "./native.js";
+import { refreshOriginal } from "../prosemirror-shared/native.js";
 
 /** Map a character of the new source to the old one; null when the change inserted it. */
 function keptOffset(before, after, changes) {

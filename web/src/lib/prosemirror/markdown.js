@@ -3,7 +3,7 @@ import { rememberInlineOwnership } from "./block-ownership.js";
 import { describeInline } from "./ownership.js";
 import { parseMarkdownHtmlTable } from "./markdown-html-table.js";
 import { normalizeReferenceLabel, parseLinkAt, parseReferenceDefinition, parseReferenceLinkAt } from "./links.js";
-import { ATOM_PLACE, decodeMarkdownInline, fingerprint, joinBlocks, markdownTextSourceOffsets, restoreParagraphStart } from "./native.js";
+import { ATOM_PLACE, decodeMarkdownInline, fingerprint, joinBlocks, markdownTextSourceOffsets, restoreParagraphStart } from "../prosemirror-shared/native.js";
 import { calloutNode, isQuartoCalloutOpening, serializeQuartoCallout } from "./callouts.js";
 import { parseTable, serializeTable } from "./tables.js";
 import { parseQuartoCell, renderQuartoCell } from "./cells.js";

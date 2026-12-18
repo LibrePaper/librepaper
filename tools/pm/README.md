@@ -1,42 +1,55 @@
-# ProseMirror writing trial
+# ProseMirror editors
 
-This standalone experiment exercises the Visual editor writing session. It runs in the browser. No project server or account is involved.
+LibrePaper has two ProseMirror implementations. V1 lives in `web/src/lib/prosemirror/`; V2 lives in `web/src/lib/prosemirror-v2/`. Common code extracted from both lives in `web/src/lib/prosemirror-shared/`. V2 is the default Visual editor engine. V1 remains available for comparison and human trial gates; `?visual=v1` selects it in the app.
 
-From the repository root, with Bun and Node installed, run
+Both editors display native LaTeX, Typst, Markdown, Quarto and Org source. Native source and Loro history remain authoritative. V2 parses exact source ranges and plans guarded native patches; ProseMirror is a projection and input surface, not a source serializer. Refused operations preserve native source and the existing recovery path. The app host owns undo, collaboration and source commits.
+
+## Local demo
+
+From the repository root, install dependencies and generate messages.
 
 ```sh
 (cd web && bun install --frozen-lockfile && bun run i18n)
 cd tools/pm
 bun install --frozen-lockfile
-bun run test
-bun run build
-# Optional local compiler assets. LATEX_RELEASE points to the pinned
-# wasm-latex mirror directory containing release.json.
-ln -s "$PWD/../../web/wasm/typst.wasm" dist/typst.wasm
-ln -s "$LATEX_RELEASE" dist/latex
-bun run start
+bunx vite --host 127.0.0.1
 ```
 
-Open http://127.0.0.1:4179/. Use the Typst module and LaTeX release pinned in `assets.lock`. Create the links after each build, using absolute paths to trusted local assets. The browser loads the compilers on demand. Without those files, or when opening `dist/index.html` directly, unsupported constructs stay in source form. Run `bun run test:browser` from this directory with the server running, both compilers present and Chromium on PATH.
+Open `/v2.html` on the printed URL. Typst rendering requires `web/wasm/typst.wasm`, served by the demo middleware. In the app, select Visual mode for an included format; use `?visual=v1` to compare V1.
 
-Browser storage is specific to the origin. Download any work you want to keep before resetting or loading another document of the same format.
+## Focused verification commands
 
-## A five-minute trial
+Run from the repository root. Chromium is the default browser; set `CHROMIUM` to select another executable.
 
-1. Open the source pane. Click Identification, choose H2 and inspect the native heading. Undo and compare.
-2. Replace a few words inside the bold span. Enter a third numbered item in the assumption. Check where the caret lands.
-3. Click the equation. Cancel, then change it. Edit the caption below the chart directly. Undo the caption and check the equation.
-4. Change the heading in the source pane and apply. Switch formats and repeat. Reload to check both local drafts.
-5. Click **Main finding** below the authors. Edit the custom command or function and apply it. Change the definition in the source pane to update the rendering. Try removing the definition to see the source fallback.
+```sh
+node --test tools/pm/v2-*.test.mjs
+LIBREPAPER_PM_V2_SOURCE_SEEDS=100 node --experimental-transform-types --test web/tests/unit/v2-source-safety.test.mjs
+node tools/pm/v2-browser-suite.mjs
+LIBREPAPER_PM_V2=1 node web/tests/browser/prosemirror-browser.mjs
+LIBREPAPER_PM_V2_FUZZ=1 LIBREPAPER_PM_V2_FUZZ_SEED=168 LIBREPAPER_PM_V2_FUZZ_ROUNDS=100 node web/tests/browser/prosemirror-browser.mjs
+LIBREPAPER_PM_V2_WRITING=/absolute/manuscript-root node web/tests/browser/prosemirror-browser.mjs
+node tools/pm/v2-size.mjs
+LIBREPAPER_PM_V2_BYTES=204800 LIBREPAPER_PM_V2_BENCH=1 node web/tests/browser/prosemirror-browser.mjs
+node tools/pm/v2-inventory.mjs
+node tools/pm/v2-fidelity.mjs --json
+node tools/pm/v2-differential.mjs /absolute/manuscript-root manifest.json --json
+LIBREPAPER_PM_V2=1 tools/pm/native-ime-x11.sh
+LIBREPAPER_PM_V2=1 LIBREPAPER_PM_ORCA_MATH=1 tools/pm/orca-x11.sh
+LIBREPAPER_PM_V2_REVIEW=1 node web/tests/e2e/visual-review-browser.mjs
+```
 
-## Scope
+The browser suite covers the real app host, recovery, review, peers and supported editor workflows. The writing trial reads manuscript files without modifying them. Native Linux IME and Orca trials require their documented local dependencies. Firefox and WebKit browser runs require the matching Playwright builds. Inventory, fidelity and differential reports must be interpreted with their detailed statuses; counts alone do not establish acceptance.
 
-The editable state is a ProseMirror tree with a small parser and serializer for each example format. Applying source replaces the tree in one undoable transaction. Switching files or formats starts a new history. There is no live Loro document, project filesystem, Vim layer or bibliography lookup. The chart is a bundled illustration. Downloads contain only native text.
+## Safety evidence and limits
 
-Use disposable copies. This is an interaction experiment. It cannot interpret arbitrary TeX macros or Typst functions. Unsupported syntax may appear verbatim, and editing can normalize whitespace or markup. Review the native diff before reusing exported text.
+The source-safety unit test checks guarded patches beside protected syntax in all five formats and verifies inverse patches restore exact source. Fuzz trials exercise two independent Loro sessions, concurrent insertions/deletions, buffering, history and protected content. Corpus probes measure only independently annotated spans. They do not establish fidelity for unannotated syntax or arbitrary structural edits. Synthetic browser timing does not establish native-device or long-session performance.
 
-## What happens to custom syntax?
+The recorded handwritten V1 baseline is **25,926 lines**. Source counts are not bundle size or retirement savings. Keep the V1 fallback while acceptance gates remain open.
 
-The trial recognizes a small set of common LaTeX commands, environments and Typst markup. Simple legacy font groups such as `{\bf text}` are directly editable and keep their native command. For opaque blocks, the trial asks LibrePaper’s LaTeXML and Typst compilers for HTML. Compilation happens locally. The trial does not fetch Typst packages. For reliable marked spans it uses whole-document output, otherwise it tries fragments with available definitions. A previous preview can remain visible during refresh. Rendering never writes back into the file. An unfamiliar invocation such as `\myresult{...}` or `#duplicate[...]` can appear as a verbatim source block. Click once to edit its native text. A line containing an unsupported inline command can be grouped into that block as well. Preamble and setup text may only appear in the Source pane.
+## Trial gates before V1 retirement
 
-Detection is heuristic. A familiar name can be redefined, and nested syntax, comments or unusual delimiters can confuse the scanner. Use the Source pane for ambiguous cases. The corpus test reports exact source comparisons for independent insertions in uniquely identifiable words. It does not establish compiler equivalence or fidelity for arbitrary structural edits.
+1. Resolve unsafe ownership, corruption, exposed syntax and lost edits. Demonstrate consecutive edits, paste, IME, refusals, source-dialog recovery, undo/redo and two-peer convergence on supported paths.
+2. Complete sustained human writing trials on representative authored documents in each supported format, including prose, structures, Source/Visual switching and collaborative review. Record exact saved-source checks and blockers.
+3. Compare hierarchy, typography, keyboard focus, recovery access and narrow/desktop layouts against HTML preview.
+4. Compare matched V1/V2 workloads and report cold and warm work, paint and retained memory, including review and hidden-comment cases. Preserve the existing performance budget and disclose stalls.
+5. Record acceptance of supported workflows and limitations before removing V1 paths. Check Reader linking, orphan changes, accessibility, recovery and drafts; recompute dependency closure and source accounting after each deletion. The 10,000-line reduction remains an unproven target.

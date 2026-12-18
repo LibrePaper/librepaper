@@ -1,6 +1,6 @@
 import { edge } from "./graphemes.js";
 import { nativeField } from "./field-spelling.js";
-import { nativeCitation } from "../prosemirror/citations.js";
+import { nativeCitation } from "../prosemirror-shared/citations.js";
 
 function literalOwner(blocks, field) {
   return blocks.some(block => {

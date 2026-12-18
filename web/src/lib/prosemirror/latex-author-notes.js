@@ -1,4 +1,4 @@
-import { balancedGroupEnd } from "./inline-scanner.js";
+import { balancedGroupEnd } from "../prosemirror-shared/inline-scanner.js";
 
 export const isAuthorNote = mark => mark.type.name === "text_style" && /^\\(?:todo|TODO|fixme|FIXME|placeholder)(?![A-Za-z@])/.test(mark.attrs.sourceOpen);
 

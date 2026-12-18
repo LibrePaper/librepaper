@@ -1,6 +1,6 @@
-import { projectComments } from "./comments.js";
+import { projectComments } from "../prosemirror-shared/comments.js";
 import { sourceChangeBetween } from "./context-reconcile.js";
-import { blankEnd, blankStart, fingerprint, isBlankText, joinChangesAtSameStart, nativeNewline } from "./native.js";
+import { blankEnd, blankStart, fingerprint, isBlankText, joinChangesAtSameStart, nativeNewline } from "../prosemirror-shared/native.js";
 import { isAnyTypstList } from "./typst-lists.js";
 
 // The source has no text for a paragraph that the user emptied, so a fresh parse

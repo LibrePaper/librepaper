@@ -1,7 +1,7 @@
-import { latexEnvironment } from "./advanced.js";
+import { latexEnvironment } from "../prosemirror-shared/advanced.js";
 import { parseTable } from "./tables.js";
 
-import { balancedGroupEnd } from "./inline-scanner.js";
+import { balancedGroupEnd } from "../prosemirror-shared/inline-scanner.js";
 
 export function captionSpan(source, from, to) {
   const match = /\\caption(?:\[[^\]\r\n]*\])?\s*\{/g;

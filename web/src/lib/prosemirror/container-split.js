@@ -3,7 +3,7 @@ import { parse } from "./core.js";
 import { terminateControlWords } from "./latex-control-word.js";
 import { extraExampleSize } from "./markdown-example-lists.js";
 import { sameButReferences } from "./markdown-references.js";
-import { applySourceChanges, escapeNativeText, escapeParagraphStart, nativeNewline, paragraphStartEscape } from "./native.js";
+import { applySourceChanges, escapeNativeText, escapeParagraphStart, nativeNewline, paragraphStartEscape } from "../prosemirror-shared/native.js";
 import { withVideos } from "./quarto-plain-div.js";
 import { exposeCommittedUrls } from "./typst-urls.js";
 

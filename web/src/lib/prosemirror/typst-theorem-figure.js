@@ -1,4 +1,4 @@
-import { balancedGroupEnd } from "./inline-scanner.js";
+import { balancedGroupEnd } from "../prosemirror-shared/inline-scanner.js";
 import { coverTypstBareUrls } from "./typst-inline-objects.js";
 import { splitTypstArgs } from "./tables.js";
 

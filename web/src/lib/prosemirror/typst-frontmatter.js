@@ -1,6 +1,6 @@
 import { maskTypstMetadataProse } from "./typst-metadata-scan.js";
 import { splitTypstArgs } from "./tables.js";
-import { balancedGroupEnd } from "./inline-scanner.js";
+import { balancedGroupEnd } from "../prosemirror-shared/inline-scanner.js";
 
 /** Decode Typst's common quoted-string escapes while retaining every boundary. */
 export function decodeTypstString(raw, sourceStart) {

@@ -10,7 +10,7 @@ import { applyProjectionUpdate, sameTextLayout, sourceChangeBetween, transaction
 import { markSpecs, nodeSpecs, parse } from "../../web/src/lib/prosemirror/core.js";
 import { splitItem } from "../../web/src/lib/prosemirror/latex-item-label.js";
 import { latexSourceSnapshot } from "../../web/src/lib/prosemirror/latex-item-spaces.js";
-import { exposeCommittedItemSpaces } from "../../web/src/lib/prosemirror/latex-item-text.js";
+import { exposeCommittedItemSpaces } from "../../web/src/lib/prosemirror-shared/latex-item-text.js";
 import { leaveListPlan, resumeAfterList } from "../../web/src/lib/prosemirror/leave-list.js";
 import { leaveWaiting, paragraphKeys, waitAgain, withdrawPending } from "../../web/src/lib/prosemirror/paragraphs.js";
 import { planTransaction } from "../../web/src/lib/prosemirror/planner.js";

@@ -1,4 +1,4 @@
-import { applySourceChanges } from "../../web/src/lib/prosemirror/native.js";
+import { applySourceChanges } from "../../web/src/lib/prosemirror-shared/native.js";
 
 /** Small source-authoritative host for the standalone trial, not shared-session history. */
 export function createTrialHistory(source, limit = 50) {

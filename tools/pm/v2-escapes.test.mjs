@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { escapeAt } from "../../web/src/lib/prosemirror-v2/escapes.js";
-import { escapeNativeText, escapeParagraphStart, paragraphStartEscape } from "../../web/src/lib/prosemirror/native.js";
+import { escapeNativeText, escapeParagraphStart, paragraphStartEscape } from "../../web/src/lib/prosemirror-shared/native.js";
 
 const decode = (source, format) => {
   let value = "";

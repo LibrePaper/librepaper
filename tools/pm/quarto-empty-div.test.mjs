@@ -15,7 +15,7 @@ import { blockCommand, paragraphKeys, withdrawPending } from "../../web/src/lib/
 import { planTransaction } from "../../web/src/lib/prosemirror/planner.js";
 import { createPositionMap } from "../../web/src/lib/prosemirror/positions.js";
 import { createSnapshotCache } from "../../web/src/lib/prosemirror/snapshot.js";
-import { visualVim } from "../../web/src/lib/prosemirror/vim.js";
+import { visualVim } from "../../web/src/lib/prosemirror-shared/vim.js";
 
 const { ChangeSet } = createRequire(new URL("../../web/package.json", import.meta.url))("@codemirror/state");
 

@@ -1,6 +1,6 @@
 import { escapeAt } from "./escapes.js";
-import { balancedGroupEnd } from "../prosemirror/inline-scanner.js";
-import { latexCodeEnvironmentPattern, latexEnvironment } from "../prosemirror/advanced.js";
+import { balancedGroupEnd } from "../prosemirror-shared/inline-scanner.js";
+import { latexCodeEnvironmentPattern, latexEnvironment } from "../prosemirror-shared/advanced.js";
 import { overlayEnd } from "./latex.js";
 
 // Argument shapes: "m" is a mandatory {...}, "o" an optional [...] that TeX also

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { parseDocument } from "../../web/src/lib/prosemirror-v2/parse.js";
 import { planEdit } from "../../web/src/lib/prosemirror-v2/model.js";
-import { projectComments } from "../../web/src/lib/prosemirror/comments.js";
+import { projectComments } from "../../web/src/lib/prosemirror-shared/comments.js";
 
 function nodes(blocks) { return blocks.flatMap(block => [block, ...(block.inline || []), ...nodes(block.children || [])]); }
 for (const format of ["latex", "typst", "markdown", "quarto"]) {

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { scanUnknownInline, supportedTypstCommands } from "../../web/src/lib/prosemirror/inline-scanner.js";
+import { scanUnknownInline, supportedTypstCommands } from "../../web/src/lib/prosemirror-shared/inline-scanner.js";
 
 const unknown = source => scanUnknownInline(source, "typst", supportedTypstCommands).map(item => item.value);
 

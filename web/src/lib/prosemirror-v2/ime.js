@@ -1,4 +1,4 @@
-import { createCompositionBuffer, rebaseCompositionChanges, mapCompositionPosition } from "../prosemirror/composition.js";
+import { createCompositionBuffer, rebaseCompositionChanges, mapCompositionPosition } from "../prosemirror-shared/composition.js";
 
 // Accepted plans prove that every provisional mutation lies within these base bounds.
 function boundedChange(before, after, bounds) {

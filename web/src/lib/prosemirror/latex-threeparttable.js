@@ -1,4 +1,4 @@
-import { latexEnvironment } from "./advanced.js";
+import { latexEnvironment } from "../prosemirror-shared/advanced.js";
 import { captionSpan } from "./texfloat.js";
 import { parseTable } from "./tables.js";
 

@@ -1,7 +1,7 @@
 import { latexLayoutRange } from "./latex-layout-paragraph.js";
-import { balancedGroupEnd } from "./inline-scanner.js";
-import { latexEnvironment } from "./advanced.js";
-import { fingerprint } from "./native.js";
+import { balancedGroupEnd } from "../prosemirror-shared/inline-scanner.js";
+import { latexEnvironment } from "../prosemirror-shared/advanced.js";
+import { fingerprint } from "../prosemirror-shared/native.js";
 import { parseLatexHeading } from "./headings.js";
 
 const safeProse = source => !/\\(?:begin|includegraphics|input|include|write18|verb|lstinline)\b|\\(?:includegraphics|input)\s*\{/.test(source);

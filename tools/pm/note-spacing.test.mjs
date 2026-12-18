@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { joinBlocks } from "../../web/src/lib/prosemirror/native.js";
+import { joinBlocks } from "../../web/src/lib/prosemirror-shared/native.js";
 
 const fixture = readFileSync(new URL("../../web/tests/fixtures/visual-tokens/edge/edge.md", import.meta.url), "utf8");
 const first = "[^1]: The first footnote.\n";

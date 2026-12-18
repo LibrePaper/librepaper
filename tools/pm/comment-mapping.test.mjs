@@ -3,7 +3,7 @@ import test from "node:test";
 import { Schema } from "prosemirror-model";
 import { EditorState } from "prosemirror-state";
 import { parse, nodeSpecs, markSpecs } from "../../web/src/lib/prosemirror/core.js";
-import { projectComments } from "../../web/src/lib/prosemirror/comments.js";
+import { projectComments } from "../../web/src/lib/prosemirror-shared/comments.js";
 import { createPositionMap } from "../../web/src/lib/prosemirror/positions.js";
 import { planTransaction } from "../../web/src/lib/prosemirror/planner.js";
 

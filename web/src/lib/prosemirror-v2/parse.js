@@ -13,9 +13,9 @@ import { bracketEnd, markdownCodeEnd, quartoInlineExpression, markdownMathEnd, m
 import { groupEnd as typstGroupEnd, typstTokenAt, typstTextBlockAt } from "./typst.js";
 import { escapeAt } from "./escapes.js";
 import { fixedTableAt } from "./fixed.js";
-import { balancedGroupEnd } from "../prosemirror/inline-scanner.js";
+import { balancedGroupEnd } from "../prosemirror-shared/inline-scanner.js";
 import { environmentAt, markdownBody, inlineCodeEnd, listItems, proseChildren, proseEnvironments } from "./latexenv.js";
-import { projectComments } from "../prosemirror/comments.js";
+import { projectComments } from "../prosemirror-shared/comments.js";
 import { supportsFormat } from "./formats.js";
 import { orgBlocks } from "./org.js";
 

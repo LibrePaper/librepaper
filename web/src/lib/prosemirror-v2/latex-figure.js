@@ -1,6 +1,6 @@
 import { escapeAt } from "./escapes.js";
 import { environmentAt } from "./latexenv.js";
-import { figureWidth } from "../prosemirror/figure-width.js";
+import { figureWidth } from "../prosemirror-shared/figure-width.js";
 import { commentedGroupEnd, inlineObjects, shadowed, skipLatexGap } from "./latex.js";
 
 function group(source, from, limit, comments, open = "{", close = "}") {

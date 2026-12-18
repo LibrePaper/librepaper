@@ -1,4 +1,4 @@
-import { balancedGroupEnd } from "./inline-scanner.js";
+import { balancedGroupEnd } from "../prosemirror-shared/inline-scanner.js";
 import { markupGroupEnd } from "./typst-content-calls.js";
 
 const number = String.raw`[-+]?(?:\d+(?:\.\d+)?|\.\d+)`;

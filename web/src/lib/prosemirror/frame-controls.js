@@ -1,4 +1,4 @@
-import { balancedGroupEnd } from "./inline-scanner.js";
+import { balancedGroupEnd } from "../prosemirror-shared/inline-scanner.js";
 
 /** A persistent, keyboard-reachable action for inspecting a native frame. */
 export function createFrameAction(label, onOpen) {

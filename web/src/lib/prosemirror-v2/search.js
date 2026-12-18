@@ -1,5 +1,5 @@
 import { Decoration, DecorationSet } from "prosemirror-view";
-import { foldedSearchText, graphemeSelection } from "../prosemirror/caret-boundary.js";
+import { foldedSearchText, graphemeSelection } from "../prosemirror-shared/caret-boundary.js";
 
 /**
  * Every match in the visible text of one native paragraph, in document order. Its

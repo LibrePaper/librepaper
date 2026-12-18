@@ -5,7 +5,7 @@
   import { EditorSelection } from "@codemirror/state";
   import { m } from "../lib/paraglide/messages.js";
   import Icon from "./Icon.svelte";
-  import { draftComparison } from "../lib/prosemirror/draft-comparison.js";
+  import { draftComparison } from "../lib/prosemirror-shared/draft-comparison.js";
   import { undo, redo, undoManagerField } from "../lib/loro-undo.js";
   import { VERBS } from "../lib/annotating.js";
   import { rankEntries, entryLabel, entryDetail } from "../lib/bibliography.js";

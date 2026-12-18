@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Schema } from 'prosemirror-model';
 import { nodeSpecs, markSpecs } from '../../web/src/lib/prosemirror/core.js';
-import { graphemeSelection } from '../../web/src/lib/prosemirror/caret-boundary.js';
+import { graphemeSelection } from '../../web/src/lib/prosemirror-shared/caret-boundary.js';
 const schema=new Schema({nodes:nodeSpecs,marks:markSpecs});
 for(const text of ['e\u0301','😀','👩‍🔬','👍🏽','🇨🇦']) test(`caret never splits ${text}`,()=>{
   const doc=schema.node('doc',{},[schema.node('paragraph',{},schema.text(text+' tail'))]);
@@ -28,7 +28,7 @@ test('reverse ranges, bidi text and tabs retain safe endpoint direction',()=>{
   assert.equal(selection.head,1);
 });
 
-import { foldedSearchText } from '../../web/src/lib/prosemirror/caret-boundary.js';
+import { foldedSearchText } from '../../web/src/lib/prosemirror-shared/caret-boundary.js';
 test('locale-fold expansion retains original UTF16 search coordinates',()=>{
   const text='İ 😀 target';
   const folded=foldedSearchText(text);

@@ -1,6 +1,6 @@
 import { EditorState, Plugin, PluginKey, Selection, TextSelection } from "prosemirror-state";
 import { Mapping } from "prosemirror-transform";
-import { isBlankText } from "./native.js";
+import { isBlankText } from "../prosemirror-shared/native.js";
 import { emptyDivDepth, holdsNothing } from "./empty-div.js";
 import { fitPastedBlocks, takesParagraphs } from "./container-split.js";
 import { applyProjectionUpdate, sameTextLayout } from "./context-reconcile.js";

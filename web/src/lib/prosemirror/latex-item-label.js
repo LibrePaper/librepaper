@@ -1,8 +1,8 @@
 import { splitListItem } from "prosemirror-schema-list";
 import { TextSelection } from "prosemirror-state";
 import { ReplaceStep } from "prosemirror-transform";
-import { optionalLabelEnd } from "./advanced.js";
-import { balancedGroupEnd } from "./inline-scanner.js";
+import { optionalLabelEnd } from "../prosemirror-shared/advanced.js";
+import { balancedGroupEnd } from "../prosemirror-shared/inline-scanner.js";
 
 const balanced = text => optionalLabelEnd(`[${text}]`, 0) === text.length + 2 &&
   balancedGroupEnd(`{${text}}`, 0, "{", "}") === text.length + 2;

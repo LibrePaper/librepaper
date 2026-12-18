@@ -1,4 +1,4 @@
-import { fingerprint, joinBlocks, nativeNewline } from "./native.js";
+import { fingerprint, joinBlocks, nativeNewline } from "../prosemirror-shared/native.js";
 import { nativeDivBodyBounds } from "./markdown-native-div.js";
 import { emptyDivParagraph, fillEmptyDiv, isEmptyDiv } from "./empty-div.js";
 import { isPlainLabel, videosAsObjects } from "./quarto-plain-div.js";

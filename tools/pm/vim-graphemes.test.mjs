@@ -3,7 +3,7 @@ import test from "node:test";
 import { Schema } from "prosemirror-model";
 import { EditorState, TextSelection } from "prosemirror-state";
 import { nodeSpecs, markSpecs } from "../../web/src/lib/prosemirror/core.js";
-import { visualVim } from "../../web/src/lib/prosemirror/vim.js";
+import { visualVim } from "../../web/src/lib/prosemirror-shared/vim.js";
 const schema = new Schema({ nodes: nodeSpecs, marks: markSpecs });
 function session(text, offset = 0) {
   const plugin = visualVim({});

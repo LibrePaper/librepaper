@@ -1,6 +1,6 @@
 import { latexLayoutParagraph, latexLayoutRange } from "./latex-layout-paragraph.js";
-import { latexEnvironment } from "./advanced.js";
-import { balancedGroupEnd } from "./inline-scanner.js";
+import { latexEnvironment } from "../prosemirror-shared/advanced.js";
+import { balancedGroupEnd } from "../prosemirror-shared/inline-scanner.js";
 
 function group(source, at) {
   while (/[ \t\r\n]/.test(source[at] || "")) at++;

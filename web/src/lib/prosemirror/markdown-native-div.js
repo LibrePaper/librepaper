@@ -1,4 +1,4 @@
-import { fingerprint, joinBlocks, nativeNewline } from "./native.js";
+import { fingerprint, joinBlocks, nativeNewline } from "../prosemirror-shared/native.js";
 
 // Pandoc native divs: a block-level HTML div whose body is Markdown when blank
 // lines separate it from both tags. The opening tag, its attributes, the blank

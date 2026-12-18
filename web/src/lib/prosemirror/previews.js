@@ -1,6 +1,6 @@
 import { typstWhole } from "./typst-whole.js";
 import { parse } from "./core.js";
-import { compileLatex, loadTypst } from "./engines.js";
+import { compileLatex, loadTypst } from "../prosemirror-shared/engines.js";
 import { createLatexPaperRenderer } from "../paper/latex-renderer.js";
 import {
   latexBlockKey,

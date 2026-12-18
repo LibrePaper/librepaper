@@ -3,7 +3,7 @@ import { encodeMetadataTitle, findMetadataTitle, metadataPrefix, replaceMetadata
 import { markdownMetadataFields, quartoMetadata, replaceQuartoMetadata } from "./quarto-metadata.js";
 import { findLatexMetadataFields } from "./latex-metadata.js";
 import { spellsText } from "./escaped-text.js";
-import { minimalChange, escapeNativeText } from "./native.js";
+import { minimalChange, escapeNativeText } from "../prosemirror-shared/native.js";
 import { wrapUncoveredText } from "./wrappers.js";
 
 /** Resolve native metadata only when requested; offsets address the supplied source. */

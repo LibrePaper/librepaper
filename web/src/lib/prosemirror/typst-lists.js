@@ -1,5 +1,5 @@
-import { balancedGroupEnd, coverTypstLinks } from "./inline-scanner.js";
-import { blankEnd } from "./native.js";
+import { balancedGroupEnd, coverTypstLinks } from "../prosemirror-shared/inline-scanner.js";
+import { blankEnd } from "../prosemirror-shared/native.js";
 import { parseTypstCaptionFigure } from "./typst-figure.js";
 
 const node = (type, attrs = {}, content) => ({ type, ...(Object.keys(attrs).length ? { attrs } : {}), ...(content ? { content } : {}) });

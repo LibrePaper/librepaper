@@ -10,14 +10,14 @@ import { spelling } from "./field-spelling.js";
 import { parseDocument } from "./parse.js";
 import { styleMarks, styleDelimiter, styleExtents, scriptMark } from "./styles.js";
 import { markdownInlineAt, keepsCitationKey, quartoInlineExpression } from "./markdown-native.js";
-import { projectComments } from "../prosemirror/comments.js";
+import { projectComments } from "../prosemirror-shared/comments.js";
 import { encodeTypstString } from "./typst-string.js";
 import { encodeCaptionEdit } from "./cells.js";
 import { encodeYamlEdit } from "./yaml.js";
 import { fitFixedEdit } from "./fixed.js";
 import { guardLinkEdit, keepsSpans, linkExtent, spansOf } from "./links.js";
 import { movesTypstMarkup, typstLinkTest } from "./typst-links.js";
-import { escapeNativeText, paragraphStartEscape } from "../prosemirror/native.js";
+import { escapeNativeText, paragraphStartEscape } from "../prosemirror-shared/native.js";
 
 const validText = text => {
   if (typeof text !== "string") return false;

@@ -1,14 +1,14 @@
 import { walkInline } from "./inline-walk.js";
 import { figureNoteRange, parseLatexSubfigureCaptions } from "./latex-figure.js";
 import { htmlTextSourceOffsets } from "./markdown-html-table.js";
-import { balancedGroupEnd as findBalanced } from "./inline-scanner.js";
-import { projectComments, advanceCommentProjection } from "./comments.js";
-import { latexListParts } from "./advanced.js";
+import { balancedGroupEnd as findBalanced } from "../prosemirror-shared/inline-scanner.js";
+import { projectComments, advanceCommentProjection } from "../prosemirror-shared/comments.js";
+import { latexListParts } from "../prosemirror-shared/advanced.js";
 import { parseQuartoCallout } from "./callouts.js";
 import { parseLatexHeading, parseTypstHeading } from "./headings.js";
 import { metadataFieldsFor } from "./source-edit.js";
 import { listTrail, parseNestedListTree } from "./markdown-lists.js";
-import { isBlankText } from "./native.js";
+import { isBlankText } from "../prosemirror-shared/native.js";
 import { quartoCaption, quartoVisibleTextFields } from "./quarto-caption.js";
 import { nativeDivBodyBounds } from "./markdown-native-div.js";
 // Position translation between the ProseMirror document and its original

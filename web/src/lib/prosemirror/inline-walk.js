@@ -1,5 +1,5 @@
 import { textWrappers, inlineWrapperTransition } from "./wrappers.js";
-import { markdownTextSourceOffsets } from "./native.js";
+import { markdownTextSourceOffsets } from "../prosemirror-shared/native.js";
 
 const typeOf = node => node.type.name ?? node.type;
 const isText = node => typeOf(node) === "text";

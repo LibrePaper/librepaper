@@ -1,6 +1,6 @@
 import { latexLayoutParagraph } from "./latex-layout-paragraph.js";
-import { latexEnvironment } from "./advanced.js";
-import { balancedGroupEnd } from "./inline-scanner.js";
+import { latexEnvironment } from "../prosemirror-shared/advanced.js";
+import { balancedGroupEnd } from "../prosemirror-shared/inline-scanner.js";
 import { parseSubfloatFigure } from "./latex-subfloat.js";
 
 function group(source, at) {

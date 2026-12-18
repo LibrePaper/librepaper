@@ -1,5 +1,5 @@
 import { normalizeReferenceLabel, parseReferenceDefinition } from "./links.js";
-import { decodeMarkdownInline } from "./native.js";
+import { decodeMarkdownInline } from "../prosemirror-shared/native.js";
 // `[Results]` links to the heading `# Results` (Pandoc's implicit_header_references), and `![Alt][fig]` shows the image
 // that `[fig]:` defines. Both are source atoms. Whether they parse as one depends on blocks elsewhere in the document.
 

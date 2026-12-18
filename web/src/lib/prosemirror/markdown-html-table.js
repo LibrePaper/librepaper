@@ -1,4 +1,4 @@
-import { fingerprint, minimalChange } from "./native.js";
+import { fingerprint, minimalChange } from "../prosemirror-shared/native.js";
 
 // Literal HTML tables in Markdown and Quarto. Only <table>, <thead>, <tbody>,
 // <tfoot>, <tr>, <th> and <td> around plain-text cells are editable. Anything

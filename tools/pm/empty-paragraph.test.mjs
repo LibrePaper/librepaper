@@ -9,13 +9,13 @@ import { applyProjectionUpdate, fillsBlankList, keptPlace, mapSourceOffset, same
 import { markSpecs, nodeSpecs, parse } from "../../web/src/lib/prosemirror/core.js";
 import { visibleInlineText } from "../../web/src/lib/prosemirror/escaped-text.js";
 import { latexSourceSnapshot } from "../../web/src/lib/prosemirror/latex-item-spaces.js";
-import { exposeCommittedItemSpaces } from "../../web/src/lib/prosemirror/latex-item-text.js";
+import { exposeCommittedItemSpaces } from "../../web/src/lib/prosemirror-shared/latex-item-text.js";
 import { paragraphKeys } from "../../web/src/lib/prosemirror/paragraphs.js";
 import { planTransaction } from "../../web/src/lib/prosemirror/planner.js";
 import { createPositionMap } from "../../web/src/lib/prosemirror/positions.js";
 import { createSnapshotCache } from "../../web/src/lib/prosemirror/snapshot.js";
 import { exposeCommittedTableSpaces } from "../../web/src/lib/prosemirror/table-spaces.js";
-import { visualVim } from "../../web/src/lib/prosemirror/vim.js";
+import { visualVim } from "../../web/src/lib/prosemirror-shared/vim.js";
 
 const { ChangeSet } = createRequire(new URL("../../web/package.json", import.meta.url))("@codemirror/state");
 

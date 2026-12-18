@@ -8,7 +8,7 @@ import { blankParagraphAt, exposeBlankParagraphs, keepBlankParagraph, pendingBla
 import { applyProjectionUpdate, sameTextLayout, sourceChangeBetween, transactionChangesContextDefinition } from "../../web/src/lib/prosemirror/context-reconcile.js";
 import { markSpecs, nodeSpecs, parse } from "../../web/src/lib/prosemirror/core.js";
 import { latexSourceSnapshot } from "../../web/src/lib/prosemirror/latex-item-spaces.js";
-import { exposeCommittedItemSpaces } from "../../web/src/lib/prosemirror/latex-item-text.js";
+import { exposeCommittedItemSpaces } from "../../web/src/lib/prosemirror-shared/latex-item-text.js";
 import { leaveListPlan } from "../../web/src/lib/prosemirror/leave-list.js";
 import { paragraphKeys, resumePending, splitPendingDrop, withdrawPending } from "../../web/src/lib/prosemirror/paragraphs.js";
 import { planTransaction } from "../../web/src/lib/prosemirror/planner.js";

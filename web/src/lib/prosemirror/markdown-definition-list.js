@@ -1,4 +1,4 @@
-import { fingerprint } from "./native.js";
+import { fingerprint } from "../prosemirror-shared/native.js";
 
 const lineRows = source => {
   const rows = [];

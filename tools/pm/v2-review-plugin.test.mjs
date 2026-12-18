@@ -107,13 +107,14 @@ test("actual V2 view dependency closure excludes the V1 parser, mapper and revie
   const root = fileURLToPath(new URL("../../", import.meta.url));
   const report = JSON.parse(execFileSync(process.execPath, [fileURLToPath(new URL("./v2-size.mjs", import.meta.url)), root],
     { cwd: root, encoding: "utf8", maxBuffer: 32 * 1024 * 1024 }));
-  assert.equal(Array.isArray(report.retainedV1.paths), true);
+  assert.deepEqual(report.directLegacyEdges, []);
+  assert.deepEqual(report.unintendedLegacyDependencies.paths, []);
   assert.deepEqual(report.retainedV1.paths.filter(path => /\/(?:core|positions|review)\.js$/.test(path)), []);
   const projected = report.projectedRetirement;
   assert.equal(projected.achieved, false);
   assert.match(projected.condition, /Org and draft recovery/);
   assert.deepEqual(projected.wholeV2, report.currentV2);
-  assert.ok(projected.retainedV1.paths.includes("web/src/lib/prosemirror/draft-comparison.js"));
+  assert.ok(projected.retainedV1.paths.includes("web/src/lib/prosemirror-shared/draft-comparison.js"));
   for (const path of report.retainedV1.paths) assert.ok(projected.retainedV1.paths.includes(path));
   assert.equal(new Set(projected.retainedV1.paths).size, projected.retainedV1.files);
   assert.equal(projected.outsideProductionDelta, report.accounting.outsideProductionDelta);

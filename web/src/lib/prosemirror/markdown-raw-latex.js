@@ -1,4 +1,4 @@
-import { balancedGroupEnd } from "./inline-scanner.js";
+import { balancedGroupEnd } from "../prosemirror-shared/inline-scanner.js";
 
 // Raw LaTeX that Markdown shows as source only. Nothing here is executed or expanded.
 

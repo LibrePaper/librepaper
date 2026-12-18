@@ -1,11 +1,11 @@
 import { segments } from "./graphemes.js";
-import { escapeNativeText } from "../prosemirror/native.js";
+import { escapeNativeText } from "../prosemirror-shared/native.js";
 import { escapeAt } from "./escapes.js";
 import { styleDelimiter } from "./styles.js";
 import { parseDocument } from "./parse.js";
 import { planEdit } from "./model.js";
 import { nativeField, spelling } from "./field-spelling.js";
-import { projectComments } from "../prosemirror/comments.js";
+import { projectComments } from "../prosemirror-shared/comments.js";
 
 const ownedItems = blocks => blocks.flatMap(block => [block, ...(block.inline || []), ...ownedItems(block.children || [])]);
 

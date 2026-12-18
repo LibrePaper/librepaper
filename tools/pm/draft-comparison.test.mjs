@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { draftComparison } from '../../web/src/lib/prosemirror/draft-comparison.js';
+import { draftComparison } from '../../web/src/lib/prosemirror-shared/draft-comparison.js';
 const record = { kind: 'object', stale: true, draft: 'local edit', originalValue: 'old', baseSource: 'Before old after', owner: { pos: 8, value: 'old' } };
 test('changed passage has file diff offsets and full current source', () => {
   const result = draftComparison(record, 'Before new after');

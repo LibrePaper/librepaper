@@ -1,4 +1,4 @@
-import { balancedGroupEnd } from "./inline-scanner.js";
+import { balancedGroupEnd } from "../prosemirror-shared/inline-scanner.js";
 import { parseLatexTableStructure } from "./latex-tables.js";
 
 // LaTeX longtable bodies: head, foot and last-foot blocks closed by

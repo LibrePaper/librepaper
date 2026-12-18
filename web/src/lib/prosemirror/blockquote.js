@@ -1,4 +1,4 @@
-import { fingerprint, restoreParagraphStart } from "./native.js";
+import { fingerprint, restoreParagraphStart } from "../prosemirror-shared/native.js";
 
 const QUOTED_LIST_ROW = /^([ \t]*)([-+*]|\d+[.)])([ \t]+)(.*)$/;
 

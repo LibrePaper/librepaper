@@ -1,5 +1,5 @@
 import { findLatexMetadataAuthors, findLatexClassFields } from "./latex-authors.js";
-import { balancedGroupEnd } from "./inline-scanner.js";
+import { balancedGroupEnd } from "../prosemirror-shared/inline-scanner.js";
 import { latexMetadataCommands } from "./metadata-title.js";
 
 const commandSet = new Set([

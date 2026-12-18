@@ -1,7 +1,7 @@
 import { escapeAt } from "./escapes.js";
 import { styleMark } from "./styles.js";
-import { balancedGroupEnd } from "../prosemirror/inline-scanner.js";
-import { latexEnvironment } from "../prosemirror/advanced.js";
+import { balancedGroupEnd } from "../prosemirror-shared/inline-scanner.js";
+import { latexEnvironment } from "../prosemirror-shared/advanced.js";
 
 const space = (source, at) => { while (/\s/.test(source[at] || "")) at++; return at; };
 const group = (source, at) => balancedGroupEnd(source, at, source[at], source[at] === "[" ? "]" : "}");

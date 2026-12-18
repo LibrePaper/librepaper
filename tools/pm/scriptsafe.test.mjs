@@ -4,7 +4,7 @@ import test from "node:test";
 import { Schema } from "prosemirror-model";
 import { EditorState } from "prosemirror-state";
 import { nodeSpecs, markSpecs, parse, serialize } from "../../web/src/lib/prosemirror/core.js";
-import { escapeNativeText } from "../../web/src/lib/prosemirror/native.js";
+import { escapeNativeText } from "../../web/src/lib/prosemirror-shared/native.js";
 import { createPositionMap } from "../../web/src/lib/prosemirror/positions.js";
 import { planTransaction } from "../../web/src/lib/prosemirror/planner.js";
 
