@@ -9,9 +9,13 @@ const formats = {
   markdown: { ext: "md", comment: `<!-- ${HIDDEN} -->`, inline: "`kept`", bold: "**target**", block: "```text\nkept block\n```" },
   quarto: { ext: "qmd", comment: `<!-- ${HIDDEN} -->`, inline: "`kept`", bold: "**target**", block: "```text\nkept block\n```" },
 };
+const org = {
+  ext: "org", comment: `# ${HIDDEN}`, commentLabel: "Preamble", inline: "=kept=", bold: "*target*",
+  block: "#+begin_src text\nkept block\n#+end_src", blockLabel: "kept block",
+};
 
 /** Two V2 app Editors on two real Loro sessions: convergence, carets and per-author undo. */
-export async function checkV2Peers(page, scenario) {
+export async function checkV2Peers(page, scenario, { includeOrg = false } = {}) {
   const originalUrl = await page.evaluate(() => location.href);
   await page.evaluate(() => {
     const url = new URL(location.href);
@@ -36,7 +40,8 @@ export async function checkV2Peers(page, scenario) {
     };
   });
   try {
-    for (const format of Object.keys(formats)) await checkFormat(page, format, scenario);
+    for (const format of Object.keys(formats)) await checkFormat(page, format, formats[format], scenario);
+    if (includeOrg) await checkFormat(page, "org", org, scenario);
   } finally {
     await page.evaluate(url => {
       delete window.readV2Peer;
@@ -45,9 +50,8 @@ export async function checkV2Peers(page, scenario) {
   }
 }
 
-async function checkFormat(page, format, scenario) {
-  const native = formats[format];
-  const displayed = raw => raw.startsWith("`") ? raw.slice(1, -1) : raw;
+async function checkFormat(page, format, native, scenario) {
+  const displayed = raw => raw.startsWith("`") || format === "org" ? raw.slice(1, -1) : raw;
   const open = native.open ?? "", close = native.close ?? "";
   const build = ({ alpha = "Alpha target.", beta = "Beta", gamma = "Gamma target." } = {}) =>
     open + [alpha, native.comment, `${beta} ${native.inline} stays.`, gamma, native.block].join("\n\n") + close;
@@ -61,7 +65,8 @@ async function checkFormat(page, format, scenario) {
     paragraphs: source.slice(open.length, source.length - close.length).split("\n\n")
       .filter(part => part !== native.comment && part !== native.block)
       .map(part => marked.reduce((text, word) => text.replace(bold(word), word), part.replace(inline, "\ufffc"))),
-    objects: [...(native.preamble ?? []), displayed(inline), native.block],
+    objects: [...(native.preamble ?? []), ...(native.commentLabel ? [native.commentLabel] : []),
+      displayed(inline), native.blockLabel ?? native.block],
     strong: marked,
     commentVisible: false, trackedChanges: 0 };
   };

@@ -32,11 +32,7 @@ export async function checkV2PeerFuzz(page) {
           const next = back ? current.slice(0, offset - 1) + current.slice(offset) : current.slice(0, offset) + insert + current.slice(offset);
           await select(page, side, h.prefix + current + ".", h.prefix.length + offset - Number(back), Number(back));
           if (back) await page.keyboard.press("Backspace");
-          else await page.evaluate(({ side, text }) => {
-            const root = document.querySelector(`[data-peer="${side}"] .pm-paper`).pmV2.view.dom;
-            const transfer = new DataTransfer(); transfer.setData("text/plain", text);
-            root.dispatchEvent(new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData: transfer }));
-          }, { side, text: insert });
+          else await paste(page, side, insert);
           h.words.splice(h.at + 1); h.words.push(next); h.at++;
         }
         await expectSides(source(word(left), disconnected ? oldRight : word(right)),
@@ -45,9 +41,23 @@ export async function checkV2PeerFuzz(page) {
       if (disconnected) await reconnect();
       await expectBoth(source(word(left), word(right)), `seed ${seed} round ${round} reconnect`);
     }
-  });
-  await checkV2Peers(page, helpers => checkOverlap(page, helpers, random, rounds));
-  console.log(`V2 peer fuzz seed=${seed}, ${rounds} mixed and ${rounds} same-position rounds per format`);
+  }, { includeOrg: true });
+  await checkV2Peers(page, helpers => checkOverlap(page, helpers, random, rounds), { includeOrg: true });
+  await checkV2Peers(page, helpers => checkDeleteInsert(page, helpers, random, rounds), { includeOrg: true });
+  console.log(`V2 peer fuzz seed=${seed}, ${rounds} rounds per phase and format`);
+}
+
+async function paste(page, side, text) {
+  await page.evaluate(({ side, text }) => {
+    const root = document.querySelector(`[data-peer="${side}"] .pm-paper`).pmV2.view.dom;
+    const transfer = new DataTransfer();
+    transfer.setData("text/plain", text);
+    const event = new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData: transfer });
+    // Firefox may discard the transfer passed to the synthetic event constructor.
+    if (event.clipboardData !== transfer) Object.defineProperty(event, "clipboardData", { value: transfer });
+    root.dispatchEvent(event);
+    if (!event.defaultPrevented) throw new Error("The peer editor did not handle paste");
+  }, { side, text });
 }
 
 async function select(page, side, alpha, offset, length = 0) {
@@ -96,6 +106,53 @@ async function checkOverlap(page, { format, build, expectSides, expectBoth, focu
       await focus(side); await page.keyboard.press("Control+Shift+z");
       await expectBoth(build({ alpha: index === 0 ? firstSurvivor : mergedAlpha }), `${step}: ${side} redo`);
     }
+    alpha = mergedAlpha;
+  }
+}
+
+/** Concurrent deletion and insertion at an edge of the deleted character. */
+async function checkDeleteInsert(page, { format, build, expectSides, expectBoth, focus, delay, reconnect }, random, rounds) {
+  let alpha = "Alpha target.";
+  for (let round = 0; round < rounds; round++) {
+    const at = "Alpha ".length + random("target".length);
+    const removed = alpha[at];
+    const insert = String.fromCharCode(97 + (removed.charCodeAt(0) - 97 + 1 + random(25)) % 26);
+    const edge = at + random(2);
+    const deletion = alpha.slice(0, at) + alpha.slice(at + 1);
+    const insertion = alpha.slice(0, edge) + insert + alpha.slice(edge);
+    const replace = text => alpha.slice(0, at) + text + alpha.slice(at + 1);
+    const source = text => build({ alpha: text });
+    const mergedAlpha = replace(insert);
+    const step = `${format} concurrent delete and insert round ${round + 1}`;
+    await delay();
+    await focus("left");
+    await select(page, "left", alpha, at, 1);
+    await page.keyboard.press("Backspace");
+    await focus("right");
+    await select(page, "right", alpha, edge);
+    await paste(page, "right", insert);
+    await expectSides(source(deletion), source(insertion), `${step}: buffered edits`);
+    await reconnect();
+    await expectBoth(source(mergedAlpha), `${step}: merged`);
+
+    await focus("left");
+    await page.keyboard.press("Control+z");
+    // Either order preserves both characters when the deleted character is restored
+    // at the same boundary as the concurrent insertion.
+    const restored = await page.evaluate(() => window.peerText("left"));
+    assert.ok([source(replace(removed + insert)), source(replace(insert + removed))].includes(restored),
+      `${step}: undo deletion must restore the deleted character and preserve the insertion`);
+    await expectBoth(restored, `${step}: undo deletion`);
+    await focus("right");
+    await page.keyboard.press("Control+z");
+    await expectBoth(source(alpha), `${step}: undo insertion`);
+
+    await focus("left");
+    await page.keyboard.press("Control+Shift+z");
+    await expectBoth(source(deletion), `${step}: redo deletion`);
+    await focus("right");
+    await page.keyboard.press("Control+Shift+z");
+    await expectBoth(source(mergedAlpha), `${step}: redo insertion`);
     alpha = mergedAlpha;
   }
 }
