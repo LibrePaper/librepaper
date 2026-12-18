@@ -253,11 +253,15 @@ impl Record {
         let stem = stem_of(input);
         // A path beginning with `-` can be parsed as an option by renderers.
         // Make it an explicit relative path while retaining its workspace meaning.
-        let input = if input.starts_with('-') { format!("./{input}") } else { input.to_string() };
+        let command_input = if input.starts_with('-') {
+            format!("./{input}")
+        } else {
+            input.to_string()
+        };
         let command = self
             .command
             .iter()
-            .map(|argument| expand_template(argument, &input, stem))
+            .map(|argument| expand_template(argument, &command_input, stem))
             .collect::<Result<Vec<_>, _>>()?;
         let result = expand_template(&self.result, input, stem)?;
         if !RelPath::is_local(&result) {
