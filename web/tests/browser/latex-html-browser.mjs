@@ -1,6 +1,6 @@
-// Actual LaTeXML WASM through the application's adapter. The overlay serves
-// freshly built engine files beside the existing mirror's verified bundles;
-// no release, deployment, or existing mirror is modified by this check.
+// Actual LaTeXML WASM through the application's adapter. Standalone checks
+// can overlay freshly built engines; bundled application checks use the
+// published mirror unchanged.
 import assert from "node:assert/strict";
 import { createHash, createHmac } from "node:crypto";
 import { spawn, spawnSync } from "node:child_process";
@@ -108,6 +108,7 @@ await new Promise((done) => server.listen(0, "127.0.0.1", done));
 const base = `http://127.0.0.1:${server.address().port}`;
 const scratch = mkdtempSync(join(tmpdir(), "librepaper-latexml-browser-"));
 const appData = join(scratch, "app-data");
+mkdirSync(appData, { recursive: true });
 let tab;
 let app;
 let postgres;
