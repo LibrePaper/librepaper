@@ -1,6 +1,6 @@
 ---
 name: librepaper
-description: Work with LibrePaper, the browser editor for LaTeX, Typst, Quarto, Markdown, Org and HTML projects. Covers acting on a project through an `lpt_` agent token (reading, commenting, proposing tracked changes, editing, the librepaper MCP server and `mcp__librepaper` tools), syncing a folder or Git repository with `librepaper pull` and `librepaper push` or the GitHub sync Action, setting up and running a self-hosted server with the Docker Compose kit (librepaper.toml, sign-in providers, limits, upgrades, logs, resource use, abuse reports and moderation, backups and restore drills), and contributing to the LibrePaper code (building, testing, security review). Use when the user pastes an `lpt_` token, asks to proofread, review, comment on or edit a LibrePaper document, mentions `librepaper mcp`, `librepaper pull` or `push`, `LibrePaper/sync-action`, `./manage`, `librepaper.toml`, `admin moderate`, the admin console, or works in the LibrePaper repository.
+description: Work with LibrePaper, the browser editor for LaTeX, Typst, Quarto, Markdown, Org and HTML projects. Covers acting on a project through an `lpt_` agent token (reading, commenting, proposing tracked changes, editing, the librepaper MCP server and `mcp__librepaper` tools), syncing a folder or Git repository with `librepaper pull` and `librepaper push` or the GitHub sync Action, setting up and running a self-hosted server with the Docker Compose kit (librepaper.toml, sign-in providers, limits, upgrades, logs, resource use, abuse reports, privacy incidents and moderation, backups and restore drills), and contributing to the LibrePaper code (building, testing, security review). Use when the user pastes an `lpt_` token, asks to proofread, review, comment on or edit a LibrePaper document, mentions `librepaper mcp`, `librepaper pull` or `push`, `LibrePaper/sync-action`, `./manage`, `librepaper.toml`, `admin moderate`, the admin console, or works in the LibrePaper repository.
 ---
 
 # LibrePaper
@@ -24,6 +24,7 @@ Load only the file the current task needs. Do not read the others.
 - **Installing a new server, editing `librepaper.toml`, sign-in providers, or a limit users hit.** Load [references/host-setup.md](references/host-setup.md).
 - **Upgrading, checking health, reading logs, or explaining resource use or an admin console graph.** Load [references/host-operate.md](references/host-operate.md).
 - **An abuse report, a copyright complaint, a takedown notice, or blocking an account, hiding a project or erasing an account.** Load [references/host-moderation.md](references/host-moderation.md).
+- **A privacy incident, breach notification or incident register.** Load [references/host-privacy-incidents.md](references/host-privacy-incidents.md).
 - **Backups: a restore drill, a failed backup, or a backup alert.** Load [references/host-backups.md](references/host-backups.md).
 
 **Changing the code**
