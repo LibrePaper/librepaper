@@ -2,6 +2,7 @@ import "./v2-native-core.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 const { parseDocument } = await import("../../web/src/lib/prosemirror-v2/parse.js");
+const { planEdit } = await import("../../web/src/lib/prosemirror-v2/model.js");
 
 const styled = {
   latex: String.raw`\textbf{Alpha \emph{Beta} tail}`,
@@ -135,8 +136,22 @@ for (const [format, source] of [["latex", String.raw`\textbf{}`], ["typst", "#st
   assert.equal(parseDocument(refilled, format).fields[0].text, "New");
 });
 for (const format of ["typst", "markdown", "quarto"]) test(`${format}: malformed or escaped markers do not acquire wrappers`, () => {
-  for (const source of ["***Broken***", "_ spaced _", String.raw`\*Hidden\*`, "word_name_word"]) {
+  const stars = format === "typst" ? "***Broken***" : "****Broken****";
+  for (const source of [stars, "_ spaced _", String.raw`\*Hidden\*`, "word_name_word"]) {
     assert.equal(parseDocument(source, format).fields.some(field => field.extents.some(extent => extent.mark)), false, source);
+  }
+});
+for (const format of ["markdown", "quarto"]) test(`${format}: triple asterisks have independently removable marks`, () => {
+  for (const [first, second, remainingSource] of [["em", "strong", "**Word**"], ["strong", "em", "*Word*"]]) {
+    const combined = parseDocument("***Word***", format), field = combined.fields[0];
+    assert.equal(field.text, "Word");
+    assert.deepEqual(field.marks, ["em", "strong"]);
+    const firstRemoval = planEdit(combined, { kind: "mark", id: field.id, from: 0, to: 4, mark: first });
+    assert.equal(firstRemoval?.source, remainingSource);
+    const remaining = parseDocument(firstRemoval.source, format), remainingField = remaining.fields[0];
+    assert.deepEqual(remainingField.marks, [second]);
+    const secondRemoval = planEdit(remaining, { kind: "mark", id: remainingField.id, from: 0, to: 4, mark: second });
+    assert.equal(secondRemoval?.source, "Word");
   }
 });
 test("LaTeX comment braces do not end named wrappers", () => {
