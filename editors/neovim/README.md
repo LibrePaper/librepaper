@@ -30,12 +30,21 @@ The default command is the bridge under the repository's `web` directory, so
 invocation. The plugin starts one bridge for the project session.
 
 The bridge uses the LibrePaper CLI login by default. Select the deployment
-before logging in:
+before logging in. `LPServer` stores only the HTTP(S) origin in Neovim's state
+directory, so it applies to future `LP` list/open requests without changing a
+project that is already open:
 
-```sh
-export LIBREPAPER_SERVER="https://example.org"
-librepaper login
+```vim
+:LPServer https://example.org
+:LPLogin
 ```
+
+`:LPLogin` runs `librepaper login --server URL` with argument-based server
+selection, displays the device link and code, opens the link in a browser, and
+offers the project picker after sign-in succeeds. It uses the CLI's normal
+origin-scoped token cache; tokens are never copied into Neovim configuration.
+If you prefer a different executable, pass `cli = "/path/to/librepaper"` to
+`setup` (or a list such as `{ "/path/to/librepaper" }`).
 
 If a project token is required, provide it through Neovim's environment rather
 than putting it in `:LP`, `:lua`, a Lua file committed to the repository, or a
@@ -72,10 +81,21 @@ project buffer when it should become a project edit.
 ## Connection and preview commands
 
 ```vim
+:LPServer      " show the selected deployment origin
+:LPLogin       " sign in to the selected deployment
+:LPLogout      " sign out of every cached CLI deployment
 :LPStatus      " show synced, pending, offline, or error
 :LPPreview     " open the returned browser preview URL
 :LPDisconnect  " close the project bridge
 ```
+
+`:LPDisconnect` only closes the current project bridge. `:LPLogout` is broader:
+the CLI logout command clears and attempts to revoke every cached deployment
+sign-in, not just the selected server, and then closes the current bridge.
+Mirrored project buffers and their unsent local edits remain in Neovim after
+either command; reconnect and reopen the project to continue. The logout
+confirmation does not affect an inherited `LIBREPAPER_TOKEN` environment
+variable.
 
 When the connection is temporarily unavailable, local project edits remain in
 the session and are sent when the bridge reconnects. `LPStatus` reports the

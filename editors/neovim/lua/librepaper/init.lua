@@ -5,15 +5,125 @@ local M = {}
 local configured = false
 local options = {}
 local project_state = nil
+local active_server = nil
 local files_cache = {}
 local current_status = "offline"
 local ui
+local server_loaded = false
+local configured_server = nil
+local login_job = nil
 
 local function show_error(message)
   if not message then return end
   if vim.notify then
     local level = vim.log and vim.log.levels and vim.log.levels.ERROR or 4
     vim.notify(tostring(message), level)
+  end
+end
+
+local function show_info(message)
+  if not message then return end
+  if vim.notify then
+    local level = vim.log and vim.log.levels and vim.log.levels.INFO or 2
+    vim.notify("LibrePaper: " .. tostring(message), level)
+  else
+    print("LibrePaper: " .. tostring(message))
+  end
+end
+
+local function trim(value)
+  return tostring(value or ""):gsub("^%s+", ""):gsub("%s+$", "")
+end
+
+local function validate_server(value)
+  local raw = trim(value)
+  local scheme, authority = raw:match("^(https)://([^/?#]+)/?$")
+  if not scheme then scheme, authority = raw:match("^(http)://([^/?#]+)/?$") end
+  if not scheme or not authority or authority:find("@", 1, true) or authority:find("%s") then
+    return nil, "server must be an HTTP(S) origin, such as https://librepaper.example.org"
+  end
+  return scheme:lower() .. "://" .. authority
+end
+
+local function server_state_path()
+  return vim.fn.stdpath("state") .. "/librepaper/server"
+end
+
+local function load_server()
+  if server_loaded then return configured_server end
+  server_loaded = true
+  local ok, lines = pcall(vim.fn.readfile, server_state_path())
+  if ok and type(lines) == "table" and lines[1] then
+    configured_server = validate_server(lines[1])
+  end
+  if not configured_server then
+    configured_server = validate_server(options.server or vim.env.LIBREPAPER_SERVER)
+  end
+  return configured_server
+end
+
+local function current_server()
+  return load_server()
+end
+
+local function set_server(value)
+  local origin, err = validate_server(value)
+  if not origin then return nil, err end
+  local path = server_state_path()
+  local directory = vim.fn.fnamemodify(path, ":h")
+  if vim.fn.mkdir(directory, "p") ~= 1 and vim.fn.isdirectory(directory) ~= 1 then
+    return nil, "could not create Neovim state directory"
+  end
+  local ok, write_err = pcall(vim.fn.writefile, { origin }, path)
+  if not ok then return nil, tostring(write_err) end
+  server_loaded = true
+  configured_server = origin
+  return origin
+end
+
+local function open_external(url)
+  if vim.ui and vim.ui.open then
+    local ok, err = pcall(vim.ui.open, url)
+    if ok and err ~= false then return true end
+  end
+  local ok = pcall(vim.fn.jobstart, { "xdg-open", url }, { detach = true })
+  return ok
+end
+
+local function server_from_url(value)
+  local origin = tostring(value or ""):match("^(https://[^/]+)")
+    or tostring(value or ""):match("^(http://[^/]+)")
+  return origin and validate_server(origin) or nil
+end
+
+local function cli_command()
+  if type(options.cli) == "table" then
+    local command = {}
+    for _, part in ipairs(options.cli) do command[#command + 1] = part end
+    return command
+  end
+  return { options.cli or "librepaper" }
+end
+
+local function login_output(stream, data, browser_opened)
+  stream.buffer = stream.buffer or ""
+  for _, chunk in ipairs(data or {}) do
+    stream.buffer = stream.buffer .. tostring(chunk or "")
+    if chunk == "" or _ < #(data or {}) then
+      local line = stream.buffer:gsub("\r", "")
+      stream.buffer = ""
+      if line ~= "" and line:gsub("%.", "") ~= "" then
+        vim.schedule(function() show_info(line) end)
+        if not browser_opened.value then
+          local url = line:match("https://[^%s%]%),;]+")
+            or line:match("http://[^%s%]%),;]+")
+          if url then
+            browser_opened.value = true
+            vim.schedule(function() open_external(url) end)
+          end
+        end
+      end
+    end
   end
 end
 
@@ -33,10 +143,37 @@ end
 
 local function disconnected(message)
   project_state = nil
+  active_server = nil
   files_cache = {}
   current_status = "offline"
   buffer.reset()
   if ui and ui.notify then ui.notify("status", { state = "offline", message = message }) end
+end
+
+local function modified_project_buffers()
+  for _, bufnr in ipairs(vim.api.nvim_list_bufs()) do
+    if vim.api.nvim_buf_is_valid(bufnr) and buffer.file(bufnr) then
+      local modified = false
+      pcall(function() modified = vim.bo[bufnr].modified end)
+      if modified then return true end
+    end
+  end
+  return false
+end
+
+local function confirm_project_disconnect(action)
+  if not modified_project_buffers() then return true end
+  local answer = vim.fn.confirm(
+    "LibrePaper has modified project buffers. " .. action .. " will preserve them locally.",
+    "&Continue\n&Cancel",
+    2
+  )
+  return answer == 1
+end
+
+local function disconnect_bridge()
+  rpc.close()
+  disconnected("disconnected")
 end
 
 local function command_default()
@@ -59,6 +196,10 @@ local function ensure_started()
 end
 
 local function request(method, params, callback)
+  params = params or {}
+  if (method == "list" or method == "open") and params.server == nil then
+    params = vim.tbl_extend("force", { server = current_server() }, params)
+  end
   local ok, err = ensure_started()
   if not ok then
     if callback then callback(nil, err) end
@@ -123,11 +264,16 @@ function M.setup(opts)
   if configured then
     if opts and not rpc.running() then
       for key, value in pairs(opts) do options[key] = value end
+      if opts.server then
+        server_loaded = false
+        configured_server = nil
+      end
     end
     return M
   end
   configured = true
   options = opts or {}
+  server_loaded = false
   local ok, loaded = pcall(require, "librepaper.ui")
   if ok then ui = loaded end
   buffer.setup({ request = request, on_write = save_buffer, status = function(kind, message)
@@ -139,15 +285,29 @@ end
 
 function M.open(slug, callback)
   M.setup()
+  local target_server = current_server()
   local ok, err = ensure_started()
   if not ok then if callback then callback(nil, err) end; return end
-  if project_state and (not slug or project_state.slug == slug) then
+  if project_state and not slug then
     if callback then callback(project_state) end
     return
   end
-  if project_state and slug and project_state.slug and project_state.slug ~= slug then
+  if project_state and project_state.slug == slug
+      and (not target_server or not active_server or target_server == active_server) then
+    if callback then callback(project_state) end
+    return
+  end
+  if project_state and slug and project_state.slug
+      and (project_state.slug ~= slug or (target_server and active_server and target_server ~= active_server)) then
+    if not confirm_project_disconnect("Switching servers/projects") then
+      local message = "kept the current LibrePaper project open"
+      show_error(message)
+      if callback then callback(nil, message) end
+      return
+    end
     buffer.reset()
     project_state = nil
+    active_server = nil
     request("close", {}, function() M.open(slug, callback) end)
     return
   end
@@ -169,6 +329,7 @@ function M.open(slug, callback)
       return
     end
     project_state = result or {}
+    active_server = target_server or project_state.server or server_from_url(project_state.url)
     buffer.setup({
       root = project_state.root,
       request = request,
@@ -237,13 +398,102 @@ function M.status()
   return current_status
 end
 
+function M.server()
+  return current_server()
+end
+
+function M.set_server(value)
+  local origin, err = set_server(value)
+  if not origin then
+    show_error(err)
+    return nil, err
+  end
+  print("LibrePaper server: " .. origin)
+  return origin
+end
+
+function M.login()
+  M.setup()
+  if login_job and login_job > 0 then
+    show_error("a LibrePaper login is already in progress")
+    return
+  end
+  local server = current_server()
+  if not server then
+    show_error("set a server first with :LPServer https://librepaper.example.org")
+    return
+  end
+  local browser_opened = { value = false }
+  local browser_streams = { stdout = {}, stderr = {} }
+  local command = cli_command()
+  command[#command + 1] = "login"
+  command[#command + 1] = "--server"
+  command[#command + 1] = server
+  local ok, job = pcall(vim.fn.jobstart, command, {
+    stdin = "null",
+    stdout = "pipe",
+    stderr = "pipe",
+    on_stdout = function(_, data) login_output(browser_streams.stdout, data, browser_opened) end,
+    on_stderr = function(_, data) login_output(browser_streams.stderr, data, browser_opened) end,
+    on_exit = function(_, code)
+      login_job = nil
+      vim.schedule(function()
+        if code == 0 then
+          show_info("signed in to " .. server)
+          if current_server() == server then choose_project()
+          else show_info("server selection changed; run :LP to choose a project") end
+        else
+          show_error("librepaper login failed (exit " .. tostring(code) .. ")")
+        end
+      end)
+    end,
+  })
+  if not ok or not job or job <= 0 then
+    show_error("could not start librepaper login")
+    return
+  end
+  login_job = job
+  show_info("starting sign-in for " .. server)
+end
+
+function M.logout()
+  M.setup()
+  local answer = vim.fn.confirm(
+    "LibrePaper logout signs out of every cached CLI server. Continue?",
+    "&Logout\n&Cancel",
+    2
+  )
+  if answer ~= 1 then return end
+  if not confirm_project_disconnect("Logging out") then return end
+  disconnect_bridge()
+  local command = cli_command()
+  command[#command + 1] = "logout"
+  local logout_streams = { stdout = {}, stderr = {} }
+  local no_browser = { value = true }
+  local ok, job = pcall(vim.fn.jobstart, command, {
+    stdin = "null",
+    stdout = "pipe",
+    stderr = "pipe",
+    on_stdout = function(_, data) login_output(logout_streams.stdout, data, no_browser) end,
+    on_stderr = function(_, data) login_output(logout_streams.stderr, data, no_browser) end,
+    on_exit = function(_, code)
+      vim.schedule(function()
+        if code == 0 then show_info("signed out of cached CLI servers")
+        else show_error("librepaper logout failed (exit " .. tostring(code) .. ")") end
+      end)
+    end,
+  })
+  if not ok or not job or job <= 0 then show_error("could not start librepaper logout") end
+end
+
 function M.project()
   return project_state
 end
 
 function M.disconnect()
-  rpc.close()
-  disconnected("disconnected")
+  if not confirm_project_disconnect("Disconnecting") then return false end
+  disconnect_bridge()
+  return true
 end
 
 function M.preview()
@@ -266,6 +516,15 @@ function M._install_commands()
       end)
     end
   end, { nargs = "?" })
+  vim.api.nvim_create_user_command("LPServer", function(opts)
+    if opts.args == "" then
+      print("LibrePaper server: " .. (current_server() or "(not set)"))
+    else
+      M.set_server(opts.args)
+    end
+  end, { nargs = "?" })
+  vim.api.nvim_create_user_command("LPLogin", function() M.login() end, {})
+  vim.api.nvim_create_user_command("LPLogout", function() M.logout() end, {})
   vim.api.nvim_create_user_command("LPFiles", function() M.files() end, {})
   vim.api.nvim_create_user_command("LPDisconnect", function() M.disconnect() end, {})
   vim.api.nvim_create_user_command("LPPreview", function() M.preview() end, {})

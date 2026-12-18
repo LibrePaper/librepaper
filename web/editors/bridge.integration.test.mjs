@@ -113,6 +113,55 @@ async function mintDeviceToken(deployment) {
   return claimed.token;
 }
 
+async function signedInIdentity(deployment) {
+  const response = await fetch(new URL("/api/me", deployment.base), {
+    headers: { "x-librepaper-client": "1", cookie: deployment.cookie },
+  });
+  const body = await response.json();
+  assert.equal(response.status, 200, JSON.stringify(body));
+  assert.ok(body.id, JSON.stringify(body));
+  assert.ok(body.name, JSON.stringify(body));
+  return body;
+}
+
+test("headless Neovim connection commands use an isolated stub CLI", async (t) => {
+  const nvim = process.env.NVIM || "nvim";
+  if (spawnSync(nvim, ["--version"], { stdio: "ignore" }).status !== 0) return t.skip("Neovim is not installed");
+  const sandbox = await mkdtemp(join(tmpdir(), "librepaper-nvim-commands-"));
+  const headless = join(repository, "editors/neovim/tests/commands.lua");
+  const child = spawn(nvim, ["--headless", "-u", "NONE", "-l", headless], {
+    cwd: repository,
+    env: {
+      ...process.env,
+      LIBREPAPER_NVIM_RUNTIME: join(repository, "editors/neovim"),
+      XDG_STATE_HOME: join(sandbox, "state"),
+      XDG_CONFIG_HOME: join(sandbox, "config"),
+    },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  let output = "";
+  child.stdout.setEncoding("utf8").on("data", (chunk) => { output += chunk; });
+  child.stderr.setEncoding("utf8").on("data", (chunk) => { output += chunk; });
+  try {
+    const exit = await new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        child.kill("SIGKILL");
+        reject(new Error(`headless Neovim command regression timed out: ${output}`));
+      }, 15000);
+      child.once("error", reject);
+      child.once("close", (code, signal) => {
+        clearTimeout(timer);
+        resolve({ code, signal });
+      });
+    });
+    assert.equal(exit.code, 0, `headless Neovim command regression failed (${exit.signal}): ${output}`);
+    assert.match(output, /headless Neovim command regression passed/);
+  } finally {
+    if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
+    await rm(sandbox, { recursive: true, force: true });
+  }
+});
+
 test("real bridge, Neovim-facing RPC, and browser edits converge on a deployment", async (t) => {
   if (!existsSync(bridge)) return t.skip("bridge.mjs is supplied by the transport implementation");
   const bun = process.env.BUN || "bun";
@@ -132,7 +181,12 @@ test("real bridge, Neovim-facing RPC, and browser edits converge on a deployment
   let page;
   let transport;
   let nvimProcess;
-  const bridgeEnv = { ...process.env, LIBREPAPER_NEOVIM_CACHE: bridgeCache };
+  const bridgeEnv = {
+    ...process.env,
+    LIBREPAPER_NEOVIM_CACHE: bridgeCache,
+    XDG_STATE_HOME: join(bridgeCache, "state"),
+    XDG_CONFIG_HOME: join(bridgeCache, "config"),
+  };
   try {
     const paper = await deployment.publish({
       title: "Neovim bridge acceptance",
@@ -140,6 +194,7 @@ test("real bridge, Neovim-facing RPC, and browser edits converge on a deployment
       source: "# Bridge acceptance\n\nThe browser and Neovim share this source.\n",
     });
     const slug = paper.slug;
+    const identity = await signedInIdentity(deployment);
     const token = await mintDeviceToken(deployment);
 
     page = await browser("chromium", join(profile, "browser"), 31000 + Math.floor(Math.random() * 10000));
@@ -150,7 +205,7 @@ test("real bridge, Neovim-facing RPC, and browser edits converge on a deployment
     transport = rpcProcess(bridgeEnv);
     const projects = await transport.call("list", { server: deployment.base, token });
     assert.ok(projects.some(item => item.slug === slug));
-    const project = await transport.call("open", { slug, server: deployment.base, token, name: "Neovim acceptance" });
+    const project = await transport.call("open", { slug, server: deployment.base, token });
     assert.equal(project.slug, slug);
     const files = await transport.call("files");
     const file = files.find((entry) => entry.path === "document.md");
@@ -191,6 +246,17 @@ test("real bridge, Neovim-facing RPC, and browser edits converge on a deployment
     assert.ok(bridgeEdit.rev > before.rev);
     const presence = await transport.call("presence", {file: file.id, offset: 3, selection_end: 9});
     assert.equal(presence.local.file, file.id);
+    assert.equal(presence.local.name, identity.name, "bridge presence uses the signed-in display name");
+    assert.match(presence.local.color || "", /^#[0-9a-f]{6}$/i,
+      "bridge presence has the signed-in person's colour");
+    const caretClass = `user-color-${presence.local.color.slice(1).toLowerCase()}`;
+    await until("signed-in bridge caret in CodeMirror", () => page.evaluate(`(() => {
+      const caret = document.querySelector(".cm-editor .loro-cursor");
+      if (!caret) return false;
+      const label = caret.style.getPropertyValue("--name");
+      return label === ${JSON.stringify(JSON.stringify(identity.name))}
+        && caret.classList.contains(${JSON.stringify(caretClass)});
+    })()`));
 
     const comment = await transport.call("comment", {
       file: file.id,
@@ -239,7 +305,7 @@ test("real bridge, Neovim-facing RPC, and browser edits converge on a deployment
 
     await transport.close();
     transport = rpcProcess(bridgeEnv);
-    const reopened = await transport.call("open", { slug, server: deployment.base, token, name: "Neovim acceptance" });
+    const reopened = await transport.call("open", { slug, server: deployment.base, token });
     assert.equal(reopened.slug, slug);
     const reopenedFiles = await transport.call("files");
     const reopenedFile = reopenedFiles.find((entry) => entry.id === file.id);
