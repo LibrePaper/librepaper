@@ -483,7 +483,10 @@ mod asset_tests {
             .to_str()
             .unwrap();
         assert_eq!(csp, SHELL_POLICY);
-        assert_eq!(response.headers()["cross-origin-opener-policy"], "same-origin");
+        assert_eq!(
+            response.headers()["cross-origin-opener-policy"],
+            "same-origin"
+        );
         let script_src = csp
             .split("; ")
             .find(|d| d.starts_with("script-src "))

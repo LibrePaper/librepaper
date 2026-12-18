@@ -235,7 +235,8 @@ impl TokenCache {
         let answer = self
             .entries
             .try_get_with(key, async {
-                if network.is_some_and(|key| self.source_budgets.check_key(&key.to_owned()).is_err())
+                if network
+                    .is_some_and(|key| self.source_budgets.check_key(&key.to_owned()).is_err())
                 {
                     return Err(ProviderError::Busy);
                 }

@@ -420,10 +420,7 @@ async fn the_admin_host_sends_a_stranger_to_github_and_answers_nothing_else() {
     // Equivalent spellings of the configured admin host pass through the
     // same anonymous authentication gate, with the same response boundary.
     let canonical = f.get(ADMIN_HOST, "/data?points=10").send().await.unwrap();
-    for host in [
-        "Admin.Paper.Example",
-        "admin.paper.example:443",
-    ] {
+    for host in ["Admin.Paper.Example", "admin.paper.example:443"] {
         let response = f.get(host, "/data?points=10").send().await.unwrap();
         assert_eq!(response.status(), canonical.status(), "{host}");
         assert_eq!(
@@ -1545,10 +1542,7 @@ async fn host_spellings_that_name_the_admin_origin_are_the_admin_side() {
         return;
     };
 
-    for host in [
-        "Admin.Paper.Example",
-        "admin.paper.example:443",
-    ] {
+    for host in ["Admin.Paper.Example", "admin.paper.example:443"] {
         let response = f.get(host, "/").send().await.unwrap();
         assert_eq!(response.status().as_u16(), 302, "{host}");
         let location = header(&response, "location").unwrap_or_default();

@@ -444,7 +444,9 @@ mod tests {
     #[test]
     fn leading_dash_inputs_are_explicit_relative_paths() {
         let expanded = default_record(Key::parse("latex.pdf").unwrap())
-            .unwrap().expand("-unsafe.tex").unwrap();
+            .unwrap()
+            .expand("-unsafe.tex")
+            .unwrap();
         assert_eq!(expanded.command.last().unwrap(), "./-unsafe.tex");
     }
 
