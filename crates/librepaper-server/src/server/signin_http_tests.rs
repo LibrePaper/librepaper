@@ -323,18 +323,6 @@ fn max_age(set_cookie: &str) -> i64 {
         .unwrap()
 }
 
-/// The expiry a session cookie carries inside its signed payload.
-fn signed_expiry(session: &str) -> i64 {
-    let payload = session
-        .strip_prefix("v2.")
-        .unwrap()
-        .split('.')
-        .next()
-        .unwrap();
-    let text = String::from_utf8(URL_SAFE_NO_PAD.decode(payload).unwrap()).unwrap();
-    text.rsplit('|').next().unwrap().parse().unwrap()
-}
-
 /// A sign-in that has gone as far as the provider's door.
 struct Started {
     /// What the browser sends back to the callback.
@@ -1142,7 +1130,9 @@ async fn a_session_of_a_provider_no_longer_configured_cannot_publish() {
 /// the token's `expires_in`.
 async fn lifetimes(fixture: &Fixture) -> (i64, i64, i64) {
     let session = sign_in(fixture, ID).await;
-    let ahead = signed_expiry(value(&session)) - now_unix();
+    let expiry = librepaper_base::auth::session_deadline(&fixture.server.key, value(&session))
+        .expect("the issued session has a valid signature and expiry");
+    let ahead = expiry - now_unix();
 
     let asked = fixture
         .post_json("/api/auth/device", None, &json!({}))
