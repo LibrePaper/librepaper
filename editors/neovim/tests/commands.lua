@@ -34,20 +34,22 @@ local function wait_for(predicate, message)
   assert(vim.wait(5000, predicate, 20), message)
 end
 
--- The bridge is also a stub, so an accidental picker refresh cannot start a
--- real Bun process or make a request while this command-only test runs.
-lp.setup({ cli = { cli }, cmd = { cli } })
+local function assert_args(expected, message)
+  assert(vim.deep_equal(lines(), expected), message .. ": " .. vim.inspect(lines()))
+end
 
-local server = "https://login.example.test"
+-- Keep the bridge stub separate from the CLI recorder. An accidental picker
+-- refresh cannot start a real Bun process or append fake bridge frames to the
+-- CLI log used for the exact argument assertions below.
+lp.setup({ cli = { cli }, cmd = { "/bin/true" } })
+
+local server = "https://example.test"
 vim.cmd("LPServer " .. server)
 vim.cmd("LPLogin")
 wait_for(function()
-  local value = table.concat(lines(), "\n")
-  return value:find("login", 1, true) and value:find(server, 1, true)
+  return vim.deep_equal(lines(), { "login", "--server", server })
 end, "LPLogin did not invoke the configured CLI for the selected server")
-local login = table.concat(lines(), "\n")
-assert(login:find("login", 1, true), "LPLogin must run `librepaper login`")
-assert(login:find(server, 1, true), "LPLogin must pass the :LPServer URL")
+assert_args({ "login", "--server", server }, "LPLogin arguments")
 
 local before_cancel = #lines()
 vim.fn.confirm = function() return 2 end
@@ -58,8 +60,9 @@ assert(#lines() == before_cancel, "cancelled LPLogout must not invoke the CLI")
 vim.fn.confirm = function() return 1 end
 vim.cmd("LPLogout")
 wait_for(function()
-  return table.concat(lines(), "\n"):find("logout", 1, true) ~= nil
+  return vim.deep_equal(lines(), { "login", "--server", server, "logout" })
 end, "accepted LPLogout did not invoke the configured CLI")
+assert_args({ "login", "--server", server, "logout" }, "LPLogout arguments")
 
 -- Disconnect only tears down the bridge. It must not be an alias for the
 -- account-wide CLI logout command (and remains safe when no bridge ran).
