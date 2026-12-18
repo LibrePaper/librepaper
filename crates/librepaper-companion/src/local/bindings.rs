@@ -118,14 +118,21 @@ impl BindingStore {
     /// inside the intended LibrePaper directory, even when path components
     /// beneath that base are symlinks.
     pub fn create_default_run_dir(project: &str) -> Result<PathBuf, String> {
+        use etcetera::base_strategy::{BaseStrategy, Xdg};
+        let home = Xdg::new()
+            .map(|strategy| strategy.home_dir().to_path_buf())
+            .unwrap_or_default();
+        Self::create_default_under(&home.join("LibrePaper"), project)
+    }
+
+    fn create_default_under(base: &Path, project: &str) -> Result<PathBuf, String> {
         let project = super::store::valid_project(project)
             .filter(|name| Path::new(name).components().count() == 1
                 && matches!(Path::new(name).components().next(), Some(std::path::Component::Normal(_))))
             .ok_or_else(|| "that project name is not a single folder name".to_string())?;
-        let suggested = Self::default_run_dir(&project);
-        let base = suggested.parent().ok_or_else(|| "could not determine the default folder".to_string())?;
         std::fs::create_dir_all(base).map_err(|e| format!("could not create the folder: {e}"))?;
         let canonical_base = std::fs::canonicalize(base).map_err(|e| format!("could not open the default folder: {e}"))?;
+        let suggested = base.join(project);
         std::fs::create_dir_all(&suggested).map_err(|e| format!("could not create the folder: {e}"))?;
         let canonical = std::fs::canonicalize(&suggested).map_err(|e| format!("could not open the default folder: {e}"))?;
         if canonical.parent() != Some(canonical_base.as_path()) {
@@ -384,8 +391,22 @@ mod validation_tests {
 
     #[test]
     fn default_run_directory_requires_one_normal_component() {
-        assert!(BindingStore::create_default_run_dir("../escape").is_err());
-        assert!(BindingStore::create_default_run_dir("a/b").is_err());
-        assert!(BindingStore::create_default_run_dir("paper").is_ok());
+        let base = tempfile::tempdir().unwrap();
+        for name in [".", "..", "../escape", "a/b"] {
+            assert!(BindingStore::create_default_under(base.path(), name).is_err(), "{name}");
+        }
+        assert!(BindingStore::create_default_under(base.path(), "paper").is_ok());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn default_run_directory_rejects_a_symlink_escape() {
+        let parent = tempfile::tempdir().unwrap();
+        let base = parent.path().join("LibrePaper");
+        let outside = parent.path().join("outside");
+        std::fs::create_dir(&base).unwrap();
+        std::fs::create_dir(&outside).unwrap();
+        std::os::unix::fs::symlink(&outside, base.join("paper")).unwrap();
+        assert!(BindingStore::create_default_under(&base, "paper").is_err());
     }
 }
