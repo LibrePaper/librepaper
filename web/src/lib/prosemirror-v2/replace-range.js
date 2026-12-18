@@ -156,7 +156,11 @@ export function planReplaceRange(snapshot, { pieces, from, to, text, runs }) {
     return piece.id !== actual.id || piece.from !== actual.from || piece.to !== actual.to;
   })) return null;
   if (!selected.length && first === last && from !== to) return null;
-  const input = runs || [{ text, marks: [] }];
+  // A replacement inside one field inherits the same style as a native
+  // field edit. A mixed selection uses plain text unless given explicit runs.
+  const inherited = selected.length === 1 && first === last
+    ? window.find(field => field.id === selected[0].id).marks : [];
+  const input = runs || [{ text, marks: inherited }];
   if (!Array.isArray(input) || input.some(run => typeof run?.text !== "string" ||
       !Array.isArray(run.marks) || run.marks.some(mark => !styleDelimiter(format, mark))) ||
       input.map(run => run.text).join("") !== text) return null;
