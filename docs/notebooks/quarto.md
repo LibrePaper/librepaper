@@ -55,7 +55,7 @@ Downloading as HTML, PDF or DOCX also runs the code.
 
 Published results show what your code made from your data, and count against the document owner's storage. Delete them in **Settings → Account → Account storage → Storage by document → Delete shared results**.
 
-## Custom formats and extensions
+## Extensions
 
 A [Quarto extension](https://quarto.org/docs/extensions/) goes in an `_extensions/<name>/` folder next to the document, with its `_extension.yml`. Name its format in the document's YAML:
 
