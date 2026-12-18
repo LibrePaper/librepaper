@@ -8,14 +8,13 @@
 import { createHash } from "node:crypto";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join } from "node:path";
 import { stdin, stdout } from "node:process";
 
 import { createApi } from "./api.mjs";
 import { createEdits } from "./edits.mjs";
 import { presenceColour } from "../src/lib/presence-colour.js";
 
-const rootDir = resolve(import.meta.dirname, "..");
 const reconnectBase = 250;
 const reconnectLimit = 10_000;
 
@@ -32,6 +31,8 @@ function serverUrl(value) {
 }
 
 function tokenCachePath() {
+  const configured = String(process.env.LIBREPAPER_BRIDGE_TOKENS || "").trim();
+  if (configured) return configured;
   const state = process.env.XDG_STATE_HOME || join(homedir(), ".local", "state");
   return join(state, "librepaper", "tokens.json");
 }
@@ -159,16 +160,7 @@ function filePersistence(path) {
 }
 
 async function loadSessionModule() {
-  // Paraglide output is intentionally generated, not committed.  A user can
-  // invoke the bridge directly from a source checkout, so compile it only on
-  // the missing-module path before importing project-session.js.
-  try { return await import("../src/lib/project-session.js"); }
-  catch (error) {
-    if (!String(error?.message || error).includes("paraglide")) throw error;
-    const result = Bun.spawnSync(["bun", "x", "paraglide-js", "compile", "--project", "./project.inlang", "--silent", "--no-emit-ts-declarations"], { cwd: rootDir });
-    if (result.exitCode !== 0) throw new Error(new TextDecoder().decode(result.stderr) || "could not generate Paraglide messages");
-    return import("../src/lib/project-session.js");
-  }
+  return import("../src/lib/project-session.js");
 }
 
 const { createProjectSession } = await loadSessionModule();

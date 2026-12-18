@@ -12,6 +12,7 @@ local ui
 local server_loaded = false
 local configured_server = nil
 local login_job = nil
+local commands_installed = false
 
 local function show_error(message)
   if not message then return end
@@ -102,7 +103,29 @@ local function cli_command()
     for _, part in ipairs(options.cli) do command[#command + 1] = part end
     return command
   end
-  return { options.cli or "librepaper" }
+  if options.cli then return { options.cli } end
+
+  local on_path = vim.fn.exepath("librepaper")
+  if on_path and on_path ~= "" then return { on_path } end
+  if vim.fn.has("mac") == 1 or vim.fn.has("macunix") == 1 then
+    local applications = vim.fn.expand("~/Applications/LibrePaper.app/Contents/MacOS/librepaper")
+    if vim.fn.executable(applications) == 1 then return { applications } end
+    local system = "/Applications/LibrePaper.app/Contents/MacOS/librepaper"
+    if vim.fn.executable(system) == 1 then return { system } end
+  end
+  return nil, "LibrePaper CLI not found; install librepaper or set setup({ cli = ... })"
+end
+
+local function resolved_cli()
+  local command, err = cli_command()
+  if err then return nil, err end
+  if #command == 0 or not command[1] or command[1] == "" then
+    return nil, "LibrePaper CLI is empty; set setup({ cli = ... })"
+  end
+  if vim.fn.executable(command[1]) ~= 1 then
+    return nil, "LibrePaper CLI is missing or not executable: " .. tostring(command[1])
+  end
+  return command
 end
 
 local function login_output(stream, data, browser_opened)
@@ -185,14 +208,26 @@ local function disconnect_bridge()
 end
 
 local function command_default()
-  local source = debug.getinfo(1, "S").source:sub(2)
-  local root = vim.fn.fnamemodify(source, ":h:h:h:h:h")
-  return { "bun", root .. "/web/editors/bridge.mjs" }
+  local command, err = resolved_cli()
+  if not command then return nil, err end
+  command[#command + 1] = "bridge"
+  return command
 end
 
 local function ensure_started()
   if rpc.running() then return true end
-  local command = options.cmd or command_default()
+  local command, command_err
+  if options.cmd then
+    command = options.cmd
+  else
+    command, command_err = command_default()
+  end
+  if not command then
+    current_status = "error"
+    if ui and ui.notify then ui.notify("status", { state = "error", message = command_err }) end
+    show_error(command_err)
+    return nil, command_err
+  end
   local ok, err = rpc.start(command, { on_notification = notify, on_exit = disconnected })
   if not ok then
     current_status = "error"
@@ -272,11 +307,15 @@ function M.setup(opts)
   options = opts or {}
   server_loaded = false
   local ok, loaded = pcall(require, "librepaper.ui")
-  if ok then ui = loaded end
+  if ok then
+    ui = loaded
+    ui.setup()
+  end
   buffer.setup({ request = request, on_write = save_buffer, status = function(kind, message)
     current_status = kind
     if ui and ui.notify then ui.notify("status", { state = kind, message = message }) end
   end })
+  M._install_commands()
   return M
 end
 
@@ -422,7 +461,8 @@ function M.login()
   end
   local browser_opened = { value = false }
   local browser_streams = { stdout = {}, stderr = {} }
-  local command = cli_command()
+  local command, command_err = resolved_cli()
+  if not command then show_error(command_err); return end
   command[#command + 1] = "login"
   command[#command + 1] = "--server"
   command[#command + 1] = server
@@ -462,8 +502,9 @@ function M.logout()
   )
   if answer ~= 1 then return end
   if not confirm_project_disconnect("Logging out") then return end
+  local command, command_err = resolved_cli()
+  if not command then show_error(command_err); return end
   disconnect_bridge()
-  local command = cli_command()
   command[#command + 1] = "logout"
   local logout_streams = { stdout = {}, stderr = {} }
   local no_browser = { value = true }
@@ -504,6 +545,8 @@ function M.preview()
 end
 
 function M._install_commands()
+  if commands_installed then return end
+  commands_installed = true
   local project_actions = { "open", "status", "disconnect", "people", "follow", "history", "checkpoint" }
   local file_actions = { "add", "rename", "move", "delete", "duplicate" }
   local function complete_from(values, arglead)
