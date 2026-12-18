@@ -47,7 +47,7 @@ For a `.qmd` in a subfolder, see [Nested documents](#nested-documents).
 
 Each press runs the whole document. Output appears under each cell and fades when its code changes. **Stop** ends a run. To change folders, choose **Run directory** in the menu beside **Run code**.
 
-Downloading as HTML, PDF or DOCX also runs the code. Previews: HTML, RevealJS and PDF, one document at a time. A host can [turn **Run code** off](../host/advanced.html#agents-and-local-builds).
+Downloading as HTML, PDF or DOCX also runs the code.
 
 ### Publish results
 
@@ -64,9 +64,9 @@ format:
   myext-typst: default
 ```
 
-**Run code** renders the PDF format the document names: the first of `pdf`, `typst`, `beamer`, or a name ending in `-pdf`, `-typst` or `-beamer`. It looks in the front matter first, then in `_quarto.yml`. If the document names none, for example only `docx`, you get Quarto's standard PDF, and the HTML preview is always Quarto's standard HTML. If you changed the Quarto PDF command in **Settings → Rendering**, your command runs as written instead.
+**Run code** renders the PDF format your document names, such as `typst` or an extension's format. It looks in the front matter first, then in `_quarto.yml`. If it names none, for example only `docx`, you get Quarto's standard PDF, and the HTML preview is always Quarto's standard HTML. If you changed the Quarto PDF command in **Settings → Rendering**, your command runs as written instead.
 
-The live preview is a draft drawn by the browser, which cannot run Quarto or its extensions. It always has LibrePaper's default look. To see your format while you write, set **Settings → Rendering → Quarto → Preview shows** to **Quarto output**. The preview then keeps the page from your last **Run code** and says when it is out of date. Press **Run code** to update it. This needs the desktop app. For a Typst or PDF format, set your default preview to PDF.
+The live preview is a draft drawn by the browser, which cannot run Quarto or its extensions. It always has LibrePaper's default look. To see your format while you write, set **Settings → Rendering → Quarto → Preview shows** to **Quarto output**. The preview then keeps the page from your last **Run code** until you run again. For a Typst or PDF format, set your default preview to PDF.
 
 If your YAML lists more than one format, Quarto adds an "Other Formats" list of links to the HTML page. **Run code** makes only the output you asked for, so those links lead nowhere. Hide them with:
 
@@ -99,7 +99,7 @@ To edit the `.qmd` in your own editor too, [connect the project to the repositor
 
 ## Safety
 
-Quarto runs as you: it can read your files, use your packages and reach the internet. The Run directory is not a sandbox. Code runs when you press **Run code**, when you download with a Run directory set, and when a connected agent runs a chunk while LibrePaper is open. Every editor can change the code, so run only documents whose editors you trust.
+Quarto runs as you: it can read your files, use your packages and reach the internet. The Run directory is not a sandbox. Code runs when you press **Run code**, when you download with a Run directory set, and when a connected agent runs a chunk while LibrePaper is open. Every editor can change the code, so run only documents whose editors you trust. A host can [turn **Run code** off](../host/advanced.html#agents-and-local-builds) for everyone on its server.
 
 ## Troubleshooting
 
@@ -159,4 +159,4 @@ To include a file an upload leaves out, list it in `.librepaper-share.json` at t
 {"include": ["data/public.csv"]}
 ```
 
-Scripts uploaded before this rule are hidden but still in **File → Download**. For Git, see [What syncs](../git.html#what-syncs).
+For Git, see [What syncs](../git.html#what-syncs).
