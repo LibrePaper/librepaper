@@ -33,6 +33,7 @@ import { ensureDirs, stageEngine, writeFiles } from "./staging.js";
 import { fetchVerified } from "./resources.js";
 import { sha256Hex } from "../digest.js";
 import { packageNames, nearestPackage } from "./near-miss.js";
+import { relativePath, dirname, resolvePath } from "../completion/paths.js";
 
 /// Which underlying engine kinds a project engine name needs, in the order
 /// their controllers should be driven: the first is the one that runs LaTeX
@@ -103,6 +104,7 @@ class Worker2 {
     // the bibtex/makeindex command itself (section 2.4).
     this.tree = null;
     this.engineName = null;
+    this.workdir = "";
   }
 
   async handle(message) {
@@ -259,6 +261,7 @@ class Worker2 {
       release: this.release,
       assets,
       workerName: spec.worker,
+      workdir: this.workdir,
       onProgress: (progress) => this.emit("progress", progress),
       onDownload: (info) => this.emit("downloading", info),
     });
@@ -303,7 +306,19 @@ class Worker2 {
   async stage({ engine: engineName, tree, generated }) {
     const kinds = KINDS[engineName];
     if (!kinds) throw new Error(`unknown engine ${engineName}`);
-    this.tree = tree;
+    const main = tree?.main;
+    if (typeof main !== "string" || !main) throw new Error("staged tree has no main file");
+    const workdir = engineName === "latexml" ? "" : dirname(main);
+    // Retain only sweeps the primary working directory. Restart nested
+    // builds on deletion to clear parent files and helper caches too.
+    const removed = (files, next) => Object.keys(files ?? {}).some((path) =>
+      !Object.hasOwn(next ?? {}, resolvePath(workdir, path)));
+    if (workdir !== this.workdir || (workdir && (removed(this.tree?.texts, tree.texts) || removed(this.tree?.assets, tree.assets)))) {
+      await this.retire();
+      this.workdir = workdir;
+    }
+    const rebase = (files) => Object.fromEntries(Object.entries(files ?? {}).map(([path, value]) => [relativePath(workdir, path), value]));
+    this.tree = workdir ? { ...tree, main: main.split("/").at(-1), texts: rebase(tree.texts), assets: rebase(tree.assets) } : tree;
     this.engineName = engineName;
     // Engines of another project engine are dead weight now; the helpers
     // stay because any project engine may call on them.
@@ -311,14 +326,14 @@ class Worker2 {
     const engines = await Promise.all(kinds.map((kind) => this.ensureEngine(kind)));
     // A .bib in the tree means a bibtex pass is likely, so start its engine
     // while TeX runs. `bibtex()` joins the start; a failure surfaces there.
-    const paths = [...Object.keys(tree.texts ?? {}), ...Object.keys(tree.assets ?? {})];
+    const paths = [...Object.keys(this.tree.texts ?? {}), ...Object.keys(this.tree.assets ?? {})];
     if (engineName !== "latexml" && paths.some((path) => path.endsWith(".bib"))) {
       this.ensureEngine("bibtex").catch(() => {});
     }
     // Each engine gets the tree: either swept with `retain` and only its
     // changed files rewritten, or flushed and written whole (see staging.js).
     for (const engine of engines) {
-      await stageEngine(engine, tree, { canRetain: this.canRetain, generated });
+      await stageEngine(engine, this.tree, { canRetain: this.canRetain, generated });
     }
     // Generated aux/bbl/ind from an earlier pass of the same snapshot: only
     // the TeX engine reads these (dvipdfm has no use for an .aux), so they
@@ -349,7 +364,7 @@ class Worker2 {
     // successful pass being handed back for a run that produced nothing.
     await primary.writeFile(`${stem}.pdf`, new Uint8Array(0));
     if (engineName === "xelatex") await primary.writeFile(`${stem}.xdv`, new Uint8Array(0));
-    primary.setMainFile(main);
+    primary.setMainFile(this.workdir ? this.tree.main : main);
 
     const pass = await primary.run("compilelatex");
     let pdf = pass.pdf && pass.pdf.length ? pass.pdf : null;

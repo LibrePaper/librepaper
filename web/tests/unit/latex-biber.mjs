@@ -14,7 +14,7 @@ class Worker {
   terminate() { terminated++; }
 }
 const contents={
-  "biber.worker.js": enc.encode("worker"),
+  "biber.worker.js": enc.encode("    const args = ['/opt/perl-wasm/bin/biber', '--input-directory', `${root}/${parent}`,\n      '--output-file', `${root}/${stem}.bbl`, `${root}/${stem}.bcf`];"),
   "biber.js": enc.encode("glue"),
   "biber.wasm": new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0]),
   "biber.data": enc.encode("runtime"),
@@ -50,6 +50,8 @@ try{
   assert.equal(payload.stem, "main");
   assert.equal(payload.main, "chapters/main.tex");
   assert.deepEqual(payload.files, request.files);
+  assert.match(payload.worker, /module\.FS\.chdir\(`\$\{root\}\/\$\{parent\}`\)/,
+    "nested Biber jobs run with the main directory as their working directory");
   assert.ok(payload.wasm instanceof WebAssembly.Module);
   assert.equal(made, 1);
   assert.equal(terminated, 1);

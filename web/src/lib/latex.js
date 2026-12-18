@@ -108,7 +108,7 @@ let lastPassMs = null;
 // so a citation, database or style change simply misses it rather than
 // needing an explicit invalidation path.
 const bibCache = new Map(); // identity -> BiberResult
-let lastStaged = null; // { project, inputs, bibIdentity, generated }
+let lastStaged = null; // { project, main, inputs, bibIdentity, generated }
 
 /// Routing decisions, on the console, when `localStorage["librepaper-latex-debug"]`
 /// is set: the one way to see why a compile went where it went without a
@@ -861,7 +861,7 @@ async function runCompileSteps({ tree, jobGeneration: generationAtStart, token, 
 
   statusStore.set({ phase: "compiling", message: m.latex_compiling(), backend: "browser", release: releaseId, engine });
 
-  const generated = lastStaged && lastStaged.project === currentProject ? lastStaged.generated : {};
+  const generated = lastStaged && lastStaged.project === currentProject && lastStaged.main === tree.main ? lastStaged.generated : {};
   const stageStep = rec.begin({ kind: "stage", label: m.latex_step_stage() });
   try {
     await deadlineCall(target, "stage", { engine, tree, generated }, deadlineAt, token);
@@ -1162,7 +1162,7 @@ async function runCompileSteps({ tree, jobGeneration: generationAtStart, token, 
       }
     }
 
-    lastStaged = { project: currentProject, inputs, bibIdentity: bibliographyProvenance ? job.snapshot : lastStaged?.bibIdentity, generated: pickGenerated(outputs) };
+    lastStaged = { project: currentProject, main: tree.main, inputs, bibIdentity: bibliographyProvenance ? job.snapshot : lastStaged?.bibIdentity, generated: pickGenerated(outputs) };
 
     const afterGenerated = pickGenerated(outputs);
     const generatedChanged = Object.keys({ ...beforeGenerated, ...afterGenerated }).some((path) => {

@@ -35,6 +35,13 @@ assert.equal(index.forward("main.tex", 9).page, 2);
 assert.equal(index.inverse(1, 201, 395).path, "chapters/one.tex");
 assert.equal(index.inverse(1, 201, 395).line, 8);
 assert.equal(index.inverse(2, 301, 495).line, 10);
+const nestedFixture = fixture.replace("Input:1:/work/main.tex", "Input:1:./main.tex")
+  .replace("Input:2:/work/chapters/one.tex", "Input:2:/work/paper/../shared.tex");
+const nested = await parse(new TextEncoder().encode(nestedFixture), ["main.tex", "paper/main.tex", "shared.tex"], "paper/main.tex");
+assert.equal(nested.forward("paper/main.tex", 3).path, "paper/main.tex");
+assert.equal(nested.forward("shared.tex", 8).path, "shared.tex");
+const absolute = await parse(new TextEncoder().encode(fixture), ["main.tex", "chapters/one.tex"], "chapters/main.tex");
+assert.equal(absolute.forward("main.tex", 3).path, "main.tex");
 assert.equal(await parse(new TextEncoder().encode("not synctex"), ["main.tex"]), null);
 assert.equal(lineAt("one\ntwo\nthree", 0), 1);
 assert.equal(lineAt("one\ntwo\nthree", 5), 2);

@@ -36,6 +36,7 @@
 // what lets `latex-log-check.mjs` run it over every log in the corpus with no
 // browser and no engine.
 
+import { dirname, resolvePath } from "../completion/paths.js";
 import { m } from "../paraglide/messages.js";
 
 /// How many lines after a `!` a `l.<n>` may appear and still belong to it.
@@ -111,7 +112,7 @@ const LATE = [
 
 /// Everything the log has to say about a compile, as diagnostics.
 ///
-/// `main` is the tree's main path, used only to recognise it and report it as
+/// `main` is the tree's main path, used to resolve relative paths and report it as
 /// the empty file the way `diagnostic.rs` asks. `paths` is the tree's paths,
 /// so that a file the log names by a form the tree does not use -- `./x.tex`
 /// for `x.tex`, `chapters/01` for `chapters/01.tex` -- is reported as the
@@ -354,18 +355,18 @@ function track(line, open, known, main) {
 /// underneath it.
 function normalise(raw, known, main) {
   const path = raw.replace(/^\.\//, "");
-  if (path === main) return main;
-  if (known.has(path)) return path;
-  if (known.has(path + ".tex")) return path + ".tex";
-  if (/^(\/|[A-Za-z]:[\\/])/.test(path)) {
-    // A command given the document by its absolute path prints it that way.
-    const slashed = path.replace(/\\/g, "/");
-    for (const one of [main, ...known]) {
-      if (one && (slashed.endsWith(`/${one}`) || slashed.endsWith(`/${one}.tex`))) return one;
-    }
-    return OUTSIDE;
+  if (!/^(\/|[A-Za-z]:[\\/])/.test(path)) {
+    const relative = resolvePath(dirname(main), path);
+    if (known.has(relative) || relative === main) return relative;
+    if (known.has(relative + ".tex")) return relative + ".tex";
+    return path === main ? main : null;
   }
-  return null;
+  // A command given the document by its absolute path prints it that way.
+  const slashed = path.replace(/\\/g, "/");
+  for (const one of [main, ...known]) {
+    if (one && (slashed.endsWith(`/${one}`) || slashed.endsWith(`/${one}.tex`))) return one;
+  }
+  return OUTSIDE;
 }
 
 /// The file TeX is in is not one of the project's: a package, a class, a font

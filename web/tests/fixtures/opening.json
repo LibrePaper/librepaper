@@ -63,14 +63,26 @@
       "includers": { "paper/sec.tex": ["paper/paper.tex"] }
     },
     {
-      "name": "LaTeX include falls back to the project root",
+      "name": "LaTeX does not fall back to the project root",
       "files": {
         "paper/paper.tex": "\\documentclass{article}\n\\input{shared/macros}\n",
         "shared/macros.tex": "\\newcommand{\\x}{x}\n"
       },
       "opening": "paper/paper.tex",
       "alone": ["paper/paper.tex"],
-      "includers": { "shared/macros.tex": ["paper/paper.tex"] }
+      "includers": {}
+    },
+    {
+      "name": "nested LaTeX includes resolve from the standalone document",
+      "files": {
+        "paper/main.tex": "\\documentclass{article}\n\\input{chapters/intro}\n",
+        "paper/chapters/intro.tex": "\\input{appendix}\n",
+        "paper/chapters/appendix.tex": "Wrong appendix\n",
+        "paper/appendix.tex": "Appendix\n"
+      },
+      "opening": "paper/main.tex",
+      "alone": ["paper/main.tex"],
+      "includers": { "paper/chapters/intro.tex": ["paper/main.tex"], "paper/appendix.tex": ["paper/chapters/intro.tex"] }
     },
     {
       "name": "two papers share macros",

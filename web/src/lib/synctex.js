@@ -1,3 +1,5 @@
+import { dirname, resolvePath } from "./completion/paths.js";
+
 const SP_PER_BP = 65781.76;
 const RECORD = /^[\[\(vhxkg$]?(\d+),(\d+):(-?\d+),(-?\d+)(?::(-?\d+),(-?\d+),(-?\d+))?/;
 
@@ -12,16 +14,26 @@ async function textOf(bytes) {
   return new Response(stream).text();
 }
 
-function projectPath(input, paths) {
+function projectPath(input, paths, main = "") {
   const wanted = cleanPath(input);
   const candidates = paths.map(cleanPath);
-  return candidates.find((path) => path === wanted)
-    || candidates.find((path) => wanted.endsWith(`/${path}`)) || null;
+  // SyncTeX records paths relative to the compiler's working directory,
+  // which is the directory containing the main source file.
+  if (wanted.startsWith("/work/")) {
+    const relative = resolvePath("", wanted.slice(6));
+    return candidates.find((path) => path === relative) ?? null;
+  }
+  if (/^(?:\/|[A-Za-z]:\/)/.test(wanted)) {
+    return candidates.filter((path) => wanted.endsWith(`/${path}`))
+      .sort((a, b) => b.length - a.length)[0] ?? null;
+  }
+  const resolved = resolvePath(dirname(main), wanted);
+  return candidates.find((path) => path === resolved) || null;
 }
 
 /// Parse SyncTeX v1 into the two spatial queries the reader needs. Returned
 /// coordinates are PDF big points measured from the top-left of the page.
-export async function parse(bytes, projectPaths = []) {
+export async function parse(bytes, projectPaths = [], main = "") {
   const source = await textOf(bytes);
   if (!source.startsWith("SyncTeX Version:")) return null;
   const inputs = new Map();
@@ -30,7 +42,7 @@ export async function parse(bytes, projectPaths = []) {
   for (const line of source.split(/\r?\n/)) {
     if (!content) {
       let match = /^Input:(\d+):(.*)$/.exec(line);
-      if (match) inputs.set(Number(match[1]), projectPath(match[2], projectPaths));
+      if (match) inputs.set(Number(match[1]), projectPath(match[2], projectPaths, main));
       else if ((match = /^Magnification:(\d+)/.exec(line))) magnification = Number(match[1]) || 1000;
       else if ((match = /^Unit:(\d+)/.exec(line))) unit = Number(match[1]) || 1;
       else if ((match = /^X Offset:(-?\d+)/.exec(line))) xOffset = Number(match[1]) || 0;

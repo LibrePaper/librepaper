@@ -6,11 +6,12 @@
 import { snippet, snippetCompletion } from "@codemirror/autocomplete";
 import workshop from "./latex-workshop.json" with { type: "json" };
 import { CORE, PACKAGES } from "./latex-packages.js";
-import { pathOptions } from "./paths.js";
+import { dirname, pathOptions } from "./paths.js";
 import { indexTexts, labelList } from "../document-index/labels.js";
 import { inMath } from "../latex-language/index.js";
 import { SYMBOLS } from "../symbols/index.js";
 import { m } from "../paraglide/messages.js";
+import { previewTarget } from "../opening.js";
 
 const REFERENCE = /\\(?:ref|eqref|pageref|autoref|cref|Cref|nameref)\*?\{([^{}]*)$/;
 const INCLUDE = /\\(input|include|subfile)\{([^{}]*)$/;
@@ -28,6 +29,12 @@ const USED_PACKAGE = /\\usepackage\s*(?:\[[^\]]*\])?\s*\{([^{}]*)\}/g;
 
 const GRAPHIC_EXTENSIONS = ["png", "jpg", "jpeg", "pdf", "eps", "svg"];
 const FALLBACK_BODY = "\n\t${}";
+
+function latexBase(context, project) {
+  const texts = { ...project.texts, [project.path]: context.state.doc.toString() };
+  const entry = previewTarget({ open: project.path, locked: null, texts }).path ?? project.path;
+  return dirname(entry);
+}
 
 // Index of the first % that starts a comment, or -1. A % after an odd number
 // of backslashes is escaped.
@@ -251,7 +258,7 @@ export function latexCompletion(project) {
     if (match) {
       return {
         from: context.pos - match[2].length,
-        options: pathOptions(p.files, "", { extensions: ["tex"], dropExtension: true, exclude: p.path }),
+        options: pathOptions(p.files, latexBase(context, p), { extensions: ["tex"], dropExtension: true, exclude: p.path }),
         validFor: /^[^{}]*$/,
       };
     }
@@ -260,7 +267,7 @@ export function latexCompletion(project) {
     if (match) {
       return {
         from: context.pos - match[1].length,
-        options: pathOptions(p.files, "", { extensions: GRAPHIC_EXTENSIONS }),
+        options: pathOptions(p.files, latexBase(context, p), { extensions: GRAPHIC_EXTENSIONS }),
         validFor: /^[^{}]*$/,
       };
     }
@@ -270,7 +277,7 @@ export function latexCompletion(project) {
       const token = listToken(match[2]);
       return {
         from: context.pos - token.length,
-        options: pathOptions(p.files, "", { extensions: ["bib"], dropExtension: match[1] === "bibliography" }),
+        options: pathOptions(p.files, latexBase(context, p), { extensions: ["bib"], dropExtension: match[1] === "bibliography" }),
         validFor: /^[^{},]*$/,
       };
     }
