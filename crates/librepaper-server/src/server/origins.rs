@@ -252,7 +252,7 @@ impl Origins {
             if let Some(admin) = self
                 .admin
                 .as_ref()
-                .filter(|admin| admin.matches(&authority))
+                .filter(|admin| admin.matches(&authority) && !has_trailing_dot(host))
             {
                 return Some(Arrival::settled(
                     Side::Admin,
@@ -306,7 +306,7 @@ impl Origins {
         };
         self.admin
             .as_ref()
-            .is_some_and(|admin| admin.matches(&authority))
+            .is_some_and(|admin| admin.matches(&authority) && !has_trailing_dot(host))
     }
 
     /// A loopback request stands on its own origin pair, derived from the name
@@ -343,17 +343,15 @@ fn split_authority(authority: &str) -> (&str, Option<u16>) {
     }
 }
 
+fn has_trailing_dot(authority: &str) -> bool {
+    let authority = authority.trim();
+    authority.ends_with('.') || split_authority(authority).0.ends_with('.')
+}
+
 /// An IPv6 authority is bracketed, so the last colon is part of the address
 /// rather than a port separator unless it follows the closing bracket.
 fn normalize(host: &str) -> Option<String> {
-    // A single DNS root dot is equivalent for origin matching. Multiple
-    // trailing dots are malformed and must not be collapsed into a trusted
-    // configured hostname.
-    let host = host.trim();
-    let host = host.strip_suffix('.').unwrap_or(host);
-    if host.ends_with('.') {
-        return None;
-    }
+    let host = host.trim().trim_end_matches('.');
     if host.is_empty() || host.len() > 255 || host.contains('/') || host.contains('@') {
         return None;
     }
@@ -816,6 +814,8 @@ mod tests {
         for host in [
             "admin.paper.example:8443",
             "admin.paper.example.evil.example",
+            "admin.paper.example.",
+            "admin.paper.example.:443",
             "admin.paper.example..",
             "admin.paper.example.",
         ] {
@@ -835,6 +835,8 @@ mod tests {
         assert!(origins.is_admin_authority("admin.paper.example:443"));
         for host in [
             "paper.example",
+            "admin.paper.example.",
+            "admin.paper.example.:443",
             "docs.paper.example",
             "localhost:8080",
             "evil.example",
