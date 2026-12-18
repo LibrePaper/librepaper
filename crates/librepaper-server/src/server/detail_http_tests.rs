@@ -260,6 +260,7 @@ async fn an_editor_who_owns_nothing_edits_lists_but_cannot_create() {
                 session_generation: Some(owner.session_generation.parse().unwrap()),
                 link_hash: None,
                 policy_edit: true,
+        policy_suggest: true,
                 policy_comment: true,
                 automation: false,
             },

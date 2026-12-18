@@ -657,7 +657,7 @@ impl Viewer {
             principal_key: self.principal_key(),
             policy_edit: ceiling.edit,
             policy_suggest: ceiling.suggest,
-            policy_comment: ceiling.comment,
+            policy_comment: ceiling.comment || ceiling.suggest,
             automation: self.automation,
             ..parse_credentials(&self.id.id, &self.id.session_generation, &self.link)?
         })
@@ -752,6 +752,7 @@ impl Caller {
         Ok(librepaper_engine::storage::postgres::Authority {
             principal_key: self.key.clone(),
             policy_edit: true,
+        policy_suggest: true,
             policy_comment,
             automation: false,
             ..parse_credentials(&self.id, &self.session_generation, "")?
