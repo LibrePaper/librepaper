@@ -84,6 +84,22 @@ Page ${word}.
   };
   try {
     const first = await preview(tree("one"));
+    const image = doc.querySelector("img.page");
+    const root = doc.documentElement;
+    root.dataset.mode = "dark";
+    root.toggleAttribute("data-invert", true);
+    if (!frame.contentWindow.getComputedStyle(image).filter.includes("invert(1)")) throw new Error("SVG inversion missing");
+    if (frame.contentWindow.getComputedStyle(image).backgroundColor !== "rgb(255, 255, 255)") throw new Error("SVG inversion needs a white base for transparent pixels");
+    root.removeAttribute("data-invert");
+    delete root.dataset.mode;
+    if (!image.style.getPropertyValue("--page-height")) throw new Error("SVG presentation height missing");
+    const originalStyle = image.style.cssText;
+    image.style.height = "10px";
+    image.style.setProperty("--page-height", "10px");
+    root.classList.add("presenting");
+    if (parseFloat(frame.contentWindow.getComputedStyle(image).marginTop) <= 0) throw new Error("Short SVG page is not centered in presentation");
+    root.classList.remove("presenting");
+    image.style.cssText = originalStyle;
     const pageTwo = doc.querySelector('img.page[data-page="2"]');
     if (!pageTwo) throw new Error("Missing second page image");
     pageTwo.scrollIntoView({ block: "start" });

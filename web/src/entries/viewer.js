@@ -346,13 +346,16 @@ async function paint(bytes, frameGeneration = 0) {
     applyChrome();
     const result = await viewer.render(keep.slice(), ready(), {
       mode: scaleMode, spread, sidebarWidth: sidebarOffset(), presenting, density, ongo: go,
-      beforeswap: () => forcedAnchor ?? captureAnchor(sidebarOffset(), 0),
-      afterswap: settle,
+      beforeswap: () => mine === paintGeneration ? forcedAnchor ?? captureAnchor(sidebarOffset(), 0) : null,
+      afterswap: anchor => { if (mine === paintGeneration) settle(anchor); },
     });
-    // A render that was superseded has already released its document. One
-    // that came back has already swapped its pages in, so it is adopted even
-    // if a newer paint has started since: the pages on screen are its pages.
+    // A superseded render releases its document. A completed draw may still
+    // lose ownership before this continuation adopts its sidebar and state.
     if (!result) return;
+    if (texyonActive || mine !== paintGeneration) {
+      void viewer.discard(result.document).catch(() => {});
+      return;
+    }
     pageCount = result.pages;
     // The sidebar moves to the new document before the old one goes away.
     sidebar.setDocument(result.document)?.catch?.(() => {});
@@ -804,7 +807,8 @@ addEventListener("message", async (event) => {
     const anchor = forcedAnchor ?? captureAnchor(sidebarOffset(), 0);
     ++paintGeneration;
     if (!texyonActive) {
-      // A PDF.js draw already in flight may still swap its own stage.
+      // Stop pending PDF draws and lazy pages before adopting the SVG preview.
+      viewer?.invalidate();
       stage?.remove();
       stage = null;
       globalThis.librepaperViewer = undefined;

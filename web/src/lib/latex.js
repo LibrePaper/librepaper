@@ -25,6 +25,7 @@
 // is different: it is a small, dependency-free module, so it is imported
 // statically like any ordinary dependency.
 
+import { dirname, resolvePath } from "./completion/paths.js";
 import * as jobsMod from "./latex/jobs.js";
 import * as bibliography from "./latex/bibliography.js";
 import * as statusStore from "./latex/status.js";
@@ -760,8 +761,23 @@ const texyonHelpers = new Map();
 // always refresh so macros and indirect dependencies are resolved by TeX.
 export function texyonHelperInputs(tree) {
   const texts = tree.texts || {};
-  const source = Object.entries(texts).filter(([path]) => /\.tex$/i.test(path))
-    .map(([, text]) => String(text).replace(/(?<!\\)%[^\n]*/g, "")).join("\n");
+  const visited = new Set();
+  const sources = [];
+  const visit = (path) => {
+    if (visited.has(path) || typeof texts[path] !== "string") return;
+    visited.add(path);
+    const source = texts[path].replace(/(?<!\\)%[^\n]*/g, "");
+    sources.push(source);
+    for (const match of source.matchAll(/\\(?:input|include|subfile)\b\s*(?:\{([^}]+)\}|([^\s%{}]+))/g)) {
+      const name = (match[1] ?? match[2]).trim();
+      const relative = resolvePath(dirname(tree.main), name);
+      const local = resolvePath(dirname(path), name);
+      const target = [relative, relative + ".tex", local, local + ".tex"].find(candidate => Object.hasOwn(texts, candidate));
+      if (target) visit(target);
+    }
+  };
+  visit(tree.main);
+  const source = sources.join("\n");
   const commands = source.match(/\\(?:[a-zA-Z]*cite[a-zA-Z]*|nocite|bibliography|bibliographystyle|addbibresource|printbibliography|index|makeindex|printindex)\*?(?:\s*\[[^\]]*\])*(?:\s*\{[^}]*\})?/g) || [];
   return {
     bibliography: /\\(?:bibliography|addbibresource|printbibliography)\b/.test(source),
@@ -770,13 +786,18 @@ export function texyonHelperInputs(tree) {
   };
 }
 async function runTexyon({ tree, jobGeneration: generation, token, startedAt, rec, texyonPreview }) {
+  const deadlineAt = startedAt + deadlineMs;
   const checkpoint = () => { if (token.cancelled) throw supersededError(); };
   checkpoint();
   const step = rec.begin({ kind: "engine", label: m.latex_step_engine(), detail: "TeXyoN" });
   statusStore.set({ phase: "compiling", message: m.latex_compiling(), backend: "browser", engine: "texyon" });
   try {
     texyonModulePromise ||= import("./latex/texyon.js");
-    const module = await texyonModulePromise;
+    const loading = texyonModulePromise;
+    // Retiring clears the resident immediately, even if its worker never
+    // answers cancellation. Cleanup must not hold the controller queue open.
+    const retire = () => { void loading.then(module => module.cancel()).catch(() => {}); };
+    const module = await withinDeadline(loading, deadlineAt, "TeXyoN initialization", retire, token.abort.signal);
     checkpoint();
     const inputs = texyonHelperInputs(tree);
     const stem = tree.main.replace(/\.[^.\/]+$/, "");
@@ -790,7 +811,7 @@ async function runTexyon({ tree, jobGeneration: generation, token, startedAt, re
       if (!texyonPreview || cached?.identity !== inputs.identity) {
         let generated = {};
         helper = await runCompileSteps({ tree, jobGeneration: generation, token, startedAt, rec,
-          engineOverride: "xelatex", onOutputs: outputs => { generated = outputs; } });
+          engineOverride: "xelatex", freshGenerated: true, onOutputs: outputs => { generated = outputs; } });
         checkpoint();
         if (!helper.ok) return { ...helper, pdf: null, synctex: null };
         const texts = {};
@@ -809,7 +830,8 @@ async function runTexyon({ tree, jobGeneration: generation, token, startedAt, re
       compileTree = { ...tree, texts: { ...tree.texts, ...cached.texts } };
       helper ||= { provenance: cached.provenance };
     }
-    const result = await module.compile(compileTree, { project: currentProject, texyonPreview });
+    const result = await withinDeadline(module.compile(compileTree, { project: currentProject, texyonPreview }),
+      deadlineAt, "TeXyoN compilation", retire, token.abort.signal);
     checkpoint();
     step.end(result?.ok ? "done" : "failed", { log: result?.log || "" });
     const answer = {
@@ -825,12 +847,13 @@ async function runTexyon({ tree, jobGeneration: generation, token, startedAt, re
     return answer;
   } catch (error) {
     checkpoint();
-    step.end("failed");
-    return buildResult({ job: { id: `${currentProject}:${generation}`, project: currentProject, generation }, attempts: [], startedAt, ok: false, failure: { kind: "engine", message: String(error?.message || error), stage: "browser" }, provenance: { backend: "browser", engine: "texyon", release: null, tools: {} } });
+    const timedOut = error?.name === "WorkerTimeout";
+    step.end(timedOut ? "timeout" : "failed");
+    return buildResult({ job: { id: `${currentProject}:${generation}`, project: currentProject, generation }, attempts: [], startedAt, ok: false, failure: { kind: timedOut ? "timeout" : "engine", message: String(error?.message || error), stage: "browser" }, provenance: { backend: "browser", engine: "texyon", release: null, tools: {} } });
   }
 }
 
-async function runCompileSteps({ tree, jobGeneration: generationAtStart, token, startedAt, rec, engineOverride = undefined, onOutputs = undefined }) {
+async function runCompileSteps({ tree, jobGeneration: generationAtStart, token, startedAt, rec, engineOverride = undefined, onOutputs = undefined, freshGenerated = false }) {
   const deadlineAt = startedAt + deadlineMs;
   const checkpoint = () => {
     if (token.cancelled) throw supersededError();
@@ -949,7 +972,7 @@ async function runCompileSteps({ tree, jobGeneration: generationAtStart, token, 
 
   statusStore.set({ phase: "compiling", message: m.latex_compiling(), backend: "browser", release: releaseId, engine });
 
-  const generated = lastStaged && lastStaged.project === currentProject && lastStaged.main === tree.main ? lastStaged.generated : {};
+  const generated = !freshGenerated && lastStaged && lastStaged.project === currentProject && lastStaged.main === tree.main ? lastStaged.generated : {};
   const stageStep = rec.begin({ kind: "stage", label: m.latex_step_stage() });
   try {
     await deadlineCall(target, "stage", { engine, tree, generated }, deadlineAt, token);
@@ -1304,6 +1327,19 @@ function settled(result) {
     phase: result.ok ? "ready" : "failed",
     message: result.ok ? m.latex_preview_ready() : m.latex_failed_keeps_previous(),
   };
+}
+
+/** Update a completed viewport job when its background pages finish.
+ * @param {number | undefined} generation
+ * @param {{ok: boolean, diagnostics: any[], log: string}} result
+ */
+export function acceptTexyonTail(generation, result) {
+  const last = statusStore.get().lastResult;
+  if (running || queued || currentSettings.engine !== "texyon" ||
+      generation == null || generation !== jobGeneration ||
+      last?.job?.generation !== generation) return;
+  const updated = { ...last, ...result };
+  statusStore.set({ lastResult: updated, ...settled(updated), progress: null });
 }
 
 // --- The queue ---------------------------------------------------------------

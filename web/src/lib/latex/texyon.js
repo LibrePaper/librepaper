@@ -2,17 +2,23 @@ import { verifiedModuleBytes } from "../renderer-wasm.js";
 import { dirname, relativePath, resolvePath } from "../completion/paths.js";
 
 const BUNDLE_URL = "https://bundles.texyon.org/texlive2026.ttb";
-/** @typedef {{viewport: [number, number], onTail: (pages: readonly import('@texyon/wasm').Page[]) => void}} TexyonPreview */
+/** @typedef {{viewport: [number, number], onTail: (pages: readonly import('@texyon/wasm').Page[], result?: {ok: boolean, diagnostics: any[], log: string}) => void}} TexyonPreview */
 /** @typedef {{main: string, texts: Record<string, string>, assets?: Record<string, Uint8Array | ArrayBuffer>}} CompileTree */
 /** @typedef {{key: string, bibliography?: import("@texyon/wasm").ProjectFiles[string], ready: boolean, wake: (() => void) | null, promise: Promise<import('@texyon/wasm').TexyonEngine> | null}} Resident */
 /** @type {Resident | undefined} */
 let resident;
 let generation = 0;
+/** @type {Promise<void> | null} */
+let pendingTail = null;
+/** @type {Map<string, {text: string, bytes: Uint8Array}>} */
+const parentTexts = new Map();
 let sourceDirectory = "";
 const superseded = () => Object.assign(new Error("Compile superseded"), { name: "Superseded" });
 
 export async function cancel() {
   generation++;
+  pendingTail = null;
+  parentTexts.clear();
   const old = resident;
   resident = undefined;
   old?.wake?.();
@@ -27,6 +33,12 @@ export async function cancel() {
  * @param {{project?: string, texyonPreview?: TexyonPreview}} options
  */
 export async function compile(tree, { project, texyonPreview } = {}) {
+  const waitingGeneration = generation;
+  if (!texyonPreview) {
+    await pendingTail;
+    if (generation !== waitingGeneration) throw superseded();
+  }
+  pendingTail = null;
   const ticket = ++generation;
   const current = () => { if (generation !== ticket) throw superseded(); };
   const directory = dirname(tree.main);
@@ -42,6 +54,7 @@ export async function compile(tree, { project, texyonPreview } = {}) {
     resident = undefined;
     if (old) await (await old.promise?.catch(() => null))?.close();
     current();
+    parentTexts.clear();
     /** @type {Resident} */
     const state = { key, ready: false, wake: null, promise: null };
     state.promise = import("@texyon/wasm").then(async ({ TexyonEngine }) => {
@@ -84,11 +97,19 @@ export async function compile(tree, { project, texyonPreview } = {}) {
   const files = {};
   for (const [path, text] of Object.entries(tree.texts ?? {})) {
     const relative = relativePath(directory, path);
-    files[relative] = relative.startsWith("../") ? new TextEncoder().encode(text) : text;
+    if (relative.startsWith("../")) {
+      let cached = parentTexts.get(relative);
+      if (cached?.text !== text) {
+        cached = { text, bytes: new TextEncoder().encode(text) };
+        parentTexts.set(relative, cached);
+      }
+      files[relative] = cached.bytes;
+    } else files[relative] = text;
   }
   for (const [path, bytes] of Object.entries(tree.assets ?? {})) {
     files[relativePath(directory, path)] = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
   }
+  for (const path of parentTexts.keys()) if (!Object.hasOwn(files, path)) parentTexts.delete(path);
   const start = performance.now();
   /** @param {[number, number] | undefined} viewport */
   const run = async (viewport) => {
@@ -127,15 +148,20 @@ export async function compile(tree, { project, texyonPreview } = {}) {
     result = exported.result;
     if (!texyonPreview) pdf = exported.pdf;
   }
-  const diagnostics = result.preview.diagnostics.map((d) => ({
-    ...d, file: d.path ? resolvePath(directory, d.path) : "",
-    line: d.line ?? 0, column: d.line ? 1 : 0, end_line: d.line ?? 0, end_column: 0, hints: d.help ?? [],
-    path: d.path ? resolvePath(directory, d.path) : null,
-  }));
-  const ok = result.outcome !== "errors" && !Boolean(result.aborted) && !diagnostics.some((d) => d.severity === "error");
+  /** @param {Awaited<ReturnType<typeof run>>} value */
+  const outcome = (value) => {
+    const diagnostics = value.preview.diagnostics.map((d) => ({
+      ...d, file: d.path ? resolvePath(directory, d.path) : "",
+      line: d.line ?? 0, column: d.line ? 1 : 0, end_line: d.line ?? 0, end_column: 0, hints: d.help ?? [],
+      path: d.path ? resolvePath(directory, d.path) : null,
+    }));
+    const ok = value.outcome !== "errors" && !Boolean(value.aborted) && !diagnostics.some((d) => d.severity === "error");
+    return { ok, diagnostics, log: value.preview.log.join("\n") };
+  };
+  const { ok, diagnostics, log } = outcome(result);
   if (ok) state.bibliography = bibliography;
   if (texyonPreview && result.tailPending) {
-    setTimeout(async () => {
+    pendingTail = new Promise((resolve) => setTimeout(resolve, 30)).then(async () => {
       try {
         current();
         let tail;
@@ -143,15 +169,21 @@ export async function compile(tree, { project, texyonPreview } = {}) {
           tail = await engine.continueTail();
           current();
           if (tail && !tail.tailPending) tail = await settleReferences(tail);
-          if (tail) texyonPreview.onTail?.(tail.preview.pages);
+          if (tail) {
+            texyonPreview.onTail?.(tail.preview.pages, outcome(tail));
+          }
         } while (tail?.tailPending);
-      } catch { /* A new compile or retirement owns the preview now. */ }
-    }, 30);
+      } catch (error) {
+        if (generation !== ticket) return;
+        const message = String(error?.message || error);
+        texyonPreview.onTail?.([], { ok: false, diagnostics: [{ severity: "error", message, file: "", line: 0, column: 0, end_line: 0, end_column: 0, hints: [] }], log: message });
+      }
+    });
   }
   return {
     ok, pdf: ok ? pdf : null,
     ...(texyonPreview ? { texyonPages: result.preview.pages } : {}),
-    diagnostics, log: result.preview.log.join("\n"),
+    diagnostics, log,
     seconds: (performance.now() - start) / 1000,
     provenance: { backend: "browser", engine: "texyon" }, compiledTree: tree,
   };

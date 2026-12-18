@@ -93,12 +93,12 @@
       */
       @media (prefers-color-scheme: dark) {
         html:not([data-mode="light"])[data-invert] { --lp-thumb-filter: invert(1) hue-rotate(180deg); }
-        html:not([data-mode="light"])[data-invert] .page { background: #1a1c1b; }
-        html:not([data-mode="light"])[data-invert] .page canvas { filter: invert(1) hue-rotate(180deg); }
+        html:not([data-mode="light"])[data-invert] .page:not(img) { background: #1a1c1b; }
+        html:not([data-mode="light"])[data-invert] .page canvas, html:not([data-mode="light"])[data-invert] img.page { filter: invert(1) hue-rotate(180deg); }
       }
       html[data-mode="dark"][data-invert] { --lp-thumb-filter: invert(1) hue-rotate(180deg); }
-      html[data-mode="dark"][data-invert] .page { background: #1a1c1b; }
-      html[data-mode="dark"][data-invert] .page canvas { filter: invert(1) hue-rotate(180deg); }
+      html[data-mode="dark"][data-invert] .page:not(img) { background: #1a1c1b; }
+      html[data-mode="dark"][data-invert] .page canvas, html[data-mode="dark"][data-invert] img.page { filter: invert(1) hue-rotate(180deg); }
       .textLayer {
         position: absolute;
         inset: 0;

@@ -1,3 +1,4 @@
+import { acceptTexyonTail } from "../latex.js";
 import { m } from "../paraglide/messages.js";
 import { figureSyntaxReady, referencedFigures } from "../figure-references.js";
 import { fillFigures, referenceFigures } from "../missing-figures.js";
@@ -337,11 +338,19 @@ export function createPreviewRenderer({
           && at.buildPreferences.engine === "texyon"
           && at.localExecution === start.localExecution;
       };
-      /** @type {{ viewport: [number, number], onTail: (pages: readonly import("@texyon/wasm").Page[]) => void } | undefined} */
+      /** @type {import("../latex/texyon.js").TexyonPreview | undefined} */
       const texyonPreview = liveTexyon ? {
         viewport: [Math.max(0, (start.viewerPage || 1) - 1), Math.max(0, start.viewerPage || 1)],
-        onTail: (pages) => {
-          if (coordinator.isCommitted(ticket) && liveCurrent() && pages.length) framePreview.publish({ kind: "texyon", pages, sha: identity }, capturedSource);
+        onTail: (pages, result) => {
+          if (!coordinator.isCommitted(ticket) || !liveCurrent()) return;
+          if (result) {
+            acceptTexyonTail(rendered?.job?.generation, result);
+            status.recordLatex({ ...rendered, ...result });
+            diagnostics.rendered({ page: false, diagnostics: (result.diagnostics || []).map((item) => diagnosticContext(item, source, identity)) });
+            if (result.ok) status.succeeded();
+            else status.failed(result.diagnostics?.find((item) => item.severity === "error")?.message || result.log || m.preview_render_no_output());
+          }
+          if (pages.length) framePreview.publish({ kind: "texyon", pages, sha: identity }, capturedSource);
         },
       } : undefined;
       rendered = await renderers.render(source, title, { ...options, ...(texyonPreview ? { texyonPreview } : {}), buildPreferences: build, project: slug });

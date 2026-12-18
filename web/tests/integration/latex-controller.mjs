@@ -128,8 +128,8 @@ const latex = await import("../../src/lib/latex.js?latex-controller-check");
   assert.equal(latex.texyonHelperInputs({ ...tree, texts: { ...tree.texts, "paper.tex": tree.texts["paper.tex"] + " more prose" } }).identity, first.identity);
   assert.notEqual(latex.texyonHelperInputs({ ...tree, texts: { ...tree.texts, "refs.bib": "changed" } }).identity, first.identity);
   assert.notEqual(latex.texyonHelperInputs({ ...tree, texts: { ...tree.texts, "paper.tex": "\\bibliography{refs}\n\\cite{two}" } }).identity, first.identity);
-  assert.equal(latex.texyonHelperInputs({ texts: { "main.tex": "% \\makeindex\nplain" } }).index, false);
-  assert.equal(latex.texyonHelperInputs({ texts: { "main.tex": "\\makeindex\n\\index{entry}" } }).index, true);
+  assert.equal(latex.texyonHelperInputs({ main: "main.tex", texts: { "main.tex": "% \\makeindex\nplain" } }).index, false);
+  assert.equal(latex.texyonHelperInputs({ main: "main.tex", texts: { "main.tex": "\\makeindex\n\\index{entry}" } }).index, true);
 }
 const bibliography = await import("../../src/lib/latex/bibliography.js");
 const projectionDigest = await import("../../src/lib/projection-digest.js");
@@ -1522,5 +1522,43 @@ console.log("latex controller: queue, bibliography reuse, routing and lifecycle 
   assert.equal(helperWorker.messages.filter(message => message.cmd === "tex").length, passes);
   assert.equal(received[1].texts["main.bbl"], "generated bibliography");
   assert.equal(second.compiledTree, edited);
+  latex._testing.reset();
+}
+
+// Helper discovery follows the selected entry, including nested inputs.
+{
+  const input = { main: "main.tex", texts: {
+    "main.tex": "\\input{chapter}",
+    "chapter.tex": "Plain text.",
+    "unused.tex": "\\bibliography{unused}\\makeindex",
+  } };
+  assert.equal(latex.texyonHelperInputs(input).bibliography, false);
+  assert.equal(latex.texyonHelperInputs(input).index, false);
+  input.texts["chapter.tex"] = "\\bibliography{refs}\\makeindex";
+  assert.equal(latex.texyonHelperInputs(input).bibliography, true);
+  assert.equal(latex.texyonHelperInputs(input).index, true);
+}
+
+// Refreshing helper outputs must not stage a previously generated bibliography.
+{
+  latex._testing.reset();
+  const received = [];
+  latex._testing.inject({ worker: FakeWorker, fetch: fakeFetch, texyon: {
+    compile: async input => { received.push(input); return { ok: true, pdf: PDF }; }, cancel() {},
+  } });
+  latex.configure({ project: nextProject(), settings: { engine: "texyon", release: "r1" } });
+  FakeWorker.nextTexReplies = [{ status: 0, pdf: PDF, log: "", outputs: { "main.bbl": enc.encode("old bibliography") } }];
+  const input = tree("main.tex", "\\bibliography{refs}\\cite{entry}");
+  input.texts["refs.bib"] = "@book{entry,title={Old}}";
+  await latex.compile(input);
+  const helper = worker();
+  input.texts["refs.bib"] = "@book{entry,title={New}}";
+  helper.texReplies = [{ status: 0, pdf: PDF, log: "", outputs: { "main.bbl": enc.encode("new bibliography") } }];
+  const refreshed = await latex.compile(input);
+  assert.equal(refreshed.ok, true);
+  assert.equal(received.at(-1).texts["main.bbl"], "new bibliography");
+  const stages = helper.messages.filter(message => message.cmd === "stage");
+  assert.ok(stages.length >= 2);
+  assert.deepEqual(stages.at(-1).generated, {});
   latex._testing.reset();
 }

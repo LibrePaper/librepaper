@@ -39,7 +39,7 @@ export function createTexyon(marker) {
     column.dataset.scale = String(scale / (96 / 72));
     for (const page of pages) {
       if (!page) continue;
-      page.element.style.cssText = `display:block;width:${page.size[0] * scale}px;height:${page.size[1] * scale}px;margin:0 auto`;
+      page.element.style.cssText = `display:block;margin-inline:auto;width:${page.size[0] * scale}px;height:${page.size[1] * scale}px;--page-height:${page.size[1] * scale}px`;
       if (page.element.parentNode !== column) column.append(page.element);
     }
   }

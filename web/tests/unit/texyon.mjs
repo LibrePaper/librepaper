@@ -132,3 +132,72 @@ test("final tail resolves references before publication", async () => {
   assert.deepEqual(await done, [{ version: 1 }]);
   assert.equal(calls, 2);
 });
+
+test("full exports let the pending preview finish and publish tail errors", async () => {
+  let published;
+  const done = new Promise(resolve => { published = resolve; });
+  const api = await adapter({ TexyonEngine: { create: async () => ({
+    compile: async (_files, viewport) => result({ tailPending: !!viewport }),
+    continueTail: async () => result({ outcome: "errors", preview: { pages: [], log: ["bad tail"], diagnostics: [{ severity: "error", path: "chapter.tex", line: 9, message: "bad tail" }] } }),
+    exportPdf: async () => ({ pdf: new Uint8Array([1]), result: result() }),
+  }) } });
+  const tree = { main: "paper/main.tex", texts: {} };
+  await api.compile(tree, { texyonPreview: { viewport: [0, 1], onTail: (_pages, status) => published(status) } });
+  await api.compile(tree);
+  const status = await done;
+  assert.equal(status.ok, false);
+  assert.equal(status.diagnostics[0].file, "paper/chapter.tex");
+  assert.equal(status.log, "bad tail");
+});
+
+test("background worker failures reach the preview", async () => {
+  let published;
+  const done = new Promise(resolve => { published = resolve; });
+  const api = await adapter({ TexyonEngine: { create: async () => ({
+    compile: async () => result({ tailPending: true }),
+    continueTail: async () => { throw new Error("worker crashed"); },
+  }) } });
+  await api.compile({ main: "main.tex", texts: {} }, { texyonPreview: { viewport: [0, 1], onTail: (_pages, status) => published(status) } });
+  const status = await done;
+  assert.equal(status.ok, false);
+  assert.match(status.diagnostics[0].message, /worker crashed/);
+});
+
+test("unchanged parent resources retain binary identity and removed resources are forgotten", async () => {
+  const resources = [];
+  const api = await adapter({ TexyonEngine: { create: async () => ({
+    compile: async files => { resources.push(files["../refs.tex"]); return result(); },
+    exportPdf: async () => ({ pdf: new Uint8Array([1]), result: result() }),
+  }) } });
+  const tree = { main: "paper/main.tex", texts: { "paper/main.tex": "a", "refs.tex": "same" } };
+  await api.compile(tree);
+  await api.compile({ ...tree, texts: { ...tree.texts, "paper/main.tex": "b" } });
+  assert.equal(resources[0], resources[1]);
+  await api.compile({ ...tree, texts: { "paper/main.tex": "c" } });
+  await api.compile(tree);
+  assert.notEqual(resources[0], resources[3]);
+});
+
+test("a cancelled export waiting for the tail cannot take over a newer preview", async () => {
+  let finishTail;
+  let tailStarted;
+  const started = new Promise(resolve => { tailStarted = resolve; });
+  let calls = 0;
+  const api = await adapter({ TexyonEngine: { create: async () => ({
+    compile: async (_files, viewport) => { calls++; return result({ tailPending: !!viewport }); },
+    continueTail: async () => { tailStarted(); return new Promise(resolve => { finishTail = resolve; }); },
+    cancel: async () => {}, close: async () => {},
+    exportPdf: async () => assert.fail("cancelled export must not run"),
+  }) } });
+  const tree = { main: "main.tex", texts: {} };
+  await api.compile(tree, { texyonPreview: { viewport: [0, 1], onTail() {} } });
+  await started;
+  const waiting = api.compile(tree);
+  const rejected = assert.rejects(waiting, { name: "Superseded" });
+  await api.cancel();
+  await api.compile(tree, { texyonPreview: { viewport: [0, 1], onTail() {} } });
+  finishTail(result());
+  await rejected;
+  assert.equal(calls, 2);
+  await api.cancel();
+});
