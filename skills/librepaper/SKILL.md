@@ -25,6 +25,7 @@ Load only the file the current task needs. Do not read the others.
 - **Upgrading, checking health, reading logs, or explaining resource use or an admin console graph.** Load [references/host-operate.md](references/host-operate.md).
 - **An abuse report, a copyright complaint, a takedown notice, or blocking an account, hiding a project or erasing an account.** Load [references/host-moderation.md](references/host-moderation.md).
 - **A privacy incident, breach notification or incident register.** Load [references/host-privacy-incidents.md](references/host-privacy-incidents.md).
+- **A law enforcement request to librepaper.org.** Load [references/host-privacy-incidents.md](references/host-privacy-incidents.md) and use its separate request checklist.
 - **Backups: a restore drill, a failed backup, or a backup alert.** Load [references/host-backups.md](references/host-backups.md).
 
 **Changing the code**

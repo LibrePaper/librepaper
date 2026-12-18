@@ -21,7 +21,7 @@ For the solo operator of librepaper.org. If Québec private-sector privacy law a
 
 See the [CAI guidance and reporting form](https://www.cai.gouv.qc.ca/protection-renseignements-personnels/information-entreprises-privees/incidents-confidentialite-mesures-securite-entreprises).
 
-## Email template
+## Email template for affected people
 
 **Subject:** Important notice about a privacy incident
 
@@ -34,3 +34,12 @@ I have [containment steps] and am [investigation or harm-reduction steps]. [If a
 I am sorry this happened. I am taking steps to prevent it from happening again.
 
 [Operator name]
+
+## Law enforcement requests to librepaper.org
+
+- [ ] Verify the requester's identity and authority independently through official contact details.
+- [ ] Decline informal requests. Direct foreign authorities to the appropriate Canadian legal channels.
+- [ ] Comply with binding Canadian legal demands and mandatory reporting duties. Seek legal advice if the scope or validity is unclear.
+- [ ] A preservation demand alone requires you to keep the specified records. It does not authorize disclosure.
+- [ ] Disclose only what Canadian law requires. The sole exception is when disclosure is legally permitted and necessary to prevent imminent serious harm. Share only what is necessary.
+- [ ] Privately record the date, requester, legal basis, decision and what you preserved or disclosed. Check for restrictions before notifying anyone.
