@@ -336,7 +336,14 @@ fn split_authority(authority: &str) -> (&str, Option<u16>) {
 /// An IPv6 authority is bracketed, so the last colon is part of the address
 /// rather than a port separator unless it follows the closing bracket.
 fn normalize(host: &str) -> Option<String> {
-    let host = host.trim().trim_end_matches('.');
+    // A single DNS root dot is equivalent for origin matching. Multiple
+    // trailing dots are malformed and must not be collapsed into a trusted
+    // configured hostname.
+    let host = host.trim();
+    let host = host.strip_suffix('.').unwrap_or(host);
+    if host.ends_with('.') {
+        return None;
+    }
     if host.is_empty() || host.len() > 255 || host.contains('/') || host.contains('@') {
         return None;
     }
@@ -799,6 +806,7 @@ mod tests {
         for host in [
             "admin.paper.example:8443",
             "admin.paper.example.evil.example",
+            "admin.paper.example..",
         ] {
             assert!(origins.resolve(host).is_none(), "{host:?}");
         }
