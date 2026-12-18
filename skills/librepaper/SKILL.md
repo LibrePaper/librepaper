@@ -24,6 +24,7 @@ Load only the file the current task needs. Do not read the others.
 - **Installing a new server, editing `librepaper.toml`, sign-in providers, or a limit users hit.** Load [references/host-setup.md](references/host-setup.md).
 - **Upgrading, checking health, reading logs, or explaining resource use or an admin console graph.** Load [references/host-operate.md](references/host-operate.md).
 - **Suspected child sexual abuse material.** Load [references/host-child-safety.md](references/host-child-safety.md) immediately, before any review. Do not open, fetch, preview, request copies of or forward the material. Stop the usual moderation flow, including replies.
+- **Preservation after a police notification or demand.** The operator must follow [references/host-preservation.md](references/host-preservation.md). Agents must not preserve, export or disclose data.
 - **An abuse report, a copyright complaint, a takedown notice, or blocking an account, hiding a project or erasing an account.** Load [references/host-moderation.md](references/host-moderation.md).
 - **A privacy incident, breach notification or incident register.** Load [references/host-privacy-incidents.md](references/host-privacy-incidents.md).
 - **A law enforcement request to librepaper.org.** Load [references/host-privacy-incidents.md](references/host-privacy-incidents.md) and use its separate request checklist.
