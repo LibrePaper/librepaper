@@ -765,7 +765,8 @@ export function planDeleteParagraphs(snapshot, { from, to, next }) {
   }
   if (next != null) {
     const following = blocks.slice(last + 1).find(block => block.from < block.to || prose(block) && block.from === next);
-    if (!prose(following) || (edgeOf(following, "from") ?? following.from) !== next ||
+    const heading = following?.kind === "heading" && Array.isArray(following.inline);
+    if (!(prose(following) || heading) || (edgeOf(following, "from") ?? following.from) !== next ||
         !whitespaceOutsideComments(end, following.from)) return null;
     end = following.from;
   }

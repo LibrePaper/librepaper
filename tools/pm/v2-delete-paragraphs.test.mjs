@@ -41,3 +41,12 @@ test("refuse partial ranges and ranges spanning a protected block", () => {
   assert.equal(planDeleteParagraphs(snapshot, { from: rangeOf(before).from + 1, to: rangeOf(before).to }), null);
   assert.equal(planDeleteParagraphs(snapshot, { from: rangeOf(before).from, to: rangeOf(after).to }), null);
 });
+
+test("delete a paragraph through the start of a heading while retaining its marker", () => {
+  const source = "Before.\n\n**Remove** this.\n\n## Heading\n\nAfter.";
+  const snapshot = parseDocument(source, "markdown");
+  const [, paragraph, heading] = snapshot.blocks;
+  const plan = planDeleteParagraphs(snapshot, { ...rangeOf(paragraph), next: rangeOf(heading).from });
+  assert.equal(plan?.source, "Before.\n\n## Heading\n\nAfter.");
+  assert.equal(plan.caret, plan.source.indexOf("Heading"));
+});
