@@ -430,6 +430,7 @@ try {
       outDir: output,
       emptyOutDir: true,
       lib: { entry, formats: ["es"], fileName: () => "files-check.js", cssFileName: "files-check" },
+      rollupOptions: { output: { codeSplitting: false } },
     },
   });
 
