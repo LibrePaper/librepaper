@@ -212,7 +212,7 @@ test("real bridge, Neovim-facing RPC, and browser edits converge on a deployment
     assert.ok(file, "bridge lists the published source file");
 
     // Directory RPCs return the complete listing plus the item affected by
-    // the operation.  Rename/move/duplicate must preserve the CRDT id, while
+    // the operation.  Rename and move preserve the ID, duplicate gets a new one, and
     // delete returns a null item; paths outside the project are rejected.
     const added = await transport.call("file", { action: "add", file: file.id, path: "editor-added.md" });
     assert.ok(Array.isArray(added.files));

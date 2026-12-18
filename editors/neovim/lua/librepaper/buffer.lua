@@ -330,9 +330,9 @@ function M.set_files(list)
     local item = files[state.id]
     if item then
       state.id, state.path = item.id, item.path
-      local old_name = root and join_path(root, state.path) or state.path
-      if vim.api.nvim_buf_is_valid(buf) and vim.api.nvim_buf_get_name(buf) ~= old_name then
-        pcall(vim.api.nvim_buf_set_name, buf, old_name)
+      local new_name = root and join_path(root, state.path) or state.path
+      if vim.api.nvim_buf_is_valid(buf) and vim.api.nvim_buf_get_name(buf) ~= new_name then
+        pcall(vim.api.nvim_buf_set_name, buf, new_name)
       end
     else
       -- Keep the buffer and its text (including unsent edits), but stop
@@ -345,7 +345,7 @@ function M.set_files(list)
       end
       if vim.api.nvim_buf_is_valid(buf) then
         pcall(function() vim.bo[buf].buftype = "" end)
-        for _, key in ipairs({ "u", "<C-r>" }) do pcall(vim.keymap.del, "n", key, { buffer = buf }) end
+        for _, key in ipairs({ "u", "<C-r>", "[c", "]c" }) do pcall(vim.keymap.del, "n", key, { buffer = buf }) end
         -- Keep local text accessible while freeing the project path for a
         -- newly-created file with the same name.
         local name = vim.api.nvim_buf_get_name(buf)

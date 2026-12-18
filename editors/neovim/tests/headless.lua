@@ -34,6 +34,8 @@ wait_for(function() return lp.project() ~= nil and entries and #entries > 0 end,
 local entry = entries[1]
 assert(entry and entry.kind == "text", "Neovim did not list a text file")
 
+wait_for(function() return vim.api.nvim_win_get_config(0).relative ~= "" end, "LPFile picker did not open")
+vim.api.nvim_feedkeys(vim.keycode("<CR>"), "mx", false)
 local buffer
 wait_for(function()
   for _, candidate in ipairs(vim.api.nvim_list_bufs()) do
@@ -108,14 +110,6 @@ mark({ "saved", lp.status(), marker_text(buffer_text()) })
 -- Directory commands operate on a newly added project buffer and must retain
 -- its CRDT file id while changing its project-relative path.
 vim.cmd("LPFile add headless-added.md")
-wait_for(function()
-  local config = vim.api.nvim_win_get_config(0)
-  if config.relative ~= "" then
-    vim.api.nvim_feedkeys(vim.keycode("<CR>"), "mx", false)
-    return true
-  end
-  return false
-end, "LPFile picker did not open")
 local added
 lp.rpc("files", {}, function(result, err)
   assert(not err, err)

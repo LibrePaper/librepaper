@@ -65,7 +65,7 @@ function asInteger(value, name) {
   return value;
 }
 
-/** @param {{session: any, notify?: (method: string, params: object) => void, root: string, request?: (path: string, init?: RequestInit) => Promise<Response>, slug?: string}} options */
+/** @param {{session: any, notify?: (method: string, params: object) => void, root: string, request?: (path: string, init?: RequestInit) => Promise<Response>, slug?: string, rules?: object}} options */
 export function createEdits({ session, notify = () => {}, root, request, slug = "", rules = {} }) {
   if (!session) throw new Error("editor session is required");
   const states = new Map();
@@ -183,9 +183,7 @@ export function createEdits({ session, notify = () => {}, root, request, slug = 
         session.relocate([source], path, rules, true);
         result = id;
       } else if (action === "duplicate") {
-        checkPlacement(rules, { ...source, path }, session.list(), session.folders());
-        session.duplicateEntry(source, path, rules);
-        result = session.list().find((entry) => entry.kind === "text" && entry.path === path)?.id || null;
+        result = session.duplicateEntry(source, path, rules);
       } else if (action === "delete") {
         const main = session.meta?.get?.("main");
         if (main === id || main === source.path) throw new Error("cannot delete the main source file");

@@ -40,14 +40,14 @@ local function show(list)
   for _, item in ipairs(list) do lines[#lines + 1] = item.path or tostring(item.id) end
   vim.api.nvim_buf_set_lines(buf, 0, -1, false, lines)
   local width = 0
-  for _, line in ipairs(lines) do width = math.max(width, #line) end
-  local height = math.min(#lines, 18)
-  if height < 1 then height = 1 end
+  for _, line in ipairs(lines) do width = math.max(width, vim.fn.strdisplaywidth(line)) end
+  width = math.max(1, math.min(math.max(30, width + 4), 100, vim.o.columns - 4))
+  local height = math.max(1, math.min(#lines, 18, vim.o.lines - 4))
   local win = vim.api.nvim_open_win(buf, true, {
     relative = "editor", row = math.floor((vim.o.lines - height) / 2) - 1,
-    col = math.floor((vim.o.columns - math.min(width + 4, 100)) / 2),
-    width = math.max(30, math.min(width + 4, 100)), height = height, style = "minimal", border = "rounded",
-    title = " LibrePaper files ", title_pos = "center",
+    col = math.floor((vim.o.columns - width) / 2),
+    width = width, height = height, style = "minimal", border = "rounded",
+    title = " LibrePaper files · ? help ", title_pos = "center",
   })
   picker = { buf = buf, win = win, list = list }
   vim.bo[buf].bufhidden = "wipe"
@@ -76,7 +76,6 @@ local function destination(action)
 end
 
 function M.pick(list)
-  buffer.set_files(list or {})
   show(list)
 end
 

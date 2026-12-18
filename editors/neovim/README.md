@@ -56,6 +56,7 @@ Open a project by slug, or use the project picker:
 provides project navigation, connection state, collaborators, history, and
 checkpoints.
 
+Press Tab after a command and a space to see its actions.
 Bare `:LPProject` opens the project picker. Bare `:LPFile` opens the file
 picker, and bare `:LPComment` lists comments in the quickfix window.
 
@@ -86,7 +87,7 @@ project buffer when it should become a project edit.
 ```
 
 `:LPProject disconnect` closes the current project bridge but keeps cached
-credentials and command tab completion available. `:LPSignOut` requires
+credentials. `:LPSignOut` requires
 confirmation and runs the global CLI logout: it clears and attempts to revoke
 every cached deployment sign-in, not just the selected server. It also closes
 the current bridge. Mirrored buffers and unsent local edits remain in Neovim;
@@ -95,8 +96,7 @@ reconnect and reopen the project to continue.
 When the connection is temporarily unavailable, local project edits remain in
 the session and are sent when the bridge reconnects. `:LPProject status`
 reports the offline or pending state until the server confirms the edits.
-Opening a project
-requires a connection. Leave the bridge running while working offline and use
+Opening a project requires a connection. Leave the bridge running while working offline and use
 `:w` to flush the local copy before quitting.
 
 `:LPPreview` opens the project in the browser. Sign in there separately. The
