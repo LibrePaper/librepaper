@@ -6,6 +6,28 @@ title: "Quarto"
 
 Everyone you invite edits the same [Quarto](https://quarto.org) document, in the browser or the desktop app, and sees changes and the preview update as they type. Press **Run code**, and the desktop app runs the code chunks on your computer.
 
+## Edit text on the web
+
+Collaborators without the desktop app edit in the browser. They see text, math and code, with the last [published](#publish-results) results under each cell.
+
+## Run code locally
+
+1. Install the [desktop app](../desktop-app.html), Quarto, and R or Python.
+2. Put your data and scripts in a folder. This is your Run directory.
+3. Press **Run code** and choose that folder.
+
+<img src="../images/quarto-run-code.png" width="320" alt="The editor toolbar with the Visual mode switch and the Run code button, with its menu arrow beside it.">
+
+Each press runs the whole document. Output appears under each cell and fades when its code changes. **Stop** ends a run. To change folders, choose **Run directory** in the menu beside **Run code**.
+
+Downloading as HTML, PDF or DOCX also runs the code.
+
+### Publish results
+
+**Publish results**, in the menu beside **Run code**, is on by default. Each run to HTML then sends its tables, figures and printed values (not inline values) to the server, and collaborators see them under each cell.
+
+Published results show what your code made from your data, and count against the document owner's storage. Delete them in **Settings → Account → Account storage → Storage by document → Delete shared results**.
+
 ## Two directories, one rendering environment
 
 The files you share and the files your code uses live apart. A run brings them together on your computer.
@@ -36,28 +58,6 @@ We surveyed `r nrow(survey)` farms [@smith2020].
 ````
 
 For a `.qmd` in a subfolder, see [Nested documents](#nested-documents).
-
-## Edit text on the web
-
-Collaborators without the desktop app edit in the browser. They see text, math and code, with the last [published](#publish-results) results under each cell.
-
-## Run code locally
-
-1. Install the [desktop app](../desktop-app.html), Quarto, and R or Python.
-2. Put your data and scripts in a folder. This is your Run directory.
-3. Press **Run code** and choose that folder.
-
-<img src="../images/quarto-run-code.png" width="320" alt="The editor toolbar with the Visual mode switch and the Run code button, with its menu arrow beside it.">
-
-Each press runs the whole document. Output appears under each cell and fades when its code changes. **Stop** ends a run. To change folders, choose **Run directory** in the menu beside **Run code**.
-
-Downloading as HTML, PDF or DOCX also runs the code.
-
-### Publish results
-
-**Publish results**, in the menu beside **Run code**, is on by default. Each run to HTML then sends its tables, figures and printed values (not inline values) to the server, and collaborators see them under each cell.
-
-Published results show what your code made from your data, and count against the document owner's storage. Delete them in **Settings → Account → Account storage → Storage by document → Delete shared results**.
 
 ## Sync code and data
 
