@@ -10,6 +10,8 @@ Everyone you invite edits the same [Quarto](https://quarto.org) document, in the
 
 Collaborators without the desktop app edit in the browser. They see text, math and code, with the last [published](#publish-results) results under each cell.
 
+<img src="../images/quarto-edit-web.png" alt="A Quarto document in LibrePaper. The source on the left has two R code cells, a table of mtcars counts and a scatter plot of mpg against horsepower. The preview on the right shows the text, each cell's code, the table it printed and the plot.">
+
 ## Run code locally
 
 1. Install the [desktop app](../desktop-app.html), Quarto, and R or Python.
