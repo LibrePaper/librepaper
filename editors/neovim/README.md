@@ -77,18 +77,17 @@ Open a project by slug, or use the project picker:
 :LPProject open
 ```
 
-`:LPProject [open SLUG|disconnect|status|people|follow [name]|history|checkpoint]`
-provides project navigation, connection state, collaborators, history, and
-checkpoints.
+`:LPProject [open [slug]|status|web]` provides project navigation and
+connection state. `:LPProject web` opens the project in a regular browser view
+for history, sharing, and settings.
 
 Press Tab after a command and a space to see its actions.
 Bare `:LPProject` opens the project picker. Bare `:LPFile` opens the file
 picker, and bare `:LPComment` lists comments in the quickfix window.
 
-`:LPFile [add|rename|move|delete|duplicate] [destinationpath]` operates on
-text files in the current project. The file picker uses Enter to open, `a` to
-add, `r` to rename, `m` to move, `d` to delete, `y` to duplicate, `q` to quit,
-and `?` to show help.
+`:LPFile [add|rename|move|delete] [destinationpath]` operates on text files in
+the current project. The file picker uses Enter to open, `a` to add, `r` to
+rename, `m` to move, `d` to delete, `q` to quit, and `?` to show help.
 
 Project-buffer edits are live. Normal Neovim undo and redo use the project
 session's local, document-wide Loro undo history. An undo can therefore affect
@@ -111,8 +110,7 @@ project buffer when it should become a project edit.
 :LPPreview
 ```
 
-`:LPProject disconnect` closes the current project bridge but keeps cached
-credentials. `:LPSignOut` requires
+`:LPSignOut` requires
 confirmation and runs the global CLI logout: it clears and attempts to revoke
 every cached deployment sign-in, not just the selected server. It also closes
 the current bridge. Mirrored buffers and unsent local edits remain in Neovim;
@@ -126,8 +124,8 @@ Opening a project requires a connection. Leave the bridge running while working 
 
 `:LPPreview` opens the project in the browser. Sign in there separately. The
 preview follows the Neovim cursor when it can map the source to the displayed
-page. To follow a browser collaborator in the other direction, use
-`:LPProject follow [name]`; run it again to stop.
+page. Use `:LPProject web` when you need the regular browser view for history,
+sharing, or settings.
 
 ## Comments
 

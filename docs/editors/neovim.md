@@ -49,20 +49,19 @@ Type a command followed by a space and press Tab to see its actions.
 
 | Command | What it does |
 | --- | --- |
-| `:LPProject` | Choose a project. Actions include `open SLUG`, `status`, `people`, `follow [name]`, `history`, `checkpoint`, and `disconnect`. |
-| `:LPFile` | Choose a file or use `add`, `rename`, `move`, `duplicate`, or `delete`. Destination paths are relative to the project. |
+| `:LPProject` | Choose a project. Actions include `open [slug]`, `status`, and `web`. |
+| `:LPFile` | Choose a file or use `add`, `rename`, `move`, or `delete`. Destination paths are relative to the project. |
 | `:LPComment` | List comments in quickfix. Select text in Visual mode for `add`. At a comment, use `show`, `reply`, `resolve`, or `reopen`. |
 | `:LPPreview` | Open the browser preview. It follows your cursor where source mapping is available. |
 | `:LPSignIn [server]` | Sign in to the public server, or use a URL for this session. |
 | `:LPSignOut` | Confirm sign-out from all cached CLI servers. |
 
 In the file picker, Enter opens, `a` adds, `r` renames, `m` moves, `d` deletes,
-`y` duplicates, `q` quits, and `?` shows help. Jump between comments with
+`q` quits, and `?` shows help. Jump between comments with
 `]c` and `[c`. In a thread, `r` replies, `R` toggles resolution, and `q` closes it.
-
-Use `:LPProject follow` to follow a collaborator's cursor. Run it again to stop.
 
 Project edits are live. `:w` flushes outstanding edits, but they can remain
 pending until the server confirms them. `:LPProject status` reports synced,
-offline, or pending state. `:LPProject disconnect` closes the bridge and keeps
-credentials. Keep the bridge open while offline so pending edits can sync.
+offline, or pending state. `:LPProject web` opens the project in a regular
+browser view for history, sharing, and settings. Keep the bridge open while
+offline so pending edits can sync.
