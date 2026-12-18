@@ -5,24 +5,27 @@
 
 // The values of the `margin` shorthand in the first rule whose selector list
 // satisfies `matches`, or null. Only plain lengths are taken.
-function pageMargin(pageCss, matches) {
+function pageMargin(pageCss, matches, resolveTokens) {
   const length = /^(?:0|-?[\d.]+(?:px|r?em))$/;
   const margin = /(?<![\w-])margin:\s*([^;}]+)/;
   const declaration = margin.exec(pageDeclarations(pageCss, (selectors, body) => matches(selectors) && margin.test(body)));
   if (!declaration) return null;
-  const values = declaration[1].trim().split(/\s+/);
+  const values = resolveTokens(declaration[1]).trim().split(/\s+/);
   return values.every((value) => length.test(value)) ? values : null;
 }
 
 // The active CodeMirror marks sit outside `.cm-lp-paper`, so they cannot
 // inherit the custom properties declared on the scoped page root. Reuse the
 // page's custom-property declarations on the editor, including its dark mode.
-function pageDeclarations(pageCss, matches) {
+function* matchingPageDeclarations(pageCss, matches) {
   for (const rule of pageCss.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
     const selectors = rule[1].split(",").map((selector) => selector.trim());
-    if (matches(selectors, rule[2])) return rule[2].trim();
+    if (matches(selectors, rule[2])) yield rule[2].trim();
   }
-  return "";
+}
+
+function pageDeclarations(pageCss, matches) {
+  return matchingPageDeclarations(pageCss, matches).next().value ?? "";
 }
 
 function pageCustomProperties(declarations) {
@@ -44,17 +47,19 @@ export function paperStylesheet(pageCss) {
     .replace(/(?:html|:root)\.lp-dark(?![\w-])|\.lp-dark\s+(?::root|html)(?![\w-])/g, ".lp-dark :scope")
     .replace(/:root(?![\w-])/g, ":scope")
     .replace(/(?<![\w-])\.lp-dark(?!\s*:scope)(?![\w-])/g, ".lp-dark :scope");
-  // The source of the block being edited is set in the page's face too, so
-  // revealing a block changes its markup and not its type.
-  // The face may be a custom property (`var(--lp-serif)`), which is defined
-  // inside the scope and so not on the editor: it is resolved here.
-  const font = /(?:^|[\s,}])body\s*\{[^}]*?font:\s*([\d.]+(?:px|r?em))\/([\d.]+)\s+([^;}]+)/.exec(pageCss);
-  const family = font?.[3].trim().replace(/^var\(\s*(--[\w-]+)\s*(?:,[^)]*)?\)$/, (whole, name) => {
-    const defined = new RegExp(`${name}\\s*:\\s*([^;}]+)`).exec(pageCss);
-    return defined ? defined[1].trim() : whole;
-  });
-  const rootProperties = pageCustomProperties(pageDeclarations(pageCss, (selectors) => selectors.includes(":root")));
-  const darkProperties = pageCustomProperties(pageDeclarations(pageCss, (selectors) => selectors.includes(".lp-dark")));
+  const rootProperties = pageCustomProperties([...matchingPageDeclarations(pageCss, (selectors) => selectors.includes(":root"))].join(";"));
+  const darkProperties = pageCustomProperties([...matchingPageDeclarations(pageCss, (selectors) => selectors.includes(".lp-dark"))].join(";"));
+  const rootTokens = new Map(rootProperties.split(";").map((declaration) => {
+    const colon = declaration.indexOf(":");
+    return [declaration.slice(0, colon).trim(), declaration.slice(colon + 1).trim()];
+  }));
+  const resolveTokens = (value) => value.replace(/var\((--[\w-]+)\)/g, (whole, name) => rootTokens.get(name) ?? whole);
+
+  // Give the active source the body font. Resolve the font shorthand token
+  // first, then resolve its size, line height and family.
+  const body = pageDeclarations(pageCss, (selectors) => selectors.includes("body"));
+  const bodyFont = /(?:^|;)\s*font:\s*([^;]+)/.exec(body)?.[1].trim() ?? "";
+  const font = /^(\S+)\s*\/\s*(\S+)\s+(.+)$/.exec(resolveTokens(resolveTokens(bodyFont)));
   const inlineDeclarations = (selector) => pageDeclarations(pageCss, (selectors) => selectors.includes(selector));
   const headingDeclarations = (level) => pageDeclarations(pageCss, (selectors, body) => selectors.includes(`h${level}`) && /(?:^|;)\s*font-size\s*:/.test(body));
   const latexHeadingFontSize = (selector) => {
@@ -65,14 +70,14 @@ export function paperStylesheet(pageCss) {
   // above it. Here each block keeps its margins inside, so a heading that opens
   // a block takes only the part of its margin the paragraph above does not give.
   // The paragraph margin is in the body's em, which is not the heading's em.
-  const paragraph = pageMargin(pageCss, (selectors) => selectors.includes("p"));
+  const paragraph = pageMargin(pageCss, (selectors) => selectors.includes("p"), resolveTokens);
   let paragraphBottom = paragraph && (paragraph[2] ?? paragraph[0]);
   const em = paragraphBottom && /^([\d.]+)em$/.exec(paragraphBottom);
   if (em) paragraphBottom = font ? `${em[1]} * ${font[1]}` : null;
   const headingGap = paragraphBottom
     ? [1, 2, 3, 4, 5, 6]
         .map((level) => {
-          const heading = pageMargin(pageCss, (selectors) => selectors.includes(`h${level}`));
+          const heading = pageMargin(pageCss, (selectors) => selectors.includes(`h${level}`), resolveTokens);
           return heading
             ? `:scope > section[class^="ltx_"] > h${level}:first-child, :scope > h${level}:first-child { margin-top: max(0px, calc(${heading[0]} - ${paragraphBottom})); }`
             : "";
@@ -82,7 +87,7 @@ export function paperStylesheet(pageCss) {
   const sourceType = [
     font
       ? `.cm-editor.cm-lp-visual.cm-lp-paper-editor {
-  --doc-font: ${family};
+  --doc-font: ${font[3]};
   --doc-font-size: ${font[1]};
   --doc-line-height: ${font[2]};
 }`
@@ -91,7 +96,7 @@ export function paperStylesheet(pageCss) {
     `.cm-editor.cm-lp-paper-editor .cm-line.cm-lp-paper-heading { ${inlineDeclarations("h1")} }`,
     ...[1, 2, 3, 4, 5, 6].map((level) => {
       const declarations = (headingDeclarations(level) || `font-size: ${[2, 1.5, 1.25, 1.125, 1, 0.875][level - 1]}em; font-weight: 700; margin: 0.83em 0;`).replace(/\bmargin(?=\s*:)/g, "padding");
-      const margin = pageMargin(pageCss, (selectors) => selectors.includes(`h${level}`));
+      const margin = pageMargin(pageCss, (selectors) => selectors.includes(`h${level}`), resolveTokens);
       const adjusted = margin && paragraphBottom ? `padding-top: max(0px, calc(${margin[0]} - ${paragraphBottom}));` : "";
       return `.cm-editor.cm-lp-paper-editor .cm-line.cm-lp-paper-heading-${level} { ${declarations}; ${adjusted} }`;
     }),

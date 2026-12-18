@@ -269,7 +269,7 @@ const pageSource = [
   `import { EditorView } from ${JSON.stringify(join(root, "web/node_modules/@codemirror/view/dist/index.js"))};`,
   `import { join as joinSession } from ${JSON.stringify(join(root, "web/src/lib/collab.js"))};`,
   `import * as latex from ${JSON.stringify(join(root, "web/src/lib/latex.js"))};`,
-  `import Editor from ${JSON.stringify(join(root, "web/src/components/Editor.svelte"))};`,
+  `import Editor from ${JSON.stringify(join(root, "web/tests/helpers/paper-editor.svelte"))};`,
   `import { setCommentMarks } from ${JSON.stringify(join(root, "web/src/lib/source-comment-marks.js"))};`,
   `import { setChangeMarks } from ${JSON.stringify(join(root, "web/src/lib/change-marks.js"))};`,
   `import { createClassComponent } from ${JSON.stringify(join(root, "web/node_modules/svelte/src/legacy/legacy-client.js"))};`,

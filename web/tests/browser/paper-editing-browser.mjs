@@ -204,7 +204,7 @@ const pageSource = [
   `import { tick } from ${JSON.stringify(join(root, "web/node_modules/svelte/src/index-client.js"))};`,
   `import { EditorView } from ${JSON.stringify(join(root, "web/node_modules/@codemirror/view/dist/index.js"))};`,
   `import { join as joinSession } from ${JSON.stringify(join(root, "web/src/lib/collab.js"))};`,
-  `import Editor from ${JSON.stringify(join(root, "web/src/components/Editor.svelte"))};`,
+  `import Editor from ${JSON.stringify(join(root, "web/tests/helpers/paper-editor.svelte"))};`,
   `import { createClassComponent } from ${JSON.stringify(join(root, "web/node_modules/svelte/src/legacy/legacy-client.js"))};`,
   `const samples = ${JSON.stringify(samples)};`,
   `globalThis.LIBREPAPER_MODULES = ${JSON.stringify(Object.fromEntries(Object.entries(wasm).map(([name, { digest }]) => [name, `/wasm/${digest}/${name}.wasm`])))};`,

@@ -185,7 +185,7 @@ const pageSource = [
   `import { EditorView } from ${JSON.stringify(join(root, "web/node_modules/@codemirror/view/dist/index.js"))};`,
   `import { join as joinSession } from ${JSON.stringify(join(root, "web/src/lib/collab.js"))};`,
   `import * as latex from ${JSON.stringify(join(root, "web/src/lib/latex.js"))};`,
-  `import Editor from ${JSON.stringify(join(root, "web/src/components/Editor.svelte"))};`,
+  `import Editor from ${JSON.stringify(join(root, "web/tests/helpers/paper-editor.svelte"))};`,
   `import { createClassComponent } from ${JSON.stringify(join(root, "web/node_modules/svelte/src/legacy/legacy-client.js"))};`,
   `const sample = ${JSON.stringify(sample)};`,
   `latex.at(${JSON.stringify(mirrorUrl)});`,
