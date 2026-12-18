@@ -65,6 +65,8 @@ assert_completion("LPProject ", { "open", "status", "web" },
   "LPProject completion must expose the project actions")
 assert_completion("LPFile ", { "add", "rename", "move", "delete" },
   "LPFile completion must expose the file actions")
+assert_completion("LPComment ", { "add", "show", "reply", "resolve", "reopen" },
+  "LPComment completion must expose the comment actions")
 
 -- The default bridge is the packaged CLI's bridge subcommand. Start it once
 -- through the same stub and then clear that startup record before checking the
