@@ -103,7 +103,7 @@ The browser also keeps data of its own on your device.
 - **Agent tokens** stop working when they expire or are revoked. Their records, expired and revoked ones included, are removed when the project is purged.
 - **Moderation records** have no automatic expiry. They stay after the account or project they concern is gone, so that a block stays in force and the reason for an action can be shown later. A banned handle stays listed until the ban is lifted or becomes an account block.
 - **Copyright notices:** records that identify an account named in a copyright notice are kept for six months, or one year when the Copyright Act requires it. The account is kept blocked, not erased, for that time. See the [terms of service](terms.html#moderation).
-- **Sessions** end after 30 days. Signing out clears this browser's cookie but does not cancel a copied one. Erasing the account ends every session.
+- **Sessions** end after 30 days. Signing out invalidates this session, including copies of its cookie. The server keeps a hash of the revoked credential until it expires and the next cleanup runs. Other sessions stay active. To end all your sessions on this server and invalidate your command-line and agent tokens, choose **Settings > Account > Sign out everywhere** and confirm. This does not erase local files on other devices. Erasing the account also ends every session.
 - **Operational numbers** are kept for 400 days and are not backed up.
 
 ## Backups

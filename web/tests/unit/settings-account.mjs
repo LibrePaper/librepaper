@@ -37,6 +37,7 @@ const visitor = { signedIn: false };
 assert.ok(offered(visitor).some((category) => category.id === "account"), "the Account page is offered to a visitor");
 assert.deepEqual(accountRows(visitor), ["remote-status"], "a visitor sees only the server");
 const signed = accountRows({ signedIn: true });
+assert.ok(signed.includes("account-sessions"), "Only signed-in users can sign out everywhere");
 assert.ok(signed.includes("account-erase"), "Signed-in browser includes account-erase");
 assert.ok(signed.includes("storage-account"), "Signed-in browser includes storage-account");
 
