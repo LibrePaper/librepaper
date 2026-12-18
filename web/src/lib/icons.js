@@ -1,7 +1,7 @@
 // Icon.svelte draws these in components, and iconElement draws the same
 // shapes for code outside Svelte, such as the editor's widgets.
 //
-// The shell's Lucide icons, plus the original writing-hand icon below, are
+// The shell’s Lucide icons are
 // drawn as shapes rather than fetched as a font or sprite: a few small paths
 // cost less than either, and an icon in the bundle cannot arrive after its
 // button. See styles/lucide-LICENSE.txt for the Lucide icons.
@@ -147,13 +147,6 @@ export const ICONS = {
   "arrow-right": [
     ["path", "M5 12h14"],
     ["path", "m12 5 7 7-7 7"],
-  ],
-  // Original outline of a hand holding a diagonal pencil for the editor.
-  "writing-hand": [
-    ["path", "m11 10 4-7a1.5 1.5 0 0 1 2.6 1.5L14 11"],
-    ["path", "m9 14-2 5 4-3"],
-    ["path", "M21 21h-6a5 5 0 0 1-4-2l-3-4a2 2 0 0 1 .4-2.8l3.2-2.4a2 2 0 0 1 2.4 3.2l-2 1.5"],
-    ["path", "m16 10 3 2a4 4 0 0 1 2 3.5V17"],
   ],
   // Lucide's file-plus, for adding one.
   "file-plus": [
@@ -358,6 +351,13 @@ export const ICONS = {
     ["path", "M17 22h-1a4 4 0 0 1-4-4V6a4 4 0 0 1 4-4h1"],
     ["path", "M7 22h1a4 4 0 0 0 4-4"],
     ["path", "M7 2h1a4 4 0 0 1 4 4"],
+  ],
+  "text-cursor-input": [
+    ["path", "M12 20h-1a2 2 0 0 1-2-2 2 2 0 0 1-2 2H6"],
+    ["path", "M13 8h7a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-7"],
+    ["path", "M5 16H4a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h1"],
+    ["path", "M6 4h1a2 2 0 0 1 2 2 2 2 0 0 1 2-2h1"],
+    ["path", "M9 6v12"],
   ],
   eraser: [["path", "M21 21H8a2 2 0 0 1-1.42-.587l-3.994-3.999a2 2 0 0 1 0-2.828l10-10a2 2 0 0 1 2.829 0l5.999 6a2 2 0 0 1 0 2.828L12.834 21"], ["path", "m5.082 11.09 8.828 8.828"]],
   // Lucide's send-horizontal, for sending a message from the composer.

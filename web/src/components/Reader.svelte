@@ -4286,7 +4286,7 @@
   // as much a statement of where you are as a way of leaving.
   const ARRANGEMENTS = {
     split: { icon: "columns-2", says: m.reader_split(), next: "document" },
-    source: { icon: "panel-left", says: m.common_editor(), next: "split" },
+    source: { icon: "text-cursor-input", says: m.common_editor(), next: "split" },
     document: { icon: "file-text", says: m.common_preview(), next: "source" },
   };
 
@@ -5554,10 +5554,10 @@
 
 {#snippet faceSwitch()}
   <div class="face-switch" role="group" aria-label={m.readerd_workspace_view()}>
-    <IconButton icon="eye" label={m.common_preview()} pressed={shown.document}
+    <IconButton icon={ARRANGEMENTS.document.icon} label={m.common_preview()} pressed={shown.document}
                 onclick={() => arrangement.showMobileView("document")} />
     {#if sourceOpen}
-      <IconButton icon="writing-hand" label={m.common_editor()} pressed={shown.source}
+      <IconButton icon={ARRANGEMENTS.source.icon} label={m.common_editor()} pressed={shown.source}
                   onclick={() => arrangement.showMobileView("source")} />
     {/if}
   </div>
