@@ -9,6 +9,8 @@ are in the next release.
 
 ### Added
 
+- The Neovim plugin supports live editing, comments, file management and a browser preview that follows your cursor.
+- TeXyoN is available as an experimental LaTeX engine for PDF previews in the browser.
 - Agents with Suggest access can publish and withdraw their own tracked changes.
 - PDF accessibility report groups issues and gives clearer guidance with source examples.
 - Outline sections expand to the current heading and can be folded by hand.
@@ -17,6 +19,8 @@ are in the next release.
 
 ### Changed
 
+- Visual mode preserves inline formatting when you replace selected text.
+- Account settings can revoke the current session or sign out everywhere, including command-line and agent tokens.
 - Visual mode no longer offers a switch back to the previous editor.
 - Editor, preview and split view now use matching layout icons.
 - The browser checks available storage before uploading files.
