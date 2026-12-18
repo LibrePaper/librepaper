@@ -76,7 +76,7 @@ docker exec librepaper-librepaper-1 wget -qO- http://127.0.0.1:8080/api/status |
 
 ## The operating system
 
-Enable unattended security updates and schedule required reboots. See [Maintenance](../../../docs/host/security.md#maintenance) for host upkeep.
+Enable unattended security updates and schedule required reboots. See [Maintenance](https://librepaper.org/host/security.html#maintenance) for host upkeep.
 
 ## Other apps on the same server
 
