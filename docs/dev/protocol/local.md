@@ -16,8 +16,6 @@ The wire version uses [semantic versioning](https://semver.org/),
 The helper answers every major whose successor came out less than six months
 ago. An older major stops being answered after that.
 
-For the full rules, see [SPEC-wire.md](../../../SPEC-wire.md).
-
 | Version | Release | Date | Changes |
 | --- | --- | --- | --- |
 | `3.0.0` | `0.0.52 or later` | 2026-10-25 | Render pipeline replaces typed builders; shapes changed after this without a bump |

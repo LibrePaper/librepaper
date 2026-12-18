@@ -1,6 +1,6 @@
 # ProseMirror writing trial
 
-This standalone experiment exercises the writing session in [the visual editor spec](../../SPEC-visual-editor.md). It runs in the browser. No project server or account is involved.
+This standalone experiment exercises the Visual editor writing session. It runs in the browser. No project server or account is involved.
 
 From the repository root, with Bun and Node installed, run
 

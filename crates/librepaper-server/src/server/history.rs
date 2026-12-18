@@ -494,7 +494,7 @@ impl Server {
     ///
     /// Every page carries `head`, a digest of the accepted state with buffered
     /// updates included. Clients compare it by equality only, to skip reads
-    /// when nothing has changed (SPEC-git-sync.md §4.5).
+    /// when nothing has changed.
     ///
     /// Editor-only, as the manifest has always been: a label names a moment
     /// in the document's own past, which is information about the people

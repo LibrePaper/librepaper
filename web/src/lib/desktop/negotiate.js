@@ -2,7 +2,7 @@
 //
 // Pure: it reads a shell global and returns an answer, with no request, no
 // message and no import from client.js. `client.js` decides what to do with
-// the answer. See SPEC-wire.md 5.2.
+// the answer.
 
 /** The version this page speaks. */
 export const PAGE = "3.5.0";

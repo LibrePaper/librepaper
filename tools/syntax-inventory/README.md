@@ -59,8 +59,6 @@ Each file under `constructs/` is a YAML list. One record looks like this.
 
 ### Behavior
 
-Proposals, following section 2 of `SPEC-visual-editor.md`.
-
 - `text`: ordinary editable prose, including marks such as bold
 - `container`: a structure whose children or arguments are editable
 - `inline-object`: one selectable object in a line of text

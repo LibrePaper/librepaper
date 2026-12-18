@@ -4746,8 +4746,8 @@
   // directory one.
   // A project is the unit of loading: opening it fetches every figure in the
   // background, and every change to the directory fetches what it added, so a
-  // file switch or a new figure never waits on the network
-  // (SPEC-transport section 8). The store keeps the open project's figures.
+  // file switch or a new figure never waits on the network.
+  // The store keeps the open project's figures.
   function warmFigures() {
     const digests = liveTreeNow().digests || {};
     figures.keep(Object.values(digests));

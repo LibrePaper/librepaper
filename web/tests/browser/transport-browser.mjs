@@ -1,5 +1,5 @@
-// SPEC-transport sections 5, 6, 8 and 9, end to end: a real server, a real
-// Chromium, a project of many notes and some figures.
+// End-to-end transport tests with a real server, Chromium, and a project
+// with many notes and some figures.
 //
 //   1. opening the project (on a note that shows no figure) requests every
 //      figure exactly once;

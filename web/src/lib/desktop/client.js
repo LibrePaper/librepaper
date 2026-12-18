@@ -233,7 +233,6 @@ function requireDesktop() {
 
 // Refuses a feature or management call before anything is sent when the page
 // and the app cannot work together, or when the app predates the call's route.
-// SPEC-wire.md 5.2.
 function gate(shell, since = "3.0.0") {
   const range = rangeOf(shell);
   const state = outcome(range);

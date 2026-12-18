@@ -147,7 +147,7 @@ impl Server {
     /// the answer is `private, no-store`: a browser's HTTP cache outlives
     /// sign-out and cannot be cleared reliably, and a cached answer would skip
     /// this access check. The client keeps its own store, which sign-out
-    /// deletes (SPEC-transport 3.5). A private document's figures are refused
+    /// deletes. A private document's figures are refused
     /// exactly as its text is.
     pub(super) async fn handle_asset_read(
         &self,
@@ -164,7 +164,7 @@ impl Server {
     }
 
     /// A signed link to a figure's bytes on the blob store, for whoever may
-    /// read the document (SPEC-transport 6.2).
+    /// read the document.
     ///
     /// The access checks are the byte route's, in the same helper, so the two
     /// cannot drift. A store that cannot sign answers `{"url": null}` and the
