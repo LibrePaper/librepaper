@@ -80,7 +80,7 @@ async function addLatexEngines(latexOutput, addEngine) {
     if (typeof latexMirror !== "string" || !latexMirror) return;
     const answer = await fetch(new URL("release.json", latexMirror));
     if (!answer.ok) return;
-    const release = await answer.json();
+    const release = await authenticatedRelease(answer);
     const engine = latexOutput === "pdf" ? "pdftex" : "latexml";
     for (const name of release.engines?.[engine]?.files || []) {
       const path = release.files?.[name]?.url;
@@ -97,3 +97,4 @@ async function warm(url) {
     if (asset.ok) await asset.body?.pipeTo(new WritableStream());
   } catch { /* best effort: a failed asset is fetched again when the document opens */ }
 }
+import { authenticatedRelease } from "./latex/release-auth.js";
