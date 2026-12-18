@@ -413,9 +413,9 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     if (!field) return false;
     return edit({ kind, side, id: field.id, from: nativeLocal(field, from - range.from) });
   };
-  const formatAction = accepted => {
+  const formatAction = (accepted, message = undefined) => {
     if (accepted) clearEditStatus();
-    else if (statusTimer == null) refusedEdit();
+    else if (statusTimer == null) refusedEdit(message);
     view.focus();
     return Boolean(accepted);
   };
@@ -430,7 +430,7 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     view.dispatch(view.state.tr.setStoredMarks(next));
     return true;
   };
-  const toggleMark = mark => formatAction(changeMark(mark));
+  const toggleMark = mark => formatAction(changeMark(mark), m.pm_format_unavailable());
   overlay = createSourceOverlay({ host, onDraft: retainDraft, readSource: () => source, onClose: () => view.focus(),
     replace(owner, change) {
       if (source !== owner.baseSource || source.slice(owner.from, owner.to) !== owner.expected) return false;

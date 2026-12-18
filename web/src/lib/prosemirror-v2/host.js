@@ -44,7 +44,7 @@ export function createAppEditor(host, { source, format, onChange, onUndo, onRedo
   const detachIme = ime.attach(editor.view.dom);
   if (initialSourceSelection) editor.selectSource(initialSourceSelection.anchor, initialSourceSelection.head, false);
   const initial = editor.getSourceSelection();
-  onSelect?.({ ...initial, activeMarks: editor.getActiveMarks(), from: initial && Math.min(initial.anchor, initial.head), to: initial && Math.max(initial.anchor, initial.head), ...headingState(editor.getSnapshot(), initial), maxHeading: maxHeadingLevel(format) });
+  onSelect?.({ ...initial, activeMarks: editor.getActiveMarks(), mixedMarks: editor.getMixedMarks(), from: initial && Math.min(initial.anchor, initial.head), to: initial && Math.max(initial.anchor, initial.head), ...headingState(editor.getSnapshot(), initial), maxHeading: maxHeadingLevel(format) });
   return {
     resumeDraft: editor.resumeDraft, discardDraft: editor.discardDraft,
     view: editor.view, focus: editor.focus, setQuartoResults: editor.setQuartoResults, setReview: ime.setReview, setVim: editor.setVim, destroy() { detachProject?.(); detachIme(); editor.destroy(); nativeMath?.destroy(); }, getSource: ime.getSource,
