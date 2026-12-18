@@ -234,7 +234,10 @@ mod tests {
         let second = "token:22222222-2222-4222-8222-222222222222";
         let id = tracked(&doc, first, "Same agent", 7, 5);
         let changes = pending(&doc);
-        assert_eq!(check_ownership(&changes, &[id.clone()], first), Ok(()));
+        assert_eq!(
+            check_ownership(&changes, std::slice::from_ref(&id), first),
+            Ok(())
+        );
         let error = check_ownership(&changes, &[id], second).unwrap_err();
         assert!(error.contains("was not made by you"), "{error}");
         // This boundary preserves stable keys supplied by its caller. It does
