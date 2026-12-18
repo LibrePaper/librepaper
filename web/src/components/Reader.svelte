@@ -938,7 +938,7 @@
         break;
       case "scroll":
         if (Number.isFinite(message.progress) && linked && editing && !compact && comparing === "" && layout === "split") {
-          const scroller = document.querySelector("#reader-source .pm-app-v2 .pm-app-scroll");
+          const scroller = document.querySelector("#reader-source .pm-app-pane .pm-app-scroll");
           if (scroller) {
             editorScrollUntil = 0;
             clearTimeout(stepTimer);
@@ -960,7 +960,7 @@
     const markUser = () => { editorScrollUntil = performance.now() + 400; };
     const onScroll = (event) => {
       const target = event.target;
-      if (performance.now() >= editorScrollUntil || !(target instanceof Element) || !target.matches(".pm-app-v2 .pm-app-scroll")) return;
+      if (performance.now() >= editorScrollUntil || !(target instanceof Element) || !target.matches(".pm-app-pane .pm-app-scroll")) return;
       if (!linked || !editing || compact || comparing !== "" || layout !== "split") return;
       clearTimeout(stepTimer);
       const max = target.scrollHeight - target.clientHeight;

@@ -23,10 +23,10 @@ async function replaceText(page, container, text, replacement) {
   await page.keyboard.type(replacement);
 }
 
-export async function checkStructure(page, format, source, variant = "custom", v2 = false) {
+export async function checkStructure(page, format, source, variant = "custom") {
   const visual = page.getByRole("switch", { name: "Visual mode" });
   assert.equal(await visual.getAttribute("aria-checked"), "true", `${format}: starts in Visual mode`);
-  const selector = v2 ? ".pm-paper .pmv2-content" : ".pm-paper .ProseMirror";
+  const selector = ".pm-paper .pmv2-content";
   const paper = page.locator(selector);
   await paper.waitFor({ state: "visible" });
   let expected = source;
@@ -46,7 +46,7 @@ export async function checkStructure(page, format, source, variant = "custom", v
   await replaceText(page, selector, "using", "again using");
   expected = expected.replace("using", "again using");
 
-  if (v2 && format === "typst" && variant !== "builtin") {
+  if (format === "typst" && variant !== "builtin") {
     // User-defined calls stay protected. Their exact native object is editable in its dialog.
     await paper.locator(".pmv2-opaque").filter({ hasText: "#assumption[Independence]" }).click();
     const dialog = page.locator(".pmv2-source-overlay"), input = dialog.locator("textarea");
@@ -63,7 +63,7 @@ export async function checkStructure(page, format, source, variant = "custom", v
     return expected;
   }
   const custom = variant !== "builtin";
-  if (v2 && format === "latex" && custom) {
+  if (format === "latex" && custom) {
     // The theorem's native optional title is not a V2 prose field.
     await visual.click();
     await page.locator(".cm-content").waitFor({ state: "visible" });
@@ -71,10 +71,6 @@ export async function checkStructure(page, format, source, variant = "custom", v
     expected = expected.replace("[Independence]", "[Exogeneity]");
     await visual.click();
     await paper.waitFor({ state: "visible" });
-  } else if (custom) {
-    const title = page.locator(".pm-container-title").first();
-    await title.fill("Exogeneity");
-    expected = expected.replace("[Independence]", "[Exogeneity]");
   } else {
     await replaceText(page, selector, "Independence", "Exogeneity");
     expected = expected.replace("Independence", "Exogeneity");
@@ -85,7 +81,7 @@ export async function checkStructure(page, format, source, variant = "custom", v
   expected = expected.replace("observed", "measured");
 
   // Add an item, then exit the list and continue with prose.
-  const secondItem = paper.locator(v2 ? "p[data-kind=item]" : "li").filter({ hasText: "Treatment is random." }).last();
+  const secondItem = paper.locator("p[data-kind=item]").filter({ hasText: "Treatment is random." }).last();
   await secondItem.click();
   await page.keyboard.press("End");
   await page.keyboard.press("Enter");

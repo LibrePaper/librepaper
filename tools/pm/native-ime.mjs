@@ -11,8 +11,7 @@ const waitSource = (page, source) => page.waitForFunction(value => window.curren
 /** Opt-in real X11/IBus Anthy input; caller supplies Xvfb, D-Bus and ibus-daemon. */
 export async function checkNativeIme(page) {
   assert.equal(process.env.LIBREPAPER_PM_NATIVE_IME, "1");
-  const v2 = process.env.LIBREPAPER_PM_V2 === "1";
-  const selector = v2 ? ".pm-paper .pmv2-content" : ".pm-paper .ProseMirror";
+  const selector = ".pm-paper .pmv2-content";
   const previousEngine = (await execute("ibus", ["engine"])).stdout.trim();
   const source = "Earlier prose.\n\nText here.";
   const expected = "Earlier prose.\n\nText かなhere.";

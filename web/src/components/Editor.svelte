@@ -270,7 +270,7 @@
     forEachDiagnostic,
     openLintPanel,
   } from "@codemirror/lint";
-  import { supportsFormat, visualV2Enabled } from "../lib/prosemirror-v2/formats.js";
+  import { supportsFormat } from "../lib/prosemirror-v2/formats.js";
   import { reviewUndoManager } from "../lib/loro-review-undo.js";
   import { LoroExtensions } from "../../vendor/loro-codemirror/index.ts";
   import { undoManagerField, undo as undoCommand, redo as redoCommand } from "../lib/loro-undo.js";
@@ -1134,7 +1134,7 @@
     else pmRecoveryByDocument.delete(owner);
     pmRecoveryRevision++;
   }
-  const useProseMirror = $derived(visual && editable && pmTarget && ["latex", "typst", "markdown", "quarto", "org"].includes(documentFormat(pmTarget.path)));
+  const useProseMirror = $derived(visual && editable && pmTarget && supportsFormat(documentFormat(pmTarget.path)));
   let view = null;
   // One editor state per file, made the first time that file is opened and
   // kept afterwards. Switching files swaps the state rather than rebuilding
@@ -1913,8 +1913,8 @@
       : "";
 
     const tracking = trackChanges(id);
-    const reviewHistory = visualV2Enabled() && supportsFormat(documentFormat(path));
-    const historyManager = reviewHistory ? reviewUndoManager(bound, manager, () => useProseMirror && pmPane?.isV2Active()) : manager;
+    const reviewHistory = supportsFormat(documentFormat(path));
+    const historyManager = reviewHistory ? reviewUndoManager(bound, manager, () => useProseMirror && pmPane?.isReady()) : manager;
     return EditorState.create({
       doc: text.toString(),
       extensions: [

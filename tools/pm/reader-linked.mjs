@@ -20,7 +20,7 @@ export async function checkLinkedWheel(page, format) {
   const visual = page.getByRole("switch", { name: "Visual mode" });
   if (await visual.getAttribute("aria-checked") !== "true") await visual.click();
   if (await toggle.getAttribute("aria-pressed") !== "true") await toggle.click();
-  const source = page.locator(".pm-app-v2 .pm-app-scroll");
+  const source = page.locator(".pm-app-pane .pm-app-scroll");
   const target = preview.locator("body");
   await source.waitFor({state: "visible"});
   await target.waitFor({state: "visible"});
@@ -150,5 +150,5 @@ export async function checkLinked(page, format) {
     assert.equal(await toggle.getAttribute("aria-pressed"), "false");
     await toggle.click();
   }
-  if (await page.locator(".pm-app-v2").count()) await checkLinkedWheel(page, format);
+  await checkLinkedWheel(page, format);
 }

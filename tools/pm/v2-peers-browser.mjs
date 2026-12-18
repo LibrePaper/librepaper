@@ -154,11 +154,9 @@ async function checkFormat(page, format, native, scenario) {
       await page.evaluate(spec => window.mountPeerPapers(spec), { format, ext: native.ext, source, untracked: true, annotating: false });
       await page.waitForFunction(() => ["left", "right"].every(side => {
         const pane = document.querySelector(`[data-peer="${side}"] .pm-paper`);
-        return pane?.pmV2 || pane?.pmEditor;
+        return pane?.pmV2;
       }));
       for (const side of ["left", "right"]) {
-        assert.equal(await page.evaluate(side => Boolean(document.querySelector(`[data-peer="${side}"] .pm-paper`).pmV2), side), true,
-          `${format}: ${side} fell back to V1`);
         await page.locator(`[data-peer="${side}"] .pmv2-content`).waitFor({ state: "visible" });
       }
       await expectBoth(source, "initial document");
