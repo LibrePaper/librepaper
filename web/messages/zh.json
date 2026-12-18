@@ -1,4 +1,6 @@
 {
+  "buildsettings_texyon": "TeXyoN（实验性）",
+  "buildsettings_texyon_warning": "基于 XeTeX。参考文献需提供 .bbl 文件。额外宏包从 bundles.texyon.org 下载。",
   "overlay_source_changed": "源码已更改。你可以复制这里的文本，但无法应用它。",
   "pm_edit_not_applied": "未应用此修改。请尝试编辑源码。",
   "$schema": "https://inlang.com/schema/inlang-message-format",

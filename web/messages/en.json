@@ -1,4 +1,6 @@
 {
+  "buildsettings_texyon": "TeXyoN (experimental)",
+  "buildsettings_texyon_warning": "XeTeX-based. Supply a .bbl file for bibliographies. Additional packages are downloaded from bundles.texyon.org.",
   "overlay_source_changed": "The source changed. You can copy your text here, but you can’t apply it.",
   "pm_edit_not_applied": "This edit wasn’t applied. Try editing the source.",
   "$schema": "https://inlang.com/schema/inlang-message-format",

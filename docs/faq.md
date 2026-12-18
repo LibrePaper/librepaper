@@ -11,6 +11,16 @@ The browser compiler has pdfLaTeX, XeLaTeX and LuaLaTeX. The engine is chosen in
 
 Unsupported file types are skipped and listed after the upload. Only the files come across. Overleaf comments, tracked changes and history do not.
 
+## How do I try TeXyoN?
+
+Choose **TeXyoN (experimental)** under **Settings > Rendering > LaTeX engine**, then open the PDF preview. This browser preference applies to your LaTeX documents. Choose **Automatic** to return to the default compiler.
+
+TeXyoN is based on XeTeX. It does not run BibTeX or Biber: supply the generated `.bbl` file alongside your document when using a bibliography. It is experimental, and documents that require pdfTeX or LuaTeX features may not compile.
+
+Missing package files are downloaded directly from the third-party service `bundles.texyon.org` using HTTP range requests for package data. That service receives those requests and normal connection metadata; your project files are not uploaded. Compilation takes place in your browser.
+
+The integration uses npm `@texyon/wasm` version `0.4.0`. Its JavaScript wrapper is MIT licensed; the WebAssembly engine is AGPL-3.0-or-later. The corresponding upstream release source and licence files are available at [TeXyoN wasm-v0.4.0](https://github.com/texyon-org/texyon/tree/wasm-v0.4.0).
+
 ## How do I use my own fonts in LaTeX and Typst?
 
 - Upload `.ttf` or `.otf` files into the project. A `fonts/` folder keeps them out of the way.
