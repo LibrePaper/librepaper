@@ -46,20 +46,20 @@ finish() {
 }
 trap finish EXIT
 
-# Download the linux x86_64 archive of the pinned release. Check it against
-# the release's .sha256 file when the release has one (cargo-dist writes one).
+# Download the linux x86_64 archive of the pinned release and verify its
+# required cargo-dist checksum before extracting it.
 asset="librepaper-x86_64-unknown-linux-musl.tar.xz"
 base="https://github.com/LibrePaper/librepaper/releases/download/$LIBREPAPER_VERSION"
 curl -fsSL -o "$WORK/$asset" "$base/$asset"
-if curl -fsSL -o "$WORK/$asset.sha256" "$base/$asset.sha256"; then
-  expected=$(awk 'NF { print $1; exit }' "$WORK/$asset.sha256")
-  actual=$(sha256sum "$WORK/$asset" | awk '{ print $1 }')
-  if [[ "$expected" != "$actual" ]]; then
-    echo "::error::SHA-256 mismatch for $asset" >&2
-    exit 1
-  fi
-else
-  echo "::warning::release $LIBREPAPER_VERSION has no checksum file for $asset"
+curl -fsSL -o "$WORK/$asset.sha256" "$base/$asset.sha256" || {
+  echo "::error::release $LIBREPAPER_VERSION has no checksum file for $asset" >&2
+  exit 1
+}
+expected=$(awk 'NF { print $1; exit }' "$WORK/$asset.sha256")
+actual=$(sha256sum "$WORK/$asset" | awk '{ print $1 }')
+if [[ -z "$expected" || "$expected" != "$actual" ]]; then
+  echo "::error::SHA-256 mismatch for $asset" >&2
+  exit 1
 fi
 # The archive holds a folder named after the target, with the binary inside.
 tar -xJf "$WORK/$asset" -C "$WORK" "librepaper-x86_64-unknown-linux-musl/librepaper"

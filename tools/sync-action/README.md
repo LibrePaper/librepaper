@@ -1,6 +1,6 @@
 # LibrePaper sync
 
-A composite action that keeps a Git repository and a LibrePaper web project in step. It downloads a pinned `librepaper` release and runs its `push` and `pull` commands. Nothing else needs installing.
+A composite action that keeps a Git repository and a LibrePaper web project in step. It downloads a pinned `librepaper` release, verifies the archive against the release's required `.sha256` file, and runs its `push` and `pull` commands. Nothing else needs installing.
 
 ## What it does
 
