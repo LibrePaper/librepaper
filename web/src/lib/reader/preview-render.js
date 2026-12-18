@@ -40,7 +40,7 @@ import { fillFigures, referenceFigures } from "../missing-figures.js";
  * snapshotDigest: (tree: PreviewTree) => Promise<string>,
  * diagnosticContext: (item: NonNullable<PreviewResult["diagnostics"]>[number] | {severity: string, message: string}, tree: PreviewTree, identity: string) => NonNullable<PreviewResult["diagnostics"]>[number],
  * parseSynctex?: (data: Uint8Array | string, files: string[]) => Promise<unknown>,
- * checkPdf?: (bytes: Uint8Array) => Promise<Array<{severity: string, message: string}>>,
+ * checkPdf?: (bytes: Uint8Array, options?: {format: string}) => Promise<Array<{severity: string, message: string}>>,
  * rememberPreview?: (path: string, page: { kind: "html", html: string, sources?: Array<string | null> } | { kind: "pdf", sha: string, bytes: Uint8Array }, identity: string) => void,
  * lastPage?: (path: string) => Promise<{ kind: string, identity?: string, bytes?: Uint8Array, html?: string, sources?: Array<string | null> } | null>,
  * onRendered?: (identity: string, projectDigest: string) => void, onEmpty?: () => void,
@@ -359,7 +359,7 @@ export function createPreviewRenderer({
       // A PDF may be checked for accessibility, and its failures are errors on
       // this render. The check is awaited before the guard below, so a render
       // overtaken while it runs is discarded like any other.
-      const checked = pdf ? await checkPdf(pdf) : [];
+      const checked = pdf ? await checkPdf(pdf, { format }) : [];
       const contextual = [...(said || []), ...figureWarnings, ...checked].map((item) => diagnosticContext(item, source, identity));
       // An in-flight preview may finish after another keystroke: HTML and
       // Typst may show that intermediate progress while the queued render

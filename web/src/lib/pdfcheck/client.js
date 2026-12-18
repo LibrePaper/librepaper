@@ -78,10 +78,30 @@ function request(bytes, timeoutMs) {
  * failures: Array<{ rule: string, message: string }>.
  * @returns {Array<{severity: "error", message: string}>}
  */
-export function diagnosticsOf(failures) {
-  return failures
-    .filter(({ rule }) => !rule.startsWith(CONFORMANCE_RULE_PREFIX) && rule !== CONFORMANCE_RULE)
-    .map(({ message }) => ({ severity: "error", message: m.pdfcheck_failure({ message }) }));
+const TITLES = {
+  tags: ["ISO 14289-1:2014:6.2:1", "ISO 14289-1:2014:7.1:11", "ISO 14289-1:2014:7.1:3"],
+  metadata: ["ISO 14289-1:2014:7.1:8", "ISO 14289-1:2014:7.1:9"],
+  title: ["ISO 14289-1:2014:7.1:9"], language: ["ISO 14289-1:2014:7.2:34"],
+  image: ["ISO 14289-1:2014:7.3:1"], formula: ["ISO 14289-1:2014:7.7:1"],
+  heading: ["ISO 14289-1:2014:7.4.2:1"], version: ["ISO 14289-1:2014:6.1:1"],
+};
+export function diagnosticsOf(failures, format = "") {
+  const relevant = failures.filter(({ rule }) => !rule.startsWith(CONFORMANCE_RULE_PREFIX) && rule !== CONFORMANCE_RULE);
+  const used = new Set();
+  const result = [];
+  for (const [tag, rules] of Object.entries(TITLES)) {
+    const grouped = relevant.filter((failure) => rules.includes(failure.rule) && !used.has(failure));
+    if (!grouped.length) continue;
+    if (tag === "tags" && !grouped.some(({ rule }) => rule.endsWith(":7.1:11"))) continue;
+    if (tag === "metadata" && !grouped.some(({ rule }) => rule.endsWith(":7.1:8"))) continue;
+    grouped.forEach((failure) => used.add(failure));
+    result.push({ severity: "error", accessibility: true, message: m[`pdfcheck_${tag}`](), hints: [m[`pdfcheck_${tag}_hint`]({ format })], details: grouped.map(({ rule, message }) => ({ rule, message })) });
+  }
+  for (const failure of relevant) {
+    if (used.has(failure)) continue;
+    result.push({ severity: "error", accessibility: true, message: failure.possible_cause || m.pdfcheck_failure({ message: failure.message }), hints: failure.suggested_fix ? [failure.suggested_fix] : [], details: [{ rule: failure.rule, message: failure.message }] });
+  }
+  return result;
 }
 
 /**
@@ -89,13 +109,13 @@ export function diagnosticsOf(failures) {
  * cannot run resolves to a single warning.
  * @returns {Promise<Array<{severity: "error"|"warning", message: string}>>}
  */
-export async function checkPdf(bytes, { timeoutMs = 10000 } = {}) {
+export async function checkPdf(bytes, { timeoutMs = 10000, format = "" } = {}) {
   try {
-    return diagnosticsOf(await request(bytes, timeoutMs));
+    return diagnosticsOf(await request(bytes, timeoutMs), format);
   } catch (error) {
     // A timeout or a missing module says so in the writer's language. Anything
     // else is the module's or the browser's own report, passed on as it is.
     const message = error?.shown || m.pdfcheck_unavailable({ reason: String(error?.message || error) });
-    return [{ severity: "warning", message }];
+    return [{ severity: "warning", accessibility: true, message, hints: [], details: [] }];
   }
 }
