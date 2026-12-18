@@ -72,23 +72,75 @@ function request(bytes, timeoutMs) {
   });
 }
 
-/**
- * The failures a PDF/UA check reports, as shown to the writer. Conformance
- * rules are dropped; remaining failures are grouped into reader-facing reports.
- * @param {Array<{rule: string, message: string, possible_cause?: string, suggested_fix?: string}>} failures
- * @param {string} [format]
- * @returns {Array<{severity: "error", accessibility: true, message: string, hints: string[], details: Array<{rule: string, message: string}>}>}
- */
+/** @typedef {{rule: string, message: string, possible_cause?: string, suggested_fix?: string}} Failure */
+/** @typedef {{severity: "error"|"warning", accessibility: true, message: string, hints: string[], details: Array<{rule: string, message: string}>}} Diagnostic */
+
 const GROUPS = [
-  { rules: ["ISO 14289-1:2014:6.2:1", "ISO 14289-1:2014:7.1:11", "ISO 14289-1:2014:7.1:3"], title: () => m.pdfcheck_tags(), hint: (format) => m.pdfcheck_tags_hint({ format }), needs: "ISO 14289-1:2014:7.1:11" },
-  { rules: ["ISO 14289-1:2014:7.1:8", "ISO 14289-1:2014:7.1:9"], title: () => m.pdfcheck_metadata(), hint: () => m.pdfcheck_metadata_hint(), needs: "ISO 14289-1:2014:7.1:8" },
-  { rules: ["ISO 14289-1:2014:7.1:9"], title: () => m.pdfcheck_title(), hint: () => m.pdfcheck_title_hint() },
-  { rules: ["ISO 14289-1:2014:7.2:34"], title: () => m.pdfcheck_language(), hint: () => m.pdfcheck_language_hint() },
-  { rules: ["ISO 14289-1:2014:7.3:1"], title: () => m.pdfcheck_image(), hint: (format) => m.pdfcheck_image_hint({ format }) },
-  { rules: ["ISO 14289-1:2014:7.7:1"], title: () => m.pdfcheck_formula(), hint: () => m.pdfcheck_formula_hint() },
-  { rules: ["ISO 14289-1:2014:7.4.2:1"], title: () => m.pdfcheck_heading(), hint: () => m.pdfcheck_heading_hint() },
-  { rules: ["ISO 14289-1:2014:6.1:1"], title: () => m.pdfcheck_version(), hint: () => m.pdfcheck_version_hint() },
+  {
+    rules: ["ISO 14289-1:2014:6.2:1", "ISO 14289-1:2014:7.1:11", "ISO 14289-1:2014:7.1:3"],
+    title: m.pdfcheck_tags,
+    hint: m.pdfcheck_tags_hint,
+    latexHint: m.pdfcheck_latex_tags,
+    latex: String.raw`\DocumentMetadata{tagging=on, lang=en, pdfversion=1.7}`,
+    needs: "ISO 14289-1:2014:7.1:11",
+  },
+  {
+    rules: ["ISO 14289-1:2014:7.1:8", "ISO 14289-1:2014:7.1:9"],
+    title: m.pdfcheck_metadata,
+    hint: m.pdfcheck_metadata_hint,
+    latex: String.raw`\DocumentMetadata{tagging=on}
+\documentclass{article}
+\title{…}`,
+    typst: '#set document(title: "…")',
+    needs: "ISO 14289-1:2014:7.1:8",
+  },
+  {
+    rules: ["ISO 14289-1:2014:7.1:9"],
+    title: m.pdfcheck_title,
+    hint: m.pdfcheck_title_hint,
+    latex: String.raw`\title{…}`,
+    typst: '#set document(title: "…")',
+  },
+  {
+    rules: ["ISO 14289-1:2014:7.2:34"],
+    title: m.pdfcheck_language,
+    hint: m.pdfcheck_language_hint,
+    latex: String.raw`\DocumentMetadata{lang=en}`,
+    typst: '#set text(lang: "en")',
+  },
+  {
+    rules: ["ISO 14289-1:2014:7.3:1"],
+    title: m.pdfcheck_image,
+    hint: m.pdfcheck_image_hint,
+    latex: String.raw`\includegraphics[alt={…}]{…}`,
+    typst: '#image("…", alt: "…")',
+  },
+  {
+    rules: ["ISO 14289-1:2014:7.7:1"],
+    title: m.pdfcheck_formula,
+    hint: m.pdfcheck_formula_hint,
+  },
+  {
+    rules: ["ISO 14289-1:2014:7.4.2:1"],
+    title: m.pdfcheck_heading,
+    hint: m.pdfcheck_heading_hint,
+    latex: String.raw`\section{…}
+\subsection{…}`,
+    typst: "= …\n== …",
+  },
+  {
+    rules: ["ISO 14289-1:2014:6.1:1"],
+    title: m.pdfcheck_version,
+    hint: m.pdfcheck_version_hint,
+  },
 ];
+
+/**
+ * Group PDF/UA failures into reader-facing reports and omit conformance claims.
+ * @param {Failure[]} failures
+ * @param {string} [format]
+ * @returns {Diagnostic[]}
+ */
 export function diagnosticsOf(failures, format = "") {
   const relevant = failures.filter(({ rule }) => !rule.startsWith(CONFORMANCE_RULE_PREFIX) && rule !== CONFORMANCE_RULE);
   const used = new Set();
@@ -98,7 +150,17 @@ export function diagnosticsOf(failures, format = "") {
     if (!grouped.length) continue;
     if (group.needs && !grouped.some(({ rule }) => rule === group.needs)) continue;
     grouped.forEach((failure) => used.add(failure));
-    result.push({ severity: "error", accessibility: true, message: group.title(), hints: [group.hint(format)], details: uniqueDetails(grouped) });
+    const hint = format === "latex" && group.latexHint ? group.latexHint : group.hint;
+    const example = format === "latex" ? group.latex : format === "typst" ? group.typst : undefined;
+    const hints = [hint({ format })];
+    if (example) hints.push(example);
+    result.push({
+      severity: "error",
+      accessibility: true,
+      message: group.title(),
+      hints,
+      details: uniqueDetails(grouped),
+    });
   }
   const unknown = new Map();
   for (const failure of relevant) {
@@ -109,7 +171,13 @@ export function diagnosticsOf(failures, format = "") {
   }
   for (const records of unknown.values()) {
     const failure = records[0];
-    result.push({ severity: "error", accessibility: true, message: failure.possible_cause || m.pdfcheck_failure({ message: failure.message }), hints: failure.suggested_fix ? [failure.suggested_fix] : [], details: uniqueDetails(records) });
+    result.push({
+      severity: "error",
+      accessibility: true,
+      message: failure.possible_cause || m.pdfcheck_failure({ message: failure.message }),
+      hints: failure.suggested_fix ? [failure.suggested_fix] : [],
+      details: uniqueDetails(records),
+    });
   }
   return result;
 }
@@ -127,7 +195,7 @@ function uniqueDetails(records) {
 /**
  * Check a PDF for PDF/UA failures in the worker. Never rejects: a check that
  * cannot run resolves to a single warning.
- * @returns {Promise<Array<{severity: "error"|"warning", message: string}>>}
+ * @returns {Promise<Diagnostic[]>}
  */
 export async function checkPdf(bytes, { timeoutMs = 10000, format = "" } = {}) {
   try {
