@@ -1049,6 +1049,10 @@ test('check-replica never puts a credential in a command argument', () => {
 
 test('check-replica unlocks the age identity once and hands it only to sops', () => {
   const f = fixture();
+  mockCommand(path.join(f.root, 'bin'), 'env', `
+for arg do printf 'env\\t%s\\n' "$arg" >> "$EVENTS_FILE"; done
+exec /usr/bin/env "$@"
+`);
   const counter = path.join(f.root, 'unlocks');
   const sopsSeen = path.join(f.root, 'sops-age');
   // The real SOPS_AGE_KEY_CMD asks for a passphrase each time it runs.
