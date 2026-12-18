@@ -176,7 +176,7 @@ When you click **New token**, you pick a permission and an expiry. The defaults 
 
 A token reaches only its own project, through the agent tools, the connector endpoint and, for an Edit token, the sync that `librepaper push` uses. An Edit token can therefore upload files, images included, with `librepaper push`. The agent tools themselves cannot upload images, publish, share or run code. A single replacement is at most 60,000 characters and a single new file at most 262,144 characters, so agents split larger changes.
 
-A token stops working when it expires, when you revoke it with the revoke button on its row in the Connect tab, when the project changes owner, or when your account is blocked or erased. Signing out does not stop it, so the agent keeps working while you are signed out or LibrePaper is closed.
+A token stops working when it expires, when you revoke it with the revoke button on its row in the Connect tab, when the project changes owner, or when your account is blocked or erased. The agent keeps working if you close LibrePaper or sign out on one device. If you choose **Sign out everywhere**, all your existing agent tokens stop working.
 
 ## Tasks
 
