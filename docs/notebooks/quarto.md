@@ -66,7 +66,7 @@ format:
   myext-typst: default
 ```
 
-**Run code** renders the PDF format the document names: the first of `pdf`, `typst`, `beamer`, or a name ending in `-pdf`, `-typst` or `-beamer`. It looks in the front matter first, then in `_quarto.yml`. If you changed the Quarto PDF command in **Settings → Rendering**, your command runs as written instead.
+**Run code** renders the PDF format the document names: the first of `pdf`, `typst`, `beamer`, or a name ending in `-pdf`, `-typst` or `-beamer`. It looks in the front matter first, then in `_quarto.yml`. If the document names none, for example only `docx`, you get Quarto's standard PDF, and the HTML preview is always Quarto's standard HTML. If you changed the Quarto PDF command in **Settings → Rendering**, your command runs as written instead.
 
 The live preview is a draft drawn by the browser, which cannot run Quarto or its extensions. It always has LibrePaper's default look. To see your format while you write, set **Settings → Rendering → Quarto → Preview shows** to **Quarto output**. The preview then keeps the page from your last **Run code** and says when it is out of date. Press **Run code** to update it. This needs the desktop app. For a Typst or PDF format, set your default preview to PDF.
 
