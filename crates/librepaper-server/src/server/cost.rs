@@ -502,6 +502,54 @@ mod slow_request_log_tests {
     }
 }
 
+// Bound only the incoming stream. A timeout around the whole handler would
+// also cancel legitimate work after the upload, including database writes.
+// A short idle limit catches a stalled upload. The total deadline also bounds
+// a trickle, allowing a minute of slack plus one second per 64 KiB.
+const BODY_IDLE: Duration = Duration::from_secs(15);
+
+async fn with_body_deadline<F, Fut>(request: Request<Body>, handle: F) -> Reply
+where
+    F: FnOnce(Request<Body>) -> Fut,
+    Fut: std::future::Future<Output = Reply>,
+{
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use tokio::time::{timeout_at, Instant};
+
+    if request.body().is_end_stream() {
+        return handle(request).await;
+    }
+    let (parts, body) = request.into_parts();
+    let length = body.size_hint().exact().unwrap_or_default();
+    let allowance = (60 + length / (64 * 1024)).min(3600);
+    let deadline = Instant::now() + Duration::from_secs(allowance);
+    let expired = Arc::new(AtomicBool::new(false));
+    let signal = expired.clone();
+    let stream = futures_util::stream::try_unfold(body.into_data_stream(), move |mut data| {
+        let signal = signal.clone();
+        async move {
+            let now = Instant::now();
+            let expired = || {
+                signal.store(true, Ordering::Relaxed);
+                axum::Error::new(std::io::Error::from(std::io::ErrorKind::TimedOut))
+            };
+            if now >= deadline {
+                return Err(expired());
+            }
+            let chunk = timeout_at(deadline.min(now + BODY_IDLE), data.next())
+                .await
+                .map_err(|_| expired())?;
+            chunk.transpose().map(|bytes| bytes.map(|b| (b, data)))
+        }
+    });
+    let response = handle(Request::from_parts(parts, Body::from_stream(stream))).await;
+    if expired.load(Ordering::Relaxed) {
+        plain(408, "request body timed out")
+    } else {
+        response
+    }
+}
+
 async fn middleware_inner(
     axum::extract::State(server): axum::extract::State<Arc<Server>>,
     ConnectInfo(peer): ConnectInfo<SocketAddr>,
@@ -642,7 +690,7 @@ async fn middleware_inner(
             server.metrics.record_refusal("request_budget");
             return refusal("request_budget", "network");
         }
-        return super::graphs::routes::admin(&server, request).await;
+        return with_body_deadline(request, |req| super::graphs::routes::admin(&server, req)).await;
     }
     // An owner-issued agent token is refused everywhere by default. The two
     // document tool routes and the connector's `/mcp/<slug>` endpoint for the
@@ -759,7 +807,7 @@ async fn middleware_inner(
             write_json(200, &server.cost_snapshot().await)
         }
     } else {
-        next.run(request).await
+        with_body_deadline(request, |req| next.run(req)).await
     };
     if path.starts_with("/api/")
         || path.starts_with("/raw/")
@@ -1388,5 +1436,58 @@ mod transfer_admission_tests {
         let started = tokio::time::Instant::now();
         assert!(acquire_transfer(transfers, TRANSFER_WAIT).await.is_none());
         assert!(started.elapsed() >= TRANSFER_WAIT);
+    }
+}
+
+#[cfg(test)]
+mod body_deadline_tests {
+    use super::*;
+    use futures_util::stream;
+    use tokio::time::{sleep, Instant};
+
+    async fn read(request: Request<Body>) -> Reply {
+        match to_bytes(request.into_body(), 1024).await {
+            Ok(_) => plain(200, "ok"),
+            Err(_) => plain(400, "body read failed"),
+        }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_stalled_read_releases_the_work_slot() {
+        let work = tokio::sync::Semaphore::new(1);
+        let request = Request::new(Body::from_stream(stream::pending::<
+            Result<Bytes, std::io::Error>,
+        >()));
+        let started = Instant::now();
+        let reply = {
+            let _permit = work.acquire().await.unwrap();
+            with_body_deadline(request, read).await
+        };
+        assert_eq!(reply.status(), 408);
+        assert_eq!(started.elapsed(), BODY_IDLE);
+        assert_eq!(work.available_permits(), 1);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn trickling_bytes_cannot_extend_the_total_deadline() {
+        let data = stream::unfold((), |()| async {
+            sleep(Duration::from_secs(9)).await;
+            Some((Ok::<_, std::io::Error>(Bytes::from_static(b"x")), ()))
+        });
+        let started = Instant::now();
+        let reply = with_body_deadline(Request::new(Body::from_stream(data)), read).await;
+        assert_eq!(reply.status(), 408);
+        assert_eq!(started.elapsed(), Duration::from_secs(60));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn completed_upload_does_not_time_out_the_handler() {
+        let reply = with_body_deadline(Request::new(Body::from("ok")), |req| async {
+            assert_eq!(to_bytes(req.into_body(), 2).await.unwrap(), "ok");
+            sleep(Duration::from_secs(90)).await;
+            plain(200, "done")
+        })
+        .await;
+        assert_eq!(reply.status(), 200);
     }
 }
