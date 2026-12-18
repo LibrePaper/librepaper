@@ -7,6 +7,18 @@ interface-like labels, lining numerals, neutral surfaces, no
 small caps, no ornament. It should feel like a well-made journal article on
 the web, not a facsimile of a printed book, and not like Bootstrap/Quarto.
 
+## Shared preview and editor styles
+
+Native source defines the document semantics. The HTML preview and editor projections each render those semantics
+as elements such as headings, tables, and code. Keep their shared presentation in
+`web/src/styles/document-headings.css`, `document-content.css`, and `document-typography.css`.
+`house-css.js` bundles the HTML preview stylesheet, and `editor-document-css.js` scopes the shared rules to
+the applicable editor projections. Derive colours from each surface's paper and ink tokens.
+Keep source edit buttons, selection states, and other editor controls in editor styles.
+Keep HTML-only renderer adapters and print rules in `document.css`.
+The browser cases in `tools/pm/v2-org-browser.mjs` and `tools/pm/v2-preview-browser.mjs`
+compare computed styles against HTML rendered with the actual `houseCss` bundle.
+
 ## Tokens
 - `--lp-serif`: "Source Serif 4", Charter, "Bitstream Charter", "Source Serif Pro", "Sitka Text", "Noto Serif", Cambria, Georgia, serif  (drop "Iowan Old Style": old-style face)
 - `--lp-sans` (new): Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif

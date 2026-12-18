@@ -1,6 +1,5 @@
 import { planTaskCycle, taskDecorations } from "./tasks.js";
-import headings from "../../styles/document-headings.css?raw";
-import "../../styles/document-typography.css";
+import { installEditorDocumentCss } from "../editor-document-css.js";
 import { snap, changedMiddle } from "./graphemes.js";
 import { planVimBlock } from "./vim-block.js";
 import { planDisplayMath } from "./display.js";
@@ -87,13 +86,7 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
   let landing = null, landingTimer = null;
   const clearLanding = () => { if (landingTimer != null) clearTimeout(landingTimer); landingTimer = null; landing = null; };
 
-  const headingStyle = document.createElement("style");
-  headingStyle.textContent = `.pm-paper .pm-content.pmv2-content, .pm-content.pmv2-content {
-    --lp-ink: var(--pm-ink, CanvasText); --lp-muted: var(--pm-muted, GrayText); --lp-rule: var(--pm-rule, GrayText);
-    :is(h1,h2,h3,h4,h5,h6) { padding: 0; }
-    ${headings}
-  }`;
-  host.append(headingStyle);
+  installEditorDocumentCss(host.ownerDocument);
   const editStatus = document.createElement("div");
   editStatus.className = "pmv2-edit-status";
   editStatus.setAttribute("role", "status");
@@ -767,5 +760,5 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
       if (focus) view.focus();
       return true;
     },
-    destroy() { headingStyle.remove(); clearTimeout(outputTimer); outputVersion++; outputSaved = outputDoc = null; clearLanding(); if (inputScrollFrame) cancelAnimationFrame(inputScrollFrame); clearEditStatus(); editStatus.remove(); overlay.destroy(); delete host.pmV2; view.destroy(); nativeMath?.destroy(); } };
+    destroy() { clearTimeout(outputTimer); outputVersion++; outputSaved = outputDoc = null; clearLanding(); if (inputScrollFrame) cancelAnimationFrame(inputScrollFrame); clearEditStatus(); editStatus.remove(); overlay.destroy(); delete host.pmV2; view.destroy(); nativeMath?.destroy(); } };
 }

@@ -30,22 +30,10 @@
   border-bottom: 1px solid var(--lp-rule);
 }
 .pmv2-content .pmv2-list { margin-block: 0 1em; }
-.pm-content.pmv2-content table { border-collapse: collapse; margin: 0 0 1em; border-block: 1px solid var(--pm-ink, CanvasText); font: var(--lp-table-size)/var(--lp-table-leading) var(--lp-sans, sans-serif); font-variant-numeric: lining-nums tabular-nums; }
-.pm-content.pmv2-content td { border: 0; padding: var(--lp-table-padding); vertical-align: baseline; text-align: start; background: none; }
 .pm-content.pmv2-content td > p { margin: 0; }
-.pm-content.pmv2-content tr + tr > td { border-block-start: 1px solid var(--pm-rule, var(--color-border, GrayText)); }
 .pm-content.pmv2-content tr:hover > td { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pm-accent, Highlight) 28%, transparent); }
 :where(.pmv2-opaque) { font: .85em/1.5 var(--lp-mono); white-space: pre-wrap; }
-.pmv2-content pre:where(.pmv2-opaque) { margin-block: var(--lp-code-block-margin); }
-.pmv2-content .pmv2-code-block {
-  padding: var(--lp-code-block-padding);
-  border: 1px solid var(--pm-rule, var(--color-border, GrayText));
-  border-radius: var(--lp-code-block-radius);
-  background: color-mix(in srgb, currentColor 5%, transparent);
-  font: var(--lp-code-block-font);
-  letter-spacing: normal;
-  hanging-punctuation: none;
-}
+.pmv2-content pre:where(.pmv2-opaque:not(.pmv2-code-block)) { margin-block: var(--lp-code-block-margin); }
 /* The separator between the lines of a \makecell stays visible, faintly, and ends its line. */
 td .pmv2-break { color: var(--color-text-secondary, GrayText); background: none; white-space: nowrap; }
 .pmv2-content td .pmv2-break::after { content: "\A"; white-space: pre; }
@@ -72,7 +60,6 @@ td .pmv2-break { color: var(--color-text-secondary, GrayText); background: none;
 .pmv2-figure > img { display: block; max-width: 100%; height: auto; margin: 0 auto .6rem; }
 .pmv2-figure > img[hidden] { display: none; }
 .pmv2-sourced { position: relative; min-width: 0; max-width: 100%; }
-.pmv2-sourced > table { display: block; width: max-content; max-width: 100%; overflow-x: auto; }
 /* Only NodeViews own source activation. Serialized include children have no role. */
 .pmv2-content :is(pre, div).pmv2-opaque[role="button"]:not(.pmv2-make-title, .pmv2-source-pill) {
   position: relative;

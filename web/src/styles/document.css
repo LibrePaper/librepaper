@@ -1,10 +1,10 @@
 /* LibrePaper document stylesheet, house style v3: the canonical and only copy (the wasm renderers emit plain pages; the app puts this in). Design notes: docs/dev/house-style.md. Class vocabulary: LibrePaper/wasm-helpers docs/classes.md. No scripts, no URLs: the two faces it names first (Source Serif 4, Inter) are given to the page by the app, and a page shown elsewhere falls back along the stack. */
-:root{color-scheme:light;--lp-ink:#1a1a1a;--lp-paper:#ffffff;--lp-muted:color-mix(in srgb,var(--lp-ink) 68%,var(--lp-paper));--lp-rule:color-mix(in srgb,var(--lp-ink) 14%,var(--lp-paper));--lp-accent:#1f5fa8;--lp-code-bg:color-mix(in srgb,var(--lp-ink) 4%,var(--lp-paper));--lp-code-ink:var(--lp-ink);--lp-mark:color-mix(in srgb,#ffd84d 45%,transparent);--lp-tint:6%;--lp-note:#2f6db5;--lp-tip:#2b7a4b;--lp-warning:#a86400;--lp-important:#7a45b0;--lp-caution:#b3362d}
-@media not print{.lp-dark{color-scheme:dark;--lp-ink:#e8e8e8;--lp-paper:#181818;--lp-muted:color-mix(in srgb,var(--lp-ink) 68%,var(--lp-paper));--lp-rule:color-mix(in srgb,var(--lp-ink) 14%,var(--lp-paper));--lp-accent:#8ab4f0;--lp-code-bg:color-mix(in srgb,var(--lp-ink) 6%,var(--lp-paper));--lp-code-ink:var(--lp-ink);--lp-mark:color-mix(in srgb,#ffd84d 25%,transparent);--lp-tint:10%;--lp-note:#7aa9e6;--lp-tip:#6cc08a;--lp-warning:#e0a043;--lp-important:#b998e6;--lp-caution:#ef8a82}}
+:root{color-scheme:light;--lp-ink:#1a1a1a;--lp-paper:#ffffff;--lp-accent:#1f5fa8;--lp-mark:color-mix(in srgb,#ffd84d 45%,transparent);--lp-tint:6%;--lp-note:#2f6db5;--lp-tip:#2b7a4b;--lp-warning:#a86400;--lp-important:#7a45b0;--lp-caution:#b3362d}
+@media not print{.lp-dark{color-scheme:dark;--lp-ink:#e8e8e8;--lp-paper:#181818;--lp-accent:#8ab4f0;--lp-mark:color-mix(in srgb,#ffd84d 25%,transparent);--lp-tint:10%;--lp-note:#7aa9e6;--lp-tip:#6cc08a;--lp-warning:#e0a043;--lp-important:#b998e6;--lp-caution:#ef8a82}}
 /* page */
 body{max-width:44rem;margin:0 auto;padding:3rem 1.25rem 5rem;background:var(--lp-paper);color:var(--lp-ink);font:var(--lp-type-size)/var(--lp-type-leading) var(--lp-serif);font-variant-numeric:lining-nums proportional-nums;text-wrap:pretty;hanging-punctuation:first;-webkit-font-smoothing:antialiased;overflow-wrap:break-word}
 ::selection{background:color-mix(in srgb,var(--lp-accent) 20%,transparent)}
-p,ul,ol,dl,blockquote,table,figure{margin:0 0 1em}
+p,ul,ol,dl,blockquote,figure{margin:0 0 1em}
 /* headings */
 .section-number{margin-right:.5em;color:var(--lp-muted);font-weight:600;font-variant-numeric:lining-nums tabular-nums}
 .unnumbered .section-number{display:none}
@@ -15,7 +15,6 @@ a{color:var(--lp-accent);text-decoration:underline;text-decoration-thickness:1px
 a:hover{text-decoration-color:var(--lp-accent)}
 .crossref,.quarto-crossref,a.quarto-xref{text-decoration:none}:is(.crossref,.quarto-crossref,a.quarto-xref):hover{text-decoration:underline}
 strong,b{font-weight:650}em,i{font-style:italic}
-code,samp{font:.875em var(--lp-mono);background:var(--lp-code-bg);color:var(--lp-code-ink);padding:.1em .3em;border:0;border-radius:3px}
 kbd{font:.8em var(--lp-mono);padding:.05em .4em;border:1px solid var(--lp-rule);border-bottom-width:2px;border-radius:4px;background:var(--lp-paper)}
 mark,.mark{background:var(--lp-mark);color:inherit;padding:0 .1em;border-radius:2px}
 .smallcaps,.ltx_font_smallcaps{font-variant:small-caps;letter-spacing:.03em}.underline,.ltx_underline,.ltx_framed_underline{text-decoration:underline}
@@ -39,8 +38,6 @@ li.task-cancelled>input[type=checkbox]::before{background:linear-gradient(45deg,
 li.task-done,li.task-cancelled{color:var(--lp-muted)}li:is(.task-done,.task-cancelled)>:is(ul,ol){color:var(--lp-ink)}
 dl dt{font-weight:650;margin-top:.9rem}dl dd{margin:.2rem 0 0 1.25rem}dl>dt>p,dl>dd>p{margin:0}
 /* code */
-pre{margin:var(--lp-code-block-margin) 0;background:var(--lp-code-bg);color:var(--lp-code-ink);border:1px solid var(--lp-rule);border-radius:var(--lp-code-block-radius);padding:var(--lp-code-block-padding);overflow-x:auto;font:var(--lp-code-block-font);letter-spacing:normal;hanging-punctuation:none}
-pre code{background:none;padding:0;border-radius:0;font:inherit;letter-spacing:inherit}
 .code-filename{font:.78rem var(--lp-sans);color:var(--lp-muted);background:var(--lp-code-bg);border:1px solid var(--lp-rule);border-bottom:0;border-radius:8px 8px 0 0;padding:.45rem 1rem 0;margin:0}
 .code-filename+pre{border-top:0;border-radius:0 0 8px 8px;margin-top:0;padding-top:.3rem}
 .code-fold>summary{cursor:pointer;color:var(--lp-muted);font:.8rem var(--lp-sans);margin-bottom:.4rem;padding-left:1rem}
@@ -78,16 +75,7 @@ figcaption{font:var(--lp-caption-font);color:color-mix(in srgb,var(--lp-ink) 78%
 .figure-grid{display:grid;grid-template-columns:repeat(var(--lp-cols,2),1fr);gap:1rem;align-items:start}
 .figure-grid>figcaption{grid-column:1/-1}.subfigure{margin:0}
 figure.table{text-align:left;overflow-x:auto}figure.table figcaption{margin:0 0 .5rem}
-table{border-collapse:collapse;font-size:var(--lp-table-size);font-variant-numeric:lining-nums tabular-nums;border-top:1px solid color-mix(in srgb,var(--lp-ink) 85%,var(--lp-paper));border-bottom:1px solid color-mix(in srgb,var(--lp-ink) 85%,var(--lp-paper))}
-table:not([class*=ltx_]){display:block;width:max-content;max-width:100%;overflow-x:auto;line-height:var(--lp-table-leading);font-family:var(--lp-sans)}
-table:not([class*=ltx_]):has(>colgroup){display:table;width:100%}
-table:not([class*=ltx_]) tbody tr+tr>:is(td,th){border-top:1px solid var(--lp-rule)}
 figure.table table,figure.table+table{margin-bottom:.5rem}
-th,td{padding:var(--lp-table-padding);text-align:left;vertical-align:baseline;border:0;background:none;text-wrap:wrap;overflow-wrap:break-word;hyphens:auto}
-th{font-family:var(--lp-sans);font-weight:600;color:var(--lp-ink)}thead th{vertical-align:bottom;text-wrap:balance;font-size:.82rem;color:var(--lp-muted)}
-:is(th,td):first-child{padding-left:0}:is(th,td):last-child{padding-right:0}
-thead th,tr:first-child>th{border-bottom:1px solid color-mix(in srgb,var(--lp-ink) 60%,var(--lp-paper))}
-td[align=right],th[align=right]{text-align:right;white-space:nowrap}td[align=center],th[align=center]{text-align:center}
 /* equations */
 .equation{display:flex;align-items:center;justify-content:space-between;gap:1rem;margin:1.4rem 0;overflow-x:auto}
 .equation>[data-math-style]{flex:1;text-align:center}

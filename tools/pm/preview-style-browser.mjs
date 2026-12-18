@@ -1,9 +1,4 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-
-const css = ["../../web/src/styles/document-headings.css", "../../web/src/styles/document.css", "../../web/src/styles/document-typography.css"]
-  .map(path => readFileSync(new URL(path, import.meta.url), "utf8"))
-  .join("\n");
 
 /** Compare editor typography with the document stylesheet at the editor's available width. */
 export async function runCases(page) {
@@ -17,7 +12,8 @@ export async function runCases(page) {
   const caption = editor.locator(".pm-caption").first();
   const image = figure.locator("img").first();
   await figure.waitFor({ state: "visible" });
-  const width = await scroll.evaluate(el => el.clientWidth);
+  const width = await page.locator(".pm-paper").evaluate(el => el.clientWidth);
+  const css = await page.evaluate(() => window.houseCss);
   const markup = `<header id="title-block-header"><h1 class="title">Style check title</h1></header><h1>Style check heading</h1><p>A paragraph of article prose.</p><ul><li>A list item</li></ul><figure><img style="width:78%" src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=" alt=""><figcaption>A figure caption.</figcaption></figure>`;
   const frame = await page.evaluateHandle(({ css, width, markup }) => {
     const iframe = document.createElement("iframe");

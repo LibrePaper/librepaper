@@ -1,6 +1,7 @@
 import { TextSelection } from "prosemirror-state";
 import { Decoration, DecorationSet } from "prosemirror-view";
 import { renderMarkdownBlock } from "../prosemirror/markdown.js";
+import { installEditorDocumentCss } from "../editor-document-css.js";
 import "./presentation.css";
 
 const keyword = /^[ \t]*#\+([\w-]+):[ \t]*(.*)$/;
@@ -72,6 +73,7 @@ function renderPreview(document, block) {
 
 /** @param {import("prosemirror-view").EditorView} view @param {string} editLabel */
 export function installOrgPresentation(view, editLabel) {
+  installEditorDocumentCss(view.dom.ownerDocument);
   const blocks = new WeakMap();
   const refreshFocus = () => queueMicrotask(() => {
     if (!view.isDestroyed) view.setProps({});

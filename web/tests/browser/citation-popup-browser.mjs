@@ -7,9 +7,10 @@ import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { browser, until, pause, removeTemporary } from "../helpers/browser-driver.mjs";
+import "../helpers/ts-resolve.mjs";
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
-const css = read("../../src/styles/document-headings.css") + "\n" + read("../../src/styles/document.css") + "\n" + read("../../src/styles/document-typography.css");
+const { default: css } = await import("../../src/lib/house-css.js");
 const popup = read("../../src/agent/citation-popup.js");
 const page = `<!doctype html><html class="lp-dark"><head><style>${css}</style></head><body>
 <p>Linked <span class="citation" data-cites="smith2020 jones2021">(<a href="#ref-smith2020" role="doc-biblioref">Smith, 2020</a>; <a href="#ref-jones2021" role="doc-biblioref">Jones, 2021</a>)</span> and unlinked <span id="plain" class="citation" data-cites="smith2020 jones2021">(Smith, 2020; Jones, 2021)</span>.</p>

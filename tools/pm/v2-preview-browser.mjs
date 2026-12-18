@@ -1,11 +1,8 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-
-const css = ["../../web/src/styles/document-headings.css", "../../web/src/styles/document.css", "../../web/src/styles/document-typography.css"]
-  .map(path => readFileSync(new URL(path, import.meta.url), "utf8")).join("\n");
 
 /** Real app V2 typography against an isolated page using the actual document styles. */
 export async function checkV2Preview(page) {
+  const css = await page.evaluate(() => window.houseCss);
   const oldURL = page.url(), oldViewport = page.viewportSize();
   await page.evaluate(() => {
     const url = new URL(location.href);

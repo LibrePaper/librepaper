@@ -188,6 +188,7 @@ const pageSource = [
   `import { LoroDoc } from "loro-crdt";`,
   `import * as trialLatex from ${JSON.stringify(join(root, "web/src/lib/latex.js"))}; window.configureLateLayoutLatex = url => trialLatex.at(url);`,
   `import { listChanges, reject, accept } from ${JSON.stringify(join(root, "web/src/lib/track-changes.js"))};`,
+  `import houseCss from ${JSON.stringify(join(root, "web/src/lib/house-css.js"))}; window.houseCss = houseCss;`,
   `import Editor from ${JSON.stringify(join(root, "web/src/components/Editor.svelte"))};`,
   `import { createPositionMap } from ${JSON.stringify(join(root, "web/src/lib/prosemirror/positions.js"))};`,
   `import { createClassComponent } from ${JSON.stringify(join(root, "web/node_modules/svelte/src/legacy/legacy-client.js"))};`,

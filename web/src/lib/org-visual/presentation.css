@@ -38,18 +38,6 @@
   background: var(--color-subtle);
 }
 
-.pm-paper .pm-org-preview table {
-  border-collapse: collapse;
-  font: var(--lp-table-size)/var(--lp-table-leading) var(--lp-sans);
-}
-
-.pm-paper .pm-org-preview th,
-.pm-paper .pm-org-preview td {
-  padding: var(--lp-table-padding);
-  border: 1px solid var(--color-border);
-  text-align: start;
-}
-
 .pm-paper .pm-org-preview .pm-org-edit {
   position: absolute;
   inset-block-start: .15rem;
