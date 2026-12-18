@@ -96,6 +96,7 @@ try {
   appServer = createServer((request, response) => {
     const url = new URL(request.url, "http://127.0.0.1");
     if (url.pathname === "/") {
+      response.setHeader("cross-origin-opener-policy", "same-origin");
       response.setHeader("set-cookie", [
         "app_session=secret-session; HttpOnly; SameSite=Lax; Path=/",
         "app_canary=host-only; SameSite=Lax; Path=/",
@@ -245,7 +246,7 @@ try {
   await page.frameEvaluate("parent.postMessage({librepaper:true,type:'ready',text:'legitimate-after-reload-refill'},'*')");
   await until("legitimate message after reload refill", () => page.evaluate("window.messages.some(m => m.text === 'legitimate-after-reload-refill')"), 5000);
 
-  // Characterize popup lifetime using only synthetic localhost pages. Remounting
+  // Check popup isolation using only synthetic localhost pages. Remounting
   // the real Preview models replacing the preview on project navigation; this
   // does not exercise the app router or authenticated project endpoints.
   // No opener properties are read except the null identity check.
@@ -257,30 +258,13 @@ try {
       userGesture: true,
       returnByValue: true,
     });
-    // A future sandbox may block popups, and noopener may make window.open
-    // return null even when it succeeds. Inspect only our local popup target.
-    let popupReady = false;
-    for (let attempt = 0; attempt < 25 && !popupReady; attempt++) {
-      popupReady = await page.popupEvaluate("/popup-probe", "document.readyState === 'complete'");
-      if (!popupReady) await new Promise(resolve => setTimeout(resolve, 100));
-    }
-    const openerNullBefore = popupReady
-      ? await page.popupEvaluate("/popup-probe", "window.opener === null") : null;
+    await until("synthetic popup loaded", () => page.popupEvaluate("/popup-probe", "document.readyState === 'complete'"), 5000);
+    assert.equal(await page.popupEvaluate("/popup-probe", "window.opener === null"), true, "the preview popup loses its opener");
     await page.evaluate("window.switchSyntheticProject().then(() => true)");
     await until("replacement project preview loaded", () => page.frameEvaluate("location.pathname === '/project-b'"), 5000);
     assert.equal(await page.evaluate("window.previousPreviewFrame.isConnected"), false, "old project Preview was removed");
-    if (popupReady) {
-      const openerNullAfter = await page.popupEvaluate("/popup-probe", "window.opener === null");
-      if (openerNullBefore === true) {
-        assert.notEqual(openerNullAfter, false, "a detached popup opener must not become attached across project replacement");
-      }
-      if (openerNullBefore === false || openerNullAfter === false) {
-        console.log("KNOWN GAP: synthetic document popup retained a non-null opener; no opener access or live API requests attempted");
-      }
-      await page.popupEvaluate("/popup-probe", "window.close(); true");
-    } else {
-      console.log("popup isolation: no local popup observed (blocked or closed); old Preview removal verified");
-    }
+    assert.equal(await page.popupEvaluate("/popup-probe", "window.opener === null"), true, "the popup stays isolated after project replacement");
+    await page.popupEvaluate("/popup-probe", "window.close(); true");
   } else {
     console.log("popup isolation probe skipped: selected browser driver lacks popup protocol support");
   }

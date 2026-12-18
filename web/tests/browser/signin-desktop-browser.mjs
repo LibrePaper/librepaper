@@ -46,6 +46,7 @@ try {
     const reply = (status) => { response.statusCode = status; response.end(); };
     if (path === "/auth/login" || path === "/auth/desktop/done") {
       response.setHeader("content-type", "text/html");
+      response.setHeader("cross-origin-opener-policy", "same-origin");
       response.end(shell(url.searchParams.get("app") === "1", providerSets[url.searchParams.get("providers")] ?? []));
       return;
     }
