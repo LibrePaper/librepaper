@@ -107,9 +107,9 @@ Make the folder available offline.
 
 To edit the `.qmd` in your own editor too, [connect the project to the repository](../git.html#connect-a-repository). See the [Git guide](../git.html).
 
-## YAML header
+## YAML preamble
 
-The live preview supports a large but incomplete set of Quarto's YAML options, such as `title`, `bibliography` or `toc` at the top of the header. It ignores everything under `format:`.
+The live preview supports a large but incomplete set of Quarto's YAML options, such as `title`, `bibliography` or `toc` at the top of the preamble. It ignores everything under `format:`.
 
 To take full advantage of Quarto's options, set `format:` to a format that produces an HTML or PDF document, then choose [**Quarto output**](#live-preview) and the matching **Default preview**. The preview then shows the page Quarto made, with every option applied.
 
@@ -124,7 +124,7 @@ Quarto uses the options of one format at a time: `html` for HTML, the first PDF 
 
 ## Quarto command
 
-**Run code** and downloads call Quarto with the commands in **Settings → Rendering → Quarto**, one each for HTML, PDF and DOCX. By default, they follow [the YAML header](#yaml-header).
+**Run code** and downloads call Quarto with the commands in **Settings → Rendering → Quarto**, one each for HTML, PDF and DOCX. By default, they follow [the YAML preamble](#yaml-preamble).
 
 Changing a command overrides this: it runs exactly as written, for every Quarto document on this computer, whatever their YAML says. Reset it to go back to the default.
 
