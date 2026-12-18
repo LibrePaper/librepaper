@@ -5,9 +5,10 @@
   font: var(--lp-type-size)/var(--lp-type-leading) var(--lp-serif);
   font-variant-numeric: lining-nums proportional-nums;
   padding: 1.5rem;
+  container-type: inline-size;
 }
 .pm-app-page .pm-paper .pm-content.pmv2-content { padding: 0; }
-.pm-content.pmv2-content p { margin: 0 0 1em; }
+.pm-content.pmv2-content p:not(:where(.pmv2-document-subtitle, .pmv2-document-author, .pmv2-document-affiliation, .pmv2-document-date)) { margin: 0 0 1em; }
 /* The source lines of one paragraph. */
 .pm-content.pmv2-content p[data-continues] { margin-block-start: 0; }
 .pm-content.pmv2-content p[data-continued] { margin-block-end: 0; }
@@ -15,14 +16,36 @@
 .pmv2-content [data-kind="item"]::before { content: attr(data-marker); position: absolute; inset-inline-start: var(--pmv2-list-indent, 0ch); inline-size: calc(var(--pmv2-list-padding) - .4rem); text-align: end; }
 .pm-content.pmv2-content [data-kind="item"] + [data-kind="item"] { margin-block-start: var(--lp-list-gap); }
 .pm-content.pmv2-content [data-kind="item"] + p:not([data-kind="item"], [data-continues]) { margin-block-start: 1em; }
-.pmv2-content section:not(.pmv2-document-body, .pmv2-list) { margin: 1rem 0; padding-inline-start: 1rem; border-inline-start: 2px solid var(--color-border, GrayText); }
+.pmv2-content section:where(:not(.pmv2-document-body, .pmv2-list)) { margin: 1rem 0; padding-inline-start: 1rem; border-inline-start: 2px solid var(--color-border, GrayText); }
+/* LaTeX wraps each field separately. YAML keeps the fields in a single header. */
+.pmv2-content section:has(> :is(.pmv2-document-title, .pmv2-document-subtitle, .pmv2-document-author, .pmv2-document-affiliation, .pmv2-document-date)) {
+  margin: 0;
+  padding-inline-start: 0;
+  border-inline-start: 0;
+}
+.pmv2-content section:has(> div > :is(.pmv2-document-title, .pmv2-document-subtitle, .pmv2-document-author, .pmv2-document-affiliation, .pmv2-document-date)) {
+  margin: 0 0 2rem;
+  padding: 0 0 1.5rem;
+  border-inline-start: 0;
+  border-bottom: 1px solid var(--lp-rule);
+}
 .pmv2-content .pmv2-list { margin-block: 0 1em; }
 .pm-content.pmv2-content table { border-collapse: collapse; margin: 0 0 1em; border-block: 1px solid var(--pm-ink, CanvasText); font: var(--lp-table-size)/var(--lp-table-leading) var(--lp-sans, sans-serif); font-variant-numeric: lining-nums tabular-nums; }
 .pm-content.pmv2-content td { border: 0; padding: var(--lp-table-padding); vertical-align: baseline; text-align: start; background: none; }
 .pm-content.pmv2-content td > p { margin: 0; }
 .pm-content.pmv2-content tr + tr > td { border-block-start: 1px solid var(--pm-rule, var(--color-border, GrayText)); }
 .pm-content.pmv2-content tr:hover > td { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pm-accent, Highlight) 28%, transparent); }
-.pmv2-opaque { font: .85em/1.5 monospace; background: color-mix(in srgb, var(--color-text, CanvasText) 5%, transparent); white-space: pre-wrap; }
+:where(.pmv2-opaque) { font: .85em/1.5 var(--lp-mono); white-space: pre-wrap; }
+.pmv2-content pre:where(.pmv2-opaque) { margin-block: var(--lp-code-block-margin); }
+.pmv2-content .pmv2-code-block {
+  padding: var(--lp-code-block-padding);
+  border: 1px solid var(--pm-rule, var(--color-border, GrayText));
+  border-radius: var(--lp-code-block-radius);
+  background: color-mix(in srgb, currentColor 5%, transparent);
+  font: var(--lp-code-block-font);
+  letter-spacing: normal;
+  hanging-punctuation: none;
+}
 /* The separator between the lines of a \makecell stays visible, faintly, and ends its line. */
 td .pmv2-break { color: var(--color-text-secondary, GrayText); background: none; white-space: nowrap; }
 .pmv2-content td .pmv2-break::after { content: "\A"; white-space: pre; }
@@ -50,16 +73,40 @@ td .pmv2-break { color: var(--color-text-secondary, GrayText); background: none;
 .pmv2-figure > img[hidden] { display: none; }
 .pmv2-sourced { position: relative; min-width: 0; max-width: 100%; }
 .pmv2-sourced > table { display: block; width: max-content; max-width: 100%; overflow-x: auto; }
-.pmv2-figure-source { position: absolute; inset-inline-start: -1.6rem; top: 0; width: 1.5rem; min-height: 1.5rem; padding: .1rem; border: 0; background: transparent; color: inherit; cursor: pointer; }
+/* Only NodeViews own source activation. Serialized include children have no role. */
+.pmv2-content :is(pre, div).pmv2-opaque[role="button"]:not(.pmv2-make-title, .pmv2-source-pill) {
+  position: relative;
+  overflow: visible;
+}
+.pmv2-content .pmv2-display-scroll {
+  display: flex;
+  justify-content: safe center;
+  overflow-x: auto;
+}
+.pmv2-display-scroll > * { flex-shrink: 0; }
+
+.pmv2-content :is(pre, div).pmv2-opaque[role="button"]:not(.pmv2-make-title, .pmv2-source-pill)::before {
+  content: "✎" / "";
+  box-sizing: border-box;
+  font: .833rem/1.3 var(--lp-sans, sans-serif);
+  text-align: center;
+}
+.pmv2-figure-source,
+.pmv2-content :is(pre, div).pmv2-opaque[role="button"]:not(.pmv2-make-title, .pmv2-source-pill)::before {
+  position: absolute;
+  inset-inline-start: -1.6rem;
+  top: 0;
+  width: 1.5rem;
+  min-height: 1.5rem;
+  padding: .1rem;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
 .pmv2-figure-source:focus-visible { outline: 2px solid Highlight; outline-offset: 1px; }
 .pmv2-figure figcaption { min-height: 1.5em; font: var(--lp-caption-font); text-align: left; }
 .pmv2-figure figcaption > p { margin: .35rem 0; }
-/* Keep the editable text in the layout tree so entering it can reveal the description. */
-.pmv2-figure-compact-description:not(:hover, :focus-within) > img:not([hidden]) ~ figcaption {
-  height: 0;
-  min-height: 0;
-  overflow: hidden;
-}
 .pmv2-figure-missing { display: block; padding: 1rem; background: color-mix(in srgb, var(--color-text, CanvasText) 5%, transparent); color: var(--color-text-secondary, GrayText); text-align: center; }
 .pmv2-figure-missing[hidden] { display: none; }
 
@@ -104,8 +151,10 @@ td .pmv2-break { color: var(--color-text-secondary, GrayText); background: none;
 @media (pointer: coarse) {
   #v2-visual .pmv2-content { padding-inline-start: 44px; }
   .pm-app-page .pm-paper .pm-content.pmv2-content { padding-inline-start: 4px; }
-  .pmv2-sourced, .pmv2-figure { min-height: 44px; }
-  .pmv2-figure-source { inset-inline-start: -44px; width: 44px; height: 44px; padding: 10px; box-sizing: border-box; }
+  .pmv2-sourced, .pmv2-figure,
+  .pmv2-content :is(pre, div).pmv2-opaque[role="button"]:not(.pmv2-make-title, .pmv2-source-pill) { min-height: 44px; }
+  .pmv2-figure-source,
+  .pmv2-content :is(pre, div).pmv2-opaque[role="button"]:not(.pmv2-make-title, .pmv2-source-pill)::before { inset-inline-start: -44px; width: 44px; height: 44px; padding: 10px; box-sizing: border-box; }
   .pmv2-object-source { font-size: max(16px, .9rem); }
 }
 

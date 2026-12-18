@@ -173,7 +173,7 @@ export function typstTextBlockAt(source, from, limit, comments = new Map()) {
   const parts = [];
   let image = null;
   if (template || call[1] === "figure") {
-    const keys = template ? new Set(["title", "subtitle", "abstract", "keywords", "index-terms", "funding", "figure-supplement"]) : new Set(["caption"]);
+    const keys = template ? new Set(["title", "subtitle", "author", "authors", "abstract", "keywords", "index-terms", "funding", "figure-supplement"]) : new Set(["caption"]);
     const seen = new Set();
     for (const [a, b] of args) {
       const key = /^([A-Za-z_][\w-]*)\s*:\s*/.exec(source.slice(a, b));
@@ -181,8 +181,9 @@ export function typstTextBlockAt(source, from, limit, comments = new Map()) {
       if (seen.has(key[1])) return null;
       seen.add(key[1]);
       const kind = ["title", "subtitle"].includes(key[1]) ? "heading" : "prose";
+      const role = kind === "heading" ? key[1] : ["author", "authors"].includes(key[1]) ? "author" : null;
       const literal = literalTextParts(source, a + key[0].length, b, comments, kind);
-      if (literal) for (const part of literal) parts.push({ ...part, ...(["title", "subtitle"].includes(key[1]) ? { role: key[1] } : {}) });
+      if (literal) for (const part of literal) parts.push({ ...part, ...(role ? { role } : {}) });
     }
     if (call[1] === "figure") {
       image = typstFigureImage(source, args, comments);

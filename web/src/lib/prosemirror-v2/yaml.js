@@ -8,6 +8,12 @@ const settings = new Set(["format", "website", "book"]);
 const titles = /^(?:format>revealjs>footer|website>sidebar(?:>-)?(?:>contents>-)+>section|book>title|book>chapters>->part)$/;
 const shown = path => titles.test(path) ||
   path.split(">").every((key, index) => index ? key === "-" || readable.has(key) : editable.has(key));
+// Assign title-block roles only to text that represents names, not addresses or other details.
+function nameRole(path) {
+  if (/^authors?(?:>-)*(?:>name)?(?:>(?:given|family|literal|dropping-particle|non-dropping-particle))?$/.test(path)) return "author";
+  if (/^(?:authors?(?:>-)*>)?affiliations?(?:>-)*(?:>name)?$/.test(path)) return "affiliation";
+  return null;
+}
 // A book part or a sidebar section may name a file instead of a title: a document extension, a path or an address.
 // A slash alone is a path only in one unbroken word, so "A/B testing" stays a title.
 const files = /^(?:~|\.{1,2})?[\\/]|^\S*[\\/]\S*$|:\/\/|^(?:mailto:|www\.)|\.(?:qmd|r?mdx?|r?markdown|ipynb|x?html?|pdf|docx?|odt|pptx?|epub|tex|typ|txt|rst|org|py|jl|r)(?:[?#].*)?$/i;
@@ -98,7 +104,9 @@ function nested(source, root, lines) {
     const yaml = scalar(source, line.from + body, line.to);
     if (!yaml || yaml.style === "plain" && !plain(source.slice(yaml.from, yaml.to).trim())) return null;
     const noFile = />(?:section|part)$/.test(next);
-    if (shown(next) && !(noFile && namesFile(yaml, source.slice(yaml.from, yaml.to)))) found.push({ block: line, yaml: { ...yaml, noFile } });
+    if (shown(next) && !(noFile && namesFile(yaml, source.slice(yaml.from, yaml.to)))) {
+      found.push({ block: line, yaml: { ...yaml, noFile }, path: next });
+    }
     next = null;
   }
   return found.length ? found : null;
@@ -160,8 +168,11 @@ export function yamlFrontMatter(source, close, format) {
     const found = values(source, item);
     if (!found) return settings.has(item.key) ? [] : [{ kind: "opaque", from: item.from, to: item.to, yaml: null, parts: [] }];
     const kind = item.key === "title" && item.to === item.headTo ? "heading" : "metadata";
-    const role = item.to === item.headTo && ["title", "subtitle"].includes(item.key) ? item.key : null;
-    return found.map(({ block, yaml }) => ({ kind, ...(role ? { role } : {}), from: block.from, to: block.to, yaml, parts: parts(source, yaml) }));
+    const titleRole = item.to === item.headTo && ["title", "subtitle"].includes(item.key) ? item.key : null;
+    return found.map(({ block, yaml, path = item.key }) => {
+      const role = titleRole ?? nameRole(path);
+      return { kind, ...(role ? { role } : {}), from: block.from, to: block.to, yaml, parts: parts(source, yaml) };
+    });
   });
   return blocks.some(block => block.yaml) ? blocks : null;
 }

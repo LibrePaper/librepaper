@@ -265,6 +265,8 @@
     let disposed = false, generation = 0, restarting = false;
     async function start() {
       const token = ++generation, useV2 = wantsV2();
+      const orgPresentation = format === "org" && new URLSearchParams(location.search).get("visual") === "v2"
+        ? await import("../lib/org-visual/presentation.js") : null;
       const createEditor = useV2 ? (await import("../lib/prosemirror-v2/host.js")).createAppEditor
         : (await import("../lib/prosemirror/editor.js")).createEditor;
       if (token !== generation) return;
@@ -309,6 +311,7 @@
           return accepted;
         },
       });
+      orgPresentation?.installOrgPresentation(editor.view, labels.editSource);
       if (pendingSourceSelection) {
         const pending = pendingSourceSelection;
         pendingSourceSelection = null;

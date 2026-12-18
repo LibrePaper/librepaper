@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { projection } from "../../src/lib/prosemirror-v2/projection.js";
 import { parseDocument } from "../../src/lib/prosemirror-v2/parse.js";
 
 test("adjacent standalone LaTeX setup commands share an exact owner before the title", () => {
@@ -42,4 +43,66 @@ test("bibliography-only Markdown front matter keeps its exact source owner", () 
   assert.equal(block.count, 2);
   assert.equal(block.from, 0);
   assert.equal(block.to, settings.length);
+});
+
+function projectedMetadata(source, format) {
+  const { doc } = projection(parseDocument(source, format));
+  const metadata = [];
+  doc.descendants(node => {
+    if (!node.isTextblock || !node.attrs.role && node.attrs.kind !== "metadata") return;
+    metadata.push([node.textContent, node.attrs.role, node.type.spec.toDOM(node)[1].class]);
+  });
+  return metadata;
+}
+
+test("LaTeX title-block fields carry their distinct projection classes", () => {
+  const source = String.raw`\title{Paper}
+\subtitle{Subtitle}
+\author{A. Writer}
+\affiliation{Department}
+\affil{College}
+\institute{University}
+\date{December}
+\keywords{Statistics}`;
+  assert.deepEqual(projectedMetadata(source, "latex"), [
+    ["Paper", "title", "pm-document-title pmv2-document-title"],
+    ["Subtitle", "subtitle", "pmv2-document-subtitle"],
+    ["A. Writer", "author", "pmv2-document-author"],
+    ["Department", "affiliation", "pmv2-document-affiliation"],
+    ["College", "affiliation", "pmv2-document-affiliation"],
+    ["University", "affiliation", "pmv2-document-affiliation"],
+    ["December", "date", "pmv2-document-date"],
+    ["Statistics", null, undefined],
+  ]);
+});
+
+test("Quarto roles distinguish names from other author and affiliation details", () => {
+  const source = `---
+author: A. Writer
+authors:
+  - name:
+      given: Beatrice
+      family: Smith
+    affiliation: College
+affiliations:
+  - name: University
+    city: Toronto
+---
+`;
+  assert.deepEqual(projectedMetadata(source, "quarto"), [
+    ["A. Writer", "author", "pmv2-document-author"],
+    ["Beatrice", "author", "pmv2-document-author"],
+    ["Smith", "author", "pmv2-document-author"],
+    ["College", "affiliation", "pmv2-document-affiliation"],
+    ["University", "affiliation", "pmv2-document-affiliation"],
+    ["Toronto", null, undefined],
+  ]);
+});
+
+test("Typst literal template authors carry the author role", () => {
+  const source = '#show: paper.with(author: ("A. Writer", [B. Smith]))';
+  assert.deepEqual(projectedMetadata(source, "typst"), [
+    ["A. Writer", "author", "pmv2-document-author"],
+    ["B. Smith", "author", "pmv2-document-author"],
+  ]);
 });

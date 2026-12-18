@@ -4,7 +4,7 @@
 /* page */
 body{max-width:44rem;margin:0 auto;padding:3rem 1.25rem 5rem;background:var(--lp-paper);color:var(--lp-ink);font:var(--lp-type-size)/var(--lp-type-leading) var(--lp-serif);font-variant-numeric:lining-nums proportional-nums;text-wrap:pretty;hanging-punctuation:first;-webkit-font-smoothing:antialiased;overflow-wrap:break-word}
 ::selection{background:color-mix(in srgb,var(--lp-accent) 20%,transparent)}
-p,ul,ol,dl,blockquote,table,pre,figure{margin:0 0 1em}
+p,ul,ol,dl,blockquote,table,figure{margin:0 0 1em}
 /* headings */
 .section-number{margin-right:.5em;color:var(--lp-muted);font-weight:600;font-variant-numeric:lining-nums tabular-nums}
 .unnumbered .section-number{display:none}
@@ -39,7 +39,7 @@ li.task-cancelled>input[type=checkbox]::before{background:linear-gradient(45deg,
 li.task-done,li.task-cancelled{color:var(--lp-muted)}li:is(.task-done,.task-cancelled)>:is(ul,ol){color:var(--lp-ink)}
 dl dt{font-weight:650;margin-top:.9rem}dl dd{margin:.2rem 0 0 1.25rem}dl>dt>p,dl>dd>p{margin:0}
 /* code */
-pre{background:var(--lp-code-bg);color:var(--lp-code-ink);border:1px solid var(--lp-rule);border-radius:8px;padding:.8rem 1rem;overflow-x:auto;font:400 .875rem/1.5 var(--lp-mono);letter-spacing:normal;hanging-punctuation:none}
+pre{margin:var(--lp-code-block-margin) 0;background:var(--lp-code-bg);color:var(--lp-code-ink);border:1px solid var(--lp-rule);border-radius:var(--lp-code-block-radius);padding:var(--lp-code-block-padding);overflow-x:auto;font:var(--lp-code-block-font);letter-spacing:normal;hanging-punctuation:none}
 pre code{background:none;padding:0;border-radius:0;font:inherit;letter-spacing:inherit}
 .code-filename{font:.78rem var(--lp-sans);color:var(--lp-muted);background:var(--lp-code-bg);border:1px solid var(--lp-rule);border-bottom:0;border-radius:8px 8px 0 0;padding:.45rem 1rem 0;margin:0}
 .code-filename+pre{border-top:0;border-radius:0 0 8px 8px;margin-top:0;padding-top:.3rem}
@@ -55,8 +55,7 @@ pre+.cell-output,div.sourceCode+.cell-output,details+.cell-output{margin-top:-.7
 .cell-output-display{padding:0;border:0}
 .cell-output-stale,.lp-cell-output-stale{opacity:.5}
 /* title block, abstract, toc */
-.author{font:500 1rem var(--lp-sans);color:var(--lp-ink);margin:.8rem 0 .2rem}.affiliation-ref{font:.7em var(--lp-sans);color:var(--lp-muted)}
-.affiliations,.date{font:.85rem var(--lp-sans);color:var(--lp-muted);margin:.2rem 0}
+.affiliation-ref{font:.7em var(--lp-sans);color:var(--lp-muted)}
 .affiliation{display:inline-block;margin:0 1em 0 0}
 .abstract{margin:1.25rem 0 0;font-size:1.0625rem;color:var(--lp-ink);border:0;padding:0}
 .abstract-title{font:600 .8rem var(--lp-sans);letter-spacing:.01em;color:var(--lp-ink);margin:0 0 .3rem}
@@ -123,7 +122,7 @@ aside.margin,figure.margin{margin:0 0 1em;padding:.4rem 0 .4rem .8rem;border-lef
 /* adapter: LaTeXML */
 .ltx_page_main{margin:0;padding:0}.ltx_page_logo,.ltx_page_footer,.ltx_nodisplay,.ltx_rdf{display:none}
 .ltx_title_document{text-align:left}
-.ltx_authors{text-align:left;margin:.8rem 0;font-size:1rem}.ltx_creator{display:block}
+.ltx_authors{text-align:left}.ltx_creator{display:block}
 .ltx_personname{display:block;font:500 1rem var(--lp-sans)}.ltx_annotated_personname>.ltx_personname{display:inline}.ltx_role_affiliation,.ltx_contact,.ltx_dates,.ltx_date{display:block;font:.85rem var(--lp-sans);color:var(--lp-muted);margin:.2rem 0}
 .ltx_abstract{margin:1.25rem 0 0;font-size:1.0625rem}
 .ltx_title_abstract,.ltx_title_keywords,.ltx_title_acknowledgements{font:600 .8rem var(--lp-sans);letter-spacing:.01em;text-align:left;border:0;margin:0 0 .3rem}
@@ -142,7 +141,8 @@ aside.margin,figure.margin{margin:0 0 1em;padding:.4rem 0 .4rem .8rem;border-lef
 .ltx_border_t,.ltx_border_tt{border-top:1px solid color-mix(in srgb,var(--lp-ink) 60%,var(--lp-paper))}.ltx_border_b,.ltx_border_bb{border-bottom:1px solid color-mix(in srgb,var(--lp-ink) 60%,var(--lp-paper))}
 .ltx_border_l,.ltx_border_r,.ltx_border_ll,.ltx_border_rr{border-left:0;border-right:0}
 .ltx_align_left{text-align:left}.ltx_align_center{text-align:center}.ltx_align_right{text-align:right}
-table.ltx_equation,table.ltx_equationgroup,.ltx_eqn_table{width:100%;border:0;margin:1.4rem 0;border-collapse:collapse}
+/* LaTeXML uses layout tables for display math. Keep the surrounding text size. */
+table.ltx_equation,table.ltx_equationgroup,.ltx_eqn_table{width:100%;border:0;margin:1.4rem 0;border-collapse:collapse;font-size:inherit}
 .ltx_equation td,.ltx_eqn_cell{border:0;padding:.2rem 0;vertical-align:middle}.ltx_eqn_eqno,.ltx_tag_equation{text-align:right;margin:0;color:var(--lp-muted);white-space:nowrap;font-variant-numeric:lining-nums tabular-nums}
 .ltx_theorem{margin:1.4rem 0}.ltx_theorem .ltx_para{margin:0}
 .ltx_theorem .ltx_title_theorem{display:inline;font:inherit;font-family:var(--lp-serif);letter-spacing:normal;font-weight:650;border:0;margin:0 .5em 0 0}.ltx_theorem .ltx_tag_theorem{color:var(--lp-ink);margin:0;font-weight:inherit}

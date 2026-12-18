@@ -657,7 +657,7 @@ export function parseDocument(source, format) {
       if (typstText) {
         const children = typstText.parts.flatMap(part => {
           if (part.table) return [typstTableBlock(part.table, part.from)];
-          if (part.blocks && part.kind !== "heading") {
+          if (part.blocks && !part.role && part.kind !== "heading") {
             const body = blocks(part.from, part.to);
             return body.length ? body : [prose(part.from, part.to)];
           }

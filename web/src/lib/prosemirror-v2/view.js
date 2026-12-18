@@ -23,7 +23,7 @@ import { styleMarks } from "./styles.js";
 import { createSourceOverlay } from "./overlay.js";
 import { renderObject } from "./render.js";
 import { createSearch } from "./search.js";
-import { compactFigureDescriptions, figureNodeView, sourceNodeView } from "./figure.js";
+import { figureNodeView, sourceNodeView } from "./figure.js";
 import { loadTypst } from "../prosemirror/engines.js";
 import "./view.css";
 
@@ -567,10 +567,7 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
   });
   const taskBoxes = new Plugin({ props: { decorations: state =>
     taskDecorations(state.doc, tasks, task => commit(planTaskCycle(source, task), true)) } });
-  const figureDescriptions = new Plugin({
-    props: { decorations: state => format === "markdown" && objects.size ? compactFigureDescriptions(state) : null },
-  });
-  const plugins = () => [figureDescriptions, taskBoxes, createReviewPlugin(reviewState(), lookupReview), blockMarks, ...(outputPlugin ? [outputPlugin] : []), ...(vimEnabled ? [vimPlugin ??= makeVim()] : []), keymap({
+  const plugins = () => [taskBoxes, createReviewPlugin(reviewState(), lookupReview), blockMarks, ...(outputPlugin ? [outputPlugin] : []), ...(vimEnabled ? [vimPlugin ??= makeVim()] : []), keymap({
     "Mod-z": () => onUndo() === true, "Mod-Shift-z": () => onRedo() === true, "Mod-y": () => onRedo() === true,
     "Mod-b": () => { toggleMark("strong"); return true; }, "Mod-i": () => { toggleMark("em"); return true; },
     "Mod-f": () => { onSearch(); return true; },

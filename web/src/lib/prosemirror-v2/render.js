@@ -64,14 +64,35 @@ export function renderObject(dom, object, { renderTypst } = {}) {
   dom.classList.toggle("pmv2-break", object.format === "latex" && object.inline && lineBreak.test(object.source));
   const label = object.presentation === "preamble" ? m.folds_preamble()
     : object.presentation === "front-matter" ? m.markdown_widgets_frontmatter_keys({ count: object.count ?? 0 }) : null;
+  const makeTitle = object.presentation === "make-title";
+  const logo = object.format === "latex" && object.inline
+    ? /^\\(LaTeX|TeX)(?:\{\})?$/.exec(object.source.trim())?.[1] : null;
+  const editSource = m.pm_edit_source();
+  const codeBlock = !object.inline && (object.format === "latex"
+    ? /^\\begin\{(?:verbatim\*?|lstlisting|minted)\}/.test(object.source.trimStart())
+    : /^(?:>\s*)*(?:`{3,}|~{3,})/.test(object.source.trimStart()));
+  dom.classList.toggle("pmv2-code-block", codeBlock);
   dom.classList.toggle("pmv2-source-pill", Boolean(label));
-  dom.classList.toggle("pmv2-make-title", object.presentation === "make-title");
-  dom.setAttribute("aria-label", label ?? m.pm_edit_source());
+  dom.classList.toggle("pmv2-make-title", makeTitle);
+  dom.classList.toggle("pmv2-latex-logo", Boolean(logo));
+  if (makeTitle) dom.title = editSource;
+  else dom.removeAttribute("title");
+  dom.setAttribute("aria-label", label ?? editSource);
   const fallback = () => {
     if (!active) return;
-    dom.textContent = label ?? object.source;
+    dom.textContent = makeTitle ? "✎" : (logo ?? label ?? object.source);
+    if (logo) {
+      // Use the same raised A and lowered E as the HTML preview.
+      const letter = value => {
+        const span = dom.ownerDocument.createElement("span");
+        span.textContent = value;
+        return span;
+      };
+      dom.replaceChildren(...(logo === "LaTeX" ? ["L", letter("a")] : []), "T", letter("e"), "X");
+    }
     dom.classList.remove("pmv2-rendered-math", "pmv2-rendered-display");
-    dom.removeAttribute("aria-description");
+    if (logo || makeTitle) dom.setAttribute("aria-description", logo ?? object.source);
+    else dom.removeAttribute("aria-description");
   };
   const math = mathObject(object);
   if (!math) { fallback(); return cleanup; }
@@ -88,7 +109,7 @@ export function renderObject(dom, object, { renderTypst } = {}) {
       root.adoptedStyleSheets = [inlineSheet];
       root.innerHTML = html;
       dom.replaceChildren(host);
-    } else dom.innerHTML = html;
+    } else dom.innerHTML = math.inline ? html : `<div class="pmv2-display-scroll">${html}</div>`;
     dom.classList.add("pmv2-rendered-math");
     dom.classList.toggle("pmv2-rendered-display", !math.inline);
     const spoken = math.expression.includes("%") && (object.format === "markdown" || object.format === "quarto") ? projectComments(math.expression, "latex").text : math.expression;

@@ -2,7 +2,12 @@ import { indentation } from "./indentation.js";
 import { continuesLine } from "./softbreak.js";
 import { Schema } from "prosemirror-model";
 
-const roleClasses = { title: "pm-document-title pmv2-document-title", subtitle: "pmv2-document-subtitle", section: "pmv2-quarto-section", document: "pmv2-document-body", list: "pmv2-list" };
+const roleClasses = {
+  title: "pm-document-title pmv2-document-title", subtitle: "pmv2-document-subtitle",
+  author: "pmv2-document-author", affiliation: "pmv2-document-affiliation", date: "pmv2-document-date",
+  section: "pmv2-quarto-section", document: "pmv2-document-body", list: "pmv2-list",
+};
+const titleBlockRoles = new Set(["title", "subtitle", "author", "affiliation", "date"]);
 const roleAttrs = role => role ? { class: roleClasses[role] } : {};
 
 export const schema = new Schema({
@@ -108,7 +113,7 @@ export function projection(snapshot, previousDoc = null) {
         if (block.task) tasks.push({ ...block.task, pos: pos + 1 });
         const continues = content.length > 0 && last?.childCount > 0 && continuesLine(snapshot, values[index - 1], block);
         if (continues) result[index - 1] = last.type.create({ ...last.attrs, continued: true }, last.content, last.marks);
-        const role = block.role === "title" || block.role === "subtitle" ? block.role : snapshot.format === "quarto" && block.kind === "heading" && block.level === 1 ? "section" : null;
+        const role = titleBlockRoles.has(block.role) ? block.role : snapshot.format === "quarto" && block.kind === "heading" && block.level === 1 ? "section" : null;
         node = (block.kind === "heading" || role === "title") && role !== "subtitle" ? schema.nodes.heading.create({
           level: (block.level || 1) + (snapshot.format === "latex" && block.extents?.length ? 1 : 0), role }, content)
           : schema.nodes.paragraph.create(block.kind === "prose" && !continues && !role ? null : { kind: block.kind, ...itemAttrs(block), continues, role }, content);

@@ -3,6 +3,15 @@
 .pmv2-rendered-display { display: block; max-width: 100%; overflow-x: auto; overflow-y: visible; padding: .3rem; text-align: center; }
 .pmv2-rendered-display .katex-display { margin: .65rem 0; }
 .pmv2-rendered-math math { font-size: 1.05em; }
+.pmv2-content .pmv2-latex-logo {
+  background: transparent;
+  font: inherit;
+  white-space: nowrap;
+  letter-spacing: -.2em;
+  margin-inline-end: .1em;
+}
+.pmv2-latex-logo > span { font-variant: small-caps; vertical-align: .4ex; }
+.pmv2-latex-logo > span:last-of-type { vertical-align: -.2ex; font-size: 120%; }
 .pmv2-content pre.pmv2-source-pill {
   display: table;
   margin-block: .5rem;
@@ -16,7 +25,11 @@
 .pmv2-content pre.pmv2-make-title {
   display: table;
   margin-block: .25rem;
+  min-width: 1.5rem;
+  padding: 0;
+  border: 0;
   color: var(--pm-muted, GrayText);
   background: transparent;
-  font-size: .75rem;
+  font: 1rem/1.5 var(--lp-sans);
+  text-align: center;
 }

@@ -13,6 +13,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const standalone = {
   core: ["v2-browser.mjs", "checkV2"],
   task: ["v2-task-browser.mjs", "checkV2Task"],
+  pencil: ["v2-pencil-browser.mjs", "checkV2Pencil"],
   clipboard: ["v2-clipboard-browser.mjs", "checkV2Clipboard"],
   rich: ["v2-rich-clipboard-browser.mjs", "checkV2RichClipboard"],
   ime: ["v2-ime-browser.mjs", "checkV2Ime"],

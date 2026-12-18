@@ -40,28 +40,30 @@ export async function checkV2Figure(page) {
   };
   const withCaption = "Intro.\n\n![The demo chart](images/chart.svg)\n\n*The demo chart, loaded as a relative project asset.*";
   await mount("markdown", withCaption);
-  const compactFigure = page.locator(".pmv2-figure");
-  const description = compactFigure.locator("figcaption");
-  await compactFigure.getByRole("img", { name: "The demo chart" }).waitFor();
+  const captionedFigure = page.locator(".pmv2-figure");
+  const description = captionedFigure.locator("figcaption");
+  await captionedFigure.getByRole("img", { name: "The demo chart" }).waitFor();
   await caret("Intro.", 1);
-  await page.waitForFunction(() => document.querySelector(".pmv2-figure figcaption").getBoundingClientRect().height === 0);
+  assert.equal(await description.isVisible(), true);
+  assert.equal(await description.innerText(), "The demo chart");
   assert.equal(await page.locator(".pmv2-content > p > em").innerText(), "The demo chart, loaded as a relative project asset.");
-  await compactFigure.hover();
+  await captionedFigure.hover();
+  assert.equal(await description.isVisible(), true);
   await caret("The demo chart", 8, true);
   await page.keyboard.type("X");
   await sourceIs(withCaption.replace("demo chart]", "demoX chart]"));
-  assert.equal(await compactFigure.locator("img").getAttribute("alt"), "The demoX chart");
+  assert.equal(await captionedFigure.locator("img").getAttribute("alt"), "The demoX chart");
   assert.equal(await description.innerText(), "The demoX chart");
   await caret("Intro.", 1);
-  const compactPencil = compactFigure.getByRole("button");
-  await compactPencil.focus();
+  const captionedFigurePencil = captionedFigure.getByRole("button");
+  await captionedFigurePencil.focus();
   await page.keyboard.press("Enter");
-  const compactOverlay = page.locator(".pmv2-source-overlay");
-  assert.equal(await compactOverlay.locator("textarea").inputValue(), "![The demoX chart](images/chart.svg)");
-  await compactOverlay.locator('[data-pmv2-object="cancel"]').click();
+  const captionedFigureOverlay = page.locator(".pmv2-source-overlay");
+  assert.equal(await captionedFigureOverlay.locator("textarea").inputValue(), "![The demoX chart](images/chart.svg)");
+  await captionedFigureOverlay.locator('[data-pmv2-object="cancel"]').click();
 
   await mount("quarto", withCaption);
-  assert.equal(await page.locator(".pmv2-figure-compact-description").count(), 0);
+  await page.locator(".pmv2-figure figcaption").waitFor({ state: "visible" });
   assert.equal(await page.locator(".pmv2-figure figcaption").innerText(), "The demo chart");
 
   for (const format of ["markdown", "quarto"]) {

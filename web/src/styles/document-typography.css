@@ -13,10 +13,14 @@
   --lp-heading-weight:650; --lp-heading-leading:1.2; --lp-heading-spacing:-.017em;
   --lp-list-indent:1.4rem; --lp-list-gap:.25rem;
   --lp-table-size:.9rem; --lp-table-leading:1.4; --lp-table-padding:.5rem .75rem;
+  --lp-code-block-margin:1rem;
+  --lp-code-block-padding:.8rem 1rem;
+  --lp-code-block-radius:8px;
+  --lp-code-block-font:400 .875rem/1.5 var(--lp-mono);
   --lp-caption-font:.9rem/1.5 var(--lp-sans);
   --lp-img-pad:.25rem; --lp-img-filter:none; --lp-img-background:white;
   --lp-title-weight:700; --lp-title-leading:1.08; --lp-title-spacing:-.028em;
-  --lp-title-size:clamp(1.8rem,1.2rem + 2.4vw,2.5rem);
+  --lp-title-size:clamp(1.8rem,1.2rem + 2.4cqi,2.5rem);
 }
 @media not print {
   .lp-dark, :root[data-theme="librepaper"][data-mode="dark"] {

@@ -171,6 +171,10 @@ const frontArguments = new Map(/** @type {[string, string][]} */ ([
   ["setkomavar", "mt"],
   ...["part", "chapter", "section", "subsection", "subsubsection", "paragraph", "subparagraph", "addsec", "addchap"].map(name => [name, "t"]),
 ]));
+const frontRoles = new Map([
+  ["title", "title"], ["subtitle", "subtitle"], ["author", "author"], ["date", "date"],
+  ["affiliation", "affiliation"], ["affil", "affiliation"], ["institute", "affiliation"],
+]);
 const frontHeadings = new Set(["part", "chapter", "section", "subsection", "subsubsection", "paragraph", "subparagraph", "addsec", "addchap"]);
 /** A known text-bearing call, bounded by the parser's comment-aware group scanner. */
 export function latexFrontBlock(source, at, limit, macros, closeGroup) {
@@ -204,5 +208,6 @@ export function latexFrontBlock(source, at, limit, macros, closeGroup) {
     if (source[nextAt] !== "{") break;
     const part = next(); if (!part) return null; parts.push(part);
   }
-  return { to: cursor, heading: frontHeadings.has(command[1]), role: ["title", "subtitle"].includes(command[1]) ? command[1] : null, parts };
+  const role = frontRoles.get(command[1]) ?? null;
+  return { to: cursor, heading: frontHeadings.has(command[1]), role, parts };
 }

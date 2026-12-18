@@ -10,6 +10,7 @@ import { checkV2Recovery } from "../../../tools/pm/v2-recovery-browser.mjs";
 import { checkV2Preview } from "../../../tools/pm/v2-preview-browser.mjs";
 import { checkV2Lists } from "../../../tools/pm/v2-lists-browser.mjs";
 import { checkV2Annotations } from "../../../tools/pm/v2-annotations-browser.mjs";
+import { checkV2Org } from "../../../tools/pm/v2-org-browser.mjs";
 import { checkV2Search } from "../../../tools/pm/v2-search-browser.mjs";
 import { checkV2CopySource } from "../../../tools/pm/v2-copy-source-browser.mjs";
 import { checkV2Styles } from "../../../tools/pm/v2-styles-browser.mjs";
@@ -200,7 +201,7 @@ const pageSource = [
   `window.mountPaper = async (name, withComments=false, keys="default", useVimCase=false, extraProps={}) => { window.disposePeerPapers?.(); if (current) { current.component.$destroy(); current.session.leave(); current.host.remove(); current = null; } const spec=(withComments?commentCases:useVimCase?vimCases:samples)[name]; const host=document.createElement("main"); document.body.append(host); const session=joinSession({send:()=>{},mayEdit:true}); const file=session.addText((withComments?"comments.":"paper.")+spec.ext,spec.source); const props={...extraProps}; if(props.citationFixture){const bib=props.citationFixture;delete props.citationFixture;session.addText("refs.bib",bib);props.analyze=window.fixtureBibliography;} const component=createClassComponent({component:Editor,target:host,props:{session,format:spec.format,file,keys,visual:true,imageUrl:async () => "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='50'/%3E",editable:true,...props}}); await tick(); current={host,session,file,component,format:spec.format}; return session.textOf(file).toString(); };`,
   `window.mountCustomPaper = async (format,source,keys="default",extraProps={}) => {
     const saved = samples[format];
-    samples[format] = { ...saved, source };
+    samples[format] = { format, ext: format, ...saved, source };
     try { return await window.mountPaper(format,false,keys,false,extraProps); }
     finally { samples[format] = saved; }
   };`,
@@ -356,7 +357,7 @@ try {
     else if (process.env.LIBREPAPER_PM_V2_BENCH === "1") await checkV2AppBench(page);
     else if (nativeIme) await checkNativeIme(page);
     else if (orca) await checkOrca(page);
-    else if (process.env.LIBREPAPER_PM_V2 === "1") { await checkV2Outputs(page); await checkV2Recovery(page); await checkV2Preview(page); await checkV2Lists(page); await checkV2Citation(page); await checkV2Display(page); await checkV2Annotations(page); await checkV2Styles(page); await checkV2Search(page); await checkV2CopySource(page); await checkV2Bridge(page); await checkV2Figure(page); await checkV2FigureTex(page); await checkV2Vim(page); await checkV2PeerReview(page); await checkV2Review(page); await checkV2Peers(page);
+    else if (process.env.LIBREPAPER_PM_V2 === "1") { await checkV2Org(page); await checkV2Outputs(page); await checkV2Recovery(page); await checkV2Preview(page); await checkV2Lists(page); await checkV2Citation(page); await checkV2Display(page); await checkV2Annotations(page); await checkV2Styles(page); await checkV2Search(page); await checkV2CopySource(page); await checkV2Bridge(page); await checkV2Figure(page); await checkV2FigureTex(page); await checkV2Vim(page); await checkV2PeerReview(page); await checkV2Review(page); await checkV2Peers(page);
       if (engineName === "chromium") await checkV2Touch(page);
     }
     else if (process.env.LIBREPAPER_PM_CONCURRENT_PEER === "1") await checkConcurrentPeer(page);

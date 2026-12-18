@@ -1,7 +1,6 @@
 import { balancedGroupEnd } from "../prosemirror/inline-scanner.js";
 import { bracketEnd } from "./markdown-native.js";
 import { dirname, resolvePath } from "../completion/paths.js";
-import { Decoration, DecorationSet } from "prosemirror-view";
 import { m } from "../paraglide/messages.js";
 
 /** A local image path: non-empty, no URL scheme, no absolute path, no control character or backslash. */
@@ -66,25 +65,6 @@ export function sourceNodeView(node, openSource) {
   if (table) dom.lastElementChild.append(contentDOM);
   return { dom, contentDOM, ...view,
     update(next) { if (next.attrs.source == null) return false; node = next; return true; } };
-}
-
-/** Markdown keeps the source image description editable next to an authored caption. */
-export function compactFigureDescriptions(state) {
-  const decorations = [];
-  const { doc, selection, schema } = state;
-  doc.forEach((node, start, index) => {
-    if (node.type !== schema.nodes.figure || !node.attrs.raw.trimStart().startsWith("![")) return;
-    const end = start + node.nodeSize;
-    if (selection.from <= end && selection.to >= start) return;
-    const next = doc.maybeChild(index + 1);
-    if (next?.type !== schema.nodes.paragraph || next.attrs.kind !== "prose" || !next.childCount) return;
-    for (let i = 0; i < next.childCount; i++) {
-      const child = next.child(i);
-      if (!child.isText || !schema.marks.em.isInSet(child.marks)) return;
-    }
-    decorations.push(Decoration.node(start, end, { class: "pmv2-figure-compact-description" }));
-  });
-  return DecorationSet.create(doc, decorations);
 }
 
 /** A real contentDOM keeps the authored caption editable. */
