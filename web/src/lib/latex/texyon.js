@@ -1,3 +1,4 @@
+import { verifiedModuleBytes } from "../renderer-wasm.js";
 import { dirname, relativePath, resolvePath } from "../completion/paths.js";
 
 const BUNDLE_URL = "https://bundles.texyon.org/texlive2026.ttb";
@@ -43,15 +44,29 @@ export async function compile(tree, { project, texyonPreview } = {}) {
     current();
     /** @type {Resident} */
     const state = { key, ready: false, wake: null, promise: null };
-    state.promise = import("@texyon/wasm").then(({ TexyonEngine }) => TexyonEngine.create({
-      primary, bundleUrl: BUNDLE_URL,
-      onRecompileNeeded() { state.ready = true; state.wake?.(); },
-      onLog(line) {
-        if (/bundle ready:|could not load the bundle index/.test(line.message)) {
-          state.ready = true; state.wake?.();
-        }
-      },
-    }));
+    state.promise = import("@texyon/wasm").then(async ({ TexyonEngine }) => {
+      const [moduleBytes, packBytes] = await Promise.all([
+        verifiedModuleBytes(globalThis.LIBREPAPER_MODULES["texyon"]),
+        verifiedModuleBytes(globalThis.LIBREPAPER_MODULES["texyon-pack.tar.gz"]),
+      ]);
+      const moduleUrl = URL.createObjectURL(new Blob([moduleBytes], { type: "application/wasm" }));
+      const packUrl = URL.createObjectURL(new Blob([packBytes], { type: "application/gzip" }));
+      try {
+        return await TexyonEngine.create({
+          moduleUrl, packUrl,
+          primary, bundleUrl: BUNDLE_URL,
+          onRecompileNeeded() { state.ready = true; state.wake?.(); },
+          onLog(line) {
+            if (/bundle ready:|could not load the bundle index/.test(line.message)) {
+              state.ready = true; state.wake?.();
+            }
+          },
+        });
+      } finally {
+        URL.revokeObjectURL(moduleUrl);
+        URL.revokeObjectURL(packUrl);
+      }
+    });
     resident = state;
   }
   const state = resident;

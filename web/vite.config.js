@@ -14,6 +14,20 @@ import { execFileSync } from "node:child_process";
 import { KATEX_PATH } from "./tools/katex-path.mjs";
 import { MERMAID_PATH } from "./tools/mermaid-path.mjs";
 
+// Mirror URLs are supplied by the adapter; leave the same-origin worker asset
+// alone while preventing Vite from copying the two unused large defaults.
+const texyonMirrorAssets = {
+  name: "librepaper-texyon-mirror-assets",
+  enforce: "pre",
+  transform(code, id) {
+    if (!id.replaceAll("\\", "/").endsWith("/node_modules/@texyon/wasm/dist/index.js")) return;
+    for (const file of ["texyon_wasm.wasm", "texyon-pack.tar.gz"]) {
+      code = code.replace(`new URL("./${file}", import.meta.url).href`, '""');
+    }
+    return { code, map: null };
+  },
+};
+
 // What this build owns in the output directory, and clears before it writes.
 // The directory is shared -- the renderers and the README are put there by
 // other parts of the build -- so it cannot simply be emptied; but leaving what
@@ -79,7 +93,7 @@ export default defineConfig({
   // The messages compile into src/lib/paraglide (generated, not committed); the
   // plugin recompiles them when a message file changes under --watch.
   // message-modules keeps the on-disk files the tests import, not virtual modules.
-  plugins: [clearOwnOutput, vendorWatchAssets, paraglideVitePlugin({ project: resolve(import.meta.dirname, "project.inlang"), outdir: resolve(import.meta.dirname, "src/lib/paraglide"), outputStructure: "message-modules" }), tailwindcss(), svelte({ configFile: false })],
+  plugins: [texyonMirrorAssets, clearOwnOutput, vendorWatchAssets, paraglideVitePlugin({ project: resolve(import.meta.dirname, "project.inlang"), outdir: resolve(import.meta.dirname, "src/lib/paraglide"), outputStructure: "message-modules" }), tailwindcss(), svelte({ configFile: false })],
   // The pages are served from the site root by the Go-free Rust server, which
   // knows nothing about this build beyond where the files are.
   base: "/",

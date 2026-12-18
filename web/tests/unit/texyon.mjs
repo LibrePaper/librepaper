@@ -5,7 +5,9 @@ import { readFile } from "node:fs/promises";
 // Replace only the dynamic package boundary: exercise the production adapter.
 async function adapter(mock) {
   globalThis.__texyonMock = mock;
+  globalThis.LIBREPAPER_MODULES = { texyon: "mock:wasm", "texyon-pack.tar.gz": "mock:pack" };
   let source = await readFile(new URL("../../src/lib/latex/texyon.js", import.meta.url), "utf8");
+  source = source.replace('import { verifiedModuleBytes } from "../renderer-wasm.js";', 'const verifiedModuleBytes = async (url) => { if (!["mock:wasm", "mock:pack"].includes(url)) throw new Error("unexpected module URL"); return new Uint8Array([1]).buffer; };');
   source = source.replace('import("@texyon/wasm").then', 'Promise.resolve(globalThis.__texyonMock).then');
   source = source.replace('"../completion/paths.js"', JSON.stringify(new URL("../../src/lib/completion/paths.js", import.meta.url).href));
   return import(`data:text/javascript;base64,${Buffer.from(source).toString("base64")}#${Math.random()}`);

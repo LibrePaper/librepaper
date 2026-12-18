@@ -13,10 +13,24 @@ if (!existsSync(join(dist, "viewer.html"))) {
   process.exit(0);
 }
 assertFreshDist("texyon-browser");
+const assetNames = readdirSync(join(dist, "assets"));
+assert.ok(!assetNames.some((name) => /^texyon.*\.(wasm|gz)$/i.test(name)), "Compiler wasm and pack must come from the mirror");
+const pins = readFileSync(resolve(import.meta.dirname, "../../../assets.lock"), "utf8")
+  .split(/\r?\n/).map((line) => line.replace(/#.*$/, "").trim().split(/\s+/));
+const modules = {};
+const mirrorFiles = new Map();
+for (const [name, key] of [["texyon.wasm", "texyon"], ["texyon-pack.tar.gz", "texyon-pack.tar.gz"]]) {
+  const pin = pins.find((fields) => fields[0] === name);
+  assert.ok(pin?.[3], `Missing ${name} pin`);
+  const url = `/wasm/${pin[3]}/${name}`;
+  modules[key] = url;
+  mirrorFiles.set(url, resolve(import.meta.dirname, "../../wasm", name));
+}
 const chunk = readdirSync(join(dist, "assets")).find((name) => /^texyon-.*\.js$/.test(name));
 assert.ok(chunk, "Missing TeXyoN adapter in web/dist/assets");
 
-async function smoke(url) {
+async function smoke(url, modules) {
+  globalThis.LIBREPAPER_MODULES = modules;
   const adapter = await import(url);
   const frame = document.querySelector("iframe");
   const doc = frame.contentDocument;
@@ -108,7 +122,7 @@ const server = createServer((request, response) => {
     response.end('<!doctype html><iframe src="/viewer.html" width="900" height="800"></iframe>');
     return;
   }
-  const file = join(dist, path);
+  const file = mirrorFiles.get(path) || join(dist, path);
   if (!existsSync(file)) return response.writeHead(404).end();
   response.setHeader("content-type", types[extname(file)] || "application/octet-stream");
   if (path === "/viewer.html") {
@@ -129,7 +143,7 @@ try {
   tab = await browser(process.argv[2] || "chromium", join(scratch, "profile"), 23000 + Math.floor(Math.random() * 1000));
   await tab.navigate(base);
   // A cold worker can outlast the driver's single evaluation timeout.
-  await tab.evaluate(`void (${smoke})("/assets/${chunk}").then(
+  await tab.evaluate(`void (${smoke})("/assets/${chunk}", ${JSON.stringify(modules)}).then(
     result => { window.smoke = result; },
     error => { window.smoke = { error: String(error.stack || error) }; }
   )`);
