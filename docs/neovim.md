@@ -7,26 +7,37 @@ the only runtime dependency.
 
 ## Install
 
-The plugin is included in the `dev` branch. With `lazy.nvim`:
+The plugin is included in the `dev` branch. With `lazy.nvim`, add the
+Neovim runtime directory to `rtp` and pass bridge options through `opts`:
 
 ```lua
 {
   "librepaper/librepaper",
   branch = "dev",
-  dir = vim.fn.stdpath("data") .. "/librepaper",
-  config = function()
-    require("librepaper").setup()
+  dir = vim.fn.expand("~/src/librepaper"),
+  init = function()
+    vim.opt.rtp:prepend(vim.fn.expand("~/src/librepaper/editors/neovim"))
   end,
+  opts = {},
 }
 ```
 
-For a local checkout, point `dir` at the repository's `editors/neovim`
-directory instead:
+For a local checkout, point `dir` at the repository and prepend its
+`editors/neovim` runtime path. The bridge itself is in `web`, so install its
+pinned dependencies before opening a project:
 
 ```lua
-require("librepaper").setup({
-  cmd = { "bun", vim.fn.expand("~/src/librepaper/web/editors/bridge.mjs") },
-})
+local repo = vim.fn.expand("~/src/librepaper")
+vim.opt.rtp:prepend(repo .. "/editors/neovim")
+require("librepaper").setup({ cmd = { "bun", repo .. "/web/editors/bridge.mjs" } })
+```
+
+From the repository root:
+
+```sh
+cd web
+bun install --frozen-lockfile
+bun run i18n
 ```
 
 `cmd` is optional when the plugin is installed in the repository. Otherwise
@@ -55,7 +66,26 @@ Useful commands are:
 :LPPreview     " open the safe preview URL
 :LPStatus      " show synced, pending, offline, or error
 :LPDisconnect  " close the bridge and buffers' project session
+:LPComments    " place comment marks and refresh the comment list
+:LPComment     " comment on the selected source range
+:LPCommentShow " show the comment at the cursor
+:LPReply       " reply to the comment at the cursor
+:LPResolve     " resolve the comment at the cursor
+:LPPeople      " list collaborators and their cursors
+:LPFollow      " follow a collaborator's cursor
+:LPHistory     " browse named history entries
+:LPDiff        " open the history/diff view
+:LPCheckpoint  " name the current document revision
 ```
+
+Comment navigation also uses the familiar `[c` and `]c` mappings. Presence is
+published automatically as the cursor moves; `LPPeople` lists collaborators
+and `LPFollow` keeps the current window on one person's file and selection.
+Comments, history, and checkpoint commands require a connection. Source edits,
+normal buffer undo/redo, the local project mirror, and presence state continue
+to work during a short outage; pending edits are sent when the bridge
+reconnects. A disconnected bridge reports `offline` in `LPStatus` and does not
+silently claim that a checkpoint or review action was saved.
 
 The Lua API is intentionally small:
 

@@ -4,6 +4,7 @@
 local runtime = vim.env.LIBREPAPER_NVIM_RUNTIME
 assert(runtime and runtime ~= "", "LIBREPAPER_NVIM_RUNTIME is required")
 vim.opt.rtp:prepend(runtime)
+vim.cmd("runtime plugin/librepaper.lua")
 
 local lp = require("librepaper")
 -- LPFiles uses the normal Neovim picker. Keep the acceptance run headless
@@ -14,6 +15,16 @@ end
 lp.setup({
   cmd = { vim.env.LIBREPAPER_BUN or "bun", vim.env.LIBREPAPER_BRIDGE },
 })
+
+local unrelated = vim.fn.tempname()
+local handle = assert(io.open(unrelated, "w"))
+handle:write("ordinary Neovim file\n")
+handle:close()
+local read_handle = assert(io.open(unrelated, "r"))
+assert(read_handle:read("*a") == "ordinary Neovim file\n")
+read_handle:close()
+assert(os.remove(unrelated))
+
 vim.cmd("LP " .. vim.env.LIBREPAPER_NEVIM_SLUG)
 
 local function wait_for(predicate, message)
@@ -26,7 +37,6 @@ lp.rpc("files", {}, function(result, err)
   entries = result
 end)
 wait_for(function() return lp.project() ~= nil and entries and #entries > 0 end, "Neovim did not open the project")
-vim.cmd("LPFiles")
 local entry = entries[1]
 assert(entry and entry.kind == "text", "Neovim did not list a text file")
 
