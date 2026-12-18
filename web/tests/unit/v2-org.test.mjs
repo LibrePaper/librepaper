@@ -47,7 +47,9 @@ test("Org maps shared syntax nodes to editable fields and protected native objec
   assert.equal(header.role, "front-matter");
   assert.deepEqual(header.children.map(block => block.role ?? block.presentation), ["title", "author", "preamble"]);
   assert.equal(heading.inline[0].text, "A heading");
-  assert.deepEqual(body.inline.filter(item => item.presentation === "code").map(item => item.displayText), ["code", "more"]);
+  const codeFields = body.inline.filter(item => item.marks?.includes("code"));
+  assert.deepEqual(codeFields.map(item => item.text), ["code", "more"]);
+  assert.deepEqual(codeFields.map(({ extents: [{ from, to }] }) => source.slice(from, to)), ["=code=", "~more~"]);
   const bold = body.inline.find(item => item.text === "bold");
   assert.deepEqual(bold.marks, ["strong"]);
   assert.equal(source.slice(bold.extents[0].from, bold.extents[0].to), "*bold*");
@@ -55,7 +57,9 @@ test("Org maps shared syntax nodes to editable fields and protected native objec
   assert.deepEqual(figure.image, { path: "plot.svg", width: "60%" });
   assert.equal(figure.children[0].inline[0].text, "A figure");
   assert.deepEqual(table.children.map(row => row.children.map(cell => cell.header)), [[true, true], [false, false]]);
-  assert.equal(table.children[1].children[0].inline[0].displayText, "cell");
+  const codeCell = table.children[1].children[0].inline[0];
+  assert.equal(codeCell.text, "cell");
+  assert.deepEqual(codeCell.marks, ["code"]);
   assert.match(source.slice(table.from, table.to), /#\+TBLFM:/);
   assert.equal(listing.displayText, "print('hello')");
   assert.ok(snapshot.blocks.some(block => block.kind === "item" && block.inline[0].text === "A list item"));
@@ -67,7 +71,10 @@ test("Org maps shared syntax nodes to editable fields and protected native objec
 });
 
 test("Org edits preserve exact directive, wrapper, and table syntax", () => {
-  for (const [before, replacement] of [["Explore Org", "Discover Org"], ["A figure", "The figure"], ["bold", "strong"], ["Two", "Three"]]) {
+  for (const [before, replacement] of [
+    ["Explore Org", "Discover Org"], ["A figure", "The figure"], ["bold", "strong"], ["Two", "Three"],
+    ["code", "new code"], ["more", "raw text"], ["cell", "code cell"],
+  ]) {
     const snapshot = parseDocument(source, "org");
     const field = snapshot.fields.find(field => field.text === before);
     assert.ok(field, before);

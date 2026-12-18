@@ -8,9 +8,9 @@ import { parseDocument } from "../../web/src/lib/prosemirror-v2/parse.js";
 const fixtures = JSON.parse(await readFile(new URL("../syntax-inventory/edits/fixtures.json", import.meta.url), "utf8"));
 const spellings = {
   latex: { bold: ["\\textbf{", "}"], escape: "\\%", object: "\\cite{smith2020}", comment: "% kept note" },
-  typst: { bold: ["*", "*"], escape: "\\#", object: "`x_y`", comment: "// kept note" },
-  markdown: { bold: ["**", "**"], escape: "\\*", object: "`x_y`", comment: "<!-- kept note -->" },
-  quarto: { bold: ["**", "**"], escape: "\\*", object: "`x_y`", comment: "<!-- kept note -->" },
+  typst: { bold: ["*", "*"], escape: "\\#", object: "@smith2020", comment: "// kept note" },
+  markdown: { bold: ["**", "**"], escape: "\\*", object: "@smith2020", comment: "<!-- kept note -->" },
+  quarto: { bold: ["**", "**"], escape: "\\*", object: "@smith2020", comment: "<!-- kept note -->" },
 };
 const items = blocks => blocks.flatMap(block => block.kind === "opaque" ? [block]
   : [...(block.inline || []), ...items(block.children || [])]);

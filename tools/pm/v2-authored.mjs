@@ -233,10 +233,20 @@ function algorithmCaption(text) {
   return to == null ? [] : [inner({ from: at, to })];
 }
 
-/** Authored spans of one complete construct, relative to its text; null when unknown. `before` is the document up to it. */
-export function authored(text, language, before = "") {
+/** Authored spans of one complete construct, relative to its text; null when unknown. */
+export function authored(text, language, before = "", after = "") {
   const format = language === "quarto" ? "markdown" : language;
   const known = ({ category = "nested", ranges }) => ({ category, spans: ranges.flatMap(range => range.literal ? [{ from: range.from, to: range.to }] : prose(text, range, format)) });
+  if (format === "latex") {
+    const verb = /^\\verb\*?([|!+/;:])((?:(?!\1)[^\r\n])+?)\1(?![^])/.exec(text);
+    if (verb) return known({ ranges: [{ from: text.length - verb[2].length - 1, to: text.length - 1, literal: true }] });
+  } else if (format === "markdown" || format === "typst") {
+    const body = /^`([^`\r\n]+)`(?![^])/.exec(text)?.[1];
+    const attribute = format === "markdown" && /^\{=/.test(after);
+    const executable = language === "quarto" && /^\s*\{[\w.-]+\}(?:\s|$)/.test(body ?? "");
+    if (body && !before.endsWith("`") && !after.startsWith("`") && !attribute && !executable)
+      return known({ ranges: [{ from: 1, to: text.length - 1, literal: true }] });
+  }
   if (/^https?:\/\/[^\s<>[\]"]+$/.test(text)) return { category: "bareUrl", spans: [{ from: 0, to: text.length }] };
   if (language === "quarto" && /^[ \t]*`{3,}[ \t]*\{[A-Za-z]/.test(text)) return known({ ranges: cellCaptions(text) });
   if (frozen[format].test(text)) return known({ ranges: [] });
@@ -276,7 +286,8 @@ function probe({ source, format, target, edit, reparse }, field, span, known) {
   const failure = (text, output) => {
     const grown = output.length - source.length, to = span.to + grown;
     if (to < span.from || output.slice(0, span.from) !== source.slice(0, span.from) || output.slice(to) !== source.slice(span.to)) return "bytes outside the authored text changed";
-    const edited = output.slice(target.from, target.to + grown), next = url ? known : authored(edited, format, source.slice(0, target.from));
+    const edited = output.slice(target.from, target.to + grown), next = url ? known
+      : authored(edited, format, output.slice(0, target.from), output.slice(target.to + grown));
     if (!url && (next?.category !== known.category || !next.spans.length || syntax(edited, next) !== syntax(source.slice(target.from, target.to), known))) return "surrounding syntax changed";
     const seen = flat(reparse(output).filter(next => next.from <= field.to + grown && next.to >= field.from).map(next => next.value ?? next.text).join(""));
     // A hostile character may become a protected object of its own, but may not take existing text with it.
@@ -302,7 +313,7 @@ export function classify(input) {
   if (hit.some((field, index) => owners.some(owner => overlap(field, owner)) || hit.some((other, next) => next > index && overlap(field, other)))) return { status: "conflict" };
   const text = source.slice(target.from, target.to), [first] = hit;
   if (hit.length === 1 && first.from === target.from && first.to === target.to && first.value != null && first.value === unescaped(text, format)) return { status: "decoded" };
-  const known = authored(text, format, source.slice(0, target.from)), url = known?.category === "bareUrl";
+  const known = authored(text, format, source.slice(0, target.from), source.slice(target.to)), url = known?.category === "bareUrl";
   if (url ? hit.length > 1 || first.value != null || !within(target, first) : hit.some(field => !within(field, target))) return { status: "exposed" };
   if (!known) return { status: "unproven" };
   const spans = known.spans.map(span => ({ from: span.from + target.from, to: span.to + target.from }));

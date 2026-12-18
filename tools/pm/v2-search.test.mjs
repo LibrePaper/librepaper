@@ -35,12 +35,12 @@ for (const [format, { bold: [open, close], escape, comment }] of Object.entries(
   });
 }
 test("an inline object matches once and as a whole, a block object never", () => {
-  assert.deepEqual(found("Call `needle needle` now.\n\n$$\nneedle\n$$\n\nA needle.", "markdown", "needle"), ["\ufffc", "needle"]);
+  assert.deepEqual(found("Call $needle needle$ now.\n\n$$\nneedle\n$$\n\nA needle.", "markdown", "needle"), ["\ufffc", "needle"]);
 });
 test("object text can be supplied by the view, in document order", () => {
-  const { doc } = projection(parseDocument("One `a` two `b` end.", "markdown")), texts = ["first", "second"];
+  const { doc } = projection(parseDocument("One $a$ two $b$ end.", "markdown")), texts = ["first", "second"];
   const [match] = searchMatches(doc, "second", () => texts.shift());
-  assert.equal(doc.nodeAt(match.from).attrs.text, "`b`");
+  assert.equal(doc.nodeAt(match.from).attrs.text, "$b$");
   assert.equal(match.to, match.from + 1);
 });
 

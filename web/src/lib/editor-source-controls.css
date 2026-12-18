@@ -55,3 +55,25 @@
     padding: 10px;
   }
 }
+.pmv2-content .pmv2-link > span {
+  color: var(--pm-accent, var(--color-brand, LinkText));
+  text-decoration: underline;
+}
+.pmv2-content .pmv2-link-source {
+  margin-inline-start: .2em;
+  padding: 0 .15em;
+  border: 0;
+  border-radius: 3px;
+  background: var(--lp-code-bg);
+  color: var(--pm-accent, var(--color-brand, LinkText));
+  cursor: pointer;
+  font: .85em/1.2 var(--lp-sans, sans-serif);
+  user-select: none;
+}
+.pmv2-content .pmv2-link-source::before {
+  content: "✎";
+}
+.pmv2-content .pmv2-link-source:focus-visible {
+  outline: 2px solid Highlight;
+  outline-offset: 2px;
+}

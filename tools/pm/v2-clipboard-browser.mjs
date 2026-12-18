@@ -3,9 +3,9 @@ import assert from "node:assert/strict";
 const sentinel = "UNTOUCHED CLIPBOARD";
 const spellings = {
   latex: { bold: ["\\textbf{", "}"], escape: "\\%", object: "\\cite{smith2020}", comment: "% kept note" },
-  typst: { bold: ["*", "*"], escape: "\\#", object: "`x_y`", comment: "// kept note" },
-  markdown: { bold: ["**", "**"], escape: "\\*", object: "`x_y`", comment: "<!-- kept note -->" },
-  quarto: { bold: ["**", "**"], escape: "\\*", object: "`x_y`", comment: "<!-- kept note -->" },
+  typst: { bold: ["*", "*"], escape: "\\#", object: "@smith2020", comment: "// kept note" },
+  markdown: { bold: ["**", "**"], escape: "\\*", object: "@smith2020", comment: "<!-- kept note -->" },
+  quarto: { bold: ["**", "**"], escape: "\\*", object: "@smith2020", comment: "<!-- kept note -->" },
 };
 
 /** Real Chromium shortcuts and system clipboard; standalone V2 page is already loaded. */

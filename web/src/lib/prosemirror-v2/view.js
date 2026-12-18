@@ -146,7 +146,12 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     }
     return low;
   };
-  const visualOwner = (from, to = from, assoc = 1) => {
+  const visualOwner = (from, to = from, assoc = 0) => {
+    if (!assoc && from === to) {
+      // A caret at the opening edge of inline code edits inside its native wrapper.
+      const opening = visualFields[lowerBound(visualFields, from, entry => entry.range.from)];
+      if (opening?.range.from === from && opening.field.codec === "inline-code") return opening;
+    }
     let index;
     if (assoc < 0) {
       index = lowerBound(visualFields, from, entry => entry.range.from, true) - 1;
@@ -155,7 +160,7 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     return entry && entry.range.from <= from && entry.range.to >= to ? entry : null;
   };
   const fieldFor = (from, to = from) => visualOwner(from, to)?.field;
-  const nativeAt = (pos, assoc = 1) => {
+  const nativeAt = (pos, assoc = 0) => {
     const entry = visualOwner(pos, pos, assoc);
     return entry ? entry.field.from + nativeLocal(entry.field, pos - entry.range.from) : null;
   };
@@ -574,9 +579,24 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     Delete: joinBoundary(true), Backspace: joinBoundary(false),
   })];
   const sourceView = node => sourceNodeView(node, openObject);
+  const linkView = mark => {
+    const dom = document.createElement("span");
+    dom.className = "pmv2-link";
+    const contentDOM = document.createElement("span");
+    const pencil = document.createElement("button");
+    pencil.className = "pmv2-link-source";
+    pencil.title = mark.attrs.target;
+    bindSourceControl(pencil, () => openObject(mark.attrs.owner));
+    // Keep native button activation out of the editor's editing keymap.
+    pencil.addEventListener("keydown", event => event.stopPropagation());
+    dom.append(contentDOM, pencil);
+    return { dom, contentDOM,
+      ignoreMutation: mutation => mutation.type !== "selection" && pencil.contains(mutation.target) };
+  };
   const initial = setSource(source, format);
   view = new EditorView(host, {
     state: initial,
+    markViews: { source_link: linkView },
     nodeViews: { opaque: opaqueView, inline_opaque: opaqueView, container: sourceView, table: sourceView,
       figure: node => figureNodeView(node, { resolveImage, openSource: openObject, isMarkdown: () => format === "markdown" }) },
     attributes: { class: "pm-content pmv2-content", role: "textbox", "aria-multiline": "true", "aria-label": m.pm_document() },

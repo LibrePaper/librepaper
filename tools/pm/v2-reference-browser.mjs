@@ -40,13 +40,75 @@ export async function checkV2Reference(page) {
   assert.equal(await source(), latex);
   assert.equal(await paragraph.textContent(), `Equation\u00a0${label}`);
 
-  const markdown = "Before `code` after.";
-  await mount("markdown", markdown);
-  const code = paragraph.locator("code.pmv2-opaque[role=button]");
-  assert.equal(await code.textContent(), "code");
-  await code.click();
-  await dialog.waitFor({ state: "visible" });
-  assert.equal(await input.inputValue(), "`code`");
-  await finish("cancel");
-  assert.equal(await source(), markdown);
+  const codeExamples = [
+    ["markdown", "`code`"],
+    ["quarto", "`code`"],
+    ["typst", "`code`"],
+    ["latex", String.raw`\verb|code|`],
+    ["latex", String.raw`\texttt{code}`],
+  ];
+  for (const [format, nativeCode] of codeExamples) {
+    const original = `Before ${nativeCode} after.`;
+    await mount(format, original);
+    const code = paragraph.locator("code");
+    assert.equal(await code.textContent(), "code", nativeCode);
+    const clickAt = await code.evaluate(element => {
+      const caret = document.createRange();
+      caret.setStart(element.firstChild, 2);
+      caret.collapse(true);
+      const rectangle = caret.getBoundingClientRect();
+      return { x: rectangle.left, y: rectangle.top + rectangle.height / 2 };
+    });
+    await page.mouse.click(clickAt.x, clickAt.y);
+    assert.equal(await dialog.isVisible(), false, nativeCode);
+    assert.equal(await page.evaluate(() => window.pmV2Demo.editor.getSourceSelection().head), original.indexOf("code") + 2, nativeCode);
+
+    await page.keyboard.press("Space");
+    assert.equal(await code.textContent(), "co de", nativeCode);
+    assert.equal(await source(), original.replace("code", "co de"), nativeCode);
+    assert.equal(await dialog.isVisible(), false, nativeCode);
+
+    await page.keyboard.press("ControlOrMeta+z");
+    assert.equal(await source(), original, nativeCode);
+    assert.equal(await code.textContent(), "code", nativeCode);
+  }
+  const url = "https://example.org/original";
+  const changedUrl = "https://example.org/updated";
+  const links = [
+    ["markdown", `[label](${url})`],
+    ["quarto", `[label](${url})`],
+    ["latex", String.raw`\href{${url}}{label}`],
+    ["typst", `#link("${url}")[label]`],
+    ["markdown", `[**label** and more](${url})`],
+  ];
+  const withProse = link => `Before café ${link} after.\n\nFollowing prose.`;
+  for (const [format, nativeLink] of links) {
+    const original = withProse(nativeLink);
+    await mount(format, original);
+    const link = paragraph.locator(".pmv2-link").first();
+    const pencil = link.locator("button.pmv2-link-source");
+    await link.waitFor({ state: "visible" });
+    assert.match(await link.textContent(), /label/);
+    if (nativeLink.includes("**")) assert.equal(await link.locator("strong").textContent(), "label");
+
+    const offset = original.indexOf("label") + 2;
+    assert.equal(await page.evaluate(at => window.pmV2Demo.editor.selectSource(at), offset), true);
+    await page.keyboard.type("X");
+    const typedLink = nativeLink.replace("label", "laXbel");
+    assert.equal(await source(), withProse(typedLink));
+
+    await pencil.click();
+    await dialog.waitFor({ state: "visible" });
+    assert.equal(await input.inputValue(), typedLink);
+    const updatedLink = typedLink.replace(url, changedUrl);
+    await input.fill(updatedLink);
+    await finish("apply");
+    assert.equal(await source(), withProse(updatedLink));
+    assert.match(await link.textContent(), /laXbel/);
+
+    await page.keyboard.press("ControlOrMeta+z");
+    assert.equal(await source(), withProse(typedLink));
+    await page.keyboard.press("ControlOrMeta+z");
+    assert.equal(await source(), original);
+  }
 }

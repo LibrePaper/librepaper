@@ -6,8 +6,8 @@ import { planEdit } from "../../web/src/lib/prosemirror-v2/model.js";
 const specs = {
   latex: { open: "\\textbf{", close: "}", math: "$x+1$", object: "\\unknown{kept}", comment: "% hidden" },
   typst: { open: "#strong[", close: "]", math: "$x+1$", object: "#unknown(kept)", comment: "// hidden" },
-  markdown: { open: "**", close: "**", math: "$x+1$", object: "`kept`", comment: "<!-- hidden -->" },
-  quarto: { open: "**", close: "**", math: "$x+1$", object: "`kept`", comment: "<!-- hidden -->" },
+  markdown: { open: "**", close: "**", math: "$x+1$", object: "$k+2$", comment: "<!-- hidden -->" },
+  quarto: { open: "**", close: "**", math: "$x+1$", object: "$k+2$", comment: "<!-- hidden -->" },
 };
 const seeds = [2, 17, 359, 65537];
 function random(seed) {

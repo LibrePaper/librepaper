@@ -9,7 +9,7 @@ import { typstTokenAt } from "./typst.js";
 import { spelling } from "./field-spelling.js";
 import { parseDocument } from "./parse.js";
 import { styleMarks, styleDelimiter, styleExtents, scriptMark } from "./styles.js";
-import { markdownInlineAt, keepsCitationKey } from "./markdown-native.js";
+import { markdownInlineAt, keepsCitationKey, quartoInlineExpression } from "./markdown-native.js";
 import { projectComments } from "../prosemirror/comments.js";
 import { encodeTypstString } from "./typst-string.js";
 import { encodeCaptionEdit } from "./cells.js";
@@ -72,7 +72,7 @@ function encode(text, format, source, from, to, kind, preserveMarker = true) {
   }
   return { from, to, insert, caret };
 }
-const spellings = new Set(["native", "yaml", "typst-string", "fixed", "caption", "option"]);
+const spellings = new Set(["native", "yaml", "typst-string", "fixed", "caption", "option", "inline-code"]);
 function spellEdit(snapshot, field, codec, text, from, to) {
   const { source, format } = snapshot;
   if (codec === "yaml") return encodeYamlEdit(source, field, from, to, text);
@@ -373,7 +373,7 @@ export function planEdit(snapshot, op) {
   }
   const plan = planChange(snapshot, op);
   const field = plan && snapshot.fields[Number(op.id.slice(1))];
-  if (plan && snapshot.format === "typst" && spelling(field) !== "typst-string" &&
+  if (plan && snapshot.format === "typst" && spelling(field) !== "typst-string" && spelling(field) !== "inline-code" &&
       (movesTypstMarkup(snapshot.source, plan) || splitsBrackets(snapshot.source, plan))) return null;
   if (plan && (snapshot.format === "markdown" || snapshot.format === "quarto") && (!keepsSpans(snapshot.source, field, plan) || !keepsCitationKey(snapshot.source, field, plan))) return null;
   if (plan && snapshot.format === "org") return guardOrgEdit(snapshot, op, field, plan);
@@ -389,10 +389,10 @@ function ownedField(snapshot, id) {
   const marks = field.marks || [];
   if (!["prose", "heading", "cell", "item"].includes(field.kind) || !Number.isInteger(field.from) || !Number.isInteger(field.to) || field.from < 0 || field.to < field.from || field.to > source.length ||
       !validText(field.text) || source.slice(field.from, field.to) !== field.text ||
-      !Array.isArray(marks) || marks.some(mark => !styleMarks.includes(mark))) return null;
+      !Array.isArray(marks) || marks.some(mark => !styleMarks.includes(mark) && !(mark === "code" && (field.codec === "inline-code" || field.codec === "embedded")))) return null;
   if (field.source != null && field.source !== source) return null;
   const wrappers = wrappersFor(field, source);
-  if (!wrappers || marks.some(mark => !wrappers.some(wrapper => wrapper.mark === mark)) && wrappers.length) return null;
+  if (!wrappers || marks.some(mark => mark !== "code" && !wrappers.some(wrapper => wrapper.mark === mark)) && wrappers.length) return null;
   return { field, marks, wrappers };
 }
 const fieldEdges = (field, from, to) => edge(field.text, from) && edge(field.text, to) && to >= from &&
@@ -414,6 +414,26 @@ function keepsTypstSeam(snapshot, field, change, typed) {
   catch (error) { if (error instanceof TooDeep) return false; throw error; }
 }
 
+function replaceInlineCode(source, format, field, from, to, text) {
+  if (field.fixed || field.caption || !validText(text) || /[\x00-\x1f\x7f]/.test(text)) return null;
+  const extent = field.extents.at(-1);
+  if (!extent?.code || extent.from >= extent.bodyFrom || extent.bodyFrom > field.from ||
+      extent.bodyTo < field.to || extent.bodyTo >= extent.to) return null;
+  const insert = extent.code === "texttt" ? escapeNativeText(text, "latex") : text;
+  const body = source.slice(extent.bodyFrom, from) + insert + source.slice(to, extent.bodyTo);
+  if (field.kind === "cell" && (format === "markdown" || format === "quarto") && /[|{([]/.test(text)) return null;
+  if (field.kind === "cell" && extent.code === "verb" && /[&{}\\%]/.test(text)) return null;
+  const delimiter = source[extent.bodyTo];
+  if (extent.code === "texttt") {
+    if (!body || /`|--|''/.test(body)) return null;
+  } else if (!body || body.includes(delimiter) ||
+      extent.code === "ticks" && (body.trimStart() !== body || format === "quarto" && quartoInlineExpression(body)) ||
+      extent.code === "org" && body.trim() !== body) {
+    return null;
+  }
+  return finish(source, from, to, insert);
+}
+
 function planChange(snapshot, op) {
   if (!op) return null;
   const owned = ownedField(snapshot, op.id);
@@ -429,6 +449,7 @@ function planChange(snapshot, op) {
   const localFrom = op.from, localTo = op.kind === "split" ? localFrom : op.to;
   if (op.kind !== "join" && !fieldEdges(field, localFrom, localTo)) return null;
   let from = field.from + localFrom, to = field.from + localTo;
+  if (codec === "inline-code") return replaceInlineCode(source, format, field, from, to, op.text);
   if (op.kind === "replace") {
     if (!validText(op.text) || (format === "markdown" || format === "quarto") && marks.some(scriptMark) && /[^\S ]/.test(op.text)) return null;
     // At the start of some LaTeX environments and items, TeX would read this "[" or "<" as an argument.

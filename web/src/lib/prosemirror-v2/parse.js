@@ -8,8 +8,8 @@ import { TooDeep, typstTableAt } from "./typsttable.js";
 import { typstStringRuns } from "./typst-string.js";
 import { captionEscape, cellCaptions } from "./cells.js";
 import { yamlFrontMatter } from "./yaml.js";
-import { commentedGroupEnd, latexDeclaration, latexOpaqueEnd, latexTextArgument, latexInlineStart, latexFrontBlock } from "./latex.js";
-import { bracketEnd, markdownCodeEnd, markdownMathEnd, markdownInlineAt, markdownBlockAt, markdownTableDivider, markdownWordBeforeAt } from "./markdown-native.js";
+import { commentedGroupEnd, latexDeclaration, latexOpaqueEnd, latexTextArgument, latexInlineStart, latexFrontBlock, latexLiteralBody, shadowed } from "./latex.js";
+import { bracketEnd, markdownCodeEnd, quartoInlineExpression, markdownMathEnd, markdownInlineAt, markdownBlockAt, markdownTableDivider, markdownWordBeforeAt } from "./markdown-native.js";
 import { groupEnd as typstGroupEnd, typstTokenAt, typstTextBlockAt } from "./typst.js";
 import { escapeAt } from "./escapes.js";
 import { fixedTableAt } from "./fixed.js";
@@ -136,12 +136,12 @@ export function parseDocument(source, format, { caret = -1 } = {}) {
     }
     return null;
   }
-  function inline(from, to, kind, marks = [], marker, extents = []) {
+  function inline(from, to, kind, marks = [], marker, extents = [], inYaml = false) {
     const result = [];
-    const literal = (start, end, empty = false, value = null) => {
+    const literal = (start, end, empty = false, value = null, ownership = {}) => {
       if (start === end && !empty) return;
       const field = { id: `f${fields.length}`, from: start, to: end, text: source.slice(start, end), marks, extents, kind,
-        ...(marker ? { marker } : {}), ...(value != null ? { value } : {}) };
+        ...(marker ? { marker } : {}), ...(value != null ? { value } : {}), ...ownership };
       Object.defineProperty(field, "source", { value: source });
       fields.push(field);
       result.push(field);
@@ -152,6 +152,24 @@ export function parseDocument(source, format, { caret = -1 } = {}) {
     const emit = token => {
       literal(plain, at);
       if (token.value != null || token.kind === "literal") literal(at, token.to, false, token.value);
+      else if (token.code) {
+        const { bodyFrom, bodyTo } = token;
+        const owned = {
+          codec: "inline-code",
+          marks: [...marks, "code"],
+          extents: [...extents, { from: at, to: token.to, bodyFrom, bodyTo, code: token.code }],
+        };
+        let start = bodyFrom;
+        if (token.code === "texttt") for (let cursor = start; cursor < bodyTo; cursor++) {
+          const escaped = escapeAt(source, cursor, "latex");
+          if (!escaped) continue;
+          literal(start, cursor, false, null, owned);
+          literal(cursor, escaped.to, false, escaped.value, owned);
+          start = escaped.to;
+          cursor = start - 1;
+        }
+        literal(start, bodyTo, bodyFrom === bodyTo, null, owned);
+      }
       else if (token.bodyFrom != null) {
         const mark = token.mark;
         const nextMarks = mark && !marks.includes(mark) ? [...marks, mark] : marks;
@@ -159,7 +177,7 @@ export function parseDocument(source, format, { caret = -1 } = {}) {
         const extent = { ...(mark ? { mark } : link ? { link } : token.note ? { note: true } : {}), from: at, to: token.to, bodyFrom: token.bodyFrom, bodyTo: token.bodyTo };
         // A link inside a link label is part of the outer one.
         const nextExtents = link && extents.some(outer => outer.link) ? extents : [...extents, extent];
-        for (const child of inline(token.bodyFrom, token.bodyTo, kind, nextMarks, marker, nextExtents)) result.push(child);
+        for (const child of inline(token.bodyFrom, token.bodyTo, kind, nextMarks, marker, nextExtents, inYaml)) result.push(child);
       } else if (!token.hidden && token.kind !== "hidden") {
         const node = opaque(at, token.to);
         if (extents.length) node.extents = extents;
@@ -168,6 +186,10 @@ export function parseDocument(source, format, { caret = -1 } = {}) {
       }
       at = plain = token.to;
     };
+    function rawCode(end, bodyFrom, bodyTo, code) {
+      return end <= to && bodyFrom < bodyTo && !/[\r\n]/.test(source.slice(bodyFrom, bodyTo))
+        ? { to: end, bodyFrom, bodyTo, code } : { to: Math.min(to, end) };
+    }
     /** @returns {any} */
     function scan() {
       if (at < protectedInlineTo) return { to: Math.min(to, protectedInlineTo) };
@@ -175,7 +197,20 @@ export function parseDocument(source, format, { caret = -1 } = {}) {
       if (comment != null) return { to: Math.min(to, comment), hidden: true };
       if (markdown && char === "`") {
         const end = markdownCodeEnd(source, at, to, kind);
-        if (end != null) { protectedInlineTo = end; return { to: Math.min(to, end) }; }
+        if (end != null) {
+          protectedInlineTo = end;
+          const body = source.slice(at + 1, end - 1);
+          return !inYaml && !captionQuote && !source.startsWith("{=", end) && source[at + 1] !== "`" && body.trimStart() === body &&
+            (format !== "quarto" || !quartoInlineExpression(body))
+            ? rawCode(end, at + 1, end - 1, "ticks") : { to: Math.min(to, end) };
+        }
+      }
+      if (format === "typst" && char === "`" && source[at + 1] !== "`") {
+        const close = source.indexOf("`", at + 1);
+        if (close >= 0 && close < to) {
+          const body = source.slice(at + 1, close);
+          if (body.trimStart() === body && source[close + 1] !== "`") return rawCode(close + 1, at + 1, close, "ticks");
+        }
       }
       if (markdown && char === "$") {
         const end = markdownMathEnd(source, at, to, captionQuote, kind);
@@ -203,9 +238,19 @@ export function parseDocument(source, format, { caret = -1 } = {}) {
         if (native) return native;
       }
       if (format === "latex" && char === "\\") {
+        const verb = /^\\verb\*?([^\sA-Za-z@*{[])/.exec(source.slice(at, to));
+        if (verb && !shadowed(source, "\\verb", macros)) {
+          const bodyFrom = at + verb[0].length;
+          const end = latexOpaqueEnd(source, at, to, macros);
+          if (end != null) return rawCode(end, bodyFrom, end - 1, "verb");
+        }
         const code = source.startsWith("\\mintinline", at) && inlineCodeEnd(source, at, to);
         if (code) return { to: code };
         const argument = latexTextArgument(source, at, to, macros, textGroupEnd);
+        if (argument && source.startsWith("\\texttt{", at)) {
+          if (latexLiteralBody(source, argument.bodyFrom, argument.bodyTo, "\r\n")) return { ...argument, code: "texttt" };
+          return { to: argument.to };
+        }
         if (argument) return { ...argument, hidden: argument.bodyFrom == null };
       }
       if (format === "typst" && (char === "[" || char === "]")) {
@@ -293,7 +338,7 @@ export function parseDocument(source, format, { caret = -1 } = {}) {
   function yamlInline({ parts, yaml }) {
     return parts.flatMap(part => {
       if (part.value != null) return scalarInline([part], { kind: "cell", yaml });
-      const content = inline(part.from, part.to, "cell");
+      const content = inline(part.from, part.to, "cell", [], undefined, [], true);
       for (const field of content) if (field.id) field.yaml = yaml;
       return content;
     });
@@ -639,7 +684,9 @@ export function parseDocument(source, format, { caret = -1 } = {}) {
           const caption = ["\\includegraphics", "\\caption", "\\label"].some(name => macros.has(name)) ? null : latexFigureCaption(source, env, comments, true);
           // inline() reads the caption; it stays editable only if each piece is a field or an object captionObject allows.
           const mark = fields.length, children = caption && [{ ...prose(caption.from, caption.to), caption: true }];
-          const accepted = children && (caption.literal || children[0].inline.every(item => item.id ? !/(?:^|[^\\])_/.test(item.text) : captionObject.test(source.slice(item.from, item.to))));
+          const accepted = children && (caption.literal || children[0].inline.every(item =>
+            item.id ? !item.extents.some(extent => extent.code === "verb") && !/(?:^|[^\\])_/.test(item.text)
+              : captionObject.test(source.slice(item.from, item.to))));
           if (!accepted) fields.length = mark;
           result.push(accepted ? { kind: "container", role: "figure", image: caption.image, from: at, to: env.end, children } : opaque(at, env.end));
         } else if (/^algorithm\*?$/.test(env.environment)) {

@@ -23,7 +23,7 @@ for (const eol of ["\n", "\r\n"]) for (const nested of [false, true]) {
   const source = `Before.${eol}${eol}${block}${eol}${eol}After.`;
   test(`embedded Markdown ${nested ? "in ltgexample" : "standalone"}, EOL ${eol.length}: exact owned fields and consecutive edits`, () => {
     const snapshot = parseDocument(source, "latex");
-    for (const [word, marks] of [["Bold", ["strong"]], ["soft", ["em"]], ["First item", []], ["Second item", []]]) {
+    for (const [word, marks] of [["Bold", ["strong"]], ["soft", ["em"]], ["First item", []], ["Second item", []], ["secretCode", ["code"]]]) {
       const field = fieldFor(snapshot, word);
       assert.equal(field.codec, "embedded");
       assert.deepEqual(field.marks, marks);
@@ -39,11 +39,11 @@ for (const eol of ["\n", "\r\n"]) for (const nested of [false, true]) {
     }
     const visible = snapshot.fields.map(field => field.value ?? field.text).join("");
     assert.equal(visible.includes("secretkey"), false);
-    assert.equal(visible.includes("secretCode"), false);
     let edited = replace(source, "Bold", "Bright * &", "Bright \\* &");
     edited = replace(edited, "Bright", "Brighter");
     edited = replace(edited, "soft", "gentle_", "gentle\\_");
     edited = replace(edited, "First item", "First $item", "First \\$item");
+    edited = replace(edited, "secretCode", "x_y");
     edited = replace(edited, "After", "Outside &", "Outside \\&");
     assert.equal(edited.includes(`\\begin{markdown}${eol}`), true);
     assert.equal(edited.includes(`${eol}\\end{markdown}`), true);

@@ -88,7 +88,7 @@ test("only markup syntax counts inside a caption", () => {
     ["see [b) c] end", ["see [b) c] end"]],
     ["see [b [(c] d] end", ["see [b [(c] d] end"]],
     ["a \\] b) \\[ c", ["a ", "]", " b) ", "[", " c"]],
-    ["see `]` b) end", ["see ", " b) end"]],
+    ["see `]` b) end", ["see ", "]", " b) end"]],
     ["see ```]``` b) end", ["see ", " b) end"]],
     ["let $]$ b) end", ["let ", " b) end"]],
     ['let $x "$]" y$ b) end', ["let ", " b) end"]],
@@ -139,6 +139,6 @@ test("malformed bodies stay protected", () => {
   assert.deepEqual(visible(parse("Read #emph[a $x b] end.")), ["Read "]);
 });
 test("table cells keep their rules", () => {
-  assert.deepEqual(visible(parse('#table(columns: 2, [a) b], [(c], [5" d], [e `]` f])')), ["a) b", "(c", '5" d', "e ", " f"]);
+  assert.deepEqual(visible(parse('#table(columns: 2, [a) b], [(c], [5" d], [e `]` f])')), ["a) b", "(c", '5" d', "e ", "]", " f"]);
   for (const cell of ["[#set text(red); B]", "[A) #f(x]", "[$x]"]) assert.equal(parse(`#table(columns: 1, ${cell})`).fields.length, 0, cell);
 });

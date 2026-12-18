@@ -26,7 +26,7 @@ export async function checkV2Touch(page) {
     await mobile.waitForFunction(() => innerWidth === 390 && typeof window.mountCustomPaper === "function");
     assert.equal(new URL(mobile.url()).searchParams.get("visual"), "v2");
     for (const format of ["latex", "typst", "markdown", "quarto"]) {
-      const opaque = format === "latex" ? String.raw`\unknown{kept}` : format === "typst" ? "#unknown(kept)" : "`kept`";
+      const opaque = format === "latex" ? String.raw`\unknown{kept}` : format === "typst" ? "#unknown(kept)" : "``kept``";
       const source = `Anchor prose.\n\nBefore ${opaque} after.\n\nClosing prose.`;
       await mobile.evaluate(({ format, source }) => window.mountCustomPaper(format, source), { format, source });
       await mobile.locator(".pm-paper .pmv2-content").waitFor({ state: "visible" });

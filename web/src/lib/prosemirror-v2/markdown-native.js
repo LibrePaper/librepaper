@@ -106,6 +106,9 @@ function paragraphLimit(source, at, limit, kind) {
   stop.lastIndex = at + 1;
   return Math.min(limit, stop.exec(source)?.index ?? limit);
 }
+/** Quarto inline computations are protected native objects. */
+export const quartoInlineExpression = body => /^\s*(?:\{[A-Za-z][\w.-]*\}|r(?=\s))/.test(body);
+
 export function markdownCodeEnd(source, at, limit, kind) {
   const ticks = /^`+/.exec(source.slice(at, limit));
   if (!ticks) return null;

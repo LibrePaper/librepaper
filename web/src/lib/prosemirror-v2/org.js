@@ -44,10 +44,23 @@ export function orgBlocks(source, { field, opaque }) {
           const extent = { from: child.from, to: child.to, bodyFrom: open.to, bodyTo: close.from, mark };
           result.push(...content(open.to, close.from, child, kind, extra, [...new Set([...styles, mark])], [...extents, extent]));
         } else {
-          result.push({ ...opaque(child.from, child.to), presentation: "code", displayText: source.slice(open.to, close.from), marks: styles, extents });
+          const extent = { from: child.from, to: child.to, bodyFrom: open.to, bodyTo: close.from, code: "org" };
+          if (open.to < close.from && !/[\r\n]/.test(source.slice(open.to, close.from))) {
+            result.push(field([{ from: open.to, to: close.from }], {
+              kind, ...extra, codec: "inline-code", marks: [...styles, "code"], extents: [...extents, extent],
+            })[0]);
+          } else {
+            result.push({ ...opaque(child.from, child.to), presentation: "code", displayText: source.slice(open.to, close.from), marks: styles, extents });
+          }
         }
       } else {
-        result.push({ ...opaque(child.from, child.to), extents, marks: styles });
+        const description = child.name === "Link" ? child.getChild("LinkDescription") : null;
+        const field = { ...opaque(child.from, child.to), extents, marks: styles };
+        if (description && !description.firstChild && /^https?:\/\//i.test(text(child.getChild("LinkTarget")))) {
+          result.push({ ...field, presentation: "source-chip", displayText: text(description) });
+        } else {
+          result.push(field);
+        }
       }
       at = child.to;
     }

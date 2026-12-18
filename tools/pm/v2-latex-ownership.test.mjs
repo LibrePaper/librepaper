@@ -9,7 +9,7 @@ const objects = snapshot => {
   visit(snapshot.blocks); return found;
 };
 const document = body => `\\begin{document}\nBefore stays.\n\n${body}\n\nAfter stays.\n\\end{document}\n`;
-for (const object of [String.raw`\only<2>{shown}`, String.raw`\verb|a_b()|`, String.raw`\Verb|value()|`,
+for (const object of [String.raw`\only<2>{shown}`, String.raw`\Verb|value()|`,
   String.raw`\lstinline[language=R]|sum(x)|`, String.raw`\cref*{fig:kept}`, String.raw`\ref*{sec:kept}`,
   String.raw`\csname station-name\endcsname`, String.raw`\tikz \draw[->] (0,0) -- (1,0);`,
   String.raw`\begin{math}a_{ij}\end{math}`, String.raw`$p \ge \$7$`, String.raw`$\{a\}\cup\{b\}$`]) {
@@ -24,6 +24,23 @@ for (const object of [String.raw`\only<2>{shown}`, String.raw`\verb|a_b()|`, Str
     assert.equal(snapshot.fields.some(field => field.text.includes("stays here.")), true);
   });
 }
+test("LaTeX verb keeps its delimiters around editable code", () => {
+  const object = String.raw`\verb|a_b()|`;
+  const source = document(`The native ${object} stays here.`);
+  const snapshot = parseDocument(source, "latex");
+  const at = source.indexOf(object);
+  const field = snapshot.fields.find(field => field.text === "a_b()");
+  assert.ok(field);
+  assert.equal(field.codec, "inline-code");
+  assert.deepEqual(field.marks, ["code"]);
+  assert.equal(source.slice(field.from, field.to), "a_b()");
+  assert.deepEqual(field.extents.find(extent => extent.code === "verb"), {
+    from: at, to: at + object.length, bodyFrom: field.from, bodyTo: field.to, code: "verb",
+  });
+  assert.equal(planEdit(snapshot, { kind: "replace", id: field.id, from: 0, to: 1, text: "x" })?.source, source.replace("a_b()", "x_b()"));
+  assert.equal(planEdit(snapshot, { kind: "replace", id: field.id, from: 0, to: 1, text: "|" }), null);
+});
+
 for (const declaration of [String.raw`\newenvironment{finding}[1][Default]
   {\par\textbf{#1}\itshape}
   {\par}`, String.raw`\renewenvironment{abstract}

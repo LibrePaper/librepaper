@@ -96,7 +96,7 @@ export async function checkV2Bridge(page) {
     await page.evaluate(() => window.editorComponent().$set({ editable: true }));
     await page.locator(".pmv2-content").waitFor({ state: "visible" });
     await sourceIs(remote);
-    const opaque = format === "latex" ? String.raw`\unknown{kept}` : format === "typst" ? "#unknown(kept)" : "`kept`";
+    const opaque = format === "latex" ? String.raw`\unknown{kept}` : format === "typst" ? "#unknown(kept)" : "``kept``";
     await mount(format, `Before.\n\n${opaque}\n\nAfter.`);
     await caret("After", 5);
     await page.keyboard.type("Z");

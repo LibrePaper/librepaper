@@ -61,9 +61,9 @@ test("a restated theorem and lone objects stay one protected object", () => {
   }
 });
 
-for (const name of ["ltgexample", "LTXexample"]) test(`${name}: prose is editable, code and math are not`, () => {
+for (const name of ["ltgexample", "LTXexample"]) test(`${name}: prose and inline code are editable while blocks and math are protected`, () => {
   const source = wrap(name, "Write \\textbf{bold} prose with \\verb|x_y| code.\n\\begin{verbatim}\nraw \\begin{code}\n\\end{code}\n\\end{verbatim}\n\\[ x \\]\n\\unknown{Secret}");
-  assert.deepEqual(texts(source), ["Write ", "bold", " prose with ", " code."]);
+  assert.deepEqual(texts(source), ["Write ", "bold", " prose with ", "x_y", " code."]);
   const at = source.indexOf("bold");
   assert.equal(edit(source, at, 4, "strong").source, splice(source, at, 4, "strong"));
   assert.deepEqual(texts(wrap(name, "Prose.", "[width=5cm]")), ["Prose."]);
@@ -74,9 +74,11 @@ test("declared theorems become prose, whatever the declaration form", () => {
   for (const declaration of ["\\newtheorem{axiom}{Axiom}", "\\newtheorem{axiom}[theorem]{Axiom}", "\\newtheorem*{axiom}{Axiom}",
     "\\declaretheorem{axiom}", "\\declaretheorem[name={An [odd] Axiom}, style=plain]{axiom}"])
     assert.deepEqual(texts(`${declaration}\n\n${axiom}`), ["Text."], declaration);
-  for (const inert of ["", "% \\newtheorem{axiom}{Axiom}", "\\verb|\\newtheorem{axiom}{Axiom}|", wrap("verbatim", "\\newtheorem{axiom}{Axiom}"),
+  for (const inert of ["", "% \\newtheorem{axiom}{Axiom}", wrap("verbatim", "\\newtheorem{axiom}{Axiom}"),
     wrap("comment", "\\newtheorem{axiom}{Axiom}"), "\\newtheoremstyle{axiom}{}{}{}{}{}{}{}{}"])
     assert.deepEqual(texts(`${inert}\n\n${axiom}`), [], inert);
+  const literalDeclaration = String.raw`\newtheorem{axiom}{Axiom}`;
+  assert.deepEqual(texts(`\\verb|${literalDeclaration}|\n\n${axiom}`), [literalDeclaration]);
   assert.deepEqual(texts(`% \\begin{verbatim}\n\\newtheorem{axiom}{Axiom}\n\n${axiom}`), ["Text."]);
 });
 

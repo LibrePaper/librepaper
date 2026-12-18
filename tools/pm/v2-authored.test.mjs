@@ -46,6 +46,37 @@ test("code and math hold no authored text, and unknown constructs are unknown", 
     assert.equal(spans(text, format), null, text);
 });
 
+test("simple inline code owns its literal body and keeps its delimiters protected", () => {
+  for (const [format, text, body, delimiter] of [
+    ["markdown", "`make test`", "make test", "`"],
+    ["quarto", "`{{< meta title >}}`", "{{< meta title >}}", "`"],
+    ["typst", "`#print(1)`", "#print(1)", "`"],
+    ["latex", String.raw`\verb|lm()|`, "lm()", "|"],
+  ]) {
+    assert.deepEqual(spans(text, format), ["nested", body]);
+    const own = field(text, body);
+    const insert = (field, offset, value) => text.slice(0, field.from + offset) + value + text.slice(field.from + offset);
+    const literal = { format,
+      edit: (field, offset, value) => value.includes("\n") || value.includes(delimiter) ? null : insert(field, offset, value),
+      reparse: output => [{ from: own.from, to: output.length - 1, text: output.slice(own.from, -1) }],
+    };
+    assert.equal(judge(text, text, [own], literal).status, "nested");
+    assert.equal(judge(text, text, [field(text, text)], literal).status, "exposed");
+    assert.equal(judge(text, text, [own], { ...literal, edit: insert }).status, "unsafe");
+  }
+});
+
+test("raw attributes and executable or ambiguous code have no authored spans", () => {
+  for (const [format, text] of [
+    ["markdown", "`<b>x</b>`{=html}"], ["quarto", "`#h(1em)`{=typst}"],
+    ["quarto", "`{python} 1 + 2`"], ["markdown", "``extra backticks``"],
+    ["typst", "`first\nsecond`"], ["markdown", "`code`\n"],
+  ]) assert.deepEqual(spans(text, format), ["nested"], text);
+  assert.deepEqual(authored("`x`", "quarto", "", "{=latex}").spans, []);
+  assert.deepEqual(authored("`x`", "markdown", "`").spans, []);
+  assert.equal(authored(String.raw`\verb|x|y|`, "latex"), null);
+});
+
 const figure = '#figure(image("a.png"), caption: [A plain caption])', source = `Before.\n\n${figure}\n\nAfter.`, caption = field(source, "A plain caption");
 test("a correctly guarded caption passes and an untouched object has no status", () => {
   assert.deepEqual(judge(source, figure, [caption]), { status: "nested" });

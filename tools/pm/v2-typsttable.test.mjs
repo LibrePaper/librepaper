@@ -71,7 +71,7 @@ test("strings, comments, math, raw text and links do not split arguments", () =>
   const source = '#table(columns: 2, fill: rgb("),]"), /* , [x] */ [a $"]"$ b], [c \\] d],\n  // [skip], )\n' +
     "  [see `]` here], [e], [https://x.org/a//b ok], [f],)\n";
   assert.deepEqual(shape(source), [2, 2, 2]);
-  assert.deepEqual(texts(source).filter(text => text.trim()), ["a ", " b", "c ", "\\]", " d", "see ", " here", "e", "https://x.org/a//b ok", "f"]);
+  assert.deepEqual(texts(source).filter(text => text.trim()), ["a ", " b", "c ", "\\]", " d", "see ", "]", " here", "e", "https://x.org/a//b ok", "f"]);
   let next = replaceAt(source, source.indexOf("[f]") + 1, "f", "Zebra");
   next = replaceAt(next, next.indexOf("[e]") + 1, "e", "Zebra");
   replaceAt(next, next.indexOf("ok]"), "ok", "Last");

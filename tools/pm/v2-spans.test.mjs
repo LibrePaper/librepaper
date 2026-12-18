@@ -62,8 +62,8 @@ for (const format of ["markdown", "quarto"]) {
   });
   test(`${format}: markup inside a label is read as usual`, () => {
     const source = "See [a **b** `c` $d$ [e](u) [f]{.y} \\] g]{.x} end.";
-    assert.equal(shown(source, format), "See a b ⟦`c`⟧ ⟦$d$⟧ e f ] g end.");
-    assert.deepEqual(parseDocument(source, format).fields.filter(field => field.marks.length).map(field => field.text), ["b"]);
+    assert.equal(shown(source, format), "See a b c ⟦$d$⟧ e f ] g end.");
+    assert.deepEqual(parseDocument(source, format).fields.filter(field => field.marks.length).map(field => [field.text, field.marks]), [["b", ["strong"]], ["c", ["code"]]]);
     accepts("See [a [f¦]{.y} g]{.x} end.", "k", "See [a [fk]{.y} g]{.x} end.");
     refuses("See [a [¦f]{.y} g]{.x} end.", "@");
   });

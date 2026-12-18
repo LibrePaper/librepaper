@@ -110,10 +110,10 @@ async function undoChange(page, expected) {
   await page.waitForFunction(value => window.currentText() === value, source);
 }
 
-async function typeAndUndo(page, needle, offset) {
+async function typeAndUndo(page, needle, offset, inserted = "X") {
   assert.equal(await page.evaluate(({ needle, offset }) => window.caretAt(needle, offset), { needle, offset }), true);
-  await page.keyboard.type("X");
-  const edited = needle.slice(0, offset) + "X" + needle.slice(offset);
+  await page.keyboard.type(inserted);
+  const edited = needle.slice(0, offset) + inserted + needle.slice(offset);
   await undoChange(page, source.replace(needle, edited));
 }
 
@@ -193,12 +193,26 @@ export async function checkV2Org(page) {
     const prose = paper.locator("p").filter({ hasText: "to cite." });
     assert.deepEqual(await prose.locator("code").allTextContents(), ["librepaper.md", "@"]);
     assert.equal(await prose.innerText(), "Open librepaper.md, or type @ to cite.");
-    await editSourceAndUndo(page, prose.locator("code").first(), "=librepaper.md=", "=libXrepaper.md=");
-    await editSourceAndUndo(page, prose.locator("code").last(), "~@~", "~X@~");
+    const inlineCode = prose.locator("code").first();
+    const clickAt = await inlineCode.evaluate(element => {
+      const caret = document.createRange();
+      caret.setStart(element.firstChild, 3);
+      caret.collapse(true);
+      const rectangle = caret.getBoundingClientRect();
+      return { x: rectangle.left, y: rectangle.top + rectangle.height / 2 };
+    });
+    await page.mouse.click(clickAt.x, clickAt.y);
+    const sourceOverlay = page.locator(".pmv2-source-overlay[open]");
+    assert.equal(await sourceOverlay.isVisible(), false);
+    await page.keyboard.press("Space");
+    await inlineCode.filter({ hasText: "lib repaper.md" }).waitFor({ state: "visible" });
+    await undoChange(page, source.replace("=librepaper.md=", "=lib repaper.md="));
+    assert.equal(await inlineCode.textContent(), "librepaper.md");
+    await typeAndUndo(page, "@", 0);
 
     await typeAndUndo(page, "Markdown", 4);
-    await editSourceAndUndo(page, mixed.locator("code").first(), "=librepaper.org=", "=libXrepaper.org=");
-    await editSourceAndUndo(page, mixed.locator("code").last(), "~help~", "~heXlp~");
+    await typeAndUndo(page, "librepaper.org", 3);
+    await typeAndUndo(page, "help", 2, " ");
     const tableDialog = await openSource(page, paper.locator(".pmv2-sourced").filter({ has: page.getByRole("table") }).locator(":scope > button.pmv2-figure-source"));
     const tableRaw = await tableDialog.locator("textarea").inputValue();
     assert.ok(tableRaw === tableSource || tableRaw === tableSource + "\n", "table source retains its separator and native cells");

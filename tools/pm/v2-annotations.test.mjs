@@ -9,11 +9,11 @@ const mapFor = (source, format = "markdown") => {
   return reviewMap(snapshot, projected.nativeFields, projected.objects, projected.doc);
 };
 test("fit trims hidden ends and completes partly covered escapes, objects and clusters", () => {
-  const source = "A **bold** \\* `code` 👩🏽‍🔬 end.\n\n<!-- secret -->\n\nTail.", map = mapFor(source);
+  const source = "A **bold** \\* @smith2020 👩🏽‍🔬 end.\n\n<!-- secret -->\n\nTail.", map = mapFor(source);
   const span = text => ({ from: source.indexOf(text), to: source.indexOf(text) + text.length });
   assert.deepEqual(map.fit(span("**bold**").from, span("**bold**").to), span("bold"));
   assert.deepEqual(map.fit(span("\\*").from + 1, span("\\*").to), span("\\*"));
-  assert.deepEqual(map.fit(span("`code`").from + 2, span("`code`").to - 2), span("`code`"));
+  assert.deepEqual(map.fit(span("@smith2020").from + 2, span("@smith2020").to - 2), span("@smith2020"));
   assert.deepEqual(map.fit(span("👩🏽‍🔬").from + 2, span("👩🏽‍🔬").from + 4), span("👩🏽‍🔬"));
   assert.deepEqual(map.fit(span("secret").from, source.length), span("Tail."));
   assert.equal(map.fit(span("secret").from, span("secret").to), null);

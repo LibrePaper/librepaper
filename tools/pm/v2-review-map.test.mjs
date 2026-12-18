@@ -46,11 +46,11 @@ for (const format of ["latex", "typst", "markdown", "quarto"]) {
   });
 }
 test("an inline opaque range maps only to its own atom, including partial native annotations", () => {
-  const source = "Before `private code` after.", snapshot = parseDocument(source, "markdown");
+  const source = "Before $x+y$ after.", snapshot = parseDocument(source, "markdown");
   const { map, doc } = fixture(snapshot);
   let pos;
   doc.descendants((node, at) => { if (node.type.name === "inline_opaque") pos = at; });
-  const from = source.indexOf("`"), to = source.lastIndexOf("`") + 1;
+  const from = source.indexOf("$"), to = source.lastIndexOf("$") + 1;
   assert.equal(map.toVisual(from, 1), pos);
   assert.equal(map.toVisual(to, -1), pos + 1);
   assert.equal(map.toVisual(from + 2, 1), pos);

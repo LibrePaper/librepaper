@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 
 const spellings = {
   latex: { bold: ["\\textbf{", "}"], link: ["\\href{https://example.org}{", "}"], object: "\\cite{smith2020}" },
-  typst: { bold: ["*", "*"], link: ['#link("https://example.org")[', "]"], object: "`x_y`" },
-  markdown: { bold: ["**", "**"], link: ["[", "](https://example.org)"], object: "`x_y`" },
-  quarto: { bold: ["**", "**"], link: ["[", "](https://example.org)"], object: "`x_y`" },
+  typst: { bold: ["*", "*"], link: ['#link("https://example.org")[', "]"], object: "@smith2020" },
+  markdown: { bold: ["**", "**"], link: ["[", "](https://example.org)"], object: "@smith2020" },
+  quarto: { bold: ["**", "**"], link: ["[", "](https://example.org)"], object: "@smith2020" },
 };
 
 /**

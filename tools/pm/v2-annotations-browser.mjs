@@ -2,14 +2,14 @@ import assert from "node:assert/strict";
 
 const image = "images/chart.svg";
 const pipes = "| Left | Right |\n| --- | --- |\n| Cell one | Cell two |";
-const markdown = { open: "**", close: "**", object: "`x_y`", escape: "\\*", shown: "*", hidden: "<!-- secret note -->",
+const markdown = { open: "**", close: "**", object: "@smith2020", escape: "\\*", shown: "*", hidden: "<!-- secret note -->",
   block: "```text\nkept block\n```", figure: `![A clear caption](${image})`, table: pipes };
 const formats = {
   latex: { open: "\\textbf{", close: "}", object: "\\cite{smith2020}", escape: "\\%", shown: "%", hidden: "% secret note",
     block: "\\begin{verbatim}\nkept block\n\\end{verbatim}",
     figure: `\\begin{figure}[ht]\n\\centering\n\\includegraphics{${image}}\n\\caption{A clear caption}\n\\end{figure}`,
     table: "\\begin{tabular}{ll}\nLeft & Right \\\\\nCell one & Cell two \\\\\n\\end{tabular}" },
-  typst: { open: "*", close: "*", object: "`x_y`", escape: "\\#", shown: "#", hidden: "// secret note",
+  typst: { open: "*", close: "*", object: "@smith2020", escape: "\\#", shown: "#", hidden: "// secret note",
     block: "```text\nkept block\n```", figure: `#figure(image("${image}"), caption: [A clear caption])`,
     table: "#table(columns: 2, [Left], [Right], [Cell one], [Cell two])" },
   markdown, quarto: markdown,

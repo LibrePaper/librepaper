@@ -135,7 +135,7 @@ test("brackets that do not balance, or that continue as a call, stay protected",
     ["See [a](b) now.", ["See ", " now."]],
     ["Math $a[b$ then [x] end.", ["Math ", " then [x] end."]],
     ["Text [a /* ] */ b] end.", ["Text [a ", " b] end."]],
-    ["Code `a]` then [x] end.", ["Code ", " then [x] end."]],
+    ["Code `a]` then [x] end.", ["Code ", "a]", " then [x] end."]],
     ['A #text(font: "a]b")[x] b.', ["A ", "x", " b."]],
   ]) for (const newline of newlines) {
     assert.deepEqual(visible(parse(native(`${source}\n\nAfter.`, newline))), [...expected, "After."], source);

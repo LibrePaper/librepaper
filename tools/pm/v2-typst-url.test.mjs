@@ -57,7 +57,12 @@ test("a URL in a caption ends at the bracket that closes the caption", () => {
 test("URLs in calls, raw text and comments keep their owner", () => {
   assert.equal(shown('See #link("https://x.org/a#b")[text] now.'), "See text now.");
   assert.equal(shown('See #link("https://x.org/a#b") now.'), 'See [[#link("https://x.org/a#b")]] now.');
-  assert.equal(shown("Run `https://x.org/#a` now."), "Run [[`https://x.org/#a`]] now.");
+  const raw = "Run `https://x.org/#a` now.";
+  assert.equal(shown(raw), "Run https://x.org/#a now.");
+  const rawField = parseDocument(raw, "typst").fields.find(field => field.text === "https://x.org/#a");
+  assert.deepEqual(rawField.marks, ["code"]);
+  const [extent] = rawField.extents;
+  assert.equal(raw.slice(extent.from, extent.to), "`https://x.org/#a`");
   assert.equal(shown("Text // see https://x.org/#a"), "Text ");
   assert.equal(shown("Go https://x.org/a#b // note"), "Go https://x.org/a#b ");
   assert.equal(shown("Go https://x.org/a#b /* note */ on"), "Go https://x.org/a#b  on");

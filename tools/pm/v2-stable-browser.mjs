@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 
 const math = "$x^2$";
-const markdown = { display: "$$y^2$$", object: "`x_y`", figure: "![A caption](images/chart.svg){width=50%}" };
+const markdown = { display: "$$y^2$$", object: "@smith2020", figure: "![A caption](images/chart.svg){width=50%}" };
 const spellings = {
   latex: { display: "$$y^2$$", object: "\\cite{smith2020}" },
-  typst: { display: "$ y^2 $", object: "`x_y`", figure: '#figure(image("images/chart.svg"), caption: [A caption])' },
+  typst: { display: "$ y^2 $", object: "@smith2020", figure: '#figure(image("images/chart.svg"), caption: [A caption])' },
   markdown, quarto: markdown,
 };
 /** Replace the nth occurrence; a function keeps "$" literal. */

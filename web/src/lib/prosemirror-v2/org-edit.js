@@ -26,8 +26,8 @@ function syntaxOf(snapshot) {
     for (const item of block.inline || []) {
       if (!item.id || item.value != null) add(item.kind, item.from, item.to);
       for (const extent of item.extents || []) {
-        add(`open ${extent.mark || "link"}`, extent.from, extent.bodyFrom, Boolean(extent.mark));
-        add(`close ${extent.mark || "link"}`, extent.bodyTo, extent.to, Boolean(extent.mark));
+        add(`open ${extent.mark || extent.code || "link"}`, extent.from, extent.bodyFrom, Boolean(extent.mark));
+        add(`close ${extent.mark || extent.code || "link"}`, extent.bodyTo, extent.to, Boolean(extent.mark));
       }
     }
     if (block.kind === "row") {

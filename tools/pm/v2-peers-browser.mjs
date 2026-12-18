@@ -6,11 +6,11 @@ const formats = {
     block: "\\begin{verbatim}\nkept block\n\\end{verbatim}", open: "\\documentclass{article}\n\\begin{document}\n", close: "\n\\end{document}",
     preamble: ["Preamble"] },
   typst: { ext: "typ", comment: `// ${HIDDEN}`, inline: "#unknown(kept)", bold: "*target*", block: "```text\nkept block\n```" },
-  markdown: { ext: "md", comment: `<!-- ${HIDDEN} -->`, inline: "`kept`", bold: "**target**", block: "```text\nkept block\n```" },
-  quarto: { ext: "qmd", comment: `<!-- ${HIDDEN} -->`, inline: "`kept`", bold: "**target**", block: "```text\nkept block\n```" },
+  markdown: { ext: "md", comment: `<!-- ${HIDDEN} -->`, inline: "``kept``", bold: "**target**", block: "```text\nkept block\n```" },
+  quarto: { ext: "qmd", comment: `<!-- ${HIDDEN} -->`, inline: "``kept``", bold: "**target**", block: "```text\nkept block\n```" },
 };
 const org = {
-  ext: "org", comment: `# ${HIDDEN}`, commentLabel: "Preamble", inline: "=kept=", bold: "*target*",
+  ext: "org", comment: `# ${HIDDEN}`, commentLabel: "Preamble", inline: "[[kept]]", bold: "*target*",
   block: "#+begin_src text\nkept block\n#+end_src", blockLabel: "kept block",
 };
 
@@ -51,7 +51,6 @@ export async function checkV2Peers(page, scenario, { includeOrg = false } = {}) 
 }
 
 async function checkFormat(page, format, native, scenario) {
-  const displayed = raw => raw.startsWith("`") || format === "org" ? raw.slice(1, -1) : raw;
   const open = native.open ?? "", close = native.close ?? "";
   const build = ({ alpha = "Alpha target.", beta = "Beta", gamma = "Gamma target." } = {}) =>
     open + [alpha, native.comment, `${beta} ${native.inline} stays.`, gamma, native.block].join("\n\n") + close;
@@ -66,7 +65,7 @@ async function checkFormat(page, format, native, scenario) {
       .filter(part => part !== native.comment && part !== native.block)
       .map(part => marked.reduce((text, word) => text.replace(bold(word), word), part.replace(inline, "\ufffc"))),
     objects: [...(native.preamble ?? []), ...(native.commentLabel ? [native.commentLabel] : []),
-      displayed(inline), native.blockLabel ?? native.block],
+      inline, native.blockLabel ?? native.block],
     strong: marked,
     commentVisible: false, trackedChanges: 0 };
   };
@@ -297,7 +296,7 @@ async function checkFormat(page, format, native, scenario) {
   await withPeers(async () => {
     const at = word => build().replace(native.inline, native.inline.replace("kept", word));
     const changeObject = async (side, word) => {
-      await page.locator(`[data-peer="${side}"] .pmv2-opaque:not(pre)`).filter({ hasText: displayed(native.inline) }).click();
+      await page.locator(`[data-peer="${side}"] .pmv2-opaque:not(pre)`).filter({ hasText: native.inline }).click();
       const dialog = page.locator(".pmv2-source-overlay[open]"), input = dialog.locator("textarea");
       await dialog.waitFor({ state: "visible" });
       assert.equal(await input.inputValue(), native.inline, `${format}: ${side} opens the original exact object`);
@@ -312,7 +311,7 @@ async function checkFormat(page, format, native, scenario) {
     await reconnect();
     await expectBoth(at("AkeptB"), "source-dialog insertions converge inside the same protected object");
     for (const side of ["left", "right"]) assert.equal(await page.locator(`[data-peer="${side}"] .pmv2-opaque`).allTextContents()
-      .then(values => values.filter(value => value.trim() === displayed(native.inline.replace("kept", "AkeptB"))).length), 1);
+      .then(values => values.filter(value => value.trim() === native.inline.replace("kept", "AkeptB")).length), 1);
     await undo("left", [at("AkeptB"), at("keptB")], "its source prefix while retaining the peer suffix");
     await undo("right", [at("keptB"), at("kept")], "its source suffix");
     await redo("left", [at("Akept"), at("kept")], "its source prefix alone");

@@ -76,3 +76,54 @@ for (let seed = 404; seed < 404 + seeds; seed++) for (const [format, [code, bold
     }
   });
 }
+
+for (const [format, [code]] of Object.entries(fixtures)) {
+  test(`${format} inline code replaces its body as literal text`, () => {
+    const source = `Try ${code} now.`;
+    const snapshot = parseDocument(source, format);
+    const field = snapshot.fields.find(item => item.marks.includes("code"));
+    assert.equal(field?.text, "inline");
+    const replace = text => planEdit(snapshot, { kind: "replace", id: field.id, from: 0, to: field.text.length, text });
+    const plan = replace("test * $");
+    assert.equal(plan?.source, source.replace("inline", "test * $"));
+    assert.deepEqual(plan.changes, [{ from: field.from, to: field.to, expected: "inline", insert: "test * $" }]);
+    assert.equal(replace(code.at(-1)), null);
+    assert.equal(replace("two\nlines"), null);
+  });
+}
+
+for (const format of ["markdown", "quarto", "typst"]) {
+  test(`${format} backticks allow a trailing space before the next word`, () => {
+    let source = "Try `one` now.";
+    for (const text of [" ", "two"]) {
+      const snapshot = parseDocument(source, format);
+      const field = snapshot.fields.find(item => item.marks.includes("code"));
+      const end = field.text.length;
+      source = planEdit(snapshot, { kind: "replace", id: field.id, from: end, to: end, text }).source;
+    }
+    assert.equal(source, "Try `one two` now.");
+    assert.ok(!parseDocument("Try ` padded ` now.", format).fields.some(item => item.marks.includes("code")));
+  });
+}
+
+test("Quarto inline computations stay protected", () => {
+  for (const body of ["{r} x", "r x", "{python} x"]) {
+    const source = "Try `" + body + "` now.";
+    assert.ok(!parseDocument(source, "quarto").fields.some(item => item.marks.includes("code")));
+  }
+  const snapshot = parseDocument("Try `plain` now.", "quarto");
+  const field = snapshot.fields.find(item => item.marks.includes("code"));
+  for (const text of ["{r} x", "r x", "r ", "{python} x"]) {
+    assert.equal(planEdit(snapshot, { kind: "replace", id: field.id, from: 0, to: field.text.length, text }), null);
+  }
+});
+
+test("LaTeX figure captions containing verbatim stay protected", () => {
+  const source = String.raw`\begin{figure}
+\includegraphics{picture.png}
+\caption{Try \verb|code| now.}
+\end{figure}`;
+  const snapshot = parseDocument(source, "latex");
+  assert.equal(snapshot.blocks[0].kind, "opaque");
+  assert.ok(!snapshot.fields.length);
+});

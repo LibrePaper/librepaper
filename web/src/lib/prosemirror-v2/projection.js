@@ -48,6 +48,9 @@ export const schema = new Schema({
     text: { group: "inline" },
   },
   marks: {
+    source_link: { attrs: { owner: {}, target: {} }, inclusive: false,
+      toDOM: ({ attrs }) => ["span", { class: "pmv2-link", title: attrs.target }, 0] },
+    code: { toDOM: () => ["code", 0] },
     inline_note: { inclusive: false, toDOM: () => ["span", { class: "pmv2-inline-note" }, 0] },
     option_end: { toDOM: () => ["span", { class: "pmv2-option-end" }, 0] },
     strong: { parseDOM: [{ tag: "strong" }, { tag: "b", getAttrs: node => node.style.fontWeight !== "normal" && null },
@@ -64,15 +67,33 @@ export const visibleText = field => field.value ?? field.text;
 const cellType = block => block.header ? schema.nodes.header_cell : schema.nodes.cell;
 const cellAttrs = block => (block.colspan === undefined || block.colspan === 1) &&
   (block.rowspan === undefined || block.rowspan === 1) ? null : block;
-const marksFor = field => {
+const marksFor = (field, link) => {
   const names = field.kind === "opaque" ? null : field.marks, note = field.extents?.some(extent => extent.note === true);
-  if (!names?.length && !field.optionEnd && !note) return null;
+  if (!names?.length && !field.optionEnd && !note && !link) return null;
   const marks = (names || []).map(mark => schema.marks[mark]?.create()).filter(Boolean);
+  if (link) marks.push(link);
   if (field.optionEnd) marks.push(schema.marks.option_end.create());
   if (note) marks.push(schema.marks.inline_note.create());
   return marks;
 };
 
+
+// The parser has already recognized this wrapper. Use its native destination for display.
+function linkTarget(format, source, extent) {
+  if (extent.link) {
+    const suffix = source.slice(extent.bodyTo + 1, extent.to);
+    return suffix.replace(/^[(\[]|[)\]]$/g, "") || source.slice(extent.bodyFrom, extent.bodyTo);
+  }
+  const prefix = source.slice(extent.from, extent.bodyFrom);
+  if (format === "typst" && prefix.startsWith("#link(")) {
+    return prefix.slice(6, -2).trim().replace(/^"(.*)"$/s, "$1");
+  }
+  if (format === "latex" && /^\\(?:href|hyperlink)(?![A-Za-z@])/.test(prefix)) {
+    const literal = /^\\(?:href|hyperlink)\*?\s*\{([\s\S]*)\}\s*\{$/.exec(prefix);
+    return literal ? literal[1] : source.slice(extent.from, extent.to);
+  }
+  return null;
+}
 
 export function projection(snapshot, previousDoc = null) {
   const context = [], objects = new Map(), visualFields = [], tasks = [];
@@ -82,6 +103,20 @@ export function projection(snapshot, previousDoc = null) {
     const id = `o${objects.size}`;
     objects.set(id, { from, to });
     return id;
+  };
+  const links = new Map();
+  const linkFor = field => {
+    for (const extent of field.extents || []) {
+      if (extent.mark) continue;
+      let mark = links.get(extent);
+      if (mark === undefined) {
+        const target = linkTarget(snapshot.format, snapshot.source, extent);
+        mark = target === null ? null : schema.marks.source_link.create({ owner: own(extent), target });
+        links.set(extent, mark);
+      }
+      if (mark) return mark;
+    }
+    return null;
   };
   const inline = (block, start) => {
     const fields = block.inline || snapshot.fields.filter(field => field.from >= block.from && field.to <= block.to);
@@ -95,19 +130,21 @@ export function projection(snapshot, previousDoc = null) {
         const tie = latex && text === "~";
         const reference = latex ? /^\\(ref|eqref)\{([^{}\\\s%]+)\}$/.exec(text) : null;
         const verbatim = latex && /^\\(?:verb|Verb|lstinline)(?![A-Za-z@])/.test(text);
-        const presentation = field.presentation ?? (simpleCode ? "code" : tie ? "tie" : reference || verbatim ? "source-chip" : null);
+        const url = latex ? /^\\url\{([^{}\r\n]+)\}$/.exec(text) : null;
+        const presentation = field.presentation ?? (simpleCode ? "code" : tie ? "tie" : reference || verbatim || url ? "source-chip" : null);
         let displayText = field.displayText ?? null;
         if (simpleCode) displayText ??= text.slice(1, -1);
         if (tie) displayText ??= "\u00a0";
+        if (url) displayText ??= url[1];
         if (reference) displayText ??= reference[1] === "eqref" ? `(${reference[2]})` : reference[2];
-        content.push(schema.nodes.inline_opaque.create({ text, owner: own(field), presentation, displayText }, null, marksFor(field)));
+        content.push(schema.nodes.inline_opaque.create({ text, owner: own(field), presentation, displayText }, null, marksFor(field, linkFor(field))));
         pos++;
       } else {
         const text = visibleText(field);
         const range = { from: pos, to: pos + text.length };
         if (field !== snapshot.fields[visualFields.length]) ordered = false;
         visualFields.push({ field, range });
-        if (text) content.push(schema.text(text, marksFor(field)));
+        if (text) content.push(schema.text(text, marksFor(field, linkFor(field))));
         pos += text.length;
       }
     }

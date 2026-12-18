@@ -15,8 +15,8 @@ for (const format of ["markdown", "quarto", "latex"]) for (const eol of ["\n", "
       assert.equal(source.slice(field.from, field.to), field.text);
       return field;
     };
-    for (const [word, marks] of [["Bold", ["strong"]], ["soft", ["em"]], ["Plain", []]]) assert.deepEqual(owned(word).marks, marks);
-    assert.equal(snapshot.fields.some(field => /hiddenkey|hiddenCode/.test(field.text)), false);
+    for (const [word, marks] of [["Bold", ["strong"]], ["soft", ["em"]], ["Plain", []], ["hiddenCode", ["code"]]]) assert.deepEqual(owned(word).marks, marks);
+    assert.equal(snapshot.fields.some(field => field.text.includes("hiddenkey")), false);
     const field = owned("Bold"), plan = planEdit(snapshot, { kind: "replace", id: field.id, from: 0, to: 4, text: "New*" });
     assert.ok(plan);
     assert.equal(plan.source, source.replace("Bold", "New\\*"));
@@ -32,7 +32,8 @@ for (const format of ["markdown", "quarto", "latex"]) for (const eol of ["\n", "
       assert.equal(bracket.source, source.replace("Plain", "\\" + text));
       const fields = parseDocument(bracket.source, format).fields;
       assert.ok(fields.some(field => (field.value ?? field.text).includes(text)));
-      assert.equal(fields.some(field => /hiddenkey|hiddenCode/.test(field.text)), false);
+      assert.equal(fields.some(field => field.text.includes("hiddenkey")), false);
+      assert.deepEqual(fields.find(field => field.text === "hiddenCode")?.marks, ["code"]);
     }
     assert.equal(planEdit(snapshot, { kind: "replace", id: plain.id, from: start, to: start + 5, text: "\n\nInjected" }), null);
     const soleSource = wrap("Before ^[Only] after."), sole = parseDocument(soleSource, format), only = sole.fields.find(field => field.text === "Only");
