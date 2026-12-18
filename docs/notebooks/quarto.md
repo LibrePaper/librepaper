@@ -109,7 +109,7 @@ To edit the `.qmd` in your own editor too, [connect the project to the repositor
 
 ## YAML preamble
 
-The live preview supports a large but incomplete set of Quarto's YAML options, such as `title`, `bibliography` or `toc` at the top of the preamble. It ignores everything under `format:`.
+The [live preview](#live-preview) supports a large but incomplete set of Quarto's YAML options, such as `title`, `bibliography` or `toc` at the top of the preamble. It ignores everything under `format:`.
 
 To take full advantage of Quarto's options, set `format:` to a format that produces an HTML or PDF document, then choose [**Quarto output**](#live-preview) and the matching **Default preview**. The preview then shows the page Quarto made, with every option applied.
 
