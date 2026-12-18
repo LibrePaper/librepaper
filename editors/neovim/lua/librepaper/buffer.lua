@@ -5,6 +5,8 @@ local files = {}
 local root = nil
 local request = nil
 local status = nil
+local on_write = nil
+local write_autocmds = {}
 
 local function join_path(a, b)
   if vim.fs and vim.fs.joinpath then return vim.fs.joinpath(a, b) end
@@ -34,6 +36,36 @@ local function text_of(buf, eol)
   local text = table.concat(lines, "\n")
   if eol then text = text .. "\n" end
   return text
+end
+
+local function byte_position(text, offset)
+  local before = text:sub(1, offset)
+  local row, last, at = 0, 0, 1
+  while true do
+    local newline = before:find("\n", at, true)
+    if not newline then break end
+    row, last, at = row + 1, newline, newline + 1
+  end
+  return row, #before - last
+end
+
+local function replacement_lines(text)
+  if text == "" then return { "" } end
+  local result, start = {}, 1
+  while true do
+    local at = text:find("\n", start, true)
+    if not at then
+      result[#result + 1] = text:sub(start)
+      break
+    end
+    result[#result + 1] = text:sub(start, at - 1)
+    start = at + 1
+    if start > #text then
+      result[#result + 1] = ""
+      break
+    end
+  end
+  return result
 end
 
 local function diff(old, new)
@@ -74,18 +106,60 @@ local function restore_cursors(positions, lines)
   end
 end
 
-local function apply_text(state, text, revision)
+local function set_buffer_text(state, text)
   local buf = state.buf
   if not vim.api.nvim_buf_is_valid(buf) then return end
+  local current_eol = state.eol
+  pcall(function() current_eol = vim.bo[buf].eol end)
+  local old_full = text_of(buf, current_eol)
+  if old_full == text then
+    pcall(function() vim.bo[buf].eol = text:sub(-1) == "\n" end)
+    return
+  end
+  local old = old_full:sub(-1) == "\n" and old_full:sub(1, -2) or old_full
+  local new = text:sub(-1) == "\n" and text:sub(1, -2) or text
+  local start, finish, replacement = diff(old, new)
   local lines, eol = lines_for(text)
   local positions = cursor_positions(buf)
   state.applying = true
-  vim.api.nvim_buf_set_lines(buf, 0, -1, false, lines)
+  if vim.api.nvim_buf_set_text then
+    local start_row, start_col = byte_position(old, start)
+    local end_row, end_col = byte_position(old, finish)
+    vim.api.nvim_buf_set_text(buf, start_row, start_col, end_row, end_col, replacement_lines(replacement))
+  else
+    vim.api.nvim_buf_set_lines(buf, 0, -1, false, lines)
+  end
   pcall(function() vim.bo[buf].eol = eol end)
   state.applying = false
   restore_cursors(positions, lines)
+end
+
+local function apply_text(state, text, revision)
+  local buf = state.buf
+  if not vim.api.nvim_buf_is_valid(buf) then return end
+  local _, eol = lines_for(text)
+  set_buffer_text(state, text)
   set_modified(buf, false)
   state.text, state.eol, state.rev = text, eol, revision or state.rev
+end
+
+local function rebase(base, desired, authoritative)
+  if base == authoritative then return desired end
+  local start, finish, replacement = diff(base, desired)
+  if start == finish and replacement == "" then return authoritative end
+  local remote_start, remote_finish = diff(base, authoritative)
+  if remote_finish <= start then
+    local shift = #authoritative - #base
+    start, finish = start + shift, finish + shift
+  elseif remote_start < finish and remote_finish > start then
+    -- Keep overlapping changes side by side instead of silently discarding
+    -- the collaborator's bytes.
+    local insert_at = math.max(remote_start, math.min(#authoritative, remote_finish))
+    return authoritative:sub(1, insert_at) .. replacement .. authoritative:sub(insert_at + 1)
+  end
+  start = math.max(0, math.min(#authoritative, start))
+  finish = math.max(start, math.min(#authoritative, finish))
+  return authoritative:sub(1, start) .. replacement .. authoritative:sub(finish + 1)
 end
 
 local function send_next(state)
@@ -97,6 +171,7 @@ local function send_next(state)
   if start == finish and replacement == "" then return end
   state.sending = true
   local sent_text, sent_rev = state.text, state.rev
+  state.inflight, state.inflight_base = desired, sent_text
   request("edit", {
     file = state.id,
     rev = sent_rev,
@@ -105,21 +180,48 @@ local function send_next(state)
     text = replacement,
   }, function(result, err)
     state.sending = false
+    local inflight, inflight_base = state.inflight, state.inflight_base
+    state.inflight, state.inflight_base = nil, nil
     if err then
-      -- Keep the edit in the queue. A reconnect or a later remote snapshot
-      -- will provide the revision needed to retry it.
       state.queued = desired
       if status then status("error", err) end
+      -- An edit can race an edit from another client. Read the authoritative
+      -- snapshot before retrying so byte offsets and revision agree again.
+      local stale = tostring(err):lower():find("stale", 1, true)
+        or tostring(err):lower():find("revision", 1, true)
+        or tostring(err):lower():find("conflict", 1, true)
+      if not stale then return end
+      request("read", { file = state.id }, function(snapshot, read_err)
+        if not read_err and type(snapshot) == "table" then
+          local authoritative_snapshot = snapshot.text or ""
+          local rebased = rebase(inflight_base or state.text, desired, authoritative_snapshot)
+          state.text = authoritative_snapshot
+          state.rev = tonumber(snapshot.rev) or state.rev
+          state.eol = authoritative_snapshot:sub(-1) == "\n"
+          set_buffer_text(state, rebased)
+          state.queued = rebased
+          send_next(state)
+        end
+      end)
       return
     end
     if type(result) ~= "table" then return end
-    state.rev = tonumber(result.rev) or state.rev
+    local returned_rev = tonumber(result.rev) or state.rev
     local authoritative = result.text or sent_text
+    if state.remote and state.remote.rev >= returned_rev then
+      authoritative, returned_rev = state.remote.text, state.remote.rev
+    end
+    state.remote = nil
+    state.rev = math.max(state.rev, returned_rev)
     if state.queued then
-      -- The user's newer edit stays in the native buffer. Rebase it on the
-      -- authoritative snapshot returned for the edit that just completed.
+      -- Rebase only the edit made after the request in flight. The reply
+      -- already contains the in-flight edit; applying the full desired text
+      -- would erase a collaborator's concurrent change.
+      local rebased = rebase(inflight or authoritative, state.queued, authoritative)
       state.text = authoritative
       state.eol = authoritative:sub(-1) == "\n"
+      set_buffer_text(state, rebased)
+      state.queued = rebased
       send_next(state)
     else
       apply_text(state, authoritative, state.rev)
@@ -128,7 +230,7 @@ local function send_next(state)
   end)
 end
 
-local function on_lines(buf)
+local function on_lines(_, buf)
   local state = buffers[buf]
   if not state or state.applying or not vim.api.nvim_buf_is_valid(buf) then return end
   local current_eol = state.eol
@@ -137,6 +239,7 @@ local function on_lines(buf)
   if new_text == state.text then return end
   state.eol = current_eol
   state.queued = new_text
+  if status then status("pending") end
   send_next(state)
 end
 
@@ -150,21 +253,39 @@ local function attach(state)
   buffers[state.buf] = state
   vim.api.nvim_buf_attach(state.buf, false, {
     on_lines = on_lines,
-    on_detach = function(buf) detach(buf) end,
+    on_detach = function(_, buf) detach(buf) end,
   })
+  if vim.keymap and vim.keymap.set then
+    vim.keymap.set("n", "u", function() M.undo(state.id) end, {
+      buffer = state.buf, silent = true, desc = "Undo LibrePaper edit",
+    })
+    vim.keymap.set("n", "<C-r>", function() M.redo(state.id) end, {
+      buffer = state.buf, silent = true, desc = "Redo LibrePaper edit",
+    })
+  end
   vim.api.nvim_create_autocmd("BufWipeout", {
     buffer = state.buf,
     once = true,
     callback = function() detach(state.buf) end,
   })
+  if on_write then
+    local id = vim.api.nvim_create_autocmd("BufWriteCmd", {
+      buffer = state.buf,
+      callback = function(event) on_write(event.buf) end,
+    })
+    write_autocmds[#write_autocmds + 1] = id
+  end
 end
 
 function M.setup(opts)
   opts = opts or {}
   root, request, status = opts.root, opts.request, opts.status
+  on_write = opts.on_write or on_write
 end
 
 function M.reset()
+  for _, id in ipairs(write_autocmds) do pcall(vim.api.nvim_del_autocmd, id) end
+  write_autocmds = {}
   buffers, files = {}, {}
   root = nil
 end
@@ -177,6 +298,23 @@ end
 function M.file(buf)
   local state = buffers[buf]
   return state and state.id or nil
+end
+
+function M.flush(buf, callback)
+  local state = buffers[buf]
+  if not state then
+    if callback then callback("buffer is not a LibrePaper file") end
+    return
+  end
+  local done = callback or function() end
+  local function wait_for_idle()
+    if not buffers[buf] then return done("buffer was closed") end
+    if not state.sending and not state.queued then return done(nil) end
+    send_next(state)
+    vim.defer_fn(wait_for_idle, 10)
+  end
+  send_next(state)
+  wait_for_idle()
 end
 
 function M.state(file)
@@ -232,14 +370,41 @@ function M.open(item, callback)
   end)
 end
 
+function M.adopt(buf, item, callback)
+  if not request or not item or item.kind == "asset" then
+    if callback then callback("not a text file") end
+    return
+  end
+  request("read", { file = item.id }, function(result, err)
+    if err or type(result) ~= "table" then
+      if callback then callback(err or "could not read file") end
+      return
+    end
+    local text = result.text or ""
+    local lines, eol = lines_for(text)
+    local state = {
+      buf = buf, id = item.id, path = item.path,
+      rev = tonumber(result.rev) or 0, text = text, eol = eol, applying = true,
+    }
+    vim.api.nvim_buf_set_lines(buf, 0, -1, false, lines)
+    pcall(function() vim.bo[buf].eol = eol end)
+    state.applying = false
+    set_modified(buf, false)
+    attach(state)
+    if callback then callback(nil) end
+  end)
+end
+
 function M.remote(file, text, revision)
   local state = M.state(file)
   if not state then return end
   revision = tonumber(revision) or state.rev
   if revision < state.rev then return end
-  state.rev = revision
   if state.sending or state.queued then
     state.remote = { text = text, rev = revision }
+    -- Keep the local edit based on its original snapshot until the in-flight
+    -- reply arrives. The reply handler performs a three-way rebase; replacing
+    -- state.text here would turn a remote edit into a destructive overwrite.
     return
   end
   apply_text(state, text or "", revision)

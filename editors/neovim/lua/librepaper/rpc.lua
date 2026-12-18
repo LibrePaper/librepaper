@@ -47,24 +47,21 @@ end
 
 local function stdout(_, data)
   if not data then return end
-  for _, chunk in ipairs(data) do
-    if chunk ~= "" then
-      state.line = state.line .. chunk
-      while true do
-        local newline = state.line:find("\n", 1, true)
-        if not newline then break end
-        local line = state.line:sub(1, newline - 1):gsub("\r$", "")
-        state.line = state.line:sub(newline + 1)
-        if line ~= "" then frame(line) end
-      end
+  -- Neovim gives one string per complete output line and may leave the last
+  -- string unterminated. Keep that last fragment for the next notification.
+  for index, chunk in ipairs(data) do
+    state.line = state.line .. (chunk or "")
+    if index < #data or chunk == "" then
+      local line = state.line:gsub("\r$", "")
+      state.line = ""
+      if line ~= "" then frame(line) end
     end
   end
 end
 
-local function exited(_, code, signal)
+local function exited(_, code)
   local message = "bridge exited"
   if code and code ~= 0 then message = ("bridge exited (%d)"):format(code) end
-  if signal and signal ~= 0 then message = ("bridge stopped (%d)"):format(signal) end
   for id, callback in pairs(state.pending) do
     state.pending[id] = nil
     callback(nil, message)
@@ -123,6 +120,17 @@ function M.stop()
     state.pending[id] = nil
     callback(nil, "LibrePaper bridge disconnected")
   end
+end
+
+function M.close()
+  if not state.job or state.job <= 0 then return end
+  local job = state.job
+  local replied = false
+  M.request("close", {}, function() replied = true end)
+  if vim.wait then pcall(vim.wait, 100, function() return replied end, 10) end
+  pcall(vim.fn.chanclose, job, "stdin")
+  pcall(vim.fn.jobwait, { job }, 100)
+  if state.job then M.stop() end
 end
 
 function M.running()

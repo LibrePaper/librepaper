@@ -9,6 +9,14 @@ local files_cache = {}
 local current_status = "offline"
 local ui
 
+local function show_error(message)
+  if not message then return end
+  if vim.notify then
+    local level = vim.log and vim.log.levels and vim.log.levels.ERROR or 4
+    vim.notify(tostring(message), level)
+  end
+end
+
 local function notify(method, params)
   if method == "status" then
     current_status = params and params.state or current_status
@@ -42,6 +50,7 @@ local function ensure_started()
   if not ok then
     current_status = "error"
     if ui and ui.notify then ui.notify("status", { state = "error", message = err }) end
+    show_error(err)
     return nil, err
   end
   return true
@@ -73,13 +82,48 @@ local function display_files(list)
   end)
 end
 
+local function choose_project()
+  request("list", {}, function(result, err)
+    if err or type(result) ~= "table" then
+      if ui and ui.notify then ui.notify("status", { state = "error", message = err }) end
+      return
+    end
+    if not vim.ui or not vim.ui.select then return end
+    vim.ui.select(result, {
+      prompt = "LibrePaper projects",
+      format_item = function(item) return item.title or item.slug end,
+    }, function(choice)
+      if choice then M.open(choice.slug, function() M.files() end) end
+    end)
+  end)
+end
+
+local function save_buffer(buf)
+  local finished, failure = false, nil
+  buffer.flush(buf, function(err) failure = err; finished = true end)
+  vim.wait(1000, function() return finished end, 10)
+  if not finished then return show_error("timed out waiting for LibrePaper edits") end
+  if failure then return show_error(failure) end
+  finished, failure = false, nil
+  request("save", {}, function(_, err) failure = err; finished = true end)
+  vim.wait(1000, function() return finished end, 10)
+  if not finished then show_error("timed out saving LibrePaper project")
+  elseif failure then show_error(failure)
+  else pcall(function() vim.bo[buf].modified = false end) end
+end
+
 function M.setup(opts)
-  if configured then return M end
+  if configured then
+    if opts and not rpc.running() then
+      for key, value in pairs(opts) do options[key] = value end
+    end
+    return M
+  end
   configured = true
   options = opts or {}
   local ok, loaded = pcall(require, "librepaper.ui")
   if ok then ui = loaded end
-  buffer.setup({ request = request, status = function(kind, message)
+  buffer.setup({ request = request, on_write = save_buffer, status = function(kind, message)
     current_status = kind
     if ui and ui.notify then ui.notify("status", { state = kind, message = message }) end
   end })
@@ -90,10 +134,17 @@ function M.open(slug, callback)
   M.setup()
   local ok, err = ensure_started()
   if not ok then if callback then callback(nil, err) end; return end
+  if project_state and slug and project_state.slug and project_state.slug ~= slug then
+    buffer.reset()
+    project_state = nil
+    request("close", {}, function() M.open(slug, callback) end)
+    return
+  end
   current_status = "pending"
   request("open", { slug = slug }, function(result, request_err)
     if request_err then
       current_status = "error"
+      show_error(request_err)
       if callback then callback(nil, request_err) end
       return
     end
@@ -101,9 +152,11 @@ function M.open(slug, callback)
     buffer.setup({
       root = project_state.root,
       request = request,
+      on_write = save_buffer,
       status = function(kind, message)
         current_status = kind
         if ui and ui.notify then ui.notify("status", { state = kind, message = message }) end
+        if kind == "error" then show_error(message) end
       end,
     })
     current_status = "synced"
@@ -132,7 +185,23 @@ end
 
 function M.jump(file_id, byte_offset)
   local state = buffer.state(file_id)
-  if not state then return nil, "file is not open" end
+  if not state then
+    local function open_from_list(list)
+      for _, item in ipairs(list or {}) do
+        if item.id == file_id then
+          buffer.open(item, function(buf, open_err)
+            if not open_err then M.jump(file_id, byte_offset) end
+          end)
+          return
+        end
+      end
+    end
+    if #files_cache > 0 then open_from_list(files_cache)
+    else request("files", {}, function(result, err)
+      if not err then files_cache = result or {}; buffer.set_files(files_cache); open_from_list(files_cache) end
+    end) end
+    return true
+  end
   vim.api.nvim_set_current_buf(state.buf)
   local text = state.text or ""
   local offset = math.max(0, math.min(tonumber(byte_offset) or 0, #text))
@@ -153,7 +222,7 @@ function M.project()
 end
 
 function M.disconnect()
-  rpc.stop()
+  rpc.close()
   disconnected("disconnected")
 end
 
@@ -169,12 +238,37 @@ end
 
 function M._install_commands()
   vim.api.nvim_create_user_command("LP", function(opts)
-    M.open(opts.args ~= "" and opts.args or nil, function() M.files() end)
+    if opts.args == "" then choose_project() else M.open(opts.args, function() M.files() end) end
   end, { nargs = "?" })
   vim.api.nvim_create_user_command("LPFiles", function() M.files() end, {})
   vim.api.nvim_create_user_command("LPDisconnect", function() M.disconnect() end, {})
   vim.api.nvim_create_user_command("LPPreview", function() M.preview() end, {})
   vim.api.nvim_create_user_command("LPStatus", function() print(M.status()) end, {})
+  vim.api.nvim_create_autocmd("VimLeavePre", {
+    callback = function() if rpc.running() then rpc.close() end end,
+  })
+  vim.api.nvim_create_autocmd("BufReadPost", {
+    callback = function(event)
+      if not project_state or not project_state.root then return end
+      local name = vim.api.nvim_buf_get_name(event.buf)
+      local root = project_state.root:gsub("/$", "")
+      local prefix = root .. "/"
+      if name:sub(1, #prefix) ~= prefix then return end
+      local relative = name:sub(#prefix + 1)
+      local function adopt(list)
+        for _, item in ipairs(list or {}) do
+          if item.path == relative then
+            buffer.adopt(event.buf, item)
+            return
+          end
+        end
+      end
+      if #files_cache > 0 then adopt(files_cache)
+      else request("files", {}, function(result, err)
+        if not err then files_cache = result or {}; buffer.set_files(files_cache); adopt(files_cache) end
+      end) end
+    end,
+  })
 end
 
 return M
