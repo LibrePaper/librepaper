@@ -58,6 +58,7 @@ export async function checkV2Annotations(page) {
     const file = await page.evaluate(() => window.activeFile());
     assert.deepEqual(await events(), [[name, { file, from, to }]], label);
     await active(label);
+    assert.equal(await tools.count(), 0, `${label}: ${name} dismisses the toolbar`);
   };
 
   try {
@@ -80,7 +81,7 @@ export async function checkV2Annotations(page) {
       await sourceIs(source, `${format}: annotating`);
       assert.equal(await tools.count(), 0, `${format}: no toolbar for a caret`);
 
-      // Each verb receives the exact native range, whichever way it was selected.
+      // Each new selection brings the toolbar back and each verb receives the exact native range.
       const closing = source.lastIndexOf(spec.object, source.indexOf(spec.block));
       for (const [name, range] of [
         ["plain text", span("passage")],

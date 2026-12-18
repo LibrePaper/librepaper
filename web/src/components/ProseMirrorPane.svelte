@@ -51,6 +51,8 @@
   let maxHeading = $state(6);
   let blockStyle = $state("paragraph");
   let selectedText = $state(false);
+  /** @type {{anchor: number, head: number} | null} */
+  let annotationDismissedFor = $state(null);
   let canCopyNativeSource = $state(false);
   let nativeCopyFailed = $state(false);
   let citationDialog;
@@ -104,6 +106,12 @@
     const range = editor?.getSourceSelection();
     if (!range) return null;
     return { file: fileId, from: Math.min(range.anchor, range.head), to: Math.max(range.anchor, range.head), ...range };
+  }
+
+  function annotateSelection(which) {
+    const selection = getSourceSelection();
+    if (v2Active && selection) annotationDismissedFor = selection;
+    review.onAnnotate?.(which, selection);
   }
 
   // The keyed pane can still be bound while its reactive props point at the next file.
@@ -285,6 +293,7 @@
       }
       const selection = target.state.selection.main;
       v2Active = useV2;
+      annotationDismissedFor = null;
       searchOpen = false;
       editor = createEditor(host, {
         source: currentSource, format, project, ...(useV2 ? { subscribeProject } : {}), vim: keys === "vim",
@@ -304,6 +313,10 @@
           maxHeading = selection.maxHeading;
           blockStyle = selection.level ? "h" + selection.level : "paragraph";
           selectedText = selection.from < selection.to;
+          if (annotationDismissedFor &&
+              (selection.anchor !== annotationDismissedFor.anchor || selection.head !== annotationDismissedFor.head)) {
+            annotationDismissedFor = null;
+          }
           updateNativeCopyAvailability();
           onCaret();
         },
@@ -391,10 +404,10 @@
       <p>{m.pm_no_citations()}</p>
     {/if}
   </dialog>
-  {#if review?.annotating && selectedText && !review.clean}
+  {#if review?.annotating && selectedText && !review.clean && !annotationDismissedFor}
     <div class="pm-app-annotation-tools" role="toolbar" aria-label={m.pm_annotation_tools()}>
       {#each VERBS as verb}
-        <button type="button" title={verb.title} aria-label={verb.label} onclick={() => review.onAnnotate?.(verb.id, getSourceSelection())}>{verb.label}</button>
+        <button type="button" title={verb.title} aria-label={verb.label} onclick={() => annotateSelection(verb.id)}>{verb.label}</button>
       {/each}
     </div>
   {/if}
