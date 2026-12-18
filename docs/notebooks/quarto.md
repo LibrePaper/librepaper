@@ -28,7 +28,7 @@ Downloading as HTML, PDF or DOCX also runs the code.
 
 <div class="warning" role="note">
 <p class="warning-title">Warning</p>
-<p><strong>Run code</strong> runs whatever code is in the document, on your computer, as you. Run only documents whose editors you trust.</p>
+<p><strong>Run code</strong> runs whatever code is in the document, on your computer, as you. It can read your files, use your packages and reach the internet; the Run directory is not a sandbox. Code also runs when you download with a Run directory set, and when a connected agent runs a chunk. Every editor can change the code, so run only documents whose editors you trust.</p>
 </div>
 
 ### Run directory
