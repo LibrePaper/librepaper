@@ -611,6 +611,7 @@ end
 function M.notify(method, params)
   if method == "presence" or method == "presence.changed" then M.refresh_presence(params)
   elseif method == "comment" or method == "comments" then M.refresh_comments(params)
+  elseif method == "files" or method == "files.changed" or method == "filesChanged" or method == "files-changed" then M.refresh_files(params)
   elseif method == "comments.changed" or method == "commentsChanged" or method == "comments-changed" then call("comments", {}, function(page, err) if not err then render_comments(page) end end)
   elseif method == "comment.reply" or method == "comment.resolve" then call("comments", {}, function(page) render_comments(page) end)
   elseif method == "status" then
@@ -638,28 +639,40 @@ function M.setup()
   vim.cmd([[highlight default LPCResolvedRange guibg=#27352b gui=strikethrough]])
   vim.cmd([[highlight default LPRemoteSelection guibg=#31445c]])
   vim.cmd([[highlight default LPCursor guifg=#8ec07c]])
-  api.nvim_create_user_command("LPComment", function() M.comment_selection() end, {range = true})
-  api.nvim_create_user_command("LPCommentShow", function() M.show_comment() end, {})
-  api.nvim_create_user_command("LPCommentReply", function() M.reply() end, {})
-  api.nvim_create_user_command("LPCommentResolve", function() M.resolve() end, {})
-  api.nvim_create_user_command("LPReply", function() M.reply() end, {})
-  api.nvim_create_user_command("LPResolve", function() M.resolve() end, {})
-  api.nvim_create_user_command("LPComments", function()
+  local comment_actions = {"add", "show", "reply", "resolve", "reopen"}
+  local function complete_comment_action(arglead)
+    local matches = {}
+    for _, action in ipairs(comment_actions) do
+      if action:sub(1, #arglead) == arglead then matches[#matches + 1] = action end
+    end
+    return matches
+  end
+  local function list_comments()
     call("files", {}, function(files, files_err)
       if not files_err then M.refresh_files(files) end
       call("comments", {}, function(result, err)
         if not err then render_comments(result); M.quickfix_comments() end
       end)
     end)
-  end, {})
-  api.nvim_create_user_command("LPQuickfix", function()
-    call("files", {}, function(files, err) if not err then M.refresh_files(files) end; M.quickfix_comments() end)
-  end, {})
-  api.nvim_create_user_command("LPPeople", function() M.people_picker() end, {})
-  api.nvim_create_user_command("LPFollow", function(opts) M.follow(opts.args) end, {nargs = "?"})
-  api.nvim_create_user_command("LPHistory", function() M.history() end, {})
-  api.nvim_create_user_command("LPDiff", function() M.history() end, {})
-  api.nvim_create_user_command("LPCheckpoint", function() M.checkpoint() end, {})
+  end
+  api.nvim_create_user_command("LPComment", function(opts)
+    local action = opts.args
+    if action == "" then
+      list_comments()
+    elseif action == "add" then
+      M.comment_selection()
+    elseif action == "show" then
+      M.show_comment()
+    elseif action == "reply" then
+      M.reply()
+    elseif action == "resolve" then
+      M.resolve(nil, true)
+    elseif action == "reopen" then
+      M.resolve(nil, false)
+    else
+      notify("Unknown LPComment action: " .. action)
+    end
+  end, {nargs = "?", range = true, complete = complete_comment_action})
   local group = api.nvim_create_augroup("LibrePaperPresence", {clear = true})
   api.nvim_create_autocmd({"CursorMoved", "CursorMovedI"}, {callback = publish_presence, group = group})
   api.nvim_create_autocmd("BufEnter", {group = group, callback = function(args)
