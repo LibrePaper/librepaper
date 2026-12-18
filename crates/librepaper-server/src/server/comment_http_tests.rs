@@ -118,6 +118,7 @@ async fn deployment(slug: &str) -> Option<Deployment> {
         session_generation: Some(owner.session_generation),
         link_hash: None,
         policy_edit: true,
+        policy_suggest: true,
         policy_comment: true,
         automation: false,
     };
@@ -463,6 +464,7 @@ async fn the_wire_sees_every_comment_past_the_first_page_and_can_resolve_one() {
         ),
         link_hash: None,
         policy_edit: false,
+        policy_suggest: false,
         policy_comment: true,
         automation: false,
     };
@@ -1128,6 +1130,7 @@ async fn a_titled_upload_with_no_files_creates_an_empty_project() {
         session_generation: Some(deployment.owner_session_generation.parse().unwrap()),
         link_hash: None,
         policy_edit: true,
+        policy_suggest: true,
         policy_comment: true,
         automation: false,
     };

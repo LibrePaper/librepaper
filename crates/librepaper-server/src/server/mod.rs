@@ -656,8 +656,7 @@ impl Viewer {
         Ok(librepaper_engine::storage::postgres::Authority {
             principal_key: self.principal_key(),
             policy_edit: ceiling.edit,
-            // A suggester's writes are authorized at the commenter level in
-            // the engine, so a ceiling that suggests must also comment there.
+            policy_suggest: ceiling.suggest,
             policy_comment: ceiling.comment || ceiling.suggest,
             automation: self.automation,
             ..parse_credentials(&self.id.id, &self.id.session_generation, &self.link)?
@@ -753,6 +752,7 @@ impl Caller {
         Ok(librepaper_engine::storage::postgres::Authority {
             principal_key: self.key.clone(),
             policy_edit: true,
+            policy_suggest: true,
             policy_comment,
             automation: false,
             ..parse_credentials(&self.id, &self.session_generation, "")?

@@ -71,6 +71,7 @@ async fn refused_import_leaves_staged_assets_uncatalogued_then_success_completes
         session_generation: Some(owner.session_generation),
         link_hash: None,
         policy_edit: true,
+        policy_suggest: true,
         policy_comment: true,
         automation: false,
     };
@@ -241,6 +242,7 @@ async fn a_replacement_refuses_a_figure_a_trim_removed_after_staging() {
         session_generation: Some(owner.session_generation),
         link_hash: None,
         policy_edit: true,
+        policy_suggest: true,
         policy_comment: true,
         automation: false,
     };

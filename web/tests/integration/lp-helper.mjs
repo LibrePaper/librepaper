@@ -173,6 +173,31 @@ try {
   assert.equal(read.status, 0, `read: ${read.stderr}`);
   assert.equal(read.stdout, source, `read returns the source: ${read.stderr}`);
 
+  // A Suggest token can publish and withdraw its own tracked change.
+  const suggestToken = await mintFor(slug, "suggest", "Suggester");
+  const suggestHome = await freshHome();
+  const suggestConnect = lp(["connect"], { input: suggestToken.token, home: suggestHome });
+  assert.equal(suggestConnect.status, 0, `connect with a Suggest token: ${suggestConnect.stderr}`);
+  assert.match(suggestConnect.stdout, /Access: Suggest\./, "connect names Suggest access");
+  for (const command of ["suggest", "insert", "withdraw"]) {
+    assert.ok(suggestConnect.stdout.includes(`--project ${slug} ${command} `), `connect lists ${command}`);
+  }
+  for (const command of ["create", "rename"]) {
+    assert.ok(!suggestConnect.stdout.includes(`--project ${slug} ${command} `), `connect omits ${command}`);
+  }
+
+  const roleSuggestion = lp(["suggest", path, "--find", "first paragraph", "--replace", "introductory paragraph"], { home: suggestHome });
+  assert.equal(roleSuggestion.status, 0, `suggest with a Suggest token: ${roleSuggestion.stderr}`);
+  assert.equal(jsonOf(roleSuggestion.stdout, "the Suggest token's output").status, "committed");
+  const roleChanges = await pendingChanges();
+  assert.equal(roleChanges.length, 1, "the Suggest token creates one pending change");
+  const roleWithdrawal = lp(["withdraw", roleChanges[0].id], { home: suggestHome });
+  assert.equal(roleWithdrawal.status, 0, `withdraw with a Suggest token: ${roleWithdrawal.stderr}`);
+  assert.equal((await pendingChanges()).length, 0, "withdraw leaves no pending changes");
+  const restoredRead = lp(["read", path], { home: home1 });
+  assert.equal(restoredRead.status, 0, `read after withdrawal: ${restoredRead.stderr}`);
+  assert.equal(restoredRead.stdout, source, "withdraw restores the original source");
+
   // 4. A suggestion is committed and becomes one pending change.
   assert.equal((await pendingChanges()).length, 0, "the project starts with no pending changes");
   const suggested = lp(["suggest", path, "--find", "first paragraph", "--replace", "opening paragraph"], { home: home1 });

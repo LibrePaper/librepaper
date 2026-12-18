@@ -901,6 +901,7 @@ async fn deployment_with_document(slug: &str) -> Option<Deployment> {
         session_generation: Some(account.session_generation),
         link_hash: None,
         policy_edit: true,
+        policy_suggest: true,
         policy_comment: true,
         automation: false,
     };
@@ -934,6 +935,7 @@ impl Deployment {
             link_hash: None,
             session_generation: Some(1),
             policy_edit: true,
+            policy_suggest: true,
             policy_comment: true,
             automation: false,
         }

@@ -20,10 +20,12 @@
 //! inserted with `ON CONFLICT DO NOTHING`, then the row is read back and
 //! compared with what the caller asked for.
 
+use librepaper_base::role::Role;
 use sqlx::{FromRow, PgConnection, Row};
 use time::OffsetDateTime;
 use uuid::Uuid;
 
+use crate::log::sequencer::Rung;
 use crate::storage::annotation::{
     AnchorSide, CommentTarget, DerivedAttachment, FileId, OriginalAnchor, PresentationContext,
     SourceTextTarget,
@@ -322,17 +324,28 @@ async fn put_reply(
 }
 
 impl PostgresCatalog {
-    /// The in-transaction authorization check shared by document commands
-    /// and catalogue mutations. It runs in the caller's transaction and
-    /// checks and locks the account session, then the active document,
-    /// before resolving the live grant and link rows. The writer fence is
-    /// taken by the caller: `check_document_command` checks the writer epoch
-    /// before it calls this.
     pub async fn authorize_mutation(
         tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
         document_id: Uuid,
         actor: &Authority,
         require_editor: bool,
+    ) -> Result<()> {
+        let rung = if require_editor {
+            Rung::Editor
+        } else {
+            Rung::Commenter
+        };
+        Self::authorize_mutation_rung(tx, document_id, actor, rung).await
+    }
+
+    /// Checks and locks the actor session and active document in the caller's
+    /// transaction before resolving the live grant and link rows. The caller
+    /// takes the writer fence before this check.
+    pub(super) async fn authorize_mutation_rung(
+        tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+        document_id: Uuid,
+        actor: &Authority,
+        rung: Rung,
     ) -> Result<()> {
         // Match account erasure's lock order: erasure owns the account row
         // before it takes any document rows. Holding FOR SHARE through commit
@@ -409,18 +422,23 @@ impl PostgresCatalog {
             }
             None => None,
         };
-        let rank = |role: Option<&str>| match role {
-            Some("editor") => 3,
-            Some("commenter") | Some("suggester") => 2,
-            Some("reader") => 1,
-            _ => 0,
+        let granted = [grant, link]
+            .into_iter()
+            .flatten()
+            .filter_map(|role| role.parse::<Role>().ok())
+            .max()
+            .unwrap_or(Role::Reader);
+        let editor = actor.policy_edit && (owner || granted.at_least(Role::Editor));
+        let allowed = match rung {
+            Rung::Editor => editor,
+            Rung::Suggester => actor.policy_suggest && (owner || granted.at_least(Role::Suggester)),
+            Rung::Commenter => {
+                editor
+                    || (actor.policy_comment && granted.at_least(Role::Commenter))
+                    || (actor.policy_comment && !actor.automation && ownership_mode == "open")
+            }
         };
-        let granted = rank(grant.as_deref()).max(rank(link.as_deref()));
-        let editor = actor.policy_edit && (owner || granted >= 3);
-        let commenter = editor
-            || (actor.policy_comment && granted >= 2)
-            || (actor.policy_comment && !actor.automation && ownership_mode == "open");
-        if (require_editor && !editor) || (!require_editor && !commenter) {
+        if !allowed {
             return Err(Error::Conflict("access changed".into()));
         }
         Ok(())

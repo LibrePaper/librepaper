@@ -395,6 +395,8 @@ pub enum Rung {
     /// editor, and by anyone at all on a document whose ownership mode is
     /// `open`.
     Commenter,
+    /// May propose a tracked change.
+    Suggester,
     /// May change what the document says.
     Editor,
 }
@@ -414,12 +416,12 @@ pub trait Command {
     /// What the caller must be allowed to do, checked at the commit boundary
     /// in the same transaction as the write.
     ///
-    /// It is per-command and not per-document, because the two rungs write
+    /// It is per-command and not per-document, because different rungs write
     /// the same tables: a commenter may leave a comment on a document they
     /// cannot edit, and the comment lands in `annotations` exactly as an
     /// editor's would. A single editor check here would refuse every
     /// commenter, and a single commenter check would let one restore a
-    /// document. The default is the stricter of the two, so a command that
+    /// document. The default requires editor access, so a command that
     /// forgets to say is refused rather than admitted.
     fn authority(&self) -> Rung {
         Rung::Editor
