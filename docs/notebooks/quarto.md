@@ -45,7 +45,7 @@ For a `.qmd` in a subfolder, see [Nested documents](#nested-documents).
 
 <img src="../images/quarto-run-code.png" width="320" alt="The editor toolbar with the Visual mode switch and the Run code button, with its menu arrow beside it.">
 
-Each press runs the whole document. Output appears under each cell and fades when its code changes; **Run code** counts the changed cells. **Stop** ends a run. To change folders, choose **Run directory** in the menu beside **Run code**.
+Each press runs the whole document. Output appears under each cell and fades when its code changes. **Stop** ends a run. To change folders, choose **Run directory** in the menu beside **Run code**.
 
 Downloading as HTML, PDF or DOCX also runs the code. Previews: HTML, RevealJS and PDF, one document at a time. A host can [turn **Run code** off](../host/advanced.html#agents-and-local-builds).
 
