@@ -32,6 +32,7 @@ end
 
 local function disconnected(message)
   project_state = nil
+  files_cache = {}
   current_status = "offline"
   buffer.reset()
   if ui and ui.notify then ui.notify("status", { state = "offline", message = message }) end
@@ -86,6 +87,7 @@ local function choose_project()
   request("list", {}, function(result, err)
     if err or type(result) ~= "table" then
       if ui and ui.notify then ui.notify("status", { state = "error", message = err }) end
+      show_error(err or "could not list LibrePaper projects")
       return
     end
     if not vim.ui or not vim.ui.select then return end
@@ -93,7 +95,11 @@ local function choose_project()
       prompt = "LibrePaper projects",
       format_item = function(item) return item.title or item.slug end,
     }, function(choice)
-      if choice then M.open(choice.slug, function() M.files() end) end
+      if choice then
+        M.open(choice.slug, function(_, open_err)
+          if not open_err then M.files() else show_error(open_err) end
+        end)
+      end
     end)
   end)
 end
@@ -101,12 +107,12 @@ end
 local function save_buffer(buf)
   local finished, failure = false, nil
   buffer.flush(buf, function(err) failure = err; finished = true end)
-  vim.wait(1000, function() return finished end, 10)
+  vim.wait(5000, function() return finished end, 10)
   if not finished then return show_error("timed out waiting for LibrePaper edits") end
   if failure then return show_error(failure) end
   finished, failure = false, nil
   request("save", {}, function(_, err) failure = err; finished = true end)
-  vim.wait(1000, function() return finished end, 10)
+  vim.wait(5000, function() return finished end, 10)
   if not finished then show_error("timed out saving LibrePaper project")
   elseif failure then show_error(failure)
   else pcall(function() vim.bo[buf].modified = false end) end
@@ -134,6 +140,10 @@ function M.open(slug, callback)
   M.setup()
   local ok, err = ensure_started()
   if not ok then if callback then callback(nil, err) end; return end
+  if project_state and (not slug or project_state.slug == slug) then
+    if callback then callback(project_state) end
+    return
+  end
   if project_state and slug and project_state.slug and project_state.slug ~= slug then
     buffer.reset()
     project_state = nil
@@ -144,8 +154,17 @@ function M.open(slug, callback)
   request("open", { slug = slug }, function(result, request_err)
     if request_err then
       current_status = "error"
+      if ui and ui.notify then ui.notify("status", { state = "error", message = request_err }) end
       show_error(request_err)
       if callback then callback(nil, request_err) end
+      return
+    end
+    if type(result) ~= "table" then
+      current_status = "error"
+      local message = "LibrePaper returned no project"
+      if ui and ui.notify then ui.notify("status", { state = "error", message = message }) end
+      show_error(message)
+      if callback then callback(nil, message) end
       return
     end
     project_state = result or {}
@@ -159,7 +178,6 @@ function M.open(slug, callback)
         if kind == "error" then show_error(message) end
       end,
     })
-    current_status = "synced"
     if callback then callback(project_state) end
   end)
 end
@@ -167,6 +185,7 @@ end
 function M.files(callback)
   M.setup()
   request("files", {}, function(result, err)
+    if err then show_error(err) end
     if not err and type(result) == "table" then
       display_files(result)
     end
@@ -238,7 +257,13 @@ end
 
 function M._install_commands()
   vim.api.nvim_create_user_command("LP", function(opts)
-    if opts.args == "" then choose_project() else M.open(opts.args, function() M.files() end) end
+    if opts.args == "" then
+      choose_project()
+    else
+      M.open(opts.args, function(_, open_err)
+        if not open_err then M.files() else show_error(open_err) end
+      end)
+    end
   end, { nargs = "?" })
   vim.api.nvim_create_user_command("LPFiles", function() M.files() end, {})
   vim.api.nvim_create_user_command("LPDisconnect", function() M.disconnect() end, {})
