@@ -1,11 +1,12 @@
 """Focused storage tests: python3 -m unittest discover -s skills/librepaper/scripts."""
-import importlib.machinery
+import runpy
+import types
 import os
 from pathlib import Path
 import tempfile
 import unittest
 
-lp = importlib.machinery.SourceFileLoader("lp", str(Path(__file__).with_name("lp"))).load_module()
+lp = types.SimpleNamespace(**runpy.run_path(str(Path(__file__).with_name("lp"))))
 
 
 @unittest.skipUnless(hasattr(os, "getuid"), "POSIX private store permissions")
