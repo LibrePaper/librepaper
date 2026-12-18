@@ -9,19 +9,25 @@ are in the next release.
 
 ### Added
 
-- Agent tokens can get Suggest access, so their edits arrive as tracked suggestions.
+- Agents with Suggest access can publish and withdraw their own tracked changes.
 - PDF accessibility report groups issues and gives clearer guidance with source examples.
 - Outline sections expand to the current heading and can be folded by hand.
 - Tab and Shift+Tab move between table cells in Visual mode.
 
 ### Changed
 
+- Visual mode no longer offers a switch back to the previous editor.
+- Editor, preview and split view now use matching layout icons.
+- The browser checks available storage before uploading files.
+- The privacy notice explains when librepaper.org keeps records or shares data with law enforcement.
 - Live preview redraws only what changed, so long documents update faster.
 - Backspace at the start of a Visual mode list item turns it into a paragraph.
 
 ### Fixed
 
-- Suggestion read permissions on documents are corrected.
+- Browser LaTeX builds resolve relative paths from the main file's folder.
+- Storage settings show how much space the document and its history use before and after trimming.
+- Agents with Suggest access now see that permission when they read a document.
 
 ## v0.0.104 (2026-12-18)
 
