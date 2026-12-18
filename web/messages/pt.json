@@ -1,6 +1,7 @@
 {
   "overlay_source_changed": "O código-fonte mudou. Você pode copiar seu texto aqui, mas não pode aplicá-lo.",
   "pm_edit_not_applied": "Esta alteração não foi aplicada. Tente editar o código-fonte.",
+  "pm_format_unavailable": "Não é possível aplicar esta formatação aqui sem alterar a estrutura do documento. Selecione um trecho menor ou edite o código-fonte.",
   "$schema": "https://inlang.com/schema/inlang-message-format",
   "pm_hidden_comment_conflict": "Esta edição atravessa um comentário oculto. O código-fonte permanece inalterado. Abra o modo Código-fonte para editar em torno do comentário.",
   "pm_edit_in_source": "Editar no modo Código-fonte",
