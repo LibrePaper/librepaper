@@ -248,6 +248,7 @@ async fn owner_authority(room: &Room) -> Result<Authority, WriteError> {
         link_hash: None,
         session_generation: Some(owner.session_generation),
         policy_edit: true,
+        policy_suggest: true,
         policy_comment: true,
         automation: false,
     })
