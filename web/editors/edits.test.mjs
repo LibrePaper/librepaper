@@ -16,6 +16,7 @@ async function fixture(source = "") {
     session,
     notify: (method, params) => notifications.push({ method, params }),
     root,
+    rules: { text_extensions: ["md", "txt"] },
     request: async () => new Response(null, { status: 404 }),
     slug: "test-project",
     server: "http://127.0.0.1:1",
@@ -123,6 +124,29 @@ test("the project root mirror stays confined to the project and is refreshed", a
     const snapshot = await f.edits.read({ file: f.file });
     await f.edits.edit({ file: f.file, rev: snapshot.rev, start: 0, end: 5, text: "updated" });
     assert.equal(await readFile(join(f.root, "document.md"), "utf8"), "updated\n");
+  } finally {
+    await f.close();
+  }
+});
+
+test("file RPC returns listings and preserves ids across directory actions", async () => {
+  const f = await fixture("source\n");
+  try {
+    const added = await f.edits.file({ action: "add", file: f.file, path: "added.md" });
+    assert.ok(Array.isArray(added.files));
+    assert.equal(added.file.path, "added.md");
+    const id = added.file.id;
+    const renamed = await f.edits.file({ action: "rename", file: id, path: "renamed.md" });
+    assert.equal(renamed.file.id, id);
+    const moved = await f.edits.file({ action: "move", file: id, path: "nested/moved.md" });
+    assert.equal(moved.file.id, id);
+    assert.equal(moved.file.path, "nested/moved.md");
+    const duplicate = await f.edits.file({ action: "duplicate", file: id, path: "nested/copy.md" });
+    assert.notEqual(duplicate.file.id, id);
+    assert.equal(duplicate.file.path, "nested/copy.md");
+    const removed = await f.edits.file({ action: "delete", file: duplicate.file.id });
+    assert.equal(removed.file, null);
+    await assert.rejects(() => f.edits.file({ action: "rename", file: id, path: "../outside.md" }));
   } finally {
     await f.close();
   }

@@ -1,4 +1,4 @@
--- Headless regression coverage for the Neovim connection commands. The login
+-- Headless regression coverage for the Neovim connection commands. The sign-in
 -- command talks to a stand-in executable, so this never opens device approval
 -- or touches the user's real token cache.
 local runtime = vim.env.LIBREPAPER_NVIM_RUNTIME
@@ -38,38 +38,50 @@ local function assert_args(expected, message)
   assert(vim.deep_equal(lines(), expected), message .. ": " .. vim.inspect(lines()))
 end
 
+local function has_completion(command, expected)
+  local values = vim.fn.getcompletion(command, "cmdline")
+  for _, value in ipairs(values) do
+    if value == expected then return true end
+  end
+  return false
+end
+
+assert(has_completion("LPProject ", "open"), "LPProject completion must include open")
+assert(has_completion("LPProject ", "history"), "LPProject completion must include history")
+assert(has_completion("LPFile ", "rename"), "LPFile completion must include rename")
+assert(has_completion("LPComment ", "reopen"), "LPComment completion must include reopen")
+
 -- Keep the bridge stub separate from the CLI recorder. An accidental picker
 -- refresh cannot start a real Bun process or append fake bridge frames to the
 -- CLI log used for the exact argument assertions below.
 lp.setup({ cli = { cli }, cmd = { "true" } })
 
 local server = "https://example.test"
-vim.cmd("LPServer " .. server)
-vim.cmd("LPLogin")
+vim.cmd("LPSignIn " .. server)
 wait_for(function()
   return vim.deep_equal(lines(), { "login", "--server", server })
-end, "LPLogin did not invoke the configured CLI for the selected server")
-assert_args({ "login", "--server", server }, "LPLogin arguments")
+end, "LPSignIn did not invoke the configured CLI for the selected server")
+assert_args({ "login", "--server", server }, "LPSignIn arguments")
 
 local before_cancel = #lines()
 vim.fn.confirm = function() return 2 end
-vim.cmd("LPLogout")
+vim.cmd("LPSignOut")
 vim.wait(100)
-assert(#lines() == before_cancel, "cancelled LPLogout must not invoke the CLI")
+assert(#lines() == before_cancel, "cancelled LPSignOut must not invoke the CLI")
 
 vim.fn.confirm = function() return 1 end
-vim.cmd("LPLogout")
+vim.cmd("LPSignOut")
 wait_for(function()
   return vim.deep_equal(lines(), { "login", "--server", server, "logout" })
-end, "accepted LPLogout did not invoke the configured CLI")
-assert_args({ "login", "--server", server, "logout" }, "LPLogout arguments")
+end, "accepted LPSignOut did not invoke the configured CLI")
+assert_args({ "login", "--server", server, "logout" }, "LPSignOut arguments")
 
 -- Disconnect only tears down the bridge. It must not be an alias for the
 -- account-wide CLI logout command (and remains safe when no bridge ran).
 local before_disconnect = #lines()
-vim.cmd("LPDisconnect")
+vim.cmd("LPProject disconnect")
 vim.wait(100)
-assert(#lines() == before_disconnect, "LPDisconnect must not invoke the CLI logout")
+assert(#lines() == before_disconnect, "LPProject disconnect must not invoke the CLI logout")
 
 vim.fn.delete(root, "rf")
 print("headless Neovim command regression passed")
