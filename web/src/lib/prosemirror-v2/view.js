@@ -317,7 +317,8 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     if (!depth || depth !== $to.depth || $from.start(depth - 1) !== $to.start(depth - 1) || $from.parentOffset !== 0) return null;
     const parent = $from.node(depth - 1), first = $from.index(depth - 1), last = $to.index(depth - 1);
     const trailingBreak = last > first && $to.parentOffset === 0;
-    if (trailingBreak ? !proseParagraph($to.parent) : $to.parentOffset !== $to.parent.content.size) return null;
+    if (trailingBreak ? !proseParagraph($to.parent) && $to.parent.type !== schema.nodes.heading
+      : $to.parentOffset !== $to.parent.content.size) return null;
     for (let index = first; index <= last - Number(trailingBreak); index++) {
       if (!proseParagraph(parent.child(index))) return null;
     }
