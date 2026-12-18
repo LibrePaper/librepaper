@@ -173,6 +173,7 @@ impl Server {
             // private starter project, while ordinary document creation remains
             // governed by that policy at its request boundary.
             policy_edit: true,
+        policy_suggest: true,
             policy_comment: true,
             automation: false,
         };

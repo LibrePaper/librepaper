@@ -257,6 +257,7 @@ async fn archive_poll_preserves_terminal_failure_until_explicit_retry() {
         link_hash: None,
         session_generation: Some(deployment.owner_session_generation.parse().unwrap()),
         policy_edit: true,
+        policy_suggest: true,
         policy_comment: true,
         automation: false,
     };

@@ -80,6 +80,7 @@ async fn a_trim_deletes_every_version_and_every_unused_figure() {
         link_hash: None,
         session_generation: Some(1),
         policy_edit: true,
+        policy_suggest: true,
         policy_comment: true,
         automation: false,
     };
@@ -123,6 +124,7 @@ async fn a_trim_deletes_every_version_and_every_unused_figure() {
         session_generation: Some(deployment.owner_session_generation.parse().unwrap()),
         link_hash: None,
         policy_edit: true,
+        policy_suggest: true,
         policy_comment: true,
         automation: false,
     };
@@ -822,6 +824,7 @@ async fn a_comment_moment_before_the_trim_answers_gone() {
         link_hash: None,
         session_generation: Some(deployment.owner_session_generation.parse().unwrap()),
         policy_edit: true,
+        policy_suggest: true,
         policy_comment: true,
         automation: false,
     };

@@ -61,6 +61,7 @@ async fn a_restore_keeps_what_it_replaced() {
         link_hash: None,
         session_generation: Some(1),
         policy_edit: true,
+        policy_suggest: true,
         policy_comment: true,
         automation: false,
     };

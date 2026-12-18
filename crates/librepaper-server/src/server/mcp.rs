@@ -218,7 +218,7 @@ const MUTATING_TOOLS: [&str; 5] = [
 /// The oldest skill version (`SKILL_VERSION` in `skills/librepaper/scripts/lp`)
 /// that still works with this server. Raise it only when a change would make an
 /// older copy misbehave; the helper then tells its user to update.
-const MIN_SKILL_VERSION: &str = "1";
+const MIN_SKILL_VERSION: &str = "2";
 
 /// Names the oldest skill version this server works with on a tool route's reply.
 pub(super) fn announce_min_skill_version(reply: &mut Reply) {
@@ -1020,7 +1020,7 @@ impl Server {
         // moments earlier from `who`.
         let caps = Capabilities::from(who.rung());
         result["permissions"] =
-            json!({"read":caps.read,"suggest":caps.edit,"comment":caps.comment,"apply":caps.edit});
+            json!({"read":caps.read,"suggest":caps.suggest,"comment":caps.comment,"apply":caps.edit});
         result["limits"] = json!({"control_bytes":MCP_MESSAGE_MAX_BYTES,"source_bytes":self.config.log_quota_bytes,"queries":8,"patches":100,"view_lifetime_seconds":3600,"concurrent_reads":8,"concurrent_effects":8,"concurrent_results":4});
         // The only place a final size is computed: inserting
         // `returned_bytes`/`estimated_tokens` changes the serialized size,

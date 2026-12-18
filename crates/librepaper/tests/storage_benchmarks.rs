@@ -128,6 +128,7 @@ async fn typing_throughput_release_benchmark() {
         link_hash: None,
         session_generation: Some(owner.session_generation),
         policy_edit: true,
+        policy_suggest: true,
         policy_comment: true,
         automation: false,
     };
@@ -795,6 +796,7 @@ async fn compaction_cost_release_benchmark() {
         link_hash: None,
         session_generation: Some(owner.session_generation),
         policy_edit: true,
+        policy_suggest: true,
         policy_comment: true,
         automation: false,
     };
@@ -1625,6 +1627,7 @@ async fn concurrent_compaction_release_benchmark() {
         link_hash: None,
         session_generation: Some(owner.session_generation),
         policy_edit: true,
+        policy_suggest: true,
         policy_comment: true,
         automation: false,
     };
@@ -3444,6 +3447,7 @@ async fn maintenance_backlog_capacity_benchmark() {
         link_hash: None,
         session_generation: Some(owner.session_generation),
         policy_edit: true,
+        policy_suggest: true,
         policy_comment: true,
         automation: false,
     };

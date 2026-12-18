@@ -73,6 +73,7 @@ async fn put_directory(deployment: &Deployment, slug: &str, figures: Vec<(String
         session_generation: Some(deployment.owner_session_generation.parse().unwrap()),
         link_hash: None,
         policy_edit: true,
+        policy_suggest: true,
         policy_comment: true,
         automation: false,
     };

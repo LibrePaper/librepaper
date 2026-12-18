@@ -567,6 +567,10 @@ fn locate_unique(text: &str, needle: &str) -> Result<usize, &'static str> {
 impl Command for AgentTrackedCommand {
     type Output = TrackedReceipt;
 
+    fn authority(&self) -> librepaper_engine::log::sequencer::Rung {
+        librepaper_engine::log::sequencer::Rung::Suggester
+    }
+
     fn name(&self) -> &'static str {
         "agent-tracked"
     }

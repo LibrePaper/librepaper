@@ -92,6 +92,10 @@ impl AgentWithdrawCommand {
 impl Command for AgentWithdrawCommand {
     type Output = WithdrawReceipt;
 
+    fn authority(&self) -> librepaper_engine::log::sequencer::Rung {
+        librepaper_engine::log::sequencer::Rung::Suggester
+    }
+
     fn name(&self) -> &'static str {
         "agent-withdraw"
     }
