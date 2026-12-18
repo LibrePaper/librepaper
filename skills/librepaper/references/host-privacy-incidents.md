@@ -4,7 +4,7 @@ Use this checklist when someone may have lost, accessed, used or disclosed perso
 
 ## Agent boundaries
 
-Agents may draft or organize response materials only. The operator makes decisions and carries out response actions. Do not provide agents with case data or identifying details. Never view suspected child sexual abuse material (CSAM), and never request or accept copies. If suspected CSAM is involved, stop handling it and seek appropriate professional guidance.
+Agents may draft or organize response materials only. The operator makes decisions and carries out response actions. Do not provide agents with case data or identifying details. For suspected child sexual abuse material (CSAM), immediately follow [host-child-safety.md](host-child-safety.md) before any review. The operator and agent must never open, fetch, preview, request or accept copies of, or forward it. Do not use AI on it. Stop the usual incident flow, including replies. Handle any independent breach assessment, containment, recordkeeping or notification duties without inspecting the suspected material.
 
 ## Operator checklist
 
