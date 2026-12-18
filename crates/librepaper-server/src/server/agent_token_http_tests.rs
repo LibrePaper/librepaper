@@ -1650,8 +1650,14 @@ async fn duplicate_agent_labels_keep_distinct_write_principals() {
     let (first, first_id) = served.mint_token("edit", "Same agent").await;
     let (second, second_id) = served.mint_token("edit", "Same agent").await;
     assert_ne!(first_id, second_id);
-    let entry = served.server.documents.store.get_result(&served.slug)
-        .await.unwrap().unwrap();
+    let entry = served
+        .server
+        .documents
+        .store
+        .get_result(&served.slug)
+        .await
+        .unwrap()
+        .unwrap();
     let arrival = served.server.origins.resolve("paper.example").unwrap();
     let mut principals = Vec::new();
     for token in [&first, &second] {
@@ -1662,7 +1668,10 @@ async fn duplicate_agent_labels_keep_distinct_write_principals() {
     }
     assert_eq!(principals[0], format!("token:{first_id}"));
     assert_eq!(principals[1], format!("token:{second_id}"));
-    assert_ne!(principals[0], principals[1], "receipt scope follows token identity, not label");
+    assert_ne!(
+        principals[0], principals[1],
+        "receipt scope follows token identity, not label"
+    );
     // Pending-change ownership is not established by this principal test;
     // it needs separate coverage of the proposal mutation routes.
 }

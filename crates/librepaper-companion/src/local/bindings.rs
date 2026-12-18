@@ -127,14 +127,22 @@ impl BindingStore {
 
     fn create_default_under(base: &Path, project: &str) -> Result<PathBuf, String> {
         let project = super::store::valid_project(project)
-            .filter(|name| Path::new(name).components().count() == 1
-                && matches!(Path::new(name).components().next(), Some(std::path::Component::Normal(_))))
+            .filter(|name| {
+                Path::new(name).components().count() == 1
+                    && matches!(
+                        Path::new(name).components().next(),
+                        Some(std::path::Component::Normal(_))
+                    )
+            })
             .ok_or_else(|| "that project name is not a single folder name".to_string())?;
         std::fs::create_dir_all(base).map_err(|e| format!("could not create the folder: {e}"))?;
-        let canonical_base = std::fs::canonicalize(base).map_err(|e| format!("could not open the default folder: {e}"))?;
+        let canonical_base = std::fs::canonicalize(base)
+            .map_err(|e| format!("could not open the default folder: {e}"))?;
         let suggested = base.join(project);
-        std::fs::create_dir_all(&suggested).map_err(|e| format!("could not create the folder: {e}"))?;
-        let canonical = std::fs::canonicalize(&suggested).map_err(|e| format!("could not open the default folder: {e}"))?;
+        std::fs::create_dir_all(&suggested)
+            .map_err(|e| format!("could not create the folder: {e}"))?;
+        let canonical = std::fs::canonicalize(&suggested)
+            .map_err(|e| format!("could not open the default folder: {e}"))?;
         if canonical.parent() != Some(canonical_base.as_path()) {
             return Err("the default folder resolves outside LibrePaper".into());
         }
@@ -393,7 +401,10 @@ mod validation_tests {
     fn default_run_directory_requires_one_normal_component() {
         let base = tempfile::tempdir().unwrap();
         for name in [".", "..", "../escape", "a/b"] {
-            assert!(BindingStore::create_default_under(base.path(), name).is_err(), "{name}");
+            assert!(
+                BindingStore::create_default_under(base.path(), name).is_err(),
+                "{name}"
+            );
         }
         assert!(BindingStore::create_default_under(base.path(), "paper").is_ok());
     }

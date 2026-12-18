@@ -420,10 +420,18 @@ async fn the_admin_host_sends_a_stranger_to_github_and_answers_nothing_else() {
     // Equivalent spellings of the configured admin host pass through the
     // same anonymous authentication gate, with the same response boundary.
     let canonical = f.get(ADMIN_HOST, "/data?points=10").send().await.unwrap();
-    for host in ["Admin.Paper.Example", "admin.paper.example.", "admin.paper.example:443"] {
+    for host in [
+        "Admin.Paper.Example",
+        "admin.paper.example.",
+        "admin.paper.example:443",
+    ] {
         let response = f.get(host, "/data?points=10").send().await.unwrap();
         assert_eq!(response.status(), canonical.status(), "{host}");
-        assert_eq!(header(&response, "www-authenticate"), header(&canonical, "www-authenticate"), "{host}");
+        assert_eq!(
+            header(&response, "www-authenticate"),
+            header(&canonical, "www-authenticate"),
+            "{host}"
+        );
         assert_private_headers(&response, host);
     }
 
@@ -718,11 +726,14 @@ async fn app_sign_out_ends_the_admin_session() {
         .unwrap();
     assert_eq!(out.status().as_u16(), 200);
     let cookies = set_cookies(&out);
-    assert!(cookies.iter().any(|line| {
-        line.starts_with("__Host-librepaper_session=")
-            && line.contains("Max-Age=0")
-            && line.contains("Path=/")
-    }), "the app session cookie is cleared: {cookies:?}");
+    assert!(
+        cookies.iter().any(|line| {
+            line.starts_with("__Host-librepaper_session=")
+                && line.contains("Max-Age=0")
+                && line.contains("Path=/")
+        }),
+        "the app session cookie is cleared: {cookies:?}"
+    );
 
     // The app cookie is cleared here; the following replay of the admin
     // cookie independently establishes server-side admin revocation.
