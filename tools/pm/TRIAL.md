@@ -1,18 +1,5 @@
-# Visual editor trial builds
+# Visual editor availability
 
-Visual editor trial opt-ins are a build-time setting in the Reader. Set
-`VITE_VISUAL_TRIAL_FORMATS` to a comma-separated list such as `latex,typst`
-when building the web app. Only those formats get a Visual mode switch. An
-included format opens in Source mode until the reader switches Visual on for
-that format in that Reader session. Its choice follows the format when files
-are changed. Other formats remain independent. An explicitly supplied blank
-value denies Visual mode for every format. If the setting is omitted, the
-existing Visual mode behavior is unchanged.
+The Reader uses the V2 Visual editor for supported formats. Its availability is configured at build time with `VITE_VISUAL_TRIAL_FORMATS`, a comma-separated list such as `latex,typst`. Only included formats show a Visual mode switch. Each format opens in Source mode until Visual is selected in that Reader session; the choice follows that format when files change. An explicitly supplied blank value disables Visual mode for every format. When the setting is omitted, the existing availability behavior applies.
 
-The setting is compiled into the deployed web app. Changing it requires a new
-build and deployment. To roll back a trial, deploy the prior app version. The
-trial does not migrate or rewrite document source by itself. Edits made while
-Visual is enabled are saved as the document's native source.
-
-This opt-in is branch-only and does not imply that the feature is enabled in a
-release.
+The setting is compiled into the web app, so changing it requires a new build and deployment. Visual edits are saved as the document's native source. The editor does not migrate or rewrite source merely by being enabled.

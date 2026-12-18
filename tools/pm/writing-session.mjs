@@ -6,7 +6,7 @@ import { checkEquation } from "./writing-equation.mjs";
 import { until } from "../../web/tests/helpers/deployment.mjs";
 
 /** Run complete writing-session interactions from both starting modes. */
-export async function checkWriting(page, deployment, format, snapshot, v2Review = false, reviewUrl = value => value) {
+export async function checkWriting(page, deployment, format, snapshot) {
   assert.ok(["latex", "typst"].includes(format), `Unsupported writing format: ${format}`);
   const variants = format === "typst" ? ["custom", "builtin", "duplicate"] : ["custom"];
   const visual = page.getByRole("switch", { name: "Visual mode" });
@@ -16,11 +16,10 @@ export async function checkWriting(page, deployment, format, snapshot, v2Review 
       const published = await publishWriting(deployment, format, variant);
       const url = new URL(`/docs/${published.slug}`, deployment.browserBase);
       console.log(format, variant, startingMode);
-      await page.goto(reviewUrl(url.href));
-      const surface = page.locator(v2Review ? ".pm-paper .pmv2-content" : ".pm-paper .ProseMirror");
+      await page.goto(url.href);
+      const surface = page.locator(".pm-paper .pmv2-content");
       const reopen = async expected => {
-        if (!v2Review) return;
-        await page.goto(reviewUrl(url.href));
+        await page.goto(url.href);
         await visual.waitFor();
         if (await visual.getAttribute("aria-checked") !== "true") await visual.click();
         await surface.waitFor({ state: "visible" });
@@ -39,23 +38,18 @@ export async function checkWriting(page, deployment, format, snapshot, v2Review 
       }
       if (await visual.getAttribute("aria-checked") !== "true") await visual.click();
       await surface.waitFor();
-      await surface.locator(v2Review ? ".pmv2-figure > img" : ".pm-figure img").evaluate(async img => { await img.decode(); });
+      await surface.locator(".pmv2-figure > img").evaluate(async img => { await img.decode(); });
       if (variant === "duplicate") {
-        assert.equal(await surface.locator(".pm-container-body").count(), 0);
-        if (v2Review) await surface.locator(".pmv2-opaque").filter({ hasText: "#assumption[Independence]" }).first().click();
-        else {
-          const atom = surface.locator(".pm-raw-frame").first();
-          await atom.locator(".pm-frame-action").click();
-        }
-        const dialog = page.locator(v2Review ? ".pmv2-source-overlay[open]" : ".pm-object-editor[open]");
+        await surface.locator(".pmv2-opaque").filter({ hasText: "#assumption[Independence]" }).first().click();
+        const dialog = page.locator(".pmv2-source-overlay[open]");
         assert.match(await dialog.locator("textarea").inputValue(), /^#assumption\[Independence\]/);
         await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
         assert.equal((await snapshot(published.slug))["main.typ"], published.source);
         await reopen(published.source);
         continue;
       }
-      const structured = await checkStructure(page, format, published.source, variant, v2Review);
-      const edited = await checkEquation(page, format, structured, v2Review);
+      const structured = await checkStructure(page, format, published.source, variant);
+      const edited = await checkEquation(page, format, structured);
       const main = format === "latex" ? "main.tex" : "main.typ";
       await until("writing session persisted", async () => { assert.equal((await snapshot(published.slug))[main], edited); return true; }, 5000);
       const files = await snapshot(published.slug);

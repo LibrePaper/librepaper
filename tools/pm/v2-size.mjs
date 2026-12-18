@@ -96,39 +96,32 @@ for (const path of git("ls-files", "--others", "--exclude-standard", "web/src").
 }
 const adapters = externalChanges.filter(({ path }) => existsSync(resolve(root, path)) && (path.endsWith("/loro-review-undo.js") || /prosemirror-v2|\bv2Active\b|\bwantsV2\b|["']v2["']/.test(read(path))));
 const externalDelta = externalChanges.reduce((total, item) => total + item.added - item.removed, 0);
-const currentV1 = summary(production.filter(path => historicalV1(path) && javascript(path) && handwritten(path)));
+const currentV1 = summary(production.filter(path => path.startsWith(v1) && handwritten(path)));
+const currentShared = summary(production.filter(path => path.startsWith(shared) && handwritten(path)));
 const currentV2 = summary(v2Files);
-const retained = summary(legacy);
-const draftComparison = `${shared}draft-comparison.js`;
-load(draftComparison);
-const retirementRetained = summary(new Set([...legacy, ...reachable([draftComparison])].filter(path => historicalV1(path))));
-const retirementFootprint = currentV2.lines + retirementRetained.lines + externalDelta;
-
+const directoryLines = currentV1.lines + currentShared.lines + currentV2.lines;
+const handwrittenFootprint = directoryLines + externalDelta;
+const savings = baseline.handwritten - handwrittenFootprint;
+const minimumSavingsTarget = 10000;
 console.log(JSON.stringify({
   method: "Physical lines including comments/blanks; complete imported JS modules; literal static + dynamic imports parsed with TypeScript AST. No tree-shaking, gzip, runtime execution, package code, CSS, generated code or WASM size measured.",
   baseline,
-  currentV1, currentV2, hostReachableV2: summary([...actual].filter(path => path.startsWith(v2))),
+  currentV1, currentShared, currentV2, hostReachableV2: summary([...actual].filter(path => path.startsWith(v2))),
   unreferencedV2: summary(v2Files.filter(path => !actual.has(path))),
-  retainedV1: retained,
+  hostReachableShared: summary(legacy.filter(path => path.startsWith(shared))),
   outsideDirectoryReachableJS: summary([...actual].filter(path => !historicalV1(path) && !path.startsWith(v2))),
   directLegacyEdges: edges,
   unintendedLegacyDependencies: { policy: "V2 may reuse prosemirror-shared modules but must never depend on the V1 editor.", paths: unexpected.map(path => ({ path, chain: [...(provenance.get(path) || []), path] })) },
   productionAdaptersOutsideDirectories: adapters,
   allOutsideProductionChanges: externalChanges,
   accounting: {
-    actualDirectoryHandwrittenDelta: currentV1.lines + currentV2.lines - baseline.handwritten,
+    actualDirectoryHandwrittenDelta: directoryLines - baseline.handwritten,
     outsideProductionDelta: externalDelta,
-    actualCombinedDelta: currentV1.lines + currentV2.lines + externalDelta - baseline.handwritten,
-    caveat: "Current V1 remains present: reachable replacement footprint is not achieved deletion. External diffs are whole-file changes since baseline, may include unrelated work, and are reported rather than silently attributed to V2. Reachability follows every literal import edge, including conditional paths; no legacy fallback edges are omitted." },
-  projectedRetirement: {
-    achieved: false,
-    condition: "Hypothetical only: requires eliminating all V1 editor fallback, including Org and draft recovery; no such deletion is claimed. Whole V2 and retained V1 modules are counted, plus all outside production delta, including unrelated changes. Existing outside shared modules remain in the baseline outside scope.",
-    wholeV2: currentV2, retainedV1: retirementRetained,
-    directPaneDependency: draftComparison, outsideProductionDelta: externalDelta,
-    handwrittenFootprint: retirementFootprint,
-    hypotheticalSavings: baseline.handwritten - retirementFootprint,
-    minimumSavingsTarget: 10000,
-    hypotheticalTargetMet: baseline.handwritten - retirementFootprint >= 10000,
+    actualCombinedDelta: -savings,
+    caveat: "All shared modules are counted. Outside production diffs since baseline may include unrelated work." },
+  retirement: {
+    achieved: !production.some(path => path.startsWith(v1)) && !edges.length && !unexpected.length && !unresolved.some(item => item.specifier?.includes("prosemirror/")),
+    handwrittenFootprint, savings, minimumSavingsTarget, targetMet: savings >= minimumSavingsTarget,
   },
   generatedExcluded: [...generated].map(([path, count]) => ({ path, lines: count })),
   externalPackages: [...packages].sort(), unresolved,

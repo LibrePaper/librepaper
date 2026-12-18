@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Frozen object/hidden expectations, without using the V1 parser to locate V2 owners.
+// Frozen object and hidden expectations independent of owner discovery.
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { parseDocument } from "../../web/src/lib/prosemirror-v2/parse.js";
@@ -67,7 +67,7 @@ function proseStatus(snapshot, fixture, target) {
 }
 async function main() {
   const flags = new Set(process.argv.slice(2));
-  if ([...flags].some(flag => !["--json", "--v1"].includes(flag))) throw new Error("Usage: node tools/pm/v2-fidelity.mjs [--json] [--v1]");
+  if ([...flags].some(flag => flag !== "--json")) throw new Error("Usage: node tools/pm/v2-fidelity.mjs [--json]");
   const fixtures = JSON.parse(await readFile(new URL("../syntax-inventory/edits/fixtures.json", import.meta.url), "utf8"));
   const rows = Object.fromEntries(formats.map(format => [format, { format, fixtures: 0,
     rawExposed: 0, objects: { exact: 0, tooBroad: 0, split: 0, unowned: 0, decoded: 0, nested: 0, footnote: 0, context: 0, place: 0, bareUrl: 0,
@@ -105,7 +105,7 @@ async function main() {
         record("object", result.status, { ...range, raw, ...result, ...(untyped ? { untyped } : {}), ...(uncovered.length ? { uncovered } : {}) });
         if (failing.has(result.status)) row.corruption++;
       }
-      // Like edits-lib, hidden means the WHOLE spelling must not appear as editable prose.
+      // Hidden means the WHOLE spelling must not appear as editable prose.
       // Do not ban literal prose merely because it lies within a larger hidden spelling.
       for (const hidden of fixture.hidden || []) {
         const exposed = visible.some(text => text.includes(hidden));
@@ -133,18 +133,6 @@ async function main() {
       else if (!statuses.includes("corruption")) row.prose.isolated++;
       row.corruption += statuses.filter(status => status !== "isolated").length;
     } catch (error) { row.corruption++; record("failure", "corruption", { reason: error.message }); }
-  }
-  if (flags.has("--v1")) {
-    // Opt-in: this runs the existing V1 edit harness, including its object-source/delete checks.
-    // It describes V1 behavior, not independent expected positions for V2.
-    const { runFixtures } = await import("./edits-lib.mjs");
-    for (const result of runFixtures(fixtures)) {
-      if (!["hidden", "object-source", "object-delete"].includes(result.kind) || !rows[result.format]) continue;
-      const v1 = rows[result.format].v1 ||= {};
-      const count = v1[result.kind] ||= { passed: 0, failed: 0 };
-      count[result.ok ? "passed" : "failed"]++;
-      if (!result.ok) details.push({ id: result.id, format: result.format, kind: `v1-${result.kind}`, status: result.reason });
-    }
   }
   for (const row of Object.values(rows)) console.log(JSON.stringify(row));
   if (flags.has("--json")) console.log(JSON.stringify({ details }));

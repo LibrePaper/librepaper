@@ -49,30 +49,18 @@ Every fixture also gets these checks without asking for them:
 
 ## Running
 
-From the repository root, rebuild the committed fixtures after editing YAML, then run the dedicated edit regression tests and strict inventory report:
+After editing fixtures, rebuild the generated fixture data and run the maintained V2 inventory and fidelity reports:
 
 ```sh
 bun tools/syntax-inventory/edits/build.mjs
-node --test tools/pm/edits.test.mjs
-bun tools/pm/inventory-coverage.mjs --json
+node tools/pm/v2-inventory.mjs
+node tools/pm/v2-fidelity.mjs --json
 ```
 
-`--json` includes individual example and variant results; `--names` adds extracted-name details. The report measures parsing, schema validity, exact round trips, adjacent edits, observed projection and dedicated edit evidence. Dedicated YAML edits apply to the base example only; variants receive their own parse, round-trip and adjacency checks. Extracted names and successful parsing alone do not demonstrate prose editability or compiler rendering.
-
-The report includes all constructs and variants. It fails on any failed edit, including known gaps. The regression test below compares failures with `edits-known-gaps.json` and also flags resolved gaps.
-
-```sh
-EDITS_REPORT=/tmp/edits.md node --test tools/pm/edits.test.mjs   # also write a summary table
-EDITS_UPDATE=1 node --test tools/pm/edits.test.mjs     # accept today's failures as the known gaps
-```
-
-`tools/pm/edits-known-gaps.json` lists the checks the editor fails today and why. A check that fails and is not listed breaks the run. So does a listed check that now passes: remove it from the file, or run with `EDITS_UPDATE=1`. Read the diff of that file before committing it, since an update also accepts new failures.
-
-The checks drive the parser, position map and planner without a browser. Undo here means that reversing the planned source change restores the file. Undo through the shared session, keyboard gestures, selection and clipboard need the browser tests.
-
+These reports describe current V2 parsing, projection, ownership and source safety. Read individual statuses; aggregate counts do not prove that every expected visual workflow works or that rendering matches a compiler.
 
 ## Extending evidence
 
 Read the actual construct example and its setup before choosing targets. Keep expected behavior independent of the current projection. Add focused planner regressions when implementing direct editing: check the intended native splice, source outside the authorized range, undo and fresh parsing. Source-dialog cases model source attribute changes; they do not prove a browser dialog works.
 
-Use browser scenarios for keyboard selection, overlays, real shared-history undo, clipboard and collaboration. See [`tools/pm/README.md`](../../pm/README.md) for evidence and open rollout gates. Independently annotated manuscript spans measure ordinary-prose coverage separately from inventory name or fixture coverage. Neither a passing known-gap regression run nor complete fixture registration closes the rollout gates.
+Use browser scenarios for keyboard selection, overlays, real shared-history undo, clipboard and collaboration. See [`tools/pm/README.md`](../../pm/README.md) for current V2 evidence and evaluation limits. Independently annotated manuscript spans measure ordinary-prose coverage separately from inventory name or fixture coverage. Neither report counts nor complete fixture registration establish human workflow acceptance.

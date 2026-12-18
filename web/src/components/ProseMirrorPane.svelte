@@ -1,6 +1,5 @@
 <script>
   import { onMount, tick, untrack } from "svelte";
-  import { supportsFormat, visualV2Enabled } from "../lib/prosemirror-v2/formats.js";
   import { LANDING_FLASH_MS } from "../lib/landing-flash.js";
   import { EditorSelection } from "@codemirror/state";
   import { m } from "../lib/paraglide/messages.js";
@@ -13,21 +12,8 @@
   let { target, format, spellcheck = false, project, subscribeProject = null, sourcePath = null, fileId, activeFile, bibliography = [], keys = "default", review = null, recoveryDraft = null, quartoResults = null, resultsRevision = "", onRecovery = () => {}, onCaret = () => {}, onEditInSource = null, canEditInSource = false } = $props();
   let host = $state(null);
   let editor;
-  let v2Active = $state(false);
   let activeMarks = $state(/** @type {string[]} */ ([]));
   const commandMarks = /** @type {Record<string, string>} */ ({ bold: "strong", italic: "em", superscript: "superscript", subscript: "subscript" });
-  let restartEditor;
-  let v2Unavailable = false;
-  function wantsV2() {
-    return !v2Unavailable && supportsFormat(format) && visualV2Enabled() &&
-      (!recoveryDraft || recoveryDraft.engine === "v2" && (
-        recoveryDraft.kind === "object" && typeof recoveryDraft.draft === "string" ||
-        ["composition", "hidden-comment"].includes(recoveryDraft.kind) && typeof recoveryDraft.source === "string"));
-  }
-  $effect(() => {
-    const wanted = wantsV2(), active = v2Active;
-    if (restartEditor && wanted !== active) restartEditor();
-  });
   let pendingSourceSelection = null;
   let applying = false;
   // CodeMirror Text is immutable. Keep only the currently observed document,
@@ -100,7 +86,7 @@
   ];
 
   export function focus() { editor?.focus(); }
-  export function isV2Active() { return v2Active && Boolean(editor); }
+  export function isReady() { return Boolean(editor); }
 
   export function getSourceSelection() {
     const range = editor?.getSourceSelection();
@@ -110,7 +96,7 @@
 
   function annotateSelection(which) {
     const selection = getSourceSelection();
-    if (v2Active && selection) annotationDismissedFor = selection;
+    if (selection) annotationDismissedFor = selection;
     review.onAnnotate?.(which, selection);
   }
 
@@ -142,17 +128,9 @@
     onRecovery(fileId, null);
   }
 
-  // V2 answers with the text Ctrl+C copies, or null when it cannot copy complete native source.
-  function nativeSourceText() {
-    if (editor?.getSelectedSource) return editor.getSelectedSource();
-    const range = editor?.getSourceSelection();
-    if (!range || !Number.isInteger(range.anchor) || !Number.isInteger(range.head) || range.anchor === range.head || !target?.state?.doc?.sliceString) return null;
-    return target.state.doc.sliceString(Math.min(range.anchor, range.head), Math.max(range.anchor, range.head));
-  }
-
   async function copyNativeSource() {
-    const value = nativeSourceText();
-    if (!value) { if (editor?.getSelectedSource) nativeCopyFailed = true; return; }
+    const value = editor?.getSelectedSource();
+    if (!value) { nativeCopyFailed = true; return; }
     nativeCopyFailed = false;
     try {
       if (typeof navigator?.clipboard?.writeText === "function") {
@@ -173,12 +151,7 @@
   }
 
   function updateNativeCopyAvailability() {
-    if (v2Active && typeof editor?.getSelectedSource === "function") {
-      canCopyNativeSource = Boolean(editor.view && !editor.view.state.selection.empty);
-      return;
-    }
-    const range = editor?.getSourceSelection();
-    canCopyNativeSource = Boolean(range && Number.isInteger(range.anchor) && Number.isInteger(range.head) && range.anchor !== range.head);
+    canCopyNativeSource = Boolean(editor?.view && !editor.view.state.selection.empty);
   }
 
   async function openCitationPicker() {
@@ -271,45 +244,38 @@
   }
 
   onMount(() => {
-    let disposed = false, generation = 0, restarting = false;
+    let disposed = false;
     async function start() {
-      const token = ++generation, useV2 = wantsV2();
+      const { createAppEditor, prepareAppEditor } = await import("../lib/prosemirror-v2/host.js");
       if (disposed || !host || !target) return;
-      const v2 = useV2 ? await import("../lib/prosemirror-v2/host.js") : null;
-      if (disposed || token !== generation || !host || !target) return;
-      if (v2 && format === "org") {
-        const ready = await v2.prepareAppEditor(format, sourceString(target.state.doc));
-        if (disposed || token !== generation) return;
-        if (!ready) v2Unavailable = true;
+      // Org projects unparsed source as an opaque block if its parser is unavailable.
+      if (format === "org") {
+        await prepareAppEditor(format, sourceString(target.state.doc));
+        if (disposed || !host || !target) return;
       }
-      if (useV2 !== wantsV2()) { void start(); return; }
-      const createEditor = v2?.createAppEditor ?? (await import("../lib/prosemirror/editor.js")).createEditor;
-      if (disposed || token !== generation || !host || !target) return;
-      if (useV2 !== wantsV2()) { void start(); return; }
       const currentSource = sourceString(target.state.doc);
       comparisonSource = currentSource;
       if (recoveryDraft?.kind && !recoveryDraft.stale && recoveryDraft.baseSource !== currentSource) {
         onRecovery(fileId, { ...recoveryDraft, stale: true, reason: "source-changed" });
       }
       const selection = target.state.selection.main;
-      v2Active = useV2;
       annotationDismissedFor = null;
       searchOpen = false;
-      editor = createEditor(host, {
-        source: currentSource, format, project, ...(useV2 ? { subscribeProject } : {}), vim: keys === "vim",
-        quartoResults: currentQuartoResults(), resultsRevision,
+      editor = createAppEditor(host, {
+        source: currentSource, format, project, subscribeProject, vim: keys === "vim",
+        quartoResults: currentQuartoResults(),
         review, recoveryDraft,
-        initialSourceSelection: { anchor: selection.anchor, head: selection.head, anchorAssoc: selection.assoc ?? 1, headAssoc: selection.assoc ?? 1 },
+        initialSourceSelection: { anchor: selection.anchor, head: selection.head },
         labels, onChange: plan => {
           const accepted = fromVisual(plan);
-          if (useV2 && !accepted) queueMicrotask(() => { if (!disposed && target) syncDocument(target.state.doc); });
+          if (!accepted) queueMicrotask(() => { if (!disposed && target) syncDocument(target.state.doc); });
           return accepted;
         },
         onSearch: () => { void openSearch(); },
         onMode: mode => { vimMode = mode; unsupportedKeys = ""; },
         onUnsupported: keys => { unsupportedKeys = keys; },
         onSelect: selection => {
-          activeMarks = useV2 ? selection.activeMarks ?? [] : [];
+          activeMarks = selection.activeMarks ?? [];
           maxHeading = selection.maxHeading;
           blockStyle = selection.level ? "h" + selection.level : "paragraph";
           selectedText = selection.from < selection.to;
@@ -326,7 +292,7 @@
         },
         onUndo: () => undo(target), onRedo: () => {
           const accepted = redo(target);
-          if (useV2 && accepted) isolatedManager = target.state.field(undoManagerField, false);
+          if (accepted) isolatedManager = target.state.field(undoManagerField, false);
           return accepted;
         },
       });
@@ -337,19 +303,9 @@
       }
       updateNativeCopyAvailability();
     }
-    restartEditor = () => {
-      if (disposed || restarting) return;
-      restarting = true;
-      const selection = editor?.getSourceSelection();
-      if (selection) pendingSourceSelection = { ...selection, focus: false, flash: false };
-      editor?.destroy();
-      editor = null;
-      void start().finally(() => { restarting = false; });
-    };
     void start();
     return () => {
       disposed = true;
-      restartEditor = null;
       const selection = editor?.getSourceSelection();
       if (selection && target && activeFile() === fileId && sourceString(target.state.doc) === editor.getSource()) target.dispatch({ selection: EditorSelection.range(selection.anchor, selection.head) });
       editor?.destroy();
@@ -360,10 +316,10 @@
   });
 </script>
 
-<div class="pm-app-pane" class:pm-app-v2={v2Active} spellcheck={spellcheck ? "true" : "false"}>
+<div class="pm-app-pane" spellcheck={spellcheck ? "true" : "false"}>
   <div class="pm-app-toolbar" role="toolbar" aria-label={m.pm_formatting()}>
     <label class="pm-heading-control">
-      <select aria-label={m.pm_heading_level()} value={blockStyle} onchange={event => { if (editor?.command(event.currentTarget.value) === false && v2Active) event.currentTarget.value = blockStyle; }}>
+      <select aria-label={m.pm_heading_level()} value={blockStyle} onchange={event => { if (editor?.command(event.currentTarget.value) === false) event.currentTarget.value = blockStyle; }}>
         <option value="paragraph">{m.pm_paragraph()}</option>
         <option value="h1">{m.pm_heading1()}</option><option value="h2">{m.pm_heading2()}</option>
         <option value="h3">{m.pm_heading3()}</option>{#if maxHeading >= 4}<option value="h4">{m.pm_heading4()}</option>{/if}
@@ -371,7 +327,7 @@
       </select>
     </label>
     {#each toolbar as [command, label, icon]}
-      <button type="button" data-tip={label} aria-label={label} data-pmv2-style={v2Active && commandMarks[command] ? "" : undefined} aria-pressed={v2Active && commandMarks[command] ? activeMarks.includes(commandMarks[command]) : undefined} onclick={() => editor?.command(command)}>
+      <button type="button" data-tip={label} aria-label={label} data-pmv2-style={commandMarks[command] ? "" : undefined} aria-pressed={commandMarks[command] ? activeMarks.includes(commandMarks[command]) : undefined} onclick={() => editor?.command(command)}>
         {#if command === "bold"}<strong>{icon}</strong>
         {:else if command === "italic"}<em>{icon}</em>
         {:else}{icon}{/if}
@@ -449,7 +405,7 @@
         </details>
       {/if}
       <div class="pm-app-recovery-actions">
-        {#if !recoveryDraft.stale}
+        {#if recoveryDraft.engine === "v2" && recoveryDraft.kind === "object" && !recoveryDraft.stale}
           <button type="button" onclick={() => { if (editor?.resumeDraft(recoveryDraft)) onRecovery(fileId, null); }}>{m.pm_resume_draft()}</button>
         {/if}
         <button type="button" onclick={discardRecovery}>{m.pm_discard()}</button>
@@ -502,12 +458,12 @@
   .pm-app-recovery textarea { display:block; width:100%; max-height:9rem; margin-top:.4rem; padding:.4rem; resize:vertical; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; font:.8rem/1.4 ui-monospace,monospace; }
   .pm-app-recovery-actions { display:flex; gap:.4rem; margin-top:.4rem; }
   .pm-app-recovery-actions button { min-height:1.8rem; padding:.25rem .55rem; border:1px solid var(--color-border); border-radius:.3rem; background:var(--color-raised); color:var(--color-text); cursor:pointer; }
-  .pm-app-v2 { min-width:0; }
-  .pm-app-v2 .pm-app-toolbar { flex:0 0 auto; }
-  .pm-app-v2 .pm-app-recovery { flex:0 1 auto; min-height:0; max-height:40%; min-width:0; box-sizing:border-box; overflow:auto; overflow-wrap:anywhere; }
-  .pm-app-v2 .pm-app-recovery textarea { box-sizing:border-box; min-width:0; max-width:100%; }
-  .pm-app-v2 .pm-app-recovery-actions { flex-wrap:wrap; }
-  .pm-app-v2 .pm-app-scroll { min-height:min(8rem, 30%); min-width:0; }
+  .pm-app-pane { min-width:0; }
+  .pm-app-pane .pm-app-toolbar { flex:0 0 auto; }
+  .pm-app-pane .pm-app-recovery { flex:0 1 auto; min-height:0; max-height:40%; min-width:0; box-sizing:border-box; overflow:auto; overflow-wrap:anywhere; }
+  .pm-app-pane .pm-app-recovery textarea { box-sizing:border-box; min-width:0; max-width:100%; }
+  .pm-app-pane .pm-app-recovery-actions { flex-wrap:wrap; }
+  .pm-app-pane .pm-app-scroll { min-height:min(8rem, 30%); min-width:0; }
   .pm-app-scroll { min-height:0; flex:1; overflow:auto; container-type:inline-size; }
   .pm-app-page { box-sizing:border-box; width:min(100%, 54rem); min-height:100%; margin:0 auto; padding:2rem 40px; background:var(--color-raised); box-shadow:0 2px 16px color-mix(in srgb,var(--color-text) 7%,transparent); }
   :global(.pm-typst-list-item) { position:relative; }

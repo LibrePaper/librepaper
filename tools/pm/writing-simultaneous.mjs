@@ -41,8 +41,7 @@ export async function checkWritingSimultaneous(owner, peer, source, format, save
   // Install the listener before application socket listeners by creating the
   // real connected Editors again. Authentication stays in each browser context.
   await Promise.all([owner.reload(), peer.reload()]);
-  const v2 = new URL(owner.url()).searchParams.get("visual") !== "v1";
-  const editor = page => page.locator(v2 ? ".pm-paper .pmv2-content" : ".pm-paper .ProseMirror");
+  const editor = page => page.locator(".pm-paper .pmv2-content");
   for (const page of [owner, peer]) {
     const mode = page.getByRole("switch", { name: "Visual mode" });
     await mode.waitFor({ state: "visible" });

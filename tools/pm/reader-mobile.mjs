@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 const text = n => `Linked passage ${n} contains a distinctive sentence for navigation.`;
 
 /** Check compact Reader restores the preview reading place after editing. */
-export async function checkMobile(page, format, v2Review = false) {
+export async function checkMobile(page, format) {
   const original = page.viewportSize();
   const visual = page.getByRole("switch", { name: "Visual mode" });
   const preview = page.frameLocator('iframe[title="Document"]');
@@ -23,7 +23,7 @@ export async function checkMobile(page, format, v2Review = false) {
   const top = n => preview.getByText(text(n), { exact: true }).evaluate(el => el.getBoundingClientRect().top);
 
   try {
-    for (const [mode, selector] of [["source", ".cm-line"], ["visual", v2Review ? ".pm-paper .pmv2-content p" : ".pm-paper .ProseMirror p"]]) {
+    for (const [mode, selector] of [["source", ".cm-line"], ["visual", ".pm-paper .pmv2-content p"]]) {
       await visual.click();
       await page.setViewportSize({width: 390, height: 844});
       await tab("Preview").focus();
@@ -52,28 +52,26 @@ export async function checkMobile(page, format, v2Review = false) {
       await page.setViewportSize(original);
       await visual.waitFor();
     }
-    if (v2Review) {
-      await page.setViewportSize({ width: 390, height: 844 });
-      await tab("Source").focus();
-      await tab("Source").press("Enter");
-      const target = page.locator(".pm-paper .pmv2-content p").filter({ hasText: text(17) }).first();
-      await target.waitFor({ state: "visible" });
-      await target.click();
-      await target.selectText();
-      await page.keyboard.press("ArrowRight");
-      await page.keyboard.type(" Updated.");
-      const edited = text(17) + " Updated.";
-      await page.waitForFunction(expected => [...document.querySelectorAll(".pmv2-content p")].some(node => node.textContent === expected), edited);
-      await revealPreview();
-      await preview.getByText(edited, { exact: true }).waitFor({ timeout: 60000 });
-      await tab("Source").click();
-      await target.click();
-      await page.keyboard.press("Control+z");
-      await page.waitForFunction(expected => [...document.querySelectorAll(".pmv2-content p")].some(node => node.textContent === expected), text(17));
-      await revealPreview();
-      await preview.getByText(text(17), { exact: true }).waitFor({ timeout: 60000 });
-      await preview.getByText(edited, { exact: true }).waitFor({ state: "detached", timeout: 60000 });
-    }
+    await page.setViewportSize({ width: 390, height: 844 });
+    await tab("Source").focus();
+    await tab("Source").press("Enter");
+    const target = page.locator(".pm-paper .pmv2-content p").filter({ hasText: text(17) }).first();
+    await target.waitFor({ state: "visible" });
+    await target.click();
+    await target.selectText();
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.type(" Updated.");
+    const edited = text(17) + " Updated.";
+    await page.waitForFunction(expected => [...document.querySelectorAll(".pmv2-content p")].some(node => node.textContent === expected), edited);
+    await revealPreview();
+    await preview.getByText(edited, { exact: true }).waitFor({ timeout: 60000 });
+    await tab("Source").click();
+    await target.click();
+    await page.keyboard.press("Control+z");
+    await page.waitForFunction(expected => [...document.querySelectorAll(".pmv2-content p")].some(node => node.textContent === expected), text(17));
+    await revealPreview();
+    await preview.getByText(text(17), { exact: true }).waitFor({ timeout: 60000 });
+    await preview.getByText(edited, { exact: true }).waitFor({ state: "detached", timeout: 60000 });
   } finally {
     await page.setViewportSize(original);
   }
