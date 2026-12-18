@@ -50,3 +50,13 @@ test("delete a paragraph through the start of a heading while retaining its mark
   assert.equal(plan?.source, "Before.\n\n## Heading\n\nAfter.");
   assert.equal(plan.caret, plan.source.indexOf("Heading"));
 });
+
+test("keep the paragraph boundary when only its complete text is selected", () => {
+  for (const newline of ["\n", "\r\n"]) {
+    const separator = newline.repeat(2);
+    const snapshot = parseDocument(`Alpha beta.${separator}Following paragraph.`, "markdown");
+    const plan = planDeleteParagraphs(snapshot, rangeOf(snapshot.blocks[0]));
+    assert.equal(plan?.source, `${separator}Following paragraph.`);
+    assert.equal(plan.caret, 0);
+  }
+});

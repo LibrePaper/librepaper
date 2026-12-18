@@ -769,6 +769,9 @@ export function planDeleteParagraphs(snapshot, { from, to, next }) {
     if (!(prose(following) || heading) || (edgeOf(following, "from") ?? following.from) !== next ||
         !whitespaceOutsideComments(end, following.from)) return null;
     end = following.from;
+  } else if (source[end - 1] === "\n") {
+    // Selecting the content leaves its paragraph boundary in place.
+    end -= source[end - 2] === "\r" ? 2 : 1;
   }
 
   const changes = [];
