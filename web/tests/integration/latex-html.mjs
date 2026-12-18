@@ -150,7 +150,7 @@ assert.equal(active.instances[0].dead, true, "a view switch terminates an active
 assert.equal((await active.compile(tree("returned"), { base })).html, "fresh preview");
 active.cancel();
 
-const timed = harness({ deadline: 1000, run: () => new Promise(() => {}) });
+const timed = harness({ run: () => new Promise(() => {}) });
 await assert.rejects(timed.compile(tree("loop"), { base }), /timed out/);
 assert.equal(timed.instances[0].dead, true);
 timed.cancel();
@@ -270,7 +270,7 @@ console.log("latex-html: warm resources, snapshots, queued edits, cancellation, 
   build.finish();
 
   // A deadline ends the running step "timeout".
-  const hung = harness({ deadline: 1000, run: () => new Promise(() => {}) });
+  const hung = harness({ run: () => new Promise(() => {}) });
   const hungBuild = startBuild("latex-html");
   await assert.rejects(hung.compile(tree("hung"), { base, steps: hungBuild }));
   assert.equal(hungBuild.list().at(-1).kind, "convert");
