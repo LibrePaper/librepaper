@@ -37,6 +37,19 @@ wait_for(function() return lp.project() ~= nil and entries and #entries > 0 end,
 local entry = entries[1]
 assert(entry and entry.kind == "text", "Neovim did not list a text file")
 
+local follow_url = lp.project().url
+local project_url = follow_url:gsub("[?#].*$", "")
+local opened_url
+vim.ui.open = function(url)
+  opened_url = url
+  return true
+end
+vim.cmd("LPProject web")
+assert(opened_url == project_url, "LPProject web must open the project URL without query or hash")
+opened_url = nil
+vim.cmd("LPPreview")
+assert(opened_url == follow_url, "LPPreview must open the original follow URL")
+
 wait_for(function() return vim.api.nvim_win_get_config(0).relative ~= "" end, "LPFile picker did not open")
 vim.api.nvim_feedkeys(vim.keycode("<CR>"), "mx", false)
 local buffer

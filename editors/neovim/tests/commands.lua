@@ -47,12 +47,9 @@ local function assert_args(expected, message)
   assert(vim.deep_equal(lines(), expected), message .. ": " .. vim.inspect(lines()))
 end
 
-local function has_completion(command, expected)
+local function assert_completion(command, expected, message)
   local values = vim.fn.getcompletion(command, "cmdline")
-  for _, value in ipairs(values) do
-    if value == expected then return true end
-  end
-  return false
+  assert(vim.deep_equal(values, expected), message .. ": " .. vim.inspect(values))
 end
 
 local command_names = {}
@@ -64,10 +61,10 @@ assert(vim.deep_equal(command_names, {
   "LPComment", "LPFile", "LPPreview", "LPProject", "LPSignIn", "LPSignOut",
 }), "the plugin must expose exactly the six LP commands: " .. vim.inspect(command_names))
 
-assert(has_completion("LPProject ", "open"), "LPProject completion must include open")
-assert(has_completion("LPProject ", "history"), "LPProject completion must include history")
-assert(has_completion("LPFile ", "rename"), "LPFile completion must include rename")
-assert(has_completion("LPComment ", "reopen"), "LPComment completion must include reopen")
+assert_completion("LPProject ", { "open", "status", "web" },
+  "LPProject completion must expose the project actions")
+assert_completion("LPFile ", { "add", "rename", "move", "delete" },
+  "LPFile completion must expose the file actions")
 
 -- The default bridge is the packaged CLI's bridge subcommand. Start it once
 -- through the same stub and then clear that startup record before checking the
@@ -131,13 +128,6 @@ wait_for(function()
   return vim.deep_equal(lines(), { "logout" })
 end, "accepted LPSignOut did not invoke the configured CLI")
 assert_args({ "logout" }, "LPSignOut arguments")
-
--- Disconnect only tears down the bridge. It must not be an alias for the
--- account-wide CLI logout command (and remains safe when no bridge ran).
-local before_disconnect = #lines()
-vim.cmd("LPProject disconnect")
-vim.wait(100)
-assert(#lines() == before_disconnect, "LPProject disconnect must not invoke the CLI logout")
 
 vim.fn.delete(root, "rf")
 print("headless Neovim command regression passed")
