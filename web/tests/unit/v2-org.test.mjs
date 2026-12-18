@@ -116,3 +116,39 @@ test("Org checkbox text edits preserve the native checkbox and list marker", () 
   assert.deepEqual(edit("Next")?.changes, [{ from: field.from, to: field.to, expected: "First", insert: "Next" }]);
   assert.equal(planEdit(snapshot, { kind: "split", id: field.id, from: 2 }), null);
 });
+
+test("Enter continues an Org task or bullet and exits from its empty last item", () => {
+  for (const [native, prefix, newline, box] of [
+    ["- [X] First", "- [ ] ", "\n", " "],
+    ["- First\r\n", "- ", "\r\n", undefined],
+  ]) {
+    const body = native.trimEnd();
+    const original = parseDocument(native, "org");
+    const [field] = original.fields;
+    const split = planEdit(original, { kind: "split", id: field.id, from: field.text.length });
+    assert.equal(split?.source, body + newline + prefix + native.slice(body.length));
+    const next = parseDocument(split.source, "org");
+    const items = next.blocks.filter(block => block.kind === "item");
+    assert.equal(items.length, 2);
+    assert.equal(items[1].task?.box, box);
+    const [empty] = items[1].inline;
+    assert.equal(empty.text, "");
+    assert.equal(empty.from, split.caret);
+    assert.equal(empty.to, split.caret);
+    const typed = planEdit(next, { kind: "replace", id: empty.id, from: 0, to: 0, text: "Second" });
+    assert.equal(typed?.source, body + newline + prefix + "Second" + native.slice(body.length));
+    const exit = planEdit(next, { kind: "split", id: empty.id, from: 0 });
+    assert.equal(exit?.source, body + newline.repeat(2));
+    const prose = parseDocument(exit.source, "org").fields.find(item => item.from === exit.caret);
+    assert.equal(prose?.kind, "prose");
+    assert.equal(prose.text, "");
+  }
+});
+
+test("Org continues a nested checkbox at its own indentation", () => {
+  const source = "- Parent\n  - [X] Done\n\nFollowing.";
+  const snapshot = parseDocument(source, "org");
+  const field = snapshot.fields.find(item => item.text === "Done");
+  const plan = planEdit(snapshot, { kind: "split", id: field.id, from: field.text.length });
+  assert.equal(plan?.source, source.replace("Done", "Done\n  - [ ] "));
+});

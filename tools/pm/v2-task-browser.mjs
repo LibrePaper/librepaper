@@ -19,6 +19,42 @@ export async function tutorialTaskBox(paper, source, format) {
   };
 }
 
+export async function checkTutorialTaskEnter(page, paper, source, format, { placeCaret, readSource, modifier }) {
+  const lastText = format === "org"
+    ? "Leave a comment on this paragraph"
+    : "Leave a comment on the paragraph above the checklist";
+  const at = source.indexOf(lastText) + lastText.length;
+  assert.equal(source.slice(at - lastText.length, at + 1), lastText + "\n", format);
+  const prefix = format === "latex" ? "  \\item{} [ ] " : "- [ ] ";
+  const insertedText = "Try another edit";
+  const empty = source.slice(0, at) + "\n" + prefix + source.slice(at);
+  const filled = source.slice(0, at) + "\n" + prefix + insertedText + source.slice(at);
+  const boxes = paper.locator(".pmv2-task-box");
+
+  assert.equal(await placeCaret(lastText, at), true, `${format}: caret at the end of the last task`);
+  await page.keyboard.press("Enter");
+  const fifth = boxes.nth(4);
+  await fifth.waitFor({ state: "visible" });
+  assert.equal(await boxes.count(), 5, `${format}: Enter creates exactly one checkbox`);
+  assert.equal(await fifth.textContent(), "☐", `${format}: the new checkbox is unchecked`);
+  assert.equal(await readSource(), empty, `${format}: native bytes after Enter`);
+
+  await page.keyboard.insertText(insertedText);
+  await paper.getByText(insertedText, { exact: false }).waitFor({ state: "visible" });
+  assert.equal(await readSource(), filled, `${format}: native bytes after typing`);
+
+  await page.keyboard.press(`${modifier}+z`);
+  const undone = await readSource();
+  // The app can group consecutive edits. The standalone demo records each one.
+  if (undone !== source) {
+    assert.equal(undone, empty, `${format}: undo removes the typed words`);
+    await page.keyboard.press(`${modifier}+z`);
+  }
+  await fifth.waitFor({ state: "detached" });
+  assert.equal(await boxes.count(), 4, `${format}: undo restores the four original tasks`);
+  assert.equal(await readSource(), source, `${format}: undo restores the complete native source`);
+}
+
 export async function checkV2Task(page) {
   await page.waitForFunction(() => Boolean(window.pmV2Demo));
   const source = "- [ ] Draft **notes**\n  - [X] Nested";
@@ -50,5 +86,10 @@ export async function checkV2Task(page) {
     await paper.focus();
     await page.keyboard.press(`${modifier}+z`);
     await sourceIs(tutorial);
+    await checkTutorialTaskEnter(page, paper, tutorial, format, {
+      placeCaret: (_, at) => page.evaluate(at => window.pmV2Demo.editor.selectSource(at), at),
+      readSource: () => page.evaluate(() => window.pmV2Demo.source),
+      modifier,
+    });
   }
 }

@@ -142,6 +142,13 @@ function guard(field, openers) {
   if (held.length) field.bracket = held.map(([open]) => open).join("");
 }
 
+// Keep the line breaks and indentation before the next item or closing command out of the field.
+function itemContentEnd(source, body, limit) {
+  const content = source.slice(body, limit);
+  const trailing = /(?:^|\r?\n)[ \t\r\n]*$/.exec(content);
+  return body + (trailing?.index ?? content.length);
+}
+
 /** Items of a list, or null. Labels are literal fields, or with "reference" protected. In Beamer the overlay of an item belongs to its protected marker. */
 export function listItems(source, from, to, environments, prose, labels = /** @type {boolean | "reference"} */ (false), tasks = false) {
   const beamer = environments.has("frame");
@@ -156,7 +163,7 @@ export function listItems(source, from, to, environments, prose, labels = /** @t
       const task = { box: head[1], boxAt: body + head[0].length - 2 };
       body += head[0].length;
       while (body < limit && /[ \t]/.test(source[body])) body++;
-      const contentTo = /^[ \t\r\n]*$/.test(source.slice(body, limit)) ? body : limit;
+      const contentTo = itemContentEnd(source, body, limit);
       return { ...prose(body, contentTo, "item"), from: from + item.index, to: limit, task };
     }
     let label = null;
@@ -178,7 +185,7 @@ export function listItems(source, from, to, environments, prose, labels = /** @t
       for (const field of literalLabel) field.option = true;
       if (literalLabel.length) literalLabel.at(-1).optionEnd = true;
     }
-    const contentTo = /^[ \t\r\n]*$/.test(source.slice(body, limit)) ? body : limit;
+    const contentTo = itemContentEnd(source, body, limit);
     const block = { ...prose(body, contentTo, "item", { marker: source.slice(from + item.index, body) }), from: from + item.index, to: limit };
     guard(block.inline[0], beamer ? [["[", at], ["<", at]] : [["[", body]]);
     if (label) {

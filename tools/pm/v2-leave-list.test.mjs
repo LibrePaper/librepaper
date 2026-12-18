@@ -105,3 +105,54 @@ for (const newline of ["\n", "\r\n"]) test(`latex: exact exit spacing retains cl
   assert.equal(planEdit(fresh, { kind: "replace", id: field.id, from: 0, to: 0, text: "New" })?.source,
     expected.replace(newline.repeat(4), newline.repeat(2) + "New" + newline.repeat(2)));
 });
+
+for (const [format, before, task, next, after] of [
+  ["markdown", "- Parent\r\n", "  - [X] Done", "  - [ ] ", "\r\n\r\nFollowing."],
+  ["quarto", "", "- [x] Done", "- [ ] ", "\n\nFollowing."],
+  ["typst", "", "- [x] Done", "- [ ] ", "\n\nFollowing."],
+  ["latex", "\\begin{itemize}\n", "  \\item{} [x] Done", "  \\item{} [ ] ", "\n\\end{itemize}"],
+]) {
+  test(`${format}: Enter after a checked item inserts an unchecked editable sibling`, () => {
+    const source = before + task + after;
+    const newline = source.includes("\r\n") ? "\r\n" : "\n";
+    const at = before.length + task.length;
+    const snapshot = parseDocument(source, format);
+    const field = snapshot.fields.find(item => item.kind === "item" && item.text === "Done");
+    assert.ok(field);
+    const plan = planEdit(snapshot, { kind: "split", id: field.id, from: field.text.length });
+    const insert = newline + next;
+    assert.deepEqual(plan?.changes, [{ from: at, to: at, expected: "", insert }]);
+    assert.equal(plan.caret, at + insert.length);
+    assert.equal(plan.source, before + task + insert + after);
+    const fresh = parseDocument(plan.source, format);
+    const empty = fresh.fields.find(item => item.kind === "item" && item.text === "" && item.from === plan.caret);
+    assert.ok(empty, "the new checkbox has an editable item field");
+    const typed = planEdit(fresh, { kind: "replace", id: empty.id, from: 0, to: 0, text: "Next task" });
+    assert.equal(typed?.source, before + task + insert + "Next task" + after);
+  });
+}
+
+test("latex: Enter in an ordinary item inserts a sibling before an indented closer", () => {
+  const source = "\\begin{itemize}\n    \\item One\n  \\end{itemize}\n";
+  const snapshot = parseDocument(source, "latex");
+  const field = snapshot.fields.find(item => item.kind === "item" && item.text === "One");
+  assert.ok(field);
+  const at = source.indexOf("One") + "One".length;
+  const insert = "\n    \\item ";
+  const plan = planEdit(snapshot, { kind: "split", id: field.id, from: field.text.length });
+  assert.deepEqual(plan?.changes, [{ from: at, to: at, expected: "", insert }]);
+  assert.equal(plan.source, "\\begin{itemize}\n    \\item One\n    \\item \n  \\end{itemize}\n");
+  assert.equal(plan.caret, at + insert.length);
+});
+
+test("markdown: Enter at the end of a styled list item preserves its closing delimiter", () => {
+  const source = "- Draft **notes**\n\nFollowing.";
+  const snapshot = parseDocument(source, "markdown");
+  const field = snapshot.fields.find(item => item.text === "notes");
+  assert.ok(field);
+  const at = source.indexOf("\n");
+  const plan = planEdit(snapshot, { kind: "split", id: field.id, from: field.text.length });
+  assert.deepEqual(plan?.changes, [{ from: at, to: at, expected: "", insert: "\n- " }]);
+  assert.equal(plan.source, "- Draft **notes**\n- \n\nFollowing.");
+  assert.equal(plan.caret, at + "\n- ".length);
+});

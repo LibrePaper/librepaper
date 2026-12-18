@@ -63,9 +63,12 @@ export function guardOrgEdit(snapshot, op, field, plan) {
   const map = (pos, after) => pos + changes.reduce((shift, change) =>
     shift + (change.to < pos || change.to === pos && (after || change.from < pos) ? delta(change) : 0), 0);
   const take = (kind, from, to) => next.delete(`${kind}:${from}:${to}`);
+  const splitItem = op.kind === "split" && field.kind === "item";
   for (const token of syntaxOf(snapshot).values()) {
     const overlap = changes.filter(change => change.from < token.to && change.to > token.from);
     if (overlap.length) {
+      if (splitItem && !field.text && token.kind === "item" && token.to === field.from &&
+          changes.length === 1 && overlap[0].from === token.from && overlap[0].to === token.to) continue;
       if (!token.style || !overlap.some(change => change.from <= token.from && change.to >= token.to)) return null;
       continue;
     }
@@ -76,7 +79,7 @@ export function guardOrgEdit(snapshot, op, field, plan) {
     if (!take(`open ${op.mark}`, open.from, open.from + open.insert.length) ||
         !take(`close ${op.mark}`, close.from + open.insert.length, close.from + open.insert.length + close.insert.length)) return null;
   }
-  if (op.kind === "split" && field.kind === "item") {
+  if (splitItem && field.text) {
     const [change] = changes;
     const start = change.from + (/^\r?\n/.exec(change.insert)?.[0].length || 0);
     if (!take("item", start, plan.caret)) return null;

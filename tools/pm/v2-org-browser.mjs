@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
-import { readTaskTutorial, tutorialTaskBox } from "./v2-task-browser.mjs";
+import { checkTutorialTaskEnter, readTaskTutorial, tutorialTaskBox } from "./v2-task-browser.mjs";
 
 const title = "Learn LibrePaper with Org";
 const iconPath = "librepaper-icon.png";
@@ -243,6 +243,11 @@ export async function checkV2Org(page) {
     await page.keyboard.press("Space");
     await tutorialIs(withState("X"));
     await undoTutorial();
+    await checkTutorialTaskEnter(page, paper, tutorial, "org", {
+      placeCaret: needle => page.evaluate(needle => window.caretAt(needle, needle.length), needle),
+      readSource: () => page.evaluate(() => window.currentText()),
+      modifier: "Control",
+    });
   } finally {
     await page.evaluate(url => history.replaceState(null, "", url), url);
   }

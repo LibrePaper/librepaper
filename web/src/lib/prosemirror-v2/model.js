@@ -274,13 +274,13 @@ function splitsBrackets(source, plan) {
   for (const bracket of source.slice(plan.changes[0].from, plan.changes.at(-1).to).replace(/\\./gs, "").replace(/[^[\]]/g, "")) if ((depth += bracket === "[" ? 1 : -1) < 0) return true;
   return depth !== 0;
 }
-function leaveEmptyItem(snapshot, context, field) {
+function leaveEmptyItem(snapshot, context, field, marker = field.marker) {
   const { source, format } = snapshot, { block, ancestors, siblings, index } = context;
   if (field.text !== "" || field.extents.length || index === 0 || siblings[index - 1].kind !== "item") return null;
   const newline = source.includes("\r\n") ? "\r\n" : "\n";
-  const markerFrom = field.from - field.marker.length, lineFrom = source.lastIndexOf("\n", markerFrom - 1) + 1;
+  const markerFrom = field.from - marker.length, lineFrom = source.lastIndexOf("\n", markerFrom - 1) + 1;
   let removeTo = field.from, at = lineFrom;
-  if (source.slice(lineFrom, markerFrom).trim() || source.slice(markerFrom, field.from) !== field.marker) return null;
+  if (source.slice(lineFrom, markerFrom).trim() || source.slice(markerFrom, field.from) !== marker) return null;
   const parent = ancestors.at(-1), listParent = ancestors.at(-2);
   const nestedLatex = format === "latex" && listParent && !listParent.role && !listParent.documentBody &&
     listParent.children.at(-1) === parent && ancestors.every(item => item.kind === "container") &&
@@ -297,7 +297,7 @@ function leaveEmptyItem(snapshot, context, field) {
     removeTo = end - /[ \t]*$/.exec(source.slice(field.from, end))[0].length;
     at = list.to;
   } else if (!nestedTypst && (ancestors.length || indentation(source, block)) ||
-      !/^(?:[-+*]|[1-9]\d*[.)])[ \t]+$/.test(field.marker) || siblings[index + 1]?.kind === "item" ||
+      !block.task && !/^(?:[-+*]|[1-9]\d*[.)])[ \t]+$/.test(marker) || siblings[index + 1]?.kind === "item" ||
       siblings[index + 1]?.role === "item-continuation" || source.slice(field.from, block.to).trim()) return null;
   const gapFrom = format === "latex" ? at : field.from;
   const gap = /^(?:\r?\n)*/.exec(source.slice(gapFrom))[0];
@@ -336,6 +336,47 @@ function splitItemMarker(source, format, context, field) {
   if (format !== "typst" && number === 1) return field.marker;
   if (previous && (previous[3] !== current[3] || Number(previous[2]) !== number - 1)) return null;
   return current[1] + (number + 1) + current[3] + current[4];
+}
+
+function splitItemEnd(snapshot, context, field, wrappers) {
+  const { source, format } = snapshot, { block } = context;
+  const first = block.inline[0];
+  if (!first.id || block.inline.at(-1) !== field) return null;
+  const bodyFrom = styleExtents(first)[0]?.from ?? first.from;
+  let at = field.to;
+  for (let index = wrappers.length - 1; index >= 0; index--) {
+    const wrapper = wrappers[index];
+    if (wrapper.bodyTo !== at) return null;
+    at = wrapper.to;
+  }
+  if (source.slice(at, block.to).trim()) return null;
+  const lineFrom = source.lastIndexOf("\n", block.from - 1) + 1;
+  const prefix = source.slice(lineFrom, bodyFrom);
+  if (source.slice(lineFrom, block.from).trim() || /[\r\n]/.test(prefix)) return null;
+  const indent = /^[ \t]*/.exec(prefix)[0];
+  let marker;
+  if (block.task) {
+    const box = block.task.boxAt - lineFrom;
+    if (source.slice(block.task.boxAt - 1, block.task.boxAt + 2) !== `[${block.task.box}]` ||
+        box <= indent.length || !/^[ \t]*$/.test(prefix.slice(box + 2))) return null;
+    if (!field.text && first === field) return leaveEmptyItem(snapshot, context, field, prefix.slice(indent.length));
+    marker = prefix.slice(indent.length, box) + " " + prefix.slice(box + 1);
+    if (!/[ \t]$/.test(marker)) marker += " ";
+  } else {
+    if (!first.marker || block.extents?.length || first.option || block.inline.some(item => item.optionEnd) ||
+        prefix !== indent + first.marker && prefix !== first.marker) return null;
+    marker = splitItemMarker(source, format, context, first);
+    if (marker == null) return null;
+    if (prefix === first.marker) marker = marker.slice(indent.length);
+  }
+  const newline = source.includes("\r\n") ? "\r\n" : "\n";
+  const plan = finish(source, at, at, newline + indent + marker);
+  const fresh = parseDocument(plan.source, format);
+  const empty = fresh.fields.find(item => item.kind === "item" && item.from === plan.caret && item.to === plan.caret);
+  const sibling = empty && contextOf(fresh.blocks, empty);
+  return sibling && sibling.index === context.index + 1 &&
+    sibling.ancestors.length === context.ancestors.length &&
+    (!block.task || sibling.block.task?.box === " ") ? plan : null;
 }
 
 function embeddedEdit(snapshot, field, op) {
@@ -501,6 +542,8 @@ function planChange(snapshot, op) {
   const context = contextOf(snapshot.blocks, field);
   if (!context) return null;
   if (context.block.kind === "prose") return proseStructure(snapshot, op, field, wrappers, context);
+  if (op.kind === "split" && context.block.kind === "item" && localFrom === field.text.length &&
+      (context.block.task || marks.length || context.block.inline.length > 1)) return splitItemEnd(snapshot, context, field, wrappers);
   if (context.block.inline?.length !== 1 || context.block.inline[0].id !== field.id || marks.length) return null;
   const newline = source.includes("\r\n") ? "\r\n" : "\n";
   if (op.kind === "split") {
