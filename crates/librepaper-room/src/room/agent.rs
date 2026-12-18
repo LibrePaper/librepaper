@@ -352,6 +352,15 @@ enum TrackedInput {
     Patches(Vec<Patch>),
 }
 
+/// Keep credential identifiers out of the shared document. The namespace
+/// cannot match a legacy `agent:<display name>`, even if names are reused.
+pub(super) fn suggestion_owner(document_id: Uuid, principal: &str) -> String {
+    let digest = librepaper_base::digest::Digest::of(
+        format!("suggestion-owner\0{document_id}\0{principal}").as_bytes(),
+    );
+    format!("agent-v2:{}", digest.to_hex())
+}
+
 /// One agent pass, applied to the document as tracked changes. Like
 /// [`super::source_change::SourceChange`] it prepares its source on a fork and leaves a label
 /// naming the request, which is what makes a retry answer without applying
@@ -363,10 +372,8 @@ pub struct AgentTrackedCommand {
     document_id: Uuid,
     request_id: Uuid,
     input: TrackedInput,
-    /// The stable author key stored with each change, `agent:<name>`.
+    /// The stable author key stored with each change.
     who: String,
-    /// The display name the changes are shown under.
-    author: String,
     /// The pass id, which groups the pass's changes.
     run: String,
     author_account_id: Option<Uuid>,
@@ -382,7 +389,7 @@ impl AgentTrackedCommand {
         document_id: Uuid,
         request_id: Uuid,
         edits: Vec<TrackedEdit>,
-        author: String,
+        principal: String,
         run: String,
         author_account_id: Option<Uuid>,
         author_label: String,
@@ -398,7 +405,7 @@ impl AgentTrackedCommand {
             document_id,
             request_id,
             TrackedInput::Edits(edits),
-            author,
+            principal,
             run,
             author_account_id,
             author_label,
@@ -414,7 +421,7 @@ impl AgentTrackedCommand {
         document_id: Uuid,
         request_id: Uuid,
         change: &SourceChange,
-        author: String,
+        principal: String,
         run: String,
         author_account_id: Option<Uuid>,
         author_label: String,
@@ -433,7 +440,7 @@ impl AgentTrackedCommand {
             document_id,
             request_id,
             TrackedInput::Patches(change.patches.clone()),
-            author,
+            principal,
             run,
             author_account_id,
             author_label,
@@ -446,7 +453,7 @@ impl AgentTrackedCommand {
         document_id: Uuid,
         request_id: Uuid,
         input: TrackedInput,
-        author: String,
+        principal: String,
         run: String,
         author_account_id: Option<Uuid>,
         author_label: String,
@@ -456,8 +463,7 @@ impl AgentTrackedCommand {
             document_id,
             request_id,
             input,
-            who: format!("agent:{author}"),
-            author,
+            who: suggestion_owner(document_id, &principal),
             run,
             author_account_id,
             author_label,
@@ -597,7 +603,7 @@ impl Command for AgentTrackedCommand {
         let planned = self.planned(head).map_err(CommandError::Conflict)?;
         let by = track::Author {
             who: &self.who,
-            author: &self.author,
+            author: &self.author_label,
         };
         let run = self.run.as_str();
         let now_ms = (time::OffsetDateTime::now_utc().unix_timestamp_nanos() / 1_000_000) as i64;
