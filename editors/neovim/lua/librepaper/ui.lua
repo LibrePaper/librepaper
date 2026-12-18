@@ -21,8 +21,13 @@ local state = {
   following = nil,
   comment_index = 0,
   presence_timer = nil,
+  managed_buffers = {},
 }
 M.state = state
+
+local function present(value)
+  return value ~= nil and value ~= vim.NIL
+end
 
 local function notify(msg)
   vim.schedule(function()
@@ -34,6 +39,12 @@ local function call(method, params, callback)
   local ok, lp = pcall(require, "librepaper")
   if not ok or type(lp.rpc) ~= "function" then
     if callback then callback(nil, "LibrePaper is not connected") end
+    return
+  end
+  -- The plugin is loaded by Vim's runtime before LP opens a project.  Do not
+  -- wake the bridge (or create pending requests) merely because UI setup ran.
+  if type(lp.project) == "function" and not lp.project() then
+    if callback then callback(nil, "No LibrePaper project is open") end
     return
   end
   lp.rpc(method, params or {}, callback or function(_, err)
@@ -49,12 +60,16 @@ local function file_id(buf)
 end
 
 local function buffer_for_file(id)
-  if not id then return nil end
+  if not present(id) then return nil end
   for _, buf in ipairs(api.nvim_list_bufs()) do
     if api.nvim_buf_is_valid(buf) and api.nvim_buf_is_loaded(buf) and file_id(buf) == id then
       return buf
     end
   end
+end
+
+local function managed_buffer(buf)
+  return state.managed_buffers[buf] or file_id(buf)
 end
 
 local function text_lines(buf)
@@ -147,7 +162,7 @@ end
 
 local function clear_comment_marks()
   for _, buf in ipairs(api.nvim_list_bufs()) do
-    if api.nvim_buf_is_valid(buf) then
+    if api.nvim_buf_is_valid(buf) and managed_buffer(buf) then
       api.nvim_buf_clear_namespace(buf, comment_ns, 0, -1)
       pcall(api.nvim_buf_del_extmark, buf, comment_ns, 0)
     end
@@ -180,6 +195,7 @@ local function mark_comment(comment)
     sign_text = comment.resolved and "·" or "▎",
     sign_hl_group = sign_for_comment(comment),
   })
+  state.managed_buffers[buf] = true
   state.comments[id] = comment
 end
 
@@ -192,7 +208,7 @@ local function render_comments(items)
   state.comments_revision = items.revision or (items.state and items.state.revision)
   for _, comment in ipairs(rows) do mark_comment(comment) end
   for _, buf in ipairs(api.nvim_list_bufs()) do
-    if api.nvim_buf_is_valid(buf) then
+    if api.nvim_buf_is_valid(buf) and managed_buffer(buf) then
       vim.keymap.set("n", "]c", function() M.next_comment(1) end, {buffer = buf, silent = true, desc = "Next LibrePaper comment"})
       vim.keymap.set("n", "[c", function() M.next_comment(-1) end, {buffer = buf, silent = true, desc = "Previous LibrePaper comment"})
     end
@@ -255,7 +271,7 @@ function M.show_comment(comment)
   local buf = api.nvim_create_buf(false, true)
   api.nvim_buf_set_lines(buf, 0, -1, false, lines)
   api.nvim_buf_set_option(buf, "modifiable", false)
-  local win = api.nvim_open_win(buf, false, {relative = "cursor", row = 1, col = 1, width = w, height = h, style = "minimal", border = "rounded", title = " LibrePaper comment ", title_pos = "center"})
+  local win = api.nvim_open_win(buf, true, {relative = "cursor", row = 1, col = 1, width = w, height = h, style = "minimal", focusable = true, zindex = 50, border = "rounded", title = " LibrePaper comment ", title_pos = "center"})
   vim.keymap.set("n", "q", function() if api.nvim_win_is_valid(win) then api.nvim_win_close(win, true) end end, {buffer = buf, silent = true})
   vim.keymap.set("n", "r", reply, {buffer = buf, silent = true, desc = "Reply to comment"})
   vim.keymap.set("n", "R", resolve, {buffer = buf, silent = true, desc = "Resolve comment"})
@@ -284,7 +300,7 @@ function M.comment_selection()
   vim.ui.input({prompt = "Comment: "}, function(body)
     if not body or body == "" then return end
     call("comment", {file = selection.file, start = selection.start, ["end"] = selection["end"], exact = selection.exact, body = body, source = {file_id = selection.file, start = selection.start, ["end"] = selection["end"]}}, function(result, err)
-      if err then notify(err) elseif result then M.refresh_comments(result) end
+      if err then notify(err) elseif result then call("comments", {}, function(page, read_err) if not read_err then render_comments(page) end end) end
     end)
   end)
 end
@@ -294,7 +310,7 @@ function M.reply(comment)
   if not comment then notify("No comment at the cursor") return end
   vim.ui.input({prompt = "Reply: "}, function(body)
     if body and body ~= "" then call("reply", {comment_id = comment.id or comment.comment_id, body = body}, function(result, err)
-      if err then notify(err) elseif result then M.refresh_comments(result) end
+      if err then notify(err) elseif result then call("comments", {}, function(page, read_err) if not read_err then render_comments(page) end end) end
     end) end
   end)
 end
@@ -303,12 +319,12 @@ function M.resolve(comment, resolved)
   comment = comment or current_comment()
   if not comment then notify("No comment at the cursor") return end
   call("resolve", {comment_id = comment.id or comment.comment_id, resolved = resolved ~= false}, function(result, err)
-    if err then notify(err) elseif result then M.refresh_comments(result) end
+    if err then notify(err) elseif result then call("comments", {}, function(page, read_err) if not read_err then render_comments(page) end end) end
   end)
 end
 
 function M.refresh_comments(result)
-  if result and (result.comments or result.items or result.id or result.comment_id) then
+  if result and result.comment and not result.comments and not result.items then
     call("comments", {}, function(page, err)
       if not err then render_comments(page) end
     end)
@@ -318,7 +334,8 @@ function M.refresh_comments(result)
 end
 
 local function remote_name(person)
-  return person.name or person.display_name or person.username or person.email or "remote"
+  local name = person.name or person.display_name or person.username or person.email
+  return type(name) == "string" and name ~= "" and name or "remote"
 end
 
 local function render_remote(person)
@@ -328,8 +345,9 @@ local function render_remote(person)
   local offset = person.offset or person.byte_offset or person.cursor
   if not id or not buf or type(offset) ~= "number" then return end
   local row, col = position_for_offset(buf, offset)
+  state.managed_buffers[buf] = true
   local label = " " .. remote_name(person)
-  api.nvim_buf_set_extmark(buf, remote_ns, row, col, {id = tonumber(person.extmark_id), virt_text = {{label, "LPCursor"}}, virt_text_pos = "eol", hl_mode = "combine", user_data = {person = id}})
+  api.nvim_buf_set_extmark(buf, remote_ns, row, col, {id = tonumber(person.extmark_id), virt_text = {{label, "LPCursor"}}, virt_text_pos = "eol", hl_mode = "combine"})
   local end_offset = person.selection_end or person.end_offset
   if end_offset and end_offset > offset then
     local er, ec = position_for_offset(buf, end_offset)
@@ -339,37 +357,95 @@ end
 
 function M.refresh_presence(items)
   state.people = {}
-  for _, buf in ipairs(api.nvim_list_bufs()) do if api.nvim_buf_is_valid(buf) then api.nvim_buf_clear_namespace(buf, remote_ns, 0, -1) end end
-  local people = items and (items.people or items.presence or items.users or items) or {}
+  for _, buf in ipairs(api.nvim_list_bufs()) do if api.nvim_buf_is_valid(buf) and managed_buffer(buf) then api.nvim_buf_clear_namespace(buf, remote_ns, 0, -1) end end
+  local people = items and (items.participants or items.people or items.presence or items.users or items) or {}
   if type(people) ~= "table" then return end
   for _, person in ipairs(people) do
     local id = person.id or person.user_id or person.presence_id
     if id then state.people[#state.people + 1] = person; state.remotes[id] = person; render_remote(person) end
   end
+  if state.following then
+    for _, person in ipairs(state.people) do
+      local id = person.id or person.user_id or person.presence_id
+      local fid, offset = person.file or person.file_id, person.offset or person.byte_offset or person.cursor
+      if id == state.following and present(fid) and present(offset) then
+        local ok, lp = pcall(require, "librepaper")
+        if ok and type(lp.jump) == "function" then pcall(lp.jump, fid, offset) end
+        break
+      end
+    end
+  end
 end
 
 function M.people_picker()
   local people = state.people
-  if #people == 0 then call("presence", {}, function(result, err) if not err then M.refresh_presence(result); M.people_picker() end end); return end
+  if #people == 0 then
+    call("presence", {}, function(result, err)
+      if err then notify(err); return end
+      M.refresh_presence(result)
+      if #state.people == 0 then notify("No other participants are connected") else M.people_picker() end
+    end)
+    return
+  end
   local labels = {}
   for _, person in ipairs(people) do labels[#labels + 1] = remote_name(person) .. "  [" .. tostring(person.status or "online") .. "]" end
   vim.ui.select(labels, {prompt = "LibrePaper people"}, function(_, index)
     local person = index and people[index]
     if not person then return end
     local fid, offset = person.file or person.file_id, person.offset or person.byte_offset or person.cursor
-    local buf = buffer_for_file(fid)
-    if buf and offset then
-      vim.api.nvim_set_current_buf(buf)
-      local row, col = position_for_offset(buf, offset)
-      vim.api.nvim_win_set_cursor(0, {row + 1, col})
-    end
+    local ok, lp = pcall(require, "librepaper")
+    if ok and type(lp.jump) == "function" and present(fid) and present(offset) then pcall(lp.jump, fid, offset) end
     state.following = person.id or person.user_id or person.presence_id
   end)
 end
 
-function M.follow()
+function M.follow(name)
   if state.following then state.following = nil; notify("Stopped following") return end
+  if name and name ~= "" and #state.people == 0 then
+    call("presence", {}, function(result, err)
+      if err then notify(err); return end
+      M.refresh_presence(result)
+      M.follow(name)
+    end)
+    return
+  end
+  if name and name ~= "" then
+    for _, person in ipairs(state.people) do
+      if remote_name(person):lower() == name:lower() then
+        state.following = person.id or person.user_id or person.presence_id
+        local fid, offset = person.file or person.file_id, person.offset or person.byte_offset or person.cursor
+        local ok, lp = pcall(require, "librepaper")
+        if ok and type(lp.jump) == "function" and present(fid) and present(offset) then pcall(lp.jump, fid, offset) end
+        return
+      end
+    end
+    notify("Participant not found: " .. name)
+    return
+  end
   M.people_picker()
+end
+
+function M.quickfix_comments()
+  local entries = {}
+  for _, comment in pairs(state.comments) do
+    local fid = comment_file(comment)
+    local buf = buffer_for_file(fid)
+    if buf then
+      local start, finish = range_of_comment(comment, buf)
+      local row, col = position_for_offset(buf, start or 0)
+      entries[#entries + 1] = {
+        bufnr = buf,
+        filename = api.nvim_buf_get_name(buf),
+        lnum = row + 1,
+        col = col + 1,
+        text = (comment.body or "(highlight)"):gsub("\n.*", " …"),
+        type = comment.resolved and "I" or "W",
+      }
+    end
+  end
+  table.sort(entries, function(a, b) return (a.bufnr == b.bufnr and a.lnum < b.lnum) or a.bufnr < b.bufnr end)
+  fn.setqflist({}, " ", {title = "LibrePaper comments", items = entries})
+  vim.cmd("copen")
 end
 
 local function history_text(result, item)
@@ -386,18 +462,19 @@ end
 function M.history()
   call("history", {}, function(result, err)
     if err then notify(err); return end
-    local rows = result and (result.versions or result.history or result.items or result) or {}
+    local rows = result and (result.labels or result.versions or result.history or result.items or result) or {}
     if type(rows) ~= "table" or #rows == 0 then notify("No history available"); return end
     local labels = {}
     for _, item in ipairs(rows) do labels[#labels + 1] = item.label or item.name or item.message or item.sha or item.id or "version" end
     vim.ui.select(labels, {prompt = "LibrePaper history"}, function(_, index)
       local item = index and rows[index]
       if not item then return end
-      call("history", {id = item.id or item.sha or item.version}, function(snapshot, e)
+      call("historyRead", {sha = item.sha or item.id or item.version}, function(snapshot, e)
         if e then notify(e); return end
         local text = history_text(snapshot, item)
         if not text then notify("That history entry has no source text"); return end
         local current = api.nvim_get_current_buf()
+        local original_win = api.nvim_get_current_win()
         local old = api.nvim_buf_get_name(current)
         vim.cmd("vnew")
         local view = api.nvim_get_current_buf()
@@ -406,9 +483,8 @@ function M.history()
         vim.bo[view].buftype, vim.bo[view].bufhidden, vim.bo[view].swapfile = "nofile", "wipe", false
         vim.bo[view].filetype = vim.bo[current].filetype
         vim.wo.diff = true
-        api.nvim_set_current_win(api.nvim_get_current_win())
         vim.cmd("diffthis")
-        api.nvim_set_current_buf(current)
+        if api.nvim_win_is_valid(original_win) then api.nvim_set_current_win(original_win) end
         vim.cmd("diffthis")
       end)
     end)
@@ -418,7 +494,15 @@ end
 function M.checkpoint()
   vim.ui.input({prompt = "Checkpoint name (optional): "}, function(label)
     if label == nil then return end
-    call("checkpoint", {label = label}, function(_, err) if err then notify(err) else notify("Checkpoint saved") end end)
+    call("history", {limit = 1}, function(page, err)
+      local labels = page and (page.labels or page.versions or page.items) or {}
+      local latest = type(labels) == "table" and labels[#labels] or nil
+      local sha = latest and (latest.sha or latest.id or latest.version)
+      if err or not sha then notify(err or "No history point is available") return end
+      call("checkpoint", {sha = sha, label = label}, function(_, checkpoint_err)
+        if checkpoint_err then notify(checkpoint_err) else notify("Checkpoint saved") end
+      end)
+    end)
   end)
 end
 
@@ -438,11 +522,18 @@ end
 
 function M.notify(method, params)
   if method == "presence" or method == "presence.changed" then M.refresh_presence(params)
-  elseif method == "comment" or method == "comments" or method == "comments.changed" or method == "comments-changed" then M.refresh_comments(params)
+  elseif method == "comment" or method == "comments" then M.refresh_comments(params)
+  elseif method == "comments.changed" or method == "commentsChanged" or method == "comments-changed" then call("comments", {}, function(page, err) if not err then render_comments(page) end end)
   elseif method == "comment.reply" or method == "comment.resolve" then call("comments", {}, function(page) render_comments(page) end)
-  elseif method == "status" then return
+  elseif method == "status" then
+    if not params or params.state == "offline" or params.state == "error" then
+      clear_comment_marks()
+      for _, buf in ipairs(api.nvim_list_bufs()) do if api.nvim_buf_is_valid(buf) and managed_buffer(buf) then api.nvim_buf_clear_namespace(buf, remote_ns, 0, -1) end end
+      state.comments, state.people, state.remotes, state.following, state.managed_buffers = {}, {}, {}, nil, {}
+    end
+    return
   end
-  if params and state.following then
+  if type(params) == "table" and state.following then
     local id = params.id or params.user_id or params.presence_id
     if id == state.following then render_remote(params); local buf = buffer_for_file(params.file or params.file_id); local off = params.offset or params.byte_offset; if buf and off then api.nvim_set_current_buf(buf); local row, col = position_for_offset(buf, off); api.nvim_win_set_cursor(0, {row + 1, col}) end end
   end
@@ -462,13 +553,15 @@ function M.setup()
   api.nvim_create_user_command("LPCommentShow", function() M.show_comment() end, {})
   api.nvim_create_user_command("LPCommentReply", function() M.reply() end, {})
   api.nvim_create_user_command("LPCommentResolve", function() M.resolve() end, {})
-  api.nvim_create_user_command("LPComments", function() call("comments", {}, function(result, err) if not err then render_comments(result) end end) end, {})
+  api.nvim_create_user_command("LPReply", function() M.reply() end, {})
+  api.nvim_create_user_command("LPResolve", function() M.resolve() end, {})
+  api.nvim_create_user_command("LPComments", function() call("comments", {}, function(result, err) if not err then render_comments(result); M.quickfix_comments() end end) end, {})
+  api.nvim_create_user_command("LPQuickfix", function() M.quickfix_comments() end, {})
   api.nvim_create_user_command("LPPeople", function() M.people_picker() end, {})
-  api.nvim_create_user_command("LPFollow", function() M.follow() end, {})
+  api.nvim_create_user_command("LPFollow", function(opts) M.follow(opts.args) end, {nargs = "?"})
   api.nvim_create_user_command("LPHistory", function() M.history() end, {})
+  api.nvim_create_user_command("LPDiff", function() M.history() end, {})
   api.nvim_create_user_command("LPCheckpoint", function() M.checkpoint() end, {})
-  vim.keymap.set("n", "]c", function() M.next_comment(1) end, {silent = true, desc = "Next LibrePaper comment"})
-  vim.keymap.set("n", "[c", function() M.next_comment(-1) end, {silent = true, desc = "Previous LibrePaper comment"})
   api.nvim_create_autocmd({"CursorMoved", "CursorMovedI", "BufEnter"}, {callback = publish_presence, group = api.nvim_create_augroup("LibrePaperPresence", {clear = true})})
   call("comments", {}, function(result, err) if not err then render_comments(result) end end)
   call("presence", {}, function(result, err) if not err then M.refresh_presence(result) end end)
