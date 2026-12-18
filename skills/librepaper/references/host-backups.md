@@ -22,6 +22,8 @@ The kit's backup sidecar streams the database and every stored file into restic 
 
 Restore the latest snapshot into a fresh copy of the kit on another machine, usually a laptop, to prove the backups work.
 
+If a snapshot may contain restricted data, check the operator-only [preservation guide](host-preservation.md) before restoring or drilling. Avoid unnecessary copies. If a restore is authorized, isolate it from users and backup jobs, then reapply subsequent blocks, hides and authorized deletions subject to preservation duties before reconnecting it.
+
 ```sh
 # On the other machine, in a fresh copy of the same release's kit, with a copy of resticprofile.toml
 ./manage backup restore latest   # or a snapshot id

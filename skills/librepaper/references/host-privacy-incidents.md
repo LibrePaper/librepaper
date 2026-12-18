@@ -41,5 +41,6 @@ I am sorry this happened. I am taking steps to prevent it from happening again.
 - [ ] Decline informal requests. Direct foreign authorities to the appropriate Canadian legal channels.
 - [ ] Comply with binding Canadian legal demands and mandatory reporting duties. Seek legal advice if the scope or validity is unclear.
 - [ ] A preservation demand alone requires you to keep the specified records. It does not authorize disclosure.
+- [ ] Follow the operator-only [preservation guide](host-preservation.md) for preservation demands and custody. Preservation and disclosure are separate decisions.
 - [ ] Disclose only what Canadian law requires. The sole exception is when disclosure is legally permitted and necessary to prevent imminent serious harm. Share only what is necessary.
 - [ ] Privately record the date, requester, legal basis, decision and what you preserved or disclosed. Check for restrictions before notifying anyone.
