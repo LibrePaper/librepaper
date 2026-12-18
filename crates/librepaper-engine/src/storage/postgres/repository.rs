@@ -589,6 +589,66 @@ impl PostgresCatalog {
         .map_err(Error::from)
     }
 
+    /// Check account state and this particular signed credential in one snapshot.
+    pub async fn session_is_active(
+        &self,
+        id: Uuid,
+        generation: i64,
+        digest: &[u8],
+    ) -> Result<bool> {
+        sqlx::query_scalar(
+            "SELECT EXISTS (SELECT FROM accounts
+              WHERE id=$1 AND status='active' AND session_generation=$2
+                AND NOT EXISTS (SELECT FROM revoked_sessions WHERE digest=$3))",
+        )
+        .bind(id)
+        .bind(generation)
+        .bind(digest)
+        .fetch_one(&self.pool)
+        .await
+        .map_err(Error::from)
+    }
+
+    /// Revoke one credential without changing the account's other sessions.
+    pub async fn revoke_session(&self, digest: &[u8], expires_at: i64) -> Result<()> {
+        let mut tx = self.begin_write(Fence::Required, &[]).await?;
+        sqlx::query(
+            "INSERT INTO revoked_sessions (digest,expires_at) VALUES ($1,$2)
+             ON CONFLICT (digest) DO NOTHING",
+        )
+        .bind(digest)
+        .bind(expires_at)
+        .execute(&mut **tx)
+        .await?;
+        tx.commit().await?;
+        Ok(())
+    }
+
+    /// A concurrent logout must not invalidate a subsequent fresh sign-in.
+    pub async fn revoke_all_sessions(&self, id: Uuid, generation: i64) -> Result<bool> {
+        let mut tx = self
+            .begin_write(Fence::Required, &[Lock::Account(id)])
+            .await?;
+        let changed = sqlx::query(
+            "UPDATE accounts SET session_generation=session_generation+1
+             WHERE id=$1 AND status='active' AND session_generation=$2",
+        )
+        .bind(id)
+        .bind(generation)
+        .execute(&mut **tx)
+        .await?;
+        tx.commit().await?;
+        Ok(changed.rows_affected() == 1)
+    }
+
+    pub async fn forget_expired_sessions(&self, now: i64) -> Result<()> {
+        sqlx::query("DELETE FROM revoked_sessions WHERE expires_at <= $1")
+            .bind(now)
+            .execute(&self.pool)
+            .await?;
+        Ok(())
+    }
+
     pub async fn account(&self, id: Uuid) -> Result<Option<AccountRecord>> {
         sqlx::query_as!(
             AccountRecord,

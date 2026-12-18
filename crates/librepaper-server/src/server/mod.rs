@@ -1097,7 +1097,7 @@ impl Server {
             .as_deref()
             .and_then(|value| value.strip_prefix("Bearer ").map(str::to_owned));
         let bearer_supplied = authorization.is_some();
-        let (mut identity, needs_generation, github_bearer) = if bearer_supplied {
+        let (mut identity, credential, github_bearer) = if bearer_supplied {
             let Some(token) = bearer else {
                 return Err(AuthenticationFailure::Invalid);
             };
@@ -1108,9 +1108,9 @@ impl Server {
                 let Some(grant) = read_agent_grant(&self.key, &token) else {
                     return Err(AuthenticationFailure::Invalid);
                 };
-                (grant.identity, true, false)
+                (grant.identity, token, false)
             } else if token.starts_with(DEVICE_TOKEN_PREFIX) {
-                (read_device(&self.key, &token), true, false)
+                (read_device(&self.key, &token), token, false)
             } else if !self.app.configured() {
                 return Err(AuthenticationFailure::Invalid);
             } else {
@@ -1127,21 +1127,16 @@ impl Server {
                     // answer. Any ProviderError means the verifier itself
                     // could not establish that fact and must remain retryable.
                     .map_err(|_error| AuthenticationFailure::Unavailable)?;
-                (identity, false, true)
+                (identity, token, true)
             }
         } else {
-            let identity = match cookie(headers, &cookie_name(arrival.is_https(), SESSION_COOKIE)) {
-                Some(value) => read_session(&self.key, &value),
-                None => Identity::anonymous(),
+            let Some(value) = cookie(headers, &cookie_name(arrival.is_https(), SESSION_COOKIE)) else {
+                return Ok(Identity::anonymous());
             };
-            (identity, true, false)
+            (read_session(&self.key, &value), value, false)
         };
         if !identity.is_signed_in() {
-            return if bearer_supplied || self.auth_credential_supplied(headers, arrival) {
-                Err(AuthenticationFailure::Invalid)
-            } else {
-                Ok(identity)
-            };
+            return Err(AuthenticationFailure::Invalid);
         }
 
         let catalog = &self.store.catalog;
@@ -1167,17 +1162,22 @@ impl Server {
             return Ok(identity);
         }
 
-        match account_row(catalog, &identity.id).await {
-            Ok(Some(account))
-                if account.status == "active"
-                    && needs_generation
-                    && !identity.session_generation.is_empty()
-                    && account.session_generation.to_string() == identity.session_generation =>
-            {
-                Ok(identity)
-            }
-            Ok(Some(_)) => Err(AuthenticationFailure::Invalid),
-            Ok(None) => Err(AuthenticationFailure::Invalid),
+        // Rechecked on admission and on socket reauthorization. A session
+        // revoked individually has the same account generation as its peers.
+        let id = identity
+            .id
+            .parse()
+            .map_err(|_| AuthenticationFailure::Invalid)?;
+        let generation = identity
+            .session_generation
+            .parse()
+            .map_err(|_| AuthenticationFailure::Invalid)?;
+        match catalog
+            .session_is_active(id, generation, &Sha256::digest(credential.as_bytes()))
+            .await
+        {
+            Ok(true) => Ok(identity),
+            Ok(false) => Err(AuthenticationFailure::Invalid),
             Err(_) => Err(AuthenticationFailure::Unavailable),
         }
     }
@@ -1710,28 +1710,11 @@ impl Server {
         }
         let https = arrival.is_https();
         let name = cookie_name(https, SESSION_COOKIE);
-        let Some(value) = cookie(headers, &name) else {
-            return;
-        };
-        let identity = read_session(&self.key, &value);
-        if !identity.is_signed_in() {
-            add_cookie(response, &clear_cookie(&name, https));
-            return;
-        }
-        // A validly signed cookie can still be dead because its catalogue
-        // generation was revoked. This helper is called only after the
-        // fallible authentication gate has confirmed a 401, so an unavailable
-        // catalogue never causes a live credential to be cleared.
-        let revoked = match account_row(&self.store.catalog, &identity.id).await {
-            Ok(Some(account)) => {
-                account.status != "active"
-                    || identity.session_generation.is_empty()
-                    || account.session_generation.to_string() != identity.session_generation
-            }
-            Ok(None) => true,
-            Err(_) => false,
-        };
-        if revoked {
+        // Only clear the cookie on confirmed failure, never for an outage.
+        if matches!(
+            self.authenticated_identity(headers, arrival).await,
+            Err(AuthenticationFailure::Invalid)
+        ) {
             add_cookie(response, &clear_cookie(&name, https));
         }
     }
