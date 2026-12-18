@@ -142,8 +142,8 @@ function inlineSelection(snapshot, pieces, range) {
   if (!blocks || snapshot.commentSpans?.some(span => span.from < range.to && span.to > range.from) ||
       (blocks.length > 1 ? !blocks.every(ordinaryProse) :
         blocks[0].caption || !["prose", "item", "heading", "cell"].includes(blocks[0].kind))) return null;
-  const inline = blocks.flatMap(block => block.inline || []);
-  const index = inline.indexOf(first), breaks = new Set(blocks.slice(1).map(block => block.inline?.[0]));
+  const groups = blocks.map(block => (block.inline || []).filter(field => !field.id || field.from < field.to));
+  const inline = groups.flat(), index = inline.indexOf(first), breaks = new Set(groups.slice(1).map(fields => fields[0]));
   const runs = [];
   for (const [offset, piece] of pieces.entries()) {
     const field = inline[index + offset];
