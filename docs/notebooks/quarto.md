@@ -76,6 +76,8 @@ Published results show what your code made from your data, and count against the
 
 The preview has two modes. Choose one in **Settings → Rendering → Quarto → Preview shows**.
 
+<img src="../images/quarto-preview-settings.png" width="560" alt="The Quarto section of Settings, Rendering. Default preview is set to PDF and Preview shows is set to Quarto output.">
+
 - **Live draft**, the default, is drawn by the browser. It follows every keystroke and shows your last run's output under each cell, in LibrePaper's own style. The browser cannot run Quarto, so your format's template and extensions do not apply.
 - **Quarto output** shows the page Quarto made on your last **Run code**, exactly as Quarto rendered it. It stays while you edit, until you run again.
 
