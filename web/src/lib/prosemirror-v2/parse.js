@@ -33,7 +33,7 @@ export function commentIndex(spans, from, to) {
 }
 
 /** Native-only projection. Every field is an exact, undecoded source slice. */
-export function parseDocument(source, format) {
+export function parseDocument(source, format, { caret = -1 } = {}) {
   if (typeof source !== "string" || !supportsFormat(format)) throw new TypeError("Unsupported native document");
   const possibleComment = format !== "org" && (format === "latex" ? source.includes("%") || source.includes("\\iffalse")
     : format === "typst" ? source.includes("//") || source.includes("/*") : source.includes("<!--"));
@@ -305,6 +305,14 @@ export function parseDocument(source, format) {
     if ((format === "markdown" || format === "quarto") && source[to - 1] === "\n") end -= / {2,}$/.exec(source.slice(start, end))?.[0].length || 0;
     return { kind, from, to, ...extra, inline: inline(start, end, kind, [], extra.marker) };
   }
+  function pipeCell(from, to, header) {
+    const [start, end] = trim(from, to);
+    // Keep authored padding hidden, except for the whitespace just typed up to the native caret.
+    let textTo = end;
+    while (textTo < caret && (source[textTo] === " " || source[textTo] === "\t")) textTo++;
+    if (textTo !== caret) textTo = end;
+    return { kind: "cell", header, from, to: Math.max(to, textTo), inline: inline(start, textTo, "cell") };
+  }
   function split(from, to, token) {
     const parts = []; let start = from;
     for (let at = from; at < to; at++) {
@@ -575,7 +583,7 @@ export function parseDocument(source, format) {
           }
           if (rows[0]?.length && rows.every(row => row && row.length === rows[0].length)) {
             result.push({ kind: "table", from: at, to: finish, children: rows.map(row => ({ kind: "row", from: row[0][0], to: row.at(-1)[1],
-              children: row.map(([a, b]) => ({ kind: "cell", from: a, to: b, inline: inline(...trim(a, b), "cell") })) })) });
+              children: row.map(([a, b]) => pipeCell(a, b, row === rows[0])) })) });
           } else result.push(opaque(at, finish));
           at = finish; continue;
         }

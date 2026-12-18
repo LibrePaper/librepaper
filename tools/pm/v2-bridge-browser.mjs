@@ -179,6 +179,26 @@ export async function checkV2Bridge(page) {
   await page.keyboard.press("Control+z");
   await sourceIs(markdownSource);
 
+  {
+    const source = [
+      "### Where rendering happens", "",
+      "| Client or service | Role | Trade-off |",
+      "| --- | --- | --- |",
+      "| Browser client | Edit, preview | Local work |",
+      "",
+    ].join("\n");
+    await mount("quarto", source);
+    const header = visual.getByRole("columnheader", { name: "Role", exact: true });
+    await header.waitFor({ state: "visible" });
+    await caret("Role", "Role".length);
+    await page.keyboard.type(" of client");
+    await sourceIs(source.replace("| Role |", "| Role of client |"));
+    await visual.getByRole("columnheader", { name: "Role of client", exact: true }).waitFor({ state: "visible" });
+    await page.keyboard.press("Control+z");
+    await sourceIs(source);
+    await header.waitFor({ state: "visible" });
+  }
+
   // Tracking toggles on the same mounted Editor retain the V2 implementation.
   await mount("markdown", "Alpha beta.\n\nFollowing.");
   await page.evaluate(() => window.editorComponent().startTracking());

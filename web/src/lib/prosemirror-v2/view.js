@@ -249,7 +249,10 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     if (next !== source && reviewData?.authors) reviewData = { ...reviewData, authors: shiftAuthors(reviewData.authors, source, next) };
     source = next;
     format = nextFormat;
-    snapshot = parseDocument(source, format);
+    const nativeSelection = caret ?? previous;
+    const nativeCaret = Number.isInteger(nativeSelection) ? nativeSelection
+      : nativeSelection?.anchor === nativeSelection?.head ? nativeSelection?.head : undefined;
+    snapshot = parseDocument(source, format, { caret: nativeCaret });
     const projected = projection(snapshot, view && sameFormat ? view.state.doc : null);
     nativeFields = projected.nativeFields;
     visualFields = projected.visualFields;
@@ -265,7 +268,7 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     mappedReview = null;
     const contextChanged = renderContext !== projected.context;
     renderContext = projected.context;
-    const selection = transactionSelection(projected.doc, transaction) ?? selectionFor(projected.doc, caret ?? previous ?? 0);
+    const selection = transactionSelection(projected.doc, transaction) ?? selectionFor(projected.doc, nativeSelection ?? 0);
     const storedMarks = pending && selection instanceof TextSelection && selection.empty &&
       pending.selection.$from.parentOffset === selection.$from.parentOffset && pending.selection.$from.parent.eq(selection.$from.parent) &&
       typingStyleField(fieldFor(selection.from)) ? pending.storedMarks : null;

@@ -86,8 +86,10 @@ for (const [format, source] of [
 ]) test(`${format}: unspanned cells reuse schema default attrs`, () => {
   const { doc } = projection(parseDocument(source, format)), texts = [];
   doc.descendants(node => {
-    if (node.type !== schema.nodes.cell) return;
-    assert.strictEqual(node.attrs, schema.nodes.cell.create().attrs);
+    if (!node.type.isInGroup("table_cell")) return;
+    const header = (format === "markdown" || format === "quarto") && texts.length < 2;
+    assert.strictEqual(node.type, header ? schema.nodes.header_cell : schema.nodes.cell);
+    assert.strictEqual(node.attrs, node.type.create().attrs);
     texts.push(node.textContent);
   });
   assert.deepEqual(texts, ["A", "B", "C", "D"]);

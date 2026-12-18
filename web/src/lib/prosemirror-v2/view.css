@@ -22,7 +22,7 @@
   padding-inline-start: 0;
   border-inline-start: 0;
 }
-.pm-content.pmv2-content :is(td,th) > p { margin: 0; }
+.pm-content.pmv2-content :is(td,th) > p { margin: 0; white-space: pre-wrap; }
 .pm-content.pmv2-content tr:hover > td { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pm-accent, Highlight) 28%, transparent); }
 :where(.pmv2-opaque) { font: .85em/1.5 var(--lp-mono); white-space: pre-wrap; }
 .pmv2-content pre:where(.pmv2-opaque:not(.pmv2-code-block)) { margin-block: var(--lp-code-block-margin); }
