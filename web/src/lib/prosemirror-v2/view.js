@@ -341,11 +341,11 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     return true;
   };
   const replace = (from, to, text, transaction = null, isolateUndo = from < to && !view.state.selection.empty) => {
-    if (crossesHiddenComment(from, to, text)) return false;
     if (from < to && !text) {
       const paragraphs = deleteParagraphs(from, to);
       if (paragraphs) return commit(paragraphs, isolateUndo);
     }
+    if (crossesHiddenComment(from, to, text)) return false;
     const { field, range } = visualOwner(from, to) || {};
     const target = from < to ? replacementTarget(from, to) : null;
     const styledEdge = target && field?.marks.length && typingStyleField(field) &&
@@ -365,7 +365,7 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
       : sameParent
         ? target && planSpan(snapshot, { pieces: target.pieces, text })
         : planParagraphSpan(snapshot, { from: nativeAt(from, 1), to: nativeAt(to, -1), text });
-    return commit(plan ?? (target && planReplaceRange(snapshot, { ...target, text })),
+    return commit(plan ?? (!styledEdge && target && planReplaceRange(snapshot, { ...target, text })),
       isolateUndo, transaction);
   };
   const sameMarks = (left, right) => left.length === right.length && left.every(mark => right.includes(mark));
@@ -429,13 +429,9 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     const range = pieces && sourceRange(snapshot, pieces);
     return range && { range, text: source.slice(range.from, range.to) };
   };
-  // The same text Ctrl+C would copy, or null when nothing is selected or it cannot be copied whole.
   const getSelectedSource = () => {
     const { from, to } = view.state.selection;
-    if (from === to) return null;
-    const pieces = selectedPieces(from, to);
-    const selected = selectedSource(pieces);
-    return selectedClipboardText(snapshot, pieces, selected?.range) ?? selected?.text ?? null;
+    return from === to ? null : selectedSource(selectedPieces(from, to))?.text || null;
   };
   // A handled event never reaches ProseMirror's HTML serializer. A refused one
   // sets no data, which leaves both the source and the system clipboard alone.
@@ -448,7 +444,7 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     const text = data && (selectedClipboardText(snapshot, pieces, selected?.range) ?? selected?.text);
     const candidate = createRichClipboard();
     const token = text && candidate.copy(snapshot, pieces, text, selected?.range);
-    if (text && (!cut || replace(from, to, "", null, true))) {
+    if (text && (!cut || !crossesHiddenComment(from, to, "") && replace(from, to, "", null, true))) {
       richClipboard = candidate;
       data.setData("text/plain", text);
       if (token) data.setData(richClipboardType, token);
@@ -669,7 +665,7 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     handleTextInput(_view, from, to, text, defaultTr) {
       // IME updates may replace the entire DOM text node; its native default
       // transaction carries the caret inside that replacement.
-      if (view.composing && from !== to && typeof defaultTr === "function") view.dispatch(defaultTr());
+      if ((view.composing || view.state.selection.empty) && from !== to && typeof defaultTr === "function") view.dispatch(defaultTr());
       else if (!typeText(from, to, text)) refusedEdit();
       return true;
     },
