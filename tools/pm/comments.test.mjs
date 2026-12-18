@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { parse, serialize } from "../../web/src/lib/prosemirror/core.js";
 import test from "node:test";
-import { projectComments, restoreComments } from "../../web/src/lib/prosemirror/comments.js";
+import { projectComments, restoreComments } from "../../web/src/lib/prosemirror-shared/comments.js";
 
 test("LaTeX inline and standalone comments hide their proper source ranges", () => {
   const source = "Before % inline note\nAfter\n  % standalone note\n\\verb|% literal| \\url{https://example.test/%20} \\% escaped";

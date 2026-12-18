@@ -5,7 +5,7 @@ import { splitListItem } from "prosemirror-schema-list";
 import { EditorState, TextSelection } from "prosemirror-state";
 import { applyProjectionUpdate, transactionChangesContextDefinition } from "../../web/src/lib/prosemirror/context-reconcile.js";
 import { markSpecs, nodeSpecs, parse, serialize } from "../../web/src/lib/prosemirror/core.js";
-import { latexItemGuard } from "../../web/src/lib/prosemirror/latex-item-text.js";
+import { latexItemGuard } from "../../web/src/lib/prosemirror-shared/latex-item-text.js";
 import { planTransaction } from "../../web/src/lib/prosemirror/planner.js";
 import { createPositionMap } from "../../web/src/lib/prosemirror/positions.js";
 

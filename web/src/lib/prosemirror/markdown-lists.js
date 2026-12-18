@@ -1,4 +1,4 @@
-import { fingerprint, restoreParagraphStart } from "./native.js";
+import { fingerprint, restoreParagraphStart } from "../prosemirror-shared/native.js";
 // Nested Markdown and Quarto lists. A row is a child of the previous item when
 // its indent column lies between that item's content column and three columns
 // past it; a row is a sibling when its indent equals an open level's indent.

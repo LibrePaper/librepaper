@@ -5,7 +5,7 @@ import { planVimBlock } from "./vim-block.js";
 import { planDisplayMath } from "./display.js";
 import { createReviewPlugin, updateReview } from "./review.js";
 import { reviewMap, fitReview, shiftAuthors } from "./review-map.js";
-import { visualVim } from "../prosemirror/vim.js";
+import { visualVim } from "../prosemirror-shared/vim.js";
 import { includedSource } from "./includes.js";
 import { DOMSerializer } from "prosemirror-model";
 import { schema, projection, visibleText } from "./projection.js";
@@ -17,14 +17,14 @@ import { m } from "../paraglide/messages.js";
 import { parseDocument, commentIndex } from "./parse.js";
 import { planEdit, planParagraph, planSpan, planParagraphSpan, planMove } from "./model.js";
 import { sourceRange, createRichClipboard, richClipboardType, planStyledPaste, planStyleExit, typingStyleField, pasteText } from "./clipboard.js";
-import { mapCompositionPosition } from "../prosemirror/composition.js";
+import { mapCompositionPosition } from "../prosemirror-shared/composition.js";
 import { styleMarks } from "./styles.js";
 import { createSourceOverlay } from "./overlay.js";
 import { renderObject } from "./render.js";
 import { createSearch } from "./search.js";
 import { figureNodeView, sourceNodeView } from "./figure.js";
 import { bindSourceControl } from "./source-control.js";
-import { loadTypst } from "../prosemirror/engines.js";
+import { loadTypst } from "../prosemirror-shared/engines.js";
 import "./view.css";
 
 // Decoded escape fields expose only their two proven native endpoints.

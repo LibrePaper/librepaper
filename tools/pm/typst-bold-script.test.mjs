@@ -5,7 +5,7 @@ import { EditorState, TextSelection } from "prosemirror-state";
 import { toggleMark } from "prosemirror-commands";
 import { markSpecs, nodeSpecs, parse, serialize } from "../../web/src/lib/prosemirror/core.js";
 import { applyProjectionUpdate, transactionChangesContextDefinition } from "../../web/src/lib/prosemirror/context-reconcile.js";
-import { applySourceChanges } from "../../web/src/lib/prosemirror/native.js";
+import { applySourceChanges } from "../../web/src/lib/prosemirror-shared/native.js";
 import { planTransaction } from "../../web/src/lib/prosemirror/planner.js";
 import { createPositionMap } from "../../web/src/lib/prosemirror/positions.js";
 import { toggleStyle } from "../../web/src/lib/prosemirror/style-toggle.js";

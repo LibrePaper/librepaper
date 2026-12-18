@@ -1,5 +1,5 @@
 import { scanTypstMarkup } from "./typst-markup.js";
-import { balancedGroupEnd, coverTypstLinks } from "./inline-scanner.js";
+import { balancedGroupEnd, coverTypstLinks } from "../prosemirror-shared/inline-scanner.js";
 import { typstSymbols } from "./typst-symbols.js";
 
 const latexSymbols = new Map([

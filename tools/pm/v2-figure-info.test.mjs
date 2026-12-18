@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { latexFigureCaption } from "../../web/src/lib/prosemirror-v2/latex-figure.js";
 import { typstTextBlockAt } from "../../web/src/lib/prosemirror-v2/typst.js";
-import { latexEnvironment } from "../../web/src/lib/prosemirror/advanced.js";
-import { projectComments } from "../../web/src/lib/prosemirror/comments.js";
+import { latexEnvironment } from "../../web/src/lib/prosemirror-shared/advanced.js";
+import { projectComments } from "../../web/src/lib/prosemirror-shared/comments.js";
 
 const commentMap = (source, format) => new Map(projectComments(source, format).spans.map(span => [span.from, span.to]));
 const latex = source => latexFigureCaption(source, latexEnvironment(source, source.indexOf("\\begin{")), commentMap(source, "latex"));

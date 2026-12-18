@@ -1,4 +1,4 @@
-import { fingerprint } from "./native.js";
+import { fingerprint } from "../prosemirror-shared/native.js";
 import { advancePlainMap, safePlainEdit, styledWordEdit } from "./positions.js";
 
 // Verify one splice against the supplied result without constructing another

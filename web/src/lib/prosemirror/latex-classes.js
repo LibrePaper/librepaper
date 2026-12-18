@@ -1,7 +1,7 @@
 import { latexLayoutParagraph } from "./latex-layout-paragraph.js";
-import { latexEnvironment, parseLatexContainer } from "./advanced.js";
-import { balancedGroupEnd } from "./inline-scanner.js";
-import { fingerprint } from "./native.js";
+import { latexEnvironment, parseLatexContainer } from "../prosemirror-shared/advanced.js";
+import { balancedGroupEnd } from "../prosemirror-shared/inline-scanner.js";
+import { fingerprint } from "../prosemirror-shared/native.js";
 
 const rawBlock = value => ({ type: "raw_block", attrs: { value, format: "latex" } });
 

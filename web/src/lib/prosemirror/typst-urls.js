@@ -1,4 +1,4 @@
-import { pairCommittedChildren, refreshOriginal } from "./native.js";
+import { pairCommittedChildren, refreshOriginal } from "../prosemirror-shared/native.js";
 
 const isUrl = node => (node.type.name ?? node.type) === "raw_inline" && /^https?:\/\//i.test(node.attrs.value);
 const blanks = node => /^[ \t]*/.exec(node?.text ?? "")[0].length;

@@ -1,8 +1,8 @@
 import { maskTypstMetadataProse, literalTypstMetadataEnd } from "./typst-metadata-scan.js";
 import { typstFrontmatter, decodeTypstString, encodeTypstString, decodeTypstProse, encodeTypstProse } from "./typst-frontmatter.js";
 import { splitTypstArgs } from "./tables.js";
-import { balancedGroupEnd } from "./inline-scanner.js";
-import { minimalChange } from "./native.js";
+import { balancedGroupEnd } from "../prosemirror-shared/inline-scanner.js";
+import { minimalChange } from "../prosemirror-shared/native.js";
 
 export function parseYamlBlockScalar(lines, index, headerOffset, style) {
   const bodyStart = headerOffset + lines[index].length;

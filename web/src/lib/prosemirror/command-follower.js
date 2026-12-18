@@ -1,4 +1,4 @@
-import { supportedLatexCommands } from "./inline-scanner.js";
+import { supportedLatexCommands } from "../prosemirror-shared/inline-scanner.js";
 import { scanStyleInline } from "./styles.js";
 
 // Removing an emptied wrapper can put text after a command that would take it

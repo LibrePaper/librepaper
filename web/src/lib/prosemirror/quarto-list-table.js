@@ -1,4 +1,4 @@
-import { fingerprint } from "./native.js";
+import { fingerprint } from "../prosemirror-shared/native.js";
 import { cellNode, rowNode, tableNode } from "./tables.js";
 
 // Quarto list tables: a `.list-table` div whose body is nested bullets. Each

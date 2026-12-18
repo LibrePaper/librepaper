@@ -1,4 +1,4 @@
-import { balancedGroupEnd } from "./inline-scanner.js";
+import { balancedGroupEnd } from "../prosemirror-shared/inline-scanner.js";
 
 const latexCommands = ["part", "chapter", "section", "subsection", "subsubsection", "paragraph", "subparagraph", "addchap", "addsec"];
 const latexHeadingPattern = /^([ \t\r\n]*)\\(part|chapter|section|subsection|subsubsection|paragraph|subparagraph|addchap|addsec)(\*)?(?=[ \t\r\n\[{])/;

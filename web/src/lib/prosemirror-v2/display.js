@@ -1,6 +1,6 @@
 import { nativeField } from "./field-spelling.js";
 import { planEdit } from "./model.js";
-import { paragraphStartEscape } from "../prosemirror/native.js";
+import { paragraphStartEscape } from "../prosemirror-shared/native.js";
 
 /** Insert a native display block only within one proven ordinary paragraph. */
 export function planDisplayMath(snapshot, selection) {

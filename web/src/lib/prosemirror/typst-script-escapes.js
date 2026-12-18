@@ -1,5 +1,5 @@
 import { escapedCharacter } from "./escaped-text.js";
-import { escapeNativeText } from "./native.js";
+import { escapeNativeText } from "../prosemirror-shared/native.js";
 
 // Significance stars such as `#super[\*\*]`: each escape is one styled atom,
 // and text and escapes share the one native wrapper. Wrappers carry no

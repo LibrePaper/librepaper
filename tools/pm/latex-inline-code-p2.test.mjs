@@ -3,7 +3,7 @@ import test from "node:test";
 import { Schema } from "prosemirror-model";
 import { markSpecs, nodeSpecs, parse, serialize } from "../../web/src/lib/prosemirror/core.js";
 import { createPositionMap } from "../../web/src/lib/prosemirror/positions.js";
-import { scanInlineCode } from "../../web/src/lib/prosemirror/inline-scanner.js";
+import { scanInlineCode } from "../../web/src/lib/prosemirror-shared/inline-scanner.js";
 
 const schema = new Schema({ nodes: nodeSpecs, marks: markSpecs });
 

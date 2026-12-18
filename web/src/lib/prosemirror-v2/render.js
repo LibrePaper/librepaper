@@ -1,7 +1,7 @@
 import katex from "katex";
 import DOMPurify from "dompurify";
 import { m } from "../paraglide/messages.js";
-import { projectComments } from "../prosemirror/comments.js";
+import { projectComments } from "../prosemirror-shared/comments.js";
 import "katex/dist/katex.min.css";
 import katexCss from "katex/dist/katex.min.css?inline";
 import "./render.css";

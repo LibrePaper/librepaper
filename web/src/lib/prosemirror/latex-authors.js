@@ -1,5 +1,5 @@
 import { latexMetadataCommands } from "./metadata-title.js";
-import { balancedGroupEnd } from "./inline-scanner.js";
+import { balancedGroupEnd } from "../prosemirror-shared/inline-scanner.js";
 
 /** Literal, top-level names in a LaTeX \author field; decorations remain raw. */
 export function findLatexMetadataAuthors(prefix) {
@@ -89,10 +89,4 @@ export function findLatexClassFields(prefix) {
     }
   }
   return result;
-}
-
-export function replaceMetadataAuthor(prefix, index, value) {
-  const authors = findLatexMetadataAuthors(prefix), author = authors[index];
-  if (!author || !String(value).trim() || /[{}\\%$\r\n]/.test(value)) return null;
-  return prefix.slice(0, author.from) + value + prefix.slice(author.to);
 }

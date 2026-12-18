@@ -1,4 +1,4 @@
-import { balancedGroupEnd, typstLinks } from "../prosemirror/inline-scanner.js";
+import { balancedGroupEnd, typstLinks } from "../prosemirror-shared/inline-scanner.js";
 
 const closers = { "(": ")", "[": "]", "{": "}", "$": "$" };
 // These embed an expression whose end brackets alone do not show.

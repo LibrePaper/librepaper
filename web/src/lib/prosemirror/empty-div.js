@@ -1,5 +1,5 @@
 import { nativeDivBodyBounds } from "./markdown-native-div.js";
-import { blankEnd, fingerprint, isBlankText, joinBlocks, nativeNewline, pairCommittedChildren, refreshOriginal } from "./native.js";
+import { blankEnd, fingerprint, isBlankText, joinBlocks, nativeNewline, pairCommittedChildren, refreshOriginal } from "../prosemirror-shared/native.js";
 
 // A conditional Quarto div can lose its only block, for instance an include. It stays a container with
 // one empty paragraph that owns the whole blank body, so the user can type there again.

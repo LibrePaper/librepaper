@@ -1,7 +1,7 @@
 import { literalTypstRowStyle } from "./typst-table-style.js";
 import { serializeHtmlTable } from "./markdown-html-table.js";
 import { longtableCaptionCell, longtableCellInline, parseLongtableRows } from "./latex-longtable.js";
-import { escapeNativeText, fingerprint, markdownTextSourceOffsets, minimalChange } from "./native.js";
+import { escapeNativeText, fingerprint, markdownTextSourceOffsets, minimalChange } from "../prosemirror-shared/native.js";
 import { layoutTypstSpanCells, scanTypstTableSpanCell } from "./typst-table-spans.js";
 import { typstRotatedLabel, typstRotatePresentation } from "./typst-rotate-cells.js";
 import { fitPandocGridCellLine, parsePandocTable } from "./pandoc-tables.js";

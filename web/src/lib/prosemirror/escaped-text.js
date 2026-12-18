@@ -1,6 +1,6 @@
-import { projectComments } from "./comments.js";
-import { typstLinks } from "./inline-scanner.js";
-import { escapeNativeText } from "./native.js";
+import { projectComments } from "../prosemirror-shared/comments.js";
+import { typstLinks } from "../prosemirror-shared/inline-scanner.js";
+import { escapeNativeText } from "../prosemirror-shared/native.js";
 
 // A typed character that is saved escaped stays ordinary text in the live
 // document until it is parsed again. LaTeX and Typst then read the escape as

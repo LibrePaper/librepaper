@@ -1,5 +1,5 @@
-import { latexEnvironment } from "./advanced.js";
-import { balancedGroupEnd } from "./inline-scanner.js";
+import { latexEnvironment } from "../prosemirror-shared/advanced.js";
+import { balancedGroupEnd } from "../prosemirror-shared/inline-scanner.js";
 
 // subfig's \subfloat[list entry][sub-caption]{graphic}. A single option is the
 // visible caption (and the list entry). With two, the second is the visible

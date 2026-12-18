@@ -1,5 +1,5 @@
 import { roleClasses } from "./projection.js";
-import { balancedGroupEnd } from "../prosemirror/inline-scanner.js";
+import { balancedGroupEnd } from "../prosemirror-shared/inline-scanner.js";
 import { bracketEnd } from "./markdown-native.js";
 import { dirname, resolvePath } from "../completion/paths.js";
 import { m } from "../paraglide/messages.js";

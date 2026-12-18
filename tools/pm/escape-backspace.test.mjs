@@ -4,10 +4,10 @@ import { Schema } from "prosemirror-model";
 import { EditorState } from "prosemirror-state";
 import { markSpecs, nodeSpecs, parse, serialize } from "../../web/src/lib/prosemirror/core.js";
 import { applyProjectionUpdate, transactionChangesContextDefinition } from "../../web/src/lib/prosemirror/context-reconcile.js";
-import { exposeCommittedItemSpaces } from "../../web/src/lib/prosemirror/latex-item-text.js";
+import { exposeCommittedItemSpaces } from "../../web/src/lib/prosemirror-shared/latex-item-text.js";
 import { exposeCommittedTableSpaces } from "../../web/src/lib/prosemirror/table-spaces.js";
 import { escapedCharacter } from "../../web/src/lib/prosemirror/escaped-text.js";
-import { applySourceChanges } from "../../web/src/lib/prosemirror/native.js";
+import { applySourceChanges } from "../../web/src/lib/prosemirror-shared/native.js";
 import { planTransaction } from "../../web/src/lib/prosemirror/planner.js";
 import { createPositionMap } from "../../web/src/lib/prosemirror/positions.js";
 

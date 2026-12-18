@@ -3,7 +3,7 @@ import test from "node:test";
 import { readFileSync } from "node:fs";
 import { Schema } from "prosemirror-model";
 import { parseInlineOwnership, nodeSpecs, markSpecs, serialize } from "../../web/src/lib/prosemirror/core.js";
-import { projectComments } from "../../web/src/lib/prosemirror/comments.js";
+import { projectComments } from "../../web/src/lib/prosemirror-shared/comments.js";
 
 // Frozen offline inventory examples, not generated from the ownership implementation.
 const inventory = JSON.parse(readFileSync(new URL("../syntax-inventory/edits/fixtures.json", import.meta.url), "utf8"));

@@ -1,4 +1,4 @@
-import { fingerprint, joinBlocks, nativeNewline } from "./native.js";
+import { fingerprint, joinBlocks, nativeNewline } from "../prosemirror-shared/native.js";
 
 const CALLOUT_TYPES = new Set(["note", "warning", "important", "tip", "caution", "danger", "success", "question", "quote", "example"]);
 function lines(source) {
@@ -161,10 +161,4 @@ export function serializeQuartoCallout(value, { renderInline, renderBlock }) {
   const currentParts = parseQuartoCallout(result);
   if (!currentParts) return null;
   return result.slice(0, currentParts.bodyStart) + body + result.slice(currentParts.bodyEnd);
-}
-
-export function calloutTitleSourceRange(raw) {
-  const parts = parseQuartoCallout(raw);
-  const range = parts?.title || parts?.bodyTitle;
-  return range ? { from: range.from, to: range.to } : null;
 }

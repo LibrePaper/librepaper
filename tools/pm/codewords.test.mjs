@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { parse, serialize } from "../../web/src/lib/prosemirror/core.js";
-import { scanInlineCode } from "../../web/src/lib/prosemirror/inline-scanner.js";
+import { scanInlineCode } from "../../web/src/lib/prosemirror-shared/inline-scanner.js";
 
 function inline(doc) { return doc.content.flatMap(block => block.content || []); }
 function presentation(value, format) {

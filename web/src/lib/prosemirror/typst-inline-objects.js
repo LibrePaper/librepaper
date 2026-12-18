@@ -1,4 +1,4 @@
-import { balancedGroupEnd, scanInlineCode, typstLinks } from "./inline-scanner.js";
+import { balancedGroupEnd, scanInlineCode, typstLinks } from "../prosemirror-shared/inline-scanner.js";
 import { scanTypstScripts } from "./typst-script.js";
 import { scanSymbols } from "./symbols.js";
 

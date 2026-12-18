@@ -2,7 +2,7 @@ import { blankParagraphPadding } from "./blank-paragraphs.js";
 import { escapeProse } from "./container-split.js";
 import { serializeBlock } from "./core.js";
 import { latexHeadingCommandForLevel, parseTypstHeading } from "./headings.js";
-import { blankEnd, blankStart, escapeNativeText, isBlankText, minimalChange, nativeNewline } from "./native.js";
+import { blankEnd, blankStart, escapeNativeText, isBlankText, minimalChange, nativeNewline } from "../prosemirror-shared/native.js";
 import { typstListEnd } from "./typst-lists.js";
 import { proseAtomSource } from "./prose-atoms.js";
 import { Slice } from "prosemirror-model";

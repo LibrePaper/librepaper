@@ -1,5 +1,5 @@
-import { latexEnvironment } from "./advanced.js";
-import { balancedGroupEnd } from "./inline-scanner.js";
+import { latexEnvironment } from "../prosemirror-shared/advanced.js";
+import { balancedGroupEnd } from "../prosemirror-shared/inline-scanner.js";
 
 /**
  * A figure with no \includegraphics is drawn by hand. Its body is the content

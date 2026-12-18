@@ -1,4 +1,4 @@
-import { balancedGroupEnd, coverTypstLinks } from "./inline-scanner.js";
+import { balancedGroupEnd, coverTypstLinks } from "../prosemirror-shared/inline-scanner.js";
 import { splitTypstArgs } from "./tables.js";
 
 const trimRange = (source, from, to) => {

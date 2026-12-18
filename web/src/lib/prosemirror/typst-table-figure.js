@@ -1,5 +1,5 @@
 import { splitTypstArgs } from "./tables.js";
-import { balancedGroupEnd } from "./inline-scanner.js";
+import { balancedGroupEnd } from "../prosemirror-shared/inline-scanner.js";
 import { coverTypstBareUrls } from "./typst-inline-objects.js";
 
 // A literal `#figure(table(...), caption: [...]) <label>` becomes a container

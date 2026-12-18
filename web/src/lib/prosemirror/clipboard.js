@@ -1,4 +1,4 @@
-import { scanInlineCode } from "./inline-scanner.js";
+import { scanInlineCode } from "../prosemirror-shared/inline-scanner.js";
 
 export function visibleClipboardText(slice, format) {
   const content = slice?.content;

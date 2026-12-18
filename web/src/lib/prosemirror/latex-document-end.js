@@ -1,4 +1,4 @@
-import { scanInlineCode } from "./inline-scanner.js";
+import { scanInlineCode } from "../prosemirror-shared/inline-scanner.js";
 
 /**
  * Offset of the `\end{document}` that closes the body starting at `from`, or

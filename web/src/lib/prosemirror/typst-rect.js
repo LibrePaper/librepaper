@@ -1,4 +1,4 @@
-import { balancedGroupEnd } from "./inline-scanner.js";
+import { balancedGroupEnd } from "../prosemirror-shared/inline-scanner.js";
 import { scanStyleInline } from "./styles.js";
 
 // A `#rect` is editable only when it is a whole line whose arguments are plain

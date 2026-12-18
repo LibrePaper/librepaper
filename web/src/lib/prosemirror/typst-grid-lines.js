@@ -1,5 +1,5 @@
-import { balancedGroupEnd } from "./inline-scanner.js";
-import { fingerprint } from "./native.js";
+import { balancedGroupEnd } from "../prosemirror-shared/inline-scanner.js";
+import { fingerprint } from "../prosemirror-shared/native.js";
 
 const stroke = /^(?:none|(?:\d+(?:\.\d+)?|\.\d+)(?:pt|pc|mm|cm|in|em))$/;
 const vlineOptions = new Map([["x", /^\d+$/], ["start", /^\d+$/], ["end", /^\d+$/], ["stroke", stroke]]);

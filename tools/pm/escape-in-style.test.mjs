@@ -5,7 +5,7 @@ import { EditorState } from "prosemirror-state";
 import { markSpecs, nodeSpecs, parse, serialize } from "../../web/src/lib/prosemirror/core.js";
 import { applyProjectionUpdate, transactionChangesContextDefinition } from "../../web/src/lib/prosemirror/context-reconcile.js";
 import { escapedCharacter } from "../../web/src/lib/prosemirror/escaped-text.js";
-import { applySourceChanges, escapeNativeText } from "../../web/src/lib/prosemirror/native.js";
+import { applySourceChanges, escapeNativeText } from "../../web/src/lib/prosemirror-shared/native.js";
 import { planTransaction } from "../../web/src/lib/prosemirror/planner.js";
 import { createPositionMap } from "../../web/src/lib/prosemirror/positions.js";
 

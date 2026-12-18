@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { Schema } from "prosemirror-model";
 import { parse, parseInlineOwnership, nodeSpecs, markSpecs } from "../../web/src/lib/prosemirror/core.js";
-import { projectComments } from "../../web/src/lib/prosemirror/comments.js";
+import { projectComments } from "../../web/src/lib/prosemirror-shared/comments.js";
 import { createPositionMap } from "../../web/src/lib/prosemirror/positions.js";
 
 const schema = new Schema({ nodes: nodeSpecs, marks: markSpecs });

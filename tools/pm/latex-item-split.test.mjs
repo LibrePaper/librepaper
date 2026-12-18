@@ -8,9 +8,9 @@ import {
   applyProjectionUpdate, sameTextLayout, transactionChangesContextDefinition, transactionChangesLatexListStructure,
 } from "../../web/src/lib/prosemirror/context-reconcile.js";
 import { exposeBlankParagraphs } from "../../web/src/lib/prosemirror/blank-paragraphs.js";
-import { exposeCommittedItemSpaces } from "../../web/src/lib/prosemirror/latex-item-text.js";
+import { exposeCommittedItemSpaces } from "../../web/src/lib/prosemirror-shared/latex-item-text.js";
 import { markSpecs, nodeSpecs, parse, serialize } from "../../web/src/lib/prosemirror/core.js";
-import { refreshOriginal } from "../../web/src/lib/prosemirror/native.js";
+import { refreshOriginal } from "../../web/src/lib/prosemirror-shared/native.js";
 import { planTransaction } from "../../web/src/lib/prosemirror/planner.js";
 import { createPositionMap } from "../../web/src/lib/prosemirror/positions.js";
 

@@ -10,13 +10,13 @@ import { blankParagraphAt, exposeBlankParagraphs, keepBlankParagraph, pendingBla
 import { applyProjectionUpdate, fillsBlankList, keptPlace, mapSourceOffset, sameTextLayout, sourceChangeBetween, transactionChangesContextDefinition } from "../../web/src/lib/prosemirror/context-reconcile.js";
 import { markSpecs, nodeSpecs, parse } from "../../web/src/lib/prosemirror/core.js";
 import { splitItem } from "../../web/src/lib/prosemirror/latex-item-label.js";
-import { exposeCommittedItemSpaces } from "../../web/src/lib/prosemirror/latex-item-text.js";
+import { exposeCommittedItemSpaces } from "../../web/src/lib/prosemirror-shared/latex-item-text.js";
 import { leaveListPlan } from "../../web/src/lib/prosemirror/leave-list.js";
 import { blockCommand, dropEmptiedRows, emptyRowAt, paragraphKeys, withdrawPending } from "../../web/src/lib/prosemirror/paragraphs.js";
 import { planTransaction } from "../../web/src/lib/prosemirror/planner.js";
 import { createPositionMap } from "../../web/src/lib/prosemirror/positions.js";
 import { createSnapshotCache } from "../../web/src/lib/prosemirror/snapshot.js";
-import { visualVim } from "../../web/src/lib/prosemirror/vim.js";
+import { visualVim } from "../../web/src/lib/prosemirror-shared/vim.js";
 
 const { ChangeSet } = createRequire(new URL("../../web/package.json", import.meta.url))("@codemirror/state");
 

@@ -1,7 +1,7 @@
 import { isAuthorNote, scanLatexAuthorNotes } from "./latex-author-notes.js";
 import { scanTypstLiteralLayout } from "./typst-literal-layout.js";
 import { markupGroupEnd } from "./typst-content-calls.js";
-import { balancedGroupEnd } from "./inline-scanner.js";
+import { balancedGroupEnd } from "../prosemirror-shared/inline-scanner.js";
 
 const safeLength = value => /^(?:\d+(?:\.\d+)?|\.\d+)(?:pt|pc|in|cm|mm|em|rem|px|%)$/.test(value);
 const safeColor = value => /^(?:#[\da-f]{3,8}|[a-z]{1,24}|(?:rgb|hsl)a?\([\d.% ,+-]+\))$/i.test(value);

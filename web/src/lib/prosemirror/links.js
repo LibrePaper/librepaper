@@ -1,4 +1,4 @@
-import { balancedGroupEnd } from "./inline-scanner.js";
+import { balancedGroupEnd } from "../prosemirror-shared/inline-scanner.js";
 import { isShortcodeLabel } from "./quarto-shortcodes.js";
 
 const plainLabel = (text, format) => {

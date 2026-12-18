@@ -3,7 +3,7 @@ import test from "node:test";
 import { Schema } from "prosemirror-model";
 import { EditorState } from "prosemirror-state";
 import { markSpecs, nodeSpecs, parse } from "../../web/src/lib/prosemirror/core.js";
-import { applySourceChanges, joinChangesAtSameStart } from "../../web/src/lib/prosemirror/native.js";
+import { applySourceChanges, joinChangesAtSameStart } from "../../web/src/lib/prosemirror-shared/native.js";
 import { createPositionMap } from "../../web/src/lib/prosemirror/positions.js";
 import { planTransaction } from "../../web/src/lib/prosemirror/planner.js";
 import { applyProjectionUpdate, transactionChangesContextDefinition } from "../../web/src/lib/prosemirror/context-reconcile.js";

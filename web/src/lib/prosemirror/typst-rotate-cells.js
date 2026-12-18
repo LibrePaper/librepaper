@@ -1,4 +1,4 @@
-import { escapeNativeText } from "./native.js";
+import { escapeNativeText } from "../prosemirror-shared/native.js";
 import { markupGroupEnd } from "./typst-content-calls.js";
 
 // Literal angles only. The body bracket must touch the call, as Typst requires.

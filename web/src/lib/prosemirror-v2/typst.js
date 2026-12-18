@@ -1,8 +1,8 @@
-import { coverTypstLinks } from "../prosemirror/inline-scanner.js";
+import { coverTypstLinks } from "../prosemirror-shared/inline-scanner.js";
 import { statement, typstScanner, typstTableAt } from "./typsttable.js";
 import { styleMark } from "./styles.js";
 import { typstStringRuns } from "./typst-string.js";
-import { figureWidth } from "../prosemirror/figure-width.js";
+import { figureWidth } from "../prosemirror-shared/figure-width.js";
 const pairs = { "(": ")", "[": "]", "{": "}" };
 const name = /^[\p{L}_][\p{L}\p{N}_-]*/u;
 const label = /^<[\p{L}\p{N}_][\p{L}\p{N}_.:-]*>/u;

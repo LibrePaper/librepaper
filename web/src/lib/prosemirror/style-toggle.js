@@ -1,4 +1,4 @@
-import { scanNestedMarkWrappers } from "./inline-scanner.js";
+import { scanNestedMarkWrappers } from "../prosemirror-shared/inline-scanner.js";
 import { commandTakesNext } from "./command-follower.js";
 import { controlWordGap } from "./latex-control-word.js";
 import { inScript, isTypstEscape } from "./typst-script-escapes.js";

@@ -1,4 +1,4 @@
-import { scanUnknownInline, balancedGroupEnd } from "./inline-scanner.js";
+import { scanUnknownInline, balancedGroupEnd } from "../prosemirror-shared/inline-scanner.js";
 import { coverTypstBareUrls } from "./typst-inline-objects.js";
 
 // Standard Typst functions keep their own handling, or stay objects. `enum`

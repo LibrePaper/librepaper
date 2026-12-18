@@ -1,4 +1,4 @@
-import { balancedGroupEnd } from "./inline-scanner.js";
+import { balancedGroupEnd } from "../prosemirror-shared/inline-scanner.js";
 
 // User-defined environments. A definition is kept as one exact native chunk.
 // Only a definition whose begin and end code prints ordinary prose becomes a

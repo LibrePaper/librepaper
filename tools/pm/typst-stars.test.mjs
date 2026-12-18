@@ -7,7 +7,7 @@ import { markSpecs, nodeSpecs, parse, serialize } from "../../web/src/lib/prosem
 import { createPositionMap } from "../../web/src/lib/prosemirror/positions.js";
 import { planTransaction } from "../../web/src/lib/prosemirror/planner.js";
 import { applyProjectionUpdate, transactionChangesContextDefinition } from "../../web/src/lib/prosemirror/context-reconcile.js";
-import { scanNestedMarkWrappers } from "../../web/src/lib/prosemirror/inline-scanner.js";
+import { scanNestedMarkWrappers } from "../../web/src/lib/prosemirror-shared/inline-scanner.js";
 import { toggleStyle, withoutStyle } from "../../web/src/lib/prosemirror/style-toggle.js";
 
 const schema = new Schema({ nodes: nodeSpecs, marks: markSpecs });
