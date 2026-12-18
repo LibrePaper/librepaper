@@ -243,6 +243,7 @@ async function openProject(params = {}) {
   const key = String(params.key || pasted?.key || "");
   const request = requestFactory(server, token, key);
   const detail = await jsonRequest(request, `/api/documents/${encodeURIComponent(slug)}`);
+  const rules = await jsonRequest(request, "/api/config");
   if (detail.can_edit === false) throw new Error("project is not editable");
   const identity = { documentId: detail.document_id || detail.documentId || "", access: key };
   let accountId = "";
@@ -309,6 +310,7 @@ async function openProject(params = {}) {
     },
     onPeers: (count) => notify("peers", { count }),
   });
+  session.setRules(rules);
   const project = { root: paths.root, slug, url: `${server}/docs/${encodeURIComponent(slug)}?edit=1&followPeer=${encodeURIComponent(session.doc.peerIdStr)}` };
   const socketUrl = ws.toString();
 
@@ -429,7 +431,7 @@ async function openProject(params = {}) {
 
   modules = {
     api: createApi({ session, notify, request, slug, save: saveProject }),
-    edits: createEdits({ session, notify, root: paths.root, request, slug, server, send }),
+    edits: createEdits({ session, notify, root: paths.root, request, slug, server, send, rules }),
   };
   async function saveProject() {
     await session.persist?.();

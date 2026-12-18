@@ -1,5 +1,7 @@
 import { createMirror } from "./mirror.mjs";
 import { UndoManager } from "loro-crdt";
+import { checkPlacement } from "../src/lib/file-manager.js";
+import { normalisePath } from "../src/lib/paths.js";
 
 const bytes = (text) => Buffer.byteLength(text, "utf8");
 const MAX_SNAPSHOTS = 256;
@@ -64,7 +66,7 @@ function asInteger(value, name) {
 }
 
 /** @param {{session: any, notify?: (method: string, params: object) => void, root: string, request?: (path: string, init?: RequestInit) => Promise<Response>, slug?: string}} options */
-export function createEdits({ session, notify = () => {}, root, request, slug = "" }) {
+export function createEdits({ session, notify = () => {}, root, request, slug = "", rules = {} }) {
   if (!session) throw new Error("editor session is required");
   const states = new Map();
   const watched = new Set();
@@ -161,6 +163,41 @@ export function createEdits({ session, notify = () => {}, root, request, slug = 
     const file = entry(id);
     if (!file) throw new Error(`file not found: ${id}`);
     return file;
+  }
+
+  const listed = () => session.list().map(({ id, path, kind }) => ({ id, path, kind }));
+
+  async function file(params = {}) {
+    const action = String(params.action || "");
+    const id = String(params.file || "");
+    const path = normalisePath(String(params.path || ""));
+    if (action !== "delete" && !path) throw new Error("file path is required");
+    let result = null;
+    if (action === "add") {
+      const placed = checkPlacement(rules, { kind: "text", path }, session.list(), session.folders());
+      result = session.addText(placed);
+    } else {
+      const source = currentEntry(id);
+      if (source.kind !== "text") throw new Error("editor file operations support text files only");
+      if (action === "rename" || action === "move") {
+        session.relocate([source], path, rules, true);
+        result = id;
+      } else if (action === "duplicate") {
+        checkPlacement(rules, { ...source, path }, session.list(), session.folders());
+        session.duplicateEntry(source, path, rules);
+        result = session.list().find((entry) => entry.kind === "text" && entry.path === path)?.id || null;
+      } else if (action === "delete") {
+        const main = session.meta?.get?.("main");
+        if (main === id || main === source.path) throw new Error("cannot delete the main source file");
+        session.removeFile(id);
+      } else {
+        throw new Error(`unknown file action: ${action}`);
+      }
+    }
+    const files = listed();
+    const resulting = result ? files.find((entry) => entry.id === result) || null : null;
+    await mirror?.flush();
+    return { files, file: resulting };
   }
 
   async function applyAtUnits(id, start, end, inserted) {
@@ -264,7 +301,7 @@ export function createEdits({ session, notify = () => {}, root, request, slug = 
       if (mirror) mirror.update({ ...file, text: textFor(id).toString() });
     }
     if (directoryChanged) {
-      notify("filesChanged", {});
+      notify("files", { files: listed() });
       if (mirror) mirror.sync(session.list().map((file) => file.kind === "text"
         ? { ...file, text: textFor(file.id).toString() }
         : file), fetchAsset);
@@ -273,7 +310,7 @@ export function createEdits({ session, notify = () => {}, root, request, slug = 
 
   return {
     files() {
-      return session.list().map(({ id, path, kind }) => ({ id, path, kind }));
+      return listed();
     },
     async read(params = {}) {
       const id = String(params.file || "");
@@ -286,6 +323,7 @@ export function createEdits({ session, notify = () => {}, root, request, slug = 
     edit,
     undo,
     redo,
+    file,
     refresh,
     close() {
       closed = true;
