@@ -128,6 +128,14 @@ test("latex pin update rewrites the row with valid release", async () => {
     assert.notEqual(newLock, beforeLock);
     assert.match(newLock, new RegExp(`latex.*wasm-latex.*engines-2026\\.09\\.15.*${manifestHash}`));
     assert.match(newLock, /# keep this comment/);
+    const pinPath = join(root, "web/src/lib/latex/release-pin.js");
+    const expectedPin = (bytes) => `export const LATEX_RELEASE_SHA256 = "${createHash("sha256").update(bytes).digest("hex")}";\n`;
+    assert.equal(await readFile(pinPath, "utf8"), expectedPin(release));
+    const revisedRelease = release + "\n";
+    await writeFile(join(releaseDir, "release.json"), revisedRelease);
+    run(pins, ["update", "latex", "--root", root, latexDir]);
+    assert.equal(await readFile(lockPath, "utf8"), newLock);
+    assert.equal(await readFile(pinPath, "utf8"), expectedPin(revisedRelease));
   } finally {
     await rm(root, { recursive: true, force: true });
   }
