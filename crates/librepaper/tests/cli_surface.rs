@@ -39,7 +39,7 @@ fn lists_command(help: &str, command: &str) -> bool {
 fn top_level_help_lists_exactly_the_public_commands() {
     let help = help_of(&["--help"]);
     for command in [
-        "login", "logout", "list", "export", "pull", "push", "admin", "mcp",
+        "login", "logout", "list", "export", "pull", "push", "admin", "mcp", "bridge",
     ] {
         assert!(
             lists_command(&help, command),

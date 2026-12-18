@@ -122,6 +122,8 @@ pub(crate) enum Command {
     /// --scope user -- librepaper mcp`, adding `--link URL` after `mcp` when
     /// you use a share link.
     Mcp(agent::McpArgs),
+    /// Run the Neovim document bridge bundled with this installation.
+    Bridge,
     // The desktop app's interface to the background service. Not listed,
     // because nobody types it.
     #[command(hide = true)]
@@ -395,11 +397,66 @@ async fn run(command: Command, postgres_env: Option<&server_config::PostgresEnvS
                 die(err);
             }
         }
+        Command::Bridge => run_bridge(),
         Command::Local { command } => {
             librepaper_companion::local::cli::run(LocalArgs { command }).await
         }
         Command::HelpMarkdown => print!("{}", cli_reference()),
     }
+}
+
+#[cfg(all(librepaper_bridge_embedded, not(windows)))]
+const EMBEDDED_BRIDGE: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/librepaper-bridge"));
+#[cfg(all(librepaper_bridge_embedded, windows))]
+const EMBEDDED_BRIDGE: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/librepaper-bridge.exe"));
+
+#[cfg(librepaper_bridge_embedded)]
+fn run_bridge() -> ! {
+    match launch_bridge() {
+        Ok(status) => std::process::exit(status.code().unwrap_or(1)),
+        Err(error) => die(error),
+    }
+}
+
+#[cfg(librepaper_bridge_embedded)]
+fn launch_bridge() -> Result<std::process::ExitStatus, String> {
+    let directory = tempfile::Builder::new()
+        .prefix("librepaper-bridge-")
+        .tempdir()
+        .map_err(|error| format!("could not create private bridge directory: {error}"))?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(directory.path(), std::fs::Permissions::from_mode(0o700))
+            .map_err(|error| format!("could not secure private bridge directory: {error}"))?;
+    }
+    let executable = directory.path().join(if cfg!(windows) {
+        "bridge.exe"
+    } else {
+        "bridge"
+    });
+    std::fs::write(&executable, EMBEDDED_BRIDGE)
+        .map_err(|error| format!("could not extract embedded bridge: {error}"))?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&executable, std::fs::Permissions::from_mode(0o700))
+            .map_err(|error| format!("could not make extracted bridge executable: {error}"))?;
+    }
+    let tokens = librepaper_companion::local::credentials::tokens_path(&state_home());
+    let status = std::process::Command::new(&executable)
+        .env("LIBREPAPER_BRIDGE_TOKENS", tokens)
+        .stdin(std::process::Stdio::inherit())
+        .stdout(std::process::Stdio::inherit())
+        .stderr(std::process::Stdio::inherit())
+        .status()
+        .map_err(|error| format!("could not start embedded bridge: {error}"))?;
+    Ok(status)
+}
+
+#[cfg(not(librepaper_bridge_embedded))]
+fn run_bridge() -> ! {
+    die("the bridge is not included in this build; rebuild with LIBREPAPER_BUILD_BRIDGE=1");
 }
 
 async fn run_admin(
