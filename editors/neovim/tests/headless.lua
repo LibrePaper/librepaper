@@ -7,9 +7,12 @@ vim.opt.rtp:prepend(runtime)
 vim.cmd("runtime plugin/librepaper.lua")
 
 local lp = require("librepaper")
-lp.setup({
-  cmd = { vim.env.LIBREPAPER_BUN or "bun", vim.env.LIBREPAPER_BRIDGE },
-})
+local bridge_cli = vim.env.LIBREPAPER_NVIM_BRIDGE_CLI
+if bridge_cli and bridge_cli ~= "" then
+  lp.setup({ cli = bridge_cli })
+else
+  lp.setup({ cmd = { vim.env.LIBREPAPER_BUN or "bun", vim.env.LIBREPAPER_BRIDGE } })
+end
 
 local unrelated = vim.fn.tempname() .. ".txt"
 vim.cmd("edit " .. vim.fn.fnameescape(unrelated))

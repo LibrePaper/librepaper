@@ -4,8 +4,6 @@
 local runtime = vim.env.LIBREPAPER_NVIM_RUNTIME
 assert(runtime and runtime ~= "", "LIBREPAPER_NVIM_RUNTIME is required")
 vim.opt.rtp:prepend(runtime)
-vim.cmd("runtime plugin/librepaper.lua")
-
 local lp = require("librepaper")
 local root = vim.fn.tempname()
 vim.fn.mkdir(root, "p")
@@ -24,6 +22,12 @@ vim.env.XDG_CONFIG_HOME = root .. "/config"
 vim.env.LIBREPAPER_NVIM_CLI = cli
 vim.env.LIBREPAPER_CLI = cli
 vim.env.LIBREPAPER_NVIM_CLI_LOG = log
+
+-- The monorepo plugin is allowed to load after setup has already happened.
+-- Loading the runtime plugin calls setup again, so this also covers the
+-- startup idempotence guarantee.
+lp.setup({ cli = cli })
+vim.cmd("runtime plugin/librepaper.lua")
 
 local function lines()
   local ok, value = pcall(vim.fn.readfile, log)
@@ -60,10 +64,18 @@ assert(has_completion("LPProject ", "history"), "LPProject completion must inclu
 assert(has_completion("LPFile ", "rename"), "LPFile completion must include rename")
 assert(has_completion("LPComment ", "reopen"), "LPComment completion must include reopen")
 
--- Keep the bridge stub separate from the CLI recorder. An accidental picker
--- refresh cannot start a real Bun process or append fake bridge frames to the
--- CLI log used for the exact argument assertions below.
-lp.setup({ cli = { cli }, cmd = { "true" } })
+-- The default bridge is the packaged CLI's bridge subcommand. Start it once
+-- through the same stub and then clear that startup record before checking the
+-- exact login/logout argv below.
+local bridge_done = false
+lp.rpc("list", {}, function(_, err) bridge_done = true end)
+wait_for(function()
+  return bridge_done and vim.deep_equal(lines(), { "bridge" })
+end, "default bridge command did not invoke the configured CLI")
+vim.fn.writefile({}, log)
+-- Keep the remainder of this command-surface test isolated from the bridge
+-- process; the default command itself was covered immediately above.
+lp.setup({ cmd = { "true" } })
 
 local server = "https://example.test"
 vim.cmd("LPSignIn " .. server)

@@ -3,17 +3,22 @@ import { spawn, spawnSync } from "node:child_process";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { isAbsolute, join, resolve } from "node:path";
 import test from "node:test";
 import { browser, pause, removeTemporary, until } from "../tests/helpers/browser-driver.mjs";
 import { deploymentBinary, startDeployment } from "../tests/helpers/deployment.mjs";
 
 const repository = resolve(import.meta.dirname, "../..");
 const bridge = join(repository, "web/editors/bridge.mjs");
+const testBridgeCli = process.env.LIBREPAPER_TEST_BRIDGE_CLI;
+
+function bridgeCommand() {
+  return testBridgeCli ? [testBridgeCli, "bridge"] : [process.env.BUN || "bun", bridge];
+}
 
 function rpcProcess(env = process.env) {
-  const bun = process.env.BUN || "bun";
-  const child = spawn(bun, [bridge], { cwd: repository, env, stdio: ["pipe", "pipe", "pipe"] });
+  const [command, ...args] = bridgeCommand();
+  const child = spawn(command, args, { cwd: repository, env, stdio: ["pipe", "pipe", "pipe"] });
   let buffer = "";
   let stderr = "";
   let nextId = 0;
@@ -133,7 +138,7 @@ test("headless Neovim connection commands use an isolated stub CLI", async (t) =
     cwd: repository,
     env: {
       ...process.env,
-      LIBREPAPER_NVIM_RUNTIME: join(repository, "editors/neovim"),
+      LIBREPAPER_NVIM_RUNTIME: repository,
       XDG_STATE_HOME: join(sandbox, "state"),
       XDG_CONFIG_HOME: join(sandbox, "config"),
     },
@@ -163,9 +168,15 @@ test("headless Neovim connection commands use an isolated stub CLI", async (t) =
 });
 
 test("real bridge, Neovim-facing RPC, and browser edits converge on a deployment", async (t) => {
+  if (testBridgeCli) {
+    assert.ok(isAbsolute(testBridgeCli), "LIBREPAPER_TEST_BRIDGE_CLI must be an absolute path");
+    assert.ok(existsSync(testBridgeCli), "LIBREPAPER_TEST_BRIDGE_CLI does not exist");
+  }
   if (!existsSync(bridge)) return t.skip("bridge.mjs is supplied by the transport implementation");
   const bun = process.env.BUN || "bun";
-  if (spawnSync(bun, ["--version"], { stdio: "ignore" }).status !== 0) return t.skip("Bun is not installed");
+  if (!testBridgeCli && spawnSync(bun, ["--version"], { stdio: "ignore" }).status !== 0) {
+    return t.skip("Bun is not installed");
+  }
   const nvim = process.env.NVIM || "nvim";
   if (spawnSync(nvim, ["--version"], { stdio: "ignore" }).status !== 0) return t.skip("Neovim is not installed");
   const binary = process.env.LIBREPAPER_TEST_BINARY || deploymentBinary();
@@ -346,9 +357,10 @@ test("real bridge, Neovim-facing RPC, and browser edits converge on a deployment
       cwd: repository,
       env: {
         ...bridgeEnv,
-        LIBREPAPER_NVIM_RUNTIME: join(repository, "editors/neovim"),
+        LIBREPAPER_NVIM_RUNTIME: repository,
         LIBREPAPER_BRIDGE: bridge,
         LIBREPAPER_BUN: bun,
+        LIBREPAPER_NVIM_BRIDGE_CLI: testBridgeCli || "",
         LIBREPAPER_SERVER: deployment.base,
         LIBREPAPER_TOKEN: token,
         LIBREPAPER_NEVIM_SLUG: slug,
