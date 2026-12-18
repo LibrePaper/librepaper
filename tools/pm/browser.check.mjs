@@ -6,6 +6,29 @@ import { chromium } from "playwright-core";
 const executable = process.env.CHROMIUM || execFileSync("which", ["chromium"], { encoding: "utf8" }).trim();
 const origin = process.env.PM_URL || "http://127.0.0.1:4179/";
 
+const renderCases = {
+  typst: {
+    fixture: `#let finding(body) = [*Main finding.* #body]
+
+#{ finding[The estimated effect is positive across all three specifications.] }
+`,
+    call: "finding[",
+    unknown: "nonexistentXYZ[",
+  },
+  latex: {
+    fixture: String.raw`\documentclass{article}
+\newcommand{\finding}[1]{\textbf{Main finding.} #1}
+\begin{document}
+A {\bf bold word}.
+
+\finding{The estimated effect is positive across all three specifications.}
+\end{document}
+`,
+    call: "\\finding{",
+    unknown: "\\nonexistentXYZ{",
+  },
+};
+
 test("rendered source blocks keep exact edits, history, and a source fallback", async () => {
   const browser = await chromium.launch({ executablePath: executable, headless: true });
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
@@ -19,9 +42,10 @@ test("rendered source blocks keep exact edits, history, and a source fallback", 
     await page.goto(origin);
     await $("#source-toggle").click();
 
-    for (const format of ["typst", "latex"]) {
+    for (const [format, { fixture: original, call, unknown }] of Object.entries(renderCases)) {
       await $("#format-select").selectOption(format);
-      const original = await source();
+      await $("#source-editor").fill(original);
+      await $("#apply-source").click();
       if (format === "latex") {
         await $(".ProseMirror > p strong").click();
         await page.keyboard.type("x");
@@ -33,7 +57,7 @@ test("rendered source blocks keep exact edits, history, and a source fallback", 
       await atom.scrollIntoViewIfNeeded();
       await $(".pm-raw-rendered").waitFor({ state: "visible" });
       assert.match(await atom.innerText(), /Main finding\./);
-      assert.doesNotMatch(await atom.innerText(), /(?:#finding|\\finding)\{/);
+      assert.doesNotMatch(await atom.innerText(), /(?:finding\[|\\finding\{)/);
 
       await atom.click();
       const dialog = $("dialog[open]");
@@ -42,17 +66,14 @@ test("rendered source blocks keep exact edits, history, and a source fallback", 
       assert.match(authored, /finding/);
       await input.fill(authored.replace("positive", "consistent"));
       await page.keyboard.press("Control+Enter");
-      assert(await atom.locator(".pm-raw-rendered").isVisible());
-      await page.waitForFunction(() => document.querySelector(".pm-raw-rendered")?.textContent.includes("consistent across"));
+      await atom.locator(".pm-raw-rendered").filter({ hasText: "consistent across" }).waitFor({ state: "visible" });
       assert.equal(await source(), original.replace("positive across", "consistent across"));
 
       await $("[data-command=undo]").click();
       assert.equal(await source(), original);
       await page.waitForFunction(() => document.querySelector(".pm-raw-rendered")?.textContent.includes("positive"));
 
-      const macro = format === "latex" ? "\\finding{" : "#finding[";
-      const unknown = format === "latex" ? "\\nonexistentXYZ{" : "#nonexistentXYZ[";
-      const changedSource = original.replace(macro, unknown);
+      const changedSource = original.replace(call, unknown);
       await $("#source-editor").fill(changedSource);
       await $("#apply-source").click();
       await page.waitForFunction(() => {
