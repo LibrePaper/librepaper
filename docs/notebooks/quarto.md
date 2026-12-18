@@ -107,7 +107,7 @@ Make the folder available offline.
 
 To edit the `.qmd` in your own editor too, [connect the project to the repository](../git.html#connect-a-repository). See the [Git guide](../git.html).
 
-## The YAML header
+## YAML header
 
 Where an option sits in the YAML header decides when it applies.
 
@@ -126,9 +126,9 @@ format:
 
 Quarto uses the options of one format at a time: `html` for HTML, the first PDF format the document names for PDF (`pdf`, `typst` or an [extension](#extensions)'s), and `docx` for Word. Whether the preview is HTML or PDF comes from **Default preview** and the **View** menu, not from `format:`.
 
-## The Quarto command
+## Quarto command
 
-**Run code** and downloads call Quarto with the commands in **Settings → Rendering → Quarto**, one each for HTML, PDF and DOCX. By default, they follow [the YAML header](#the-yaml-header).
+**Run code** and downloads call Quarto with the commands in **Settings → Rendering → Quarto**, one each for HTML, PDF and DOCX. By default, they follow [the YAML header](#yaml-header).
 
 Changing a command overrides this: it runs exactly as written, for every Quarto document on this computer, whatever their YAML says. Reset it to go back to the default.
 
@@ -151,7 +151,7 @@ To use one:
 
 The preview now shows the PDF your extension made, and keeps it while you edit. Press **Run code** again to update it.
 
-If you changed the Quarto PDF command, your extension is not used: see [The Quarto command](#the-quarto-command).
+If you changed the Quarto PDF command, your extension is not used: see [The Quarto command](#quarto-command).
 
 If your YAML lists more than one format, Quarto adds an "Other Formats" list of links to HTML output. Those files are not made here, so the links lead nowhere. Hide them with `format-links: false`.
 
