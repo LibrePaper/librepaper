@@ -1,5 +1,5 @@
 // The page's wire contract, checked against the fixtures in
-// crates/librepaper-companion/wire. See SPEC-wire.md 4.4, 9.1, 9.2 and 9.4.
+// crates/librepaper-companion/wire.
 import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
 import { join, relative } from "node:path";

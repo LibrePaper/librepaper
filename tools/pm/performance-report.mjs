@@ -10,8 +10,8 @@ const WORKLOADS = ["short-article", "large-paper-100k", "long-chapter-1531", "bo
 const GATE_ORDER = ["sync", "paint", "geometry", "measurement"];
 const DEFAULT_CSV = fileURLToPath(new URL("./dispatch-results.csv", import.meta.url));
 
-// Limits from SPEC-visual-editor.md section 8 (Performance). Sync limits are
-// strict: exactly 8 ms or 16 ms is a violation. Paint is a target, and the
+// Sync limits are strict: exactly 8 ms or 16 ms is a violation.
+// Paint is a target, and the
 // measured value approximates the second animation frame, not display time.
 export const GATES = { syncMedianMs: 8, syncP95Ms: 16, paintP95Ms: 50, geometryPx: 1, minTrials: 5, trialNoteP95Ms: 16 };
 

@@ -1,6 +1,6 @@
 //! The helper's wire version: the semver that the page and the desktop app
 //! negotiate over. It is separate from the release version. See
-//! `docs/dev/protocol/local.md` and `SPEC-wire.md`.
+//! `docs/dev/protocol/local.md`.
 
 /// Breaking changes go up here.
 pub const MAJOR: u32 = 3;

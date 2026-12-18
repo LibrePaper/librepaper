@@ -1,7 +1,7 @@
 <script>
   // A one-line banner for a page and a desktop app that cannot work together.
   // Inside the app only, and only when the two disagree. Nothing shows in a
-  // browser or when they agree. SPEC-wire.md 5.3 and 5.4.
+  // browser or when they agree.
   import { desktop, negotiation, checkForUpdate, mismatchText, INSTALL_URL } from "../lib/desktop/client.js";
   import { m } from "../lib/paraglide/messages.js";
 

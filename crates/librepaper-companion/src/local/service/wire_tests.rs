@@ -1,4 +1,4 @@
-//! The wire fixtures (SPEC-wire.md section 9). Every file under
+//! The wire fixtures. Every file under
 //! `wire/v{MAJOR}/` is checked against what the current code produces, and
 //! `WIRE_BLESS=1` rewrites the response fixtures when the change is allowed.
 //!
@@ -225,7 +225,7 @@ async fn current_bodies(inner: &Arc<Inner>) -> Vec<(String, Value)> {
 /// (`async fn dispatch`), as `"<METHOD> <path>"` keys whose values are the
 /// string `"route"`. A dynamic segment is `{}` and a catch-all tail is `{..}`.
 /// A new route must raise `wire::MINOR` and a removed one must raise
-/// `wire::MAJOR` (SPEC-wire.md 9); this fixture makes either change visible.
+/// `wire::MAJOR`. This fixture makes either change visible.
 fn dispatched_routes() -> Value {
     const SOURCE: &str = include_str!("mod.rs");
     const MARKER: &str = "] if *method == Method::";
@@ -368,8 +368,8 @@ async fn wire_inner() -> (Arc<Inner>, tempfile::TempDir, tempfile::TempDir) {
 #[test]
 fn requests_still_decode_and_keep_their_fields() {
     // Decoding fills in defaults, which the comparison allows. What it must
-    // not do is drop a field: with strict decoding gone from the job type
-    // (SPEC-wire 7.3), this is what catches a field removed from the type.
+    // not do is drop a field: with strict decoding gone from the job type,
+    // this is what catches a field removed from the type.
     // There is one major, so no `wire::upgrade` exists yet; Phase 3 adds the
     // older majors' request checks here.
     for name in JOB_REQUESTS {
@@ -479,8 +479,8 @@ async fn the_current_major_has_not_broken() {
         .expect("write VERSION");
 }
 
-/// Whether `WIRE_BLESS=1` may rewrite the fixtures and `VERSION` (SPEC-wire
-/// 9.3). `on_disk` is the `VERSION` file, or `None` for a new major directory.
+/// Whether `WIRE_BLESS=1` may rewrite the fixtures and `VERSION`.
+/// `on_disk` is the `VERSION` file, or `None` for a new major directory.
 fn bless_allowed(
     on_disk: Option<&str>,
     current: &str,

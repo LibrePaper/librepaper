@@ -1,6 +1,6 @@
 # ProseMirror visual editor evidence and open gates
 
-This is an evidence summary for the implementation checklist and decision gates in [§8 and §9 of the visual editor spec](../../SPEC-visual-editor.md). Passing a focused test demonstrates that behavior in its fixture. Each rollout gate needs separate evidence per format.
+This document records implementation and rollout evidence for the Visual editor. Passing a focused test demonstrates that behavior in its fixture. Each rollout gate needs separate evidence per format.
 
 ## LaTeX support cutoff policy
 
@@ -81,7 +81,6 @@ The [four-format run](benchmarks/ede4bde99-hidden.jsonl) adds a multiline HTML c
 - The [seeded planner run](planner.test.mjs) covers disjoint remote edits in ProseMirror history. The separate same-position tests above cover insertions. They do not establish convergence for arbitrary overlapping replacements.
 - Extended writing sessions, additional input methods and operating systems, physical mobile devices, varied keyboard layouts and broader desktop and screen-reader coverage remain open. The paired Chromium run covers synthetic typing on one machine. Typst book parity, broader workloads and author preference remain open.
 - The performance harness measures synchronous `docChanged` dispatch work. Additional main-thread key-event work falls outside that window. The interval from `beforeinput` to the second animation frame approximates paint latency. Display presentation time remains unmeasured. The RAF geometry sample covers the measured scroller and one unaffected paragraph in this Chromium run. `performance.memory` is Chromium-specific when available.
-- Per-format opt-in, rollback and default-selection decisions remain open until every hard gate in [§8](../../SPEC-visual-editor.md) has evidence.
 
 ## Additional cross-browser and corpus evidence
 
@@ -389,4 +388,4 @@ node web/tests/e2e/visual-review-browser.mjs /path/to/librepaper /path/to/wasm-l
 
 Replace the example URL and paths with a disposable database, built server binary and local mirror.
 
-See [§9 of the spec](../../SPEC-visual-editor.md) for the staged delivery and rollback criteria. Update this status with recorded timings and per-format gate results as evidence becomes available.
+Update this status with recorded timings and per-format gate results as evidence becomes available.

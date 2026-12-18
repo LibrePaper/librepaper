@@ -1,6 +1,6 @@
 # Edit fixtures
 
-One fixture per construct ID, across all four formats and priorities P0–P3. Coverage and failures change as the inventory grows: use the reports below for current results rather than a count in this document. A fixture says what a person can change in Visual mode and exactly what the source must look like afterwards. The expected results come from `SPEC-visual-editor.md`, sections 2 and 5, never from what the code does today.
+One fixture per construct ID, across all four formats and priorities P0–P3. Coverage and failures change as the inventory grows: use the reports below for current results rather than a count in this document. A fixture says what a person can change in Visual mode and exactly what the source must look like afterwards. Write the expected results from the intended Visual mode behavior.
 
 The format baselines (`latex.yaml`, `typst.yaml`, `markdown.yaml`, `quarto.yaml`) are extended by focused family files, including the `wave-*` and `p3-*` files. Each is a YAML list. The build script loads every `.yaml` file in this directory and resolves each ID against `constructs/`.
 
