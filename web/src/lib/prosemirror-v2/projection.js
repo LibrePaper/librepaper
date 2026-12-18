@@ -91,9 +91,16 @@ export function projection(snapshot, previousDoc = null) {
       if (field.kind === "opaque") {
         const text = field.text ?? snapshot.source.slice(field.from, field.to);
         const simpleCode = ["markdown", "quarto", "typst"].includes(snapshot.format) && /^`[^`\r\n]+`$/.test(text);
-        content.push(schema.nodes.inline_opaque.create({ text, owner: own(field),
-          presentation: field.presentation ?? (simpleCode ? "code" : null),
-          displayText: field.displayText ?? (simpleCode ? text.slice(1, -1) : null) }, null, marksFor(field)));
+        const latex = snapshot.format === "latex";
+        const tie = latex && text === "~";
+        const reference = latex ? /^\\(ref|eqref)\{([^{}\\\s%]+)\}$/.exec(text) : null;
+        const verbatim = latex && /^\\(?:verb|Verb|lstinline)(?![A-Za-z@])/.test(text);
+        const presentation = field.presentation ?? (simpleCode ? "code" : tie ? "tie" : reference || verbatim ? "source-chip" : null);
+        let displayText = field.displayText ?? null;
+        if (simpleCode) displayText ??= text.slice(1, -1);
+        if (tie) displayText ??= "\u00a0";
+        if (reference) displayText ??= reference[1] === "eqref" ? `(${reference[2]})` : reference[2];
+        content.push(schema.nodes.inline_opaque.create({ text, owner: own(field), presentation, displayText }, null, marksFor(field)));
         pos++;
       } else {
         const text = visibleText(field);

@@ -78,6 +78,8 @@ export function renderObject(dom, object, { renderTypst } = {}) {
   dom.classList.toggle("pmv2-source-pill", Boolean(label));
   dom.classList.toggle("pmv2-make-title", makeTitle);
   dom.classList.toggle("pmv2-latex-logo", Boolean(logo));
+  dom.classList.toggle("pmv2-source-chip", object.presentation === "source-chip");
+  dom.classList.toggle("pmv2-latex-tie", object.presentation === "tie");
   if (makeTitle) dom.title = editSource;
   else dom.removeAttribute("title");
   dom.setAttribute("aria-label", label ?? editSource);
