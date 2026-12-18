@@ -80,7 +80,12 @@ To edit the `.qmd` in your own editor too, [connect the project to the repositor
 
 ## Safety
 
-Quarto runs as you: it can read your files, use your packages and reach the internet. The Run directory is not a sandbox. Code runs when you press **Run code**, when you download with a Run directory set, and when a connected agent runs a chunk while LibrePaper is open. Every editor can change the code, so run only documents whose editors you trust. A host can [turn **Run code** off](../host/advanced.html#agents-and-local-builds) for everyone on its server.
+<div class="warning" role="note">
+<p class="warning-title">Warning</p>
+<p><strong>Run code</strong> runs whatever code is in the document, on your computer, as you. Run only documents whose editors you trust.</p>
+</div>
+
+Quarto runs as you: it can read your files, use your packages and reach the internet. The Run directory is not a sandbox. Code runs when you press **Run code**, when you download with a Run directory set, and when a connected agent runs a chunk while LibrePaper is open. Every editor can change the code. A host can [turn **Run code** off](../host/advanced.html#agents-and-local-builds) for everyone on its server.
 
 ## Troubleshooting
 
