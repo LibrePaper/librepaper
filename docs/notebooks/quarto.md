@@ -59,25 +59,6 @@ Downloading as HTML, PDF or DOCX also runs the code.
 
 Published results show what your code made from your data, and count against the document owner's storage. Delete them in **Settings → Account → Account storage → Storage by document → Delete shared results**.
 
-## Extensions
-
-A [Quarto extension](https://quarto.org/docs/extensions/) goes in an `_extensions/<name>/` folder next to the document, with its `_extension.yml`. Name its format in the document's YAML:
-
-```yaml
-format:
-  myext-typst: default
-```
-
-**Run code** renders the PDF format your document names, such as `typst` or an extension's format. It looks in the front matter first, then in `_quarto.yml`. If it names none, for example only `docx`, you get Quarto's standard PDF, and the HTML preview is always Quarto's standard HTML. If you changed the Quarto PDF command in **Settings → Rendering**, your command runs as written instead.
-
-The live preview is a draft drawn by the browser, which cannot run Quarto or its extensions. It always has LibrePaper's default look. To see your format while you write, set **Settings → Rendering → Quarto → Preview shows** to **Quarto output**. The preview then keeps the page from your last **Run code** until you run again. For a Typst or PDF format, set your default preview to PDF.
-
-If your YAML lists more than one format, Quarto adds an "Other Formats" list of links to the HTML page. **Run code** makes only the output you asked for, so those links lead nowhere. Hide them with:
-
-```yaml
-format-links: false
-```
-
 ## Sync code and data
 
 Each coauthor needs their own copy of the scripts and data.
@@ -121,6 +102,25 @@ survey <- read.csv(file.path(data_root, "survey.csv"))
 A coauthor sets `HARVEST_DATA=/path/to/their/data` in their `~/.Renviron`; everyone else gets `data`.
 
 **Windows network drives.** Markdown cannot see Run directory files there. See [Technical details](#technical-details).
+
+## Extensions
+
+A [Quarto extension](https://quarto.org/docs/extensions/) goes in an `_extensions/<name>/` folder next to the document, with its `_extension.yml`. Name its format in the document's YAML:
+
+```yaml
+format:
+  myext-typst: default
+```
+
+**Run code** renders the PDF format your document names, such as `typst` or an extension's format. It looks in the front matter first, then in `_quarto.yml`. If it names none, for example only `docx`, you get Quarto's standard PDF, and the HTML preview is always Quarto's standard HTML. If you changed the Quarto PDF command in **Settings → Rendering**, your command runs as written instead.
+
+The live preview is a draft drawn by the browser, which cannot run Quarto or its extensions. It always has LibrePaper's default look. To see your format while you write, set **Settings → Rendering → Quarto → Preview shows** to **Quarto output**. The preview then keeps the page from your last **Run code** until you run again. For a Typst or PDF format, set your default preview to PDF.
+
+If your YAML lists more than one format, Quarto adds an "Other Formats" list of links to the HTML page. **Run code** makes only the output you asked for, so those links lead nowhere. Hide them with:
+
+```yaml
+format-links: false
+```
 
 ## Technical details
 
