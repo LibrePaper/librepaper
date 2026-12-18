@@ -30,13 +30,14 @@ test("content failures are grouped with original distinct rule records", () => {
 
 test("same rule on distinct embedded pages retains each record", () => {
   const failures = [
-    { rule: "ISO 14289-1:2014:7.3:1", message: "Figure has no /Alt", possible_cause: "Image lacks alt", suggested_fix: "Add alt text" },
-    { rule: "ISO 14289-1:2014:7.3:1", message: "Figure has no /Alt", possible_cause: "Image lacks alt", suggested_fix: "Add alt text" },
+    { rule: "ISO 14289-1:2014:7.3:1", message: "Page 1: Figure has no /Alt" },
+    { rule: "ISO 14289-1:2014:7.3:1", message: "Page 2: Figure has no /Alt" },
+    { rule: "ISO 14289-1:2014:7.3:1", message: "Page 1: Figure has no /Alt" },
   ];
   const [diagnostic] = diagnosticsOf(failures);
   assert.equal(diagnostic.severity, "error");
   assert.equal(diagnostic.details.length, 2);
-  assert.deepEqual(diagnostic.details, failures);
+  assert.deepEqual(diagnostic.details, failures.slice(0, 2).map(({ rule, message }) => ({ rule, message })));
   assert.ok(diagnostic.hints.length);
 });
 
@@ -53,8 +54,8 @@ test("ISO structure bundle applies when the structure root is missing", () => {
 
 test("metadata title and language failures are grouped when metadata is absent", () => {
   const failures = [
-    { rule: "ISO 14289-1:2014:7.1:8", message: "Title missing" },
-    { rule: "ISO 14289-1:2014:7.1:9", message: "Language missing" },
+    { rule: "ISO 14289-1:2014:7.1:8", message: "Metadata missing" },
+    { rule: "ISO 14289-1:2014:7.1:9", message: "Title missing" },
   ];
   const diagnostics = diagnosticsOf(failures);
   assert.equal(diagnostics.length, 1);
@@ -76,4 +77,17 @@ test("only the conformance rules are filtered out of a mixed list", () => {
 
 test("an empty report has no diagnostics", () => {
   assert.deepEqual(diagnosticsOf([]), []);
+});
+
+test("unknown failures retain their validator guidance", () => {
+  const failure = {
+    rule: "ISO 14289-1:2014:9.9:99",
+    message: "A validator-specific issue",
+    possible_cause: "Unknown cause",
+    suggested_fix: "Unknown fix",
+  };
+  const [diagnostic] = diagnosticsOf([failure]);
+  assert.deepEqual(diagnostic.details, [{ rule: failure.rule, message: failure.message }]);
+  assert.ok(diagnostic.hints.includes(failure.possible_cause));
+  assert.ok(diagnostic.hints.includes(failure.suggested_fix));
 });

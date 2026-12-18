@@ -6,7 +6,7 @@ This page is about making the documents you write accessible to readers who use 
 
 | Format | PDF |
 |---|---|
-| LaTeX | In progress |
+| LaTeX | Tagged with LuaLaTeX and the LaTeX tagging project |
 | Typst | Tagged. PDF/UA check on your own computer |
 | Markdown | Tagged, through Pandoc and Typst |
 | Quarto | Tagged in the browser. PDF/UA check with the desktop app |
@@ -17,7 +17,7 @@ To check each PDF preview against PDF/UA-1, turn on the **Check PDF accessibilit
 
 PDF accessibility findings appear in their own collapsible **PDF accessibility** section in Issues. The PDF is still shown. Expand a finding for its technical rule details. Markdown and Quarto previews are HTML, so they are not checked, and neither are their PDF downloads.
 
-- The check reports what fails, not where. It gives no page or source line. Similar failures may be grouped; expand the finding to see each distinct rule record.
+- Similar failures may be grouped. Expand a finding to see each distinct rule record, including its page when the validator provides one.
 - It does not test the two rules about claiming PDF/UA conformance: the PDF/UA identifier in the metadata and showing the document title in the viewer. Every tagged PDF that does not claim PDF/UA fails them, so they are left out.
 - If the check takes more than 10 seconds, it stops with a warning.
 
@@ -32,7 +32,18 @@ PDF accessibility findings appear in their own collapsible **PDF accessibility**
 
 ## LaTeX
 
-LuaLaTeX tagged PDF support is available through the LaTeX tagging project. Add `\DocumentMetadata` before `\documentclass` to enable tagging, then use semantic headings and provide alternative text for figures. Support depends on the packages used; check the resulting PDF with the accessibility checker and inspect its tag tree.
+LuaLaTeX tagged PDF support is available through the LaTeX tagging project. Enable tagging and declare the document language and PDF version before `\documentclass`:
+
+```latex
+\DocumentMetadata{
+  lang=en,
+  pdfversion=1.7,
+  tagging=on,
+}
+\documentclass{article}
+```
+
+Use semantic headings and provide alternative text for figures. Support depends on the packages used. Check the resulting PDF with the accessibility checker and inspect its tag tree.
 
 ## Typst
 
