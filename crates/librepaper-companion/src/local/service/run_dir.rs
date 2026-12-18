@@ -107,12 +107,8 @@ pub(super) async fn handle_default(
 
 fn use_default(inner: &Inner, origin: Option<&str>, project: &str) -> Result<Value, Failure> {
     let project = project_of(project)?;
-    place(
-        inner,
-        origin,
-        &project,
-        &BindingStore::default_run_dir(&project),
-    )
+    let folder = BindingStore::create_default_run_dir(&project).map_err(|why| refuse(400, &why))?;
+    place(inner, origin, &project, &folder)
 }
 
 /// Creates `folder` if needed and stores it as the project's Run directory.
@@ -158,7 +154,7 @@ async fn open(inner: &Inner, origin: Option<&str>, project: &str) -> Result<Valu
             return Err(refuse(
                 404,
                 "this project has no run directory on this computer",
-            ))
+            ));
         }
     };
     show_in_file_manager(&folder)

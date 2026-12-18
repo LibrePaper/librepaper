@@ -1,6 +1,6 @@
-// Actual LaTeXML WASM through the application's adapter. The overlay serves
-// freshly built engine files beside the existing mirror's verified bundles;
-// no release, deployment, or existing mirror is modified by this check.
+// Actual LaTeXML WASM through the application's adapter. Standalone checks
+// can overlay freshly built engines; bundled application checks use the
+// published mirror unchanged.
 import assert from "node:assert/strict";
 import { createHash, createHmac } from "node:crypto";
 import { spawn, spawnSync } from "node:child_process";
@@ -15,9 +15,10 @@ import { postgresTestDatabase } from "../helpers/postgres-test.mjs";
 const root = resolve(import.meta.dirname, "../../..");
 const engineRoot = resolve(process.env.LATEXML_DIST || join(root, "../wasm-latex/wasm-build/dist"));
 const mirror = resolve(process.env.MIRROR || join(root, "../wasm-latex/mirror"));
+const usePublishedMirror = Boolean(process.env.LIBREPAPER_BIN) || process.env.LATEXML_USE_MIRROR === "1";
 const hostedMirrorUrl = process.env.LATEXML_MIRROR_URL?.replace(/\/?$/, "/");
 if (hostedMirrorUrl && !/^https:\/\//i.test(hostedMirrorUrl)) throw new Error("LATEXML_MIRROR_URL must use HTTPS");
-if (!existsSync(engineRoot) || (!hostedMirrorUrl && !existsSync(mirror))) {
+if ((!hostedMirrorUrl && !usePublishedMirror && !existsSync(engineRoot)) || (!hostedMirrorUrl && !existsSync(mirror))) {
   console.log("latex-html-browser: no wasm-latex engine build or mirror next to this checkout; skipping (build wasm-latex, or set LATEXML_DIST and LATEXML_MIRROR_URL)");
   process.exit(0);
 }
@@ -38,7 +39,7 @@ const release = structuredClone(hostedMirrorUrl
 // Exercise the actual deployment release when checking an assembled mirror.
 // Otherwise overlay freshly built artifacts for engine development.
 const legacyRelease = "legacy-release";
-const useMirror = Boolean(hostedMirrorUrl) || process.env.LATEXML_USE_MIRROR === "1";
+const useMirror = Boolean(hostedMirrorUrl) || usePublishedMirror;
 const engineFiles = [
   "latexml.worker.js", "latexml.js", "latexml.wasm", "kpse-resolve.js", "bundle-mode.js", "latexml.css",
   "LaTeXML.css", "LaTeXML-blue.css", "LaTeXML-marginpar.css", "LaTeXML-navbar-left.css", "LaTeXML-navbar-right.css",
@@ -107,6 +108,7 @@ await new Promise((done) => server.listen(0, "127.0.0.1", done));
 const base = `http://127.0.0.1:${server.address().port}`;
 const scratch = mkdtempSync(join(tmpdir(), "librepaper-latexml-browser-"));
 const appData = join(scratch, "app-data");
+mkdirSync(appData, { recursive: true });
 let tab;
 let app;
 let postgres;
@@ -125,6 +127,12 @@ try {
   tab = await browser(process.env.BROWSER || "chromium", join(scratch, "profile"), 19000 + Math.floor(Math.random() * 1000));
   await tab.navigate(base);
   await until("adapter ready", () => tab.evaluate("typeof window.compile === 'function'"));
+  if (!useMirror) {
+    // Trust only this synthetic fixture's exact bytes; the normal verifier
+    // still authenticates every metadata response before parsing it.
+    const fixtureDigest = createHash("sha256").update(JSON.stringify(release)).digest("hex");
+    await tab.evaluate(`import("/src/lib/latex/release-auth.js").then(({_testing}) => _testing.inject({digest: ${JSON.stringify(fixtureDigest)}}))`);
+  }
   const source = String.raw`\documentclass{article}
 \usepackage{amsmath,graphicx}
 \newcommand{\greeting}{First}
@@ -219,8 +227,7 @@ See equation~\eqref{eq:test}.
     })()`));
     assert.equal(created.status, 201, JSON.stringify(created.body));
     const { slug } = created.body;
-    const buildPreferenceKey = `librepaper-build-v2:${JSON.stringify([appBase, "github:browser-test", slug])}`;
-    await tab.evaluate(`localStorage.setItem(${JSON.stringify(buildPreferenceKey)}, ${JSON.stringify(JSON.stringify({ selection: "tool", backend: "browser", output: "html", format: "latex" }))})`);
+    // HTML is the current default preview for LaTeX.
     await tab.resize(1300, 900);
     await tab.navigate(`${appBase}/docs/${slug}`);
     await until("initial HTML frame", () => tab.evaluate(`document.querySelector('iframe')?.src.includes('/raw/')`));
@@ -243,7 +250,7 @@ See equation~\eqref{eq:test}.
     await until("remembered content", async () => (await tab.text()).includes("Third app paragraph"), 245000);
     await choose("PDF");
     await until("PDF frame", () => tab.evaluate(`document.querySelector('iframe').src.includes('/pdf/')`));
-    console.log("latex-html-browser: PostgreSQL document creation, successive edits, remembered HTML choice and PDF route switch passed");
+    console.log("latex-html-browser: PostgreSQL document creation, successive edits, default HTML preview and PDF route switch passed");
   }
 } catch (error) {
   if (appLog) console.error("Application log:\n", appLog);

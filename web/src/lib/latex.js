@@ -34,6 +34,7 @@ import { snapshotDigest } from "./projection-digest.js";
 import { maybeBytes as toBytes } from "./bytes.js";
 import { named } from "./latex/errors.js";
 import { m } from "./paraglide/messages.js";
+import { authenticatedRelease } from "./latex/release-auth.js";
 
 /// The preview waits for the source to be quiet for `debounce()`: the last
 /// completed compile pass, clamped to this range. Before any pass has
@@ -198,7 +199,7 @@ async function loadRelease() {
     let pending;
     pending = fetchImpl(absoluteBase() + "release.json").then(async (response) => {
       if (!response.ok) throw new Error(`no LaTeX release at ${base} (${response.status})`);
-      const data = await response.json();
+      const data = await authenticatedRelease(response);
       if (data.format !== 2) {
         throw new Error(`this LaTeX release is format ${data.format ?? "unknown"}, but this build only speaks format 2; rebuild the mirror with make mirror in wasm-latex`);
       }

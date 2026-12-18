@@ -226,6 +226,25 @@ mod tests {
     }
 
     #[test]
+    fn duplicate_agent_labels_do_not_confer_pending_change_ownership() {
+        let doc = new_doc();
+        // The visible agent label is identical, while the stored author key
+        // identifies the originating credential independently of that label.
+        let first = "token:11111111-1111-4111-8111-111111111111";
+        let second = "token:22222222-2222-4222-8222-222222222222";
+        let id = tracked(&doc, first, "Same agent", 7, 5);
+        let changes = pending(&doc);
+        assert_eq!(
+            check_ownership(&changes, std::slice::from_ref(&id), first),
+            Ok(())
+        );
+        let error = check_ownership(&changes, &[id], second).unwrap_err();
+        assert!(error.contains("was not made by you"), "{error}");
+        // This boundary preserves stable keys supplied by its caller. It does
+        // not establish that MCP supplies stable keys rather than agent names.
+    }
+
+    #[test]
     fn another_authors_change_is_refused() {
         let doc = new_doc();
         let id = tracked(&doc, "agent:Other", "Other", 7, 5);

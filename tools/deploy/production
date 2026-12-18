@@ -44,7 +44,7 @@ unlock_identity() {
 }
 key() {
 	if [ -n "$AGE_IDENTITY" ]; then
-		env -u SOPS_AGE_KEY_CMD SOPS_AGE_KEY="$AGE_IDENTITY" sops --decrypt --extract "[\"$1\"]" tools/deploy/keys.yaml
+		(unset SOPS_AGE_KEY_CMD; SOPS_AGE_KEY="$AGE_IDENTITY" sops --decrypt --extract "[\"$1\"]" tools/deploy/keys.yaml)
 	else
 		sops --decrypt --extract "[\"$1\"]" tools/deploy/keys.yaml
 	fi

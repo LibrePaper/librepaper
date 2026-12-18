@@ -18,7 +18,7 @@ const temporary = mkdtempSync(join(tmpdir(), "librepaper-frame-isolation-"));
 const entry = join(temporary, "entry.js");
 const viewerBuild = join(temporary, "viewer-build");
 writeFileSync(entry, `
-import { mount } from ${JSON.stringify(join(root, "node_modules/svelte/src/index-client.js"))};
+import { mount, unmount } from ${JSON.stringify(join(root, "node_modules/svelte/src/index-client.js"))};
 import Preview from ${JSON.stringify(join(root, "src/components/Preview.svelte"))};
 window.messages = [];
 window.preview = mount(Preview, { target: document.querySelector('#mount'), props: {
@@ -26,6 +26,14 @@ window.preview = mount(Preview, { target: document.querySelector('#mount'), prop
   docsOrigin: 'http://localhost:' + new URL(location.href).port,
   onmessage: message => window.messages.push(message),
 } });
+window.switchSyntheticProject = async () => {
+  window.previousPreviewFrame = document.querySelector('iframe[title=Document]');
+  await unmount(window.preview);
+  window.preview = mount(Preview, { target: document.querySelector('#mount'), props: {
+    src: 'http://localhost:' + new URL(location.href).port + '/project-b',
+    docsOrigin: 'http://localhost:' + new URL(location.href).port,
+  } });
+};
 window.previewFrameLoads = 0;
 const previewFrame = document.querySelector('iframe[title=Document]');
 previewFrame.addEventListener('load', () => window.previewFrameLoads++);
@@ -103,6 +111,11 @@ try {
         sessionStorage.setItem('frameIsolationReloads',String(window.reloadCount));
         localStorage.setItem('docs-secret','private-to-docs');
       </script><script src="${scriptOrigin}/attack.js?app=${encodeURIComponent(`http://127.0.0.1:${appServer.address().port}`)}"></script>`);
+      return;
+    }
+    if (url.pathname === "/popup-probe" || url.pathname === "/project-b") {
+      response.setHeader("content-type", types[".html"]);
+      response.end('<!doctype html><meta charset="utf-8"><p>Synthetic isolation fixture</p>');
       return;
     }
     if (url.pathname === "/sibling") {
@@ -231,6 +244,46 @@ try {
   await until("queued repaint after reload refill", () => page.evaluate("window.messages.some(m => m.text === 'after-reload-flood-31')"), 5000);
   await page.frameEvaluate("parent.postMessage({librepaper:true,type:'ready',text:'legitimate-after-reload-refill'},'*')");
   await until("legitimate message after reload refill", () => page.evaluate("window.messages.some(m => m.text === 'legitimate-after-reload-refill')"), 5000);
+
+  // Characterize popup lifetime using only synthetic localhost pages. Remounting
+  // the real Preview models replacing the preview on project navigation; this
+  // does not exercise the app router or authenticated project endpoints.
+  // No opener properties are read except the null identity check.
+  if (page.getFrameCommand && page.popupEvaluate) {
+    const popupFrameCommand = await page.getFrameCommand();
+    assert.ok(popupFrameCommand, "the document frame has a protocol target");
+    await popupFrameCommand("Runtime.evaluate", {
+      expression: "window.open('/popup-probe', '_blank'); undefined",
+      userGesture: true,
+      returnByValue: true,
+    });
+    // A future sandbox may block popups, and noopener may make window.open
+    // return null even when it succeeds. Inspect only our local popup target.
+    let popupReady = false;
+    for (let attempt = 0; attempt < 25 && !popupReady; attempt++) {
+      popupReady = await page.popupEvaluate("/popup-probe", "document.readyState === 'complete'");
+      if (!popupReady) await new Promise(resolve => setTimeout(resolve, 100));
+    }
+    const openerNullBefore = popupReady
+      ? await page.popupEvaluate("/popup-probe", "window.opener === null") : null;
+    await page.evaluate("window.switchSyntheticProject().then(() => true)");
+    await until("replacement project preview loaded", () => page.frameEvaluate("location.pathname === '/project-b'"), 5000);
+    assert.equal(await page.evaluate("window.previousPreviewFrame.isConnected"), false, "old project Preview was removed");
+    if (popupReady) {
+      const openerNullAfter = await page.popupEvaluate("/popup-probe", "window.opener === null");
+      if (openerNullBefore === true) {
+        assert.notEqual(openerNullAfter, false, "a detached popup opener must not become attached across project replacement");
+      }
+      if (openerNullBefore === false || openerNullAfter === false) {
+        console.log("KNOWN GAP: synthetic document popup retained a non-null opener; no opener access or live API requests attempted");
+      }
+      await page.popupEvaluate("/popup-probe", "window.close(); true");
+    } else {
+      console.log("popup isolation: no local popup observed (blocked or closed); old Preview removal verified");
+    }
+  } else {
+    console.log("popup isolation probe skipped: selected browser driver lacks popup protocol support");
+  }
 
   // The production PDF viewer is built from pages/viewer.html and receives
   // its reader origin through the same frame.js injection that deployment
