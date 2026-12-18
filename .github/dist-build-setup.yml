@@ -3,7 +3,9 @@
 # assemble and verify those locked inputs on every target runner.
 - name: Set the version embedded in the companion
   shell: bash
-  run: echo "LIBREPAPER_VERSION=$GITHUB_REF_NAME" >> "$GITHUB_ENV"
+  run: |
+    echo "LIBREPAPER_VERSION=$GITHUB_REF_NAME" >> "$GITHUB_ENV"
+    echo "LIBREPAPER_BUILD_BRIDGE=1" >> "$GITHUB_ENV"
 - name: Set up Bun
   uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
 - name: Fetch pinned CodeMirror and browser renderers

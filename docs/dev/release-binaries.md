@@ -41,6 +41,8 @@ The attestation proves the file was built by this repository's release workflow 
 The `.github/actions/build-desktop` action is used by every desktop workflow.
 
 - It builds the `librepaper` binary and places it in `desktop/binaries/` as the Tauri sidecar named `librepaper-<target triple>`.
+- Release CLI and desktop sidecar builds set `LIBREPAPER_BUILD_BRIDGE=1`. The Rust build script then runs the pinned Bun bridge build for each target and embeds the resulting editor bridge in the binary. Bun and the web dependencies are installed before the Rust build on every release runner.
+- Native desktop builds smoke-test the embedded bridge by sending a `status` JSON line to `librepaper bridge` and requiring the offline response. Universal macOS builds are checked by each architecture's bridge build but skip this host-only invocation.
 - It writes the Tauri config with the version.
 - It runs the Tauri CLI, pinned as `@tauri-apps/cli@2.12.1`, through `bunx`.
 - For `universal-apple-darwin`, it builds `aarch64-apple-darwin` and `x86_64-apple-darwin`. It keeps a sidecar for each one, then joins them with `lipo` into `librepaper-universal-apple-darwin`. Tauri needs all three.

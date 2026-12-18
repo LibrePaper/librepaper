@@ -66,6 +66,7 @@ runs:
       env:
         CLI_VERSION: ${{ inputs.cli-version }}
         TARGET: ${{ inputs.target }}
+        LIBREPAPER_BUILD_BRIDGE: "1"
       run: |
         if [ -n "$CLI_VERSION" ]; then export LIBREPAPER_VERSION="$CLI_VERSION"; fi
         # Link the C runtime statically, as cargo-dist does. A Windows install
@@ -89,6 +90,18 @@ runs:
           host="$(rustc -vV | sed -n 's/^host: //p')"
           cp "target/dist/librepaper$ext" "desktop/binaries/librepaper-$host$ext"
         fi
+
+    - name: Smoke-test the bundled editor bridge
+      if: inputs.target == ''
+      shell: bash
+      run: |
+        ext=""
+        if [ "$RUNNER_OS" = "Windows" ]; then ext=".exe"; fi
+        response="$(printf '%s\n' '{"id":1,"method":"status"}' | target/dist/librepaper$ext bridge)"
+        case "$response" in
+          *'"result":{"state":"offline"}'*) ;;
+          *) echo "embedded bridge status smoke check failed: $response" >&2; exit 1 ;;
+        esac
 
     - name: Write the Tauri build config
       shell: bash

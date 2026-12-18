@@ -83,9 +83,9 @@ desktop: $(BIN)  ## Build the desktop app (desktop/target/release/librepaper-des
 	fi
 
 # Rebuilt whenever any source or page changes.
-$(BIN): $(SOURCES) $(SHELL_OUT)
+$(BIN): $(SOURCES) $(SHELL_OUT) $(wildcard web/editors/*.mjs)
 	@mkdir -p $(dir $@)
-	@cargo build --profile $(CARGO_PROFILE) -p librepaper
+	@LIBREPAPER_BUILD_BRIDGE=1 cargo build --profile $(CARGO_PROFILE) -p librepaper
 	@# Copied beside and renamed over: a server running from the old binary
 	@# keeps its file open, which makes an overwrite fail with "text file
 	@# busy" while a rename just leaves it holding the old inode.
