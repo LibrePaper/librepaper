@@ -50,9 +50,21 @@ async function setup({ divergent }) {
   }
 
   await writeFile(join(mocks, 'curl'), `#!/bin/sh
-for arg do case "$arg" in *.sha256) exit 22 ;; esac; done
+checksum=0
+for arg do case "$arg" in *.sha256) checksum=1 ;; esac; done
 while [ "$#" -gt 0 ]; do
-  if [ "$1" = -o ]; then shift; : > "$1"; exit 0; fi
+  if [ "$1" = -o ]; then
+    shift
+    if [ "$checksum" = 1 ]; then
+      case "\${CHECKSUM_MODE:-valid}" in
+        missing) exit 22 ;;
+        empty) : > "$1" ;;
+        mismatch) echo bad > "$1" ;;
+        *) printf '%s  archive\\n' e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855 > "$1" ;;
+      esac
+    else : > "$1"; fi
+    exit 0
+  fi
   shift
 done
 exit 1
@@ -87,13 +99,14 @@ esac
   return { root, repo, mocks, project, remoteSync, ghLog, cliLog };
 }
 
-function run(fixture, event = 'schedule') {
+function run(fixture, event = 'schedule', checksum = 'valid') {
   return spawnSync('bash', [script], {
     cwd: fixture.repo,
     encoding: 'utf8',
     env: {
       ...gitEnvironment,
       PATH: `${fixture.mocks}:${process.env.PATH}`,
+      CHECKSUM_MODE: checksum,
       GH_LOG: fixture.ghLog,
       CLI_LOG: fixture.cliLog,
       PROJECT: 'https://example.invalid/docs/test',
@@ -137,3 +150,14 @@ test('push events let the CLI derive bounded message and author values', async (
   assert.match(args, /^push\n/);
   assert.doesNotMatch(args, /--message|--author/);
 });
+
+for (const mode of ['missing', 'empty', 'mismatch']) {
+  test(`rejects ${mode} release checksum before running the CLI`, async (t) => {
+    const fixture = await setup({ divergent: false });
+    t.after(() => rm(fixture.root, { recursive: true, force: true }));
+    const result = run(fixture, 'push', mode);
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, mode === 'missing' ? /no checksum file/ : /SHA-256 mismatch/);
+    await assert.rejects(readFile(fixture.cliLog));
+  });
+}

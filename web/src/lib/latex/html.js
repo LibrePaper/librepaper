@@ -1,3 +1,4 @@
+import { authenticatedRelease } from "./release-auth.js";
 // HTML previews have their own engine lifetime: switching the View menu must
 // not change the PDF compiler's settings or bibliography state.
 import { createEngine } from "./driver.js";
@@ -186,7 +187,7 @@ export function createHtmlCompiler({
         const pending = (async () => {
           const response = await request(new URL("release.json", base));
           if (!response.ok) throw new Error(m.html_release_unavailable({ status: response.status }));
-          const data = await response.json();
+          const data = await authenticatedRelease(response);
           if (data.format !== 2) throw new Error("Unsupported LaTeX release format");
           return /** @type {LatexRelease} */ (data);
         })();

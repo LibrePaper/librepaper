@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+import { _testing as releaseAuth } from "../../src/lib/latex/release-auth.js";
 // Drives the real `latex.js` -- the actual queue, job identity, bibliography
 // caching and routing logic -- against a scripted worker and scripted
 // local backends, so this check exercises the same code the browser runs
@@ -110,6 +112,7 @@ const RELEASE = {
   bundles: { index: "bundles/bundles.json" },
 };
 function jsonResponse(body) {
+  releaseAuth.inject({ digest: createHash("sha256").update(JSON.stringify(body)).digest("hex") });
   return new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
 }
 
@@ -864,7 +867,7 @@ latex._testing.inject({ deadlineMs: latex.DEADLINE_MS });
 // A mirror that is not a format 2 release is an operator error, reported as such.
 {
   latex.at("/legacy-mirror/");
-  latex._testing.inject({ worker: FakeWorker, fetch: async () => new Response(JSON.stringify({ version: 1, distributions: {} })) });
+  latex._testing.inject({ worker: FakeWorker, fetch: async () => jsonResponse({ version: 1, distributions: {} }) });
   latex.configure({ project: nextProject(), settings: { engine: "pdflatex", release: null } });
   const result = await latex.compile(tree("main.tex", "source"));
   assert.equal(result.ok, false);

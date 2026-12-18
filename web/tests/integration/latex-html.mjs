@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+import { _testing as releaseAuth } from "../../src/lib/latex/release-auth.js";
 import assert from "node:assert/strict";
 import { createHtmlCompiler, logDiagnostics } from "../../src/lib/latex/html.js";
 
@@ -20,7 +22,7 @@ function harness(options = {}) {
   const instances = [], reads = [], verified = [];
   const compiler = createHtmlCompiler({
     deadline: options.deadline ?? 1000,
-    request: async (url) => { reads.push(String(url)); return { ok: true, json: async () => options.release ?? release }; },
+    request: async (url) => { reads.push(String(url)); const body = JSON.stringify(options.release ?? release); releaseAuth.inject({ digest: createHash("sha256").update(body).digest("hex") }); return new Response(body); },
     verified: async (pinned, url, check) => {
       verified.push({ release: pinned, url, check });
       return { arrayBuffer: async () => new TextEncoder().encode("{}").buffer };

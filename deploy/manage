@@ -295,6 +295,13 @@ cmd_upgrade() {
 	tar -C "$TMP/x" -xzf "$TMP/kit.tar.gz" || die "cannot extract the release kit"
 	kit=$TMP/x/librepaper
 	[ -f "$kit/compose.yaml" ] && [ -f "$kit/manage" ] || die "the release kit is missing compose.yaml or manage"
+	old=$(pinned_version)
+	new=$(pinned_version "$kit/compose.yaml")
+	[ -n "$new" ] || die "cannot read the app version from the release kit"
+	[ -z "$tag" ] || [ "$tag" = "$new" ] || die "the kit pins $new, not $tag"
+	if [ -n "$old" ] && version_older "$new" "$old"; then
+		die "$new is older than the current $old; nothing was changed"
+	fi
 
 	# The kit's helper knows the kit's layout and this one may not, so the
 	# kit's helper runs the upgrade. It runs from this directory under a
@@ -308,13 +315,6 @@ cmd_upgrade() {
 		exit 0
 	fi
 
-	old=$(pinned_version)
-	new=$(pinned_version "$kit/compose.yaml")
-	[ -n "$new" ] || die "cannot read the app version from the release kit"
-	[ -z "$tag" ] || [ "$tag" = "$new" ] || die "the kit pins $new, not $tag"
-	if [ -n "$old" ] && version_older "$new" "$old"; then
-		die "$new is older than the current $old; nothing was changed"
-	fi
 	echo "$old -> $new"
 
 	if [ "$backup" -eq 1 ]; then

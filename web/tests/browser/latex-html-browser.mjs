@@ -125,6 +125,12 @@ try {
   tab = await browser(process.env.BROWSER || "chromium", join(scratch, "profile"), 19000 + Math.floor(Math.random() * 1000));
   await tab.navigate(base);
   await until("adapter ready", () => tab.evaluate("typeof window.compile === 'function'"));
+  if (!useMirror) {
+    // Trust only this synthetic fixture's exact bytes; the normal verifier
+    // still authenticates every metadata response before parsing it.
+    const fixtureDigest = createHash("sha256").update(JSON.stringify(release)).digest("hex");
+    await tab.evaluate(`import("/src/lib/latex/release-auth.js").then(({_testing}) => _testing.inject({digest: ${JSON.stringify(fixtureDigest)}}))`);
+  }
   const source = String.raw`\documentclass{article}
 \usepackage{amsmath,graphicx}
 \newcommand{\greeting}{First}
