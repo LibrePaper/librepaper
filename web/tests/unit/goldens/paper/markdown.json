@@ -175,7 +175,27 @@
     {
       "kind": "Block",
       "from": 1814,
-      "to": 1843,
+      "to": 1844,
+      "render": true,
+      "firstLine": "Checklist for a first session:",
+      "drawn": true,
+      "lone": true,
+      "sha": "3abe63c468d06b0a"
+    },
+    {
+      "kind": "Block",
+      "from": 1846,
+      "to": 2026,
+      "render": true,
+      "firstLine": "- [x] Open this file in the browser",
+      "drawn": true,
+      "lone": false,
+      "sha": "f7d946adc33db599"
+    },
+    {
+      "kind": "Block",
+      "from": 2028,
+      "to": 2057,
       "render": true,
       "firstLine": "## Working with other clients",
       "drawn": true,
@@ -184,8 +204,8 @@
     },
     {
       "kind": "Block",
-      "from": 1845,
-      "to": 2102,
+      "from": 2059,
+      "to": 2316,
       "render": true,
       "firstLine": "The browser editor is enough for writing and reading. A one-",
       "drawn": true,
@@ -194,8 +214,8 @@
     },
     {
       "kind": "Block",
-      "from": 2104,
-      "to": 2117,
+      "from": 2318,
+      "to": 2331,
       "render": true,
       "firstLine": "## References",
       "drawn": true,

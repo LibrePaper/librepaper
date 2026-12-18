@@ -404,82 +404,126 @@
   {
     "from": 1494,
     "kind": "text",
-    "to": 1603
+    "to": 1635
+  },
+  {
+    "from": 1635,
+    "kind": "item",
+    "name": "bullet",
+    "to": 1637
+  },
+  {
+    "from": 1637,
+    "kind": "text",
+    "to": 1671
+  },
+  {
+    "from": 1671,
+    "kind": "item",
+    "name": "bullet",
+    "to": 1673
+  },
+  {
+    "from": 1673,
+    "kind": "text",
+    "to": 1708
+  },
+  {
+    "from": 1708,
+    "kind": "item",
+    "name": "bullet",
+    "to": 1710
+  },
+  {
+    "from": 1710,
+    "kind": "text",
+    "to": 1763
+  },
+  {
+    "from": 1763,
+    "kind": "item",
+    "name": "bullet",
+    "to": 1765
+  },
+  {
+    "from": 1765,
+    "kind": "text",
+    "to": 1823
   },
   {
     "body": {
-      "from": 1606,
-      "to": 1632
+      "from": 1826,
+      "to": 1852
     },
     "children": [
       {
-        "from": 1606,
+        "from": 1826,
         "kind": "text",
-        "to": 1632
+        "to": 1852
       }
     ],
-    "from": 1603,
+    "from": 1823,
     "kind": "heading",
     "level": 2,
-    "to": 1632
+    "to": 1852
   },
   {
-    "from": 1632,
+    "from": 1852,
     "kind": "text",
-    "to": 2096
+    "to": 2316
   },
   {
     "args": [
       {
-        "from": 2110,
-        "to": 2126
+        "from": 2330,
+        "to": 2346
       }
     ],
     "body": {
-      "from": 2110,
-      "to": 2171
+      "from": 2330,
+      "to": 2391
     },
     "children": [
       {
         "body": {
-          "from": 2111,
-          "to": 2125
+          "from": 2331,
+          "to": 2345
         },
-        "from": 2110,
+        "from": 2330,
         "kind": "raw",
         "name": "string",
-        "to": 2126
+        "to": 2346
       },
       {
-        "from": 2126,
+        "from": 2346,
         "kind": "raw",
         "name": "separator",
-        "to": 2128
+        "to": 2348
       },
       {
-        "from": 2128,
+        "from": 2348,
         "kind": "raw",
         "name": "argument",
-        "to": 2134
+        "to": 2354
       },
       {
-        "from": 2134,
+        "from": 2354,
         "kind": "raw",
         "name": "separator",
-        "to": 2135
+        "to": 2355
       },
       {
         "body": {
-          "from": 2136,
-          "to": 2170
+          "from": 2356,
+          "to": 2390
         },
-        "from": 2135,
+        "from": 2355,
         "kind": "raw",
         "name": "string",
-        "to": 2171
+        "to": 2391
       }
     ],
-    "from": 2096,
+    "from": 2316,
     "kind": "command",
     "meta": {
       "arg:style": "\"american-psychological-association\"",
@@ -489,15 +533,15 @@
     "name": "bibliography",
     "named": {
       "style": {
-        "from": 2135,
-        "to": 2171
+        "from": 2355,
+        "to": 2391
       }
     },
-    "to": 2172
+    "to": 2392
   },
   {
-    "from": 2172,
+    "from": 2392,
     "kind": "text",
-    "to": 2173
+    "to": 2393
   }
 ]

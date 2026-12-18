@@ -2,6 +2,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "test:browser": "node --test browser.check.mjs",
     "test:inventory": "bun inventory-coverage.mjs && node --test edits.test.mjs",
     "build": "vite build",
     "start": "vite preview --host 127.0.0.1 --port 4179",

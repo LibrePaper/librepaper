@@ -247,59 +247,123 @@
   {
     "from": 1664,
     "kind": "text",
-    "to": 1705
+    "to": 1737
+  },
+  {
+    "from": 1737,
+    "kind": "item",
+    "meta": {
+      "box": "x",
+      "marker": "-",
+      "task": "done"
+    },
+    "name": "bullet",
+    "to": 1742
+  },
+  {
+    "from": 1742,
+    "kind": "text",
+    "to": 1773
+  },
+  {
+    "from": 1773,
+    "kind": "item",
+    "meta": {
+      "box": " ",
+      "marker": "-",
+      "task": "todo"
+    },
+    "name": "bullet",
+    "to": 1778
+  },
+  {
+    "from": 1778,
+    "kind": "text",
+    "to": 1810
+  },
+  {
+    "from": 1810,
+    "kind": "item",
+    "meta": {
+      "box": " ",
+      "marker": "-",
+      "task": "todo"
+    },
+    "name": "bullet",
+    "to": 1815
+  },
+  {
+    "from": 1815,
+    "kind": "text",
+    "to": 1867
+  },
+  {
+    "from": 1867,
+    "kind": "item",
+    "meta": {
+      "box": " ",
+      "marker": "-",
+      "task": "todo"
+    },
+    "name": "bullet",
+    "to": 1872
+  },
+  {
+    "from": 1872,
+    "kind": "text",
+    "to": 1927
   },
   {
     "body": {
-      "from": 1708,
-      "to": 1734
+      "from": 1930,
+      "to": 1956
     },
     "children": [
       {
-        "from": 1708,
+        "from": 1930,
         "kind": "text",
-        "to": 1734
+        "to": 1956
       }
     ],
-    "from": 1705,
+    "from": 1927,
     "kind": "heading",
     "level": 2,
-    "to": 1734
+    "to": 1956
   },
   {
-    "from": 1734,
+    "from": 1956,
     "kind": "text",
-    "to": 2051
+    "to": 2273
   },
   {
     "body": {
-      "from": 2054,
-      "to": 2064
+      "from": 2276,
+      "to": 2286
     },
     "children": [
       {
-        "from": 2054,
+        "from": 2276,
         "kind": "text",
-        "to": 2064
+        "to": 2286
       }
     ],
-    "from": 2051,
+    "from": 2273,
     "kind": "heading",
     "level": 2,
-    "to": 2064
+    "to": 2286
   },
   {
-    "from": 2064,
+    "from": 2286,
     "kind": "text",
-    "to": 2066
+    "to": 2288
   },
   {
     "body": {
-      "from": 2078,
-      "to": 2078
+      "from": 2300,
+      "to": 2300
     },
     "children": [],
-    "from": 2066,
+    "from": 2288,
     "kind": "container",
     "meta": {
       "attrs": "#refs",
@@ -307,11 +371,11 @@
       "id": "refs"
     },
     "name": "div",
-    "to": 2081
+    "to": 2303
   },
   {
-    "from": 2081,
+    "from": 2303,
     "kind": "text",
-    "to": 2082
+    "to": 2304
   }
 ]

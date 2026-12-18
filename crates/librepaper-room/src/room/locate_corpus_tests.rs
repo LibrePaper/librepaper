@@ -20,7 +20,7 @@
 //!    of them. A wrong answer here is a comment about the wrong sentence, so
 //!    this one has no allowance at all.
 
-use super::locate::{locate, Candidate, Quote};
+use super::locate::{Candidate, Quote, locate};
 
 /// How far apart to sample the rendered page: every twenty characters, a
 /// selection of three to twelve words, cycling. The tutorials are a couple of
@@ -280,7 +280,12 @@ fn prose(text: &str, html: bool) -> String {
         }
         out
     } else {
-        text.to_string()
+        // Markdown list bullets and task checkboxes are rendered as controls
+        // or markers rather than text in the selection.
+        let list_marker =
+            regex::Regex::new(r"(?m)^[ \t]*(?:[-+*]|[0-9]+[.)])[ \t]+(?:\[[ xX]\][ \t]+)?")
+                .expect("list marker pattern");
+        list_marker.replace_all(text, "").into_owned()
     };
     strip_markup(&text)
 }
