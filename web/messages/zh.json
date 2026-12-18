@@ -298,6 +298,8 @@
   "boundary_unknown_error": "未知错误",
   "buildsettings_description": "自动模式会读取 % !TEX program 行，然后读取文档加载的宏包。",
   "buildsettings_title": "引擎",
+  "buildsettings_texyon": "TeXyoN（实验性）",
+  "buildsettings_texyon_warning": "基于 XeTeX。参考文献会使用单独的 XeLaTeX 编译过程，因此首次预览可能较慢。LibrePaper 使用项目中已有的 BibTeX 或 Biber 文件。额外宏包从 bundles.texyon.org 下载。",
   "catalog_templates_need_format": "模板需要 LaTeX、Typst、Markdown 或 Quarto。",
   "changes_accept": "接受",
   "changes_accept_addition": "接受此新增",

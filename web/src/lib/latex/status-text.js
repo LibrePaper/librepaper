@@ -13,7 +13,7 @@
 
 import { m } from "../paraglide/messages.js";
 
-const ENGINE_NAMES = { pdflatex: "pdfLaTeX", xelatex: "XeLaTeX", lualatex: "LuaLaTeX" };
+const ENGINE_NAMES = { pdflatex: "pdfLaTeX", xelatex: "XeLaTeX", lualatex: "LuaLaTeX", texyon: "TeXyoN" };
 
 function engineName(engine) {
   return ENGINE_NAMES[engine] || engine || "";

@@ -110,3 +110,37 @@ function harness(kind = "raw") {
 }
 
 console.log("frame-preview: figures reach the frame once per frame, ahead of the page that names them");
+
+// Immutable Page identity controls the delta; shrinking still names the new
+// count even when every remaining page is unchanged.
+{
+  const { preview, sent } = harness("pdf");
+  const page = (svg) => ({ svg, size: [100, 200], links: [], destinations: [], version: 1 });
+  const a = page("<svg/>");
+  const b = page(null);
+  preview.publish({ kind: "texyon", sha: "a", pages: [a, b] });
+  assert.equal(sent.at(-1).type, "texyon-pages");
+  assert.deepEqual(sent.at(-1).changed.map((p) => p.index), [0, 1]);
+  const c = page("<svg>changed</svg>");
+  preview.publish({ kind: "texyon", sha: "b", pages: [a, c] });
+  assert.deepEqual(sent.at(-1).changed.map((p) => p.index), [1]);
+  preview.publish({ kind: "texyon", sha: "c", pages: [a] });
+  assert.equal(sent.at(-1).count, 1);
+  assert.deepEqual(sent.at(-1).changed, []);
+  preview.forgetFigures();
+  preview.markReady();
+  preview.replay();
+  assert.deepEqual(sent.at(-1).changed.map((p) => p.index), [0]);
+  preview.invalidate();
+  preview.markReady();
+  preview.replay();
+  assert.equal(sent.at(-1).changed.length, 1);
+  preview.publish({ kind: "pdf", sha: "pdf", bytes: Uint8Array.of(1) });
+  assert.equal(sent.at(-1).type, "preview");
+  preview.publish({ kind: "texyon", sha: "c", pages: [a] });
+  assert.equal(sent.at(-1).changed.length, 1, "switching back sends every page");
+  preview.navigate(true);
+  preview.markReady();
+  preview.replay();
+  assert.equal(sent.at(-1).changed.length, 1, "a new frame gets the full document");
+}

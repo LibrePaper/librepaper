@@ -15,6 +15,7 @@
 // are fetched on the first PDF and never by the reader shell, which has no
 // use for them.
 
+import { createTexyon } from "../lib/pdf/texyon.js";
 import { watchPinch } from "../lib/pinch.js";
 import { createSidebar, SIDEBAR_WIDTH } from "../lib/pdf/sidebar.js";
 import { createFind } from "../lib/pdf/find.js";
@@ -24,6 +25,8 @@ import { markDocumentLanguage } from "../lib/locale.js";
 
 markDocumentLanguage();
 
+const texyon = createTexyon((x, y) => overlay.flash(x, y));
+let texyonActive = false;
 let viewer = null; // the render module, once something has needed it
 let stage = null;
 let note = null;
@@ -343,13 +346,16 @@ async function paint(bytes, frameGeneration = 0) {
     applyChrome();
     const result = await viewer.render(keep.slice(), ready(), {
       mode: scaleMode, spread, sidebarWidth: sidebarOffset(), presenting, density, ongo: go,
-      beforeswap: () => forcedAnchor ?? captureAnchor(sidebarOffset(), 0),
-      afterswap: settle,
+      beforeswap: () => mine === paintGeneration ? forcedAnchor ?? captureAnchor(sidebarOffset(), 0) : null,
+      afterswap: anchor => { if (mine === paintGeneration) settle(anchor); },
     });
-    // A render that was superseded has already released its document. One
-    // that came back has already swapped its pages in, so it is adopted even
-    // if a newer paint has started since: the pages on screen are its pages.
+    // A superseded render releases its document. A completed draw may still
+    // lose ownership before this continuation adopts its sidebar and state.
     if (!result) return;
+    if (texyonActive || mine !== paintGeneration) {
+      void viewer.discard(result.document).catch(() => {});
+      return;
+    }
     pageCount = result.pages;
     // The sidebar moves to the new document before the old one goes away.
     sidebar.setDocument(result.document)?.catch?.(() => {});
@@ -384,7 +390,18 @@ async function paint(bytes, frameGeneration = 0) {
   }
 }
 
+function paintTexyon(frameGeneration = drawnGeneration, anchor = forcedAnchor ?? captureAnchor(sidebarOffset(), 0)) {
+  texyon.render(ready(), scaleMode, presenting, spread, sidebarOffset());
+  settle(anchor);
+  globalThis.librepaperViewer = { frameGeneration, pointFromClient: texyon.pointFromClient, locatePoint: texyon.locatePoint };
+  drawnGeneration = frameGeneration;
+  currentPage = measureCurrent();
+  report();
+  if (readerOrigin) parent.postMessage({ librepaper: true, type: "viewer-drawn", frameGeneration }, readerOrigin);
+}
+
 const redraw = () => {
+  if (texyonActive) { paintTexyon(); return; }
   if (drawn) void paint(drawn);
 };
 
@@ -698,7 +715,8 @@ addEventListener("message", async (event) => {
     if (presenting || !validMode(message.mode)) return;
     scaleMode = String(message.mode);
     forcedAnchor = null;
-    if (drawn) await paint(drawn);
+    if (texyonActive) paintTexyon();
+    else if (drawn) await paint(drawn);
     else report();
     return;
   }
@@ -784,6 +802,27 @@ addEventListener("message", async (event) => {
     report(true);
     return;
   }
+  if (message.type === "texyon-pages") {
+    if (!Number.isInteger(message.count) || message.count < 0 || !Array.isArray(message.changed)) return;
+    const anchor = forcedAnchor ?? captureAnchor(sidebarOffset(), 0);
+    ++paintGeneration;
+    if (!texyonActive) {
+      // Stop pending PDF draws and lazy pages before adopting the SVG preview.
+      viewer?.invalidate();
+      stage?.remove();
+      stage = null;
+      globalThis.librepaperViewer = undefined;
+      retire(null);
+      void sidebar.setDocument(null);
+    }
+    texyonActive = true;
+    drawn = new Uint8Array();
+    painting = false;
+    texyon.update(message);
+    pageCount = message.count;
+    paintTexyon(message.frameGeneration, anchor);
+    return;
+  }
   if (message.type !== "preview" || !message.pdf) return;
 
   // The bytes cross the frame boundary as an ArrayBuffer -- structured clone
@@ -791,7 +830,8 @@ addEventListener("message", async (event) => {
   // trip. Anything else is a caller that has not read this file.
   const bytes = message.pdf;
   if (!(bytes instanceof ArrayBuffer) && !ArrayBuffer.isView(bytes)) return;
-  forcedAnchor = null;
+  forcedAnchor = texyonActive ? captureAnchor(sidebarOffset(), 0) : null;
+  if (texyonActive) { texyon.clear(false); texyonActive = false; }
   await paint(bytes, Number.isSafeInteger(message.frameGeneration) ? message.frameGeneration : 0);
 });
 

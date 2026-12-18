@@ -231,7 +231,7 @@ export async function render(tree, title, options = {}) {
   }
 }
 
-async function renderBuild(tree, title, { manual = false, format: requestedFormat = "pdf", configuration = null, buildPreferences = null, project = "", signal = null, wanted = [], refreshCache = false } = {}, steps = null) {
+async function renderBuild(tree, title, { manual = false, format: requestedFormat = "pdf", configuration = null, buildPreferences = null, project = "", signal = null, wanted = [], refreshCache = false, texyonPreview = undefined } = {}, steps = null) {
   const source = tree.texts?.[tree.main] ?? "";
   const format = previewFormatOf(tree.main);
   // A format set to this computer renders there, through the command Settings
@@ -316,12 +316,13 @@ async function renderBuild(tree, title, { manual = false, format: requestedForma
       return result?.html ? { ...result, html: latexmlWithHouseStyle(result.html, css) } : result;
     }
     latex.ensureProject(project);
-    const { pdf, synctex, diagnostics, seconds, log, attempts, provenance, failure, job, ok, compiledTree } = await latex.compile(tree, { manual, steps });
+    const { pdf, synctex, diagnostics, seconds, log, attempts, provenance, failure, job, ok, compiledTree, texyonPages } = await latex.compile(tree, { manual, steps, texyonPreview });
     // Keep the output channels explicit. In particular, a failed LaTeX
     // compile has no HTML page; `undefined` would look like a page to callers
     // that use a null check and could replace a previously good preview.
     return {
       html: null,
+      ...(texyonPages ? { texyonPages } : {}),
       pdf: pdf || null,
       synctex: synctex || null,
       diagnostics: diagnostics || [],

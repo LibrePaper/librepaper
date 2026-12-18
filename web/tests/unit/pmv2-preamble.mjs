@@ -28,6 +28,46 @@ Body.
   assert.ok(body.children.some(block => block.kind === "opaque" && block.text.trim() === "\\usepackage{inside}" && !block.presentation));
 });
 
+test("comments and blank lines keep LaTeX setup in one exact preamble", () => {
+  const setup = String.raw`\documentclass[11pt]{article}
+
+
+% Mathematics
+\usepackage{amsmath,amsthm}
+
+% Theorem declarations
+\newtheorem{theorem}{Theorem}
+\usepackage[colorlinks]{hyperref}
+`;
+  const source = setup + String.raw`\title{Paper}
+\author{Author}
+\begin{document}
+Body.
+\end{document}`;
+  const { blocks, fields } = parseDocument(source, "latex");
+  const preambles = blocks.filter(block => block.presentation === "preamble");
+  assert.equal(preambles.length, 1);
+  assert.equal(source.slice(preambles[0].from, preambles[0].to), setup);
+  assert.ok(!fields.some(field => field.from < preambles[0].to && field.to > preambles[0].from));
+  assert.ok(fields.some(field => source.slice(field.from, field.to) === "Paper"));
+  assert.ok(fields.some(field => source.slice(field.from, field.to) === "Author"));
+  assert.ok(blocks.some(block => block.documentBody));
+});
+
+test("preamble grouping preserves unrelated prose and unknown commands", () => {
+  const source = String.raw`\documentclass{article}
+
+Visible prose.
+\unknown{visible}
+\usepackage{amsmath}
+\title{Paper}`;
+  const { blocks } = parseDocument(source, "latex");
+  const preamble = blocks.find(block => block.presentation === "preamble");
+  assert.ok(preamble);
+  assert.doesNotMatch(source.slice(preamble.from, preamble.to), /Visible prose|unknown/);
+  assert.ok(blocks.some(block => block.kind === "opaque" && block.text.includes("\\unknown{visible}") && !block.presentation));
+});
+
 test("a LaTeX setup line with trailing source stays visible", () => {
   const source = String.raw`\documentclass{article}\unknown{content}`;
   const [block] = parseDocument(source, "latex").blocks;

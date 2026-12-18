@@ -560,6 +560,7 @@
     if (latexOutput === next) return;
     buildSettings.state.latexOutput = next;
     setBuildPreferences(updateBuildPreferences(buildScope(), "latex", { output: next }));
+    renderedIdentity = "";
     target.bump();
     renderers.cancelPreview({ keepWarm: true });
     latex.cancel();
@@ -585,6 +586,7 @@
   // Everything in flight stops: a render that finishes after the renderer, or
   // the reader, has changed must not reach the pane.
   function stopRendering() {
+    renderedIdentity = "";
     target.bump();
     renderers.cancelPreview({ keepWarm: true });
     latex.cancel();
@@ -2445,7 +2447,7 @@
     editing: () => editing,
     format: () => sourceFormat,
     latexDebounce: () => latex.debounce(),
-    continuous: () => latexContinuous(),
+    continuous: () => latexContinuous() || (sourceFormat === "latex" && previewPreferences.engine === "texyon" && latexOutput === "pdf" && !localExecution),
     paint: () => paintPreview(),
     retarget: () => target.update(),
   });
@@ -3629,6 +3631,7 @@
       runDirectoryHas,
       latexContinuous: latexContinuous(),
       projectDigest: mayEdit ? "" : projection.state.project?.project_digest || "",
+      viewerPage: viewerView?.page ?? 1,
     }),
     tree: () => treeNow(),
     gather: (digests, options) => gatherFigures(digests, options),
@@ -3753,13 +3756,29 @@
   // Shows the document at the place the caret is in the source, whether or not
   // the two are kept in step. The caret-following path does not flash; the
   // Show in preview command does, so the reader can see where it landed.
-  function showCaretInDocument({ flash = false } = {}) {
+  let sourceSearchGeneration = 0;
+  async function showCaretInDocument({ flash = false } = {}) {
     if (!editing || docText === null || !editor) return;
     // The format of the file being edited, which is not always the
     // document's: a .bib beside a .tex has comments of its own kind, and
     // stripping .tex comments out of it would blank the wrong runs.
     const openPath = session?.paths?.get(openFile) || "";
     const format = openPath ? renderers.formatOf(openPath) : sourceFormat;
+    const searchTicket = ++sourceSearchGeneration;
+    if (format === "latex" && framePreview.preview()?.kind === "texyon") {
+      const preview = framePreview.preview();
+      const file = openFile;
+      const caret = editor.caret();
+      try {
+        const api = await import("../lib/latex/texyon.js");
+        const precise = await api.forwardSearch(openPath, synctexLineAt(editor.text(), caret));
+        if (precise && searchTicket === sourceSearchGeneration && file === openFile &&
+            editor?.caret() === caret && framePreview.preview() === preview) {
+          tell({ type: "synctex-locate", ...precise, flash });
+        }
+      } catch { /* A retired engine cannot locate its preview. */ }
+      return;
+    }
     if (format === "latex" && painted.synctex) {
       const path = session?.paths?.get(openFile) || "";
       const precise = painted.synctex.forward(path, synctexLineAt(editor.text(), editor.caret()));
@@ -3799,7 +3818,18 @@
   async function jumpToSource(offset, pdfPoint = null) {
     if (!editing || docText === null || !editor) return;
     if ((offset === null || offset === undefined) && !pdfPoint) return;
-    const synctex = pdfTarget(pdfPoint);
+    const preview = framePreview.preview();
+    const ticket = ++sourceSearchGeneration;
+    let synctex = pdfTarget(pdfPoint);
+    if (pdfPoint && preview?.kind === "texyon") {
+      try {
+        const api = await import("../lib/latex/texyon.js");
+        const precise = await api.backwardSearch(pdfPoint);
+        if (ticket !== sourceSearchGeneration || framePreview.preview() !== preview) return;
+        const id = precise && session.idOf(precise.path);
+        synctex = id ? { id, line: precise.line } : null;
+      } catch { return; }
+    }
     let text = null;
     if (!synctex && offset !== null && offset !== undefined) {
       const found = sync.sourcePlaceInTree(docText, offset, treeNow(), {

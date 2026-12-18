@@ -7,8 +7,7 @@
 
   let { format = "latex", userId = "anonymous", onpreferences } = $props();
 
-  // The browser compiler ships pdfTeX, XeTeX and LuaTeX, so those are the
-  // engines; the first choice is what an untouched preference means.
+  // Automatic remains the default. TeXyoN is available only by explicit choice.
   const ROW = {
     id: "render-latex-engine", title: m.buildsettings_title(), label: m.common_latex_engine(),
     description: m.buildsettings_description(),
@@ -16,9 +15,10 @@
       { value: "automatic", says: m.common_automatic(), patch: { selection: "automatic" } },
       { value: "pdflatex", says: "pdfLaTeX", patch: { selection: "tool", engine: "pdflatex" } },
       { value: "xelatex", says: "XeLaTeX", patch: { selection: "tool", engine: "xelatex" } },
+      { value: "texyon", says: m.buildsettings_texyon(), patch: { selection: "tool", engine: "texyon" } },
       { value: "lualatex", says: "LuaLaTeX", patch: { selection: "tool", engine: "lualatex" } },
     ],
-    chosen: (preference) => preference.selection === "tool" && ["pdflatex", "xelatex", "lualatex"].includes(preference.engine) ? preference.engine : "automatic",
+    chosen: (preference) => preference.selection === "tool" && ["pdflatex", "xelatex", "lualatex", "texyon"].includes(preference.engine) ? preference.engine : "automatic",
   };
 
   const scope = () => ({ origin: globalThis.location?.origin || "", user: userId });
@@ -39,3 +39,7 @@
     {#each ROW.choices as choice (choice.value)}<option value={choice.value}>{choice.says}</option>{/each}
   </select>
 </SettingRow>
+
+{#if ROW.chosen(preference) === "texyon"}
+  <p class="text-sm">{m.buildsettings_texyon_warning()}</p>
+{/if}
