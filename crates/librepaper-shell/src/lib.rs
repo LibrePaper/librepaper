@@ -29,8 +29,8 @@ struct Pin {
     prefix: &'static str,
 }
 
-/// The renderers and the editor fonts, which are not in the binary. The eight
-/// `wasm` modules are fetched by the page that renders with them; the `fonts`
+/// The renderers and the editor fonts, which are not in the binary. The
+/// `wasm` assets are fetched by the page that renders with them; the `fonts`
 /// files are the faces the editor offers, each fetched when it is used.
 const PINS: &[Pin] = &[
     pin("markdown.wasm", "wasm"),
@@ -42,6 +42,8 @@ const PINS: &[Pin] = &[
     pin("pandoc.wasm", "wasm"),
     pin("harper.wasm", "wasm"),
     pin("page.wasm", "wasm"),
+    pin("texyon.wasm", "wasm"),
+    pin("texyon-pack.tar.gz", "wasm"),
     pin("jetbrains-mono.woff2", "fonts"),
     pin("jetbrains-mono-italic.woff2", "fonts"),
     pin("jetbrains-mono-semibold.woff2", "fonts"),
@@ -276,6 +278,7 @@ mod shell_tests {
             "pandoc",
             "harper",
             "page",
+            "texyon",
             "org",
         ] {
             assert_eq!(
@@ -283,7 +286,11 @@ mod shell_tests {
                 format!("https://assets.example/wasm/{sha}/{name}.wasm")
             );
         }
-        assert_eq!(modules.as_object().unwrap().len(), 9);
+        assert_eq!(
+            modules["texyon-pack.tar.gz"],
+            format!("https://assets.example/wasm/{sha}/texyon-pack.tar.gz")
+        );
+        assert_eq!(modules.as_object().unwrap().len(), 11);
     }
 
     #[test]

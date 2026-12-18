@@ -304,6 +304,8 @@
   "boundary_unknown_error": "不明なエラー",
   "buildsettings_description": "自動の場合は、% !TEX programの行、次にドキュメントが読み込むパッケージの順に調べます。",
   "buildsettings_title": "エンジン",
+  "buildsettings_texyon": "TeXyoN（実験的）",
+  "buildsettings_texyon_warning": "XeTeX ベースです。参考文献には別の XeLaTeX パスを使うため、最初のプレビューが遅くなることがあります。LibrePaper はプロジェクトに既存の BibTeX または Biber ファイルを使用します。追加パッケージは bundles.texyon.org からダウンロードされます。",
   "catalog_templates_need_format": "テンプレートにはLaTeX、Typst、Markdown、Quartoのいずれかが必要です。",
   "changes_accept": "承諾",
   "changes_accept_addition": "この追加を承諾",

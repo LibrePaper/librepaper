@@ -304,6 +304,8 @@
   "boundary_unknown_error": "Erreur inconnue",
   "buildsettings_description": "Automatique lit une ligne % !TEX program, puis les paquets chargés par le document.",
   "buildsettings_title": "Moteur",
+  "buildsettings_texyon": "TeXyoN (expérimental)",
+  "buildsettings_texyon_warning": "Basé sur XeTeX. Les bibliographies utilisent une passe XeLaTeX distincte, ce qui peut ralentir le premier aperçu. LibrePaper utilise les fichiers BibTeX ou Biber déjà présents dans le projet. Les paquets supplémentaires sont téléchargés depuis bundles.texyon.org.",
   "catalog_templates_need_format": "Les modèles nécessitent LaTeX, Typst, Markdown ou Quarto.",
   "changes_accept": "Accepter",
   "changes_accept_addition": "Accepter cet ajout",

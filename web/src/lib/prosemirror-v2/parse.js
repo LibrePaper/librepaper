@@ -836,21 +836,36 @@ export function parseDocument(source, format, { caret = -1 } = {}) {
       else if ((format === "markdown" || format === "quarto") && /^<\/?[A-Za-z][\w:-]*(?:\s|>)/.test(line) || format === "latex" && /^\\/.test(line) && !escapeAt(source, start, format) && !/^\\(?:textbf|emph|textit)\{/.test(line) || format === "typst" && /^#/.test(line) && !bodied && !/^#(?:strong|emph)\[/.test(line) || /^(?:```|~~~|:::|---$)/.test(line)) {
         const finish = protectedEnd(start, lineEnd, to);
         const block = opaque(at, finish);
-        const setup = format === "latex" && beforeTitle && /^\\(?:documentclass|usepackage)(?=\s|\[|\{)/.exec(block.text.trimStart());
+        const setup = format === "latex" && beforeTitle && /^\\(?:documentclass|usepackage|newtheorem)(?=\s|\[|\{)/.exec(block.text.trimStart());
         let standalone = false;
         if (setup) {
           let argument = trim(start + setup[0].length, finish)[0];
           if (source[argument] === "[") argument = trim(markedGroupEnd(argument, finish) ?? finish, finish)[0];
           if (source[argument] === "{") {
-            const close = markedGroupEnd(argument, finish);
+            let close = markedGroupEnd(argument, finish);
+            if (close != null && setup[0] === "\\newtheorem") {
+              argument = trim(close, finish)[0];
+              if (source[argument] === "[") argument = trim(markedGroupEnd(argument, finish) ?? finish, finish)[0];
+              close = source[argument] === "{" ? markedGroupEnd(argument, finish) : null;
+              if (close != null) {
+                argument = trim(close, finish)[0];
+                if (source[argument] === "[") close = markedGroupEnd(argument, finish);
+              }
+            }
             standalone = close != null && !opaque(close, finish).text.trim();
           }
         }
         if (standalone) {
-          const previous = result.at(-1);
-          if (previous?.presentation === "preamble" && previous.to === at) {
+          let previousIndex = result.length - 1;
+          while (previousIndex >= 0 && result[previousIndex].kind === "prose" && result[previousIndex].from === result[previousIndex].to) previousIndex--;
+          const previous = result[previousIndex];
+          const gap = previous?.presentation === "preamble" ? opaque(previous.to, at).text : null;
+          if (gap != null && !gap.trim()) {
+            const droppedFields = new Set(result.slice(previousIndex + 1).flatMap(block => block.inline));
+            while (droppedFields.has(fields.at(-1))) fields.pop();
+            result.length = previousIndex + 1;
             previous.to = finish;
-            previous.text += block.text;
+            previous.text += gap + block.text;
           } else result.push({ ...block, presentation: "preamble" });
         } else {
           result.push(format === "latex" && block.text.trim() === "\\maketitle"
