@@ -30,7 +30,7 @@ pub fn replace_pdf_target(command: &mut [String], name: &str) {
 /// by `project_yaml` when the front matter has no `format`. `doc` is the
 /// whole file text.
 pub fn quarto_pdf_format(doc: &str, project_yaml: Option<&str>) -> Option<String> {
-    let from_doc = front_matter(doc).and_then(|yaml| format_names(yaml));
+    let from_doc = front_matter(doc).and_then(format_names);
     let names = match from_doc {
         Some(names) => names,
         None => format_names(project_yaml?)?,
