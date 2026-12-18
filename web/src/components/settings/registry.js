@@ -57,6 +57,7 @@ export const CATEGORIES = [
       { id: "render-typst-preview", says: m.registry_render_typst_preview(), terms: m.registry_render_typst_preview_terms() },
       { id: "render-markdown-preview", says: m.registry_render_markdown_preview(), terms: m.registry_render_markdown_preview_terms() },
       { id: "render-quarto-preview", says: m.registry_render_quarto_preview(), terms: m.registry_render_quarto_preview_terms() },
+      { id: "render-quarto-source", says: m.registry_render_quarto_source(), terms: m.registry_render_quarto_source_terms() },
       { id: "render-latex-where", says: m.registry_render_latex_where(), terms: m.registry_render_latex_where_terms() },
       { id: "render-typst-where", says: m.registry_render_typst_where(), terms: m.registry_render_typst_where_terms() },
       { id: "render-markdown-where", says: m.registry_render_markdown_where(), terms: m.registry_render_markdown_where_terms() },

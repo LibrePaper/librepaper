@@ -16,6 +16,7 @@
   import BuildSettings from "./BuildSettings.svelte";
   import RendererSettings from "./RendererSettings.svelte";
   import DefaultPreviewSetting from "./DefaultPreviewSetting.svelte";
+  import QuartoPreviewSourceSetting from "./QuartoPreviewSourceSetting.svelte";
   import LiveCompileSetting from "./LiveCompileSetting.svelte";
   import AccessibilitySetting from "./AccessibilitySetting.svelte";
   import AccountSettings from "./AccountSettings.svelte";
@@ -53,6 +54,7 @@
     // The renderers, chosen per format for every document in this browser.
     userId = "anonymous",
     onbuildpreferences = undefined,
+    onquartopreview = undefined,
     // The account and the server.
     account = {},
     remoteConnected = false,
@@ -159,6 +161,7 @@
             <div class="settings-section-title"><h4 class="settings-subhead">Quarto</h4></div>
             <p class="settings-section-note">{localBuilds ? m.settingsdialog_quarto_note() : m.settingsdialog_quarto_note_browser_only()}</p>
             <DefaultPreviewSetting format="quarto" {userId} onpreferences={onbuildpreferences} />
+            <QuartoPreviewSourceSetting {userId} onchange={onquartopreview} />
             <RendererSettings format="quarto" {userId} {localBuilds} onpreferences={onbuildpreferences} />
           </section>
 
