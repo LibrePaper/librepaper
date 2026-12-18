@@ -3,8 +3,10 @@ import assert from "node:assert/strict";
 /** App toolbar and native source host, with real browser selections. */
 export async function checkV2Styles(page) {
   const sourceIs = async expected => {
-    await page.waitForFunction(value => window.currentText() === value, expected);
-    assert.equal(await page.evaluate(() => window.currentText()), expected);
+    const acceptable = Array.isArray(expected) ? expected : [expected];
+    await page.waitForFunction(values => values.includes(window.currentText()), acceptable);
+    const actual = await page.evaluate(() => window.currentText());
+    assert.ok(acceptable.includes(actual), `Expected one of ${JSON.stringify(acceptable)}, got ${JSON.stringify(actual)}`);
     assert.equal(await page.locator(".pmv2-content").count(), 1, "the case remains in V2");
   };
   const caret = async (text, offset = 0) => {
@@ -167,6 +169,48 @@ export async function checkV2Styles(page) {
       await page.keyboard.press("Control+Shift+z");
       await sourceIs(marked);
       assert.equal((await markedWords()).join(" ").replace(/\s+/g, " "), "Word two plain");
+    }
+
+    {
+      const styles = [
+        { label: "Bold", tag: "strong" },
+        { label: "Italic", tag: "em" },
+        { label: "Superscript", tag: "sup" },
+      ];
+      const spellings = {
+        latex: [String.raw`\textbf{Ion}`, String.raw`\textbf{\emph{Ion}}`, String.raw`\textbf{\emph{\textsuperscript{Ion}}}`,
+          String.raw`\textbf{\textsuperscript{Ion}}`, String.raw`\textsuperscript{Ion}`],
+        typst: ["*Ion*", "*_Ion_*", "*_#super[Ion]_*", "*#super[Ion]*", "#super[Ion]"],
+        markdown: ["**Ion**", ["***Ion***", "**_Ion_**", "__*Ion*__"], ["***^Ion^***", "**_^Ion^_**", "__*^Ion^*__"],
+          ["**^Ion^**", "__^Ion^__"], "^Ion^"],
+      };
+      const [bold, boldItalic, all, boldSuper, superOnly] = spellings[format === "quarto" ? "markdown" : format];
+      const source = "Before Ion after.";
+      await page.evaluate(({ format, source }) => window.mountCustomPaper(format, source, "default"), { format, source });
+      await page.locator(".pmv2-content").waitFor({ state: "visible" });
+      await selectWord("Ion");
+
+      for (const [toggle, spelling, active] of [
+        ["Bold", bold, ["Bold"]],
+        ["Italic", boldItalic, ["Bold", "Italic"]],
+        ["Superscript", all, ["Bold", "Italic", "Superscript"]],
+        ["Italic", boldSuper, ["Bold", "Superscript"]],
+        ["Bold", superOnly, ["Superscript"]],
+        ["Superscript", "Ion", []],
+      ]) {
+        await toolbar.getByRole("button", { name: toggle, exact: true }).click();
+        await sourceIs([spelling].flat().map(value => source.replace("Ion", value)));
+        assert.equal(await page.evaluate(() => {
+          const { doc, selection } = document.querySelector(".pm-paper").pmV2.view.state;
+          return doc.textBetween(selection.from, selection.to);
+        }), "Ion", `${format}: selection after toggling ${toggle}`);
+        for (const { label, tag } of styles) {
+          const enabled = active.includes(label);
+          const button = toolbar.getByRole("button", { name: label, exact: true });
+          assert.equal(await button.getAttribute("aria-pressed"), String(enabled), `${format}: ${label} after toggling ${toggle}`);
+          assert.deepEqual(await page.locator(`.pmv2-content ${tag}`).allTextContents(), enabled ? ["Ion"] : []);
+        }
+      }
     }
 
     if (page.context().browser()?.browserType().name() === "chromium") {
