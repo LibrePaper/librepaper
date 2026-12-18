@@ -5,7 +5,7 @@ import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import test from "node:test";
-import { browser, removeTemporary, until } from "../tests/helpers/browser-driver.mjs";
+import { browser, pause, removeTemporary, until } from "../tests/helpers/browser-driver.mjs";
 import { deploymentBinary, startDeployment } from "../tests/helpers/deployment.mjs";
 
 const repository = resolve(import.meta.dirname, "../..");
@@ -84,7 +84,8 @@ function rpcProcess(env = process.env) {
         reject(new Error(`bridge closed${stderr ? `: ${stderr.trim()}` : ""}`));
       }
       pending.clear();
-      if (child.exitCode != null || child.signalCode) return; child.kill("SIGTERM");
+      if (child.exitCode != null || child.signalCode) return;
+      child.kill("SIGTERM");
       await new Promise((resolve) => child.once("close", resolve));
     },
   };
@@ -143,10 +144,12 @@ test("real bridge, Neovim-facing RPC, and browser edits converge on a deployment
 
     page = await browser("chromium", join(profile, "browser"), 31000 + Math.floor(Math.random() * 10000));
     await page.setCookie("librepaper_session", cookie.slice(cookie.indexOf("=") + 1), deployment.browserBase);
-    await page.navigate(new URL(`/docs/${slug}`, deployment.browserBase).href);
+    await page.navigate(new URL(`/docs/${slug}?edit=1`, deployment.browserBase).href);
     await until("browser editor", () => page.evaluate("document.querySelector('.cm-content')?.textContent.includes('share this source')"));
 
     transport = rpcProcess(bridgeEnv);
+    const projects = await transport.call("list", { server: deployment.base, token });
+    assert.ok(projects.some(item => item.slug === slug));
     const project = await transport.call("open", { slug, server: deployment.base, token, name: "Neovim acceptance" });
     assert.equal(project.slug, slug);
     const files = await transport.call("files");
@@ -165,10 +168,29 @@ test("real bridge, Neovim-facing RPC, and browser edits converge on a deployment
       text: "share this document",
     });
     await until("bridge edit in browser", () => page.evaluate("document.querySelector('.cm-content')?.textContent.includes('share this document')"));
-    await page.insert("# Bridge acceptance\n\nWe share this document with the browser and Neovim.", true);
-    await until("browser edit in bridge", async () => (await transport.call("read", { file: file.id })).text.includes("and Neovim"));
+    const typeAtEnd = async (text) => {
+      await page.evaluate(`(() => {
+        const editor = document.querySelector(".cm-content");
+        editor.focus();
+        const line = [...editor.querySelectorAll(".cm-line")].filter(el => el.textContent).at(-1);
+        const range = document.createRange();
+        range.selectNodeContents(line);
+        range.collapse(false);
+        getSelection().removeAllRanges();
+        getSelection().addRange(range);
+      })()`);
+      await pause(150);
+      await page.command("Input.insertText", {text});
+      await until("browser inserted peer text", () => page.evaluate(
+        "document.querySelector('.cm-content').textContent.includes(" + JSON.stringify(text.trim()) + ")"
+      ), 5000);
+    };
+    await typeAtEnd(" Browser contribution");
+    await until("browser edit in bridge", async () => (await transport.call("read", { file: file.id })).text.includes("Browser contribution"), 7000);
 
     assert.ok(bridgeEdit.rev > before.rev);
+    const presence = await transport.call("presence", {file: file.id, offset: 3, selection_end: 9});
+    assert.equal(presence.local.file, file.id);
 
     const comment = await transport.call("comment", {
       file: file.id,
@@ -181,8 +203,16 @@ test("real bridge, Neovim-facing RPC, and browser edits converge on a deployment
     assert.equal(comment.type, "comment");
     const bridgeComments = await transport.call("comments");
     assert.ok(bridgeComments.comments.some((item) => item.body === "Bridge comment survives reconnect."));
+    const thread = bridgeComments.comments.find(item => item.body === "Bridge comment survives reconnect.");
+    await transport.call("reply", {comment_id: thread.id, body: "Reply from the editor"});
+    await transport.call("resolve", {comment_id: thread.id, resolved: true});
+    await transport.call("resolve", {comment_id: thread.id, resolved: false});
     const checkpoint = await transport.call("checkpoint", { label: "Bridge checkpoint" });
     assert.equal(checkpoint.label, "Bridge checkpoint");
+    const history = await transport.call("history");
+    assert.ok(history.labels.some(row => row.sha === checkpoint.sha));
+    const snapshot = await transport.call("historyRead", {sha: checkpoint.sha});
+    assert.match(snapshot.texts[file.path], /share this document/);
     const saved = await transport.call("save");
     assert.ok(["synced", "pending"].includes(saved.state), `unexpected save state: ${JSON.stringify(saved)}`);
 
@@ -192,12 +222,19 @@ test("real bridge, Neovim-facing RPC, and browser edits converge on a deployment
     // an empty session during the outage.
     const syncedBeforeRestart = transport.notifications.filter((frame) =>
       frame.method === "status" && frame.params?.state === "synced").length;
-    await deployment.restart();
+    const beforeRestart = await transport.call("read", {file: file.id});
+    const restart = deployment.restart();
+    await until("socket dropped", () => transport.notifications.some(frame =>
+      frame.method === "status" && frame.params.state === "offline"), 5000);
+    const end = Buffer.byteLength(beforeRestart.text);
+    await transport.call("edit", {file: file.id, rev: beforeRestart.rev, start: end, end, text: " Recovered text"});
+    await restart;
     await until("bridge reconnect after deployment restart", () =>
       transport.notifications.filter((frame) => frame.method === "status" && frame.params?.state === "synced").length > syncedBeforeRestart,
       45000);
     const afterRestart = await transport.call("read", { file: file.id });
-    assert.match(afterRestart.text, /share this document/);
+    assert.match(afterRestart.text, /Recovered text/);
+    await until("reconnected edit in browser", () => page.evaluate("document.querySelector('.cm-content').textContent.includes('Recovered text')"));
     assert.equal(typeof afterRestart.rev, "number", "reconnect must retain a durable revision");
 
     await transport.close();
@@ -238,13 +275,14 @@ test("real bridge, Neovim-facing RPC, and browser edits converge on a deployment
     nvimProcess.stdout.setEncoding("utf8").on("data", (chunk) => { nvimOutput += chunk; });
     nvimProcess.stderr.setEncoding("utf8").on("data", (chunk) => { nvimOutput += chunk; });
     const readMarker = async () => {
+      if (nvimProcess.exitCode !== null) throw Object.assign(new Error(nvimOutput), {fatal:true});
       try { return await readFile(markerFile, "utf8"); } catch { return ""; }
     };
-    const waitMarker = (label, predicate) => until(label, async () => predicate(await readMarker()), 45000);
+    const waitMarker = (label, predicate) => until(label, async () => predicate(await readMarker()), 16000);
     await waitMarker("headless Neovim ready", (marker) => marker.startsWith("ready\n"));
     await until("browser shows initial headless edit", () => page.evaluate("document.querySelector('.cm-content')?.textContent.includes('headless Neovim')"));
     await writeFile(phaseFile, "browser\n");
-    await page.insert(" Browser peer edit");
+    await typeAtEnd(" Browser peer edit");
     await waitMarker("headless Neovim sees browser edit", (marker) => marker.startsWith("seen\n"));
     const seenMarker = await readMarker();
     assert.match(seenMarker, /Browser peer edit/);
@@ -252,11 +290,13 @@ test("real bridge, Neovim-facing RPC, and browser edits converge on a deployment
     await writeFile(phaseFile, "undo\n");
     await waitMarker("headless Neovim undo", (marker) => marker.startsWith("undo\n"));
     const undoMarker = await readMarker();
+    assert.doesNotMatch(undoMarker, /headless Neovim/);
     assert.match(undoMarker, /Browser peer edit/, "Neovim undo must preserve peer text");
 
     await writeFile(phaseFile, "redo\n");
     await waitMarker("headless Neovim redo", (marker) => marker.startsWith("redo\n"));
     const redoMarker = await readMarker();
+    assert.match(redoMarker, /headless Neovim/);
     assert.match(redoMarker, /Browser peer edit/, "Neovim redo must preserve peer text");
 
     await writeFile(phaseFile, "save\n");
@@ -264,9 +304,8 @@ test("real bridge, Neovim-facing RPC, and browser edits converge on a deployment
     const savedMarker = await readMarker();
     assert.match(savedMarker, /synced/);
     await until("saved Neovim text in browser", () => page.evaluate("document.querySelector('.cm-content')?.textContent.includes('Browser peer edit')"));
-    await writeFile(phaseFile, "quit\n");
 
-    const exit = await new Promise((resolve, reject) => {
+    const exited = new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
         nvimProcess.kill("SIGKILL");
         reject(new Error(`headless Neovim timed out: ${nvimOutput}`));
@@ -277,6 +316,8 @@ test("real bridge, Neovim-facing RPC, and browser edits converge on a deployment
         resolve({ code, signal });
       });
     });
+    await writeFile(phaseFile, "quit\n");
+    const exit = await exited;
     assert.equal(exit.code, 0, `headless Neovim failed (${exit.signal}): ${nvimOutput}`);
     assert.match(nvimOutput, /headless Neovim bridge acceptance passed/);
     await until("headless Neovim edit in browser", () => page.evaluate("document.querySelector('.cm-content')?.textContent.includes('headless Neovim')"));

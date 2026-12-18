@@ -271,6 +271,7 @@ local function detach(buf)
 end
 
 local function attach(state)
+  vim.bo[state.buf].buftype = "acwrite"
   buffers[state.buf] = state
   vim.api.nvim_buf_attach(state.buf, false, {
     on_lines = function(event, buf)
@@ -311,6 +312,7 @@ function M.reset()
   for _, id in ipairs(write_autocmds) do pcall(vim.api.nvim_del_autocmd, id) end
   write_autocmds = {}
   for buf, state in pairs(buffers) do
+    if vim.api.nvim_buf_is_valid(buf) then vim.bo[buf].buftype = "" end
     state.detached = true
     for _, key in ipairs({ "u", "<C-r>", "[c", "]c" }) do
       pcall(vim.keymap.del, "n", key, { buffer = buf })

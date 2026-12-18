@@ -77,7 +77,7 @@ function projectPaths(server, slug, identity) {
   const cache = process.env.LIBREPAPER_NEOVIM_CACHE || join(process.env.XDG_CACHE_HOME || join(homedir(), ".cache"), "librepaper", "neovim");
   return {
     root: join(cache, "projects", key),
-    metadata: join(cache, "sessions", `${key}.json`),
+    metadata: join(cache, "sessions", `${key}.loro`),
   };
 }
 
@@ -97,13 +97,14 @@ function filePersistence(path) {
       let flush;
       const schedule = () => {
         dirty = true;
+        events.writing(1);
         if (timer !== null) return;
         timer = setTimeout(() => {
           timer = null;
           void Promise.resolve(flush?.()).catch((error) => events.failed(error));
         }, 250);
       };
-      current.subscribe(() => schedule());
+      const unsubscribe = current.subscribe(schedule);
       hydration = (async () => {
         try {
           const bytes = await readFile(path);
@@ -118,11 +119,8 @@ function filePersistence(path) {
       const adapter = {
         hydration,
         hydrationFacts: () => facts,
-        writing() { events.writing(1); },
-        persisted() { events.persisted(); },
-        failed(error) { events.failed(error); },
         flush: null,
-        close() { closed = true; if (timer !== null) clearTimeout(timer); },
+        close() { closed = true; unsubscribe(); if (timer !== null) clearTimeout(timer); },
       };
       flush = adapter.flush = async () => {
           if (closed) return pending;
@@ -174,7 +172,7 @@ function notify(method, params = {}) {
 
 function statusFor(session, socketState, message, snapshot = null) {
   const state = socketState === "offline" ? "offline" : !(snapshot?.joined ?? session?.joined) ? "pending" : snapshot?.pending ? "pending" : "synced";
-  notify("status", { state, ...(message ? { message } : {}) });
+  notify("status", { state: message ? "error" : state, ...(message ? { message } : {}) });
 }
 
 function requestFactory(server, token, key) {
@@ -284,7 +282,7 @@ async function openProject(params = {}) {
     },
     onPeers: (count) => notify("peers", { count }),
   });
-  const project = { root: paths.root, slug, url: `${server}/docs/${encodeURIComponent(slug)}?followPeer=${encodeURIComponent(session.doc.peerIdStr)}` };
+  const project = { root: paths.root, slug, url: `${server}/docs/${encodeURIComponent(slug)}?edit=1&followPeer=${encodeURIComponent(session.doc.peerIdStr)}` };
   const socketUrl = ws.toString();
 
   async function verifyIdentity() {
@@ -408,7 +406,7 @@ async function openProject(params = {}) {
   };
   async function saveProject() {
     await session.persist?.();
-    if (socketState === "offline") return { state: "offline" };
+    if (socketState !== "online" || !lastState.joined) return { state: "offline" };
     if (lastState.joined && !lastState.pending) return { state: "synced" };
     let timeout;
     let resolveDurable;

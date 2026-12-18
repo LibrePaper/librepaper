@@ -27,7 +27,7 @@ vim.fn.delete(unrelated)
 vim.cmd("LP " .. vim.env.LIBREPAPER_NEVIM_SLUG)
 
 local function wait_for(predicate, message)
-  assert(vim.wait(30000, predicate, 50), message)
+  assert(vim.wait(10000, predicate, 50), message)
 end
 
 local entries
@@ -50,6 +50,11 @@ wait_for(function()
   return false
 end, "Neovim did not create a project buffer")
 
+vim.cmd("LPComments")
+wait_for(function() return #vim.fn.getqflist() > 0 end, "no source comment in quickfix")
+assert(vim.fn.getqflist()[1].bufnr == buffer)
+vim.cmd("cclose")
+vim.api.nvim_set_current_buf(buffer)
 vim.api.nvim_buf_set_lines(buffer, 0, -1, false, {
   "# Bridge acceptance",
   "",
@@ -90,14 +95,14 @@ mark({ "seen", marker_text(buffer_text()) })
 
 wait_for(function() return phase() == "undo" end, "undo phase was not requested")
 vim.cmd("normal u")
-vim.wait(500)
+wait_for(function() return not buffer_text():find("headless Neovim", 1, true) end, "undo did not remove local text")
 local after_undo = buffer_text()
 assert(after_undo:find("Browser peer edit", 1, true), "undo removed the peer edit")
 mark({ "undo", marker_text(after_undo) })
 
 wait_for(function() return phase() == "redo" end, "redo phase was not requested")
 vim.api.nvim_feedkeys(vim.keycode("<C-r>"), "mx", false)
-vim.wait(500)
+wait_for(function() return buffer_text():find("headless Neovim", 1, true) ~= nil end, "redo did not restore local text")
 mark({ "redo", marker_text(buffer_text()) })
 
 wait_for(function() return phase() == "save" end, "save phase was not requested")

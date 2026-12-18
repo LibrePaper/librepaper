@@ -32,6 +32,7 @@ async function fixture(source = "") {
       await edits.close();
       session.leave();
       await rm(root, { recursive: true, force: true });
+      await rm(root + ".librepaper-manifest.json", {force: true});
     },
   };
 }

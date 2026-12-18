@@ -19,11 +19,28 @@ local state = {
   presence_timer = nil,
   managed_buffers = {},
   files = {},
+  jumping = false,
 }
 M.state = state
 
 local function present(value)
   return value ~= nil and value ~= vim.NIL
+end
+
+local function text_value(value, fallback)
+  return type(value) == "string" and value or (fallback or "")
+end
+
+local function first_present(...)
+  for index = 1, select("#", ...) do
+    local value = select(index, ...)
+    if present(value) then return value end
+  end
+end
+
+local function comment_id(comment)
+  local id = comment and first_present(comment.id, comment.comment_id)
+  return present(id) and id or nil
 end
 
 local function notify(msg)
@@ -70,7 +87,17 @@ local function managed_buffer(buf)
 end
 
 local function file_entry(id)
-  for _, item in ipairs(state.files) do if item.id == id then return item end end
+  if type(state.files) ~= "table" then return nil end
+  for _, item in ipairs(state.files) do if type(item) == "table" and item.id == id then return item end end
+end
+
+local function jump_to(file, offset)
+  if not present(file) or not present(offset) then return end
+  local ok, lp = pcall(require, "librepaper")
+  if not ok or type(lp.jump) ~= "function" then return end
+  state.jumping = true
+  pcall(lp.jump, file, offset)
+  vim.defer_fn(function() state.jumping = false end, 120)
 end
 
 local function text_lines(buf)
@@ -102,92 +129,111 @@ local function position_for_offset(buf, offset)
   return row, #(lines[row + 1] or "")
 end
 
+local function utf16_byte_offset(text, wanted)
+  local units, bytes = 0, 0
+  wanted = tonumber(wanted) or 0
+  while bytes < #text and units < wanted do
+    local first = text:byte(bytes + 1)
+    local size = first < 0x80 and 1 or (first < 0xe0 and 2 or (first < 0xf0 and 3 or 4))
+    local next_units = units + (size == 4 and 2 or 1)
+    if next_units > wanted then break end
+    units, bytes = next_units, bytes + size
+  end
+  return bytes
+end
+
+local function unopened_position(comment, filename)
+  if not filename or filename == "" then return 0, 0 end
+  local ok, lines = pcall(fn.readfile, filename)
+  if not ok or type(lines) ~= "table" then return 0, 0 end
+  local full = table.concat(lines, "\n")
+  local attachment = type(comment.attachment) == "table" and comment.attachment
+    or (type(comment.anchor) == "table" and comment.anchor)
+  local utf = attachment and attachment.resolved_range_utf16
+  local offset = type(utf) == "table" and utf16_byte_offset(full, utf[1]) or 0
+  local before = full:sub(1, offset)
+  local line = 0
+  for _ in before:gmatch("\n") do line = line + 1 end
+  local last = before:match(".*\n(.*)$") or before
+  return line, #last
+end
+
 -- Attachments use UTF-16 columns in the HTTP room protocol.  Convert only at
 -- the edge; extmarks and the edit protocol use UTF-8 byte offsets.
 local function range_of_comment(comment, buf)
-  local attachment = comment.attachment or comment.anchor or comment.source
+  local attachment = type(comment.attachment) == "table" and comment.attachment
+    or (type(comment.anchor) == "table" and comment.anchor)
+    or (type(comment.source) == "table" and comment.source)
   if not attachment then return nil end
-  local source = attachment.source or attachment
-  local start = source.start or source.from or source.start_byte
-  local finish = source["end"] or source.to or source.end_byte
+  local source = type(attachment.source) == "table" and attachment.source or attachment
+  local start = first_present(source.start, source.from, source.start_byte)
+  local finish = first_present(source["end"], source.to, source.end_byte)
   if start and finish then return tonumber(start), tonumber(finish) end
-  local utf = attachment.resolved_range_utf16 or source.resolved_range_utf16
+  local utf = first_present(attachment.resolved_range_utf16, source.resolved_range_utf16)
   if type(utf) == "table" and #utf >= 2 then
-    local row, col = position_for_offset(buf, 0)
-    local lines = text_lines(buf)
-    local first = utf[1]
-    local last = utf[2]
-    -- A UTF-16 range is normally a single source line in this protocol.  The
-    -- fallback handles multiline ranges by converting the absolute text one
-    -- line at a time.
-    local full = table.concat(lines, "\n")
-    local function utf_absolute(unit)
-      local u, i = 0, 1
-      while i <= #full and u < unit do
-        local b = full:byte(i)
-        local size = b < 0x80 and 1 or (b < 0xe0 and 2 or (b < 0xf0 and 3 or 4))
-        u = u + (size == 4 and 2 or 1)
-        i = i + size
-      end
-      return i - 1
-    end
-    return utf_absolute(first), utf_absolute(last)
+    local full = table.concat(text_lines(buf), "\n")
+    return utf16_byte_offset(full, utf[1]), utf16_byte_offset(full, utf[2])
   end
   return nil
 end
 
 local function comment_file(comment)
-  local a = comment.attachment or comment.anchor or comment.source or {}
-  local s = a.source or a
-  return a.resolved_file_id or s.file_id or s.file or comment.file_id
+  local a = type(comment.attachment) == "table" and comment.attachment
+    or (type(comment.anchor) == "table" and comment.anchor)
+    or (type(comment.source) == "table" and comment.source)
+    or {}
+  local s = type(a.source) == "table" and a.source or a
+  local id = first_present(a.resolved_file_id, s.file_id, s.file, comment.file_id)
+  return present(id) and id or nil
 end
 
 local function clear_comment_marks()
   for _, buf in ipairs(api.nvim_list_bufs()) do
     if api.nvim_buf_is_valid(buf) and managed_buffer(buf) then
       api.nvim_buf_clear_namespace(buf, comment_ns, 0, -1)
-      pcall(api.nvim_buf_del_extmark, buf, comment_ns, 0)
     end
   end
-  fn.sign_unplace("librepaper-comments", {group = "librepaper-comments"})
 end
 
 local function mark_comment(comment)
-  local id = comment.id or comment.comment_id
+  local id = comment_id(comment)
+  if not id then return end
+  state.comments[id] = comment
   local fid = comment_file(comment)
   local buf = buffer_for_file(fid)
-  if not id or not buf then return end
+  if not buf then return end
   local start, finish = range_of_comment(comment, buf)
   if not start then return end
   local row, col = position_for_offset(buf, start)
   local end_row, end_col = position_for_offset(buf, finish or start)
-  local text = comment.body or comment.text or "Comment"
+  local text = text_value(first_present(comment.body, comment.text), "Comment")
   local marker = api.nvim_buf_set_extmark(buf, comment_ns, row, col, {
     id = tonumber(comment.extmark_id),
     end_row = end_row,
     end_col = end_col,
-    hl_group = comment.resolved and "LPCResolvedRange" or "LPCCommentRange",
+    hl_group = comment.resolved == true and "LPCResolvedRange" or "LPCCommentRange",
     right_gravity = false,
     end_right_gravity = true,
-    virt_text = {{"  " .. text:gsub("\n.*", " …"), comment.resolved and "Comment" or "DiagnosticInfo"}},
+    virt_text = {{"  " .. text:gsub("\n.*", " …"), comment.resolved == true and "Comment" or "DiagnosticInfo"}},
     virt_text_pos = "eol",
   })
   api.nvim_buf_set_extmark(buf, comment_ns, row, 0, {
     id = marker + 100000,
-    sign_text = comment.resolved and "·" or "▎",
-    sign_hl_group = comment.resolved and "Comment" or "DiagnosticInfo",
+    sign_text = comment.resolved == true and "·" or "▎",
+    sign_hl_group = comment.resolved == true and "Comment" or "DiagnosticInfo",
   })
   state.managed_buffers[buf] = true
-  state.comments[id] = comment
 end
 
 local function render_comments(items)
   clear_comment_marks()
   state.comments = {}
   if type(items) ~= "table" then return end
-  local rows = items.comments or items.items or items
+  local rows = first_present(items.comments, items.items, items)
   if type(rows) ~= "table" then return end
-  for _, comment in ipairs(rows) do mark_comment(comment) end
+  for _, comment in ipairs(rows) do
+    if type(comment) == "table" then mark_comment(comment) end
+  end
   for _, buf in ipairs(api.nvim_list_bufs()) do
     if api.nvim_buf_is_valid(buf) and managed_buffer(buf) then
       vim.keymap.set("n", "]c", function() M.next_comment(1) end, {buffer = buf, silent = true, desc = "Next LibrePaper comment"})
@@ -223,7 +269,8 @@ function M.next_comment(direction)
     end
   end
   table.sort(candidates, function(a, b)
-    return direction > 0 and a.offset < b.offset or a.offset > b.offset
+    if direction > 0 then return a.offset < b.offset end
+    return a.offset > b.offset
   end)
   if #candidates == 0 then notify("No comments in this file") return end
   local here = byte_offset(buf, api.nvim_win_get_cursor(0)[1] - 1, api.nvim_win_get_cursor(0)[2])
@@ -240,22 +287,23 @@ function M.show_comment(comment)
   comment = comment or current_comment()
   if not comment then notify("No comment at the cursor") return end
   local lines = {}
-  local author = comment.creator or comment.author_name or comment.author or comment.name or "Comment"
-  lines[#lines + 1] = author .. (comment.resolved and " (resolved)" or "")
+  local author = text_value(first_present(comment.creator, comment.author_name, comment.author, comment.name), "Comment")
+  lines[#lines + 1] = author .. (comment.resolved == true and " (resolved)" or "")
   lines[#lines + 1] = string.rep("─", math.max(8, #lines[1]))
-  for line in tostring(comment.body or "(highlight)"):gmatch("[^\n]*") do
+  for line in text_value(comment.body, "(highlight)"):gmatch("[^\n]*") do
     if line ~= "" then lines[#lines + 1] = line end
   end
-  for _, reply in ipairs(comment.replies or {}) do
-    local reply_author = reply.creator or reply.author_name or reply.author or reply.name or "Reply"
+  local replies = type(comment.replies) == "table" and comment.replies or {}
+  for _, reply in ipairs(replies) do
+    local reply_author = text_value(reply.creator or reply.author_name or reply.author or reply.name, "Reply")
     lines[#lines + 1] = ""
     lines[#lines + 1] = reply_author .. ":"
-    for line in tostring(reply.body or ""):gmatch("[^\n]*") do
+    for line in text_value(reply.body, ""):gmatch("[^\n]*") do
       if line ~= "" then lines[#lines + 1] = "  " .. line end
     end
   end
   local reply = function() M.reply(comment) end
-  local resolve = function() M.resolve(comment, not comment.resolved) end
+  local resolve = function() M.resolve(comment, comment.resolved ~= true) end
   local w = math.min(80, math.max(30, (vim.o.columns or 80) - 8))
   local h = math.min(14, #lines + 3)
   local buf = api.nvim_create_buf(false, true)
@@ -269,7 +317,10 @@ end
 
 local function visual_range()
   local buf = api.nvim_get_current_buf()
-  local a, b = fn.getpos("'<"), fn.getpos("'>")
+  local mode = fn.mode()
+  local active = mode == "v" or mode == "V"
+  local a = fn.getpos(active and "v" or "'<")
+  local b = fn.getpos(active and "." or "'>")
   if a[2] == 0 or b[2] == 0 then return nil end
   local start_row, end_row = a[2] - 1, b[2] - 1
   local function character_width(row, zero_col)
@@ -287,7 +338,7 @@ local function visual_range()
     start_row, start_col = end_row, b[3] - 1
     end_row, end_col = old_start_row, old_start_col + character_width(old_start_row, old_start_col)
   end
-  if fn.visualmode() == "V" then
+  if (active and mode or fn.visualmode()) == "V" then
     start_col, end_col = 0, line_bytes(buf, end_row)
   end
   local from, to = byte_offset(buf, start_row, start_col), byte_offset(buf, end_row, end_col)
@@ -310,7 +361,7 @@ function M.reply(comment)
   comment = comment or current_comment()
   if not comment then notify("No comment at the cursor") return end
   vim.ui.input({prompt = "Reply: "}, function(body)
-    if body and body ~= "" then call("reply", {comment_id = comment.id or comment.comment_id, body = body}, function(result, err)
+    if body and body ~= "" then call("reply", {comment_id = comment_id(comment), body = body}, function(result, err)
       if err then notify(err) elseif result then call("comments", {}, function(page, read_err) if not read_err then render_comments(page) end end) end
     end) end
   end)
@@ -319,13 +370,13 @@ end
 function M.resolve(comment, resolved)
   comment = comment or current_comment()
   if not comment then notify("No comment at the cursor") return end
-  call("resolve", {comment_id = comment.id or comment.comment_id, resolved = resolved ~= false}, function(result, err)
+  call("resolve", {comment_id = comment_id(comment), resolved = resolved ~= false}, function(result, err)
     if err then notify(err) elseif result then call("comments", {}, function(page, read_err) if not read_err then render_comments(page) end end) end
   end)
 end
 
 function M.refresh_comments(result)
-  if result and result.comment and not result.comments and not result.items then
+  if type(result) == "table" and type(result.comment) == "table" and not result.comments and not result.items then
     call("comments", {}, function(page, err)
       if not err then render_comments(page) end
     end)
@@ -335,22 +386,27 @@ function M.refresh_comments(result)
 end
 
 local function remote_name(person)
-  local name = person.name or person.display_name or person.username or person.email
+  local name = first_present(person.name, person.display_name, person.username, person.email)
   return type(name) == "string" and name ~= "" and name or "remote"
 end
 
 local function render_remote(person)
-  local id = person.id or person.user_id or person.presence_id
-  local fid = person.file or person.file_id
+  local id = first_present(person.id, person.user_id, person.presence_id)
+  local fid = first_present(person.file, person.file_id)
   local buf = buffer_for_file(fid)
-  local offset = person.offset or person.byte_offset or person.cursor
-  if not id or not buf or type(offset) ~= "number" then return end
+  local offset = first_present(person.offset, person.byte_offset, person.cursor)
+  if not present(id) or not buf or type(offset) ~= "number" then return end
   local row, col = position_for_offset(buf, offset)
   state.managed_buffers[buf] = true
   local label = " " .. remote_name(person)
+  api.nvim_buf_set_extmark(buf, remote_ns, row, col, {
+    virt_text = {{"▏", "LPCursor"}}, virt_text_pos = "inline",
+  })
   api.nvim_buf_set_extmark(buf, remote_ns, row, col, {id = tonumber(person.extmark_id), virt_text = {{label, "LPCursor"}}, virt_text_pos = "eol", hl_mode = "combine"})
-  local end_offset = person.selection_end or person.end_offset
-  if end_offset and end_offset > offset then
+  local end_offset = first_present(person.selection_end, person.end_offset)
+  if type(end_offset) == "number" and end_offset ~= offset then
+    row, col = position_for_offset(buf, math.min(offset, end_offset))
+    end_offset = math.max(offset, end_offset)
     local er, ec = position_for_offset(buf, end_offset)
     api.nvim_buf_set_extmark(buf, remote_ns, row, col, {end_row = er, end_col = ec, hl_group = "LPRemoteSelection", right_gravity = false})
   end
@@ -359,19 +415,19 @@ end
 function M.refresh_presence(items)
   state.people = {}
   for _, buf in ipairs(api.nvim_list_bufs()) do if api.nvim_buf_is_valid(buf) and managed_buffer(buf) then api.nvim_buf_clear_namespace(buf, remote_ns, 0, -1) end end
-  local people = items and (items.participants or items.people or items.presence or items.users or items) or {}
+  local people = type(items) == "table" and first_present(items.participants, items.people, items.presence, items.users, items) or {}
   if type(people) ~= "table" then return end
   for _, person in ipairs(people) do
-    local id = person.id or person.user_id or person.presence_id
-    if id then state.people[#state.people + 1] = person; render_remote(person) end
+    local id = first_present(person.id, person.user_id, person.presence_id)
+    if present(id) then state.people[#state.people + 1] = person; render_remote(person) end
   end
   if state.following then
     for _, person in ipairs(state.people) do
-      local id = person.id or person.user_id or person.presence_id
-      local fid, offset = person.file or person.file_id, person.offset or person.byte_offset or person.cursor
+      local id = first_present(person.id, person.user_id, person.presence_id)
+      local fid = first_present(person.file, person.file_id)
+      local offset = first_present(person.offset, person.byte_offset, person.cursor)
       if id == state.following and present(fid) and present(offset) then
-        local ok, lp = pcall(require, "librepaper")
-        if ok and type(lp.jump) == "function" then pcall(lp.jump, fid, offset) end
+        jump_to(fid, offset)
         break
       end
     end
@@ -389,14 +445,14 @@ function M.people_picker(should_follow)
     return
   end
   local labels = {}
-  for _, person in ipairs(people) do labels[#labels + 1] = remote_name(person) .. "  [" .. tostring(person.status or "online") .. "]" end
+  for _, person in ipairs(people) do labels[#labels + 1] = remote_name(person) .. "  [" .. text_value(person.status, "online") .. "]" end
   vim.ui.select(labels, {prompt = "LibrePaper people"}, function(_, index)
     local person = index and people[index]
     if not person then return end
-    local fid, offset = person.file or person.file_id, person.offset or person.byte_offset or person.cursor
-    local ok, lp = pcall(require, "librepaper")
-    if ok and type(lp.jump) == "function" and present(fid) and present(offset) then pcall(lp.jump, fid, offset) end
-    if should_follow then state.following = person.id or person.user_id or person.presence_id end
+    local fid = first_present(person.file, person.file_id)
+    local offset = first_present(person.offset, person.byte_offset, person.cursor)
+    if present(fid) and present(offset) then jump_to(fid, offset) end
+    if should_follow then state.following = first_present(person.id, person.user_id, person.presence_id) end
   end)
 end
 
@@ -413,10 +469,10 @@ function M.follow(name)
   if name and name ~= "" then
     for _, person in ipairs(state.people) do
       if remote_name(person):lower() == name:lower() then
-        state.following = person.id or person.user_id or person.presence_id
-        local fid, offset = person.file or person.file_id, person.offset or person.byte_offset or person.cursor
-        local ok, lp = pcall(require, "librepaper")
-        if ok and type(lp.jump) == "function" and present(fid) and present(offset) then pcall(lp.jump, fid, offset) end
+        state.following = first_present(person.id, person.user_id, person.presence_id)
+        local fid = first_present(person.file, person.file_id)
+        local offset = first_present(person.offset, person.byte_offset, person.cursor)
+        if present(fid) and present(offset) then jump_to(fid, offset) end
         return
       end
     end
@@ -438,38 +494,43 @@ function M.quickfix_comments()
       if buf then row, col = position_for_offset(buf, start or 0) end
       local ok, lp = pcall(require, "librepaper")
       local project = ok and lp.project() or nil
-      local filename = buf and api.nvim_buf_get_name(buf) or ((project and project.root and item and item.path) and (project.root .. "/" .. item.path) or (item and item.path) or tostring(fid or "LibrePaper"))
+      local item_path = item and text_value(item.path, "") or ""
+      local filename = buf and api.nvim_buf_get_name(buf) or ((project and project.root and item_path ~= "") and (project.root .. "/" .. item_path) or (item_path ~= "" and item_path) or tostring(fid or "LibrePaper"))
+      if not buf then row, col = unopened_position(comment, filename) end
       entries[#entries + 1] = {
         bufnr = buf,
         filename = filename,
         lnum = row + 1,
         col = col + 1,
-        text = (comment.body or "(highlight)"):gsub("\n.*", " …"),
-        type = comment.resolved and "I" or "W",
+        text = text_value(comment.body, "(highlight)"):gsub("\n.*", " …"),
+        type = comment.resolved == true and "I" or "W",
       }
     end
   end
-  table.sort(entries, function(a, b) return (a.bufnr == b.bufnr and a.lnum < b.lnum) or a.bufnr < b.bufnr end)
+  table.sort(entries, function(a, b)
+    local afile, bfile = text_value(a.filename), text_value(b.filename)
+    if afile ~= bfile then return afile < bfile end
+    return (tonumber(a.lnum) or 0) < (tonumber(b.lnum) or 0)
+  end)
   fn.setqflist({}, " ", {title = "LibrePaper comments", items = entries})
   vim.cmd("copen")
 end
 
 function M.refresh_files(items)
-  state.files = type(items) == "table" and (items.files or items.items or items) or {}
+  local list = type(items) == "table" and first_present(items.files, items.items, items) or {}
+  state.files = type(list) == "table" and list or {}
 end
 
 local function history_text(result, item)
   if type(result) ~= "table" then return nil end
   if type(result.text) == "string" then return result.text end
-  if type(result.source) == "string" then return result.source end
   if type(result.texts) == "table" then
     local path = item and item.path
     if path and type(result.texts[path]) == "string" then return result.texts[path] end
-    local first = next(result.texts)
-    if first and type(result.texts[first]) == "string" then return result.texts[first] end
+    return nil
   end
   if type(result.files) == "table" then
-    local fid = item and (item.file or item.file_id)
+    local fid = item and first_present(item.file, item.file_id)
     local f = fid and result.files[fid] or result.files[1]
     if type(f) == "table" then return f.text or f.source end
   end
@@ -478,14 +539,16 @@ end
 function M.history()
   call("history", {}, function(result, err)
     if err then notify(err); return end
-    local rows = result and (result.labels or result.versions or result.history or result.items or result) or {}
+    local rows = type(result) == "table" and first_present(result.labels, result.versions, result.history, result.items, result) or {}
     if type(rows) ~= "table" or #rows == 0 then notify("No history available"); return end
     local labels = {}
-    for _, item in ipairs(rows) do labels[#labels + 1] = item.label or item.name or item.message or item.sha or item.id or "version" end
+    for _, item in ipairs(rows) do
+      if type(item) == "table" then labels[#labels + 1] = text_value(first_present(item.label, item.name, item.message, item.sha, item.id), "version") end
+    end
     vim.ui.select(labels, {prompt = "LibrePaper history"}, function(_, index)
       local item = index and rows[index]
       if not item then return end
-      call("historyRead", {sha = item.sha or item.id or item.version}, function(snapshot, e)
+      call("historyRead", {sha = first_present(item.sha, item.id, item.version)}, function(snapshot, e)
         if e then notify(e); return end
         local current_buf = api.nvim_get_current_buf()
         local current_file = file_id(current_buf)
@@ -508,7 +571,7 @@ function M.history()
         api.nvim_buf_set_lines(view, 0, -1, false, vim.split(text, "\n", {plain = true}))
         vim.bo[view].buftype, vim.bo[view].bufhidden, vim.bo[view].swapfile = "nofile", "wipe", false
         vim.bo[view].filetype = vim.bo[current].filetype
-        vim.wo.diff = true
+        vim.bo[view].modifiable = false
         vim.cmd("diffthis")
         if api.nvim_win_is_valid(original_win) then api.nvim_set_current_win(original_win) end
         vim.cmd("diffthis")
@@ -551,7 +614,7 @@ function M.notify(method, params)
   elseif method == "comments.changed" or method == "commentsChanged" or method == "comments-changed" then call("comments", {}, function(page, err) if not err then render_comments(page) end end)
   elseif method == "comment.reply" or method == "comment.resolve" then call("comments", {}, function(page) render_comments(page) end)
   elseif method == "status" then
-    if not params or params.state == "offline" or params.state == "error" then
+    if type(params) ~= "table" or params.state == "offline" or params.state == "error" then
       clear_comment_marks()
       for _, buf in ipairs(api.nvim_list_bufs()) do if api.nvim_buf_is_valid(buf) and managed_buffer(buf) then api.nvim_buf_clear_namespace(buf, remote_ns, 0, -1) end end
       state.comments, state.people, state.following, state.managed_buffers, state.files = {}, {}, nil, {}, {}
@@ -559,8 +622,12 @@ function M.notify(method, params)
     return
   end
   if type(params) == "table" and state.following then
-    local id = params.id or params.user_id or params.presence_id
-    if id == state.following then render_remote(params); local buf = buffer_for_file(params.file or params.file_id); local off = params.offset or params.byte_offset; if buf and off then api.nvim_set_current_buf(buf); local row, col = position_for_offset(buf, off); api.nvim_win_set_cursor(0, {row + 1, col}) end end
+    local id = first_present(params.id, params.user_id, params.presence_id)
+    if id == state.following then
+      render_remote(params)
+      local off = first_present(params.offset, params.byte_offset)
+      if type(off) == "number" then jump_to(first_present(params.file, params.file_id), off) end
+    end
   end
 end
 
@@ -596,6 +663,7 @@ function M.setup()
   local group = api.nvim_create_augroup("LibrePaperPresence", {clear = true})
   api.nvim_create_autocmd({"CursorMoved", "CursorMovedI"}, {callback = publish_presence, group = group})
   api.nvim_create_autocmd("BufEnter", {group = group, callback = function(args)
+    if state.jumping then return end
     publish_presence()
     if not file_id(args.buf) then return end
     call("files", {}, function(files, files_err)
