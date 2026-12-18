@@ -545,6 +545,31 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     view.dispatch(state.tr.setSelection(selection).scrollIntoView());
     return true;
   };
+  const moveTableCell = direction => (state, dispatch) => {
+    const { doc, selection: { $head } } = state;
+    let depth = $head.depth;
+    while (depth > 0 && $head.node(depth).type !== schema.nodes.table) depth--;
+    if (!depth || $head.depth < depth + 2) return false;
+
+    const current = $head.before(depth + 2);
+    const start = direction > 0 ? $head.end(depth + 2) : $head.start(depth);
+    const end = direction > 0 ? $head.end(depth) : current;
+    let target = null, targetCell = null;
+    for (let index = lowerBound(visualFields, start, entry => entry.range.from); index < visualFields.length; index++) {
+      const { from } = visualFields[index].range;
+      if (from >= end) break;
+      const $from = doc.resolve(from);
+      if (!$from.parent.isTextblock || $from.depth < depth + 2) continue;
+      const cell = $from.before(depth + 2);
+      if (cell === targetCell) continue;
+      target = $from;
+      targetCell = cell;
+      if (direction > 0) break;
+    }
+    if (!target) return false;
+    dispatch?.(state.tr.setSelection(new TextSelection(target)).scrollIntoView());
+    return true;
+  };
   let outputResults = cellOutputOptions?.results, outputDoc = null, outputSet = DecorationSet.empty, outputTimer, outputVersion = 0, outputSaved = null, outputPlace;
   const refreshOutputs = (delay = 150) => {
     clearTimeout(outputTimer);
@@ -574,6 +599,7 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     "Mod-b": () => { toggleMark("strong"); return true; }, "Mod-i": () => { toggleMark("em"); return true; },
     "Mod-f": () => { onSearch(); return true; },
     "Mod-Home": documentEdge(1), "Mod-End": documentEdge(-1),
+    Tab: moveTableCell(1), "Shift-Tab": moveTableCell(-1),
     Enter: () => { if (!addParagraph("after") && !command("split") && statusTimer == null) refusedEdit(); return true; },
     "Shift-Enter": () => addParagraph("before"),
     Delete: joinBoundary(true), Backspace: joinBoundary(false),
