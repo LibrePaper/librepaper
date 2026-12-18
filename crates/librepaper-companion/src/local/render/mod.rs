@@ -41,8 +41,8 @@ use crate::local::protocol::{
 
 mod calepin;
 pub mod discovery;
-pub mod records;
 mod quarto_format;
+pub mod records;
 mod run_figures;
 pub mod tool;
 pub mod workspace;

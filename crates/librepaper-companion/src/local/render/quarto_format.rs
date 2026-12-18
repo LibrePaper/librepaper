@@ -81,7 +81,10 @@ fn makes_pdf(name: &str) -> bool {
 /// The name becomes one argument with no shell, but only plain names pass.
 fn valid_name(name: &str) -> bool {
     name.len() <= 100
-        && name.chars().next().is_some_and(|c| c.is_ascii_alphanumeric())
+        && name
+            .chars()
+            .next()
+            .is_some_and(|c| c.is_ascii_alphanumeric())
         && name
             .chars()
             .all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '.' | '-'))
@@ -97,7 +100,10 @@ mod tests {
 
     #[test]
     fn string_form() {
-        assert_eq!(pick("---\nformat: typst\n---\nbody", None).as_deref(), Some("typst"));
+        assert_eq!(
+            pick("---\nformat: typst\n---\nbody", None).as_deref(),
+            Some("typst")
+        );
     }
 
     #[test]
@@ -108,7 +114,10 @@ mod tests {
 
     #[test]
     fn beamer() {
-        assert_eq!(pick("---\nformat: beamer\n---\n", None).as_deref(), Some("beamer"));
+        assert_eq!(
+            pick("---\nformat: beamer\n---\n", None).as_deref(),
+            Some("beamer")
+        );
     }
 
     #[test]
