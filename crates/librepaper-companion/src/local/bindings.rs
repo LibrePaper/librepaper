@@ -114,6 +114,26 @@ impl BindingStore {
         home.join("LibrePaper").join(project)
     }
 
+    /// Create a default Run directory and ensure its resolved location stays
+    /// inside the intended LibrePaper directory, even when path components
+    /// beneath that base are symlinks.
+    pub fn create_default_run_dir(project: &str) -> Result<PathBuf, String> {
+        let project = super::store::valid_project(project)
+            .filter(|name| Path::new(name).components().count() == 1
+                && matches!(Path::new(name).components().next(), Some(std::path::Component::Normal(_))))
+            .ok_or_else(|| "that project name is not a single folder name".to_string())?;
+        let suggested = Self::default_run_dir(&project);
+        let base = suggested.parent().ok_or_else(|| "could not determine the default folder".to_string())?;
+        std::fs::create_dir_all(base).map_err(|e| format!("could not create the folder: {e}"))?;
+        let canonical_base = std::fs::canonicalize(base).map_err(|e| format!("could not open the default folder: {e}"))?;
+        std::fs::create_dir_all(&suggested).map_err(|e| format!("could not create the folder: {e}"))?;
+        let canonical = std::fs::canonicalize(&suggested).map_err(|e| format!("could not open the default folder: {e}"))?;
+        if canonical.parent() != Some(canonical_base.as_path()) {
+            return Err("the default folder resolves outside LibrePaper".into());
+        }
+        Ok(canonical)
+    }
+
     pub fn run_dir_status(&self, origin: &str, project: &str) -> RunDirStatus {
         let suggested = Self::default_run_dir(project);
         let stored: Option<RunDirRecord> =
@@ -360,5 +380,12 @@ mod validation_tests {
         assert!(store
             .set_run_dir("https://example.test", "paper", &file)
             .is_err());
+    }
+
+    #[test]
+    fn default_run_directory_requires_one_normal_component() {
+        assert!(BindingStore::create_default_run_dir("../escape").is_err());
+        assert!(BindingStore::create_default_run_dir("a/b").is_err());
+        assert!(BindingStore::create_default_run_dir("paper").is_ok());
     }
 }
