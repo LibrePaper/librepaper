@@ -171,6 +171,13 @@ Last paragraph closes the document.
     return tab.evaluate(`document.execCommand('insertText', false, ${JSON.stringify(text)})`);
   };
 
+  // A slow cold compile disables continuous updates until a faster pass.
+  // Warm the engine with a separate paragraph before measuring typing.
+  const warmMarker = "Last paragraph closes";
+  const warmText = " warmed";
+  assert.ok(await typeAt(warmMarker, warmMarker.length, warmMarker.length, warmText), "the warm-up edit was typed");
+  await elapsedUntil("warm-up preview", async () => (await frameText()).includes(warmMarker + warmText), COMPILE_LIMIT);
+
   // Layout shift is summed over the frame's life; typing must not add to it.
   await frame(`(() => {
     window.__lpShift = 0;
