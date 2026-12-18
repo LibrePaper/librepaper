@@ -7,6 +7,7 @@ async function adapter(mock) {
   globalThis.__texyonMock = mock;
   globalThis.LIBREPAPER_MODULES = { texyon: "mock:wasm", "texyon-pack.tar.gz": "mock:pack" };
   let source = await readFile(new URL("../../src/lib/latex/texyon.js", import.meta.url), "utf8");
+  source = source.replace('"../paraglide/messages.js"', JSON.stringify(new URL("../../src/lib/paraglide/messages.js", import.meta.url).href));
   source = source.replace('import { verifiedModuleBytes } from "../renderer-wasm.js";', 'const verifiedModuleBytes = async (url) => { if (!["mock:wasm", "mock:pack"].includes(url)) throw new Error("unexpected module URL"); return new Uint8Array([1]).buffer; };');
   source = source.replace('import("@texyon/wasm").then', 'Promise.resolve(globalThis.__texyonMock).then');
   source = source.replace('"../completion/paths.js"', JSON.stringify(new URL("../../src/lib/completion/paths.js", import.meta.url).href));
@@ -14,6 +15,27 @@ async function adapter(mock) {
 }
 const result = (extra = {}) => ({ outcome: "spotless", provisional: false, tailPending: false,
   preview: { pages: [{ version: 1 }], diagnostics: [], log: ["transcript"] }, ...extra });
+
+test("a background entry build cannot search the visible preview's source map", async () => {
+  let searches = 0;
+  const api = await adapter({ TexyonEngine: { create: async () => ({
+    compile: async () => result(),
+    exportPdf: async () => ({ pdf: new Uint8Array([1]), result: result() }),
+    forwardSearch: async () => { searches++; return { rect: { pageIndex: 0, hBp: 1, vBp: 2 } }; },
+    backwardSearch: async () => { searches++; return { path: "main.tex", line: 1 }; },
+    close: async () => {},
+  }) } });
+  const shown = { main: "shown/main.tex", texts: {} };
+  const preview = { viewport: [0, 1] };
+  await api.compile(shown, { texyonPreview: preview });
+  assert.ok(await api.backwardSearch({ page: 1, x: 1, y: 2 }));
+  await api.compile({ main: "other/main.tex", texts: {} });
+  assert.equal(await api.backwardSearch({ page: 1, x: 1, y: 2 }), null);
+  assert.equal(await api.forwardSearch("shown/main.tex", 1), null);
+  assert.equal(searches, 1);
+  await api.compile(shown, { texyonPreview: preview });
+  assert.ok(await api.forwardSearch("shown/main.tex", 1));
+});
 
 test("full export rebases nested sources and uses final diagnostics", async () => {
   let files;
@@ -200,4 +222,31 @@ test("a cancelled export waiting for the tail cannot take over a newer preview",
   await rejected;
   assert.equal(calls, 2);
   await api.cancel();
+});
+
+test("a stalled background tail times out, retires and permits a fresh export", async () => {
+  let created = 0, terminated = 0;
+  let report;
+  const reported = new Promise(resolve => { report = resolve; });
+  const api = await adapter({ TexyonEngine: { create: async (options) => {
+    created++;
+    options.onWorker({ terminate() { terminated++; } });
+    return {
+      compile: async (_files, viewport) => result({ tailPending: !!viewport }),
+      continueTail: async () => new Promise(() => {}),
+      exportPdf: async () => ({ pdf: new Uint8Array([1]), result: result() }),
+      cancel: async () => {}, close: async () => {},
+    };
+  } } });
+  const tree = { main: "main.tex", texts: {} };
+  await api.compile(tree, { timeoutMs: 45, texyonPreview: { viewport: [0, 1], onTail: (_pages, status) => report(status) } });
+  const waiting = assert.rejects(api.compile(tree), { name: "WorkerTimeout" });
+  const failure = await reported;
+  assert.equal(failure.ok, false);
+  assert.ok(failure.log);
+  await waiting;
+  const exported = await api.compile(tree);
+  assert.equal(exported.ok, true);
+  assert.equal(created, 2);
+  assert.equal(terminated, 1);
 });

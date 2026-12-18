@@ -112,9 +112,23 @@ Page ${word}.
     if (Math.abs(pageTwo.getBoundingClientRect().top - pageTwoTop) > 1) {
       throw new Error("Scroll position moved away from page two after editing page one");
     }
+    for (const name of await caches.keys()) {
+      if (!name.startsWith("texyon-assets-")) continue;
+      const cache = await caches.open(name);
+      if ((await cache.keys()).some(request => decodeURIComponent(request.url).includes("blob:"))) {
+        throw new Error("Transient verified assets remain in the TeXyoN cache");
+      }
+    }
     const exported = await adapter.compile(edited, { project });
     if (!exported.ok) throw new Error(exported.log);
     await send({ type: "preview", pdf: exported.pdf.slice().buffer });
+    const originalTerminate = Worker.prototype.terminate;
+    let terminations = 0;
+    Worker.prototype.terminate = function () { terminations++; return originalTerminate.call(this); };
+    try {
+      await adapter.cancel();
+      if (terminations !== 1) throw new Error("Cancellation did not terminate the resident worker");
+    } finally { Worker.prototype.terminate = originalTerminate; }
     return {
       changed: first !== changed,
       header: new TextDecoder().decode(exported.pdf.slice(0, 5)),

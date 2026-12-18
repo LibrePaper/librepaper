@@ -58,11 +58,55 @@ await Promise.resolve();
 assert.ok(cancelled > 0);
 latex._testing.reset();
 
+// Exports queued behind a running job retain their entry and captured revision.
+const captured = { main: "main.tex", texts: { "main.tex": "captured" }, assets: {} };
+const edited = { ...captured, texts: { "main.tex": "edited" } };
+const otherEntry = { main: "other.tex", texts: { "other.tex": "other entry" }, assets: {} };
+let releaseQueue;
+const queuedCalls = [];
+latex.configure({ project: "captured-exports", settings: { engine: "texyon" } });
+latex._testing.inject({ texyon: {
+  cancel() {},
+  async compile(input, options) {
+    queuedCalls.push(input);
+    if (queuedCalls.length === 1) await new Promise(resolve => { releaseQueue = resolve; });
+    return { ok: true, pdf: options.texyonPreview ? null : new TextEncoder().encode(input.texts[input.main]), diagnostics: [] };
+  },
+} });
+const queueBlocker = latex.compile(tree, { texyonPreview: preview });
+await tick();
+const capturedExport = latex.compile(captured);
+const editedPreview = latex.compile(edited, { texyonPreview: preview });
+const otherExport = latex.compile(otherEntry, { manual: true });
+const latestPreview = latex.compile(tree, { texyonPreview: preview });
+releaseQueue();
+await queueBlocker;
+const [capturedResult, editedResult, otherResult, latestResult] = await Promise.all([capturedExport, editedPreview, otherExport, latestPreview]);
+assert.equal(new TextDecoder().decode(capturedResult.pdf), "captured");
+assert.equal(capturedResult.compiledTree, captured);
+assert.equal(editedResult.compiledTree, edited);
+assert.equal(new TextDecoder().decode(otherResult.pdf), "other entry");
+assert.equal(otherResult.compiledTree, otherEntry);
+assert.equal(latestResult.compiledTree, tree);
+assert.deepEqual(queuedCalls, [tree, captured, edited, otherEntry, tree]);
+await tick();
+queuedCalls.length = 0;
+const cancelBlocker = latex.compile(tree, { texyonPreview: preview });
+await tick();
+const cancelCaptured = latex.compile(captured);
+const cancelOther = latex.compile(otherEntry);
+const cancelledQueue = Promise.all([cancelBlocker, cancelCaptured, cancelOther].map(promise =>
+  assert.rejects(promise, { name: "Superseded" })));
+latex.cancel();
+releaseQueue();
+await cancelledQueue;
+latex._testing.reset();
+
 // A stalled initialization must release the queue without waiting for cleanup.
 let loadModule;
 const stalledModule = new Promise(resolve => { loadModule = resolve; });
-latex._testing.inject({ texyon: stalledModule, deadlineMs: 15, stepMs: 15 });
 latex.configure({ project: "deadline", settings: { engine: "texyon" } });
+latex._testing.inject({ texyon: stalledModule, deadlineMs: 15, stepMs: 15 });
 const loadingTimeout = await latex.compile(tree);
 assert.equal(loadingTimeout.ok, false);
 assert.equal(loadingTimeout.failure.kind, "timeout");

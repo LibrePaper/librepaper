@@ -20,7 +20,10 @@ const texyonMirrorAssets = {
   name: "librepaper-texyon-mirror-assets",
   enforce: "pre",
   transform(code, id) {
-    if (!id.replaceAll("\\", "/").endsWith("/node_modules/@texyon/wasm/dist/index.js")) return;
+    const fileId = id.replaceAll("\\", "/");
+    if (!fileId.endsWith("/node_modules/@texyon/wasm/dist/index.js")) return;
+    if (!code.includes('this.#worker = worker;')) throw new Error("The pinned TeXyoN worker hook changed");
+    code = code.replace('this.#worker = worker;', 'this.#worker = worker; options.onWorker?.(worker);');
     for (const file of ["texyon_wasm.wasm", "texyon-pack.tar.gz"]) {
       code = code.replace(`new URL("./${file}", import.meta.url).href`, '""');
     }

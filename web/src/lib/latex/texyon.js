@@ -1,44 +1,60 @@
+import { m } from "../paraglide/messages.js";
 import { verifiedModuleBytes } from "../renderer-wasm.js";
 import { dirname, relativePath, resolvePath } from "../completion/paths.js";
 
 const BUNDLE_URL = "https://bundles.texyon.org/texlive2026.ttb";
 /** @typedef {{viewport: [number, number], onTail: (pages: readonly import('@texyon/wasm').Page[], result?: {ok: boolean, diagnostics: any[], log: string}) => void}} TexyonPreview */
 /** @typedef {{main: string, texts: Record<string, string>, assets?: Record<string, Uint8Array | ArrayBuffer>}} CompileTree */
-/** @typedef {{key: string, bibliography?: import("@texyon/wasm").ProjectFiles[string], ready: boolean, wake: (() => void) | null, promise: Promise<import('@texyon/wasm').TexyonEngine> | null}} Resident */
+/** @typedef {{key: string, worker?: Worker, retired?: boolean, abort?: () => void, bibliography?: import("@texyon/wasm").ProjectFiles[string], ready: boolean, wake: (() => void) | null, promise: Promise<import('@texyon/wasm').TexyonEngine> | null}} Resident */
 /** @type {Resident | undefined} */
 let resident;
 let generation = 0;
 /** @type {Promise<void> | null} */
 let pendingTail = null;
+/** @type {(() => void) | null} */
+let stopPendingTail = null;
 /** @type {Map<string, {text: string, bytes: Uint8Array}>} */
 const parentTexts = new Map();
 let sourceDirectory = "";
+// Only a successful live preview owns source coordinates. Full builds may
+// replace the resident without replacing the pages the reader is viewing.
+let previewGeneration = -1;
 const superseded = () => Object.assign(new Error("Compile superseded"), { name: "Superseded" });
+
+/** @param {Resident | undefined} state */
+function retire(state) {
+  if (!state || state.retired) return;
+  state.retired = true;
+  state.wake?.();
+  state.worker?.terminate();
+  state.abort?.();
+}
 
 export async function cancel() {
   generation++;
+  stopPendingTail?.();
+  stopPendingTail = null;
   pendingTail = null;
   parentTexts.clear();
   const old = resident;
   resident = undefined;
-  old?.wake?.();
-  if (old) {
-    const engine = await old.promise?.catch(() => null);
-    if (engine) { await engine.cancel().catch(() => {}); await engine.close(); }
-  }
+  retire(old);
 }
 
 /**
  * @param {CompileTree} tree
- * @param {{project?: string, texyonPreview?: TexyonPreview}} options
+ * @param {{project?: string, texyonPreview?: TexyonPreview, timeoutMs?: number}} options
  */
-export async function compile(tree, { project, texyonPreview } = {}) {
+export async function compile(tree, { project, texyonPreview, timeoutMs = 120000 } = {}) {
+  const expires = performance.now() + timeoutMs;
   const waitingGeneration = generation;
   if (!texyonPreview) {
     await pendingTail;
     if (generation !== waitingGeneration) throw superseded();
   }
   pendingTail = null;
+  stopPendingTail?.();
+  stopPendingTail = null;
   const ticket = ++generation;
   const current = () => { if (generation !== ticket) throw superseded(); };
   const directory = dirname(tree.main);
@@ -52,7 +68,7 @@ export async function compile(tree, { project, texyonPreview } = {}) {
   if (resident?.key !== key) {
     const old = resident;
     resident = undefined;
-    if (old) await (await old.promise?.catch(() => null))?.close();
+    retire(old);
     current();
     parentTexts.clear();
     /** @type {Resident} */
@@ -62,11 +78,18 @@ export async function compile(tree, { project, texyonPreview } = {}) {
         verifiedModuleBytes(globalThis.LIBREPAPER_MODULES["texyon"]),
         verifiedModuleBytes(globalThis.LIBREPAPER_MODULES["texyon-pack.tar.gz"]),
       ]);
+      if (state.retired) throw superseded();
       const moduleUrl = URL.createObjectURL(new Blob([moduleBytes], { type: "application/wasm" }));
       const packUrl = URL.createObjectURL(new Blob([packBytes], { type: "application/gzip" }));
       try {
-        return await TexyonEngine.create({
+        /** @type {Promise<never>} */
+        const aborted = new Promise((_, reject) => { state.abort = () => reject(superseded()); });
+        return await Promise.race([aborted, TexyonEngine.create({
           moduleUrl, packUrl,
+          ...{ /** @param {Worker} worker */ onWorker(worker) {
+            if (state.retired) worker.terminate();
+            else state.worker = worker;
+          } },
           primary, bundleUrl: BUNDLE_URL,
           onRecompileNeeded() { state.ready = true; state.wake?.(); },
           onLog(line) {
@@ -74,8 +97,14 @@ export async function compile(tree, { project, texyonPreview } = {}) {
               state.ready = true; state.wake?.();
             }
           },
-        });
+        })]);
       } finally {
+        state.abort = undefined;
+        if (globalThis.caches) {
+          const cache = await caches.open("texyon-assets-v1").catch(() => null);
+          await Promise.all([moduleUrl, packUrl].map(url =>
+            cache?.delete("https://texyon.invalid/url/" + encodeURIComponent(url)).catch(() => false)));
+        }
         URL.revokeObjectURL(moduleUrl);
         URL.revokeObjectURL(packUrl);
       }
@@ -87,6 +116,7 @@ export async function compile(tree, { project, texyonPreview } = {}) {
   try {
     engine = await state.promise;
   } catch (error) {
+    retire(state);
     if (resident === state) resident = undefined;
     current();
     throw error;
@@ -161,25 +191,42 @@ export async function compile(tree, { project, texyonPreview } = {}) {
   const { ok, diagnostics, log } = outcome(result);
   if (ok) state.bibliography = bibliography;
   if (texyonPreview && result.tailPending) {
-    pendingTail = new Promise((resolve) => setTimeout(resolve, 30)).then(async () => {
-      try {
+    let timer;
+    const work = new Promise((resolve) => setTimeout(resolve, 30)).then(async () => {
+      current();
+      let tail;
+      do {
+        tail = await engine.continueTail();
         current();
-        let tail;
-        do {
-          tail = await engine.continueTail();
-          current();
-          if (tail && !tail.tailPending) tail = await settleReferences(tail);
-          if (tail) {
-            texyonPreview.onTail?.(tail.preview.pages, outcome(tail));
-          }
-        } while (tail?.tailPending);
-      } catch (error) {
-        if (generation !== ticket) return;
-        const message = String(error?.message || error);
-        texyonPreview.onTail?.([], { ok: false, diagnostics: [{ severity: "error", message, file: "", line: 0, column: 0, end_line: 0, end_column: 0, hints: [] }], log: message });
-      }
+        if (tail && !tail.tailPending) tail = await settleReferences(tail);
+        if (tail) {
+          texyonPreview.onTail?.(tail.preview.pages, outcome(tail));
+        }
+      } while (tail?.tailPending);
     });
+    /** @type {Promise<void>} */
+    const interrupted = new Promise((resolve) => { stopPendingTail = () => resolve(undefined); });
+    const stop = stopPendingTail;
+    /** @type {Promise<never>} */
+    const timedOut = new Promise((_, reject) => {
+      timer = setTimeout(() => reject(Object.assign(new Error(m.latex_compile_timeout()), { name: "WorkerTimeout" })), Math.max(0, expires - performance.now()));
+    });
+    pendingTail = Promise.race([work, timedOut, interrupted]).catch((error) => {
+      if (generation !== ticket) return;
+      const message = String(error?.message || error);
+      texyonPreview.onTail?.([], { ok: false, diagnostics: [{ severity: "error", message, file: "", line: 0, column: 0, end_line: 0, end_column: 0, hints: [] }], log: message });
+      if (error?.name === "WorkerTimeout") {
+        void cancel();
+        throw error;
+      }
+    }).finally(() => {
+      clearTimeout(timer);
+      if (stopPendingTail === stop) stopPendingTail = null;
+    });
+    // Keep the rejection available to an export already awaiting this tail.
+    void pendingTail.catch(() => {});
   }
+  if (texyonPreview && ok) previewGeneration = ticket;
   return {
     ok, pdf: ok ? pdf : null,
     ...(texyonPreview ? { texyonPages: result.preview.pages } : {}),
@@ -194,9 +241,9 @@ export async function forwardSearch(path, line) {
   const state = resident;
   const ticket = generation;
   const engine = await state?.promise;
-  if (!engine || state !== resident || ticket !== generation) return null;
+  if (!engine || state !== resident || ticket !== generation || ticket !== previewGeneration) return null;
   const found = await engine.forwardSearch(relativePath(sourceDirectory, path), line);
-  if (state !== resident || ticket !== generation || !found) return null;
+  if (state !== resident || ticket !== generation || ticket !== previewGeneration || !found) return null;
   return { page: found.rect.pageIndex + 1, x: found.rect.hBp, y: found.rect.vBp };
 }
 
@@ -206,8 +253,8 @@ export async function backwardSearch(point) {
   const ticket = generation;
   const directory = sourceDirectory;
   const engine = await state?.promise;
-  if (!engine || state !== resident || ticket !== generation) return null;
+  if (!engine || state !== resident || ticket !== generation || ticket !== previewGeneration) return null;
   const found = await engine.backwardSearch(point.page - 1, point.x, point.y);
-  if (state !== resident || ticket !== generation || !found) return null;
+  if (state !== resident || ticket !== generation || ticket !== previewGeneration || !found) return null;
   return { path: resolvePath(directory, found.path), line: found.line };
 }
