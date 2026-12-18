@@ -2,9 +2,6 @@ import assert from "node:assert/strict";
 
 /** App harness: literal LaTeX and nested native Typst captions remain editable. */
 export async function checkV2FigureTex(page) {
-  await page.evaluate(() => {
-    const url = new URL(location.href); url.searchParams.set("visual", "v2"); history.replaceState(null, "", url);
-  });
   for (const [format, figure] of [
     ["latex", String.raw`\begin{figure}[ht]
 \centering

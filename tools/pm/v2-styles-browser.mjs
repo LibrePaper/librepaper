@@ -2,11 +2,6 @@ import assert from "node:assert/strict";
 
 /** App toolbar and native source host, with real browser selections. */
 export async function checkV2Styles(page) {
-  await page.evaluate(() => {
-    const url = new URL(location.href);
-    url.searchParams.set("visual", "v2");
-    history.replaceState(null, "", url);
-  });
   const sourceIs = async expected => {
     await page.waitForFunction(value => window.currentText() === value, expected);
     assert.equal(await page.evaluate(() => window.currentText()), expected);

@@ -9,11 +9,6 @@ const spellings = {
 
 /** The app's own search bar over the V2 projection: no source change, no focus theft. */
 export async function checkV2Search(page) {
-  await page.evaluate(() => {
-    const url = new URL(location.href);
-    url.searchParams.set("visual", "v2");
-    history.replaceState(null, "", url);
-  });
   const input = page.locator("[data-pm-search]"), status = page.locator("[data-pm-search-status]");
   const highlight = page.locator(".pmv2-content .pmv2-search-match");
   const mount = async (format, source, keys = "default") => {

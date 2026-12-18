@@ -15,16 +15,14 @@ export async function checkV2Touch(page) {
   };
   try {
     mobile.setDefaultTimeout(10000);
-    const url = new URL(page.url());
-    url.searchParams.set("visual", "v2");
-    await mobile.goto(url.href);
+    await mobile.goto(page.url());
     await mobile.evaluate(() => {
       const meta = document.querySelector('meta[name="viewport"]') ?? document.head.appendChild(document.createElement("meta"));
       meta.name = "viewport";
       meta.content = "width=device-width, initial-scale=1";
     });
     await mobile.waitForFunction(() => innerWidth === 390 && typeof window.mountCustomPaper === "function");
-    assert.equal(new URL(mobile.url()).searchParams.get("visual"), "v2");
+    assert.equal(new URL(mobile.url()).searchParams.get("visual"), null);
     for (const format of ["latex", "typst", "markdown", "quarto"]) {
       const opaque = format === "latex" ? String.raw`\unknown{kept}` : format === "typst" ? "#unknown(kept)" : "``kept``";
       const source = `Anchor prose.\n\nBefore ${opaque} after.\n\nClosing prose.`;

@@ -2,11 +2,6 @@ import assert from "node:assert/strict";
 
 /** Existing prosemirror-browser app harness, with a real project asset callback. */
 export async function checkV2Figure(page) {
-  await page.evaluate(() => {
-    const url = new URL(location.href);
-    url.searchParams.set("visual", "v2");
-    history.replaceState(null, "", url);
-  });
   const sourceIs = async expected => {
     await page.waitForFunction(value => window.currentText() === value, expected);
     assert.equal(await page.evaluate(() => window.currentText()), expected);

@@ -27,7 +27,7 @@ export async function checkReaderStale(page, deployment, format, readSource) {
   for (const mode of ['source', 'visual']) {
     const source = staleSource(format);
     const doc = await deployment.publish({title:`Stale ${format} ${mode}`,source_format:format,source});
-    await page.goto(new URL(`/docs/${doc.slug}${v2 ? "?visual=v2" : ""}`,deployment.browserBase).href);
+    await page.goto(new URL(`/docs/${doc.slug}${v2 ? "" : "?visual=v1"}`,deployment.browserBase).href);
     await page.locator(v2 ? ".pm-paper .pmv2-content" : ".pm-paper .ProseMirror").waitFor({ state: "visible" });
     const visual = page.getByRole('switch',{name:'Visual mode'});
     if ((await visual.getAttribute('aria-checked')==='true') !== (mode==='visual')) await visual.click();

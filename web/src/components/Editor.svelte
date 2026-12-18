@@ -270,6 +270,7 @@
     forEachDiagnostic,
     openLintPanel,
   } from "@codemirror/lint";
+  import { supportsFormat, visualV2Enabled } from "../lib/prosemirror-v2/formats.js";
   import { reviewUndoManager } from "../lib/loro-review-undo.js";
   import { LoroExtensions } from "../../vendor/loro-codemirror/index.ts";
   import { undoManagerField, undo as undoCommand, redo as redoCommand } from "../lib/loro-undo.js";
@@ -1912,7 +1913,7 @@
       : "";
 
     const tracking = trackChanges(id);
-    const reviewHistory = typeof location !== "undefined" && new URLSearchParams(location.search).get("visual") === "v2";
+    const reviewHistory = visualV2Enabled() && supportsFormat(documentFormat(path));
     const historyManager = reviewHistory ? reviewUndoManager(bound, manager, () => useProseMirror && pmPane?.isV2Active()) : manager;
     return EditorState.create({
       doc: text.toString(),

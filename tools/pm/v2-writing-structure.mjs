@@ -12,7 +12,6 @@ const cases = [
 /** Real corpus, real app/Loro host; each keyboard edit is independently undone. */
 export async function checkStructure(page, root) {
   const originalUrl = await page.evaluate(() => location.href);
-  await page.evaluate(() => { const url = new URL(location.href); url.searchParams.set("visual", "v2"); history.replaceState(null, "", url); });
   const exact = async expected => {
     await page.waitForFunction(expected => window.currentText() === expected, expected);
     assert.equal(await page.evaluate(() => window.currentText()), expected);

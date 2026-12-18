@@ -49,7 +49,7 @@ export async function checkV2AppBench(page) {
     for (const [engine, format] of cases) {
       await page.evaluate(engine => {
         const url = new URL(location.href);
-        if (engine === "v2") url.searchParams.set("visual", "v2"); else url.searchParams.delete("visual");
+        if (engine === "v1") url.searchParams.set("visual", "v1"); else url.searchParams.delete("visual");
         history.replaceState(null, "", url);
       }, engine);
       const doc = documentFor(format);

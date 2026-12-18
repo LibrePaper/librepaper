@@ -7,7 +7,7 @@ async function sourceText(page) {
 
 /** Delete the composition anchor remotely while Chromium is composing in Visual mode. */
 export async function checkWritingIme(page, peer, source, format, savedSource) {
-  const v2 = process.env.LIBREPAPER_PM_V2_REVIEW === "1";
+  const v2 = new URL(page.url()).searchParams.get("visual") !== "v1";
   const visualSelector = v2 ? ".pm-paper .pmv2-content" : ".pm-paper .ProseMirror";
   const ownerEditor = page.locator(visualSelector);
   const ownerMode = page.getByRole("switch", { name: "Visual mode" });

@@ -2,11 +2,6 @@ import assert from "node:assert/strict";
 
 /** Real host tracking remains on V2; no synthetic document or review records. */
 export async function checkV2Review(page) {
-  await page.evaluate(() => {
-    const url = new URL(location.href);
-    url.searchParams.set("visual", "v2");
-    history.replaceState(null, "", url);
-  });
   const active = async () => {
     assert.equal(await page.locator(".pmv2-content").count(), 1, "tracked editing retains V2");
     assert.equal(await page.evaluate(() => Boolean(document.querySelector(".pm-paper")?.pmV2)), true);

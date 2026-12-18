@@ -18,9 +18,6 @@ const org = {
 export async function checkV2Peers(page, scenario, { includeOrg = false } = {}) {
   const originalUrl = await page.evaluate(() => location.href);
   await page.evaluate(() => {
-    const url = new URL(location.href);
-    url.searchParams.set("visual", "v2");
-    history.replaceState(null, "", url);
     window.readV2Peer = side => {
       const pane = document.querySelector(`[data-peer="${side}"] .pm-paper`);
       const root = pane?.querySelector(".pmv2-content");

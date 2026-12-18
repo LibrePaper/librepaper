@@ -321,10 +321,10 @@ try {
   });
   await new Promise((resolve, reject) => { server.once("error", reject); server.listen(0, "127.0.0.1", resolve); });
   if (process.env.LIBREPAPER_PM_DESKTOP_LINUX === "1") {
-    desktopTrial = await createDesktopLinuxTrial({ origin: `http://127.0.0.1:${server.address().port}/` });
+    desktopTrial = await createDesktopLinuxTrial({ origin: `http://127.0.0.1:${server.address().port}/?visual=v1` });
     await desktopTrial.run();
   } else if (process.env.LIBREPAPER_PM_NATIVE_WEBKIT === "1") {
-    process.env.LIBREPAPER_PM_ORIGIN = `http://127.0.0.1:${server.address().port}/`;
+    process.env.LIBREPAPER_PM_ORIGIN = `http://127.0.0.1:${server.address().port}/?visual=v1`;
     await import("../../../tools/pm/native-webkit.mjs");
   } else {
     const engineName = process.env.LIBREPAPER_PM_PLATFORM || "chromium";
@@ -349,8 +349,16 @@ try {
     const errors = [];
     page.on("pageerror", error => { console.error(error); errors.push(error.message); });
     const address = server.address();
-    const nativeV2 = nativeX11 && process.env.LIBREPAPER_PM_V2 === "1";
-    await page.goto(`http://127.0.0.1:${address.port}/${nativeV2 ? "?visual=v2" : ""}`);
+    const origin = `http://127.0.0.1:${address.port}`;
+    const v2 = process.env.LIBREPAPER_PM_V2 === "1";
+    const legacy = !v2 && (nativeX11 || !(exploreV2 || process.env.LIBREPAPER_PM_V2_WRITING
+      || process.env.LIBREPAPER_PM_V2_FUZZ === "1" || process.env.LIBREPAPER_PM_V2_BENCH === "1"));
+    if (legacy && !nativeX11) {
+      await page.goto(origin);
+      await page.evaluate(() => window.mountPaper("markdown"));
+      await page.locator(".pm-paper .pmv2-content").waitFor({ state: "visible" });
+    }
+    await page.goto(legacy ? `${origin}/?visual=v1` : origin);
     if (engineName === "chromium") await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin: `http://127.0.0.1:${address.port}` });
     // Opt-in section 8 harness: set LIBREPAPER_PM_PERF=1 and optionally
     // LIBREPAPER_PM_PERF_FORMATS / LIBREPAPER_PM_PERF_WORKLOADS to comma lists.
@@ -362,7 +370,7 @@ try {
     else if (process.env.LIBREPAPER_PM_V2_BENCH === "1") await checkV2AppBench(page);
     else if (nativeIme) await checkNativeIme(page);
     else if (orca) await checkOrca(page);
-    else if (process.env.LIBREPAPER_PM_V2 === "1") { await checkV2Org(page); await checkV2Outputs(page); await checkV2Recovery(page); await checkV2Preview(page); await checkV2Lists(page); await checkV2Citation(page); await checkV2Display(page); await checkV2Annotations(page); await checkV2Styles(page); await checkV2Search(page); await checkV2CopySource(page); await checkV2Bridge(page); await checkV2Figure(page); await checkV2FigureTex(page); await checkV2Vim(page); await checkV2PeerReview(page); await checkV2Review(page); await checkV2Peers(page);
+    else if (v2) { await checkV2Org(page); await checkV2Outputs(page); await checkV2Recovery(page); await checkV2Preview(page); await checkV2Lists(page); await checkV2Citation(page); await checkV2Display(page); await checkV2Annotations(page); await checkV2Styles(page); await checkV2Search(page); await checkV2CopySource(page); await checkV2Bridge(page); await checkV2Figure(page); await checkV2FigureTex(page); await checkV2Vim(page); await checkV2PeerReview(page); await checkV2Review(page); await checkV2Peers(page);
       if (engineName === "chromium") await checkV2Touch(page);
     }
     else if (process.env.LIBREPAPER_PM_CONCURRENT_PEER === "1") await checkConcurrentPeer(page);

@@ -2,10 +2,8 @@ import assert from "node:assert/strict";
 
 /** Saved results are inert presentation attached to the executable fence owner. */
 export async function checkV2Outputs(page) {
-  const originalUrl = await page.evaluate(() => location.href);
   await page.evaluate(() => {
-    const url = new URL(location.href); url.searchParams.set("visual", "v2");
-    history.replaceState(null, "", url); window.v2OutputActivated = 0;
+    window.v2OutputActivated = 0;
   });
   const source = ["Before stays.", "```text\nNot executable.\n```", "```{r}\n#| label: fig-demo\n#| fig-cap: \"Caption owner.\"\ncaption_code()\n```", "```{python}\n#| label: plain-demo\nplain_code()\n```", "After stays."].join("\n\n");
   const unsafe = '<script>window.v2OutputActivated++</script><img src="javascript:window.v2OutputActivated++" onerror="window.v2OutputActivated++"><p><a href="javascript:window.v2OutputActivated++" onclick="window.v2OutputActivated++">Unsafe link</a></p>';
@@ -105,6 +103,6 @@ export async function checkV2Outputs(page) {
       assert.equal(await pencil.count(), 1, `${label}: undo restores whole-cell source access`);
     }
   } finally {
-    await page.evaluate(url => { document.querySelector(".pmv2-content")?.removeEventListener("keyup", window.v2OutputKeyCheck); delete window.v2OutputKeyCheck; delete window.v2OutputKeyChecks; delete window.v2OutputActivated; delete window.v2OutputPrevious; history.replaceState(null, "", url); }, originalUrl);
+    await page.evaluate(() => { document.querySelector(".pmv2-content")?.removeEventListener("keyup", window.v2OutputKeyCheck); delete window.v2OutputKeyCheck; delete window.v2OutputKeyChecks; delete window.v2OutputActivated; delete window.v2OutputPrevious; });
   }
 }

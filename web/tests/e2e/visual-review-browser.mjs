@@ -136,9 +136,9 @@ try {
   }
 
   const reviewUrl = value => {
-    if (!v2Review) return value;
+    if (v2Review) return value;
     const url = new URL(value, deployment.browserBase);
-    url.searchParams.set("visual", "v2");
+    url.searchParams.set("visual", "v1");
     return url.href;
   };
   const requireV2 = async (...clients) => {
@@ -148,7 +148,7 @@ try {
   for (const format of formats) {
     if (process.env.LIBREPAPER_PM_V2_ORPHANS === "1") {
       const paper = await deployment.publish({ title: `V2 review ${format}`, source_format: format, source: sourceFor(format) });
-      await page.goto(new URL(`/docs/${paper.slug}?visual=v2`, deployment.browserBase).href);
+      await page.goto(new URL(`/docs/${paper.slug}`, deployment.browserBase).href);
       await checkV2Orphans(page);
       console.log(format, "V2 orphan review passed");
       continue;

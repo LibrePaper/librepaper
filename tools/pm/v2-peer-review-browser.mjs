@@ -2,11 +2,6 @@ import assert from "node:assert/strict";
 
 /** Two real Loro clients, tracked reviewer and suggest-only author on V2. */
 export async function checkV2PeerReview(page) {
-  const originalUrl = await page.evaluate(() => location.href);
-  await page.evaluate(() => {
-    const url = new URL(location.href); url.searchParams.set("visual", "v2");
-    history.replaceState(null, "", url);
-  });
   const host = side => page.locator(`[data-peer="${side}"]`);
   const records = side => page.evaluate(side => window.peerChanges(side).map(({ id, who, inserted, deleted }) => ({ id, who, inserted, deleted })).sort((a, b) => a.id.localeCompare(b.id)), side);
   const both = async expected => {
@@ -74,6 +69,6 @@ export async function checkV2PeerReview(page) {
       }
     }
   } finally {
-    await page.evaluate(url => { window.disposePeerPapers(); history.replaceState(null, "", url); }, originalUrl);
+    await page.evaluate(() => window.disposePeerPapers());
   }
 }

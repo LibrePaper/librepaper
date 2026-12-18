@@ -1,6 +1,6 @@
 <script>
   import { onMount, tick, untrack } from "svelte";
-  import { supportsFormat } from "../lib/prosemirror-v2/formats.js";
+  import { supportsFormat, visualV2Enabled } from "../lib/prosemirror-v2/formats.js";
   import { LANDING_FLASH_MS } from "../lib/landing-flash.js";
   import { EditorSelection } from "@codemirror/state";
   import { m } from "../lib/paraglide/messages.js";
@@ -19,7 +19,7 @@
   let restartEditor;
   let v2Unavailable = false;
   function wantsV2() {
-    return !v2Unavailable && supportsFormat(format) && typeof location !== "undefined" && new URLSearchParams(location.search).get("visual") === "v2" &&
+    return !v2Unavailable && supportsFormat(format) && visualV2Enabled() &&
       (!recoveryDraft || recoveryDraft.engine === "v2" && (
         recoveryDraft.kind === "object" && typeof recoveryDraft.draft === "string" ||
         ["composition", "hidden-comment"].includes(recoveryDraft.kind) && typeof recoveryDraft.source === "string"));

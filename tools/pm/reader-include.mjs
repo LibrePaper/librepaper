@@ -37,7 +37,7 @@ export async function checkIncluded(page, deployment, format, v2Review = false) 
   const published = await response.json();
   assert.equal(response.status, 201, `publish included ${format}: ${JSON.stringify(published)}`);
   const url = new URL(`/docs/${published.slug}`, deployment.browserBase);
-  if (v2Review) url.searchParams.set("visual", "v2");
+  if (!v2Review) url.searchParams.set("visual", "v1");
   await page.goto(url.href);
   const preview = page.frameLocator('iframe[title="Document"]');
   const passage = preview.getByText("The distinctive included passage for navigation.", { exact: true });

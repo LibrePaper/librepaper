@@ -104,16 +104,10 @@ async function mountReference(page, cases, mode) {
 
 /** Compare the real editor against semantic HTML under the bundled house CSS. */
 export async function checkV2Explore(page, screenshots) {
-  const originalUrl = page.url();
   const originalViewport = page.viewportSize();
   const originalMode = await page.locator("html").getAttribute("data-mode");
   const failures = [];
   if (screenshots) await mkdir(screenshots, { recursive: true });
-  await page.evaluate(() => {
-    const url = new URL(location.href);
-    url.searchParams.set("visual", "v2");
-    history.replaceState(null, "", url);
-  });
   try {
     for (const [format, extension] of Object.entries(tutorials)) {
       const tutorial = await readTutorial(format, extension);
@@ -176,10 +170,7 @@ export async function checkV2Explore(page, screenshots) {
     }
   } finally {
     if (originalViewport) await page.setViewportSize(originalViewport);
-    await page.evaluate(({ url, mode }) => {
-      history.replaceState(null, "", url);
-      document.documentElement.dataset.mode = mode;
-    }, { url: originalUrl, mode: originalMode });
+    await page.evaluate(mode => { document.documentElement.dataset.mode = mode; }, originalMode);
   }
   assert.equal(failures.length, 0, `Tutorial styles differ from the house HTML:\n${failures.join("\n")}`);
 }

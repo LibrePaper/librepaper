@@ -5,7 +5,6 @@ import { join } from "node:path";
 /** Actual manuscript bytes, two real untracked Loro authors and guarded V2 edits. */
 export async function checkWritingPeers(page, root) {
   const original = page.url(), modifier = await page.evaluate(() => /Mac/.test(navigator.platform) ? "Meta" : "Control");
-  await page.evaluate(() => { const url = new URL(location.href); url.searchParams.set("visual", "v2"); history.replaceState(null, "", url); });
   try {
     for (const [format, file, leftNeedle, rightNeedle] of [
       ["latex", "scientific-thesis-template.tex", "Once the text is final", "Running text seldom needs"],

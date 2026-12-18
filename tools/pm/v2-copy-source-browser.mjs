@@ -8,15 +8,10 @@ const spellings = {
 };
 
 /**
- * Real app editor with ?visual=v2. The button's clipboard write goes to a recorder
+ * Real app editor with the default Visual engine. The button's clipboard write goes to a recorder
  * (restored at the end, also on failure), so the system clipboard is never touched.
  */
 export async function checkV2CopySource(page) {
-  await page.evaluate(() => {
-    const url = new URL(location.href);
-    url.searchParams.set("visual", "v2");
-    history.replaceState(null, "", url);
-  });
   const button = page.locator("[data-pm-copy-native-source]");
   const selection = () => page.evaluate(() => {
     const { from, to } = document.querySelector(".pm-paper").pmV2.view.state.selection;

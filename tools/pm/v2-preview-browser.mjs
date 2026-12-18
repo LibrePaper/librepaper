@@ -3,12 +3,7 @@ import assert from "node:assert/strict";
 /** Real app V2 typography against an isolated page using the actual document styles. */
 export async function checkV2Preview(page) {
   const css = await page.evaluate(() => window.houseCss);
-  const oldURL = page.url(), oldViewport = page.viewportSize();
-  await page.evaluate(() => {
-    const url = new URL(location.href);
-    url.searchParams.set("visual", "v2");
-    history.replaceState(null, "", url);
-  });
+  const oldViewport = page.viewportSize();
   const failures = [];
   const read = locator => locator.evaluate(element => {
     const style = getComputedStyle(element);
@@ -130,6 +125,5 @@ export async function checkV2Preview(page) {
     assert.equal(failures.length, 0, `V2 document typography differs:\n${failures.join("\n")}`);
   } finally {
     if (oldViewport) await page.setViewportSize(oldViewport);
-    await page.evaluate(url => history.replaceState(null, "", url), oldURL);
   }
 }

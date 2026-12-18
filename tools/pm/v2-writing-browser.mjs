@@ -16,12 +16,9 @@ const stats = values => {
 
 /** Real manuscript bytes, actual Editor/Loro host and sustained ASCII input. */
 export async function checkWriting(page, root) {
-  const originalUrl = page.url(), results = [];
+  const results = [];
   const sequence = "We checked the wording carefully and kept the surrounding argument intact. ".repeat(2);
   const modifier = await page.evaluate(() => /Mac/.test(navigator.platform) ? "Meta" : "Control");
-  await page.evaluate(() => {
-    const url = new URL(location.href); url.searchParams.set("visual", "v2"); history.replaceState(null, "", url);
-  });
   const removeProbe = () => page.evaluate(() => {
     if (window.v2WritingProbe) window.removeEventListener("keydown", window.v2WritingProbe.listener, true);
     delete window.v2WritingProbe;
@@ -141,7 +138,6 @@ export async function checkWriting(page, root) {
     }
   } finally {
     await removeProbe();
-    await page.evaluate(url => history.replaceState(null, "", url), originalUrl);
   }
   console.log(JSON.stringify({ v2Writing: results, method: "Real manuscript input. Captured keydown to RAF plus queued task, including instrumentation overhead. Exact source and PM caret reads occur outside timing. These observations do not isolate paint or native-device latency." }));
 }

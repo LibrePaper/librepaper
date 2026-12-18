@@ -138,7 +138,6 @@ async function editSourceAndUndo(page, target, original, replacement) {
 /** Org objects, direct editing, source overlays, and project assets in V2. */
 export async function checkV2Org(page) {
   const url = page.url();
-  await page.evaluate(() => history.replaceState(null, "", "?visual=v2"));
   try {
     const icon = await readFile(new URL("../../docs/examples/tutorial-org/librepaper-icon.png", import.meta.url));
     const digest = createHash("sha256").update(icon).digest("hex");

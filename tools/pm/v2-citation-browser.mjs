@@ -2,11 +2,6 @@ import assert from "node:assert/strict";
 
 /** Real bibliography picker, native guarded insertion and app host undo. */
 export async function checkV2Citation(page) {
-  await page.evaluate(() => {
-    const url = new URL(location.href);
-    url.searchParams.set("visual", "v2");
-    history.replaceState(null, "", url);
-  });
   const sourceIs = async source => {
     await page.waitForFunction(expected => window.currentText() === expected, source);
     assert.equal(await page.evaluate(() => window.currentText()), source);

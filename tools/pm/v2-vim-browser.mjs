@@ -2,11 +2,6 @@ import assert from "node:assert/strict";
 
 /** App bridge: shared Vim motions, guarded V2 edits and native host history. */
 export async function checkV2Vim(page) {
-  await page.evaluate(() => {
-    const url = new URL(location.href);
-    url.searchParams.set("visual", "v2");
-    history.replaceState(null, "", url);
-  });
   const sourceIs = async expected => {
     await page.waitForFunction(value => window.currentText() === value, expected);
     assert.equal(await page.evaluate(() => window.currentText()), expected);

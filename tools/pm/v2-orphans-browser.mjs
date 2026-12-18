@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 
 /** Signed-in Reader fixture from visual-review-browser: two paragraphs, Visual on. */
 export async function checkV2Orphans(page) {
-  // The launcher must navigate with ?visual=v2 before mounting Reader.
   const surface = page.locator(".pm-paper .pmv2-content");
   await surface.waitFor({ state: "visible" });
   const source = () => page.locator(".cm-content").evaluate(node => node.textContent);

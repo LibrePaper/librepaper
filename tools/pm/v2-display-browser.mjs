@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 /** Real app toolbar, V2 source overlay and host undo for inserted equations. */
 export async function checkV2Display(page) {
   const originalUrl = await page.evaluate(() => location.href);
-  await page.evaluate(() => { const url = new URL(location.href); url.searchParams.set("visual", "v2"); history.replaceState(null, "", url); });
   const sourceIs = async expected => {
     assert.equal(await page.evaluate(() => window.currentText()), expected);
     assert.equal(await page.locator(".pmv2-content").count(), 1);

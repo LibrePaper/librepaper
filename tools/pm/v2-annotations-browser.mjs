@@ -17,12 +17,6 @@ const formats = {
 
 /** Real app pane: comments, author highlights and annotation verbs stay on V2. */
 export async function checkV2Annotations(page) {
-  const originalUrl = await page.evaluate(() => {
-    const before = location.href, url = new URL(before);
-    url.searchParams.set("visual", "v2");
-    history.replaceState(null, "", url);
-    return before;
-  });
   const root = page.locator(".pmv2-content"), tools = page.locator(".pm-app-annotation-tools");
   const active = async label => {
     assert.equal(await root.count(), 1, `${label}: V2 stays active`);
@@ -192,6 +186,6 @@ export async function checkV2Annotations(page) {
     }, long.indexOf("Paragraph 70"));
     assert.deepEqual(reveal, { visible: true, focused: false, before: "Paragraph 70 stays." });
   } finally {
-    await page.evaluate(url => { delete window.v2AnnotationEvents; history.replaceState(null, "", url); }, originalUrl);
+    await page.evaluate(() => { delete window.v2AnnotationEvents; });
   }
 }

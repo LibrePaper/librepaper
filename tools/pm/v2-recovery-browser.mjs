@@ -3,9 +3,6 @@ import assert from "node:assert/strict";
 /** Existing app harness: mountCustomPaper/addTestFile/showTestFile/remoteInsert. */
 export async function checkV2Recovery(page) {
   const originalUrl = await page.evaluate(() => location.href);
-  await page.evaluate(() => {
-    const url = new URL(location.href); url.searchParams.set("visual", "v2"); history.replaceState(null, "", url);
-  });
   const exact = async source => {
     await page.waitForFunction(value => window.currentText() === value, source);
     assert.equal(await page.evaluate(() => window.currentText()), source);
