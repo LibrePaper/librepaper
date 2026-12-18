@@ -2,13 +2,13 @@ import { viewerScale } from "./fit.js";
 
 // SVGs are image resources: document scripts and foreign content never enter
 // the viewer's DOM. Keep unchanged image nodes through incremental updates.
-export function createTexyon() {
+export function createTexyon(marker) {
   let pages = [];
   let column = null;
-  function clear() {
+  function clear(remove = true) {
     for (const page of pages) if (page) URL.revokeObjectURL(page.url);
     pages = [];
-    column?.remove();
+    if (remove) column?.remove();
     column = null;
   }
   function update(message) {
@@ -18,13 +18,12 @@ export function createTexyon() {
       const previous = pages[item.index];
       if (previous) URL.revokeObjectURL(previous.url);
       const url = URL.createObjectURL(new Blob([item.svg ?? `<svg xmlns="http://www.w3.org/2000/svg" width="${item.size[0]}" height="${item.size[1]}"/>`], { type: "image/svg+xml" }));
-      const element = document.createElement("img");
+      const element = previous?.element ?? document.createElement("img");
       element.className = "page";
       element.dataset.page = String(item.index + 1);
       element.alt = "";
       element.src = url;
       pages[item.index] = { element, url, size: item.size };
-      previous?.element.replaceWith(element);
     }
     for (const page of pages.slice(message.count)) if (page) { URL.revokeObjectURL(page.url); page.element.remove(); }
     pages.length = message.count;
@@ -44,5 +43,27 @@ export function createTexyon() {
       if (page.element.parentNode !== column) column.append(page.element);
     }
   }
-  return { clear, update, render };
+  function pointFromClient(clientX, clientY) {
+    const element = document.elementFromPoint(clientX, clientY)?.closest?.(".page[data-page]");
+    if (!(element instanceof HTMLImageElement)) return null;
+    const page = pages[Number(element.dataset.page) - 1];
+    if (!page || page.element !== element) return null;
+    const rect = element.getBoundingClientRect();
+    if (!(rect.width > 0 && rect.height > 0)) return null;
+    return { page: Number(element.dataset.page), x: (clientX - rect.left) * page.size[0] / rect.width,
+      y: (clientY - rect.top) * page.size[1] / rect.height };
+  }
+  function locatePoint(number, x, y, flash = true) {
+    const page = pages[Number(number) - 1];
+    if (!page || !Number.isFinite(Number(x)) || !Number.isFinite(Number(y))) return false;
+    const rect = page.element.getBoundingClientRect();
+    const clientX = rect.left + Number(x) * rect.width / page.size[0];
+    const clientY = rect.top + Number(y) * rect.height / page.size[1];
+    if (flash || clientX < 0 || clientX > innerWidth || clientY < 0 || clientY > innerHeight) {
+      scrollTo({ top: scrollY + clientY - innerHeight / 3, behavior: "smooth" });
+    }
+    if (flash) marker?.(scrollX + clientX, scrollY + clientY);
+    return true;
+  }
+  return { clear, update, render, pointFromClient, locatePoint };
 }

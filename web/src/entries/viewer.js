@@ -25,7 +25,7 @@ import { markDocumentLanguage } from "../lib/locale.js";
 
 markDocumentLanguage();
 
-const texyon = createTexyon();
+const texyon = createTexyon((x, y) => overlay.flash(x, y));
 let texyonActive = false;
 let viewer = null; // the render module, once something has needed it
 let stage = null;
@@ -387,10 +387,10 @@ async function paint(bytes, frameGeneration = 0) {
   }
 }
 
-function paintTexyon(frameGeneration = drawnGeneration) {
-  const anchor = forcedAnchor ?? captureAnchor(0, 0);
+function paintTexyon(frameGeneration = drawnGeneration, anchor = forcedAnchor ?? captureAnchor(sidebarOffset(), 0)) {
   texyon.render(ready(), scaleMode, presenting, spread, sidebarOffset());
   settle(anchor);
+  globalThis.librepaperViewer = { frameGeneration, pointFromClient: texyon.pointFromClient, locatePoint: texyon.locatePoint };
   drawnGeneration = frameGeneration;
   currentPage = measureCurrent();
   report();
@@ -801,6 +801,7 @@ addEventListener("message", async (event) => {
   }
   if (message.type === "texyon-pages") {
     if (!Number.isInteger(message.count) || message.count < 0 || !Array.isArray(message.changed)) return;
+    const anchor = forcedAnchor ?? captureAnchor(sidebarOffset(), 0);
     ++paintGeneration;
     if (!texyonActive) {
       // A PDF.js draw already in flight may still swap its own stage.
@@ -815,18 +816,18 @@ addEventListener("message", async (event) => {
     painting = false;
     texyon.update(message);
     pageCount = message.count;
-    paintTexyon(message.frameGeneration);
+    paintTexyon(message.frameGeneration, anchor);
     return;
   }
   if (message.type !== "preview" || !message.pdf) return;
-  if (texyonActive) { texyon.clear(); texyonActive = false; }
 
   // The bytes cross the frame boundary as an ArrayBuffer -- structured clone
   // takes one whole, where a PDF re-encoded as a string would not survive the
   // trip. Anything else is a caller that has not read this file.
   const bytes = message.pdf;
   if (!(bytes instanceof ArrayBuffer) && !ArrayBuffer.isView(bytes)) return;
-  forcedAnchor = null;
+  forcedAnchor = texyonActive ? captureAnchor(sidebarOffset(), 0) : null;
+  if (texyonActive) { texyon.clear(false); texyonActive = false; }
   await paint(bytes, Number.isSafeInteger(message.frameGeneration) ? message.frameGeneration : 0);
 });
 

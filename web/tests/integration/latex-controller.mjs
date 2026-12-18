@@ -119,6 +119,18 @@ const fakeFetch = async (url) => {
 };
 
 const latex = await import("../../src/lib/latex.js?latex-controller-check");
+// Live helper identities ignore prose edits but track citations and databases.
+{
+  const tree = { main: "paper.tex", texts: { "paper.tex": "\\bibliography{refs}\n\\cite{one} prose", "refs.bib": "entry" } };
+  const first = latex.texyonHelperInputs(tree);
+  assert.equal(first.bibliography, true);
+  assert.equal(first.index, false);
+  assert.equal(latex.texyonHelperInputs({ ...tree, texts: { ...tree.texts, "paper.tex": tree.texts["paper.tex"] + " more prose" } }).identity, first.identity);
+  assert.notEqual(latex.texyonHelperInputs({ ...tree, texts: { ...tree.texts, "refs.bib": "changed" } }).identity, first.identity);
+  assert.notEqual(latex.texyonHelperInputs({ ...tree, texts: { ...tree.texts, "paper.tex": "\\bibliography{refs}\n\\cite{two}" } }).identity, first.identity);
+  assert.equal(latex.texyonHelperInputs({ texts: { "main.tex": "% \\makeindex\nplain" } }).index, false);
+  assert.equal(latex.texyonHelperInputs({ texts: { "main.tex": "\\makeindex\n\\index{entry}" } }).index, true);
+}
 const bibliography = await import("../../src/lib/latex/bibliography.js");
 const projectionDigest = await import("../../src/lib/projection-digest.js");
 
@@ -1484,4 +1496,31 @@ console.log("latex controller: queue, bibliography reuse, routing and lifecycle 
 
   latex._testing.retireWorker();
   latex._testing.inject({ stepMs: latex.STEP_MS, deadlineMs: latex.DEADLINE_MS });
+}
+
+// TeXyoN receives helpers from XeLaTeX once, then reuses them while typing.
+{
+  latex._testing.reset();
+  const received = [];
+  latex._testing.inject({ worker: FakeWorker, fetch: fakeFetch, texyon: {
+    compile: async (input) => { received.push(input); return { ok: true, pdf: PDF }; },
+    cancel() {},
+  } });
+  latex.configure({ project: nextProject(), settings: { engine: "texyon", release: "r1" } });
+  FakeWorker.nextTexReplies = [{ status: 0, pdf: PDF, log: "", outputs: { "main.bbl": enc.encode("generated bibliography") } }];
+  const original = tree("main.tex", "\\bibliography{refs}\\cite{entry}");
+  original.texts["refs.bib"] = "@book{entry,title={Example}}";
+  const first = await latex.compile(original, { texyonPreview: { viewport: [0, 1], onTail() {} } });
+  const helperWorker = worker();
+  const passes = helperWorker.messages.filter(message => message.cmd === "tex").length;
+  assert.ok(passes > 0);
+  assert.equal(received[0].texts["main.bbl"], "generated bibliography");
+  assert.equal(first.compiledTree, original);
+  assert.equal(original.texts["main.bbl"], undefined);
+  const edited = { ...original, texts: { ...original.texts, "main.tex": original.texts["main.tex"] + " typing" } };
+  const second = await latex.compile(edited, { texyonPreview: { viewport: [0, 1], onTail() {} } });
+  assert.equal(helperWorker.messages.filter(message => message.cmd === "tex").length, passes);
+  assert.equal(received[1].texts["main.bbl"], "generated bibliography");
+  assert.equal(second.compiledTree, edited);
+  latex._testing.reset();
 }

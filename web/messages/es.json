@@ -299,7 +299,7 @@
   "buildsettings_description": "Automático lee una línea % !TEX program y después los paquetes que carga el documento.",
   "buildsettings_title": "Motor",
   "buildsettings_texyon": "TeXyoN (experimental)",
-  "buildsettings_texyon_warning": "Basado en XeTeX. Proporcione un archivo .bbl para las bibliografías. Los paquetes adicionales se descargan de bundles.texyon.org.",
+  "buildsettings_texyon_warning": "Basado en XeTeX. Las bibliografías usan una pasada XeLaTeX independiente, lo que puede ralentizar la primera vista previa. LibrePaper usa los archivos BibTeX o Biber existentes en el proyecto. Los paquetes adicionales se descargan de bundles.texyon.org.",
   "catalog_templates_need_format": "Las plantillas requieren LaTeX, Typst, Markdown o Quarto.",
   "changes_accept": "Aceptar",
   "changes_accept_addition": "Aceptar esta adición",

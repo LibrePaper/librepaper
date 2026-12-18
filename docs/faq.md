@@ -15,9 +15,9 @@ Unsupported file types are skipped and listed after the upload. Only the files c
 
 Choose **TeXyoN (experimental)** under **Settings > Rendering > LaTeX engine**, then select PDF preview. This browser preference applies to your LaTeX documents. Choose **Automatic** to return to the default compiler.
 
-The live preview displays SVG pages. It does not support text selection, text search or SyncTeX navigation. Compile manually to view the complete PDF. Downloading a PDF also builds the complete document when needed.
+The live preview displays SVG pages. Use **Show in preview** to find a source line or double-click a page to jump back to the source. Live SVG pages do not support text selection or text search. Compile manually to view the complete PDF. Downloading a PDF also builds the complete document when needed.
 
-TeXyoN is based on XeTeX. It does not run BibTeX or Biber. Supply the generated `.bbl` file alongside your document when using a bibliography. It is experimental, and documents that require pdfTeX or LuaTeX features may not compile.
+TeXyoN is based on XeTeX. Its bibliography support uses a separate XeLaTeX pass, which can make the first preview slower. LibrePaper runs BibTeX, Biber or MakeIndex as needed and passes the resulting files to TeXyoN. Compile manually to refresh generated bibliography references and the index. TeXyoN is experimental, and documents that require pdfTeX or LuaTeX features may not compile.
 
 Missing package files are downloaded directly from the third-party service `bundles.texyon.org` using HTTP range requests for package data. That service receives those requests and normal connection metadata. Your project files are not uploaded. Compilation takes place in your browser.
 

@@ -6,7 +6,7 @@ import { readFile } from "node:fs/promises";
 async function adapter(mock) {
   globalThis.__texyonMock = mock;
   let source = await readFile(new URL("../../src/lib/latex/texyon.js", import.meta.url), "utf8");
-  source = source.replace('import("@texyon/wasm")', 'Promise.resolve(globalThis.__texyonMock)');
+  source = source.replace('import("@texyon/wasm").then', 'Promise.resolve(globalThis.__texyonMock).then');
   source = source.replace('"../completion/paths.js"', JSON.stringify(new URL("../../src/lib/completion/paths.js", import.meta.url).href));
   return import(`data:text/javascript;base64,${Buffer.from(source).toString("base64")}#${Math.random()}`);
 }
@@ -30,6 +30,8 @@ test("full export rebases nested sources and uses final diagnostics", async () =
   assert.equal(output.pdf, null);
   assert.equal(output.ok, false);
   assert.equal(output.diagnostics[0].file, "refs.tex");
+  assert.equal(output.diagnostics[0].column, 1);
+  assert.equal(output.diagnostics[0].end_line, 4);
   assert.equal(output.log, "final");
   assert.equal("texyonPages" in output, false);
 });
@@ -73,5 +75,58 @@ test("bundle failure wakes a provisional compile", async () => {
   }) } });
   const output = await api.compile({ main: "main.tex", texts: { "main.tex": "x" } }, { project: "one" });
   assert.equal(output.ok, true);
+  assert.equal(calls, 2);
+});
+
+test("search rebases nested sources and converts page indices", async () => {
+  const calls = [];
+  const api = await adapter({ TexyonEngine: { create: async () => ({
+    compile: async () => result(),
+    forwardSearch: async (...args) => { calls.push(args); return { rect: { pageIndex: 2, hBp: 10, vBp: 20 } }; },
+    backwardSearch: async (...args) => { calls.push(args); return { path: "../chapter.tex", line: 7 }; },
+  }) } });
+  await api.compile({ main: "paper/main.tex", texts: {} }, { texyonPreview: { viewport: [0, 1] } });
+  assert.deepEqual(await api.forwardSearch("chapter.tex", 7), { page: 3, x: 10, y: 20 });
+  assert.deepEqual(await api.backwardSearch({ page: 3, x: 10, y: 20 }), { path: "chapter.tex", line: 7 });
+  assert.deepEqual(calls, [["../chapter.tex", 7], [2, 10, 20]]);
+});
+
+test("live preview reruns requested references without exporting", async () => {
+  const viewports = [];
+  const api = await adapter({ TexyonEngine: { create: async () => ({
+    compile: async (_files, viewport) => {
+      viewports.push(viewport);
+      return viewports.length === 1
+        ? result({ preview: { pages: [], diagnostics: [], log: ["Citation(s) may have changed. Rerun to get citations correct"] } })
+        : result();
+    },
+    exportPdf: async () => assert.fail("preview must not export"),
+  }) } });
+  const output = await api.compile({ main: "main.tex", texts: {} }, { texyonPreview: { viewport: [0, 1] } });
+  assert.deepEqual(viewports, [[0, 1], undefined]);
+  assert.equal(output.log, "transcript");
+});
+
+test("live reference reruns are bounded and skip errors", async () => {
+  for (const outcome of ["spotless", "errors"]) {
+    let calls = 0;
+    const api = await adapter({ TexyonEngine: { create: async () => ({
+      compile: async () => { calls++; return result({ outcome, preview: { pages: [], diagnostics: [], log: ["Label(s) may have changed. Rerun to get cross-references right"] } }); },
+    }) } });
+    await api.compile({ main: "main.tex", texts: {} }, { texyonPreview: { viewport: [0, 1] } });
+    assert.equal(calls, outcome === "errors" ? 1 : 3);
+  }
+});
+
+test("final tail resolves references before publication", async () => {
+  let calls = 0;
+  let published;
+  const done = new Promise((resolve) => { published = resolve; });
+  const api = await adapter({ TexyonEngine: { create: async () => ({
+    compile: async () => ++calls === 1 ? result({ tailPending: true }) : result(),
+    continueTail: async () => result({ preview: { pages: [], diagnostics: [], log: ["Citation(s) may have changed. Rerun to get citations correct"] } }),
+  }) } });
+  await api.compile({ main: "main.tex", texts: {} }, { texyonPreview: { viewport: [0, 1], onTail: published } });
+  assert.deepEqual(await done, [{ version: 1 }]);
   assert.equal(calls, 2);
 });

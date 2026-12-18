@@ -66,12 +66,22 @@ Page ${word}.
     if (images.length !== 3) throw new Error("Expected three SVG images");
     await Promise.all(images.map((image) => image.decode()));
     if (images.some((image) => !image.naturalWidth || !image.clientWidth)) throw new Error("Empty SVG image");
-    return images[0];
+    return images[0].src;
   };
   try {
     const first = await preview(tree("one"));
+    const pageTwo = doc.querySelector('img.page[data-page="2"]');
+    if (!pageTwo) throw new Error("Missing second page image");
+    pageTwo.scrollIntoView({ block: "start" });
+    const mapped = await adapter.forwardSearch("main.tex", 3);
+    if (!mapped || mapped.page !== 1 || !(await adapter.backwardSearch(mapped))?.line) throw new Error("Source mapping failed");
+    const pageTwoTop = pageTwo.getBoundingClientRect().top;
     const edited = tree("updated");
     const changed = await preview(edited);
+    if (!pageTwo.isConnected) throw new Error("Second page was unnecessarily replaced");
+    if (Math.abs(pageTwo.getBoundingClientRect().top - pageTwoTop) > 1) {
+      throw new Error("Scroll position moved away from page two after editing page one");
+    }
     const exported = await adapter.compile(edited, { project });
     if (!exported.ok) throw new Error(exported.log);
     await send({ type: "preview", pdf: exported.pdf.slice().buffer });

@@ -307,6 +307,7 @@ export function configure({ project, settings: nextSettings } = {}) {
     jobGeneration = 0;
     newestResolvedGeneration = -1;
     bibCache.clear();
+    texyonHelpers.clear();
     lastStaged = null;
   }
   statusStore.set({
@@ -343,6 +344,7 @@ export function setSettings(next) {
   currentSettings = normalizeSettings({ ...currentSettings, ...next });
   delete currentSettings.release;
   bibCache.clear();
+  texyonHelpers.clear();
   lastStaged = null;
   cancel();
   statusStore.set({
@@ -752,6 +754,21 @@ async function runCompile({ steps, texyonPreview = undefined, ...args }) {
 // Load the experimental compiler only when explicitly selected. This keeps
 // its npm/WASM dependencies out of sessions using the established engine.
 let texyonModulePromise = null;
+const texyonHelpers = new Map();
+
+// Only helper-relevant inputs invalidate live-edit results. Full compiles
+// always refresh so macros and indirect dependencies are resolved by TeX.
+export function texyonHelperInputs(tree) {
+  const texts = tree.texts || {};
+  const source = Object.entries(texts).filter(([path]) => /\.tex$/i.test(path))
+    .map(([, text]) => String(text).replace(/(?<!\\)%[^\n]*/g, "")).join("\n");
+  const commands = source.match(/\\(?:[a-zA-Z]*cite[a-zA-Z]*|nocite|bibliography|bibliographystyle|addbibresource|printbibliography|index|makeindex|printindex)\*?(?:\s*\[[^\]]*\])*(?:\s*\{[^}]*\})?/g) || [];
+  return {
+    bibliography: /\\(?:bibliography|addbibresource|printbibliography)\b/.test(source),
+    index: /\\(?:makeindex|printindex|index)\b/.test(source),
+    identity: JSON.stringify([commands, Object.entries(texts).filter(([path]) => /\.(bib|bst)$/i.test(path))]),
+  };
+}
 async function runTexyon({ tree, jobGeneration: generation, token, startedAt, rec, texyonPreview }) {
   const checkpoint = () => { if (token.cancelled) throw supersededError(); };
   checkpoint();
@@ -761,7 +778,38 @@ async function runTexyon({ tree, jobGeneration: generation, token, startedAt, re
     texyonModulePromise ||= import("./latex/texyon.js");
     const module = await texyonModulePromise;
     checkpoint();
-    const result = await module.compile(tree, { project: currentProject, texyonPreview });
+    const inputs = texyonHelperInputs(tree);
+    const stem = tree.main.replace(/\.[^.\/]+$/, "");
+    const needed = [inputs.bibliography && !Object.hasOwn(tree.texts || {}, `${stem}.bbl`) && !Object.hasOwn(tree.assets || {}, `${stem}.bbl`) && "bbl",
+      inputs.index && !Object.hasOwn(tree.texts || {}, `${stem}.ind`) && !Object.hasOwn(tree.assets || {}, `${stem}.ind`) && "ind"].filter(Boolean);
+    let helper = null;
+    let compileTree = tree;
+    if (needed.length) {
+      const key = JSON.stringify([currentProject, tree.main, needed]);
+      let cached = texyonHelpers.get(key);
+      if (!texyonPreview || cached?.identity !== inputs.identity) {
+        let generated = {};
+        helper = await runCompileSteps({ tree, jobGeneration: generation, token, startedAt, rec,
+          engineOverride: "xelatex", onOutputs: outputs => { generated = outputs; } });
+        checkpoint();
+        if (!helper.ok) return { ...helper, pdf: null, synctex: null };
+        const texts = {};
+        for (const ext of needed) {
+          const name = `${stem.split("/").pop()}.${ext}`;
+          const bytes = generated[name] ?? generated[`${stem}.${ext}`];
+          if (bytes != null) texts[`${stem}.${ext}`] = typeof bytes === "string" ? bytes : new TextDecoder().decode(bytes);
+        }
+        if (Object.keys(texts).length !== needed.length) {
+          step.end("failed");
+          return { ...helper, pdf: null, synctex: null, ok: false, failure: { kind: "engine", message: m.latex_compile_failed(), stage: "browser" } };
+        }
+        cached = { identity: inputs.identity, texts, provenance: helper.provenance };
+        texyonHelpers.set(key, cached);
+      }
+      compileTree = { ...tree, texts: { ...tree.texts, ...cached.texts } };
+      helper ||= { provenance: cached.provenance };
+    }
+    const result = await module.compile(compileTree, { project: currentProject, texyonPreview });
     checkpoint();
     step.end(result?.ok ? "done" : "failed", { log: result?.log || "" });
     const answer = {
@@ -771,6 +819,7 @@ async function runTexyon({ tree, jobGeneration: generation, token, startedAt, re
       job: result?.job || { id: `${currentProject}:${generation}`, project: currentProject, generation },
       provenance: result?.provenance || { backend: "browser", engine: "texyon", release: null, tools: {} },
       diagnostics: result?.diagnostics || [],
+      ...(helper ? { provenance: { ...result?.provenance, backend: "browser", engine: "texyon", bibliography: helper.provenance?.bibliography, tools: helper.provenance?.tools || {} } } : {}),
       failure: result?.failure || null,
     };
     return answer;
@@ -781,13 +830,13 @@ async function runTexyon({ tree, jobGeneration: generation, token, startedAt, re
   }
 }
 
-async function runCompileSteps({ tree, jobGeneration: generationAtStart, token, startedAt, rec }) {
+async function runCompileSteps({ tree, jobGeneration: generationAtStart, token, startedAt, rec, engineOverride = undefined, onOutputs = undefined }) {
   const deadlineAt = startedAt + deadlineMs;
   const checkpoint = () => {
     if (token.cancelled) throw supersededError();
   };
 
-  const engine = resolveEngine(tree, currentSettings);
+  const engine = engineOverride || resolveEngine(tree, currentSettings);
   const timedOutBeforeJob = (releaseId) => buildResult({
     job: {
       id: `${currentProject}:${generationAtStart}`,
@@ -1229,6 +1278,7 @@ async function runCompileSteps({ tree, jobGeneration: generationAtStart, token, 
     if (!needsRerun) break;
   }
 
+  onOutputs?.(outputs);
   attempts.push({ stage: "browser", backend: "browser", ok: true, log: finalLog });
   const diagnostics = logMod.parse(finalLog, { main: tree.main, paths: treePaths(tree) });
   return buildResult({
