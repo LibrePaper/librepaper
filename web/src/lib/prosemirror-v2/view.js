@@ -731,14 +731,14 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
       // An image or an empty clipboard is not a request to delete a selection.
       if (!text) return true;
       const { from, to } = view.state.selection, { field, range } = visualOwner(from, to) || {};
-      if (crossesHiddenComment(from, to, text)) { if (statusTimer == null) refusedEdit(); return true; }
-      const normalized = pasteText(snapshot, field, text);
+      const token = data.getData(richClipboardType), plainText = richClipboard.plain(text, token);
+      if (crossesHiddenComment(from, to, plainText)) { if (statusTimer == null) refusedEdit(); return true; }
+      const normalized = pasteText(snapshot, field, plainText);
       if (normalized == null) { refusedEdit(); return true; }
-      if (normalized !== text) { if (!replace(from, to, normalized, null, true)) refusedEdit(); return true; }
+      if (normalized !== plainText) { if (!replace(from, to, normalized, null, true)) refusedEdit(); return true; }
       const localFrom = field && nativeLocal(field, from - range.from), localTo = field && nativeLocal(field, to - range.from);
       const at = field && field.from + localFrom;
       const target = from < to ? replacementTarget(from, to) : at == null ? undefined : { pieces: [], from: at, to: at };
-      const token = data.getData(richClipboardType);
       let plan = richClipboard.paste(snapshot, field, localFrom, localTo, text, token, target);
       if (!plan && (field || target) && data.getData("text/html") && slice?.content) {
         const paragraphs = []; let onlyParagraphs = slice.content.childCount > 0;
@@ -762,7 +762,7 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
             (target && planReplaceRange(snapshot, { ...target, text: runs.map(run => run.text).join(""), runs }));
         }
       }
-      if (!(plan ? commit(plan, true) : replace(from, to, richClipboard.plain(text, token), null, true))) refusedEdit();
+      if (!(plan ? commit(plan, true) : replace(from, to, plainText, null, true))) refusedEdit();
       return true;
     },
     dispatchTransaction(transaction) {

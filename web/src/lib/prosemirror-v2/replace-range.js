@@ -94,7 +94,7 @@ function escapeReplacement(text, format) {
  * Rewrite the native runs touching a text selection, merging sibling prose
  * paragraphs when the selection includes their separator.
  */
-export function planReplaceRange(snapshot, { pieces, from, to, text, runs }) {
+export function planReplaceRange(snapshot, { pieces, from, to, text, runs = undefined }) {
   if (!Array.isArray(pieces) || !Number.isInteger(from) || !Number.isInteger(to) || from > to ||
       typeof text !== "string" || /[\r\n\uD800-\uDFFF]/u.test(text) || from === to && !runs) return null;
   const { source, format } = snapshot;
