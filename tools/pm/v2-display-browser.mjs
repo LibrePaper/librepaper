@@ -1,5 +1,30 @@
 import assert from "node:assert/strict";
 
+async function checkSoloPageLayout(page) {
+  const { solo, withPreview, withComments } = await page.locator(".pm-app-page").evaluate(article => {
+    const main = article.closest("main");
+    const originalClass = main.className;
+    const measure = () => ({
+      width: article.getBoundingClientRect().width,
+      fontSize: parseFloat(getComputedStyle(article.querySelector(".pmv2-content p")).fontSize),
+    });
+    try {
+      main.classList.add("reader", "editing", "no-preview", "no-comments");
+      const solo = measure();
+      main.classList.remove("no-preview");
+      const withPreview = measure();
+      main.classList.add("no-preview");
+      main.classList.remove("no-comments");
+      return { solo, withPreview, withComments: measure() };
+    } finally {
+      main.className = originalClass;
+    }
+  });
+  assert.deepEqual(withPreview, withComments);
+  assert.ok(solo.width > withPreview.width, "the solo editor has a wider page");
+  assert.ok(solo.fontSize < withPreview.fontSize, "the solo editor has smaller body type");
+}
+
 /** Real app toolbar, V2 source overlay and host undo for inserted equations. */
 export async function checkV2Display(page) {
   const originalUrl = await page.evaluate(() => location.href);
@@ -12,6 +37,7 @@ export async function checkV2Display(page) {
       const source = "Before selected after.\n\nFollowing.";
       await page.evaluate(({ format, source }) => window.mountCustomPaper(format, source), { format, source });
       await page.locator(".pmv2-content").waitFor({ state: "visible" });
+      if (format === "latex") await checkSoloPageLayout(page);
       const from = source.indexOf("selected");
       await page.evaluate(from => window.editorComponent().selectIn(window.activeFile(), from, from + 8), from);
       const button = page.getByRole("button", { name: "Display equation", exact: true });
