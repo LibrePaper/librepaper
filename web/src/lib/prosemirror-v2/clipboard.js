@@ -1,11 +1,11 @@
-import { segments } from "./graphemes.js";
+import { edge, segments } from "./graphemes.js";
 import { escapeNativeText } from "../prosemirror-shared/native.js";
 import { escapeAt } from "./escapes.js";
 import { styleDelimiter } from "./styles.js";
+import { planReplaceRange } from "./replace-range.js";
 import { parseDocument } from "./parse.js";
 import { planEdit } from "./model.js";
 import { nativeField, spelling } from "./field-spelling.js";
-import { projectComments } from "../prosemirror-shared/comments.js";
 
 const ownedItems = blocks => blocks.flatMap(block => [block, ...(block.inline || []), ...ownedItems(block.children || [])]);
 
@@ -107,48 +107,134 @@ export function sourceRange({ source, fields, blocks, format }, pieces) {
 
 export const richClipboardType = "application/x-librepaper-v2-inline";
 const paragraphs = blocks => blocks.flatMap(block => [block, ...paragraphs(block.children || [])]);
-// A clipped semantic signature, supplied by the real parser, not an HTML codec.
-const signature = (snapshot, from, to) => snapshot.fields.filter(field => field.from < to && field.to > from).map(field =>
-  [snapshot.source.slice(Math.max(from, field.from), Math.min(to, field.to)), field.marks]);
+const ownedInline = (field, format) => Boolean(field?.id) && nativeField(field) &&
+  field.marks.every(mark => styleDelimiter(format, mark)) && field.extents.every(extent => styleDelimiter(format, extent.mark));
+
+function appendRun(runs, text, marks) {
+  if (!text) return;
+  const last = runs.at(-1), ordered = [...marks].sort();
+  if (last && last.marks.length === ordered.length && last.marks.every((mark, index) => mark === ordered[index])) last.text += text;
+  else runs.push({ text, marks: ordered });
+}
+
+const inlineStart = field => field.extents[0]?.from ?? field.from;
+const inlineEnd = field => field.extents[0]?.to ?? field.to;
+const ordinaryProse = block => block.kind === "prose" && !block.caption && !block.role && !block.marker;
+
+function selectedBlocks(blocks, first, last) {
+  const start = blocks.findIndex(block => block.inline?.includes(first));
+  const end = blocks.findIndex(block => block.inline?.includes(last));
+  if (start >= 0 && end >= start) return blocks.slice(start, end + 1);
+  for (const block of blocks) {
+    if (block.children && block.from <= first.from && last.to <= block.to) {
+      const found = selectedBlocks(block.children, first, last);
+      if (found) return found;
+    }
+  }
+  return null;
+}
+
+function inlineSelection(snapshot, pieces, range) {
+  if (!range || !pieces?.length) return null;
+  const { source, format, fields } = snapshot;
+  const first = fields[Number(pieces[0].id?.slice(1))], last = fields[Number(pieces.at(-1).id?.slice(1))];
+  const blocks = first && last && selectedBlocks(snapshot.blocks, first, last);
+  if (!blocks || snapshot.commentSpans?.some(span => span.from < range.to && span.to > range.from) ||
+      (blocks.length > 1 ? !blocks.every(ordinaryProse) :
+        blocks[0].caption || !["prose", "item", "heading", "cell"].includes(blocks[0].kind))) return null;
+  const groups = blocks.map(block => (block.inline || []).filter(field => !field.id || field.from < field.to));
+  const inline = groups.flat(), index = inline.indexOf(first), breaks = new Set(groups.slice(1).map(fields => fields[0]));
+  const runs = [];
+  for (const [offset, piece] of pieces.entries()) {
+    const field = inline[index + offset];
+    if (!field?.id || field.id !== piece.id || !ownedInline(field, format) || piece.from >= piece.to ||
+        !edge(field.text, piece.from) || !edge(field.text, piece.to) ||
+        (offset > 0 && piece.from !== 0) || (offset < pieces.length - 1 && piece.to !== field.text.length) ||
+        (field.value != null && (piece.from !== 0 || piece.to !== field.text.length))) return null;
+    if (offset && breaks.has(field)) {
+      const gap = source.slice(inlineEnd(inline[index + offset - 1]), inlineStart(field));
+      if (gap.trim() || !/[\r\n]/.test(gap)) return null;
+      appendRun(runs, gap, []);
+    }
+    appendRun(runs, field.value ?? field.text.slice(piece.from, piece.to), field.marks);
+  }
+  const from = first.from + pieces[0].from, to = last.from + pieces.at(-1).to;
+  const text = runs.map(run => run.text).join("");
+  if (!text) return null;
+  const clipped = inline.some(field =>
+    Math.max(field.from, range.from) < Math.min(field.to, from) ||
+    Math.max(field.from, to) < Math.min(field.to, range.to));
+  const native = first.extents.map(extent => source.slice(extent.from, extent.bodyFrom)).join("") +
+    source.slice(from, to) +
+    [...last.extents].reverse().map(extent => source.slice(extent.bodyTo, extent.to)).join("");
+  return { clipped, text, runs, native };
+}
+
+/** If a balanced source range includes unselected text, use the visible selection. */
+export function selectedClipboardText(snapshot, pieces, range = sourceRange(snapshot, pieces)) {
+  const fragment = inlineSelection(snapshot, pieces, range);
+  return fragment?.clipped ? fragment.text : null;
+}
+
+function matchingRuns(snapshot, start, end, runs) {
+  const actual = [];
+  let previous;
+  for (const block of paragraphs(snapshot.blocks)) {
+    const fields = block.inline?.filter(field => field.from < end && field.to > start);
+    if (!fields?.length) continue;
+    if (!ordinaryProse(block)) return false;
+    if (previous) {
+      const gap = snapshot.source.slice(inlineEnd(previous), inlineStart(fields[0]));
+      if (gap.trim()) return false;
+      appendRun(actual, gap, []);
+    }
+    for (const field of fields) {
+      if (!ownedInline(field, snapshot.format) || field.extents.some(extent => extent.from < start || extent.to > end) ||
+          field.value != null && (field.from < start || field.to > end)) return false;
+      appendRun(actual, field.value ?? field.text.slice(Math.max(start, field.from) - field.from, Math.min(end, field.to) - field.from), field.marks);
+    }
+    previous = fields.at(-1);
+  }
+  if (snapshot.commentSpans?.some(span => span.from < end && span.to > start)) return false;
+  return JSON.stringify(actual) === JSON.stringify(runs);
+}
+
 /** One editor lifetime owns one trusted fragment. Clipboard data contains only its token. */
 export function createRichClipboard() {
   let saved;
+  const matches = (text, token) => saved && saved.token === token && saved.clipboardText === text;
   return {
     copy(snapshot, pieces, text, range = undefined) {
       saved = null;
       if (!Array.isArray(pieces) || !pieces.length) return null;
       if (range === undefined) range = sourceRange(snapshot, pieces);
-      const first = pieces[0]?.id && snapshot.fields.find(field => field.id === pieces[0].id);
-      if (!range || !Number.isInteger(range.from) || !Number.isInteger(range.to) || range.from < 0 || range.to <= range.from || range.to > snapshot.source.length || first?.kind !== "prose" || !nativeField(first) || first.extents.some(extent => !["strong", "em"].includes(extent.mark)) || snapshot.source.slice(range.from, range.to) !== text) return null;
-      // Structural native copies never enter the inline-rich reparse path.
-      if (paragraphs(snapshot.blocks).some(block => block.kind === "table" && block.from < range.to && block.to > range.from)) return null;
-      const enclosing = (first?.extents || []).filter(extent => extent.mark && range.from >= extent.bodyFrom && range.to <= extent.bodyTo);
-      const native = enclosing.map(extent => snapshot.source.slice(extent.from, extent.bodyFrom)).join("") + text +
-        [...enclosing].reverse().map(extent => snapshot.source.slice(extent.bodyTo, extent.to)).join("");
-      if (/[\r\n]/.test(native)) return null;
-      const parsed = parseDocument(native, snapshot.format), block = parsed.blocks[0];
-      if (parsed.blocks.length !== 1 || block.kind !== "prose" || !block.inline?.length || !parsed.fields.some(field => field.marks.length) ||
-          block.inline.some(field => !field.id || !nativeField(field) || field.value != null ||
-            field.marks.some(mark => !["strong", "em"].includes(mark)) || field.extents.some(extent => !["strong", "em"].includes(extent.mark))) ||
-          projectComments(native, snapshot.format).spans.length) return null;
-      saved = { token: crypto.randomUUID(), format: snapshot.format, text, native, signature: signature(parsed, 0, native.length) };
+      const fragment = inlineSelection(snapshot, pieces, range);
+      if (!fragment?.runs.some(run => run.marks.length) ||
+          text !== (fragment.clipped ? fragment.text : snapshot.source.slice(range.from, range.to))) return null;
+      saved = { ...fragment, token: crypto.randomUUID(), format: snapshot.format, clipboardText: text };
       return saved.token;
     },
-    paste(snapshot, field, from, to, text, token) {
-      if (!saved || saved.token !== token || saved.text !== text || saved.format !== snapshot.format ||
-          !field || !nativeField(field) || field.kind !== "prose" || field.extents.length || field.value != null ||
-          !paragraphs(snapshot.blocks).some(block => block.kind === "prose" && !block.caption && block.inline?.includes(field))) return null;
-      const proof = planEdit(snapshot, { kind: "replace", id: field.id, from, to, text: "" });
-      const change = proof?.changes[0], start = field.from + from, end = field.from + to;
-      if (!change || proof.changes.length !== 1 || change.from !== start || change.to !== end || change.insert) return null;
-      const source = snapshot.source.slice(0, start) + saved.native + snapshot.source.slice(end);
-      const fresh = parseDocument(source, snapshot.format);
-      if (JSON.stringify(signature(fresh, start, start + saved.native.length)) !== JSON.stringify(saved.signature)) return null;
-      return { source, changes: [{ from: start, to: end, expected: snapshot.source.slice(start, end), insert: saved.native }], caret: start + saved.native.length };
+    plain(text, token) {
+      return matches(text, token) ? saved.text : text;
+    },
+    paste(snapshot, field, from, to, text, token, target) {
+      if (!matches(text, token) || saved.format !== snapshot.format) return null;
+      if (field && ownedInline(field, snapshot.format) && field.kind === "prose" && !field.extents.length && field.value == null &&
+          paragraphs(snapshot.blocks).some(block => block.kind === "prose" && !block.caption && block.inline?.includes(field))) {
+        const proof = planEdit(snapshot, { kind: "replace", id: field.id, from, to, text: "" });
+        const change = proof?.changes[0], start = field.from + from, end = field.from + to;
+        if (proof?.changes.length === 1 && change.from === start && change.to === end && !change.insert) {
+          const { native, runs } = saved;
+          const source = snapshot.source.slice(0, start) + native + snapshot.source.slice(end), caret = start + native.length;
+          if (matchingRuns(parseDocument(source, snapshot.format), start, caret, runs)) {
+            return { source, changes: [{ from: start, to: end, expected: change.expected, insert: native }], caret };
+          }
+        }
+      }
+      return target ? planReplaceRange(snapshot, { ...target, text: saved.text, runs: saved.runs }) : null;
     },
   };
 }
-
 
 /** Guarded external strong/em runs, confined to one ordinary native field. */
 export function planStyledPaste(snapshot, field, from, to, runs, { insideLastMark = false } = {}) {

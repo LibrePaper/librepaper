@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createRichClipboard, sourceRange } from "../../web/src/lib/prosemirror-v2/clipboard.js";
+import { createRichClipboard, selectedClipboardText, sourceRange } from "../../web/src/lib/prosemirror-v2/clipboard.js";
 import { parseDocument } from "../../web/src/lib/prosemirror-v2/parse.js";
 const styles = { latex: [String.raw`\textbf{`, "}", String.raw`\emph{`, "}"], typst: ["*", "*", "_", "_"], markdown: ["**", "**", "_", "_"], quarto: ["**", "**", "_", "_"] };
 function copy(clipboard, parsed, from, to) {
   const pieces = parsed.fields.filter(field => field.from < to && field.to > from).map(field => ({ id: field.id, from: Math.max(from, field.from) - field.from, to: Math.min(to, field.to) - field.from }));
-  const range = sourceRange(parsed, pieces), text = parsed.source.slice(range.from, range.to);
+  const range = sourceRange(parsed, pieces), text = selectedClipboardText(parsed, pieces, range) ?? parsed.source.slice(range.from, range.to);
   return { text, token: clipboard.copy(parsed, pieces, text) };
 }
 for (const [format, [bo, bc, eo, ec]] of Object.entries(styles)) {
@@ -54,4 +54,18 @@ test("plain copies do not acquire trusted native insertion metadata", () => {
   const payload = copy(clipboard, parsed, 0, 7);
   assert.equal(payload.text, "foo_bar");
   assert.equal(payload.token, null);
+});
+
+test("clipped styled copies exclude surrounding words on one or several paragraphs", () => {
+  for (const gap of [" then ", "\n\n"]) {
+    const source = `Copy **unselected left**${gap}_right unselected_ away.\n\nDestination: `;
+    const parsed = parseDocument(source, "markdown"), clipboard = createRichClipboard();
+    const from = source.indexOf("left"), to = source.indexOf("right") + "right".length;
+    const payload = copy(clipboard, parsed, from, to);
+    assert.equal(payload.text, `left${gap}right`);
+    assert.ok(payload.token);
+    const target = parsed.fields.find(field => field.text === "Destination: ");
+    const plan = clipboard.paste(parsed, target, target.text.length, target.text.length, payload.text, payload.token);
+    assert.equal(plan?.source, source + `**left**${gap}_right_`);
+  }
 });

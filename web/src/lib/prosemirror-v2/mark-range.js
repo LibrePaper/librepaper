@@ -115,9 +115,9 @@ function delimiters(source, format, mark, known, attempt) {
   return known ? [source.slice(known.from, known.bodyFrom), source.slice(known.bodyTo, known.to)] : styleDelimiter(format, mark);
 }
 
-function inlineChanges(source, format, atoms, attempt) {
+export function inlineChanges(source, format, atoms, attempt, spellingsSource = source, preferred = new Map()) {
   const extents = new Map();
-  const known = new Map();
+  const known = new Map(preferred);
   for (const atom of atoms) for (const extent of atom.extents) {
     extents.set(extentKey(extent), extent);
     if (!known.has(extent.mark)) known.set(extent.mark, extent);
@@ -167,7 +167,7 @@ function inlineChanges(source, format, atoms, attempt) {
     for (const mark of atom.space ? [] : wanted) {
       if (stack.some(entry => entry.mark === mark)) continue;
       const extent = atom.extents.find(item => item.mark === mark);
-      const [open, close] = delimiters(source, format, mark, extent || known.get(mark), attempt);
+      const [open, close] = delimiters(spellingsSource, format, mark, extent || known.get(mark), attempt);
       at(atom.from).insert += open;
       stack.push({ mark, close });
     }

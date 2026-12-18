@@ -16,10 +16,11 @@ import { ReplaceStep } from "prosemirror-transform";
 import { m } from "../paraglide/messages.js";
 import { parseDocument, commentIndex } from "./parse.js";
 import { planEdit, planParagraph, planSpan, planParagraphSpan, planDeleteParagraphs, planMove } from "./model.js";
-import { sourceRange, createRichClipboard, richClipboardType, planStyledPaste, pasteText } from "./clipboard.js";
+import { sourceRange, createRichClipboard, richClipboardType, planStyledPaste, pasteText, selectedClipboardText } from "./clipboard.js";
 import { mapCompositionPosition } from "../prosemirror-shared/composition.js";
 import { scriptMark, styleDelimiter, styleMarks } from "./styles.js";
 import { markState, planMarkRange } from "./mark-range.js";
+import { planReplaceRange } from "./replace-range.js";
 import { planTypingStyle, typingStyleField } from "./typing-style.js";
 import { createSourceOverlay } from "./overlay.js";
 import { renderObject } from "./render.js";
@@ -327,33 +328,48 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     if (!Number.isInteger(startOffset) || !Number.isInteger(endOffset) || trailingBreak && !Number.isInteger(next)) return null;
     return planDeleteParagraphs(snapshot, { from: startOffset, to: endOffset, next });
   };
+  const crossesHiddenComment = (from, to, text) => {
+    const spans = snapshot.commentSpans;
+    if (from >= to || !spans?.length) return false;
+    const start = edgeAt(from, 1), end = edgeAt(to, -1);
+    if (!Number.isInteger(start) || !Number.isInteger(end) || start >= end) return false;
+    const span = spans[commentIndex(spans, start, end)];
+    if (!span) return false;
+    if (!retainedDraft && onRejectedDraft) retainDraft({ engine: "v2", kind: "hidden-comment", source: text,
+      from: span.from, to: span.to, baseSource: source,
+      reason: "transaction-crosses-hidden-comment" }, "transaction-crosses-hidden-comment");
+    return true;
+  };
   const replace = (from, to, text, transaction = null, isolateUndo = text === "" && !view.state.selection.empty) => {
     if (from < to && !text) {
       const paragraphs = deleteParagraphs(from, to);
       if (paragraphs) return commit(paragraphs, isolateUndo);
     }
-    if (from < to && snapshot.commentSpans?.length) {
-      const start = edgeAt(from, 1), end = edgeAt(to, -1), spans = snapshot.commentSpans;
-      if (Number.isInteger(start) && Number.isInteger(end) && start < end) {
-        const span = spans[commentIndex(spans, start, end)];
-        if (span) {
-          if (!retainedDraft && onRejectedDraft) retainDraft({ engine: "v2", kind: "hidden-comment", source: text,
-            from: span.from, to: span.to, baseSource: source,
-            reason: "transaction-crosses-hidden-comment" }, "transaction-crosses-hidden-comment");
-          return false;
-        }
-      }
-    }
+    if (crossesHiddenComment(from, to, text)) return false;
     const { field, range } = visualOwner(from, to) || {};
-    if (!field) {
-      if (!view.state.doc.resolve(from).sameParent(view.state.doc.resolve(to))) {
-        return commit(planParagraphSpan(snapshot, { from: nativeAt(from, 1), to: nativeAt(to, -1), text }), isolateUndo, transaction);
+    const target = from < to ? replacementTarget(from, to) : null;
+    const localFrom = field && nativeLocal(field, from - range.from);
+    const localTo = field && nativeLocal(field, to - range.from);
+    let styledEdge = false;
+    if (target && field?.marks.length && typingStyleField(field) && (from === range.from || to === range.to)) {
+      const remaining = field.text.slice(0, localFrom) + text + field.text.slice(localTo);
+      const whitespaceSeam = (format === "markdown" || format === "quarto") &&
+        (from === range.from && /^\s/.test(remaining) || to === range.to && /\s$/.test(remaining));
+      styledEdge = !text || whitespaceSeam;
+      if (styledEdge) {
+        const replacement = planReplaceRange(snapshot, { ...target, text });
+        if (replacement) return commit(replacement, isolateUndo, transaction);
+        if (whitespaceSeam) return false;
       }
-      const pieces = selectedPieces(from, to);
-      return pieces ? commit(planSpan(snapshot, { pieces, text }), isolateUndo, transaction) : false;
     }
-    return commit(planEdit(snapshot, { kind: "replace", id: field.id, from: nativeLocal(field, from - range.from),
-      to: nativeLocal(field, to - range.from), text }), isolateUndo, transaction);
+    const sameParent = view.state.doc.resolve(from).sameParent(view.state.doc.resolve(to));
+    const plan = field
+      ? planEdit(snapshot, { kind: "replace", id: field.id, from: localFrom, to: localTo, text })
+      : sameParent
+        ? target && planSpan(snapshot, { pieces: target.pieces, text })
+        : planParagraphSpan(snapshot, { from: nativeAt(from, 1), to: nativeAt(to, -1), text });
+    return commit(plan ?? (!styledEdge && target && planReplaceRange(snapshot, { ...target, text })),
+      isolateUndo, transaction);
   };
   const sameMarks = (left, right) => left.length === right.length && left.every(mark => right.includes(mark));
   const captureTypingStyle = () => {
@@ -378,12 +394,20 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     const { field, range } = visualOwner(from, to) || {};
     if (!typingStyleField(field)) return replace(from, to, text);
     const names = storedMarks ? storedMarks.map(mark => mark.type.name) : field.marks;
-    const exit = whitespace && from === range.to && format !== "latex";
-    const desired = exit || whitespace && !field.marks.length ? [] : names;
     const at = field.from + nativeLocal(field, from - range.from);
+    let desired = names;
+    if (whitespace && from === range.to && format !== "latex") {
+      let closing = at;
+      for (const extent of [...field.extents].reverse()) {
+        if (extent.bodyTo !== closing) break;
+        closing = extent.to;
+        desired = desired.filter(mark => mark !== extent.mark);
+      }
+    }
     const accepted = sameMarks(desired, field.marks) ? replace(from, to, text)
       : commit(planTypingStyle(snapshot, field, at, text, desired));
-    if (accepted && whitespace && names.length && !sameMarks(names, desired)) {
+    if (accepted && (storedMarks || whitespace && names.length) &&
+        !sameMarks(names, fieldFor(view.state.selection.from)?.marks ?? [])) {
       view.dispatch(view.state.tr.setStoredMarks(names.map(name => schema.marks[name].create())));
     }
     return accepted;
@@ -402,11 +426,12 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     });
     return pieces.sort((a, b) => a.at - b.at).map(({ piece }) => piece);
   };
+  const replacementTarget = (from, to) => ({ pieces: selectedPieces(from, to),
+    from: edgeAt(from, 1), to: edgeAt(to, -1) });
   const selectedSource = pieces => {
     const range = pieces && sourceRange(snapshot, pieces);
     return range && { range, text: source.slice(range.from, range.to) };
   };
-  // The same text Ctrl+C would copy, or null when nothing is selected or it cannot be copied whole.
   const getSelectedSource = () => {
     const { from, to } = view.state.selection;
     return from === to ? null : selectedSource(selectedPieces(from, to))?.text || null;
@@ -418,10 +443,11 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     const { from, to } = view.state.selection;
     if (from === to) return false;
     event.preventDefault();
-    const data = event.clipboardData, pieces = data && selectedPieces(from, to), selected = data && selectedSource(pieces), text = selected?.text;
+    const data = event.clipboardData, pieces = data && selectedPieces(from, to), selected = data && selectedSource(pieces);
+    const text = data && (selectedClipboardText(snapshot, pieces, selected?.range) ?? selected?.text);
     const candidate = createRichClipboard();
-    const token = text && candidate.copy(snapshot, pieces, text, selected.range);
-    if (text && (!cut || replace(from, to, "", null, true))) {
+    const token = text && candidate.copy(snapshot, pieces, text, selected?.range);
+    if (text && (!cut || !crossesHiddenComment(from, to, "") && replace(from, to, "", null, true))) {
       richClipboard = candidate;
       data.setData("text/plain", text);
       if (token) data.setData(richClipboardType, token);
@@ -538,9 +564,8 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
   const makeVim = () => visualVim({ onUndo, onRedo, onMode, onUnsupported, onSearch });
   let vimPlugin;
   const deleteSelection = () => {
-    const { from, to, $from, $to } = view.state.selection;
-    if (from === to || $from.sameParent($to) &&
-        (!proseParagraph($from.parent) || $from.parentOffset !== 0 || $to.parentOffset !== $to.parent.content.size)) return false;
+    const { from, to } = view.state.selection;
+    if (from === to) return false;
     if (!replace(from, to, "") && statusTimer == null) refusedEdit();
     return true;
   };
@@ -643,7 +668,7 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     handleTextInput(_view, from, to, text, defaultTr) {
       // IME updates may replace the entire DOM text node; its native default
       // transaction carries the caret inside that replacement.
-      if (from !== to && typeof defaultTr === "function") view.dispatch(defaultTr());
+      if ((view.composing || view.state.selection.empty) && from !== to && typeof defaultTr === "function") view.dispatch(defaultTr());
       else if (!typeText(from, to, text)) refusedEdit();
       return true;
     },
@@ -659,18 +684,27 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
       },
       beforeinput(current, event) {
         const selection = current.state.selection, handler = current.props.handleTextInput;
-        if (!(event instanceof InputEvent) || !event.cancelable || event.defaultPrevented || event.inputType !== "insertText" ||
-            event.isComposing || current.composing || typeof event.data !== "string" || !event.data || /[\r\n]/.test(event.data) ||
-            !(selection instanceof TextSelection) || !selection.empty || typeof event.getTargetRanges !== "function" || !handler) return false;
+        if (!(event instanceof InputEvent) || !event.cancelable || event.defaultPrevented || event.isComposing || current.composing) return false;
+        if (["deleteContentBackward", "deleteContentForward"].includes(event.inputType) && !selection.empty) {
+          event.preventDefault();
+          return deleteSelection();
+        }
+        if (event.inputType !== "insertText" || typeof event.data !== "string" || !event.data || /[\r\n]/.test(event.data) ||
+            !(selection instanceof TextSelection) || typeof event.getTargetRanges !== "function" || !handler) return false;
         const targets = event.getTargetRanges(), target = targets.length === 1 ? targets[0] : null;
-        if (!target || target.startContainer !== target.endContainer || target.startOffset !== target.endOffset ||
-            target.startContainer.nodeType !== Node.TEXT_NODE || !current.dom.contains(target.startContainer) ||
-            target.startContainer.parentElement?.closest('[contenteditable="false"]')) return false;
-        let position;
-        try { position = current.posAtDOM(target.startContainer, target.startOffset); } catch { return false; }
-        if (position !== selection.head) return false;
+        if (!target || !current.dom.contains(target.startContainer) || !current.dom.contains(target.endContainer)) return false;
+        for (const node of [target.startContainer, target.endContainer]) {
+          const element = node.nodeType === Node.ELEMENT_NODE ? /** @type {Element} */ (node) : node.parentElement;
+          if (element?.closest('[contenteditable="false"]')) return false;
+        }
+        let from, to;
+        try {
+          from = current.posAtDOM(target.startContainer, target.startOffset, 1);
+          to = current.posAtDOM(target.endContainer, target.endOffset, -1);
+        } catch { return false; }
+        if (from !== selection.from || to !== selection.to) return false;
         const before = source, text = event.data;
-        if (handler(current, position, position, text, () => current.state.tr.insertText(text, position)) !== true) return false;
+        if (handler(current, from, to, text, () => current.state.tr.insertText(text, from, to)) !== true) return false;
         event.preventDefault();
         // Coalesce caret visibility with the next frame rather than measuring it for each key.
         if (source !== before && !inputScrollFrame) inputScrollFrame = requestAnimationFrame(() => {
@@ -697,12 +731,16 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
       // An image or an empty clipboard is not a request to delete a selection.
       if (!text) return true;
       const { from, to } = view.state.selection, { field, range } = visualOwner(from, to) || {};
-      const normalized = pasteText(snapshot, field, text);
+      const token = data.getData(richClipboardType), plainText = richClipboard.plain(text, token);
+      if (crossesHiddenComment(from, to, plainText)) { if (statusTimer == null) refusedEdit(); return true; }
+      const normalized = pasteText(snapshot, field, plainText);
       if (normalized == null) { refusedEdit(); return true; }
-      if (normalized !== text) { if (!replace(from, to, normalized, null, true)) refusedEdit(); return true; }
+      if (normalized !== plainText) { if (!replace(from, to, normalized, null, true)) refusedEdit(); return true; }
       const localFrom = field && nativeLocal(field, from - range.from), localTo = field && nativeLocal(field, to - range.from);
-      let plan = field && richClipboard.paste(snapshot, field, localFrom, localTo, text, data.getData(richClipboardType));
-      if (!plan && field && data.getData("text/html") && slice?.content) {
+      const at = field && field.from + localFrom;
+      const target = from < to ? replacementTarget(from, to) : at == null ? undefined : { pieces: [], from: at, to: at };
+      let plan = richClipboard.paste(snapshot, field, localFrom, localTo, text, token, target);
+      if (!plan && (field || target) && data.getData("text/html") && slice?.content) {
         const paragraphs = []; let onlyParagraphs = slice.content.childCount > 0;
         slice.content.forEach(node => { if (node.type !== schema.nodes.paragraph) onlyParagraphs = false; });
         if (onlyParagraphs) slice.content.forEach(node => paragraphs.push(node.content));
@@ -719,9 +757,12 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
           texts.push(plain);
         });
         const plain = text.replace(/\r\n/g, "\n");
-        if (valid && marked && (texts.join("\n") === plain || texts.join("\n\n") === plain)) plan = planStyledPaste(snapshot, field, localFrom, localTo, runs);
+        if (valid && marked && (texts.join("\n") === plain || texts.join("\n\n") === plain)) {
+          plan = (field && planStyledPaste(snapshot, field, localFrom, localTo, runs)) ||
+            (target && planReplaceRange(snapshot, { ...target, text: runs.map(run => run.text).join(""), runs }));
+        }
       }
-      if (!(plan ? commit(plan, true) : replace(from, to, text, null, true))) refusedEdit();
+      if (!(plan ? commit(plan, true) : replace(from, to, plainText, null, true))) refusedEdit();
       return true;
     },
     dispatchTransaction(transaction) {
