@@ -15,6 +15,7 @@
   let loading = $state(true);
   let error = $state("");
   let trimErrors = $state({});
+  let trimSuccesses = $state({});
   let deleteTemplateErrors = $state({});
   let resultsErrors = $state({});
   let alive = true;
@@ -54,7 +55,7 @@
   const partsOf = (doc) => [
     { key: "figure", name: m.quotasettings_part_figures(), bytes: doc.figureBytes },
     { key: "versions", name: m.quotasettings_part_versions(), bytes: doc.archiveBytes },
-    { key: "history", name: m.common_history(), bytes: doc.historyBytes },
+    { key: "history", name: m.quotasettings_part_document_history(), bytes: doc.historyBytes },
     { key: "results", name: m.quotasettings_part_results(), bytes: doc.resultsBytes ?? 0 },
   ];
   const labelOf = (parts) =>
@@ -87,7 +88,7 @@
   });
 
   function openTrimDialog(doc) {
-    trimTarget = { title: nameOf(doc), slug: doc.slug, historyBytes: doc.historyBytes, archiveBytes: doc.archiveBytes };
+    trimTarget = { title: nameOf(doc), slug: doc.slug, archiveBytes: doc.archiveBytes };
     trimOpen = true;
   }
 
@@ -96,15 +97,18 @@
     if (!slug) return;
     trimPending = true;
     trimErrors = { ...trimErrors, [slug]: "" };
+    trimSuccesses = { ...trimSuccesses, [slug]: "" };
     try {
       const result = await trimHistory(slug);
       // The row and the account bar move at once; the server's own numbers
       // follow.
       const doc = snapshot?.usage?.documents?.find((d) => d.slug === slug);
       if (doc) {
-        doc.historyBytes = 0;
+        const before = doc.historyBytes;
+        doc.historyBytes = result?.historyBytes ?? before;
         doc.archiveBytes = 0;
         doc.figureBytes = Math.max(0, doc.figureBytes - (result?.figureBytes ?? 0));
+        trimSuccesses = { ...trimSuccesses, [slug]: m.quotasettings_trim_success({ before: storageBytes(before), after: storageBytes(doc.historyBytes) }) };
       }
       void reload();
     } catch (cause) {
@@ -216,7 +220,7 @@
       <div class="legend" aria-hidden="true">
         <span><i class="swatch figure"></i>{m.quotasettings_part_figures()}</span>
         <span><i class="swatch versions"></i>{m.quotasettings_part_versions()}</span>
-        <span><i class="swatch history"></i>{m.common_history()}</span>
+        <span><i class="swatch history"></i>{m.quotasettings_part_document_history()}</span>
         <span><i class="swatch results"></i>{m.quotasettings_part_results()}</span>
       </div>
       <div class="toolbar-controls">
@@ -240,6 +244,7 @@
                 {#if doc.template}<span class="badge lp-tone-neutral">{m.common_template()}</span>{/if}
               </div>
               {#if trimErrors[doc.slug]}<div class="trim-error">{trimErrors[doc.slug]}</div>{/if}
+              {#if trimSuccesses[doc.slug]}<div class="trim-success" role="status">{trimSuccesses[doc.slug]}</div>{/if}
               {#if resultsErrors[doc.slug]}<div class="trim-error">{resultsErrors[doc.slug]}</div>{/if}
               {#if deleteTemplateErrors[doc.slug]}<div class="trim-error">{deleteTemplateErrors[doc.slug]}</div>{/if}
             </div>
@@ -276,7 +281,7 @@
   {#if trimTarget}
     <p>{m.quotasettings_trim_keeps_before()}<strong>{trimTarget.title}</strong>{m.quotasettings_trim_keeps_after()}</p>
     <ul class="trim-list">
-      <li>{m.quotasettings_trim_history_item({ size: storageBytes(trimTarget.historyBytes) })}</li>
+      <li>{m.quotasettings_trim_history_item()}</li>
       <li>{m.quotasettings_trim_versions_item({ size: storageBytes(trimTarget.archiveBytes) })}</li>
       <li>{m.quotasettings_trim_chat_item()}</li>
       <li>{m.quotasettings_trim_figures_item()}</li>
@@ -311,12 +316,12 @@
   .results { background: var(--oi-reddish-purple); }
 
   .storage-toolbar { display: flex; justify-content: space-between; align-items: center; gap: calc(var(--spacing) * 2); flex-wrap: wrap; }
-  .legend { display: flex; gap: calc(var(--spacing) * 3); font-size: 0.75rem; color: var(--color-text-secondary); }
+  .legend { display: flex; flex-wrap: wrap; gap: calc(var(--spacing) * 3); font-size: 0.75rem; color: var(--color-text-secondary); }
   .legend span { display: flex; align-items: center; gap: calc(var(--spacing) * 1); }
   .swatch { width: 10px; height: 10px; border-radius: 2px; }
-  .toolbar-controls { display: flex; gap: calc(var(--spacing) * 2); }
+  .toolbar-controls { display: flex; flex-wrap: wrap; max-width: 100%; gap: calc(var(--spacing) * 2); }
   .toolbar-controls input { width: 14rem; }
-  .toolbar-controls select { width: auto; }
+  .toolbar-controls select { width: auto; max-width: 100%; }
 
   .doc-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: calc(var(--spacing) * 3); align-items: center; min-height: 44px; padding: calc(var(--spacing) * 1) 0; border-bottom: 1px solid var(--color-divider); }
   .doc-row:last-child { border-bottom: 0; }
@@ -327,6 +332,7 @@
   .doc-actions { display: flex; gap: calc(var(--spacing) * 1); }
   .doc-total { min-width: 4.5rem; text-align: right; white-space: nowrap; font-size: 0.875rem; font-variant-numeric: tabular-nums; color: var(--color-text-secondary); }
   .trim-error { color: var(--color-error-text); font-size: 0.75rem; }
+  .trim-success { color: var(--color-text-secondary); font-size: 0.75rem; }
   .no-match { color: var(--color-text-secondary); font-size: 0.875rem; }
   .trim-list { padding-left: 1.5rem; margin: calc(var(--spacing) * 2) 0; }
 

@@ -33,14 +33,19 @@ async function freePort() {
 writeFileSync(harness, `
 <script>
   import SettingsDialog from ${JSON.stringify(join(root, "web/src/components/settings/SettingsDialog.svelte"))};
+  import QuotaSettings from ${JSON.stringify(join(root, "web/src/components/settings/QuotaSettings.svelte"))};
   let open = $state(false);
   let category = $state("rendering");
   window.show = (page) => { category = page; open = true; };
   window.applied = [];
 </script>
-<SettingsDialog bind:open bind:category userId="user"
-                onbuildpreferences={(format, next) => { window.applied.push(next); }}
-                remoteConnected={true} />
+{#if location.pathname === "/quota"}
+  <QuotaSettings />
+{:else}
+  <SettingsDialog bind:open bind:category userId="user"
+                  onbuildpreferences={(format, next) => { window.applied.push(next); }}
+                  remoteConnected={true} />
+{/if}
 `);
 
 writeFileSync(clientMock, `
@@ -104,7 +109,27 @@ await build({
 const page = `<!doctype html><html data-theme="librepaper"><head><meta charset="utf-8"><link rel="stylesheet" href="/check.css"><title>settings pages check</title></head><body><script type="module" src="/check.js"></script></body></html>`;
 // Inside the desktop app the page global exists; the plain page is a browser.
 const desktopPage = page.replace("<body>", "<body><script>window.__LIBREPAPER_DESKTOP__ = { base: 'x', version: 'test' }</script>");
+let storageRequests = 0;
+let releaseStorageRefresh;
+const heldStorageRefresh = new Promise((resolve) => { releaseStorageRefresh = resolve; });
 const server = createServer((request, response) => {
+  if (request.url === "/api/account/storage") {
+    storageRequests += 1;
+    const payload = JSON.stringify({ usage: {
+      chargedBytes: storageRequests === 1 ? 4096 : 1024, hardQuotaBytes: 1048576,
+      documents: [{ id: "test", slug: "test", title: "Test document", figureBytes: 0, archiveBytes: 0,
+        historyBytes: storageRequests === 1 ? 4096 : 1024, resultsBytes: 0 }],
+    } });
+    const send = () => { response.setHeader("content-type", "application/json"); response.end(payload); };
+    if (storageRequests === 2) void heldStorageRefresh.then(send);
+    else send();
+    return;
+  }
+  if (request.url === "/api/documents/test/history/trim") {
+    response.setHeader("content-type", "application/json");
+    response.end(JSON.stringify({ historyBytes: 1024 }));
+    return;
+  }
   if (request.url === "/check.js") {
     response.setHeader("content-type", "text/javascript");
     response.end(readFileSync(join(output, "check.js")));
@@ -274,6 +299,23 @@ try {
   assert.equal(await b.evaluate(`[...document.querySelectorAll("#diagnostics-report button")].some((node) => node.textContent.trim() === "Copy diagnostics")`), true, "the panel has Copy diagnostics");
   await b.evaluate(`document.querySelector("#diagnostics-report details summary").click()`);
   await until("the report fills", () => b.evaluate(`/## App/.test(document.querySelector("#diagnostics-report textarea").value) && /## Environment/.test(document.querySelector("#diagnostics-report textarea").value)`), 5000);
+
+  // Trimming updates the document row immediately while the refreshed account
+  // snapshot is still in flight.
+  await b.navigate(`http://127.0.0.1:${port}/quota`);
+  await until("quota page loads", () => b.evaluate(`document.querySelector("#storage-documents .doc-row .doc-total")?.textContent.trim() === "4 KiB"`), 5000);
+  await b.evaluate(`document.querySelector('[aria-label="Trim history for Test document"]').click()`);
+  await until("trim confirmation opens", () => b.evaluate(`Boolean(document.querySelector('[role="dialog"]'))`), 5000);
+  assert.doesNotMatch(await b.evaluate(`document.querySelector('.trim-list').textContent`), /4 KiB/);
+  await b.evaluate(`[...document.querySelectorAll('[role="dialog"] button')].find((button) => button.textContent.trim() === "Trim history").click()`);
+  const rowShowsBothSizes = () => b.evaluate(`
+    document.querySelector(".doc-row .doc-total")?.textContent.trim() === "1 KiB" &&
+    /4 KiB.*1 KiB/.test(document.querySelector('.doc-row [role="status"]')?.textContent)
+  `);
+  await until("trim updates row before refresh", rowShowsBothSizes, 5000);
+  releaseStorageRefresh();
+  await until("trim refresh completes", () => b.evaluate(`document.querySelector("#storage-account").textContent.includes("1 KiB of")`), 5000);
+  assert.equal(await rowShowsBothSizes(), true);
 
   console.log("settings-pages-browser: Rendering shows one section per format with a default preview and, in the desktop app, where it renders and its commands, Tools lists the programs, a browser gets one notice on each desktop page, and a browser has Diagnostics on General");
 } finally {
