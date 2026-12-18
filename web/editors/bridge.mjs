@@ -237,6 +237,7 @@ async function openProject(params = {}) {
   await ensureDir(paths.root);
   const ws = new URL(`${server.replace(/^http/, "ws")}/ws/${encodeURIComponent(slug)}`);
   let socket = null;
+  let heartbeatTimer = null;
   let socketState = "offline";
   let reconnectTimer = null;
   let reconnectDelay = reconnectBase;
@@ -314,6 +315,12 @@ async function openProject(params = {}) {
         socketState = "online";
         reconnectDelay = reconnectBase;
         statusFor(session, socketState);
+        if (heartbeatTimer === null) {
+          heartbeatTimer = setInterval(() => {
+            if (!socket || socket.readyState !== WebSocket.OPEN) return;
+            try { if (typeof socket.ping === "function") socket.ping(); } catch { socket.close(); }
+          }, 15_000);
+        }
         send(session.open());
       } catch (error) {
         notify("status", { state: "error", message: String(error.message || error) });
@@ -328,9 +335,17 @@ async function openProject(params = {}) {
       void handleFrame(frame);
     };
     socket.onerror = () => {};
-    socket.onclose = () => {
+    socket.onclose = (event) => {
+      if (heartbeatTimer !== null) clearInterval(heartbeatTimer);
+      heartbeatTimer = null;
       if (socketState !== "offline") session.disconnected();
       socketState = "offline";
+      if (!session.joined && /auth|forbidden|not found|expired|refused/i.test(event?.reason || "")) {
+        const error = new Error(event.reason || "project could not be joined");
+        joinedReject?.(error);
+        void closeProject();
+        return;
+      }
       statusFor(session, socketState);
       scheduleReconnect();
     };
@@ -372,6 +387,11 @@ async function openProject(params = {}) {
           await modules.api?.message?.(frame);
           await modules.edits?.message?.(frame);
           if (frame.retryable) session.pressure?.(frame.vector);
+          else if (!session.joined) {
+            const error = new Error(frame.message || frame.error || "project could not be joined");
+            joinedReject?.(error);
+            await closeProject();
+          }
           return notify("status", { state: "error", message: frame.message || frame.error || "server error" });
         default:
           await modules.api?.message?.(frame);
@@ -417,6 +437,8 @@ async function openProject(params = {}) {
     durableWaiters.clear();
     session.leave();
     if (socket) socket.close();
+    if (heartbeatTimer !== null) clearInterval(heartbeatTimer);
+    heartbeatTimer = null;
     socket = null;
     active = null;
     statusFor(null, "offline");
