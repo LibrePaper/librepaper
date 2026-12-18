@@ -1,6 +1,6 @@
 // document_compile end to end: an agent token asks the owner's open editor tab
 // to compile a file, and the tab answers through the real LaTeX engines. Setup
-// follows live-preview-browser.mjs; skips when no engine build is present.
+// follows live-preview-browser.mjs and requires a published LaTeX mirror.
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { spawn, spawnSync } from "node:child_process";

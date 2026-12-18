@@ -1,7 +1,7 @@
 // Continuous compile against the real LaTeXML engine: with the preference on
 // the HTML preview updates while typing, without layout shift; with it off the
-// preview waits for a pause. Setup follows latex-html-browser.mjs; skips when
-// no engine build is present.
+// preview waits for a pause. Setup follows latex-html-browser.mjs and requires
+// a published LaTeX mirror.
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { spawn, spawnSync } from "node:child_process";
