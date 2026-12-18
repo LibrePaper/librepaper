@@ -55,7 +55,7 @@ RUN = "python3 " + shlex.quote(ME)
 # Raised only when a change would make an older copy misbehave. The server's
 # MIN_SKILL_VERSION (crates/librepaper-server/src/server/mcp.rs) names the
 # oldest value that still works with it.
-SKILL_VERSION = 1
+SKILL_VERSION = 2
 
 # Set from --project before any command runs.
 PROJECT = None
@@ -611,8 +611,10 @@ def connect(rest):
     inner = payload["result"]
     files = [f["path"] for f in first_result(inner).get("files", []) if f.get("kind") == "text" and f.get("path")]
     perms = inner.get("permissions") or {}
-    if perms.get("suggest") or perms.get("apply"):
+    if perms.get("apply"):
         access = "Edit"
+    elif perms.get("suggest"):
+        access = "Suggest"
     elif perms.get("comment"):
         access = "Comment"
     else:
