@@ -1019,8 +1019,7 @@ impl Server {
         // second recheck here only re-served the same permissions computed
         // moments earlier from `who`.
         let caps = Capabilities::from(who.rung());
-        result["permissions"] =
-            json!({"read":caps.read,"suggest":caps.suggest,"comment":caps.comment,"apply":caps.edit});
+        result["permissions"] = json!({"read":caps.read,"suggest":caps.suggest,"comment":caps.comment,"apply":caps.edit});
         result["limits"] = json!({"control_bytes":MCP_MESSAGE_MAX_BYTES,"source_bytes":self.config.log_quota_bytes,"queries":8,"patches":100,"view_lifetime_seconds":3600,"concurrent_reads":8,"concurrent_effects":8,"concurrent_results":4});
         // The only place a final size is computed: inserting
         // `returned_bytes`/`estimated_tokens` changes the serialized size,

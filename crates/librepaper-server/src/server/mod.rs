@@ -752,7 +752,7 @@ impl Caller {
         Ok(librepaper_engine::storage::postgres::Authority {
             principal_key: self.key.clone(),
             policy_edit: true,
-        policy_suggest: true,
+            policy_suggest: true,
             policy_comment,
             automation: false,
             ..parse_credentials(&self.id, &self.session_generation, "")?
