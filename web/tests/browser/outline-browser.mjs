@@ -373,6 +373,18 @@ try {
   await until("one more undo restores the original text", async () => (await tab.evaluate("window.editorState().text")) === quartoBefore, 5000);
   await until("the outline follows the second undo", () => tab.evaluate("document.querySelector('.outline .outline-heading .outline-title')?.textContent.trim() === 'Quarto heading'"), 5000);
 
+  // Pin the section open before exercising drag-and-drop. The active cursor
+  // can otherwise make the outline open it transiently and collapse it again
+  // as focus moves between the source and outline controls.
+  const quartoToggle = toggleFor("Quarto heading");
+  await until("Quarto heading fold control", () => tab.evaluate(`Boolean(document.querySelector(${JSON.stringify(quartoToggle)}))`), 5000);
+  if (await tab.evaluate(`document.querySelector(${JSON.stringify(quartoToggle)}).getAttribute("aria-expanded") === "true"`)) {
+    await click(quartoToggle);
+    await until("Quarto section collapses", () => tab.evaluate(`document.querySelector(${JSON.stringify(quartoToggle)}).getAttribute("aria-expanded") === "false"`), 5000);
+  }
+  await click(quartoToggle);
+  await until("Quarto section stays open", () => tab.evaluate(`document.querySelector(${JSON.stringify(quartoToggle)}).getAttribute("aria-expanded") === "true" && [...document.querySelectorAll('.outline .outline-title')].some(node => node.textContent.trim() === 'Quarto subsection')`), 5000);
+
   await clickHeading("Quarto heading");
   await waitHeading("Quarto subsection");
 
