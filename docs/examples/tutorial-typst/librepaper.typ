@@ -30,6 +30,13 @@ Typst combines markup, math, and scripting in one compact source file. A small f
 
 Try changing the estimate and leave a comment on this paragraph. Typst Universe packages can be imported with `#import`; LibrePaper fetches requested packages through the host and recompiles with the immutable package version.
 
+Checklist for a first session:
+
+- [x] Open this file in the browser
+- [ ] Change the caption of the icon
+- [ ] Change the value passed to the estimate function
+- [ ] Leave a comment on the paragraph above the checklist
+
 == Working with other clients
 
 A document previews as HTML by default; choose Typst PDF preview for printed layout, or stay on the experimental Typst HTML preview for flowing, semantic output. If a document contains executable Calepin chunks, the desktop app runs them when you press Run code, and the preview shows the stored results. A project export creates an independent local copy of source and assets. Readers render the shared source in their browser and do not need Typst installed.

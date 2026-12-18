@@ -116,8 +116,10 @@ export function orgBlocks(source, { field, opaque }) {
       const marker = source.slice(bullet.from, check?.from ?? body);
       const line = paragraph?.from === body ? paragraph : null;
       const to = line ? endLine(line.to) : endLine(body);
-      const first = textBlock(body, to, line, "item", { marker }, { marker });
-      if (check) first.inline.unshift({ ...opaque(check.from, check.to), optionEnd: true });
+      const box = /^\[([ xX/\-])\]$/.exec(text(check))?.[1];
+      const task = box === undefined ? null : { box, boxAt: check.from + 1, format: "org" };
+      const first = textBlock(body, to, line, "item", { marker, ...(task && { task }) }, check ? {} : { marker });
+      if (check && !task) first.inline.unshift({ ...opaque(check.from, check.to), optionEnd: true });
       return [{ ...first, from }, ...parseSiblings(line ? line.nextSibling : (check ?? bullet).nextSibling)];
     });
   }

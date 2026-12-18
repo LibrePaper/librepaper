@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
+import { readTaskTutorial, tutorialTaskBox } from "./v2-task-browser.mjs";
 
 const title = "Learn LibrePaper with Org";
 const iconPath = "librepaper-icon.png";
@@ -225,6 +226,23 @@ export async function checkV2Org(page) {
     }), { source, iconUrl });
     await figure.locator(".pmv2-figure-missing").waitFor({ state: "visible" });
     assert.equal(await figure.locator("img").getAttribute("src"), null);
+
+    const tutorial = await readTaskTutorial("org", "org");
+    await page.evaluate(source => window.mountCustomPaper("org", source), tutorial);
+    const { box, withState } = await tutorialTaskBox(paper, tutorial, "org");
+    const tutorialIs = expected => page.waitForFunction(value => window.currentText() === value, expected);
+    const undoTutorial = async () => {
+      await paper.focus();
+      await page.keyboard.press("Control+z");
+      await tutorialIs(tutorial);
+    };
+    await box.click();
+    await tutorialIs(withState("X"));
+    await undoTutorial();
+    await box.focus();
+    await page.keyboard.press("Space");
+    await tutorialIs(withState("X"));
+    await undoTutorial();
   } finally {
     await page.evaluate(url => history.replaceState(null, "", url), url);
   }

@@ -103,3 +103,16 @@ test("splitting Org prose at either boundary leaves an editable empty paragraph"
     assert.deepEqual(edit.changes, [{ from: caret, to: caret, expected: "", insert: "New " }]);
   }
 });
+
+test("Org checkbox text edits preserve the native checkbox and list marker", () => {
+  const native = "  2.\t[-]  First\r\n";
+  const snapshot = parseDocument(native, "org");
+  const [item] = snapshot.blocks;
+  assert.deepEqual(item.task, { box: "-", boxAt: native.indexOf("[-]") + 1, format: "org" });
+  assert.equal(item.inline.length, 1);
+  const [field] = item.inline;
+  assert.equal(field.text, "First");
+  const edit = text => planEdit(snapshot, { kind: "replace", id: field.id, from: 0, to: field.text.length, text });
+  assert.deepEqual(edit("Next")?.changes, [{ from: field.from, to: field.to, expected: "First", insert: "Next" }]);
+  assert.equal(planEdit(snapshot, { kind: "split", id: field.id, from: 2 }), null);
+});

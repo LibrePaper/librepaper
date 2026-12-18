@@ -41,6 +41,13 @@ mean(c(2, 4, 6, 8))
 
 Try changing the four values and leave a comment on this paragraph.
 
+Checklist for a first session:
+
+- [x] Open this file in the browser
+- [ ] Change the caption of the icon
+- [ ] Change the four values in the R code block
+- [ ] Leave a comment on the paragraph above the checklist
+
 ## Working with other clients
 
 The browser editor is enough for writing and reading. A one-shot `librepaper export DOCUMENT ./paper-copy` creates an independent local copy of the project source and assets. Readers render the Markdown document in their browser and need no local toolchain.

@@ -143,13 +143,22 @@ function guard(field, openers) {
 }
 
 /** Items of a list, or null. Labels are literal fields, or with "reference" protected. In Beamer the overlay of an item belongs to its protected marker. */
-export function listItems(source, from, to, environments, prose, labels = /** @type {boolean | "reference"} */ (false)) {
+export function listItems(source, from, to, environments, prose, labels = /** @type {boolean | "reference"} */ (false), tasks = false) {
   const beamer = environments.has("frame");
   const items = [...source.slice(from, to).matchAll(beamer ? /\\item(?![A-Za-z@])[ \t]*(?:<[^<>\r\n]*>[ \t]*)?/g : /\\item(?![A-Za-z@])[ \t]*/g)];
   if (!items.length || source.slice(from, from + items[0].index).trim()) return null;
   const children = items.map((item, index) => {
     let body = from + item.index + item[0].length;
     const at = gapEnd(source, body), limit = from + (items[index + 1]?.index ?? to - from);
+    // The empty group prevents TeX from reading the checkbox as an optional item label.
+    const head = tasks && /^\{\}[ \t]+\[([ xX/-])\](?=[ \t\r\n]|$)/.exec(source.slice(body, limit));
+    if (head) {
+      const task = { box: head[1], boxAt: body + head[0].length - 2 };
+      body += head[0].length;
+      while (body < limit && /[ \t]/.test(source[body])) body++;
+      const contentTo = /^[ \t\r\n]*$/.test(source.slice(body, limit)) ? body : limit;
+      return { ...prose(body, contentTo, "item"), from: from + item.index, to: limit, task };
+    }
     let label = null;
     if (labels && source[at] === "[") {
       const end = bracketEnd(source, at);

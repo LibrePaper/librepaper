@@ -41,6 +41,13 @@ data.frame(statistic = c("Mean", "Sample size"),
 
 Quarto combines Markdown prose with executable R or Python cells, captions, and cross-references. The browser can show a saved result while collaborators edit the source. Try changing `values` and leave a comment on this paragraph.
 
+Checklist for a first session:
+
+- [x] Open this file in the browser
+- [ ] Change the caption of the icon
+- [ ] Change the values in the R cell and render locally
+- [ ] Leave a comment on the paragraph above the checklist
+
 ## Working with other clients
 
 Private inputs stay in your Run directory on your computer; readers of the shared project can read its projected source and assets. A project export creates an independent copy of shared source and assets. Uploading a finished HTML file creates an HTML document that readers can open without R, Python, or Quarto.

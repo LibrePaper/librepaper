@@ -14,7 +14,9 @@ const glyphs = { todo: "☐", doing: "◩", done: "☑", cancelled: "☒" };
 export function planTaskCycle(source, task) {
   const { boxAt, box } = task;
   if (source.slice(boxAt - 1, boxAt + 2) !== `[${box}]`) return null;
-  const [change] = cycle(task);
+  const change = task.format === "org"
+    ? { from: boxAt, to: boxAt + 1, insert: STATE_OF[box] === "done" ? " " : "X" }
+    : cycle(task)[0];
   return {
     source: source.slice(0, change.from) + change.insert + source.slice(change.to),
     changes: [{ ...change, expected: box }],
@@ -25,7 +27,7 @@ export function planTaskCycle(source, task) {
 export function taskDecorations(doc, tasks, activate) {
   if (!tasks.length) return DecorationSet.empty;
   return DecorationSet.create(doc, tasks.map(task => Decoration.widget(task.pos, view => {
-    const state = STATE_OF[task.box];
+    const state = task.format === "org" && task.box === "-" ? "doing" : STATE_OF[task.box];
     const button = view.dom.ownerDocument.createElement("button");
     button.type = "button";
     button.className = "pmv2-task-box";

@@ -672,7 +672,7 @@ export function parseDocument(source, format, { caret = -1 } = {}) {
           result.push(region ? { kind: "container", role: "embedded", from: at, to: env.end, children: embedded(region) } : opaque(at, env.end));
         } else if (environments.get(env.environment) === "list") {
           const mark = fields.length;
-          const children = listItems(source, body, env.closeStart, environments, prose, /(?:description|desc)$/.test(env.environment));
+          const children = listItems(source, body, env.closeStart, environments, prose, /(?:description|desc)$/.test(env.environment), env.environment === "itemize" && !macros.has("\\item"));
           if (!children) fields.length = mark;
           const ordered = body === env.openEnd && /^(?:enumerate|compactenum|inparaenum|asparaenum)$/.test(env.environment);
           result.push(children ? { kind: "container", list: true, from: at, to: env.end, children, ...(ordered ? { ordered: true } : {}) } : opaque(at, env.end));
@@ -773,6 +773,12 @@ export function parseDocument(source, format, { caret = -1 } = {}) {
           result.push({ ...prose(body, format === "latex" ? finish - 1 : lineEnd, "heading", { level }), from: at, to: lineEnd, ...extents }); at = lineEnd; continue;
         }
       }
+      const taskHead = format === "typst" && /^-[ \t]+\[([ xX/-])\](?=[ \t]|$)/.exec(line);
+      const taskItem = (head, finish) => {
+        const boxAt = start + head[0].length - 2;
+        const body = boxAt + 2 + /^[ \t]*/.exec(source.slice(boxAt + 2, finish))[0].length;
+        return { ...prose(body, finish, "item"), from: at, to: finish, task: { box: head[1], boxAt } };
+      };
       // A line that starts with a link or text call holding its body is a paragraph, not an object.
       const bodied = format === "typst" && /^#[A-Za-z_][\w-]*[([]/.test(line) && typstTokenAt(source, start, to, comments)?.bodyFrom != null;
       if (format === "typst" && (bodied || !line.startsWith("#"))) {
@@ -795,7 +801,7 @@ export function parseDocument(source, format, { caret = -1 } = {}) {
             if (token) scan = token.to - 1;
           }
         }
-        if (finish > lineEnd) { result.push(prose(start, finish)); at = finish; continue; }
+        if (finish > lineEnd) { result.push(taskHead ? taskItem(taskHead, finish) : prose(start, finish)); at = finish; continue; }
       }
       const inlineEnd = format === "latex" ? latexInlineStart(source, start, to, macros, textGroupEnd) : null;
       if (inlineEnd != null) {
@@ -804,7 +810,8 @@ export function parseDocument(source, format, { caret = -1 } = {}) {
         result.push(prose(at, finish)); at = finish; continue;
       }
       const item = format === "latex" ? null : (format === "typst" ? /^(?:[-+] |\d+[.)] |\/ +)/ : /^(?:[-+] |\d+[.)] )/).exec(source.slice(start, lineEnd));
-      if (item) result.push({ ...prose(start + item[0].length, lineEnd, "item", { marker: item[0] }), from: at, to: lineEnd });
+      if (taskHead) result.push(taskItem(taskHead, lineEnd));
+      else if (item) result.push({ ...prose(start + item[0].length, lineEnd, "item", { marker: item[0] }), from: at, to: lineEnd });
       else if ((format === "markdown" || format === "quarto") && /^<\/?[A-Za-z][\w:-]*(?:\s|>)/.test(line) || format === "latex" && /^\\/.test(line) && !escapeAt(source, start, format) && !/^\\(?:textbf|emph|textit)\{/.test(line) || format === "typst" && /^#/.test(line) && !bodied && !/^#(?:strong|emph)\[/.test(line) || /^(?:```|~~~|:::|---$)/.test(line)) {
         const finish = protectedEnd(start, lineEnd, to);
         const block = opaque(at, finish);
