@@ -1,3 +1,4 @@
+import { authenticatedRelease } from "./release-auth.js";
 // HTML previews have their own engine lifetime: switching the View menu must
 // not change the PDF compiler's settings or bibliography state.
 import { createEngine } from "./driver.js";
@@ -419,4 +420,3 @@ export const cancel = compiler.cancel;
 export const configuration = compiler.configuration;
 export const warm = compiler.warm;
 export const lastCompileSeconds = compiler.lastCompileSeconds;
-import { authenticatedRelease } from "./release-auth.js";
