@@ -15,7 +15,7 @@ import { keymap } from "prosemirror-keymap";
 import { ReplaceStep } from "prosemirror-transform";
 import { m } from "../paraglide/messages.js";
 import { parseDocument, commentIndex } from "./parse.js";
-import { planEdit, planParagraph, planSpan, planParagraphSpan, planMove } from "./model.js";
+import { planEdit, planParagraph, planSpan, planParagraphSpan, planDeleteParagraphs, planMove } from "./model.js";
 import { sourceRange, createRichClipboard, richClipboardType, planStyledPaste, pasteText } from "./clipboard.js";
 import { mapCompositionPosition } from "../prosemirror-shared/composition.js";
 import { scriptMark, styleDelimiter, styleMarks } from "./styles.js";
@@ -311,7 +311,26 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     return true;
   };
   const edit = op => commit(planEdit(snapshot, op), op.kind !== "replace");
+  const proseParagraph = node => node.type === schema.nodes.paragraph && node.attrs.kind === "prose" && !node.attrs.role;
+  const deleteParagraphs = (from, to) => {
+    const $from = view.state.doc.resolve(from), $to = view.state.doc.resolve(to), depth = $from.depth;
+    if (!depth || depth !== $to.depth || $from.start(depth - 1) !== $to.start(depth - 1) || $from.parentOffset !== 0) return null;
+    const parent = $from.node(depth - 1), first = $from.index(depth - 1), last = $to.index(depth - 1);
+    const trailingBreak = last > first && $to.parentOffset === 0;
+    if (trailingBreak ? !proseParagraph($to.parent) : $to.parentOffset !== $to.parent.content.size) return null;
+    for (let index = first; index <= last - Number(trailingBreak); index++) {
+      if (!proseParagraph(parent.child(index))) return null;
+    }
+    const end = trailingBreak ? $to.before() - 1 : to;
+    const startOffset = edgeAt(from, 1), endOffset = edgeAt(end, -1), next = trailingBreak ? edgeAt(to, 1) : undefined;
+    if (!Number.isInteger(startOffset) || !Number.isInteger(endOffset) || trailingBreak && !Number.isInteger(next)) return null;
+    return planDeleteParagraphs(snapshot, { from: startOffset, to: endOffset, next });
+  };
   const replace = (from, to, text, transaction = null, isolateUndo = text === "" && !view.state.selection.empty) => {
+    if (from < to && !text) {
+      const paragraphs = deleteParagraphs(from, to);
+      if (paragraphs) return commit(paragraphs, isolateUndo);
+    }
     if (from < to && snapshot.commentSpans?.length) {
       const start = edgeAt(from, 1), end = edgeAt(to, -1), spans = snapshot.commentSpans;
       if (Number.isInteger(start) && Number.isInteger(end) && start < end) {
@@ -518,8 +537,9 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
   const makeVim = () => visualVim({ onUndo, onRedo, onMode, onUnsupported, onSearch });
   let vimPlugin;
   const deleteSelection = () => {
-    const { from, to } = view.state.selection;
-    if (from === to || view.state.doc.resolve(from).sameParent(view.state.doc.resolve(to))) return false;
+    const { from, to, $from, $to } = view.state.selection;
+    if (from === to || $from.sameParent($to) &&
+        (!proseParagraph($from.parent) || $from.parentOffset !== 0 || $to.parentOffset !== $to.parent.content.size)) return false;
     if (!replace(from, to, "") && statusTimer == null) refusedEdit();
     return true;
   };
