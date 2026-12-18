@@ -585,9 +585,9 @@ pub fn verifies(key: &[u8], purpose: &str, payload: &str, signature: &str) -> bo
 /// deliberately rejects credentials from before purpose separation: accepting
 /// those as a fallback would preserve their cross-use vulnerability.
 ///
-/// Version two carries the complete current identity envelope. The version is
-/// part of the signed purpose, so a payload relabelled with another version
-/// fails its signature instead of being parsed with shifted fields.
+/// Version three adds a signed nonce to the version two identity envelope.
+/// Two sign-ins within the same second can then be revoked independently.
+/// Keep reading version two until previously issued credentials expire.
 pub fn sign_session(key: &[u8], id: &Identity, expiry_unix: i64) -> String {
     sign_identity(key, "session", id, expiry_unix)
 }
@@ -600,17 +600,18 @@ pub fn sign_device(key: &[u8], id: &Identity, expiry_unix: i64) -> String {
 }
 
 fn sign_identity(key: &[u8], purpose: &str, id: &Identity, expiry_unix: i64) -> String {
+    let nonce = base64url(&random_bytes(16));
     // The picture goes before the name: only the name may contain bars.
     let payload = base64url(
         format!(
-            "{}|{}|{}|{}|{}|{}|{}",
+            "{nonce}|{}|{}|{}|{}|{}|{}|{}",
             id.provider, id.handle, id.id, id.session_generation, id.picture, id.name, expiry_unix
         )
         .as_bytes(),
     );
     format!(
-        "v2.{payload}.{}",
-        sign(key, &format!("{purpose}-v2"), &payload)
+        "v3.{payload}.{}",
+        sign(key, &format!("{purpose}-v3"), &payload)
     )
 }
 
@@ -645,15 +646,27 @@ pub fn device_deadline(key: &[u8], token: &str) -> Option<i64> {
 }
 
 fn read_credential(key: &[u8], purpose: &str, credential: &str) -> Option<(Identity, i64)> {
-    let versioned = credential.strip_prefix("v2.")?;
+    let (version, versioned) = credential.split_once('.')?;
+    if !matches!(version, "v2" | "v3") {
+        return None;
+    }
     let (payload, signature) = versioned.split_once('.')?;
-    if !verifies(key, &format!("{purpose}-v2"), payload, signature) {
+    if !verifies(key, &format!("{purpose}-{version}"), payload, signature) {
         return None;
     }
     let raw = base64::engine::general_purpose::URL_SAFE_NO_PAD
         .decode(payload)
         .ok()?;
     let text = String::from_utf8(raw).ok()?;
+    let text = if version == "v3" {
+        let (nonce, identity) = text.split_once('|')?;
+        if nonce.is_empty() {
+            return None;
+        }
+        identity
+    } else {
+        text.as_str()
+    };
     // A profile name may contain bars, so only the last bar separates expiry.
     let (front, expiry) = text.rsplit_once('|')?;
     let expiry = expiry.parse::<i64>().ok()?;

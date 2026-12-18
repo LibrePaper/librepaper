@@ -1860,3 +1860,74 @@ async fn only_the_prefixed_cookie_name_is_read_and_junk_around_it_does_not_hide_
         "case 3: the operator token under the unprefixed name"
     );
 }
+
+#[tokio::test]
+#[ignore = "requires LIBREPAPER_TEST_POSTGRES_URL"]
+async fn logout_revokes_only_the_presented_credential_until_logout_all() {
+    let Some(mut f) = fixture().await else {
+        return;
+    };
+    let expires = librepaper_base::util::now_unix() + 3600;
+    let device = || librepaper_base::auth::sign_device(&f.server.key, &f.owner, expires);
+    let first_token = device();
+    let second_token = device();
+    let first = f.owner_cookie();
+    let second = f.owner_cookie();
+    let me = || f.get(READER_HOST, "/api/me");
+    let logout = |path| {
+        f.post(READER_HOST, path)
+            .header("origin", READER)
+            .header("x-librepaper-client", "test")
+    };
+
+    async fn account(request: reqwest::RequestBuilder) -> String {
+        let response = request.send().await.unwrap();
+        assert_eq!(response.status().as_u16(), 200);
+        let value: Value = response.json().await.unwrap();
+        value["id"].as_str().unwrap().to_owned()
+    }
+    async fn status(request: reqwest::RequestBuilder) -> u16 {
+        request.send().await.unwrap().status().as_u16()
+    }
+
+    assert_eq!(account(me().header("cookie", &first)).await, f.owner.id);
+    assert_eq!(account(me().bearer_auth(&first_token)).await, f.owner.id);
+    assert_eq!(
+        status(logout("/auth/logout").header("cookie", &first)).await,
+        200
+    );
+    assert_eq!(account(me().header("cookie", &first)).await, "");
+    assert_eq!(account(me().header("cookie", &second)).await, f.owner.id);
+    assert_eq!(account(me().bearer_auth(&first_token)).await, f.owner.id);
+    assert_eq!(
+        status(logout("/auth/logout").bearer_auth(&first_token)).await,
+        200
+    );
+    assert_eq!(account(me().bearer_auth(&first_token)).await, "");
+    assert_eq!(account(me().bearer_auth(&second_token)).await, f.owner.id);
+
+    let all = "/auth/logout-all";
+    assert_eq!(status(logout(all)).await, 401);
+    assert_eq!(status(logout(all).bearer_auth(&second_token)).await, 401);
+    let foreign = f
+        .post(READER_HOST, all)
+        .header("origin", DOCS)
+        .header("x-librepaper-client", "test")
+        .header("cookie", &second);
+    assert_eq!(status(foreign).await, 403);
+    assert_eq!(account(me().header("cookie", &second)).await, f.owner.id);
+    let third = f.owner_cookie();
+    assert_eq!(status(logout(all).header("cookie", &second)).await, 200);
+    assert_eq!(account(me().header("cookie", &second)).await, "");
+    assert_eq!(account(me().header("cookie", &third)).await, "");
+    assert_eq!(account(me().bearer_auth(&second_token)).await, "");
+
+    // Sign in again using the account's new generation.
+    let row = super::account_row(&f.server.store.catalog, &f.owner.id)
+        .await
+        .unwrap()
+        .unwrap();
+    f.owner.session_generation = row.session_generation.to_string();
+    let fresh = f.get(READER_HOST, "/api/me").header("cookie", f.owner_cookie());
+    assert_eq!(account(fresh).await, f.owner.id);
+}
