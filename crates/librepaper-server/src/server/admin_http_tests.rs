@@ -417,6 +417,16 @@ async fn the_admin_host_sends_a_stranger_to_github_and_answers_nothing_else() {
         assert_private_headers(&response, what);
     }
 
+    // Equivalent spellings of the configured admin host pass through the
+    // same anonymous authentication gate, with the same response boundary.
+    let canonical = f.get(ADMIN_HOST, "/data?points=10").send().await.unwrap();
+    for host in ["Admin.Paper.Example", "admin.paper.example.", "admin.paper.example:443"] {
+        let response = f.get(host, "/data?points=10").send().await.unwrap();
+        assert_eq!(response.status(), canonical.status(), "{host}");
+        assert_eq!(header(&response, "www-authenticate"), header(&canonical, "www-authenticate"), "{host}");
+        assert_private_headers(&response, host);
+    }
+
     let page = f.get_as_operator(ADMIN_HOST, "/").send().await.unwrap();
     assert_eq!(page.status().as_u16(), 200);
     assert_private_headers(&page, "the page");
