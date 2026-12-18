@@ -56,10 +56,19 @@ export function planTypingStyle(snapshot, field, at, text, names) {
   const firstRemoved = field.extents.findIndex(extent => !desired.includes(extent.mark));
   const retained = firstRemoved < 0 ? field.extents : field.extents.slice(0, firstRemoved);
   const exited = firstRemoved < 0 ? [] : field.extents.slice(firstRemoved).reverse();
-  let start = at;
-  for (const extent of exited) {
-    if (start !== extent.bodyTo) return null;
-    start = extent.to;
+  let start = at, leave = "", resume = "";
+  const atOpening = exited.every((extent, index) => extent.bodyFrom === (exited[index - 1]?.from ?? at));
+  if (exited.length && atOpening) {
+    start = exited.at(-1).from;
+  } else {
+    for (const extent of exited) {
+      if (!leave && start === extent.bodyTo) {
+        start = extent.to;
+      } else {
+        leave += source.slice(extent.bodyTo, extent.to);
+        resume = source.slice(extent.from, extent.bodyFrom) + resume;
+      }
+    }
   }
 
   const plain = planEdit(snapshot, { kind: "replace", id: field.id, from: local, to: local, text });
@@ -68,13 +77,17 @@ export function planTypingStyle(snapshot, field, at, text, names) {
 
   const added = desired.filter(mark => !retained.some(extent => extent.mark === mark));
   const markdown = format === "markdown" || format === "quarto";
-  const variants = markdown ? ["_", "*"] : [null];
+  const primary = added.map(mark => styleDelimiter(format, mark));
+  const variants = [primary];
+  if (markdown && added.includes("em")) variants.push(primary.map((pair, index) => added[index] === "em" ? ["_", "_"] : pair));
+  if (format === "typst" && added.some(mark => mark === "em" || mark === "strong")) {
+    variants.push(primary.map((pair, index) => added[index] === "em" ? ["#emph[", "]"] : added[index] === "strong" ? ["#strong[", "]"] : pair));
+  }
   const before = JSON.stringify(signature(snapshot.fields, 0, start));
   const after = JSON.stringify(signature(snapshot.fields, start, source.length));
-  for (const emphasis of variants) {
-    const delimiters = added.map(mark => emphasis && mark === "em" ? [emphasis, emphasis] : styleDelimiter(format, mark));
-    const open = delimiters.map(pair => pair[0]).join("");
-    const close = delimiters.reverse().map(pair => pair[1]).join("");
+  for (const delimiters of variants) {
+    const open = leave + delimiters.map(pair => pair[0]).join("");
+    const close = [...delimiters].reverse().map(pair => pair[1]).join("") + resume;
     const insert = open + change.insert + close;
     const next = source.slice(0, start) + insert + source.slice(start);
     const fresh = parseDocument(next, format);
