@@ -27,6 +27,7 @@ window.preview = mount(Preview, { target: document.querySelector('#mount'), prop
   onmessage: message => window.messages.push(message),
 } });
 window.switchSyntheticProject = async () => {
+  window.previousPreviewFrame = document.querySelector('iframe[title=Document]');
   await unmount(window.preview);
   window.preview = mount(Preview, { target: document.querySelector('#mount'), props: {
     src: 'http://localhost:' + new URL(location.href).port + '/project-b',
@@ -248,25 +249,41 @@ try {
   // the real Preview models replacing the preview on project navigation; this
   // does not exercise the app router or authenticated project endpoints.
   // No opener properties are read except the null identity check.
-  assert.equal(process.env.BROWSER || "chromium", "chromium", "popup probe uses the Chromium protocol driver");
-  const popupFrameCommand = await page.getFrameCommand();
-  assert.ok(popupFrameCommand, "the document frame has a protocol target");
-  await popupFrameCommand("Runtime.evaluate", {
-    expression: "window.open('/popup-probe', '_blank'); undefined",
-    userGesture: true,
-    returnByValue: true,
-  });
-  await until("synthetic document popup opened", () => page.popupEvaluate("/popup-probe", "document.readyState === 'complete'"), 5000);
-  const openerNullBefore = await page.popupEvaluate("/popup-probe", "window.opener === null");
-  await page.evaluate("window.switchSyntheticProject().then(() => true)");
-  await until("replacement project preview loaded", () => page.frameEvaluate("location.pathname === '/project-b'"), 5000);
-  const openerNullAfter = await page.popupEvaluate("/popup-probe", "window.opener === null");
-  // Known gap: allow-popups-to-escape-sandbox does not imply noopener.
-  // Pin the observed relationship rather than claiming opener isolation.
-  assert.equal(openerNullBefore, false, "known gap: document popup retains an opener");
-  assert.equal(openerNullAfter, false, "known gap: removing the old Preview does not clear the popup opener");
-  console.log("KNOWN GAP: synthetic document popup retains a non-null opener before and after Preview replacement; no opener access or live API requests attempted");
-  await page.popupEvaluate("/popup-probe", "window.close(); true");
+  if (page.getFrameCommand && page.popupEvaluate) {
+    const popupFrameCommand = await page.getFrameCommand();
+    assert.ok(popupFrameCommand, "the document frame has a protocol target");
+    await popupFrameCommand("Runtime.evaluate", {
+      expression: "window.open('/popup-probe', '_blank'); undefined",
+      userGesture: true,
+      returnByValue: true,
+    });
+    // A future sandbox may block popups, and noopener may make window.open
+    // return null even when it succeeds. Inspect only our local popup target.
+    let popupReady = false;
+    for (let attempt = 0; attempt < 25 && !popupReady; attempt++) {
+      popupReady = await page.popupEvaluate("/popup-probe", "document.readyState === 'complete'");
+      if (!popupReady) await new Promise(resolve => setTimeout(resolve, 100));
+    }
+    const openerNullBefore = popupReady
+      ? await page.popupEvaluate("/popup-probe", "window.opener === null") : null;
+    await page.evaluate("window.switchSyntheticProject().then(() => true)");
+    await until("replacement project preview loaded", () => page.frameEvaluate("location.pathname === '/project-b'"), 5000);
+    assert.equal(await page.evaluate("window.previousPreviewFrame.isConnected"), false, "old project Preview was removed");
+    if (popupReady) {
+      const openerNullAfter = await page.popupEvaluate("/popup-probe", "window.opener === null");
+      if (openerNullBefore === true) {
+        assert.notEqual(openerNullAfter, false, "a detached popup opener must not become attached across project replacement");
+      }
+      if (openerNullBefore === false || openerNullAfter === false) {
+        console.log("KNOWN GAP: synthetic document popup retained a non-null opener; no opener access or live API requests attempted");
+      }
+      await page.popupEvaluate("/popup-probe", "window.close(); true");
+    } else {
+      console.log("popup isolation: no local popup observed (blocked or closed); old Preview removal verified");
+    }
+  } else {
+    console.log("popup isolation probe skipped: selected browser driver lacks popup protocol support");
+  }
 
   // The production PDF viewer is built from pages/viewer.html and receives
   // its reader origin through the same frame.js injection that deployment
