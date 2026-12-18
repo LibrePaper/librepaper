@@ -25,12 +25,16 @@ function setAttribute(element, name, value) {
 
 // Copy only the volatile attributes through two subtrees of the same shape.
 function refreshVolatile(old, fresh) {
-  if (old.nodeType !== 1 || old.outerHTML === fresh.outerHTML) return;
+  if (old.nodeType !== 1) return;
   for (const name of VOLATILE_ATTRIBUTES) {
     if (fresh.hasAttribute(name)) setAttribute(old, name, fresh.getAttribute(name));
     else if (old.hasAttribute(name)) old.removeAttribute(name);
   }
-  for (let i = 0; i < old.children.length; i++) refreshVolatile(old.children[i], fresh.children[i]);
+  for (let i = 0; i < old.children.length; i++) {
+    const oldChild = old.children[i];
+    const freshChild = fresh.children[i];
+    if (!oldChild.isEqualNode(freshChild)) refreshVolatile(oldChild, freshChild);
+  }
 }
 
 // Make `old` become `fresh` (same node type and tag) without replacing it.
@@ -47,25 +51,35 @@ function morphNode(old, fresh) {
 export function morphChildren(target, source) {
   const old = [...target.childNodes];
   const fresh = [...source.childNodes];
-  const oldSig = old.map(signature);
-  const freshSig = fresh.map(signature);
+  const signatures = new Map();
+
+  function cachedSignature(node) {
+    if (!signatures.has(node)) signatures.set(node, signature(node));
+    return signatures.get(node);
+  }
+
+  function match(oldNode, freshNode) {
+    if (oldNode.isEqualNode(freshNode)) return true;
+    if (cachedSignature(oldNode) !== cachedSignature(freshNode)) return false;
+    refreshVolatile(oldNode, freshNode);
+    return true;
+  }
 
   // Unchanged nodes at either end stay where they are.
   let head = 0;
-  while (head < old.length && head < fresh.length && oldSig[head] === freshSig[head]) {
-    refreshVolatile(old[head], fresh[head]);
+  while (head < old.length && head < fresh.length && match(old[head], fresh[head])) {
     head++;
   }
   let tail = 0;
   while (tail < old.length - head && tail < fresh.length - head
-    && oldSig[old.length - 1 - tail] === freshSig[fresh.length - 1 - tail]) {
-    refreshVolatile(old[old.length - 1 - tail], fresh[fresh.length - 1 - tail]);
+    && match(old[old.length - 1 - tail], fresh[fresh.length - 1 - tail])) {
     tail++;
   }
 
   const oldMiddle = old.slice(head, old.length - tail);
   const freshMiddle = fresh.slice(head, fresh.length - tail);
-  const oldMiddleSig = oldSig.slice(head, old.length - tail);
+  const oldMiddleSig = oldMiddle.map(cachedSignature);
+  const freshMiddleSig = freshMiddle.map(cachedSignature);
 
   // Unused old nodes by signature, in document order, so duplicates pair off
   // first to first. `pending` counts the new nodes still waiting for a
@@ -76,18 +90,18 @@ export function morphChildren(target, source) {
     available.get(oldMiddleSig[i]).push(node);
   });
   const pending = new Map();
-  for (const sig of freshSig.slice(head, fresh.length - tail)) pending.set(sig, (pending.get(sig) || 0) + 1);
+  for (const sig of freshMiddleSig) pending.set(sig, (pending.get(sig) || 0) + 1);
 
   const used = new Set();
   let next = 0; // first old node not yet consumed, in order
   let place = old[head] ?? null; // the node the next result must precede
 
   freshMiddle.forEach((node, i) => {
-    const sig = freshSig[head + i];
+    const sig = freshMiddleSig[i];
     pending.set(sig, pending.get(sig) - 1);
     let result = available.get(sig)?.shift();
     if (result) {
-      refreshVolatile(result, node);
+      if (!result.isEqualNode(node)) refreshVolatile(result, node);
     } else {
       while (next < oldMiddle.length && used.has(oldMiddle[next])) next++;
       const candidate = oldMiddle[next];
