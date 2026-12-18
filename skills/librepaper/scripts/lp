@@ -160,9 +160,12 @@ def remove_private(path):
     os.remove(path)
 
 
-def write_private(path, text):
-    directory = os.path.dirname(path)
-    private_directory(directory, create=True)
+def write_private(path, text, managed=True):
+    directory = os.path.dirname(path) or "."
+    if managed:
+        private_directory(directory, create=True)
+    else:
+        os.makedirs(directory, mode=0o700, exist_ok=True)
     if os.path.lexists(path) and stat.S_ISLNK(os.lstat(path).st_mode):
         raise OSError("symlink token file")
     fd, temporary = tempfile.mkstemp(prefix=".lp-", dir=directory)
@@ -336,7 +339,8 @@ def remember_epoch(result, path):
     epoch = inner.get("operation_epoch") if isinstance(inner, dict) else None
     if epoch:
         try:
-            write_private(path, epoch)
+            write_private(path, epoch, managed=not bool(
+                os.environ.get("LIBREPAPER_AGENT_TOKEN_FILE", "").strip()))
         except OSError as error:
             print(f"lp: could not remember operation_epoch: {error.strerror}", file=sys.stderr)
 
@@ -662,7 +666,7 @@ def connect(rest):
     if explicit:
         path = os.path.expanduser(explicit)
         try:
-            write_private(path, value)
+            write_private(path, value, managed=False)
         except OSError as error:
             die(f"cannot write {path}: {error.strerror}")
     else:

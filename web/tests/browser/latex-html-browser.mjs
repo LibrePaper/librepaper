@@ -15,9 +15,10 @@ import { postgresTestDatabase } from "../helpers/postgres-test.mjs";
 const root = resolve(import.meta.dirname, "../../..");
 const engineRoot = resolve(process.env.LATEXML_DIST || join(root, "../wasm-latex/wasm-build/dist"));
 const mirror = resolve(process.env.MIRROR || join(root, "../wasm-latex/mirror"));
+const usePublishedMirror = Boolean(process.env.LIBREPAPER_BIN) || process.env.LATEXML_USE_MIRROR === "1";
 const hostedMirrorUrl = process.env.LATEXML_MIRROR_URL?.replace(/\/?$/, "/");
 if (hostedMirrorUrl && !/^https:\/\//i.test(hostedMirrorUrl)) throw new Error("LATEXML_MIRROR_URL must use HTTPS");
-if (!existsSync(engineRoot) || (!hostedMirrorUrl && !existsSync(mirror))) {
+if ((!hostedMirrorUrl && !usePublishedMirror && !existsSync(engineRoot)) || (!hostedMirrorUrl && !existsSync(mirror))) {
   console.log("latex-html-browser: no wasm-latex engine build or mirror next to this checkout; skipping (build wasm-latex, or set LATEXML_DIST and LATEXML_MIRROR_URL)");
   process.exit(0);
 }
@@ -38,7 +39,7 @@ const release = structuredClone(hostedMirrorUrl
 // Exercise the actual deployment release when checking an assembled mirror.
 // Otherwise overlay freshly built artifacts for engine development.
 const legacyRelease = "legacy-release";
-const useMirror = Boolean(hostedMirrorUrl) || process.env.LATEXML_USE_MIRROR === "1";
+const useMirror = Boolean(hostedMirrorUrl) || usePublishedMirror;
 const engineFiles = [
   "latexml.worker.js", "latexml.js", "latexml.wasm", "kpse-resolve.js", "bundle-mode.js", "latexml.css",
   "LaTeXML.css", "LaTeXML-blue.css", "LaTeXML-marginpar.css", "LaTeXML-navbar-left.css", "LaTeXML-navbar-right.css",
