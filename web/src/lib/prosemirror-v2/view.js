@@ -357,8 +357,7 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
         (from === range.from && /^\s/.test(remaining) || to === range.to && /\s$/.test(remaining));
       styledEdge = !text || whitespaceSeam;
       if (styledEdge) {
-        const replacement = planReplaceRange(snapshot, { ...target, text,
-          runs: text ? [{ text, marks: field.marks }] : undefined });
+        const replacement = planReplaceRange(snapshot, { ...target, text });
         if (replacement) return commit(replacement, isolateUndo, transaction);
         if (whitespaceSeam) return false;
       }
