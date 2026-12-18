@@ -107,7 +107,7 @@ export function sourceRange({ source, fields, blocks, format }, pieces) {
 
 export const richClipboardType = "application/x-librepaper-v2-inline";
 const paragraphs = blocks => blocks.flatMap(block => [block, ...paragraphs(block.children || [])]);
-const ownedInline = (field, format) => nativeField(field) &&
+const ownedInline = (field, format) => Boolean(field?.id) && nativeField(field) &&
   field.marks.every(mark => styleDelimiter(format, mark)) && field.extents.every(extent => styleDelimiter(format, extent.mark));
 
 function appendRun(runs, text, marks) {
