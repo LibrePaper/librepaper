@@ -3835,5 +3835,9 @@
   "pdfcheck_heading": "見出しレベルが飛んでいます",
   "pdfcheck_heading_hint": "見出しレベルは順番に使ってください。例：レベル1、次に2、次に3",
   "pdfcheck_version": "PDFバージョンがPDF/UA-1と互換性がありません",
-  "pdfcheck_version_hint": "このチェックではPDF 1.7を使ってください"
+  "pdfcheck_version_hint": "このチェックではPDF 1.7を使ってください",
+  "newproject_storage_exceeded": "選択したファイルの合計サイズは{size}です。残りのストレージは{remaining}です。ファイルを削除するか、空き容量を増やしてからもう一度お試しください。",
+  "common_project_storage_full": "プロジェクトの所有者には、このファイルを保存するための十分なストレージがありません。空き容量を増やすか、より小さいファイルを選んでください。",
+  "common_server_storage_full": "サーバーにアップロードするための十分なストレージがありません。しばらくしてからもう一度お試しください。",
+  "common_upload_check_failed": "利用可能なストレージを確認できませんでした。もう一度お試しください。"
 }

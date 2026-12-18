@@ -3850,5 +3850,9 @@
   "pdfcheck_heading": "Nível de título ignorado",
   "pdfcheck_heading_hint": "Use níveis sequenciais, por exemplo 1, depois 2 e então 3",
   "pdfcheck_version": "Versão PDF incompatível com PDF/UA-1",
-  "pdfcheck_version_hint": "Use PDF 1.7 nesta verificação"
+  "pdfcheck_version_hint": "Use PDF 1.7 nesta verificação",
+  "newproject_storage_exceeded": "Os arquivos selecionados ocupam {size}. Você ainda tem {remaining} de armazenamento. Remova arquivos ou libere espaço e tente novamente.",
+  "common_project_storage_full": "O proprietário do projeto não tem espaço de armazenamento suficiente para este arquivo. Libere espaço ou escolha um arquivo menor.",
+  "common_server_storage_full": "O servidor não tem espaço de armazenamento suficiente para este envio. Tente novamente mais tarde.",
+  "common_upload_check_failed": "Não foi possível verificar o espaço de armazenamento disponível. Tente novamente."
 }

@@ -243,13 +243,15 @@ pub(super) fn refusal(reason: &str, scope: &str) -> Reply {
 }
 
 /// Whether a request's bytes are relayed by this server, and so take a
-/// transfer permit. A signed link (`/api/.../assets/{sha}/link`) does no byte
-/// work, so it is not a transfer path.
+/// transfer permit. Signed links and quota checks do no byte work.
 fn transfer_path(path: &str) -> bool {
     if path.starts_with("/assets/") {
         return true;
     }
-    path.starts_with("/api/") && path.contains("/assets/") && !path.ends_with("/link")
+    path.starts_with("/api/")
+        && path.contains("/assets/")
+        && !path.ends_with("/link")
+        && !path.ends_with("/assets/check")
 }
 
 /// How long a page may wait for one relayed file before it is refused. A
@@ -317,6 +319,47 @@ fn direct_operator_request(peer: SocketAddr, headers: &HeaderMap) -> bool {
             .is_none_or(|h| h == "same-origin" || h == "none")
 }
 
+/// A bounded description of the document operation, never the document key.
+fn request_operation(path: &str, method: &str) -> &'static str {
+    if path == "/api/account/upload-check" {
+        return "upload_check";
+    }
+    if path == "/api/documents" && method == "POST" {
+        return "document_upload";
+    }
+    if path.starts_with("/ws/") {
+        return "websocket_handshake";
+    }
+    let Some(rest) = path.strip_prefix("/api/documents/") else {
+        return "other";
+    };
+    let Some((_, tail)) = rest.split_once('/') else {
+        return "document";
+    };
+    match tail.split('/').next().unwrap_or_default() {
+        "assets" => {
+            if tail.split('/').nth(1) == Some("check") {
+                "document_assets_check"
+            } else if method == "GET" {
+                "document_assets_fetch"
+            } else if method == "POST" || method == "PUT" {
+                "document_assets_upload"
+            } else {
+                "document_assets"
+            }
+        }
+        "project" => "document_project",
+        "state" => "document_state",
+        "snapshot" => "document_snapshot",
+        "source" => "document_source",
+        _ => "document",
+    }
+}
+
+fn should_log_slow_request(status: u16, elapsed: Duration, route: &str) -> bool {
+    status < 400 && elapsed >= Duration::from_secs(1) && route != "admin" && route != "health"
+}
+
 pub(super) async fn middleware(
     axum::extract::State(server): axum::extract::State<Arc<Server>>,
     ConnectInfo(peer): ConnectInfo<SocketAddr>,
@@ -333,7 +376,8 @@ pub(super) async fn middleware(
     } else {
         super::metrics::route_class(request.uri().path())
     };
-    let method = request.method().as_str().to_owned();
+    let method = super::metrics::method_class(request.method().as_str());
+    let operation = request_operation(request.uri().path(), method);
     let mut response = middleware_inner(
         axum::extract::State(server.clone()),
         ConnectInfo(peer),
@@ -343,25 +387,119 @@ pub(super) async fn middleware(
     .await;
     server
         .metrics
-        .record_middleware_result(route, &method, response.status().as_u16(), started);
+        .record_middleware_result(route, method, response.status().as_u16(), started);
     // The id lets a user's diagnostics report point at this log line. The
-    // line holds the route class only, so no slug or key reaches the log.
-    // Only a failed request is logged, because a report cites only those.
+    // lines use bounded route and operation labels, so no slug or key reaches the log.
+    let elapsed = started.elapsed();
     if let Ok(value) = axum::http::HeaderValue::from_str(&request_id.to_string()) {
         response.headers_mut().insert("x-request-id", value);
     }
     let status = response.status().as_u16();
-    if status >= 400 {
+    if status >= 400 || should_log_slow_request(status, elapsed, route) {
+        let message = if status >= 400 {
+            "request failed"
+        } else {
+            "slow request"
+        };
         tracing::info!(
             request_id = %request_id,
             method = %method,
             route = route,
+            operation,
             status,
-            ms = started.elapsed().as_millis() as u64,
-            "request failed"
+            ms = elapsed.as_millis() as u64,
+            "{}", message
         );
     }
     response
+}
+
+#[cfg(test)]
+mod slow_request_log_tests {
+    use super::{request_operation, should_log_slow_request};
+    use std::time::Duration;
+
+    #[test]
+    fn logs_successes_at_one_second_but_not_failures_or_operator_traffic() {
+        assert!(!should_log_slow_request(
+            200,
+            Duration::from_millis(999),
+            "api_documents"
+        ));
+        assert!(should_log_slow_request(
+            200,
+            Duration::from_secs(1),
+            "api_documents"
+        ));
+        assert!(should_log_slow_request(
+            399,
+            Duration::from_secs(1),
+            "api_documents"
+        ));
+        assert!(!should_log_slow_request(
+            400,
+            Duration::from_secs(1),
+            "api_documents"
+        ));
+        assert!(!should_log_slow_request(
+            200,
+            Duration::from_secs(2),
+            "admin"
+        ));
+        assert!(!should_log_slow_request(
+            200,
+            Duration::from_secs(2),
+            "health"
+        ));
+    }
+
+    #[test]
+    fn operation_labels_are_fixed_and_document_actions_are_distinguished() {
+        assert_eq!(
+            request_operation("/api/documents", "POST"),
+            "document_upload"
+        );
+        assert_eq!(
+            request_operation("/api/account/upload-check", "POST"),
+            "upload_check"
+        );
+        assert_eq!(
+            request_operation("/api/documents/private/assets/check", "POST"),
+            "document_assets_check"
+        );
+        assert_eq!(
+            request_operation("/api/documents/private/assets/abc", "GET"),
+            "document_assets_fetch"
+        );
+        assert_eq!(
+            request_operation("/api/documents/private/assets", "PUT"),
+            "document_assets_upload"
+        );
+        assert_eq!(
+            request_operation("/api/documents/private/project", "PUT"),
+            "document_project"
+        );
+        assert_eq!(
+            request_operation("/api/documents/private/state", "GET"),
+            "document_state"
+        );
+        assert_eq!(
+            request_operation("/api/documents/private/snapshot", "GET"),
+            "document_snapshot"
+        );
+        assert_eq!(
+            request_operation("/api/documents/private/source", "GET"),
+            "document_source"
+        );
+        assert_eq!(
+            request_operation("/ws/private", "GET"),
+            "websocket_handshake"
+        );
+        assert_eq!(
+            request_operation("/api/documents/private/private-slug", "GET"),
+            "document"
+        );
+    }
 }
 
 async fn middleware_inner(
@@ -1230,6 +1368,7 @@ mod transfer_admission_tests {
             "/api/documents/abc/assets/{digest}/link"
         )));
         assert!(!transfer_path("/api/documents/abc"));
+        assert!(!transfer_path("/api/documents/abc/assets/check"));
     }
 
     #[tokio::test(start_paused = true)]

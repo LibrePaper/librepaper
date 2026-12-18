@@ -222,7 +222,7 @@ impl Metrics {
 
     pub fn record_request(&self, route: &str, method: &str, status: u16, elapsed: Duration) {
         let route = ROUTES[route_index(route)];
-        let method = METHODS[method_index(method)];
+        let method = method_class(method);
         let status_class = STATUS_CLASSES[usize::from(status / 100).saturating_sub(1).min(4)];
         self.requests
             .get_or_create(&RequestLabels {
@@ -459,6 +459,10 @@ fn method_index(method: &str) -> usize {
         .iter()
         .position(|known| *known == method)
         .unwrap_or(METHODS.len() - 1)
+}
+
+pub(super) fn method_class(method: &str) -> &'static str {
+    METHODS[method_index(method)]
 }
 
 /// Map untrusted request paths to a small fixed set of route classes.
@@ -869,6 +873,12 @@ mod tests {
         );
         assert_eq!(route_class("/raw/secret-document/abc"), "raw");
         assert_eq!(route_class("/unknown/private"), "other");
+    }
+
+    #[test]
+    fn method_classes_are_limited_to_the_metrics_allowlist() {
+        assert_eq!(method_class("GET"), "GET");
+        assert_eq!(method_class("CUSTOM SECRET"), "OTHER");
     }
 
     #[test]

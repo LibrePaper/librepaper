@@ -3850,5 +3850,9 @@
   "pdfcheck_heading": "Überschriftenebene übersprungen",
   "pdfcheck_heading_hint": "Verwenden Sie aufeinanderfolgende Ebenen, zum Beispiel 1, dann 2, dann 3",
   "pdfcheck_version": "PDF-Version nicht mit PDF/UA-1 kompatibel",
-  "pdfcheck_version_hint": "Verwenden Sie für diese Prüfung PDF 1.7"
+  "pdfcheck_version_hint": "Verwenden Sie für diese Prüfung PDF 1.7",
+  "newproject_storage_exceeded": "Die ausgewählten Dateien belegen {size}. Ihnen stehen noch {remaining} Speicherplatz zur Verfügung. Löschen Sie Dateien oder geben Sie Speicherplatz frei und versuchen Sie es erneut.",
+  "common_project_storage_full": "Der Eigentümer des Projekts hat nicht genug Speicherplatz für diese Datei. Geben Sie Speicherplatz frei oder wählen Sie eine kleinere Datei.",
+  "common_server_storage_full": "Der Server hat nicht genug Speicherplatz für diesen Upload. Versuchen Sie es später erneut.",
+  "common_upload_check_failed": "Der verfügbare Speicherplatz konnte nicht geprüft werden. Bitte versuchen Sie es erneut."
 }

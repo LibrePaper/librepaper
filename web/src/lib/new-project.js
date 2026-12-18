@@ -6,6 +6,29 @@ import { FORMATS, formatNamed, matchTemplates } from "./starter.js";
 import { checkDirectoryPath, checkPath, collisionKey, normalisePath } from "./paths.js";
 import { m } from "./paraglide/messages.js";
 import { basename, copyPath, inside, parentPath } from "./file-manager.js";
+import { sha256Hex } from "./digest.js";
+
+/// The bytes a new project will add, counting identical assets once.
+export async function projectedUploadBytes(entries, rules) {
+  let total = entries.reduce((sum, entry) => sum + entry.file.size, 0);
+  const groups = new Map();
+  for (const entry of entries) {
+    if (checkPath(rules, entry.finalPath)?.kind !== "asset") continue;
+    const group = groups.get(entry.file.size) ?? [];
+    group.push(entry.file);
+    groups.set(entry.file.size, group);
+  }
+  for (const group of groups.values()) {
+    if (group.length < 2) continue;
+    const seen = new Set();
+    for (const file of group) {
+      const digest = await sha256Hex(await file.arrayBuffer());
+      if (seen.has(digest)) total -= file.size;
+      else seen.add(digest);
+    }
+  }
+  return total;
+}
 
 /// Built-in templates and the caller's own, as one list. The Blank tab is not
 /// a template; the built-in empty document is one of the templates.

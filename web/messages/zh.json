@@ -3835,5 +3835,9 @@
   "pdfcheck_heading": "标题级别不连续",
   "pdfcheck_heading_hint": "按顺序使用标题级别，例如先用1，再用2，最后用3",
   "pdfcheck_version": "PDF版本与PDF/UA-1不兼容",
-  "pdfcheck_version_hint": "此检查请使用PDF 1.7"
+  "pdfcheck_version_hint": "此检查请使用PDF 1.7",
+  "newproject_storage_exceeded": "所选文件共占用 {size}。剩余存储空间为 {remaining}。请删除文件或释放空间后重试。",
+  "common_project_storage_full": "项目所有者没有足够的存储空间来保存此文件。请释放空间或选择较小的文件。",
+  "common_server_storage_full": "服务器没有足够的存储空间来接收此次上传。请稍后重试。",
+  "common_upload_check_failed": "无法检查可用存储空间。请重试。"
 }

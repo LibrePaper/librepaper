@@ -3850,5 +3850,9 @@
   "pdfcheck_heading": "Se ha saltado un nivel de encabezado",
   "pdfcheck_heading_hint": "Use niveles consecutivos, por ejemplo 1, luego 2 y después 3",
   "pdfcheck_version": "Versión PDF incompatible con PDF/UA-1",
-  "pdfcheck_version_hint": "Use PDF 1.7 para esta comprobación"
+  "pdfcheck_version_hint": "Use PDF 1.7 para esta comprobación",
+  "newproject_storage_exceeded": "Los archivos seleccionados ocupan {size}. Le quedan {remaining} de almacenamiento. Elimine archivos o libere espacio e inténtelo de nuevo.",
+  "common_project_storage_full": "El propietario del proyecto no tiene suficiente almacenamiento para este archivo. Libere espacio o elija un archivo más pequeño.",
+  "common_server_storage_full": "El servidor no tiene suficiente almacenamiento para esta subida. Inténtelo de nuevo más tarde.",
+  "common_upload_check_failed": "No se pudo comprobar el almacenamiento disponible. Inténtelo de nuevo."
 }

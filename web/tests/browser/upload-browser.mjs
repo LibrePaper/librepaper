@@ -33,6 +33,8 @@ try {
     const kept = (key, value) => sessionStorage.setItem(key, JSON.stringify(value));
     const held = (key) => JSON.parse(sessionStorage.getItem(key) || '[]');
     window.uploadEntries = [];
+    window.uploadCheckAnswer = { fits: true };
+    kept('uploadChecks', []);
     kept('uploads', []);
     if (!sessionStorage.getItem('errors')) kept('errors', []);
     const blame = (message) => kept('errors', [...held('errors'), message]);
@@ -45,6 +47,14 @@ try {
       const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: {'content-type':'application/json'} });
       if (path === '/api/config') return json(config);
       if (path === '/api/me') return json({name:'Tester', can_publish:true, providers:[]});
+      if (path === '/api/account/upload-check' && init.method === 'POST') {
+        const body = JSON.parse(init.body);
+        kept('uploadChecks', [...held('uploadChecks'), body]);
+        if (window.uploadCheckAnswer === 'size-limit') return json(body.bytes <= 7
+          ? { fits: true }
+          : { fits: false, scope: 'owner', remainingBytes: 7 });
+        return json(window.uploadCheckAnswer);
+      }
       if (path === '/api/list') return json({documents:[{ slug: 'x', title: 'Untitled project', updated_at: '2026-09-01T10:00:00Z', role: 'owner' }]});
       if (path.startsWith('/api/templates')) return json({ templates: [{ slug: 'mine', title: 'Lab report', source_format: 'markdown', url: '/docs/mine' }] });
       if (path === '/api/documents' && init.method === 'POST') {
@@ -150,6 +160,7 @@ try {
     })()`);
   };
   const tree = () => textOf(".upload-tree");
+  const checks = () => q("JSON.parse(sessionStorage.getItem('uploadChecks') || '[]')");
 
   // a. The button opens the Blank tab, with a name that is not taken.
   await fresh();
@@ -293,14 +304,71 @@ try {
   assert.equal(await q("location.pathname"), "/");
   assert.ok(((await tree()) ?? "").includes("paper.tex"), "the staged file is still listed");
 
-  // j. Cancel goes back to the project list.
+  // j. A quota refusal happens before the multipart request, and the staged
+  // files remain available for a retry after space is freed.
+  await openNew();
+  await click("#new-project-tab-upload");
+  await until("upload tab", () => exists("#upload-files"));
+  posted.length = 0;
+  await stageFiles([{ name: "thesis.zip", zip: {
+    "thesis/main.tex": "1234",
+    "thesis/figures/plot.png": [1, 2, 3],
+  } }]);
+  await until("ZIP extracted", async () => ((await tree()) ?? "").includes("main.tex"));
+  await q("window.uploadCheckAnswer = {fits:false,scope:'owner',remainingBytes:2}");
+  await submit();
+  await until("storage refusal shown", async () => (await textOf("p.new-project-error"))?.length > 0);
+  assert.match(await textOf("p.new-project-error"), /7 B/);
+  assert.match(await textOf("p.new-project-error"), /2 B/);
+  assert.deepEqual(await checks(), [{ bytes: 7 }], "the quota check uses extracted file sizes");
+  assert.equal(posted.length, 0, "quota refusal sends no multipart request");
+  assert.ok(((await tree()) ?? "").includes("main.tex"), "the staged archive contents remain listed");
+  await q("window.uploadCheckAnswer = {fits:true}");
+  await submit();
+  await until("retry opens project", () => q("location.pathname === '/docs/uploaded'"));
+  assert.equal(posted.length, 1, "the retry uploads after space is available");
+
+  // k. A deployment refusal also blocks the multipart body and keeps files.
+  await openNew();
+  await click("#new-project-tab-upload");
+  await until("upload tab", () => exists("#upload-files"));
+  posted.length = 0;
+  await stageFiles([{ name: "notes.tex", text: "abc" }]);
+  await until("notes staged", async () => ((await tree()) ?? "").includes("notes.tex"));
+  await q("window.uploadCheckAnswer = {fits:false,scope:'deployment',remainingBytes:0}");
+  await submit();
+  await until("deployment refusal shown", async () => (await textOf("p.new-project-error"))?.length > 0);
+  assert.match(await textOf("p.new-project-error"), /server/i);
+  assert.equal(posted.length, 0, "deployment refusal sends no multipart request");
+  assert.ok(((await tree()) ?? "").includes("notes.tex"));
+
+  // l. Repeated binary content only counts once, so a project that fits after
+  // deduplication is allowed and uploaded normally.
+  await openNew();
+  await click("#new-project-tab-upload");
+  await until("upload tab", () => exists("#upload-files"));
+  posted.length = 0;
+  await stageFiles([
+    { name: "main.tex", text: "1234" },
+    { name: "one.png", text: "abc" },
+    { name: "two.png", text: "abc" },
+  ]);
+  await until("duplicate assets staged", async () => ((await tree()) ?? "").includes("two.png"));
+  await q("window.uploadCheckAnswer = 'size-limit'");
+  await submit();
+  await until("deduplicated project opens", () => q("location.pathname === '/docs/uploaded'"));
+  assert.deepEqual(await checks(), [{ bytes: 10 }, { bytes: 7 }], "duplicate retry reduces four text bytes plus two identical assets to seven bytes");
+  assert.equal(posted.length, 1, "the allowed project sends one multipart request");
+  assert.equal(posted[0].filter((part) => part.name === "file").length, 3);
+
+  // m. Cancel goes back to the project list.
   await openNew();
   await click(".new-project-cancel");
   await until("the list is back", async () => !(await exists("#new-project")) && (await exists(".nav-new")));
   assert.equal(await q("location.search"), "");
   assert.deepEqual(await wentWrong(), []);
 
-  // k. On a phone the template table is a list that fits the screen.
+  // n. On a phone the template table is a list that fits the screen.
   await tab.navigate(base + "?new=template");
   await tab.resize(390, 844);
   await until("your template is listed", () => exists('tr[data-template="mine"]'));

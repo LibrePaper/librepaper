@@ -928,6 +928,78 @@ async fn an_anonymous_comment_link_admits_a_visitor_only_while_link_and_switch_a
 
 #[tokio::test]
 #[ignore = "requires LIBREPAPER_TEST_POSTGRES_URL"]
+async fn upload_checks_respect_storage_and_permissions() {
+    let Some(deployment) = deployment("moderation-upload-check-http").await else {
+        return;
+    };
+    let (base, _address, stop) = serve(deployment.server.clone()).await;
+    let client = reqwest::Client::new();
+    let remaining = deployment.server.config.storage.per_owner
+        - deployment
+            .catalog
+            .usage_bytes(Some(deployment.account_id))
+            .await
+            .unwrap();
+    let account_url = format!("{base}/api/account/upload-check");
+    let owner = bearer(&deployment);
+    let check = |url: String, bytes: i64, token: Option<String>| {
+        let client = client.clone();
+        async move {
+            let mut request = client
+                .post(url)
+                .header("host", "paper.example")
+                .header("origin", READER)
+                .header("x-librepaper-client", "shell")
+                .json(&json!({"bytes": bytes}));
+            if let Some(token) = token {
+                request = request.header("authorization", format!("Bearer {token}"));
+            }
+            request.send().await.unwrap()
+        }
+    };
+
+    for (bytes, fits) in [(remaining, true), (remaining + 1, false)] {
+        let response = check(account_url.clone(), bytes, Some(owner.clone())).await;
+        assert_eq!(response.status(), 200);
+        assert_eq!(
+            response.headers().get("cache-control").unwrap(),
+            "private, no-store"
+        );
+        let body: serde_json::Value = response.json().await.unwrap();
+        assert_eq!(body["fits"], fits);
+        if fits {
+            assert_eq!(body, json!({"fits": true}));
+        } else {
+            assert_eq!(body["scope"], "owner");
+            assert_eq!(body["remainingBytes"], remaining);
+        }
+    }
+    assert!(!check(account_url, 1, None).await.status().is_success());
+
+    let asset_url = format!("{base}/api/documents/{}/assets/check", deployment.slug);
+    let over = client
+        .post(&asset_url)
+        .header("host", "paper.example")
+        .header("origin", READER)
+        .header("x-librepaper-client", "shell")
+        .header("authorization", format!("Bearer {owner}"))
+        .json(&json!({"bytes": remaining + 1, "sha": "a".repeat(64)}))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(over.status(), 200);
+    let body: serde_json::Value = over.json().await.unwrap();
+    assert_eq!(body["fits"], false);
+    assert_eq!(body["scope"], "owner");
+    assert!(body.get("remainingBytes").is_none());
+    assert!(!check(asset_url, 1, None).await.status().is_success());
+
+    let _ = stop.send(());
+    close_deployment(deployment).await;
+}
+
+#[tokio::test]
+#[ignore = "requires LIBREPAPER_TEST_POSTGRES_URL"]
 async fn quota_rejected_replacement_keeps_its_hourly_upload_admission() {
     // The fixture's existing project fits; the replacement's 16 KiB figure
     // does not. Its immutable blob is staged before the catalogue refuses it.

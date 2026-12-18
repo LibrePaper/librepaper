@@ -2,6 +2,7 @@ import { forgetLocalData } from "./local-data.js";
 import { m } from "./paraglide/messages.js";
 import { CONFIG, read, write } from "./storage.js";
 import { setHostSwitches } from "./host-switches.js";
+import { sha256Hex } from "./digest.js";
 
 // Talking to the server.
 //
@@ -49,6 +50,20 @@ export const post = (path, body) =>
     headers: { "content-type": "application/json", ...SHELL_HEADERS },
     body: JSON.stringify(body ?? {}),
   }).then(json);
+
+/// Checks whether an upload fits without sending the uploaded bytes.
+export async function checkUploadCapacity(path, body, key = "") {
+  try {
+    const response = await fetch(path, {
+      method: "POST", headers: authHeaders(key, "application/json"), body: JSON.stringify(body),
+    });
+    const answer = await json(response);
+    if (answer?.fits === true || (answer?.fits === false && ["owner", "deployment"].includes(answer.scope))) return answer;
+  } catch {
+    // A failed request and an unusable answer both leave the quota unknown.
+  }
+  throw new Error(m.common_upload_check_failed());
+}
 
 // With onprogress the request goes through XMLHttpRequest, the only browser
 // API that reports how much of an upload has been sent; the answer has the
@@ -149,12 +164,27 @@ export const signInHref = (next = location.pathname + location.search) =>
 /// cost a third of its size on the wire -- and the name is not sent at all:
 /// the server keeps the bytes under their digest, and the shared document is
 /// where the name is written, by whoever uploaded it, a moment later.
-export const uploadAsset = (slug, file, key) =>
-  fetch(`/api/documents/${slug}/assets`, {
+export async function uploadAsset(slug, file, key) {
+  const path = `/api/documents/${encodeURIComponent(slug)}/assets`;
+  const bytes = file.size;
+  let answer = await checkUploadCapacity(`${path}/check`, { bytes }, key);
+  if (!answer.fits) {
+    // An asset already in this document does not consume any more space.
+    let sha;
+    try {
+      sha = await sha256Hex(await file.arrayBuffer());
+    } catch {
+      throw new Error(m.common_upload_check_failed());
+    }
+    answer = await checkUploadCapacity(`${path}/check`, { bytes, sha }, key);
+    if (!answer.fits) throw new Error(answer.scope === "deployment" ? m.common_server_storage_full() : m.common_project_storage_full());
+  }
+  return fetch(path, {
     method: "PUT",
     headers: authHeaders(key),
     body: file,
   }).then(json);
+}
 
 /// A document URL without its link key. The key lives in the fragment of an
 /// older link, and in the path segment after the slug of a current one, so both
