@@ -3850,5 +3850,9 @@
   "pdfcheck_heading": "Heading level is skipped",
   "pdfcheck_heading_hint": "Use sequential heading levels, for example level 1, then 2, then 3",
   "pdfcheck_version": "PDF version is incompatible with PDF/UA-1",
-  "pdfcheck_version_hint": "Use PDF 1.7 for this check"
+  "pdfcheck_version_hint": "Use PDF 1.7 for this check",
+  "newproject_storage_exceeded": "The selected files total {size}. You have {remaining} of storage left. Remove files or free up space and try again.",
+  "common_project_storage_full": "The project owner doesn’t have enough storage for this file. Free up space or choose a smaller file.",
+  "common_server_storage_full": "The server doesn’t have enough storage for this upload. Try again later.",
+  "common_upload_check_failed": "Could not check the available storage. Please try again."
 }

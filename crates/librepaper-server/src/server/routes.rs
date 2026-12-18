@@ -13,6 +13,7 @@ use librepaper_base::pages::ListingCursor;
 pub(super) fn api_router(server: Arc<Server>) -> Router {
     Router::new()
         .route("/api/account/storage", get(quota_storage))
+        .route("/api/account/upload-check", post(quota_upload_check))
         .route("/api/account/erase", any(account_erase))
         .route("/api/list", any(list))
         .route("/api/backup/projects", get(backup_projects))
@@ -65,6 +66,10 @@ pub(super) fn api_router(server: Arc<Server>) -> Router {
             get(assistant_capabilities),
         )
         .route("/api/documents/{slug}/assets", any(document_assets))
+        .route(
+            "/api/documents/{slug}/assets/check",
+            post(quota_asset_check),
+        )
         .route("/api/documents/{slug}/assets/{sha}", get(document_asset))
         .route(
             "/api/documents/{slug}/assets/{sha}/link",
@@ -140,6 +145,23 @@ async fn quota_storage(
     request: Request<Body>,
 ) -> Reply {
     server.handle_quota_storage(request, &ctx.arrival).await
+}
+
+async fn quota_upload_check(
+    State(server): State<Arc<Server>>,
+    Extension(ctx): Extension<RequestContext>,
+    request: Request<Body>,
+) -> Reply {
+    server.handle_upload_check(request, &ctx.arrival).await
+}
+
+async fn quota_asset_check(
+    State(server): State<Arc<Server>>,
+    Extension(ctx): Extension<RequestContext>,
+    Path(slug): Path<String>,
+    request: Request<Body>,
+) -> Reply {
+    server.handle_asset_check(request, &ctx, &slug).await
 }
 
 async fn upload(

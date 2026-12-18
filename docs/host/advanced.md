@@ -314,6 +314,8 @@ docker compose exec librepaper librepaper admin moderate erase-account <uuid> --
 
 ### Logs
 
+The app logs failed requests with the info message `request failed` when the response status is 400 or higher. For successful app requests taking at least one second, it logs `slow request` once, except for health checks and requests to the admin origin. Both timing events include a request ID, method, type of request, operation, status and elapsed time in milliseconds. They do not include the requested URL, IP address, keys, user data or request body.
+
 Every upgrade and every `./manage apply` recreates the app and backup containers, and Docker deletes a container's logs with it. To keep them, send both to the host's journal. This needs systemd-journald, which most Linux servers run. Add this to `compose.override.yaml`, then run `./manage apply`:
 
 ```yaml

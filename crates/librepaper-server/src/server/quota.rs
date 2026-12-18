@@ -4,6 +4,166 @@ use super::*;
 
 use librepaper_engine::storage::postgres::DocumentStorage;
 
+const UPLOAD_CHECK_BODY_LIMIT: usize = 256;
+
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct UploadCheck {
+    bytes: u64,
+    #[serde(default)]
+    sha: Option<librepaper_base::digest::Digest>,
+}
+
+async fn read_upload_check(request: Request<Body>, asset: bool) -> Result<UploadCheck, Reply> {
+    let body = to_bytes(request.into_body(), UPLOAD_CHECK_BODY_LIMIT)
+        .await
+        .map_err(|_| write_json(400, &json!({"error":"invalid payload"})))?;
+    let value: UploadCheck = serde_json::from_slice(&body)
+        .map_err(|_| write_json(400, &json!({"error":"invalid payload"})))?;
+    if !valid_upload_check(&value, asset) {
+        return Err(write_json(400, &json!({"error":"invalid payload"})));
+    }
+    Ok(value)
+}
+
+fn valid_upload_check(value: &UploadCheck, asset: bool) -> bool {
+    if asset {
+        value.bytes > 0
+    } else {
+        value.sha.is_none()
+    }
+}
+
+fn quota_reply(fits: bool, scope: Option<&str>, remaining: Option<u64>) -> Reply {
+    let mut value = json!({"fits": fits});
+    if let Some(scope) = scope {
+        value["scope"] = json!(scope);
+    }
+    if let Some(remaining) = remaining {
+        value["remainingBytes"] = json!(remaining);
+    }
+    let mut response = write_json(200, &value);
+    set(&mut response, "cache-control", "private, no-store");
+    response
+}
+
+fn remaining(limit: i64, usage: i64) -> u64 {
+    limit.saturating_sub(usage.max(0)).max(0) as u64
+}
+
+fn lookup_failed() -> Reply {
+    write_json(503, &json!({"error":"storage lookup failed"}))
+}
+
+/// Advisory only. The write transaction still charges the final stored bytes.
+/// For a shared project, only return whether it fits, never the owner’s balance.
+async fn check_storage(
+    server: &Server,
+    owner_id: uuid::Uuid,
+    check: UploadCheck,
+    document_id: Option<uuid::Uuid>,
+) -> Reply {
+    let owner_usage = match server.store.catalog.usage_bytes(Some(owner_id)).await {
+        Ok(v) => v,
+        Err(_) => return lookup_failed(),
+    };
+    let total_usage = match server.store.catalog.usage_bytes(None).await {
+        Ok(v) => v,
+        Err(_) => return lookup_failed(),
+    };
+    let owner_remaining = remaining(server.config.storage.per_owner, owner_usage);
+    let deployment_remaining = remaining(server.config.storage.total, total_usage);
+    if check.bytes <= owner_remaining && check.bytes <= deployment_remaining {
+        return quota_reply(true, None, None);
+    }
+    if let (Some(sha), Some(document_id)) = (check.sha, document_id) {
+        match server
+            .store
+            .catalog
+            .assets_by_digests(document_id, &[sha.to_hex()])
+            .await
+        {
+            Ok(found)
+                if found
+                    .iter()
+                    .any(|asset| u64::try_from(asset.byte_length) == Ok(check.bytes)) =>
+            {
+                return quota_reply(true, None, None)
+            }
+            Ok(_) => {}
+            Err(_) => return lookup_failed(),
+        }
+    }
+    if check.bytes > owner_remaining {
+        return quota_reply(
+            false,
+            Some("owner"),
+            document_id.is_none().then_some(owner_remaining),
+        );
+    }
+    quota_reply(false, Some("deployment"), None)
+}
+
+impl Server {
+    pub(super) async fn handle_upload_check(
+        &self,
+        request: Request<Body>,
+        arrival: &Arrival,
+    ) -> Reply {
+        if cross_site_refused(request.headers(), arrival) {
+            return write_json(403, &cross_site_refusal());
+        }
+        let who = match self.publisher(request.headers(), arrival).await {
+            Ok(who) => who,
+            Err(reply) => return reply,
+        };
+        let check = match read_upload_check(request, false).await {
+            Ok(value) => value,
+            Err(reply) => return reply,
+        };
+        let id = match uuid::Uuid::parse_str(&who.id) {
+            Ok(id) => id,
+            Err(_) => return write_json(401, &json!({"error":"invalid account"})),
+        };
+        check_storage(self, id, check, None).await
+    }
+
+    pub(super) async fn handle_asset_check(
+        &self,
+        request: Request<Body>,
+        context: &RequestContext,
+        slug: &str,
+    ) -> Reply {
+        let headers = request.headers();
+        if !self.valid_slug(slug) {
+            return plain(400, "bad slug");
+        }
+        if cross_site_refused(headers, &context.arrival) {
+            return write_json(403, &cross_site_refusal());
+        }
+        let auth = match self
+            .authorize::<access::rung::Edit>(context, headers, slug, None)
+            .await
+        {
+            Ok(auth) => auth,
+            Err(refusal) => return access::deny(&refusal),
+        };
+        let check = match read_upload_check(request, true).await {
+            Ok(v) => v,
+            Err(reply) => return reply,
+        };
+        let owner_id = match uuid::Uuid::parse_str(&auth.entry.publisher_id) {
+            Ok(id) => id,
+            Err(_) => return lookup_failed(),
+        };
+        let document_id = match uuid::Uuid::parse_str(&auth.entry.storage_id) {
+            Ok(id) => id,
+            Err(_) => return lookup_failed(),
+        };
+        check_storage(self, owner_id, check, Some(document_id)).await
+    }
+}
+
 #[derive(Clone)]
 struct AccountStorageUsage {
     charged_bytes: i64,
@@ -129,5 +289,45 @@ impl Server {
         );
         set(&mut response, "cache-control", "private, no-store");
         response
+    }
+}
+
+#[cfg(test)]
+mod upload_check_tests {
+    use super::{remaining, valid_upload_check, UploadCheck};
+
+    #[test]
+    fn quota_remaining_saturates_at_zero_and_limit() {
+        assert_eq!(remaining(10, 0), 10);
+        assert_eq!(remaining(10, 7), 3);
+        assert_eq!(remaining(10, 10), 0);
+        assert_eq!(remaining(10, 11), 0);
+        assert_eq!(remaining(10, -1), 10);
+    }
+
+    #[test]
+    fn payload_validation_checks_positive_bytes_and_lowercase_sha() {
+        assert!(valid_upload_check(
+            &UploadCheck {
+                bytes: 0,
+                sha: None
+            },
+            false
+        ));
+        assert!(!valid_upload_check(
+            &UploadCheck {
+                bytes: 0,
+                sha: None
+            },
+            true
+        ));
+        let value = UploadCheck {
+            bytes: 1,
+            sha: Some(librepaper_base::digest::Digest::of(b"x")),
+        };
+        assert!(valid_upload_check(&value, true));
+        assert!(!valid_upload_check(&value, false));
+        assert!(serde_json::from_str::<UploadCheck>(r#"{"bytes":1,"sha":"invalid"}"#).is_err());
+        assert!(serde_json::from_str::<UploadCheck>(r#"{"bytes":-1}"#).is_err());
     }
 }

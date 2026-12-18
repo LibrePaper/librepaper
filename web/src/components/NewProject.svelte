@@ -15,7 +15,8 @@
   import Modal from "./Modal.svelte";
   import IconButton from "./IconButton.svelte";
   import * as localBridge from "../lib/desktop/client.js";
-  import { SHELL_HEADERS, upload } from "../lib/api.js";
+  import { SHELL_HEADERS, upload, checkUploadCapacity } from "../lib/api.js";
+  import { storageBytes } from "../lib/quota-preferences.js";
   import { FORMATS, formatNamed, fillTemplate } from "../lib/starter.js";
   import { BUILT_IN, templateFiles } from "../lib/templates.js";
   import { droppedFiles } from "../lib/file-manager.js";
@@ -24,7 +25,7 @@
   import {
     catalog, browse, formatSummary, pickFormat, uniqueName,
     stage, settle, unstage, wrapperOf, finalPaths,
-    tree, suggestName, bytes,
+    tree, suggestName, bytes, projectedUploadBytes,
   } from "../lib/new-project.js";
 
   let {
@@ -195,6 +196,7 @@
   const stagedFolder = (path) => (strip && wrapper ? `${wrapper}/${path}` : path);
 
   function resetStaging() {
+    error = "";
     staged = [];
     conflicts = [];
     unsupported = [];
@@ -258,6 +260,7 @@
   }
 
   function settleConflicts(choice) {
+    error = "";
     staged = settle(staged, conflicts, choice);
     conflicts = [];
   }
@@ -345,8 +348,21 @@
           response = await publishBuiltIn(selected.id, templateFormat, title);
         }
       } else {
+        const entries = staged.map((entry, index) => ({ ...entry, finalPath: paths[index] }));
+        const initialBytes = totalSize;
+        let quota = await checkUploadCapacity("/api/account/upload-check", { bytes: initialBytes });
+        if (!quota.fits) {
+          const projected = await projectedUploadBytes(entries, rules);
+          if (projected < initialBytes) quota = await checkUploadCapacity("/api/account/upload-check", { bytes: projected });
+          if (!quota.fits) {
+            error = quota.scope === "deployment"
+              ? m.common_server_storage_full()
+              : m.newproject_storage_exceeded({ size: storageBytes(projected), remaining: storageBytes(quota.remainingBytes) });
+            return;
+          }
+        }
         const form = new FormData();
-        staged.forEach((entry, index) => form.append("file", entry.file, paths[index]));
+        entries.forEach((entry) => form.append("file", entry.file, entry.finalPath));
         form.append("title", title);
         progress = { loaded: 0, total: 0 };
         response = await upload(form, { onprogress: (loaded, total) => (progress = { loaded, total }) });
@@ -606,7 +622,7 @@
       <div class="upload-folder-name">
         {node.name} <span class="np-muted">{m.newproject_folder_files({ count: node.count })}</span>
         <IconButton icon="x" label={m.newproject_remove_folder({ path: node.path })} tone="plain" size="btn-icon-sm"
-                    onclick={() => { staged = unstage(staged, stagedFolder(node.path)); }} />
+                    onclick={() => { staged = unstage(staged, stagedFolder(node.path)); error = ""; }} />
       </div>
       <ul>
         {#each node.children as child (child.path)}<li>{@render treeNode(child)}</li>{/each}
@@ -617,7 +633,7 @@
       <span class="upload-file-name">{node.name}</span>
       <span class="np-muted">{bytes(node.size)}</span>
       <IconButton icon="x" label={m.newproject_remove_file({ path: node.path })} tone="plain" size="btn-icon-sm"
-                  onclick={() => (staged = unstage(staged, stagedPath.get(node.path) ?? node.path))} />
+                  onclick={() => { staged = unstage(staged, stagedPath.get(node.path) ?? node.path); error = ""; }} />
     </div>
   {/if}
 {/snippet}

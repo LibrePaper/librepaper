@@ -3850,5 +3850,9 @@
   "pdfcheck_heading": "Niveau de titre sauté",
   "pdfcheck_heading_hint": "Utilisez les niveaux dans l’ordre, par exemple 1, puis 2, puis 3",
   "pdfcheck_version": "Version PDF incompatible avec PDF/UA-1",
-  "pdfcheck_version_hint": "Utilisez PDF 1.7 pour cette vérification"
+  "pdfcheck_version_hint": "Utilisez PDF 1.7 pour cette vérification",
+  "newproject_storage_exceeded": "Les fichiers sélectionnés totalisent {size}. Il vous reste {remaining} de stockage. Supprimez des fichiers ou libérez de l’espace, puis réessayez.",
+  "common_project_storage_full": "Le propriétaire du projet n’a pas assez d’espace de stockage pour ce fichier. Libérez de l’espace ou choisissez un fichier plus petit.",
+  "common_server_storage_full": "Le serveur n’a pas assez d’espace de stockage pour ce téléversement. Réessayez plus tard.",
+  "common_upload_check_failed": "Impossible de vérifier l’espace de stockage disponible. Veuillez réessayer."
 }

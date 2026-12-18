@@ -41,9 +41,9 @@ librepaper.org, your files and the backups are hosted in Canada by OVHcloud. Con
 - **Moderation records** are written when an administrator blocks or erases an account, bans a handle, hides a project, or undoes one of these. Each one keeps who acted, the action, the date, the reason, and either the account's sign-in provider and handle or the project's address. A banned handle is kept in a separate list until the ban is lifted or the handle signs in, when the ban becomes a block on the new account.
 - **Operational numbers** count requests, response times, memory, disk and CPU once a minute. They carry no user, document or network identifiers. Only the administrators can see them.
 
-librepaper.org keeps no access log and no IP addresses in its database. The server uses your IP address, in memory only, to limit how many requests and connections one address can make.
+librepaper.org keeps no general access log and no IP addresses in its database. The server uses your IP address, in memory only, to limit how many requests and connections one address can make.
 
-- **Server logs** record failed requests, sign-in failures, administrator sign-ins, moderation actions and maintenance such as the erasure of an inactive account. An entry can include an account's handle, a project's address and an error message from GitHub or Google.
+- **Server logs** record failed requests, slow requests, sign-in failures, administrator sign-ins, moderation actions and maintenance such as the erasure of an inactive account. A slow request is a successful app request taking at least one second, excluding health checks and requests to the admin origin. Timing entries include a request ID, method, type of request, operation, status and elapsed time in milliseconds. They do not include the requested URL, IP address, keys, user data or request body. Other server log entries can include an account's handle, a project's address and an error message from GitHub or Google.
 - **Proxy error logs** are written when the web server in front of librepaper.org fails to pass a request on, for example during an upgrade. An entry includes the IP address and the address of the page requested, which can be a share link.
 
 ## Who sees what
