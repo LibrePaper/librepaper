@@ -9,6 +9,7 @@
   "accessibilitysetting_section": "Accessibility",
   "accessibilitysetting_title": "Check PDF accessibility",
   "accessibilitysetting_description": "Check each PDF preview against PDF/UA-1, the accessibility standard, and list what fails with the other problems. Applies to LaTeX and Typst when they preview as PDF.",
+  "api_sign_out_failed": "Could not confirm sign-out. Check your connection and try again.",
   "sessionsettings_title": "Sessions",
   "sessionsettings_everywhere": "Sign out everywhere",
   "sessionsettings_warning": "This signs you out on every device, including this one. Your command-line and agent tokens will stop working.",

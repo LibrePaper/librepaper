@@ -9,6 +9,7 @@
   "accessibilitysetting_section": "无障碍",
   "accessibilitysetting_title": "检查 PDF 无障碍性",
   "accessibilitysetting_description": "依据无障碍标准 PDF/UA-1 检查每个 PDF 预览，并与其他问题一起列出未通过的项目。适用于 LaTeX 和 Typst 以 PDF 形式预览时。",
+  "api_sign_out_failed": "无法确认是否已退出登录。请检查网络连接后重试。",
   "sessionsettings_title": "会话",
   "sessionsettings_everywhere": "在所有设备上退出登录",
   "sessionsettings_warning": "你将在所有设备上退出登录，包括当前设备。你的命令行令牌和智能体令牌也将失效。",

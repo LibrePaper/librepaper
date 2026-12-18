@@ -9,6 +9,7 @@
   "accessibilitysetting_section": "Accessibilité",
   "accessibilitysetting_title": "Vérifier l’accessibilité du PDF",
   "accessibilitysetting_description": "Vérifier chaque aperçu PDF selon PDF/UA-1, la norme d’accessibilité, et lister ce qui échoue avec les autres problèmes. S’applique à LaTeX et Typst lorsqu’ils s’affichent en PDF.",
+  "api_sign_out_failed": "Impossible de confirmer la déconnexion. Vérifiez votre connexion et réessayez.",
   "sessionsettings_title": "Sessions",
   "sessionsettings_everywhere": "Se déconnecter partout",
   "sessionsettings_warning": "Vous serez déconnecté de tous vos appareils, y compris celui-ci. Vos jetons de ligne de commande et d’agent ne fonctionneront plus.",

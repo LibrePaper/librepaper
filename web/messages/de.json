@@ -9,6 +9,7 @@
   "accessibilitysetting_section": "Barrierefreiheit",
   "accessibilitysetting_title": "PDF-Barrierefreiheit prüfen",
   "accessibilitysetting_description": "Jede PDF-Vorschau anhand von PDF/UA-1, dem Standard für Barrierefreiheit, prüfen und auflisten, was fehlschlägt, zusammen mit den übrigen Problemen. Gilt für LaTeX und Typst, wenn sie als PDF angezeigt werden.",
+  "api_sign_out_failed": "Die Abmeldung konnte nicht bestätigt werden. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut.",
   "sessionsettings_title": "Sitzungen",
   "sessionsettings_everywhere": "Überall abmelden",
   "sessionsettings_warning": "Sie werden auf allen Geräten abgemeldet, auch auf diesem. Ihre Token für die Befehlszeile und für Agenten funktionieren dann nicht mehr.",
