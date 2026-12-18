@@ -18,7 +18,7 @@ const temporary = mkdtempSync(join(tmpdir(), "librepaper-frame-isolation-"));
 const entry = join(temporary, "entry.js");
 const viewerBuild = join(temporary, "viewer-build");
 writeFileSync(entry, `
-import { mount } from ${JSON.stringify(join(root, "node_modules/svelte/src/index-client.js"))};
+import { mount, unmount } from ${JSON.stringify(join(root, "node_modules/svelte/src/index-client.js"))};
 import Preview from ${JSON.stringify(join(root, "src/components/Preview.svelte"))};
 window.messages = [];
 window.preview = mount(Preview, { target: document.querySelector('#mount'), props: {
@@ -26,6 +26,13 @@ window.preview = mount(Preview, { target: document.querySelector('#mount'), prop
   docsOrigin: 'http://localhost:' + new URL(location.href).port,
   onmessage: message => window.messages.push(message),
 } });
+window.switchSyntheticProject = async () => {
+  await unmount(window.preview);
+  window.preview = mount(Preview, { target: document.querySelector('#mount'), props: {
+    src: 'http://localhost:' + new URL(location.href).port + '/project-b',
+    docsOrigin: 'http://localhost:' + new URL(location.href).port,
+  } });
+};
 window.previewFrameLoads = 0;
 const previewFrame = document.querySelector('iframe[title=Document]');
 previewFrame.addEventListener('load', () => window.previewFrameLoads++);
@@ -103,6 +110,11 @@ try {
         sessionStorage.setItem('frameIsolationReloads',String(window.reloadCount));
         localStorage.setItem('docs-secret','private-to-docs');
       </script><script src="${scriptOrigin}/attack.js?app=${encodeURIComponent(`http://127.0.0.1:${appServer.address().port}`)}"></script>`);
+      return;
+    }
+    if (url.pathname === "/popup-probe" || url.pathname === "/project-b") {
+      response.setHeader("content-type", types[".html"]);
+      response.end('<!doctype html><meta charset="utf-8"><p>Synthetic isolation fixture</p>');
       return;
     }
     if (url.pathname === "/sibling") {
@@ -231,6 +243,30 @@ try {
   await until("queued repaint after reload refill", () => page.evaluate("window.messages.some(m => m.text === 'after-reload-flood-31')"), 5000);
   await page.frameEvaluate("parent.postMessage({librepaper:true,type:'ready',text:'legitimate-after-reload-refill'},'*')");
   await until("legitimate message after reload refill", () => page.evaluate("window.messages.some(m => m.text === 'legitimate-after-reload-refill')"), 5000);
+
+  // Characterize popup lifetime using only synthetic localhost pages. Remounting
+  // the real Preview models replacing the preview on project navigation; this
+  // does not exercise the app router or authenticated project endpoints.
+  // No opener properties are read except the null identity check.
+  assert.equal(process.env.BROWSER || "chromium", "chromium", "popup probe uses the Chromium protocol driver");
+  const popupFrameCommand = await page.getFrameCommand();
+  assert.ok(popupFrameCommand, "the document frame has a protocol target");
+  await popupFrameCommand("Runtime.evaluate", {
+    expression: "window.open('/popup-probe', '_blank'); undefined",
+    userGesture: true,
+    returnByValue: true,
+  });
+  await until("synthetic document popup opened", () => page.popupEvaluate("/popup-probe", "document.readyState === 'complete'"), 5000);
+  const openerNullBefore = await page.popupEvaluate("/popup-probe", "window.opener === null");
+  await page.evaluate("window.switchSyntheticProject().then(() => true)");
+  await until("replacement project preview loaded", () => page.frameEvaluate("location.pathname === '/project-b'"), 5000);
+  const openerNullAfter = await page.popupEvaluate("/popup-probe", "window.opener === null");
+  // Known gap: allow-popups-to-escape-sandbox does not imply noopener.
+  // Pin the observed relationship rather than claiming opener isolation.
+  assert.equal(openerNullBefore, false, "known gap: document popup retains an opener");
+  assert.equal(openerNullAfter, false, "known gap: removing the old Preview does not clear the popup opener");
+  console.log("KNOWN GAP: synthetic document popup retains a non-null opener before and after Preview replacement; no opener access or live API requests attempted");
+  await page.popupEvaluate("/popup-probe", "window.close(); true");
 
   // The production PDF viewer is built from pages/viewer.html and receives
   // its reader origin through the same frame.js injection that deployment
