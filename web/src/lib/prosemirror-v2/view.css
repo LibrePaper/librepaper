@@ -1,6 +1,13 @@
-.pmv2-content { white-space: pre-wrap; overflow-wrap: anywhere; outline: none; line-height: 1.6; padding: 1.5rem; }
+.pm-content.pmv2-content {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  outline: none;
+  font: var(--lp-type-size)/var(--lp-type-leading) var(--lp-serif);
+  font-variant-numeric: lining-nums proportional-nums;
+  padding: 1.5rem;
+}
 .pm-app-page .pm-paper .pm-content.pmv2-content { padding: 0; }
-.pmv2-content p { margin: .7em 0; }
+.pm-content.pmv2-content p { margin: 0 0 1em; }
 /* The source lines of one paragraph. */
 .pm-content.pmv2-content p[data-continues] { margin-block-start: 0; }
 .pm-content.pmv2-content p[data-continued] { margin-block-end: 0; }

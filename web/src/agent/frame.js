@@ -17,6 +17,7 @@ import { perfEnd, perfStart } from "../lib/perf-marks.js";
 import { shiftAnnotationRanges } from "../lib/shift-annotation-ranges.js";
 import { parseSourcepos } from "../lib/sourcepos.js";
 import { watchPinch } from "../lib/pinch.js";
+import { linkedScrollTop, surroundingHeadings } from "../lib/heading-scroll.js";
 import { morphChildren } from "./morph.js";
 
 (() => {
@@ -886,8 +887,8 @@ import { morphChildren } from "./morph.js";
         cancelAnimationFrame(locateSettle);
         locateSettle = 0;
         const el = document.scrollingElement || document.documentElement;
-        const max = Math.max(0, el.scrollHeight - el.clientHeight);
-        scrollTo({ top: Math.max(0, Math.min(1, progress)) * max, behavior: "instant" });
+        const top = linkedScrollTop(el, document.body, progress, message.headings);
+        scrollTo({ top, behavior: "instant" });
       }
       return;
     }
@@ -1392,12 +1393,15 @@ import { morphChildren } from "./morph.js";
       scrollRAFHandle = requestAnimationFrame(() => {
         scrollRAFHandle = null;
         measureReading();
+        const headings = pendingProgress > 0 && pendingProgress < 1
+          ? surroundingHeadings(document.scrollingElement || document.documentElement, document.body)
+          : [];
         post({
           type: "scroll",
           delta: Math.round(pendingScrollDelta),
           top: Math.round(pendingScrollTop),
           bottom: Math.round(pendingScrollBottom),
-          ...(pendingProgress === undefined ? {} : { progress: pendingProgress }),
+          ...(pendingProgress === undefined ? {} : { progress: pendingProgress, headings }),
         });
         pendingScrollDelta = 0;
         pendingProgress = undefined;

@@ -99,7 +99,8 @@ export async function checkV2Preview(page) {
           const rects = [...range.getClientRects()], box = item.getBoundingClientRect(), marker = getComputedStyle(item, "::before");
           return { marker: marker.content, gap: rects[0].left - (box.left + parseFloat(marker.left) + parseFloat(marker.width)),
             width: box.width - parseFloat(getComputedStyle(item).paddingInlineStart),
-            aligned: rects.every(rect => Math.abs(rect.left - rects[0].left) <= 1) };
+            // Chromium can return an extra rectangle for the trailing space on a line.
+            aligned: rects.every((rect, i) => (i > 0 && rect.top === rects[i - 1].top) || Math.abs(rect.left - rects[0].left) <= 1) };
         }));
         assert.equal(geometry.length, 3, `${format}/${width}: all list items render`);
         for (const item of geometry) {

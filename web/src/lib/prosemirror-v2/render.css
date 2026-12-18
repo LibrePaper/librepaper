@@ -1,6 +1,6 @@
 .pmv2-rendered-math { white-space: normal; font-family: inherit; }
 .pmv2-rendered-math .katex { font-size: 1.05em; }
-.pmv2-rendered-display { display: block; max-width: 100%; overflow-x: auto; overflow-y: visible; padding: .3rem; }
+.pmv2-rendered-display { display: block; max-width: 100%; overflow-x: auto; overflow-y: visible; padding: .3rem; text-align: center; }
 .pmv2-rendered-display .katex-display { margin: .65rem 0; }
-.pmv2-rendered-display .katex-display > .katex { text-align: start; }
 .pmv2-rendered-math math { font-size: 1.05em; }
+.pmv2-content pre.pmv2-compact-source { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--pm-muted, GrayText); font-size: .8rem; margin-block: .4rem; }

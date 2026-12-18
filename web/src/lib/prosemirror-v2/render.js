@@ -61,6 +61,12 @@ export function renderObject(dom, object, { renderTypst } = {}) {
   };
   renders.set(dom, cleanup);
   dom.classList.toggle("pmv2-break", object.format === "latex" && object.inline && lineBreak.test(object.source));
+  // Compact setup directives visually. The same button still owns the full source.
+  const compactSource = !object.inline && (object.format === "latex"
+    ? /^\\(?:documentclass|usepackage|maketitle)\b/.test(object.source.trim())
+    : (object.format === "markdown" || object.format === "quarto") &&
+      /^---\r?\n(?:(?:bibliography|bibliography-style):[^\r\n]*\r?\n)+---$/.test(object.source.trim()));
+  dom.classList.toggle("pmv2-compact-source", compactSource);
   const fallback = () => {
     if (!active) return;
     dom.textContent = object.source;

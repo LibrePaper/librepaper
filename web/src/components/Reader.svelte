@@ -5,6 +5,7 @@
   import { aboutWholeDocument, anchorAll, flatten, placeSources, shownSelector } from "../lib/anchor.js";
   import { shownByStatus } from "../lib/comment-status.js";
   import { ANCHORS_ORIGIN, attachByHand, composeEdits, deriveAttachment, restoreByFragments } from "../lib/anchors.js";
+  import { linkedScrollTop, surroundingHeadings } from "../lib/heading-scroll.js";
   import { barHiddenAfter, revealOnNavFocus, watchScrolls } from "../lib/bar-scroll.js";
   import * as renderers from "../lib/renderers.js";
   import * as sync from "../lib/sync.js";
@@ -941,8 +942,8 @@
           if (scroller) {
             editorScrollUntil = 0;
             clearTimeout(stepTimer);
-            const max = scroller.scrollHeight - scroller.clientHeight;
-            scroller.scrollTo({ top: Math.max(0, max) * Math.max(0, Math.min(1, message.progress)), behavior: "instant" });
+            const top = linkedScrollTop(scroller, scroller.querySelector(".ProseMirror") ?? scroller, message.progress, message.headings);
+            scroller.scrollTo({ top, behavior: "instant" });
           }
         }
         noteScroll(
@@ -963,7 +964,11 @@
       if (!linked || !editing || compact || comparing !== "" || layout !== "split") return;
       clearTimeout(stepTimer);
       const max = target.scrollHeight - target.clientHeight;
-      tell({ type: "scroll-progress", progress: max > 0 ? target.scrollTop / max : 0 });
+      const progress = max > 0 ? Math.max(0, Math.min(1, target.scrollTop / max)) : 0;
+      const headings = progress > 0 && progress < 1
+        ? surroundingHeadings(target, target.querySelector(".ProseMirror") ?? target)
+        : [];
+      tell({ type: "scroll-progress", progress, headings });
     };
     node.addEventListener("wheel", markUser, { passive: true });
     node.addEventListener("touchmove", markUser, { passive: true });

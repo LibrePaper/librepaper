@@ -181,7 +181,18 @@ export function validateFrameMessage(input) {
       if (!finite(input.delta, -MAX_SCROLL, MAX_SCROLL) || !finite(input.top, -MAX_SCROLL, MAX_SCROLL)) return null;
       const bottom = finite(input.bottom, -MAX_SCROLL, MAX_SCROLL) ? input.bottom : undefined;
       const progress = finite(input.progress, 0, 1) ? input.progress : undefined;
-      return { type: "scroll", delta: input.delta, top: input.top, ...(bottom === undefined ? {} : { bottom }), ...(progress === undefined ? {} : { progress }) };
+      const headings = progress !== undefined && Array.isArray(input.headings) && input.headings.length <= 2
+        ? input.headings.flatMap(heading => plainObject(heading) && boundedString(heading.text, 512)
+            && heading.text.length && finite(heading.offset, -MAX_SCROLL, MAX_SCROLL)
+          ? [{ text: heading.text, offset: heading.offset }]
+          : [])
+        : [];
+      return {
+        type: "scroll", delta: input.delta, top: input.top,
+        ...(bottom === undefined ? {} : { bottom }),
+        ...(progress === undefined ? {} : { progress }),
+        ...(headings.length ? { headings } : {}),
+      };
     }
     default:
       return null;
