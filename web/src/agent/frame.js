@@ -10,7 +10,7 @@
 // with it. That is why the sidebar treats everything arriving from here as
 // untrusted input rather than as fact.
 
-import { createKatexCache, createKatexLoader, createMathTypesetter, typesetDetached } from "../lib/math.js";
+import { createKatexCache, createKatexLoader, createMathTypesetter, forgetRenderedFormula, prepareMathMorph } from "../lib/math.js";
 import { createDiagramCache, createDiagramRenderer, createMermaidLoader } from "../lib/mermaid.js";
 import { installCitationPopup } from "./citation-popup.js";
 import { perfEnd, perfStart } from "../lib/perf-marks.js";
@@ -189,8 +189,7 @@ import { morphChildren } from "./morph.js";
   // fetched from this origin the first time a document needs one. The path is
   // written in at build time, beside the copy of KaTeX the build made.
   const loadKatex = createKatexLoader({ base: __KATEX__, document, window });
-  // One cache of rendered formulas, shared by the live body and by the
-  // detached pages typeset before they are morphed in.
+  // One cache of rendered formulas for the live preview.
   const katexCache = createKatexCache();
   const typesetMath = createMathTypesetter({ base: __KATEX__, document, window, load: loadKatex, cache: katexCache });
   // Mermaid diagrams, drawn the same way: a cache of drawn SVG shared by the
@@ -946,11 +945,8 @@ import { morphChildren } from "./morph.js";
       adoptStyles(parsed, message.presentation);
       hintFigures(parsed.body);
       document.documentElement.classList.add("lp-live-preview");
-      // Every format is morphed in place, so unchanged paragraphs, images and
-      // equations are never recreated. Math is typeset on the parsed page
-      // first, so the morph compares typeset with typeset and an unchanged
-      // formula keeps its nodes. Marks go first: they split text nodes, and
-      // the morph compares the page with the unmarked source.
+      // Marks go first: they split text nodes, and the morph compares the
+      // page with the unmarked source.
       // KaTeX puts itself on the window when its script loads.
       const katex = /** @type {any} */ (window).katex;
       const katexReady = !!katex;
@@ -958,11 +954,9 @@ import { morphChildren } from "./morph.js";
       // KaTeX that is not loaded yet. A page without math morphs always.
       const awaitingKatex = !katexReady
         && !!parsed.body.querySelector("span[data-math-style], span.math:not([data-math-style])");
-      if (katexReady) {
-        const typesetStart = perfStart();
-        typesetDetached(katex, parsed.body, parsed, katexCache);
-        perfEnd("lp:preview:typeset", typesetStart);
-      }
+      const typesetStart = perfStart();
+      const equal = katexReady ? prepareMathMorph(parsed.body, parsed) : undefined;
+      perfEnd("lp:preview:typeset:prepare", typesetStart);
       // Diagrams already drawn are swapped in on the parsed page too, so the
       // morph compares drawn with drawn and an unchanged diagram keeps its nodes.
       diagrams.applyCached(parsed.body);
@@ -975,15 +969,14 @@ import { morphChildren } from "./morph.js";
           // load. Later keystrokes morph.
           document.body.replaceChildren(...document.adoptNode(parsed.body).childNodes);
         } else {
-          morphChildren(document.body, parsed.body);
+          morphChildren(document.body, parsed.body, { equal, beforeUpdate: forgetRenderedFormula });
         }
         perfEnd("lp:preview:swap", swapStart);
-        // In the same breath when KaTeX is already here, so the text published
-        // below is the typeset text. The first time it is not, and the
-        // rendering lands as a mutation the observer republishes. When the
-        // page was typeset above this finds nothing to do, and covers any
-        // formula that was left over.
+        // Typeset before publishing the text when KaTeX is already loaded.
+        // The first load publishes through the observer when rendering lands.
+        const liveTypesetStart = perfStart();
         typesetMath();
+        perfEnd("lp:preview:typeset", liveTypesetStart);
         diagrams.render();
       });
       // Replacing the body throws away every mark on it, and the ranges to

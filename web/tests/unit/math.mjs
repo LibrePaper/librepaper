@@ -9,7 +9,6 @@ import {
   numberDocument,
   prepareQuartoMath,
   typeset,
-  typesetDetached,
   untypeset,
 } from "../../src/lib/math.js";
 import { numberDisplays, rewriteDisplay } from "../../src/lib/math-numbering.js";
@@ -279,18 +278,19 @@ function numbered(spans, links = [], taken = {}) {
   assert.equal(calls, 2, "the repeated formula came from the cache");
 }
 
-// A detached document is typeset in full, and reports nothing to do once done.
+// The live document is typeset in full, and reports nothing to do once done.
 {
   const spans = [span("inline", "x^2"), span("display", "\\frac{1}{2}")];
-  const root = { querySelectorAll: (selector) => (selector === "span[data-math-style]" ? spans : []) };
-  const document = { getElementById: () => null, createElement: (tag) => span(tag, "") };
+  const body = { querySelectorAll: (selector) => (selector === "span[data-math-style]" ? spans : []) };
+  const document = { body, getElementById: () => null, createElement: (tag) => span(tag, "") };
   const katex = { renderToString: (tex) => `<k>${tex}</k>` };
   const cache = createKatexCache();
-  assert.equal(typesetDetached(katex, root, document, cache), true);
+  const typesetMath = createMathTypesetter({ document, window: { katex }, cache });
+  assert.equal(typesetMath(), true);
   assert.equal(spans[0].innerHTML, "<k>x^2</k>");
   assert.equal(spans[1].innerHTML, "<k>\\frac{1}{2}</k>");
   spans.forEach((s) => { s.firstElementChild = { className: "katex" }; });
-  assert.equal(typesetDetached(katex, root, document, cache), false);
+  assert.equal(typesetMath(), false);
 }
 
-console.log("math: spans, KaTeX options, one lazy load, retry after failure, cache and detached typesetting passed");
+console.log("math: spans, KaTeX options, one lazy load, retry after failure, cache and live typesetting passed");

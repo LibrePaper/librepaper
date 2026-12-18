@@ -38,17 +38,20 @@ function refreshVolatile(old, fresh) {
 }
 
 // Make `old` become `fresh` (same node type and tag) without replacing it.
-function morphNode(old, fresh) {
+function morphNode(old, fresh, options) {
   if (old.nodeType !== 1) {
     if (old.data !== fresh.data) old.data = fresh.data;
     return;
   }
+  options?.beforeUpdate?.(old);
   for (const { name, value } of [...fresh.attributes]) setAttribute(old, name, value);
   for (const { name } of [...old.attributes]) if (!fresh.hasAttribute(name)) old.removeAttribute(name);
-  morphChildren(old, fresh);
+  morphChildren(old, fresh, options);
 }
 
-export function morphChildren(target, source) {
+/** @param {{ equal?: (old: Node, fresh: Node) => boolean, beforeUpdate?: (node: Node) => void }} [options] */
+export function morphChildren(target, source, options = {}) {
+  const { equal } = options;
   const old = [...target.childNodes];
   const fresh = [...source.childNodes];
   const signatures = new Map();
@@ -59,7 +62,7 @@ export function morphChildren(target, source) {
   }
 
   function match(oldNode, freshNode) {
-    if (oldNode.isEqualNode(freshNode)) return true;
+    if (equal ? equal(oldNode, freshNode) : oldNode.isEqualNode(freshNode)) return true;
     if (cachedSignature(oldNode) !== cachedSignature(freshNode)) return false;
     refreshVolatile(oldNode, freshNode);
     return true;
@@ -108,7 +111,7 @@ export function morphChildren(target, source) {
       if (candidate && candidate.nodeType === node.nodeType && candidate.nodeName === node.nodeName
         && !pending.get(oldMiddleSig[next])) {
         result = candidate;
-        morphNode(result, node);
+        if (!equal?.(result, node)) morphNode(result, node, options);
       } else {
         result = target.ownerDocument.importNode(node, true);
       }

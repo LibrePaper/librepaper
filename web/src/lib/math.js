@@ -9,6 +9,13 @@
 //
 import { numberDisplays, parseReference } from "./math-numbering.js";
 
+// Record only inputs for live spans we rendered. Never keep detached trees alive.
+const renderedFormulas = new WeakMap();
+
+export function forgetRenderedFormula(node) {
+  renderedFormulas.delete(node);
+}
+
 // Written against a `document` and a `window` passed in rather than the
 // globals, so the checks can drive it with a stand-in for either.
 
@@ -51,21 +58,29 @@ function katexOptions(display) {
   return { displayMode: display, throwOnError: false, output: "html" };
 }
 
+// Record the original TeX and resolve references before comparing or rendering.
+function prepareFormula(span, numbering) {
+  const source = span.textContent;
+  span.setAttribute?.("data-equation-source", source);
+  const display = span.dataset.mathStyle === "display";
+  if (!display && numbering && linkReference(span, source, numbering)) return null;
+  return { tex: display ? (numbering?.tex.get(span) ?? source) : source, display };
+}
+
 /// Renders every span in place. With a `cache` from `createKatexCache`, the
 /// HTML comes from it and is set as the span's content, so a formula seen
 /// before costs a lookup.
 export function typeset(katex, spans, numbering, cache) {
   for (const span of spans) {
-    const source = span.textContent;
-    span.setAttribute?.("data-equation-source", source);
-    const display = span.dataset.mathStyle === "display";
-    if (!display && numbering && linkReference(span, source, numbering)) continue;
-    const tex = display ? (numbering?.tex.get(span) ?? source) : source;
+    const formula = prepareFormula(span, numbering);
+    if (!formula) continue;
+    const { tex, display } = formula;
     if (cache) {
       span.innerHTML = cache.html(katex, tex, display);
     } else {
       katex.render(tex, span, katexOptions(display));
     }
+    renderedFormulas.set(span, formula);
   }
 }
 
@@ -94,15 +109,45 @@ export function createKatexCache(limit = 5000) {
   };
 }
 
-/// Typesets a parsed document that is not in the page yet, so that it can be
-/// swapped in already rendered rather than showing raw TeX for a moment.
-/// Returns whether there was anything to typeset.
-export function typesetDetached(katex, root, document, cache) {
+// Prepare numbering on the parsed page, then let the morph retain a formula
+// when its wrapper and complete rendering inputs agree.
+export function prepareMathMorph(root, document) {
   prepareQuartoMath(root);
   const spans = untypeset(root);
-  if (spans.length === 0) return false;
-  typeset(katex, spans, numberDocument(root, document), cache);
-  return true;
+  if (!spans.length) return undefined;
+
+  const pending = new Map();
+  const ancestors = new Set();
+  const numbering = numberDocument(root, document);
+  for (const span of spans) {
+    const formula = prepareFormula(span, numbering);
+    if (!formula) continue;
+    pending.set(span, formula);
+    for (let parent = span.parentElement; parent && !ancestors.has(parent); parent = parent.parentElement) {
+      ancestors.add(parent);
+    }
+  }
+
+  return function equal(old, fresh) {
+    const formula = pending.get(fresh);
+    if (!formula && !ancestors.has(fresh)) return old.isEqualNode(fresh);
+    if (old.nodeName !== fresh.nodeName || old.namespaceURI !== fresh.namespaceURI
+      || old.attributes.length !== fresh.attributes.length) return false;
+    for (let i = 0; i < fresh.attributes.length; i++) {
+      const { name, value } = fresh.attributes[i];
+      if (old.getAttribute(name) !== value) return false;
+    }
+    if (formula) {
+      const rendered = renderedFormulas.get(old);
+      return rendered?.tex === formula.tex && rendered.display === formula.display;
+    }
+    let left = old.firstChild;
+    for (let right = fresh.firstChild; right; right = right.nextSibling) {
+      if (!left || !equal(left, right)) return false;
+      left = left.nextSibling;
+    }
+    return !left;
+  };
 }
 
 // An inline \ref{k} or \eqref{k} of a known label becomes a link to the

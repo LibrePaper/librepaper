@@ -102,6 +102,54 @@ try {
   await until("second repaint published", () => page.evaluate(`window.published.length > ${before}`), 5000);
   assert.match(await page.evaluate(`window.published[${before}]`), /Now z3\./, "typeset in the same breath as the repaint");
 
+  const equation = String.raw`\begin{equation} y^2 \label{eq:stable} \end{equation}`;
+  const earlierEquation = String.raw`\begin{equation} a^2 \end{equation}`;
+  const reference = String.raw`\eqref{eq:stable}`;
+  const livePreview = async (prose, { formula = "x^2", style = "inline", prepend = "" } = {}) => {
+    await preview(`<html><body><p>${prose} <span id="editable-formula" data-math-style="${style}">${formula}</span></p>
+      ${prepend ? `<p><span data-math-style="display">${prepend}</span></p>` : ""}
+      <p><span data-math-style="display">${equation}</span></p>
+      <p><span id="equation-reference" data-math-style="inline">${reference}</span></p></body></html>`);
+    await until(prose, () => page.evaluate(`window.published.at(-1).startsWith(${JSON.stringify(prose)})`), 5000);
+  };
+
+  const formulaNode = 'document.querySelector("#editable-formula .katex")';
+  const equationNode = 'document.getElementById("eq:stable")';
+  const referenceLink = 'document.querySelector("#equation-reference a")';
+  await livePreview("Initial prose.");
+  assert.equal(await page.evaluate(`${referenceLink}.textContent`), "(1)");
+  await page.evaluate(`(() => {
+    window.originalFormula = ${formulaNode};
+    window.originalEquationMarkup = ${equationNode}.querySelector(".katex");
+    window.mathMarkupWrites = 0;
+    const descriptor = Object.getOwnPropertyDescriptor(Element.prototype, "innerHTML");
+    Object.defineProperty(Element.prototype, "innerHTML", {
+      ...descriptor,
+      set(value) {
+        if (String(value).includes('class="katex')) window.mathMarkupWrites++;
+        descriptor.set.call(this, value);
+      },
+    });
+  })()`);
+  for (const prose of ["Edited prose.", "Edited prose again."]) {
+    await livePreview(prose);
+    assert.equal(await page.evaluate(`window.originalFormula === ${formulaNode}`), true);
+    assert.equal(await page.evaluate(`window.originalEquationMarkup === ${equationNode}.querySelector(".katex")`), true);
+    assert.equal(await page.evaluate("window.mathMarkupWrites"), 0, "unchanged KaTeX markup is not reparsed");
+  }
+
+  await livePreview("Formula edit.", { formula: "z^3" });
+  assert.equal(await page.evaluate(`${formulaNode}.textContent.replace(/\\s|\\u200b/g, "")`), "z3");
+  assert.equal(await page.evaluate('document.querySelector("#editable-formula .katex-display")'), null);
+
+  await livePreview("Display edit.", { formula: "z^3", style: "display" });
+  assert.equal(await page.evaluate('!!document.querySelector("#editable-formula .katex-display .katex")'), true);
+
+  await livePreview("Earlier equation inserted.", { formula: "z^3", style: "display", prepend: earlierEquation });
+  assert.equal(await page.evaluate(`${equationNode}.querySelector(".katex-tag").textContent.replace(/\\s|\\u200b/g, "")`), "(2)");
+  assert.equal(await page.evaluate(`${referenceLink}.textContent`), "(2)");
+  assert.equal(await page.evaluate(`${referenceLink}.getAttribute("href")`), "#eq:stable");
+
   // A formula with a mistake is shown, in KaTeX's own error colour, rather
   // than taking the page down.
   await preview('<!doctype html><html><head><title>Math</title></head><body><p><span data-math-style="inline">\\frac{1</span> and <span data-math-style="inline">ok</span></p></body></html>');
