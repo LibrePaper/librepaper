@@ -72,6 +72,15 @@ For a `.qmd` in a subfolder, see [Nested documents](#nested-documents).
 
 Published results show what your code made from your data, and count against the document owner's storage. Delete them in **Settings → Account → Account storage → Storage by document → Delete shared results**.
 
+### Live draft or Quarto output
+
+The preview has two modes. Choose one in **Settings → Rendering → Quarto → Preview shows**.
+
+- **Live draft**, the default, is drawn by the browser. It follows every keystroke and shows your last run's output under each cell, in LibrePaper's own style. The browser cannot run Quarto, so your format's template and extensions do not apply.
+- **Quarto output** shows the page Quarto made on your last **Run code**, exactly as Quarto rendered it. It stays while you edit, until you run again.
+
+**Quarto output** needs the desktop app. In the browser, the preview is always the live draft.
+
 ## Sync code and data
 
 Each coauthor needs their own copy of the scripts and data.
@@ -135,10 +144,10 @@ To use one:
      myext-typst: default
    ```
 
-3. In **Settings → Rendering → Quarto**, set **Default preview** to **PDF** and **Preview shows** to **Quarto output**.
+3. In **Settings → Rendering → Quarto**, set **Default preview** to **PDF** and **Preview shows** to [**Quarto output**](#live-draft-or-quarto-output).
 4. Press **Run code**.
 
-The preview now shows the PDF your extension made, and keeps it while you edit. Press **Run code** again to update it. With **Live draft** instead, the preview follows every keystroke, but in LibrePaper's default look: the browser cannot run Quarto or its extensions.
+The preview now shows the PDF your extension made, and keeps it while you edit. Press **Run code** again to update it.
 
 Good to know:
 
