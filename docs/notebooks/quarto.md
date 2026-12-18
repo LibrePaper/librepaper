@@ -107,9 +107,28 @@ Make the folder available offline.
 
 To edit the `.qmd` in your own editor too, [connect the project to the repository](../git.html#connect-a-repository). See the [Git guide](../git.html).
 
+## The YAML header
+
+Where an option sits in the YAML header decides when it applies.
+
+- **Top-level options**, such as `title`, `bibliography` or `toc`, apply everywhere: in the live preview and whenever Quarto runs.
+- **Options under `format:`** apply only when Quarto runs: with **Run code**, a download, or the [Quarto output](#live-preview) preview. The live preview ignores them.
+
+```yaml
+title: "Harvest survey"
+toc: true              # live preview and Quarto
+format:
+  html:
+    theme: cosmo       # Quarto, HTML only
+  typst:
+    papersize: a4      # Quarto, PDF only
+```
+
+Quarto uses the options of one format at a time: `html` for HTML, the first PDF format the document names for PDF (`pdf`, `typst` or an [extension](#extensions)'s), and `docx` for Word. Whether the preview is HTML or PDF comes from **Default preview** and the **View** menu, not from `format:`.
+
 ## The Quarto command
 
-**Run code** and downloads call Quarto with the commands in **Settings → Rendering → Quarto**, one each for HTML, PDF and DOCX. By default, the PDF command renders the PDF format your document names, such as `typst` or an [extension](#extensions)'s format, and Quarto's standard PDF when it names none.
+**Run code** and downloads call Quarto with the commands in **Settings → Rendering → Quarto**, one each for HTML, PDF and DOCX. By default, they follow [the YAML header](#the-yaml-header).
 
 Changing a command overrides this: it runs exactly as written, for every Quarto document on this computer, whatever their YAML says. Reset it to go back to the default.
 
