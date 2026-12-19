@@ -353,6 +353,45 @@ async fn typing_throughput_release_benchmark() {
             .await
             .expect("row count");
     let state = sequencer.log_state().await;
+    let measure_projection = async |phase: &str| {
+        let at = Instant::now();
+        if let Err(error) = sequencer.projection().await {
+            let projection_elapsed_us = micros(at);
+            let run_elapsed_seconds = started_at.elapsed().as_secs_f64();
+            let report = json!({
+                "profile": "release",
+                "status": "failed",
+                "duration_seconds": seconds,
+                "is_full_length_run": seconds >= 600,
+                "editors": 3,
+                "typing_elapsed_seconds": elapsed,
+                "rows_written": rows,
+                "rows_per_minute": (rows as f64) * 60.0 / elapsed,
+                "relay_latency": percentiles(relay.clone()),
+                "relay_accepted": accepted_total,
+                "relay_retried": retried_total,
+                "editor_terminal_reasons": editor_terminals,
+                "log_bytes": state.log_bytes,
+                "failure": {
+                    "phase": phase,
+                    "run_elapsed_seconds": run_elapsed_seconds,
+                    "projection_elapsed_us": projection_elapsed_us,
+                    "error": format!("{error:?}"),
+                },
+            });
+            if let Ok(path) = std::env::var("LIBREPAPER_BENCHMARK_OUTPUT") {
+                let output = serde_json::to_string_pretty(&report).expect("report JSON");
+                if let Err(write_error) = std::fs::write(&path, output) {
+                    eprintln!("Could not write partial benchmark report to {path}: {write_error}");
+                }
+            }
+            panic!(
+                "Throughput benchmark failed in {phase} after {run_elapsed_seconds:.2}s \
+                 (projection took {projection_elapsed_us}us): {error:?}"
+            );
+        }
+        micros(at)
+    };
 
     // Projection latency for a polling reader. The first call after the
     // typing loop is a cold build (nothing has asked for a projection of
@@ -360,14 +399,10 @@ async fn typing_throughput_release_benchmark() {
     // reported on its own rather than folded into the warm distribution as
     // a spurious max; the 50 samples that follow are all against the
     // already-built projection.
-    let at = Instant::now();
-    sequencer.projection().await.expect("a projection");
-    let first_projection_us = micros(at);
+    let first_projection_us = measure_projection("first_projection").await;
     let mut projection = Vec::new();
     for _ in 0..50 {
-        let at = Instant::now();
-        sequencer.projection().await.expect("a projection");
-        projection.push(micros(at));
+        projection.push(measure_projection("warm_projection").await);
     }
 
     // Cache build time after forced eviction. This is a timing measurement
@@ -381,9 +416,7 @@ async fn typing_throughput_release_benchmark() {
     // moved RSS by exactly one page (4096 bytes), which would have set
     // `measured_expansion_factor` to 0.0032.
     sequencer.drop_cache().await;
-    let at = Instant::now();
-    sequencer.projection().await.expect("a cold projection");
-    let build_us = micros(at);
+    let build_us = measure_projection("cold_projection").await;
 
     // The expansion factor itself, measured the way that survives the
     // problem above: build many distinct documents and never free them.
