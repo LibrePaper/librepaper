@@ -8,7 +8,7 @@ const runner = fileURLToPath(import.meta.url);
 const root = resolve(dirname(runner), "../..");
 
 // Run via tools/test/suite browser [case.mjs ...] after Chromium and pins setup.
-// LIBREPAPER_BROWSER_WORKERS accepts 1–6 (default 1). Set
+// LIBREPAPER_BROWSER_WORKERS accepts 1–6 (default 4). Set
 // LIBREPAPER_BROWSER_REPORT to an output path to retain timing history between
 // runs. Logs and diagnostic artifacts stay in the run directory. A fixture
 // skip is optional unless it reports a missing pinned WASM asset or build,
@@ -83,7 +83,7 @@ function runCase({ name, web, scratch, env, timeoutMs, active, replay }) {
       const lines = readFileSync(log, "utf8").trim().split("\n");
       const output = lines.filter((line) => !/^\s*(?:\(node:\d+\) .*Warning:|\(Use `node |Warning:)/i.test(line));
       const skips = output.filter((line) =>
-        /\bskipp(?:ing|ed)\b|\bskip\s{2,}/i.test(line) && !line.includes("skipped or repeated:"),
+        /\bskipp(?:ing|ed)\b|\bskip\s{2,}/i.test(line) && !line.includes("skipped or repeated:") && !line.includes("[paraglide-js] Compilation skipped"),
       );
       if (!status) {
         const missingRequired = skips.some((line) =>
@@ -126,7 +126,7 @@ export async function runBrowserSuite({
   env = process.env,
   timeoutMs = 900_000,
 } = {}) {
-  const workerSetting = env.LIBREPAPER_BROWSER_WORKERS ?? "1";
+  const workerSetting = env.LIBREPAPER_BROWSER_WORKERS ?? "4";
   if (!/^[1-6]$/.test(workerSetting)) {
     throw new Error("LIBREPAPER_BROWSER_WORKERS must be an integer between 1 and 6");
   }

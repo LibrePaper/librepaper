@@ -31,7 +31,7 @@ LIBREPAPER_BROWSER_REPORT=/tmp/librepaper-browser.json \
 node tools/test/tier.mjs failed /tmp/librepaper-browser.json
 ```
 
-The browser report includes per-file status, elapsed time, log paths, skip messages and replay commands. Logs and diagnostic artifacts stay in the run directory. Check skip messages for omitted paths within a passing file. The retry selector reruns unsuccessful or incomplete browser files from the report. Use `tools/test/suite browser editor-browser.mjs` for a direct case selection and `LIBREPAPER_BROWSER_REQUIRE_DB=1` when the case needs the app binary and PostgreSQL. Set `LIBREPAPER_CHROMIUM` if the browser is outside PATH. The runner defaults to one worker. `LIBREPAPER_BROWSER_WORKERS` accepts 1 through 6 and cases with fixed-range ports or latency measurements can run exclusively.
+The browser report includes per-file status, elapsed time, log paths, skip messages and replay commands. Logs and diagnostic artifacts stay in the run directory. Check skip messages for omitted paths within a passing file. The retry selector reruns unsuccessful or incomplete browser files from the report. Use `tools/test/suite browser editor-browser.mjs` for a direct case selection and `LIBREPAPER_BROWSER_REQUIRE_DB=1` when the case needs the app binary and PostgreSQL. Set `LIBREPAPER_CHROMIUM` if the browser is outside PATH. The runner defaults to four workers. `LIBREPAPER_BROWSER_WORKERS` accepts 1 through 6 and cases with fixed-range ports or latency measurements can run exclusively.
 
 ## Coverage and mutation pilots
 
