@@ -103,7 +103,7 @@
     import RunDirectoryPrompt from "./reader/RunDirectoryPrompt.svelte";
   import { leaf } from "../lib/reader/run-directory.js";
   import { createRunDirectory } from "../lib/reader/run-directory-state.svelte.js";
-  import { buildPreferenceUser, readAccessibilityCheck, readDefaultPreview, readQuartoPreviewSource, readLiveCompile, readShareResults, writeShareResults, readAgentRun, writeAgentRun, update as updateBuildPreferences } from "../lib/build-preferences.js";
+  import { read as readBuildPreferences, buildPreferenceUser, readAccessibilityCheck, readDefaultPreview, readQuartoPreviewSource, readLiveCompile, readShareResults, writeShareResults, readAgentRun, writeAgentRun, update as updateBuildPreferences } from "../lib/build-preferences.js";
   import { checkPdf } from "../lib/pdfcheck/client.js";
   import { locale } from "../lib/locale.js";
   import { createSharedResults, publishProblem } from "../lib/reader/shared-results.svelte.js";
@@ -4589,6 +4589,7 @@
       const preview = framePreview.preview();
       const previewIdentity = renderedIdentity;
       const local = exportsLocally;
+      const exportRunDirectory = runDirectory;
       const resultsFiles = resultsFilesFor(tree.main);
       // A figure that could not be fetched, or that is in neither the project
       // nor the last run, becomes a placeholder: the export is never refused.
@@ -4609,7 +4610,16 @@
         preview,
         previewCurrent: Boolean(previewIdentity) && previewIdentity === await renderers.snapshotDigest(tree),
         resultsFiles,
-        render: renderers.render,
+        render: (source, title, options = {}) => renderers.render(source, title, {
+          ...options,
+          canExecute: () => (
+            local && !readerDisposed && buildsHere && mayEdit && !suggestOnly
+            && readBuildPreferences(buildScope(), format).backend === "local"
+            && Boolean(localQuarto.desktop())
+            && Boolean(source.main && source.main in (liveTreeNow().texts || {}))
+            && (["quarto", "typst"].includes(format) ? runDirectory === exportRunDirectory && runDir.usable : localExecution)
+          ),
+        }),
         run: pandoc,
         local,
       });

@@ -66,6 +66,18 @@ assert.equal(compiled.html, null);
 assert.equal(compiled.log, "compiled");
 assert.deepEqual(compiled.diagnostics, []);
 
+// A permission revoked while the input digest is being computed prevents the
+// queued desktop job from reaching the bridge.
+submitted = null;
+let checkedAtDispatch = false;
+await assert.rejects(renderers.render(typst, "Test", {
+    project: "paper",
+    buildPreferences: { backend: "local", output: "pdf" },
+    canExecute: () => { checkedAtDispatch = true; return false; },
+  }), { name: "AbortError" });
+assert.equal(checkedAtDispatch, true);
+assert.equal(submitted, null);
+
 // A failed Typst run is read into one diagnostic. A location counts only when
 // it names a file of the project.
 answer({ status: "failed", exit: 1, error: "typst failed", files: { log: text("error: unknown function\n  \u250c\u2500 main.typ:4:7\n") } });
