@@ -124,6 +124,22 @@ async function checkSourceAfterTextReplacement(page) {
     await page.keyboard.press("x");
     assert.equal(await page.evaluate(() => window.currentText()), "x" + normalized.slice(7));
   }
+
+  // Replace the text while Source is still mounted on the previous container.
+  const next = "Replaced while Source was open.";
+  await page.evaluate(text => window.replaceCurrentText(text), next);
+  const displayed = await source.textContent();
+  const result = await page.evaluate(() => window.editorComponent().replaceIn(
+    window.activeFile(), [{ from: 0, to: 0, insert: "STALE" }],
+  ));
+  assert.equal(result, false);
+  assert.equal(await source.textContent(), displayed);
+  assert.equal(await page.evaluate(() => window.currentText()), next);
+
+  await source.focus();
+  await page.keyboard.press("y");
+  assert.equal(await source.textContent(), displayed);
+  assert.equal(await page.evaluate(() => window.currentText()), next);
 }
 
 async function checkBackwardSelectionAcrossRemoteBatch(page) {

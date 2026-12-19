@@ -220,8 +220,7 @@
   } from "@codemirror/lint";
   import { supportsFormat } from "../lib/prosemirror-v2/formats.js";
   import { createDocumentSession } from "../lib/document-session.js";
-  import { LoroEphemeralPlugin, LoroUndoPlugin } from "../../vendor/loro-codemirror/index.ts";
-  import { sourceSplices, sourceSync } from "../lib/source-binding.js";
+  import { sourceBinding } from "../lib/source-binding.js";
   import { ephemeralEffect, ephemeralStateField } from "../../vendor/loro-codemirror/ephemeral.ts";
   import { visualPeers, publishVisualSelection, localCursorUser } from "../lib/visual-presence.js";
   import { createEditorController } from "../lib/editor-controller.js";
@@ -258,11 +257,12 @@
   import { CHANGES, PRUNE_ORIGIN, resolveFileCached, prune } from "../lib/track-changes.js";
   import { DIRECTORY_ORIGIN } from "../lib/project-session.js";
   import { ANCHORS_ORIGIN } from "../lib/anchors.js";
-  import { captureBoundTracking, commitBoundAnchors, commitBoundTracking, editTextOf, planSourceEdits } from "../lib/edit-transactions.js";
+  import { editTextOf, planSourceEdits } from "../lib/edit-transactions.js";
   import { visualChangeSet } from "../lib/visual-changes.js";
   import { projectDirectory, projectPaths } from "../lib/projection.js";
   import { openingFile } from "../lib/opening.js";
   import { toLf, healLineEndings, LINE_ENDINGS_ORIGIN } from "../lib/line-endings.js";
+  import { mapAdditionalInsertEdit, insertStartAfterEdits, insertResultSelection } from "../lib/insert-plan.js";
   import { attachEditorZoom } from "../lib/editor-zoom.js";
   import { start as startEditorType, onFont, onLineHeight, size, setSize, DEFAULT_SIZE } from "../lib/editor-type.js";
   import { snippetTemplate } from "../lib/snippet-template.js";
@@ -472,38 +472,6 @@
     }, 400);
   }
 
-  /// Takes each local, user transaction as a tracked change while tracking is
-  /// on. The sync binding sits between the two plugins returned here, and
-  /// neither of them writes text.
-  ///
-  /// Loro delivers subscription events synchronously inside `doc.commit()`.
-  /// A list cached from those events would already be re-resolved against the
-  /// edited text by the time a plugin behind the binding runs, so the records
-  /// are read from the document at the point they are needed.
-  ///
-  /// `before` runs ahead of the binding and reads the records while the text
-  /// is still as it was. `after` runs behind the binding. It plans against
-  /// that snapshot, in the coordinates of each transaction's start state,
-  /// writes the records, prunes and commits.
-  ///
-  /// `after` has the lowest precedence. Vim's undo boundary plugin also has
-  /// the lowest precedence, and it sits earlier in the extensions. It restores
-  /// Loro's merge interval right after the binding commits the first edit of
-  /// a Vim command. The records committed here then join that edit's undo step
-  /// instead of making their own.
-  ///
-  /// A transaction carrying the binding's annotation is its own write or an
-  /// undo, and is already in the document.
-  ///
-  /// Every local edit, tracked or not, also prunes: an untracked edit can
-  /// delete the character a pending change's cursor is attached to, and the
-  /// prune rewrites that cursor against live text while the history that
-  /// locates it is still there.
-  ///
-  /// While tracking is off, an edit is still planned, untracked. It records
-  /// nothing and changes no text, but pending spans shrink, move or split
-  /// around it, and the gaps it collapses merge in order. With no records in
-  /// the document, nothing is planned.
   // Prune tidies records that have rested; it need not run on a keystroke. It
   // runs a few seconds after the last local edit, and at most about every 30
   // seconds of continuous typing, when the browser is idle.
@@ -541,66 +509,6 @@
     if (pruneIdle?.idle !== undefined) globalThis.cancelIdleCallback?.(pruneIdle.idle);
     if (pruneIdle?.timer !== undefined) clearTimeout(pruneIdle.timer);
     pruneIdle = null;
-  }
-
-  // A binding-annotated transaction is already in Loro. Preserve its place
-  // in mixed updates so the core can keep the established tracking fast path.
-  function recordsEdits(transaction) {
-    return transaction.annotation(loroSyncAnnotation) === undefined;
-  }
-
-  function boundEditBatches(update) {
-    return update.transactions.filter(transaction => transaction.docChanged).map(transaction => {
-      if (!recordsEdits(transaction)) return { edits: null };
-      return { edits: sourceSplices(transaction), before: () => transaction.startState.doc.toString() };
-    });
-  }
-
-  function trackChanges(fileId, history, isBound) {
-    let snapshot;
-    let created = [];
-    const isLocal = update => update.docChanged && isBound() && update.transactions.some(transaction => transaction.docChanged && recordsEdits(transaction));
-    const before = ViewPlugin.define(() => {
-      const doc = session.doc;
-      return {
-        update(update) {
-          if (!isLocal(update)) return;
-          history.beforeLocalEdit();
-          snapshot = captureBoundTracking(doc, fileId);
-        },
-      };
-    });
-    const after = Prec.lowest(ViewPlugin.define(() => {
-      const doc = session.doc;
-      return {
-        update(update) {
-          if (!isLocal(update)) return;
-          history.afterLocalEdit();
-          created = commitBoundTracking({ doc, fileId, snapshot, readBatches: () => boundEditBatches(update),
-            tracked, me, schedulePrune: scheduleIdlePrune });
-          snapshot = null;
-        },
-      };
-    }));
-    return { before, after, created: () => created };
-  }
-
-  // Anchor following runs behind tracking so it can attach to new fragments.
-  // The index loads here while the view and the document agree. It follows
-  // imports and undo itself and the Reader handles Changes panel decisions.
-  function anchorsPlugin(fileId, createdFragments, isBound) {
-    return Prec.lowest(ViewPlugin.define(() => {
-      session.anchors.load(fileId);
-      return {
-        update(update) {
-          if (!update.docChanged || !isBound() || !update.transactions.some(recordsEdits)) return;
-          viewEdited = true;
-          const { doc, anchors, anchorMemory } = session;
-          commitBoundAnchors({ doc, fileId, anchors, anchorMemory, batches: boundEditBatches(update),
-            createdFragments: createdFragments() });
-        },
-      };
-    }));
   }
 
   // Raw, because the result is replaced and never changed in place. As deep
@@ -1340,6 +1248,7 @@
   /// Source replacements dispatch to the active view or write directly to offscreen text.
   export function replaceIn(id, edits) {
     if (!editable || !session || !id || !edits?.length) return false;
+    if (id === showing && !pmTarget?.isCurrent()) return false;
     if (useProseMirror) return applyVisualExternalEdits(new Map([[id, edits]]), null, { allowLoadingPane: true });
     if (!view) return false;
     // CodeMirror changes all refer to the document as it was, and out-of-order
@@ -1461,15 +1370,16 @@
 
   export function focus() {
     if (useProseMirror) {
-      const id = showing;
-      const mount = editorController.mountToken;
+      const target = pmTarget;
       const focusPane = () => {
-        if (useProseMirror && editorController.isActiveSurface("visual", mount)
-            && pmTarget?.isCurrent() && pmPane?.mountedFile() === id
-            && pmPane.mountedContainer() === pmTarget.editFile.containerId) pmPane.focus();
+        if (!useProseMirror || target !== pmTarget || !target?.isCurrent()
+            || !editorController.isActiveSurface("visual") || pmPane?.mountedFile() !== target.id
+            || pmPane.mountedContainer() !== target.editFile.containerId) return false;
+        pmPane.focus();
+        return true;
       };
-      if (pmPane?.mountedFile() === id) focusPane();
-      else void tick().then(focusPane);
+      // The controller and pane can finish switching surfaces on the next tick.
+      if (!focusPane()) void tick().then(focusPane);
       return;
     }
     if (editorController.isActiveSurface("source")) view?.focus();
@@ -1849,7 +1759,6 @@
         });
       }
     }
-    target.snapshotText = source;
     const targetId = editorController.rememberInsertTarget(target);
     if (!targetId) return null;
     return {
@@ -1978,9 +1887,7 @@
         expected: snapshot.source.slice(edit.from, edit.to),
       }));
       if (key === showingKey) {
-        for (const edit of changes) {
-          if (edit.to <= from) insertionStart += edit.insert.length - (edit.to - edit.from);
-        }
+        insertionStart = insertStartAfterEdits(from, changes);
         if (result.snippet) {
           changes.sort((a, b) => a.from - b.from || a.to - b.to);
           const setup = planSourceEdits(snapshot, changes);
@@ -2014,10 +1921,7 @@
       if (!plan) return false;
       editPlans.push(plan);
     }
-    const offset = (value) => insertionStart + (Number.isInteger(value)
-      ? toLf(result.text.slice(0, Math.max(0, value))).length
-      : insert.length);
-    const selection = firstField ?? { anchor: offset(result.selection?.anchor), head: offset(result.selection?.head) };
+    const selection = firstField ?? insertResultSelection(insertionStart, result.text, result.selection, toLf);
     const submitted = submitVisualBatch(context, editPlans, selection);
     if (!submitted.accepted) {
       if (submitted.committed) releaseInsertContext(capturedContext);
@@ -2045,29 +1949,17 @@
     if (target.surface === "source" && (useProseMirror || !view)) return false;
     if (!editorController.canApplyInsert(activeSelection(), target, loroText.toString())) return false;
 
-    // Resolve cursors to current positions, updating them if Loro indicates staleness.
-    let fromCursor = target.fromCursor;
-    let toCursor = target.toCursor;
-    let fromPos = null, toPos = null;
-
+    // Resolve the captured cursors in UTF-16 and confirm the selected text.
+    let from, to;
     try {
-      const fromResult = doc.getCursorPos(fromCursor);
-      if (!fromResult) return false;
-      if (fromResult.update) fromCursor = fromResult.update;
-      fromPos = fromResult.offset;
-
-      const toResult = doc.getCursorPos(toCursor);
-      if (!toResult) return false;
-      if (toResult.update) toCursor = toResult.update;
-      toPos = toResult.offset;
-    } catch (e) {
+      const start = doc.getCursorPos(target.fromCursor);
+      const end = doc.getCursorPos(target.toCursor);
+      if (!start || !end) return false;
+      from = Math.min(start.offset, end.offset);
+      to = Math.max(start.offset, end.offset);
+    } catch {
       return false;
     }
-
-    // The offsets are already UTF-16, which is what CodeMirror uses.
-    const from = Math.min(fromPos, toPos);
-    const to = Math.max(fromPos, toPos);
-
     if (loroText.toString().slice(from, to) !== target.capturedText) return false;
     // One plan per file, keyed by container id rather than by the handle.
     //
@@ -2083,18 +1975,9 @@
     const keyOf = (text) => String(text.id);
     const showingKey = keyOf(loroText);
     const plans = new Map([[showingKey, { file: showing, text: loroText, edits: [] }]]);
-    const mapOffset = (offset, snapshot, current) => {
-      if (snapshot === current) return offset;
-      let prefix = 0, suffix = 0;
-      while (prefix < snapshot.length && prefix < current.length && snapshot[prefix] === current[prefix]) prefix++;
-      while (suffix < snapshot.length - prefix && suffix < current.length - prefix && snapshot[snapshot.length - suffix - 1] === current[current.length - suffix - 1]) suffix++;
-      if (offset < prefix) return offset;
-      if (offset > snapshot.length - suffix) return offset + current.length - snapshot.length;
-      return null;
-    };
     const visualBatch = target.surface === "visual";
     for (const edit of result.additionalEdits || []) {
-      if (!Number.isInteger(edit?.from) || !Number.isInteger(edit?.to) || typeof edit.insert !== "string") return false;
+      if (!edit) return false;
       const path = edit.path || capturedContext.path;
       const fileId = textIdForPath(doc, path);
       // A path can name a different file by the time the dialog applies: a
@@ -2103,25 +1986,24 @@
       if (target.fileIds.get(path) !== fileId) return false;
       const fileText = getTextFromDoc(fileId);
       const snapshot = path === capturedContext.path ? capturedContext.text : capturedContext.files?.find(file => file.path === path)?.text;
-      if (!fileText || typeof snapshot !== "string" || edit.from < 0 || edit.to < edit.from || edit.to > snapshot.length) return false;
+      if (!fileText) return false;
       const current = fileText.toString();
       if (visualBatch) {
         const captured = target.fileSnapshots.get(path);
         if (!captured || captured.containerId !== fileText.id || captured.source !== snapshot ||
             captured.source !== current || captured.revision !== (documentSession?.textRevision(fileText.id) ?? 0)) return false;
       }
-      const editFrom = visualBatch ? edit.from : mapOffset(edit.from, snapshot, current);
-      const editTo = visualBatch ? edit.to : mapOffset(edit.to, snapshot, current);
+      const change = mapAdditionalInsertEdit(edit, snapshot, current);
       const key = keyOf(fileText);
-      if (editFrom == null || editTo == null || (key === showingKey && editFrom < to && editTo > from)) return false;
+      if (!change || (key === showingKey && change.from < to && change.to > from)) return false;
       if (!plans.has(key)) plans.set(key, { file: fileId, text: fileText, edits: [] });
-      plans.get(key).edits.push({ from: editFrom, to: editTo, insert: edit.insert });
+      plans.get(key).edits.push(change);
     }
     if (visualBatch) {
       return applyVisualInsert(result, capturedContext, plans, showingKey, from, to, focus);
     }
     const changes = plans.get(showingKey).edits;
-    const shift = changes.filter(edit => edit.to <= from).reduce((sum, edit) => sum + edit.insert.length - (edit.to - edit.from), 0);
+    const insertionStart = insertStartAfterEdits(from, changes);
     // A snippet is inserted by CodeMirror's own command once the other edits
     // are in place, because only the command knows how to select its first
     // field and let Tab move to the rest. The file on screen goes through the
@@ -2136,14 +2018,13 @@
     if (result.snippet) {
       // The snippet command stretches its range to the live selection when the
       // two start together, so the selection is put on the captured range first.
-      view.dispatch({ changes, selection: { anchor: from + shift, head: to + shift } });
-      snippet(snippetTemplate(result.text))(view, null, from + shift, to + shift);
+      const insertionEnd = insertionStart + to - from;
+      view.dispatch({ changes, selection: { anchor: insertionStart, head: insertionEnd } });
+      snippet(snippetTemplate(result.text))(view, null, insertionStart, insertionEnd);
       view.dispatch({ effects: EditorView.scrollIntoView(view.state.selection.main.head) });
     } else {
-      const selection = result.selection;
-      const offset = value => from + shift + Math.max(0, Math.min(result.text.length, Number.isInteger(value) ? value : result.text.length));
-      const anchor = offset(selection?.anchor), head = offset(selection?.head);
-      view.dispatch({ changes, selection: { anchor, head }, effects: EditorView.scrollIntoView(head) });
+      const selection = insertResultSelection(insertionStart, result.text, result.selection);
+      view.dispatch({ changes, selection, effects: EditorView.scrollIntoView(selection.head) });
     }
     // Every other file the insertion touches. The one on screen went through
     // the transaction above; writing it here as well would apply it twice.
@@ -2191,9 +2072,6 @@
     const store = session.ephemeral;
 
     const owner = documentSession;
-    const getBoundText = () => text;
-    const isBound = () => owner === documentSession && owner?.textOf(id)?.id === text.id;
-    const tracking = trackChanges(id, history, isBound);
     const historyManager = history.bindingManager();
     return EditorState.create({
       doc: text.toString(),
@@ -2321,19 +2199,15 @@
           { key: "Mod-y", mac: "Mod-Shift-z", run: redoCommand, preventDefault: true },
           { key: "Mod-Shift-z", run: redoCommand, preventDefault: true },
         ])),
-        // The shared document, and everyone else's cursors in it. The editor
-        // is bound to one text at a time (the one in 'showing'), and the
-        // getTextFromDoc function returns that text. Multiple editors may be
-        // open on different files at once; they all share the same LoroDoc.
-        // Before the binding, so the records are read before the text is written.
-        tracking.before,
-        sourceSync(bound, getBoundText, batches => owner?.writeSourceUpdate(id, text.id, batches)),
-        LoroUndoPlugin(bound, historyManager, getBoundText),
-        store ? LoroEphemeralPlugin(bound, store, { name: userName, colorClassName }, getBoundText) : [],
-        // After the binding, so the text is written when this one looks.
-        tracking.after,
-        // After the change plugin, so the anchors follow records already written.
-        anchorsPlugin(id, tracking.created, isBound),
+        sourceBinding({
+          doc: bound, fileId: id, text, owner,
+          isCurrent: () => owner === documentSession,
+          anchors: session.anchors, anchorMemory: session.anchorMemory,
+          presence: store ? { store, user: { name: userName, colorClassName } } : undefined,
+          readReview: () => ({ tracked, me }),
+          schedulePrune: scheduleIdlePrune,
+          onLocalEdit: () => { viewEdited = true; },
+        }),
         commentMarkExtension,
         changeMarkClickExtension,
         EditorView.updateListener.of((update) => {

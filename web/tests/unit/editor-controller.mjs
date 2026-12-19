@@ -91,6 +91,9 @@ test("The active surface owns Insert targets until release or detach", () => {
   const read = () => controller.sourceSelection("file", "text", [{ anchor: 0, head: 4 }], 0);
   const capture = () => ({ file: "file", surface: "source", selectionIdentity: read() });
   const target = capture();
+  const invalidTarget = { ...target, selectionIdentity: { ...target.selectionIdentity, mountToken: undefined } };
+  assert.equal(controller.rememberInsertTarget(invalidTarget), null);
+  assert.equal(controller.canApplyInsert(read(), invalidTarget), false);
   const id = controller.rememberInsertTarget(target);
   const releasedId = controller.rememberInsertTarget(capture());
   controller.releaseInsertTarget(releasedId);

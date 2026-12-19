@@ -16,7 +16,7 @@ export function createEditorController() {
   const isActiveSurface = (candidate, token = mountToken) =>
     Boolean(activeFile && activeTextBinding && surface === candidate && token === mountToken);
   const isCurrentInsertTarget = ({ surface, file, selectionIdentity }) =>
-    Boolean(selectionIdentity && isActiveSurface(surface, selectionIdentity.mountToken)
+    Boolean(selectionIdentity?.mountToken && isActiveSurface(surface, selectionIdentity.mountToken)
       && isBound(file, selectionIdentity.textBinding));
 
   function bindFile(file, textBinding) {
