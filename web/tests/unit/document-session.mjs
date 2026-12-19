@@ -203,12 +203,12 @@ test("offscreen edits preserve the binding, review commit and anchor origin", ()
   };
   const edits = [{ from: 2, to: 4, insert: "" }, { from: 0, to: 1, insert: "X\r\n" }];
   try {
-    assert.equal(session.writeOffscreen("file", "old-binding", edits, review), false);
-    assert.equal(session.writeOffscreen("file", text.id, edits, { ...review, readPath: () => "" }), false);
+    assert.equal(session.prepareOffscreen("file", "old-binding", edits, review), null);
+    assert.equal(session.prepareOffscreen("file", text.id, edits, { ...review, readPath: () => "" }), null);
     assert.equal(text.toString(), "abcdef");
     assert.equal(batches.length, 0);
 
-    assert.equal(session.writeOffscreen("file", text.id, edits, review), true);
+    assert.equal(session.prepareOffscreen("file", text.id, edits, review)(), true);
     assert.equal(text.toString(), "X\nbef");
     assert.equal(session.textRevision(text.id), 1);
     assert.ok(listChanges(doc).length);

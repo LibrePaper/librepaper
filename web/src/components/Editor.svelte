@@ -525,9 +525,19 @@
     return Boolean(doc && activeDocument === doc && session?.doc === doc && fileTarget?.isCurrent() && documentSession?.canWriteOffscreen());
   }
 
+  function prepareOffscreen(fileId, text, edits) {
+    const doc = activeDocument;
+    const owner = documentSession;
+    if (!doc || !owner || doc !== session?.doc) return null;
+    return owner.prepareOffscreen(fileId, text.id, edits, {
+      tracked, me,
+      readPath: () => activeDocument === doc && session?.doc === doc && documentSession === owner
+        ? directoryPath(doc, fileId) : "",
+    });
+  }
+
   function writeOffscreen(fileId, text, edits) {
-    return activeDocument === session?.doc &&
-      (documentSession?.writeOffscreen(fileId, text.id, edits, { tracked, me, readPath: () => directoryPath(activeDocument, fileId) }) ?? false);
+    return prepareOffscreen(fileId, text, edits)?.() ?? false;
   }
 
   /// Start recording what is typed as tracked changes.
@@ -2025,9 +2035,16 @@
     // view. Edits to each other file share a commit, which the undo manager
     // groups with nearby commits within its merge interval.
     if (!result.snippet) changes.push({ from, to, insert: result.text });
-    for (const plan of plans.values()) {
+    changes.sort((a, b) => a.from - b.from || a.to - b.to);
+    for (let i = 1; i < changes.length; i++) if (changes[i - 1].to > changes[i].from) return false;
+
+    const writeAuxiliary = [];
+    for (const [key, plan] of plans) {
+      if (key === showingKey) continue;
       plan.edits.sort((a, b) => a.from - b.from || a.to - b.to);
-      for (let i = 1; i < plan.edits.length; i++) if (plan.edits[i - 1].to > plan.edits[i].from) return false;
+      const write = prepareOffscreen(plan.file, plan.text, plan.edits);
+      if (!write) return false;
+      writeAuxiliary.push(write);
     }
     if (result.snippet) {
       // The snippet command stretches its range to the live selection when the
@@ -2042,8 +2059,8 @@
     }
     // Every other file the insertion touches. The one on screen went through
     // the transaction above; writing it here as well would apply it twice.
-    for (const [key, plan] of plans) {
-      if (key !== showingKey && !writeOffscreen(plan.file, plan.text, plan.edits)) {
+    for (const write of writeAuxiliary) {
+      if (!write()) {
         releaseInsertContext(capturedContext);
         return false;
       }

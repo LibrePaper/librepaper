@@ -142,6 +142,19 @@ window.fileIdentityCheck=async()=>{
   const ok=component.applyInsertResult({text:'TRACKED ',additionalEdits:[{path:'notes.md',from:0,to:0,insert:'SETUP '}]},context);
   return {ok,active:session.textOf(file).toString(),old:session.textOf(notes).toString(),replaced:session.textOf(replaced).toString()};
 };
+window.splitSurrogateInsertCheck = async () => {
+  await setupInsert('markdown', 'Before AFTER');
+  const path = 'insert-surrogate.md';
+  const auxiliary = session.addText(path, 'A😀B');
+  view().dispatch({ selection: { anchor: 7 } });
+  const context = component.getInsertContext();
+  const ok = component.applyInsertResult({
+    text: 'BAD ',
+    additionalEdits: [{ path, from: 2, to: 2, insert: 'BAD' }],
+  }, context);
+  component.releaseInsertContext(context);
+  return { ok, editor: view().state.doc.toString(), active: session.textOf(file).toString(), auxiliary: session.textOf(auxiliary).toString() };
+};
 window.sourceBibliographyContainerCheck = async () => {
   const path = 'container-check.bib';
   const source = ${JSON.stringify('---\nbibliography: container-check.bib\n---\n\nBefore AFTER')};
@@ -677,6 +690,9 @@ try {
   assert.deepEqual(trackedInsert.changeFiles,trackedInsert.expectedFiles,"the tracked Insert and its cross-file edit are each recorded as a change in their own file");
   assert.match(trackedInsert.shown,/Before TRACKED AFTER/);
   assert.deepEqual(await evaluate("fileIdentityCheck()"),{ok:false,active:"Before AFTER",old:"NOTES",replaced:"NOTES"},"an edit to a path that now names another file is refused before anything is written");
+  assert.deepEqual(await evaluate("splitSurrogateInsertCheck()"), {
+    ok: false, editor: "Before AFTER", active: "Before AFTER", auxiliary: "A😀B",
+  }, "an auxiliary edit that splits a surrogate pair is rejected before changing the active file");
   assert.deepEqual(await evaluate("sourceBibliographyContainerCheck()"), {
     refused: true, untouched: true, insertedWhileStale: false, rebound: true, focused: false, insertedAfterRebind: false,
   }, "Source rejects stale writes, then rebinds without taking focus or reviving an old Insert target");

@@ -63,15 +63,14 @@ export function createDocumentSession(doc, { anchors, anchorMemory, history: his
     return !disposed && Boolean(anchors && anchorMemory && stopTracking);
   }
 
-  /** Apply offscreen edits in the file's original coordinates. Text and review
-   * records share one commit. Comment anchors follow in their excluded origin.
+  /** Prepare edits in the file's original coordinates. The returned writer
+   * revalidates the plan, then commits text and review together before anchors.
    * @param {string} fileId
    * @param {string} containerId
    * @param {import("./edit-transactions.js").TextEdits} edits
    * @param {{tracked: boolean, me: {who: string, author: string}, readPath: () => string}} options
    */
-  function writeOffscreen(fileId, containerId, edits, { tracked, me, readPath }) {
-    if (!canWriteOffscreen()) return false;
+  function prepareOffscreen(fileId, containerId, edits, { tracked, me, readPath }) {
     const readSnapshot = () => {
       if (!canWriteOffscreen()) return null;
       const path = readPath();
@@ -79,11 +78,12 @@ export function createDocumentSession(doc, { anchors, anchorMemory, history: his
       return snapshot?.file.containerId === containerId ? snapshot : null;
     };
     const snapshot = readSnapshot();
-    if (!snapshot) return false;
+    if (!snapshot) return null;
     const plan = planSourceEdits(snapshot, edits.map(({ from, to, insert }) => ({
       from, to, insert: toLf(insert), expected: snapshot.source.slice(from, to),
     })));
-    return plan !== null && submitOffscreenEdit(plan, {
+    if (!plan || (tracked && (typeof me?.who !== "string" || typeof me?.author !== "string"))) return null;
+    return () => submitOffscreenEdit(plan, {
       ...anchorState, tracked, me, readSnapshot,
     }).accepted;
   }
@@ -135,7 +135,7 @@ export function createDocumentSession(doc, { anchors, anchorMemory, history: his
     observeChanges,
     textRevision,
     canWriteOffscreen,
-    writeOffscreen,
+    prepareOffscreen,
     /** @param {string} fileId */
     textOf: fileId => editTextOf(doc, fileId),
     /** Source's binding supplies local batches in CodeMirror transaction order.

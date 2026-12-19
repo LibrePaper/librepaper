@@ -242,6 +242,7 @@ async function runCampaign(selected, report) {
       await cp(join(webRoot, entry), join(workspace, entry), { recursive: true });
     }
     await symlink(join(webRoot, "node_modules"), join(workspace, "node_modules"), "dir");
+    await symlink(join(webRoot, "vendor"), join(workspace, "vendor"), "dir");
 
     const controls = [...new Set(selected.flatMap(mutation => mutation.suites))]
       .map(suite => ({ label: suite, run: () => runSuite(workspace, suite) }));
