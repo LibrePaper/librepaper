@@ -136,9 +136,8 @@
   }
 
   function ownsPane() {
-    if (!isActive(token)) return false;
-    const live = readMountedSnapshot();
-    return live != null && (!editor || editor.getSource() === live.source);
+    if (!isActive(token) || activeFile() !== mountedId || mountedId !== fileId) return false;
+    return !editor || editor.getSource() === comparisonSource;
   }
 
   export function selectSource(anchor, head = anchor, focus = true, flash = false) {
