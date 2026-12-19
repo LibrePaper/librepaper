@@ -16,13 +16,12 @@ function fixture(t, scripts) {
   const browser = join(web, "tests", "browser");
   mkdirSync(browser, { recursive: true });
   for (const [name, source] of Object.entries(scripts)) writeFileSync(join(browser, name), source);
-  // Do not let a caller's trace path escape the fixture.
   const reportPath = join(directory, "artifacts", "report.json");
   return {
     directory,
     options: {
       web,
-      env: { ...process.env, TRACE: "", TMPDIR: directory, LIBREPAPER_BROWSER_REQUIRE_DB: "0", LIBREPAPER_BROWSER_WORKERS: "2", LIBREPAPER_BROWSER_REPORT: reportPath },
+      env: { ...process.env, TMPDIR: directory, LIBREPAPER_BROWSER_REQUIRE_DB: "0", LIBREPAPER_BROWSER_WORKERS: "2", LIBREPAPER_BROWSER_REPORT: reportPath },
     },
     report: () => JSON.parse(readFileSync(reportPath, "utf8")),
   };
@@ -45,6 +44,7 @@ test("runs each selection once with isolated temporary directories and Chromium 
 });
 
 test("runs ordinary fixtures concurrently and drains workers before the typing budget", async (t) => {
+  const typing = "visual-typing-budget-browser.mjs";
   const script = `
     import { appendFileSync, readFileSync } from "node:fs";
     import { basename } from "node:path";
@@ -52,7 +52,7 @@ test("runs ordinary fixtures concurrently and drains workers before the typing b
     const name = basename(process.argv[1]);
     const events = process.env.EVENTS;
     appendFileSync(events, "start " + name + "\\n");
-    if (name !== "paper-typing-budget-browser.mjs") {
+    if (name !== "${typing}") {
       for (let attempt = 0; attempt < 250; attempt++) {
         if (readFileSync(events, "utf8").split("\\n").filter((line) => line.startsWith("start ")).length === 2) break;
         if (attempt === 249) process.exit(3);
@@ -61,7 +61,6 @@ test("runs ordinary fixtures concurrently and drains workers before the typing b
     }
     appendFileSync(events, "end " + name + "\\n");
   `;
-  const typing = "paper-typing-budget-browser.mjs";
   const { directory, options } = fixture(t, { "a.mjs": script, "b.mjs": script, [typing]: script });
   const events = join(directory, "events");
   options.env.EVENTS = events;
@@ -121,8 +120,8 @@ test("required deployments fail on missing binaries and PostgreSQL while optiona
   });
 });
 
-test("retains visual screenshots and paper editing traces outside per-case temporary directories", async (t) => {
-  const { directory, options, report } = fixture(t, {
+test("retains visual screenshots outside per-case temporary directories", async (t) => {
+  const { options, report } = fixture(t, {
     "visual-screenshots.mjs": `
       import { mkdirSync, writeFileSync } from "node:fs";
       import { join } from "node:path";
@@ -130,19 +129,10 @@ test("retains visual screenshots and paper editing traces outside per-case tempo
       mkdirSync(out);
       writeFileSync(join(out, "image.png"), "screenshot");
     `,
-    "paper-editing-browser.mjs": `
-      import { writeFileSync } from "node:fs";
-      writeFileSync(process.env.TRACE, "trace");
-    `,
   });
   assert.equal(await runBrowserSuite(options), 0);
   const scratch = dirname(report().results[0].log);
   assert.equal(readFileSync(join(scratch, "screenshots", "image.png"), "utf8"), "screenshot");
-  assert.equal(readFileSync(join(scratch, "paper-editing-trace.json"), "utf8"), "trace");
-  const trace = join(directory, "custom-trace.json");
-  options.env.TRACE = trace;
-  assert.equal(await runBrowserSuite({ ...options, names: ["paper-editing-browser.mjs"] }), 0);
-  assert.equal(readFileSync(trace, "utf8"), "trace");
 });
 
 test("ignores malformed timing history", async (t) => {

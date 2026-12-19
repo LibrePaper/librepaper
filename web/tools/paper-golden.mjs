@@ -133,7 +133,7 @@ export async function computeGolden(example) {
     if (own) await renderer.prepare(project, typstPreamble(text, own));
   }
 
-  // The same steps as build() in lib/paper/index.js: a format that renders the whole document uses that; the rest draw each block alone.
+  // Formats with a whole-document renderer use it here. Other formats render each block separately.
   let whole = null;
   if (adapter.renderedBlocks) {
     try {

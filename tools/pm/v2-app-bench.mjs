@@ -3,32 +3,34 @@ import assert from "node:assert/strict";
 const stats = values => {
   const sorted = [...values].sort((a, b) => a - b);
   const percentile = q => Math.round(sorted[Math.ceil(q * sorted.length) - 1] * 100) / 100;
-  return { count: sorted.length, p50: percentile(0.5), p95: percentile(0.95) };
+  return { count: sorted.length, p50: percentile(0.5), p95: percentile(0.95), max: percentile(1) };
 };
 const timings = (frame, handler) => ({ frame: stats(frame), inputHandler: stats(handler) });
 function documentFor(format) {
+  const bytes = Number(process.env.LIBREPAPER_PM_V2_BYTES || 102400);
+  assert.ok(Number.isInteger(bytes) && bytes > 0, "LIBREPAPER_PM_V2_BYTES must be a positive integer");
   if (process.env.LIBREPAPER_PM_V2_DENSE === "1") {
-    const bytes = Number(process.env.LIBREPAPER_PM_V2_BYTES || 102400);
-    assert.equal(Number.isInteger(bytes) && bytes > 0, true, "LIBREPAPER_PM_V2_BYTES must be a positive integer");
     const doc = buildDocument(format, bytes);
-    assert.equal(doc.paragraphs > 0, true, "Dense workload needs at least one unit");
     return { ...doc, units: doc.paragraphs, ...workloadTargets(doc) };
   }
   const open = format === "latex" ? "\\documentclass{article}\n\\begin{document}\n\n" : "";
   const close = format === "latex" ? "\n\\end{document}\n" : "\n";
   let source = open, units = 0;
-  while (source.length + close.length < Number(process.env.LIBREPAPER_PM_V2_BYTES || 102400)) {
-    const n = ++units, bold = format === "latex" ? "\\textbf{bold words}" : format === "typst" ? "*bold words*" : "**bold words**";
-    source += `Paragraph ${n} opens here with prose${n % 20 === 0 ? ", math $x^2 + y$" : ""} and ${bold} text that keeps going. This section describes a repeatable observation and the details that support it.\n\n`;
+  do {
+    const n = ++units, bold = format === "latex" ? "\\textbf{bold words}" : ["typst", "org"].includes(format) ? "*bold words*" : "**bold words**";
+    const detail = n % 20 ? "" : format === "org" ? ", code ~x^2 + y~" : ", math $x^2 + y$";
+    source += `Paragraph ${n} opens here with prose${detail} and ${bold} text that keeps going. This section describes a repeatable observation and the details that support it.\n\n`;
     source += `Plain ${n} stays here as ordinary text. Additional sentences explain the observation in familiar language. The measurements are described carefully so the next paragraph can develop their meaning.\n\n`;
-  }
-  return { source: source + close, units, formulas: Math.floor(units / 20), middle: Math.max(20, Math.floor(units / 40) * 20) };
+  } while (source.length + close.length < bytes);
+  const middle = Math.min(units, Math.max(20, Math.floor(units / 40) * 20));
+  return { source: source + close, units, formulas: format === "org" ? 0 : Math.floor(units / 20), middle };
 }
 /** Opt-in real app Editor/CodeMirror/Loro host, not the standalone demo. */
 export async function checkV2AppBench(page) {
   const results = [];
   const session = process.env.LIBREPAPER_PM_V2_SESSION === "1";
-  const sequence = session ? "Alpha, beta. ".repeat(25).slice(0, 300) : "x".repeat(30);
+  const sequence = "Alpha, beta. ".repeat(25).slice(0, session ? 300 : 150);
+  const warmup = "Warm words";
   const exact = async (expected) => {
     const result = await page.evaluate((expected) => {
       const source = window.currentText();
@@ -37,16 +39,20 @@ export async function checkV2AppBench(page) {
     if ("mismatch" in result) assert.equal(result.mismatch, expected);
     assert.equal(result.count, 1);
   };
-  const formats = ["latex", "typst", "markdown", "quarto"];
+  const formats = ["latex", "typst", "markdown", "quarto", "org"];
   const requested = process.env.LIBREPAPER_PM_V2_FORMAT;
   assert.equal(!requested || formats.includes(requested), true, "LIBREPAPER_PM_V2_FORMAT must name one supported format");
   for (const format of requested ? [requested] : formats) {
     const doc = documentFor(format);
-    for (const kind of ["plain-interior", "rich-marker"]) {
+    for (const kind of ["plain-interior", "rich-marker", "plain-end"]) {
       await page.evaluate(({ format, source }) => window.mountCustomPaper(format, source, "default"), { format, source: doc.source });
       await page.locator(".pmv2-content").waitFor({ state: "visible" });
       await page.waitForFunction(count => document.querySelectorAll(".pmv2-rendered-math").length === count, doc.formulas, { timeout: 300000 });
-      const marker = doc.markers?.[kind] ?? (kind === "plain-interior" ? `Plain ${doc.middle} stays here as ordinary` : `Paragraph ${doc.middle} opens`);
+      const plain = doc.markers?.["plain-interior"] ?? `Plain ${doc.middle} stays here as ordinary`;
+      const plainAt = doc.source.indexOf(plain);
+      assert.ok(plainAt >= 0, "Plain benchmark paragraph missing");
+      const marker = kind === "plain-end" ? doc.source.slice(plainAt, doc.source.indexOf("\n", plainAt))
+        : kind === "plain-interior" ? plain : doc.markers?.[kind] ?? `Paragraph ${doc.middle} opens`;
       const offset = kind === "plain-interior" ? marker.length - 4 : marker.length;
       const point = await page.evaluate(async ({ marker, offset }) => {
         await document.fonts.ready;
@@ -67,10 +73,12 @@ export async function checkV2AppBench(page) {
       }, { marker, offset });
       await page.mouse.click(point.x, point.y);
       let expected = doc.source, caret = expected.indexOf(marker) + offset;
-      await page.keyboard.type("w");
-      await exact(expected.slice(0, caret) + "w" + expected.slice(caret));
-      await page.keyboard.press("Backspace");
-      await exact(expected);
+      for (const key of warmup) {
+        await page.keyboard.type(key);
+        expected = expected.slice(0, caret) + key + expected.slice(caret);
+        caret++;
+        await exact(expected);
+      }
       await page.evaluate(() => {
         const view = document.querySelector(".pm-paper").pmV2.view, original = view.props.handleTextInput;
         if (!original) throw new Error("V2 input handler missing");
@@ -129,6 +137,6 @@ export async function checkV2AppBench(page) {
           last50: timings(frame.slice(-50), handler.slice(-50)) } : {}) });
     }
   }
-  console.log(JSON.stringify({ v2AppBench: results, method: (process.env.LIBREPAPER_PM_V2_DENSE === "1" ? "Shared dense standalone workload. " : "") + `Real app Loro/CodeMirror host; ${sequence.length} checked ASCII keys after warmup. Frame: capture keydown to RAF+task. Input handler: synchronous handleTextInput including guarded source/host commit and projection, excluding earlier browser events and later layout/paint. Correctness reads outside timing; input instrumentation adds overhead. Nearest-rank percentiles; synthetic mostly-prose ASCII documents.` }));
+  console.log(JSON.stringify({ v2AppBench: results, method: (process.env.LIBREPAPER_PM_V2_DENSE === "1" ? "Shared dense workload. " : "") + `Live Visual editor and Loro host; ${sequence.length} checked ASCII keys after ${warmup.length} checked warm-up keys. Frame latency: capture keydown to RAF+task, including frame scheduling. Input handler: synchronous handleTextInput including guarded source/host commit and projection, excluding earlier browser events and later layout/paint. Correctness reads outside timing; input instrumentation adds overhead. Nearest-rank percentiles; synthetic mostly-prose ASCII documents.` }));
   return results;
 }

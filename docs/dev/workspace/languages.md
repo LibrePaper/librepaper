@@ -1,6 +1,6 @@
 # Language capabilities in the live visual editor
 
-This independent, optional chapter describes language support in the live visual editor and a gradual way to organize its format-specific behavior. The target is the ProseMirror editor selected in `web/src/components/Editor.svelte` through `useProseMirror`, hosted by `ProseMirrorPane.svelte` and implemented under `web/src/lib/prosemirror-v2`. The CodeMirror `paperVisual` extension is a legacy implementation and test harness. Its projection and fold behavior do not define the live path. [The work order](work-order.md) governs any shared editor extraction.
+This independent, optional chapter describes language support in the live visual editor and a gradual way to organize its format-specific behavior. The target is the ProseMirror editor selected in `web/src/components/Editor.svelte` through `useProseMirror`, hosted by `ProseMirrorPane.svelte` and implemented under `web/src/lib/prosemirror-v2`. The former CodeMirror `paperVisual` extension and its fold layer have been removed. [The work order](work-order.md) governs any shared editor extraction.
 
 The migration should keep document storage, collaboration messages and wire protocols unchanged. It should not rewrite existing parsers. It should make the live parse, view, model and projection responsibilities easier to extend while preserving current behavior.
 
@@ -9,8 +9,6 @@ The migration should keep document storage, collaboration messages and wire prot
 The active editor pipeline is in `web/src/lib/prosemirror-v2`. The parse layer reads source into a format-aware model, the model represents editable document structure, projection maps between source ranges and the ProseMirror document, and view code renders and coordinates editing. `Editor.svelte` chooses this path for supported visual formats when the editor is editable. The older CodeMirror editor remains available for other cases and recovery.
 
 Existing syntax and domain code remains in use. In particular, `paper/typst-renderer.js` is imported by `prosemirror-shared/engines.js`. Metadata and task handling also have dependencies that must be preserved during any reorganization. Quarto shares Markdown behavior in the legacy visual-markup path. That is useful context for reuse, but it does not establish that the live ProseMirror path already shares all Quarto and Markdown parsing.
-
-The legacy CodeMirror fold layer in `web/src/lib/visual/folds.js` is installed by the paper browser harness. The shipped editor command for that layer has been removed.
 
 ## Capability contract
 
@@ -54,6 +52,6 @@ The [live language inventory](language-inventory.md) maps the `prosemirror-v2` p
 
 Evidence should target the live path. For each migrated behavior, preserve fixtures with comments, whitespace, uncommon valid syntax, malformed input and unknown constructs. Assert local edits preserve unrelated source byte-for-byte, stale plans are rejected, selections map correctly, and unsupported content remains editable as source. Exercise undo, collaboration transactions, rendering and keyboard commands. Keep current visual appearance by comparing the same representative live editor cases before and after the migration, including narrow and wide layouts. Existing format fixtures, ProseMirror tests and browser cases are starting points. Add focused cases at changed boundaries rather than replacing parser suites.
 
-Retire `paperVisual` and its fold layer after porting applicable browser coverage. Audit the remaining test and tool imports before deleting the fold code. Keep `paper/typst-renderer.js`, metadata handling and task dependencies while live consumers use them.
+Keep `paper/typst-renderer.js`, metadata handling and task dependencies while live consumers use them. The pure fold finders still serve the paper format adapters.
 
 The rollback rule is in [the work order](work-order.md). Revert the last change and release the prior compatible build, then exercise the same browser profile and pending work. Remove legacy code only after its shipped callers are gone and its live responsibilities have a clear owner. The desired result is a small language contract for the ProseMirror pipeline with source-preserving behavior.

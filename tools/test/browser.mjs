@@ -14,17 +14,17 @@ const root = resolve(dirname(runner), "../..");
 // skip is optional unless it reports a missing pinned WASM asset or build,
 // or a missing app or database when LIBREPAPER_BROWSER_REQUIRE_DB=1.
 
-// These fixtures either bind a server to a randomly selected fixed-range port
+// These fixtures bind a server to a randomly selected fixed-range port
 // or measure typing latency.
 const exclusive = new Set([
   "agent-compile-browser.mjs", "latex-html-browser.mjs", "live-preview-browser.mjs",
-  "offline-reload-browser.mjs", "paper-typing-budget-browser.mjs", "transport-browser.mjs",
-  "typst-viewer.mjs", "viewer.mjs", "tip-browser.mjs",
+  "offline-reload-browser.mjs", "transport-browser.mjs",
+  "typst-viewer.mjs", "viewer.mjs", "tip-browser.mjs", "visual-typing-budget-browser.mjs",
 ]);
 
 const longCases = [
-  "latex-browser.mjs", "exports-browser.mjs", "paper-typing-budget-browser.mjs", "paper-editing-browser.mjs",
-  "paper-overlays-formats-browser.mjs", "visual-screenshots.mjs", "editor-browser.mjs",
+  "latex-browser.mjs", "exports-browser.mjs",
+  "visual-screenshots.mjs", "editor-browser.mjs",
   "prosemirror-browser.mjs", "offline-reload-browser.mjs",
 ];
 
@@ -50,7 +50,6 @@ function runCase({ name, web, scratch, env, timeoutMs, active, replay }) {
   const caseEnv = { ...env, BROWSER: "chromium", TMPDIR: temporary, LIBREPAPER_BROWSER_MANAGED: "1" };
   const args = name === "latex-browser.mjs" ? ["chromium"] : [];
   if (name === "visual-screenshots.mjs") args.push("--out", join(scratch, "screenshots"));
-  if (name === "paper-editing-browser.mjs") caseEnv.TRACE ||= join(scratch, "paper-editing-trace.json");
   let child;
   try {
     child = childProcess.spawn(process.execPath, [join(web, "tests/browser", name), ...args], {

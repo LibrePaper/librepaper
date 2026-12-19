@@ -48,10 +48,6 @@ export const browserSkips = {
   "latex-browser.mjs": { full: "LaTeX mirror" },
   "latex-html-browser.mjs": { full: "LaTeXML engine and mirror, plus OpenSSL for a local mirror" },
   "live-preview-browser.mjs": { full: "Built binary, LaTeXML mirror and OpenSSL for a local mirror" },
-  "paper-latex-browser.mjs": { full: "LATEXML_MIRROR_URL" },
-  "paper-overlays-formats-browser.mjs": { partial: "Per-format WASM runtimes and LATEXML_MIRROR_URL for LaTeX" },
-  "paper-space-browser.mjs": { full: "LATEXML_MIRROR_URL" },
-  "paper-typing-budget-browser.mjs": { partial: "Per-format WASM runtimes and LATEXML_MIRROR_URL for LaTeX" },
   "pdf-viewer-features.mjs": { full: "Built shell and pinned Typst runtime" },
   "pdfcheck-browser.mjs": { full: "Pinned Page runtime" },
   "reader-download-browser.mjs": { full: "Pinned WASM runtimes" },
@@ -67,8 +63,6 @@ export const browserSkips = {
 const browserCiOptional = new Set([
   "agent-compile-browser.mjs", "frame-isolation-browser.mjs",
   "latex-browser.mjs", "latex-html-browser.mjs", "live-preview-browser.mjs",
-  "paper-latex-browser.mjs", "paper-overlays-formats-browser.mjs", "paper-space-browser.mjs",
-  "paper-typing-budget-browser.mjs",
 ]);
 
 export function inventory(cwd = resolve(import.meta.dirname, "../..")) {

@@ -1,18 +1,12 @@
-The visual markup library is the shared token model, the widgets and the
-language tokenizers that the paper view (lib/paper) draws with. It no longer
-draws a layer of its own. The paper browser harness uses it for Markdown,
-Quarto, Org, Typst and LaTeX.
+The visual markup library holds the token model and language tokenizers for
+LaTeX, Typst, Markdown and Org. The task model uses the Markdown tokenizer,
+and the LaTeX document index uses metadata.js. The visual-format browser test
+uses formatting.js. The golden token tool uses the tokenizers directly.
 
-- core/ and languages/ tokenize LaTeX, Typst, Markdown and Org sources. The
-  task model and the document index read them too. The remaining consumer of
-  formatting.js is the visual-format browser test.
-- view/ holds the widgets (math, images, figures, pills) and the
-  reveal logic the paper view reuses; markup.css and visual-markup.css style them.
-- facts.js, labels.js, metadata.js and typst-facts.js compute reference
-  numbers, citations and titles.
+facts.js, labels.js, metadata.js and typst-facts.js compute document facts such
+as reference numbers, citations and titles.
 
-core/, languages/, view/ and markup.css began as a copy of
+The core and language modules began as a copy of
 [codemirror-visual-markup](https://github.com/TeXlyre/codemirror-visual-markup)
-by Fares Abawi, taken at commit 8a9f37ae1bb46bbcebdaf1602d396c5136e43005 and
-changed a great deal since. That code is under the MIT License; its notice is
-in LICENSE beside this file.
+by Fares Abawi, taken at commit 8a9f37ae1bb46bbcebdaf1602d396c5136e43005.
+The MIT License notice is in LICENSE beside this file.

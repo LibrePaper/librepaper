@@ -36,7 +36,7 @@ test("inventory describes the current entry points and gaps", () => {
   assert.ok(viewer.expectedSkip.full);
   assert.ok(!report.ciGaps.includes(viewer.path));
   assert.ok(report.baselineCiGaps.includes(viewer.path));
-  assert.ok(entries.get("web/tests/browser/paper-typing-budget-browser.mjs").expectedSkip.partial);
+  assert.ok(entries.get("web/tests/browser/completion-browser.mjs").expectedSkip.partial);
 });
 
 test("new test files and stale declarations are surfaced", (t) => {

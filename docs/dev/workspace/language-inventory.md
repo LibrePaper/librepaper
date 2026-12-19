@@ -27,7 +27,7 @@
 - Heading, paragraph, field, math object and other shared projection structures receive format-specific source ranges. The planners continue to own the syntax and edit guards that let them map a local source edit back to the visual document.
 - Markdown and Quarto front matter uses `yamlFrontMatter` and `encodeYamlEdit` in `yaml.js`. LaTeX metadata fields derive from `latexFrontBlock`. Citation insertion has a live planner in `citations.js` and project bibliography integration in `Editor.svelte`.
 - Task recognition sits with each format parser. `tasks.js` decorates recognized boxes and plans cycling using `tasks/grammar.js` and `tasks/edit.js`.
-- Math presentation uses KaTeX and the shared renderer loader. The Typst loader in `prosemirror-shared/engines.js` uses `paper/typst-renderer.js`. The legacy CodeMirror `paperVisual` path and its folds are outside this inventory.
+- Math presentation uses KaTeX and the shared renderer loader. The Typst loader in `prosemirror-shared/engines.js` uses `paper/typst-renderer.js`. The legacy CodeMirror `paperVisual` extension and its fold layer have been removed.
 
 ## First shared behavior
 

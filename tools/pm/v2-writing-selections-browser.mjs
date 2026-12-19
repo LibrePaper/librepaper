@@ -25,6 +25,16 @@ export async function checkWritingSelections(page) {
       await sourceIs(source, "undo restores exact native source");
     };
 
+    const marked = `Before ${bold("bold")} after.`;
+    await mount(marked);
+    await select(marked.indexOf("bold") + 2);
+    // Two visible letters and one space reach the first unstyled word.
+    for (let step = 0; step < 3; step++) await page.keyboard.press("ArrowRight");
+    await page.keyboard.insertText("X");
+    await sourceIs(marked.replace("after", "Xafter"), "the caret crosses the closing delimiter in visible steps");
+    assert.deepEqual(await content.locator("strong").allTextContents(), ["bold"]);
+    await undo(marked);
+
     const mixed = `Alpha ${bold("boldword")} end.`;
     await mount(mixed);
     await select(mixed.indexOf("pha"), mixed.indexOf("word"));
@@ -71,5 +81,57 @@ export async function checkWritingSelections(page) {
     await sourceIs(nested.replace(" after.", " Xafter."), "typing after leaving nested styling stays plain");
     assert.deepEqual(await content.locator("strong").allTextContents(), ["outer inner tail"]);
     await undo(nested);
+
+    if (format === "latex") {
+      const heading = "\\section{Heading}\n\nFirst paragraph.";
+      await mount(heading);
+      await content.getByRole("heading", { name: "Heading" }).click();
+      const titleStart = heading.indexOf("Heading"), titleEnd = titleStart + "Heading".length;
+      const { head } = await page.evaluate(() => window.editorComponent().activeSelection());
+      assert.ok(head >= titleStart && head <= titleEnd, "clicking the rendered heading places the source caret in its title");
+      await select(titleStart, titleEnd);
+      await page.keyboard.insertText("Revised");
+      await sourceIs(heading.replace("Heading", "Revised"), "editing the heading preserves the following paragraph boundary");
+      assert.deepEqual(await content.locator("p").allTextContents(), ["First paragraph."]);
+      await undo(heading);
+
+      const adjacent = ["Before paragraph.", "\\begin{equation}", "x^2", "\\end{equation}", "After paragraph."].join("\n");
+      await mount(adjacent);
+      assert.deepEqual(await content.locator(":scope > p").allTextContents(), ["Before paragraph.", "After paragraph."]);
+      for (const word of ["Before", "After"]) {
+        await select(adjacent.indexOf(word) + word.length);
+        await page.keyboard.insertText(" edited");
+        await sourceIs(adjacent.replace(word, `${word} edited`), "editing next to the equation preserves its source and surrounding seams");
+        await undo(adjacent);
+      }
+    }
   }
+
+  const wrapped = Array.from({ length: 45 }, () => "Wrapped words").join(" ") + ".";
+  await page.evaluate(source => window.mountCustomPaper("markdown", source), wrapped);
+  await content.waitFor({ state: "visible" });
+  const point = await content.evaluate(element => {
+    const paragraph = element.querySelector("p");
+    const text = paragraph.firstChild;
+    const range = document.createRange();
+    range.setStart(text, 0);
+    range.setEnd(text, 1);
+    const first = range.getBoundingClientRect();
+    for (let offset = 1; offset < text.length; offset++) {
+      if (text.data[offset] === " ") continue;
+      range.setStart(text, offset);
+      range.setEnd(text, offset + 1);
+      const next = range.getBoundingClientRect();
+      if (next.top > first.bottom && next.width > 0) {
+        return { offset, x: next.left + next.width / 4, y: (next.top + next.bottom) / 2 };
+      }
+    }
+    return null;
+  });
+  assert.ok(point, "the paragraph wraps across rendered rows");
+  await page.mouse.click(point.x, point.y);
+  await page.keyboard.insertText("X");
+  assert.equal(await page.evaluate(() => window.currentText()), wrapped.slice(0, point.offset) + "X" + wrapped.slice(point.offset));
+  await page.keyboard.press("ControlOrMeta+z");
+  assert.equal(await page.evaluate(() => window.currentText()), wrapped);
 }
