@@ -2,6 +2,8 @@
 
 This is a proposal for moving project behavior out of `Reader.svelte` while keeping the current page, server protocol, project data, and storage model. [The work order](work-order.md) is the sole authoritative implementation sequence. The neighboring chapters define contracts for [sessions](session.md), [editing](editing.md), [rendering](rendering.md), and [compatibility](compatibility.md). [Languages](languages.md) and [Git](git.md) are independent optional proposals. If a chapter disagrees with observed code, amend the proposal before code moves.
 
+For the current code boundaries and readiness notes across Stages 3–6b, see [the extraction note](extraction.md).
+
 ## The problem and the intended gain
 
 `web/src/components/Reader.svelte` is the page that opens a project and draws it. It also coordinates permission changes, collaboration, file selection, editor commands, preview builds, annotations, history, Git panels, exports, mobile layout, and several asynchronous lifetimes. Some of that work has already moved to `web/src/lib/reader/`. In particular, `opening.svelte.js` sequences the source session, `collaboration.js` owns the room and rejoin, `workspace.svelte.js` manages the directory, and `preview-render.js` carries the render sequence. The component still supplies a large web of callbacks and mutable facts to those modules. A change in one feature can require understanding timing and state owned elsewhere in the page.
