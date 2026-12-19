@@ -2692,6 +2692,7 @@ dependencies = [
  "arbitrary",
  "libfuzzer-sys",
  "librepaper",
+ "librepaper-document",
  "loro",
  "serde_json",
  "uuid",

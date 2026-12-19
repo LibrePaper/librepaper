@@ -15,7 +15,7 @@ pub fn configuration() -> Configuration {
 /// Borrows the path rules from a configuration. A function rather than a
 /// constant because `Rules` borrows.
 pub fn rules(config: &Configuration) -> Rules<'_> {
-    config.paths()
+    librepaper_document::document::paths::rules(config)
 }
 
 /// The one edit that turns `before` into `after`: everything between their
