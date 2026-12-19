@@ -1,7 +1,7 @@
 import { Facet, StateEffect, StateField } from "@codemirror/state";
 import { Decoration, EditorView, ViewPlugin, WidgetType } from "@codemirror/view";
 import { m } from "../paraglide/messages.js";
-import { revealingSelection } from "../visual-markup/markup.ts";
+import { revealingSelection } from "../visual-markup/view/reveal.ts";
 import { mergeFolds } from "./merge-folds.js";
 
 /** @typedef {import("./merge-folds.js").Fold} Fold */

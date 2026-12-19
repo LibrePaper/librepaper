@@ -1,8 +1,9 @@
-import { EditorState, Extension, Facet, Range as CMRange, RangeSet, StateField } from '@codemirror/state';
-import { Decoration, DecorationSet, EditorView, WidgetType } from '@codemirror/view';
+import { EditorState, Range as CMRange, RangeSet } from '@codemirror/state';
+import { Decoration, DecorationSet, WidgetType } from '@codemirror/view';
 import { Language, TokenStyle } from '../core/language';
 import { tokenizeSource } from '../core/tokenize';
 import { Range, Token } from '../core/tokens';
+import { revealingSelection, revealRanges } from './reveal';
 import { createWidget } from './widget-registry';
 import { PillWidget } from './widgets';
 import { m } from "../../paraglide/messages.js";
@@ -19,39 +20,6 @@ export interface BuildResult {
 }
 
 const hidden = Decoration.replace({});
-
-export interface RevealRange extends Range {
-  color?: string;
-}
-
-export const revealRanges = Facet.define<readonly RevealRange[], readonly RevealRange[]>({
-  combine: values => values.flat()
-});
-
-// True from the moment the visual layer turns on until the selection first
-// changes: a parked caret is not drawn and reveals no source, so the whole page,
-// preamble included, draws. A peer's edit leaves it parked.
-export const caretParked = StateField.define<boolean>({
-  create: () => true,
-  update: (parked, tr) => parked && !tr.selection,
-  provide: field => EditorView.editorAttributes.from(field, parked => (parked ? { class: 'cm-lv-parked' } : {}))
-});
-
-// The selection ranges that reveal source: none while the caret is parked.
-export function revealingSelection(state: EditorState): readonly { from: number; to: number }[] {
-  return state.field(caretParked, false) ? [] : state.selection.ranges;
-}
-
-export function revealAt(positions: readonly number[], color?: string): Extension {
-  return revealRanges.of(positions.map(pos => ({ from: pos, to: pos, color })));
-}
-
-export function revealFrom(
-  deps: Parameters<typeof revealRanges.compute>[0],
-  compute: (state: EditorState) => readonly RevealRange[]
-): Extension {
-  return revealRanges.compute(deps, compute);
-}
 
 class MarkerWidget extends WidgetType {
   constructor(
@@ -162,22 +130,6 @@ function seedLines(state: EditorState): Set<number> {
     for (let n = doc.lineAt(Math.min(range.from, doc.length)).number; n <= last; n++) seed.add(n);
   }
   return seed;
-}
-
-function sameSet(a: Set<number>, b: Set<number>): boolean {
-  if (a.size !== b.size) return false;
-  for (const n of a) if (!b.has(n)) return false;
-  return true;
-}
-
-// Whether two states of one document, parsed to `parsed`, reveal the same
-// lines. The revealed lines are the only way the selection reaches
-// buildDecorations (widgets read no selection), so equal sets mean equal
-// output. The unwidened lines are compared first: a move within a line, the
-// common case, is settled without walking the tokens.
-export function sameReveal(before: EditorState, after: EditorState, language: Language, parsed: Token[]): boolean {
-  if (sameSet(seedLines(before), seedLines(after))) return true;
-  return sameSet(revealedLines(before, language, parsed), revealedLines(after, language, parsed));
 }
 
 // The lines drawn as plain source: every line a selection or a reveal range

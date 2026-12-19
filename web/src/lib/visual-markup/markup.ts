@@ -43,8 +43,9 @@ export { tokenizeSource } from './core/tokenize';
 export { textOf, tokenAt, walk } from './core/tokens';
 export type { Range, Token, TokenKind } from './core/tokens';
 
-export { buildDecorations, caretParked, revealAt, revealFrom, revealingSelection, revealRanges } from './view/decorations';
-export type { RevealRange } from './view/decorations';
+export { buildDecorations } from './view/decorations';
+export { caretParked, revealAt, revealFrom, revealingSelection, revealRanges } from './view/reveal';
+export type { RevealRange } from './view/reveal';
 export type { BuildOptions, BuildResult } from './view/decorations';
 export { createWidget, registerWidget, replaceRange } from './view/widget-registry';
 export type { WidgetContext, WidgetFactory } from './view/widget-registry';
@@ -54,6 +55,6 @@ export type { ImageFetcher, ImageResolver } from './view/images';
 export { drawMath } from './view/math-field';
 export { applyVariables, createTheme, cssVariables } from './view/theme';
 
-export { refreshVisual, setVisualState, stepIntoBlocksPlugin, visualDefaults, visualExtension, visualTokens } from './view/visual-editor';
+export { stepIntoBlocksPlugin } from './view/visual-editor';
 
 export { createMathHoverExtension, mathHover, MathHoverManager, setMathHoverEnabled } from './view/math-hover';

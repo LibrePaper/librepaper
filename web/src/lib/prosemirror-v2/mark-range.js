@@ -2,7 +2,7 @@ import { nativeField } from "./field-spelling.js";
 import { edge } from "./graphemes.js";
 import { planEdit } from "./model.js";
 import { parseDocument } from "./parse.js";
-import { scriptMark, styleDelimiter, styleExtents, styleMarks } from "./styles.js";
+import { alternativeStyleDelimiter, scriptMark, styleDelimiter, styleExtents, styleMarks } from "./styles.js";
 
 const eligible = field => nativeField(field) && ["prose", "heading", "cell", "item"].includes(field.kind);
 const whitespace = text => /^\s*$/u.test(text);
@@ -104,13 +104,9 @@ function affectedRuns(atoms, mark, remove) {
 const extentKey = extent => `${extent.from}:${extent.to}:${extent.mark}`;
 
 function delimiters(source, format, mark, known, attempt) {
-  if (attempt && format === "typst") {
-    if (mark === "strong") return ["#strong[", "]"];
-    if (mark === "em") return ["#emph[", "]"];
-  }
-  if (attempt && markdown(format)) {
-    if (mark === "em") return ["_", "_"];
-    if (attempt === 2 && mark === "strong") return ["__", "__"];
+  if (attempt && (format === "typst" || markdown(format) && (mark === "em" || attempt === 2))) {
+    const alternative = alternativeStyleDelimiter(format, mark);
+    if (alternative) return alternative;
   }
   return known ? [source.slice(known.from, known.bodyFrom), source.slice(known.bodyTo, known.to)] : styleDelimiter(format, mark);
 }

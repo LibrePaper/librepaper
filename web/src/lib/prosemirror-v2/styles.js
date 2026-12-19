@@ -10,8 +10,19 @@ export const styleMarks = ["strong", "em", "superscript", "subscript", "underlin
 export const styleExtents = item => (item.extents || []).filter(extent => extent.mark);
 export const scriptMark = mark => mark === "superscript" || mark === "subscript";
 export const styleDelimiter = (format, mark) => definitions[format === "quarto" ? "markdown" : format]?.[mark] ?? null;
+const alternativeDelimiters = {
+  latex: { em: ["\\textit{", "}"] },
+  typst: { strong: ["#strong[", "]"], em: ["#emph[", "]"] },
+  markdown: { strong: ["__", "__"], em: ["_", "_"] },
+};
+
+export const alternativeStyleDelimiter = (format, mark) =>
+  alternativeDelimiters[format === "quarto" ? "markdown" : format]?.[mark] ?? null;
+
 export function styleMark(format, open) {
-  if (format === "latex" && open === "\\textit{" || format === "typst" && open === "#emph[" || (format === "markdown" || format === "quarto") && open === "_") return "em";
-  if (format === "typst" && open === "#strong[" || (format === "markdown" || format === "quarto") && open === "__") return "strong";
-  return styleMarks.find(mark => styleDelimiter(format, mark)?.[0] === open) ?? null;
+  return styleMarks.find(mark => styleDelimiter(format, mark)?.[0] === open) ??
+    styleMarks.find(mark => {
+      const pair = alternativeStyleDelimiter(format, mark);
+      return pair && pair[0] === open;
+    }) ?? null;
 }

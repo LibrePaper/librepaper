@@ -1,16 +1,20 @@
 import { EditorSelection } from "@codemirror/state";
-import { getLanguage, visualTokens, walk } from "./markup.ts";
+import { getLanguage } from "./core/language.ts";
 import { emphasisCommand, MARKUP } from "../emphasis.js";
 import { FORMAT_TOOLS, isToolActive } from "./format-tools.js";
+
+// The language modules register the toolbar commands with getLanguage.
+import "./languages/latex/index.ts";
+import "./languages/typst/index.ts";
+import "./languages/markdown/index.ts";
+import "./languages/org/index.ts";
 
 // The formatting toolbar's tools, and how each one edits the source. The
 // formats are the ones the toolbar writes: LaTeX and Typst have visual layers
 // and language definitions, Markdown has neither and uses MARKDOWN below.
 
 const FORMATS = new Set(["latex", "typst", "markdown", "org"]);
-const MARKS = ["bold", "italic", "underline"];
-// Marks the tokens do not name, so they are read from the source.
-const SOURCE_MARKS = ["mono", "inlineMath"];
+const MARKS = ["bold", "italic", "underline", "mono", "inlineMath"];
 const PLACEHOLDER = "Heading";
 const PLACEHOLDER_ITEM = "Item";
 const SLOT = "\u0001";
@@ -178,37 +182,6 @@ function enclosingMarkup(state, range, markers) {
     if (s + open.length <= start && c >= end) return found(line.from + s, line.from + c);
   }
   return null;
-}
-
-// Whether a mark is present at the selection, read from the visual layer's
-// tokens. A command token such as \textbf{...} or *...* counts when its body
-// holds the selection.
-const TOKEN_NAMES = {
-  latex: { bold: ["textbf"], italic: ["emph", "textit"], underline: ["underline"] },
-  typst: { bold: ["strong"], italic: ["emph"], underline: ["underline"] },
-  org: { bold: ["strong"], italic: ["emph"], underline: ["span"] },
-};
-
-function markedInTokens(tokens, format, mark, range) {
-  const names = TOKEN_NAMES[format]?.[mark] ?? [];
-  let marked = false;
-  walk(tokens, (token) => {
-    if (marked || token.kind !== "command" || !names.includes(token.name)) return;
-    const body = token.body ?? token.args?.at(-1);
-    if (body && body.from <= range.from && range.to <= body.to) marked = true;
-  });
-  return marked;
-}
-
-// The level of the heading a line is, read from the visual layer's tokens.
-function headingInTokens(tokens, line) {
-  let level = 0;
-  walk(tokens, (token) => {
-    if (level === 0 && token.kind === "heading" && token.from >= line.from && token.from <= line.to) {
-      level = token.level ?? 0;
-    }
-  });
-  return level >= 1 && level <= 3 ? level : 0;
 }
 
 // The list environments LaTeX lists are written in, and their kinds.
@@ -408,24 +381,19 @@ export function applyFormat(view, format, id) {
 
 // What the caret and selection are in: whether bold, italic and underline are
 // on, the heading level of the caret's line (0 for none), and its list kind.
-// The visual layer's tokens are read when they are current, else the source.
 export function formatState(view, format) {
   const none = { bold: false, italic: false, underline: false, mono: false, inlineMath: false, heading: 0, list: null };
   if (!FORMATS.has(format)) return none;
   const state = view.state;
   const range = state.selection.main;
   const line = state.doc.lineAt(range.head);
-  const tokens = visualTokens(state);
   const marks = {};
   for (const mark of MARKS) {
-    marks[mark] = tokens
-      ? markedInTokens(tokens, format, mark, range)
-      : enclosingMarkup(state, range, markersFor(format, mark)) !== null;
+    marks[mark] = enclosingMarkup(state, range, markersFor(format, mark)) !== null;
   }
-  for (const mark of SOURCE_MARKS) marks[mark] = enclosingMarkup(state, range, markersFor(format, mark)) !== null;
   return {
     ...marks,
-    heading: tokens ? headingInTokens(tokens, line) : headingLevelOf(format, line.text),
+    heading: headingLevelOf(format, line.text),
     list: listKind(format, state.doc, line),
   };
 }

@@ -5,6 +5,15 @@ export function escapeLiteralText(text, format, before) {
   return format === "markdown" || format === "quarto" ? escaped.replaceAll("$", () => "\\$") : escaped;
 }
 
+/** Encode literal prose for a planner that may rebuild inline style delimiters. */
+export function escapeInlineText(text, format) {
+  if (format === "org") return text;
+  const escaped = escapeLiteralText(text, format);
+  if (format === "markdown" || format === "quarto") return escaped.replace(/[\^~]/g, "\\$&");
+  if (format === "typst") return escaped.replace(/[/`]/g, "\\$&");
+  return escaped;
+}
+
 const latexCommands = new Map([
   ["\\textbackslash{}", "\\"], ["\\textasciitilde{}", "~"], ["\\textasciicircum{}", "^"],
 ]);
