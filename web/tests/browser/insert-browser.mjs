@@ -26,7 +26,7 @@ import Editor from ${imp("src/components/Editor.svelte")};
 import InsertMenu from ${imp("src/components/InsertMenu.svelte")};
 import { join as joinSession } from ${imp("src/lib/collab.js")};
 import { projectDirectory } from ${imp("src/lib/projection.js")};
-import { LoroDoc } from "loro-crdt";
+import { LoroDoc, LoroText } from "loro-crdt";
 // A change from somebody else, arriving the way one actually does: made on
 // another document and imported. Editing this browser's own document is a
 // local change, which the binding rightly ignores -- the old library let a
@@ -216,8 +216,29 @@ window.visualMultiFileInsertCheck=async()=>{
   const afterSnippetRefusal = sources();
   const refused = component.applyInsertResult({...result,text:'BAD'},stale);
   await tick();
+  const afterRefusal = sources();
+  select('INSERT');
+  await tick();
+  const beforeRoundTrip = component.getInsertContext();
+  for (const replacement of ['Y','X']) {
+    fromAPeer(session.doc, peer => {
+      const text = peer.getMap('files').get(notes);
+      text.delete(7,1);
+      text.insert(7,replacement);
+    });
+    await tick();
+  }
+  const beforeRoundTripRefusal = sources();
+  const roundTripRefused = component.applyInsertResult({...result,text:'BAD'},beforeRoundTrip);
+  await tick();
   return {applied,afterInsert,selection,typed,afterTyping,afterTypingUndo,afterUndo,afterRedo,
-    snippetRefused,afterSnippetRefusal,refused,afterRefusal:sources()};
+    snippetRefused,afterSnippetRefusal,refused,afterRefusal,
+    beforeRoundTripRefusal,roundTripRefused,afterRoundTripRefusal:sources()};
+};
+window.replaceWhileVisualLoads=async()=>{
+  component.$set({visual:true});
+  await tick();
+  return component.replaceIn(file,[{from:0,to:5,insert:'Start'}]);
 };
 window.visualReplaceInCheck=async()=>{
   const notes = session.addText('visual-replace-notes.md','Notes OLD end');
@@ -256,8 +277,16 @@ window.visualReplaceInCheck=async()=>{
   const afterActiveRedo = snapshot();
   await component.editCommand('redo');
   await tick();
+  const afterOffscreenRedo = snapshot();
+  fromAPeer(session.doc, peer => {
+    const text = peer.getMap('files').setContainer(file,new LoroText());
+    text.insert(0,afterOffscreenRedo[0]);
+  });
+  const replacedContainer = component.replaceIn(file,[{from:0,to:5,insert:'BAD'}]);
+  await tick();
   return {active,offscreen,badActive,badOffscreen,afterActive,afterOffscreen,afterRefusal,
-    afterOffscreenUndo,afterActiveUndo,afterActiveRedo,afterOffscreenRedo:snapshot()};
+    afterOffscreenUndo,afterActiveUndo,afterActiveRedo,afterOffscreenRedo,
+    replacedContainer,afterContainerRefusal:snapshot()};
 };
 window.visualSnippetInsertCheck=async()=>{
   const notesPath = 'visual-snippet-notes.md';
@@ -520,6 +549,9 @@ try {
     afterSnippetRefusal:["Beginning **bold** INSERT omega","Notes NXW end"],
     refused:false,
     afterRefusal:["Beginning **bold** INSERT omega","Notes NXW end"],
+    beforeRoundTripRefusal:["Beginning **bold** INSERT omega","Notes NXW end"],
+    roundTripRefused:false,
+    afterRoundTripRefusal:["Beginning **bold** INSERT omega","Notes NXW end"],
   },"Visual Insert maps selection across setup edits, undoes and redoes both files together, and refuses a stale auxiliary edit");
   await evaluate("setupInsert('markdown','Alpha **bold** target omega')");
   await evaluate("switchToVisual()");
@@ -538,7 +570,15 @@ try {
     afterActiveUndo:["Alpha **bold** target omega","Notes OLD end","Alpha bold target omega"],
     afterActiveRedo:activeReplaced,
     afterOffscreenRedo:bothReplaced,
+    replacedContainer:false,
+    afterContainerRefusal:bothReplaced,
   },"Visual Replace renders the active edit, gives each call its own undo step, and refuses invalid batches atomically");
+  await evaluate("setupInsert('markdown','Alpha **bold** target omega')");
+  assert.equal(await evaluate("replaceWhileVisualLoads()"),true,"Visual Replace accepts an edit while Visual loads");
+  await until("Visual editor renders the replacement",()=>evaluate(
+    "document.querySelector('.ProseMirror')?.textContent === 'Start bold target omega'"
+  ),5000);
+  assert.equal(await evaluate("insertState().text"),"Start **bold** target omega");
   await evaluate("setupInsert('markdown','Alpha target omega')");
   await evaluate("switchToVisual()");
   await until("Visual snippet Insert ready",()=>evaluate("Boolean(document.querySelector('.ProseMirror'))"),5000);

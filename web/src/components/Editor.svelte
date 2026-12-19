@@ -608,6 +608,7 @@
   // always fail.
   let parsedBibliography = $state.raw(null);
   const insertTargets = new Map();
+  const textRevisions = new Map();
   // Every cached file state uses the history of this editor's session.
   let editHistory = null;
 
@@ -829,32 +830,26 @@
     return zoteroEntries(await searchZotero(query));
   }
 
-  // Writes an imported entry's BibTeX and its bibliography registration. makePlan
-  // receives { source, targetPath, texts, format } and returns the import plan.
-  // makePlan runs before anything is written, so a plan that throws leaves the project untouched.
-  function writeBibliographyImport(doc, activeFile, activePath, makePlan) {
+  function bibliographyImportTarget(doc, activeFile, activePath) {
     const tree = treeForDoc(doc);
-    // The bibliography is registered in the preview's file when it shares the citing file's format family, else in the citing file.
-    const sameFamily = Boolean(entry) && formatOf(entry) === formatOf(activePath) && Boolean(textIdForPath(doc, entry));
-    const regPath = sameFamily ? entry : activePath;
-    const regId = sameFamily ? textIdForPath(doc, entry) : activeFile;
+    // Register in the preview's file when it shares the citing file's format.
+    const entryId = entry && formatOf(entry) === formatOf(activePath) ? textIdForPath(doc, entry) : "";
+    const regPath = entryId ? entry : activePath;
+    const regId = entryId || activeFile;
     const reg = getTextFromDoc(regId);
-    const plan = makePlan({ source: reg?.toString() || "", targetPath: regPath, texts: tree.texts, format: formatOf(regPath), chapterPath: activePath, chapterText: getTextFromDoc(activeFile)?.toString() || "", entryPath: entry || "", entryText: (entry && tree.texts[entry]) || "" });
+    return { regId, reg, target: {
+      source: reg?.toString() || "", targetPath: regPath, texts: tree.texts,
+      format: formatOf(regPath), chapterPath: activePath,
+      chapterText: getTextFromDoc(activeFile)?.toString() || "",
+      entryPath: entry || "", entryText: (entry && tree.texts[entry]) || "",
+    } };
+  }
+
+  function writeSourceBibliographyImport(doc, activeFile, activePath, makePlan) {
+    const { regId, reg, target } = bibliographyImportTarget(doc, activeFile, activePath);
+    const plan = makePlan(target);
     const bibId = textIdForPath(doc, plan.path);
     const bib = bibId ? getTextFromDoc(bibId) : null;
-    if (useProseMirror) {
-      const edits = new Map();
-      if (plan.registration) edits.set(regId, [plan.registration]);
-      if (bib && plan.addition) {
-        const end = bib.toString().length;
-        edits.set(bibId, [...(edits.get(bibId) ?? []), { from: end, to: end, insert: plan.addition }]);
-      }
-      const bias = plan.registration && regId === activeFile
-        ? (plan.registration.from === 0 ? 1 : -1) : null;
-      if (!applyVisualExternalEdits(edits, bias)) throw new Error(m.common_error());
-      if (!bib) addTextToDoc(doc, plan.path, plan.bibtex);
-      return { plan, regId };
-    }
     if (bib) {
       if (plan.addition) {
         const end = bib.toString().length;
@@ -864,25 +859,79 @@
     if (plan.registration && reg && regId !== activeFile) {
       writeText(regId, reg, plan.registration.from, plan.registration.to, plan.registration.insert);
     }
-    return { plan, regId };
+    registerImport(plan, regId, activeFile);
+    return plan.key;
+  }
+
+  function writeVisualBibliographyImports(doc, activeFile, activePath, makePlans) {
+    if (!makePlans.length) return [];
+    const { regId, target } = bibliographyImportTarget(doc, activeFile, activePath);
+    const texts = { ...target.texts };
+    const keys = [];
+    const bibliographies = new Set();
+    let source = target.source;
+    let registration;
+    let registrationCount = 0;
+    for (const makePlan of makePlans) {
+      const plan = makePlan({ ...target, texts, source,
+        chapterText: activeFile === regId ? source : target.chapterText,
+        entryText: target.entryPath === target.targetPath ? source : target.entryText,
+      });
+      keys.push(plan.key);
+      bibliographies.add(plan.path);
+      // Existing files preserve their trailing whitespace, as the Source append does.
+      texts[plan.path] = plan.create ? toLf(plan.bibtex) : texts[plan.path] + toLf(plan.addition);
+      if (plan.registration) {
+        const { from, to, insert } = plan.registration;
+        source = source.slice(0, from) + toLf(insert) + source.slice(to);
+        registration = plan.registration;
+        registrationCount++;
+      }
+    }
+    if (registrationCount > 1) registration = textChange(target.source, source);
+    const edits = new Map();
+    if (registration) edits.set(regId, [registration]);
+    const creations = new Map();
+    for (const path of bibliographies) {
+      const bibId = textIdForPath(doc, path);
+      if (!bibId) {
+        creations.set(path, texts[path]);
+        continue;
+      }
+      const original = target.texts[path];
+      if (texts[path] === original) continue;
+      const end = original.length;
+      edits.set(bibId, [...(edits.get(bibId) ?? []), { from: end, to: end, insert: texts[path].slice(end) }]);
+    }
+    const bias = registration && regId === activeFile ? (registration.from === 0 ? 1 : -1) : null;
+    if (!applyVisualExternalEdits(edits, bias)) throw new Error(m.project_session_file_changed());
+    for (const [path, bibtex] of creations) addTextToDoc(doc, path, bibtex);
+    return keys;
   }
 
   /// The .bib files the Insert > Citation dialog can import into: { files, declared }. No files when no editable file is showing.
   export function bibliographyImportTargets() {
     if (!editable || !session || !showing || !view) return { files: [], declared: false };
-    const doc = session.doc, activeFile = showing, activePath = pathOfDoc(doc, showing);
-    const tree = treeForDoc(doc);
-    const sameFamily = Boolean(entry) && formatOf(entry) === formatOf(activePath) && Boolean(textIdForPath(doc, entry));
-    const regPath = sameFamily ? entry : activePath;
-    const reg = getTextFromDoc(sameFamily ? textIdForPath(doc, entry) : activeFile);
-    try {
-      return bibliographyTargets({ source: reg?.toString() || "", targetPath: regPath, texts: tree.texts, format: formatOf(regPath), chapterPath: activePath, chapterText: getTextFromDoc(activeFile)?.toString() || "", entryPath: entry || "", entryText: (entry && tree.texts[entry]) || "" });
-    } catch { return { files: [], declared: false }; }
+    const { target } = bibliographyImportTarget(session.doc, showing, pathOfDoc(session.doc, showing));
+    try { return bibliographyTargets(target); }
+    catch { return { files: [], declared: false }; }
   }
 
-  // The plan throws this code when the document's bibliography is not a BibTeX file.
-  function importError(error) {
-    return error?.code === "bibliography_not_bibtex" ? new Error(m.editor_bibliography_not_bibtex()) : error;
+  function writeBibliographyImports(doc, activeFile, activePath, makePlans) {
+    let keys;
+    try {
+      if (useProseMirror) keys = writeVisualBibliographyImports(doc, activeFile, activePath, makePlans);
+      else {
+        keys = makePlans.map(makePlan => writeSourceBibliographyImport(doc, activeFile, activePath, makePlan));
+        if (tracked) prune(doc);
+        doc.commit();
+      }
+    } catch (error) {
+      if (error?.code === "bibliography_not_bibtex") throw new Error(m.editor_bibliography_not_bibtex());
+      throw error;
+    }
+    scheduleBibliography();
+    return keys;
   }
 
   /// Imports several Zotero items for the Insert > Citation dialog. Errors throw to the caller. It returns the citation key of each item, in order.
@@ -893,23 +942,9 @@
     if (session !== activeSession || session.doc !== doc || showing !== activeFile || pathOfDoc(doc, activeFile) !== activePath || !editable) {
       throw new Error(m.editor_zotero_changed());
     }
-    const keys = [];
-    for (let index = 0; index < items.length; index++) {
-      let written;
-      try {
-        written = writeBibliographyImport(doc, activeFile, activePath, (target) => planZoteroImport({
-          ...target, bibPath, item: { ...fetchedItems[index], zotero_item: items[index].zotero_item },
-        }));
-      } catch (error) { throw importError(error); }
-      keys.push(written.plan.key);
-      registerImport(written.plan, written.regId, activeFile);
-    }
-    if (!useProseMirror) {
-      if (tracked) prune(doc);
-      doc.commit();
-    }
-    scheduleBibliography();
-    return keys;
+    return writeBibliographyImports(doc, activeFile, activePath, fetchedItems.map((fetched, index) => (target) => planZoteroImport({
+      ...target, bibPath, item: { ...fetched, zotero_item: items[index].zotero_item },
+    })));
   }
 
   // Source imports dispatch the active registration through CodeMirror.
@@ -939,20 +974,8 @@
   export async function importDoiEntries(entries, bibPath) {
     if (!editable || !session || !showing || !view) throw new Error(m.editor_doi_needs_file());
     const doc = session.doc, activeFile = showing, activePath = pathOfDoc(doc, showing);
-    const keys = [];
-    for (const doiEntry of entries) {
-      let written;
-      try { written = writeBibliographyImport(doc, activeFile, activePath, (target) => planDoiImport({ ...target, bibPath, entry: doiEntry })); }
-      catch (error) { throw importError(error); }
-      keys.push(written.plan.key);
-      registerImport(written.plan, written.regId, activeFile);
-    }
-    if (!useProseMirror) {
-      if (tracked) prune(doc);
-      doc.commit();
-    }
-    scheduleBibliography();
-    return keys;
+    return writeBibliographyImports(doc, activeFile, activePath, entries.map((doiEntry) => (target) =>
+      planDoiImport({ ...target, bibPath, entry: doiEntry })));
   }
 
   let host = $state(null);
@@ -1256,7 +1279,7 @@
   /// Source replacements dispatch to the active view or write directly to offscreen text.
   export function replaceIn(id, edits) {
     if (!editable || !session || !view || !id || !edits?.length) return false;
-    if (useProseMirror) return applyVisualExternalEdits(new Map([[id, edits]]));
+    if (useProseMirror) return applyVisualExternalEdits(new Map([[id, edits]]), null, { allowLoadingPane: true });
     // CodeMirror changes all refer to the document as it was, and out-of-order
     // specs are composed one by one, which is quadratic. So ascending.
     const sorted = [...edits].sort((a, b) => a.from - b.from);
@@ -1690,10 +1713,12 @@
     }
   }
 
-  function visualInsertReady(text) {
-    if (!pmPane?.isReady() || pmPane.mountedFile() !== showing) return false;
+  function visualInsertReady(text, allowLoadingPane = false) {
+    const binding = pmTarget?.editFile;
+    if (!binding || binding.doc !== session?.doc || binding.fileId !== showing ||
+        binding.containerId !== text.id || pmPane?.mountedFile() !== showing) return false;
     const source = text.toString();
-    return pmPane.getSource() === source && view.state.doc.toString() === source;
+    return pmTarget.mirrorMatches(source) && (pmPane.isReady() ? pmPane.getSource() === source : allowLoadingPane);
   }
 
   // Capture the target using Loro cursors. Unlike raw CodeMirror offsets, these
@@ -1760,8 +1785,10 @@
     if (target.surface === "visual") {
       target.fileSnapshots = new Map();
       for (const [filePath, fileId] of target.fileIds) {
+        const containerId = getTextFromDoc(fileId)?.id;
         target.fileSnapshots.set(filePath, {
-          containerId: getTextFromDoc(fileId)?.id,
+          containerId,
+          revision: textRevisions.get(containerId) ?? 0,
           source: filePath === path ? source : tree.texts[filePath],
         });
       }
@@ -1791,23 +1818,23 @@
     if (context?.targetId) insertTargets.delete(context.targetId);
   }
 
-  function visualBatchContext() {
-    const doc = session?.doc, activeFile = showing, activeView = view, pane = pmPane;
+  function visualBatchContext({ allowLoadingPane = false } = {}) {
+    const doc = session?.doc, activeFile = showing, activeView = view, pane = pmPane, target = pmTarget;
     if (!doc || !activeFile || !editable || !useProseMirror || !activeView || activeView.state.readOnly) return null;
     const text = getTextFromDoc(activeFile);
-    if (!text || !visualInsertReady(text)) return null;
-    const revisions = new Map();
+    if (!text || !visualInsertReady(text, allowLoadingPane)) return null;
     const isCurrent = () => doc === session?.doc && activeFile === showing && activeView === view &&
-      pane === pmPane && useProseMirror && editable && !activeView.state.readOnly;
+      target === pmTarget && pane === pmPane && useProseMirror && editable && !activeView.state.readOnly;
     const readSnapshot = (fileId) => isCurrent()
-      ? readEditSnapshot(doc, fileId, pathOfDoc(doc, fileId), fileId === activeFile ? selectionRevision : revisions.get(fileId) ?? 0)
+      ? readEditSnapshot(doc, fileId, pathOfDoc(doc, fileId), fileId === activeFile ? selectionRevision
+        : textRevisions.get(getTextFromDoc(fileId)?.id) ?? 0)
       : null;
-    return { activeFile, activeView, pane, revisions, readSnapshot };
+    return { activeFile, activeView, pane, readSnapshot };
   }
 
   /** @param {Transaction} [snippetTransaction] */
   function submitVisualBatch(context, editPlans, selection, snippetTransaction) {
-    const { activeFile, activeView, revisions, readSnapshot } = context;
+    const { activeFile, activeView, readSnapshot } = context;
     const history = editHistory;
     let mirrored = false;
     const submitted = submitEditBatch(editPlans, {
@@ -1819,7 +1846,7 @@
         if (fileId === activeFile) {
           mirrorVisualEdits(activeView, edits, snippetTransaction);
           mirrored = true;
-        } else revisions.set(fileId, (revisions.get(fileId) ?? 0) + 1);
+        }
       },
     });
     if (submitted.committed || (submitted.accepted && editPlans.some(plan => plan.source !== plan.baseSource))) {
@@ -1830,8 +1857,8 @@
     return submitted;
   }
 
-  function applyVisualExternalEdits(editsByFile, selectionBias = null) {
-    const context = visualBatchContext();
+  function applyVisualExternalEdits(editsByFile, selectionBias = null, options = undefined) {
+    const context = visualBatchContext(options);
     if (!context) return false;
     const { activeFile, activeView, pane, readSnapshot } = context;
     const editPlans = [];
@@ -2013,7 +2040,8 @@
       const current = fileText.toString();
       if (visualBatch) {
         const captured = target.fileSnapshots.get(path);
-        if (!captured || captured.containerId !== fileText.id || captured.source !== snapshot || captured.source !== current) return false;
+        if (!captured || captured.containerId !== fileText.id || captured.source !== snapshot ||
+            captured.source !== current || captured.revision !== (textRevisions.get(fileText.id) ?? 0)) return false;
       }
       const editFrom = visualBatch ? edit.from : mapOffset(edit.from, snapshot, current);
       const editTo = visualBatch ? edit.to : mapOffset(edit.to, snapshot, current);
@@ -2669,18 +2697,25 @@
       // Changes imported from other people, or decided by them, arrive in the
       // document without a keystroke here. A local write from outside the
       // view, such as a decision in the Changes panel, is copied into it.
-      const unsubscribeChanges = session.doc.subscribe((batch) => queueMicrotask(() => {
-        if (batch.by === "local") {
-          // A commit that came from typing in this view cannot have diverged
-          // from it; only writes from elsewhere (the Changes panel) need it.
-          if (batch.origin !== ANCHORS_ORIGIN && batch.origin !== PRUNE_ORIGIN) {
-            if (viewEdited) viewEdited = false;
-            else reconcileShown();
+      const unsubscribeChanges = session.doc.subscribe((batch) => {
+        for (const event of batch.events) {
+          if (event.diff.type === "text") {
+            textRevisions.set(event.target, (textRevisions.get(event.target) ?? 0) + 1);
           }
         }
-        scheduleDraw();
-        scheduleAuthorship();
-      }));
+        queueMicrotask(() => {
+          if (batch.by === "local") {
+            // A commit that came from typing in this view cannot have diverged
+            // from it; only writes from elsewhere (the Changes panel) need it.
+            if (batch.origin !== ANCHORS_ORIGIN && batch.origin !== PRUNE_ORIGIN) {
+              if (viewEdited) viewEdited = false;
+              else reconcileShown();
+            }
+          }
+          scheduleDraw();
+          scheduleAuthorship();
+        });
+      });
       refreshBibliography();
       refreshIndex();
       view.focus();
@@ -2708,6 +2743,7 @@
         // It is shared across this lifecycle's files and is freed only here.
         editHistory?.destroy();
         insertTargets.clear();
+        textRevisions.clear();
         // Cached states embed their UndoManager. Reset both caches together;
         // retaining one while clearing the other makes menu availability and
         // the state bound to the view disagree after a lifecycle rebind.

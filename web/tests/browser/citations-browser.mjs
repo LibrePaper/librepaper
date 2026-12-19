@@ -97,12 +97,12 @@ writeFileSync(entry, [
       value.leave();
     }
   };`,
-  `window.zoteroFrontmatterCheck = async (visual = false) => {
+  `window.bibliographyFrontmatterCheck = async ({ visual = false, doi = false } = {}) => {
     const value = joinSession({ send: () => {}, mayEdit: true });
     const original = visual ? "See **rivers** today." : "";
     const originalBib = "@article{smith2020, title={Existing reference}}";
     const paper = value.addText("paper.md", original);
-    const bib = visual ? value.addText("refs.bib", originalBib) : null;
+    const bib = visual && !doi ? value.addText("refs.bib", originalBib) : null;
     const fetchBefore = globalThis.fetch;
     const host = document.createElement("section");
     document.body.append(host);
@@ -115,6 +115,9 @@ writeFileSync(entry, [
         if (String(input).includes("/zotero/items/ITEM123")) return new Response(JSON.stringify({
           citation_key: "Riv2024", zotero_item: "ITEM123", bibtex: "@article{Riv2024,\\n  title={Rivers}\\n}\\n",
         }), { status: 200, headers: { "content-type": "application/json" } });
+        if (String(input).includes("/zotero/items/ITEM456")) return new Response(JSON.stringify({
+          citation_key: "Riv2024", zotero_item: "ITEM456", bibtex: "@article{Riv2024,\\n  title={River Basins}\\n}\\n",
+        }), { status: 200, headers: { "content-type": "application/json" } });
         return fetchBefore(input, init);
       };
       configureDesktop({ project: "paper", origin: location.origin });
@@ -124,23 +127,36 @@ writeFileSync(entry, [
         for (let attempt = 0; attempt < 100 && !editor.activeSelection(); attempt++) {
           await new Promise((resolve) => setTimeout(resolve, 25));
         }
+        if (doi) {
+          const keys = await editor.importDoiEntries([
+            { doi: "10.1000/rivers", key: "rivers", bibtex: "@article{rivers, title={Rivers}, doi={10.1000/rivers}}" },
+            { doi: "10.1000/basins", key: "basins", bibtex: "@article{basins, title={River Basins}, doi={10.1000/basins}}" },
+          ]);
+          await tick();
+          const projection = projectDirectory(value.doc, null);
+          return { keys, text: value.textOf(paper).toString(), bibliography: projection.texts.get("references.bib") };
+        }
         editor.startTracking();
         await tick();
         const from = original.indexOf("rivers");
-        editor.selectIn(paper, from, from + "rivers".length);
+        editor.selectIn(paper, from + "rivers".length, from);
         await tick();
         const sources = () => [value.textOf(paper).toString(), value.textOf(bib).toString()];
         const selection = () => {
           const mapped = editor.activeSelection();
           return mapped && {
-            from: mapped.from,
+            anchor: mapped.anchor,
+            head: mapped.head,
             source: sources()[0].slice(mapped.from, mapped.to),
             visible: window.getSelection()?.toString(),
           };
         };
         const changeEntries = () => [...value.doc.getMap("changes").values()];
         const before = selection();
-        const keys = await editor.importZoteroItems([{ zotero_item: "ITEM123", key: "Riv2024" }], "refs.bib");
+        const keys = await editor.importZoteroItems([
+          { zotero_item: "ITEM123", key: "Riv2024" },
+          { zotero_item: "ITEM456", key: "Riv2024" },
+        ], "refs.bib");
         await tick();
         const imported = sources();
         const after = selection();
@@ -229,22 +245,31 @@ try {
   assert.ok(zotero.changeCount > 0, "the tracked import recorded no change");
   assert.deepEqual(zotero.changeFiles, [zotero.paperId], "the tracked import recorded a change in another file");
   console.log("citations-browser: tracked Zotero imports are recorded as changes");
-  const front = await evaluate("zoteroFrontmatterCheck()");
+  const front = await evaluate("bibliographyFrontmatterCheck()");
   assert.match(front.text, /^---\nbibliography: references\.bib\n---\n/);
   assert.equal(front.head, front.text.length, "the caret moved past the frontmatter the import added");
   console.log("citations-browser: an import into an empty file leaves the caret below its new frontmatter");
-  const visual = await evaluate("zoteroFrontmatterCheck(true)");
+  const visual = await evaluate("bibliographyFrontmatterCheck({ visual: true })");
   const body = "See **rivers** today.";
   const originalBib = "@article{smith2020, title={Existing reference}}";
-  assert.deepEqual(visual.before, { from: body.indexOf("rivers"), source: "rivers", visible: "rivers" });
-  assert.deepEqual(visual.keys, ["Riv2024"]);
+  const beforeHead = body.indexOf("rivers");
+  assert.deepEqual(visual.before, { anchor: beforeHead + "rivers".length, head: beforeHead, source: "rivers", visible: "rivers" });
+  assert.deepEqual(visual.keys, ["Riv2024", "Riv2024a"]);
   assert.match(visual.imported[0], /^---\nbibliography: refs\.bib\n---\n/);
   assert.ok(visual.imported[0].endsWith(body));
   assert.ok(visual.imported[1].startsWith(originalBib));
-  assert.match(visual.imported[1], /@article\{Riv2024,/);
-  assert.deepEqual(visual.after, { from: visual.imported[0].indexOf("rivers"), source: "rivers", visible: "rivers" });
+  assert.match(visual.imported[1], /@article\{Riv2024,\s+title=\{Rivers\}/);
+  assert.match(visual.imported[1], /@article\{Riv2024a,\s+title=\{River Basins\}/);
+  const afterHead = visual.imported[0].indexOf("rivers");
+  assert.deepEqual(visual.after, { anchor: afterHead + "rivers".length, head: afterHead, source: "rivers", visible: "rivers" });
   assert.deepEqual(new Set(visual.changeFiles), new Set([visual.paper, visual.bib]));
   assert.deepEqual(visual.undone, [body, originalBib], "one Visual undo restores the paper and its bibliography");
   assert.equal(visual.remainingChanges, 0, "Visual undo removes the import's tracked changes");
   console.log("citations-browser: Visual Zotero import preserved the selection, tracked both files, and undid both together");
+  const doi = await evaluate("bibliographyFrontmatterCheck({ visual: true, doi: true })");
+  assert.deepEqual(doi.keys, ["rivers", "basins"]);
+  assert.match(doi.text, /^---\nbibliography: references\.bib\n---\n/);
+  assert.match(doi.bibliography, /@article\{rivers, title=\{Rivers\}, doi=\{10\.1000\/rivers\}\}/);
+  assert.match(doi.bibliography, /@article\{basins, title=\{River Basins\}, doi=\{10\.1000\/basins\}\}/);
+  console.log("citations-browser: Visual DOI import created and registered a bibliography containing both entries");
 } finally { socket?.close(); await stopBrowserProcess(browser); server?.close(); removeTemporary(temporary); }
