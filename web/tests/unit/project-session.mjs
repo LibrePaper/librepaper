@@ -1610,7 +1610,7 @@ const unjoinablePersistence = (discards) => ({
     onState: () => {},
     presenceId: () => "replay-deferred",
     persistence: {
-      open: () => ({ hydration: Promise.resolve(), takeDeferred: () => [deferred] }),
+      open: () => ({ hydration: Promise.resolve(), deferredScopes: () => [{ pieces: [deferred], applied() {} }] }),
     },
   });
   try {

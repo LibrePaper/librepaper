@@ -42,7 +42,7 @@ export function durableProjectPersistence(identity, indexedDB_ = globalThis.inde
       let deferred = [];
       let deferredSuggestions = [];
       let hydrationError;
-      const facts = { failed: false, found: false, snapshotBytes: 0, rows: 0, pendingPeers: 0, discarded: false, deferredPieces: 0 };
+      const facts = { failed: false, secondaryError: "", found: false, snapshotBytes: 0, rows: 0, pendingPeers: 0, discarded: false, deferredPieces: 0 };
       // Set by close() so the final write can run after `closed` is true,
       // including the re-runs that writes and compaction chain onto themselves.
       let finishing = false;
@@ -337,14 +337,19 @@ export function durableProjectPersistence(identity, indexedDB_ = globalThis.inde
               if (pending.length) persistedVector = doc.oplogVersion().encode();
             }
           }
-          deferredSuggestions = await readSuggestions();
-          if (closed) return;
-          const mergedSuggestions = deferredSuggestions.length > 0 && deferred.length === 0
-            && doc.oplogVersion().length() > 0
-            && !doc.fork().importBatch(deferredSuggestions)?.pending?.size;
-          if (mergedSuggestions) {
-            doc.importBatch(deferredSuggestions);
-            deferredSuggestions = [];
+          let mergedSuggestions = false;
+          try {
+            deferredSuggestions = await readSuggestions();
+            if (closed) return;
+            if (deferredSuggestions.length && doc.oplogVersion().length() > 0
+                && !doc.fork().importBatch(deferredSuggestions)?.pending?.size) {
+              doc.importBatch(deferredSuggestions);
+              deferredSuggestions = [];
+              mergedSuggestions = true;
+            }
+          } catch (error) {
+            // The promoted copy remains on disk independently of this handle's writes.
+            facts.secondaryError = error?.message || String(error);
           }
           facts.deferredPieces += deferredSuggestions.length;
           hydrating = false;
@@ -375,13 +380,23 @@ export function durableProjectPersistence(identity, indexedDB_ = globalThis.inde
         },
         /// The bytes of a stored copy that could not be loaded on its own. The
         /// session replays them once it has joined; acknowledgement follows a successful replay.
-        takeDeferred() {
-          return [...deferred, ...deferredSuggestions];
-        },
-        deferredReplayed() {
-          deferred = [];
-          deferredSuggestions = [];
-          facts.deferredPieces = 0;
+        deferredScopes() {
+          const scopes = [];
+          if (deferred.length) scopes.push({
+            pieces: deferred.slice(),
+            applied() {
+              facts.deferredPieces -= deferred.length;
+              deferred = [];
+            },
+          });
+          if (deferredSuggestions.length) scopes.push({
+            pieces: deferredSuggestions.slice(),
+            applied() {
+              facts.deferredPieces -= deferredSuggestions.length;
+              deferredSuggestions = [];
+            },
+          });
+          return scopes;
         },
         async flush() {
           await hydration;

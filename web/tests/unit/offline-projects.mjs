@@ -480,3 +480,90 @@ function readStore(database, store, method, ...args) {
   assert.equal(reader.getText("t").toString(), writer.getText("t").toString());
   opened.close();
 }
+
+for (const corruptSuggestion of [false, true]) {
+  const indexedDB_ = fakeIndexedDB();
+  const server = "https://example.test";
+  const documentId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+  const primary = projectIdentity({ server, documentId });
+  const suggester = projectIdentity({ server, documentId, access: "suggester" });
+  const base = new LoroDoc();
+  base.setPeerId(1n);
+  base.getText("t").insert(0, "server");
+  base.commit();
+
+  const proposal = base.fork();
+  proposal.setPeerId(2n);
+  proposal.getText("t").insert(6, " + suggestion");
+  proposal.commit();
+  const proposalSnapshot = corruptSuggestion ? Uint8Array.of(1, 2, 3) : proposal.export({ mode: "snapshot" });
+
+  const local = base.fork();
+  local.setPeerId(3n);
+  local.getText("t").insert(6, " missing");
+  local.commit();
+  const missing = local.oplogVersion();
+  local.getText("t").insert(14, " editor work");
+  local.commit();
+  const editorDelta = local.export({ mode: "update", from: missing });
+  const editorSnapshot = corruptSuggestion ? base.export({ mode: "snapshot" }) : editorDelta;
+
+  const database = await openFake(indexedDB_);
+  const seed = database.transaction(["states"], "readwrite");
+  const seeded = new Promise(resolve => { seed.oncomplete = resolve; });
+  seed.objectStore("states").put({ version: 3, snapshot: editorSnapshot }, projectIdentityKey(primary));
+  seed.objectStore("states").put({ version: 3, snapshot: proposalSnapshot }, projectIdentityKey(suggester));
+  await seeded;
+
+  const encode = bytes => btoa(String.fromCharCode(...bytes));
+  const reports = [];
+  let handle;
+  const session = createProjectSession({
+    send() {},
+    onState: state => reports.push(state),
+    presenceId: () => "promoted-offline-scope",
+    persistence: {
+      open(doc, events) {
+        handle = durableProjectPersistence(primary, indexedDB_, null, suggester).open(doc, events);
+        return handle;
+      },
+    },
+  });
+  try {
+    const vector = encode(base.oplogVersion().encode());
+    await session.start({
+      protocol: "librepaper.room.v3", base: encode(base.export({ mode: "snapshot" })),
+      vector, durableVector: vector, updates: [],
+    });
+    assert.equal(session.joined, true);
+    assert.equal(handle.hydrationFacts().failed, false);
+    assert.equal(Boolean(handle.hydrationFacts().secondaryError), corruptSuggestion);
+    if (corruptSuggestion) {
+      assert.equal(session.doc.getText("t").toString(), "server");
+      assert.equal(reports.at(-1).pending, 0);
+      assert.equal(reports.at(-1).serverDurable, false);
+      session.doc.getText("t").insert(6, " + fresh editor work");
+      session.doc.commit();
+    } else {
+      assert.equal(session.doc.getText("t").toString(), "server + suggestion");
+      assert.equal(handle.hydrationFacts().deferredPieces, 1);
+      assert.deepEqual(handle.deferredScopes()[0].pieces, [editorDelta]);
+      assert.equal(session.joinTrace().deferredReplayed, "pending");
+    }
+    await session.persist();
+    session.durable(encode(session.doc.oplogVersion().encode()));
+    assert.equal(reports.at(-1).pending, 0);
+    assert.equal(reports.at(-1).serverDurable, false);
+
+    const stored = database.transaction(["states", "updates"], "readonly");
+    const editor = stored.objectStore("states").get(projectIdentityKey(primary));
+    const savedProposal = stored.objectStore("states").get(projectIdentityKey(suggester));
+    const rows = stored.objectStore("updates").index("project").getAll(projectIdentityKey(primary));
+    await new Promise(resolve => { stored.oncomplete = resolve; });
+    assert.deepEqual(editor.result.snapshot, editorSnapshot);
+    assert.deepEqual(savedProposal.result.snapshot, proposalSnapshot);
+    assert.ok(rows.result.length > 0, "primary writes still persist");
+  } finally {
+    session.leave();
+  }
+}

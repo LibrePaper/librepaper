@@ -434,14 +434,15 @@ test("deferred edits stay on disk until replay supplies their missing base", asy
     try {
       await deferredReader.handle.hydration;
       assert.deepEqual(deferredReader.failures, []);
-      assert.deepEqual(deferredReader.handle.takeDeferred(), [deferred, store.rows[0].update]);
+      assert.deepEqual(deferredReader.handle.deferredScopes()[0].pieces, [deferred, store.rows[0].update]);
     } finally {
       deferredReader.handle.close();
     }
 
     doc.import(base);
-    doc.importBatch(handle.takeDeferred());
-    handle.deferredReplayed();
+    const [scope] = handle.deferredScopes();
+    doc.importBatch(scope.pieces);
+    scope.applied();
     assert.equal(handle.hydrationFacts().deferredPieces, 0);
     await handle.flush();
     assert.deepEqual(store.rows, []);

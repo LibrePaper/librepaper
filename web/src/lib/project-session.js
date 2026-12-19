@@ -170,7 +170,7 @@ export function uniquePresences(states, { localClient = null, localTab = "" } = 
  * mayEdit?: boolean,
  * suggestOnly?: boolean,
  * standalone?: boolean,
- * persistence?: { open?: (doc: LoroDoc, events: PersistenceEvents) => { hydration?: unknown, flush?: () => Promise<unknown>, close?: () => void, discard?: () => Promise<unknown>, takeDeferred?: () => Uint8Array[], deferredReplayed?: () => void, hydrationFacts?: () => { failed?: boolean, found?: boolean, snapshotBytes?: number, rows?: number, pendingPeers?: number, discarded?: boolean, deferredPieces?: number } } | null },
+ * persistence?: { open?: (doc: LoroDoc, events: PersistenceEvents) => { hydration?: unknown, flush?: () => Promise<unknown>, close?: () => void, discard?: () => Promise<unknown>, deferredScopes?: () => { pieces: Uint8Array[], applied: () => void }[], hydrationFacts?: () => { failed?: boolean, secondaryError?: string, found?: boolean, snapshotBytes?: number, rows?: number, pendingPeers?: number, discarded?: boolean, deferredPieces?: number } } | null },
  * fetchReference?: (reference: string) => Promise<Uint8Array>,
  * presenceId?: () => string,
  * presenceColour?: (seed: string, taken: string[]) => string,
@@ -582,7 +582,7 @@ export function createProjectSession({
       // Deferred or unread cache data may contain work outside the target.
       serverDurable: Boolean(mayEdit && !standalone && durableCoverage && covered
         && hydrationCaptured && (hydration === "none" || hydration === "done")
-        && !cache?.failed && !cache?.deferredPieces
+        && !cache?.failed && !cache?.secondaryError && !cache?.deferredPieces
         && deferredReplayed !== "pending" && deferredReplayed !== "failed"),
     });
   }
@@ -940,7 +940,7 @@ export function createProjectSession({
     // The live graph excludes deferred edits and any copy hydration could not inspect.
     const facts = persister?.hydrationFacts?.();
     const empty = doc.oplogVersion().toJSON().size === 0
-      && hydration !== "failed" && !facts?.failed && !facts?.deferredPieces;
+      && hydration !== "failed" && !facts?.failed && !facts?.secondaryError && !facts?.deferredPieces;
     void (async () => {
       if (empty) {
         try {
@@ -985,20 +985,19 @@ export function createProjectSession({
       return false;
     }
     // A copy that could not load on its own may apply now that the server's base is here.
-    const deferred = persister?.takeDeferred?.() || [];
-    if (deferred.length) {
-      // A replay that fails must not cost the join it follows.
+    const scopes = persister?.deferredScopes?.() || [];
+    if (scopes.length) deferredReplayed = "applied";
+    for (const { pieces, applied } of scopes) {
       try {
-        // Probe on a fork first: bytes that would leave changes pending stay out of the live doc.
-        const probe = doc.fork();
-        const status = probe.importBatch(deferred);
-        if (!status?.pending?.size) {
-          noteImport(doc.importBatch(deferred));
-          // Imported changes are not local Loro updates, so count them as unsaved by hand.
-          rememberLocalTarget();
-          persister?.deferredReplayed?.();
+        // Pending bytes in one scope must stay out of the probe for the next.
+        const status = doc.fork().importBatch(pieces);
+        if (status?.pending?.size) {
+          if (deferredReplayed !== "failed") deferredReplayed = "pending";
+          continue;
         }
-        deferredReplayed = status?.pending?.size ? "pending" : "applied";
+        noteImport(doc.importBatch(pieces));
+        rememberLocalTarget();
+        applied();
       } catch {
         deferredReplayed = "failed";
       }
@@ -1076,6 +1075,7 @@ export function createProjectSession({
         localVectorPeers: doc.oplogVersion().toJSON().size,
         sessionAgeMs: now - createdAt,
         storedFound: facts.found ?? null,
+        storedSecondaryError: facts.secondaryError ?? null,
         storedSnapshotBytes: facts.snapshotBytes ?? null,
         storedRows: facts.rows ?? null,
         storedPendingPeers: facts.pendingPeers ?? null,
