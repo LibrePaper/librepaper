@@ -48,32 +48,47 @@ const ME = { who: "me", author: "Me" };
 const BOB = { who: "bob", author: "Bob" };
 const ALICE = { who: "alice", author: "Alice" };
 
-// Stage 6a: the CodeMirror adapter's batch planner must preserve the role and
-// tracking decisions made by the existing per-transaction planner.
-for (const me of [ME, BOB]) {
-  for (const untracked of [false, true]) {
-    let id = 0;
-    const opts = { now: 10, untracked, mintId: () => `batch-${++id}` };
-    const batches = [
-      { before: "abcdef", edits: [{ from: 2, to: 2, insert: "XY" }] },
-      { before: "abXYcdef", edits: [{ from: 2, to: 4, insert: "" }] },
-    ];
-    let expected = { changes: [], gaps: [] };
-    const touched = new Set();
-    for (const batch of batches) {
-      const next = planEdits(batch.before, expected, batch.edits, me, opts);
-      for (const item of [...next.changes, ...next.gaps]) if (item.state !== "kept") touched.add(item.id);
-      expected = {
-        changes: next.changes.filter((item) => item.state !== "removed"),
-        gaps: next.gaps.filter((item) => item.state !== "removed"),
-      };
+// Stage 6a: CodeMirror's extracted transactions must preserve the established
+// per-transaction decisions. Exercise every shared fixture as a sequence of
+// transactions, including its seeded roles, tracked/untracked mode, and the
+// fixture's insertion, deletion, or replacement (suggestion) behavior.
+for (const f of fixtures) {
+  const source = {
+    changes: f.state.changes.map((c) => ({ ...c, author: c.who, run: null, at: 1 })),
+    gaps: f.state.gaps.map((g, i) => ({ ...g, id: `gap-${i}` })),
+  };
+  const batches = [];
+  let before = f.before;
+  for (const edit of [...f.edits].reverse()) {
+    batches.push({ before, edits: [edit] });
+    before = applyEdits(before, [edit]);
+  }
+  assert.equal(before, f.after, `${f.name}: transaction text`);
+
+  // Use both the fixture author and a different author to catch role-sensitive
+  // decisions (for example, absorbing one's own insertion versus suggesting a
+  // change to somebody else's insertion).
+  for (const me of [f.me, f.me.who === ME.who ? BOB : ME]) {
+    for (const untracked of [Boolean(f.untracked), !Boolean(f.untracked)]) {
+      let id = 0;
+      const opts = { now: 10, untracked, mintId: () => `fixture-${++id}` };
+      let expected = source;
+      const touched = new Set();
+      for (const batch of batches) {
+        const next = planEdits(batch.before, expected, batch.edits, me, opts);
+        for (const item of [...next.changes, ...next.gaps]) if (item.state !== "kept") touched.add(item.id);
+        expected = {
+          changes: next.changes.filter((item) => item.state !== "removed"),
+          gaps: next.gaps.filter((item) => item.state !== "removed"),
+        };
+      }
+      id = 0;
+      const actual = planEditBatches(source, batches, me, opts);
+      assert.deepEqual(actual.state, expected, `${f.name}: role ${me.who}, untracked ${untracked}`);
+      assert.deepEqual([...actual.touched].sort(), [...touched].sort(), `${f.name}: touched records`);
+      assert.equal(actual.batches, batches.length, `${f.name}: transaction count`);
+      assert.equal(actual.batchEdits, batches.length === 1 ? batches[0].edits : null, `${f.name}: single-batch edits`);
     }
-    id = 0;
-    const actual = planEditBatches({ changes: [], gaps: [] }, batches, me, opts);
-    assert.deepEqual(actual.state, expected, `role ${me.who}, untracked ${untracked}`);
-    assert.deepEqual([...actual.touched].sort(), [...touched].sort());
-    assert.equal(actual.batches, 2);
-    assert.equal(actual.batchEdits, null);
   }
 }
 
