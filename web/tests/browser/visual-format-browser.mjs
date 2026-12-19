@@ -1,4 +1,4 @@
-// A browser-level check for the visual mode formatting toolbar: bold, italic,
+// A browser-level check for source formatting operations: bold, italic,
 // underline, headings and lists, in each of the four markup formats.
 //
 // A plain CodeMirror view is mounted with the visual layer on, and the

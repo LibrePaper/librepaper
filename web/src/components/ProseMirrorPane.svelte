@@ -236,11 +236,6 @@
     editor?.setQuartoResults?.(currentQuartoResults(), resultsRevision);
   });
 
-  export function formatSelection(id) {
-    const command = ({ bullets: "bullet", numbers: "ordered", inlineMath: "math" })[id] ?? id;
-    return runCommand(command);
-  }
-
   export function syncDocument(changes = null) {
     if (!isActive(token)) return;
     const live = readMountedSnapshot();

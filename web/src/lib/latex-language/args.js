@@ -154,8 +154,3 @@ export function latexCommands(text, key) {
   }
   return { code, commands };
 }
-
-/// The text with each % comment blanked to spaces, found on the parse.
-export function blankedComments(text, key) {
-  return latexCommands(text, key).code;
-}

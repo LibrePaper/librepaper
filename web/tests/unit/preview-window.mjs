@@ -299,3 +299,33 @@ test("a desktop popup can return no handle, and teardown closes it only once", a
   assert.equal(channels.get(channelName(id))?.size, 1);
   win.dispose();
 });
+
+test("returning to the reader closes the preview and restores its prior layout once", async () => {
+  let id;
+  let closes = 0;
+  const layouts = [];
+  const session = openPreviewSession({
+    host: {
+      location: { pathname: "/paper", search: "" },
+      open(url) {
+        id = windowIdFromHash(url.slice(url.indexOf("#")));
+        return {};
+      },
+    },
+    desktop: false,
+    layout: "split",
+    source: () => ({ src: "/paper", docsOrigin: null }),
+    onReturn: (layout) => layouts.push(layout),
+    Channel: FakeChannel,
+  });
+  const win = openWindowLink({ id, onClose: () => closes++, Channel: FakeChannel });
+
+  session.returnToReader();
+  session.returnToReader();
+  session.dispose();
+  await tick();
+  assert.equal(closes, 1);
+  assert.deepEqual(layouts, ["split"]);
+  assert.equal(channels.get(channelName(id))?.size, 1);
+  win.dispose();
+});

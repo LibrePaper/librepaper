@@ -1,17 +1,18 @@
 import { EditorSelection } from "@codemirror/state";
 import { getLanguage } from "./core/language.ts";
 import { emphasisCommand, MARKUP } from "../emphasis.js";
-import { FORMAT_TOOLS, isToolActive } from "./format-tools.js";
 
-// The language modules register the toolbar commands with getLanguage.
+// The language modules register their formatting commands with getLanguage.
 import "./languages/latex/index.ts";
 import "./languages/typst/index.ts";
 import "./languages/markdown/index.ts";
 import "./languages/org/index.ts";
 
-// The toolbar uses MARKDOWN when a language has no commands of its own.
+// The formatter uses MARKDOWN when a language has no commands of its own.
 const FORMATS = new Set(["latex", "typst", "markdown", "org"]);
 const MARKS = ["bold", "italic", "underline", "mono", "inlineMath"];
+const HEADINGS = new Map([["h1", 1], ["h2", 2], ["h3", 3]]);
+const LISTS = new Map([["bullets", "bullet"], ["numbers", "number"]]);
 const PLACEHOLDER = "Heading";
 const PLACEHOLDER_ITEM = "Item";
 const SLOT = "\u0001";
@@ -366,16 +367,15 @@ function applyLatexList(view, kind, block, lines, range) {
   return replaceBlock(view, block, text, at);
 }
 
-// The formats a tool can format in, as its id in FORMAT_TOOLS.
 export function applyFormat(view, format, id) {
-  const tool = FORMAT_TOOLS.find((each) => each.id === id);
-  if (!tool || !FORMATS.has(format) || view.state.readOnly) return false;
-  if (tool.mark) return applyMark(view, format, tool.mark);
-  if (tool.heading) return applyHeading(view, format, tool.heading);
-  if (tool.list) return applyList(view, format, tool.list);
-  return false;
+  const mark = MARKS.includes(id);
+  const heading = HEADINGS.get(id);
+  const list = LISTS.get(id);
+  if ((!mark && !heading && !list) || !FORMATS.has(format) || view.state.readOnly) return false;
+  if (mark) return applyMark(view, format, id);
+  if (heading) return applyHeading(view, format, heading);
+  return applyList(view, format, list);
 }
-
 // What the caret and selection are in: whether bold, italic and underline are
 // on, the heading level of the caret's line (0 for none), and its list kind.
 export function formatState(view, format) {
@@ -394,5 +394,3 @@ export function formatState(view, format) {
     list: listKind(format, state.doc, line),
   };
 }
-
-export { FORMAT_TOOLS, isToolActive };

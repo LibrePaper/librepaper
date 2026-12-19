@@ -21,7 +21,6 @@ import { isExternal, resolveImagePath } from "../visual-markup/view/images.ts";
 import { caretParked, revealingSelection } from "../visual-markup/view/reveal.ts";
 import { stepIntoBlocksPlugin } from "../visual-markup/view/visual-editor.ts";
 import { createWidget } from "../visual-markup/view/widget-registry.ts";
-import "../visual-markup/visual-markup.css";
 import { loadKatex } from "../katex.js";
 import { applyNumbering, displaySources, typeset, untypeset } from "../math.js";
 import { numberDisplays } from "../math-numbering.js";

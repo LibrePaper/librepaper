@@ -467,7 +467,6 @@
   const comments = $derived(annotations.state.comments);
   const unconfirmed = $derived(annotations.state.unconfirmed);
   const outbox = annotations.outbox;
-  const sendAnnotation = annotations.submit;
   const discardAnnotation = annotations.discard;
   let commentsReady = false;
   let frameReady = false;
@@ -905,7 +904,6 @@
   let highlightColor = $state(HIGHLIGHT_COLORS[0]);
   let palette = $state(false);
   let assistantRequest = $state(null);
-  let selectionRevision = Promise.resolve("");
   let bar = $state({ shown: false, left: 0, top: 0, center: 0 });
 
   // Mobile bar slide behaviour: on phones (compact, under 768px), the Source
@@ -2474,7 +2472,6 @@
       ? "pdf"
       : renderers.outputKind(previewFormat),
   );
-  const typstHtmlPreview = $derived.by(() => displayedFormat === "typst" && typstOutput === "html");
   const latexHtmlPreview = $derived.by(() => displayedFormat === "latex" && latexOutput === "html");
   const paintsTheFrame = $derived(true);
 
@@ -5643,7 +5640,6 @@
                   onbibliography={bibliographyAnalyzed} onchange={outlineTextChanged} oncaret={outlineCaretChanged} onsave={reportPersistence} onquit={showDocumentAlone}
                   oncomment={(id) => focusAnnotation(comments.find((item) => String(item.id) === String(id))?.id, { focus: false })}
                   onchangeselect={selectChangeFromSource} onEditInSource={editRejectedVisualInSource}
-                  onformatstate={refreshEditAvailability}
                   authorship={authorsActive && authorsMap ? { authors: authorsMap, only: authorsOnly } : null}
                   onauthorship={(summary) => (authorsSummary = summary)}
                   onfilechange={(id) => { ws.openFile = id; outlineActiveFrom = null; ws.figure = null; noteSourceSelection(); }} />

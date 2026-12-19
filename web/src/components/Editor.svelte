@@ -217,7 +217,6 @@
     lintKeymap,
     setDiagnostics as setLintDiagnostics,
     forEachDiagnostic,
-    openLintPanel,
   } from "@codemirror/lint";
   import { supportsFormat } from "../lib/prosemirror-v2/formats.js";
   import { createEditHistory } from "../lib/edit-history.js";
@@ -274,8 +273,6 @@
   import { harperAvailable } from "../lib/harper/client.js";
   import { isEnglishDocument } from "../lib/harper/language.js";
   import { untrack, tick } from "svelte";
-  import "../lib/visual-markup/markup.css";
-  import { applyFormat, formatState } from "../lib/visual-markup/formatting.js";
   import { m } from "../lib/paraglide/messages.js";
   import { report } from "../lib/crash.js";
   import { clipboardReadable } from "../lib/clipboard-readable.js";
@@ -307,8 +304,6 @@
     resultsRevision = "",
     analyze = analyzeBibliography,
     onchange, oncaret, onfilechange, onbibliography, onsave, onquit, oncomment, onchangeselect, onEditInSource = null,
-    // Called with the caret's formatting (formatState) while visual mode is on.
-    onformatstate,
     // Whether the bar over a selection offers the annotating verbs, and what
     // a verb does with the selection (`onannotate(which, selection)`).
     annotating = false, onannotate,
@@ -1382,12 +1377,6 @@
     return true;
   }
 
-  /// The panel CodeMirror provides, for the document with nine errors. The
-  /// badge is the whole of it for the common case, which is one.
-  export function showDiagnosticPanel() {
-    if (view) openLintPanel(view);
-  }
-
   /// The text as it stands, which is what a save publishes.
   export function text(expectedFile) {
     if (expectedFile && showing !== expectedFile) return null;
@@ -1591,18 +1580,6 @@
     scrollBack({ top, offset });
   }
 
-  // Applies a formatting tool from lib/visual-markup/formatting.js to the open
-  // file, in its own format, then puts the caret back in the editor. Named
-  // formatSelection because `format` is the document's format prop.
-  export function formatSelection(id) {
-    if (editable === false) return false;
-    if (useProseMirror) return visualEditPane()?.formatSelection(id) ?? false;
-    if (!view) return false;
-    const done = applyFormat(view, formatOf(pathOfDoc(session.doc, showing)), id);
-    view.focus();
-    return done;
-  }
-
   // Whether the browser lets the editor read the clipboard. Paste is greyed
   // while it does not: the probe runs when the editor starts, and a read that
   // is refused turns it off.
@@ -1667,7 +1644,6 @@
       // reader may comment: the same question the bar over a selection asks.
       comment: Boolean(annotating) && editable && selected,
       "tab-focus": Boolean(view),
-      // The source of every fold in the visual layer, shown or folded again.
     };
   }
 
@@ -2404,8 +2380,6 @@
           // and scrolling the document on every keystroke would make the
           // preview unreadable.
           if (update.selectionSet && !update.docChanged) oncaret?.();
-          // The formatting toolbar reads the caret's markup, so it is told after every move or edit, once per frame.
-          if (update.docChanged || update.selectionSet) scheduleFormat();
           // On a phone the keyboard covers the lower half of the screen, and a
           // tap is what raises it, so the tapped line goes to the top of the
           // editor where it stays in sight. Only a pointer tap that places the
@@ -2477,26 +2451,6 @@
   // Cached per-file states keep their old search marks, so each show redraws them.
   function syncSearch(target) {
     target?.dispatch({ effects: searchCompartment.reconfigure(searchMarks(untrack(() => searchQuery))) });
-  }
-
-  // Tells the formatting toolbar the formatting at the caret. Only while visual mode is on.
-  function reportFormat(target, path) {
-    if (!visual || !onformatstate || !target) return;
-    onformatstate(formatState(target, formatOf(path ?? pathOfDoc(session.doc, showing))));
-  }
-
-  // The toolbar is told once per frame, not once per transaction. Typing used
-  // to recompute the file's path, the caret's markup and the toolbar on every
-  // keystroke, and the toolbar only needs the state as of the next paint. The
-  // frame reads the view when it runs, so a view swapped in the meantime is
-  // the one reported.
-  let formatFrame = 0;
-  function scheduleFormat() {
-    if (formatFrame) return;
-    formatFrame = requestAnimationFrame(() => {
-      formatFrame = 0;
-      reportFormat(view);
-    });
   }
 
   // The prose format of a file, or empty for code and data files, which spellcheck leaves alone.
@@ -2740,7 +2694,6 @@
     syncKeys(view);
     syncFeatures(view);
     syncTheme(view);
-    reportFormat(view);
     syncSearch(view);
     setDiagnostics(all);
     drawChanges();
@@ -2898,8 +2851,6 @@
         unsubscribeMode();
         unsubscribeFont();
         unsubscribeLineHeight();
-        cancelAnimationFrame(formatFrame);
-        formatFrame = 0;
         unmountSource();
         // Release the manager only after its CodeMirror binding is destroyed.
         editHistory?.destroy();

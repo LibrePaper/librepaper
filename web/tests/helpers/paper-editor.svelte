@@ -3,6 +3,8 @@
   import { EditorView } from "@codemirror/view";
   import { onMount } from "svelte";
   import Editor from "../../src/components/Editor.svelte";
+  import "../../src/lib/visual-markup/markup.css";
+  import "../../src/lib/visual-markup/visual-markup.css";
   import { formatOf, sourceFormatOf } from "../../src/lib/formats.js";
   import { resolveInclude } from "../../src/lib/opening.js";
   import { paperVisual } from "../../src/lib/paper/index.js";

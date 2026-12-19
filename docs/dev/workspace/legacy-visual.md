@@ -4,22 +4,22 @@
 
 `web/src/components/Reader.svelte` exposes the Visual Markup command and uses the same `prosemirror-v2/formats.js` predicate as the editor and trial settings. In `web/src/components/Editor.svelte`, `useProseMirror` selects `ProseMirrorPane.svelte` for supported editable documents. The source view mounts CodeMirror. No shipped entry point instantiates `paperVisual` from `web/src/lib/paper/index.js`.
 
-- `Editor.svelte` imports `applyFormat`, `formatState` and `markup.css` from `visual-markup/`. Formatting registers the four language adapters directly and reads toolbar state from the source. Only the paper harness installs the fold layer. Its former editor command was always unavailable in the shipped editor and has been removed.
-- `FormatToolbar.svelte` uses `visual-markup/format-tools.js`. The task model uses the Markdown language and tokenizer directly. The LaTeX document-index adapter uses `visual-markup/metadata.js`.
+- The paper harness installs the legacy fold layer. Its former editor command was always unavailable in the shipped editor and has been removed.
+- The shipped Visual editor handles formatting through ProseMirror. The old `FormatToolbar.svelte` and `visual-markup/format-tools.js` have been removed. The task model uses the Markdown language and tokenizer directly. The LaTeX document-index adapter uses `visual-markup/metadata.js`.
 - `web/src/lib/prosemirror-shared/engines.js` dynamically imports `paper/typst-renderer.js`. Keep that renderer and its shared dependencies, including WASM loading, package resolution and figure handling. Quarto processing under `web/src/lib/engines/quarto.js` and source parsers under `web/src/lib/source-trees.js` have their own callers.
 
 ## Harness dependencies
 
 `web/tests/helpers/paper-editor.svelte` instantiates `paperVisual`. The browser tests that load it are `paper-editing-browser.mjs`, `paper-latex-browser.mjs`, `paper-overlays-browser.mjs`, `paper-overlays-formats-browser.mjs`, `paper-space-browser.mjs`, `paper-title-block-browser.mjs`, `paper-typing-budget-browser.mjs` and `paper-typst-template-browser.mjs`. The extension loads `visual-markup.css`, mounts fold and step-into-block behavior, and pulls in the paper format, decoration, overlay and rendering modules.
 
-`web/tests/browser/visual-format-browser.mjs` directly imports `visual-markup/formatting.js`. Unit tests import parts of both directories directly. They cover paper format adapters, blocks, renderers and mapping, as well as visual tokens, reveals, folds, tables, catalogues and document facts. `web/tools/paper-golden.mjs` and `web/tools/paper-bench/typst-blocks.mjs` import paper adapters and renderers. `web/tools/visual-golden.mjs` imports the visual tokenizer. Removing the legacy browser mount alone would leave these consumers in place.
+`web/tests/browser/visual-format-browser.mjs` is the remaining consumer of `visual-markup/formatting.js`. Unit tests import parts of both directories directly. They cover paper format adapters, blocks, renderers and mapping, as well as visual tokens, reveals, folds, tables, catalogues and document facts. `web/tools/paper-golden.mjs` and `web/tools/paper-bench/typst-blocks.mjs` import paper adapters and renderers. `web/tools/visual-golden.mjs` imports the visual tokenizer. Removing the legacy browser mount alone would leave these consumers in place.
 
 ## Removal order
 
 1. The first cleanup removed `VisualCodeMirrorEditor` and its options type. Neither had an app or harness consumer.
 2. The paper harness imports language and widget registrations explicitly. This removed the last dependency on `markup.ts` and allowed the old toolbar, configuration, theme and hover modules to be deleted. The unused `visualExtension()`, its private decoration state and effects, and the toolbar's lookup of its cached tokens have been removed. The paper harness still uses the shared caret reveal state, widget registration, and step-into-block plugin.
 3. Review each paper browser scenario against the live ProseMirror and source editor suites. Port still-relevant behavior to those surfaces before retiring the original fixtures and extension. Keep the paper browser harness intact until those replacements are in place.
-4. Remove `paper/index.js` and then prune its dependencies after checking shipped, test and tool imports independently. Remove `visual-markup.css` with its last consumer and handle `markup.css` separately because the source editor imports it. Keep Typst rendering and live tokenizer, metadata, formatting and parser dependencies. Adapt golden and benchmark tools if their retained coverage still reaches a legacy module.
+4. Remove `paper/index.js` and then prune its dependencies after checking shipped, test and tool imports independently. Audit each stylesheet separately before removing it. Keep Typst rendering and live tokenizer, metadata and parser dependencies. Adapt golden and benchmark tools if their retained coverage still reaches a legacy module.
 
 ## Browser scenario audit
 

@@ -259,9 +259,7 @@ export const ICONS = {
     ["path", "M3 12h.01"], ["path", "M3 18h.01"], ["path", "M3 6h.01"],
     ["path", "M8 12h13"], ["path", "M8 18h13"], ["path", "M8 6h13"],
   ],
-  // Lucide's bold, italic, underline, heading-1 to heading-3 and list-ordered,
-  // for the formatting toolbar. Italic and underline have lines, drawn as
-  // "line" shapes below.
+  // Lucide's formatting icons.
   bold: [["path", "M6 12h9a4 4 0 0 1 0 8H7a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h7a4 4 0 0 1 0 8"]],
   italic: [
     ["line", { x1: 19, x2: 10, y1: 4, y2: 4 }],

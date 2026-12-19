@@ -4,8 +4,8 @@ draws a layer of its own. The paper browser harness uses it for Markdown,
 Quarto, Org, Typst and LaTeX.
 
 - core/ and languages/ tokenize LaTeX, Typst, Markdown and Org sources. The
-  formatting toolbar (formatting.js, format-tools.js), the task model and the
-  document index read them too.
+  task model and the document index read them too. The remaining consumer of
+  formatting.js is the visual-format browser test.
 - view/ holds the widgets (math, images, figures, pills) and the
   reveal logic the paper view reuses; markup.css and visual-markup.css style them.
 - facts.js, labels.js, metadata.js and typst-facts.js compute reference

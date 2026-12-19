@@ -242,12 +242,6 @@
   text-align: left;
 }
 
-.cm-lv-math-tooltip {
-  padding: 6px 10px;
-  background: var(--lv-surface);
-  border: 1px solid var(--lv-border);
-  border-radius: 4px;
-}
 
 .cm-lv-col-sep {
   display: none;

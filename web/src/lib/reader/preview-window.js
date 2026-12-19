@@ -115,7 +115,7 @@ export function openPreviewSession({
     onHello: () => link.source(source()),
     onLoad,
     onFrameMessage,
-    onBye: () => finish(false, true),
+    onBye: restoreLayout,
   });
 
   function requestClose() {
@@ -124,18 +124,22 @@ export function openPreviewSession({
     link.close();
   }
 
-  function finish(notify, restore) {
+  function disposeLink() {
     if (disposed) return;
-    if (notify) requestClose();
     disposed = true;
     link.dispose();
-    if (restore) onReturn(layout);
+  }
+
+  function restoreLayout() {
+    if (disposed) return;
+    disposeLink();
+    onReturn(layout);
   }
 
   // The desktop host handles the popup itself and returns null.
   const win = host.open(windowUrl(host.location, id), "_blank", "popup,width=900,height=1000");
   if (!desktop && !win) {
-    finish(false, false);
+    disposeLink();
     return null;
   }
 
@@ -148,8 +152,14 @@ export function openPreviewSession({
       win?.focus?.();
     },
     requestClose,
-    returnToReader: () => finish(true, true),
-    dispose: () => finish(true, false),
+    returnToReader() {
+      requestClose();
+      restoreLayout();
+    },
+    dispose() {
+      requestClose();
+      disposeLink();
+    },
   };
 }
 
