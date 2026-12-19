@@ -115,13 +115,20 @@ try {
 
   // The first Pandoc call compiles the 61 MB module, so each case gets two minutes.
   const run = async (name, spec) => {
-    const result = await Promise.race([
-      evaluate(`exportRun(${JSON.stringify(spec)})`),
-      wait(120000).then(() => ({ error: "timed out after 120 s" })),
-    ]);
-    assert.equal(result.error, null, `${name}: the export failed: ${result.error}`);
-    console.log(`exports-browser: ${name} ok (${Math.round(result.ms)} ms, ${result.size} bytes)`);
-    return result;
+    let timer;
+    try {
+      const result = await Promise.race([
+        evaluate(`exportRun(${JSON.stringify(spec)})`),
+        new Promise((resolve) => {
+          timer = setTimeout(() => resolve({ error: "timed out after 120 s" }), 120000);
+        }),
+      ]);
+      assert.equal(result.error, null, `${name}: the export failed: ${result.error}`);
+      console.log(`exports-browser: ${name} ok (${Math.round(result.ms)} ms, ${result.size} bytes)`);
+      return result;
+    } finally {
+      clearTimeout(timer);
+    }
   };
   const isZip = (result) => Buffer.from(result.base64, "base64");
 
