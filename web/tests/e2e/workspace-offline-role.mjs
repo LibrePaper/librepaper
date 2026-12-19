@@ -153,7 +153,7 @@ async function runSuggesterRound(accountId, peerCookie) {
   const project = await deployment.publish({
     title: "Offline editor returns as suggester",
     source_format: "markdown",
-    source: "# Offline role downgrade\n\nOrdinary line.\n\nTracked line.\n\nSuggestion line.\n\nOffline suggestion line.\n",
+    source: "# Offline role downgrade\n\nOrdinary line.\n\nTracked line.\n\nSuggestion line.\n\nDeferred line.\n",
   });
   const slug = project.slug;
   deployment.postgres.setDocumentGrant({ slug, accountId, role: "editor" });
@@ -237,7 +237,7 @@ async function runSuggesterRound(accountId, peerCookie) {
     await page.route(metadata, route => route.fulfill({ status: 503 }));
     await disconnectRoom(page);
     await page.locator(".presence-offline").waitFor({ state: "visible", timeout: 60000 });
-    await append("Offline suggestion line.", offlineSuggestion);
+    await append("Deferred line.", offlineSuggestion);
     await insertions.filter({ hasText: offlineSuggestion.trim() }).first().waitFor({ state: "visible" });
     await page.waitForFunction(() => window.dispatchEvent(new Event("beforeunload", { cancelable: true })));
     assert.ok(!(await serverText()).includes(offlineSuggestion), "the pending suggestion remains local during the outage");
@@ -253,7 +253,7 @@ async function runSuggesterRound(accountId, peerCookie) {
       .replace("Ordinary line.", "Ordinary line." + ordinary)
       .replace("Tracked line.", "Tracked line." + tracked)
       .replace("Suggestion line.", "Suggestion line." + suggestion)
-      .replace("Offline suggestion line.", "Offline suggestion line." + offlineSuggestion);
+      .replace("Deferred line.", "Deferred line." + offlineSuggestion);
     await until("promotion recovers both offline edits and retains the new suggestion", async () =>
       (await editor.locator(".cm-line").allTextContents()).join("\n") === recoveredText, 60000);
     await showChanges();
