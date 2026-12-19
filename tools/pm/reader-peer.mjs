@@ -183,28 +183,42 @@ export async function checkReaderPeer(page, peer, format) {
     };
   });
   const beforeUndo = await undoState(page);
-  await ownerEditor.press("Control+z");
+  // Loro can group Owner with Peer or split Peer across typing groups.
+  // Each undo must remove a suffix of Peer or reach one of the two legal endpoints.
+  const peerInsertion = " Peer";
+  const undoTargets = [
+    beforeText + " Remote",
+    ...Array.from({ length: peerInsertion.length + 1 }, (_, length) =>
+      beforeText + " Owner" + peerInsertion.slice(0, length) + " Remote"),
+  ];
+  const undoHistory = [restoredText];
+  let targetIndex = undoTargets.length - 1;
   try {
-    await page.waitForFunction(before => {
-      const text = document.querySelector(".pm-paper .ProseMirror p")?.textContent;
-      return text === before + " Owner Remote" || text === before + " Remote";
-    }, beforeText);
+    while (targetIndex > 1) {
+      const allowed = undoTargets.slice(0, targetIndex);
+      await ownerEditor.press("Control+z");
+      await page.waitForFunction(expected =>
+        expected.includes(document.querySelector(".pm-paper .ProseMirror p")?.textContent), allowed);
+      const undoneText = await paragraph(page).textContent();
+      targetIndex = allowed.indexOf(undoneText);
+      assert.ok(targetIndex >= 0, `${format}: undo must reach a shorter allowed state`);
+      await peer.waitForFunction(expected => document.querySelector(".pm-paper .ProseMirror p")?.textContent === expected, undoneText);
+      await assertRemoteRecord("owner undo");
+      undoHistory.push(undoneText);
+    }
   } catch (cause) {
     const [owner, remote] = await Promise.allSettled([undoState(page), undoState(peer)]);
     throw new Error(`${format}: clean-view owner undo failed; ${JSON.stringify({ beforeUndo, owner, peer: remote })}`, { cause });
   }
-  // Owner and Peer may be one Loro typing group. Neither outcome may consume
-  // the other client's Remote insertion or earlier accepted manuscript text.
-  const undoneText = await paragraph(page).textContent();
-  await peer.waitForFunction(expected => document.querySelector(".pm-paper .ProseMirror p")?.textContent === expected, undoneText);
-  await assertRemoteRecord("owner undo");
   await assertAnchors(page, "owner undo after clean-view restore");
   await assertAnchors(peer, "owner undo after clean-view restore");
-  await page.keyboard.press("Control+Shift+z");
-  for (const client of [page, peer]) {
-    await client.waitForFunction(expected => document.querySelector(".pm-paper .ProseMirror p")?.textContent === expected, restoredText);
+  for (const expectedText of undoHistory.slice(0, -1).reverse()) {
+    await page.keyboard.press("Control+Shift+z");
+    for (const client of [page, peer]) {
+      await client.waitForFunction(expected => document.querySelector(".pm-paper .ProseMirror p")?.textContent === expected, expectedText);
+    }
+    await assertRemoteRecord("owner redo");
   }
-  await assertRemoteRecord("owner redo");
   await assertAnchors(page, "owner redo after clean-view restore");
   await assertAnchors(peer, "owner redo after clean-view restore");
 

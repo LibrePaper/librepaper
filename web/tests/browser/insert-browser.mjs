@@ -57,6 +57,7 @@ window.setupInsert = async (format, source = null) => {
   await tick();
 };
 const view=()=>EditorView.findFromDOM(document.querySelector('.cm-editor'));
+window.visualSource=()=>document.querySelector('.pm-paper').pmV2.getSnapshot().source;
 window.insertState=()=>({text:view().state.doc.toString(),selection:view().state.sliceDoc(view().state.selection.main.from,view().state.selection.main.to),focused:view().hasFocus});
 window.selectInsert=(from,to=from)=>{view().dispatch({selection:{anchor:from,head:to}});view().focus();};
 window.selectionSnapshotCheck=()=>{view().dispatch({selection:EditorSelection.create([EditorSelection.range(9,3),EditorSelection.range(14,12)],1)});const selected=component.activeSelection();return {direction:selected.direction,primary:selected.primary,ranges:selected.ranges.map(({anchor,head})=>[anchor,head])};};
@@ -150,7 +151,7 @@ window.switchToVisual=async()=>{
 };
 window.visualInsertCheck=async()=>{
   const stale=component.applyInsertResult({text:'WRONG'},sourceTarget);
-  const from=insertState().text.indexOf('target');
+  const from=visualSource().indexOf('target');
   component.selectIn(file,from,from+6);
   await tick();
   const context=component.getInsertContext();
@@ -350,7 +351,8 @@ window.visualEditMenuCheck=async()=>{
     await component.editCommand('paste');
     const paste = text();
     await component.editCommand('select-all');
-    const all = component.activeSelection(), parked = insertState().selection;
+    const all = component.activeSelection();
+    const parked = document.querySelector('.cm-editor') ? insertState().selection : null;
     const focused = document.activeElement?.matches('.ProseMirror');
 
     let finishRead;
@@ -578,7 +580,7 @@ try {
   await until("Visual editor renders the replacement",()=>evaluate(
     "document.querySelector('.ProseMirror')?.textContent === 'Start bold target omega'"
   ),5000);
-  assert.equal(await evaluate("insertState().text"),"Start **bold** target omega");
+  assert.equal(await evaluate("visualSource()"),"Start **bold** target omega");
   await evaluate("setupInsert('markdown','Alpha target omega')");
   await evaluate("switchToVisual()");
   await until("Visual snippet Insert ready",()=>evaluate("Boolean(document.querySelector('.ProseMirror'))"),5000);
@@ -607,7 +609,9 @@ try {
   assert.equal(visualEdit.cut,"Alpha  omega");
   assert.equal(visualEdit.paste,"Alpha **PASTE** omega");
   assert.deepEqual(visualEdit.all,[0,visualEdit.paste.length]);
-  assert.equal(visualEdit.parked,"Alpha","Visual Select All leaves the Source selection parked");
+  if (visualEdit.parked !== null) {
+    assert.equal(visualEdit.parked,"Alpha","Visual Select All leaves the Source selection parked");
+  }
   assert.equal(visualEdit.focused,true);
   assert.equal(visualEdit.stale,true,"a Visual selection change invalidates an outstanding clipboard read");
   assert.equal(visualEdit.staleCut,true,"a Visual selection change invalidates an outstanding clipboard write for Cut");
@@ -650,4 +654,4 @@ try {
   await chooseIn("Layout","horizontal-rule");
   await until("horizontal rule from a sub-menu inserted",()=>evaluate("/\\*\\*\\*/.test(insertState().text)"),5000);
   console.log("insert-browser: Skeleton table dialogs in all four formats, selection wrapping, remote anchors, undo, file switch and readonly guards passed");
-} catch(error) {console.error(await page?.evaluate("({errors:window.testErrors,dialogs:[...document.querySelectorAll('[role=dialog]')].map(x=>({title:x.textContent,state:x.dataset.state})),documentText:document.querySelector('.cm-content')?.textContent})"));throw error;} finally {await page?.close();server?.close();removeTemporary(temporary);}
+} catch(error) {console.error(await page?.evaluate("({errors:window.testErrors,dialogs:[...document.querySelectorAll('[role=dialog]')].map(x=>({title:x.textContent,state:x.dataset.state})),documentText:document.querySelector('.pm-paper')?.pmV2?.getSnapshot().source ?? document.querySelector('.cm-content')?.textContent})"));throw error;} finally {await page?.close();server?.close();removeTemporary(temporary);}

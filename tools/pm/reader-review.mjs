@@ -6,7 +6,8 @@ export async function checkReaderReview(page, format) {
   const surface = page.locator(".pm-paper .ProseMirror");
   await surface.waitFor({ state: "visible" });
   assert.equal(await visual.getAttribute("aria-checked"), "true", `${format} opens in Visual mode`);
-  const originalNativeSource = await page.locator(".cm-content").evaluate(node => node.textContent);
+  const readVisualSource = () => page.locator(".pm-paper").evaluate(node => node.pmV2.getSnapshot().source);
+  const originalNativeSource = await readVisualSource();
 
   const selectPassage = async (text) => {
     const paragraph = surface.locator("p").filter({ hasText: text }).first();
@@ -77,7 +78,7 @@ export async function checkReaderReview(page, format) {
     assert.equal((await selected.textContent()).trim(), passage, `${format}: keyboard thread navigation targets its own passage`);
     assert.equal(await visual.getAttribute("aria-checked"), "true", `${format}: navigating threads keeps Visual mode`);
   }
-  assert.equal(await page.locator(".cm-content").evaluate(node => node.textContent), originalNativeSource,
+  assert.equal(await readVisualSource(), originalNativeSource,
     `${format}: bidirectional thread navigation preserves native source`);
   // Remove the extra thread so subsequent two-client scenarios keep their fixture.
   await secondThread.getByRole("button", { name: "Delete comment" }).click();
@@ -94,7 +95,7 @@ export async function checkReaderReview(page, format) {
   await visual.click();
   const source = page.locator(".cm-content");
   await source.waitFor({ state: "visible" });
-  const before = await source.evaluate(node => node.textContent);
+  const before = await source.evaluate(node => node.cmTile.root.view.state.doc.toString());
   assert.equal(before, originalNativeSource, `${format} review annotations leave source bytes unchanged`);
   assert.match(before, /The first paragraph\./);
   assert.match(before, /A second paragraph\./);

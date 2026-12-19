@@ -2,11 +2,7 @@ import assert from "node:assert/strict";
 import { until } from "../../web/tests/helpers/deployment.mjs";
 
 const instrumentedPages = new WeakSet();
-const readSource = page => page.evaluate(() => {
-  const view = document.querySelector(".cm-content")?.cmTile?.root?.view;
-  if (!view) return null;
-  return view.state.doc.toString();
-});
+const readSource = page => page.evaluate(() => document.querySelector(".pm-paper")?.pmV2?.getSnapshot().source ?? null);
 
 /** Hold real incoming collaboration traffic while both signed-in authors edit. */
 export async function checkWritingSimultaneous(owner, peer, source, format, savedSource) {
