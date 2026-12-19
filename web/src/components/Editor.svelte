@@ -273,7 +273,7 @@
   import { supportsFormat } from "../lib/prosemirror-v2/formats.js";
   import { reviewUndoManager } from "../lib/loro-review-undo.js";
   import { LoroExtensions } from "../../vendor/loro-codemirror/index.ts";
-  import { ephemeralStateField } from "../../vendor/loro-codemirror/ephemeral.ts";
+  import { ephemeralStateField, getCursorEphemeralKey } from "../../vendor/loro-codemirror/ephemeral.ts";
   import { visualPeers, publishVisualSelection, localCursorUser } from "../lib/visual-presence.js";
   import { undoManagerField, undo as undoCommand, redo as redoCommand } from "../lib/loro-undo.js";
   import { LoroText, UndoManager } from "loro-crdt";
@@ -1921,6 +1921,18 @@
     // stylesheet falls back to a theme token rather than to a colour written
     // down here.
     const { name: userName, colorClassName } = localCursorUser(session.localPresence?.());
+    // CodeMirror remains mounted behind the visual editor. Its blur and document
+    // updates must not withdraw the caret currently owned by ProseMirror.
+    const sourceEphemeral = session.ephemeral && {
+      get: (...args) => session.ephemeral.get(...args),
+      getAllStates: (...args) => session.ephemeral.getAllStates(...args),
+      subscribe: (...args) => session.ephemeral.subscribe(...args),
+      set: (...args) => session.ephemeral.set(...args),
+      delete: (key) => {
+        if (key === getCursorEphemeralKey(bound) && useProseMirror && pmPane?.isFocused()) return;
+        session.ephemeral.delete(key);
+      },
+    };
 
     const tracking = trackChanges(id);
     const reviewHistory = supportsFormat(documentFormat(path));
@@ -2059,18 +2071,11 @@
         // open on different files at once; they all share the same LoroDoc.
         // Before the binding, so the records are read before the text is written.
         tracking.before,
-        LoroExtensions(bound, session.ephemeral && { user: { name: userName, colorClassName }, ephemeral: session.ephemeral }, historyManager, () => text),
+        LoroExtensions(bound, sourceEphemeral && { user: { name: userName, colorClassName }, ephemeral: sourceEphemeral }, historyManager, () => text),
         EditorView.updateListener.of((update) => {
           if (view !== update.view) return;
           if (update.startState.field(ephemeralStateField, false) !== update.state.field(ephemeralStateField, false))
             updateVisualPeers(update.state);
-          if (!useProseMirror) return;
-          // The hidden CodeMirror binding clears its own caret after document
-          // updates. Restore the visual caret once that update has finished.
-          if (update.docChanged) queueMicrotask(() => {
-            if (view === update.view && useProseMirror && pmPane?.mountedFile() === showing && pmPane.isFocused())
-              visualSelectionChanged(pmPane?.getSourceSelection());
-          });
         }),
         // After the binding, so the text is written when this one looks.
         tracking.after,
