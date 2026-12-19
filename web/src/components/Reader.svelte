@@ -3060,6 +3060,13 @@
     const source = schedule.generation;
     const gone = () => mine !== runGeneration || readerDisposed;
     let done = (ok) => none(ok ? "" : "failed");
+    /** @type {ReturnType<typeof runExecutionGuard>} */
+    let guardFailure = "";
+    const denyRun = (reason) => {
+      runPhase = "idle";
+      if (agentPath === undefined) say(m.common_desktop_app_failed(), { kind: "problem" });
+      return none(reason);
+    };
     let missingFigures = [];
     const controller = new AbortController();
     runAbort = controller;
@@ -3113,17 +3120,19 @@
         currentPath: previewPath,
         consent: agentPath === undefined || readAgentRun(buildScope(), SLUG),
       });
-      const guardFailure = executionFailure();
-      if (guardFailure) {
-        runPhase = "idle";
-        return none(guardFailure);
-      }
+      if (gone()) return none("stopped", true);
+      guardFailure = executionFailure();
+      if (guardFailure) return denyRun(guardFailure);
       const rendered = await renderers.render(runTree, heading, {
         buildPreferences: { ...buildPreferences, backend: "local", output: toPdf ? "pdf" : "html" },
         project: SLUG,
         wanted,
         exact: true,
-        canExecute: () => !gone() && !executionFailure(),
+        canExecute: () => {
+          if (gone()) return false;
+          guardFailure = executionFailure();
+          return !guardFailure;
+        },
         ...(typst ? { format: toPdf ? "pdf" : "html" } : {}),
         ...(format === "quarto" && refreshCache ? { refreshCache: true } : {}),
         signal: controller.signal,
@@ -3276,6 +3285,7 @@
       // where the failure message sends the reader, in place of an older log.
       if (gone()) return none("stopped", true);
       if (error?.name === "AbortError" || error?.name === "Canceled") {
+        if (guardFailure) return denyRun(guardFailure);
         runPhase = "idle";
         return none("stopped", true);
       }
@@ -4617,7 +4627,8 @@
         toaster.dismiss(id);
       }
     } catch (error) {
-      say(error.message || m.readerc_export_failed({ target: target.toUpperCase() }), { kind: "problem", id });
+      const message = error?.name === "AbortError" || error?.name === "Canceled" ? null : error?.message;
+      say(message || m.readerc_export_failed({ target: target.toUpperCase() }), { kind: "problem", id });
     } finally {
       exporting = false;
     }
