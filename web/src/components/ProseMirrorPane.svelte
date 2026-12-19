@@ -270,13 +270,15 @@
     const changes = validateEditPlan(intent, live);
     if (!changes || sourceString(view.state.doc) !== live.source) return false;
     if (!changes.length) return { source: live.source, revision: live.revision };
-    let result;
+    /** @type {{ result?: { source: string, revision: number } | null }} */
+    const submission = {};
     transactionGroups.run(view.state.field(undoManagerField, false), plan.isolateUndo, () => {
       applying = true;
       try {
-        result = submitVisualEdit(intent);
+        submission.result = submitVisualEdit(intent);
       } finally { applying = false; }
     });
+    const { result } = submission;
     if (!result || sourceString(view.state.doc) !== result.source) return false;
     projectedRevision = result.revision;
     return { source: result.source, revision: result.revision };
