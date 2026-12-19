@@ -257,7 +257,6 @@ export function createOpening({
     /// at all.
     async prepare(document_) {
       if (state.closing) return;
-      state.document = document_;
       // The role endpoint answer is authoritative for every affordance.
       const ROLES = ["reader", "commenter", "suggester", "editor", "owner"];
       const allowed = ROLES.indexOf(document_.role) >= ROLES.indexOf("suggester");
