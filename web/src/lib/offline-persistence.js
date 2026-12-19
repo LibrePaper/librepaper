@@ -33,7 +33,7 @@ export function durableProjectPersistence(identity, indexedDB_ = globalThis.inde
       let pendingBytes = 0;
       let compactScheduled = false;
       // Set when hydration found a stored copy that cannot be joined. The
-      // next write replaces it with a snapshot of the live document.
+      // first write after replay replaces it with a snapshot of the live document.
       let replaceStored = false;
       // The stored pieces of a copy that could not be loaded on its own, kept
       // so the session can replay them once it has joined the server's base.
@@ -57,9 +57,7 @@ export function durableProjectPersistence(identity, indexedDB_ = globalThis.inde
 
       async function putState() {
         if ((closed && !finishing) || writing || !dirty) return pendingFlush;
-        // A discarded copy keeps its rows until the session has taken them for
-        // replay: replacing it earlier would delete edits the join can recover.
-        if (replaceStored && deferred.length) return pendingFlush;
+        if (replaceStored && deferred.length && doc.oplogVersion().toJSON().size === 0) return pendingFlush;
         dirty = false;
         writing = true;
         events.writing(1);
@@ -67,6 +65,8 @@ export function durableProjectPersistence(identity, indexedDB_ = globalThis.inde
           try {
             database ||= await openOfflineDatabase(indexedDB_);
             const version = doc.oplogVersion().encode();
+            // Keep the original bytes and append live edits until replay succeeds.
+            const recovering = deferred.length > 0;
             // A delta row is exported from persistedVector, so that vector must
             // cover the shallow root. If not, the row depends on trimmed history
             // and the stored copy is replaced instead.
@@ -74,11 +74,11 @@ export function durableProjectPersistence(identity, indexedDB_ = globalThis.inde
                 && !(persistedVector && [0, 1].includes(VersionVector.decode(persistedVector).compare(doc.shallowSinceVV())))) {
               replaceStored = true;
             }
-            const update = replaceStored ? null : doc.export({
+            const update = replaceStored && !recovering ? null : doc.export({
               mode: "update",
               ...(persistedVector ? { from: VersionVector.decode(persistedVector) } : {}),
             });
-            if (!replaceStored && record?.version === 3 && record.snapshot) {
+            if (recovering || (!replaceStored && record?.version === 3 && record.snapshot)) {
               // Steady state: the snapshot record is untouched, so write only
               // the new delta row. The row count is read from the index
               // (no values), so rows other tabs added or compacted away are
@@ -94,7 +94,7 @@ export function durableProjectPersistence(identity, indexedDB_ = globalThis.inde
               persistedVector = version;
               stored = true;
               writing = false;
-              if (count >= COMPACT_AFTER_UPDATES || pendingBytes >= COMPACT_AFTER_BYTES) scheduleCompaction();
+              if (!recovering && (count >= COMPACT_AFTER_UPDATES || pendingBytes >= COMPACT_AFTER_BYTES)) scheduleCompaction();
               if (dirty) return putState();
               events.persisted();
               return;
@@ -314,11 +314,13 @@ export function durableProjectPersistence(identity, indexedDB_ = globalThis.inde
           return { ...facts };
         },
         /// The bytes of a stored copy that could not be loaded on its own. The
-        /// session replays them once it has joined; taking them hands them over once.
+        /// session replays them once it has joined; acknowledgement follows a successful replay.
         takeDeferred() {
-          const bytes = deferred;
+          return deferred.slice();
+        },
+        deferredReplayed() {
           deferred = [];
-          return bytes;
+          facts.deferredPieces = 0;
         },
         async flush() {
           await hydration;

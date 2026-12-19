@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { LoroDoc, VersionVector } from "loro-crdt";
 import { forgetProject, markShellReady, rememberProject } from "../../src/lib/offline-projects.js";
 import { durableProjectPersistence } from "../../src/lib/offline-persistence.js";
+import { createProjectSession } from "../../src/lib/project-session.js";
 import { projectIdentity, projectIdentityKey } from "../../src/lib/project-identity.js";
 
 const blockedIndexedDB = {
@@ -322,31 +323,49 @@ function readStore(database, store, method, ...args) {
   assert.equal(facts.discarded, true);
   assert.ok(facts.pendingPeers > 0);
   assert.ok(facts.deferredPieces > 0);
-  // A save before the session takes the rows for replay must not replace the copy.
+  // Empty flushes during hydration cannot discard or replace deferred bytes.
   await opened.flush();
   const peek = durableProjectPersistence(identity, indexedDB_).open(new LoroDoc(), quiet);
   await peek.hydration;
   assert.equal(peek.hydrationFacts().deferredPieces, facts.deferredPieces, "the rows survive until replay");
   peek.close();
-  const deferred = opened.takeDeferred();
-  assert.equal(deferred.length, facts.deferredPieces);
-  assert.ok(deferred.every((bytes) => bytes instanceof Uint8Array));
-  assert.deepEqual(opened.takeDeferred(), []);
-  reader.import(base);
-  const compare = reader.oplogVersion().compare(serverDoc.oplogVersion());
-  assert.ok(compare === 0 || compare === 1, `server base did not join: ${compare}`);
-  reader.import(helloOnServer);
-  reader.importBatch(deferred);
-  assert.ok(reader.getText("t").toString().startsWith("!hello"), reader.getText("t").toString());
-  await opened.flush();
   opened.close();
+  const encode = (bytes) => btoa(String.fromCharCode(...bytes));
+  let unjoinable;
+  const makeSession = () => createProjectSession({
+    send() {}, onState() {}, presenceId: () => "deferred-recovery",
+    onUnjoinable: (info) => { unjoinable = info; },
+    persistence: { open: (doc, events) => durableProjectPersistence(identity, indexedDB_).open(doc, events) },
+  });
+  const terminal = makeSession();
+  await terminal.rows({ protocol: "librepaper.room.v3", vector: encode(serverDoc.oplogVersion().encode()), updates: [] });
+  assert.deepEqual(unjoinable, { empty: false }, "a terminal short join retains the unresolved stored copy");
+  terminal.leave();
+  const afterShort = durableProjectPersistence(identity, indexedDB_).open(new LoroDoc(), quiet);
+  await afterShort.hydration;
+  assert.ok(afterShort.hydrationFacts().deferredPieces > 0);
+  afterShort.close();
 
-  const reopened = new LoroDoc();
-  reopened.setPeerId(4n);
-  const again = durableProjectPersistence(identity, indexedDB_).open(reopened, quiet);
+  const editing = makeSession();
+  await editing.start({ protocol: "librepaper.room.v3", vector: encode(serverDoc.oplogVersion().encode()), base: encode(base), updates: [] });
+  assert.equal(editing.joinTrace().deferredReplayed, "pending");
+  const unrelated = editing.addText("unrelated.md", "survives recovery");
+  await editing.persist();
+  editing.leave();
+
+  const recovered = makeSession();
+  await recovered.start({ protocol: "librepaper.room.v3", vector: encode(serverDoc.oplogVersion().encode()), base: encode(base), updates: [encode(helloOnServer)] });
+  assert.ok(recovered.doc.getText("t").toString().startsWith("!hello"), recovered.doc.getText("t").toString());
+  assert.equal(recovered.doc.getMap("files").get(unrelated)?.toString(), "survives recovery");
+  await recovered.persist();
+  recovered.leave();
+
+  const finalDoc = new LoroDoc();
+  const again = durableProjectPersistence(identity, indexedDB_).open(finalDoc, quiet);
   await again.hydration;
   assert.equal(again.hydrationFacts().discarded, false);
-  assert.equal(reopened.getText("t").toString(), reader.getText("t").toString());
+  assert.ok(finalDoc.getText("t").toString().startsWith("!hello"));
+  assert.equal(finalDoc.getMap("files").get(unrelated)?.toString(), "survives recovery");
   again.close();
 }
 
