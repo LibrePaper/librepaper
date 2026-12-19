@@ -219,6 +219,46 @@ window.visualMultiFileInsertCheck=async()=>{
   return {applied,afterInsert,selection,typed,afterTyping,afterTypingUndo,afterUndo,afterRedo,
     snippetRefused,afterSnippetRefusal,refused,afterRefusal:sources()};
 };
+window.visualReplaceInCheck=async()=>{
+  const notes = session.addText('visual-replace-notes.md','Notes OLD end');
+  const snapshot = () => [
+    session.textOf(file).toString(),
+    session.textOf(notes).toString(),
+    document.querySelector('.ProseMirror').textContent,
+  ];
+  const active = component.replaceIn(file,[
+    {from:15,to:21,insert:'NEW'},
+    {from:0,to:5,insert:'Start'},
+  ]);
+  await tick();
+  const afterActive = snapshot();
+  const offscreen = component.replaceIn(notes,[{from:6,to:9,insert:'NEW'}]);
+  await tick();
+  const afterOffscreen = snapshot();
+  const badActive = component.replaceIn(file,[
+    {from:0,to:5,insert:'BAD'},
+    {from:4,to:7,insert:'BAD'},
+  ]);
+  const badOffscreen = component.replaceIn(notes,[
+    {from:0,to:5,insert:'BAD'},
+    {from:10,to:99,insert:'BAD'},
+  ]);
+  await tick();
+  const afterRefusal = snapshot();
+  await component.editCommand('undo');
+  await tick();
+  const afterOffscreenUndo = snapshot();
+  await component.editCommand('undo');
+  await tick();
+  const afterActiveUndo = snapshot();
+  await component.editCommand('redo');
+  await tick();
+  const afterActiveRedo = snapshot();
+  await component.editCommand('redo');
+  await tick();
+  return {active,offscreen,badActive,badOffscreen,afterActive,afterOffscreen,afterRefusal,
+    afterOffscreenUndo,afterActiveUndo,afterActiveRedo,afterOffscreenRedo:snapshot()};
+};
 window.visualSnippetInsertCheck=async()=>{
   const notesPath = 'visual-snippet-notes.md';
   const notes = session.addText(notesPath,'Notes OLD end');
@@ -481,6 +521,24 @@ try {
     refused:false,
     afterRefusal:["Beginning **bold** INSERT omega","Notes NXW end"],
   },"Visual Insert maps selection across setup edits, undoes and redoes both files together, and refuses a stale auxiliary edit");
+  await evaluate("setupInsert('markdown','Alpha **bold** target omega')");
+  await evaluate("switchToVisual()");
+  await until("Visual Replace ready",()=>evaluate("Boolean(document.querySelector('.ProseMirror'))"),5000);
+  const activeReplaced = ["Start **bold** NEW omega","Notes OLD end","Start bold NEW omega"];
+  const bothReplaced = ["Start **bold** NEW omega","Notes NEW end","Start bold NEW omega"];
+  assert.deepEqual(await evaluate("visualReplaceInCheck()"),{
+    active:true,
+    offscreen:true,
+    badActive:false,
+    badOffscreen:false,
+    afterActive:activeReplaced,
+    afterOffscreen:bothReplaced,
+    afterRefusal:bothReplaced,
+    afterOffscreenUndo:activeReplaced,
+    afterActiveUndo:["Alpha **bold** target omega","Notes OLD end","Alpha bold target omega"],
+    afterActiveRedo:activeReplaced,
+    afterOffscreenRedo:bothReplaced,
+  },"Visual Replace renders the active edit, gives each call its own undo step, and refuses invalid batches atomically");
   await evaluate("setupInsert('markdown','Alpha target omega')");
   await evaluate("switchToVisual()");
   await until("Visual snippet Insert ready",()=>evaluate("Boolean(document.querySelector('.ProseMirror'))"),5000);

@@ -97,14 +97,18 @@ writeFileSync(entry, [
       value.leave();
     }
   };`,
-  `window.zoteroFrontmatterCheck = async () => {
+  `window.zoteroFrontmatterCheck = async (visual = false) => {
     const value = joinSession({ send: () => {}, mayEdit: true });
-    const paper = value.addText("paper.md", "");
+    const original = visual ? "See **rivers** today." : "";
+    const originalBib = "@article{smith2020, title={Existing reference}}";
+    const paper = value.addText("paper.md", original);
+    const bib = visual ? value.addText("refs.bib", originalBib) : null;
     const fetchBefore = globalThis.fetch;
     const host = document.createElement("section");
     document.body.append(host);
     const editor = createClassComponent({ component: Editor, target: host, props: {
-      session: value, format: "markdown", file: paper, entry: "paper.md", analyze: async () => ({ entries: [], diagnostics: [] }),
+      session: value, format: "markdown", file: paper, entry: "paper.md", visual, me: { who: "me", author: "Me" },
+      analyze: async () => ({ entries: [], diagnostics: [] }),
     } });
     try {
       globalThis.fetch = async (input, init) => {
@@ -116,6 +120,35 @@ writeFileSync(entry, [
       configureDesktop({ project: "paper", origin: location.origin });
       window.__LIBREPAPER_DESKTOP__ = { base: "http://lp-local.localhost/", version: "test" };
       await tick();
+      if (visual) {
+        for (let attempt = 0; attempt < 100 && !editor.activeSelection(); attempt++) {
+          await new Promise((resolve) => setTimeout(resolve, 25));
+        }
+        editor.startTracking();
+        await tick();
+        const from = original.indexOf("rivers");
+        editor.selectIn(paper, from, from + "rivers".length);
+        await tick();
+        const sources = () => [value.textOf(paper).toString(), value.textOf(bib).toString()];
+        const selection = () => {
+          const mapped = editor.activeSelection();
+          return mapped && {
+            from: mapped.from,
+            source: sources()[0].slice(mapped.from, mapped.to),
+            visible: window.getSelection()?.toString(),
+          };
+        };
+        const changeEntries = () => [...value.doc.getMap("changes").values()];
+        const before = selection();
+        const keys = await editor.importZoteroItems([{ zotero_item: "ITEM123", key: "Riv2024" }], "refs.bib");
+        await tick();
+        const imported = sources();
+        const after = selection();
+        const changeFiles = [...new Set(changeEntries().map((entry) => (typeof entry.get === "function" ? entry.get("file") : entry.file)))];
+        await editor.editCommand("undo");
+        await tick();
+        return { before, keys, imported, after, changeFiles, paper, bib, undone: sources(), remainingChanges: changeEntries().length };
+      }
       const view = EditorView.findFromDOM(host.querySelector(".cm-editor"));
       view.dispatch({ selection: { anchor: 0 } });
       await editor.importZoteroItems([{ zotero_item: "ITEM123", key: "Riv2024" }]);
@@ -200,4 +233,18 @@ try {
   assert.match(front.text, /^---\nbibliography: references\.bib\n---\n/);
   assert.equal(front.head, front.text.length, "the caret moved past the frontmatter the import added");
   console.log("citations-browser: an import into an empty file leaves the caret below its new frontmatter");
+  const visual = await evaluate("zoteroFrontmatterCheck(true)");
+  const body = "See **rivers** today.";
+  const originalBib = "@article{smith2020, title={Existing reference}}";
+  assert.deepEqual(visual.before, { from: body.indexOf("rivers"), source: "rivers", visible: "rivers" });
+  assert.deepEqual(visual.keys, ["Riv2024"]);
+  assert.match(visual.imported[0], /^---\nbibliography: refs\.bib\n---\n/);
+  assert.ok(visual.imported[0].endsWith(body));
+  assert.ok(visual.imported[1].startsWith(originalBib));
+  assert.match(visual.imported[1], /@article\{Riv2024,/);
+  assert.deepEqual(visual.after, { from: visual.imported[0].indexOf("rivers"), source: "rivers", visible: "rivers" });
+  assert.deepEqual(new Set(visual.changeFiles), new Set([visual.paper, visual.bib]));
+  assert.deepEqual(visual.undone, [body, originalBib], "one Visual undo restores the paper and its bibliography");
+  assert.equal(visual.remainingChanges, 0, "Visual undo removes the import's tracked changes");
+  console.log("citations-browser: Visual Zotero import preserved the selection, tracked both files, and undid both together");
 } finally { socket?.close(); await stopBrowserProcess(browser); server?.close(); removeTemporary(temporary); }

@@ -208,7 +208,7 @@
   // same LoroDoc, and each file has a LoroText within it. Two people typing
   // in the same sentence converge without either waiting for the other, and
   // each of them keeps their own caret, selection and undo history.
-  import { EditorState, Prec, Transaction } from "@codemirror/state";
+  import { EditorSelection, EditorState, Prec, Transaction } from "@codemirror/state";
   import { EditorView, lineNumbers, highlightActiveLine, highlightActiveLineGutter, highlightSpecialChars, dropCursor, rectangularSelection, drawSelection } from "@codemirror/view";
   import { defaultKeymap, indentWithTab, selectAll, toggleTabFocusMode } from "@codemirror/commands";
   import { autocompletion, closeBrackets, closeBracketsKeymap, completionKeymap, snippet, startCompletion } from "@codemirror/autocomplete";
@@ -831,8 +831,6 @@
 
   // Writes an imported entry's BibTeX and its bibliography registration. makePlan
   // receives { source, targetPath, texts, format } and returns the import plan.
-  // The registration is written here only when it belongs to another file.
-  // The import functions dispatch it through the view when it belongs to the file on screen.
   // makePlan runs before anything is written, so a plan that throws leaves the project untouched.
   function writeBibliographyImport(doc, activeFile, activePath, makePlan) {
     const tree = treeForDoc(doc);
@@ -844,6 +842,19 @@
     const plan = makePlan({ source: reg?.toString() || "", targetPath: regPath, texts: tree.texts, format: formatOf(regPath), chapterPath: activePath, chapterText: getTextFromDoc(activeFile)?.toString() || "", entryPath: entry || "", entryText: (entry && tree.texts[entry]) || "" });
     const bibId = textIdForPath(doc, plan.path);
     const bib = bibId ? getTextFromDoc(bibId) : null;
+    if (useProseMirror) {
+      const edits = new Map();
+      if (plan.registration) edits.set(regId, [plan.registration]);
+      if (bib && plan.addition) {
+        const end = bib.toString().length;
+        edits.set(bibId, [...(edits.get(bibId) ?? []), { from: end, to: end, insert: plan.addition }]);
+      }
+      const bias = plan.registration && regId === activeFile
+        ? (plan.registration.from === 0 ? 1 : -1) : null;
+      if (!applyVisualExternalEdits(edits, bias)) throw new Error(m.common_error());
+      if (!bib) addTextToDoc(doc, plan.path, plan.bibtex);
+      return { plan, regId };
+    }
     if (bib) {
       if (plan.addition) {
         const end = bib.toString().length;
@@ -893,17 +904,19 @@
       keys.push(written.plan.key);
       registerImport(written.plan, written.regId, activeFile);
     }
-    if (tracked) prune(doc);
-    doc.commit();
+    if (!useProseMirror) {
+      if (tracked) prune(doc);
+      doc.commit();
+    }
     scheduleBibliography();
     return keys;
   }
 
-  // The file on screen goes through the view, because writeText would bypass the editor for it.
+  // Source imports dispatch the active registration through CodeMirror.
   // A caret where frontmatter is inserted at the top moves past it, so the citation lands in the body.
   // A caret where a bibliography is inserted lower down stays before it.
   function registerImport(plan, regId, activeFile) {
-    if (plan.registration && regId === activeFile) {
+    if (!useProseMirror && plan.registration && regId === activeFile) {
       const changes = view.state.changes(plan.registration);
       view.dispatch({ changes, selection: view.state.selection.map(changes, plan.registration.from === 0 ? 1 : -1) });
     }
@@ -934,8 +947,10 @@
       keys.push(written.plan.key);
       registerImport(written.plan, written.regId, activeFile);
     }
-    if (tracked) prune(doc);
-    doc.commit();
+    if (!useProseMirror) {
+      if (tracked) prune(doc);
+      doc.commit();
+    }
     scheduleBibliography();
     return keys;
   }
@@ -1237,11 +1252,11 @@
 
   /// Replaces ranges in one file for the Search panel. `edits` are
   /// { from, to, insert } in that file's current text and do not overlap.
-  /// The file on screen goes through the view, so the replacement is one undo
-  /// step and is tracked like typing. Any other file goes through writeText,
-  /// which records a tracked change when tracking is on.
+  /// Visual replacements use the same batch writer as other Visual commands.
+  /// Source replacements dispatch to the active view or write directly to offscreen text.
   export function replaceIn(id, edits) {
     if (!editable || !session || !view || !id || !edits?.length) return false;
+    if (useProseMirror) return applyVisualExternalEdits(new Map([[id, edits]]));
     // CodeMirror changes all refer to the document as it was, and out-of-order
     // specs are composed one by one, which is quadratic. So ascending.
     const sorted = [...edits].sort((a, b) => a.from - b.from);
@@ -1776,13 +1791,81 @@
     if (context?.targetId) insertTargets.delete(context.targetId);
   }
 
-  function applyVisualInsert(result, capturedContext, plans, showingKey, from, to, focus) {
-    const doc = session.doc, activeFile = showing, activeView = view, pane = pmPane;
-    if (activeView.state.readOnly || !pane) return false;
+  function visualBatchContext() {
+    const doc = session?.doc, activeFile = showing, activeView = view, pane = pmPane;
+    if (!doc || !activeFile || !editable || !useProseMirror || !activeView || activeView.state.readOnly) return null;
+    const text = getTextFromDoc(activeFile);
+    if (!text || !visualInsertReady(text)) return null;
     const revisions = new Map();
-    const readSnapshot = (fileId) => doc === session?.doc && activeFile === showing && activeView === view
+    const isCurrent = () => doc === session?.doc && activeFile === showing && activeView === view &&
+      pane === pmPane && useProseMirror && editable && !activeView.state.readOnly;
+    const readSnapshot = (fileId) => isCurrent()
       ? readEditSnapshot(doc, fileId, pathOfDoc(doc, fileId), fileId === activeFile ? selectionRevision : revisions.get(fileId) ?? 0)
       : null;
+    return { activeFile, activeView, pane, revisions, readSnapshot };
+  }
+
+  /** @param {Transaction} [snippetTransaction] */
+  function submitVisualBatch(context, editPlans, selection, snippetTransaction) {
+    const { activeFile, activeView, revisions, readSnapshot } = context;
+    const history = editHistory;
+    let mirrored = false;
+    const submitted = submitEditBatch(editPlans, {
+      readSnapshot, selection, history,
+      anchors: session.anchors, anchorMemory: session.anchorMemory,
+      tracked, me, schedulePrune: scheduleIdlePrune,
+      onTextCommit: () => history?.onVimLocalEdit(),
+      onCommitted(edits, fileId) {
+        if (fileId === activeFile) {
+          mirrorVisualEdits(activeView, edits, snippetTransaction);
+          mirrored = true;
+        } else revisions.set(fileId, (revisions.get(fileId) ?? 0) + 1);
+      },
+    });
+    if (submitted.committed || (submitted.accepted && editPlans.some(plan => plan.source !== plan.baseSource))) {
+      history?.visualGroups.isolateNext(history.bindingManager());
+    }
+    if (!submitted.accepted && submitted.committed) reconcileShown();
+    if (submitted.accepted && snippetTransaction && !mirrored) mirrorVisualEdits(activeView, [], snippetTransaction);
+    return submitted;
+  }
+
+  function applyVisualExternalEdits(editsByFile, selectionBias = null) {
+    const context = visualBatchContext();
+    if (!context) return false;
+    const { activeFile, activeView, pane, readSnapshot } = context;
+    const editPlans = [];
+    let selection;
+    for (const [fileId, edits] of editsByFile) {
+      const snapshot = readSnapshot(fileId);
+      if (!snapshot || edits.some(edit => !edit || !Number.isInteger(edit.from) ||
+          !Number.isInteger(edit.to) || typeof edit.insert !== "string")) return false;
+      const plan = planSourceEdits(snapshot, edits.map(({ from, to, insert }) => ({
+        from, to, insert: toLf(insert), expected: snapshot.source.slice(from, to),
+      })));
+      if (!plan) return false;
+      if (fileId === activeFile) {
+        editPlans.unshift(plan);
+        if (selectionBias !== null) {
+          const place = activeSelection()?.ranges[0];
+          if (place) {
+            const changes = activeView.state.changes(plan.changes);
+            const { anchor, head } = EditorSelection.range(place.anchor, place.head).map(changes, selectionBias);
+            selection = { anchor, head };
+          }
+        }
+      } else editPlans.push(plan);
+    }
+    const submitted = submitVisualBatch(context, editPlans, selection);
+    if (!submitted.accepted) return false;
+    if (selection) pane.selectSource(selection.anchor, selection.head, false);
+    return true;
+  }
+
+  function applyVisualInsert(result, capturedContext, plans, showingKey, from, to, focus) {
+    const context = visualBatchContext();
+    if (!context) return false;
+    const { activeView, pane, readSnapshot } = context;
     let insert = toLf(result.text);
     const editPlans = [];
     let insertionStart = from;
@@ -1841,31 +1924,11 @@
     const selection = firstField
       ? { anchor: firstField.anchor, head: firstField.head }
       : { anchor: offset(result.selection?.anchor), head: offset(result.selection?.head) };
-    const history = editHistory;
-    let mirrored = false;
-    const submitted = submitEditBatch(editPlans, {
-      readSnapshot, selection, history,
-      anchors: session.anchors, anchorMemory: session.anchorMemory,
-      tracked, me, schedulePrune: scheduleIdlePrune,
-      onTextCommit: () => history?.onVimLocalEdit(),
-      onCommitted(edits, fileId) {
-        if (fileId === activeFile) {
-          mirrorVisualEdits(activeView, edits, snippetTransaction);
-          mirrored = true;
-        } else revisions.set(fileId, (revisions.get(fileId) ?? 0) + 1);
-      },
-    });
-    if (submitted.committed || (submitted.accepted && editPlans.some(plan => plan.source !== plan.baseSource))) {
-      history?.visualGroups.isolateNext(history.bindingManager());
-    }
+    const submitted = submitVisualBatch(context, editPlans, selection, snippetTransaction);
     if (!submitted.accepted) {
-      if (submitted.committed) {
-        releaseInsertContext(capturedContext);
-        reconcileShown();
-      }
+      if (submitted.committed) releaseInsertContext(capturedContext);
       return false;
     }
-    if (snippetTransaction && !mirrored) mirrorVisualEdits(activeView, [], snippetTransaction);
     pane.selectSource(selection.anchor, selection.head, focus);
     releaseInsertContext(capturedContext);
     return true;
