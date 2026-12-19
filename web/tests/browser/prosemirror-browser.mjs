@@ -127,6 +127,20 @@ async function checkSourceAfterTextReplacement(page) {
 
   // Replace the text while Source is still mounted on the previous container.
   const next = "Replaced while Source was open.";
+  assert.deepEqual(await page.evaluate(() => {
+    const editor = window.editorComponent();
+    editor.selectIn(window.activeFile(), 0, 5);
+    window.replacementNotices = [];
+    editor.$set({ onchange: () => {
+      const selection = editor.activeSelection();
+      window.replacementNotices.push({
+        text: editor.text(window.activeFile()), binding: selection?.textBinding,
+        anchor: selection?.anchor, head: selection?.head,
+      });
+    } });
+    const { anchor, head } = editor.activeSelection();
+    return { anchor, head };
+  }), { anchor: 0, head: 5 });
   const { textId, stale } = await page.evaluate(text => {
     const textId = window.replaceCurrentText(text);
     const stale = window.editorComponent().replaceIn(window.activeFile(), [{ from: 0, to: 0, insert: "STALE" }]);
@@ -135,6 +149,12 @@ async function checkSourceAfterTextReplacement(page) {
   assert.equal(stale, false);
   await source.getByText(next, { exact: true }).waitFor();
   assert.equal(await page.evaluate(() => window.currentText()), next);
+  assert.deepEqual(await page.evaluate(() => {
+    window.editorComponent().$set({ onchange: undefined });
+    const notices = window.replacementNotices;
+    delete window.replacementNotices;
+    return notices;
+  }), [{ text: next, binding: textId, anchor: 0, head: 0 }]);
 
   const binding = await page.evaluate(() => {
     const editor = window.editorComponent();

@@ -2690,6 +2690,7 @@
             bindEditorFile(showing, text.id);
             view.setState(sourceState(showing));
             prepareSource(false);
+            onchange?.();
           } else if (view && batch.by === "local" && batch.origin !== ANCHORS_ORIGIN && batch.origin !== PRUNE_ORIGIN) {
             if (viewEdited) viewEdited = false;
             else reconcileShown();
