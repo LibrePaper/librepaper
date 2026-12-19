@@ -14,15 +14,13 @@ import { build } from "vite";
 import { svelte } from "@sveltejs/vite-plugin-svelte";
 import tailwindcss from "@tailwindcss/vite";
 import { createServer } from "node:http";
-import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { dirname, join, sep } from "node:path";
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { contentType, loroAlias } from "../helpers/loro.mjs";
-import { requireChromiumExecutable } from "../helpers/browser-executable.mjs";
-import { stopBrowserProcess, removeTemporary } from "../helpers/browser-driver.mjs";
+import { chromiumTargets, spawnChromium, stopBrowserProcess, removeTemporary } from "../helpers/browser-driver.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = dirname(dirname(dirname(here)));
@@ -384,20 +382,17 @@ try {
   const httpPort = typeof address === "object" && address ? address.port : 0;
   if (!httpPort) throw new Error("local paper overlays server did not start");
 
-  browser = spawn(requireChromiumExecutable(), [
+  browser = spawnChromium(profile, port, [
     "--headless=new",
     "--window-size=1280,2000",
     "--no-sandbox",
     "--disable-gpu",
-    `--user-data-dir=${profile}`,
-    `--remote-debugging-port=${port}`,
-    "about:blank",
-  ], { stdio: "ignore", detached: true });
+  ]);
   const wait = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
   let browserInfo;
   for (let attempt = 0; attempt < 100; attempt++) {
     try {
-      browserInfo = await fetch(`http://127.0.0.1:${port}/json`).then((answer) => answer.json());
+      browserInfo = await chromiumTargets(profile, port);
       break;
     } catch {
       await wait(100);

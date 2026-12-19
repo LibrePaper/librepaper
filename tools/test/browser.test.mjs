@@ -1,0 +1,147 @@
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
+import { fileURLToPath } from "node:url";
+import test from "node:test";
+import { runBrowserSuite } from "./browser.mjs";
+
+function fixture(t, scripts) {
+  const directory = mkdtempSync(join(tmpdir(), "browser-scheduler-test-"));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const web = join(directory, "web");
+  const browser = join(web, "tests", "browser");
+  mkdirSync(browser, { recursive: true });
+  for (const [name, source] of Object.entries(scripts)) writeFileSync(join(browser, name), source);
+  const reportPath = join(directory, "artifacts", "report.json");
+  return {
+    directory,
+    options: {
+      web,
+      env: { ...process.env, TMPDIR: directory, LIBREPAPER_BROWSER_WORKERS: "2", LIBREPAPER_BROWSER_REPORT: reportPath },
+    },
+    report: () => JSON.parse(readFileSync(reportPath, "utf8")),
+  };
+}
+
+test("runs each selection once with isolated temporary directories and Chromium settings", async (t) => {
+  const source = `console.log(JSON.stringify({ arguments: process.argv.slice(2), browser: process.env.BROWSER, temporary: process.env.TMPDIR, cwd: process.cwd() }));`;
+  const { options, report } = fixture(t, { "a.mjs": source, "latex-browser.mjs": source, "unused.mjs": "process.exit(7);" });
+  const status = await runBrowserSuite({ ...options, names: ["a.mjs", "latex-browser.mjs", "a.mjs"] });
+  assert.equal(status, 0);
+  const { results, workers } = report();
+  assert.equal(workers, 2);
+  assert.deepEqual(results.map(({ name }) => name), ["latex-browser.mjs", "a.mjs"]);
+  const [latex, ordinary] = results.map(({ log }) => JSON.parse(readFileSync(log, "utf8")));
+  assert.deepEqual(latex.arguments, ["chromium"]);
+  assert.deepEqual(ordinary.arguments, []);
+  assert.equal(latex.browser, "chromium");
+  assert.equal(ordinary.cwd, options.web);
+  assert.notEqual(latex.temporary, ordinary.temporary);
+});
+
+test("runs ordinary fixtures concurrently and drains workers before the typing budget", async (t) => {
+  const script = `
+    import { appendFileSync, readFileSync } from "node:fs";
+    import { basename } from "node:path";
+    import { setTimeout as delay } from "node:timers/promises";
+    const name = basename(process.argv[1]);
+    const events = process.env.EVENTS;
+    appendFileSync(events, "start " + name + "\\n");
+    if (name !== "paper-typing-budget-browser.mjs") {
+      for (let attempt = 0; attempt < 250; attempt++) {
+        if (readFileSync(events, "utf8").split("\\n").filter((line) => line.startsWith("start ")).length === 2) break;
+        if (attempt === 249) process.exit(3);
+        await delay(10);
+      }
+    }
+    appendFileSync(events, "end " + name + "\\n");
+  `;
+  const typing = "paper-typing-budget-browser.mjs";
+  const { directory, options } = fixture(t, { "a.mjs": script, "b.mjs": script, [typing]: script });
+  const events = join(directory, "events");
+  options.env.EVENTS = events;
+  assert.equal(await runBrowserSuite(options), 0);
+  const lines = readFileSync(events, "utf8").trim().split("\n");
+  assert.deepEqual(lines.slice(0, 2).sort(), ["start a.mjs", "start b.mjs"]);
+  assert.deepEqual(lines.slice(-2), ["start " + typing, "end " + typing]);
+});
+
+test("retains failure logs and reports optional skips and missing pinned assets", async (t) => {
+  const { options, report } = fixture(t, {
+    "build.mjs": "console.log('no built viewer at web/dist; skipping');",
+    "failure.mjs": "console.log('injected failure'); process.exit(7);",
+    "optional.mjs": "console.log('no executable; skipping');",
+    "prerequisite.mjs": "console.log('web/wasm/page.wasm missing, skipped');",
+  });
+  assert.equal(await runBrowserSuite(options), 1);
+  const [build, failure, optional, prerequisite] = report().results;
+  assert.equal(build.status, "missing-prerequisite");
+  assert.equal(failure.status, "failed");
+  assert.equal(failure.code, 7);
+  assert.match(failure.replay, /tools\/test\/suite browser 'failure\.mjs'/);
+  assert.match(readFileSync(failure.log, "utf8"), /injected failure/);
+  assert.equal(optional.status, "skipped");
+  assert.equal(prerequisite.status, "missing-prerequisite");
+  const originalReport = join(dirname(failure.log), "report.json");
+  assert.equal(await runBrowserSuite({ ...options, names: ["optional.mjs"] }), 0);
+  assert.equal(report().results.length, 1);
+  const originalFailure = JSON.parse(readFileSync(originalReport, "utf8")).results[1];
+  assert.deepEqual(originalFailure, failure);
+});
+
+test("bounds a fixture with a timeout", async (t) => {
+  const { options, report } = fixture(t, { "hang.mjs": "setInterval(() => {}, 1000);" });
+  assert.equal(await runBrowserSuite({ ...options, timeoutMs: 100 }), 1);
+  assert.equal(report().results[0].status, "timeout");
+});
+
+test("interruption stops an active process group and leaves later fixtures unstarted", async (t) => {
+  const script = `
+    import { spawn } from "node:child_process";
+    const child = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], { stdio: "ignore" });
+    console.log(child.pid);
+    child.on("exit", () => process.exit(0));
+    process.on("SIGTERM", () => {});
+    console.log("ready");
+    setInterval(() => {}, 1000);
+  `;
+  const { directory, options, report } = fixture(t, { "a.mjs": script, "later.mjs": "process.exit(7);" });
+  options.env.LIBREPAPER_BROWSER_WORKERS = "1";
+  const runner = fileURLToPath(new URL("./browser.mjs", import.meta.url));
+  const launch = join(directory, "launch.mjs");
+  // Wrap the runner to supply a fake browser directory without CLI test hooks.
+  writeFileSync(launch, `import { runBrowserSuite } from ${JSON.stringify(runner)}; process.exitCode = await runBrowserSuite({ web: ${JSON.stringify(options.web)} });`);
+  // A test-local TMPDIR lets us find the active fixture's log.
+  const localTmp = join(directory, "tmp");
+  mkdirSync(localTmp);
+  const managed = spawn(process.execPath, [launch], {
+    env: { ...options.env, TMPDIR: localTmp },
+    stdio: ["ignore", "ignore", "ignore"],
+  });
+  const completed = once(managed, "close");
+  t.after(() => managed.kill("SIGTERM"));
+  let grandchild;
+  for (let attempt = 0; attempt < 250 && !grandchild; attempt++) {
+    const [scratch] = readdirSync(localTmp);
+    if (scratch) {
+      try {
+        const log = readFileSync(join(localTmp, scratch, "a.mjs.log"), "utf8");
+        const match = /^(\d+)\nready\n/.exec(log);
+        if (match) grandchild = Number(match[1]);
+      } catch (error) {
+        if (error.code !== "ENOENT") throw error;
+      }
+    }
+    if (!grandchild) await delay(20);
+  }
+  assert.ok(grandchild, "fixture started its child before interruption");
+  managed.kill("SIGTERM");
+  assert.deepEqual(await completed, [143, null]);
+  assert.throws(() => process.kill(grandchild, 0), { code: "ESRCH" });
+  assert.equal(report().interruption, "SIGTERM");
+  assert.deepEqual(report().results.map(({ status }) => status), ["interrupted", "not-run"]);
+});

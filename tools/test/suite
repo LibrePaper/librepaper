@@ -15,7 +15,7 @@ usage: tools/test/suite <suite>
   backup      backup, encrypt, restore and replay-verify a synthetic deployment (needs docker, age, age-keygen)
   backup-sidecar exercise the backup sidecar against a synthetic deployment (needs Docker and prebuilt test images)
   deploy-install boot the packaged Compose kit with a local database (./manage status, check, apply) and a managed one (./manage upgrade) (needs Docker; builds the images from this checkout unless DEPLOY_SMOKE_APP_IMAGE is set)
-  browser     component tests in headless Chromium (needs chromium; set LIBREPAPER_CHROMIUM to override)
+  browser [case.mjs ...]  component tests in headless Chromium (set LIBREPAPER_CHROMIUM to override)
   smoke       drive the reader in headless Chromium against a real server (needs docker and chromium)
   e2e         smoke, history and track-changes deployment scenarios (needs docker and chromium)
   integration the web integration tests that need a deployment (needs docker)
@@ -46,25 +46,7 @@ suite_browser() {
 	# override the browser prerequisite and resolver used here.
 	export BROWSER=chromium
 	node tools/assets/pins.mjs fetch
-	local failed="" test log
-	local -a test_args=()
-	for test in web/tests/browser/*.mjs; do
-		printf '%s: ' "$(basename "$test")"
-		test_args=()
-		if [ "$(basename "$test")" = "latex-browser.mjs" ]; then
-			test_args=(chromium)
-		fi
-		log="$(mktemp "${TMPDIR:-/tmp}/librepaper-browser-test.XXXXXX")"
-		if (cd web && timeout 900 node "../$test" "${test_args[@]}" >"$log" 2>&1); then
-			echo ok
-		else
-			echo FAILED
-			failed="$failed $(basename "$test")"
-			sed 's/^/    /' "$log" | tail -40
-		fi
-		rm -f "$log"
-	done
-	[ -z "$failed" ] || { echo "failed:$failed"; return 1; }
+	exec node tools/test/browser.mjs "$@"
 }
 
 # A disposable loopback PostgreSQL, removed on every exit path, unless the caller supplies one.
@@ -255,7 +237,7 @@ case "${1:-help}" in
 	backup) suite_backup ;;
 	backup-sidecar) suite_backup_sidecar ;;
 	deploy-install) suite_deploy_install ;;
-	browser) suite_browser ;;
+	browser) shift; suite_browser "$@" ;;
 	smoke) suite_smoke ;;
 	e2e) suite_e2e ;;
 	integration) suite_integration ;;

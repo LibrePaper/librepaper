@@ -1,9 +1,10 @@
 import { setTimeout as wait } from "node:timers/promises";
+import { chromiumTargets } from "./browser-driver.mjs";
 
-export async function waitForChromiumPage(port) {
+export async function waitForChromiumPage(directory, port) {
   for (let attempt = 0; attempt < 100; attempt++) {
     try {
-      const browserInfo = await fetch(`http://127.0.0.1:${port}/json`).then((answer) => answer.json());
+      const browserInfo = await chromiumTargets(directory, port);
       const page = browserInfo.find((target) => target.type === "page" && target.webSocketDebuggerUrl);
       if (page) return page;
     } catch {

@@ -1,0 +1,184 @@
+import childProcess from "node:child_process";
+import { appendFileSync, closeSync, mkdirSync, mkdtempSync, openSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const runner = fileURLToPath(import.meta.url);
+const root = resolve(dirname(runner), "../..");
+
+// Run via tools/test/suite browser [case.mjs ...] after Chromium and pins setup.
+// LIBREPAPER_BROWSER_WORKERS accepts 1–6 (default 1). Set
+// LIBREPAPER_BROWSER_REPORT to an output path to retain timing history between
+// runs. Logs are kept in the run's temporary directory. A one-line fixture
+// skip is optional unless it reports a missing pinned WASM asset or build.
+
+// These fixtures either bind a server to a randomly selected fixed-range port
+// or measure typing latency.
+const exclusive = new Set([
+  "agent-compile-browser.mjs", "latex-html-browser.mjs", "live-preview-browser.mjs",
+  "offline-reload-browser.mjs", "paper-typing-budget-browser.mjs", "transport-browser.mjs",
+  "typst-viewer.mjs", "viewer.mjs",
+]);
+
+const longCases = [
+  "latex-browser.mjs", "exports-browser.mjs", "paper-typing-budget-browser.mjs", "paper-editing-browser.mjs",
+  "paper-overlays-formats-browser.mjs", "visual-screenshots.mjs", "editor-browser.mjs",
+  "prosemirror-browser.mjs", "offline-reload-browser.mjs",
+];
+
+function killGroup(pid, signal) {
+  if (pid === undefined) return;
+  try {
+    process.kill(-pid, signal);
+  } catch (error) {
+    if (error.code !== "ESRCH") throw error;
+  }
+}
+
+function runCase({ name, web, scratch, env, timeoutMs, active, replay }) {
+  const start = performance.now();
+  const temporary = mkdtempSync(join(scratch, "w-"));
+  const log = join(scratch, name + ".log");
+  const descriptor = openSync(log, "w");
+  const args = name === "latex-browser.mjs" ? ["chromium"] : [];
+  let child;
+  try {
+    child = childProcess.spawn(process.execPath, [join(web, "tests/browser", name), ...args], {
+      cwd: web,
+      env: { ...env, BROWSER: "chromium", TMPDIR: temporary, LIBREPAPER_BROWSER_MANAGED: "1" },
+      detached: true,
+      stdio: ["ignore", descriptor, descriptor],
+    });
+  } finally {
+    closeSync(descriptor);
+  }
+  let status;
+  let escalation;
+  function stop(reason) {
+    if (status) return;
+    status = reason;
+    killGroup(child.pid, "SIGTERM");
+    escalation = setTimeout(() => killGroup(child.pid, "SIGKILL"), 2000);
+  }
+  active.add(stop);
+  const timer = setTimeout(() => stop("timeout"), timeoutMs);
+
+  return new Promise((done) => {
+    child.once("error", (error) => appendFileSync(log, error.message + "\n"));
+    child.once("close", (code, signal) => {
+      clearTimeout(timer);
+      clearTimeout(escalation);
+      active.delete(stop);
+      killGroup(child.pid, "SIGKILL");
+      const lines = readFileSync(log, "utf8").trim().split("\n");
+      const skips = lines.filter((line) => /\bskipp(?:ing|ed)\b/i.test(line) && !line.includes("skipped or repeated:"));
+      if (!status) {
+        if (code !== 0) status = "failed";
+        else if (skips.length === 1 && lines.length === 1) {
+          const missingRequired = /no pinned .*wasm|web\/wasm|web\/dist/.test(skips[0]);
+          status = missingRequired ? "missing-prerequisite" : "skipped";
+        } else status = "passed";
+      }
+      const retained = status !== "passed" && status !== "skipped";
+      if (!retained) rmSync(temporary, { recursive: true, force: true });
+      const durationMs = Math.round(performance.now() - start);
+      console.log(`${name}: ${status} (${(durationMs / 1000).toFixed(1)}s)`);
+      if (status === "skipped") console.log(`  ${skips[0]}`);
+      if (retained) {
+        console.error(`  Log: ${log}\n  Replay: ${replay}\n${lines.slice(-40).map((line) => "    " + line).join("\n")}`);
+      }
+      done({ name, status, durationMs, code, signal, log, replay, skips, temporary: retained ? temporary : null });
+    });
+  });
+}
+
+export async function runBrowserSuite({
+  names = [],
+  web = join(root, "web"),
+  env = process.env,
+  timeoutMs = 900_000,
+} = {}) {
+  const workerSetting = env.LIBREPAPER_BROWSER_WORKERS ?? "1";
+  if (!/^[1-6]$/.test(workerSetting)) {
+    throw new Error("LIBREPAPER_BROWSER_WORKERS must be an integer between 1 and 6");
+  }
+  const workers = Number(workerSetting);
+  const available = readdirSync(join(web, "tests/browser"), { withFileTypes: true })
+    .filter((entry) => entry.isFile() && entry.name.endsWith(".mjs")).map((entry) => entry.name).sort();
+  const selected = names.length ? [...new Set(names)] : available;
+  for (const name of selected) {
+    if (!available.includes(name)) throw new Error(`Unknown browser test: ${name}`);
+  }
+  if (!selected.length) throw new Error("No browser tests found");
+
+  const scratch = mkdtempSync(join(env.TMPDIR || tmpdir(), "lp-b-"));
+  const reportPath = join(scratch, "report.json");
+  const configuredReport = env.LIBREPAPER_BROWSER_REPORT ? resolve(env.LIBREPAPER_BROWSER_REPORT) : undefined;
+  const previous = new Map();
+  try {
+    const report = JSON.parse(readFileSync(configuredReport ?? reportPath, "utf8"));
+    for (const result of report.results ?? []) {
+      if (result.status === "passed") previous.set(result.name, result.durationMs);
+    }
+  } catch (error) {
+    if (error.code !== "ENOENT" && !(error instanceof SyntaxError)) throw error;
+  }
+  const estimated = new Map(longCases.map((name, index) => [name, 15_000 * (longCases.length - index)]));
+  const rank = (name) => previous.get(name) ?? estimated.get(name) ?? 0;
+  selected.sort((a, b) => rank(b) - rank(a));
+  const active = new Set();
+  let interruption;
+  const signals = ["SIGINT", "SIGTERM", "SIGHUP"];
+  const listeners = signals.map((signal) => () => {
+    interruption ??= signal;
+    for (const stop of active) stop("interrupted");
+  });
+  signals.forEach((signal, index) => process.on(signal, listeners[index]));
+
+  const started = performance.now();
+  const results = new Map();
+  async function consume(queue) {
+    while (!interruption && queue.length) {
+      const name = queue.shift();
+      const replay = `LIBREPAPER_BROWSER_WORKERS=1 tools/test/suite browser '${name.replaceAll("'", "'\\''")}'`;
+      results.set(name, await runCase({ name, web, scratch, env, timeoutMs, active, replay }));
+    }
+  }
+  const shared = selected.filter((name) => !exclusive.has(name));
+  const serial = selected.filter((name) => exclusive.has(name));
+  const order = [...shared, ...serial];
+  try {
+    // Drain the pool before running each exclusive fixture on its own.
+    await Promise.all(Array.from({ length: workers }, () => consume(shared)));
+    await consume(serial);
+    const report = {
+      workers,
+      interruption: interruption ?? null,
+      durationMs: Math.round(performance.now() - started),
+      results: order.map((name) => results.get(name) ?? { name, status: "not-run" }),
+    };
+    const contents = JSON.stringify(report, null, 2) + "\n";
+    writeFileSync(reportPath, contents);
+    if (configuredReport) {
+      mkdirSync(dirname(configuredReport), { recursive: true });
+      writeFileSync(configuredReport, contents);
+    }
+    const passed = report.results.filter(({ status }) => status === "passed").length;
+    const skipped = report.results.filter(({ status }) => status === "skipped").length;
+    const unsuccessful = report.results.length - passed - skipped;
+    console.log(`Browser tests: ${passed} passed, ${skipped} skipped, ${unsuccessful} unsuccessful. Report: ${reportPath}`);
+    return interruption ? { SIGHUP: 129, SIGINT: 130, SIGTERM: 143 }[interruption] : Number(unsuccessful > 0);
+  } finally {
+    signals.forEach((signal, index) => process.removeListener(signal, listeners[index]));
+  }
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === runner) {
+  try {
+    process.exitCode = await runBrowserSuite({ names: process.argv.slice(2) });
+  } catch (error) {
+    console.error(error.message);
+    process.exitCode = 1;
+  }
+}
