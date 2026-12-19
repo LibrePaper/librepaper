@@ -548,6 +548,7 @@ export function createPreviewRenderer({
         }
       }
     } catch (error) {
+      if (error?.name === "AbortError" || error?.name === "Canceled") return;
       // Not a document that did not compile: a renderer that could not be
       // fetched, which is this page's problem rather than the author's.
       const at = facts();

@@ -118,7 +118,6 @@ export function createBuildSettings({
         setLatexPreviewOutput(next);
       } else {
         installLatex(next);
-        latex.setSettings(state.latex);
       }
     }
     paint();
