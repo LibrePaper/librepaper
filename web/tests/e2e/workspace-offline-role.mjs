@@ -1,6 +1,7 @@
 // A pending editor change survives a server-side account grant downgrade.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import { readFile } from "node:fs/promises";
 import { chromium } from "playwright-core";
 import { deploymentBinary, sessionCookie, startDeployment, until } from "../helpers/deployment.mjs";
 import { installRoomOutage, disconnectRoom, restoreRoom } from "../helpers/room-outage.mjs";
@@ -225,6 +226,16 @@ async function runSuggesterRound(accountId, peerCookie) {
     await editor.waitFor({ state: "visible", timeout: 60000 });
     await showChanges();
     await until("suggester tracking locked on", async () => (await tracking.isDisabled()) && (await tracking.isChecked()));
+
+    const recovery = page.getByRole("button", { name: "Download previous local source" });
+    await recovery.waitFor({ state: "visible" });
+    const [download] = await Promise.all([page.waitForEvent("download"), recovery.click()]);
+    assert.equal(download.suggestedFilename(), `${slug}-local-source.zip`);
+    const archive = await readFile(await download.path());
+    // The download uses ZIP's stored entries, so the source text is verbatim.
+    assert.ok(archive.includes(ordinary), "the recovery archive preserves the ordinary offline edit");
+    assert.ok(archive.includes(tracked), "the recovery archive preserves the tracked offline edit");
+    assert.equal(await serverText(), original, "downloading never publishes the recovered source");
 
     await append("Suggestion line.", suggestion);
     await insertions.filter({ hasText: suggestion.trim() }).first().waitFor({ state: "visible" });

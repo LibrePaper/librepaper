@@ -146,6 +146,24 @@ export async function rememberProject(metadata, indexedDB_ = globalThis.indexedD
   return record;
 }
 
+// A confirmed downgrade must also reach the prepared metadata before a
+// later offline open. Its role-scoped state may not have been saved yet.
+export async function rememberSuggesterRole(document, indexedDB_ = globalThis.indexedDB) {
+  if (document.role !== "suggester" || !document.document_id) return;
+  const key = projectIdentityKey(projectIdentity({ documentId: document.document_id }));
+  await withDatabase(indexedDB_, async database => {
+    const transaction = database.transaction(PROJECTS, "readwrite");
+    const done = transactionDone(transaction);
+    const store = transaction.objectStore(PROJECTS);
+    const record = await requestResult(store.get(key));
+    if (record) {
+      store.put({ ...record, document: { ...record.document, role: "suggester",
+        can_edit: false, can_moderate: Boolean(document.can_moderate), can_see_sharing: Boolean(document.can_see_sharing) } });
+    }
+    await done;
+  });
+}
+
 // Records that the app shell is cached for this project, so the next
 // rememberProject does not cache it again. A missing record is left alone:
 // the project was forgotten while the shell was caching.

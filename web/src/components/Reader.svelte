@@ -50,7 +50,7 @@
   import { previewLocationForSource, sourceLineForPdf, sourceOffsetForPreview, sourceTextTarget } from "../lib/reader/preview-navigation.js";
   import { createPreviewRenderer } from "../lib/reader/preview-render.js";
   import { createPreferences } from "../lib/reader/preferences.svelte.js";
-  import { forgetProject, markShellReady, rememberProject } from "../lib/offline-projects.js";
+  import { forgetProject, markShellReady, rememberProject, rememberSuggesterRole } from "../lib/offline-projects.js";
   import { cacheCurrentShell } from "../lib/offline-shell.js";
   import { needsSourceRefresh } from "../lib/reader/source-events.js";
   import {
@@ -287,6 +287,8 @@
       if (!mayEdit && !openedLocally) {
         forgetProject({ server: location.origin, documentId: document_.document_id, slug: SLUG, createdAt: document_.created_at })
           .catch(() => {});
+      } else if (!openedLocally && document_.role === "suggester") {
+        rememberSuggesterRole(document_).catch(() => {});
       }
       // A panel this visit has already moved to may not be one this role is
       // offered. A phone keeps the view it opened on.
@@ -1656,6 +1658,37 @@
   let participants = $state([]);
   // Keep in step is on unless the reader turned it off, on desktop and phone alike.
   let linked = $state(read(LINKED, true) !== false);
+
+  let previousSource = $state.raw(null);
+  const recoveryDocument = $derived(persistence.joined ? session?.doc : null);
+  let recoveryBusy = $state(false);
+  $effect(() => {
+    previousSource = null;
+    const documentId = doc.document_id;
+    if (DEMO || !suggestOnly || !mayEdit || !documentId) return;
+    const live = recoveryDocument;
+    let current = true;
+    void import("../lib/reader/offline-recovery.js")
+      .then(({ readPreviousSource }) => readPreviousSource({ documentId, live }))
+      .then(files => { if (current) previousSource = files; })
+      .catch(() => {});
+    return () => { current = false; };
+  });
+
+  async function downloadPreviousSource() {
+    const source = previousSource;
+    if (!source || !mayEdit || !suggestOnly || recoveryBusy) return;
+    recoveryBusy = true;
+    try {
+      const { archivePreviousSource } = await import("../lib/reader/offline-recovery.js");
+      const zip = archivePreviousSource(source);
+      if (source === previousSource && mayEdit && suggestOnly) saveBlob(zip, `${SLUG}-local-source.zip`);
+    } catch {
+      say(m.readerc_download_project_failed(), { kind: "problem", id: "reader:download-local-source" });
+    } finally {
+      recoveryBusy = false;
+    }
+  }
 
   // Routine saving stays quiet; losing the connection still needs a warning,
   // and the warning has to say what is happening to the typing meanwhile.
@@ -4744,6 +4777,7 @@
       // it is cached again and picks up chunks that have since become lazy.
       if (!record.shellReady) {
         // The offline copy only stores code already loaded, so load the lazy panels first.
+        await import("../lib/reader/offline-recovery.js");
         if (await prefetchLazyPanels() && await cacheCurrentShell()) await markShellReady(identity);
       }
       localCopyRemembered = true;
@@ -5137,6 +5171,11 @@
   <div class="reader-banner" bind:clientHeight={readerBannerHeight}>
     <span role="status">{m.readerb_edits_unsaved()}</span>
     <button type="button" class="btn btn-sm lp-control-neutral" disabled={closeInProgress} onclick={reloadAfterClose}>{m.common_retry()}</button>
+  </div>
+{:else if previousSource && mayEdit && suggestOnly}
+  <div class="reader-banner" bind:clientHeight={readerBannerHeight}>
+    <span role="status">{m.reader_offline_previous_source()}</span>
+    <button type="button" class="btn btn-sm lp-control-neutral" disabled={recoveryBusy} onclick={downloadPreviousSource}>{m.reader_offline_download_previous_source()}</button>
   </div>
 {:else if DEMO}
   <div class="reader-banner" role="status" bind:clientHeight={readerBannerHeight}>
