@@ -366,16 +366,17 @@ try {
     "about:blank",
   ], { stdio: "ignore", detached: true });
   const wait = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
-  let browserInfo;
+  let page;
   for (let attempt = 0; attempt < 100; attempt++) {
     try {
-      browserInfo = await fetch(`http://127.0.0.1:${port}/json`).then((answer) => answer.json());
-      break;
+      const browserInfo = await fetch(`http://127.0.0.1:${port}/json`).then((answer) => answer.json());
+      page = browserInfo.find((target) => target.type === "page" && target.webSocketDebuggerUrl);
     } catch {
-      await wait(100);
+      // Chromium may not be ready to serve the target list yet.
     }
+    if (page) break;
+    await wait(100);
   }
-  const page = browserInfo?.find((target) => target.type === "page");
   if (!page) throw new Error("Chromium did not expose a page target");
   socket = new WebSocket(page.webSocketDebuggerUrl);
   await new Promise((resolve, reject) => {
