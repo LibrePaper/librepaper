@@ -168,6 +168,7 @@ jobs:
     runs-on: ubuntu-24.04
     env:
       LIBREPAPER_TEST_BINARY: ${{ github.workspace }}/dist/librepaper
+      LIBREPAPER_BIN: ${{ github.workspace }}/dist/librepaper
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
@@ -186,11 +187,9 @@ jobs:
         id: test-binary
         run: make pins dist/librepaper
       - name: Browser components
+        env:
+          LIBREPAPER_BROWSER_REQUIRE_DB: "1"
         run: |
-          source tools/test/postgres.sh
-          trap postgres_stop_disposable EXIT
-          postgres_start_disposable "librepaper-browser-$$" browser librepaper
-          export LIBREPAPER_TEST_POSTGRES_URL="postgresql://postgres:browser@127.0.0.1:$POSTGRES_PORT/librepaper"
           export LIBREPAPER_BROWSER_REPORT="$RUNNER_TEMP/librepaper-browser-report.json"
           tools/test/suite browser
       - run: tools/test/suite e2e

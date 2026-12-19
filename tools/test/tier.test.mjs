@@ -33,10 +33,11 @@ test("failed replays browser failures and rejects unavailable or empty selection
     { name: "editor-browser.mjs", status: "failed" },
     { name: "offline-reload-browser.mjs", status: "timeout" },
     { name: "transport-browser.mjs", status: "passed" },
+    { name: "changes-browser.mjs", status: "intermittent" },
   ]);
   assert.deepEqual(plan("failed", [path]), [
     ["make", "dist/librepaper"],
-    ["tools/test/suite", "browser", "editor-browser.mjs", "offline-reload-browser.mjs"],
+    ["tools/test/suite", "browser", "editor-browser.mjs", "offline-reload-browser.mjs", "changes-browser.mjs"],
   ]);
   fixture([{ name: "missing.mjs", status: "failed" }]);
   assert.throws(() => plan("failed", [path]), /Unknown browser test/);
@@ -44,9 +45,21 @@ test("failed replays browser failures and rejects unavailable or empty selection
   assert.throws(() => plan("failed", [path]), /no failed tests/);
 });
 
+test("fast adds editing, offline and workspace coverage", () => {
+  const [fast] = plan("fast", []);
+  const [editing] = plan("focused", ["editing"]);
+  assert.ok(editing.includes("tests/unit/edit-history.mjs"));
+  assert.ok(!editing.includes("tests/unit/track-changes.mjs"));
+  for (const file of ["edit-history.mjs", "offline-persistence.mjs", "workspace-trace.mjs", "track-changes.mjs"]) {
+    assert.ok(fast.includes(`tests/unit/${file}`));
+  }
+});
+
 test("PR, nightly and release include distinct higher-risk scenarios", () => {
   assert.ok(plan("pr", []).some((command) => command.join(" ") === "tools/test/suite workspace"));
+  assert.ok(plan("pr", []).some((command) => command.join(" ") === "tools/test/suite integration"));
   assert.ok(plan("pr", []).some((command) => command.includes("offline-reload-browser.mjs")));
   assert.ok(plan("nightly", []).some((command) => command.join(" ") === "tools/dev/db test"));
   assert.ok(plan("release", []).some((command) => command.join(" ") === "tools/test/suite backup"));
+  assert.ok(plan("release", []).some((command) => command.join(" ") === "tools/test/suite throughput"));
 });

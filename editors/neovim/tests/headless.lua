@@ -51,7 +51,7 @@ vim.cmd("LPPreview")
 assert(opened_url == follow_url, "LPPreview must open the original follow URL")
 
 wait_for(function() return vim.api.nvim_win_get_config(0).relative ~= "" end, "LPFile picker did not open")
-vim.api.nvim_feedkeys(vim.keycode("<CR>"), "mx", false)
+vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes("<CR>", true, false, true), "mx", false)
 local buffer
 wait_for(function()
   for _, candidate in ipairs(vim.api.nvim_list_bufs()) do
@@ -120,7 +120,7 @@ assert(after_undo:find("Visual peer insertion", 1, true), "undo removed the Visu
 mark({ "undo", marker_text(after_undo) })
 
 wait_for(function() return phase() == "redo" end, "redo phase was not requested")
-vim.api.nvim_feedkeys(vim.keycode("<C-r>"), "mx", false)
+vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes("<C-r>", true, false, true), "mx", false)
 wait_for(function() return buffer_text():find("headless Neovim", 1, true) ~= nil end, "redo did not restore local text")
 assert(buffer_text():find("Browser peer edit", 1, true), "redo removed the browser peer edit")
 assert(buffer_text():find("Visual peer insertion", 1, true), "redo removed the Visual peer insertion")
@@ -162,7 +162,7 @@ replace_in_buffer("é漢😀", "ê字🚀")
 local edit_rev = expect_source(replacement, original_rev)
 vim.cmd("normal u")
 local undo_rev = expect_source(original, edit_rev)
-vim.api.nvim_feedkeys(vim.keycode("<C-r>"), "mx", false)
+vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes("<C-r>", true, false, true), "mx", false)
 local redo_rev = expect_source(replacement, undo_rev)
 mark({ "utf8", vim.json.encode({ text = replacement, rev = redo_rev }) })
 
@@ -207,7 +207,7 @@ local function tracked_phase(name, action, expected)
 end
 tracked_phase("tracked-delete", function() replace_in_buffer(tracked, "") end, recovered)
 tracked_phase("tracked-undo", function() vim.cmd("normal u") end, with_tracked)
-tracked_phase("tracked-redo", function() vim.api.nvim_feedkeys(vim.keycode("<C-r>"), "mx", false) end, recovered)
+tracked_phase("tracked-redo", function() vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes("<C-r>", true, false, true), "mx", false) end, recovered)
 tracked_phase("tracked-restore", function() vim.cmd("normal u") end, with_tracked)
 
 wait_for(function() return phase() == "save" end, "save phase was not requested")

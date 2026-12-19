@@ -7,10 +7,11 @@ import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const suites = {
-  editing: ["edit-transactions.mjs", "editor-selection.mjs", "track-changes.mjs", "transaction-trace.mjs"],
+  editing: ["edit-transactions.mjs", "editor-selection.mjs", "edit-history.mjs", "transaction-trace.mjs"],
   session: ["project-session.mjs", "collab-awareness.mjs", "reader-races.mjs"],
   render: ["render-coordinator.mjs", "render-identity.mjs", "render-diagnostics.mjs"],
 };
+const fastExtras = ["track-changes.mjs", "offline-persistence.mjs", "workspace-trace.mjs"];
 const criticalBrowser = [
   "editor-browser.mjs",
   "offline-reload-browser.mjs",
@@ -30,10 +31,20 @@ const nightly = [
   ["tools/test/suite", "windows-vm"],
 ];
 const tiers = {
-  pr: [["make", "test", "dist/librepaper"], ["tools/test/suite", "browser", ...criticalBrowser], workspace],
+  pr: [
+    ["make", "test", "dist/librepaper"],
+    ["tools/test/suite", "integration"],
+    ["tools/test/suite", "browser", ...criticalBrowser],
+    workspace,
+  ],
   full,
   nightly,
-  release: [...nightly, ["tools/test/suite", "deploy-install"], ["tools/test/suite", "backup"]],
+  release: [
+    ...nightly,
+    ["tools/test/suite", "deploy-install"],
+    ["tools/test/suite", "backup"],
+    ["tools/test/suite", "throughput"],
+  ],
 };
 
 const usage = `Usage: node tools/test/tier.mjs [--list] fast|pr|full|nightly|release
@@ -89,14 +100,16 @@ function failed(reportPath) {
     typeof result?.name !== "string" || typeof result.status !== "string")) {
     throw new Error("Expected a browser report with name and status for each result");
   }
-  const retryable = new Set(["failed", "timeout", "missing-prerequisite", "interrupted", "not-run"]);
+  const retryable = new Set(["failed", "timeout", "missing-prerequisite", "interrupted", "not-run", "intermittent"]);
   const failures = results.filter(({ status }) => retryable.has(status));
   if (!failures.length) throw new Error("Browser report contains no failed tests");
   return [browserBuild, browserCommand(failures.map(({ name }) => `web/tests/browser/${name}`))];
 }
 
 export function plan(tier, paths) {
-  if (tier === "fast" && !paths.length) return [unitCommand(Object.keys(suites).flatMap(unitPaths))];
+  if (tier === "fast" && !paths.length) {
+    return [unitCommand([...Object.values(suites).flat(), ...fastExtras].map((file) => `web/tests/unit/${file}`))];
+  }
   if (Object.hasOwn(tiers, tier) && !paths.length) return tiers[tier];
   if (!paths.length) throw new Error(`Missing selector or unknown tier: ${tier ?? ""}`);
   if (tier === "focused") return [unitCommand(paths.flatMap(unitPaths))];
@@ -118,13 +131,17 @@ function main(args) {
   delete env.LIBREPAPER_DATABASE_URL;
   delete env.LIBREPAPER_TEST_BINARY;
 
+  if (tier === "nightly" || tier === "release") {
+    env.LIBREPAPER_REQUIRE_QUARTO = "1";
+    if (list) console.log("LIBREPAPER_REQUIRE_QUARTO=1");
+  }
+
   if (tier === "release") {
     env.LIBREPAPER_REQUIRE_ROLLBACK = "1";
-    env.LIBREPAPER_REQUIRE_QUARTO = "1";
     env.LIBREPAPER_WORKSPACE_CORE_ONLY = "0";
     if (list) {
       console.log("Requires LIBREPAPER_PREVIOUS_BINARY with an absolute executable path");
-      console.log("LIBREPAPER_REQUIRE_ROLLBACK=1 LIBREPAPER_REQUIRE_QUARTO=1");
+      console.log("LIBREPAPER_REQUIRE_ROLLBACK=1");
     } else {
       const previous = env.LIBREPAPER_PREVIOUS_BINARY;
       if (!previous || !isAbsolute(previous) || !isFile(previous)) {
@@ -137,16 +154,22 @@ function main(args) {
   for (const [command, ...commandArgs] of commands) {
     const web = command === "node";
     const browser = command === "tools/test/suite" && commandArgs[0] === "browser";
+    const integration = command === "tools/test/suite" && commandArgs[0] === "integration";
+    const makeCheck = command === "make" && commandArgs[0] === "check";
+    const binary = resolve(root, "dist/librepaper");
+    const commandEnv = {
+      ...(browser || makeCheck ? { LIBREPAPER_BROWSER_REQUIRE_DB: "1" } : {}),
+      ...(browser || integration ? { LIBREPAPER_TEST_BINARY: binary, LIBREPAPER_BIN: binary } : {}),
+    };
     if (list) {
-      const prefix = browser ? "LIBREPAPER_TEST_BINARY=dist/librepaper " : "";
+      const assignments = Object.entries(commandEnv).map(([name, value]) => `${name}=${value}`);
+      const prefix = assignments.length ? `${assignments.join(" ")} ` : "";
       console.log(`${web ? "web/" : "./"} ${prefix}${[command, ...commandArgs].join(" ")}`);
       continue;
     }
     const result = spawnSync(command, commandArgs, {
       cwd: web ? resolve(root, "web") : root,
-      env: browser
-        ? { ...env, LIBREPAPER_TEST_BINARY: resolve(root, "dist/librepaper") }
-        : env,
+      env: { ...env, ...commandEnv },
       stdio: "inherit",
     });
     if (result.error) throw result.error;
