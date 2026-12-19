@@ -7,7 +7,16 @@
   import { VERBS } from "../lib/annotating.js";
   import { rankEntries, entryLabel, entryDetail } from "../lib/bibliography.js";
 
-  let { restoreFocus = false, readSourceSelection, restoreSourceSelection, format, spellcheck = false, project, subscribeProject = null, sourcePath = null, fileId, activeFile, isActive = () => true, bibliography = [], keys = "default", review = null, recoveryDraft = null, quartoResults = null, onRecovery = () => {}, onCaret = () => {}, editFile, getEditSnapshot, getVisualHistory, submitVisualEdit, onEditInSource = null, canEditInSource = false, peers = [], onPresence = () => {} } = $props();
+  let { binding, format, spellcheck = false, project, subscribeProject = null, isActive = () => true, bibliography = [], keys = "default", review = null, recoveryDraft = null, quartoResults = null, onCaret = () => {}, onEditInSource = null, canEditInSource = false, peers = [], onPresence = () => {} } = $props();
+  // Capture the handle at mount. An outgoing keyed pane keeps its identity
+  // even if Svelte updates its props before teardown.
+  const mountedBinding = untrack(() => binding);
+  const { id: fileId, path: sourcePath, editFile, restoreVisualFocus, readSourceSelection,
+    restoreSourceSelection, getEditSnapshot, getVisualHistory, submitVisualEdit, onRecovery } = mountedBinding;
+  const token = Symbol();
+  export function mountToken() { return token; }
+  export function mountedBindingHandle() { return mountedBinding; }
+
   let host = $state(null);
   let editor;
   let activeMarks = $state(/** @type {string[]} */ ([]));
@@ -118,24 +127,8 @@
     review.onAnnotate?.(which, selection);
   }
 
-  // The keyed pane can still be bound while its reactive props point at the next file.
-  const token = Symbol();
-  export function mountToken() { return token; }
-  const mountedId = untrack(() => fileId);
-  const mountedFileRef = untrack(() => editFile);
-  export function mountedFile() { return mountedId; }
-  export function mountedContainer() { return mountedFileRef.containerId; }
-  function readMountedSnapshot() {
-    if (activeFile() !== mountedId || mountedId !== fileId) return null;
-    const live = getEditSnapshot();
-    return live && live.file.doc === mountedFileRef.doc &&
-      live.file.fileId === mountedFileRef.fileId && live.file.containerId === mountedFileRef.containerId
-      ? live : null;
-  }
-
   function ownsPane() {
-    if (!isActive(token) || activeFile() !== mountedId || mountedId !== fileId) return false;
-    return !editor || editor.getSource() === comparisonSource;
+    return isActive(token) && (!editor || editor.getSource() === comparisonSource);
   }
 
   export function selectSource(anchor, head = anchor, focus = true, flash = false) {
@@ -237,7 +230,7 @@
 
   export function syncDocument(changes = null) {
     if (applying || !isActive(token)) return;
-    const live = readMountedSnapshot();
+    const live = getEditSnapshot();
     if (!live) return;
     comparisonSource = live.source;
     if (!editor) return;
@@ -251,7 +244,7 @@
     if (applying || !plan || !isActive(token)) return false;
     // The transaction validates its mounted file, source and revision against
     // the live document before writing.
-    const intent = { ...plan, file: mountedFileRef, baseRevision: projectedRevision };
+    const intent = { ...plan, file: editFile, baseRevision: projectedRevision };
     applying = true;
     let result;
     try {
@@ -270,13 +263,13 @@
     async function start() {
       const { createAppEditor, prepareAppEditor } = await import("../lib/prosemirror-v2/host.js");
       if (disposed || !host || !isActive(token)) return;
-      let live = readMountedSnapshot();
+      let live = getEditSnapshot();
       if (!live) return;
       // Org projects unparsed source as an opaque block if its parser is unavailable.
       if (format === "org") {
         await prepareAppEditor(format, live.source);
         if (disposed || !host || !isActive(token)) return;
-        live = readMountedSnapshot();
+        live = getEditSnapshot();
         if (!live) return;
       }
       const currentSource = live.source;
@@ -321,8 +314,8 @@
           if (source == null && recoveryDraft?.kind) return;
           onRecovery(fileId, source == null ? null : typeof source === "object" ? source : {source, reason});
         },
-        onUndo: () => isActive(token) && Boolean(readMountedSnapshot()) && (getVisualHistory()?.undo() ?? false),
-        onRedo: () => isActive(token) && Boolean(readMountedSnapshot()) && (getVisualHistory()?.redoVisual() ?? false),
+        onUndo: () => isActive(token) && Boolean(getEditSnapshot()) && (getVisualHistory()?.undo() ?? false),
+        onRedo: () => isActive(token) && Boolean(getEditSnapshot()) && (getVisualHistory()?.redoVisual() ?? false),
       });
       editor.setPresence(peers);
       if (pendingSourceSelection) {
@@ -333,7 +326,7 @@
       const document = host.ownerDocument;
       // A rename replaces a focused editor node. Another control may have
       // taken focus while the new format was loading.
-      if (restoreFocus && document.activeElement === document.body && isActive(token)) {
+      if (restoreVisualFocus && document.activeElement === document.body && isActive(token)) {
         editor.focus();
       }
       updateNativeCopyAvailability();
@@ -342,7 +335,7 @@
     return () => {
       disposed = true;
       const selection = editor?.getSourceSelection();
-      const live = readMountedSnapshot();
+      const live = getEditSnapshot();
       if (selection && live && editor?.getSource() === live.source) {
         restoreSourceSelection(live.source, selection);
       }

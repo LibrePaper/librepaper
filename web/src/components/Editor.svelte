@@ -515,7 +515,14 @@
   // the cached result, so the cache-hit check in refreshBibliography would
   // always fail.
   let parsedBibliography = $state.raw(null);
-  const editorController = createEditorController(textId => documentSession?.textRevision(textId) ?? 0);
+  const editorController = createEditorController({
+    getBinding: () => fileTarget,
+    getSurfaceToken: surface => {
+      if (useProseMirror) return surface === "visual" && fileTarget?.ownsPane(pmPane) ? pmPane.mountToken() : null;
+      return surface === "source" && fileTarget?.isCurrent() ? sourceMountToken : null;
+    },
+    textRevision: textId => documentSession?.textRevision(textId) ?? 0,
+  });
   // Every cached file state uses the history of this editor's session.
   let editHistory = null;
   /** @type {ReturnType<typeof createDocumentSession> | null} */
@@ -917,18 +924,15 @@
   let pmPane = $state.raw(null);
   let remoteVisualPeers = $state.raw([]);
   function visualSelectionChanged(selection, paneToken) {
-    if (!fileTarget?.ownsPane(pmPane) || pmPane?.mountToken() !== paneToken ||
-        pmPane?.mountedFile() !== fileTarget.id || !session?.ephemeral) return;
-    const { owner, id } = fileTarget;
-    const text = session.textOf(id);
-    if (!text || pmPane.mountedContainer() !== text.id || !editorController.isBound(id, text.id)) return;
+    const binding = fileTarget;
+    if (!binding?.ownsPane(pmPane) || pmPane.mountToken() !== paneToken || !session?.ephemeral) return;
+    const text = getTextFromDoc(binding.id);
+    if (!text) return;
     if (selection) {
-      if (!useProseMirror || selection.file !== id || !editorController.isCurrentVisualSelection(id, text.id, selection)
-          || Math.min(selection.anchor, selection.head) < 0 || Math.max(selection.anchor, selection.head) > text.length) return;
-      fileTarget.lastCaret = selection.head;
+      if (!useProseMirror || !editorController.isCurrentVisualSelection(binding, selection, text.length)) return;
+      binding.lastCaret = selection.head;
     }
-    const user = localCursorUser(session.localPresence?.());
-    publishVisualSelection(owner, text, session.ephemeral, selection, user);
+    publishVisualSelection(binding.owner, text, session.ephemeral, selection, localCursorUser(session.localPresence?.()));
   }
   /** @type {Map<string, any> | null} */
   let recovery = null;
@@ -960,11 +964,9 @@
     const edits = documentSession?.forTarget(fileId => fileId === id && path && isCurrent() ? { path } : null);
     const getEditSnapshot = () => edits?.readSnapshot(id) ?? null;
     const getVisualHistory = () => isCurrent() ? editHistory : null;
-    const previousPaneToken = pmPane?.mountToken();
-    const matchesPane = pane => Boolean(pane && pane.mountToken() !== previousPaneToken &&
-      pane.mountedFile() === id && pane.mountedContainer() === textId);
+    const matchesPane = pane => pane?.mountedBindingHandle() === target;
     const ownsPane = pane => matchesPane(pane) && isCurrent();
-    const target = { owner, id, path, isCurrent, ownsPane, matchesPane, restoreVisualFocus,
+    const target = { owner, id, path, generation: Symbol(), isCurrent, ownsPane, matchesPane, restoreVisualFocus,
       editFile: { doc: owner, fileId: id, path, containerId: textId },
       getEditSnapshot,
       getVisualHistory,
@@ -1017,7 +1019,6 @@
           ...visualEditOptions(),
           visualUndo: { isolate: Boolean(plan.isolateUndo) },
         }));
-        if (!result.accepted && "committed" in result && result.committed) reconcileShown();
         return result.accepted ? result.snapshots[0] : null;
       },
       readRecovery: () => drafts?.get(id),
@@ -1273,11 +1274,13 @@
 
   // show() swaps the host document before Svelte mounts its keyed pane.
   function selectVisualSource(id, from, to, focus, flash) {
+    const target = fileTarget;
     const move = () => {
-      if (showing === id && pmPane?.mountedFile() === id) pmPane.selectSource(from, to, focus, flash);
+      if (target?.id !== id || !target.ownsPane(pmPane)) return false;
+      pmPane.selectSource(from, to, focus, flash);
+      return true;
     };
-    if (pmPane?.mountedFile() === id) move();
-    else void tick().then(move);
+    if (!move()) void tick().then(move);
   }
 
   /// Opens a file and selects a range in it, scrolled to the middle of the
@@ -1338,20 +1341,16 @@
   }
 
   export function activeSelection() {
-    if (!showing || !session || activeDocument !== session.doc) return null;
-    const text = getTextFromDoc(showing);
-    if (!text || !fileTarget?.isCurrent()) return null;
     if (useProseMirror) {
-      if (!fileTarget.ownsPane(pmPane) || pmPane.mountedFile() !== showing
-          || pmPane.mountedContainer() !== text.id) return null;
-      return editorController.visualSelection({
-        file: showing, mountedFile: pmPane.mountedFile(), textBinding: text.id, surfaceToken: pmPane.mountToken(),
+      if (!fileTarget?.matchesPane(pmPane)) return null;
+      const text = getTextFromDoc(fileTarget.id);
+      return text ? editorController.visualSelection({
         selection: pmPane.getSourceSelection(), source: text.toString(), displayedSource: pmPane.getSource(),
-      });
+      }) : null;
     }
     if (!view) return null;
-    const selection = view.state.selection;
-    return editorController.sourceSelection(showing, text.id, selection.ranges, selection.mainIndex);
+    const { selection, doc } = view.state;
+    return editorController.sourceSelection(selection.ranges, selection.mainIndex, doc.length);
   }
 
   export function selection() {
@@ -1429,9 +1428,7 @@
     if (useProseMirror) {
       const target = fileTarget;
       const focusPane = () => {
-        if (!useProseMirror || target !== fileTarget || !target?.isCurrent()
-            || !editorController.isActiveSurface("visual") || pmPane?.mountedFile() !== target.id
-            || pmPane.mountedContainer() !== target.editFile.containerId) return false;
+        if (!useProseMirror || !target?.ownsPane(pmPane)) return false;
         pmPane.focus();
         return true;
       };
@@ -1665,7 +1662,7 @@
     }
     const target = pane.captureClipboardTarget();
     if (!target) return;
-    const mount = editorController.mountToken, textId = fileTarget?.editFile.containerId;
+    const mount = pane.mountToken(), textId = fileTarget?.editFile.containerId;
     const revision = documentSession?.textRevision(textId);
     const current = () => visualEditPane() === pane && editorController.isActiveSurface("visual", mount) && revision === documentSession?.textRevision(textId) && target.isCurrent();
     if (command === "copy" || command === "cut") {
@@ -1697,8 +1694,10 @@
     if (useProseMirror) return editVisualCommand(command);
     const target = view;
     const state = target.state;
-    const mount = editorController.mountToken;
-    const current = () => view === target && target.state === state && fileTarget?.isCurrent() && editorController.isActiveSurface("source", mount) && editable && !useProseMirror;
+    const binding = fileTarget;
+    const mount = sourceMountToken;
+    const current = () => fileTarget === binding && view === target && target.state === state &&
+      editorController.isActiveSurface("source", mount) && editable;
     target.focus();
     if (command === "undo") undoCommand(target);
     else if (command === "redo") redoCommand(target);
@@ -1739,9 +1738,7 @@
   }
 
   function visualInsertReady(text, allowLoadingPane = false) {
-    const binding = fileTarget?.editFile;
-    if (!fileTarget?.ownsPane(pmPane) || !binding || binding.containerId !== text.id ||
-        pmPane?.mountedFile() !== showing || pmPane.mountedContainer() !== text.id) return false;
+    if (!fileTarget?.ownsPane(pmPane) || fileTarget.editFile.containerId !== text.id) return false;
     return pmPane.isReady() ? pmPane.getSource() === text.toString() : allowLoadingPane;
   }
 
@@ -1840,10 +1837,7 @@
     if (!doc || !activeFile || !editable || !useProseMirror || !pane) return null;
     const text = getTextFromDoc(activeFile);
     if (!text || !visualInsertReady(text, allowLoadingPane)) return null;
-    const mountToken = pane.mountToken();
-    const isCurrent = () => owner === session && doc === session?.doc && activeFile === showing &&
-      target === fileTarget && target?.isCurrent() && pane === pmPane && mountToken === pane.mountToken() &&
-      pane.mountedFile() === activeFile && useProseMirror && editable;
+    const isCurrent = () => useProseMirror && pane === pmPane && target?.ownsPane(pane);
     const edits = visualEditTarget(doc, isCurrent);
     return edits && { activeFile, pane, ...edits };
   }
@@ -1887,7 +1881,6 @@
     if (submitted.committed || (submitted.accepted && editPlans.some(plan => plan.source !== plan.baseSource))) {
       history?.isolateNextVisualEdit();
     }
-    if (!submitted.accepted && submitted.committed) reconcileShown();
     return submitted;
   }
 
@@ -2105,11 +2098,10 @@
   }
 
   function bindEditorFile(id, textId, path = directoryPath(activeDocument, id), restoreVisualFocus = false) {
-    editorController.bindFile(id, textId);
+    editorController.clearInsertTargets();
     healFile(id);
     fileTarget = makeFileTarget(activeDocument, id, textId, path, restoreVisualFocus);
     editHistory?.setVisualMode(Boolean(useProseMirror));
-    editorController.setSurface(useProseMirror ? "visual" : "source");
   }
 
   /// Builds the state for one file, bound to its own LoroText.
@@ -2409,7 +2401,7 @@
     const source = sameText ? pane?.getSource() : null;
     const selection = sameText ? pane?.getSourceSelection() : null;
     const handoff = selection && text && source === text.toString() &&
-      editorController.isCurrentVisualSelection(showing, text.id, selection)
+      editorController.isCurrentVisualSelection(oldTarget, selection, source.length)
       ? { source, selection } : null;
     const retainFocus = Boolean(sameText && (pane?.isFocused() || view?.hasFocus));
     if (pane) publishVisualSelection(doc, text, session.ephemeral, null, null);
@@ -2441,7 +2433,7 @@
       }
     } else {
       unmountSource();
-      editorController.unbindFile();
+      editorController.clearInsertTargets();
       fileTarget = null;
       editHistory?.setVisualMode(false);
     }
@@ -2646,6 +2638,7 @@
   }
 
   let stopSourceScroll = null;
+  let sourceMountToken = null;
   function unmountSource() {
     if (!view) return;
     stopSourceScroll?.();
@@ -2654,6 +2647,7 @@
     drawnEmpty = null;
     view.destroy();
     view = null;
+    sourceMountToken = null;
     viewEdited = false;
     const manager = editHistory?.bindingManager();
     manager?.setOnPush(null);
@@ -2681,6 +2675,7 @@
     if (!fileTarget?.isCurrent()) return;
     const target = new EditorView({ state: sourceState(showing), parent });
     view = target;
+    sourceMountToken = Symbol();
     viewCallbacks.set(target, { onsave, onquit });
     let frame = 0;
     const onScroll = () => {
@@ -2794,7 +2789,7 @@
           const revisionSteps = batch.events.filter(event => event.target === activeTextId && event.diff.type === "text").length;
           indexDirty = true;
           if (useProseMirror) {
-            const pane = fileTarget.ownsPane(pmPane) && pmPane.mountedFile() === showing ? pmPane : null;
+            const pane = fileTarget.matchesPane(pmPane) ? pmPane : null;
             const before = pane?.getSource();
             const text = getTextFromDoc(showing);
             const snippet = visualSnippet;
@@ -2844,7 +2839,7 @@
         mounted.release();
         documentSession = null;
         recovery = null;
-        editorController.unbindFile();
+        editorController.clearInsertTargets();
         states = new WeakMap();
         tops = new WeakMap();
         editHistory = null;
@@ -2880,7 +2875,6 @@
     const ownsVisual = useProseMirror;
     untrack(() => {
       editHistory?.setVisualMode(Boolean(ownsVisual));
-      editorController.setSurface(ownsVisual ? "visual" : "source");
       if (!target || target.owner !== session?.doc) return;
       if (ownsVisual) {
         if (view) {
@@ -2888,7 +2882,7 @@
           cacheSource();
           unmountSource();
         }
-      } else if (target.ownsPane(pmPane) && pmPane.mountedFile() === target.id) {
+      } else if (target.ownsPane(pmPane)) {
         focusSource = pmPane.isFocused();
         // Capture while the pane is still bound. Its teardown may run after
         // Svelte has cleared the binding or the Source view has mounted.
@@ -3001,9 +2995,6 @@
     {@const boundTarget = fileTarget}
     <ProseMirrorPane
       bind:this={pmPane}
-      restoreFocus={boundTarget.restoreVisualFocus}
-      readSourceSelection={boundTarget.readSourceSelection}
-      restoreSourceSelection={boundTarget.restoreSourceSelection}
       isActive={(paneToken) => pmPane?.mountToken() === paneToken
         && boundTarget.ownsPane(pmPane)}
       format={documentFormat(boundTarget.path)}
@@ -3011,20 +3002,13 @@
         && !usesHarper(proofing, documentFormat(boundTarget.path), () => boundTarget.getEditSnapshot()?.source ?? "")}
       project={() => visualEditorProject(boundTarget.path)}
       subscribeProject={(refresh) => watchIncludeFiles(refresh, boundTarget.id)}
-      sourcePath={boundTarget.path}
-      fileId={boundTarget.id}
       bibliography={bibliographyEntries()}
       {keys}
       review={pmReview}
       {quartoResults}
       recoveryDraft={pmRecovery ?? null}
-      onRecovery={boundTarget.onRecovery}
       onCaret={() => oncaret?.()}
-      getVisualHistory={boundTarget.getVisualHistory}
-      editFile={boundTarget.editFile}
-      getEditSnapshot={boundTarget.getEditSnapshot}
-      submitVisualEdit={boundTarget.submitVisualEdit}
-      activeFile={() => fileTarget?.id}
+      binding={boundTarget}
       onEditInSource={onEditInSource}
       canEditInSource={Boolean(onEditInSource) && !tracked && !suggestOnly}
       peers={remoteVisualPeers}

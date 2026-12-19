@@ -2,16 +2,32 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createEditorController } from "../../src/lib/editor-controller.js";
 
+function fixture() {
+  const state = {
+    binding: { generation: Symbol(), editFile: { fileId: "file", containerId: "text", path: "paper.md" } },
+    surface: "source",
+    surfaceToken: Symbol(),
+    revision: 7,
+  };
+  const controller = createEditorController({
+    getBinding: () => state.binding,
+    getSurfaceToken: surface => surface === state.surface ? state.surfaceToken : null,
+    textRevision: containerId => containerId === "text" ? state.revision : 0,
+  });
+  function mount(surface) {
+    state.surface = surface;
+    state.surfaceToken = Symbol();
+  }
+  return { controller, state, mount };
+}
+
 test("Insert uses the visible directed selection when switching to Visual", () => {
-  let revision = 7;
-  const controller = createEditorController(containerId => containerId === "text" ? revision : 0);
-  controller.bindFile("file", "text");
+  const { controller, state, mount } = fixture();
   const source = "Alpha **bold** target omega.";
-  const parked = controller.sourceSelection("file", "text", [{ anchor: 0, head: 5 }], 0);
-  controller.setSurface("visual");
+  const parked = controller.sourceSelection([{ anchor: 0, head: 5 }], 0, source.length);
+  mount("visual");
   const surface = {
-    file: "file", mountedFile: "file", textBinding: "text", surfaceToken: Symbol(),
-    selection: { file: "file", anchor: 21, head: 15, revision },
+    selection: { file: "file", anchor: 21, head: 15, revision: state.revision },
     source, displayedSource: source,
   };
   const active = controller.visualSelection(surface);
@@ -20,24 +36,28 @@ test("Insert uses the visible directed selection when switching to Visual", () =
   assert.equal(controller.canApplyInsert(parked, target, source), false);
   assert.equal(controller.canApplyInsert(active, target, source), true);
   assert.equal(source.slice(0, active.from) + "INSERT" + source.slice(active.to), "Alpha **bold** INSERT omega.");
-  assert.ok(controller.visualSelection({ ...surface, mountedFile: "elsewhere" }) === null);
+  assert.equal(controller.visualSelection({ ...surface, selection: { ...surface.selection, anchor: 99 } }), null);
+  assert.equal(controller.visualSelection({ ...surface, selection: { ...surface.selection, head: -1 } }), null);
+  assert.equal(controller.visualSelection({ ...surface, selection: { ...surface.selection, head: 2.5 } }), null);
+  assert.equal(controller.visualSelection({ ...surface, selection: { ...surface.selection, file: "elsewhere" } }), null);
   assert.ok(controller.visualSelection({ ...surface, displayedSource: "" }) === null,
     "a Visual selection against outdated displayed source is rejected");
-  assert.equal(controller.canApplyInsert(controller.visualSelection({ ...surface, surfaceToken: Symbol() }), target, source), false);
-  assert.equal(controller.isCurrentVisualSelection("file", "replacement", surface.selection), false);
-  assert.equal(controller.isCurrentVisualSelection("file", "text", surface.selection), true);
-  revision += 1;
-  assert.equal(controller.isCurrentVisualSelection("file", "text", surface.selection), false);
+  assert.equal(controller.isCurrentVisualSelection(state.binding, surface.selection, source.length), true);
+  state.revision += 1;
+  assert.equal(controller.isCurrentVisualSelection(state.binding, surface.selection, source.length), false);
   assert.ok(controller.visualSelection(surface) === null);
   assert.equal(controller.canApplyInsert(active, target, source), false);
   assert.equal(controller.rememberInsertTarget(target), null);
+  surface.selection.revision = state.revision;
+  const beforeRemount = controller.visualSelection(surface);
+  const beforeRemountTarget = { ...target, selectionIdentity: beforeRemount };
+  mount("visual");
+  assert.equal(controller.canApplyInsert(controller.visualSelection(surface), beforeRemountTarget, source), false);
 });
 
 test("Source keeps all directed ranges and validates cursor targets by binding and mount", () => {
-  let revision = 7;
-  const controller = createEditorController(containerId => containerId === "text" ? revision : 0);
-  controller.bindFile("file", "text");
-  const read = (binding) => controller.sourceSelection("file", binding, [{ anchor: 1, head: 3 }, { anchor: 9, head: 5 }], 1);
+  const { controller, state } = fixture();
+  const read = () => controller.sourceSelection([{ anchor: 1, head: 3 }, { anchor: 9, head: 5 }], 1, 9);
   const selection = read("text");
   const target = { file: "file", surface: "source", selectionIdentity: selection };
   assert.equal(selection.direction, "backward");
@@ -45,19 +65,18 @@ test("Source keeps all directed ranges and validates cursor targets by binding a
     { anchor: 1, head: 3, from: 1, to: 3 },
     { anchor: 9, head: 5, from: 5, to: 9 },
   ]);
-  revision += 1;
-  assert.equal(controller.canApplyInsert(read("text"), target), true);
-  assert.equal(controller.canApplyInsert(read("replaced"), target), false);
-  controller.bindFile("file", "text");
-  assert.equal(read("text").revision, revision);
-  assert.equal(controller.canApplyInsert(read("text"), target), false);
-  assert.ok(controller.sourceSelection("other", "text", selection.ranges, 0) === null);
-  controller.unbindFile();
-  assert.ok(read("text") === null);
+  state.revision += 1;
+  assert.equal(controller.canApplyInsert(read(), target), true);
+  state.binding = { generation: Symbol(), editFile: { ...state.binding.editFile, path: "moved.md" } };
+  assert.equal(read().revision, state.revision);
+  assert.equal(controller.canApplyInsert(read(), target), false, "a path change retires the binding");
+  assert.equal(controller.sourceSelection(selection.ranges, 0, 8), null);
+  state.binding = null;
+  assert.equal(read(), null);
 });
 
 test("Common Edit commands apply the same rules to a mapped Source or Visual range", () => {
-  const controller = createEditorController(() => 0);
+  const { controller } = fixture();
   const options = {
     history: { canUndo: () => true, canRedo: () => false },
     editable: true,
@@ -90,9 +109,8 @@ test("Common Edit commands apply the same rules to a mapped Source or Visual ran
 });
 
 test("The active surface owns Insert targets until release or detach", () => {
-  const controller = createEditorController(() => 0);
-  controller.bindFile("file", "text");
-  const read = () => controller.sourceSelection("file", "text", [{ anchor: 0, head: 4 }], 0);
+  const { controller, state, mount } = fixture();
+  const read = () => controller.sourceSelection([{ anchor: 0, head: 4 }], 0, 4);
   const capture = () => ({ file: "file", surface: "source", selectionIdentity: read() });
   const target = capture();
   const invalidTarget = { ...target, selectionIdentity: { ...target.selectionIdentity, mountToken: undefined } };
@@ -102,21 +120,20 @@ test("The active surface owns Insert targets until release or detach", () => {
   const releasedId = controller.rememberInsertTarget(capture());
   controller.releaseInsertTarget(releasedId);
   assert.ok(controller.insertTarget(releasedId) === undefined);
-  controller.setSurface("source");
   assert.ok(controller.insertTarget(id) === target);
   assert.equal(controller.canApplyInsert(read(), target), true);
 
-  const oldMount = controller.mountToken;
-  controller.setSurface("visual");
+  const oldMount = state.surfaceToken;
+  mount("visual");
   assert.ok(read() === null);
   assert.equal(controller.isActiveSurface("source", oldMount), false);
-  assert.ok(controller.insertTarget(id) === undefined, "detaching the surface clears its Insert target");
-  controller.setSurface("source");
+  assert.ok(controller.insertTarget(id) === undefined, "a detached surface cannot retrieve its Insert target");
+  mount("source");
   assert.equal(controller.isActiveSurface("source", oldMount), false);
   assert.equal(controller.rememberInsertTarget(target), null);
 
   const nextId = controller.rememberInsertTarget(capture());
-  controller.unbindFile();
+  state.binding = null;
   assert.ok(controller.insertTarget(nextId) === undefined);
   assert.equal(controller.isActiveSurface("source"), false);
 });
