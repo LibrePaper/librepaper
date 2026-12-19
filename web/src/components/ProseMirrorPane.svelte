@@ -9,7 +9,7 @@
   import { VERBS } from "../lib/annotating.js";
   import { rankEntries, entryLabel, entryDetail } from "../lib/bibliography.js";
 
-  let { target, format, spellcheck = false, project, subscribeProject = null, sourcePath = null, fileId, activeFile, isActive = () => true, bibliography = [], keys = "default", review = null, recoveryDraft = null, quartoResults = null, resultsRevision = "", onRecovery = () => {}, onCaret = () => {}, onEditInSource = null, canEditInSource = false, peers = [], onPresence = () => {} } = $props();
+  let { target, format, spellcheck = false, project, subscribeProject = null, sourcePath = null, fileId, activeFile, isActive = () => true, bibliography = [], keys = "default", review = null, recoveryDraft = null, quartoResults = null, resultsRevision = "", onRecovery = () => {}, onCaret = () => {}, getSelectionRevision = () => null, onEditInSource = null, canEditInSource = false, peers = [], onPresence = () => {} } = $props();
   let host = $state(null);
   let editor;
   let activeMarks = $state(/** @type {string[]} */ ([]));
@@ -269,7 +269,7 @@
     const result = [...changes].sort((a, b) => b.from - a.from).reduce((text, change) =>
       text.slice(0, change.from) + change.insert + text.slice(change.to), old);
     if (result !== plan.source) return false;
-    if (!changes.length) return result === old;
+    if (!changes.length) return result === old ? { source: old, revision: getSelectionRevision() } : false;
     const currentManager = view.state.field(undoManagerField, false);
     const manager = plan.isolateUndo || currentManager === isolatedManager ? currentManager : null;
     manager?.groupStart();
@@ -278,7 +278,9 @@
       view.dispatch({ changes: changes.map(({from, to, insert}) => ({from, to, insert})) });
     } finally { applying = false; manager?.groupEnd(); }
     isolatedManager = plan.isolateUndo ? currentManager : null;
-    return sourceString(view.state.doc) === plan.source;
+    const applied = sourceString(view.state.doc);
+    if (applied !== plan.source) return false;
+    return { source: applied, revision: getSelectionRevision() };
   }
 
   onMount(() => {

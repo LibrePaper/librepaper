@@ -331,9 +331,16 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
   const commit = (plan, isolateUndo = false, transaction = null, selection = plan?.caret) => {
     if (!guarded(plan)) return false;
     const baseSource = source;
-    try { if (onChange({ ...plan, baseSource, isolateUndo }) !== true) return false; }
+    let acknowledgment;
+    try {
+      const accepted = onChange({ ...plan, baseSource, isolateUndo });
+      if (accepted === true) acknowledgment = null;
+      else if (accepted && typeof accepted === "object") acknowledgment = accepted;
+      else return false;
+    }
     catch { return false; }
-    setSource(plan.source, format, selection, transaction);
+    if (acknowledgment && (acknowledgment.source !== plan.source || !Number.isInteger(acknowledgment.revision))) return false;
+    setSource(acknowledgment?.source ?? plan.source, format, selection, transaction);
     clearEditStatus();
     return true;
   };
