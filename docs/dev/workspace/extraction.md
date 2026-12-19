@@ -2,6 +2,8 @@
 
 The starting point is `1c4fb683e` on `workspace/refactor`, including the offline availability correction. The [Stage 2 baseline](reader-baseline.md) records the comparison procedure.
 
+The sections below record the earlier extraction sequence and results at their stated revisions. See [editing](editing.md), [rendering](rendering.md), and the [Reader ownership audit](reader-ownership.md) for current contracts. [Stage 22](stage-22.md) records combined qualification and outstanding gates.
+
 ## Early extraction and retained boundaries
 
 The Reader shell uses `createOpening` in `web/src/lib/reader/opening.svelte.js` for document metadata, role, source and directory permissions, room subscriptions and the current project session. Directory and timeline writes follow the same permission callback. Controlled close blocks edits and late callbacks before awaiting local persistence, returns the flush outcome and retires the room. Browser shutdown remains best effort. The existing unload guard still covers pending work and local failures.

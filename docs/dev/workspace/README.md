@@ -25,7 +25,7 @@ flowchart TD
 
 For one page opening, Reader composes `createOpening`, `createReaderCollaboration`, `createWorkspace`, and the project session directly. `createOpening` provides opening state, document metadata, capabilities, source access, session subscriptions, and controlled close. The bridge opens and disposes its own project session. [Sessions](session.md) covers identity, explicit server refusal, cached records, and recovery.
 
-Controlled close blocks new writes and invalidates callbacks before awaiting local persistence. Reader uses the reported coverage to decide whether reload can proceed. The opening retains access to durability receipts when additional coverage is needed. Browser shutdown remains best effort. Deferred operations and failed replay bytes remain recoverable until an explicit recovery decision.
+Controlled close blocks new writes and invalidates callbacks before awaiting local persistence. Reader uses the reported coverage to decide whether reload can proceed. The opening retains access to durability receipts when additional coverage is needed. A failed close offers a retry, including a retry of failed local cache compaction. Browser shutdown remains best effort. Deferred operations and failed replay bytes remain recoverable until an explicit recovery decision.
 
 The project session still owns the live project tree, durability, presence, and collaboration. The shipped `DocumentSession` owns editing snapshots, writes, revisions, and history for the live Loro document. Source keeps its CodeMirror binding. Visual and Neovim submit guarded plans through the session. Visual runs with the CodeMirror view unmounted. The browser controller owns active selection authority, while the browser adapters still coordinate focus, mode handoff, format-specific commands, and presence. [Editing](editing.md) describes the shipped behavior and the ownership and evidence goals in [work-order Stages 5–8](work-order.md#stage-5-make-selection-authoritative-across-both-editors).
 
@@ -63,15 +63,12 @@ Stages 0–9 established the safety probes and reader baseline, then moved lifec
 | 13 | The old CodeMirror paper editor and its harness were retired. A live ProseMirror fixture covers Visual typing. [Retirement evidence](legacy-visual.md) |
 | 14–15 | The editing import guard, shared document session and browser controller landed. Source binding batches, guarded offscreen writes, Visual plans and bridge edits use the shared document core. [Editing contract](editing.md) |
 | 16 | Local qualification and the seeded collaboration campaign ran. Remaining evidence includes released-version rollback, discussion and history interactions, anchor intent and cross-runtime cases, and isolated replay. [Qualification and open work](test-next.md) |
-
-Review the next targets in order. These targets describe areas to review and qualify, with changes driven by findings.
-
-1. Stage 17 covers editing session lifetime and ownership.
-2. Stage 18 covers shared mutation semantics and multi-file operations.
-3. Stage 19 covers revisions, selection authority, and undo policy.
-4. Stage 20 covers Visual editing simplification and large-project performance.
-5. Stage 21 covers dead code and tooling simplification.
-6. Stage 22 covers documentation and qualification.
+| 17 | The browser collaboration session retains history, revisions, and Visual recovery across editor unmounts. |
+| 18 | Planned edits share preflight and commit logic. Offscreen writes validate the current path and binding. Bibliography imports plan related edits together, and Search stops when a replacement is refused. |
+| 19 | Source and Visual refresh from the current binding and session revision. Edit history owns Visual undo grouping and boundaries. |
+| 20 | Visual typing avoids redundant source and directory reads. The live multi-file typing benchmark records directory projection work. |
+| 21 | Deployment inventory is shared by the suite and tier runners. The superseded browser pilot was removed. |
+| 22 | Documentation and qualification cover the combined changes and record open release gates. [Qualification record](stage-22.md) |
 
 Use one rollback rule throughout. Revert the last change and release the prior compatible build. Test the return in the same browser profile with its IndexedDB, service worker, cached offline shell, and pending work intact. The prior build must open and deliver pending edits once. Preserve recoverable local bytes and reconcile later confirmed server edits. A server backup is for a demonstrated server data incident, with document-scoped repair where possible.
 
