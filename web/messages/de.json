@@ -1271,6 +1271,7 @@
   "gitactivity_outcome_ok": "Erfolgreich",
   "gitactivity_outcome_stopped": "Klärung nötig",
   "gitactivity_outcome_failed": "Fehlgeschlagen",
+  "gitactivity_outcome_refused": "Abgelehnt",
   "gitactivity_aborted": "Die Zusammenführung wurde abgebrochen.",
   "gitactivity_pushed_review": "Ins Repository gepusht: der Review-Branch wurde gepusht.",
   "gitactivity_pushed": "Ins Repository gepusht: der Branch wurde gepusht.",

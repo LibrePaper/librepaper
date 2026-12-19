@@ -1271,6 +1271,7 @@
   "gitactivity_outcome_ok": "Concluído",
   "gitactivity_outcome_stopped": "Precisa de resolução",
   "gitactivity_outcome_failed": "Falhou",
+  "gitactivity_outcome_refused": "Recusado",
   "gitactivity_aborted": "A mesclagem foi cancelada.",
   "gitactivity_pushed_review": "Enviado ao repositório: o branch de revisão foi enviado.",
   "gitactivity_pushed": "Enviado ao repositório: o branch foi enviado.",

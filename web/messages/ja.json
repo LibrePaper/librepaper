@@ -1271,6 +1271,7 @@
   "gitactivity_outcome_ok": "成功",
   "gitactivity_outcome_stopped": "要解決",
   "gitactivity_outcome_failed": "失敗",
+  "gitactivity_outcome_refused": "拒否",
   "gitactivity_aborted": "マージは中止されました。",
   "gitactivity_pushed_review": "リポジトリに送信しました。レビューブランチがプッシュされました。",
   "gitactivity_pushed": "リポジトリに送信しました。ブランチがプッシュされました。",

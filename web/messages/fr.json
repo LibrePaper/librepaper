@@ -1271,6 +1271,7 @@
   "gitactivity_outcome_ok": "Réussi",
   "gitactivity_outcome_stopped": "À résoudre",
   "gitactivity_outcome_failed": "Échec",
+  "gitactivity_outcome_refused": "Refusé",
   "gitactivity_aborted": "La fusion a été annulée.",
   "gitactivity_pushed_review": "Envoyé au dépôt : la branche de revue a été envoyée.",
   "gitactivity_pushed": "Envoyé au dépôt : la branche a été envoyée.",

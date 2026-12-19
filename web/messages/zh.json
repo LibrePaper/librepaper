@@ -1271,6 +1271,7 @@
   "gitactivity_outcome_ok": "成功",
   "gitactivity_outcome_stopped": "需要处理",
   "gitactivity_outcome_failed": "失败",
+  "gitactivity_outcome_refused": "已拒绝",
   "gitactivity_aborted": "合并已中止。",
   "gitactivity_pushed_review": "已推送到仓库：审阅分支已 push。",
   "gitactivity_pushed": "已推送到仓库：分支已 push。",

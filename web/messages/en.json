@@ -1271,6 +1271,7 @@
   "gitactivity_outcome_ok": "Succeeded",
   "gitactivity_outcome_stopped": "Needs resolution",
   "gitactivity_outcome_failed": "Failed",
+  "gitactivity_outcome_refused": "Refused",
   "gitactivity_aborted": "The merge was aborted.",
   "gitactivity_pushed_review": "Pushed to the repository: the review branch was pushed.",
   "gitactivity_pushed": "Pushed to the repository: the branch was pushed.",

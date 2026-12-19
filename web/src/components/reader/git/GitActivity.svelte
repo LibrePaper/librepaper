@@ -9,6 +9,7 @@
   import { day } from "../../../lib/dates.js";
   import { locale } from "../../../lib/locale.js";
   import { m } from "../../../lib/paraglide/messages.js";
+  import { presentGitActivity } from "../../../lib/reader/git-activity.js";
   import Icon from "../../Icon.svelte";
   import GitSteps from "./GitSteps.svelte";
 
@@ -36,7 +37,7 @@
   // Rows the person has opened or closed, by key. A row they have not touched
   // starts open only if it failed, so a failure is seen without a click.
   let toggled = $state.raw(new Map());
-  const isOpen = (entry, index) => toggled.get(keyOf(entry, index)) ?? !entry.ok;
+  const isOpen = (entry, index, kind) => toggled.get(keyOf(entry, index)) ?? (kind === "failed" || kind === "refused");
 
   function setOpen(key, open) {
     if (toggled.get(key) === open) return;
@@ -44,23 +45,6 @@
     next.set(key, open);
     toggled = next;
   }
-
-  // Which way the transfer moved the project's files, shown before the label,
-  // muted. Entries from before the two-party panel keep their old names:
-  // pull-project and push-project are push and pull under the old verbs.
-  const DIRECTION = {
-    "to-repository": "arrow-up",
-    "to-project": "arrow-down",
-    "pull-project": "arrow-up",
-    "push-project": "arrow-down",
-    "sync-origin": "arrow-up-down",
-    "first-sync": "arrow-up-down",
-    connect: "link",
-    commit: "git-merge",
-    abort: "git-merge",
-  };
-  const PUSHES = ["to-repository", "pull-project"];
-  const PULLS = ["to-project", "push-project"];
 
   // The rows of each local day, newest day first. A day heading is the word
   // for today or yesterday, else the date as the reader's language writes it.
@@ -78,40 +62,42 @@
         group = { key, label, items: [] };
         out.push(group);
       }
-      group.items.push({ entry, index });
+      group.items.push({ entry, index, view: presentGitActivity(entry) });
     });
     return out;
   });
 
-  // A transfer that stopped on conflicts is neither a success nor a failure.
-  const stopped = (entry) => entry.ok && entry.summary?.stopped === "conflicts";
-  const outcome = (entry) => (!entry.ok ? m.gitactivity_outcome_failed() : stopped(entry) ? m.gitactivity_outcome_stopped() : m.gitactivity_outcome_ok());
+  function announcement({ outcome }) {
+    if (outcome.kind === "conflicts") return m.gitactivity_outcome_stopped();
+    if (outcome.kind === "refused") return m.gitactivity_outcome_refused();
+    if (outcome.kind === "failed") return m.gitactivity_outcome_failed();
+    if (outcome.kind !== "unclassified" || outcome.completedAction) return m.gitactivity_outcome_ok();
+    return "";
+  }
 
-  // The row's past-tense label. A count of files, when the answer gives one,
-  // goes into the label; otherwise the label names the transfer alone.
-  function label(entry) {
-    const done = entry.summary ?? {};
-    const action = entry.action;
-    if (!entry.ok) {
-      if (PUSHES.includes(action)) return m.gitactivity_label_push_failed();
-      if (PULLS.includes(action)) return m.gitactivity_label_pull_failed();
+  function label(action, { done, direction, files, icon, outcome }) {
+    if (!icon) return action;
+    if (outcome.kind === "conflicts") return m.gitactivity_label_stopped();
+    if (outcome.kind === "refused") return m.gitactivity_outcome_refused();
+    if (outcome.kind === "failed") {
+      if (direction === "to-repository") return m.gitactivity_label_push_failed();
+      if (direction === "to-project") return m.gitactivity_label_pull_failed();
       if (action === "first-sync") return m.gitactivity_label_first_sync_failed();
       if (action === "connect") return m.gitactivity_label_connect_failed();
       return m.gitactivity_label_failed();
     }
-    if (stopped(entry)) return m.gitactivity_label_stopped();
-    const files = Number(done.files ?? done.pushed?.files) || 0;
-    // A push or a pull that found nothing to move says so, rather than claiming
-    // a transfer its own sentence then calls up to date.
-    if (PUSHES.includes(action)) {
-      if (done.target === "review") return m.gitactivity_label_pushed_review();
-      const moved = done.pushed === "pushed" || done.merged === "merged" || done.merged === "fast-forward";
-      if (!moved && !files) return m.gitsync_up_to_date();
-      return files ? m.gitactivity_label_pushed_files({ count: files }) : m.gitactivity_label_pushed();
-    }
-    if (PULLS.includes(action)) {
-      if (done.pushed?.nothing) return m.gitsync_up_to_date();
+    if (outcome.kind === "unchanged") return m.gitsync_up_to_date();
+    if (outcome.kind === "transferred") {
+      if (direction === "to-repository") {
+        if (done.target === "review" && done.pushed === "pushed") return m.gitactivity_label_pushed_review();
+        return files ? m.gitactivity_label_pushed_files({ count: files }) : m.gitactivity_label_pushed();
+      }
       return files ? m.gitactivity_label_pulled_files({ count: files }) : m.gitactivity_label_pulled();
+    }
+    if (outcome.kind === "unclassified" && !outcome.completedAction) {
+      if (direction === "to-repository") return m.gitsync_push();
+      if (direction === "to-project") return m.gitsync_pull();
+      return action;
     }
     if (action === "sync-origin") return m.gitactivity_label_synced();
     if (action === "first-sync") return m.gitactivity_label_first_sync();
@@ -126,26 +112,28 @@
   const stamp = (at) => new Intl.DateTimeFormat(locale(), { dateStyle: "medium", timeStyle: "short" }).format(new Date(at));
 
   // What a transfer did, in one sentence, from the small fields of its answer.
-  function sentence(entry) {
-    const done = entry.summary ?? {};
-    if (entry.action === "to-repository" || entry.action === "pull-project") {
-      if (done.stopped === "conflicts") return m.gitactivity_stopped();
-      if (entry.action === "to-repository" && done.pushed === "pushed") {
+  function sentence(entry, { done, direction, files, outcome }) {
+    if (outcome.kind === "conflicts") return m.gitactivity_stopped();
+    if (outcome.kind === "failed") return entry.error || m.gitweb_summary_failed();
+    if (outcome.kind === "refused") return entry.error || m.gitactivity_outcome_refused();
+    if (outcome.kind === "unclassified" && !outcome.completedAction) return entry.error || "";
+    if (direction === "to-repository") {
+      if (outcome.kind === "unchanged") return m.web_connection_repository_up_to_date();
+      if (done.pushed === "pushed") {
         return done.target === "review" ? m.gitactivity_pushed_review() : m.gitactivity_pushed();
       }
-      return done.merged === "merged" ? m.web_connection_pulled_project_merged()
-        : done.merged === "fast-forward" ? m.web_connection_pulled_project_fast_forward()
-        : m.web_connection_pulled_project_up_to_date();
+      if (done.merged === "merged") return m.web_connection_pulled_project_merged();
+      if (done.merged === "fast-forward") return m.web_connection_pulled_project_fast_forward();
+      return files ? m.gitactivity_label_pushed_files({ count: files }) : m.gitactivity_label_pushed();
     }
-    if (entry.action === "to-project" || entry.action === "push-project") {
-      const files = Number(done.files ?? done.pushed?.files) || 0;
-      return files ? m.web_connection_pushed_project_files({ count: files }) : m.web_connection_pushed_project_nothing();
+    if (direction === "to-project") {
+      if (outcome.kind === "unchanged") return m.web_connection_pushed_project_nothing();
+      return files ? m.web_connection_pushed_project_files({ count: files }) : m.gitactivity_label_pulled();
     }
     if (entry.action === "sync-origin") {
-      if (done.stopped === "conflicts") return m.gitactivity_stopped();
       return done.pushed === "pushed" ? (done.compare_url ? m.web_connection_origin_review_pushed() : m.web_connection_origin_pushed()) : m.web_connection_origin_up_to_date();
     }
-    if (entry.action === "first-sync") return done.stopped === "conflicts" ? m.gitactivity_stopped() : m.web_connection_first_sync_done();
+    if (entry.action === "first-sync") return m.web_connection_first_sync_done();
     if (entry.action === "abort") return m.gitactivity_aborted();
     if (entry.action === "commit") return m.gitactivity_committed();
     return m.gitactivity_connected();
@@ -158,24 +146,24 @@
       {#each groups as group (group.key)}
         <h4 class="panel-meta git-day">{group.label}</h4>
         <ul class="git-entries">
-          {#each group.items as { entry, index } (keyOf(entry, index))}
+          {#each group.items as { entry, index, view } (keyOf(entry, index))}
+            {@const kind = view.outcome.kind}
+            {@const detail = sentence(entry, view)}
             <li>
-              <details class="git-entry" open={isOpen(entry, index)} ontoggle={(event) => setOpen(keyOf(entry, index), event.currentTarget.open)}>
+              <details class="git-entry" open={isOpen(entry, index, kind)} ontoggle={(event) => setOpen(keyOf(entry, index), event.currentTarget.open)}>
                 <summary>
                   <span class="git-chev" aria-hidden="true"><Icon name="chevron-right" size={14} /></span>
-                  {#if !entry.ok || stopped(entry)}
-                    <span class="git-flag" class:lp-text-error={!entry.ok} class:lp-text-warning={stopped(entry)} aria-hidden="true"><Icon name="triangle-alert" size={14} /></span>
+                  {#if kind === "failed" || kind === "conflicts" || kind === "refused"}
+                    <span class="git-flag" class:lp-text-error={kind === "failed"} class:lp-text-warning={kind !== "failed"} aria-hidden="true"><Icon name="triangle-alert" size={14} /></span>
                   {/if}
-                  <span class="sr-only">{outcome(entry)}</span>
-                  {#if DIRECTION[entry.action]}<span class="git-direction panel-meta" aria-hidden="true"><Icon name={DIRECTION[entry.action]} size={14} /></span>{/if}
-                  <span class="git-entry-name">{label(entry)}</span>
+                  <span class="sr-only">{announcement(view)}</span>
+                  {#if view.icon}<span class="git-direction panel-meta" aria-hidden="true"><Icon name={view.icon} size={14} /></span>{/if}
+                  <span class="git-entry-name">{label(entry.action, view)}</span>
                   <span class="panel-meta git-entry-when" data-tip={stamp(entry.at)}>{clock(entry.at)}</span>
                 </summary>
                 <div class="git-entry-body">
-                  {#if entry.ok}
-                    <p>{sentence(entry)}</p>
-                  {:else}
-                    <p class="lp-text-error">{entry.error || m.gitweb_summary_failed()}</p>
+                  {#if detail}
+                    <p class:lp-text-error={kind === "failed"}>{detail}</p>
                   {/if}
                   {#if entry.steps?.length}
                     <details class="git-tech">

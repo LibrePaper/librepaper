@@ -1271,6 +1271,7 @@
   "gitactivity_outcome_ok": "Completado",
   "gitactivity_outcome_stopped": "Requiere resolución",
   "gitactivity_outcome_failed": "Falló",
+  "gitactivity_outcome_refused": "Rechazado",
   "gitactivity_aborted": "Se canceló la fusión.",
   "gitactivity_pushed_review": "Enviado al repositorio: se hizo push de la rama de revisión.",
   "gitactivity_pushed": "Enviado al repositorio: se hizo push de la rama.",
