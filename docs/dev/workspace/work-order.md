@@ -2,7 +2,7 @@
 
 Each stage can span multiple small pull requests. This is the authoritative sequence for changing project lifecycle, rendering, and editing ownership. It incorporates the contracts in [the overview](README.md), [sessions](session.md), [editing](editing.md), [rendering](rendering.md), and [compatibility](compatibility.md). Git and language work are independent proposals. Each implementation pull request should state the user-visible behavior it changes, the owner that moved, the old path removed, the evidence collected, and the recovery path.
 
-Source and Visual are permanent first-class editors. CodeMirror remains the Source editor. ProseMirror remains the Visual editor. LibrePaper owns shared document behavior over Loro, including transactions, tracked changes, comment anchors, undo and redo, presence, and commands. Loro's existing `UndoManager` remains the history engine. The work order extracts its coordination from CodeMirror in stages. Removing the hidden CodeMirror view is a destination gated by demonstrated equivalence. Lifecycle work can proceed independently.
+Source and Visual are permanent first-class editors. CodeMirror remains the Source editor. ProseMirror remains the Visual editor. Neovim is the third client of the shared editing core through the shipped plugin and `librepaper bridge`. VS Code remains future work. LibrePaper owns shared document behavior over Loro, including transactions, tracked changes, comment anchors, undo and redo, presence, and commands. Loro's existing `UndoManager` remains the history engine. The work order extracts its coordination from CodeMirror in stages. Removing the hidden CodeMirror view is a destination gated by demonstrated equivalence. Lifecycle work can proceed independently.
 
 ## Stage 0. Probe current document safety
 
@@ -23,6 +23,8 @@ These changes have their own acceptance criteria. A later architecture migration
 Build repeatable traces against the existing full reader before changing ownership. Pin the exact baseline commit and asset revisions. Preserve a separate previous release reference for old-client compatibility. Use the existing e2e deployment setup and fixtures where useful. A restored server backup is appropriate for release qualification involving history, IDs, comments, and assets. It need not be recreated for every small extraction.
 
 Cover opening, editing, undo and redo, Source and Visual switches, review, rendering, export, file operations, desktop and phone layouts, role changes, reconnect, and the confirmed offline behavior from Stage 0. Capture stable full-reader screenshots and intermediate interaction states. Compare stable reference frames against themselves first. Test existing CSS placement, focus, selection, scrolling, keyboard behavior, accessibility relationships, preview locking, and detached windows.
+
+Freeze the Neovim plugin and bundled CLI bridge alongside the browser baseline. Exercise real Neovim buffer edits against the same deployment with a browser peer. Record coordinate conversion, edit and acknowledgment behavior, undo and redo boundaries, capability checks, and reconnect and recovery behavior. Use the existing bridge integration and headless Neovim coverage as a starting point for the [three-client trace](compatibility.md#three-client-editing-trace).
 
 Replace tests that inspect the literal contents of `Reader.svelte` with behavioral tests before moving functions those tests slice out. The current seven-file inventory is `downloads.mjs`, `reader-assistant.mjs`, `reader-comment-fallback.mjs`, `reader-pdf-fixes.mjs`, `reader-preview.mjs`, `reader-races.mjs`, and `workspace.mjs` under `web/tests/unit`. Convert only the source-shape assertions affected by a given move. A refactor should not make a test pass vacuously because its target function moved.
 
@@ -68,18 +70,21 @@ Characterize the current binding and plugin ordering before moving code. Extract
 | 6b | Comment anchors | Compare placements after cut, paste, detach, remote edits and review decisions. |
 | 6c | Transaction coordination | Compare exact source, origins and event order. Reject stale plans without mutation and prevent host echoes. |
 | 6d | Undo and redo coordination | Compare grouping, restored selections and review cursors across files and modes. Undo must preserve remote edits. |
+| 6e | Neovim bridge adapter | Route real Neovim buffer edits and undo and redo through the shared editing core via `librepaper bridge`. Compare acknowledgments, durable effects and recovery with the Stage 2 bridge baseline. |
 
-Extract transaction grouping and undo coordination in those last two steps. Keep Loro's `UndoManager` as the engine. Preserve selection cursors and review-anchor metadata handled by `loro-review-undo.js`, Vim grouping, origin exclusions, mode boundaries, and resource destruction order.
+Extract transaction grouping and undo coordination in Steps 6c and 6d. Keep Loro's `UndoManager` as the engine. Preserve selection cursors and review-anchor metadata handled by `loro-review-undo.js`, Vim grouping, origin exclusions, mode boundaries, and resource destruction order.
 
-Source and Visual adapters become equal clients of the shared editing core. Each translates its native user gesture into a LibrePaper edit intent. LibrePaper validates file and text binding identity, base revision and exact expected source, applies tracking and anchor rules, writes through the established Loro semantics, and returns the authoritative resulting source, revision and selection. Preserve CodeMirror IME and binding behavior while it is the Source surface. Preserve ProseMirror provisional composition and recovery behavior while it is the Visual surface.
+Source, Visual and Neovim adapters become clients of the shared editing core. Each translates its native user gesture into a LibrePaper edit intent. LibrePaper validates file and text binding identity, base revision and exact expected source, applies tracking and anchor rules, writes through the established Loro semantics, and returns the authoritative resulting source, revision and selection. Preserve CodeMirror IME and binding behavior while it is the Source surface. Preserve ProseMirror provisional composition and recovery behavior while it is the Visual surface.
 
-Start with no stale-plan rebase. A rebase changes the actual result from the planned result and requires a richer acknowledgment and proof that comments, review, selection and the surface representation all update consistently. Add it only for a demonstrated user need.
+In Step 6e, retain the bridge transport, buffer reconciliation, and cache behavior. Route the supported edit and history operations from the bridge adapter through the shared transaction and undo coordination extracted above. Prove that path from a real Neovim buffer through the bundled CLI using the existing session and Loro document. Evidence of session sharing alone leaves this gate open. Keep the bridge’s established stale-edit behavior at its adapter boundary and document how it presents a valid plan to the shared core.
 
-Gate every extracted responsibility against the current plugin output and persisted document effects. Test suggestion records, anchor movement, undo and redo, remote updates, offline persistence, IME, and recovery. Both editors must create the same document semantics for equivalent operations.
+Start with no stale-plan rebase in the shared core. A rebase changes the actual result from the planned result and requires a richer acknowledgment and proof that comments, review, selection and the surface representation all update consistently. Add it only for a demonstrated user need.
+
+Gate every extracted responsibility against the current plugin output and persisted document effects. Test suggestion records, anchor movement, undo and redo, remote updates, offline persistence, IME, and recovery. Before Stage 7, require the Neovim bridge baseline comparison and the three-client trace through the shipped entry points. Equivalent supported operations must have equivalent document effects. At this gate Visual still uses its established writer. Stage 7 moves its writes onto the core.
 
 ## Stage 7. Give ProseMirror the shared writer
 
-Once Stage 6 proves equivalence, route one narrow Visual edit operation through the shared editing core. Expand the set of operations only after each has equivalent source, tracking, anchors, undo, presence, collaboration, offline and recovery behavior. Keep an immediate code-level revert path for each operation during development. Do not create a permanent runtime toggle between two independent document writers.
+Once the Stage 6 gate passes, including the Neovim bridge, route one narrow Visual edit operation through the shared editing core. Expand the set of operations only after each has equivalent source, tracking, anchors, undo, presence, collaboration, offline and recovery behavior. Keep an immediate code-level revert path for each operation during development. Do not create a permanent runtime toggle between two independent document writers.
 
 Gate on exact local edits, stale-plan rejection, cross-file insertions, suggestion and comment behavior, undo boundaries, concurrent changes, same-profile recovery under the measured offline behavior, and recovery. The hidden CodeMirror view remains until all Visual reads and writes use the shared core.
 
@@ -87,7 +92,7 @@ Gate on exact local edits, stale-plan rejection, cross-file insertions, suggesti
 
 Remove the visual dependency on a mounted CodeMirror view only after all Visual transactions use the shared core. Remove its state bus, view-target dispatch, blur-presence proxy and any visual-mode-only lifecycle coupling. Keep CodeMirror as the Source editor. Keep ProseMirror as the Visual editor. Keep the shared Loro engine and LibrePaper document semantics.
 
-Gate on the full Stage 2 reader matrix, parity with the existing selection and editing behavior, DOM and screenshot comparisons, and proof that no Visual operation reads or dispatches through the hidden view. If the gate fails, keep the hidden view and the independently useful selection and shared-core extractions.
+Gate on the full Stage 2 reader matrix, parity with the existing selection and editing behavior, DOM and screenshot comparisons, the three-client trace with every supported edit and history path in that trace using the shared core, and proof that no Visual operation reads or dispatches through the hidden view. Include a rollback with the same Neovim bridge cache as well as the same browser profile. If the gate fails, keep the hidden view and the independently useful selection and shared-core extractions.
 
 ## Independent and optional work
 
