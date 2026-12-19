@@ -119,7 +119,6 @@ Last paragraph closes the document.
   const { slug } = created.body;
   const liveCompileKey = `librepaper-build-v3:${JSON.stringify([appBase, "github:browser-test", "live-compile:latex"])}`;
   const setPreference = (on) => tab.evaluate(`localStorage.setItem(${JSON.stringify(liveCompileKey)}, ${JSON.stringify(JSON.stringify(on))})`);
-  await setPreference(true);
   await tab.resize(1300, 900);
   await tab.navigate(`${appBase}/docs/${slug}`);
   await until("HTML frame", () => tab.evaluate(`document.querySelector('iframe')?.src.includes('/raw/')`));
@@ -219,7 +218,8 @@ Last paragraph closes the document.
   const marker = "Second paragraph has several";
   const alphabet = "abcdefghijklmnopqrstuvwxyz";
 
-  // (a) Preference on: the preview changes while typing.
+  // (a) Unset preference: continuous LaTeX HTML compilation is on by default.
+  // The preview changes while typing.
   const on = await typeFor(marker, alphabet);
   const updates = on.seen.length - 1;
   console.log(`live-preview-browser: preference on, ${updates} preview updates during ${on.typed} keystrokes, at ${JSON.stringify(on.times)} ms`);

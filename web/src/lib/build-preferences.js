@@ -66,14 +66,15 @@ export function writeDefaultPreview(scope, format, value) {
   return read(scope, format);
 }
 
-// Continuous compile: recompile the LaTeX HTML preview while typing instead of
-// after a pause. Off unless this person turns it on.
+// Continuous compile: recompile a LaTeX HTML preview while typing instead of
+// after a pause. On by default; an explicit stored false opts out.
 const liveCompiling = (format) => `live-compile:${format}`;
 
 export function readLiveCompile(scope, format = "latex") {
   try {
-    return JSON.parse(storage()?.getItem(key(scope, liveCompiling(format))) || "null") === true;
-  } catch { return false; }
+    const stored = JSON.parse(storage()?.getItem(key(scope, liveCompiling(format))) || "null");
+    return stored === null ? format === "latex" : stored === true;
+  } catch { return format === "latex"; }
 }
 
 export function writeLiveCompile(scope, format, value) {

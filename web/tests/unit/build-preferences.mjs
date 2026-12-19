@@ -201,13 +201,16 @@ test("a live-compile preference written for an account is read back with the sam
   globalThis.localStorage = store();
   try {
     const scope = { origin: "https://a.test", user: buildPreferenceUser({ provider: "github", handle: "alice" }), document: "paper" };
+    assert.equal(readLiveCompile(scope, "latex"), true);
+    assert.equal(readLiveCompile(scope, "typst"), false);
+    assert.equal(writeLiveCompile(scope, "latex", false), false);
     assert.equal(readLiveCompile(scope, "latex"), false);
     assert.equal(writeLiveCompile(scope, "latex", true), true);
     assert.equal(readLiveCompile(scope, "latex"), true);
     // Another document of the same account and origin shares it.
     assert.equal(readLiveCompile({ ...scope, document: "other" }, "latex"), true);
     // Another account does not.
-    assert.equal(readLiveCompile({ ...scope, user: "github:bob" }, "latex"), false);
+    assert.equal(readLiveCompile({ ...scope, user: "github:bob" }, "latex"), true);
   } finally { globalThis.localStorage = previous; }
 });
 
