@@ -2,6 +2,8 @@ import { ANCHORS_ORIGIN } from "./anchors.js";
 import { planCommentAnchorFollowing } from "./comment-anchor-following.js";
 import { CHANGES, adoptResolved, planEditBatches, plannedWrite, resolveFileCached, shiftResolved, writePlanned, writtenState } from "./track-changes.js";
 
+export { createEditTransactionGroups } from "./edit-history.js";
+
 /** @typedef {import("loro-crdt").LoroDoc} LoroDoc */
 /** @typedef {{doc: LoroDoc, fileId: string, path: string, containerId: string}} EditFile */
 /** @typedef {{file: EditFile, revision: number, source: string}} EditSnapshot */
@@ -73,20 +75,6 @@ export function acknowledgeEditPlan(plan, result) {
   return result && sameFile(plan.file, result.file) && result.source === plan.source &&
     Number.isInteger(result.revision) && result.revision >= plan.baseRevision &&
     (plan.source === plan.baseSource || result.revision > plan.baseRevision) ? result : null;
-}
-
-/** Keep the boundary after an isolated edit, even when the following edit is ordinary typing. */
-export function createEditTransactionGroups() {
-  let isolatedManager = null;
-  return {
-    isolateNext(manager) { isolatedManager = manager; },
-    run(currentManager, isolateUndo, write) {
-      const manager = isolateUndo || currentManager === isolatedManager ? currentManager : null;
-      manager?.groupStart();
-      try { write(); } finally { manager?.groupEnd(); }
-      isolatedManager = isolateUndo ? currentManager : null;
-    },
-  };
 }
 
 /** Capture review coordinates while the text is still in the pre-edit state.

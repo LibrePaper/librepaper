@@ -29,8 +29,11 @@ import { projectDirectory, projectPaths } from "./projection.js";
 import { createGeneration } from "./reader/generation.js";
 import { AnchorIndex, MoveMemory } from "./anchors.js";
 import { toLf } from "./line-endings.js";
+import { DIRECTORY_ORIGIN } from "./directory-origin.js";
 import { m } from "./paraglide/messages.js";
 import { personSeed } from "./presence-colour.js";
+
+export { DIRECTORY_ORIGIN };
 
 // Anchors and track changes read the Loro classes from a registry so that the
 // reader can load them without the CRDT. Every editing path loads this module,
@@ -61,22 +64,6 @@ async function sha256Hex(bytes) {
   const digest = new Uint8Array(await subtle.digest("SHA-256", bytes));
   return [...digest].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
-
-// The origin every change to the directory is committed under: a file added,
-// renamed, moved or removed, and the folders that hold them.
-//
-// It exists so the editor's undo manager can be told to leave those alone.
-// The manager is one per document -- it has to be, because a person's edits
-// are spread across the files they have open -- and it merges everything
-// within a second into a single step. Creating a file and typing the first
-// word into it falls inside that second, so one Ctrl-Z took the file away
-// along with the word: `textOf` returned null and the file left the list,
-// which reads as data loss rather than as an undo.
-//
-// `Editor.svelte` names this prefix in `excludeOriginPrefixes`. The origin is
-// not persisted (Loro keeps `message`, not `origin`), so this is a runtime
-// label for the local undo manager and nothing that reaches the wire.
-export const DIRECTORY_ORIGIN = "directory";
 
 // A person's presence lives under this prefix and their tab's id: the store
 // is shared and last-write-wins per key, so peers need a key each.

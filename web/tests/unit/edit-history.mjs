@@ -1,0 +1,299 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { LoroDoc, LoroText, UndoManager } from "loro-crdt";
+import { ANCHORS_ORIGIN, AnchorIndex, MoveMemory, createAnchor, resolveAnchors, statusOf } from "../../src/lib/anchors.js";
+import { readEditSnapshot, submitEditTransaction } from "../../src/lib/edit-transactions.js";
+import { LINE_ENDINGS_ORIGIN } from "../../src/lib/line-endings.js";
+import { createEditHistory, createEditTransactionGroups as documentGroups } from "../../src/lib/edit-history.js";
+import { PRUNE_ORIGIN, listChanges, resolveFile, trackedSplice } from "../../src/lib/track-changes.js";
+
+const author = { who: "writer", author: "Writer" };
+const excluded = ["directory", ANCHORS_ORIGIN, LINE_ENDINGS_ORIGIN, PRUNE_ORIGIN];
+
+function fixture() {
+  const doc = new LoroDoc();
+  doc.setPeerId(1);
+  const files = doc.getMap("files");
+  for (const [id, source] of [["main", "one two three"], ["other", "other"]]) {
+    files.setContainer(id, new LoroText()).insert(0, source);
+  }
+  const text = id => files.get(id);
+  const sources = () => ["main", "other"].map(id => text(id).toString());
+  const append = (id, value) => {
+    text(id).insert(text(id).length, value);
+    doc.commit();
+  };
+  const readSnapshot = id => readEditSnapshot(doc, id, `${id}.md`, doc.opCount());
+  const plan = (id, from, to, insert) => {
+    const base = readSnapshot(id);
+    return {
+      file: base.file, baseSource: base.source, baseRevision: base.revision,
+      source: base.source.slice(0, from) + insert + base.source.slice(to),
+      changes: [{ from, to, insert, expected: base.source.slice(from, to) }],
+    };
+  };
+  doc.commit();
+  return { doc, text, sources, append, readSnapshot, plan };
+}
+
+function undoTrace(manager, sources) {
+  const steps = [];
+  while (manager.canUndo()) {
+    assert.equal(manager.undo(), true);
+    steps.push(sources());
+  }
+  while (manager.canRedo()) {
+    assert.equal(manager.redo(), true);
+    steps.push(sources());
+  }
+  return steps;
+}
+
+test("ordinary typing and visual isolation match the previous document-wide history", () => {
+  function exercise(manager, { append, sources }, groups) {
+    groups.run(manager, false, () => append("main", "A"));
+    groups.run(manager, false, () => append("other", "B"));
+    groups.run(manager, true, () => append("main", "C"));
+    groups.run(manager, false, () => append("other", "D"));
+    return undoTrace(manager, sources);
+  }
+
+  const before = fixture(), after = fixture();
+  const previous = new UndoManager(before.doc, { mergeInterval: Number.MAX_SAFE_INTEGER, excludeOriginPrefixes: excluded });
+  const history = createEditHistory(after.doc, { mergeInterval: Number.MAX_SAFE_INTEGER });
+  try {
+    before.append("main", "A");
+    before.append("other", "B");
+    previous.groupStart();
+    before.append("main", "C");
+    previous.groupEnd();
+    previous.groupStart();
+    before.append("other", "D");
+    previous.groupEnd();
+    const expected = undoTrace(previous, before.sources);
+    assert.deepEqual(expected.slice(0, 3), [
+      ["one two threeAC", "otherB"],
+      ["one two threeA", "otherB"],
+      ["one two three", "other"],
+    ]);
+    assert.deepEqual(exercise(history.bindingManager(), after, documentGroups()), expected);
+  } finally {
+    previous.free();
+    history.destroy();
+  }
+});
+
+test("document history takes back local edits across files and preserves imports and excluded commits", () => {
+  const { doc, sources, append } = fixture();
+  const history = createEditHistory(doc);
+  const maintenance = doc.getMap("maintenance");
+  try {
+    for (const origin of excluded) {
+      maintenance.set(origin, origin);
+      doc.commit({ origin: `${origin}:test` });
+    }
+    assert.equal(history.canUndo(), false);
+
+    history.runRpc(() => {
+      append("main", " local");
+      append("other", " local");
+    });
+    const peer = new LoroDoc();
+    peer.setPeerId(2);
+    peer.import(doc.export({ mode: "snapshot" }));
+    peer.getMap("files").get("main").insert(0, "remote ");
+    peer.commit();
+    doc.import(peer.export({ mode: "update", from: doc.oplogVersion() }));
+
+    history.undo();
+    assert.equal(history.canUndo(), false);
+    assert.deepEqual(sources(), ["remote one two three", "other"]);
+    assert.deepEqual(maintenance.toJSON(), Object.fromEntries(excluded.map(origin => [origin, origin])));
+    history.redo();
+    assert.deepEqual(sources(), ["remote one two three local", "other local"]);
+  } finally {
+    history.destroy();
+  }
+});
+
+test("document undo and redo through the shared history retain review cursors", async () => {
+  const { doc, text } = fixture();
+  const history = createEditHistory(doc);
+  const binding = history.bindingManager(true);
+  try {
+    assert.equal(history.bindingManager(true), binding);
+    const restored = [];
+    binding.setOnPush(() => ({ value: "selection", cursors: [text("main").getCursor(1)] }));
+    binding.setOnPop((isUndo, item) => restored.push({ isUndo, item }));
+    trackedSplice(doc, "main", 4, 7, "new", author);
+    doc.commit();
+    const rows = () => listChanges(doc).map(({ id, from, to, inserted, deleted }) => ({ id, from, to, inserted, deleted }));
+    const expected = rows();
+    assert.ok(expected.some(row => row.inserted === "new"));
+    history.undo();
+    assert.deepEqual(rows(), []);
+    history.redo();
+    await Promise.resolve();
+    assert.equal(text("main").toString(), "one new three");
+    assert.deepEqual(rows(), expected);
+    assert.deepEqual(restored.map(({ isUndo, item }) => [isUndo, item.value, item.cursors.length]), [
+      [true, "selection", 1],
+      [false, "selection", 1],
+    ]);
+  } finally {
+    history.destroy();
+  }
+});
+
+test("zero-interval RPC history keeps text, tracking and comment following in one item", () => {
+  const { doc, text, readSnapshot, plan } = fixture();
+  createAnchor(doc, "main", "comment", 4, 7, { exact: "two", prefix: "one ", suffix: " three" });
+  doc.commit();
+  const anchorMemory = new MoveMemory();
+  const anchors = new AnchorIndex(doc);
+  anchors.load("main");
+  const detach = anchors.attach(anchorMemory);
+  const history = createEditHistory(doc, { mergeInterval: 0 });
+  const anchor = () => resolveAnchors(doc, "main").find(record => record.id === "comment");
+  const fragments = () => resolveFile(doc, "main").gaps.flatMap(gap => gap.fragments);
+  try {
+    const result = history.runRpc(() => submitEditTransaction(plan("main", 4, 8, ""), {
+      readSnapshot, tracked: true, me: author, anchors, anchorMemory, origin: "rpc",
+    }));
+    assert.equal(result.accepted, true);
+    assert.equal(text("main").toString(), "one three");
+    const [fragment] = fragments();
+    assert.equal(fragment.text, "two ");
+    assert.equal(anchor().fragment, fragment.id);
+    assert.equal(statusOf(doc, anchor()), "pending_deletion");
+
+    history.undo();
+    assert.equal(history.canUndo(), false);
+    assert.equal(text("main").toString(), "one two three");
+    assert.deepEqual(fragments(), []);
+    assert.equal(statusOf(doc, anchor()), "exact");
+
+    history.redo();
+    assert.equal(text("main").toString(), "one three");
+    assert.equal(anchor().fragment, fragment.id);
+    assert.equal(statusOf(doc, anchor()), "pending_deletion");
+  } finally {
+    detach();
+    history.destroy();
+  }
+});
+
+test("Vim groups one insert session and starts a fresh item on the next normal-mode key", () => {
+  function exercise({ append, sources }, controls) {
+    controls.start();
+    const write = value => {
+      append("main", value);
+      controls.local();
+    };
+    controls.key();
+    controls.mode(true);
+    write("A");
+    write("B");
+    controls.mode(false);
+    controls.key();
+    controls.mode(true);
+    write("C");
+    controls.mode(false);
+    controls.end();
+    return undoTrace(controls.manager, sources);
+  }
+
+  const before = fixture(), after = fixture();
+  const previous = new UndoManager(before.doc);
+  const history = createEditHistory(after.doc);
+  let pending = true, inserting = false;
+  const apply = () => previous.setMergeInterval(pending ? 0 : inserting ? Number.MAX_SAFE_INTEGER : 1000);
+  try {
+    const expected = exercise(before, {
+      manager: previous,
+      start: apply,
+      key() { pending = true; apply(); },
+      mode(next) { inserting = next; apply(); },
+      local() { pending = false; apply(); },
+      end() { previous.setMergeInterval(1000); },
+    });
+    assert.deepEqual(expected, [
+      ["one two threeAB", "other"], ["one two three", "other"],
+      ["one two threeAB", "other"], ["one two threeABC", "other"],
+    ]);
+    assert.deepEqual(exercise(after, {
+      manager: history.bindingManager(),
+      start: () => history.startVim(false),
+      key: () => history.onVimKey(),
+      mode: next => history.onVimMode(next),
+      local: () => history.onVimLocalEdit(),
+      end: () => history.endVim(),
+    }), expected);
+  } finally {
+    previous.free();
+    history.destroy();
+  }
+});
+
+test("entering and leaving Visual matches the previous mode-boundary merge intervals", () => {
+  const before = fixture(), after = fixture();
+  const previous = new UndoManager(before.doc, { mergeInterval: 1000 });
+  const history = createEditHistory(after.doc);
+  try {
+    before.append("main", "S");
+    previous.setMergeInterval(0);
+    before.append("main", "V");
+    previous.setMergeInterval(1000);
+    before.append("main", "v");
+    previous.setMergeInterval(0);
+    before.append("main", "S");
+    previous.setMergeInterval(1000);
+    before.append("main", "s");
+    const expected = undoTrace(previous, before.sources);
+    assert.deepEqual(expected.slice(0, 3), [
+      ["one two threeSVv", "other"],
+      ["one two threeS", "other"],
+      ["one two three", "other"],
+    ]);
+
+    const local = value => {
+      history.beforeLocalEdit();
+      after.append("main", value);
+      history.afterLocalEdit();
+    };
+    history.setVisualMode(false);
+    local("S");
+    assert.equal(history.setVisualMode(true), true);
+    local("V");
+    assert.equal(history.setVisualMode(true), false);
+    local("v");
+    assert.equal(history.setVisualMode(false), true);
+    local("S");
+    local("s");
+    assert.deepEqual(undoTrace(history.bindingManager(), after.sources), expected);
+  } finally {
+    previous.free();
+    history.destroy();
+  }
+});
+
+test("review history suppresses caret restoration when Visual owns it", () => {
+  const { doc, text, append } = fixture();
+  let ownsVisualCaret = true;
+  const history = createEditHistory(doc, { ownsVisualCaret: () => ownsVisualCaret });
+  const binding = history.bindingManager(true);
+  try {
+    const caretRestorations = [];
+    binding.setOnPush(() => ({ value: "caret", cursors: [text("main").getCursor(1)] }));
+    binding.setOnPop((_isUndo, { value, cursors }) => caretRestorations.push([value, cursors.length]));
+    append("main", "!");
+    history.undo();
+    assert.equal(text("main").toString(), "one two three");
+    ownsVisualCaret = false;
+    history.redo();
+    assert.equal(text("main").toString(), "one two three!");
+    assert.deepEqual(caretRestorations, [["caret", 0], ["caret", 1]]);
+  } finally {
+    history.destroy();
+  }
+});

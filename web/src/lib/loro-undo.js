@@ -19,6 +19,7 @@
 // this build's fork carries are released upstream and `web/vendor` goes away,
 // this file keeps working untouched.
 import { StateField } from "@codemirror/state";
+import { undoEditHistory, redoEditHistory } from "./edit-history.js";
 
 // Holds the manager for a view, and does nothing else. `init` it beside
 // `LoroExtensions` with the same manager that was handed to the binding.
@@ -31,16 +32,5 @@ const managerFor = (view) => view.state.field(undoManagerField, false);
 
 // `false` when there is nothing to take back, so the key falls through, which
 // is what a CodeMirror command is expected to do.
-export const undo = (view) => {
-    const manager = managerFor(view);
-    if (!manager?.canUndo()) return false;
-    manager.undo();
-    return true;
-};
-
-export const redo = (view) => {
-    const manager = managerFor(view);
-    if (!manager?.canRedo()) return false;
-    manager.redo();
-    return true;
-};
+export const undo = (view) => undoEditHistory(managerFor(view));
+export const redo = (view) => redoEditHistory(managerFor(view));

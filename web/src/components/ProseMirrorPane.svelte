@@ -6,7 +6,8 @@
   import Icon from "./Icon.svelte";
   import { draftComparison } from "../lib/prosemirror-shared/draft-comparison.js";
   import { undo, redo, undoManagerField } from "../lib/loro-undo.js";
-  import { acknowledgeEditPlan, createEditTransactionGroups, validateEditPlan } from "../lib/edit-transactions.js";
+  import { acknowledgeEditPlan, validateEditPlan } from "../lib/edit-transactions.js";
+  import { createEditTransactionGroups } from "../lib/edit-history.js";
   import { VERBS } from "../lib/annotating.js";
   import { rankEntries, entryLabel, entryDetail } from "../lib/bibliography.js";
 

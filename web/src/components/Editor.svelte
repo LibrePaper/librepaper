@@ -3,10 +3,10 @@
   // view rather than baked into a file's state, so flipping the setting
   // reconfigures the live editor without dropping the caret, the scroll
   // position or the undo history.
-  import { Compartment, Prec as vimPrec } from "@codemirror/state";
+  import { Compartment, Prec as vimPrec, StateField } from "@codemirror/state";
   import { ViewPlugin } from "@codemirror/view";
   import { cursorAt } from "../lib/loro-cursor.js";
-  import { undo as undoFn, redo as redoFn, undoManagerField as vimUndoManagerField } from "../lib/loro-undo.js";
+  import { undo as undoFn, redo as redoFn } from "../lib/loro-undo.js";
   import { loroSyncAnnotation } from "../../vendor/loro-codemirror/sync.ts";
   import { keymap } from "@codemirror/view";
   import { mode, onMode } from "../lib/theme.js";
@@ -68,89 +68,40 @@
     return spellcheckExtension(prose);
   };
 
-  // Vim undo follows Vim's rule: one `u` undoes a whole change, the operator's
-  // delete and everything typed in the insert session that follows it.
-  // Loro merges nearby commits by default, so the merge interval is set per key:
-  // - A key pressed outside insert mode (normal and operator-pending, so `c`,
-  //   `i`, `a`, `o` and the operator's motion) sets a boundary before Vim acts
-  //   on it. The next local edit commits with interval 0 and starts a new item.
-  //   The boundary is set at the start of the key ("inputEvent"), not after it
-  //   ("vim-keypress"): by then `i` or the motion ending `ciw` has already
-  //   switched the mode, so a check at that point would miss `i`.
-  // - A key pressed in insert mode sets no boundary, so `ciw` + typing keeps
-  //   the typed text in the item the delete started.
-  // - While an insert session is open the interval is the largest safe integer,
-  //   so everything typed merges into that item however slowly it is typed.
-  //   The first edit after a boundary still commits with 0, so `i` + text
-  //   starts its own item.
-  // - Otherwise the interval is Loro's one second, so ordinary typing groups.
-  // The first local edit after a boundary consumes it, and only after the Loro
-  // sync plugin has committed that edit. Remote or sync transactions do not count.
-  // The mode comes from "vim-mode-change", which Vim fires on each transition.
-  // Reading `cm.state.vim.insertMode` at key time would also work, but the
-  // flag avoids depending on Vim's internal state.
-  const MERGE_NONE = 0;
-  const MERGE_GROUPED = 1000;
-  const MERGE_SESSION = Number.MAX_SAFE_INTEGER;
+  /** @type {StateField<ReturnType<typeof import("../lib/edit-history.js").createEditHistory> | undefined>} */
+  const editHistoryField = StateField.define({
+    create: () => undefined,
+    update: (history) => history,
+  });
+
+  // inputEvent fires before Vim acts, while vim-keypress would see the new
+  // mode after keys such as `i` or the motion ending `ciw`.
   const vimUndoBoundaryPlugin = ViewPlugin.fromClass(class {
     constructor(view) {
-      this.view = view;
       this.cm = view.cm;
-      this.manager = view.state.field(vimUndoManagerField, false);
-      this.inserting = this.cm?.state.vim?.insertMode === true;
-      this.pendingBoundary = true;
-      this.apply();
+      this.history = view.state.field(editHistoryField, false);
+      this.history?.startVim(this.cm?.state.vim?.insertMode === true);
       this.onInput = (event) => {
-        if (event.type !== "handleKey") return;
-        this.adoptManager();
-        if (this.inserting) return;
-        this.pendingBoundary = true;
-        this.apply();
+        if (event.type === "handleKey") this.history?.onVimKey();
       };
       this.onMode = (event) => {
-        this.inserting = event.mode === "insert" || event.mode === "replace";
-        this.apply();
+        this.history?.onVimMode(event.mode === "insert" || event.mode === "replace");
       };
       this.cm?.on("inputEvent", this.onInput);
       this.cm?.on("vim-mode-change", this.onMode);
     }
 
-    // The interval the manager should have right now: a pending boundary wins,
-    // then an open insert session, then the normal grouping.
-    mergeInterval() {
-      if (this.pendingBoundary) return MERGE_NONE;
-      return this.inserting ? MERGE_SESSION : MERGE_GROUPED;
-    }
-
-    apply() {
-      this.manager?.setMergeInterval(this.mergeInterval());
-    }
-
-    adoptManager() {
-      const manager = this.view.state.field(vimUndoManagerField, false);
-      if (manager === this.manager) return;
-      this.manager?.setMergeInterval(MERGE_GROUPED);
-      this.manager = manager;
-      this.pendingBoundary = true;
-      this.apply();
-    }
-
     update(update) {
-      this.adoptManager();
-      if (!this.pendingBoundary || !this.manager) return;
       const localEdit = update.transactions.some((transaction) =>
         transaction.docChanged && transaction.annotation(loroSyncAnnotation) === undefined
       );
-      if (localEdit) {
-        this.pendingBoundary = false;
-        this.apply();
-      }
+      if (localEdit) this.history?.onVimLocalEdit();
     }
 
     destroy() {
       this.cm?.off("inputEvent", this.onInput);
       this.cm?.off("vim-mode-change", this.onMode);
-      this.manager?.setMergeInterval(MERGE_GROUPED);
+      this.history?.endVim();
     }
   });
   const vimUndoBoundaries = vimPrec.lowest(vimUndoBoundaryPlugin);
@@ -271,13 +222,13 @@
     openLintPanel,
   } from "@codemirror/lint";
   import { supportsFormat } from "../lib/prosemirror-v2/formats.js";
-  import { reviewUndoManager } from "../lib/loro-review-undo.js";
+  import { createEditHistory } from "../lib/edit-history.js";
   import { LoroExtensions } from "../../vendor/loro-codemirror/index.ts";
   import { ephemeralStateField, getCursorEphemeralKey } from "../../vendor/loro-codemirror/ephemeral.ts";
   import { visualPeers, publishVisualSelection, localCursorUser } from "../lib/visual-presence.js";
   import { selectionSnapshot, sameVisualSelection } from "../lib/editor-selection.js";
   import { undoManagerField, undo as undoCommand, redo as redoCommand } from "../lib/loro-undo.js";
-  import { LoroText, UndoManager } from "loro-crdt";
+  import { LoroText } from "loro-crdt";
 
   import { sourceFormat, sourceLanguage } from "../lib/source-language.js";
   import { latexAssist as latexAssistExtensions } from "../lib/latex-language/index.js";
@@ -604,24 +555,16 @@
     });
   }
 
-  function trackChanges(fileId) {
+  function trackChanges(fileId, history) {
     let snapshot;
     let created = [];
     const isLocal = update => update.docChanged && update.transactions.some(transaction => transaction.docChanged && recordsEdits(transaction));
-    let isolatingModeEdit = false;
     const before = ViewPlugin.define(() => {
       const doc = session.doc;
       return {
         update(update) {
           if (!isLocal(update)) return;
-          if (modeUndoBoundary) {
-            const manager = update.state.field(undoManagerField, false);
-            if (manager) {
-              manager.setMergeInterval(MERGE_NONE);
-              isolatingModeEdit = true;
-              modeUndoBoundary = false;
-            }
-          }
+          history.beforeLocalEdit();
           snapshot = captureBoundTracking(doc, fileId);
         },
       };
@@ -631,13 +574,7 @@
       return {
         update(update) {
           if (!isLocal(update)) return;
-          // Restore grouping before adding tracking records to the binding's undo step.
-          if (isolatingModeEdit) {
-            isolatingModeEdit = false;
-            const manager = update.state.field(undoManagerField, false);
-            const vimBoundary = update.view.plugin(vimUndoBoundaryPlugin);
-            manager?.setMergeInterval(vimBoundary?.mergeInterval() ?? MERGE_GROUPED);
-          }
+          history.afterLocalEdit();
           created = commitBoundTracking({ doc, fileId, snapshot, readBatches: () => boundEditBatches(update),
             tracked, me, schedulePrune: scheduleIdlePrune });
           snapshot = null;
@@ -671,12 +608,8 @@
   // always fail.
   let parsedBibliography = $state.raw(null);
   const insertTargets = new Map();
-  // One undo manager for the document the editor is bound to, shared by every
-  // file's state. A session swap brings a new document and so a new manager.
-  let undoManager = null;
-  let undoManagerDoc = null;
-  let modeUndoBoundary = false;
-  let previousVisualMode = null;
+  // Every cached file state uses the history of this editor's session.
+  let editHistory = null;
 
   /// Writes a file that is not on screen, and records the edit in the anchor
   /// index, which only sees the file on screen through its plugin. The text is
@@ -1516,7 +1449,7 @@
 
   export function editAvailability() {
     if (!view) return {};
-    const manager = undoManager;
+    const history = editHistory;
     if (useProseMirror) {
       const pane = visualEditPane();
       if (!pane) return {};
@@ -1524,8 +1457,8 @@
       const selected = Boolean(mapped && mapped.from < mapped.to);
       const maxHeading = pane.maxMenuHeading();
       return {
-        undo: manager?.canUndo?.() ?? false,
-        redo: manager?.canRedo?.() ?? false,
+        undo: history?.canUndo() ?? false,
+        redo: history?.canRedo() ?? false,
         cut: selected, copy: selected,
         paste: Boolean(mapped) && pasteReadable, "paste-plain": Boolean(mapped) && pasteReadable,
         "select-all": true, find: true, comment: Boolean(annotating) && selected,
@@ -1536,8 +1469,8 @@
     const format = formatHere();
     const selected = !view.state.selection.main.empty;
     return {
-      undo: editable && (manager?.canUndo?.() ?? false),
-      redo: editable && (manager?.canRedo?.() ?? false),
+      undo: editable && (history?.canUndo() ?? false),
+      redo: editable && (history?.canRedo() ?? false),
       cut: editable && selected, copy: selected,
       paste: editable && pasteReadable, "paste-plain": editable && pasteReadable, "select-all": true, find: true, replace: editable,
       "go-to-definition": true, "find-references": true, "rename-symbol": editable,
@@ -1930,26 +1863,10 @@
     // cannot bring the CRs back.
     if (editable && healLineEndings(text)) session.doc.commit({ origin: LINE_ENDINGS_ORIGIN });
     const path = pathOfDoc(session.doc, id);
-    // One per document, not per file: the undo manager is constructed from the
-    // document and tracks the operations this peer made anywhere in it.
-    // Handing it a text is a type error the binding reports as a failure to
-    // mount, with nothing said about which argument was wrong.
-    // Undo takes back what was typed, and not the existence of the file it was
-    // typed into. A directory change is committed under its own origin
-    // (`DIRECTORY_ORIGIN`) and named here, because this manager is one per
-    // document and merges everything within a second: without the exclusion,
-    // creating a file and typing into it are one undo step, and taking it
-    // back deletes the file.
     const bound = session.doc;
-    if (undoManagerDoc !== bound) {
-      // The comment anchors are not undone either: their commits are labelled
-      // ANCHORS_ORIGIN and follow the text back as undo and redo move it. The
-      // line-ending heal is not undone either, and nor is the idle prune of
-      // tracked-change records, which runs apart from any keystroke.
-      undoManager = new UndoManager(bound, { excludeOriginPrefixes: [DIRECTORY_ORIGIN, ANCHORS_ORIGIN, LINE_ENDINGS_ORIGIN, PRUNE_ORIGIN] });
-      undoManagerDoc = bound;
-    }
-    const manager = undoManager;
+    const history = editHistory ??= createEditHistory(bound, {
+      ownsVisualCaret: () => Boolean(useProseMirror && pmPane?.isReady()),
+    });
 
     // Who the caret belongs to. The session publishes {name, color, tab}; the
     // binding wants {name, colorClassName}, and paints through a class rather
@@ -1973,9 +1890,9 @@
       },
     });
 
-    const tracking = trackChanges(id);
+    const tracking = trackChanges(id, history);
     const reviewHistory = supportsFormat(documentFormat(path));
-    const historyManager = reviewHistory ? reviewUndoManager(bound, manager, () => useProseMirror && pmPane?.isReady()) : manager;
+    const historyManager = history.bindingManager(reviewHistory);
     return EditorState.create({
       doc: text.toString(),
       extensions: [
@@ -2099,6 +2016,7 @@
         // at Prec.high from inside LoroExtensions, so ours has to outrank it
         // to be the one that runs; `undoManagerField` hands it the same
         // manager the binding was given. See lib/loro-undo.js for why.
+        editHistoryField.init(() => history),
         undoManagerField.init(() => historyManager),
         Prec.highest(keymap.of([
           { key: "Mod-z", run: undoCommand, preventDefault: true },
@@ -2573,16 +2491,13 @@
         // capture the binding's UndoPluginValue (and its EditorView), so merely
         // dropping the JS reference leaves the closed editor rooted in WASM.
         // It is shared across this lifecycle's files and is freed only here.
-        modeUndoBoundary = false;
-        previousVisualMode = null;
-        undoManager?.free();
+        editHistory?.destroy();
         insertTargets.clear();
         // Cached states embed their UndoManager. Reset both caches together;
         // retaining one while clearing the other makes menu availability and
         // the state bound to the view disagree after a lifecycle rebind.
         states = new WeakMap();
-        undoManager = null;
-        undoManagerDoc = null;
+        editHistory = null;
         tops = new WeakMap();
         lastSeen = null;
         view = null;
@@ -2609,12 +2524,10 @@
     const activeVisual = visual, canEdit = editable, fallback = format;
     const target = untrack(() => view), id = untrack(() => pmTarget?.id);
     if (target && id) untrack(() => {
-      if (previousVisualMode != null && previousVisualMode !== activeVisual) {
-        modeUndoBoundary = true;
+      if (editHistory?.setVisualMode(activeVisual)) {
         selectionMount = Symbol();
         selectionRevision = 0;
       }
-      previousVisualMode = activeVisual;
       syncSourceLanguage(target, id, activeVisual, canEdit, fallback);
     });
   });
