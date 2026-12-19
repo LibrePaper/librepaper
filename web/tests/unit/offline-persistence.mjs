@@ -208,8 +208,10 @@ function storedCopy(snapshot, initialUpdates = [], legacyIdentity = null) {
               assert.equal(name, "project");
               return {
                 getAll(project) {
-                  assert.equal(project, key);
-                  if (!nextReadError) return request(rows.slice());
+                  assert.ok(project === key || project === legacyKey);
+                  if (!nextReadError) {
+                    return request(rows.filter((row) => (row.project || key) === project));
+                  }
                   const pending = { error: nextReadError };
                   nextReadError = undefined;
                   queueMicrotask(() => pending.onerror());
@@ -226,8 +228,10 @@ function storedCopy(snapshot, initialUpdates = [], legacyIdentity = null) {
               changes.push(() => { rows = [...rows, row]; });
             },
             delete([project, id]) {
-              assert.equal(project, key);
-              changes.push(() => { rows = rows.filter((row) => row.id !== id); });
+              assert.ok(project === key || project === legacyKey);
+              changes.push(() => {
+                rows = rows.filter((row) => (row.project || key) !== project || row.id !== id);
+              });
             },
           };
         },
@@ -359,7 +363,6 @@ test("failed hydration preserves the offline copy across a terminal short join a
 
     append(session.doc, "an edit on the failed handle");
     await assert.rejects(session.persist(), (failure) => failure === error);
-    await assert.rejects(handle.discard(), (failure) => failure === error);
     assert.equal(store.state, record);
     assert.equal(store.rows, rows);
     await assertReopened(store.persistence, seed);
@@ -602,6 +605,43 @@ test("hydration moves a legacy identity and preserves its full history through t
   } finally {
     handle.close();
   }
+});
+
+test("legacy migration keeps the snapshot and rows together across a failed read", async () => {
+  const legacy = projectIdentity({
+    server: identity.origin,
+    slug: "legacy-incremental-project",
+    createdAt: "2026-01-01T00:00:00Z",
+  });
+  const previousKey = projectIdentityKey(legacy);
+  const seed = new LoroDoc();
+  append(seed, "legacy snapshot");
+  const record = snapshotRecord(seed);
+  const from = seed.oplogVersion();
+  append(seed, " and legacy delta");
+  const row = {
+    project: previousKey,
+    id: "first",
+    update: seed.export({ mode: "update", from }),
+  };
+  const store = storedCopy(record, [row], legacy);
+  store.failNextUpdateRead(new DOMException("Could not read legacy updates", "UnknownError"));
+  const { handle } = openCopy(store.persistence);
+  try {
+    await handle.hydration;
+    assert.equal(handle.hydrationFacts().failed, true);
+    assert.equal(store.state, undefined);
+    assert.equal(store.legacyState, record);
+    assert.deepEqual(store.rows, [row]);
+  } finally {
+    handle.close();
+  }
+
+  await assertReopened(store.persistence, seed);
+  assert.equal(store.legacyState, undefined);
+  assert.equal(store.state, record);
+  assert.deepEqual(store.rows, [{ ...row, project: projectIdentityKey(identity) }]);
+  await assertReopened(store.persistence, seed);
 });
 
 test("an aborted idle compaction reports failure and retries with the full update log", async (t) => {

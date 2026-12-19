@@ -249,10 +249,20 @@ export function durableProjectPersistence(identity, indexedDB_ = globalThis.inde
           if (!saved && legacyKey && legacyKey !== key) {
             saved = await requestResult(database.transaction(STATES, "readonly").objectStore(STATES).get(legacyKey));
             if (saved) {
-              const migration = database.transaction(STATES, "readwrite");
+              // A version 3 copy may have edits under the old identity's
+              // delta index. Move both parts in the same transaction.
+              const migration = database.transaction([STATES, UPDATES], "readwrite");
+              const done = transactionDone(migration);
+              done.catch(() => {});
+              const pending = await updatesFor(migration, legacyKey);
+              const updates = migration.objectStore(UPDATES);
+              for (const item of pending) {
+                updates.add({ ...item, project: key });
+                updates.delete([legacyKey, item.id]);
+              }
               migration.objectStore(STATES).put(saved, key);
               migration.objectStore(STATES).delete(legacyKey);
-              await transactionDone(migration);
+              await done;
             }
           }
           if (closed) return;
@@ -360,7 +370,6 @@ export function durableProjectPersistence(identity, indexedDB_ = globalThis.inde
         // the delete so it cannot recreate the record.
         async discard() {
           await hydration;
-          if (facts.failed) throw hydrationError;
           closed = true;
           clearTimeout(writeTimer);
           writeTimer = null;
