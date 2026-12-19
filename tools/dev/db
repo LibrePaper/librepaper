@@ -155,6 +155,7 @@ cmd_test() {
         --skip concurrent_compaction_release_benchmark
         --skip update_import_cost_probe
         --skip batched_import_cost_probe
+        --skip typing_history_reconstruction_probe
         --skip active_document_capacity_benchmark
         --skip mixed_traffic_capacity_benchmark
         --skip reconnect_burst_capacity_benchmark
