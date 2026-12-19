@@ -14,23 +14,43 @@ export async function checkReaderPeer(page, peer, format) {
   await paragraph(page).waitFor({ state: "visible" });
   await paragraph(peer).waitFor({ state: "visible" });
 
+  const passageId = async (client, passage, highlight) => {
+    const groups = await client.locator('.ProseMirror [data-review-comment]').evaluateAll((nodes, isHighlight) => {
+      const byId = new Map();
+      for (const node of nodes) {
+        if (node.classList.contains("pm-review-highlight") !== isHighlight) continue;
+        const id = node.getAttribute("data-review-comment");
+        byId.set(id, (byId.get(id) || "") + node.textContent);
+      }
+      return [...byId].map(([id, text]) => ({ id, text }));
+    }, highlight);
+    const match = groups.find(group => group.text === passage);
+    assert.ok(match?.id, `${format}: review passage is present: ${passage}`);
+    return match.id;
+  };
+  let commentId, highlightId;
+  const reviewPassage = async (client, passage, id, highlight, phase) => {
+    const selector = `.ProseMirror [data-review-comment="${id}"]${highlight ? ".pm-review-highlight" : ":not(.pm-review-highlight)"}`;
+    const marks = client.locator(selector);
+    await marks.first().waitFor({ state: "visible" });
+    assert.equal((await marks.allTextContents()).join(""), passage, `${format}: ${phase} review passage remains exact`);
+    assert.ok(await marks.evaluateAll(nodes => nodes.every(node => node.getClientRects().length > 0 && getComputedStyle(node).visibility !== "hidden")),
+      `${format}: ${phase} review passage remains visible`);
+    if (highlight) assert.equal(await marks.first().evaluate(node => node.style.getPropertyValue("--pm-review-color").trim()), "#80cfb9",
+      `${format}: highlight preserves its chosen color`);
+  };
   const assertAnchors = async (client, phase) => {
-    const comment = client.locator('.ProseMirror [data-review-comment]:not(.pm-review-highlight)').filter({ hasText: "The first paragraph." }).first();
-    const highlight = client.locator('.ProseMirror [data-review-comment].pm-review-highlight').filter({ hasText: "A second paragraph." }).first();
-    await comment.waitFor({ state: "visible" });
-    await highlight.waitFor({ state: "visible" });
-    assert.equal(await highlight.evaluate(node => node.style.getPropertyValue("--pm-review-color").trim()), "#80cfb9",
-      `${format}: ${phase} preserves the chosen highlight color`);
-    assert.match(await comment.textContent(), /The first paragraph\./, `${format}: ${phase} comment passage`);
-    assert.match(await highlight.textContent(), /A second paragraph\./, `${format}: ${phase} highlight passage`);
+    if (!commentId) commentId = await passageId(client, "The first paragraph.", false);
+    if (!highlightId) highlightId = await passageId(client, "A second paragraph.", true);
+    await reviewPassage(client, "The first paragraph.", commentId, false, phase);
+    await reviewPassage(client, "A second paragraph.", highlightId, true, phase);
   };
   await assertAnchors(page, "initial");
   await assertAnchors(peer, "initial");
   const peerVisual = peer.getByRole("switch", { name: "Visual mode" });
   const thread = client => client.locator(".comments-panel article.comment-card")
     .filter({ hasText: `Visual review thread: ${format}` }).first();
-  const commentMark = client => client.locator('.pm-paper .ProseMirror [data-review-comment]:not(.pm-review-highlight)')
-    .filter({ hasText: "The first paragraph." }).first();
+  const commentMark = client => client.locator(`.pm-paper .ProseMirror [data-review-comment="${commentId}"]:not(.pm-review-highlight)`).first();
   const openPeerThread = async () => {
     await commentMark(peer).click();
     await peerThread.waitFor({ state: "visible" });
@@ -79,10 +99,12 @@ export async function checkReaderPeer(page, peer, format) {
   await peer.waitForFunction(() => document.querySelector(".pm-paper .ProseMirror p")?.textContent?.includes(" Owner"));
   await assertAnchors(page, "after owner edit");
   await assertAnchors(peer, "after remote owner edit");
-  await peer.locator(".ProseMirror [data-review-comment]").filter({ hasText: "The first paragraph." }).first().click();
+  await peer.locator(`.ProseMirror [data-review-comment="${commentId}"]`).first().click();
   const comment = peer.locator(".comments-panel article.comment-card").filter({ hasText: `Visual review thread: ${format}` }).first();
   await comment.getByRole("button", { name: "Show in document" }).click();
-  await peer.locator('.ProseMirror [data-review-comment].pm-review-selected').filter({ hasText: "The first paragraph." }).waitFor({ state: "visible" });
+  const selectedComment = peer.locator(`.ProseMirror [data-review-comment="${commentId}"].pm-review-selected:not(.pm-review-highlight)`);
+  await selectedComment.first().waitFor({ state: "visible" });
+  assert.equal((await selectedComment.allTextContents()).join(""), "The first paragraph.", `${format}: selected comment passage remains exact`);
   const peerChanges = peer.locator("button[aria-label='Changes'],button[data-tip='Changes']").first();
   if (await peerChanges.getAttribute("aria-expanded") !== "true") await peerChanges.click();
   await peer.locator(".change-row .insertion").filter({ hasText: "Owner" }).first().waitFor({ state: "visible" });
