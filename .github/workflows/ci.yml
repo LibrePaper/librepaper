@@ -35,7 +35,7 @@ jobs:
           poppler-utils mold
           texlive-latex-base texlive-latex-recommended texlive-fonts-recommended
           texlive-bibtex-extra texlive-xetex biber
-      - run: node tools/test/inventory.mjs --json
+      - run: node tools/test/inventory.mjs --json > "$RUNNER_TEMP/test-inventory.json"
       - run: make test
 
   # The local service runs on every desktop platform, so how it starts, picks

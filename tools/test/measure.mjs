@@ -1,15 +1,16 @@
 import { spawn, spawnSync } from "node:child_process";
 import { accessSync, closeSync, constants, mkdirSync, openSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
-import { arch, constants as osConstants, platform, release } from "node:os";
+import { arch, constants as osConstants, cpus, platform, release, totalmem } from "node:os";
 import { delimiter, join } from "node:path";
 import { performance } from "node:perf_hooks";
 
 function options(args) {
-  const usage = "Usage: node tools/test/measure.mjs --out DIR --label NAME [--optional-prerequisite EXE] -- COMMAND [ARGS...]";
+  const usage = "Usage: node tools/test/measure.mjs --out DIR --label NAME [--required-prerequisite EXE] [--optional-prerequisite EXE] -- COMMAND [ARGS...]";
   const separator = args.indexOf("--");
   if (separator < 0) throw new Error(usage);
   const command = args.slice(separator + 1);
-  const prerequisites = [];
+  const requiredPrerequisites = [];
+  const optionalPrerequisites = [];
   let out, label;
   for (let index = 0; index < separator; index += 2) {
     const value = args[index + 1];
@@ -17,12 +18,13 @@ function options(args) {
     switch (args[index]) {
       case "--out": out = value; break;
       case "--label": label = value; break;
-      case "--optional-prerequisite": prerequisites.push(value); break;
+      case "--required-prerequisite": requiredPrerequisites.push(value); break;
+      case "--optional-prerequisite": optionalPrerequisites.push(value); break;
       default: throw new Error(usage);
     }
   }
   if (!out || !/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(label ?? "") || !command[0]) throw new Error(usage);
-  return { out, label, command, prerequisites };
+  return { out, label, command, requiredPrerequisites, optionalPrerequisites };
 }
 
 function executable(name) {
@@ -94,7 +96,7 @@ async function run(command, logFd) {
       if (error.code !== "ESRCH") throw error;
     }
   };
-  const signals = ["SIGINT", "SIGTERM"];
+  const signals = ["SIGHUP", "SIGINT", "SIGTERM"];
   const handlers = signals.map(signal => () => {
     if (interrupted) return;
     interrupted = signal;
@@ -137,23 +139,36 @@ function reserveAttempt(out, label) {
 
 async function main() {
   const args = process.argv.slice(2);
-  const { out, label, command, prerequisites } = options(args);
+  const { out, label, command, requiredPrerequisites, optionalPrerequisites } = options(args);
+  const gitOptions = { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] };
+  const revision = spawnSync("git", ["rev-parse", "HEAD"], gitOptions);
+  const gitStatus = spawnSync("git", ["status", "--porcelain"], gitOptions);
   mkdirSync(out, { recursive: true });
   const { stem, logPath, logFd } = reserveAttempt(out, label);
-  const missing = prerequisites.filter(name => !executable(name));
+  const missingRequiredPrerequisites = requiredPrerequisites.filter(name => !executable(name));
+  const missingOptionalPrerequisites = optionalPrerequisites.filter(name => !executable(name));
+  const blocked = missingRequiredPrerequisites.length || missingOptionalPrerequisites.length;
   let result;
   try {
-    result = missing.length ? {
+    result = blocked ? {
       exitCode: null, signal: null, spawnError: null, durationMs: 0, peakRssBytes: null,
     } : await run(command, logFd);
-    if (missing.length) writeFileSync(logFd, `Missing optional prerequisites: ${missing.join(", ")}\n`);
+    if (missingRequiredPrerequisites.length) {
+      writeFileSync(logFd, `Missing required prerequisites: ${missingRequiredPrerequisites.join(", ")}\n`);
+    }
+    if (missingOptionalPrerequisites.length) {
+      writeFileSync(logFd, `Missing optional prerequisites: ${missingOptionalPrerequisites.join(", ")}\n`);
+    }
     if (result.spawnError) writeFileSync(logFd, `Could not start command (${result.spawnError}).\n`);
   } finally {
     closeSync(logFd);
   }
 
-  const status = missing.length ? "skipped" : result.exitCode === 0 && !result.signal ? "passed" : "failed";
-  const revision = spawnSync("git", ["rev-parse", "HEAD"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+  let status = "failed";
+  if (!missingRequiredPrerequisites.length) {
+    if (missingOptionalPrerequisites.length) status = "skipped";
+    else if (result.exitCode === 0 && !result.signal) status = "passed";
+  }
   const report = {
     label,
     status,
@@ -161,8 +176,14 @@ async function main() {
     cwd: process.cwd(),
     revision: revision.status === 0 ? revision.stdout.trim() : null,
     os: { platform: platform(), release: release(), arch: arch() },
-    optionalPrerequisites: prerequisites,
-    missingOptionalPrerequisites: missing,
+    dirty: gitStatus.status === 0 ? Boolean(gitStatus.stdout.trim()) : null,
+    cpuModel: cpus()[0]?.model || null,
+    totalMemoryBytes: totalmem(),
+    requiredPrerequisites,
+    missingRequiredPrerequisites,
+    optionalPrerequisites,
+    missingOptionalPrerequisites,
+    rssSamplingNote: "Sampled RSS adds RSS across the process tree, double counts shared pages, and excludes processes outside the tree.",
     logPath,
     ...result,
   };
@@ -170,13 +191,23 @@ async function main() {
     `${label}: ${status} (${report.durationMs} ms)`,
     `Command: ${command.map(shellQuote).join(" ")}`,
     `OS: ${report.os.platform} ${report.os.release} (${report.os.arch})`,
-    `Revision: ${report.revision ?? "unavailable"}`,
+    `Revision: ${report.revision ?? "unavailable"}${report.dirty === true ? " (dirty working tree)" : ""}`,
+    `CPU: ${report.cpuModel ?? "unavailable"}`,
+    `RAM: ${report.totalMemoryBytes} bytes`,
     `Peak sampled process-tree RSS: ${report.peakRssBytes === null ? "unavailable" : `${report.peakRssBytes} bytes`}`,
+    report.rssSamplingNote,
     `Log: ${logPath}`,
   ];
-  if (status === "skipped") human.push(`Missing optional prerequisites: ${missing.join(", ")}`);
+  if (missingRequiredPrerequisites.length) {
+    human.push(`Missing required prerequisites: ${missingRequiredPrerequisites.join(", ")}`);
+  }
+  if (missingOptionalPrerequisites.length) {
+    human.push(`Missing optional prerequisites: ${missingOptionalPrerequisites.join(", ")}`);
+  }
   if (status === "failed") {
-    human.push(`Failure: ${report.spawnError ?? report.signal ?? `exit ${report.exitCode}`}`);
+    if (!missingRequiredPrerequisites.length) {
+      human.push(`Failure: ${report.spawnError ?? report.signal ?? `exit ${report.exitCode}`}`);
+    }
     human.push(`Repeat: cd ${shellQuote(report.cwd)} && ${[process.execPath, process.argv[1], ...args].map(shellQuote).join(" ")}`);
   }
   const summary = human.join("\n") + "\n";

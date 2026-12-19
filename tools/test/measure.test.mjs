@@ -56,6 +56,7 @@ test("distinguishes required launch failure from an optional prerequisite skip",
   assert.equal(failure.invocation.status, 1);
   assert.equal(failure.report.status, "failed");
   assert.equal(failure.report.spawnError, "ENOENT");
+  assert.equal(failure.report.exitCode, null);
 
   const skipped = measure(t, [missing], ["--optional-prerequisite", missing]);
   assert.equal(skipped.invocation.status, 0);
@@ -79,4 +80,21 @@ test("repeating the same label retains the first failure", t => {
   assert.equal(JSON.parse(readFileSync(join(directory, "fixture.2.json"), "utf8")).status, "passed");
   assert.match(readFileSync(join(directory, "fixture.txt"), "utf8"), /^fixture: failed/);
   assert.match(readFileSync(join(directory, "fixture.2.txt"), "utf8"), /^fixture: passed/);
+});
+
+test("missing required prerequisites fail before the command and take precedence over skips", t => {
+  const required = "librepaper-measure-missing-required";
+  const optional = "librepaper-measure-missing-optional";
+  const { invocation, report, log } = measure(t, [process.execPath, "-e", "console.log('command started');"], [
+    "--optional-prerequisite", optional,
+    "--required-prerequisite", process.execPath,
+    "--required-prerequisite", required,
+  ]);
+  assert.equal(invocation.status, 1);
+  assert.equal(report.status, "failed");
+  assert.deepEqual(report.requiredPrerequisites, [process.execPath, required]);
+  assert.deepEqual(report.missingRequiredPrerequisites, [required]);
+  assert.deepEqual(report.missingOptionalPrerequisites, [optional]);
+  assert.equal(report.exitCode, null);
+  assert.doesNotMatch(log, /command started/);
 });

@@ -100,18 +100,36 @@ suite_integration() {
 	local tests
 	tests="$(node tools/test/inventory.mjs integration)" || return 1
 	if [[ -z "${LIBREPAPER_TEST_BINARY:-}" ]]; then make --no-print-directory "$BIN"; fi
+	# The tests run from web/, so resolve the binary from the root first.
+	case "$BIN" in /*) ;; *) BIN="$PWD/$BIN" ;; esac
+	if [[ ! -f "$BIN" || ! -x "$BIN" ]]; then
+		echo "integration needs an executable librepaper binary at $BIN" >&2
+		return 1
+	fi
 	with_disposable_postgres integration
-	# The tests run from web/, so the binary is named from the root.
-	case "$LIBREPAPER_TEST_BINARY" in /*) ;; *) export LIBREPAPER_TEST_BINARY="$PWD/$LIBREPAPER_TEST_BINARY" ;; esac
-	local failed="" test
+	local failed="" test name output
 	while IFS= read -r test; do
-		printf '%s: ' "$(basename "$test")"
-		if (cd web && timeout 600 node --experimental-transform-types --import ./tests/helpers/ts-resolve.mjs "../$test" >/dev/null 2>&1); then
-			echo ok
+		name="$(basename "$test" .mjs)"
+		if output="$(cd web && timeout 600 node --experimental-transform-types --import ./tests/helpers/ts-resolve.mjs "../$test" </dev/null 2>&1)"; then
+			printf '%s\n' "$output"
+			# Each test reports completed work with its name. A successful
+			# process exit and a skipped scenario are not sufficient evidence.
+			if printf '%s\n' "$output" | awk -v label="$name:" '
+				index($0, label) == 1 {
+					if ($0 ~ /; skipping/) skipped = 1
+					else ran = 1
+				}
+				END { exit !(ran && !skipped) }
+			'; then
+				printf '%s: ok\n' "$name"
+				continue
+			fi
+			echo "$name: missing completion evidence or skipped deployment"
 		else
-			echo FAILED
-			failed="$failed $(basename "$test")"
+			printf '%s\n' "$output"
 		fi
+		printf '%s: FAILED\n' "$name"
+		failed="$failed $name"
 	done <<< "$tests"
 	[ -z "$failed" ] || { echo "failed:$failed"; return 1; }
 }

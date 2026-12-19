@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { cpSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import test from "node:test";
@@ -13,12 +13,14 @@ test("inventory describes the current entry points and gaps", () => {
   const entries = new Map(report.tests.map((test) => [test.path, test]));
   const local = entries.get("web/tests/integration/local-service.mjs");
   const mixed = entries.get("web/tests/integration/backups-authorization.mjs");
-  assert.deepEqual(local.commands, ["make test-web-unit"]);
+  assert.deepEqual(local.commands, ["make test-web-unit", "tools/test/suite integration"]);
   assert.equal(mixed.suite, "integration-mixed");
   assert.ok(mixed.commands.includes("tools/test/suite integration"));
   assert.ok(report.overlaps.includes(mixed.path));
   assert.ok(report.ciGaps.includes("web/tests/e2e/workspace-rollback.mjs"));
   assert.ok(report.ciGaps.includes("web/editors/bridge.integration.test.mjs"));
+  assert.ok(entries.get("web/tests/browser/viewer.mjs").expectedSkip.full);
+  assert.ok(entries.get("web/tests/browser/paper-typing-budget-browser.mjs").expectedSkip.partial);
 });
 
 test("new test files and stale declarations are surfaced", (t) => {
@@ -31,9 +33,20 @@ test("new test files and stale declarations are surfaced", (t) => {
   writeFileSync(join(cwd, "web/tests/integration/new.js"), "");
   writeFileSync(join(cwd, "web/tests/e2e/new.mjs"), "");
   rmSync(join(cwd, "web/tests/e2e/browser-smoke.mjs"));
+  writeFileSync(join(cwd, "web/tests/integration/unsupported.ts"), "");
+  mkdirSync(join(cwd, "web/tests/browser"), { recursive: true });
+  writeFileSync(join(cwd, "web/tests/browser/unsupported.js"), "");
+  mkdirSync(join(cwd, "web/tests/unit/nested"), { recursive: true });
+  writeFileSync(join(cwd, "web/tests/unit/nested/unsupported.mjs"), "");
+  mkdirSync(join(cwd, "tools/pm/node_modules/dependency"), { recursive: true });
+  writeFileSync(join(cwd, "tools/pm/node_modules/dependency/ignored.test.mjs"), "");
+  assert.equal(inventory(cwd).counts.tools, undefined);
   assert.deepEqual(inventory(cwd).errors, [
+    "unsupported test path: web/tests/integration/unsupported.ts",
     "unclassified test: web/tests/integration/new.js",
     "missing test: web/tests/e2e/browser-smoke.mjs",
     "unclassified test: web/tests/e2e/new.mjs",
+    "unsupported test path: web/tests/unit/nested/unsupported.mjs",
+    "unsupported test path: web/tests/browser/unsupported.js",
   ]);
 });
