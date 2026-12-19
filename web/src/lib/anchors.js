@@ -1273,8 +1273,8 @@ export class AnchorIndex {
    * For each import batch: a cached file whose entry in the files root changed
    * is loaded again first, since a restored file keeps its id with a new text
    * container; then the cached files' text deltas shift their anchors in
-   * foreign mode, and the records that the batch changed are resolved again by
-   * refresh(). Imports are the only remote change, so no other batch is read.
+   * foreign mode and resolve endpoints near an edit. Records that the batch
+   * changed are resolved again by refresh().
    *
    * @param {MoveMemory} memory the session's memory, the one its edits are recorded with
    * @returns {() => void} the unsubscribe function
@@ -1504,6 +1504,22 @@ export class AnchorIndex {
       this.#scratch,
       { foreign: true },
     ).files;
-    this.#files.set(fileId, { text: file.after, anchors: file.anchors.map(toAnchor) });
+    const records = this.#doc.getMap(ANCHORS);
+    const touchesEndpoint = (offset) => edits.some(({ from, to }) => from <= offset && offset <= to);
+    const anchors = file.anchors.map((planned, index) => {
+      const before = entry.anchors[index];
+      // An edit at an endpoint can change where a stale cursor resolves. A
+      // replacement delta also cannot tell which side of the inserted text
+      // a deleted endpoint belongs on.
+      if (!before.detached && !before.unresolved &&
+          (planned.touched || touchesEndpoint(before.from) || touchesEndpoint(before.to))) {
+        const value = records.get(planned.id);
+        if (value instanceof loroClasses.LoroMap && placeOf(value)?.file === fileId) {
+          return toAnchor(recordAnchor(this.#doc, planned.id, value, fileId, file.after));
+        }
+      }
+      return toAnchor(planned);
+    });
+    this.#files.set(fileId, { text: file.after, anchors });
   }
 }

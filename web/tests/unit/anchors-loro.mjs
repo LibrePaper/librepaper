@@ -913,36 +913,40 @@ test("an index on another peer shrinks an anchor that a remote deletion overlapp
 });
 
 // A single import can present concurrent text edits as one replacement delta.
-test("a concurrent insertion meets a deleted anchor start", async (t) => {
-  const text = "one two three";
-  const A = makeDoc(1, { f1: text });
-  createAnchor(A, "f1", "a1", 4, 7, ctx(text, 4, 7));
-  A.commit();
-  const { B, indexA } = twoIndexedPeers(A);
-  const C = new LoroDoc();
-  C.setPeerId(3);
-  C.import(A.export({ mode: "snapshot" }));
-  indexA.load("f1");
-  indexA.attach(new MoveMemory());
+for (const [label, split] of [["in one batch", false], ["in separate batches", true]]) {
+  test(`a concurrent insertion meets a deleted anchor start ${label}`, () => {
+    const text = "one two three";
+    const A = makeDoc(1, { f1: text });
+    createAnchor(A, "f1", "a1", 4, 7, ctx(text, 4, 7));
+    createAnchor(A, "f1", "a2", 8, 13, ctx(text, 8, 13));
+    A.commit();
+    const { B, indexA } = twoIndexedPeers(A);
+    const C = new LoroDoc();
+    C.setPeerId(3);
+    C.import(A.export({ mode: "snapshot" }));
+    indexA.load("f1");
+    indexA.attach(new MoveMemory());
 
-  // Import text alone so the index must follow the existing cursors.
-  B.getMap("files").get("f1").delete(4, 1);
-  B.commit();
-  C.getMap("files").get("f1").insert(4, "X");
-  C.commit();
-  sync(B, C);
-  A.import(B.export({ mode: "update", from: A.oplogVersion() }));
+    // Import text alone so the index must follow the existing cursors.
+    B.getMap("files").get("f1").delete(4, 1);
+    B.commit();
+    C.getMap("files").get("f1").insert(4, "X");
+    C.commit();
+    if (split) {
+      A.import(B.export({ mode: "update", from: A.oplogVersion() }));
+      assertIndexMatches(indexA, A);
+      A.import(C.export({ mode: "update", from: A.oplogVersion() }));
+    } else {
+      sync(B, C);
+      A.import(B.export({ mode: "update", from: A.oplogVersion() }));
+    }
 
-  assert.equal(textOf(A), "one Xwo three");
-  assert.deepEqual(resolveAnchors(A, "f1").map(a => [a.from, a.to]), [[5, 7]]);
-  const cached = indexA.anchors("f1").map(placed);
-  const expected = resolveAnchors(A, "f1").map(placed);
-  const knownShift = isDeepStrictEqual(cached, [{ ...expected[0], from: 4 }]);
-  await t.test("loaded index agrees with cursors", (subtest) => {
-    if (knownShift) subtest.todo("foreign shift, reduced from seed 3437");
-    assert.deepEqual(cached, expected);
+    assert.equal(textOf(A), "one Xwo three");
+    const anchor = anchorsById(A).get("a1");
+    assert.deepEqual([anchor.from, anchor.to], [5, 7]);
+    assertIndexMatches(indexA, A);
   });
-});
+}
 
 test("an index on another peer detaches an anchor when a remote cut takes its text", () => {
   const text = "one two three";
@@ -1515,10 +1519,8 @@ test("fuzz: three peers editing the same passages leave every record whole", () 
   for (let seed = 3001; seed <= 3100; seed++) overlappingPeers(seed, { strict: false });
 });
 
-// Known limits, each pinned by one seed. A move that meets a concurrent edit of
-// the same text keeps one peer's place, which can point at what the other peer
-// left behind (seed 3247). The index shifts a remote insertion at a deleted
-// anchor start into the anchor, where the cursors resolve past it (seed 3437).
+// A move that meets a concurrent edit of the same text keeps one peer's place,
+// which can point at what the other peer left behind (seed 3247).
 test("a concurrent trim and move leaves the anchor on the surviving quote", async (t) => {
   const text = "AB IJK LMN OPQR";
   const A = makeDoc(1, { f1: text, f2: "" });
@@ -1559,7 +1561,7 @@ test("fuzz: a move that meets a concurrent edit follows the surviving text", { t
   overlappingPeers(3247);
 });
 
-test("fuzz: the index agrees with the cursors after an insertion at a deleted start", { todo: "foreign shift" }, () => {
+test("fuzz: the index agrees with the cursors after an insertion at a deleted start", () => {
   overlappingPeers(3437);
 });
 
