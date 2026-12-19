@@ -25,3 +25,11 @@ File export runs through `web/src/lib/reader/exports.js`. It captures the curren
 Rollback follows the same-profile rule in `work-order.md` and the baseline at `1c4fb683e`. Retain the browser profile, IndexedDB, cached shell, service worker, pending submissions, and existing file IDs. The previous compatible build must reopen the project and deliver pending edits once. Do not clear local data to make a rollback work.
 
 Two existing concurrent anchor cases are marked TODO in `anchors-loro.mjs` (seeds 3247 and 3437). Three-client parity for tracked changes, anchors and IME remains unproven. The next proposed change is Stage 6c, which requires a separate comparison of origins, ordering and persisted effects.
+
+## Verification at 89db5d742
+
+The same-profile previous → candidate → previous deployment preserved text and file IDs. Mixed versions converged after independent edits and reconnect. Offline edits survived reload, role downgrade withheld pending bytes until edit access returned, and revocation prevented replay. The desktop, phone and File menu frames matched the release references byte for byte.
+
+The tracking fixtures compare author and tracking modes against sequential planning. For initially empty review records, writing the batch to Loro and importing its snapshot produced the expected source and review rows. The anchor tests now pass planned edits through the remote index and tracked deletion fixtures, including acceptance and rejection by another session. The Neovim bridge and browser converged on a live deployment.
+
+The Visual trial build preserved exact Typst and Markdown source through editing, switching surfaces, undo and reopening. Ordinary typing and completed composition both check the writer's resulting source and revision. The composition tests use synthetic events. They do not establish native IME parity.

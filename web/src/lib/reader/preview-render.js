@@ -158,7 +158,7 @@ export function createPreviewRenderer({
     const manual = manualInput !== null;
     debug("preview: paint requested", start.format, start.hasSession);
     if (start.disposed) return;
-    // A queued manual compile captured before later edits scheduled a preview.
+    // A manual request already cleared the debounce when it captured its input.
     if (!manual) clearDebounce();
     // Every preview is compiled from the source in this tab. Results remain
     // in the frame only for the active view or an explicit user export.
