@@ -33,17 +33,23 @@ jobs:
       - run: >-
           sudo apt-get update -q && sudo apt-get install -y --no-install-recommends
           poppler-utils mold
-          texlive-latex-base texlive-latex-recommended texlive-fonts-recommended
+          texlive-latex-base texlive-latex-recommended texlive-fonts-recommended cm-super
           texlive-bibtex-extra texlive-xetex biber
       - run: node tools/test/inventory.mjs --json > "$RUNNER_TEMP/test-inventory.json"
       - run: make test
       - name: LaTeX PDF viewer in Chrome
         run: |
           node tools/test/latex/texlive.mjs --viewer-pdfs
-          test -s tools/test/latex/corpus/article/main.pdf
-          test -s tools/test/latex/corpus/paper/main.pdf
-          test -f web/dist/viewer.html
+          export LIBREPAPER_BROWSER_REPORT="$RUNNER_TEMP/viewer-report.json"
           tools/test/suite browser viewer.mjs
+          jq -e '.results | length == 1 and .[0].name == "viewer.mjs" and .[0].status == "passed"' "$LIBREPAPER_BROWSER_REPORT"
+      - name: Upload viewer report
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: librepaper-viewer-report
+          path: ${{ runner.temp }}/viewer-report.json
+          if-no-files-found: ignore
 
   # The local service runs on every desktop platform, so how it starts, picks
   # its port and is found runs on Windows and macOS too. Linux is covered by

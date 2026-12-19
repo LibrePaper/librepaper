@@ -470,6 +470,7 @@ async function run() {
     const text = window.text();
     return {
       viewerPages: frame.contentWindow.librepaperViewer?.pages ?? 0,
+      hasPaperTitle: /An\\s+Ordinary\\s+Paper/.test(text),
       stillArticle: text.includes("incomprehensibility"),
       anchors: Boolean(window.anchor({ exact: "incomprehensibility", prefix: "", suffix: "" })),
     };
@@ -481,7 +482,7 @@ async function run() {
   );
   check(
     "and replaces the table: the first document's words are gone",
-    !second.stillArticle && !second.anchors,
+    second.hasPaperTitle && !second.stillArticle && !second.anchors,
     JSON.stringify(second),
   );
   check(
