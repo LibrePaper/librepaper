@@ -21,7 +21,7 @@ node tools/test/tier.mjs --list affected web/tests/browser/editor-browser.mjs
 
 Use `--list` to print a plan. `focused` accepts `editing`, `session`, `render` and repository-relative unit test paths. `affected` selects explicit existing unit or browser test paths. A source change, removed file or other unrecognized path selects `full`. The tier runner clears inherited database URLs and the test binary override. For a direct suite invocation, use a dedicated disposable database if supplying credentials.
 
-The workspace suite runs the editor bridge tests and the workspace deployment cases. Set `LIBREPAPER_PREVIOUS_BINARY` to exercise the previous release and optionally `LIBREPAPER_PREVIOUS_BRIDGE_CLI` for its standalone bridge. Outside release, omitting the previous binary skips those two cases. `LIBREPAPER_WORKSPACE_CORE_ONLY=1` skips Visual review. The Visual trial and LaTeX deployment scenarios have individual entry points in the [reader baseline](reader-baseline.md). SQLx cache checks still use `tools/dev/db sqlx-check`.
+The workspace suite runs the editor bridge tests and the workspace deployment cases. Set `LIBREPAPER_PREVIOUS_BINARY` to exercise the previous release and optionally `LIBREPAPER_PREVIOUS_BRIDGE_CLI` for the Neovim rollback. That override must support both the server and the embedded bridge. Outside release, omitting the previous binary skips those two cases. `LIBREPAPER_WORKSPACE_CORE_ONLY=1` skips Visual review. The Visual trial and LaTeX deployment scenarios have individual entry points in the [reader baseline](reader-baseline.md). SQLx cache checks still use `tools/dev/db sqlx-check`.
 
 ## Browser reports and retries
 

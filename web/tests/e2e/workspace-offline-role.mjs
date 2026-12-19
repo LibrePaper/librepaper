@@ -46,6 +46,11 @@ async function runDowngradeRound(mode) {
   const page = await context.newPage();
   page.setDefaultTimeout(20000);
   const documentUrl = new URL(`/docs/${slug}`, deployment.browserBase).href;
+  let updates = 0;
+  let countUpdates = false;
+  page.on("websocket", (socket) => socket.on("framesent", ({ payload }) => {
+    if (countUpdates && payload.toString().includes('"doc-update')) updates++;
+  }));
   await page.goto(documentUrl);
   const editor = page.locator(".cm-content");
   await editor.waitFor({ state: "visible", timeout: 60000 });
@@ -59,10 +64,7 @@ async function runDowngradeRound(mode) {
     await page.getByRole("switch", { name: "Visual mode" }).click();
     await prose.getByText("Original text.", { exact: true }).waitFor({ state: "visible" });
   }
-  let updates = 0;
-  page.on("websocket", socket => socket.on("framesent", ({ payload }) => {
-    if (typeof payload === "string" && payload.includes('"doc-update')) updates++;
-  }));
+  countUpdates = true;
   await deployment.halt();
   await page.locator(".presence-offline").waitFor({ state: "visible", timeout: 60000 });
   const offlineEdit = originalText.replace("Original text.", "Original text. Pending offline edit.");

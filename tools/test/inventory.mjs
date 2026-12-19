@@ -65,10 +65,10 @@ export const browserSkips = {
 // The browser job builds the shell and binary, fetches pins, and starts
 // PostgreSQL. These remaining optional probes depend on extra inputs or support.
 const browserCiOptional = new Set([
-  "agent-compile-browser.mjs", "completion-browser.mjs", "frame-isolation-browser.mjs",
+  "agent-compile-browser.mjs", "frame-isolation-browser.mjs",
   "latex-browser.mjs", "latex-html-browser.mjs", "live-preview-browser.mjs",
   "paper-latex-browser.mjs", "paper-overlays-formats-browser.mjs", "paper-space-browser.mjs",
-  "paper-typing-budget-browser.mjs", "transport-browser.mjs", "viewer.mjs",
+  "paper-typing-budget-browser.mjs", "viewer.mjs",
 ]);
 
 export function inventory(cwd = resolve(import.meta.dirname, "../..")) {

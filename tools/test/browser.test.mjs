@@ -145,6 +145,22 @@ test("retains visual screenshots and paper editing traces outside per-case tempo
   assert.equal(readFileSync(trace, "utf8"), "trace");
 });
 
+test("ignores malformed timing history", async (t) => {
+  const { options, report } = fixture(t, { "a.mjs": "", "latex-browser.mjs": "" });
+  const path = options.env.LIBREPAPER_BROWSER_REPORT;
+  mkdirSync(dirname(path), { recursive: true });
+  for (const invalid of [
+    "not JSON",
+    "null",
+    '{"results":{}}',
+    '{"results":[null,{"status":"passed","name":"a.mjs","durationMs":"999999"}]}',
+  ]) {
+    writeFileSync(path, invalid);
+    assert.equal(await runBrowserSuite(options), 0);
+    assert.deepEqual(report().results.map(({ name }) => name), ["latex-browser.mjs", "a.mjs"]);
+  }
+});
+
 test("bounds a fixture with a timeout", async (t) => {
   const { options, report } = fixture(t, { "hang.mjs": "setInterval(() => {}, 1000);" });
   assert.equal(await runBrowserSuite({ ...options, timeoutMs: 100 }), 1);

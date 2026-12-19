@@ -18,6 +18,8 @@ test("inventory describes the current entry points and gaps", () => {
   assert.ok(mixed.commands.includes("tools/test/suite integration"));
   assert.ok(report.overlaps.includes(mixed.path));
   assert.ok(report.ciGaps.includes("web/tests/e2e/workspace-rollback.mjs"));
+  assert.ok(!report.ciGaps.includes("web/tests/browser/completion-browser.mjs"));
+  assert.ok(!report.ciGaps.includes("web/tests/browser/transport-browser.mjs"));
   const bridge = "web/editors/bridge.integration.test.mjs";
   const offline = "web/tests/e2e/workspace-offline.mjs";
   assert.equal(entries.get(bridge).ci, "browser");

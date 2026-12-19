@@ -28,6 +28,11 @@ const longCases = [
   "prosemirror-browser.mjs", "offline-reload-browser.mjs",
 ];
 
+// Publish only known fixture names in the CI artifact, never raw deployment logs.
+function ciSkipReason(line) {
+  return /MinIO|S3|PostgreSQL|LIBREPAPER_TEST_POSTGRES_URL|LIBREPAPER_BIN|binary|OpenSSL|LATEXML_MIRROR_URL|wasm-latex|corpus PDFs|web\/dist|wasm|Typst|LaTeX/i.exec(line)?.[0] ?? "other skip";
+}
+
 function killGroup(pid, signal) {
   if (pid === undefined) return;
   try {
@@ -101,14 +106,16 @@ function runCase({ name, web, scratch, env, timeoutMs, active, replay }) {
       }
       const durationMs = Math.round(performance.now() - start);
       console.log(`${name}: ${status} (${(durationMs / 1000).toFixed(1)}s)`);
-      if (status === "skipped") console.log(`  ${skips[0]}`);
+      if (status === "skipped" && env.CI !== "true") console.log(`  ${skips[0]}`);
       if (status === "passed" && skips.length) {
         console.log(`  Partial skips (${skips.length} messages). See ${log}`);
       }
-      if (retained) {
+      if (retained && env.CI === "true") {
+        console.error(`  Exit: ${signal ?? code ?? "unknown"}\n  Replay: ${replay}`);
+      } else if (retained) {
         console.error(`  Log: ${log}\n  Replay: ${replay}\n${lines.slice(-40).map((line) => "    " + line).join("\n")}`);
       }
-      done({ name, status, durationMs, code, signal, log, replay, skips, temporary: retained ? temporary : null });
+      done({ name, status, durationMs, code, signal, log, replay, skips: env.CI === "true" ? skips.map(ciSkipReason) : skips, temporary: retained ? temporary : null });
     });
   });
 }
@@ -138,11 +145,15 @@ export async function runBrowserSuite({
   const previous = new Map();
   try {
     const report = JSON.parse(readFileSync(configuredReport ?? reportPath, "utf8"));
-    for (const [name, ms] of Object.entries(report.durations ?? {})) {
-      if (Number.isFinite(ms)) previous.set(name, ms);
+    for (const [name, ms] of Object.entries(report?.durations ?? {})) {
+      if (available.includes(name) && Number.isFinite(ms) && ms >= 0) previous.set(name, ms);
     }
-    for (const result of report.results ?? []) {
-      if (result.status === "passed") previous.set(result.name, result.durationMs);
+    const priorResults = Array.isArray(report?.results) ? report.results : [];
+    for (const result of priorResults) {
+      if (result?.status === "passed" && available.includes(result.name) &&
+          Number.isFinite(result.durationMs) && result.durationMs >= 0) {
+        previous.set(result.name, result.durationMs);
+      }
     }
   } catch (error) {
     if (error.code !== "ENOENT" && !(error instanceof SyntaxError)) throw error;

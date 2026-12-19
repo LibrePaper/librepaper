@@ -25,7 +25,7 @@ usage: tools/test/suite <suite>
               needs Chromium, PostgreSQL, Neovim, Bun, and a LaTeX mirror for Visual review
               set LIBREPAPER_WORKSPACE_CORE_ONLY=1 to skip Visual review in CI
               set LIBREPAPER_PREVIOUS_BINARY to exercise the previous release and its bridge
-              set LIBREPAPER_PREVIOUS_BRIDGE_CLI to override that bridge binary
+              set LIBREPAPER_PREVIOUS_BRIDGE_CLI to override the server and bridge together for the Neovim rollback
               set LIBREPAPER_REQUIRE_ROLLBACK=1 to require the previous release
   external    Quarto/R/Python and real local-service integration tests
   throughput  release typing benchmark against fresh disposable PostgreSQL
@@ -90,6 +90,7 @@ with_disposable_postgres() {
 		export LIBREPAPER_DATABASE_URL="$LIBREPAPER_TEST_POSTGRES_URL"
 		return 0
 	fi
+	unset POSTGRES_CONTAINER POSTGRES_PORT
 	source "$root/tools/test/postgres.sh"
 	trap postgres_stop_disposable EXIT
 	postgres_start_disposable "librepaper-$name-$$" "$name" librepaper || return
@@ -118,6 +119,31 @@ require_test_binary() {
 	fi
 }
 
+# Surface only known error names and numeric locations in CI. The original
+# logs can contain deployment URLs, response bodies and credentials.
+ci_failure_details() {
+	[[ "${CI:-}" = true ]] || return 0
+	awk -v script="$(basename "$1")" '
+		/^[[:space:]]*at / {
+			location = index($0, "/" script ":")
+			if (location && match(substr($0, location + length(script) + 2), /^[0-9]+:[0-9]+/)) {
+				details["  " script ":" substr($0, location + length(script) + 1 + RSTART, RLENGTH)] = 1
+			}
+		}
+		/^[[:space:]]*(AssertionError|TimeoutError|TypeError|ReferenceError|RangeError|SyntaxError|Error)(:|[[:space:]]*\[)/ {
+			sub(/^[[:space:]]*/, "")
+			sub(/[^[:alpha:]].*$/, "")
+			details["  " $0] = 1
+		}
+		END {
+			for (detail in details) {
+				print detail
+				if (++count == 10) break
+			}
+		}
+	' "$2" >&2
+}
+
 # Required deployment tests must not quietly succeed by skipping their scenario.
 deployment_case() {
 	local test="$1" directory="$2" log status=0
@@ -127,6 +153,7 @@ deployment_case() {
 	(cd "$directory" && timeout 900 "$@" </dev/null >"$log" 2>&1) || status=$?
 	if (( status != 0 )); then
 		echo "FAILED (exit status $status; private log: $log)" >&2
+		ci_failure_details "$test" "$log"
 		return 1
 	fi
 	if awk '
@@ -137,6 +164,7 @@ deployment_case() {
 		rm -f "$log"
 	else
 		echo "FAILED (reported a skip; private log: $log)" >&2
+		ci_failure_details "$test" "$log"
 		return 1
 	fi
 }
@@ -155,6 +183,7 @@ suite_integration() {
 		(cd web && timeout 600 node --experimental-transform-types --import ./tests/helpers/ts-resolve.mjs "../$test" </dev/null >"$log" 2>&1) || status=$?
 		if (( status != 0 )); then
 			echo "$name: FAILED (exit status $status; private log: $log)" >&2
+			ci_failure_details "$test" "$log"
 			failed=1
 		elif awk -v label="$name:" '
 				index($0, label) == 1 {
@@ -167,6 +196,7 @@ suite_integration() {
 			rm -f "$log"
 		else
 			echo "$name: FAILED (no successful completion reported; private log: $log)" >&2
+			ci_failure_details "$test" "$log"
 			failed=1
 		fi
 	done <<< "$tests"
@@ -271,7 +301,6 @@ suite_throughput() (
 	make --no-print-directory "$SHELL_OUT"
 	# The benchmark truncates its database. Always use a fresh container.
 	unset LIBREPAPER_TEST_POSTGRES_URL LIBREPAPER_DATABASE_URL LIBREPAPER_BENCHMARK_POSTGRES_URL
-	unset POSTGRES_CONTAINER POSTGRES_PORT
 	with_disposable_postgres throughput
 	scratch="$(mktemp -d "${TMPDIR:-/tmp}/librepaper-throughput.XXXXXX")"
 	trap 'postgres_stop_disposable; if [[ -s "$scratch/report.json" ]]; then printf "Typing throughput report: %s\n" "$scratch/report.json"; else rm -rf "$scratch"; fi' EXIT
