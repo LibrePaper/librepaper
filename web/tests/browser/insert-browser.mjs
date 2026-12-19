@@ -328,12 +328,21 @@ window.visualReplaceInCheck=async()=>{
   await component.editCommand('redo');
   await tick();
   const afterOffscreenRedo = snapshot();
+  const previousPane = document.querySelector('.ProseMirror');
   fromAPeer(session.doc, peer => {
     const text = peer.getMap('files').setContainer(file,new LoroText());
     text.insert(0,afterOffscreenRedo[0]);
   });
   const replacedContainer = component.replaceIn(file,[{from:0,to:5,insert:'BAD'}]);
   await tick();
+  const replacementReady = () => {
+    const paper = document.querySelector('.pm-paper');
+    const pane = paper?.querySelector('.ProseMirror');
+    return pane && pane !== previousPane && paper.pmV2?.view?.dom === pane;
+  };
+  const deadline = performance.now() + 5000;
+  while (!replacementReady() && performance.now() < deadline) await new Promise(requestAnimationFrame);
+  if (!replacementReady()) throw new Error("Expected the replacement Visual pane to be ready");
   return {active,offscreen,badActive,badOffscreen,afterActive,afterOffscreen,afterRefusal,
     afterOffscreenUndo,afterActiveUndo,afterActiveRedo,afterOffscreenRedo,
     replacedContainer,afterContainerRefusal:snapshot()};
