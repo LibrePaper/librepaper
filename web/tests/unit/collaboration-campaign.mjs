@@ -99,6 +99,7 @@ function anchorResults(session, fileId) {
 
 function assertAnchorParity(session, files, checkpoint) {
   for (const fileId of files) {
+    assert.ok(session.anchors.has(fileId), `anchor index retains the cached file\n${checkpoint}`);
     const { text, anchors } = session.anchors.get(fileId);
     assert.equal(text, session.textOf(fileId).toString(), `anchor index text matches the live file\n${checkpoint}`);
     assert.deepEqual([...anchors].sort(byAnchorId), anchorResults(session, fileId),
@@ -140,7 +141,10 @@ async function campaign({ peers, network, operations }) {
     assertAnchorParity(room.session, files, "room baseline");
     const base = encode(room.session.doc.export({ mode: "snapshot" }));
     await Promise.all(clients.map(client => client.join(vectorOf(room.session), base)));
-    for (const [peer, { session }] of clients.entries()) assertAnchorParity(session, files, `peer ${peer} baseline`);
+    for (const [peer, { session }] of clients.entries()) {
+      for (const fileId of files) session.anchors.get(fileId);
+      assertAnchorParity(session, files, `peer ${peer} baseline`);
+    }
 
     for (const [round, { offline, salt }] of network.entries()) {
       const previous = vectorOf(room.session);
@@ -149,6 +153,8 @@ async function campaign({ peers, network, operations }) {
       const prefixes = new Set();
       let insideQuote;
       const authors = new Set();
+      // inFile publishes presence. Both files use document edit paths
+      // throughout the campaign because there is no mounted editor.
       for (const [peer, { session }] of clients.entries()) {
         session.inFile((peer + round) % 2 ? inactive : id);
         assertAnchorParity(session, files, `peer ${peer} file switch in round ${round}`);

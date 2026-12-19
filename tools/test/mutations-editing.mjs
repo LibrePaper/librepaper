@@ -2,6 +2,9 @@ const transactions = "edit-transactions";
 const history = "edit-history";
 const selection = "editor-selection";
 const patches = "text-patches";
+const session = "document-session";
+const controller = "editor-controller";
+const insert = "insert-plan";
 
 function mutation(module, name, before, after, suites = [module]) {
   return {
@@ -56,6 +59,22 @@ export const mutations = [
     "from: Math.min(anchor, head)", "from: anchor"),
   mutation(selection, "accept a visual selection from an old parse mount",
     " && current.mountToken === captured.mountToken", ""),
+  mutation(session, "allow implicit document revisions without an active observer",
+    "if (!location || (location.revision === undefined && !stopObserving)) return null;",
+    "if (!location) return null;"),
+  mutation(session, "keep notifying a retired document observer",
+    "    stopObserving?.();\n    if (disposed) return () => {};",
+    "    if (disposed) return () => {};"),
+  mutation(session, "accept a target snapshot with different source than the adapter captured",
+    "(location.containerId !== undefined && snapshot.file.containerId !== location.containerId) ||\n          (location.source !== undefined && snapshot.source !== location.source)",
+    "(location.containerId !== undefined && snapshot.file.containerId !== location.containerId)"),
+  mutation(controller, "keep Insert dialog targets after detaching their surface",
+    "    insertTargets.clear();\n", ""),
+  mutation(controller, "accept a mapped Visual selection against outdated displayed source",
+    " || displayedSource !== source", ""),
+  mutation(insert, "allow an additional Insert edit to touch the changed text boundary",
+    "if (to < prefix) return { from, to, insert };",
+    "if (to <= prefix) return { from, to, insert };"),
   mutation(patches, "count UTF-16 units as UTF-8 patch offsets",
     "bytes += encoder.encode(from.slice(units, index)).length;", "bytes += index - units;"),
   mutation(patches, "use the replacement range to end the original byte span",

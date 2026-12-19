@@ -18,7 +18,8 @@ function fixture() {
 test("a guarded target rereads the location and source for submission", () => {
   const { doc, text, session } = fixture();
   let path = "main.md";
-  const edits = session.forTarget(() => ({ path, revision: doc.opCount() }));
+  let expectedSource;
+  const edits = session.forTarget(() => ({ path, revision: doc.opCount(), source: expectedSource }));
   try {
     const base = edits.readSnapshot("file");
     const plan = planSourceEdits(base, [{ from: 0, to: 3, expected: "old", insert: "new" }]);
@@ -27,6 +28,12 @@ test("a guarded target rereads the location and source for submission", () => {
     assert.equal(text.toString(), "old");
 
     path = "main.md";
+    expectedSource = "previous";
+    assert.equal(edits.readSnapshot("file"), null);
+    assert.equal(edits.transact(plan, {}).accepted, false);
+    assert.equal(text.toString(), "old");
+
+    expectedSource = undefined;
     const result = edits.transact(plan, {});
     assert.equal(result.accepted, true);
     assert.equal(result.snapshots[0].source, "new");
@@ -76,6 +83,27 @@ test("observed text revisions track separate containers before notifying the ada
     doc.commit();
     assert.equal(session.textRevision(other.id), 0);
     assert.deepEqual(observed, [[1, 0], [1, 1]]);
+  } finally {
+    session.destroy();
+  }
+});
+
+test("replacing a document observer retires its callback and stop handle", () => {
+  const { doc, text, session } = fixture();
+  const calls = [];
+  const stopFirst = session.observeChanges(() => calls.push("first"));
+  const stopSecond = session.observeChanges(() => calls.push("second"));
+  try {
+    stopFirst();
+    text.insert(3, "!");
+    doc.commit();
+    assert.deepEqual(calls, ["second"]);
+    assert.equal(session.textRevision(text.id), 1);
+    stopSecond();
+    text.insert(4, "?");
+    doc.commit();
+    assert.deepEqual(calls, ["second"]);
+    assert.equal(session.textRevision(text.id), 1);
   } finally {
     session.destroy();
   }
