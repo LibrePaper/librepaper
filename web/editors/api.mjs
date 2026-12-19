@@ -4,6 +4,7 @@
 // state of its own.
 
 import { cursorAt } from "../src/lib/loro-cursor.js";
+import { PRESENCE_PREFIX } from "../src/lib/project-session.js";
 
 /** @typedef {{ session: object, notify?: (method: string, params?: unknown) => void, root?: string, request: (path: string, init?: RequestInit) => Promise<Response>, slug: string, server?: string, save?: () => Promise<unknown> }} ApiOptions */
 
@@ -290,6 +291,13 @@ export function createApi({ session, notify = () => {}, request, slug, save }) {
   api.close = () => {
     unsubscribeAwareness?.();
     unsubscribeAwareness = null;
+    const local = localPresence(session);
+    const store = session?.ephemeral;
+    if (local?.peer && local?.tab && typeof store?.delete === "function") {
+      store.delete(`${local.peer}-cm-cursor`);
+      store.delete(`${local.peer}-cm-user`);
+      store.delete(`${PRESENCE_PREFIX}${local.tab}`);
+    }
   };
   return api;
 }
