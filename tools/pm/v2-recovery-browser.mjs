@@ -257,6 +257,32 @@ export async function checkV2Recovery(page) {
       await recovery.getByRole("button", { name: "Discard draft", exact: true }).click();
       await recovery.waitFor({ state: "detached" });
       await openOther(latestRemote);
+
+      if (format === "markdown") {
+        const original = "abcdef";
+        await page.evaluate(text => window.mountCustomPaper("markdown", text, "default"), original);
+        await page.locator(".pmv2-content").waitFor({ state: "visible" });
+        await exact(original);
+        await mode(false);
+        await page.evaluate(() => window.editorComponent().selectIn(window.activeFile(), 2, 2));
+        await mode(true);
+        assert.equal(await page.evaluate(() => window.editorComponent().caret()), 2);
+        await page.evaluate(() => {
+          const view = document.querySelector(".pm-paper").pmV2.view;
+          view.dom.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true, data: "" }));
+          view.dispatch(view.state.tr.insertText("漢字"));
+          view.dom.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true, data: "漢字" }));
+        });
+        await exact("ab漢字cdef");
+        await mode(false);
+        await page.locator(".editorhost .cm-content").focus();
+        await page.keyboard.press("Control+z");
+        await page.waitForFunction(text => window.currentText() === text, original);
+        await page.waitForFunction(() => window.editorComponent().caret() === 2);
+        assert.equal(await page.evaluate(() => window.currentText()), original, "Source undo removes the whole Visual composition");
+        assert.equal(await page.evaluate(() => window.editorComponent().caret()), 2, "Source undo restores the caret from before composition");
+        await mode(true);
+      }
     }
   } finally { await page.evaluate(url => history.replaceState(null, "", url), originalUrl); }
 }

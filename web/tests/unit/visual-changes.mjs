@@ -81,16 +81,34 @@ test("maps an UndoManager text delta", () => {
   ]);
 });
 
-test("falls back for unavailable or stale source and repeated active text events", () => {
+test("falls back for stale source and repeated active text events", () => {
   const { doc, active, events } = setup("abc");
   active.insert(2, "!");
   doc.commit();
   const first = events();
-  assert.equal(visualChangeSet(first, active.id, undefined, "ab!c"), null);
   assert.equal(visualChangeSet(first, active.id, "axc", "ab!c"), null);
   assert.equal(visualChangeSet(first, active.id, "a", "ab!c"), null);
 
   active.insert(0, "?");
   doc.commit();
   assert.equal(visualChangeSet([...first, ...events()], active.id, "abc", "?ab!c"), null);
+});
+
+test("maps changes while the previous source snapshot is unavailable", () => {
+  const { doc, active, other, events } = setup("a🙂bcd");
+  active.delete(1, 2);
+  active.insert(3, "!");
+  other.insert(0, "another file");
+  doc.commit();
+
+  for (const before of [null, undefined]) {
+    const changes = visualChangeSet(events(), active.id, before, active.toString());
+    assert.deepEqual(edits(changes), [
+      { from: 1, to: 3, insert: "" },
+      { from: 5, to: 5, insert: "!" },
+    ]);
+    assert.equal(changes.length, 6);
+  }
+  assert.equal(visualChangeSet(events(), active.id, null, "a?"), null);
+  assert.equal(visualChangeSet(events(), "different file", null, active.toString()), null);
 });

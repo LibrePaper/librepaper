@@ -75,6 +75,19 @@ async function checkBackwardSelectionAcrossModes(page) {
   await page.evaluate(() => window.switchSource(true));
   await visual.waitFor({ state: "visible" });
   await assertSelection();
+
+  await page.evaluate(() => window.switchSource(false));
+  await sourcePane.waitFor({ state: "visible" });
+  await sourcePane.focus();
+  await page.keyboard.press("x");
+  assert.equal(await page.evaluate(() => window.currentText()), "Alphax.\n\nFollowing paragraph.");
+
+  await page.keyboard.press("Control+z");
+  await page.waitForFunction(({ source, expected }) => {
+    const { anchor, head } = window.editorComponent().activeSelection();
+    return window.currentText() === source && anchor === expected.anchor && head === expected.head;
+  }, { source, expected });
+  await assertSelection();
 }
 
 async function checkBackwardSelectionAcrossRemoteBatch(page) {
@@ -100,21 +113,54 @@ async function checkBackwardSelectionAcrossRemoteBatch(page) {
   assert.deepEqual(await readSelection(), { anchor: 14, head: 10 });
 }
 
+async function checkBackwardSelectionAfterReopeningFile(page) {
+  const source = "Alpha beta gamma.";
+  const otherSource = "Another file.";
+  const visual = page.locator(".pmv2-content");
+  const sourcePane = page.locator(".editorhost .cm-content");
+  const readSelection = () => page.evaluate(() => {
+    const { anchor, head } = window.editorComponent().activeSelection();
+    return { anchor, head };
+  });
+
+  await page.evaluate(source => window.mountCustomPaper("markdown", source), source);
+  await page.evaluate(() => window.switchSource(false));
+  await sourcePane.waitFor({ state: "visible" });
+  const originalFile = await page.evaluate(() => window.activeFile());
+  await page.evaluate(() => window.editorComponent().selectIn(window.activeFile(), 10, 6));
+  assert.deepEqual(await readSelection(), { anchor: 10, head: 6 });
+
+  const otherFile = await page.evaluate(source => window.addTestFile("other.md", source), otherSource);
+  await page.evaluate(file => window.showTestFile(file, "markdown"), otherFile);
+  await page.evaluate(file => window.remoteInsert("new ", 0, file), originalFile);
+  await page.evaluate(file => window.remoteInsert("?", 14, file), originalFile);
+  await page.evaluate(({ file, at }) => window.remoteInsert("!", at, file), {
+    file: originalFile, at: "new ".length + source.length + 1,
+  });
+  await page.evaluate(() => window.switchSource(true));
+  await visual.getByText(otherSource, { exact: true }).waitFor({ state: "visible" });
+
+  await page.evaluate(file => window.showTestFile(file, "markdown"), originalFile);
+  await visual.getByText("new Alpha beta? gamma.!", { exact: true }).waitFor({ state: "visible" });
+  assert.deepEqual(await readSelection(), { anchor: 14, head: 10 });
+}
+
 async function checkVisualWriter(page) {
   const source = "Alpha beta.\n\nFollowing paragraph.";
   const inserted = source.replace("Alpha", "Alpha🙂é");
   const visual = page.locator(".pmv2-content");
-  const mount = async (tracking = false, recordRanges = false) => {
+  const sourceEditor = page.locator(".editorhost .cm-editor");
+  const mount = async (tracking = false) => {
     await page.evaluate(({ source, tracking }) => window.mountCustomPaper("markdown", source, "default", {
       tracking, me: { who: "writer", author: "Writer" },
     }), { source, tracking });
     await visual.waitFor({ state: "visible" });
-    await page.evaluate(recordRanges => window.observeVisualWrites(recordRanges), recordRanges);
+    assert.equal(await sourceEditor.count(), 0, "fresh Visual mount does not create a Source editor");
+    await page.evaluate(() => window.observeVisualWrites());
   };
   const read = () => page.evaluate(() => window.readVisualWrites());
   const assertSource = (result, expected) => {
     assert.equal(result.source, expected);
-    assert.equal(result.mirror, expected);
     const from = expected.indexOf("paragraph");
     assert.deepEqual(result.anchor, { from, to: from + "paragraph".length, exact: "paragraph" });
   };
@@ -124,10 +170,6 @@ async function checkVisualWriter(page) {
   const assertTransition = (result, expected) => {
     assertSource(result, expected);
     assert.equal(result.textBatches, 1, "one committed Loro text batch");
-  };
-  const assertWrite = (result, expected) => {
-    assertTransition(result, expected);
-    assert.deepEqual(result.writes, [{ annotation: "undo", source: expected }]);
   };
   const assertSwitch = (result, expected) => {
     assertSource(result, expected);
@@ -139,16 +181,18 @@ async function checkVisualWriter(page) {
   await type("🙂é");
   const insertion = await read();
   assertTransition(insertion, inserted);
-  assert.deepEqual(insertion.writes, [{ annotation: "undo", source: inserted }], "Visual insertion mirrors one committed write");
   await page.keyboard.press("Control+z");
   assertTransition(await read(), source);
   await page.keyboard.press("Control+Shift+z");
   assertTransition(await read(), inserted);
   await page.evaluate(() => window.switchSource(false));
-  await page.locator(".editorhost .cm-content").waitFor({ state: "visible" });
+  await sourceEditor.waitFor({ state: "visible" });
+  await sourceEditor.getByText("Alpha🙂é beta.", { exact: true }).waitFor({ state: "visible" });
+  assert.equal(await visual.count(), 0, "Source mode detaches the Visual editor");
   assertSwitch(await read(), inserted);
   await page.evaluate(() => window.switchSource(true));
   await visual.getByText("Alpha🙂é beta.", { exact: true }).waitFor({ state: "visible" });
+  assert.equal(await sourceEditor.count(), 0, "returning to Visual detaches the Source editor");
   assertSwitch(await read(), inserted);
 
   await mount(true);
@@ -157,7 +201,6 @@ async function checkVisualWriter(page) {
   const trackedSource = source.replace("Alpha", "AlphaX");
   const tracked = await read();
   assertTransition(tracked, trackedSource);
-  assert.deepEqual(tracked.writes, [{ annotation: "undo", source: trackedSource }], "tracked insertion also mirrors one committed write");
   const tracking = () => page.evaluate(() => window.changes().map(({ who, inserted, deleted }) => ({ who, inserted, deleted })));
   assert.deepEqual(await tracking(), [{ who: "writer", inserted: "X", deleted: "" }]);
   await page.keyboard.press("Control+z");
@@ -175,13 +218,13 @@ async function checkVisualWriter(page) {
       else await page.keyboard.press("Backspace");
       const edited = source.replace("beta", replacement);
       const records = tracked ? [{ who: "writer", inserted: replacement, deleted: "beta" }] : [];
-      assertWrite(await read(), edited);
+      assertTransition(await read(), edited);
       assert.deepEqual(await tracking(), records);
       await page.keyboard.press("Control+z");
-      assertWrite(await read(), source);
+      assertTransition(await read(), source);
       assert.deepEqual(await tracking(), []);
       await page.keyboard.press("Control+Shift+z");
-      assertWrite(await read(), edited);
+      assertTransition(await read(), edited);
       assert.deepEqual(await tracking(), records);
     }
   }
@@ -197,9 +240,9 @@ async function checkVisualWriter(page) {
   const typed = await read();
   assertSource(typed, typedTwice);
   assert.equal(typed.textBatches, 2, "consecutive typing commits two Loro text batches");
-  assert.deepEqual(typed.writes, [
-    { annotation: "undo", source: typedOnce },
-    { annotation: "undo", source: typedTwice },
+  assert.deepEqual(typed.rangesByBatch, [
+    [{ from: 5, to: 5, insert: "X" }],
+    [{ from: 6, to: 6, insert: "Y" }],
   ]);
   await visual.evaluate(element => {
     const clipboardData = new DataTransfer();
@@ -207,20 +250,20 @@ async function checkVisualWriter(page) {
     element.dispatchEvent(new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData }));
   });
   const pasted = source.replace("Alpha", "AlphaXYpaste");
-  assertWrite(await read(), pasted);
+  assertTransition(await read(), pasted);
   await type("Z");
   const typedAfterPaste = source.replace("Alpha", "AlphaXYpasteZ");
-  assertWrite(await read(), typedAfterPaste);
+  assertTransition(await read(), typedAfterPaste);
   for (const expected of [pasted, typedTwice, source]) {
     await page.keyboard.press("Control+z");
-    assertWrite(await read(), expected);
+    assertTransition(await read(), expected);
   }
   for (const expected of [typedTwice, pasted, typedAfterPaste]) {
     await page.keyboard.press("Control+Shift+z");
-    assertWrite(await read(), expected);
+    assertTransition(await read(), expected);
   }
 
-  await mount(true, true);
+  await mount(true);
   assert.equal(await caret(), true);
   await type("X");
   assertTransition(await read(), typedOnce);
@@ -229,10 +272,9 @@ async function checkVisualWriter(page) {
   const bold = typedOnce.replace("beta", "**beta**");
   const formatted = await read();
   assertTransition(formatted, bold);
-  assert.deepEqual(formatted.writes, [{
-    annotation: "undo", source: bold,
-    ranges: [{ from: 7, to: 7, insert: "**" }, { from: 11, to: 11, insert: "**" }],
-  }]);
+  assert.deepEqual(formatted.rangesByBatch, [
+    [{ from: 7, to: 7, insert: "**" }, { from: 11, to: 11, insert: "**" }],
+  ]);
   const typedChange = { who: "writer", inserted: "X", deleted: "" };
   const delimiter = { who: "writer", inserted: "**", deleted: "" };
   assert.deepEqual(await tracking(), [typedChange, delimiter, delimiter]);
@@ -256,15 +298,13 @@ async function checkVisualWriter(page) {
   const deletion = await read();
   assert.equal(deletion.textBatches, 1, "detaching the anchor commits one Loro text batch");
   assert.equal(deletion.source, deleted);
-  assert.equal(deletion.mirror, deleted);
-  assert.deepEqual(deletion.writes, [{ annotation: "undo", source: deleted }]);
   assert.deepEqual(await tracking(), [{ who: "writer", inserted: "", deleted: "paragraph" }]);
   assert.equal(deletion.anchor.detached, true);
   assert.equal(deletion.anchor.length, "paragraph".length);
   assert.equal(deletion.anchor.offset, 0);
   assert.ok(deletion.anchor.fragment);
   await page.keyboard.press("Control+z");
-  assertWrite(await read(), source);
+  assertTransition(await read(), source);
   assert.deepEqual(await tracking(), []);
 }
 
@@ -283,10 +323,7 @@ const pageSource = [
   `import { tick } from ${JSON.stringify(join(root, "web/node_modules/svelte/src/index-client.js"))};`,
   `import { join as joinSession } from ${JSON.stringify(join(root, "web/src/lib/collab.js"))};`,
   `import { LoroDoc } from "loro-crdt";`,
-  `import { StateEffect } from ${JSON.stringify(join(root, "web/node_modules/@codemirror/state/dist/index.js"))};`,
-  `import { EditorView } from ${JSON.stringify(join(root, "web/node_modules/@codemirror/view/dist/index.js"))};`,
-  `import { loroSyncAnnotation } from ${JSON.stringify(join(root, "web/vendor/loro-codemirror/sync.ts"))};`,
-  `import { createAnchor } from ${JSON.stringify(join(root, "web/src/lib/anchors.js"))};`,
+  `import { createAnchor, editsFromDelta } from ${JSON.stringify(join(root, "web/src/lib/anchors.js"))};`,
   `import { listChanges, reject, accept } from ${JSON.stringify(join(root, "web/src/lib/track-changes.js"))};`,
   `import { documentFonts } from ${JSON.stringify(join(root, "web/src/lib/document-fonts.js"))}; window.documentFonts = documentFonts;`,
   `import houseCss from ${JSON.stringify(join(root, "web/src/lib/house-css.js"))}; window.houseCss = houseCss;`,
@@ -302,7 +339,7 @@ const pageSource = [
   `window.addTestFile = (path,text) => current.session.addText(path,text);
   window.showTestFile = async (id,format) => { current.file=id; current.format=format; current.component.$set({file:id,format}); await tick(); };`,
   `window.currentText = () => current.session.textOf(current.file).toString();`,
-  `window.observeVisualWrites = recordRanges => {
+  `window.observeVisualWrites = () => {
     const { doc } = current.session;
     const { file } = current;
     const source = currentText();
@@ -314,33 +351,19 @@ const pageSource = [
     doc.commit();
     current.session.anchors.load(file);
     const activeTextId = current.session.textOf(file).id;
-    let textBatches = 0;
+    const rangesByBatch = [];
     current.stopObservingText?.();
     current.stopObservingText = doc.subscribe(({ events }) => {
-      if (events.some(({ target, diff }) => target === activeTextId && diff.type === "text")) textBatches++;
+      const textEvents = events.filter(({ target, diff }) => target === activeTextId && diff.type === "text");
+      if (textEvents.length) rangesByBatch.push(textEvents.flatMap(({ diff }) => editsFromDelta(diff.diff)));
     });
-    const writes = [];
-    const mirror = EditorView.findFromDOM(current.host.querySelector(".cm-editor"));
-    mirror.dispatch({ effects: StateEffect.appendConfig.of(EditorView.updateListener.of(update => {
-      for (const transaction of update.transactions) if (transaction.docChanged) {
-        const write = { annotation: transaction.annotation(loroSyncAnnotation) ?? null, source: transaction.newDoc.toString() };
-        if (recordRanges) {
-          write.ranges = [];
-          transaction.changes.iterChanges((from, to, _fromNew, _toNew, inserted) => {
-            write.ranges.push({ from, to, insert: inserted.toString() });
-          });
-        }
-        writes.push(write);
-      }
-    })) });
     window.readVisualWrites = () => {
       const { text, anchors } = current.session.anchors.get(file);
       const anchor = anchors.find(item => item.id === "visual-writer-anchor");
-      const batches = textBatches;
-      textBatches = 0;
+      const batches = rangesByBatch.splice(0);
       return {
-        writes: writes.splice(0), textBatches: batches,
-        source: currentText(), mirror: mirror.state.doc.toString(),
+        rangesByBatch: batches, textBatches: batches.length,
+        source: currentText(),
         anchor: anchor && (anchor.detached
           ? { detached: true, length: anchor.length, offset: anchor.offset, fragment: anchor.fragment }
           : { from: anchor.from, to: anchor.to, exact: text.slice(anchor.from, anchor.to) }),
@@ -353,7 +376,7 @@ const pageSource = [
     return view.props.handleTextInput(view, from, to, insert);
   };`,
   `window.staleVisualPaneCheck = async () => { const oldView=document.querySelector('.pm-paper').pmV2.view; const before=current.session.textOf(current.file).toString(); await switchSource(false); const transaction=oldView.state.tr.insertText('STALE',1); try { oldView.dispatch(transaction); } catch (error) { if (!oldView.isDestroyed) throw error; } await tick(); const after=current.session.textOf(current.file).toString(); await switchSource(true); return {before,after,detached:!oldView.dom.isConnected}; };`,
-  `window.remoteInsert = (text, at) => { const target=current.session.doc; const peer=new LoroDoc(); peer.import(target.export({mode:"snapshot"})); peer.getMap("files").get(current.file).insert(at,text); peer.commit(); target.import(peer.export({mode:"update",from:target.oplogVersion()})); };`,
+  `window.remoteInsert = (text, at, file = current.file) => { const target=current.session.doc; const peer=new LoroDoc(); peer.import(target.export({mode:"snapshot"})); peer.getMap("files").get(file).insert(at,text); peer.commit(); target.import(peer.export({mode:"update",from:target.oplogVersion()})); };`,
   `window.remoteInsertBatch = inserts => {
     const target = current.session.doc;
     const peer = new LoroDoc();
@@ -424,6 +447,7 @@ const pageSource = [
   window.peerDecide = (side,id,yes) => (yes?accept:reject)(peerCurrent[side].session.doc,id);
   window.peerCaretAt = (side,needle,offset=0) => { const pm=peerCurrent[side].host.querySelector(".pm-paper").pmV2.view; let target=null; pm.state.doc.descendants((node,pos)=>{if(target==null&&node.isText&&node.text.includes(needle)) target=pos+node.text.indexOf(needle)+offset;}); if(target==null)return false; pm.dispatch(pm.state.tr.setSelection(pm.state.selection.constructor.near(pm.state.doc.resolve(target)))); pm.focus(); return true; };
   window.peerSelectSource = (side,from,to) => peerCurrent[side].component.selectIn(peerCurrent.file,from,to);
+  window.peerInsert = (side,at,insert) => peerCurrent[side].component.replaceIn(peerCurrent.file,[{from:at,to:at,insert}]);
   window.peerSetComments = (side,marks) => peerCurrent[side].component.setCommentMarks(marks.map(mark=>({...mark,file:peerCurrent.file})));
   window.peerSetAuthorship = side => { const peer=peerCurrent[side].session.doc.peerIdStr; const name=side==="left"?"Reviewer":"Writer"; peerCurrent[side].component.$set({authorship:{authors:new Map([[peer,{name,accountId:name.toLowerCase(),firstSeen:new Date(),agent:false}]]),only:null}}); };
   window.peerEvents = (side,clear=false) => { if(clear) peerCurrent.events[side]=[]; return peerCurrent.events[side]; };
@@ -508,6 +532,7 @@ try {
       assert.equal(stalePane.detached, true, "switching to Source detaches the old Visual pane");
       await checkBackwardSelectionAcrossModes(page);
       await checkBackwardSelectionAcrossRemoteBatch(page);
+      await checkBackwardSelectionAfterReopeningFile(page);
       await checkVisualWriter(page);
       await checkV2TableNavigation(page);
       await checkV2Org(page);

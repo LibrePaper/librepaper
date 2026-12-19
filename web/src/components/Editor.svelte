@@ -37,8 +37,6 @@
   const latexAssistCompartment = new Compartment();
   const spellcheckCompartment = new Compartment();
   const checkCompartment = new Compartment();
-  const sourceLanguageCompartment = new Compartment();
-  const noSourceLanguage = [];
   // The visual layer is drawn only for LaTeX, Typst and Markdown, and its colours follow
   // the page's mode, so it is brought into line when a file or the mode changes.
   // The matches of the project search, marked while its panel is open.
@@ -208,12 +206,12 @@
   // same LoroDoc, and each file has a LoroText within it. Two people typing
   // in the same sentence converge without either waiting for the other, and
   // each of them keeps their own caret, selection and undo history.
-  import { EditorSelection, EditorState, Prec, Transaction } from "@codemirror/state";
+  import { ChangeSet, EditorSelection, EditorState, Prec, StateEffect, Text, Transaction } from "@codemirror/state";
   import { EditorView, lineNumbers, highlightActiveLine, highlightActiveLineGutter, highlightSpecialChars, dropCursor, rectangularSelection, drawSelection } from "@codemirror/view";
   import { defaultKeymap, indentWithTab, selectAll, toggleTabFocusMode } from "@codemirror/commands";
   import { autocompletion, closeBrackets, closeBracketsKeymap, completionKeymap, snippet, startCompletion } from "@codemirror/autocomplete";
   import { searchKeymap, highlightSelectionMatches, openSearchPanel } from "@codemirror/search";
-  import { bracketMatching, foldGutter, foldKeymap, indentOnInput, indentUnit } from "@codemirror/language";
+  import { bracketMatching, foldGutter, foldKeymap, indentOnInput } from "@codemirror/language";
   import {
     lintGutter,
     lintKeymap,
@@ -224,7 +222,7 @@
   import { supportsFormat } from "../lib/prosemirror-v2/formats.js";
   import { createEditHistory } from "../lib/edit-history.js";
   import { LoroExtensions } from "../../vendor/loro-codemirror/index.ts";
-  import { getCursorEphemeralKey } from "../../vendor/loro-codemirror/ephemeral.ts";
+  import { ephemeralEffect, ephemeralStateField } from "../../vendor/loro-codemirror/ephemeral.ts";
   import { visualPeers, publishVisualSelection, localCursorUser } from "../lib/visual-presence.js";
   import { selectionSnapshot, sameVisualSelection } from "../lib/editor-selection.js";
   import { undoManagerField, undo as undoCommand, redo as redoCommand } from "../lib/loro-undo.js";
@@ -346,10 +344,10 @@
   let commentList = [];
   let pmReviewComments = $state.raw([]);
   function drawCommentMarks() {
-    if (!view || !showing) return;
+    if (!showing) return;
     const marks = commentList.filter((entry) => entry.file === showing).map(({ file, ...mark }) => mark);
     pmReviewComments = marks;
-    view.dispatch({
+    view?.dispatch({
       effects: setCommentMarksEffect.of(marks),
     });
   }
@@ -369,6 +367,20 @@
     });
     commentList = [...commentList.filter(entry => entry.file !== id), ...mapped];
     pmReviewComments = mapped.map(({ file, ...mark }) => mark);
+  }
+
+  function syncVisualCommentMarks(id, changes) {
+    if (id !== showing || !commentList.some((entry) => entry.file === id)) return;
+    commentList = commentList.flatMap((entry) => {
+      if (entry.file !== id) return [entry];
+      const start = Math.max(0, entry.from);
+      const end = Math.min(changes.length, entry.to);
+      if (!(start < end)) return [];
+      const from = changes.mapPos(start, 1);
+      const to = changes.mapPos(end, -1);
+      return from < to ? [{ ...entry, from, to }] : [];
+    });
+    pmReviewComments = commentList.filter((entry) => entry.file === id).map(({ file, ...mark }) => mark);
   }
 
   /// Sets the comment marks for every file, and draws the one on screen.
@@ -398,11 +410,12 @@
   /// imported), and when the selection or the viewer changes.
   let drawnEmpty = null; // [view, file] of the last draw that held no changes
   function drawChanges() {
-    if (!view || !showing || !session) return;
+    if (!showing || !session) return;
     const resolved = session.doc.getMap(CHANGES).size
       ? resolveFileCached(session.doc, showing)
       : { changes: [], gaps: [], orphans: [] };
     pmReviewChanges = resolved;
+    if (!view) return;
     // No changes now and none drawn last time: the marks are already empty.
     if (!session.doc.getMap(CHANGES).size) {
       if (drawnEmpty && drawnEmpty[0] === view && drawnEmpty[1] === showing) return;
@@ -434,10 +447,10 @@
   /// Every run of text is found by walking the whole file, so this is not run
   /// on each keystroke: see `scheduleAuthorship`, which waits for a pause.
   function drawAuthorship() {
-    if (!view || !showing || !session) return;
+    if (!showing || !session) return;
     if (!authorship) {
       pmReviewAuthors = null;
-      view.dispatch({ effects: setAuthorshipMarks.of(null) });
+      view?.dispatch({ effects: setAuthorshipMarks.of(null) });
       untrack(() => onauthorship?.(null));
       return;
     }
@@ -449,7 +462,7 @@
     const runs = authorshipRuns(session.doc, text);
     const { rows, since, missing } = summarize(runs, authorship.authors);
     pmReviewAuthors = { spans: markSpans(runs, authorship.authors, rows), only: authorship.only };
-    view.dispatch({
+    view?.dispatch({
       effects: setAuthorshipMarks.of(pmReviewAuthors),
     });
     untrack(() => onauthorship?.({ rows, since, missing }));
@@ -912,7 +925,7 @@
 
   /// The .bib files the Insert > Citation dialog can import into: { files, declared }. No files when no editable file is showing.
   export function bibliographyImportTargets() {
-    if (!editable || !session || !showing || !view) return { files: [], declared: false };
+    if (!editable || !session || !showing || (!useProseMirror && !view)) return { files: [], declared: false };
     const { target } = bibliographyImportTarget(session.doc, showing, pathOfDoc(session.doc, showing));
     try { return bibliographyTargets(target); }
     catch { return { files: [], declared: false }; }
@@ -937,7 +950,7 @@
 
   /// Imports several Zotero items for the Insert > Citation dialog. Errors throw to the caller. It returns the citation key of each item, in order.
   export async function importZoteroItems(items, bibPath) {
-    if (!editable || !session || !showing || !view) throw new Error(m.editor_zotero_needs_file());
+    if (!editable || !session || !showing || (!useProseMirror && !view)) throw new Error(m.editor_zotero_needs_file());
     const activeSession = session, doc = session.doc, activeFile = showing, activePath = pathOfDoc(doc, showing);
     const fetchedItems = await Promise.all(items.map((item) => zoteroItem(item.zotero_item)));
     if (session !== activeSession || session.doc !== doc || showing !== activeFile || pathOfDoc(doc, activeFile) !== activePath || !editable) {
@@ -973,7 +986,7 @@
 
   /// Adds looked-up DOI entries ({ doi, key, bibtex }) to the project's .bib for the Insert > Citation dialog. It returns the citation key of each entry, in order.
   export async function importDoiEntries(entries, bibPath) {
-    if (!editable || !session || !showing || !view) throw new Error(m.editor_doi_needs_file());
+    if (!editable || !session || !showing || (!useProseMirror && !view)) throw new Error(m.editor_doi_needs_file());
     const doc = session.doc, activeFile = showing, activePath = pathOfDoc(doc, showing);
     return writeBibliographyImports(doc, activeFile, activePath, entries.map((doiEntry) => (target) =>
       planDoiImport({ ...target, bibPath, entry: doiEntry })));
@@ -992,6 +1005,7 @@
     if (!text) return;
     const user = localCursorUser(session.localPresence?.());
     if (selection && (selection.file !== id || selection.from < 0 || selection.to < selection.from || selection.to > text.length)) return;
+    if (selection && text.id === pmTarget.editFile.containerId) pmTarget.lastCaret = selection.head;
     publishVisualSelection(owner, text, session.ephemeral, selection, user);
   }
   const pmRecoveryByDocument = new WeakMap();
@@ -1000,55 +1014,73 @@
     void pmRecoveryRevision;
     return pmTarget?.owner ? pmRecoveryByDocument.get(pmTarget.owner) ?? {} : {};
   });
-  /** @param {Transaction} [snippetTransaction] */
-  function mirrorVisualEdits(targetView, edits, snippetTransaction) {
-    targetView.dispatch({
-      changes: edits,
-      selection: snippetTransaction?.newSelection,
-      effects: snippetTransaction?.effects,
-      annotations: [loroSyncAnnotation.of("undo"), Transaction.addToHistory.of(false)],
-    });
-  }
-  function makePMTarget(owner, id, targetView, path) {
-    const getEditSnapshot = () => owner === session?.doc && id === showing
-      ? readEditSnapshot(owner, id, pathOfDoc(owner, id), selectionRevision) : null;
-    const isCurrent = () => owner === session?.doc && id === showing && targetView === view;
+  let sourceSelection = null;
+  // Carry the field effects to Source alongside the Visual selection handoff.
+  /** @type {{target: any, source: string, revision: number, effects: Transaction["effects"]} | null} */
+  let visualSnippet = null;
+  function makePMTarget(owner, id, path) {
+    const ownerSession = session;
+    const textId = getTextFromDoc(id)?.id;
+    const isCurrent = () => ownerSession === session && owner === session?.doc &&
+      id === showing && target === pmTarget && getTextFromDoc(id)?.id === textId;
+    const getEditSnapshot = () => isCurrent() ? readEditSnapshot(owner, id, pathOfDoc(owner, id), selectionRevision) : null;
     const getVisualHistory = () => isCurrent() ? editHistory : null;
-    const mirrorMatches = (source) => isCurrent() && targetView.state.doc.toString() === source;
-    return { owner, id, path,
-      editFile: { doc: owner, fileId: id, containerId: getTextFromDoc(id)?.id },
+    const target = { owner, id, path,
+      editFile: { doc: owner, fileId: id, containerId: textId },
       getEditSnapshot,
       getVisualHistory,
-      mirrorMatches,
-      canEditSource: () => Boolean(targetView && !targetView.state.readOnly),
       readSourceSelection(source) {
-        if (!mirrorMatches(source)) return undefined;
-        const { anchor, head } = targetView.state.selection.main;
-        return { anchor, head };
+        if (!isCurrent()) return undefined;
+        const state = states.get(owner)?.get(id);
+        if (!state) return undefined;
+        if (state.doc.toString() === source) {
+          const { anchor, head } = state.selection.main;
+          return { anchor, head };
+        }
+        // Separate edits can surround the saved selection while Source is away.
+        const saved = sourceSelectionCursors.get(state);
+        if (!saved || saved.owner !== owner || saved.textId !== textId ||
+            getTextFromDoc(id)?.toString() !== source) return undefined;
+        try {
+          const from = owner.getCursorPos(saved.start)?.offset;
+          if (from === undefined || from < 0 || from > source.length) return undefined;
+          if (!saved.end) return { anchor: from, head: from };
+          const end = owner.getCursorPos(saved.end);
+          if (!end) return undefined;
+          const at = end.offset;
+          const point = source.codePointAt(at);
+          if (at < 0 || at > source.length || (!end.update && point === undefined)) return undefined;
+          // A deleted endpoint resolves to a gap. Advance only past a live character.
+          const to = Math.max(from, end.update ? at : at + (point !== undefined && point > 0xffff ? 2 : 1));
+          return saved.backward ? { anchor: to, head: from } : { anchor: from, head: to };
+        } catch {
+          return undefined;
+        }
       },
       restoreSourceSelection(source, selection) {
-        if (mirrorMatches(source)) {
-          targetView.dispatch({ selection: EditorSelection.range(selection.anchor, selection.head) });
+        if (!isCurrent() || useProseMirror || getTextFromDoc(id)?.toString() !== source) return;
+        if (view?.state.doc.toString() === source) {
+          view.dispatch({ selection: EditorSelection.range(selection.anchor, selection.head) });
+        } else {
+          sourceSelection = { target, source, selection };
         }
       },
       submitVisualEdit(plan) {
-        if (targetView !== view || targetView.state.readOnly) return null;
+        if (!isCurrent() || !useProseMirror || !editable) return null;
         const history = getVisualHistory();
-        const result = submitEditTransaction(plan, {
+        const result = withVisualUndoSelection(history, [plan], () => submitEditTransaction(plan, {
           readSnapshot: getEditSnapshot,
           history,
           anchors: session.anchors, anchorMemory: session.anchorMemory,
           tracked, me, schedulePrune: scheduleIdlePrune,
-          // The source Vim plugin skips the annotated mirror update.
           onTextCommit: () => history?.onVimLocalEdit(),
-          onCommitted: (edits) => mirrorVisualEdits(targetView, edits),
-        });
+        }));
         return result.accepted ? result.snapshots[0] : null;
       },
       // Teardown may report a draft after the next document became active.
-      // Bind ownership when creating the pane, not when receiving its callback.
       onRecovery: (fileId, recovery) => updatePMRecovery(owner, fileId, recovery),
     };
+    return target;
   }
   const pmReview = $derived({
     comments: pmReviewComments,
@@ -1105,7 +1137,7 @@
     };
   });
 
-  let view = null;
+  let view = $state.raw(null);
   // One editor state per file, made the first time that file is opened and
   // kept afterwards. Switching files swaps the state rather than rebuilding
   // it, so a visit to another chapter costs nothing and keeps the undo
@@ -1120,6 +1152,7 @@
   // (the position on the top screen row and the pixels scrolled into it), and
   // put back after each swap.
   let states = new WeakMap();
+  const sourceSelectionCursors = new WeakMap();
   let tops = new WeakMap();
   let activeDocument = null;
   const stateMap = (document_) => {
@@ -1170,6 +1203,12 @@
     return same && index === list.length;
   }
 
+  function activeTextDocument() {
+    if (!useProseMirror) return view?.state.doc;
+    const source = session && showing ? getTextFromDoc(showing)?.toString() : null;
+    return source == null ? null : Text.of(source.split("\n"));
+  }
+
   /// Paints what a compile had to say: an underline on the span it names, a
   /// mark in the gutter of that line, and the message and hints on hover.
   /// Called with an empty list to clear, which a successful render does.
@@ -1178,9 +1217,12 @@
   /// CodeMirror counts in; a diagnostic with no span (line 0) has no place to
   /// be painted and is left to the badge and the panel.
   export function setDiagnostics(list) {
-    if (!view) return;
     all = list || [];
-    const doc = view.state.doc;
+    const doc = activeTextDocument();
+    if (!doc) {
+      shown = [];
+      return;
+    }
     const place = (line, column) => {
       const at = doc.line(Math.min(Math.max(line, 1), doc.lines));
       return Math.min(at.from + Math.max(column - 1, 0), at.to);
@@ -1222,6 +1264,7 @@
     // of messages is unchanged. A live preview compiles on every keystroke and
     // mostly says the same again, so a list the view already shows is not sent:
     // rebuilding the lint state redraws the gutter.
+    if (!view) return;
     const drawn = untrack(() => check) ? shown : [];
     if (!lintHolds(view.state, drawn)) view.dispatch(setLintDiagnostics(view.state, drawn));
     // The gutter marks are the only sign of a compile's result, and a screen
@@ -1244,9 +1287,9 @@
   /// file on screen would say "1 error" and then refuse to go to it. Reaching
   /// one in another file opens that file first.
   export function nextDiagnostic() {
-    if (!view) return false;
+    if (!useProseMirror && !view) return false;
     // In this file, after the caret: the ordinary case, and no swap.
-    const at = view.state.selection.main.head;
+    const at = caret();
     const here = shown.find((diagnostic) => diagnostic.from > at);
     if (here) {
       goTo(here.from);
@@ -1268,7 +1311,7 @@
   /// view is showing the text it is an offset into -- which is why this is one
   /// function and not the caller doing both.
   export function goToIn(id, at, options = {}) {
-    if (!view || !id) return;
+    if (!session || !id) return;
     show(id, { focus: options.focus ?? true });
     goTo(at, options);
   }
@@ -1277,10 +1320,11 @@
   /// diagnostic in the panel does, and what the badge does when the next one
   /// is in another chapter.
   export function openAt(id, line, column = 1, options = {}) {
-    if (!view || !id) return;
+    if (!session || !id) return;
     show(id, { focus: options.focus ?? true });
     // The state has just been swapped, so the coordinates are this file's.
-    const doc = view.state.doc;
+    const doc = activeTextDocument();
+    if (!doc) return;
     const at = doc.line(Math.min(Math.max(line, 1), doc.lines));
     goTo(Math.min(at.from + Math.max(column - 1, 0), at.to), options);
   }
@@ -1298,12 +1342,13 @@
   /// view. What choosing a result in the Search panel does. The editor takes
   /// focus unless `focus` is false, so Enter in the search box can keep stepping.
   export function selectIn(id, from, to, { focus = true } = {}) {
-    if (!view || !id) return;
+    if (!session || !id) return;
     show(id);
     if (useProseMirror) {
       selectVisualSource(id, from, to, focus, false);
       return;
     }
+    if (!view) return;
     const length = view.state.doc.length;
     const clamp = (at) => Math.min(Math.max(Number(at) || 0, 0), length);
     const anchor = clamp(from);
@@ -1317,8 +1362,9 @@
   /// Visual replacements use the same batch writer as other Visual commands.
   /// Source replacements dispatch to the active view or write directly to offscreen text.
   export function replaceIn(id, edits) {
-    if (!editable || !session || !view || !id || !edits?.length) return false;
+    if (!editable || !session || !id || !edits?.length) return false;
     if (useProseMirror) return applyVisualExternalEdits(new Map([[id, edits]]), null, { allowLoadingPane: true });
+    if (!view) return false;
     // CodeMirror changes all refer to the document as it was, and out-of-order
     // specs are composed one by one, which is quadratic. So ascending.
     const sorted = [...edits].sort((a, b) => a.from - b.from);
@@ -1361,7 +1407,7 @@
   let selectionMount = Symbol();
 
   export function activeSelection() {
-    if (!view || !showing || !session) return null;
+    if (!showing || !session) return null;
     const textBinding = getTextFromDoc(showing)?.id ?? showing;
     if (useProseMirror) {
       if (!pmPane || pmPane.mountedFile() !== showing) return null;
@@ -1373,6 +1419,7 @@
       return selectionSnapshot({ file: place.file || showing, textBinding, mountToken: selectionMount, surfaceToken: pmPane.mountToken(),
         revision: selectionRevision, ranges: [{ anchor: place.anchor, head: place.head }] });
     }
+    if (!view) return null;
     const selection = view.state.selection;
     return selectionSnapshot({ file: showing, textBinding, mountToken: selectionMount, surfaceToken: selectionMount, revision: selectionRevision,
       ranges: selection.ranges.map(({anchor, head}) => ({anchor, head})), primary: selection.mainIndex });
@@ -1392,9 +1439,10 @@
   /// `colour` is their presence colour, a "#rrggbb" hex, or anything else for
   /// the theme's fallback.
   export function revealPeer(id, from, to = from, colour = "") {
-    if (!view || !id) return;
+    if (!session || !id) return;
     // Looking at a collaborator is not typing: the keyboard stays put.
     show(id, { focus: false });
+    if (useProseMirror || !view) return;
     const length = view.state.doc.length;
     const clamp = (at) => Math.min(Math.max(Number(at) || 0, 0), length);
     const start = clamp(Math.min(from, to));
@@ -1449,7 +1497,15 @@
   }
 
   export function focus() {
-    if (pmPane) return pmPane.focus();
+    if (useProseMirror) {
+      const id = showing;
+      const focusPane = () => {
+        if (useProseMirror && showing === id && pmPane?.mountedFile() === id) pmPane.focus();
+      };
+      if (pmPane?.mountedFile() === id) focusPane();
+      else void tick().then(focusPane);
+      return;
+    }
     view?.focus();
   }
 
@@ -1501,16 +1557,35 @@
   // The caret and the scroll place of the view, for the reader to keep while
   // the page is hidden.
   export function place() {
+    if (useProseMirror && session && showing) {
+      if (activeDocument !== session.doc) return null;
+      const text = getTextFromDoc(showing);
+      if (!text) return null;
+      const last = pmTarget?.owner === activeDocument && pmTarget.id === showing &&
+        pmTarget.editFile.containerId === text.id ? pmTarget.lastCaret : undefined;
+      const head = activeSelection()?.head ??
+        last ??
+        states.get(activeDocument)?.get(showing)?.selection.main.head;
+      if (head == null) return null;
+      const scroll = topMap(session.doc).get(showing) ?? { top: 0, offset: 0 };
+      return { caret: Math.max(0, Math.min(head, text.length)), ...scroll };
+    }
     if (!view) return null;
-    return { caret: useProseMirror ? activeSelection()?.head ?? view.state.selection.main.head : view.state.selection.main.head, ...scrollPlace() };
+    return { caret: view.state.selection.main.head, ...scrollPlace() };
   }
 
   // Puts back a place kept by place(), in the file already shown. It does not
   // focus the editor: focusing a field on a phone raises the keyboard, and the
   // person has not asked to type.
   export function restorePlace(id, { caret = 0, top = 0, offset = 0 } = {}) {
-    if (!view || !id) return;
+    if (!session || !id) return;
     show(id, { focus: false });
+    if (useProseMirror) {
+      topMap(session.doc).set(id, { top, offset });
+      selectVisualSource(id, caret, caret, false, false);
+      return;
+    }
+    if (!view) return;
     const end = view.state.doc.length;
     const clamp = (at) => Math.min(Math.max(0, at), end);
     view.dispatch({ selection: { anchor: clamp(caret) } });
@@ -1521,8 +1596,9 @@
   // file, in its own format, then puts the caret back in the editor. Named
   // formatSelection because `format` is the document's format prop.
   export function formatSelection(id) {
-    if (!view || editable === false) return false;
+    if (editable === false) return false;
     if (useProseMirror) return visualEditPane()?.formatSelection(id) ?? false;
+    if (!view) return false;
     const done = applyFormat(view, formatOf(pathOfDoc(session.doc, showing)), id);
     view.focus();
     return done;
@@ -1554,7 +1630,6 @@
   }
 
   export function editAvailability() {
-    if (!view) return {};
     const history = editHistory;
     if (useProseMirror) {
       const pane = visualEditPane();
@@ -1572,6 +1647,7 @@
           (!id.startsWith("heading-") || Number(id.slice(8)) <= maxHeading)])),
       };
     }
+    if (!view) return {};
     const format = formatHere();
     const selected = !view.state.selection.main.empty;
     return {
@@ -1756,8 +1832,7 @@
     const binding = pmTarget?.editFile;
     if (!binding || binding.doc !== session?.doc || binding.fileId !== showing ||
         binding.containerId !== text.id || pmPane?.mountedFile() !== showing) return false;
-    const source = text.toString();
-    return pmTarget.mirrorMatches(source) && (pmPane.isReady() ? pmPane.getSource() === source : allowLoadingPane);
+    return pmPane.isReady() ? pmPane.getSource() === text.toString() : allowLoadingPane;
   }
 
   // Capture the target using Loro cursors. Unlike raw CodeMirror offsets, these
@@ -1765,11 +1840,10 @@
   // session and file identity are retained so a late dialog result cannot
   // write into a different document.
   export function captureInsertTarget() {
-    if (!view || !session || !showing || editable === false) return null;
+    if (!session || !showing || editable === false || (!useProseMirror && !view)) return null;
     const doc = session.doc;
     const loroText = getTextFromDoc(showing);
     if (!loroText) return null;
-    // In Visual mode the mounted CodeMirror view has a parked selection.
     if (useProseMirror && !visualInsertReady(loroText)) return null;
     const snapshot = activeSelection();
     if (!snapshot || snapshot.file !== showing) return null;
@@ -1804,14 +1878,15 @@
   // alongside the serializable context rather than in the menu itself.
   export function getInsertContext() {
     const target = captureInsertTarget();
-    if (!target || !view) return null;
+    if (!target) return null;
     const doc = target.doc;
     const path = pathOfDoc(doc, showing);
     const insertFormat = documentFormat(path) || (!path ? format : "");
     const tree = treeForDoc(doc);
     const entryPath = entry || path;
     const entryText = tree.texts?.[entryPath] || "";
-    const source = target.visualSource ?? view.state.doc.toString();
+    const source = target.visualSource ?? view?.state.doc.toString();
+    if (source == null) return null;
     // The stable file ID behind each path, kept beside the target rather than
     // in the context. applyInsertResult compares against it, so a path that
     // names a different file by the time the dialog applies is refused.
@@ -1858,48 +1933,71 @@
   }
 
   function visualBatchContext({ allowLoadingPane = false } = {}) {
-    const doc = session?.doc, activeFile = showing, activeView = view, pane = pmPane, target = pmTarget;
-    if (!doc || !activeFile || !editable || !useProseMirror || !activeView || activeView.state.readOnly) return null;
+    const owner = session, doc = owner?.doc, activeFile = showing, pane = pmPane, target = pmTarget;
+    if (!doc || !activeFile || !editable || !useProseMirror || !pane) return null;
     const text = getTextFromDoc(activeFile);
     if (!text || !visualInsertReady(text, allowLoadingPane)) return null;
-    const isCurrent = () => doc === session?.doc && activeFile === showing && activeView === view &&
-      target === pmTarget && pane === pmPane && useProseMirror && editable && !activeView.state.readOnly;
+    const mountToken = pane.mountToken();
+    const isCurrent = () => owner === session && doc === session?.doc && activeFile === showing &&
+      target === pmTarget && pane === pmPane && mountToken === pane.mountToken() &&
+      pane.mountedFile() === activeFile && useProseMirror && editable;
     const readSnapshot = (fileId) => isCurrent()
       ? readEditSnapshot(doc, fileId, pathOfDoc(doc, fileId), fileId === activeFile ? selectionRevision
         : textRevisions.get(getTextFromDoc(fileId)?.id) ?? 0)
       : null;
-    return { activeFile, activeView, pane, readSnapshot };
+    return { activeFile, pane, readSnapshot };
   }
 
-  /** @param {Transaction} [snippetTransaction] */
-  function submitVisualBatch(context, editPlans, selection, snippetTransaction) {
-    const { activeFile, activeView, readSnapshot } = context;
+  // The Visual pane owns its caret while mounted. Save the previous selection
+  // on the shared Loro step so Source can restore it if it later undoes the edit.
+  /** @template T
+   * @param {typeof editHistory} history
+   * @param {Parameters<typeof submitEditTransaction>[0][]} plans
+   * @param {() => T} submit
+   * @returns {T}
+   */
+  function withVisualUndoSelection(history, plans, submit) {
+    const manager = history?.bindingManager();
+    const selection = activeSelection();
+    const text = getTextFromDoc(showing);
+    if (!manager || !selection || selection.file !== showing || !text ||
+        selection.textBinding !== text.id || selection.from < 0 || selection.to > text.length ||
+        !plans.some(plan => plan.file.doc === activeDocument && plan.file.fileId === showing &&
+          plan.file.containerId === text.id && plan.baseRevision === selection.revision &&
+          plan.source !== plan.baseSource)) return submit();
+
+    const anchor = cursorAt(text, selection.anchor, 0);
+    const head = cursorAt(text, selection.head, 0);
+    if (!anchor || !head) return submit();
+    manager.setOnPush(isUndo => ({ value: null, cursors: isUndo ? [anchor, head] : [] }));
+    try {
+      return submit();
+    } finally {
+      // A Source binding installed during submission owns its own callback.
+      if (!view && editHistory === history) manager.setOnPush(null);
+    }
+  }
+
+  function submitVisualBatch(context, editPlans, selection) {
+    const { readSnapshot } = context;
     const history = editHistory;
-    let mirrored = false;
-    const submitted = submitEditBatch(editPlans, {
+    const submitted = withVisualUndoSelection(history, editPlans, () => submitEditBatch(editPlans, {
       readSnapshot, selection, history,
       anchors: session.anchors, anchorMemory: session.anchorMemory,
       tracked, me, schedulePrune: scheduleIdlePrune,
       onTextCommit: () => history?.onVimLocalEdit(),
-      onCommitted(edits, fileId) {
-        if (fileId === activeFile) {
-          mirrorVisualEdits(activeView, edits, snippetTransaction);
-          mirrored = true;
-        }
-      },
-    });
+    }));
     if (submitted.committed || (submitted.accepted && editPlans.some(plan => plan.source !== plan.baseSource))) {
       history?.visualGroups.isolateNext(history.bindingManager());
     }
     if (!submitted.accepted && submitted.committed) reconcileShown();
-    if (submitted.accepted && snippetTransaction && !mirrored) mirrorVisualEdits(activeView, [], snippetTransaction);
     return submitted;
   }
 
   function applyVisualExternalEdits(editsByFile, selectionBias = null, options = undefined) {
     const context = visualBatchContext(options);
     if (!context) return false;
-    const { activeFile, activeView, pane, readSnapshot } = context;
+    const { activeFile, pane, readSnapshot } = context;
     const editPlans = [];
     let selection;
     for (const [fileId, edits] of editsByFile) {
@@ -1915,7 +2013,7 @@
         if (selectionBias !== null) {
           const place = activeSelection()?.ranges[0];
           if (place) {
-            const changes = activeView.state.changes(plan.changes);
+            const changes = ChangeSet.of(plan.changes, plan.baseSource.length);
             const { anchor, head } = EditorSelection.range(place.anchor, place.head).map(changes, selectionBias);
             selection = { anchor, head };
           }
@@ -1931,12 +2029,15 @@
   function applyVisualInsert(result, capturedContext, plans, showingKey, from, to, focus) {
     const context = visualBatchContext();
     if (!context) return false;
-    const { activeView, pane, readSnapshot } = context;
+    const target = pmTarget;
+    const { pane, readSnapshot } = context;
     let insert = toLf(result.text);
     const editPlans = [];
     let insertionStart = from;
+    /** @type {{anchor: number, head: number} | undefined} */
+    let firstField;
     /** @type {Transaction | undefined} */
-    let snippetTransaction;
+    let snippetExpansion;
     for (const [key, { file, edits }] of plans) {
       const snapshot = readSnapshot(file);
       if (!snapshot || String(snapshot.file.containerId) !== key) return false;
@@ -1955,26 +2056,25 @@
           if (!setup) return false;
           const insertionEnd = insertionStart + to - from;
           // Run CodeMirror's template expansion against the source after setup.
-          // Only the committed batch is mirrored into the mounted editor.
           const state = EditorState.create({
             doc: setup.source,
             selection: { anchor: insertionStart, head: insertionEnd },
-            extensions: [
-              indentUnit.of(activeView.state.facet(indentUnit)),
-              EditorState.allowMultipleSelections.of(true),
-            ],
+            extensions: EditorState.allowMultipleSelections.of(true),
           });
           /** @type {Transaction[]} */
-          const transactions = [];
+          const expansions = [];
           snippet(snippetTemplate(insert))({
-            state, dispatch: transaction => transactions.push(transaction),
+            state, dispatch: transaction => expansions.push(transaction),
           }, null, insertionStart, insertionEnd);
-          snippetTransaction = transactions[0];
-          if (!snippetTransaction) return false;
-          snippetTransaction.changes.iterChanges((_from, _to, _start, _end, text) => {
+          const expansion = expansions[0];
+          if (!expansion) return false;
+          snippetExpansion = expansion;
+          expansion.changes.iterChanges((_from, _to, _start, _end, text) => {
             insert = text.toString();
           });
-          if (snippetTransaction.changes.empty) insert = "";
+          if (expansion.changes.empty) insert = "";
+          const { anchor, head } = expansion.newSelection.main;
+          firstField = { anchor, head };
         }
         changes.push({ from, to, insert, expected: snapshot.source.slice(from, to) });
       }
@@ -1986,16 +2086,17 @@
     const offset = (value) => insertionStart + (Number.isInteger(value)
       ? toLf(result.text.slice(0, Math.max(0, value))).length
       : insert.length);
-    const firstField = snippetTransaction?.newSelection.main;
-    const selection = firstField
-      ? { anchor: firstField.anchor, head: firstField.head }
-      : { anchor: offset(result.selection?.anchor), head: offset(result.selection?.head) };
-    const submitted = submitVisualBatch(context, editPlans, selection, snippetTransaction);
+    const selection = firstField ?? { anchor: offset(result.selection?.anchor), head: offset(result.selection?.head) };
+    const submitted = submitVisualBatch(context, editPlans, selection);
     if (!submitted.accepted) {
       if (submitted.committed) releaseInsertContext(capturedContext);
       return false;
     }
-    pane.selectSource(selection.anchor, selection.head, focus);
+    const selected = pane.selectSource(selection.anchor, selection.head, focus);
+    visualSnippet = selected && snippetExpansion?.effects.length
+      ? { target, source: snippetExpansion.newDoc.toString(),
+          revision: selectionRevision, effects: snippetExpansion.effects }
+      : null;
     releaseInsertContext(capturedContext);
     return true;
   }
@@ -2003,14 +2104,14 @@
   // Validate every change before touching shared text. Preamble setup and the
   // snippet share the active editor's Loro transaction and undo entry.
   export function applyInsertResult(result, capturedContext = null, { focus = true } = {}) {
-    if (!result || typeof result.text !== "string" || !view || !session || !editable) return false;
+    if (!result || typeof result.text !== "string" || !session || !editable) return false;
     const target = insertTargets.get(capturedContext?.targetId);
     if (!target || target.session !== session || target.doc !== session.doc || target.file !== showing || pathOfDoc(target.doc, showing) !== capturedContext.path) return false;
     const loroText = getTextFromDoc(showing);
     const doc = target.doc;
     if (!loroText) return false;
     if (target.surface === "visual" && (!useProseMirror || !visualInsertReady(loroText))) return false;
-    if (target.surface === "source" && useProseMirror) return false;
+    if (target.surface === "source" && (useProseMirror || !view)) return false;
     const currentSelection = activeSelection();
     if (!currentSelection || currentSelection.mountToken !== target.selectionIdentity?.mountToken ||
         currentSelection.textBinding !== target.selectionIdentity?.textBinding) return false;
@@ -2130,25 +2231,15 @@
     return true;
   }
 
+  function healFile(id) {
+    if (editable && healLineEndings(getTextFromDoc(id))) session.doc.commit({ origin: LINE_ENDINGS_ORIGIN });
+  }
+
   /// Builds the state for one file, bound to its own LoroText.
   function stateFor(id) {
     const text = getTextFromDoc(id);
-    // A body from before line endings were normalised can still hold carriage
-    // returns. CodeMirror drops them when the state is built below, and the
-    // binding copies view offsets into the text, so every edit on such a file
-    // would land early (gh#74). The text is rewritten to LF before the binding
-    // mounts, under an origin the undo manager below excludes, so that undo
-    // cannot bring the CRs back.
-    if (editable && healLineEndings(text)) session.doc.commit({ origin: LINE_ENDINGS_ORIGIN });
     const path = pathOfDoc(session.doc, id);
     const bound = session.doc;
-    if (!editHistory) {
-      editHistory = createEditHistory(bound, {
-        ownsVisualCaret: () => Boolean(useProseMirror && pmPane?.isReady()),
-        activeTextId: () => pmTarget?.editFile.containerId,
-      });
-      editHistory.setVisualMode(untrack(() => visual));
-    }
     const history = editHistory;
 
     // Who the caret belongs to. The session publishes {name, color, tab}; the
@@ -2159,19 +2250,7 @@
     // stylesheet falls back to a theme token rather than to a colour written
     // down here.
     const { name: userName, colorClassName } = localCursorUser(session.localPresence?.());
-    // CodeMirror remains mounted behind the visual editor. Its blur and document
-    // updates must not withdraw the caret currently owned by ProseMirror.
     const store = session.ephemeral;
-    const sourceEphemeral = store && new Proxy(store, {
-      get(target, property) {
-        if (property === "delete") return (key) => {
-          if (key === getCursorEphemeralKey(bound) && useProseMirror && pmPane?.isFocused()) return;
-          return target.delete(key);
-        };
-        const value = target[property];
-        return typeof value === "function" ? value.bind(target) : value;
-      },
-    });
 
     const tracking = trackChanges(id, history);
     const historyManager = history.bindingManager();
@@ -2198,7 +2277,7 @@
         indentOnInput(),
         highlightSelectionMatches(),
         sourceHighlighting,
-        sourceLanguageCompartment.of(sourceLanguage(path, format)),
+        sourceLanguage(path, format),
         completionCompartment.of(completionOn(untrack(() => completion), completionProject)),
         completionExtension({
           project: completionProject,
@@ -2228,7 +2307,6 @@
         keymap.of([
           // Everyone tries Ctrl/Cmd-S in an editor.
           { key: "Mod-s", preventDefault: true, run: () => (onsave?.(), true) },
-          { key: "Mod-f", preventDefault: true, run: () => { if (useProseMirror) { pmPane?.openSearch(); return true; } return false; } },
           // Replace, which the search panel has always offered and no key
           // reached. The editor owns it, like everything else in the panel:
           // lib/commands.js names the binding so the menu and the shortcut
@@ -2308,7 +2386,7 @@
         // open on different files at once; they all share the same LoroDoc.
         // Before the binding, so the records are read before the text is written.
         tracking.before,
-        LoroExtensions(bound, sourceEphemeral && { user: { name: userName, colorClassName }, ephemeral: sourceEphemeral }, historyManager, () => text),
+        LoroExtensions(bound, store && { user: { name: userName, colorClassName }, ephemeral: store }, historyManager, () => text),
         // After the binding, so the text is written when this one looks.
         tracking.after,
         // After the change plugin, so the anchors follow records already written.
@@ -2397,24 +2475,6 @@
         checkCompartment.reconfigure(checkOn(untrack(() => check), citationKeys, indexChecks)),
       ],
     });
-  }
-
-  // Markdown and Typst language parsers are useful while source is visible, but each
-  // reparses every edit even though the ProseMirror surface is authoritative
-  // in Visual mode. Keep the CodeMirror view and all its other extensions
-  // alive, and suspend only this compartment until source mode returns.
-  function syncSourceLanguage(target, id, activeVisual = visual, canEdit = editable, fallback = format) {
-    if (!target || !id) return;
-    const path = pathOfDoc(session.doc, id);
-    const visualOwnsEditing = activeVisual && canEdit && pmTarget?.id === id
-      && ["markdown", "quarto", "typst"].includes(documentFormat(path));
-    const suspended = sourceLanguageCompartment.get(target.state) === noSourceLanguage;
-    if (suspended === visualOwnsEditing) return;
-    // Removing the outer compartment also destroys Typst's delayed-upgrade
-    // plugin, whose alive guard prevents an arriving WASM parser from being
-    // reinstalled in this hidden view. Source mode installs fresh support.
-    const extension = visualOwnsEditing ? noSourceLanguage : sourceLanguage(path, fallback);
-    target.dispatch({ effects: sourceLanguageCompartment.reconfigure(extension) });
   }
 
   // Cached per-file states keep their old search marks, so each show redraws them.
@@ -2603,69 +2663,156 @@
     });
   }
 
-  function show(id, { focus = true } = {}) {
-    if (!view || !id || id === showing) return;
-    // A flash still running belongs to the outgoing file. Clear it before its
-    // state is cached, or the timer would clear the incoming file's state instead
-    // and the old flash would come back later.
-    if (landingTimer) {
+  function cacheSource() {
+    if (!view || !showing || !activeDocument) return;
+    if (landingTimer || flashTimer) {
       clearTimeout(landingTimer);
-      landingTimer = 0;
-      view.dispatch({ effects: flashLanding.of(null) });
+      clearTimeout(flashTimer);
+      landingTimer = flashTimer = 0;
+      view.dispatch({ effects: [flashLanding.of(null), flashPresence.of(null)] });
     }
-    if (showing && activeDocument) {
-      stateMap(activeDocument).set(showing, view.state);
-      topMap(activeDocument).set(showing, scrollPlace());
+    const state = view.state;
+    const text = getTextFromDoc(showing);
+    const source = state.doc.toString();
+    if (text && pmTarget?.owner === activeDocument && pmTarget.id === showing &&
+        pmTarget.editFile.containerId === text.id && text.toString() === source) {
+      const { anchor, head, from, to, empty } = state.selection.main;
+      const start = cursorAt(text, from, empty ? 0 : -1, source);
+      // Keep the right edge on the last selected character so edits immediately
+      // after it stay outside the restored selection.
+      const preceding = to >= 2 ? source.codePointAt(to - 2) : undefined;
+      const last = to - (preceding !== undefined && preceding > 0xffff ? 2 : 1);
+      const end = empty ? undefined : cursorAt(text, last, 1, source);
+      if (start && (empty || end)) {
+        sourceSelectionCursors.set(state, { owner: activeDocument, textId: text.id,
+          start, end, backward: head < anchor });
+      }
     }
-    const document_ = session.doc;
-    const documentStates = stateMap(document_);
-    if (!documentStates.has(id)) documentStates.set(id, stateFor(id));
-    const state = documentStates.get(id);
-    const text = getTextFromDoc(id);
-    // While a file is inactive its LoroText can still receive remote edits, but
-    // its CodeMirror binding is not mounted to dispatch those edits. Reconcile
-    // the cached state before showing it, preserving its history and selection.
-    if (text && state.doc.toString() !== text.toString()) {
-      documentStates.set(id, state.update({
-        changes: textChange(state.doc.toString(), text.toString()),
-        annotations: Transaction.addToHistory.of(false),
-      }).state);
+    stateMap(activeDocument).set(showing, state);
+    topMap(activeDocument).set(showing, scrollPlace());
+  }
+
+  function sourceState(id) {
+    const documentStates = stateMap(activeDocument);
+    const state = documentStates.get(id) ?? stateFor(id);
+    const next = getTextFromDoc(id).toString();
+    const previous = state.doc.toString();
+    let result = previous === next ? state : state.update({
+      changes: textChange(previous, next),
+      annotations: Transaction.addToHistory.of(false),
+    }).state;
+    const presence = result.field(ephemeralStateField, false);
+    if (presence) {
+      // Source may have missed store updates while this state was cached.
+      const peers = visualPeers(session, id);
+      const present = new Set(peers.map(({ peer }) => peer));
+      const effects = [];
+      const checkout = session.doc.isDetached();
+      if (presence.isCheckout !== checkout) effects.push(ephemeralEffect.of({ type: "checkout", checkout }));
+      for (const peer of presence.remoteCursors.keys()) {
+        if (!present.has(peer)) effects.push(ephemeralEffect.of({ type: "delete", peer }));
+      }
+      for (const { peer, anchor, head, name, colorClassName } of peers) {
+        effects.push(
+          ephemeralEffect.of({ type: "cursor", peer, cursor: { anchor, head } }),
+          ephemeralEffect.of({ type: "user", peer, user: { name, colorClassName } }),
+        );
+      }
+      if (effects.length) result = result.update({ effects }).state;
     }
-    view.setState(documentStates.get(id));
-    activeDocument = document_;
+    documentStates.set(id, result);
+    return result;
+  }
+
+  let stopSourceScroll = null;
+  function unmountSource() {
+    if (!view) return;
+    stopSourceScroll?.();
+    stopSourceScroll = null;
+    viewCallbacks.delete(view);
+    drawnEmpty = null;
+    view.destroy();
+    view = null;
+    viewEdited = false;
+    const manager = editHistory?.bindingManager();
+    manager?.setOnPush(null);
+    manager?.setOnPop(null);
+  }
+
+  function prepareSource(focus) {
     syncKeys(view);
-    syncFeatures(view, id);
+    syncFeatures(view);
     syncTheme(view);
     reportFormat(view);
     syncSearch(view);
-    selectionMount = Symbol();
-    showing = id;
-    pmTarget = makePMTarget(document_, id, view, pathOfDoc(document_, id));
-    syncSourceLanguage(view, id);
-    announced = "";
-    // A file this browser has open is where its caret is, which is what the
-    // file list shows beside each name.
-    session.inFile?.(id);
-    onfilechange?.(id);
-    // The marks belong to files, so they are drawn again for the file now on
-    // screen. What the compiler said has not changed; where it applies has.
     setDiagnostics(all);
-    // A state carries no decorations until something puts them there.
     drawChanges();
     drawCommentMarks();
-    // The authorship marks belong to the file too, and the summary the reader
-    // shows is for the file now on screen.
     drawAuthorship();
     if (focus) view.focus();
-    // Put the scroll back where the file was left, last, after everything
-    // above has reconfigured the view. A caller that jumps somewhere (goToIn,
-    // openAt) calls goTo after show and scrolls again, so that jump wins.
-    const saved = topMap(document_).get(id);
+    const saved = topMap(activeDocument).get(showing);
     if (saved !== undefined) scrollBack(saved);
   }
 
-  /// The file the view is showing, which the reader asks when it has a
-  /// diagnostic to place or a caret to follow.
+  function mountSource(parent, focus) {
+    if (view || !parent || !showing || useProseMirror || !session || !getTextFromDoc(showing)) return;
+    const target = new EditorView({ state: sourceState(showing), parent });
+    view = target;
+    viewCallbacks.set(target, { onsave, onquit });
+    let frame = 0;
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(() => { frame = 0; noteSeen(); });
+    };
+    target.scrollDOM.addEventListener("scroll", onScroll, { passive: true });
+    stopSourceScroll = () => {
+      target.scrollDOM.removeEventListener("scroll", onScroll);
+      cancelAnimationFrame(frame);
+    };
+    prepareSource(focus);
+    const pending = sourceSelection;
+    const snippet = visualSnippet;
+    visualSnippet = null;
+    sourceSelection = null;
+    if (pending?.target === pmTarget && pending.target.id === showing &&
+        pending.source === target.state.doc.toString()) {
+      // Dispatch through the mounted binding so the undo plugin records it.
+      const { anchor, head } = pending.selection;
+      if (snippet?.target === pmTarget && snippet.source === pending.source &&
+        pmTarget.editFile.containerId === getTextFromDoc(showing)?.id &&
+        snippet.revision === selectionRevision) {
+        target.dispatch({ effects: snippet.effects });
+      }
+      target.dispatch({ selection: EditorSelection.range(anchor, head) });
+    }
+  }
+
+  let focusSource = true;
+  function show(id, { focus = true, announce = true } = {}) {
+    if (!id || id === showing || activeDocument !== session?.doc || !getTextFromDoc(id)) return;
+    cacheSource();
+    sourceSelection = null;
+    visualSnippet = null;
+    showing = id;
+    selectionMount = Symbol();
+    selectionRevision = 0;
+    healFile(id);
+    pmTarget = makePMTarget(activeDocument, id, pathOfDoc(activeDocument, id));
+    focusSource = focus;
+    announced = "";
+    if (useProseMirror) {
+      unmountSource();
+      setDiagnostics(all);
+      drawChanges();
+      drawCommentMarks();
+      drawAuthorship();
+    } else if (view) {
+      view.setState(sourceState(id));
+      prepareSource(focus);
+    } else if (host) mountSource(host, focus);
+    session.inFile?.(id);
+    if (announce) onfilechange?.(id);
+  }
+
   export function openFile() {
     return showing;
   }
@@ -2677,84 +2824,65 @@
   });
 
   $effect(() => {
-    if (!host || !session || view) return;
-    // Creating the editor calls reader callbacks that read and update UI
-    // state. Only host/session own this lifecycle; incidental callback reads
-    // must not recreate the editor when a pane or diagnostic changes.
+    const activeSession = session;
+    const doc = activeSession?.doc;
+    if (!doc) return;
     return untrack(() => {
-      const initial = untrack(() => {
-        const first = file || textIdForPath(session.doc, openingFile(treeForDoc(session.doc).texts)) || "";
-        showing = first;
-        const documentStates = stateMap(session.doc);
-        if (first && !documentStates.has(first)) documentStates.set(first, stateFor(first));
-        activeDocument = session.doc;
-        return { first, state: documentStates.get(first) || stateFor(first) };
+      activeDocument = doc;
+      editHistory = createEditHistory(doc, {
+        ownsVisualCaret: () => Boolean(useProseMirror && pmPane?.isReady()),
+        activeTextId: () => pmTarget?.editFile.containerId,
       });
-      selectionMount = Symbol();
-      selectionRevision = 0;
-      view = new EditorView({
-        state: initial.state,
-        parent: host,
-      });
-      if (showing) {
-        pmTarget = makePMTarget(session.doc, showing, view, pathOfDoc(session.doc, showing));
-        syncSourceLanguage(view, showing);
-      }
-      untrack(() => viewCallbacks.set(view, { onsave, onquit }));
-      // Keeps lastSeen current while the editor is on screen, once a frame at most.
-      let seenFrame = 0;
-      const onScroll = () => {
-        if (!seenFrame) seenFrame = requestAnimationFrame(() => { seenFrame = 0; noteSeen(); });
-      };
-      view.scrollDOM.addEventListener("scroll", onScroll, { passive: true });
-      syncKeys(view);
-      syncFeatures(view, initial.first);
-      const unsubscribeMode = onMode(() => { syncTheme(view); });
-      // The font and line height are the person's, and a change in the settings row lands here.
+      editHistory.setVisualMode(visual);
+      const first = file || textIdForPath(doc, openingFile(treeForDoc(doc).texts)) || "";
+      show(first, { announce: false });
+      const unsubscribeMode = onMode(() => syncTheme(view));
       startEditorType();
       const unsubscribeFont = onFont(() => {
         view?.requestMeasure();
-        // A newly chosen installed font may finish loading after the change.
         globalThis.document?.fonts?.ready?.then(() => view?.requestMeasure());
       });
       const unsubscribeLineHeight = onLineHeight(() => view?.requestMeasure());
-      drawChanges();
-      drawAuthorship();
-      if (initial.first) session.inFile?.(initial.first);
-      const bibliographyWatcher = scheduleBibliography;
-      const unsubscribeBibliography = session.onFiles?.(bibliographyWatcher);
-      // Changes imported from other people, or decided by them, arrive in the
-      // document without a keystroke here. A local write from outside the
-      // view, such as a decision in the Changes panel, is copied into it.
-      const subscribedDoc = session.doc;
-      const unsubscribeChanges = subscribedDoc.subscribe((batch) => {
+      const unsubscribeBibliography = activeSession.onFiles?.(scheduleBibliography);
+      const unsubscribeChanges = doc.subscribe((batch) => {
         for (const event of batch.events) {
           if (event.diff.type === "text") {
             textRevisions.set(event.target, (textRevisions.get(event.target) ?? 0) + 1);
           }
         }
         untrack(() => {
-          if (session?.doc !== subscribedDoc || activeDocument !== subscribedDoc || !showing) return;
-          const activeText = getTextFromDoc(showing);
-          if (!activeText) return;
-          const activeTextId = activeText.id;
+          if (session !== activeSession || activeDocument !== doc || !showing) return;
+          const activeTextId = pmTarget?.editFile.containerId;
           if (!batch.events.some((event) => event.target === activeTextId && event.diff.type === "text" &&
               event.diff.diff.some((delta) => delta.insert || delta.delete))) return;
-          // Visual submissions read the new revision when the commit returns.
           selectionRevision++;
           indexDirty = true;
-          if (pmTarget?.owner === subscribedDoc && pmTarget.id === showing && pmPane?.mountedFile() === showing) {
-            pmPane.syncDocument(visualChangeSet(batch.events, activeTextId, pmPane.getSource(), activeText.toString()));
+          if (useProseMirror) {
+            const pane = pmPane?.mountedFile() === showing ? pmPane : null;
+            const before = pane?.getSource();
+            const text = getTextFromDoc(showing);
+            const snippet = visualSnippet;
+            visualSnippet = null;
+            if (text && text.id === activeTextId) {
+              const after = text.toString();
+              const changes = visualChangeSet(batch.events, activeTextId, before, after);
+              if (changes && snippet?.target === pmTarget && snippet.source === before &&
+                  snippet.revision === selectionRevision - 1) {
+                visualSnippet = { target: pmTarget, source: after, revision: selectionRevision,
+                  effects: StateEffect.mapEffects(snippet.effects, changes) };
+              }
+              const marks = changes ?? visualChangeSet(batch.events, activeTextId, null, after);
+              if (marks) syncVisualCommentMarks(showing, marks);
+              pane?.syncDocument(before == null ? null : changes);
+            }
+            onchange?.();
           }
         });
         queueMicrotask(() => {
-          if (batch.by === "local") {
-            // A commit that came from typing in this view cannot have diverged
-            // from it; only writes from elsewhere (the Changes panel) need it.
-            if (batch.origin !== ANCHORS_ORIGIN && batch.origin !== PRUNE_ORIGIN) {
-              if (viewEdited) viewEdited = false;
-              else reconcileShown();
-            }
+          if (session !== activeSession || activeDocument !== doc) return;
+          if (view && batch.by === "local" && batch.origin !== ANCHORS_ORIGIN && batch.origin !== PRUNE_ORIGIN) {
+            if (viewEdited) viewEdited = false;
+            else reconcileShown();
           }
           scheduleDraw();
           scheduleAuthorship();
@@ -2762,7 +2890,6 @@
       });
       refreshBibliography();
       refreshIndex();
-      view.focus();
       return () => {
         bibliographyGeneration += 1;
         clearTimeout(bibliographyTimer);
@@ -2774,28 +2901,20 @@
         unsubscribeMode();
         unsubscribeFont();
         unsubscribeLineHeight();
-        view?.scrollDOM.removeEventListener("scroll", onScroll);
-        cancelAnimationFrame(seenFrame);
-        if (view) viewCallbacks.delete(view);
         cancelAnimationFrame(formatFrame);
         formatFrame = 0;
-        view?.destroy();
-        // Plugin destruction first removes document subscriptions and finishes
-        // Vim's merge-boundary cleanup. The manager owns WASM callbacks that
-        // capture the binding's UndoPluginValue (and its EditorView), so merely
-        // dropping the JS reference leaves the closed editor rooted in WASM.
-        // It is shared across this lifecycle's files and is freed only here.
+        unmountSource();
+        // Release the manager only after its CodeMirror binding is destroyed.
         editHistory?.destroy();
         insertTargets.clear();
         textRevisions.clear();
-        // Cached states embed their UndoManager. Reset both caches together;
-        // retaining one while clearing the other makes menu availability and
-        // the state bound to the view disagree after a lifecycle rebind.
         states = new WeakMap();
-        editHistory = null;
         tops = new WeakMap();
+        editHistory = null;
+        sourceSelection = null;
+        visualSnippet = null;
+        focusSource = true;
         lastSeen = null;
-        view = null;
         pmTarget = null;
         pmPane = null;
         activeDocument = null;
@@ -2804,32 +2923,47 @@
     });
   });
 
-  // Opening another file is a swap, not a rebuild. Kept out of the effect
-  // above so that creating the view and changing which file it shows are two
-  // separate things: the first happens once, the second whenever somebody
-  // chooses a name in the list.
   $effect(() => {
-    if (view && file) {
-      show(file);
+    const id = file;
+    const activeSession = session;
+    if (activeSession && id) untrack(() => {
+      show(id);
       scheduleBibliography();
-    }
+    });
   });
 
-  $effect(() => {
-    const activeVisual = visual, canEdit = editable, fallback = format;
-    const target = untrack(() => view), id = untrack(() => pmTarget?.id);
-    if (target && id) untrack(() => {
-      if (editHistory?.setVisualMode(activeVisual)) {
-        selectionMount = Symbol();
-        selectionRevision = 0;
+  $effect.pre(() => {
+    const target = pmTarget;
+    const activeVisual = visual;
+    const ownsVisual = useProseMirror;
+    untrack(() => {
+      if (editHistory?.setVisualMode(activeVisual)) selectionMount = Symbol();
+      if (!target || target.owner !== session?.doc) return;
+      if (ownsVisual) {
+        if (view) {
+          focusSource = view.hasFocus;
+          cacheSource();
+          unmountSource();
+        }
+      } else if (pmPane?.mountedFile() === target.id) {
+        focusSource = pmPane.isFocused();
+        // Capture while the pane is still bound. Its teardown may run after
+        // Svelte has cleared the binding or the Source view has mounted.
+        const selection = pmPane.getSourceSelection();
+        if (selection) target.restoreSourceSelection(pmPane.getSource(), selection);
       }
-      syncSourceLanguage(target, id, activeVisual, canEdit, fallback);
     });
   });
 
   $effect(() => {
+    const parent = host;
+    const target = pmTarget;
+    if (parent && target && !useProseMirror) untrack(() => mountSource(parent, focusSource));
+  });
+
+  $effect(() => {
     void format;
-    if (view) scheduleBibliography();
+    if (session) untrack(scheduleBibliography);
   });
 
   // Draw the pending changes again when the selection or the viewer changes.
@@ -2838,7 +2972,7 @@
   $effect(() => {
     void selectedChange;
     void me;
-    if (!view) return;
+    if (!showing) return;
     try {
       drawChanges();
     } catch (error) {
@@ -2852,7 +2986,7 @@
   // `authorship`, so it is dropped first.
   $effect(() => {
     void authorship;
-    if (view) {
+    if (showing) {
       clearTimeout(authorshipTimer);
       untrack(() => drawAuthorship());
     }
@@ -2921,7 +3055,7 @@
 
 {#if useProseMirror && pmTarget}
   {#key pmTarget}
-    <ProseMirrorPane bind:this={pmPane} canEditSource={pmTarget.canEditSource} readSourceSelection={pmTarget.readSourceSelection} restoreSourceSelection={pmTarget.restoreSourceSelection} isActive={(paneToken) => pmPane?.mountToken() === paneToken && pmTarget?.id === showing && pmTarget?.owner === session?.doc} format={documentFormat(pmTarget.path)} spellcheck={proofing !== "off" && !usesHarper(proofing, documentFormat(pmTarget.path), () => pmTarget.getEditSnapshot()?.source ?? "")} project={() => paperProject(pmTarget.path)} subscribeProject={(refresh) => watchIncludeFiles(refresh, pmTarget.id)} sourcePath={pmTarget.path} fileId={pmTarget.id} bibliography={bibliographyEntries()} keys={keys} review={pmReview} quartoResults={(path) => quartoResults?.(path) ?? null} {resultsRevision} recoveryDraft={pmRecoveryByFile[pmTarget.id] ?? null} onRecovery={pmTarget.onRecovery} onCaret={() => oncaret?.()} getVisualHistory={pmTarget.getVisualHistory} mirrorMatches={pmTarget.mirrorMatches} editFile={pmTarget.editFile} getEditSnapshot={pmTarget.getEditSnapshot} submitVisualEdit={pmTarget.submitVisualEdit} activeFile={() => pmTarget?.id} onEditInSource={onEditInSource} canEditInSource={Boolean(onEditInSource) && !tracked && !suggestOnly} peers={remoteVisualPeers} onPresence={visualSelectionChanged} />
+    <ProseMirrorPane bind:this={pmPane} readSourceSelection={pmTarget.readSourceSelection} restoreSourceSelection={pmTarget.restoreSourceSelection} isActive={(paneToken) => pmPane?.mountToken() === paneToken && pmTarget?.id === showing && pmTarget?.owner === session?.doc} format={documentFormat(pmTarget.path)} spellcheck={proofing !== "off" && !usesHarper(proofing, documentFormat(pmTarget.path), () => pmTarget.getEditSnapshot()?.source ?? "")} project={() => paperProject(pmTarget.path)} subscribeProject={(refresh) => watchIncludeFiles(refresh, pmTarget.id)} sourcePath={pmTarget.path} fileId={pmTarget.id} bibliography={bibliographyEntries()} keys={keys} review={pmReview} quartoResults={(path) => quartoResults?.(path) ?? null} {resultsRevision} recoveryDraft={pmRecoveryByFile[pmTarget.id] ?? null} onRecovery={pmTarget.onRecovery} onCaret={() => oncaret?.()} getVisualHistory={pmTarget.getVisualHistory} editFile={pmTarget.editFile} getEditSnapshot={pmTarget.getEditSnapshot} submitVisualEdit={pmTarget.submitVisualEdit} activeFile={() => pmTarget?.id} onEditInSource={onEditInSource} canEditInSource={Boolean(onEditInSource) && !tracked && !suggestOnly} peers={remoteVisualPeers} onPresence={visualSelectionChanged} />
   {/key}
 {/if}
 <div class="editorhost" bind:this={host} style:display={useProseMirror ? "none" : undefined}></div>

@@ -9,8 +9,7 @@
 // the caret, waits for fonts, KaTeX and images, grows the viewport to the whole
 // document and writes `<variant>.png`. It also writes `metrics.json` for the
 // default light shot: the content height and, in document order, the top, height,
-// class list and first text of every `.cm-line` and block widget, so that empty
-// lines which take vertical space can be found.
+// class list and first text of the editor blocks in document order.
 //
 // Usage:
 //   node web/tests/browser/visual-screenshots.mjs --out /some/dir
@@ -168,9 +167,12 @@ Under randomization, a linear model gives a transparent route to the treatment e
 \end{document}
 `;
 
-// Runs in the page. It refers only to names the generated entry defines (tick,
-// EditorView, component, setPalette, setChoice), so its source is copied into
-// the entry as it stands.
+// Runs in the page. Prefer Visual when mounted, with a fallback for builds
+// whose Visual layer is still implemented in CodeMirror.
+function editorContent() {
+  const contents = document.querySelectorAll(".pm-paper .pmv2-content, .cm-editor .cm-content");
+  return Array.from(contents).find((content) => content.getClientRects().length > 0);
+}
 //
 // Waits until the page has stopped changing: fonts are loaded, every image has
 // finished, and the editor's markup has kept the same size for several frames.
@@ -185,9 +187,15 @@ async function settle() {
   const started = performance.now();
   while (stable < 12 && performance.now() - started < 10000) {
     await frame();
-    const images = Array.from(document.querySelectorAll(".cm-editor img"));
+    const content = editorContent();
+    if (!content) {
+      stable = 0;
+      last = -1;
+      continue;
+    }
+    const images = Array.from(content.querySelectorAll("img"));
     const loading = images.some((image) => !image.complete);
-    const size = document.querySelector(".cm-content").innerHTML.length + document.querySelector(".cm-content").getBoundingClientRect().height;
+    const size = content.innerHTML.length + content.getBoundingClientRect().height;
     stable = !loading && size === last ? stable + 1 : 0;
     last = size;
   }
@@ -195,35 +203,46 @@ async function settle() {
 }
 
 // Runs in the page. Puts the editor in one state: palette, mode, visual layer,
-// font size in pixels (null for the default) and the caret ("body" parks it on
-// the last line, "preamble" puts it on line 1).
+// zoom relative to the 14px Source default and the caret location.
 async function arrange({ palette, mode, visual, fontSize, caret }) {
   setPalette(palette);
   setChoice(mode);
   component.$set({ visual });
-  const editor = document.querySelector(".cm-editor");
-  // The editor reads its size from this variable, which the zoom code sets on the host.
-  if (fontSize) editor.style.setProperty("--editor-font-size", `${fontSize}px`);
-  else editor.style.removeProperty("--editor-font-size");
+  await tick();
   await settle();
-  const view = EditorView.findFromDOM(editor);
-  const text = view.state.doc.toString();
+  const content = editorContent();
+  if (!content) throw new Error("Active editor did not mount");
+  if (content.classList.contains("pmv2-content")) {
+    content.style.removeProperty("font-size");
+    if (fontSize) {
+      const base = parseFloat(getComputedStyle(content).fontSize);
+      content.style.fontSize = `${base * fontSize / 14}px`;
+    }
+  } else {
+    const editor = content.closest(".cm-editor");
+    if (fontSize) editor.style.setProperty("--editor-font-size", `${fontSize}px`);
+    else editor.style.removeProperty("--editor-font-size");
+  }
+  const text = component.text();
   const anchor = caret === "preamble" ? 0 : text.indexOf("\\end{document}") + 2;
-  view.dispatch({ selection: { anchor } });
+  component.goTo(anchor, { focus: false });
   await settle();
 }
 
-// Runs in the page. The height, in pixels, from the top of the scroller to the bottom of the content.
+// Runs in the page. Measure from the viewport top, including any Visual
+// toolbar and the page padding below the content.
 function contentHeight() {
-  const scroller = document.querySelector(".cm-scroller");
-  const content = document.querySelector(".cm-content");
-  return Math.ceil(content.getBoundingClientRect().bottom - scroller.getBoundingClientRect().top + scroller.scrollTop) + 8;
+  const content = editorContent();
+  const scroller = content.closest(".pm-app-scroll, .cm-scroller");
+  const page = content.closest(".pm-app-page");
+  const padding = page ? parseFloat(getComputedStyle(page).paddingBottom) : 8;
+  return Math.ceil(content.getBoundingClientRect().bottom + scroller.scrollTop + padding);
 }
 
 // Runs in the page. Every direct child of the content (a line or a block
 // widget) in document order, with where it sits and what it holds.
 function collectMetrics() {
-  const content = document.querySelector(".cm-content");
+  const content = editorContent();
   const origin = content.getBoundingClientRect().top;
   const items = Array.from(content.children)
     .filter((node) => !node.classList.contains("cm-widgetBuffer"))
@@ -252,7 +271,6 @@ function collectMetrics() {
 const pageSource = [
   `import ${JSON.stringify(join(root, "web/src/styles/app.css"))};`,
   `import { tick } from ${JSON.stringify(join(root, "web/node_modules/svelte/src/index-client.js"))};`,
-  `import { EditorView } from ${JSON.stringify(join(root, "web/node_modules/@codemirror/view/dist/index.js"))};`,
   `import { join as joinSession } from ${JSON.stringify(join(root, "web/src/lib/collab.js"))};`,
   `import { setPalette, setChoice } from ${JSON.stringify(join(root, "web/src/lib/theme.js"))};`,
   `import Editor from ${JSON.stringify(join(root, "web/src/components/Editor.svelte"))};`,
@@ -271,6 +289,7 @@ const pageSource = [
   `  target: host,`,
   `  props: { session, format: "latex", file, visual: true, imageUrl },`,
   `});`,
+  `window.editorContent = ${editorContent.toString()};`,
   `window.settle = ${settle.toString()};`,
   `window.arrange = ${arrange.toString()};`,
   `window.contentHeight = ${contentHeight.toString()};`,
@@ -420,7 +439,7 @@ try {
   await send("Page.navigate", { url: `http://127.0.0.1:${httpPort}/` });
   let ready = false;
   for (let attempt = 0; attempt < 100; attempt++) {
-    ready = await evaluate("Boolean(window.shotsReady && document.querySelector('.cm-editor'))");
+    ready = await evaluate("Boolean(window.shotsReady && window.editorContent())");
     if (ready) break;
     await wait(100);
   }
@@ -444,6 +463,10 @@ try {
       const metrics = await evaluate("collectMetrics()");
       writeFileSync(join(outDir, "metrics.json"), JSON.stringify({ viewportWidth: variant.width, viewportHeight: height, ...metrics }, null, 2));
     }
+    await evaluate(`(() => {
+      editorContent().closest(".pm-app-scroll, .cm-scroller").scrollTop = 0;
+      return settle();
+    })()`);
     const shot = await send("Page.captureScreenshot", { format: "png", captureBeyondViewport: true });
     if (!shot.result?.data) throw new Error(`no screenshot data for ${variant.name}: ${JSON.stringify(shot.error ?? shot)}`);
     writeFileSync(join(outDir, `${variant.name}.png`), Buffer.from(shot.result.data, "base64"));

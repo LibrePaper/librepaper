@@ -67,7 +67,8 @@ assert.match(offlineSource, /request\.onblocked = \(\) => \{[\s\S]*?blocked = tr
 assert.match(persistenceSource, /pendingFlush\.catch\(\(\) => \{\}\)\.finally/);
 // Destroy the view's history consumers before freeing their shared history,
 // then clear both the cached editor states and the history reference.
-assert.match(editorSource, /view\?\.destroy\(\);[^}]*?editHistory\?\.destroy\(\);[^}]*?states = new WeakMap\(\);\s*editHistory = null;/);
+assert.match(editorSource, /function unmountSource\(\) \{[^}]*?view\.destroy\(\);[^}]*?view = null;/);
+assert.match(editorSource, /unmountSource\(\);[^}]*?editHistory\?\.destroy\(\);[^}]*?states = new WeakMap\(\);[^}]*?editHistory = null;/);
 assert.match(readerSource, /\["markdown", "quarto"\]\.includes\(displayedFormat\) && markdownOutput === "pdf"[\s\S]*?\? "pdf"/);
 assert.match(readerSource, /const quartoPdfOffered = \$derived\(buildsHere \|\| displayedFormat !== "quarto"\)/);
 assert.match(readerSource, /const markdownOutput = \$derived\(quartoPdfOffered && buildPreferences\.output === "pdf"/);

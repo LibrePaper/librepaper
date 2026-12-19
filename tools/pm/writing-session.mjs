@@ -23,8 +23,8 @@ export async function checkWriting(page, deployment, format, snapshot) {
         await visual.waitFor();
         if (await visual.getAttribute("aria-checked") !== "true") await visual.click();
         await surface.waitFor({ state: "visible" });
-        await page.waitForFunction(expected => document.querySelector(".cm-content")?.cmTile?.root?.view.state.doc.toString() === expected, expected);
-        assert.equal(await page.locator(".cm-content").evaluate(node => node.cmTile.root.view.state.doc.toString()), expected, `${format}/${variant}: reopened source bytes`);
+        await page.waitForFunction(expected => document.querySelector(".pm-paper")?.pmV2?.getSnapshot().source === expected, expected);
+        assert.equal(await page.locator(".pm-paper").evaluate(node => node.pmV2.getSnapshot().source), expected, `${format}/${variant}: reopened source bytes`);
       };
       await visual.waitFor();
       if (startingMode === "source") {

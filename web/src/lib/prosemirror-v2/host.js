@@ -50,7 +50,7 @@ export function createAppEditor(host, { source, format, onChange, onUndo, onRedo
   return {
     resumeDraft: editor.resumeDraft, discardDraft: editor.discardDraft,
     view: editor.view, focus: editor.focus, setQuartoResults: editor.setQuartoResults, setReview: ime.setReview, setPresence: editor.setPresence, setVim: editor.setVim, destroy() { detachProject?.(); detachIme(); editor.destroy(); nativeMath?.destroy(); }, getSource: ime.getSource,
-    getSourceSelection: () => ime.active ? null : editor.getSourceSelection(), selectSource: editor.selectSource, setSource: ime.sync,
+    getSourceSelection: ime.getSourceSelection, selectSource: editor.selectSource, setSource: ime.sync,
     insertCitation(key, target = { source: editor.getSource(), selection: editor.getSourceSelection() }) {
       if (ime.active || editor.view.composing || !target) return false;
       const accepted = editor.applyPlan(planCitation(editor.getSnapshot(), target.selection, key, target.source));

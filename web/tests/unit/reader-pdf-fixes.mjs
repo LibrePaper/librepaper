@@ -21,9 +21,9 @@ assert.match(reader, /try \{ await lazy\.settings\.load\(\); \} catch \{ lazyFai
 assert.match(reader, /function followPreviewClick\(offset, pdfPoint = null\) \{\n    if \(!linked \|\|/);
 
 // Revealing a collaborator does not take the focus.
-assert.match(editor, /function show\(id, \{ focus = true \} = \{\}\)/);
-assert.match(editor, /if \(focus\) view\.focus\(\)/);
-assert.match(editor, /show\(id, \{ focus: false \}\);\n    const length/);
+assert.match(editor, /function show\(id, \{ focus = true, announce = true \} = \{\}\) \{[\s\S]*?focusSource = focus;[\s\S]*?prepareSource\(focus\);[\s\S]*?mountSource\(host, focus\)/);
+assert.match(editor, /function prepareSource\(focus\) \{[\s\S]*?if \(focus\) view\.focus\(\)/);
+assert.match(editor, /export function revealPeer\([^\n]+\) \{[\s\S]*?show\(id, \{ focus: false \}\);\s*if \(useProseMirror \|\| !view\) return;\s*const length/);
 
 // The page break is put against the layer, and the old document's builder
 // outlives a new render until the swap.

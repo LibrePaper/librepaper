@@ -8,7 +8,7 @@
   import { VERBS } from "../lib/annotating.js";
   import { rankEntries, entryLabel, entryDetail } from "../lib/bibliography.js";
 
-  let { canEditSource, readSourceSelection, restoreSourceSelection, format, spellcheck = false, project, subscribeProject = null, sourcePath = null, fileId, activeFile, isActive = () => true, bibliography = [], keys = "default", review = null, recoveryDraft = null, quartoResults = null, resultsRevision = "", onRecovery = () => {}, onCaret = () => {}, editFile, getEditSnapshot, mirrorMatches, getVisualHistory, submitVisualEdit, onEditInSource = null, canEditInSource = false, peers = [], onPresence = () => {} } = $props();
+  let { readSourceSelection, restoreSourceSelection, format, spellcheck = false, project, subscribeProject = null, sourcePath = null, fileId, activeFile, isActive = () => true, bibliography = [], keys = "default", review = null, recoveryDraft = null, quartoResults = null, resultsRevision = "", onRecovery = () => {}, onCaret = () => {}, editFile, getEditSnapshot, getVisualHistory, submitVisualEdit, onEditInSource = null, canEditInSource = false, peers = [], onPresence = () => {} } = $props();
   let host = $state(null);
   let editor;
   let activeMarks = $state(/** @type {string[]} */ ([]));
@@ -256,12 +256,12 @@
   function fromVisual(plan) {
     if (applying || !plan || !isActive(token)) return false;
     const live = readMountedSnapshot();
-    if (!live || !canEditSource() || (editor && editor.getSource() !== live.source)) return false;
+    if (!live || (editor && editor.getSource() !== live.source)) return false;
     // The pane stays attached to the same text through a directory rename.
     // Resolve its path for the proposal while retaining the mounted binding.
     const intent = { ...plan, file: { ...mountedFileRef, path: live?.file.path }, baseRevision: projectedRevision };
     const changes = validateEditPlan(intent, live);
-    if (!changes || !mirrorMatches(live.source)) return false;
+    if (!changes) return false;
     if (!changes.length) return { source: live.source, revision: live.revision };
     const history = getVisualHistory();
     if (!history) return false;
@@ -274,7 +274,7 @@
       } finally { applying = false; }
     });
     const { result } = submission;
-    if (!result || !mirrorMatches(result.source)) return false;
+    if (!result) return false;
     projectedRevision = result.revision;
     return { source: result.source, revision: result.revision };
   }

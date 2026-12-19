@@ -309,12 +309,24 @@ window.visualSnippetInsertCheck=async()=>{
   const afterInsert = sources();
   const { from, to } = component.activeSelection();
   const selection = {from,to,visible:window.getSelection()?.toString()};
+  component.selectIn(file,from+1,from+1);
+  await tick();
+  component.$set({visual:false});
+  await tick();
+  const { anchor, head } = view().state.selection.main;
+  const sourceCaret = [anchor,head];
+  window.dispatchTab();
+  const nextField = window.insertState().selection;
+  component.$set({visual:true});
+  await tick();
+  const deadline = performance.now() + 5000;
+  while (!component.activeSelection() && performance.now() < deadline) await new Promise(requestAnimationFrame);
   await component.editCommand('undo');
   await tick();
   const afterUndo = sources();
   await component.editCommand('redo');
   await tick();
-  return {applied,afterInsert,selection,afterUndo,afterRedo:sources()};
+  return {applied,afterInsert,selection,sourceCaret,nextField,afterUndo,afterRedo:sources()};
 };
 window.visualEditMenuCheck=async()=>{
   const annotations = [];
@@ -589,9 +601,11 @@ try {
     applied:true,
     afterInsert:withSnippet,
     selection:{from:17,to:22,visible:"first"},
+    sourceCaret:[18,18],
+    nextField:"second",
     afterUndo:["Alpha target omega","Notes OLD end"],
     afterRedo:withSnippet,
-  },"Visual snippet Insert selects its first placeholder after setup and undoes and redoes both files together");
+  },"Visual snippet Insert carries its fields into Source and undoes and redoes both files together");
   await evaluate("setupInsert('markdown','Alpha target omega')");
   await evaluate("switchToVisual()");
   await until("Visual edit menu ready",()=>evaluate("Boolean(document.querySelector('.ProseMirror'))"),5000);
