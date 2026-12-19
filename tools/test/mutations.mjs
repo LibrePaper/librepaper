@@ -88,7 +88,7 @@ export const pilot = [
     name: "discard deferred offline edits after receiving the server base",
     file: "src/lib/project-session.js",
     suites: [session],
-    before: "          noteImport(doc.importBatch(deferred));",
+    before: "        noteImport(doc.importBatch(pieces));",
     after: "",
   },
   {
