@@ -336,10 +336,15 @@ test("real bridge, Neovim-facing RPC, and browser edits converge on a deployment
     await until("reconnected edit in browser", () => page.evaluate("document.querySelector('.cm-content').textContent.includes('Recovered text')"));
     assert.equal(typeof afterRestart.rev, "number", "reconnect must retain a durable revision");
 
-    await transport.call("presence", { file: file.id, offset: 0, selection_end: 0 });
-    await until("bridge caret visible before RPC close", () => page.evaluate(
-      "!!document.querySelector('.cm-editor .loro-cursor')"
-    ));
+    // A pre-restart caret can still be visible while the browser is offline.
+    // Check a round trip before closing, or the browser can miss the departure.
+    await typeAtEnd(" Reconnected browser");
+    await until("reconnected browser edit in bridge", async () =>
+      (await transport.call("read", { file: file.id })).text.includes("Reconnected browser"));
+    await transport.call("presence", { name: "Reconnected bridge", file: file.id, offset: 0, selection_end: 0 });
+    await until("fresh bridge caret visible before RPC close", () => page.evaluate(`
+      document.querySelector('.cm-editor .loro-cursor')?.style.getPropertyValue('--name') === '"Reconnected bridge"'
+    `));
     await transport.close();
     await until("bridge caret cleared on RPC close", () => page.evaluate(
       "!document.querySelector('.cm-editor .loro-cursor')"
