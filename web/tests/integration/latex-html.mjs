@@ -139,6 +139,24 @@ assert.equal(queue.instances[0].runs.length, 2);
 assert.deepEqual(queue.instances[0].runs[1].files["fig.png"], Uint8Array.of(7, 8));
 queue.cancel();
 
+const protectedStart = deferred(), protectedFinish = deferred();
+const protectedQueue = harness({ run: async (engine, files) => {
+  if (engine.runs.length === 1) { protectedStart.resolve(); await protectedFinish.promise; }
+  return { ok: true, html: files[engine.main], diagnostics: [] };
+} });
+const protectedFirst = protectedQueue.compile(tree("protected active"), { base, exact: true });
+await protectedStart.promise;
+const protectedQueued = protectedQueue.compile(tree("protected queued"), { base, exact: true });
+const previewQueued = protectedQueue.compile(tree("replaceable preview"), { base });
+const previewCheck = assert.rejects(previewQueued, { name: "Superseded" });
+protectedQueue.cancel({ previewOnly: true, keepWarm: true });
+protectedFinish.resolve();
+assert.equal((await protectedFirst).html, "protected active");
+assert.equal((await protectedQueued).html, "protected queued", "preview cancellation preserves queued protected work");
+await previewCheck;
+assert.equal(protectedQueue.instances[0].runs.length, 2);
+protectedQueue.cancel();
+
 const initializing = deferred(), initialized = deferred();
 let starts = 0;
 const cancelled = harness({ init: async () => {

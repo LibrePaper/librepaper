@@ -115,7 +115,7 @@ export async function previewCandidate({ request, tree: sourceTree, render, titl
   // file to render travels beside it, as `main`.
   const candidateRevision = await digest({ ...tree, main: "" });
   if (candidateRevision !== revision) throw new Error("The candidate revision does not match its source files.");
-  const rendered = await render(tree, await title(tree));
+  const rendered = await render(tree, await title(tree), { exact: true });
   // The shared LaTeX queue may have merged this job with a newer one, so the
   // result can describe another tree than the one asked for.
   if (rendered?.compiledTree && rendered.compiledTree !== tree) {

@@ -239,6 +239,36 @@ function nextProject() {
   assert.ok(resultThird.job.generation > resultFirst.job.generation, "generation increases per job that actually runs");
 }
 
+// Preview cancellation and caller abort leave protected LaTeX builds intact.
+{
+  const project = nextProject();
+  let releaseFirst;
+  const gate = new Promise((resolve) => { releaseFirst = resolve; });
+  let passes = 0;
+  latex._testing.inject({ worker: FakeWorker, fetch: fakeFetch });
+  latex.configure({ project, settings: { engine: "pdflatex", release: "r1" } });
+  latex._testing.retireWorker();
+  FakeWorker.nextTexReplies = [async () => {
+    if (++passes === 1) await gate;
+    return { status: 0, pdf: PDF, synctex: null, log: `pass:${passes}`, outputs: {} };
+  }];
+  const previous = worker();
+  const first = latex.compile(tree("main.tex", "protected active"), { exact: true });
+  const w = await untilWorker(previous);
+  await untilMessage(w, (m) => m.cmd === "tex");
+  const controller = new AbortController();
+  const aborted = latex.compile(tree("main.tex", "aborted preview"), { signal: controller.signal });
+  const protectedQueued = latex.compile(tree("main.tex", "protected queued"), { exact: true });
+  controller.abort();
+  await assert.rejects(aborted, { name: "AbortError" });
+  latex.cancelPreview();
+  releaseFirst();
+  await first;
+  const protectedResult = await protectedQueued;
+  assert.equal(protectedResult.compiledTree.texts["main.tex"], "protected queued");
+  assert.deepEqual(worker().staged.map((message) => message.tree.texts["main.tex"]), ["protected active", "protected queued"], "aborted preview work is never staged and preview cancellation preserves protected work");
+}
+
 // ============================================================================
 // 3, 4, 5. BibTeX: first run + reruns until settled; prose reuse; citation
 // invalidation -- all within one project, so the bibliography cache and the

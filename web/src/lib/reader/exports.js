@@ -174,7 +174,7 @@ export async function exportFile({ tree: given, resultsFiles = null, ...options 
 /** @param {any} args */
 async function exportFilled({ target, format, tree, missing = [], placeholders = missing, title, slug, project = "", preview, previewCurrent, render: renderIn, run, local = false, compiler = compilerAvailable }) {
   const reused = previewCurrent && preview?.kind === target ? preview : null;
-  const render = (source, name, options) => renderIn(source, name, options);
+  const render = (source, name, options = {}) => renderIn(source, name, { ...options, exact: true });
 
   // The desktop app builds the target itself, with no Pandoc step. The frame
   // is not reused: its page may predate the last run and lack the cells' results.

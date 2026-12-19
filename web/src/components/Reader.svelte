@@ -569,7 +569,6 @@
     renderedIdentity = "";
     target.bump();
     renderers.cancelPreview({ keepWarm: true });
-    latex.cancel();
     framePreview?.clear();
     painted.reset({ keepSynctex: true });
     renderStatus.resetFailure();
@@ -595,7 +594,6 @@
     renderedIdentity = "";
     target.bump();
     renderers.cancelPreview({ keepWarm: true });
-    latex.cancel();
   }
 
   async function setTypstOutput(format) {
@@ -1165,7 +1163,7 @@
     const options = format === "markdown" || format === "quarto"
       ? { buildPreferences: { ...buildPreferences, backend: "browser", output } }
       : { buildPreferences: { ...buildPreferences, backend: "browser" }, format: output };
-    const rendered = await renderers.render(tree, heading, { ...options, project: SLUG });
+    const rendered = await renderers.render(tree, heading, { ...options, exact: true, project: SLUG });
     // The preview queue may have merged this job with a newer one, so the
     // result can describe another tree than the one asked for.
     if (rendered?.compiledTree && rendered.compiledTree !== tree) return errorReply("busy", "A newer preview replaced this compile. Try again.");

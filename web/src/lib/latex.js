@@ -736,7 +736,7 @@ function createRecorder(steps) {
   };
 }
 
-/** @param {{ tree: any, jobGeneration: number, token: any, startedAt: number, steps?: any, texyonPreview?: import("./latex/texyon.js").TexyonPreview }} job */
+/** @param {{ tree: any, jobGeneration: number, token: any, startedAt: number, steps?: any, signal?: AbortSignal | null, texyonPreview?: import("./latex/texyon.js").TexyonPreview }} job */
 async function runCompile({ steps, texyonPreview = undefined, ...args }) {
   const rec = createRecorder(steps);
   activeRecorder = rec;
@@ -1350,13 +1350,13 @@ export function acceptTexyonTail(generation, result) {
 
 function pump() {
   if (running || !queued.length) return;
-  const { tree, waiting, failing, steps, texyonPreview } = queued.shift();
+  const { tree, waiting, failing, steps, texyonPreview, protected: jobProtected } = queued.shift();
   running = true;
   jobGeneration += 1;
   const mine = jobGeneration;
   const token = { cancelled: false, abort: new AbortController() };
   activeToken = token;
-  activeCallbacks = { waiting, failing };
+  activeCallbacks = { waiting, failing, protected: jobProtected };
   const startedAt = nowImpl();
 
   runCompile({ tree, jobGeneration: mine, token, startedAt, steps, texyonPreview })
@@ -1404,10 +1404,36 @@ export function debounce(passMs = lastPassMs ?? DEBOUNCE_MAX) {
 /// recorder. When a newer preview replaces a queued one, the job runs once
 /// and records into the newest call's recorder.
 /// TeXyoN full builds keep their captured trees across later requests.
-/** @param {any} tree @param {{ manual?: boolean, exact?: boolean, steps?: any, texyonPreview?: import("./latex/texyon.js").TexyonPreview }} [options] */
-export function compile(tree, { manual = false, exact = false, steps = null, texyonPreview = undefined } = {}) {
+/** @param {any} tree @param {{ manual?: boolean, exact?: boolean, steps?: any, signal?: AbortSignal | null, texyonPreview?: import("./latex/texyon.js").TexyonPreview }} [options] */
+export function compile(tree, { manual = false, exact = false, steps = null, texyonPreview = undefined, signal = null } = {}) {
   if (!currentProject) return Promise.reject(new Error("no LaTeX project configured"));
+  if (signal?.aborted) return Promise.reject(new DOMException("The operation was aborted", "AbortError"));
   return new Promise((resolve, reject) => {
+    let settled = false;
+    const finish = (fn, value) => {
+      if (settled) return;
+      settled = true;
+      signal?.removeEventListener("abort", abort);
+      fn(value);
+    };
+    const onResolve = (value) => finish(resolve, value);
+    const onReject = (error) => finish(reject, error);
+    const abort = () => {
+      const error = new DOMException("The operation was aborted", "AbortError");
+      for (const entry of queued) {
+        const index = entry.waiting.indexOf(onResolve);
+        if (index >= 0) { entry.waiting.splice(index, 1); entry.failing.splice(index, 1); }
+      }
+      const retained = queued.filter((entry) => entry.waiting.length > 0);
+      queued.splice(0, queued.length, ...retained);
+      if (activeCallbacks) {
+        const index = activeCallbacks.waiting.indexOf(onResolve);
+        if (index >= 0) { activeCallbacks.waiting.splice(index, 1); activeCallbacks.failing.splice(index, 1); }
+      }
+      onReject(error);
+    };
+    signal?.addEventListener("abort", abort, { once: true });
+    const protectedRequest = manual || exact;
     if (queued.length) {
       const stale = queued.at(-1);
       // Exports must keep the exact snapshot they requested. Preview renders
@@ -1415,13 +1441,13 @@ export function compile(tree, { manual = false, exact = false, steps = null, tex
       // absorbed into one) while it waits behind the active compile.
       const full = manual || !texyonPreview;
       const staleFull = stale.manual || !stale.texyonPreview;
-      if (exact || stale.exact || (currentSettings.engine === "texyon" && stale.tree !== tree && (full || staleFull))) {
-        queued.push({ tree, manual, exact, steps, texyonPreview: manual || exact ? undefined : texyonPreview, waiting: [resolve], failing: [reject] });
+      if (protectedRequest || stale.protected || (currentSettings.engine === "texyon" && stale.tree !== tree && (full || staleFull))) {
+        queued.push({ tree, manual, exact, protected: protectedRequest, steps, texyonPreview: manual || exact ? undefined : texyonPreview, waiting: [onResolve], failing: [onReject] });
       } else {
-        queued[queued.length - 1] = { tree, manual: manual || stale.manual, steps: steps || stale.steps, texyonPreview: manual || stale.manual || !stale.texyonPreview ? undefined : texyonPreview, waiting: [...stale.waiting, resolve], failing: [...stale.failing, reject] };
+        queued[queued.length - 1] = { tree, manual: manual || stale.manual, protected: false, steps: steps || stale.steps, texyonPreview: manual || stale.manual || !stale.texyonPreview ? undefined : texyonPreview, waiting: [...stale.waiting, onResolve], failing: [...stale.failing, onReject] };
       }
     } else {
-      queued.push({ tree, manual, exact, steps, texyonPreview: manual || exact ? undefined : texyonPreview, waiting: [resolve], failing: [reject] });
+      queued.push({ tree, manual, exact, protected: protectedRequest, steps, texyonPreview: manual || exact ? undefined : texyonPreview, waiting: [onResolve], failing: [onReject] });
     }
     pump();
   });
@@ -1435,15 +1461,18 @@ export function compile(tree, { manual = false, exact = false, steps = null, tex
 /// caller is rejected now, its entry and deadline timer stay until the worker
 /// answers, and the next job waits for the orphans before it reuses the worker
 /// (see `ensureWorker`). An orphan whose timer fires retires the worker.
-export function cancel() {
+export function cancel({ previewOnly = false } = {}) {
   // A completed viewport compile can still have a tail running.
-  if (currentSettings.engine === "texyon") texyonModulePromise?.then(module => module.cancel()).catch(() => {});
+  if (currentSettings.engine === "texyon" && (!previewOnly || (activeCallbacks && !activeCallbacks.protected))) texyonModulePromise?.then(module => module.cancel()).catch(() => {});
   const error = supersededError();
-  const discarded = queued.length > 0 || Boolean(activeToken && !activeToken.cancelled);
-  while (queued.length) {
-    for (const reject of queued.shift().failing) reject(error);
+  const discarded = previewOnly ? queued.some(job => !job.protected) || Boolean(activeCallbacks && !activeCallbacks.protected) : queued.length > 0 || Boolean(activeToken && !activeToken.cancelled);
+  const remaining = [];
+  for (const job of queued) {
+    if (previewOnly && job.protected) remaining.push(job);
+    else for (const reject of job.failing) reject(error);
   }
-  if (activeToken && !activeToken.cancelled) {
+  queued.splice(0, queued.length, ...remaining);
+  if (activeToken && !activeToken.cancelled && (!previewOnly || (activeCallbacks && !activeCallbacks.protected))) {
     activeToken.cancelled = true;
     activeToken.abort.abort();
     if (activeCallbacks) for (const reject of activeCallbacks.failing) reject(error);
@@ -1461,12 +1490,14 @@ export function cancel() {
   // Leaving it there is what made that indicator outlive every compile in the
   // session. The status goes back to what the last finished compile said, or
   // to idle when there has not been one.
-  if (discarded) {
+  if (discarded && !(previewOnly && activeCallbacks?.protected)) {
     const last = statusStore.get().lastResult;
     statusStore.set({ ...settled(last), progress: null });
   }
   pump();
 }
+
+export function cancelPreview() { cancel({ previewOnly: true }); }
 
 export function status() {
   return statusStore.get();
