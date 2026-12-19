@@ -20,7 +20,7 @@ function setup(files = { "main.md": "Alpha old phrase.\n\nFollowing." }, ownsVis
     ownsVisualCaret,
     activeTextId: () => text().id,
   });
-  const manager = history?.bindingManager(true) ?? reviewUndoManager(
+  const manager = history?.bindingManager() ?? reviewUndoManager(
     doc, new UndoManager(doc, { mergeInterval: 100000, excludeOriginPrefixes: [PRUNE_ORIGIN] }), ownsVisualCaret,
   );
   const invalidSelections = [];
@@ -176,17 +176,18 @@ for (const [binding, legacy] of [["shared history", false], ["direct review faca
 test("Source undo keeps the caret in a shorter file when history restores another file", async () => {
   const { doc, history, manager, plugin, local, switchFile, view, invalidSelections } = setup({
     "main.md": "Alpha old phrase.\n\nFollowing.",
-    "other.typ": "Short.",
+    "other.js": "Short.",
   });
   try {
     view.dispatch({ selection: { anchor: 24, head: 14 } });
     manager.groupStart();
-    local("main.md", 26, 26, "new");
+    local("main.md", 6, 9, "new");
+    const before = rows(doc);
     manager.groupEnd();
-    switchFile("other.typ");
+    switchFile("other.js");
     view.dispatch({ selection: { anchor: 3 } });
 
-    assert.equal(history.undo(), true);
+    assert.equal(manager.undo(), true);
     await settle();
 
     assert.equal(doc.getMap("files").get("main.md").toString(), "Alpha old phrase.\n\nFollowing.");
@@ -194,6 +195,9 @@ test("Source undo keeps the caret in a shorter file when history restores anothe
     assert.equal(view.state.selection.main.anchor, 3);
     assert.equal(view.state.selection.main.head, 3);
     assert.deepEqual(invalidSelections, []);
+    assert.equal(manager.redo(), true);
+    await settle();
+    assert.deepEqual(rows(doc), before);
   } finally { plugin.destroy(); history.destroy(); }
 });
 

@@ -1896,8 +1896,7 @@
     });
 
     const tracking = trackChanges(id, history);
-    const reviewHistory = supportsFormat(documentFormat(path));
-    const historyManager = history.bindingManager(reviewHistory);
+    const historyManager = history.bindingManager();
     return EditorState.create({
       doc: text.toString(),
       extensions: [

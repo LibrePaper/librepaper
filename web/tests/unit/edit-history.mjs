@@ -119,9 +119,9 @@ test("document history takes back local edits across files and preserves imports
 test("document undo and redo through the shared history retain review cursors", async () => {
   const { doc, text } = fixture();
   const history = createEditHistory(doc);
-  const binding = history.bindingManager(true);
+  const binding = history.bindingManager();
   try {
-    assert.equal(history.bindingManager(true), binding);
+    assert.equal(history.bindingManager(), binding);
     const restored = [];
     binding.setOnPush(() => ({ value: "selection", cursors: [text("main").getCursor(1)] }));
     binding.setOnPop((isUndo, item) => restored.push({ isUndo, item }));
@@ -281,7 +281,7 @@ test("review history suppresses caret restoration when Visual owns it", () => {
   const { doc, text, append } = fixture();
   let ownsVisualCaret = true;
   const history = createEditHistory(doc, { ownsVisualCaret: () => ownsVisualCaret });
-  const binding = history.bindingManager(true);
+  const binding = history.bindingManager();
   try {
     const caretRestorations = [];
     binding.setOnPush(() => ({ value: "caret", cursors: [text("main").getCursor(1)] }));

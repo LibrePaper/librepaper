@@ -64,9 +64,8 @@ export function createEditHistory(doc, { mergeInterval = MERGE_GROUPED, ownsVisu
     excludeOriginPrefixes: [DIRECTORY_ORIGIN, ANCHORS_ORIGIN, LINE_ENDINGS_ORIGIN, PRUNE_ORIGIN],
   });
   const reviewManager = reviewUndoManager(doc, manager, ownsVisualCaret, activeTextId);
-  // Code and data bindings also guard selection cursors, while their undo
-  // continues to skip collecting review anchors.
-  const selectionManager = activeTextId ? { ...reviewManager, undo: () => manager.undo() } : manager;
+  // Undo can restore a reviewed file while a code or data file is active.
+  // Every binding must capture the same review cursors for redo.
   // A headless client also needs review metadata on redo. The browser binding
   // replaces these callbacks with its selection capture and restoration hooks.
   reviewManager.setOnPush(null);
@@ -82,7 +81,7 @@ export function createEditHistory(doc, { mergeInterval = MERGE_GROUPED, ownsVisu
   }
 
   return {
-    bindingManager(review = false) { return review ? reviewManager : selectionManager; },
+    bindingManager: () => reviewManager,
     canUndo: () => manager.canUndo(),
     canRedo: () => manager.canRedo(),
     undo: () => undoEditHistory(reviewManager),
