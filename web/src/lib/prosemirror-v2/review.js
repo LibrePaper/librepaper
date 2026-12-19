@@ -60,6 +60,8 @@ function decorations(doc, review, lookup) {
 }
 const read = state => key.getState(state) || { review: null, decorations: empty };
 
+export function isReviewUpdate(transaction) { return transaction.getMeta(key) !== undefined; }
+
 /** Review is already fitted to the identical V2 projection by the view. */
 export function createReviewPlugin(review, lookup) {
   return new Plugin({ key, state: {

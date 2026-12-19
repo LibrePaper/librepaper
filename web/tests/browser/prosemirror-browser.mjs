@@ -73,7 +73,7 @@ const pageSource = [
   `document.documentElement.dataset.theme = "librepaper"; document.documentElement.dataset.palette = "librepaper"; document.documentElement.dataset.mode = "light";`,
   `let current; let peerCurrent;`,
   `window.fixtureBibliography = request => ({entries:request.texts["refs.bib"]?[{key:"smith2020",type:"article",authors:["Jane Smith"],title:"Relevant study",year:"2020",container:"Journal"}]:[],diagnostics:[]});`,
-  `window.mountCustomPaper = async (format, source, keys="default", extraProps={}) => { window.disposePeerPapers?.(); if (current) { current.component.$destroy(); current.session.leave(); current.host.remove(); current = null; } const ext = ({latex:"tex",typst:"typ",markdown:"md",quarto:"qmd"})[format] ?? format; const host=document.createElement("main"); document.body.append(host); const session=joinSession({send:()=>{},mayEdit:true}); const file=session.addText("paper."+ext,source); const props={...extraProps}; if(props.assetFixture){for (const [path,sha] of Object.entries(props.assetFixture)) session.putAsset(path,sha);delete props.assetFixture;}if(props.citationFixture){const bib=props.citationFixture;delete props.citationFixture;session.addText("refs.bib",bib);props.analyze=window.fixtureBibliography;} const component=createClassComponent({component:Editor,target:host,props:{session,format,file,keys,visual:true,imageUrl:async () => "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='50'/%3E",editable:true,...props}}); await tick(); current={host,session,file,component,format}; return session.textOf(file).toString(); };`,
+  `window.pmCaretNotices=0; window.mountCustomPaper = async (format, source, keys="default", extraProps={}) => { window.disposePeerPapers?.(); if (current) { current.component.$destroy(); current.session.leave(); current.host.remove(); current = null; } const ext = ({latex:"tex",typst:"typ",markdown:"md",quarto:"qmd"})[format] ?? format; const host=document.createElement("main"); document.body.append(host); const session=joinSession({send:()=>{},mayEdit:true}); const file=session.addText("paper."+ext,source); const props={...extraProps}; if(props.assetFixture){for (const [path,sha] of Object.entries(props.assetFixture)) session.putAsset(path,sha);delete props.assetFixture;}if(props.citationFixture){const bib=props.citationFixture;delete props.citationFixture;session.addText("refs.bib",bib);props.analyze=window.fixtureBibliography;} const component=createClassComponent({component:Editor,target:host,props:{session,format,file,keys,visual:true,imageUrl:async () => "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='50'/%3E",editable:true,oncaret:()=>window.pmCaretNotices++,...props}}); await tick(); current={host,session,file,component,format}; return session.textOf(file).toString(); };`,
   `window.editorComponent = () => current.component;`,
   `window.activePeer = () => current.session.doc.peerIdStr; window.activeFile = () => current.file; window.changes = () => listChanges(current.session.doc); window.decide = (id,yes) => (yes ? accept : reject)(current.session.doc,id);`,
   `window.addTestFile = (path,text) => current.session.addText(path,text);
@@ -93,6 +93,18 @@ const pageSource = [
     pm.dispatch(pm.state.tr.setSelection(pm.state.selection.constructor.near(pm.state.doc.resolve(target))));
     pm.focus();
     return true;
+  };`,
+  `window.reviewRefreshDoesNotPublishSelection = async () => {
+    if (!caretAt("Focused", 2)) throw new Error("Review fixture has no caret target");
+    window.pmCaretNotices = 0;
+    const pm = document.querySelector(".pm-paper").pmV2.view;
+    const dispatch = pm.dispatch.bind(pm);
+    let reviewDispatches = 0;
+    pm.dispatch = transaction => { reviewDispatches++; return dispatch(transaction); };
+    current.component.$set({selectedChange:"review-regression"});
+    await tick();
+    pm.dispatch = dispatch;
+    return {notices:window.pmCaretNotices,reviewDispatches};
   };`,
   `window.mountPeerPapers = async spec => {
     if (current) { current.component.$destroy(); current.session.leave(); current.host.remove(); current = null; }
@@ -203,6 +215,11 @@ try {
     else if (process.env.LIBREPAPER_PM_CONCURRENT_PEER === "1") await checkConcurrentPeer(page);
     else if (process.env.LIBREPAPER_PM_PROOFING === "1") await checkProofing(page);
     else {
+      await page.evaluate('mountCustomPaper("markdown", "Focused review refresh.")');
+      await page.waitForFunction(() => Boolean(document.querySelector(".pm-paper")?.pmV2));
+      const reviewRefresh = await page.evaluate("reviewRefreshDoesNotPublishSelection()");
+      assert.ok(reviewRefresh.reviewDispatches > 0, "changing the selected review decoration dispatches a review update");
+      assert.equal(reviewRefresh.notices, 0, "a focused review decoration refresh must not republish the selection");
       await checkV2TableNavigation(page);
       await checkV2Org(page);
       await checkV2Outputs(page);

@@ -3,7 +3,7 @@ import { installEditorDocumentCss } from "../editor-document-css.js";
 import { snap, changedMiddle } from "./graphemes.js";
 import { planVimBlock } from "./vim-block.js";
 import { planDisplayMath } from "./display.js";
-import { addSourceHighlight, createReviewPlugin, updateReview } from "./review.js";
+import { addSourceHighlight, createReviewPlugin, isReviewUpdate, updateReview } from "./review.js";
 import { reviewMap, fitReview, shiftAuthors } from "./review-map.js";
 import { visualVim } from "../prosemirror-shared/vim.js";
 import { includedSource } from "./includes.js";
@@ -805,7 +805,11 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
         view.updateState(view.state.apply(transaction));
         // Clicking the same caret after using the toolbar can leave Chromium without a DOM selection.
         if (transaction.getMeta("pointer") && view.hasFocus() && !view.dom.ownerDocument.getSelection()?.anchorNode) view.focus();
-        notify(); return;
+        // Review refreshes only change decorations. Notifying the selection
+        // republishes Visual presence, which refreshes review props and would
+        // dispatch another review transaction indefinitely.
+        if (!isReviewUpdate(transaction)) notify();
+        return;
       }
       // Native browser deletion and composition produce ReplaceSteps. Refuse
       // anything that does not prove one literal-field replacement.
