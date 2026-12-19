@@ -60,6 +60,7 @@ assert.equal(manualResult.compiledTree, tree);
 assert.equal(tailResult.pdf, null);
 assert.equal(tailResult.texyonPages, pages);
 assert.equal(tailResult.compiledTree, tree);
+assert.equal(latex.status().lastResult.job.generation, tailResult.job.generation);
 latex.configure({ project: "routing", settings: { engine: "pdflatex" } });
 await Promise.resolve();
 assert.ok(cancelled > 0);
