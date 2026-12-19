@@ -70,6 +70,11 @@ async function checkVisualWriter(page) {
   };
   const type = insert => page.evaluate(insert => window.typeVisualText(insert), insert);
   const caret = () => page.evaluate(() => window.caretAt("Alpha", 5));
+  const selectBeta = () => page.evaluate(() => window.editorComponent().selectIn(window.activeFile(), 6, 10));
+  const assertWrite = (result, expected) => {
+    assertSource(result, expected);
+    assert.deepEqual(result.writes, [{ annotation: "undo", source: expected }]);
+  };
 
   await mount();
   assert.equal(await caret(), true);
@@ -104,13 +109,57 @@ async function checkVisualWriter(page) {
   assertSource(await read(), trackedSource);
   assert.deepEqual(await tracking(), [{ who: "writer", inserted: "X", deleted: "" }]);
 
+  for (const tracked of [false, true]) {
+    for (const replacement of ["new", ""]) {
+      await mount(tracked);
+      await selectBeta();
+      if (replacement) await type(replacement);
+      else await page.keyboard.press("Backspace");
+      const edited = source.replace("beta", replacement);
+      const records = tracked ? [{ who: "writer", inserted: replacement, deleted: "beta" }] : [];
+      assertWrite(await read(), edited);
+      assert.deepEqual(await tracking(), records);
+      await page.keyboard.press("Control+z");
+      assertWrite(await read(), source);
+      assert.deepEqual(await tracking(), []);
+      await page.keyboard.press("Control+Shift+z");
+      assertWrite(await read(), edited);
+      assert.deepEqual(await tracking(), records);
+    }
+  }
+
   await mount();
-  await page.evaluate(() => window.editorComponent().selectIn(window.activeFile(), 6, 10));
-  await type("new");
-  const replacement = await read();
-  const replaced = source.replace("beta", "new");
-  assertSource(replacement, replaced);
-  assert.deepEqual(replacement.writes, [{ annotation: null, source: replaced }], "Visual replacement writes through the original CodeMirror path");
+  assert.equal(await caret(), true);
+  await page.evaluate(() => {
+    window.typeVisualText("X");
+    window.typeVisualText("Y");
+  });
+  const typedOnce = source.replace("Alpha", "AlphaX");
+  const typedTwice = source.replace("Alpha", "AlphaXY");
+  const typed = await read();
+  assertSource(typed, typedTwice);
+  assert.deepEqual(typed.writes, [
+    { annotation: "undo", source: typedOnce },
+    { annotation: "undo", source: typedTwice },
+  ]);
+  await visual.evaluate(element => {
+    const clipboardData = new DataTransfer();
+    clipboardData.setData("text/plain", "paste");
+    element.dispatchEvent(new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData }));
+  });
+  const pasted = source.replace("Alpha", "AlphaXYpaste");
+  assertWrite(await read(), pasted);
+  await type("Z");
+  const typedAfterPaste = source.replace("Alpha", "AlphaXYpasteZ");
+  assertWrite(await read(), typedAfterPaste);
+  for (const expected of [pasted, typedTwice, source]) {
+    await page.keyboard.press("Control+z");
+    assertWrite(await read(), expected);
+  }
+  for (const expected of [typedTwice, pasted, typedAfterPaste]) {
+    await page.keyboard.press("Control+Shift+z");
+    assertWrite(await read(), expected);
+  }
 }
 
 const temporary = mkdtempSync(join(tmpdir(), "librepaper-prosemirror-browser-"));

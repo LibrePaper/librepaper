@@ -970,7 +970,7 @@
     return { owner, id, view: targetView, path,
       editFile: { doc: owner, fileId: id, containerId: getTextFromDoc(id)?.id },
       getEditSnapshot,
-      submitVisualInsertion(plan) {
+      submitVisualEdit(plan) {
         if (targetView !== view || targetView.state.readOnly) return null;
         const history = targetView.state.field(editHistoryField, false);
         const result = submitEditTransaction(plan, {
@@ -2650,7 +2650,7 @@
 
 {#if useProseMirror && pmTarget}
   {#key pmTarget}
-    <ProseMirrorPane bind:this={pmPane} target={pmTarget.view} isActive={(paneToken) => pmPane?.mountToken() === paneToken && pmTarget?.id === showing && pmTarget?.owner === session?.doc} format={documentFormat(pmTarget.path)} spellcheck={proofing !== "off" && !usesHarper(proofing, documentFormat(pmTarget.path), () => pmTarget.view.state.doc.toString())} project={() => paperProject(pmTarget.path)} subscribeProject={(refresh) => watchIncludeFiles(refresh, pmTarget.id)} sourcePath={pmTarget.path} fileId={pmTarget.id} bibliography={bibliographyEntries()} keys={keys} review={pmReview} quartoResults={(path) => quartoResults?.(path) ?? null} {resultsRevision} recoveryDraft={pmRecoveryByFile[pmTarget.id] ?? null} onRecovery={pmTarget.onRecovery} onCaret={() => oncaret?.()} getSelectionRevision={() => selectionRevision} editFile={pmTarget.editFile} getEditSnapshot={pmTarget.getEditSnapshot} submitVisualInsertion={pmTarget.submitVisualInsertion} activeFile={() => pmTarget?.id} onEditInSource={onEditInSource} canEditInSource={Boolean(onEditInSource) && !tracked && !suggestOnly} peers={remoteVisualPeers} onPresence={visualSelectionChanged} />
+    <ProseMirrorPane bind:this={pmPane} target={pmTarget.view} isActive={(paneToken) => pmPane?.mountToken() === paneToken && pmTarget?.id === showing && pmTarget?.owner === session?.doc} format={documentFormat(pmTarget.path)} spellcheck={proofing !== "off" && !usesHarper(proofing, documentFormat(pmTarget.path), () => pmTarget.view.state.doc.toString())} project={() => paperProject(pmTarget.path)} subscribeProject={(refresh) => watchIncludeFiles(refresh, pmTarget.id)} sourcePath={pmTarget.path} fileId={pmTarget.id} bibliography={bibliographyEntries()} keys={keys} review={pmReview} quartoResults={(path) => quartoResults?.(path) ?? null} {resultsRevision} recoveryDraft={pmRecoveryByFile[pmTarget.id] ?? null} onRecovery={pmTarget.onRecovery} onCaret={() => oncaret?.()} getSelectionRevision={() => selectionRevision} editFile={pmTarget.editFile} getEditSnapshot={pmTarget.getEditSnapshot} submitVisualEdit={pmTarget.submitVisualEdit} activeFile={() => pmTarget?.id} onEditInSource={onEditInSource} canEditInSource={Boolean(onEditInSource) && !tracked && !suggestOnly} peers={remoteVisualPeers} onPresence={visualSelectionChanged} />
   {/key}
 {/if}
 <div class="editorhost" bind:this={host} style:display={useProseMirror ? "none" : undefined}></div>

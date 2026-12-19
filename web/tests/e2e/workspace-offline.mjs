@@ -94,9 +94,24 @@ async function main() {
   await page.keyboard.insertText(visualEdit);
   const editedParagraph = `An initial paragraph.${visualEdit}`;
   await prose.getByText(editedParagraph, { exact: true }).waitFor({ state: "visible" });
+
+  await page.keyboard.press("Home");
+  for (const _ of "An ") await page.keyboard.press("ArrowRight");
+  for (const _ of "initial") await page.keyboard.press("Shift+ArrowRight");
+  assert.deepEqual(await prose.evaluate((editor) => {
+    const selection = window.getSelection();
+    return {
+      insideEditor: editor.contains(selection.anchorNode) && editor.contains(selection.focusNode),
+      rangeCount: selection.rangeCount,
+      text: selection.toString(),
+    };
+  }), { insideEditor: true, rangeCount: 1, text: "initial" });
+  await page.keyboard.insertText("updated");
+  const replacedParagraph = `An updated paragraph.${visualEdit}`;
+  await prose.getByText(replacedParagraph, { exact: true }).waitFor({ state: "visible" });
   await visual.click();
-  const expectedVisual = original.replace("An initial paragraph.", editedParagraph);
-  await until("offline Visual edit appears exactly in Source", async () => await editorText() === expectedVisual, 15000);
+  const expectedVisual = original.replace("An initial paragraph.", replacedParagraph);
+  await until("offline Visual insertion and replacement appear exactly in Source", async () => await editorText() === expectedVisual, 15000);
 
   await append(firstEdit);
   await requestOfflineStatus();

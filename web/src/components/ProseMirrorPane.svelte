@@ -11,7 +11,7 @@
   import { VERBS } from "../lib/annotating.js";
   import { rankEntries, entryLabel, entryDetail } from "../lib/bibliography.js";
 
-  let { target, format, spellcheck = false, project, subscribeProject = null, sourcePath = null, fileId, activeFile, isActive = () => true, bibliography = [], keys = "default", review = null, recoveryDraft = null, quartoResults = null, resultsRevision = "", onRecovery = () => {}, onCaret = () => {}, getSelectionRevision, editFile, getEditSnapshot, submitVisualInsertion, onEditInSource = null, canEditInSource = false, peers = [], onPresence = () => {} } = $props();
+  let { target, format, spellcheck = false, project, subscribeProject = null, sourcePath = null, fileId, activeFile, isActive = () => true, bibliography = [], keys = "default", review = null, recoveryDraft = null, quartoResults = null, resultsRevision = "", onRecovery = () => {}, onCaret = () => {}, getSelectionRevision, editFile, getEditSnapshot, submitVisualEdit, onEditInSource = null, canEditInSource = false, peers = [], onPresence = () => {} } = $props();
   let host = $state(null);
   let editor;
   let activeMarks = $state(/** @type {string[]} */ ([]));
@@ -270,13 +270,12 @@
     const changes = validateEditPlan(intent, live);
     if (!changes || sourceString(view.state.doc) !== live.source) return false;
     if (!changes.length) return { source: live.source, revision: live.revision };
-    const [{ from, to, insert }] = changes;
-    const useWriter = !plan.isolateUndo && changes.length === 1 && from === to && insert.length > 0 && !insert.includes("\n");
+    const useWriter = changes.length === 1;
     let written;
     transactionGroups.run(view.state.field(undoManagerField, false), plan.isolateUndo, () => {
       applying = true;
       try {
-        if (useWriter) written = submitVisualInsertion(intent);
+        if (useWriter) written = submitVisualEdit(intent);
         else view.dispatch({ changes: changes.map(({from, to, insert}) => ({from, to, insert})) });
       } finally { applying = false; }
     });
