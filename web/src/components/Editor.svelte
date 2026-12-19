@@ -736,14 +736,16 @@
   // Preflight every file before writing. Apply auxiliary files before the
   // visible command, so a refused auxiliary write cannot leave a snippet
   // inserted while its caller receives a failure and retries the insertion.
-  function applySourceFileEdits(doc, activeFile, edits, applyActive) {
+  function applySourceFileEdits(doc, activeFile, edits, prepareActive) {
     const sourceView = view;
-    if (!sourceView || !canWriteOffscreen(doc) || sourceView.state.readOnly) return false;
+    const owner = documentSession;
+    if (!sourceView || !owner || !canWriteOffscreen(doc) || sourceView.state.readOnly) return false;
     const activeText = getTextFromDoc(activeFile);
-    const activeDoc = sourceView.state.doc;
-    if (!activeText || activeDoc.toString() !== activeText.toString()) return false;
+    const state = sourceView.state;
+    if (!activeText || state.doc.toString() !== activeText.toString()) return false;
 
-    const changes = sourceView.state.changes(edits.get(activeFile) ?? []);
+    const changes = state.changes(edits.get(activeFile) ?? []);
+    const transaction = prepareActive(state, changes);
     const offscreen = [];
     for (const [id, fileEdits] of edits) {
       if (id === activeFile) continue;
@@ -754,19 +756,19 @@
       offscreen.push(write);
     }
 
-    for (const write of offscreen) if (!write()) return false;
-    if (view !== sourceView || sourceView.state.doc !== activeDoc || sourceView.state.readOnly || !canWriteOffscreen(doc)) return false;
-    applyActive(sourceView, changes);
-    if (tracked) pruneTrackedRecords(doc);
-    return true;
+    const applied = owner.runSourceBatch(() => {
+      for (const write of offscreen) if (!write()) return false;
+      if (view !== sourceView || sourceView.state !== state || !canWriteOffscreen(doc)) return false;
+      if (transaction) sourceView.dispatch(transaction);
+      return true;
+    });
+    if (applied && tracked) pruneTrackedRecords(doc);
+    return applied;
   }
 
   function applySourceBibliographyEdits(doc, activeFile, edits, bias) {
-    return applySourceFileEdits(doc, activeFile, edits, (sourceView, changes) => {
-      if (!changes.empty) {
-        sourceView.dispatch({ changes, selection: sourceView.state.selection.map(changes, bias ?? -1) });
-      }
-    });
+    return applySourceFileEdits(doc, activeFile, edits, (state, changes) =>
+      changes.empty ? null : state.update({ changes, selection: state.selection.map(changes, bias ?? -1) }));
   }
 
   /// The .bib files the Insert > Citation dialog can import into: { files, declared }. No files when no editable file is showing.
@@ -1987,34 +1989,41 @@
     if (visualBatch) {
       return applyVisualInsert(result, capturedContext, plans, showingKey, from, to, focus);
     }
-    const changes = plans.get(showingKey).edits;
+    const sourceEdits = new Map();
+    for (const plan of plans.values()) {
+      sourceEdits.set(plan.file, plan.edits.map(edit => ({ ...edit, insert: toLf(edit.insert) })));
+    }
+    const changes = sourceEdits.get(showing);
     const insertionStart = insertStartAfterEdits(from, changes);
-    // A snippet is inserted by CodeMirror's own command once the other edits
-    // are in place, because only the command knows how to select its first
-    // field and let Tab move to the rest. The file on screen goes through the
-    // view. Edits to each other file share a commit, which the undo manager
-    // groups with nearby commits within its merge interval.
-    if (!result.snippet) changes.push({ from, to, insert: result.text });
+    const insert = toLf(result.text);
+    if (!result.snippet) changes.push({ from, to, insert });
     changes.sort((a, b) => a.from - b.from || a.to - b.to);
     for (let i = 1; i < changes.length; i++) if (changes[i - 1].to > changes[i].from) return false;
 
-    const sourceEdits = new Map();
-    for (const plan of plans.values()) {
-      plan.edits.sort((a, b) => a.from - b.from || a.to - b.to);
-      sourceEdits.set(plan.file, plan.edits);
-    }
-    const applied = applySourceFileEdits(doc, showing, sourceEdits, (sourceView, activeChanges) => {
-      if (result.snippet) {
-        // The snippet command stretches its range to the live selection when the
-        // two start together, so the selection is put on the captured range first.
-        const insertionEnd = insertionStart + to - from;
-        sourceView.dispatch({ changes: activeChanges, selection: { anchor: insertionStart, head: insertionEnd } });
-        snippet(snippetTemplate(result.text))(sourceView, null, insertionStart, insertionEnd);
-        sourceView.dispatch({ effects: EditorView.scrollIntoView(sourceView.state.selection.main.head) });
-      } else {
-        const selection = insertResultSelection(insertionStart, result.text, result.selection);
-        sourceView.dispatch({ changes: activeChanges, selection, effects: EditorView.scrollIntoView(selection.head) });
+    const applied = applySourceFileEdits(doc, showing, sourceEdits, (state, activeChanges) => {
+      if (!result.snippet) {
+        const selection = insertResultSelection(insertionStart, result.text, result.selection, toLf);
+        return state.update({ changes: activeChanges, selection, effects: EditorView.scrollIntoView(selection.head) });
       }
+
+      // Expand on the state after setup, then compose both changes into one
+      // Source transaction. The snippet effects keep their field navigation.
+      const insertionEnd = insertionStart + to - from;
+      const setup = state.update({ changes: activeChanges, selection: { anchor: insertionStart, head: insertionEnd } });
+      /** @type {Transaction[]} */
+      const expansions = [];
+      snippet(snippetTemplate(insert))({
+        state: setup.state,
+        dispatch: transaction => expansions.push(transaction),
+      }, null, insertionStart, insertionEnd);
+      const expansion = expansions[0];
+      if (!expansion) return setup;
+      return state.update({ changes: activeChanges }, {
+        sequential: true,
+        changes: expansion.changes,
+        selection: expansion.newSelection,
+        effects: [...expansion.effects, EditorView.scrollIntoView(expansion.newSelection.main.head)],
+      });
     });
     if (!applied) return false;
     releaseInsertContext(capturedContext);

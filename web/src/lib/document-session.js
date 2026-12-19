@@ -52,6 +52,31 @@ export function createDocumentSession(doc, { anchors, anchorMemory, history: his
     return !disposed && Boolean(anchors && anchorMemory);
   }
 
+  /** @type {(() => void)[] | undefined} */
+  let sourceAnchorWrites;
+
+  /** Source commands can span an active view and offscreen files. Keep their
+   * text and review commits contiguous, then apply excluded anchor work.
+   * @template T @param {() => T} write @returns {T}
+   */
+  function runSourceBatch(write) {
+    /** @type {(() => void)[]} */
+    const pending = [];
+    sourceAnchorWrites = pending;
+    try {
+      return history.runBatch(write);
+    } finally {
+      sourceAnchorWrites = undefined;
+      for (const follow of pending) follow();
+    }
+  }
+
+  /** @param {() => void} write */
+  function followSourceAnchors(write) {
+    if (sourceAnchorWrites) sourceAnchorWrites.push(write);
+    else write();
+  }
+
   /** Prepare edits in the file's original coordinates. The returned writer
    * revalidates the plan, then commits text and review together before anchors.
    * @param {string} fileId
@@ -73,7 +98,7 @@ export function createDocumentSession(doc, { anchors, anchorMemory, history: his
     })));
     if (!plan || (tracked && (typeof me?.who !== "string" || typeof me?.author !== "string"))) return null;
     return () => submitOffscreenEdit(plan, {
-      ...anchorState, tracked, me, readSnapshot, readBinding,
+      ...anchorState, tracked, me, readSnapshot, readBinding, deferAnchors: followSourceAnchors,
     }).accepted;
   }
 
@@ -159,7 +184,8 @@ export function createDocumentSession(doc, { anchors, anchorMemory, history: his
           });
           onLocalEdit();
           if (anchors && anchorMemory) {
-            commitBoundAnchors({ doc, fileId, anchors, anchorMemory, batches: readBatches(), createdFragments });
+            const batches = readBatches();
+            followSourceAnchors(() => commitBoundAnchors({ doc, fileId, anchors, anchorMemory, batches, createdFragments }));
           }
         }
         return finish;
@@ -171,6 +197,7 @@ export function createDocumentSession(doc, { anchors, anchorMemory, history: his
     history,
     forTarget,
     forSource,
+    runSourceBatch,
     observeChanges,
     textRevision,
     canWriteOffscreen,

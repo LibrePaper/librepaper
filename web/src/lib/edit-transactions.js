@@ -194,7 +194,7 @@ function coalesceEdits(changes) {
 /** @typedef {Omit<SourceEdit, "expected">[]} TextEdits */
 /** @typedef {ReturnType<typeof import("./edit-history.js").createEditHistory>} EditHistory */
 /** @typedef {{beforeLocalEdit?: () => void, afterLocalEdit?: () => void, runVisualEdit?: <T>(isolate: boolean, write: () => T) => T}} LocalEditHistory */
-/** @typedef {{readSnapshot: (fileId: string) => EditSnapshot | null, readBinding?: (fileId: string) => ReturnType<typeof readEditBinding>, anchors?: import('./anchors.js').AnchorIndex, anchorMemory?: import('./anchors.js').MoveMemory, tracked?: boolean, me?: {who: string, author: string}, selection?: {anchor: number, head: number}, schedulePrune?: () => void, history?: LocalEditHistory, visualUndo?: {isolate: boolean}}} SubmitOptions */
+/** @typedef {{readSnapshot: (fileId: string) => EditSnapshot | null, readBinding?: (fileId: string) => ReturnType<typeof readEditBinding>, anchors?: import('./anchors.js').AnchorIndex, anchorMemory?: import('./anchors.js').MoveMemory, tracked?: boolean, me?: {who: string, author: string}, selection?: {anchor: number, head: number}, schedulePrune?: () => void, deferAnchors?: (write: () => void) => void, history?: LocalEditHistory, visualUndo?: {isolate: boolean}}} SubmitOptions */
 /** @typedef {Omit<SubmitOptions, "history" | "visualUndo"> & {history?: Pick<EditHistory, "runBatch"> & Omit<LocalEditHistory, "runVisualEdit">}} BatchOptions */
 /** @typedef {{plan: EditPlan, live: EditSnapshot, text: import('loro-crdt').LoroText, edits: TextEdits, hasChanges: boolean}} PreparedEdit */
 
@@ -339,7 +339,10 @@ function submitEdits(plans, options, mode = "single") {
       options.history.runVisualEdit(options.visualUndo.isolate, write);
     } else write();
     // Anchor commits use an excluded origin, which can split an open undo group.
-    for (const writeAnchors of anchorWrites) writeAnchors();
+    for (const writeAnchors of anchorWrites) {
+      if (options.deferAnchors) options.deferAnchors(writeAnchors);
+      else writeAnchors();
+    }
     const snapshots = [];
     for (const edit of prepared) {
       const snapshot = acknowledgePrepared(edit, options);
