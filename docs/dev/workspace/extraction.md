@@ -44,7 +44,21 @@ The [baseline](reader-baseline.md) used two browser profiles and headless Neovim
 - The prior bundled executable reopened the candidate project using the same database, browser profile and Neovim cache. The browser and CLI recovered the expected source and the CLI retained the file ID and path. Separate offline tests covered role downgrade, restoration and revocation.
 - Native X11 IBus Anthy passed repeated commits, cancellation and peer insertion and deletion recovery in Typst, Markdown, LaTeX and Quarto. The earlier Typst peer undo timeout did not recur in the isolated probes. Its cause remains unconfirmed.
 
-Astra and Claude Fable reviewed each step independently before integration. Visual still writes through CodeMirror. Stage 7 has not started.
+Astra and Claude Fable reviewed the Stage 6 steps independently before integration.
+
+## Stage 7. Move Visual edits onto the shared writer
+
+- Stages 7a–7c moved single-line insertion first, followed by single-range replacements and deletions, isolated commands, and multi-range edits including formatting. The transaction traces compare exact source, origins, review records and comment anchors.
+- Stage 7d moved Visual edit snapshots and history to the session. The writer checks the current mount and text binding, revision and exact base source. The pane and hidden CodeMirror mirror must agree with the session source before the corresponding edits proceed.
+- Stage 7e moved Visual Insert into a shared batch across the active file and existing auxiliary files. It validates each file before writing and groups the text edits as one undo step. It defers comment anchor commits until the text writes are complete because their excluded origin can split the open undo group. The next Visual undo boundary survives file switches.
+- Stage 7f added snippet expansion in detached CodeMirror state. Visual submits the resulting source changes through the same batch and carries the snippet selection and effects to the mirror.
+- Stage 7g extends the batch to external Visual edits. Search uses it through `replaceIn` for active and offscreen files. Bibliography import sends the registration and append to an existing bibliography through the batch, with selection mapping for a registration in the active file. A new bibliography still uses the project file creation path. These commands isolate undo boundaries. After the shared writer commits, the active mirror receives a Loro sync annotation and a history exclusion so its dispatch does not write the changes back or add another undo step.
+
+In the Stage 7g browser run, Visual Zotero import preserved the selection, tracked edits in both files and undid them together. The Insert browser suite passed, and type checking reported no errors or warnings. The affected unit and integration run passed 173 tests with the two existing anchor TODOs.
+
+The staged checks exercised tracked formatting, cross-file Insert and snippet undo, peer edits and presence, review and preview in four formats, and offline reload and convergence. Native X11 IBus Anthy covered repeated commits, follow-up input, undo, cancellation and peer insertion and deletion in Typst, Markdown, LaTeX and Quarto. The Markdown IME wait and the LaTeX last-character-only undo assertion each timed out once during parallel deployments. Both passed on rerun with the same assertions and timeouts. The cause remains unknown.
+
+The hidden CodeMirror view remains mounted for mirror and snippet state, matching guards, and existing view-dependent selection, presence and lifecycle behavior. Stage 8 still requires removing those dependencies and running the full Stage 2 reader matrix, DOM and screenshot comparisons, the shared-core three-client trace and same-profile rollback with the existing Neovim cache.
 
 ## Verification at 89db5d742
 
