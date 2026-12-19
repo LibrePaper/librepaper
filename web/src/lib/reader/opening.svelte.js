@@ -56,7 +56,7 @@ import { createReaderCollaboration } from "./collaboration.js";
  *   editorReady?: (format: string) => void,
  *   onConnected?: (up: boolean) => void,
  *   onSession?: (session: any) => void,
- *   onFiles?: (events: any, session: any) => void,
+ *   onFiles?: (events: any, session: any, by?: string) => void,
  *   onAwareness?: (session: any) => void,
  *   onDocumentChanged?: (reason: string) => void,
  *   onUnjoinable?: (info: { empty: boolean }) => void,
@@ -164,8 +164,8 @@ export function createOpening({
         notifyPermissions();
         onSession(active);
       },
-      onFiles: (...args) => { if (!state.closing) onFiles(...args); },
-      onAwareness: (...args) => { if (!state.closing) onAwareness(...args); },
+      onFiles: (events, active, by) => { if (!state.closing) onFiles(events, active, by); },
+      onAwareness: (active) => { if (!state.closing) onAwareness(active); },
     };
   }
 

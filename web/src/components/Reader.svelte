@@ -203,7 +203,6 @@
 
   /** @typedef {{title?: string; docs_origin?: string; document_id?: string; created_at?: string; role?: string; can_edit?: boolean; can_moderate?: boolean; can_see_sharing?: boolean; commenting_as?: string; granted_role?: string}} ReaderDocument */
   /** @typedef {{id?: string; name?: string; handle?: string; provider?: string; providers?: {id: string, kind: string, label: string}[]; comments_need_login?: boolean}} ReaderUser */
-  /** @type {ReaderDocument} */
   let documentNeedsSignIn = $state(false);
   /** @type {boolean} */
   let readerDisposed = false;
@@ -394,6 +393,7 @@
       say(error.message || m.reader_open_failed(), { kind: "problem", id: "reader:open-failed" });
     },
   });
+  /** @type {ReaderDocument} */
   const doc = $derived(lifecycle.state.document);
   const mayEdit = $derived(lifecycle.state.mayEdit);
   const connected = $derived(lifecycle.state.connected);
