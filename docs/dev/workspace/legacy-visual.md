@@ -13,7 +13,13 @@ objects. The standalone `tools/pm/v2-browser-suite.mjs` exercises the same
 editing engine. The browser runner runs `visual-typing-budget-browser.mjs`
 exclusively. The fixture uses the live app benchmark to type 150 keys at each
 of three caret positions in 32 KiB synthetic documents for Markdown, Quarto,
-Org, Typst and LaTeX. It gates p95 input-handler and frame latency.
+Org, Typst and LaTeX. It gates p95 input-handler and frame latency with limits
+of 25 and 50 ms locally and 50 and 100 ms in CI.
+
+The retired budget measured p50 and p95 main-thread work per keystroke in
+tutorial-derived documents. The synthetic workload and timing metrics in the
+Visual app fixture establish a separate baseline. The legacy `BUDGET_P50`
+and `BUDGET_P95` overrides do not apply.
 
 The retained `paper/` modules include the Typst renderer used by
 `prosemirror-shared/engines.js`, and adapters, blocks and renderers exercised

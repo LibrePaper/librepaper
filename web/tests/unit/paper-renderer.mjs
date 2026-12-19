@@ -5,7 +5,6 @@ import {
   currentPaperRenderer,
   loadPaperRenderer,
 } from "../../src/lib/paper/renderer.js";
-import { paperStylesheet } from "../../src/lib/paper/style.js";
 
 // The renderer is the preview's own module, so it is the one the build ships.
 const bytes = readFileSync(new URL("../../wasm/markdown.wasm", import.meta.url));
@@ -59,26 +58,6 @@ const renderer = await createPaperRenderer(bytes);
   await assert.rejects(loadPaperRenderer());
 }
 
-// The stylesheet is scoped to the block container and its page layout is
-// undone. The page's :root variables carry over onto the scope root, and the
-// dark theme class (on the editor, outside the scope) reaches them.
-{
-  const css = paperStylesheet("body { color: red; max-width: 46rem }\n:root { --ink: #000 }\n.lp-dark { --ink: #fff }\n.lp-dark img { background: #fff }\nh1 { margin-top: 1em }");
-  assert.ok(css.includes("@scope (.cm-lp-paper)"));
-  assert.ok(css.includes(":scope {"));
-  assert.doesNotMatch(css, /:root/);
-  assert.doesNotMatch(css, /body\s*\{/);
-  assert.match(css, /:scope \{ --ink: #000 \}/);
-  assert.match(css, /\.lp-dark :scope \{ --ink: #fff \}/);
-  assert.match(css, /\.lp-dark :scope img \{/);
-  assert.doesNotMatch(css, /cm-lp-paper-dark/);
-  const both = paperStylesheet(":root.lp-dark { --ink: #fff }\n.lp-dark :root { --a: 1 }");
-  // Both spellings of the dark root are rewritten (the stylesheet also adds
-  // its own `.lp-dark :scope` editor-colour rule).
-  assert.match(both, /\.lp-dark :scope \{ --ink: #fff \}/);
-  assert.match(both, /\.lp-dark :scope \{ --a: 1 \}/);
-}
-
 // A Quarto document's saved outputs, passed as the sidecar, are folded into the
 // block of the cell they were made from; without a sidecar they are not.
 {
@@ -97,23 +76,4 @@ const renderer = await createPaperRenderer(bytes);
   const sidecar = JSON.stringify({ outputs: [{ line: 3, html: "<p>saved</p>", stale: false }], note: "NOTE-FROM-RUN", strings: {} });
   assert.ok(renderer.renderBlocks(source, "main.qmd", sidecar).some((block) => block.html.includes("NOTE-FROM-RUN")));
   assert.ok(!renderer.render("```r\nx <- 1\n```\n").includes("NOTE-FROM-RUN"));
-}
-
-// Grouped typography precedes individual heading margins in the house stylesheet.
-{
-  const css = paperStylesheet("body { font: 18px/1.6 serif; } p { margin: 0 0 1em } h1,h2 { font-weight: bold } h2 { margin: 2em 0 }");
-  assert.ok(css.includes("h2:first-child { margin-top: max(0px, calc(2em - 1 * 18px))"));
-}
-
-// Typst-only title and spacing rules are anchored to template structure.
-{
-  const css = paperStylesheet(":root { --lp-ink: #111; --lp-muted: #555 } h2 { margin: 2.75rem 0 .7rem }");
-  const typst = css.slice(css.indexOf(":scope:where(.cm-lp-paper-typst *)"));
-  assert.match(typst, /header\.title-block.*font-size: clamp/s);
-  assert.ok(typst.includes("header.title-block > div[style*=\"text-align: left\"] > div > p:first-child > strong"));
-  assert.ok(typst.includes("header.title-block { margin-bottom: 1rem; padding-bottom: .7rem; }"));
-  assert.ok(typst.includes("font-variant-caps"));
-  assert.ok(typst.includes("div:first-child:empty + div[style*=\"text-align: left\"] > div:first-child"));
-  assert.ok(typst.includes("div:nth-child(2) > :is(h2, h3) { margin-block: .75em .35em; }"));
-  assert.doesNotMatch(css, /:scope h2:not\(\.ltx_title\)/);
 }

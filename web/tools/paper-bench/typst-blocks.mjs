@@ -1,18 +1,16 @@
-// How long LibrePaper's Typst paper renderer takes to draw one block of a
-// document. The answer decides whether a paragraph can be re-rendered on every
-// keystroke (under about 16 ms) and again when the caret leaves it (under about
-// 100 ms). The budgets are read from the p90 of paragraph misses.
+// Measure how long the Typst renderer takes to draw a block. The p90 of
+// paragraph cache misses is compared with the historical 16 ms and 100 ms
+// reference times for this microbenchmark.
 //
-// Per document, in the order the editor uses (src/lib/paper/formats.js, index.js):
+// Per document:
 //   1. renderer creation: typst.wasm instantiated (best of 3);
 //   2. prepare: the images and packages the preamble needs. Run once, since a
 //      second call is a no-op; it may fetch packages over the network, so it is
 //      kept apart from the rest;
-//   3. the whole document, block by block, as build() does for a format with no
-//      whole-document render: blockSource, render, then unframe when there is a
-//      frame prefix. Before each of 3 runs the render cache is emptied (by
-//      changing a project text), so every block is a miss. Per-block times are
-//      the best of the 3 runs;
+//   3. the whole document, block by block: build the block source, render,
+//      then remove any frame prefix. Before each of 3 runs the render cache is
+//      emptied (by changing a project text), so every block is a miss. Per-block
+//      times are the best of the 3 runs;
 //   4. up to 20 paragraph-like blocks spread through the document (drawn, not a
 //      heading or a comment, with a letter in them):
 //        miss: render the block's source with one more character, a text the
