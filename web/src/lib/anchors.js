@@ -62,6 +62,7 @@ export const CONTEXT_UNITS = 32;
  *   attached anchor holds just the piece it took, with side "head" or "tail".
  *   Such an entry rejoins the anchor when the piece comes back at the edge it
  *   was cut from, and the anchor must still be attached in the same file.
+ * @typedef {{ text: string, held: Held[] }} RememberedDeletion
  * @typedef {{ id: string, text: string, at: number }} CreatedFragment
  *   A fragment that the deletions of one list created. at is the gap it sits
  *   in, as an offset into the text after every edit of the list.
@@ -123,14 +124,20 @@ export class MoveMemory {
    * @param {number} [below] only entries below this index are scanned, so a
    *   caller passes the last hit's index to pass over an entry whose pieces did
    *   not apply. By default every entry is scanned.
-   * @returns {{ entry: { text: string, held: Held[] }, index: number, at: number, shift: number } | null}
+   * @param {(entry: RememberedDeletion) => number | null} [historyEdge] locates
+   *   an occurrence from the edges of its anchors during local undo or redo.
+   * @returns {{ entry: RememberedDeletion, index: number, at: number, shift: number } | null}
    *   at is where the text starts in `inserted`, as it was or with its newline
    *   moved (see movedNewline); a held offset lands at `at + shift + offset`.
    */
-  find(inserted, free = () => true, below = this.#entries.length) {
+  find(inserted, free = () => true, below = this.#entries.length, historyEdge) {
     for (let i = Math.min(below, this.#entries.length) - 1; i >= 0; i--) {
       const entry = this.#entries[i];
-      const hit = once(inserted, entry.text, 0) ?? movedNewline(inserted, entry.text);
+      let hit = once(inserted, entry.text, 0) ?? movedNewline(inserted, entry.text);
+      if (!hit && historyEdge) {
+        const at = historyEdge(entry);
+        if (at !== null) hit = { at, shift: 0 };
+      }
       if (!hit || !free(hit.at, hit.at + entry.text.length)) continue;
       return { entry, index: i, at: hit.at, shift: hit.shift };
     }
@@ -140,7 +147,7 @@ export class MoveMemory {
   /**
    * Removes an entry that find returned. Entries match by identity, so an
    * entry that is already gone is left alone.
-   * @param {{ text: string, held: Held[] }} entry
+   * @param {RememberedDeletion} entry
    */
   drop(entry) {
     const i = this.#entries.indexOf(entry);
@@ -187,11 +194,12 @@ export class MoveMemory {
  *
  * @param {{ fileId: string, before: string, anchors: Anchor[], edits: Edit[], fragments?: FragmentRange[] }[]} files
  * @param {MoveMemory} memory
- * @param {{ context?: number, foreign?: boolean }} [opts] foreign: a remote text
- *   change (see AnchorIndex). Phase 2 is skipped and nothing is remembered.
+ * @param {{ context?: number, foreign?: boolean, fromHistory?: boolean }} [opts]
+ *   foreign: a remote text change. Phase 2 is skipped and nothing is remembered.
+ *   fromHistory: a local undo or redo can restore several cuts in one insertion.
  * @returns {{ files: { fileId: string, after: string, anchors: PlannedAnchor[] }[] }}
  */
-export function planOperation(files, memory, { context = CONTEXT_UNITS, foreign = false } = {}) {
+export function planOperation(files, memory, { context = CONTEXT_UNITS, foreign = false, fromHistory = false } = {}) {
   const work = files.map((file) => ({
     fileId: file.fileId,
     before: file.before,
@@ -310,11 +318,13 @@ export function planOperation(files, memory, { context = CONTEXT_UNITS, foreign 
       /** @type {{ from: number, to: number }[]} */
       const claimed = [];
       const free = (from, to) => !claimed.some((c) => from < c.to && to > c.from);
+      /** @type {((entry: RememberedDeletion) => number | null) | undefined} */
+      const historyEdge = fromHistory ? (entry) => atHistoryEdge(entry, w.anchors, ins) : undefined;
       // Each find looks below the last hit, so an entry whose pieces did not
       // apply is passed over, and does not shadow an older entry with the same
       // text.
       let below = memory.size;
-      for (let hit = memory.find(ins.text, free, below); hit; hit = memory.find(ins.text, free, below)) {
+      for (let hit = memory.find(ins.text, free, below, historyEdge); hit; hit = memory.find(ins.text, free, below, historyEdge)) {
         const { entry } = hit;
         below = hit.index;
         let applied = false;
@@ -371,6 +381,24 @@ export function planOperation(files, memory, { context = CONTEXT_UNITS, foreign 
   }
 
   return { files: work.map((w) => ({ fileId: w.fileId, after: w.after, anchors: w.anchors })) };
+}
+
+// A grouped undo can restore consecutive cuts at one edge as a single
+// insertion. If their text repeats, the current anchor edges identify which
+// occurrence can rejoin. Every held piece must point to that same occurrence.
+/** @param {RememberedDeletion} entry @param {Anchor[]} anchors @param {{ at: number, text: string }} insertion */
+function atHistoryEdge(entry, anchors, insertion) {
+  let at = null;
+  for (const held of entry.held) {
+    if (!held.side) return null;
+    const anchor = anchors.find((a) => a.id === held.id);
+    if (!anchor || !attached(anchor)) return null;
+    const from = held.side === "head" ? anchor.from - held.text.length : anchor.to;
+    const occurrence = from - held.offset - insertion.at;
+    if (at !== null && at !== occurrence) return null;
+    at = occurrence;
+  }
+  return at !== null && at >= 0 && insertion.text.startsWith(entry.text, at) ? at : null;
 }
 
 // Where a position goes when [ef, et) is deleted.
@@ -720,7 +748,7 @@ export function markCollapsed(doc, fileId) {
  * @param {import("loro-crdt").LoroDoc} doc
  * @param {{ fileId: string, before: string, anchors: Anchor[], edits: Edit[], fragments?: FragmentRange[] }[]} files
  * @param {MoveMemory} memory
- * @param {{ context?: number, others?: { fileId: string, before: string, anchors: Anchor[], edits: Edit[] }[] }} [opts]
+ * @param {{ context?: number, fromHistory?: boolean, others?: { fileId: string, before: string, anchors: Anchor[], edits: Edit[] }[] }} [opts]
  *   others: the pseudo-files for files this operation does not name, each with
  *   its detached anchors. When given, the document is not scanned.
  * @returns {{ files: { fileId: string, after: string, anchors: PlannedAnchor[] }[] }}
@@ -1209,7 +1237,7 @@ export class AnchorIndex {
    *
    * @param {{ fileId: string, edits: Edit[], fragments?: FragmentRange[] }[]} files
    * @param {MoveMemory} memory
-   * @param {{ context?: number }} [opts]
+   * @param {{ context?: number, fromHistory?: boolean }} [opts]
    * @returns {{ files: { fileId: string, after: string, anchors: PlannedAnchor[] }[] }}
    */
   record(files, memory, opts) {
@@ -1334,7 +1362,7 @@ export class AnchorIndex {
             const fragments = fragmentRangesFor(this.get(fileId).text, composed, created);
             return { fileId, edits: composed, fragments };
           });
-          this.record(files, memory);
+          this.record(files, memory, { fromHistory: true });
           this.#doc.commit({ origin: ANCHORS_ORIGIN });
         }
         return;

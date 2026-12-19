@@ -829,6 +829,52 @@ for (const { steps, mergeInterval, restored } of backspaceUndoCases) {
   });
 }
 
+const repeatedEdgeCuts = [
+  { side: "head", word: "llama", remaining: "ama", offsets: [4, 4] },
+  { side: "tail", word: "ball", remaining: "ba", offsets: [7, 6] },
+];
+for (const { side, word, remaining, offsets } of repeatedEdgeCuts) {
+  test(`one undo restores two matching letters trimmed from the ${side}`, () => {
+    const text = `one ${word} three`;
+    const end = 4 + word.length;
+    const doc = makeDoc(1, { f1: text });
+    createAnchor(doc, "f1", "a1", 4, end, ctx(text, 4, end));
+    doc.commit();
+    const manager = new UndoManager(doc, { mergeInterval: 1000, excludeOriginPrefixes: [ANCHORS_ORIGIN] });
+    const memory = new MoveMemory();
+    const index = new AnchorIndex(doc);
+    index.load("f1");
+    index.attach(memory);
+    for (const from of offsets) {
+      index.apply([{ fileId: "f1", edits: [{ from, to: from + 1, insert: "" }] }], memory);
+    }
+    assert.equal(textOf(doc), `one ${remaining} three`);
+    assertIndexMatches(index, doc);
+
+    assert.equal(manager.undo(), true);
+    assert.equal(textOf(doc), text);
+    assertAttached(doc, "a1", 4, end, word);
+    assertIndexMatches(index, doc);
+    assert.equal(manager.canUndo(), false);
+  });
+}
+
+test("an ordinary paste of repeated text leaves a matching trim at the edge unclaimed", () => {
+  const text = "one ball three";
+  const doc = makeDoc(1, { f1: text });
+  createAnchor(doc, "f1", "a1", 4, 8, ctx(text, 4, 8));
+  doc.commit();
+  const memory = new MoveMemory();
+  const index = new AnchorIndex(doc);
+  const apply = (edit) => index.apply([{ fileId: "f1", edits: [edit] }], memory);
+  apply({ from: 7, to: 8, insert: "" });
+  apply({ from: 7, to: 7, insert: "ll" });
+  assert.equal(textOf(doc), "one balll three");
+  const anchor = anchorsById(doc).get("a1");
+  assert.deepEqual([anchor.from, anchor.to, statusOf(doc, anchor)], [4, 7, "modified"]);
+  assertIndexMatches(index, doc);
+});
+
 // The cut takes "tw" from the head of the anchor on "two", and the piece is
 // remembered. The paste puts "tw" back at 0, where it does not rejoin, so the
 // piece must stay remembered. Undoing the paste and then the cut rejoins it.
