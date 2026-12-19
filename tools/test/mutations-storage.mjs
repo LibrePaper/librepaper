@@ -38,8 +38,8 @@ export const mutations = [
     name: "return only the snapshot when replay requests deferred pieces",
     file: persistence,
     suites: [persistenceSuite],
-    before: "return deferred.slice();",
-    after: "return deferred.slice(0, 1);",
+    before: "return [...deferred, ...deferredSuggestions];",
+    after: "return [...deferred.slice(0, 1), ...deferredSuggestions];",
   },
   {
     name: "retain the deferred piece count after successful replay",

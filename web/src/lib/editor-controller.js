@@ -11,6 +11,7 @@ export function createEditorController({ getBinding, getSurfaceToken, textRevisi
   const insertTargets = new Map();
 
   function isActiveSurface(surface, token) {
+    if (!getBinding()) return false;
     const current = getSurfaceToken(surface);
     return Boolean(current && (token === undefined || token === current));
   }

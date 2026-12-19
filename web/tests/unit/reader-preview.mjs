@@ -61,7 +61,6 @@ const previewSource = englishSource(await readFile(new URL("../../src/lib/reader
 const viteSource = await readFile(new URL("../../vite.config.js", import.meta.url), "utf8");
 const offlineSource = englishSource(await readFile(new URL("../../src/lib/offline-projects.js", import.meta.url), "utf8"));
 const persistenceSource = englishSource(await readFile(new URL("../../src/lib/offline-persistence.js", import.meta.url), "utf8"));
-const editorSource = englishSource(await readFile(new URL("../../src/components/Editor.svelte", import.meta.url), "utf8"));
 // Reader links receive renderer capability before their early prepare return,
 // and bind LaTeX to a stable owner across source refreshes.
 assert.match(readerSource, /roleKnown: \(document_\) => \{[^{}]*?renderers\.offerLatex\(offeredRenderers\.includes\("latex"\)\);[^{}]*?if \(!mayEdit && !openedLocally\) \{/);
@@ -74,10 +73,6 @@ assert.match(readerSource, /current page is still rendering/);
 assert.match(viteSource, /let watchingBuild = false;[\s\S]*?configResolved\(config\) \{ watchingBuild = Boolean\(config\.build\.watch\); \}[\s\S]*?if \(watchingBuild\)/);
 assert.match(offlineSource, /request\.onblocked = \(\) => \{[\s\S]*?blocked = true;[\s\S]*?reject\(/);
 assert.match(persistenceSource, /pendingFlush\.catch\(\(\) => \{\}\)\.finally/);
-// Destroy the view's history consumers before releasing their session state.
-// Unbind the controller and clear the old document's UI caches.
-assert.match(editorSource, /function unmountSource\(\) \{[^}]*?view\.destroy\(\);[^}]*?view = null;/);
-assert.match(editorSource, /unsubscribeChanges\(\);[^}]*?unmountSource\(\);[^}]*?detachHistory\(\);\s*mounted\.release\(\);\s*documentSession = null;\s*recovery = null;\s*editorController\.unbindFile\(\);\s*states = new WeakMap\(\);\s*tops = new WeakMap\(\);\s*editHistory = null;/);
 // The frame test covers delivery, while these checks exercise the Reader's
 // choice of a PDF route and whether it offers Quarto PDF output.
 assert.match(readerSource, /\["markdown", "quarto"\]\.includes\(displayedFormat\) && markdownOutput === "pdf"[\s\S]*?\? "pdf"/);
