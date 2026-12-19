@@ -3630,7 +3630,7 @@ async fn cold_build_replays_rows_and_buffer_after_a_shallow_base() {
 }
 
 #[test]
-fn cold_replay_rejects_unresolved_dependencies_in_short_and_long_histories() {
+fn cold_replay_resolves_dependencies_found_later_in_the_history() {
     let source = LoroDoc::new();
     source.set_peer_id(1).unwrap();
     let text = source.get_text("t");
@@ -3642,21 +3642,73 @@ fn cold_replay_rejects_unresolved_dependencies_in_short_and_long_histories() {
     let after_dependency = source.oplog_vv();
     text.insert(text.len_unicode(), " dependent").unwrap();
     source.commit();
-    let dependent = source.export(ExportMode::updates(&after_dependency)).unwrap();
+    let dependent = source
+        .export(ExportMode::updates(&after_dependency))
+        .unwrap();
 
     for update_count in [2, BATCHED_REPLAY_MIN_UPDATES] {
-        // A valid later blob can report no new pending changes even when the
-        // earlier dependent is still parked.
         let mut updates = vec![dependent.clone()];
         updates.resize(update_count, opening.clone());
-        let error = replay_history(Some(&opening), &updates).err().unwrap();
-        assert!(error.contains("missing dependencies"), "{error}");
-
         let last = updates.last_mut().unwrap();
         *last = source.export(ExportMode::all_updates()).unwrap();
-        let replayed = replay_history(Some(&opening), &updates).unwrap();
+        let replayed = replay_history(Some(opening.clone()), &updates).unwrap();
         assert_eq!(replayed.oplog_vv(), source.oplog_vv());
         assert_eq!(replayed.get_text("t").to_string(), text.to_string());
+    }
+}
+
+#[tokio::test]
+async fn pending_updates_resolve_after_a_short_or_long_cold_replay() {
+    let first = LoroDoc::new();
+    first.set_peer_id(1).unwrap();
+    first.get_text("waiting").insert(0, "first").unwrap();
+    first.commit();
+    let dependency = first.export(ExportMode::all_updates()).unwrap();
+
+    let second = LoroDoc::new();
+    second.set_peer_id(2).unwrap();
+    second.import(&dependency).unwrap();
+    second.get_text("waiting").insert(5, " second").unwrap();
+    second.commit();
+    let dependent = second
+        .export(ExportMode::updates(&first.oplog_vv()))
+        .unwrap();
+
+    for update_count in [2, BATCHED_REPLAY_MIN_UPDATES] {
+        let sequencer = bare_sequencer(Arc::new(FakeCatalog::empty()));
+        let mut outbox = Outbox::new();
+        outbox.doc.set_peer_id(3).unwrap();
+        for index in 0..=update_count {
+            let (peer, bytes) = if index == 1 {
+                ("second", dependent.clone())
+            } else {
+                ("independent", outbox.edit())
+            };
+            assert!(matches!(
+                sequencer.ingest(1, peer, peer, index as i64, bytes).await,
+                Ingested::Accepted
+            ));
+        }
+        sequencer
+            .with_head(|head| {
+                assert_eq!(head.get_text("t").to_string(), outbox.text());
+                assert_eq!(head.get_text("waiting").to_string(), "");
+            })
+            .await
+            .unwrap();
+
+        assert!(matches!(
+            sequencer
+                .ingest(2, "first", "first", 0, dependency.clone())
+                .await,
+            Ingested::Accepted
+        ));
+        assert!(sequencer.is_warm().await);
+        let resolved = sequencer
+            .with_head(|head| head.get_text("waiting").to_string())
+            .await
+            .unwrap();
+        assert_eq!(resolved, "first second");
     }
 }
 

@@ -109,48 +109,32 @@ pub(super) fn historical_fork_at(doc: &LoroDoc, frontier: &Frontiers) -> loro::L
 }
 
 /// Replay the base and the encoded updates in a private document. A failed
-/// batch import can have applied some of its input, so publish the document
-/// only after the complete replay succeeds.
+/// batch import can have applied some of its input, so discard the document
+/// on an import error. Loro keeps updates with missing dependencies pending
+/// so that later imports can apply them.
 pub(super) fn replay_history(
-    base: Option<&[u8]>,
+    base: Option<Vec<u8>>,
     batches: &[Vec<u8>],
 ) -> std::result::Result<LoroDoc, String> {
     let doc = librepaper_document::document::session::new_doc();
     // Load the base separately to retain its snapshot state and shallow root.
     // Without a base, the opening update can itself be a large upload.
-    let (opening, updates) = match (base, batches.split_first()) {
+    let (opening, updates) = match (base.as_deref(), batches.split_first()) {
         (Some(base), _) => (Some(base), batches),
         (None, Some((first, rest))) => (Some(first.as_slice()), rest),
         (None, None) => (None, batches),
     };
-    let pending = opening
-        .map(|opening| doc.import(opening))
-        .transpose()
-        .map_err(|error| error.to_string())?
-        .is_some_and(|status| status.pending.is_some());
-    let pending = if updates.len() >= BATCHED_REPLAY_MIN_UPDATES {
+    if let Some(opening) = opening {
+        doc.import(opening).map_err(|error| error.to_string())?;
+    }
+    drop(base);
+    if updates.len() >= BATCHED_REPLAY_MIN_UPDATES {
         doc.import_batch(updates)
-            .map_err(|error| error.to_string())?
-            .pending
-            .is_some()
+            .map_err(|error| error.to_string())?;
     } else {
-        let mut saw_pending = pending;
         for update in updates {
-            let status = doc.import(update).map_err(|error| error.to_string())?;
-            saw_pending |= status.pending.is_some();
+            doc.import(update).map_err(|error| error.to_string())?;
         }
-        // A per-update status can omit changes still parked by an earlier
-        // import. The empty detailed import reports the aggregate pending range.
-        saw_pending
-            && doc
-                .import_batch_detailed(&[])
-                .map_err(|error| error.to_string())?
-                .status
-                .pending
-                .is_some()
-    };
-    if pending {
-        return Err("the document log has updates with missing dependencies".to_string());
     }
     Ok(doc)
 }
@@ -2583,7 +2567,8 @@ impl Sequencer {
         let config = self.config.clone();
         let built = tokio::task::spawn_blocking(
             move || -> std::result::Result<(LoroDoc, Option<i32>), String> {
-                let doc = replay_history(base.as_deref(), &batches)?;
+                let doc = replay_history(base, &batches)?;
+                drop(batches);
                 // The file count the listing shows, projected here because it is
                 // CPU work too; `build` stamps it on the row below.
                 let count = i32::try_from(
