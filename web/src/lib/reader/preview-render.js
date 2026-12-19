@@ -132,8 +132,8 @@ export function createPreviewRenderer({
     status.succeeded();
     if (done.page.kind === "pdf") {
       onsynctex(done.synctex);
-      framePreview.publish(fresh(done.page), capturedSource);
-    } else framePreview.publish(done.page, capturedSource);
+      framePreview.publish(fresh(done.page), capturedSource, identity);
+    } else framePreview.publish(done.page, capturedSource, identity);
     onRendered(identity, capturedProjectDigest);
     if (capturedSource === facts().source) {
       diagnostics.rendered({ page: done.page.kind === "pdf" ? false : Boolean(done.page.html), diagnostics: done.diagnostics });
@@ -227,7 +227,7 @@ export function createPreviewRenderer({
       if (!prose || patchedSource < 0 || at.disposed || !at.paintsTheFrame
           || capturedNavigation !== at.navigation || capturedSource !== at.source
           || capturedMain !== prose.tree.main || capturedMain !== tree().main || prose.key !== proseKey(at)) return false;
-      framePreview.publish(prose.page);
+      framePreview.publish(prose.page, null, prose.identity);
       patchedSource = -1;
       onRendered(prose.identity, prose.projectDigest);
       return true;

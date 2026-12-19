@@ -38,6 +38,7 @@ export function createFramePreview({
   let framedSource = null;
   /** @type {FramePreviewPayload | null} */
   let latest = null;
+  let exportIdentity = "";
   let contentGeneration = 0;
   let deliveredGeneration = 0;
   let disposed = false;
@@ -125,13 +126,14 @@ export function createFramePreview({
     return true;
   }
 
-  /** @param {FramePreviewInput} payload @param {number | null} [sourceGeneration] */
-  function publish(payload, sourceGeneration = null) {
+  /** @param {FramePreviewInput} payload @param {number | null} [sourceGeneration] @param {string} [identity] */
+  function publish(payload, sourceGeneration = null, identity = "") {
     if (disposed) return false;
     const normalized = normalize(payload);
     if (!normalized) return false;
     const published = { ...normalized, generation: ++contentGeneration };
     latest = published;
+    exportIdentity = identity;
     // A listener outside the frame (the system viewer's copy of the PDF) must
     // not stop the frame from being sent the new content.
     try {
@@ -190,6 +192,10 @@ export function createFramePreview({
     dispose,
     forgetFigures,
     preview: () => latest,
+    exportPreview: () => latest && exportIdentity && readyEpoch === epoch && latest.generation === deliveredGeneration
+      ? { preview: latest, identity: exportIdentity }
+      : null,
+    invalidateExport: () => { exportIdentity = ""; },
     get epoch() { return epoch; },
     get contentGeneration() { return contentGeneration; },
     get deliveredGeneration() { return deliveredGeneration; },

@@ -566,7 +566,7 @@
     if (latexOutput === next) return;
     buildSettings.state.latexOutput = next;
     setBuildPreferences(updateBuildPreferences(buildScope(), "latex", { output: next }));
-    renderedIdentity = "";
+    framePreview?.invalidateExport();
     target.bump();
     renderers.cancelPreview({ keepWarm: true });
     framePreview?.clear();
@@ -591,7 +591,7 @@
   // Everything in flight stops: a render that finishes after the renderer, or
   // the reader, has changed must not reach the pane.
   function stopRendering() {
-    renderedIdentity = "";
+    framePreview?.invalidateExport();
     target.bump();
     renderers.cancelPreview({ keepWarm: true });
   }
@@ -3618,7 +3618,7 @@
     coordinator: renderCoordinator,
     status: renderStatus,
     framePreview: {
-      publish: (payload, sourceGeneration = null) => framePreview.publish(payload, sourceGeneration),
+      publish: (payload, sourceGeneration = null, identity = "") => framePreview.publish(payload, sourceGeneration, identity),
       clear: () => framePreview.clear(),
     },
     diagnostics: diagnosticPainter,
@@ -3632,8 +3632,7 @@
     // render replaces it.
     lastPage: lastCachedPage,
     rememberPreview: cachePage,
-    onRendered: (identity, projectDigest) => {
-      renderedIdentity = identity;
+    onRendered: (_identity, projectDigest) => {
       if (!mayEdit) renderedProjectDigest = projectDigest || "";
     },
     onEmpty: () => {
@@ -4541,9 +4540,6 @@
 
   const docxDownload = $derived(renderState.docxArtifact && renderState.docxArtifact.source === schedule.generation && renderState.docxArtifact.navigation === target.navigation ? renderState.docxArtifact : null);
 
-  // The identity of the source the frame was last drawn from, so an export
-  // can tell whether the page on screen is the current document.
-  let renderedIdentity = "";
   let exporting = false;
   // Zag closes a sub-menu only through its own trigger, so the Download list
   // is shut by hand whenever the bar stops showing File.
@@ -4569,8 +4565,7 @@
       // another format.
       const tree = capturePreviewTree(treeNow());
       const format = displayedFormat;
-      const preview = framePreview.preview();
-      const previewIdentity = renderedIdentity;
+      const reusablePreview = framePreview.exportPreview();
       const local = exportsLocally;
       const exportRunDirectory = runDirectory;
       const resultsFiles = resultsFilesFor(tree.main);
@@ -4590,8 +4585,8 @@
         title: await headingOf(tree),
         slug: SLUG,
         project: SLUG,
-        preview,
-        previewCurrent: Boolean(previewIdentity) && previewIdentity === await renderers.snapshotDigest(tree),
+        preview: reusablePreview?.preview,
+        previewCurrent: Boolean(reusablePreview && reusablePreview.identity === await renderers.snapshotDigest(tree)),
         resultsFiles,
         render: (source, title, options = {}) => renderers.render(source, title, {
           ...options,
