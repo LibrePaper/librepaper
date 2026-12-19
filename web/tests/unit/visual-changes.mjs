@@ -40,6 +40,27 @@ test("maps disjoint Loro edits in UTF-16 source coordinates", () => {
   ]);
 });
 
+test("maps one disjoint Loro delta split across active text events", () => {
+  const before = "abcd";
+  const { doc, active, events } = setup(before);
+  active.insert(3, "Y");
+  active.insert(1, "X");
+  doc.commit();
+
+  const event = events().find((event) => event.target === active.id);
+  assert.equal(event?.diff.type, "text");
+  const delta = event.diff.diff;
+  assert.ok(delta.length > 2);
+  const fragments = [delta.slice(0, 2), delta.slice(2)].map((diff) => ({
+    ...event,
+    diff: { type: "text", diff },
+  }));
+  assert.deepEqual(edits(visualChangeSet(fragments, active.id, before, active.toString())), [
+    { from: 1, to: 1, insert: "X" },
+    { from: 3, to: 3, insert: "Y" },
+  ]);
+});
+
 test("ignores metadata and text events for other files", () => {
   const { doc, active, other, events } = setup("active");
   other.insert(0, "another file");

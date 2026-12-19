@@ -2,7 +2,7 @@ import { ChangeSet } from "@codemirror/state";
 import { editsFromDelta } from "./anchors.js";
 
 /**
- * Map a single Loro text delta in the visual editor's previous source
+ * Map Loro text deltas in the visual editor's previous source
  * coordinates. The caller can fall back to comparing the source strings when
  * the event batch does not describe the transition.
  *
@@ -15,11 +15,12 @@ import { editsFromDelta } from "./anchors.js";
 export function visualChangeSet(events, activeTextId, before, after) {
   if (before == null) return null;
 
+  /** @type {import("loro-crdt").TextDiff["diff"] | undefined} */
   let delta;
   for (const event of events) {
     if (event.target !== activeTextId || event.diff.type !== "text") continue;
-    if (delta !== undefined) return null;
-    delta = event.diff.diff;
+    delta ??= [];
+    for (const op of event.diff.diff) delta.push(op);
   }
   if (delta === undefined) return null;
 
