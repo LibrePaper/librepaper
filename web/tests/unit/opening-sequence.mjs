@@ -215,6 +215,21 @@ function harness(overrides = {}) {
   assert.equal(made[0].closed, 1);
 }
 
+// An exception while retiring the room leaves the close operation retryable.
+{
+  const { lifecycle, made } = harness();
+  await lifecycle.prepare({ role: "editor", source_format: "typst" });
+  const failure = new Error("room close failed");
+  let closeAttempts = 0;
+  made[0].close = () => {
+    if (++closeAttempts === 1) throw failure;
+  };
+
+  await assert.rejects(lifecycle.close(), (error) => error === failure);
+  assert.deepEqual(await lifecycle.close(), { persisted: true, error: null });
+  assert.equal(closeAttempts, 2);
+}
+
 // After a persistence error the same session can be flushed again while
 // commands and delayed session callbacks remain gated.
 {

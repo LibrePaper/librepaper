@@ -396,14 +396,22 @@
   async function reloadAfterClose() {
     if (readerDisposed || closeInProgress) return;
     closeInProgress = true;
-    const { persisted } = await lifecycle.close();
-    if (readerDisposed) return;
-    if (persisted) {
-      location.reload();
-      return;
+    try {
+      const { persisted } = await lifecycle.close();
+      if (readerDisposed) return;
+      if (persisted) {
+        location.reload();
+        return;
+      }
+      closeFailed = true;
+    } catch (error) {
+      if (!readerDisposed) {
+        closeFailed = true;
+        warn(String(error), "reader:close-failed");
+      }
+    } finally {
+      closeInProgress = false;
     }
-    closeFailed = true;
-    closeInProgress = false;
   }
 
   const mayEdit = $derived(lifecycle.state.mayEdit);
@@ -4871,7 +4879,9 @@
       // A page teardown is best effort, but flush the session's current local
       // persistence target before its resources are retired. The lifecycle
       // owner reports failure internally and still invalidates callbacks.
-      void lifecycle.close({ teardown: true });
+      void lifecycle.close({ teardown: true }).catch((error) => {
+        warn(String(error), "reader:close-failed");
+      });
     };
   });
 
@@ -4926,6 +4936,14 @@
   // browser. The one case left is work that has reached neither.
   function beforeUnload(event) {
     if (atRisk) event.preventDefault();
+  }
+
+  /** @param {PageTransitionEvent} event */
+  function pageHidden(event) {
+    keepPlace();
+    popout?.requestClose();
+    // A cached page resumes with the same editor and session.
+    if (!event.persisted) session?.leave();
   }
 
   // The arrangement is changed often enough to be worth a key. Ctrl-\ is what
@@ -5238,7 +5256,7 @@
   }, "body > nav, .mobile-mode-switch, .tool-band-slot"));
 </script>
 
-<svelte:window bind:innerWidth={arrangement.state.width} onresize={() => (arrangement.state.unit = measure())} onkeydown={shortcut} onbeforeunload={beforeUnload} onpagehide={() => { keepPlace(); popout?.requestClose(); session?.leave(); }} />
+<svelte:window bind:innerWidth={arrangement.state.width} onresize={() => (arrangement.state.unit = measure())} onkeydown={shortcut} onbeforeunload={beforeUnload} onpagehide={pageHidden} />
 
 {#snippet faceSwitch()}
   <div class="face-switch" role="group" aria-label={m.readerd_workspace_view()}>

@@ -228,6 +228,9 @@ export function createOpening({
           closePromise = null;
         }
         return result;
+      }).catch((error) => {
+        closePromise = null;
+        throw error;
       });
       return closePromise;
     },
