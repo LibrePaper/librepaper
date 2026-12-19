@@ -87,7 +87,7 @@ jobs:
           if [[ "$DOWNLOADED_BASE" == success && "${#baselines[@]}" == 1 ]] &&
              jq -e --arg revision "$BASE_SHA" '.revision == $revision' "${baselines[0]}" >/dev/null; then
             args+=("${baselines[0]}")
-            printf 'Coverage compared with base revision %s.\n' "$BASE_SHA" >> "$GITHUB_STEP_SUMMARY"
+            printf 'Found coverage for base revision %s.\n' "$BASE_SHA" >> "$GITHUB_STEP_SUMMARY"
           elif [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
             printf 'Coverage baseline unavailable for %s. This run will report absolute coverage.\n' "$BASE_SHA" >> "$GITHUB_STEP_SUMMARY"
           fi

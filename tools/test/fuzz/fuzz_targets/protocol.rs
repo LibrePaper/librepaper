@@ -216,11 +216,17 @@ fuzz_target!(|input: Input| {
     );
     assert_eq!(
         job.options.deadline_seconds,
-        known["options"]["deadline_seconds"].as_u64().unwrap_or(300)
+        known["options"]["deadline_seconds"]
+            .as_u64()
+            .or_else(|| known["options"][0].as_u64())
+            .unwrap_or(300)
     );
     assert_eq!(
         job.options.refresh_cache,
-        known["options"]["refresh_cache"].as_bool().unwrap_or(false)
+        known["options"]["refresh_cache"]
+            .as_bool()
+            .or_else(|| known["options"][1].as_bool())
+            .unwrap_or(false)
     );
     assert!(
         matches!(

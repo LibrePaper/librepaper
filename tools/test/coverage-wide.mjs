@@ -317,7 +317,7 @@ function main(args) {
   const output = mkdtempSync(join(resolve(directory), 'coverage-wide.'));
   console.log(`Coverage output: ${output}`);
   const report = {
-    version: 1, revision, scope,
+    version: 2, revision, scope,
     web: addInventory(webCoverage(output, new Set(web)), web),
     rust: addInventory(rustCoverage(output, new Set(rust), llvm), rust),
   };
