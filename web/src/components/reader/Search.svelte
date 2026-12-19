@@ -324,7 +324,8 @@
       const inputs = files.map((file) => ({ id: file.id, path: file.path, text: texts[file.id] ?? "" }));
       const all = searchProject(inputs, opts, { limit: Infinity });
       for (const group of all.groups) {
-        await onreplace?.(group.id, (text) => replacementsFor(text, group.matches, replacementText, opts));
+        const applied = await onreplace?.(group.id, (text) => replacementsFor(text, group.matches, replacementText, opts));
+        if (applied === false) break;
       }
     } finally {
       busy = false;

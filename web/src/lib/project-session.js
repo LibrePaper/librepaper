@@ -28,6 +28,7 @@ import { checkPlacement, folderPaths, inside, parentPath, relocation, topEntries
 import { projectDirectory, projectPaths } from "./projection.js";
 import { createGeneration } from "./reader/generation.js";
 import { AnchorIndex, MoveMemory } from "./anchors.js";
+import { createReviewEdits } from "./review-edits.js";
 import { toLf } from "./line-endings.js";
 import { DIRECTORY_ORIGIN } from "./directory-origin.js";
 import { m } from "./paraglide/messages.js";
@@ -976,6 +977,7 @@ export function createProjectSession({
     /// deleted whole. Editors record their edits through both.
     anchors,
     anchorMemory,
+    reviewEdits: createReviewEdits(doc, anchors, anchorMemory),
 
     /// This browser's own presence: the name on its caret and the colour it
     /// is drawn in. The store is shared, so a caller cannot reach for a

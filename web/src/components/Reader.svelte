@@ -4628,7 +4628,8 @@
     const format = outlineFormat;
     const count = outlineHeadings.length;
     let moved = null;
-    await replaceInFile(id, (text) => {
+    const applied = await replaceInFile(id, (text) => {
+      if (id !== openFile) return [];
       const headings = extractOutline(text, format);
       if (headings.length !== count || headings[index]?.from !== heading.from
           || headings[index]?.title !== heading.title) return [];
@@ -4639,7 +4640,7 @@
       moved = plan.from;
       return plan.edits;
     });
-    return moved;
+    return applied ? moved : null;
   }
 
   // `focus` false leaves the cursor in the search box for stepping with Enter.
@@ -4654,11 +4655,21 @@
   // as it is now: a collaborator's edit made while the editor was mounting
   // cannot leave the offsets pointing at the wrong place.
   async function replaceInFile(id, plan) {
-    if (!mayEdit || !session) return;
-    if (!editing) await startEditing();
-    await tick();
-    const edits = plan(searchTextOf(id));
-    if (edits.length) editor?.replaceIn?.(id, edits);
+    const active = session;
+    if (mayEdit && active) {
+      if (!editing) await startEditing();
+      await tick();
+      if (readerDisposed) return false;
+      if (mayEdit && session === active && editor?.replaceIn) {
+        const text = active.textOf(id);
+        if (text) {
+          const edits = plan(text.toString());
+          if (!edits.length || editor.replaceIn(id, edits)) return true;
+        }
+      }
+    }
+    say(m.reader_replace_unavailable(), { kind: "problem", id: "reader:replace-unavailable" });
+    return false;
   }
 
   // The bytes of the figure being looked at are fetched by the workspace;
@@ -5415,7 +5426,7 @@
 
   {#snippet searchPanel()}
     <PanelBoundary name="the search panel">
-    <!-- No replace beside a figure: the editor is not mounted then, so replaceInFile would do nothing. -->
+    <!-- A figure takes the place of the source editor. -->
     <Search files={searchFiles} textsFor={searchTexts}
       revision={searchRevision} active={panel === "search" && shown.comments} canReplace={mayEdit && !shownFigure} seed={searchSeed}
       onopen={openSearchResult} onreplace={replaceInFile}

@@ -12,6 +12,7 @@ const roots = [
   "editor-selection.js",
   "edit-history.js",
   "edit-transactions.js",
+  "review-edits.js",
 ];
 
 // Review new dependencies for browser and bridge compatibility before adding

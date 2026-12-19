@@ -11,6 +11,7 @@ import {
   statusOf,
 } from "../../src/lib/anchors.js";
 import { createReviewDecisions } from "../../src/lib/reader/review-decisions.js";
+import { createReviewEdits } from "../../src/lib/review-edits.js";
 import { resolveFile, trackedSplice } from "../../src/lib/track-changes.js";
 
 const fileId = "f1";
@@ -24,7 +25,7 @@ function review(source) {
   doc.commit();
   const anchors = new AnchorIndex(doc);
   const anchorMemory = new MoveMemory();
-  const context = { session: { doc, anchors, anchorMemory }, mayEdit: true, suggestOnly: false, ownWho: me.who };
+  const context = { session: { reviewEdits: createReviewEdits(doc, anchors, anchorMemory) }, mayEdit: true, suggestOnly: false, ownWho: me.who };
   const decisions = createReviewDecisions(context);
   function track({ from, to, insert }, author) {
     const [id] = trackedSplice(doc, fileId, from, to, insert, author);
