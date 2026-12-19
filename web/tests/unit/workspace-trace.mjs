@@ -10,19 +10,25 @@ const encode = bytes => Buffer.from(bytes).toString("base64");
 const decode = encoded => Buffer.from(encoded, "base64");
 const head = doc => encode(doc.oplogVersion().encode());
 
-function client(name, persistence) {
+function client(name, persistence, mayEdit = true) {
   const sent = [];
   let state;
+  let closed = false;
   const session = createProjectSession({
     presenceId: () => name,
     send: message => { if (message.type === "doc-update") sent.push(message); },
     onState: current => { state = current; },
-    persistence,
+    persistence, mayEdit,
   });
   const history = createEditHistory(session.doc, { mergeInterval: 0 });
   return {
     session, history, sent, state: () => state,
-    close() { history.destroy(); session.leave(); },
+    close() {
+      if (closed) return;
+      closed = true;
+      history.destroy();
+      session.leave();
+    },
   };
 }
 
@@ -192,6 +198,33 @@ async function trace(operations) {
           dirty = true;
           break;
         }
+        case "reader-round-trip": {
+          // Match collab.join, which attaches browser storage only to editors.
+          await local.session.persist();
+          local.close();
+          const room = {
+            protocol, vector: head(server), updates: [encode(server.export({ mode: "update" }))],
+          };
+          const reader = client("reader", undefined, false);
+          try {
+            await reader.session.start(room);
+            assert.equal(reader.session.joined, true, "reader joined the room");
+            assert.throws(() => reader.session.renameFile(fileId, "denied.md"), /read-only/);
+            check(reader, `L${seenLeft}|R${right}`, seenPath);
+            assert.equal(reader.session.doc.oplogVersion().compare(server.oplogVersion()), 0, "reader contains only room history");
+            assert.equal(reader.sent.length, 0, "reader sends no document updates");
+            assert.equal(reader.state().pending, 0, "reader has no pending uploads");
+          } finally {
+            reader.close();
+          }
+          local = client("returning-editor", persistence);
+          await local.session.start(room);
+          assert.equal(local.session.joined, true, "editor rejoined the room");
+          seenRight = right;
+          undoStack.length = 0;
+          local.session.disconnected();
+          break;
+        }
       }
       check(local, `L${left}|R${seenRight}`, path);
       check(peer, `L${seenLeft}|R${right}`, seenPath);
@@ -231,6 +264,12 @@ function generated(seed) {
     operations.push({ kind: "reconnect", reverse: next() % 2 === 0 });
   }
   operations.push({ kind: "local", insert: "!" }, { kind: "reload" }, { kind: "reconnect", reverse: true });
+  operations.push(
+    { kind: "local", insert: String.fromCharCode(97 + next() % 26) },
+    { kind: "rename", path: "offline-role.md" },
+    { kind: "reader-round-trip" },
+    { kind: "reconnect", reverse: next() % 2 === 0 },
+  );
   return operations;
 }
 

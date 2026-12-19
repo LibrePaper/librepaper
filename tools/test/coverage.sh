@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Rust totals include inline test code in the instrumented harness.
 # Run the workspace coverage pilot. Requires installed web dependencies and
 # llvm-tools-preview for the active Rust toolchain.
 set -euo pipefail
@@ -39,7 +40,7 @@ modules=(project-session edit-transactions edit-history offline-persistence)
 ) | tee "$output/web.txt"
 
 for module in "${modules[@]}"; do
-  grep -Fq "$module.js" "$output/web.txt" ||
+  grep -Eq "^# +${module}[.]js +[|] +[0-9]" "$output/web.txt" ||
     fail "No coverage reported for $module.js"
 done
 grep -Eq '^# pass [1-9][0-9]*$' "$output/web.txt" ||

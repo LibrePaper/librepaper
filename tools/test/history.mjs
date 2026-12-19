@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 
 const usage = "Usage: node tools/test/history.mjs [--json] REPORT... (oldest first)";
 const statuses = new Set(["passed", "skipped", "failed", "timeout", "missing-prerequisite", "interrupted", "not-run"]);
-const unexpected = new Set(["failed", "timeout", "missing-prerequisite"]);
+const failures = ["failed", "timeout"];
 const validDuration = (value) => Number.isFinite(value) && value >= 0;
 
 function readReport(path) {
@@ -31,6 +31,13 @@ function readReport(path) {
     invalid("expected positive workers, nonnegative durationMs and a results array");
   }
 
+  if (report.revision != null && (typeof report.revision !== "string" || !report.revision.trim())) {
+    invalid("expected a nonempty revision or null");
+  }
+  if (report.startedAt != null && (typeof report.startedAt !== "string" || !Number.isFinite(Date.parse(report.startedAt)))) {
+    invalid("expected a valid startedAt timestamp or null");
+  }
+
   const names = new Set();
   function validOutcome(result) {
     return statuses.has(result?.status) &&
@@ -39,6 +46,10 @@ function readReport(path) {
   for (const result of report.results) {
     if (!validOutcome(result) || typeof result.name !== "string" || !result.name || names.has(result.name)) {
       invalid("expected unique named results with a valid status and duration");
+    }
+    if (result.skips !== undefined &&
+        (!Array.isArray(result.skips) || result.skips.some((skip) => typeof skip !== "string"))) {
+      invalid(`invalid skips for ${result.name}`);
     }
     names.add(result.name);
   }
@@ -54,29 +65,47 @@ export function summarizeHistory(paths) {
   const files = new Map();
   const groups = new Map();
   const reports = paths.map((path) => {
-    const { workers, durationMs, results } = readReport(path);
+    const { workers, durationMs, results, revision = null, startedAt = null } = readReport(path);
     if (!groups.has(workers)) groups.set(workers, { workers, runs: 0, totalDurationMs: 0, outcomes: {} });
     const group = groups.get(workers);
     group.runs++;
     group.totalDurationMs += durationMs;
 
-    for (const { name, status, durationMs } of results) {
+    for (const { name, status, durationMs, skips = [] } of results) {
       if (!files.has(name)) files.set(name, { name, outcomes: {}, observations: [] });
       const file = files.get(name);
       increment(group.outcomes, status);
       increment(file.outcomes, status);
-      file.observations.push({ report: path, workers, status, durationMs: durationMs ?? null });
+      file.observations.push({ report: path, workers, revision, startedAt, status, durationMs: durationMs ?? null, skips });
     }
-    return { path, workers, durationMs };
+    return { path, workers, durationMs, revision, startedAt };
   });
 
   const orderedFiles = [...files.values()].sort((a, b) => a.name.localeCompare(b.name));
   for (const file of orderedFiles) {
-    const durations = file.observations.filter(({ status }) => status === "passed").map(({ durationMs }) => durationMs);
-    file.firstPassedDurationMs = durations[0] ?? null;
-    file.lastPassedDurationMs = durations.at(-1) ?? null;
-    file.passedDurationChangeMs = durations.length > 1 ? durations.at(-1) - durations[0] : null;
-    file.intermittent = Boolean(file.outcomes.passed && [...unexpected].some((status) => file.outcomes[status]));
+    const timings = new Map();
+    const outcomesByRevision = new Map();
+    for (const { workers, status, durationMs, skips, revision } of file.observations) {
+      if (status === "passed") {
+        const scenarios = [...new Set(skips)].sort();
+        const key = JSON.stringify([workers, scenarios]);
+        if (!timings.has(key)) {
+          timings.set(key, { workers, skips: scenarios, firstDurationMs: durationMs, lastDurationMs: durationMs, passes: 0 });
+        }
+        const timing = timings.get(key);
+        timing.lastDurationMs = durationMs;
+        timing.passes++;
+      }
+      if (revision) {
+        if (!outcomesByRevision.has(revision)) outcomesByRevision.set(revision, new Set());
+        outcomesByRevision.get(revision).add(status);
+      }
+    }
+    file.durationChanges = [...timings.values()]
+      .filter(({ passes }) => passes > 1)
+      .map((timing) => ({ ...timing, changeMs: timing.lastDurationMs - timing.firstDurationMs }));
+    file.intermittent = [...outcomesByRevision.values()]
+      .some((outcomes) => outcomes.has("passed") && failures.some((status) => outcomes.has(status)));
   }
   return { reports, workerCounts: [...groups.values()].sort((a, b) => a.workers - b.workers), files: orderedFiles };
 }
@@ -95,10 +124,20 @@ export function formatHistory({ reports, workerCounts, files }) {
   }
   for (const file of files) {
     const trend = file.observations
-      .map(({ status, durationMs }) => durationMs === null ? status : `${durationMs} ms (${status})`)
+      .map(({ status, durationMs, skips }) => {
+        if (durationMs === null) return status;
+        const label = skips.length === 1 ? "partial skip" : "partial skips";
+        const partial = status === "passed" && skips.length ? `, ${skips.length} ${label}` : "";
+        return `${durationMs} ms (${status}${partial})`;
+      })
       .join(" → ");
     const intermittent = file.intermittent ? ", intermittent" : "";
     lines.push(`  ${file.name}: ${trend}${intermittent}`);
+    for (const { workers, skips, changeMs } of file.durationChanges) {
+      const sign = changeMs > 0 ? "+" : "";
+      const scenarios = skips.length ? `; skips: ${skips.join(", ")}` : "";
+      lines.push(`    ${sign}${changeMs} ms across passes (${workers} ${workers === 1 ? "worker" : "workers"}${scenarios})`);
+    }
   }
   return lines.join("\n");
 }

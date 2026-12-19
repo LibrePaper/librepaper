@@ -120,7 +120,7 @@ async function readLink(deployment, slug) {
     body: JSON.stringify({ create: { kind: "link", role: "reader", until: "1d", name: "Reader", anonymous: true } }),
   });
   const payload = await response.json().catch(() => ({}));
-  if (!response.ok || !payload.created?.url) throw new Error(`read link failed: ${response.status} ${JSON.stringify(payload)}`);
+  if (!response.ok || !payload.created?.url) throw new Error(`read link failed: ${response.status}`);
   return payload.created.url;
 }
 
@@ -319,6 +319,8 @@ async function fileStoreScenarios(scratch) {
     const at = await tab.evaluate(`(() => { const box = (${item}).getBoundingClientRect(); return { x: box.x + box.width / 2, y: box.y + box.height / 2 }; })()`);
     await tab.command("Input.dispatchMouseEvent", { type: "mouseMoved", ...at });
     await pause(200);
+    // Mint the link for scenario 5 while the owner's session is still valid.
+    const link = await readLink(deployment, slug);
     await tab.command("Input.dispatchMouseEvent", { type: "mousePressed", ...at, button: "left", clickCount: 1 });
     await pause(50);
     await tab.command("Input.dispatchMouseEvent", { type: "mouseReleased", ...at, button: "left", clickCount: 1 });
@@ -328,7 +330,6 @@ async function fileStoreScenarios(scratch) {
     if (left.includes("librepaper-assets-v1")) fail("scenario 4 (sign out)", "librepaper-assets-v1 deleted", JSON.stringify(left));
 
     // 5. A reader, in a fresh profile.
-    const link = await readLink(deployment, slug);
     const reader = await openBrowser(join(scratch, "reader"));
     tabs.push(reader);
     await openProject(reader, deployment, slug, { path: link });
@@ -339,7 +340,7 @@ async function fileStoreScenarios(scratch) {
   } catch (error) {
     if (deployment.log) console.error("Application log:\n", deployment.log.slice(-4000));
     for (const open of tabs) {
-      console.error("Page at failure:", await open.evaluate("JSON.stringify({url:location.href,text:document.body.innerText.slice(0,500)})").catch(() => "unavailable"));
+      console.error("Page at failure:", await open.evaluate(`JSON.stringify({path:location.pathname.split("/").slice(0, 2).join("/"),text:document.body.innerText.slice(0,500)})`).catch(() => "unavailable"));
     }
     throw error;
   } finally {

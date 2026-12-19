@@ -93,7 +93,8 @@ async function runDowngradeRound(mode) {
   await until("automatic downgrade navigation", async () =>
     (await page.evaluate(() => performance.timeOrigin)) !== initialTimeOrigin && metadataCount >= 2, 60000);
   const reader = page.locator("main.reader");
-  await reader.getByText("Original text.", { exact: true }).first().waitFor({ state: "visible", timeout: 60000 });
+  await reader.waitFor({ state: "visible" });
+  await reader.frameLocator("iframe").getByText("Original text.", { exact: true }).first().waitFor({ state: "visible", timeout: 60000 });
   const editable = editor.or(page.locator('.pm-paper .ProseMirror[contenteditable="true"]'));
   assert.equal(await editable.count(), 0, "commenter Reader has no editable Source or Visual editor");
   assert.deepEqual(texts(await snapshot(slug)).sort(), texts(initial).sort(), "offline edit did not reach the server snapshot");

@@ -22,7 +22,7 @@ function fixture(t, scripts) {
     directory,
     options: {
       web,
-      env: { ...process.env, TRACE: "", TMPDIR: directory, LIBREPAPER_BROWSER_WORKERS: "2", LIBREPAPER_BROWSER_REPORT: reportPath },
+      env: { ...process.env, TRACE: "", TMPDIR: directory, LIBREPAPER_BROWSER_REQUIRE_DB: "0", LIBREPAPER_BROWSER_WORKERS: "2", LIBREPAPER_BROWSER_REPORT: reportPath },
     },
     report: () => JSON.parse(readFileSync(reportPath, "utf8")),
   };
@@ -94,6 +94,31 @@ test("retains failure logs and reports optional skips and missing pinned assets"
   assert.equal(report().results.length, 1);
   const originalFailure = JSON.parse(readFileSync(originalReport, "utf8")).results[1];
   assert.deepEqual(originalFailure, failure);
+});
+
+test("required deployments fail on missing binaries and PostgreSQL while optional fixtures can skip", async (t) => {
+  const { options, report } = fixture(t, {
+    "binary.mjs": "console.log('no librepaper binary at /tmp/app; skipping (set LIBREPAPER_BIN)');",
+    "database.mjs": "console.log('set LIBREPAPER_TEST_POSTGRES_URL to run an integration test against a real deployment; skipping');",
+    "desktop.mjs": "console.log('no binary at /tmp/app; skipping (build it or set LIBREPAPER_TEST_BINARY)');",
+    "no-env.mjs": "console.log('LIBREPAPER_BIN is not set; skipping (set it to the librepaper binary)');",
+    "completion.mjs": "console.log('typst completion skipped: no typst module at /tmp/custom.wasm');",
+    "optional-corpus.mjs": "console.log('viewer: no corpus PDFs; skipping');",
+    "optional-latex.mjs": "console.log('no LATEXML_MIRROR_URL; skipping LaTeX');",
+    "optional-s3.mjs": "console.log('transport ok'); console.log('6 S3: skipped (no deployment)');",
+  });
+  options.env.LIBREPAPER_BROWSER_REQUIRE_DB = "1";
+  assert.equal(await runBrowserSuite(options), 1);
+  assert.deepEqual(Object.fromEntries(report().results.map(({ name, status }) => [name, status])), {
+    "binary.mjs": "missing-prerequisite",
+    "completion.mjs": "missing-prerequisite",
+    "database.mjs": "missing-prerequisite",
+    "desktop.mjs": "missing-prerequisite",
+    "no-env.mjs": "missing-prerequisite",
+    "optional-corpus.mjs": "skipped",
+    "optional-latex.mjs": "skipped",
+    "optional-s3.mjs": "passed",
+  });
 });
 
 test("retains visual screenshots and paper editing traces outside per-case temporary directories", async (t) => {

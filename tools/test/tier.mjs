@@ -130,6 +130,7 @@ function main(args) {
   delete env.LIBREPAPER_TEST_POSTGRES_URL;
   delete env.LIBREPAPER_DATABASE_URL;
   delete env.LIBREPAPER_TEST_BINARY;
+  delete env.LIBREPAPER_BIN;
 
   if (tier === "nightly" || tier === "release") {
     env.LIBREPAPER_REQUIRE_QUARTO = "1";
@@ -137,6 +138,7 @@ function main(args) {
   }
 
   if (tier === "release") {
+    delete env.LIBREPAPER_BENCHMARK_SECONDS;
     env.LIBREPAPER_REQUIRE_ROLLBACK = "1";
     env.LIBREPAPER_WORKSPACE_CORE_ONLY = "0";
     if (list) {
@@ -155,11 +157,13 @@ function main(args) {
     const web = command === "node";
     const browser = command === "tools/test/suite" && commandArgs[0] === "browser";
     const integration = command === "tools/test/suite" && commandArgs[0] === "integration";
+    const releaseThroughput = tier === "release" && command === "tools/test/suite" && commandArgs[0] === "throughput";
     const makeCheck = command === "make" && commandArgs[0] === "check";
     const binary = resolve(root, "dist/librepaper");
     const commandEnv = {
       ...(browser || makeCheck ? { LIBREPAPER_BROWSER_REQUIRE_DB: "1" } : {}),
       ...(browser || integration ? { LIBREPAPER_TEST_BINARY: binary, LIBREPAPER_BIN: binary } : {}),
+      ...(releaseThroughput ? { LIBREPAPER_REQUIRE_THROUGHPUT: "1" } : {}),
     };
     if (list) {
       const assignments = Object.entries(commandEnv).map(([name, value]) => `${name}=${value}`);

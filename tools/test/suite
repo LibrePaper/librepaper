@@ -50,10 +50,12 @@ require_chromium() {
 # headless chromium. The per-test bound is generous: the LaTeX one drives a
 # real TeX Live and takes minutes by itself.
 suite_browser() {
+	local disposable=0
 	require_chromium
 	if [[ "${LIBREPAPER_BROWSER_REQUIRE_DB:-0}" = 1 ]]; then
 		require_test_binary
 		export LIBREPAPER_BIN="$BIN"
+		if [[ -z "${LIBREPAPER_TEST_POSTGRES_URL:-}" ]]; then disposable=1; fi
 		with_disposable_postgres browser
 	fi
 	# This suite is deliberately Chromium-only. A few direct test entry points
@@ -61,8 +63,23 @@ suite_browser() {
 	# override the browser prerequisite and resolver used here.
 	export BROWSER=chromium
 	node tools/assets/pins.mjs fetch
+	if (( !disposable )); then
+		exec node tools/test/browser.mjs "$@"
+	fi
 	# Keep the shell alive for the disposable database EXIT trap.
-	node tools/test/browser.mjs "$@"
+	local runner status=0
+	node tools/test/browser.mjs "$@" &
+	runner=$!
+	trap 'kill -HUP "$runner" 2>/dev/null || true' HUP
+	trap 'kill -INT "$runner" 2>/dev/null || true' INT
+	trap 'kill -TERM "$runner" 2>/dev/null || true' TERM
+	wait "$runner" || status=$?
+	# A signal can interrupt wait before the runner finishes cleaning up.
+	while kill -0 "$runner" 2>/dev/null; do
+		wait "$runner" || status=$?
+	done
+	trap - HUP INT TERM
+	return "$status"
 }
 
 # A disposable loopback PostgreSQL, removed on every exit path, unless the caller supplies one.
@@ -245,14 +262,19 @@ suite_external() {
 }
 
 suite_throughput() (
+	local seconds="${LIBREPAPER_BENCHMARK_SECONDS-600}"
+	if [[ ! "$seconds" =~ ^[1-9][0-9]{0,8}$ ]]; then
+		echo "LIBREPAPER_BENCHMARK_SECONDS must be a positive integer of up to nine digits" >&2
+		return 1
+	fi
 	node tools/assets/pins.mjs fetch
 	make --no-print-directory "$SHELL_OUT"
 	# The benchmark truncates its database. Always use a fresh container.
-	unset LIBREPAPER_TEST_POSTGRES_URL
+	unset LIBREPAPER_TEST_POSTGRES_URL LIBREPAPER_DATABASE_URL LIBREPAPER_BENCHMARK_POSTGRES_URL
+	unset POSTGRES_CONTAINER POSTGRES_PORT
 	with_disposable_postgres throughput
-	local scratch
 	scratch="$(mktemp -d "${TMPDIR:-/tmp}/librepaper-throughput.XXXXXX")"
-	trap 'postgres_stop_disposable; rm -rf "$scratch"' EXIT
+	trap 'postgres_stop_disposable; if [[ -s "$scratch/report.json" ]]; then printf "Typing throughput report: %s\n" "$scratch/report.json"; else rm -rf "$scratch"; fi' EXIT
 	LIBREPAPER_BENCHMARK_POSTGRES_URL="$LIBREPAPER_TEST_POSTGRES_URL" \
 	LIBREPAPER_BENCHMARK_OUTPUT="$scratch/report.json" \
 		cargo test --locked --release -p librepaper --test storage_benchmarks \
@@ -261,6 +283,26 @@ suite_throughput() (
 		echo "typing throughput benchmark did not produce a report" >&2
 		return 1
 	fi
+	node --input-type=module - "$scratch/report.json" <<'JS'
+import { readFileSync } from "node:fs";
+
+const report = JSON.parse(readFileSync(process.argv[2], "utf8"));
+if (!Number.isInteger(report.relay_accepted) || report.relay_accepted <= 0) {
+  console.error("Typing throughput benchmark did not accept any relay edits");
+  process.exitCode = 1;
+}
+if (process.env.LIBREPAPER_REQUIRE_THROUGHPUT === "1") {
+  if (report.is_full_length_run !== true) {
+    console.error("Release requires a full-length typing throughput run");
+    process.exitCode = 1;
+  }
+  if (!Number.isFinite(report.measured_expansion_factor)) {
+    const reason = report.expansion_measurement?.failure_reason ?? "no failure reason reported";
+    console.error(`Typing throughput benchmark did not measure an expansion factor (${reason})`);
+    process.exitCode = 1;
+  }
+}
+JS
 )
 
 # The Windows VM wrapper, kept out of make test.

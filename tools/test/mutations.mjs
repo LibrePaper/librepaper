@@ -20,21 +20,21 @@ export const pilot = [
   {
     name: "accept stale revision",
     file: "src/lib/edit-transactions.js",
-    suite: transactions,
+    suites: [transactions],
     before: "plan.baseRevision !== live.revision || ",
     after: "",
   },
   {
     name: "allow read-only rename",
     file: "src/lib/project-session.js",
-    suite: session,
+    suites: [session],
     before: "renameFile(id, path, kind) {\n      if (!mayEdit) throw new Error(m.common_project_read_only());",
     after: "renameFile(id, path, kind) {",
   },
   {
     name: "treat transport acknowledgement as durable",
     file: "src/lib/project-session.js",
-    suite: session,
+    suites: [session],
     replay: true,
     before: "    acknowledge(upTo) {\n      if (left) return;",
     after: "    acknowledge(upTo) {\n      if (left) return;\n      mergeDurableCoverage(encode(doc.oplogVersion().encode()));",
@@ -42,7 +42,7 @@ export const pilot = [
   {
     name: "drop boundary after isolated edit",
     file: "src/lib/edit-history.js",
-    suite: transactions,
+    suites: [transactions, "tests/unit/edit-history.mjs"],
     before: "isolateUndo || currentManager === isolatedManager ? currentManager : null",
     after: "isolateUndo ? currentManager : null",
   },
@@ -116,7 +116,7 @@ function verifyReplay(workspace) {
     return false;
   }
   console.log(`Generated replay reproduced twice: ${evidence}`);
-  console.log(`Replay inside the mutated web copy: WORKSPACE_TRACE_SEED=${replay.seed} node ${nodeTest.join(" ")} --test-name-pattern='${replayPattern}' ${replay.suite}`);
+  console.log("Replay from the repository root: node tools/test/mutations.mjs");
   return true;
 }
 
@@ -133,7 +133,7 @@ async function main() {
       const source = await readFile(file, "utf8");
       return { file, source, changed: substitute(source, mutation) };
     }));
-    for (const suite of new Set(pilot.map(mutation => mutation.suite))) {
+    for (const suite of new Set(pilot.flatMap(mutation => mutation.suites))) {
       const control = runSuite(workspace, suite);
       if (outcome(control) !== "passed") {
         reportFailure(`Control failed: ${suite}`, control);
@@ -153,11 +153,19 @@ async function main() {
       const { file, source, changed } = originals[index];
       await writeFile(file, changed);
       try {
-        const result = runSuite(workspace, mutation.suite);
-        const status = outcome(result);
-        if (status === "error") reportFailure(`Runner error: ${mutation.name}`, result);
-        else console.log(`${status === "passed" ? "Survived" : "Killed"}: ${mutation.name}`);
-        failed ||= status !== "killed";
+        let killed = false;
+        for (const suite of mutation.suites) {
+          const result = runSuite(workspace, suite);
+          const status = outcome(result);
+          if (status === "error") {
+            reportFailure(`Runner error: ${mutation.name} in ${suite}`, result);
+            failed = true;
+          } else {
+            console.log(`${status === "passed" ? "Survived" : "Killed"}: ${mutation.name} in ${suite}`);
+            killed ||= status === "killed";
+          }
+        }
+        failed ||= !killed;
         if (mutation.replay && !verifyReplay(workspace)) failed = true;
       } finally {
         await writeFile(file, source);

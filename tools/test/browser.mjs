@@ -11,7 +11,8 @@ const root = resolve(dirname(runner), "../..");
 // LIBREPAPER_BROWSER_WORKERS accepts 1–6 (default 1). Set
 // LIBREPAPER_BROWSER_REPORT to an output path to retain timing history between
 // runs. Logs and diagnostic artifacts stay in the run directory. A fixture
-// skip is optional unless it reports a missing pinned WASM asset or build.
+// skip is optional unless it reports a missing pinned WASM asset or build,
+// or a missing app or database when LIBREPAPER_BROWSER_REQUIRE_DB=1.
 
 // These fixtures either bind a server to a randomly selected fixed-range port
 // or measure typing latency.
@@ -80,7 +81,10 @@ function runCase({ name, web, scratch, env, timeoutMs, active, replay }) {
         /\bskipp(?:ing|ed)\b|\bskip\s{2,}/i.test(line) && !line.includes("skipped or repeated:"),
       );
       if (!status) {
-        const missingRequired = skips.some((line) => /no pinned .*wasm|missing wasm|web\/wasm|web\/dist/i.test(line));
+        const missingRequired = skips.some((line) =>
+          /no pinned .*wasm|missing wasm|web\/wasm|web\/dist|typst completion skipped: (?:no typst module|module has no complete export)/i.test(line) ||
+          (env.LIBREPAPER_BROWSER_REQUIRE_DB === "1" &&
+            /\bno (?:librepaper )?binary\b|\bLIBREPAPER_BIN is not set\b|\bset LIBREPAPER_TEST_POSTGRES_URL\b/i.test(line)));
         if (missingRequired) status = "missing-prerequisite";
         else if (code !== 0) status = "failed";
         else if (skips.length === 1 && output.length === 1) status = "skipped";
@@ -155,12 +159,14 @@ export async function runBrowserSuite({
   });
   signals.forEach((signal, index) => process.on(signal, listeners[index]));
 
+  const startedAt = new Date().toISOString();
   const started = performance.now();
   const results = new Map();
   async function consume(queue) {
     while (!interruption && queue.length) {
       const name = queue.shift();
-      const replay = `LIBREPAPER_BROWSER_WORKERS=1 tools/test/suite browser '${name.replaceAll("'", "'\\''")}'`;
+      const requireDb = env.LIBREPAPER_BROWSER_REQUIRE_DB === "1" ? "LIBREPAPER_BROWSER_REQUIRE_DB=1 " : "";
+      const replay = `${requireDb}LIBREPAPER_BROWSER_WORKERS=1 tools/test/suite browser '${name.replaceAll("'", "'\\''")}'`;
       results.set(name, await runCase({ name, web, scratch, env, timeoutMs, active, replay }));
     }
   }
@@ -175,6 +181,8 @@ export async function runBrowserSuite({
       if (result.status === "passed") previous.set(result.name, result.durationMs);
     }
     const report = {
+      startedAt,
+      revision: childProcess.spawnSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).stdout?.trim() || null,
       durations: Object.fromEntries(previous),
       workers,
       interruption: interruption ?? null,
