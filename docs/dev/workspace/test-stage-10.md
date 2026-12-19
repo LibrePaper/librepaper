@@ -30,7 +30,7 @@ Set `CAMPAIGN_COUNT` to extend a local run. With no settings the campaign runs e
 
 The history fuzz target uses checked-in corpus inputs for two files, Unicode and adjacent edits, and rename/remove/recreate histories. Install `cargo-fuzz` and select the nightly toolchain for guided runs. Replay saved failures from `tools/test/fuzz/artifacts/history/` with the same target. The [fuzz workflow](../../../.github/workflows/fuzz.yml) runs a bounded pass on its schedule or by manual dispatch and uploads failing inputs.
 
-Two known anchor failures have reduced TODO assertions in the [anchor fixture](../../../web/tests/unit/anchors-loro.mjs). Seed 3247 selects the inserted `g` at the old location instead of the moved `IJK`. The winning placement points into deleted text. Seed 3437 leaves the cached start one position behind the cursor after a concurrent insert at a deleted start. The reduced cases still assert surrounding text and placement behavior.
+The [anchor fixture](../../../web/tests/unit/anchors-loro.mjs) now requires both Stage 10 regressions to pass. Seed 3247 must follow the moved `IJK` despite a concurrent trim and insertion at the original location. Seed 3437 must keep the cached start aligned with the cursor after an insertion at a deleted start. See the [follow-up results and proposals](test-next.md).
 
 ## Synthetic replay probe
 
@@ -40,7 +40,7 @@ cargo test --release -p librepaper-engine --lib typing_history_reconstruction_pr
 
 One local release-profile run used a 1 MiB seed and three independent typists. At 3,000 updates, individual update import took 1.32 s and batch import took 9.12 ms. At 14,820 updates, individual update import took 42.04 s and batch import took 35.93 ms. The largest replay was 2,603,961 bytes and the snapshot was 138,654 bytes. Snapshot export took 6.72 ms, the coverage proof took 0.86 ms, snapshot import took 0.16 ms and snapshot projection took 1.41 ms. The diagnostic excludes network, typing intervals, PostgreSQL and object storage. These are synthetic timings for the reconstruction paths.
 
-The probe matches the benchmark’s three independent typing histories, including reuse of the seed author by the first typist. Five release runs of `batched_import_cost_probe` took 1.84–2.51 ms to import a 1 MiB opening and a single later update together, versus 0.93–1.25 ms serially. Peak process RSS across those short probes was 21.1 MiB. The historical multi-second batch cost documented in the sequencer did not recur. The next experiment should measure peak memory and repeat the sustained workload with a candidate replay strategy. The release deadline and production implementation are unchanged.
+The probe matches the benchmark’s three independent typing histories, including reuse of the seed author by the first typist. Five release runs of `batched_import_cost_probe` took 1.84–2.51 ms to import a 1 MiB opening and a single later update together, versus 0.93–1.25 ms serially. Peak process RSS across those short probes was 21.1 MiB. The historical multi-second batch cost documented in the sequencer did not recur. The [follow-up](test-next.md) tests a production replay change against the original release deadline.
 
 ## Local qualification evidence
 
