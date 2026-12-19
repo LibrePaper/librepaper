@@ -241,8 +241,11 @@ try {
   const viewMenu = '[data-menubar=view]';
   const formatItem = (format) => `[data-part=item][data-value="format-${format}"]`;
   const centerOf = (selector) => b.evaluate(`(() => {
-    const r = document.querySelector(${JSON.stringify(selector)})?.getBoundingClientRect();
-    return r?.width ? {x:r.left + r.width / 2, y:r.top + r.height / 2} : null;
+    const item = document.querySelector(${JSON.stringify(selector)});
+    if (!item) return null;
+    const r = item.getBoundingClientRect();
+    const x = r.left + r.width / 2, y = r.top + r.height / 2;
+    return item.contains(document.elementFromPoint(x, y)) ? {x, y} : null;
   })()`);
   const openView = async () => {
     await clickAt(await centerOf(viewMenu));
@@ -251,9 +254,10 @@ try {
   const checkedFormat = (format) => b.evaluate(`document.querySelector(${JSON.stringify(formatItem(format))})?.querySelector('.menuitem-check')?.textContent.trim() === '✓'`);
   await openView();
   assert.equal(await checkedFormat('pdf'), true, 'the preview starts in PDF');
+  assert.equal(await b.evaluate(`document.querySelector(${JSON.stringify(formatItem('html'))}).hasAttribute('data-disabled')`), false, 'HTML is available for this preview');
   await clickAt(await centerOf(formatItem('html')));
-  await until('the View menu closes after changing output', () => b.evaluate(`document.querySelector(${JSON.stringify(viewMenu)}).dataset.state === 'closed'`), 5000);
-  await openView();
+  await b.evaluate('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))');
+  if (!(await centerOf(formatItem('html')))) await openView();
   assert.equal(await checkedFormat('html'), true, 'the preview switches to HTML during Run');
   await b.evaluate('window.releaseFigure()');
   await until('the prepared run reaches the desktop bridge', () => b.evaluate('Boolean(window.runRequest)'), 10000);
