@@ -1,14 +1,13 @@
 <script>
-  import { listChanges, accept, rejectRestoring } from "../lib/track-changes.js";
+  import { accept, rejectRestoring } from "../lib/track-changes.js";
   // One document: the source beside it, the page itself, and everything said
   // about it.
-  import { aboutWholeDocument, anchorAll, flatten, placeSources, shownSelector } from "../lib/anchor.js";
+  import { aboutWholeDocument, flatten, shownSelector } from "../lib/anchor.js";
   import { shownByStatus } from "../lib/comment-status.js";
   import { ANCHORS_ORIGIN, attachByHand, composeEdits, deriveAttachment, restoreByFragments } from "../lib/anchors.js";
   import { linkedScrollTop, surroundingHeadings } from "../lib/heading-scroll.js";
   import { barHiddenAfter, revealOnNavFocus, watchScrolls } from "../lib/bar-scroll.js";
   import * as renderers from "../lib/renderers.js";
-  import * as sync from "../lib/sync.js";
   import * as quarto from "../lib/engines/quarto.js";
   import * as figures from "../lib/figures.js";
   import * as history from "../lib/history.js";
@@ -22,20 +21,22 @@
   import { runExecutionGuard, createCompileResponder, errorReply, compileReply, parseCompileRequest } from "../lib/agent-compile.js";
   import { passageContext, sourcePassage } from "../lib/assistant.js";
   import { candidateTree, capturePreviewTree, previewCandidate } from "../lib/assistant-preview.js";
-  import { orphanState } from "../lib/orphan.js";
   import * as latex from "../lib/latex.js";
-  import { parse as parseSynctex, lineAt as synctexLineAt, offsetOfLine as synctexOffsetOfLine } from "../lib/synctex.js";
+  import { parse as parseSynctex, lineAt as synctexLineAt } from "../lib/synctex.js";
   import * as localQuarto from "../lib/desktop/client.js";
   import { newWindowId, openEditorLink, windowUrl } from "../lib/reader/preview-window.js";
   import { agentsAllowed, localBuildsAllowed } from "../lib/host-switches.js";
   import { backups as backupStatusStore } from "../lib/desktop/backups.svelte.js";
   import { basename } from "../lib/file-manager.js";
+  import { liveChangeRows, readerChangeRows } from "../lib/reader/review-rows.js";
   import { createAnnotations } from "../lib/reader/annotations.svelte.js";
+  import { createCommentPlacement, sourceCommentMarks } from "../lib/reader/comment-placement.js";
   import { createReaderBoot } from "../lib/reader/boot.js";
   import { createPendingChat } from "../lib/reader/chat.js";
   import { createLiveChat } from "../lib/reader/live-chat.svelte.js";
   import { createOpening } from "../lib/reader/opening.svelte.js";
   import { createWorkspace } from "../lib/reader/workspace.svelte.js";
+  import { previewForReader, previewOnFileTap } from "../lib/reader/file-navigation.js";
   import { createProjectionSource } from "../lib/reader/projection-source.svelte.js";
   import { createPainted } from "../lib/reader/painted.svelte.js";
   import { createPreviewTarget } from "../lib/reader/preview-target.svelte.js";
@@ -44,6 +45,7 @@
   import { createJumps, isBackChord } from "../lib/reader/jumps.svelte.js";
   import { createBuildSettings } from "../lib/reader/build-settings.svelte.js";
   import { createTimeline } from "../lib/reader/timeline.svelte.js";
+  import { previewLocationForSource, sourceLineForPdf, sourceOffsetForPreview, sourceTextTarget } from "../lib/reader/preview-navigation.js";
   import { createPreviewRenderer } from "../lib/reader/preview-render.js";
   import { createPreferences } from "../lib/reader/preferences.svelte.js";
   import { forgetProject, markShellReady, rememberProject } from "../lib/offline-projects.js";
@@ -132,6 +134,7 @@
   import { provide } from "../lib/support/providers.js";
   import { createSteadyBusy } from "../lib/reader/steady-busy.js";
   import { waitStageOf } from "../lib/reader/wait-stage.js";
+  import FigureView from "./reader/FigureView.svelte";
   import PreviewWaiting from "./reader/PreviewWaiting.svelte";
   import { previewNotes } from "../lib/reader/preview-notes.js";
   import { readPlace, savePlace } from "../lib/reader/place.js";
@@ -677,24 +680,7 @@
   // what is settled leaves the text along with the list.
   function pushCommentMarks() {
     if (!editor || !session) return;
-    const list = [];
-    const ids = new Map();
-    for (const comment of comments) {
-      if (!shownByStatus(comment, commentStatus, selectedAnnotation)) continue;
-      if (comment.sourceStart == null || comment.sourceEnd == null || !comment.sourcePath) continue;
-      if (!ids.has(comment.sourcePath)) ids.set(comment.sourcePath, session.idOf(comment.sourcePath));
-      const file = ids.get(comment.sourcePath);
-      if (!file) continue;
-      list.push({
-        id: String(comment.id),
-        file,
-        from: comment.sourceStart,
-        to: comment.sourceEnd,
-        highlight: comment.motivation === "highlighting",
-        color: comment.color || null,
-        selected: String(comment.id) === String(selectedAnnotation),
-      });
-    }
+    const list = sourceCommentMarks(comments, session, commentStatus, selectedAnnotation);
     // This runs on every keystroke and dispatches into CodeMirror, and it
     // sits in the Reader itself, past every panel boundary. A throw is caught
     // here and the marks are left as they were.
@@ -722,92 +708,9 @@
     applyHighlights();
   });
 
-  // Source resolution determines whether the passage survived. Rendered
-  // matching only locates its display mark; for readers, whose source state
-  // is private, the published page is the only available display answer.
-  function applyAnchorFlags(comment) {
-    const { orphaned, inSourceOnly } = orphanState({
-      renderedFound: comment.start != null,
-      sourceFound: comment.sourceStart != null,
-      sourceKnown: comment.original_anchor?.kind === "source_text",
-      wholeDocument: aboutWholeDocument(comment),
-    });
-    comment.orphaned = orphaned;
-    comment.inSourceOnly = inSourceOnly;
-  }
-
-  // Where to draw each comment, and where its passage is in the source.
-  //
-  // The two are different questions with different answers. Where to draw it
-  // is a question about the page in front of this browser, and the rendered
-  // quotation is what answers it. That is display evidence, matched against
-  // display text, and nothing follows from it being wrong beyond a mark in the
-  // wrong place. Where the passage is in the source is not this browser's
-  // question at all. An editor's answer is read from the document's anchor
-  // records (`deriveAttachment`), and `placeSources` only translates that
-  // answer's file id into a path.
-  //
-  // When the rendered quotation no longer matches because the passage was
-  // edited, the passage's current words at the server's source range are
-  // looked for on the page instead, so an edited passage keeps its mark. A
-  // comment that the quotation could not place is given this fallback as well.
-  //
-  // A comment attached by hand is painted from its source range and from
-  // nothing else, since its rendered quotation names the passage it used to be
-  // about. Its page match is dropped before the fallback runs.
-  // `rendered: false` skips the search of the rendered text, for a pass where
-  // that text has not changed since the last full pass (the attachments were
-  // derived again, which is all that moved).
-  // Comments whose current placement is the source-passage fallback below, so a
-  // `rendered: false` pass can place again the ones whose hand attachment went.
-  const fallbackPlaced = new WeakSet();
+  const placeComments = createCommentPlacement();
   function anchorComments(list, { rendered = true } = {}) {
-    if (rendered) {
-      for (const comment of list) fallbackPlaced.delete(comment);
-      const t = perfStart();
-      anchorAll(docText || "", list, docText === null ? null : docView);
-      perfEnd("lp:reader:anchorAll", t);
-    } else {
-      const released = list.filter((comment) => fallbackPlaced.has(comment) && !comment.attachment?.attached_by_hand);
-      for (const comment of released) fallbackPlaced.delete(comment);
-      const t = perfStart();
-      if (released.length) anchorAll(docText || "", released, docText === null ? null : docView);
-      perfEnd("lp:reader:anchorAll", t);
-    }
-    if (mayEdit) {
-      const t = perfStart();
-      placeSources(session, list);
-      perfEnd("lp:reader:placeSources", t);
-      for (const comment of list) {
-        if (!comment.attachment?.attached_by_hand) continue;
-        comment.start = comment.end = null;
-        comment.orphaned = true;
-        // Its quotation placement is suppressed now, whether or not the source
-        // fallback below finds the passage, so it is placed by the quotation
-        // again once the attachment goes.
-        fallbackPlaced.add(comment);
-      }
-    }
-    if (mayEdit && docText !== null) {
-      const t = perfStart();
-      let tree = null;
-      for (const comment of list) {
-        if (comment.start != null || comment.sourceStart == null || !comment.sourcePath) continue;
-        tree ??= treeNow();
-        const text = tree.texts[comment.sourcePath];
-        if (typeof text !== "string") continue;
-        const format = renderers.formatOf(comment.sourcePath) || "";
-        const range = sync.documentRangeFor(text, comment.sourceStart, comment.sourceEnd, docText, format);
-        if (range) {
-          comment.start = range.start;
-          comment.end = range.end;
-          comment.orphaned = false;
-          fallbackPlaced.add(comment);
-        }
-      }
-      perfEnd("lp:reader:sourceFallback", t);
-    }
-    for (const comment of list) applyAnchorFlags(comment);
+    placeComments(list, { rendered, docText, docView, mayEdit, session, treeNow });
   }
 
   function reanchor() {
@@ -1560,18 +1463,6 @@
   // reader there.
   let changesIds = $state([]);
 
-  // The 1-based line a character offset falls on. Counting newlines with
-  // indexOf avoids building an array of lines for every change.
-  function lineAt(text, offset) {
-    let line = 1;
-    let at = text.indexOf("\n");
-    while (at !== -1 && at < offset) {
-      line += 1;
-      at = text.indexOf("\n", at + 1);
-    }
-    return line;
-  }
-
   function recomputeChanges() {
     if (!session) {
       // A reader or commenter has no live document; their rows come with the
@@ -1579,45 +1470,8 @@
       if (mayEdit) changeRows = [];
       return;
     }
-    // Several changes can sit in one file, so each file's text is read once.
-    const texts = new Map();
-    changeRows = listChanges(session.doc).map((change) => {
-      if (!texts.has(change.file)) texts.set(change.file, session.textOf(change.file)?.toString() ?? null);
-      const text = texts.get(change.file);
-      const line = text !== null && Number.isFinite(change.from) ? lineAt(text, change.from) : undefined;
-      return {
-        id: change.id,
-        file_id: change.file,
-        path: session.paths?.get(change.file) || "",
-        author: change.author,
-        who: change.who,
-        run: change.run || "",
-        at: change.at,
-        position: change.from,
-        line,
-        before: change.deleted,
-        after: change.inserted,
-      };
-    });
+    changeRows = liveChangeRows(session);
     if (selectedChange && !changeRows.some((row) => row.id === selectedChange)) selectedChange = null;
-  }
-
-  // The pending changes a reader or commenter is sent with the current
-  // project, in the row shape the live document gives an editor.
-  function readerChangeRows(list) {
-    return (list || []).map((change) => ({
-      id: change.id,
-      file_id: change.file,
-      path: change.path,
-      author: change.author,
-      who: change.who,
-      run: change.run || "",
-      at: change.at,
-      position: change.from,
-      line: change.line,
-      before: change.deleted,
-      after: change.inserted,
-    }));
   }
 
   // Recomputing reads every change, and the thing that asks for it most often
@@ -3821,18 +3675,10 @@
       } catch { /* A retired engine cannot locate its preview. */ }
       return;
     }
-    if (format === "latex" && painted.synctex) {
-      const precise = painted.synctex.forward(openPath, synctexLineAt(sourceText, sourceOffset));
-      if (precise) {
-        tell({ type: "synctex-locate", page: precise.page, x: precise.x, y: precise.y });
-        return;
-      }
-    }
-    const place = sync.documentPlaceFor(sourceText, sourceOffset, docText, format);
-    if (place) {
-      tell({ type: "locate", start: place.at, length: place.length, flash });
-      return;
-    }
+    const location = previewLocationForSource({
+      sourceText, sourceOffset, docText, format, openPath, synctex: painted.synctex, flash,
+    });
+    if (location) tell(location);
   }
 
   // Set just before a phone is switched to the source by a jump from the
@@ -3861,7 +3707,7 @@
     if ((offset === null || offset === undefined) && !pdfPoint) return;
     const preview = framePreview.preview();
     const ticket = ++sourceSearchGeneration;
-    let synctex = pdfTarget(pdfPoint);
+    let synctex = sourceLineForPdf(pdfPoint, sourceFormat, painted.synctex, session);
     if (pdfPoint && preview?.kind === "texyon") {
       try {
         const api = await import("../lib/latex/texyon.js");
@@ -3871,14 +3717,9 @@
         synctex = id ? { id, line: precise.line } : null;
       } catch { return; }
     }
-    let text = null;
-    if (!synctex && offset !== null && offset !== undefined) {
-      const found = sync.sourcePlaceInTree(docText, offset, treeNow(), {
-        open: session?.paths?.get(openFile) || "",
-        formatOf: renderers.previewFormatOf,
-      });
-      if (found) text = { id: session.idOf(found.path), at: found.at };
-    }
+    const text = !synctex && offset !== null && offset !== undefined
+      ? sourceTextTarget(docText, offset, treeNow(), session, openFile)
+      : null;
     if (!synctex && !text) return;
     const focus = !compact;
     if (compact) {
@@ -3918,41 +3759,6 @@
     }
   }
 
-  // Where a PDF point lands in the source, as { id, line }, or null when
-  // SyncTeX cannot place it in a file the reader has open to edit. It only
-  // reads state, so jumpToSource can ask before it moves anything.
-  function pdfTarget(pdfPoint) {
-    if (!editing || !editor || sourceFormat !== "latex" ||
-        !painted.synctex || !pdfPoint) return null;
-    const precise = painted.synctex.inverse(Number(pdfPoint.page), Number(pdfPoint.x), Number(pdfPoint.y));
-    const id = precise && session.idOf(precise.path);
-    if (!id) return null;
-    return { id, line: precise.line };
-  }
-
-  // The source offset that matches a place in the preview, or null when there
-  // is none in the open file. SyncTeX is tried first for a PDF point, then the
-  // text the place carried. With `exact` false the words need not match
-  // word-for-word, so a place that landed on a nearby line still counts.
-  function sourceOffsetForPreview(offset, pdfPoint, { exact = true } = {}) {
-    if (!editor || docText === null || !openFile) return null;
-    const text = editor.text();
-    if (typeof text !== "string") return null;
-    // SyncTeX is only for LaTeX. Any other format, or a SyncTeX point that does
-    // not resolve to the open file, falls back to the text the click carried.
-    const precise = pdfPoint && sourceFormat === "latex" && painted.synctex
-      ? painted.synctex.inverse(Number(pdfPoint.page), Number(pdfPoint.x), Number(pdfPoint.y))
-      : null;
-    if (precise && session.idOf(precise.path) === openFile) {
-      // SyncTeX gives a line and no column, so the start of that line is the place.
-      return synctexOffsetOfLine(text, precise.line);
-    }
-    if (offset === null || offset === undefined) return null;
-    const openPath = session?.paths?.get(openFile) || "";
-    const format = openPath ? renderers.formatOf(openPath) : sourceFormat;
-    return sync.sourcePlaceFor(docText, Number(offset) || 0, text, format, { exact });
-  }
-
   // A plain click in the preview puts the source caret where the words clicked
   // are in the source, and scrolls the source to show it. The keyboard stays
   // with the document: the source is moved, not focused. Only the open file is
@@ -3964,7 +3770,10 @@
     if (effectiveLayout !== "split" && effectiveLayout !== "source") return;
     // Exact words only: the widening search a double-click allows would, on
     // every single click, now and then land somewhere nearby instead.
-    const at = sourceOffsetForPreview(offset, pdfPoint, { exact: true });
+    const at = sourceOffsetForPreview({
+      offset, pdfPoint, docText, openFile, sourceFormat, session,
+      text: editor.text(), synctex: painted.synctex, exact: true,
+    });
     if (at === null || at === undefined) return;
     clearTimeout(stepTimer);
     previewPlacing = true;
@@ -4003,7 +3812,10 @@
     positionAsked = false;
     if (!linked || !compact || !editing || comparing !== "" || !editor || docText === null || !openFile) return;
     if (activeMobileView !== "source") return;
-    const at = sourceOffsetForPreview(start, pdfPoint, { exact: false });
+    const at = sourceOffsetForPreview({
+      offset: start, pdfPoint, docText, openFile, sourceFormat, session,
+      text: editor.text(), synctex: painted.synctex, exact: false,
+    });
     if (at === null || at === undefined) return;
     clearTimeout(stepTimer);
     // The source pane has only just been shown, so it is laid out next frame.
@@ -4773,8 +4585,6 @@
     return () => clearTimeout(timer);
   });
   const figureUrl = $derived(ws.figureUrl);
-  // Test whether a file path can be displayed as an image in the figure view.
-  const isDisplayableImage = (path) => /\.(?:png|jpg|jpeg|gif|svg|webp)$/i.test(path);
   let outlineActiveFrom = $state(null);
   let outlineRevision = $state(0);
   // Bumped on every change to the project's files, so the Search panel
@@ -4993,15 +4803,12 @@
   // nothing on it yet, which would show the viewer's own empty page.
   const waitingUp = $derived(waitingShown || (waitingNeeded && !frameHasPage));
 
-  // Somebody who cannot edit has no source pane. Choosing a file opens it as
-  // it does for an editor, and the preview follows it there or into the file
-  // that includes it. A figure, or a text with no preview anywhere, is shown
-  // read only in place of the preview until the reader goes back to it.
+  // A figure or text without a preview is shown read only in the document pane.
   function viewTheFile(file) {
     if (openFile !== file.id) outlineActiveFrom = null;
     workspace.show(file);
     const texts = projection.state.project?.texts || {};
-    viewing = file.kind !== "text" || previewTarget({ open: file.path, locked: lockedPath, texts }).reason === "none";
+    viewing = file.kind !== "text" || !previewForReader(file.path, lockedPath, texts);
     if (compact) arrangement.showMobileView("document");
   }
 
@@ -5010,15 +4817,6 @@
     ws.figure = null;
     const previewed = files.find((file) => file.kind === "text" && file.path === previewPath);
     if (previewed) ws.openFile = previewed.id;
-  }
-
-  // On a phone, a tap in Files shows the preview when the preview would show
-  // that file. A figure, a file with no preview of its own, or a preview
-  // locked on another file opens the source instead.
-  function previewsOnTap(file) {
-    if (file.kind !== "text") return false;
-    const target = previewTarget({ open: file.path, locked: lockedPath, texts: liveTreeNow().texts });
-    return Boolean(target.path) && (!lockedPath || lockedPath === file.path);
   }
 
   function openTheFile(file, { fromList = false } = {}) {
@@ -5031,7 +4829,11 @@
     // Choosing a file is asking to see it, so an arrangement with no source
     // pane makes room for one.
     if (mayEdit && !compact && layout === "document") arrangement.state.layout = "split";
-    if (mayEdit) arrangement.showMobileView(fromList && compact && previewsOnTap(file) ? "document" : "source");
+    if (mayEdit) {
+      const showPreview = fromList && compact && file.kind === "text"
+        && previewOnFileTap(file.path, lockedPath, liveTreeNow().texts);
+      arrangement.showMobileView(showPreview ? "document" : "source");
+    }
   }
 
   // An outline entry is a source navigation command. It may be the first
@@ -5858,25 +5660,6 @@
     </PanelBoundary>
   {/snippet}
 
-  <!-- The figure being looked at: wherever it is shown, it is shown this way. -->
-  {#snippet figureBody()}
-    <div class="figureview">
-      {#if !isDisplayableImage(shownFigure.path) && !shownFigure.path.toLowerCase().endsWith(".pdf")}
-        <div class="notyet">
-          <p class="lp-text-secondary text-sm">{m.readerd_figure_not_displayable({ name: basename(shownFigure.path) })}</p>
-        </div>
-      {:else if !figureUrl}
-        <p>{m.readerd_figure_fetching({ path: shownFigure.path })}</p>
-      {:else if shownFigure.path.toLowerCase().endsWith(".pdf")}
-        <object data={figureUrl} type="application/pdf" title={shownFigure.path}>
-          <p>{shownFigure.path}</p>
-        </object>
-      {:else}
-        <img src={figureUrl} alt={shownFigure.path} />
-      {/if}
-    </div>
-  {/snippet}
-
   {#snippet outlinePanel()}
     <PanelBoundary name="the outline">
     {#key toolbarPath}
@@ -6074,7 +5857,7 @@
             downloading={downloadingSha} downloadProblem={downloadProblem} />
         {/if}
       {:else if shownFigure}
-        {@render figureBody()}
+        <FigureView path={shownFigure.path} url={figureUrl} />
       {:else if Editor && sourceBound}
         <PanelBoundary name="the source editor">
         <Editor bind:this={editor} searchQuery={searchMarksQuery} {session} format={editorFormat} file={openFile} entry={previewPath} {keys} {completion} {brackets} {latexAssist} {proofing} {dialect} {check} {visual} {cleanView} oncleanview={(value) => cleanView = Boolean(value)} imageUrl={figureUrlFor} figureBytes={(digests) => figures.gather(SLUG, digests, authHeaders(KEY), { urls: false }).then((held) => held.assets)} resultsFiles={() => resultsFilesFor(previewPath)} resultsRevision={runResults && runResults.path === previewPath ? `${runResults.path}|${runResults.updatedAt}` : ""} quartoResults={(path) => quartoResultsFor(path)} {rules} tracking={tracking || suggestOnly} {suggestOnly} me={trackingMe} {selectedChange} editable={mayEdit}
@@ -6132,7 +5915,7 @@
         <button class="btn btn-sm lp-control-tonal-brand" onclick={backToPreview}>{m.readerd_back_to_preview()}</button>
       </div>
       {#if heldFile.kind === "asset" && shownFigure}
-        {@render figureBody()}
+        <FigureView path={shownFigure.path} url={figureUrl} />
       {:else}
         <pre class="fileview-text">{projection.state.project?.texts?.[heldFile.path] ?? ""}</pre>
       {/if}

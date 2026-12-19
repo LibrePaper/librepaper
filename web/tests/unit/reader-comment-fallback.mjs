@@ -1,64 +1,68 @@
-// anchorComments: a comment placed by its source passage because it was
-// attached by hand goes back to its quotation when the attachment is removed,
-// even in a `rendered: false` pass.
+// A hand attachment suppresses the original quotation until it is released,
+// including during a placement pass that reuses the rendered text.
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import vm from "node:vm";
+import { flatten } from "../../src/lib/anchor.js";
+import { createCommentPlacement } from "../../src/lib/reader/comment-placement.js";
 
-const reader = readFileSync(new URL("../../src/components/Reader.svelte", import.meta.url), "utf8");
-const from = reader.indexOf("const fallbackPlaced = new WeakSet();");
-const to = reader.indexOf("function reanchor()", from);
-assert.ok(from !== -1 && to !== -1, "anchorComments not found in Reader.svelte");
-const code = reader.slice(from, to);
-
-const anchored = [];
-const context = vm.createContext({
-  docText: "text",
-  docView: {},
+const placeComments = createCommentPlacement();
+const docText = "original passage, another passage, current passage";
+const docView = flatten(docText);
+const sourcePath = "a.md";
+const session = { paths: new Map([["file-1", sourcePath]]) };
+let source = "current passage";
+const inputs = {
+  docText,
+  docView,
   mayEdit: true,
-  session: {},
-  anchorAll: (_text, list) => { anchored.push([...list]); for (const c of list) { c.start = 1; c.end = 2; c.orphaned = false; } },
-  placeSources: () => {},
-  applyAnchorFlags: () => {},
-  treeNow: () => ({ texts: { "a.tex": "source" } }),
-  renderers: { formatOf: () => "latex" },
-  sync: { documentRangeFor: () => ({ start: 50, end: 60 }) },
-  WeakSet,
-  // The ready-path timing marks (lib/perf-marks.js) record nothing here.
-  perfStart: () => 0,
-  perfEnd: () => {},
-});
-vm.runInContext(`${code}; this.anchorComments = anchorComments;`, context);
+  session,
+  treeNow: () => ({ texts: { [sourcePath]: source } }),
+};
 
-const comment = { attachment: { attached_by_hand: true }, start: null, end: null, sourceStart: 0, sourceEnd: 3, sourcePath: "a.tex" };
-const other = { attachment: {}, start: 5, end: 6, sourceStart: null };
-context.anchorComments([comment, other]);
-assert.equal(comment.start, 50, "a hand attachment is placed by its source passage");
-anchored.length = 0;
-// The stub's full pass placed `other` too; put it back where its quotation is.
-other.start = 5;
-other.end = 6;
+function handAttachedComment() {
+  return {
+    original_anchor: { kind: "source_text", target: { file_id: "file-1" } },
+    presentation: { rendered_exact: "original passage" },
+    attachment: {
+      attached_by_hand: true,
+      status: "exact",
+      resolved_range_utf16: [0, source.length],
+    },
+  };
+}
 
-comment.attachment = { attached_by_hand: false };
-context.anchorComments([comment, other], { rendered: false });
-assert.equal(anchored.length, 1);
-assert.deepEqual(anchored[0], [comment], "only the released comment is placed again");
-assert.equal(comment.start, 1, "it is back on its quotation");
-assert.equal(other.start, 5);
+const comment = handAttachedComment();
+const other = { presentation: { rendered_exact: "another passage" } };
+placeComments([comment, other], { ...inputs, rendered: true });
+assert.equal(docText.slice(comment.start, comment.end), source,
+  "a hand attachment is placed by its source passage");
+assert.equal(docText.slice(other.start, other.end), "another passage");
 
-anchored.length = 0;
-context.anchorComments([comment, other], { rendered: false });
-assert.equal(anchored.length, 0, "a settled comment costs no search");
+// A sentinel range makes any unexpected quotation search observable.
+other.start = 1;
+other.end = 2;
+comment.attachment.attached_by_hand = false;
+placeComments([comment, other], { ...inputs, rendered: false });
+assert.equal(docText.slice(comment.start, comment.end), "original passage",
+  "the released comment returns to its quotation");
+assert.deepEqual([other.start, other.end], [1, 2],
+  "the other comment keeps its cached placement");
 
-// A hand attachment whose source passage is not found on the page leaves the
-// comment unplaced; removing the attachment still brings its quotation back.
-context.sync.documentRangeFor = () => null;
-const unmatched = { attachment: { attached_by_hand: true }, start: null, end: null, sourceStart: 0, sourceEnd: 3, sourcePath: "a.tex" };
-context.anchorComments([unmatched], { rendered: false });
-assert.equal(unmatched.start, null, "the fallback found nothing");
-anchored.length = 0;
-unmatched.attachment = { attached_by_hand: false };
-context.anchorComments([unmatched], { rendered: false });
-assert.deepEqual(anchored[0], [unmatched], "the released comment is searched by its quotation");
-assert.equal(unmatched.start, 1);
-console.log("reader-comment-fallback: ok");
+comment.start = 2;
+comment.end = 3;
+placeComments([comment, other], { ...inputs, rendered: false });
+assert.deepEqual([comment.start, comment.end], [2, 3],
+  "a settled comment keeps its cached placement too");
+
+source = "missing passage";
+const unmatched = handAttachedComment();
+placeComments([unmatched], { ...inputs, rendered: false });
+assert.deepEqual([unmatched.start, unmatched.end], [null, null],
+  "the fallback found nothing");
+assert.equal(unmatched.inSourceOnly, true);
+assert.equal(unmatched.orphaned, false);
+
+unmatched.attachment.attached_by_hand = false;
+placeComments([unmatched], { ...inputs, rendered: false });
+assert.equal(docText.slice(unmatched.start, unmatched.end), "original passage",
+  "the quotation returns even when the hand attachment had no rendered match");
+assert.equal(unmatched.inSourceOnly, false);

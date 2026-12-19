@@ -57,7 +57,7 @@ const persistenceSource = englishSource(await readFile(new URL("../../src/lib/of
 const editorSource = englishSource(await readFile(new URL("../../src/components/Editor.svelte", import.meta.url), "utf8"));
 // Reader links receive renderer capability before their early prepare return,
 // and bind LaTeX to a stable owner across source refreshes.
-assert.match(readerSource, /renderers\.offerLatex\([\s\S]*?if \(!mayEdit\) \{/);
+assert.match(readerSource, /roleKnown: \(document_\) => \{[^{}]*?renderers\.offerLatex\(offeredRenderers\.includes\("latex"\)\);[^{}]*?if \(!mayEdit && !openedLocally\) \{/);
 assert.match(readerSource, /configureLatex\(format, format \? \(session \|\| readerProjectOwner\) : undefined\)/);
 assert.match(readerSource, /const renderedProjectCurrent = \$derived\.by\(\(\) =>\s*mayEdit \|\|/);
 assert.match(readerSource, /shownVerbs = \$derived\.by\(\(\) => pending && renderedProjectCurrent/);

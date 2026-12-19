@@ -4,6 +4,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
+import { LoroDoc, LoroText } from "loro-crdt";
 import { m } from "../../src/lib/paraglide/messages.js";
 import { diagnosticContext } from "../../src/lib/assistant-review.js";
 import { createReaderBoot } from "../../src/lib/reader/boot.js";
@@ -14,6 +15,8 @@ import { createPreviewRenderer } from "../../src/lib/reader/preview-render.js";
 import { createRenderCoordinator } from "../../src/lib/reader/render-coordinator.js";
 import { createSourceSchedule } from "../../src/lib/reader/source-schedule.js";
 import { loadRunes } from "../helpers/runes.mjs";
+import { liveChangeRows, readerChangeRows } from "../../src/lib/reader/review-rows.js";
+import { listChanges, trackedSplice } from "../../src/lib/track-changes.js";
 import { needsSourceRefresh } from "../../src/lib/reader/source-events.js";
 import { englishSource } from "../helpers/english-source.mjs";
 
@@ -794,28 +797,51 @@ for (const invalidate of [null, "navigation", "main"]) {
 // file path and the starting line from the session, and a selection that no
 // longer exists is let go.
 {
-  const listed = [
-    { id: "a", file: "f1", who: "acct-1", author: "Ada", run: null, at: 5, from: 4, to: 9, deleted: "cat", inserted: "tabby" },
-    { id: "b", file: "f2", who: "agent:x", author: "X", run: "run-1", at: 6, from: 0, to: 0, deleted: "gone", inserted: "" },
-  ];
+  const doc = new LoroDoc();
+  const files = doc.getMap("files");
+  files.setContainer("f1", new LoroText()).insert(0, "the\ncat sat");
+  files.setContainer("f2", new LoroText()).insert(0, "gone");
+  doc.commit();
+  const [replacement] = trackedSplice(doc, "f1", 4, 7, "tabby", { who: "acct-1", author: "Ada" }, { now: 5 });
+  const [deletion] = trackedSplice(doc, "f2", 0, 4, "", { who: "agent:x", author: "X" }, { now: 6, run: "run-1" });
+  doc.commit();
+
   const ctx = context({
-    session: { doc: {}, paths: new Map([["f1", "paper.md"]]), textOf: (id) => (id === "f1" ? "the\ncat sat" : null) },
+    session: { doc, paths: new Map([["f1", "paper.md"]]), textOf: (id) => (id === "f1" ? files.get(id) : null) },
     changeRows: [], selectedChange: "old",
-    listChanges: () => listed,
+    liveChangeRows,
   });
-  vm.runInContext(body("  function lineAt(", "  // Recomputing reads every change"), ctx);
+  vm.runInContext(body("  function recomputeChanges(", "  // Recomputing reads every change"), ctx);
   vm.runInContext("recomputeChanges()", ctx);
-  assert.deepEqual(JSON.parse(JSON.stringify(ctx.changeRows)), [
-    { id: "a", file_id: "f1", path: "paper.md", author: "Ada", who: "acct-1", run: "", at: 5, position: 4, line: 2, before: "cat", after: "tabby" },
-    { id: "b", file_id: "f2", path: "", author: "X", who: "agent:x", run: "run-1", at: 6, position: 0, before: "gone", after: "" },
-  ], "each pending change becomes one row");
+  const expected = {
+    [replacement]: { id: replacement, file_id: "f1", path: "paper.md", author: "Ada", who: "acct-1", run: "", at: 5, position: 4, line: 2, before: "cat", after: "tabby" },
+    [deletion]: { id: deletion, file_id: "f2", path: "", author: "X", who: "agent:x", run: "run-1", at: 6, position: 0, before: "gone", after: "" },
+  };
+  assert.deepEqual(Object.keys(expected).length, 2);
+  const orderedIds = listChanges(doc).map(({ id }) => id);
+  assert.equal(orderedIds.length, 2);
+  assert.deepEqual(JSON.parse(JSON.stringify(ctx.changeRows)), orderedIds.map((id) => expected[id]),
+    "each pending change becomes one row in document order");
   assert.equal(ctx.selectedChange, null, "a selected change that is gone is let go");
-  ctx.selectedChange = "b";
+  ctx.selectedChange = deletion;
   vm.runInContext("recomputeChanges()", ctx);
-  assert.equal(ctx.selectedChange, "b", "a selected change that is still pending stays selected");
+  assert.equal(ctx.selectedChange, deletion, "a selected change that is still pending stays selected");
   ctx.session = null;
   vm.runInContext("recomputeChanges()", ctx);
   assert.deepEqual(JSON.parse(JSON.stringify(ctx.changeRows)), [], "no session, no rows");
+}
+
+// A published project supplies the file path and line along with each change.
+{
+  const published = [
+    { id: "b", file: "f2", path: "appendix.md", who: "agent:x", author: "X", run: "run-1", at: 6, from: 0, line: 1, deleted: "gone", inserted: "" },
+    { id: "a", file: "f1", path: "paper.md", who: "acct-1", author: "Ada", run: null, at: 5, from: 4, line: 2, deleted: "cat", inserted: "tabby" },
+  ];
+  assert.deepEqual(readerChangeRows(published), [
+    { id: "b", file_id: "f2", path: "appendix.md", author: "X", who: "agent:x", run: "run-1", at: 6, position: 0, line: 1, before: "gone", after: "" },
+    { id: "a", file_id: "f1", path: "paper.md", author: "Ada", who: "acct-1", run: "", at: 5, position: 4, line: 2, before: "cat", after: "tabby" },
+  ]);
+  assert.deepEqual(readerChangeRows(undefined), []);
 }
 
 // Loro may notify the main-text observer from inside CodeMirror's update
