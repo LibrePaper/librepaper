@@ -113,6 +113,8 @@
   }
 
   // The keyed pane can still be bound while its reactive props point at the next file.
+  const token = Symbol();
+  export function mountToken() { return token; }
   const mountedId = untrack(() => fileId);
   export function mountedFile() { return mountedId; }
 

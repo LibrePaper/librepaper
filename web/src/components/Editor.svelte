@@ -1150,7 +1150,7 @@
     pmRecoveryRevision++;
   }
   const useProseMirror = $derived(visual && editable && pmTarget && supportsFormat(documentFormat(pmTarget.path)));
-  let view = $state.raw(null);
+  let view = null;
   // One editor state per file, made the first time that file is opened and
   // kept afterwards. Switching files swaps the state rather than rebuilding
   // it, so a visit to another chapter costs nothing and keeps the undo
@@ -1179,7 +1179,7 @@
   };
   // Which file the view is currently showing, so a swap can put the state it
   // is leaving back in the map before taking the next one.
-  let showing = $state("");
+  let showing = "";
 
   // What the compiler last said. `all` is every diagnostic, across every file
   // in the document, because walking them is a walk through the document and
@@ -1403,11 +1403,6 @@
   // to the same file. Remote edits still resolve Source targets by cursor.
   let selectionRevision = 0;
   let selectionMount = Symbol();
-  $effect(() => {
-    if (useProseMirror) void pmPane;
-    else void view;
-    selectionMount = Symbol();
-  });
 
   export function activeSelection() {
     if (!view || !showing || !session) return null;
@@ -1419,11 +1414,11 @@
       if (!Number.isInteger(place.anchor) || !Number.isInteger(place.head)) return null;
       const source = getTextFromDoc(showing)?.toString();
       if (source == null || pmPane.getSource() !== source) return null;
-      return selectionSnapshot({ file: place.file || showing, textBinding, mountToken: selectionMount,
+      return selectionSnapshot({ file: place.file || showing, textBinding, mountToken: selectionMount, surfaceToken: pmPane.mountToken(),
         revision: selectionRevision, ranges: [{ anchor: place.anchor, head: place.head }] });
     }
     const selection = view.state.selection;
-    return selectionSnapshot({ file: showing, textBinding, mountToken: selectionMount, revision: selectionRevision,
+    return selectionSnapshot({ file: showing, textBinding, mountToken: selectionMount, surfaceToken: selectionMount, revision: selectionRevision,
       ranges: selection.ranges.map(({anchor, head}) => ({anchor, head})), primary: selection.mainIndex });
   }
 
@@ -1750,7 +1745,7 @@
       surface: useProseMirror ? "visual" : "source",
       from,
       to,
-      selectionIdentity: snapshot && { mountToken: snapshot.mountToken, textBinding: snapshot.textBinding, revision: snapshot.revision, anchor: snapshot.anchor, head: snapshot.head },
+      selectionIdentity: snapshot && { mountToken: snapshot.mountToken, surfaceToken: snapshot.surfaceToken, textBinding: snapshot.textBinding, revision: snapshot.revision, anchor: snapshot.anchor, head: snapshot.head },
       visualSource: useProseMirror ? source : null,
     };
   }
@@ -2614,7 +2609,11 @@
     const activeVisual = visual, canEdit = editable, fallback = format;
     const target = untrack(() => view), id = untrack(() => pmTarget?.id);
     if (target && id) untrack(() => {
-      if (previousVisualMode != null && previousVisualMode !== activeVisual) modeUndoBoundary = true;
+      if (previousVisualMode != null && previousVisualMode !== activeVisual) {
+        modeUndoBoundary = true;
+        selectionMount = Symbol();
+        selectionRevision = 0;
+      }
       previousVisualMode = activeVisual;
       syncSourceLanguage(target, id, activeVisual, canEdit, fallback);
     });
