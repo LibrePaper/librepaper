@@ -10,6 +10,12 @@ dl dt{font-weight:650;margin-top:.9rem}dl dd{margin:.2rem 0 0 1.25rem}dl>dt>p,dl
 code,samp{font:.875em var(--lp-mono);background:var(--lp-code-bg);color:var(--lp-code-ink);padding:.1em .3em;border:0;border-radius:3px}
 pre:where(:not(.pmv2-opaque,.pmv2-source-pill), .pmv2-code-block){margin:var(--lp-code-block-margin) 0;background:var(--lp-code-bg);color:var(--lp-code-ink);border:1px solid var(--lp-rule);border-radius:var(--lp-code-block-radius);padding:var(--lp-code-block-padding);overflow-x:auto;font:var(--lp-code-block-font);letter-spacing:normal;hanging-punctuation:none}
 pre code{background:none;padding:0;border-radius:0;font:inherit;letter-spacing:inherit}
+/* cell outputs: verbatim console text on the page, aligned with the code text */
+.cell-outputs{min-width:0}pre+.cell-outputs,div.sourceCode+.cell-outputs,details+.cell-outputs{margin-top:-.75rem}
+.cell-output,.lp-cell-output{--c:color-mix(in srgb,var(--lp-ink) 28%,var(--lp-paper));min-width:0;margin:0 0 .35rem;border-left:2px solid var(--c);padding-left:calc(1rem - 1px)}
+pre+.cell-output,div.sourceCode+.cell-output,details+.cell-output{margin-top:-.75rem}
+.cell-output:not(:has(+.cell-output)){margin-bottom:1.1rem}
+.cell-output pre,.lp-cell-output pre{background:none;color:inherit;border:0;border-radius:0;padding:0;margin:0;max-width:100%;overflow-x:auto;white-space:pre;font:400 .875rem/1.5 var(--lp-mono);letter-spacing:normal}
 table{margin:0 0 1em;border-inline:none;border-collapse:collapse;font-size:var(--lp-table-size);font-variant-numeric:lining-nums tabular-nums;border-top:1px solid color-mix(in srgb,var(--lp-ink) 85%,var(--lp-paper));border-bottom:1px solid color-mix(in srgb,var(--lp-ink) 85%,var(--lp-paper))}
 table:not([class*=ltx_]){display:block;width:max-content;max-width:100%;overflow-x:auto;line-height:var(--lp-table-leading);font-family:var(--lp-sans)}
 table:not([class*=ltx_]):has(>colgroup){display:table;width:100%}

@@ -74,13 +74,10 @@
 }
 .pm-paper .pm-content .pm-quarto-cell-code .cm-activeLineGutter,
 .pm-paper .pm-content .pm-quarto-cell-code .cm-activeLine { background: transparent; }
-.pm-paper .pm-content .pm-quarto-cell-output {
-  border-top: 1px solid var(--color-border);
-  padding: .7rem;
-}
 .pm-paper .pm-content .pm-quarto-cell-rendered {
   font: .9rem/1.55 system-ui, sans-serif;
   overflow-wrap: anywhere;
+  white-space: normal;
 }
 .pm-paper .pm-content .pm-quarto-cell-rendered img,
 .pm-paper .pm-content .pm-quarto-cell-rendered svg,

@@ -51,7 +51,7 @@ export function cellOutputs({ source, results, project, labels, doc, objects }) 
       if (!entry) return;
       outputs.delete(low);
       const dom = document.createElement("div"), rendered = document.createElement("div");
-      dom.className = "pm-quarto-cell-output"; dom.contentEditable = "false";
+      dom.className = "cell-output pm-quarto-cell-output"; dom.contentEditable = "false";
       dom.setAttribute("aria-label", labels.cellOutput);
       rendered.className = `pm-quarto-cell-rendered${entry.stale ? " pm-quarto-cell-stale" : ""}`;
       rendered.setAttribute("aria-label", entry.stale ? labels.staleOutput : labels.cellOutput);
