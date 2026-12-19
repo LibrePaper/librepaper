@@ -306,10 +306,10 @@
   import { commentMarks, commentMarksField, setCommentMarks as setCommentMarksEffect } from "../lib/source-comment-marks.js";
   import { authorshipRuns, summarize, markSpans } from "../lib/authorship.js";
   import { authorshipMarks, setAuthorshipMarks } from "../lib/authorship-marks.js";
-  import { CHANGES, PRUNE_ORIGIN, planEditBatches, plannedWrite, writePlanned, writtenState, resolveFile, resolveFileCached, adoptResolved, shiftResolved, trackedSplices, untrackedSplices, prune } from "../lib/track-changes.js";
+  import { CHANGES, PRUNE_ORIGIN, resolveFile, resolveFileCached, trackedSplices, untrackedSplices, prune } from "../lib/track-changes.js";
   import { DIRECTORY_ORIGIN } from "../lib/project-session.js";
   import { ANCHORS_ORIGIN, fragmentRangesFor } from "../lib/anchors.js";
-  import { planCommentAnchorFollowing } from "../lib/comment-anchor-following.js";
+  import { captureBoundTracking, commitBoundAnchors, commitBoundTracking, readEditSnapshot } from "../lib/edit-transactions.js";
   import { projectDirectory, projectPaths } from "../lib/projection.js";
   import { openingFile } from "../lib/opening.js";
   import { toLf, healLineEndings, LINE_ENDINGS_ORIGIN } from "../lib/line-endings.js";
@@ -587,21 +587,34 @@
     pruneIdle = null;
   }
 
+  // A binding-annotated transaction is already in Loro. Preserve its place
+  // in mixed updates so the core can keep the established tracking fast path.
+  function recordsEdits(transaction) {
+    return transaction.annotation(loroSyncAnnotation) === undefined;
+  }
+
+  function boundEditBatches(update) {
+    return update.transactions.filter(transaction => transaction.docChanged).map(transaction => {
+      if (!recordsEdits(transaction)) return { edits: null };
+      const edits = [];
+      transaction.changes.iterChanges((from, to, fromB, toB, insert) => {
+        edits.push({ from, to, insert: insert.sliceString(0, insert.length, "\n") });
+      });
+      return { edits, before: () => transaction.startState.doc.toString() };
+    });
+  }
+
   function trackChanges(fileId) {
-    /** @type {{changes: any[], gaps: any[]}} */
-    let snapshot = { changes: [], gaps: [] };
-    // The fragments that the last local update's deletions created, in document
-    // order. Kept for the anchors plugin, which runs behind this one.
+    let snapshot;
     let created = [];
-    // A local edit is a user transaction that changed the text.
-    const isLocal = (update) => update.docChanged
-      && update.transactions.some((transaction) => transaction.docChanged && transaction.annotation(loroSyncAnnotation) === undefined);
+    const isLocal = update => update.docChanged && update.transactions.some(transaction => transaction.docChanged && recordsEdits(transaction));
     let isolatingModeEdit = false;
     const before = ViewPlugin.define(() => {
       const doc = session.doc;
       return {
         update(update) {
-          if (modeUndoBoundary && isLocal(update)) {
+          if (!isLocal(update)) return;
+          if (modeUndoBoundary) {
             const manager = update.state.field(undoManagerField, false);
             if (manager) {
               manager.setMergeInterval(MERGE_NONE);
@@ -609,7 +622,7 @@
               modeUndoBoundary = false;
             }
           }
-          if (isLocal(update) && doc.getMap(CHANGES).size) snapshot = resolveFileCached(doc, fileId);
+          snapshot = captureBoundTracking(doc, fileId);
         },
       };
     });
@@ -618,102 +631,25 @@
       return {
         update(update) {
           if (!isLocal(update)) return;
-          // The binding just committed the first local edit in the new mode.
-          // Restore normal grouping before writing its tracking records.
+          // Restore grouping before adding tracking records to the binding's undo step.
           if (isolatingModeEdit) {
             isolatingModeEdit = false;
             const manager = update.state.field(undoManagerField, false);
             const vimBoundary = update.view.plugin(vimUndoBoundaryPlugin);
             manager?.setMergeInterval(vimBoundary?.mergeInterval() ?? MERGE_GROUPED);
           }
-          created = [];
-          // The sync plugin has written every transaction of this update to
-          // the LoroText already. Each one is planned against the text it
-          // started from, chained, and the result is written once so that no
-          // cursor is made at an intermediate offset.
-          const batches = [];
-          const now = Date.now();
-          // An untracked edit that touches no span and no gap only moves what
-          // lies after it, so the resolved state is shifted instead of planned,
-          // written and read back. The text is already in the LoroText, so the
-          // version it is stored under is the one after the edit.
-          let shifted = null;
-          if (!tracked && (snapshot.changes.length || snapshot.gaps.length)
-            && update.transactions.every((transaction) => !transaction.docChanged || transaction.annotation(loroSyncAnnotation) === undefined)) {
-            shifted = snapshot;
-            for (const transaction of update.transactions) {
-              if (!transaction.docChanged) continue;
-              const edits = [];
-              transaction.changes.iterChanges((fromA, toA, fromB, toB, insert) => {
-                edits.push({ from: fromA, to: toA, insert: insert.sliceString(0, insert.length, "\n") });
-              });
-              shifted = shiftResolved(shifted, edits);
-              if (!shifted) break;
-            }
-            if (shifted) adoptResolved(doc, fileId, shifted);
-          }
-          if (!shifted && (tracked || snapshot.changes.length || snapshot.gaps.length)) {
-            for (const transaction of update.transactions) {
-              if (!transaction.docChanged || transaction.annotation(loroSyncAnnotation) !== undefined) continue;
-              const edits = [];
-              transaction.changes.iterChanges((fromA, toA, fromB, toB, insert) => {
-                edits.push({ from: fromA, to: toA, insert: insert.sliceString(0, insert.length, "\n") });
-              });
-              batches.push({ before: transaction.startState.doc.toString(), edits });
-            }
-            const plannedBatches = planEditBatches(snapshot, batches, me, {
-              run: null,
-              untracked: !tracked,
-              now,
-              mintId: () => crypto.randomUUID(),
-            });
-            if (plannedBatches.touched.size) {
-              // Everything the batch touched is written once, against the final
-              // text; the rest keeps its cursors, and so does a gap that no
-              // step touched.
-              const planned = plannedWrite(snapshot, plannedBatches.state, plannedBatches.touched);
-              const written = writePlanned(doc, fileId, planned);
-              // What was written is what the next read would resolve to, so it
-              // is handed to the cache instead of being read back. A plan the
-              // records do not obviously match is resolved, as before.
-              const adopted = writtenState(doc, planned, written, snapshot, plannedBatches.batchEdits);
-              if (adopted) adoptResolved(doc, fileId, adopted);
-              // The anchors plugin runs behind this one and needs the ids that
-              // the deletions of this update were stored under. Gaps resolve in
-              // position order and fragments in rank order, which is document
-              // order.
-              const known = new Set(snapshot.gaps.flatMap((gap) => gap.fragments.map((f) => f.id)));
-              created = (adopted ?? resolveFileCached(doc, fileId)).gaps.flatMap((gap) => gap.fragments.filter((f) => !known.has(f.id)).map((f) => ({ id: f.id, text: f.text, at: gap.at })));
-            }
-          }
-          // Pruning resolves every file, so it waits for a pause in typing.
-          if (doc.getMap(CHANGES).size) scheduleIdlePrune();
-          doc.commit();
-          snapshot = { changes: [], gaps: [] };
+          created = commitBoundTracking({ doc, fileId, snapshot, readBatches: () => boundEditBatches(update),
+            tracked, me, schedulePrune: scheduleIdlePrune });
+          snapshot = null;
         },
       };
     }));
     return { before, after, created: () => created };
   }
 
-  /// Whether the anchor index records a transaction. Only the user's own
-  /// transactions are recorded here. Undo and redo are recorded by the index
-  /// itself, from the document's events (see `attach` in lib/anchors.js), and
-  /// so is a decision from the Changes panel, which the reader reads back into
-  /// the index. A transaction carrying the binding's mark is already in the
-  /// document and in the index.
-  function recordsEdits(transaction) {
-    return transaction.annotation(loroSyncAnnotation) === undefined;
-  }
-
-  /// Moves the comment anchors with the text, as the edits are made. Every
-  /// transaction of the update is planned as one operation against the text the
-  /// first one started from, and the records are written once against the final
-  /// text. No cursor is made at an intermediate offset, which is the same reason
-  /// `trackChanges` chains its transactions. The fragments come from the change
-  /// plugin, which stored them in this same update. Its commit is labelled as
-  /// anchor work. The index is loaded when the plugin is built, while the view
-  /// and the document still agree. Imports are followed by the index itself.
+  // Anchor following runs behind tracking so it can attach to new fragments.
+  // The index loads here while the view and the document agree. It follows
+  // imports and undo itself and the Reader handles Changes panel decisions.
   function anchorsPlugin(fileId, createdFragments) {
     return Prec.lowest(ViewPlugin.define(() => {
       session.anchors.load(fileId);
@@ -721,21 +657,9 @@
         update(update) {
           if (!update.docChanged || !update.transactions.some(recordsEdits)) return;
           viewEdited = true;
-          const doc = session.doc;
-          const steps = [];
-          for (const transaction of update.transactions) {
-            if (!transaction.docChanged || !recordsEdits(transaction)) continue;
-            const edits = [];
-            transaction.changes.iterChanges((fromA, toA, fromB, toB, insert) => {
-              edits.push({ from: fromA, to: toA, insert: insert.sliceString(0, insert.length, "\n") });
-            });
-            steps.push({ transaction, edits });
-          }
-          if (!steps.length) return;
-          const planned = planCommentAnchorFollowing(steps,
-            () => steps[0].transaction.startState.doc.toString(), createdFragments);
-          session.anchors.record([{ fileId, ...planned }], session.anchorMemory);
-          doc.commit({ origin: ANCHORS_ORIGIN });
+          const { doc, anchors, anchorMemory } = session;
+          commitBoundAnchors({ doc, fileId, anchors, anchorMemory, batches: boundEditBatches(update),
+            createdFragments: createdFragments() });
         },
       };
     }));
@@ -1109,6 +1033,9 @@
   });
   function makePMTarget(owner, id, targetView, path) {
     return { owner, id, view: targetView, path,
+      editFile: { doc: owner, fileId: id, containerId: getTextFromDoc(id)?.id },
+      getEditSnapshot: () => owner === session?.doc && id === showing
+        ? readEditSnapshot(owner, id, pathOfDoc(owner, id), selectionRevision) : null,
       // Teardown may report a draft after the next document became active.
       // Bind ownership when creating the pane, not when receiving its callback.
       onRecovery: (fileId, recovery) => updatePMRecovery(owner, fileId, recovery),
@@ -1403,7 +1330,7 @@
       if (!place) return null;
       if (!Number.isInteger(place.anchor) || !Number.isInteger(place.head)) return null;
       const source = getTextFromDoc(showing)?.toString();
-      if (source == null || pmPane.getSource() !== source) return null;
+      if (source == null || pmPane.getSource() !== source || place.revision !== selectionRevision) return null;
       return selectionSnapshot({ file: place.file || showing, textBinding, mountToken: selectionMount, surfaceToken: pmPane.mountToken(),
         revision: selectionRevision, ranges: [{ anchor: place.anchor, head: place.head }] });
     }
@@ -2084,7 +2011,8 @@
           if (!update.docChanged) return;
           indexDirty = true;
           syncMappedCommentMarks(update.state, id);
-          pmPane?.syncDocument(update.state.doc, update.changes);
+          selectionRevision++;
+          pmPane?.syncDocument(update.state.doc, update.changes, selectionRevision);
         }),
         // Where a compile's errors are shown: the gutter mark, and with it the
         // underline and the hover the lint extension draws. Drawn only while
@@ -2197,7 +2125,6 @@
         changeMarkClickExtension,
         EditorView.updateListener.of((update) => {
           if (update.docChanged) {
-            selectionRevision++;
             // The marks were mapped through the edit. Drawing them again from
             // the document picks up the change the edit just recorded, and
             // has to happen after the transaction rather than inside it. The
@@ -2786,7 +2713,7 @@
 
 {#if useProseMirror && pmTarget}
   {#key pmTarget}
-    <ProseMirrorPane bind:this={pmPane} target={pmTarget.view} isActive={(paneToken) => pmPane?.mountToken() === paneToken && pmTarget?.id === showing && pmTarget?.owner === session?.doc} format={documentFormat(pmTarget.path)} spellcheck={proofing !== "off" && !usesHarper(proofing, documentFormat(pmTarget.path), () => pmTarget.view.state.doc.toString())} project={() => paperProject(pmTarget.path)} subscribeProject={(refresh) => watchIncludeFiles(refresh, pmTarget.id)} sourcePath={pmTarget.path} fileId={pmTarget.id} bibliography={bibliographyEntries()} keys={keys} review={pmReview} quartoResults={(path) => quartoResults?.(path) ?? null} {resultsRevision} recoveryDraft={pmRecoveryByFile[pmTarget.id] ?? null} onRecovery={pmTarget.onRecovery} onCaret={() => oncaret?.()} getSelectionRevision={() => selectionRevision} activeFile={() => pmTarget?.id} onEditInSource={onEditInSource} canEditInSource={Boolean(onEditInSource) && !tracked && !suggestOnly} peers={remoteVisualPeers} onPresence={visualSelectionChanged} />
+    <ProseMirrorPane bind:this={pmPane} target={pmTarget.view} isActive={(paneToken) => pmPane?.mountToken() === paneToken && pmTarget?.id === showing && pmTarget?.owner === session?.doc} format={documentFormat(pmTarget.path)} spellcheck={proofing !== "off" && !usesHarper(proofing, documentFormat(pmTarget.path), () => pmTarget.view.state.doc.toString())} project={() => paperProject(pmTarget.path)} subscribeProject={(refresh) => watchIncludeFiles(refresh, pmTarget.id)} sourcePath={pmTarget.path} fileId={pmTarget.id} bibliography={bibliographyEntries()} keys={keys} review={pmReview} quartoResults={(path) => quartoResults?.(path) ?? null} {resultsRevision} recoveryDraft={pmRecoveryByFile[pmTarget.id] ?? null} onRecovery={pmTarget.onRecovery} onCaret={() => oncaret?.()} getSelectionRevision={() => selectionRevision} editFile={pmTarget.editFile} getEditSnapshot={pmTarget.getEditSnapshot} activeFile={() => pmTarget?.id} onEditInSource={onEditInSource} canEditInSource={Boolean(onEditInSource) && !tracked && !suggestOnly} peers={remoteVisualPeers} onPresence={visualSelectionChanged} />
   {/key}
 {/if}
 <div class="editorhost" bind:this={host} style:display={useProseMirror ? "none" : undefined}></div>

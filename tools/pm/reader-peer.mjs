@@ -168,12 +168,34 @@ export async function checkReaderPeer(page, peer, format) {
   };
   await assertRemoteRecord("clean-view restore");
   await paragraph(page).click();
+  const ownerEditor = page.locator(".pm-paper .ProseMirror[contenteditable='true']").first();
+  await ownerEditor.focus();
   await page.keyboard.press("End");
-  await page.keyboard.press("Control+z");
-  await page.waitForFunction(before => {
-    const text = document.querySelector(".pm-paper .ProseMirror p")?.textContent;
-    return text === before + " Owner Remote" || text === before + " Remote";
-  }, beforeText);
+  const undoState = client => client.evaluate(() => {
+    const paragraph = document.querySelector(".pm-paper .ProseMirror p");
+    const active = document.activeElement;
+    const selection = window.getSelection();
+    return {
+      text: paragraph?.textContent,
+      activeElement: active?.tagName,
+      activeClass: active?.className,
+      editorFocused: paragraph?.closest(".ProseMirror") === active,
+      selectionInParagraph: paragraph?.contains(selection?.anchorNode ?? null),
+      selectionOffset: selection?.anchorOffset,
+      reviewRows: [...document.querySelectorAll(".change-row")].map(row => row.textContent),
+    };
+  });
+  const beforeUndo = await undoState(page);
+  await ownerEditor.press("Control+z");
+  try {
+    await page.waitForFunction(before => {
+      const text = document.querySelector(".pm-paper .ProseMirror p")?.textContent;
+      return text === before + " Owner Remote" || text === before + " Remote";
+    }, beforeText);
+  } catch (cause) {
+    const [owner, remote] = await Promise.allSettled([undoState(page), undoState(peer)]);
+    throw new Error(`${format}: clean-view owner undo failed; ${JSON.stringify({ beforeUndo, owner, peer: remote })}`, { cause });
+  }
   // Owner and Peer may be one Loro typing group. Neither outcome may consume
   // the other client's Remote insertion or earlier accepted manuscript text.
   const undoneText = await paragraph(page).textContent();

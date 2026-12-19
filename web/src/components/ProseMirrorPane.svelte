@@ -6,10 +6,11 @@
   import Icon from "./Icon.svelte";
   import { draftComparison } from "../lib/prosemirror-shared/draft-comparison.js";
   import { undo, redo, undoManagerField } from "../lib/loro-undo.js";
+  import { acknowledgeEditPlan, createEditTransactionGroups, validateEditPlan } from "../lib/edit-transactions.js";
   import { VERBS } from "../lib/annotating.js";
   import { rankEntries, entryLabel, entryDetail } from "../lib/bibliography.js";
 
-  let { target, format, spellcheck = false, project, subscribeProject = null, sourcePath = null, fileId, activeFile, isActive = () => true, bibliography = [], keys = "default", review = null, recoveryDraft = null, quartoResults = null, resultsRevision = "", onRecovery = () => {}, onCaret = () => {}, getSelectionRevision = () => null, onEditInSource = null, canEditInSource = false, peers = [], onPresence = () => {} } = $props();
+  let { target, format, spellcheck = false, project, subscribeProject = null, sourcePath = null, fileId, activeFile, isActive = () => true, bibliography = [], keys = "default", review = null, recoveryDraft = null, quartoResults = null, resultsRevision = "", onRecovery = () => {}, onCaret = () => {}, getSelectionRevision, editFile, getEditSnapshot, onEditInSource = null, canEditInSource = false, peers = [], onPresence = () => {} } = $props();
   let host = $state(null);
   let editor;
   let activeMarks = $state(/** @type {string[]} */ ([]));
@@ -17,6 +18,7 @@
   const commandMarks = /** @type {Record<string, string>} */ ({ bold: "strong", italic: "em", superscript: "superscript", subscript: "subscript" });
   let pendingSourceSelection = null;
   let applying = false;
+  let projectedRevision = null;
   // CodeMirror Text is immutable. Keep only the currently observed document,
   // so synchronous host echo and post-dispatch validation share one flatten.
   let sourceDocument = null;
@@ -112,7 +114,7 @@
   export function getSourceSelection() {
     const range = editor?.getSourceSelection();
     if (!range) return null;
-    return { file: fileId, from: Math.min(range.anchor, range.head), to: Math.max(range.anchor, range.head), ...range };
+    return { file: fileId, revision: projectedRevision, from: Math.min(range.anchor, range.head), to: Math.max(range.anchor, range.head), ...range };
   }
 
   function publishPresence() {
@@ -134,6 +136,7 @@
   const token = Symbol();
   export function mountToken() { return token; }
   const mountedId = untrack(() => fileId);
+  const mountedFileRef = untrack(() => editFile);
   export function mountedFile() { return mountedId; }
   function ownsPane() {
     if (!isActive(token) || mountedId !== fileId || activeFile() !== mountedId) return false;
@@ -240,47 +243,38 @@
     return runCommand(command);
   }
 
-  export function syncDocument(document, changes = null) {
+  export function syncDocument(document, changes = null, revision = getSelectionRevision()) {
     const next = sourceString(document);
     comparisonSource = next;
-    if (applying || !editor || !target || next === editor.getSource()) return;
+    if (applying || !editor || !target) return;
+    projectedRevision = revision;
+    if (next === editor.getSource()) return;
     applying = true;
     try { editor.setSource(next, changes); } finally { applying = false; }
   }
 
-
-  // Loro starts a new undo item on the first change in a group. Closing
-  // the group alone still lets subsequent typing merge into that item.
-  let isolatedManager = null;
+  const transactionGroups = createEditTransactionGroups();
 
   function fromVisual(plan) {
-    if (applying || !ownsPane() ||
-        !target || target.state.readOnly || !plan || typeof plan.baseSource !== "string") return false;
+    if (applying || !ownsPane() || !target || target.state.readOnly || !plan) return false;
     const view = target;
-    const old = sourceString(view.state.doc);
-    if (old !== plan.baseSource) return false;
-    const changes = [...plan.changes].sort((a, b) => a.from - b.from);
-    let end = -1;
-    for (const change of changes) {
-      if (!Number.isInteger(change.from) || !Number.isInteger(change.to) || change.from < end || change.to < change.from ||
-          change.to > old.length || old.slice(change.from, change.to) !== change.expected || typeof change.insert !== "string") return false;
-      end = change.to;
-    }
-    const result = [...changes].sort((a, b) => b.from - a.from).reduce((text, change) =>
-      text.slice(0, change.from) + change.insert + text.slice(change.to), old);
-    if (result !== plan.source) return false;
-    if (!changes.length) return result === old ? { source: old, revision: getSelectionRevision() } : false;
-    const currentManager = view.state.field(undoManagerField, false);
-    const manager = plan.isolateUndo || currentManager === isolatedManager ? currentManager : null;
-    manager?.groupStart();
-    applying = true;
-    try {
-      view.dispatch({ changes: changes.map(({from, to, insert}) => ({from, to, insert})) });
-    } finally { applying = false; manager?.groupEnd(); }
-    isolatedManager = plan.isolateUndo ? currentManager : null;
-    const applied = sourceString(view.state.doc);
-    if (applied !== plan.source) return false;
-    return { source: applied, revision: getSelectionRevision() };
+    const live = getEditSnapshot();
+    // The pane stays attached to the same text through a directory rename.
+    // Resolve its path for the proposal while retaining the mounted binding.
+    const intent = { ...plan, file: { ...mountedFileRef, path: live?.file.path }, baseRevision: projectedRevision };
+    const changes = validateEditPlan(intent, live);
+    if (!changes || sourceString(view.state.doc) !== live.source) return false;
+    if (!changes.length) return { source: live.source, revision: live.revision };
+    transactionGroups.run(view.state.field(undoManagerField, false), plan.isolateUndo, () => {
+      applying = true;
+      try {
+        view.dispatch({ changes: changes.map(({from, to, insert}) => ({from, to, insert})) });
+      } finally { applying = false; }
+    });
+    const result = acknowledgeEditPlan(intent, getEditSnapshot());
+    if (!result || sourceString(view.state.doc) !== result.source) return false;
+    projectedRevision = result.revision;
+    return { source: result.source, revision: result.revision };
   }
 
   onMount(() => {
@@ -294,6 +288,7 @@
         if (disposed || !host || !target) return;
       }
       const currentSource = sourceString(target.state.doc);
+      projectedRevision = getSelectionRevision();
       comparisonSource = currentSource;
       if (recoveryDraft?.kind && !recoveryDraft.stale && recoveryDraft.baseSource !== currentSource) {
         onRecovery(fileId, { ...recoveryDraft, stale: true, reason: "source-changed" });
@@ -336,7 +331,7 @@
         },
         onUndo: () => undo(target), onRedo: () => {
           const accepted = redo(target);
-          if (accepted) isolatedManager = target.state.field(undoManagerField, false);
+          if (accepted) transactionGroups.isolateNext(target.state.field(undoManagerField, false));
           return accepted;
         },
       });
