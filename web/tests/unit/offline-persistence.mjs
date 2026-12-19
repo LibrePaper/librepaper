@@ -290,7 +290,7 @@ async function assertReopened(persistence, expected) {
   }
 }
 
-test("a first offline copy is atomic when its snapshot write aborts", async () => {
+test("a failed first snapshot write is reported and the next save restores both edits", async () => {
   const store = storedCopy(undefined);
   const { doc, handle, failures } = openCopy(store.persistence);
   try {
@@ -554,7 +554,7 @@ test("hydration moves a legacy identity and preserves its full history through t
   }
 });
 
-test("an aborted idle compaction retains its snapshot and full update log", async (t) => {
+test("an aborted idle compaction reports failure and retries with the full update log", async (t) => {
   const idle = captureIdleCallbacks(t);
   const { record, store } = compactionFixture();
   const { doc, handle, failures } = openCopy(store.persistence);

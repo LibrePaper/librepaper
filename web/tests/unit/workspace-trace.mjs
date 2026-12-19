@@ -475,7 +475,10 @@ async function overlappingTrace(seed, variant) {
       pending: replica.state()?.pending,
       vector: head(replica.session.doc),
     }));
-    throw new Error(JSON.stringify({ seed, variant, stage, schedule, prefix, suffix, expectedInserts, observed, room: head(server) }), { cause: error });
+    const evidence = { seed, variant, stage, schedule, prefix, suffix, expectedInserts, observed, room: head(server) };
+    // Keep assertion failures distinct from exceptions in the mutation runner.
+    if (error?.code === "ERR_ASSERTION") assert.fail(JSON.stringify({ ...evidence, assertion: error.message }, null, 2));
+    throw new Error(JSON.stringify(evidence), { cause: error });
   } finally {
     for (const replica of replicas) replica.close();
   }

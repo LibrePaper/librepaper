@@ -64,7 +64,7 @@ export const pilot = [
   {
     name: "export an empty catch-up after reconnect",
     file: "src/lib/project-session.js",
-    suites: [session],
+    suites: [session, replay.suite],
     before: 'const whole = doc.export({ mode: "update", from });',
     after: 'const whole = doc.export({ mode: "update", from: doc.oplogVersion() });',
   },

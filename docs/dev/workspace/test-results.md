@@ -70,6 +70,8 @@ The optional MinIO scenario could not start. Both Quay and Docker Hub denied ima
 
 ## Coverage and performance
 
+### Initial Stage 9 measurements
+
 | Instrumented scope | Tests passed | Lines | Branches | Functions |
 |---|---:|---:|---:|---:|
 | JavaScript session, edit transactions, edit history, and offline persistence modules | 33 | 82.88% | 78.58% | 83.00% |
@@ -77,7 +79,37 @@ The optional MinIO scenario could not start. Both Quay and Docker Hub denied ima
 
 The Rust harness also reported 94.04% region coverage. The mutation pilot caught all four changes under test. They accepted stale revisions, permitted read-only rename, treated transport acknowledgment as durable, or dropped the boundary after an isolated edit. Two suites detected the last mutation.
 
-These are targeted measurements. There is no comparable pre-change coverage baseline. No thresholds were inferred.
+### Expanded regression tests
+
+The following comparison uses the same modules and test command before and after adding tests to `e489a6742`. Totals apply to these targets only. No coverage thresholds were set.
+
+| Metric | Before | After |
+|---|---:|---:|
+| Four JavaScript modules, lines | 82.88% | 97.75% |
+| Four JavaScript modules, branches | 78.58% | 88.55% |
+| Four JavaScript modules, functions | 83.00% | 95.79% |
+| Rust document harness, lines including inline tests | 92.84% | 95.34% |
+| Same 524 executable lines in seven Rust files, excluding test modules | 297 | 466 |
+| Deliberate regressions detected by the selected suites | 12/16 | 16/16 |
+
+For the matched Rust comparison, export each profile using `llvm-cov export -format=lcov`. Count the same executable lines above the first inline test module in paths, render, retention, session edits, shape, sync and results. This avoids giving the new tests credit for executing their own lines. The document harness passed 209 tests, up from 181.
+
+At `b930bfb31`, `make test` passed 1,752 Rust tests (450 skipped), 1,527 web tests (three known anchor TODOs) and 3,073 tool tests. Type checks had zero errors and warnings. The focused coverage run passed all 77 web cases and 209 document tests. Cargo check and Clippy passed. Twelve repeated runs of the two session and storage files passed. The table reflects the focused coverage run. Branch percentages can vary slightly across executions.
+
+Direct calls to `putAsset` and `removeAsset` on a read-only session can change its local asset map. The new transport test verifies that no document update reaches the modeled room. The Reader upload path separately checks edit access. Local enforcement remains a follow-up.
+
+Running the expanded [mutation pilot](../../../tools/test/mutations.mjs) against the earlier tests left four changes undetected. The new tests caught all four with assertions. Each run included unmodified controls. In a separate check restricted to the 18 default overlap tests, all passed on intact code. All 18 failed the missing-history assertion when the reconnect export was replaced with an empty update. The mutation runner recognized these as assertion failures.
+
+| Injected failure | New evidence |
+|---|---|
+| Discard deltas during compaction | Reopen the compacted snapshot and verify exact text and version after another edit. |
+| Lose a byte from every chunk | Check frame lengths, sequence and indices, then import the reassembled update into a fresh document. |
+| Duplicate a file through its old path | Reject the stale selection after a rename and preserve the original ID. |
+| Collapse a remote selection | Resolve both endpoints against the peer’s file. |
+
+The [history test](../../../web/tests/unit/edit-history.mjs) compares 80 actions with an independent undo and redo stack. The [transaction test](../../../web/tests/unit/edit-transactions.mjs) checks 100 rounds of UTF-16 edits against a code-point array. The [workspace trace](../../../web/tests/unit/workspace-trace.mjs) passed 384 overlap cases across seeds 2 through 129. It requires the same final text and vectors on all replicas, checks the surviving inserts independently of their relative order and rejects premature durable coverage. Replay any seed using the [matrix command](test-matrix.md).
+
+The [offline browser scenario](../../../web/tests/e2e/workspace-offline.mjs) passed twice after increasing the crash event deadline from 15 to 60 seconds. It waits for the local save indication, crashes the renderer, reopens while offline, restarts Chromium with the same profile and checks the exact server snapshot after reconnect. This does not simulate machine failure or an interrupted storage write.
 
 ### Typing and sustained load
 
