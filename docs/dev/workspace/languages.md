@@ -18,29 +18,17 @@ Organize each format around explicit capabilities that can be consumed by the li
 
 A capability result should carry source ranges and enough ownership information to map edits and selections without regenerating unrelated text. Parsers remain format-aware. Shared ProseMirror nodes and decorations may express common concepts such as heading, paragraph, inline emphasis, math, image, table, figure, reference, code cell and metadata. Adapters own the syntax distinctions and serialization rules needed to preserve each format.
 
-A format can expose a typed subset of these capabilities.
+A planner can reuse the [editing contract](editing.md) directly. This sketch describes the output of an existing format-specific planner. It leaves projection and node mapping inside the Visual surface.
 
 ```ts
-type SyntaxSpan = { from: number; to: number };
-type PlannedEdit = {
-  range: SyntaxSpan;
-  expected: string;
-  replacement: string;
-};
-type EditPlan = {
-  edits: PlannedEdit[];
-  selection?: SyntaxSpan;
-};
-type LanguageAdapter<Model, Intent> = {
-  id: string;
-  parse(source: string): Model;
-  project?(model: Model): ProseMirrorNode[];
-  plan?(source: string, intent: Intent): EditPlan | null;
-  sourceRange?(model: Model, node: ProseMirrorNode): SyntaxSpan | null;
-};
+type FilePlan = Pick<EditIntent["files"][number], "baseSource" | "source" | "changes">
+  & Pick<EditIntent, "isolateUndo">
+
+type PlanCommand<Snapshot, Intent> =
+  (snapshot: Snapshot, intent: Intent) => FilePlan | null
 ```
 
-The [shared editing core](editing.md) wraps each file-local plan in an `EditIntent`. It uses the file and revision captured before planning, translates each half-open UTF-16 span and replacement to `from`, `to` and `insert`, and preserves the expected text. The Visual surface maps any proposed selection to directed endpoints. Keep ProseMirror types in the Visual adapter so Source commands need no ProseMirror view. The concrete plan should retain the current syntax trees, source maps and model types where they already work. Edit plans are applied through the established Loro writer semantics only when their expected source still matches. A rejected or stale plan leaves the source unchanged. Source and Visual remain independent permanent editors, and Loro's existing `UndoManager` remains the history engine.
+The shared editing core wraps the plan in an `EditIntent` using the file binding and revision captured before planning. Changes use half-open UTF-16 ranges with `from`, `to`, `insert` and `expected`. Preserve both the exact input and planned result. The Visual surface maps any proposed selection to directed endpoints. Keep ProseMirror types in the Visual adapter so Source commands need no ProseMirror view. The concrete plan should retain the current syntax trees, source maps and model types where they already work. Edit plans are applied through the established Loro writer semantics only when their expected source still matches. A rejected or stale plan leaves the source unchanged. Source and Visual remain independent permanent editors, and Loro's existing `UndoManager` remains the history engine.
 
 Shared code should own transaction application, selection mapping, common node behavior and presentation where semantics agree. Format adapters should own parsing choices, command spelling, whitespace and comments, syntax-specific attributes, and source serialization. A shared renderer must not flatten distinctions that a format adapter needs to preserve.
 
