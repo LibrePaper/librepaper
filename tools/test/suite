@@ -307,7 +307,7 @@ suite_throughput() (
 	LIBREPAPER_BENCHMARK_POSTGRES_URL="$LIBREPAPER_TEST_POSTGRES_URL" \
 	LIBREPAPER_BENCHMARK_OUTPUT="$scratch/report.json" \
 		cargo test --locked --release -p librepaper --test storage_benchmarks \
-		typing_throughput_release_benchmark -- --exact --ignored --nocapture --test-threads=1
+		typing_throughput_release_benchmark -- --exact --ignored --nocapture --test-threads=1 || return $?
 	if [[ ! -s "$scratch/report.json" ]]; then
 		echo "typing throughput benchmark did not produce a report" >&2
 		return 1
