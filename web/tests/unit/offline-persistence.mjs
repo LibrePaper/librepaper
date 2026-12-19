@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { LoroDoc } from "loro-crdt";
 import { durableProjectPersistence } from "../../src/lib/offline-persistence.js";
 import { projectIdentity } from "../../src/lib/project-identity.js";
+import { createProjectSession } from "../../src/lib/project-session.js";
 
 function request(value) {
   const pending = { result: value };
@@ -10,10 +11,7 @@ function request(value) {
   return pending;
 }
 
-test("a quota-aborted offline write remains unsaved until a successful retry", async () => {
-  const seed = new LoroDoc();
-  seed.getText("t").insert(0, "saved");
-  seed.commit();
+function quotaLimitedPersistence(seed) {
   const state = {
     version: 3,
     snapshot: seed.export({ mode: "snapshot" }),
@@ -56,6 +54,19 @@ test("a quota-aborted offline write remains unsaved until a successful retry", a
     projectIdentity({ server: "https://example.test", documentId: "11111111-1111-4111-8111-111111111111" }),
     { open: () => request(database) },
   );
+  return {
+    persistence,
+    quotaError,
+    updates,
+    freeSpace() { full = false; },
+  };
+}
+
+test("a quota-aborted offline write remains unsaved until a successful retry", async () => {
+  const seed = new LoroDoc();
+  seed.getText("t").insert(0, "saved");
+  seed.commit();
+  const { persistence, quotaError, freeSpace } = quotaLimitedPersistence(seed);
   const doc = new LoroDoc();
   const reports = [];
   const writer = persistence.open(doc, {
@@ -90,11 +101,77 @@ test("a quota-aborted offline write remains unsaved until a successful retry", a
     assert.equal(await readLocalText(), "saved");
     assert.equal(doc.getText("t").toString(), "saved plus edit");
 
-    full = false;
+    freeSpace();
     await writer.flush();
     assert.equal(reports.at(-1), "saved");
     assert.equal(await readLocalText(), "saved plus edit");
   } finally {
     writer.close();
+  }
+});
+
+test("a session recovers a quota-aborted edit locally while it still awaits server durability", async () => {
+  const seed = new LoroDoc();
+  seed.getText("t").insert(0, "saved");
+  seed.commit();
+  const { persistence, quotaError, updates, freeSpace } = quotaLimitedPersistence(seed);
+  const vector = btoa(String.fromCharCode(...seed.oplogVersion().encode()));
+  const join = { protocol: "librepaper.room.v3", vector, durableVector: vector };
+  const states = [];
+  const sent = [];
+  const session = createProjectSession({
+    persistence,
+    send: (message) => sent.push(message),
+    onState: (state) => states.push(state),
+    presenceId: () => "quota-writer",
+  });
+
+  let reopened;
+  try {
+    await session.start(join);
+    assert.equal(states.at(-1).pending, 0);
+    assert.equal(states.at(-1).local, true);
+
+    const text = session.doc.getText("t");
+    text.insert(5, " plus edit");
+    session.doc.commit();
+    const edit = sent.at(-1);
+    assert.equal(edit.type, "doc-update");
+    session.acknowledge(edit.seq);
+    assert.equal(states.at(-1).pending, 1);
+
+    await assert.rejects(session.persist(), { name: "QuotaExceededError" });
+    assert.equal(states.at(-1).localError, quotaError.message);
+    assert.equal(states.at(-1).local, false);
+    assert.equal(states.at(-1).pending, 1);
+    assert.equal(text.toString(), "saved plus edit");
+    assert.equal(updates.length, 0);
+
+    freeSpace();
+    await session.persist();
+    assert.equal(states.at(-1).local, true);
+    assert.equal(states.at(-1).localError, "");
+    assert.equal(states.at(-1).localPending, 0);
+    assert.equal(states.at(-1).pending, 1);
+    assert.equal(updates.length, 1);
+
+    const restoredStates = [];
+    reopened = createProjectSession({
+      persistence,
+      send() {},
+      onState: (state) => restoredStates.push(state),
+      presenceId: () => "quota-reopened",
+    });
+    await reopened.start(join);
+    assert.equal(reopened.doc.getText("t").toString(), "saved plus edit");
+    assert.equal(reopened.doc.oplogVersion().compare(session.doc.oplogVersion()), 0);
+    assert.equal(restoredStates.at(-1).pending, 1);
+
+    const savedEdit = btoa(String.fromCharCode(...session.doc.oplogVersion().encode()));
+    reopened.durable(savedEdit);
+    assert.equal(restoredStates.at(-1).pending, 0);
+  } finally {
+    reopened?.leave();
+    session.leave();
   }
 });

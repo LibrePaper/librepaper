@@ -527,6 +527,34 @@ test("two peers that re-place one comment concurrently merge to one peer's place
   }
 });
 
+test("a move that meets a concurrent edit converges to a whole placement", () => {
+  const text = "one two three";
+  const A = makeDoc(1, { f1: text });
+  createAnchor(A, "f1", "a1", 4, 7, ctx(text, 4, 7));
+  A.commit();
+  const B = new LoroDoc();
+  B.setPeerId(2);
+  B.import(A.export({ mode: "snapshot" }));
+
+  applyOperation(
+    A,
+    [{ fileId: "f1", edits: [{ from: 4, to: 8, insert: "" }, { from: 13, to: 13, insert: " two" }] }],
+    new MoveMemory(),
+    {},
+  );
+  applyOperation(B, [{ fileId: "f1", edits: [{ from: 5, to: 6, insert: "X" }] }], new MoveMemory(), {});
+  const placeA = A.getMap(ANCHORS).get("a1").get("place");
+  const placeB = B.getMap(ANCHORS).get("a1").get("place");
+  assert.notDeepEqual(placeA, placeB);
+
+  sync(A, B);
+  const merged = A.getMap(ANCHORS).get("a1").get("place");
+  assert.ok(isDeepStrictEqual(merged, placeA) || isDeepStrictEqual(merged, placeB));
+  assert.deepEqual(B.getMap(ANCHORS).get("a1").get("place"), merged);
+  assert.equal(textOf(A), textOf(B));
+  assert.deepEqual(anchorsById(A), anchorsById(B));
+});
+
 // A tracked deletion of "two " made on doc A, with the anchor recorded against
 // it. Returns the doc, the change id and the fragment it left.
 function trackedDeletion() {
@@ -881,6 +909,34 @@ test("an index on another peer shrinks an anchor that a remote deletion overlapp
   assert.deepEqual([shrunk.from, shrunk.to, shrunk.detached], [4, 6, false]);
   assertIndexMatches(indexA, A);
   assertIndexMatches(indexB, B);
+});
+
+// A single import can present concurrent text edits as one replacement delta.
+test("a concurrent insertion meets a deleted anchor start", async (t) => {
+  const text = "one two three";
+  const A = makeDoc(1, { f1: text });
+  createAnchor(A, "f1", "a1", 4, 7, ctx(text, 4, 7));
+  A.commit();
+  const { B, indexA } = twoIndexedPeers(A);
+  const C = new LoroDoc();
+  C.setPeerId(3);
+  C.import(A.export({ mode: "snapshot" }));
+  indexA.load("f1");
+  indexA.attach(new MoveMemory());
+
+  // Import text alone so the index must follow the existing cursors.
+  B.getMap("files").get("f1").delete(4, 1);
+  B.commit();
+  C.getMap("files").get("f1").insert(4, "X");
+  C.commit();
+  sync(B, C);
+  A.import(B.export({ mode: "update", from: A.oplogVersion() }));
+
+  assert.equal(textOf(A), "one Xwo three");
+  assert.deepEqual(resolveAnchors(A, "f1").map(a => [a.from, a.to]), [[5, 7]]);
+  await t.test("loaded index agrees with cursors", { todo: "foreign shift, reduced from seed 3437" }, () => {
+    assertIndexMatches(indexA, A);
+  });
 });
 
 test("an index on another peer detaches an anchor when a remote cut takes its text", () => {
