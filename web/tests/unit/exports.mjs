@@ -144,7 +144,7 @@ const mdTree = { main: "doc/main.md", texts: { "doc/main.md": "x" }, assets: { "
 {
   const render = makeRender({ pdf: pdfBytes, diagnostics: [] });
   await exportFile({ ...base, target: "pdf", format: "latex", tree: mdTree, render, run: makeRun() });
-  assert.deepEqual(render.calls[0].options, { format: "pdf", project: "" });
+  assert.deepEqual(render.calls[0].options, { format: "pdf", project: "", exact: true });
   await exportFile({ ...base, target: "pdf", format: "quarto", tree: mdTree, render, run: makeRun() });
   assert.deepEqual(render.calls[1].options, { format: "pdf", project: "", buildPreferences: { backend: "browser", output: "pdf" } });
   // Authored HTML goes through Pandoc to Typst, and the Typst tree is rendered.
