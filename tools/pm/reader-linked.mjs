@@ -113,6 +113,8 @@ export async function checkLinked(page, format) {
       }
     });
     // Finish the preceding scroll before simulating a new preview position.
+    // The last paragraph can already be visible before the 120 ms caret timer fires.
+    await page.waitForTimeout(150);
     await passage(30).evaluate(async () => {
       let previous = scrollY, stable = 0;
       for (let frame = 0; frame < 90 && stable < 3; frame++) {
@@ -124,11 +126,24 @@ export async function checkLinked(page, format) {
     await passage(6).scrollIntoViewIfNeeded();
     await position(6);
     await passage(6).evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    const passageBounds = await passage(6).boundingBox();
+    assert.ok(passageBounds, `${format} ${mode}: passage 6 has a visible click point`);
+    const clickPoint = {
+      x: passageBounds.x + passageBounds.width / 2,
+      y: passageBounds.y + Math.min(passageBounds.height / 2, 12),
+    };
+    // Resolve the target before ArrowLeft. Playwright's locator click can
+    // otherwise spend the entire 120 ms follow delay waiting for stability.
+    await passage(6).evaluate(el => {
+      delete el.dataset.linkedHit;
+      el.addEventListener("click", () => { el.dataset.linkedHit = "yes"; }, { capture: true, once: true });
+    });
     const beforeCaretClick = await frameScroll();
     // The caret still belongs to the last paragraph. Move it and immediately
     // click the preview before the debounced follow can scroll back to the end.
     await page.keyboard.press("ArrowLeft");
-    await passage(6).click();
+    await page.mouse.click(clickPoint.x, clickPoint.y);
+    assert.equal(await passage(6).getAttribute("data-linked-hit"), "yes", `${format} ${mode}: physical click hit passage 6`);
     await line(6).waitFor({timeout: 4000});
 
     await page.waitForTimeout(350);
