@@ -3,7 +3,7 @@ import { installEditorDocumentCss } from "../editor-document-css.js";
 import { snap, changedMiddle } from "./graphemes.js";
 import { planVimBlock } from "./vim-block.js";
 import { planDisplayMath } from "./display.js";
-import { createReviewPlugin, updateReview } from "./review.js";
+import { addSourceHighlight, createReviewPlugin, updateReview } from "./review.js";
 import { reviewMap, fitReview, shiftAuthors } from "./review-map.js";
 import { visualVim } from "../prosemirror-shared/vim.js";
 import { includedSource } from "./includes.js";
@@ -29,6 +29,27 @@ import { figureNodeView, sourceNodeView } from "./figure.js";
 import { bindSourceControl } from "./source-control.js";
 import { loadTypst } from "../prosemirror-shared/engines.js";
 import "./view.css";
+
+function presenceDecorations(peers, map, length) {
+  return peers.flatMap(peer => {
+    const sourceHead = peer.head ?? peer.anchor;
+    const classes = String(peer.colorClassName || "");
+    const decorations = [];
+    if (sourceHead !== peer.anchor) {
+      const range = map.fit(Math.min(peer.anchor, sourceHead), Math.max(peer.anchor, sourceHead));
+      if (range) addSourceHighlight(decorations, map, length, range, {
+        class: `pm-peer-selection ${classes}`, "data-peer-name": peer.name || "",
+      });
+    }
+    const head = map.toVisual(sourceHead, sourceHead > peer.anchor ? -1 : 1);
+    if (!Number.isInteger(head)) return decorations;
+    decorations.push(Decoration.widget(head, () => {
+      const dom = document.createElement("span");
+      dom.className = `pm-peer-caret ${classes}`; dom.dataset.peerName = peer.name || ""; return dom;
+    }, { side: 1, key: `peer:${peer.peer}:${peer.name || ""}:${classes}` }));
+    return decorations;
+  });
+}
 
 // Decoded escape fields expose only their two proven native endpoints.
 const nativeLocal = (field, offset) => field.value == null ? offset
@@ -117,7 +138,7 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     return true;
   };
   const retainDraft = (record, reason) => { retainedDraft = record; try { onRejectedDraft?.(record, reason); } catch { /* Keep the local copy. */ } };
-  let reviewData = review, reviewSource = source, reviewDoc, mappedReview;
+  let reviewData = review, reviewSource = source, reviewDoc, mappedReview, presencePeers = [];
   let hostAuthors = review?.authors;
   // Only current projection coordinates reach the shared presentation plugin.
   // A source change withholds old host ranges until setReview supplies fresh ones.
@@ -128,6 +149,7 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
   // The shared plugin draws inline marks only; a comment over a protected block marks the block itself.
   const blockMarks = new Plugin({ props: { decorations: state => DecorationSet.create(state.doc,
     [...(landing ? [landing] : []),
+    ...(presencePeers.length ? presenceDecorations(presencePeers, lookupReview().map, state.doc.content.size) : []),
     ...(reviewSource === source && !reviewData?.clean && reviewData?.comments || []).flatMap(comment =>
       lookupReview().map.blocks(comment.from, comment.to).map(({ start, end }) => Decoration.node(start, end, {
         class: `pm-review-comment${comment.highlight ? " pm-review-highlight" : ""}${comment.selected ? " pm-review-selected" : ""}`,
@@ -840,6 +862,10 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
       hostAuthors = next.authors;
       reviewSource = source;
       updateReview(view, reviewState());
+    },
+    setPresence(peers = []) {
+      presencePeers = peers;
+      view.updateState(view.state);
     },
     setVim(enabled) {
       const next = Boolean(enabled);
