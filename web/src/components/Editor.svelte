@@ -695,22 +695,27 @@
         if (!byPath.has(edit.path)) byPath.set(edit.path, []);
         byPath.get(edit.path).push(edit);
       }
-      const here = pathOfDoc(session.doc, showing);
+      const doc = session.doc;
+      const sourceView = view;
+      const writes = [];
       for (const [path, list] of byPath) {
-        const id = textIdForPath(session.doc, path);
-        if (!id) continue;
-        if (path === here && view) {
-          view.dispatch({
-            changes: list.map(({ from, to, insert }) => ({ from, to, insert })),
-            userEvent: "input.rename",
-            scrollIntoView: true,
+        const id = textIdForPath(doc, path);
+        const text = id && getTextFromDoc(id);
+        if (!text) return;
+        if (id === showing && sourceView) {
+          if (!editable || sourceView.state.readOnly || sourceView.state.doc.toString() !== text.toString()) return;
+          const changes = sourceView.state.changes(list);
+          writes.push(() => {
+            sourceView.dispatch({ changes, userEvent: "input.rename", scrollIntoView: true });
+            return true;
           });
-          continue;
+        } else {
+          const write = prepareOffscreen(id, text, list);
+          if (!write) return;
+          writes.push(write);
         }
-        const text = getTextFromDoc(id);
-        if (!text) continue;
-        if (!writeOffscreen(id, text, list)) return;
       }
+      for (const write of writes) if (!write()) return;
     },
   };
   const indexChecks = indexDiagnostics(indexContext);
@@ -799,12 +804,12 @@
       if (id === activeFile) continue;
       const text = getTextFromDoc(id);
       if (!text) return false;
-      offscreen.push({ id, text, edits: fileEdits });
+      const write = prepareOffscreen(id, text, fileEdits);
+      if (!write) return false;
+      offscreen.push(write);
     }
 
-    for (const plan of offscreen) {
-      if (!writeOffscreen(plan.id, plan.text, plan.edits)) return false;
-    }
+    for (const write of offscreen) if (!write()) return false;
     if (!changes.empty) {
       sourceView.dispatch({ changes, selection: sourceView.state.selection.map(changes, bias ?? -1) });
     }
@@ -2087,8 +2092,8 @@
 
   /// Builds the state for one file, bound to its own LoroText.
   function stateFor(id, text) {
-    const path = pathOfDoc(session.doc, id);
     const bound = session.doc;
+    const path = directoryPath(bound, id);
     const history = editHistory;
 
     // Who the caret belongs to. The session publishes {name, color, tab}; the
@@ -2109,7 +2114,7 @@
         EditorView.editable.of(Boolean(editable)),
         EditorView.contentAttributes.of({ "aria-readonly": Boolean(editable) ? "false" : "true" }),
         sourceLabelCompartment.of(sourceLabel(path)),
-        spellcheckCompartment.of(proofingOn(untrack(() => proofing), untrack(() => dialect), proseFormat(id), () => text.toString())),
+        spellcheckCompartment.of(proofingOn(untrack(() => proofing), untrack(() => dialect), proseFormat(path), () => text.toString())),
         // Vim, when the setting says so, and always first: an earlier
         // extension has precedence, and Vim has to see a key before the
         // default keymap does, or `j` inserts a letter instead of moving.
@@ -2326,8 +2331,8 @@
         languageCompartment.reconfigure(sourceLanguage(path, format)),
         completionCompartment.reconfigure(completionOn(untrack(() => completion), completionProject)),
         bracketsCompartment.reconfigure(bracketsOn(untrack(() => brackets))),
-        latexAssistCompartment.reconfigure(latexAssistOn(untrack(() => latexAssist), sourceFormat(pathOfDoc(session.doc, id), format) === "latex")),
-        spellcheckCompartment.reconfigure(proofingOn(untrack(() => proofing), untrack(() => dialect), proseFormat(id), () => target.state.doc.toString())),
+        latexAssistCompartment.reconfigure(latexAssistOn(untrack(() => latexAssist), sourceFormat(path, format) === "latex")),
+        spellcheckCompartment.reconfigure(proofingOn(untrack(() => proofing), untrack(() => dialect), proseFormat(path), () => target.state.doc.toString())),
         checkCompartment.reconfigure(checkOn(untrack(() => check), citationKeys, indexChecks)),
       ],
     });
@@ -2339,8 +2344,7 @@
   }
 
   // The prose format of a file, or empty for code and data files, which spellcheck leaves alone.
-  function proseFormat(id) {
-    const path = pathOfDoc(session.doc, id);
+  function proseFormat(path) {
     return documentFormat(path) || (!path ? format : "");
   }
 
