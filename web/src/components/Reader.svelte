@@ -204,7 +204,6 @@
   /** @typedef {{title?: string; docs_origin?: string; document_id?: string; created_at?: string; role?: string; can_edit?: boolean; can_moderate?: boolean; can_see_sharing?: boolean; commenting_as?: string; granted_role?: string}} ReaderDocument */
   /** @typedef {{id?: string; name?: string; handle?: string; provider?: string; providers?: {id: string, kind: string, label: string}[]; comments_need_login?: boolean}} ReaderUser */
   /** @type {ReaderDocument} */
-  let doc = $state({});
   let documentNeedsSignIn = $state(false);
   /** @type {boolean} */
   let readerDisposed = false;
@@ -276,10 +275,6 @@
     roleKnown: (document_) => {
       const offeredRenderers = Array.isArray(document_.renderers) ? document_.renderers : ["markdown"];
       renderers.offerLatex(offeredRenderers.includes("latex"));
-      // The workspace guards its own writes, so it is told once, here, where
-      // the permission is settled.
-      ws.canEdit = mayEdit && !suggestOnly;
-      timeline.state.canEdit = mayEdit && !suggestOnly;
       // Access was reduced, so this browser should stop offering an editable copy
       // of a project it may no longer edit. A copy opened from this browser has no
       // server answer behind its role, so it is kept as it is.
@@ -294,6 +289,12 @@
         arrangement.showPanel(home);
         arrangement.state.mobileView = view;
       }
+    },
+    permissionsChanged: ({ directory }) => {
+      // These are the workspace's own mutation gates, driven by the lifecycle
+      // owner's resolved role and session state.
+      ws.canEdit = directory;
+      timeline.state.canEdit = directory;
     },
     formatKnown: (format) => {
       target.state.format = format;
@@ -374,14 +375,7 @@
       // Stop new edits before navigating away, but keep dirty state honest
       // until its local write finishes. A failed write leaves beforeunload
       // active so the user can choose what to do.
-      capabilityInvalidated = true;
-      ws.canEdit = false;
-      timeline.state.canEdit = false;
-      try {
-        await session?.persist();
-      } catch {
-        // The persistence adapter reports the failure to the unload guard.
-      }
+      await lifecycle.close();
       if (!readerDisposed) location.reload();
     },
     onUnjoinable: ({ empty }) => {
@@ -400,8 +394,8 @@
       say(error.message || m.reader_open_failed(), { kind: "problem", id: "reader:open-failed" });
     },
   });
-  let capabilityInvalidated = $state(false);
-  const mayEdit = $derived(lifecycle.state.mayEdit && !capabilityInvalidated);
+  const doc = $derived(lifecycle.state.document);
+  const mayEdit = $derived(lifecycle.state.mayEdit);
   const connected = $derived(lifecycle.state.connected);
   const persistence = $derived(lifecycle.state.persistence);
   // A completed join ends the retry: the next failure may reload again.
@@ -1848,7 +1842,7 @@
       // arrives as an ordinary update into the document everyone holds. All
       // that is left to do here is the title.
       if (event.title) {
-        doc = { ...doc, title: event.title };
+        lifecycle.state.document = { ...doc, title: event.title };
         document.title = `${event.title} · LibrePaper`;
       }
       return;
@@ -4720,7 +4714,7 @@
   const fileExists = (id) => Boolean(session?.paths?.get(id));
   // The directory can arrive from the room or a usable local graph. A socket
   // loss keeps authorized text available; a capability change closes editing.
-  const sourceBound = $derived(Boolean(session && mayEdit && (persistence.joined || session.usable)
+  const sourceBound = $derived(Boolean(lifecycle.capabilities.source && (persistence.joined || session.usable)
     && files.some((file) => file.kind === "text")));
   const folders = $derived(ws.folders);
   const openFile = $derived(ws.openFile);
@@ -5200,7 +5194,7 @@
 
   // A document is shown once the server has answered for it.
   function showDocument(found) {
-    doc = found;
+    lifecycle.state.document = found;
     document.title = `${found.title} · LibrePaper`;
     // The server refuses a documents host equal to the app host, so the
     // page only has to refuse to invent one: falling back to the app's own
@@ -5244,9 +5238,9 @@
       onError: (error) => {
         if (error?.status === 401) {
           documentNeedsSignIn = true;
-          doc = { title: m.readerc_title_sign_in() };
+          lifecycle.state.document = { title: m.readerc_title_sign_in() };
         } else if (error?.status === 404) {
-          doc = { title: m.readerc_title_not_found() };
+          lifecycle.state.document = { title: m.readerc_title_not_found() };
           say(
             me.providers?.length && !identity
               ? m.readerc_doc_missing_sign_in()
@@ -5254,13 +5248,13 @@
             { kind: "problem", id: "reader:not-found" },
           );
         } else if (error?.status) {
-          doc = { title: m.readerc_title_unavailable() };
+          lifecycle.state.document = { title: m.readerc_title_unavailable() };
           say(
             m.readerc_server_open_failed({ status: error.status }),
             { kind: "problem", id: "reader:not-found" },
           );
         } else {
-          doc = { title: m.readerc_title_unavailable() };
+          lifecycle.state.document = { title: m.readerc_title_unavailable() };
           say(
             m.readerc_server_unreachable(),
             { kind: "problem", id: "reader:not-found" },
@@ -5298,7 +5292,10 @@
       changesUnsubscribe = null;
       followAnnotations?.();
       followAnnotations = null;
-      lifecycle.close();
+      // A page teardown is best effort, but flush the session's current local
+      // persistence target before its resources are retired. The lifecycle
+      // owner reports failure internally and still invalidates callbacks.
+      void lifecycle.close();
     };
   });
 

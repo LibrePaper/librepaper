@@ -48,6 +48,7 @@ import { createReaderCollaboration } from "./collaboration.js";
  *   seed?: ((session: any) => Promise<unknown>) | null,
  *   onMessage?: (message: any) => void,
  *   roleKnown?: (document_: any) => void,
+ *   permissionsChanged?: (capabilities: { source: boolean, directory: boolean, suggestOnly: boolean }) => void,
  *   formatKnown?: (format: string) => void,
  *   canRender?: (format: string) => boolean,
  *   noRenderer?: (format: string) => void,
@@ -86,6 +87,7 @@ export function createOpening({
   // The role is known: offer renderers, tell the workspace, forget a project
   // this browser may no longer edit, move off a panel the role is not offered.
   roleKnown = (_document) => {},
+  permissionsChanged = (_capabilities) => {},
   // The source format is known (empty for an empty project).
   formatKnown = (_format) => {},
   // Whether this browser can draw a format.
@@ -132,15 +134,22 @@ export function createOpening({
     // Set when the page was opened from this browser's copy because the server
     // could not be reached, so the page says it may be missing newer changes.
     openedLocally: false,
+    closing: false,
+    document: {},
   });
   // Raw on purpose, as the header says.
   let session = $state.raw(null);
   let collaboration = $state.raw(null);
+  let closePromise = null;
+
+  function notifyPermissions() {
+    permissionsChanged(opening.capabilities);
+  }
 
   /// What the page hears from a session joined to a room.
   function sessionEvents() {
     return {
-      onPeers: (count) => { if (!disposed()) state.peers = Math.max(state.peers, count); },
+      onPeers: (count) => { if (!disposed() && !state.closing) state.peers = Math.max(state.peers, count); },
       onState: (next) => {
         // Teardown sets this before it closes the collaboration, so a local
         // write landing in that window has a UI to miss.
@@ -150,11 +159,13 @@ export function createOpening({
         if (newlyFailed) localStorageFailed(next.localError);
       },
       onSession: (active) => {
+        if (state.closing) return;
         session = active;
+        notifyPermissions();
         onSession(active);
       },
-      onFiles,
-      onAwareness,
+      onFiles: (...args) => { if (!state.closing) onFiles(...args); },
+      onAwareness: (...args) => { if (!state.closing) onAwareness(...args); },
     };
   }
 
@@ -166,10 +177,17 @@ export function createOpening({
     get collaboration() {
       return collaboration;
     },
+    get capabilities() {
+      return {
+        source: Boolean(state.mayEdit && session && !state.closing),
+        directory: Boolean(state.mayEdit && !state.suggestOnly && session && !state.closing),
+        suggestOnly: Boolean(state.mayEdit && state.suggestOnly && session && !state.closing),
+      };
+    },
     // A close is only worth interrupting when the work has reached neither this
     // browser's storage nor the server.
     get atRisk() {
-      return Boolean(state.mayEdit && (state.persistence.localError
+      return Boolean((state.mayEdit || state.closing) && (state.persistence.localError
         || (state.persistence.pending && (!state.persistence.local || state.persistence.localPending))));
     },
     /// The document has answered for this browser, or has been found unable to.
@@ -178,15 +196,37 @@ export function createOpening({
     },
     /// Leave the room.
     close() {
-      collaboration?.close();
+      if (closePromise) return closePromise;
+      // Invalidate opening and UI callbacks before waiting for persistence.
+      // Persistence state remains observable so the unload guard can react.
+      state.closing = true;
+      state.mayEdit = false;
+      state.suggestOnly = false;
+      notifyPermissions();
+      closePromise = (async () => {
+        let persisted = true;
+        let error = null;
+        if (session) {
+          try {
+            await session.persist?.();
+          } catch (failure) {
+            persisted = false;
+            error = failure;
+          }
+        }
+        collaboration?.close();
+        return { persisted, error };
+      })();
+      return closePromise;
     },
 
     /// Join the room. The CRDT is loaded only when the role syncs the source.
     async start(document_, { sourceSync = true } = {}) {
+      if (state.closing) return;
       collaboration?.close();
       const collab = sourceSync ? await loadCollab() : null;
       // Awaiting the module gave the reader time to be torn down or replaced.
-      if (disposed()) return;
+      if (disposed() || state.closing) return;
       collaboration = createCollaboration({
         slug,
         key,
@@ -198,22 +238,26 @@ export function createOpening({
         getSuggestOnly: () => state.suggestOnly,
         sourceSync,
         standalone,
-        onMessage,
+        onMessage: (message) => { if (!state.closing) onMessage(message); },
         onConnected: (up) => {
+          if (state.closing) return;
           state.connected = up;
           onConnected(up);
         },
         ...sessionEvents(),
-        onDocumentChanged,
-        onUnjoinable,
+        onDocumentChanged: (reason) => { if (!state.closing) onDocumentChanged(reason); },
+        onUnjoinable: (info) => { if (!state.closing) onUnjoinable(info); },
       });
       session = collaboration.start(document_);
+      notifyPermissions();
       if (seed) await seed(session);
     },
 
     /// What this browser may do with the document, and whether it can render it
     /// at all.
     async prepare(document_) {
+      if (state.closing) return;
+      state.document = document_;
       // The role endpoint answer is authoritative for every affordance.
       const ROLES = ["reader", "commenter", "suggester", "editor", "owner"];
       const allowed = ROLES.indexOf(document_.role) >= ROLES.indexOf("suggester");
@@ -223,12 +267,14 @@ export function createOpening({
       // desktop app inactive and the pane stuck on its Markdown fallback.
       state.mayEdit = Boolean(allowed);
       state.suggestOnly = document_.role === "suggester";
+      notifyPermissions();
       state.openedLocally = Boolean(document_.local_copy);
       roleKnown(document_);
       // Reader and commenter links receive an allowlisted projection of the
       // current project. They share the renderer but never join CRDT sync.
       if (!state.mayEdit) {
         await opening.start(document_, { sourceSync: false });
+        if (state.closing) return;
         await refreshProjection();
         return;
       }
@@ -249,6 +295,7 @@ export function createOpening({
       }
       state.settled = true;
       await opening.start(document_);
+      if (state.closing) return;
       editorReady(format);
     },
 
@@ -260,16 +307,17 @@ export function createOpening({
     /// their carets are. A reader receives all of this too -- that is how they
     /// see the current text -- and sends none of it.
     receive(event) {
+      if (state.closing) return false;
       if (event.type === "doc-state") {
         const active = session;
         active
           ?.start(event)
           .then(() => {
-            if (active !== session) return;
+            if (state.closing || active !== session) return;
             paint();
           })
           .catch((error) => {
-            openFailed(error);
+            if (!state.closing) openFailed(error);
           });
         state.peers = event.count || 1;
         return true;
@@ -286,11 +334,11 @@ export function createOpening({
         active
           ?.rows(event)
           .then(() => {
-            if (active !== session) return;
+            if (state.closing || active !== session) return;
             paint();
           })
           .catch((error) => {
-            openFailed(error);
+            if (!state.closing) openFailed(error);
           });
         return true;
       }

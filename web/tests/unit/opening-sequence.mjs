@@ -130,8 +130,68 @@ function harness(overrides = {}) {
   await lifecycle.start({ role: "editor" });
   await lifecycle.start({ role: "editor" });
   assert.equal(made[0].closed, 1);
-  lifecycle.close();
+  await lifecycle.close();
   assert.equal(made[1].closed, 1);
+}
+
+// A controlled close flushes before retiring the collaboration and reports a
+// failed flush without claiming that the local target is recoverable.
+{
+  const { lifecycle, made } = harness();
+  await lifecycle.start({ role: "editor" });
+  let resolveFlush;
+  const order = [];
+  lifecycle.session.persist = () => { order.push("flush"); return new Promise((resolve) => { resolveFlush = resolve; }); };
+  made[0].close = () => order.push("close");
+  const closing = lifecycle.close();
+  assert.equal(lifecycle.state.mayEdit, false, "writes are gated before the flush");
+  assert.equal(lifecycle.receive({ type: "doc-update", update: "late" }), false, "late room frames are ignored");
+  assert.equal(made[0].closed, 0, "resources stay available until the flush settles");
+  resolveFlush();
+  assert.deepEqual(await closing, { persisted: true, error: null });
+  assert.deepEqual(order, ["flush", "close"]);
+}
+
+// Closing during the lazy CRDT load invalidates the pending open.
+{
+  let resolveLoad;
+  const { lifecycle, made } = harness({ loadCollab: () => new Promise((resolve) => { resolveLoad = resolve; }) });
+  const starting = lifecycle.start({ role: "editor" });
+  await lifecycle.close();
+  resolveLoad({ fake: true });
+  await starting;
+  assert.equal(made.length, 0);
+  assert.equal(lifecycle.session, null);
+}
+
+// Repeated close calls share the same flush and result, including when a
+// writable session has persistence work outstanding.
+{
+  const { lifecycle, made } = harness();
+  await lifecycle.prepare({ role: "editor", source_format: "latex" });
+  assert.equal(lifecycle.state.mayEdit, true);
+  let resolveFlush;
+  let flushes = 0;
+  lifecycle.session.persist = () => { flushes++; return new Promise((resolve) => { resolveFlush = resolve; }); };
+  lifecycle.state.persistence = { pending: 1, local: false, localPending: 1, localError: "", joined: true };
+  const first = lifecycle.close();
+  const second = lifecycle.close();
+  assert.equal(first, second);
+  assert.equal(lifecycle.atRisk, true, "a failed/uncovered local target remains guarded while closing");
+  assert.equal(flushes, 1);
+  resolveFlush();
+  assert.deepEqual(await first, { persisted: true, error: null });
+  assert.equal(made[0].closed, 1);
+}
+{
+  const { lifecycle, made } = harness();
+  await lifecycle.start({ role: "editor" });
+  const failure = new Error("quota exceeded");
+  lifecycle.session.persist = async () => { throw failure; };
+  const result = await lifecycle.close();
+  assert.equal(result.persisted, false);
+  assert.equal(result.error, failure);
+  assert.equal(made[0].closed, 1);
 }
 
 // A standalone session is seeded with the session that was just made.
