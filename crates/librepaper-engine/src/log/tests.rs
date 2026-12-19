@@ -38,8 +38,9 @@ use uuid::Uuid;
 
 use crate::log::budget::DEFAULT_EXPANSION;
 use crate::log::sequencer::{
-    ack_targets, max_update_bytes, FlushReason, Ingested, LogCatalog, Sequencer, SequencerError,
-    SubscriberClass, FLUSH_MAX_AGE, FLUSH_QUIET, FLUSH_TRIGGER_BYTES,
+    ack_targets, max_update_bytes, replay_history, FlushReason, Ingested, LogCatalog, Sequencer,
+    SequencerError, SubscriberClass, BATCHED_REPLAY_MIN_UPDATES, FLUSH_MAX_AGE, FLUSH_QUIET,
+    FLUSH_TRIGGER_BYTES,
 };
 use crate::log::{frame, Budget};
 use crate::storage::blob::{BlobStore, FsStore};
@@ -3531,6 +3532,173 @@ async fn shutdown_waits_for_scratch_and_drains_instead_of_reporting_empty() {
     assert_eq!(catalog.flushed.lock().unwrap().len(), 1);
 }
 
+#[tokio::test]
+async fn cold_build_replays_rows_and_buffer_after_a_shallow_base() {
+    let source = LoroDoc::new();
+    source.set_peer_id(1).unwrap();
+    let text = source.get_text("t");
+    text.insert(0, "before").unwrap();
+    source.commit();
+    let trimmed_frontier = source.oplog_frontiers();
+    text.insert(text.len_unicode(), " base").unwrap();
+    source.commit();
+    let base = source
+        .export(ExportMode::ShallowSnapshot(std::borrow::Cow::Owned(
+            source.oplog_frontiers(),
+        )))
+        .unwrap();
+    let base_vector = source.oplog_vv();
+    let mut vector = base_vector.clone();
+    let mut rows = Vec::new();
+    let mut row_bytes = 0;
+    let row_count = 2_i64;
+    for sequence in 1..=row_count {
+        let mut batches = Vec::new();
+        for client_seq in 0..BATCHED_REPLAY_MIN_UPDATES / 2 {
+            text.insert(text.len_unicode(), " row").unwrap();
+            source.commit();
+            batches.push(frame::Batch {
+                peer_key: "account:writer".into(),
+                client_seq: sequence * BATCHED_REPLAY_MIN_UPDATES as i64 + client_seq as i64,
+                bytes: source.export(ExportMode::updates(&vector)).unwrap(),
+            });
+            vector = source.oplog_vv();
+        }
+        let update_bytes = frame::encode(&batches);
+        row_bytes += update_bytes.len() as u64;
+        rows.push(postgres::LogRow {
+            update_sequence: sequence,
+            update_bytes,
+            vector: vector.encode(),
+            created_at: time::OffsetDateTime::now_utc(),
+        });
+    }
+    let row_frontier = source.oplog_frontiers();
+    let row_text = text.to_string();
+    let base_bytes = base.len() as u64;
+    let catalog = Arc::new(FakeCatalog {
+        rows: Mutex::new(rows),
+        base: Mutex::new(Some(base)),
+        next_sequence: AtomicI64::new(row_count + 1),
+        ..FakeCatalog::empty()
+    });
+    let sequencer = Sequencer::from_parts(
+        Uuid::new_v4(),
+        "cold-shallow-base".to_string(),
+        catalog,
+        blobs(),
+        Arc::new(Configuration::default()),
+        Budget::new(u64::MAX / 2, DEFAULT_EXPANSION),
+        generous_pending(),
+        "deployment.peer.test".to_string(),
+        row_count + 1,
+        vector.clone(),
+        base_bytes,
+        row_bytes,
+        row_count,
+        base_vector,
+        true,
+        Arc::new(std::sync::OnceLock::new()),
+    );
+    text.insert(text.len_unicode(), " buffered").unwrap();
+    source.commit();
+    let buffered = source.export(ExportMode::updates(&vector)).unwrap();
+    assert!(matches!(
+        sequencer
+            .ingest(1, "account:writer", "account:writer", 100, buffered)
+            .await,
+        Ingested::Accepted
+    ));
+    sequencer
+        .with_head(|replayed| {
+            assert!(replayed.is_shallow());
+            assert_eq!(replayed.get_text("t").to_string(), text.to_string());
+            assert_eq!(replayed.oplog_vv(), source.oplog_vv());
+            assert_eq!(replayed.oplog_frontiers(), source.oplog_frontiers());
+        })
+        .await
+        .unwrap();
+    let previous = sequencer
+        .with_fork_at(&row_frontier, |fork| fork.get_text("t").to_string())
+        .await
+        .unwrap();
+    assert_eq!(previous, row_text);
+    assert!(matches!(
+        sequencer.with_fork_at(&trimmed_frontier, |_| ()).await,
+        Err(SequencerError::Trimmed)
+    ));
+}
+
+#[test]
+fn cold_replay_rejects_unresolved_dependencies_in_short_and_long_histories() {
+    let source = LoroDoc::new();
+    source.set_peer_id(1).unwrap();
+    let text = source.get_text("t");
+    text.insert(0, "opening").unwrap();
+    source.commit();
+    let opening = source.export(ExportMode::all_updates()).unwrap();
+    text.insert(text.len_unicode(), " dependency").unwrap();
+    source.commit();
+    let after_dependency = source.oplog_vv();
+    text.insert(text.len_unicode(), " dependent").unwrap();
+    source.commit();
+    let dependent = source.export(ExportMode::updates(&after_dependency)).unwrap();
+
+    for update_count in [2, BATCHED_REPLAY_MIN_UPDATES] {
+        // A valid later blob can report no new pending changes even when the
+        // earlier dependent is still parked.
+        let mut updates = vec![dependent.clone()];
+        updates.resize(update_count, opening.clone());
+        let error = replay_history(Some(&opening), &updates).err().unwrap();
+        assert!(error.contains("missing dependencies"), "{error}");
+
+        let last = updates.last_mut().unwrap();
+        *last = source.export(ExportMode::all_updates()).unwrap();
+        let replayed = replay_history(Some(&opening), &updates).unwrap();
+        assert_eq!(replayed.oplog_vv(), source.oplog_vv());
+        assert_eq!(replayed.get_text("t").to_string(), text.to_string());
+    }
+}
+
+#[tokio::test]
+async fn a_batch_checksum_error_cannot_publish_a_partial_cache() {
+    let mut outbox = Outbox::new();
+    let batches = (0..=BATCHED_REPLAY_MIN_UPDATES)
+        .map(|index| {
+            let mut bytes = outbox.edit();
+            if index == BATCHED_REPLAY_MIN_UPDATES {
+                // The final four bytes of the 20-byte Loro magic and checksum
+                // header carry the FastUpdates checksum. Keep the body intact.
+                bytes[19] ^= 1;
+            }
+            frame::Batch {
+                peer_key: "account:writer".into(),
+                client_seq: index as i64,
+                bytes,
+            }
+        })
+        .collect::<Vec<_>>();
+    let catalog = Arc::new(FakeCatalog {
+        rows: Mutex::new(vec![postgres::LogRow {
+            update_sequence: 1,
+            update_bytes: frame::encode(&batches),
+            vector: VersionVector::default().encode(),
+            created_at: time::OffsetDateTime::now_utc(),
+        }]),
+        ..FakeCatalog::empty()
+    });
+    let sequencer = bare_sequencer(catalog);
+    assert!(matches!(
+        sequencer.with_head(|_| ()).await,
+        Err(SequencerError::Unreadable(error)) if error.to_lowercase().contains("checksum")
+    ));
+    assert!(!sequencer.is_warm().await);
+    assert!(matches!(
+        sequencer.with_head(|_| ()).await,
+        Err(SequencerError::Unreadable(_))
+    ));
+}
+
 /// Reconstructs the throughput benchmark's 1 MiB seed and three independent
 /// typists without network, pacing, PostgreSQL or object storage. The largest
 /// prefix matches the full report's 14,820 accepted typing updates.
@@ -3567,7 +3735,7 @@ fn typing_history_reconstruction_probe() {
     let config = Configuration::default();
     let rules = paths::rules(&config);
 
-    for rounds in [0, 10, 100, 1_000, 4_940] {
+    for rounds in [0, 1, 10, 100, 1_000, 4_940] {
         for sent in previous_rounds..rounds {
             for (peer, doc, vector, len) in &mut editors {
                 let chunk = format!(" edit{sent}from{peer}");
@@ -3608,16 +3776,15 @@ fn typing_history_reconstruction_probe() {
         let projected = projection::project(&replay, &rules);
         let project = started.elapsed();
 
-        let batched = session::new_doc();
         let started = Instant::now();
-        batched.import_batch(&batches).unwrap();
-        let batch_import = started.elapsed();
+        let rebuilt = replay_history(None, &batches).unwrap();
+        let production_import = started.elapsed();
         let started = Instant::now();
-        let batched_projection = projection::project(&batched, &rules);
-        let batch_project = started.elapsed();
-        assert_eq!(batched_projection, projected);
-        assert_eq!(batched.oplog_vv(), replay.oplog_vv());
-        assert_eq!(batched.oplog_frontiers(), replay.oplog_frontiers());
+        let rebuilt_projection = projection::project(&rebuilt, &rules);
+        let production_project = started.elapsed();
+        assert_eq!(rebuilt_projection, projected);
+        assert_eq!(rebuilt.oplog_vv(), replay.oplog_vv());
+        assert_eq!(rebuilt.oplog_frontiers(), replay.oplog_frontiers());
 
         let started = Instant::now();
         let snapshot = replay.export(ExportMode::Snapshot).unwrap();
@@ -3646,8 +3813,8 @@ fn typing_history_reconstruction_probe() {
         eprintln!(
             "{} updates, {replay_bytes} replay bytes, {} snapshot bytes: \
              opening import {opening_import:?}, update import {update_import:?}, \
-             replay projection {project:?}, batch import {batch_import:?}, \
-             batch projection {batch_project:?}, snapshot export {snapshot_export:?}, \
+             replay projection {project:?}, production import {production_import:?}, \
+             production projection {production_project:?}, snapshot export {snapshot_export:?}, \
              coverage proof {snapshot_coverage:?}, snapshot import {snapshot_import:?}, \
              snapshot projection {snapshot_project:?}",
             updates.len(),

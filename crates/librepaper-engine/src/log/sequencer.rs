@@ -56,6 +56,9 @@ pub const FLUSH_QUIET: Duration = Duration::from_secs(5);
 pub const SOURCE_CHANGED_INTERVAL: Duration = Duration::from_secs(1);
 /// How long a build may run before the document is marked unreadable (§9.3).
 pub const BUILD_DEADLINE: Duration = Duration::from_secs(10);
+/// Short tails are cheaper to import directly. Longer histories benefit
+/// from Loro applying their combined state change once.
+pub(super) const BATCHED_REPLAY_MIN_UPDATES: usize = 32;
 /// How long a caller waits for memory before it answers `busy` (§9.2).
 pub const RESERVE_PATIENCE: Duration = Duration::from_millis(250);
 /// How often the housekeeping sweep may re-ask for a compaction that is
@@ -103,6 +106,53 @@ pub(super) fn historical_fork_at(doc: &LoroDoc, frontier: &Frontiers) -> loro::L
     } else {
         doc.fork_at(frontier)
     }
+}
+
+/// Replay the base and the encoded updates in a private document. A failed
+/// batch import can have applied some of its input, so publish the document
+/// only after the complete replay succeeds.
+pub(super) fn replay_history(
+    base: Option<&[u8]>,
+    batches: &[Vec<u8>],
+) -> std::result::Result<LoroDoc, String> {
+    let doc = librepaper_document::document::session::new_doc();
+    // Load the base separately to retain its snapshot state and shallow root.
+    // Without a base, the opening update can itself be a large upload.
+    let (opening, updates) = match (base, batches.split_first()) {
+        (Some(base), _) => (Some(base), batches),
+        (None, Some((first, rest))) => (Some(first.as_slice()), rest),
+        (None, None) => (None, batches),
+    };
+    let pending = opening
+        .map(|opening| doc.import(opening))
+        .transpose()
+        .map_err(|error| error.to_string())?
+        .is_some_and(|status| status.pending.is_some());
+    let pending = if updates.len() >= BATCHED_REPLAY_MIN_UPDATES {
+        doc.import_batch(updates)
+            .map_err(|error| error.to_string())?
+            .pending
+            .is_some()
+    } else {
+        let mut saw_pending = pending;
+        for update in updates {
+            let status = doc.import(update).map_err(|error| error.to_string())?;
+            saw_pending |= status.pending.is_some();
+        }
+        // A per-update status can omit changes still parked by an earlier
+        // import. The empty detailed import reports the aggregate pending range.
+        saw_pending
+            && doc
+                .import_batch_detailed(&[])
+                .map_err(|error| error.to_string())?
+                .status
+                .pending
+                .is_some()
+    };
+    if pending {
+        return Err("the document log has updates with missing dependencies".to_string());
+    }
+    Ok(doc)
 }
 
 struct Subscriber {
@@ -2533,29 +2583,7 @@ impl Sequencer {
         let config = self.config.clone();
         let built = tokio::task::spawn_blocking(
             move || -> std::result::Result<(LoroDoc, Option<i32>), String> {
-                let doc = librepaper_document::document::session::new_doc();
-                if let Some(base) = base {
-                    doc.import(&base).map_err(|error| error.to_string())?;
-                }
-                // One at a time, NOT `import_batch`, which is what this used to
-                // call and what §4.2.1's framing was written for.
-                //
-                // Measured 2026-09-20 (`batched_import_cost_probe`): importing a
-                // 1 MiB document as a single batch takes 1.5 ms, and adding ONE
-                // further 100-byte update to the same `import_batch` call takes
-                // 3.8 s. The cliff is in the call shape, not the bytes: 64 more
-                // updates cost nothing beyond it, and the identical batches
-                // imported one at a time take 1.8 ms and stay flat. It also
-                // dominated memory -- the batched call peaked at 400 MB of RSS
-                // for a 1 MiB document, against a §9.2 estimate of 6 MB.
-                //
-                // The log is causally ordered, because §5 refuses a batch whose
-                // dependencies are not already in `head_vector`, so replaying in
-                // row order needs no buffering of pending imports. That is the
-                // only thing `import_batch` was giving us here.
-                for batch in &batches {
-                    doc.import(batch).map_err(|error| error.to_string())?;
-                }
+                let doc = replay_history(base.as_deref(), &batches)?;
                 // The file count the listing shows, projected here because it is
                 // CPU work too; `build` stamps it on the row below.
                 let count = i32::try_from(
