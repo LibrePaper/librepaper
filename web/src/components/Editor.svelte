@@ -219,11 +219,11 @@
     forEachDiagnostic,
   } from "@codemirror/lint";
   import { supportsFormat } from "../lib/prosemirror-v2/formats.js";
-  import { createEditHistory } from "../lib/edit-history.js";
+  import { createDocumentSession } from "../lib/document-session.js";
   import { LoroExtensions } from "../../vendor/loro-codemirror/index.ts";
   import { ephemeralEffect, ephemeralStateField } from "../../vendor/loro-codemirror/ephemeral.ts";
   import { visualPeers, publishVisualSelection, localCursorUser } from "../lib/visual-presence.js";
-  import { selectionSnapshot, sameVisualSelection } from "../lib/editor-selection.js";
+  import { createEditorController } from "../lib/editor-controller.js";
   import { undoManagerField, undo as undoCommand, redo as redoCommand } from "../lib/loro-undo.js";
   import { LoroText } from "loro-crdt";
 
@@ -257,7 +257,7 @@
   import { CHANGES, PRUNE_ORIGIN, resolveFile, resolveFileCached, trackedSplices, untrackedSplices, prune } from "../lib/track-changes.js";
   import { DIRECTORY_ORIGIN } from "../lib/project-session.js";
   import { ANCHORS_ORIGIN, fragmentRangesFor } from "../lib/anchors.js";
-  import { captureBoundTracking, commitBoundAnchors, commitBoundTracking, planSourceEdits, readEditSnapshot, submitEditBatch, submitEditTransaction } from "../lib/edit-transactions.js";
+  import { captureBoundTracking, commitBoundAnchors, commitBoundTracking, planSourceEdits } from "../lib/edit-transactions.js";
   import { visualChangeSet } from "../lib/visual-changes.js";
   import { projectDirectory, projectPaths } from "../lib/projection.js";
   import { openingFile } from "../lib/opening.js";
@@ -612,9 +612,12 @@
   // always fail.
   let parsedBibliography = $state.raw(null);
   const insertTargets = new Map();
+  const editorController = createEditorController();
   const textRevisions = new Map();
   // Every cached file state uses the history of this editor's session.
   let editHistory = null;
+  /** @type {ReturnType<typeof createDocumentSession> | null} */
+  let documentSession = null;
 
   /// Writes a file that is not on screen, and records the edit in the anchor
   /// index, which only sees the file on screen through its plugin. The text is
@@ -1013,7 +1016,10 @@
     const textId = getTextFromDoc(id)?.id;
     const isCurrent = () => ownerSession === session && owner === session?.doc &&
       id === showing && target === pmTarget && getTextFromDoc(id)?.id === textId;
-    const getEditSnapshot = () => isCurrent() ? readEditSnapshot(owner, id, pathOfDoc(owner, id), selectionRevision) : null;
+    const edits = documentSession?.forTarget((fileId) => isCurrent() && fileId === id
+      ? { path: pathOfDoc(owner, id), revision: editorController.revision }
+      : null);
+    const getEditSnapshot = () => edits?.readSnapshot(id) ?? null;
     const getVisualHistory = () => isCurrent() ? editHistory : null;
     const target = { owner, id, path,
       editFile: { doc: owner, fileId: id, containerId: textId },
@@ -1056,11 +1062,9 @@
         }
       },
       submitVisualEdit(plan) {
-        if (!isCurrent() || !useProseMirror || !editable) return null;
+        if (!edits || !isCurrent() || !useProseMirror || !editable) return null;
         const history = getVisualHistory();
-        const result = withVisualUndoSelection(history, [plan], () => submitEditTransaction(plan, {
-          readSnapshot: getEditSnapshot,
-          history,
+        const result = withVisualUndoSelection(history, [plan], () => edits.transact(plan, {
           anchors: session.anchors, anchorMemory: session.anchorMemory,
           tracked, me, schedulePrune: scheduleIdlePrune,
           onTextCommit: () => history?.onVimLocalEdit(),
@@ -1385,28 +1389,20 @@
     return activeSelection()?.head ?? 0;
   }
 
-  // Invalidate open dialogs when a surface is replaced, even on a return
-  // to the same file. Remote edits still resolve Source targets by cursor.
-  let selectionRevision = 0;
-  let selectionMount = Symbol();
-
   export function activeSelection() {
-    if (!showing || !session) return null;
-    const textBinding = getTextFromDoc(showing)?.id ?? showing;
+    if (!showing || !session || activeDocument !== session.doc) return null;
+    const text = getTextFromDoc(showing);
+    if (!text) return null;
     if (useProseMirror) {
       if (!pmPane || pmPane.mountedFile() !== showing) return null;
-      const place = pmPane?.getSourceSelection();
-      if (!place) return null;
-      if (!Number.isInteger(place.anchor) || !Number.isInteger(place.head)) return null;
-      const source = getTextFromDoc(showing)?.toString();
-      if (source == null || pmPane.getSource() !== source || place.revision !== selectionRevision) return null;
-      return selectionSnapshot({ file: place.file || showing, textBinding, mountToken: selectionMount, surfaceToken: pmPane.mountToken(),
-        revision: selectionRevision, ranges: [{ anchor: place.anchor, head: place.head }] });
+      return editorController.visualSelection({
+        file: showing, mountedFile: pmPane.mountedFile(), textBinding: text.id, surfaceToken: pmPane.mountToken(),
+        selection: pmPane.getSourceSelection(), source: text.toString(), displayedSource: pmPane.getSource(),
+      });
     }
     if (!view) return null;
     const selection = view.state.selection;
-    return selectionSnapshot({ file: showing, textBinding, mountToken: selectionMount, surfaceToken: selectionMount, revision: selectionRevision,
-      ranges: selection.ranges.map(({anchor, head}) => ({anchor, head})), primary: selection.mainIndex });
+    return editorController.sourceSelection(showing, text.id, selection.ranges, selection.mainIndex);
   }
 
   export function selection() {
@@ -1725,8 +1721,8 @@
     }
     const target = pane.captureClipboardTarget();
     if (!target) return;
-    const mount = selectionMount, revision = selectionRevision;
-    const current = () => visualEditPane() === pane && mount === selectionMount && revision === selectionRevision && target.isCurrent();
+    const mount = editorController.mountToken, revision = editorController.revision;
+    const current = () => visualEditPane() === pane && mount === editorController.mountToken && revision === editorController.revision && target.isCurrent();
     if (command === "copy" || command === "cut") {
       const content = target.content();
       if (!content) return;
@@ -1756,8 +1752,8 @@
     if (useProseMirror) return editVisualCommand(command);
     const target = view;
     const state = target.state;
-    const mount = selectionMount;
-    const current = () => view === target && target.state === state && mount === selectionMount && editable && !useProseMirror;
+    const mount = editorController.mountToken;
+    const current = () => view === target && target.state === state && mount === editorController.mountToken && editable && !useProseMirror;
     target.focus();
     if (command === "undo") undoCommand(target);
     else if (command === "redo") redoCommand(target);
@@ -1829,7 +1825,7 @@
       surface: useProseMirror ? "visual" : "source",
       from,
       to,
-      selectionIdentity: snapshot && { mountToken: snapshot.mountToken, surfaceToken: snapshot.surfaceToken, textBinding: snapshot.textBinding, revision: snapshot.revision, anchor: snapshot.anchor, head: snapshot.head },
+      selectionIdentity: snapshot,
       visualSource: useProseMirror ? source : null,
     };
   }
@@ -1910,18 +1906,18 @@
     const isCurrent = () => owner === session && doc === session?.doc && activeFile === showing &&
       target === pmTarget && pane === pmPane && mountToken === pane.mountToken() &&
       pane.mountedFile() === activeFile && useProseMirror && editable;
-    const readSnapshot = (fileId) => isCurrent()
-      ? readEditSnapshot(doc, fileId, pathOfDoc(doc, fileId), fileId === activeFile ? selectionRevision
-        : textRevisions.get(getTextFromDoc(fileId)?.id) ?? 0)
-      : null;
-    return { activeFile, pane, readSnapshot };
+    const edits = documentSession?.forTarget((fileId) => isCurrent()
+      ? { path: pathOfDoc(doc, fileId), revision: fileId === activeFile ? editorController.revision
+        : textRevisions.get(getTextFromDoc(fileId)?.id) ?? 0 }
+      : null);
+    return edits && { activeFile, pane, ...edits };
   }
 
   // The Visual pane owns its caret while mounted. Save the previous selection
   // on the shared Loro step so Source can restore it if it later undoes the edit.
   /** @template T
    * @param {typeof editHistory} history
-   * @param {Parameters<typeof submitEditTransaction>[0][]} plans
+   * @param {import("../lib/edit-transactions.js").EditPlan[]} plans
    * @param {() => T} submit
    * @returns {T}
    */
@@ -1948,10 +1944,9 @@
   }
 
   function submitVisualBatch(context, editPlans, selection) {
-    const { readSnapshot } = context;
     const history = editHistory;
-    const submitted = withVisualUndoSelection(history, editPlans, () => submitEditBatch(editPlans, {
-      readSnapshot, selection, history,
+    const submitted = withVisualUndoSelection(history, editPlans, () => context.transactBatch(editPlans, {
+      selection,
       anchors: session.anchors, anchorMemory: session.anchorMemory,
       tracked, me, schedulePrune: scheduleIdlePrune,
       onTextCommit: () => history?.onVimLocalEdit(),
@@ -2064,7 +2059,7 @@
     const selected = pane.selectSource(selection.anchor, selection.head, focus);
     visualSnippet = selected && snippetExpansion?.effects.length
       ? { target, source: snippetExpansion.newDoc.toString(),
-          revision: selectionRevision, effects: snippetExpansion.effects }
+          revision: editorController.revision, effects: snippetExpansion.effects }
       : null;
     releaseInsertContext(capturedContext);
     return true;
@@ -2081,11 +2076,7 @@
     if (!loroText) return false;
     if (target.surface === "visual" && (!useProseMirror || !visualInsertReady(loroText))) return false;
     if (target.surface === "source" && (useProseMirror || !view)) return false;
-    const currentSelection = activeSelection();
-    if (!currentSelection || currentSelection.mountToken !== target.selectionIdentity?.mountToken ||
-        currentSelection.textBinding !== target.selectionIdentity?.textBinding) return false;
-    if (target.surface === "visual" && !sameVisualSelection(currentSelection, target.selectionIdentity)) return false;
-    if (target.surface === "visual" && target.visualSource !== loroText.toString()) return false;
+    if (!editorController.canApplyInsert(activeSelection(), target, loroText.toString())) return false;
 
     // Resolve cursors to current positions, updating them if Loro indicates staleness.
     let fromCursor = target.fromCursor;
@@ -2727,7 +2718,7 @@
       const { anchor, head } = pending.selection;
       if (snippet?.target === pmTarget && snippet.source === pending.source &&
         pmTarget.editFile.containerId === getTextFromDoc(showing)?.id &&
-        snippet.revision === selectionRevision) {
+        snippet.revision === editorController.revision) {
         target.dispatch({ effects: snippet.effects });
       }
       target.dispatch({ selection: EditorSelection.range(anchor, head) });
@@ -2741,8 +2732,7 @@
     sourceSelection = null;
     visualSnippet = null;
     showing = id;
-    selectionMount = Symbol();
-    selectionRevision = 0;
+    editorController.bindFile();
     healFile(id);
     pmTarget = makePMTarget(activeDocument, id, pathOfDoc(activeDocument, id));
     focusSource = focus;
@@ -2777,10 +2767,11 @@
     if (!doc) return;
     return untrack(() => {
       activeDocument = doc;
-      editHistory = createEditHistory(doc, {
+      documentSession = createDocumentSession(doc, {
         ownsVisualCaret: () => Boolean(useProseMirror && pmPane?.isReady()),
         activeTextId: () => pmTarget?.editFile.containerId,
       });
+      editHistory = documentSession.history;
       editHistory.setVisualMode(visual);
       const first = file || textIdForPath(doc, openingFile(treeForDoc(doc).texts)) || "";
       show(first, { announce: false });
@@ -2803,7 +2794,7 @@
           const activeTextId = pmTarget?.editFile.containerId;
           if (!batch.events.some((event) => event.target === activeTextId && event.diff.type === "text" &&
               event.diff.diff.some((delta) => delta.insert || delta.delete))) return;
-          selectionRevision++;
+          editorController.sourceChanged();
           indexDirty = true;
           if (useProseMirror) {
             const pane = pmPane?.mountedFile() === showing ? pmPane : null;
@@ -2815,8 +2806,8 @@
               const after = text.toString();
               const changes = visualChangeSet(batch.events, activeTextId, before, after);
               if (changes && snippet?.target === pmTarget && snippet.source === before &&
-                  snippet.revision === selectionRevision - 1) {
-                visualSnippet = { target: pmTarget, source: after, revision: selectionRevision,
+                  snippet.revision === editorController.revision - 1) {
+                visualSnippet = { target: pmTarget, source: after, revision: editorController.revision,
                   effects: StateEffect.mapEffects(snippet.effects, changes) };
               }
               const marks = changes ?? visualChangeSet(batch.events, activeTextId, null, after);
@@ -2851,7 +2842,8 @@
         unsubscribeLineHeight();
         unmountSource();
         // Release the manager only after its CodeMirror binding is destroyed.
-        editHistory?.destroy();
+        documentSession?.destroy();
+        documentSession = null;
         insertTargets.clear();
         textRevisions.clear();
         states = new WeakMap();
@@ -2883,7 +2875,7 @@
     const activeVisual = visual;
     const ownsVisual = useProseMirror;
     untrack(() => {
-      if (editHistory?.setVisualMode(activeVisual)) selectionMount = Symbol();
+      if (editHistory?.setVisualMode(activeVisual)) editorController.switchSurface();
       if (!target || target.owner !== session?.doc) return;
       if (ownsVisual) {
         if (view) {

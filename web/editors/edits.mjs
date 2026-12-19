@@ -1,6 +1,5 @@
 import { createMirror } from "./mirror.mjs";
-import { createEditHistory } from "../src/lib/edit-history.js";
-import { readEditSnapshot, submitEditTransaction } from "../src/lib/edit-transactions.js";
+import { createDocumentSession } from "../src/lib/document-session.js";
 import { checkPlacement } from "../src/lib/file-manager.js";
 import { toLf } from "../src/lib/line-endings.js";
 import { normalisePath } from "../src/lib/paths.js";
@@ -73,7 +72,8 @@ export function createEdits({ session, notify = () => {}, root, request, slug = 
   const states = new Map();
   const watched = new Set();
   const mirror = root ? createMirror({ root, notify }) : null;
-  const history = createEditHistory(session.doc, { mergeInterval: 0 });
+  const documentSession = createDocumentSession(session.doc, { mergeInterval: 0 });
+  const { history } = documentSession;
   let closed = false;
   let closeResult;
 
@@ -215,20 +215,20 @@ export function createEdits({ session, notify = () => {}, root, request, slug = 
     return { files, file: resulting };
   }
 
-  function liveSnapshot(id, state) {
+  const { readSnapshot: liveSnapshot, transactRpc } = documentSession.forTarget((id) => {
     const file = entry(id);
     if (file?.kind !== "text") return null;
+    const state = stateFor(id);
     if (recordCurrent(id, state, file)) mirror?.update({ ...file, text: state.text });
-    const live = readEditSnapshot(session.doc, id, file.path, state.rev);
-    return live?.file.containerId === state.containerId && live.source === state.text ? live : null;
-  }
+    return { path: file.path, revision: state.rev, containerId: state.containerId, source: state.text };
+  });
 
   async function edit(params = {}) {
     const id = String(params.file || "");
     currentEntry(id);
     const state = stateFor(id);
     watched.add(id);
-    const live = liveSnapshot(id, state);
+    const live = liveSnapshot(id);
     if (!live) throw new Error("editor file changed before edit");
     const revision = asInteger(params.rev, "rev");
     if (revision > state.rev) throw new Error("revision is ahead of the current file");
@@ -264,18 +264,17 @@ export function createEdits({ session, notify = () => {}, root, request, slug = 
     };
     let result;
     try {
-      result = history.runRpc(() => submitEditTransaction(plan, {
-        readSnapshot: (fileId) => liveSnapshot(fileId, state),
+      result = transactRpc(plan, {
         anchors: session.anchors,
         anchorMemory: session.anchorMemory,
-      }), id);
+      });
     } finally {
       state.pending = null;
       // Reconcile from the session even if the core rejected after committing.
       const file = entry(id);
       if (recordCurrent(id, state, file)) mirror?.update({ ...file, text: state.text });
     }
-    if (!result.accepted && (!result.committed || !liveSnapshot(id, state))) {
+    if (!result.accepted && (!result.committed || !liveSnapshot(id))) {
       await mirror?.flush();
       throw new Error(`editor edit rejected: ${result.reason}`);
     }
@@ -288,7 +287,7 @@ export function createEdits({ session, notify = () => {}, root, request, slug = 
     currentEntry(id);
     const state = stateFor(id);
     watched.add(id);
-    liveSnapshot(id, state);
+    liveSnapshot(id);
     if (!history[action]()) return snapshot(id, state);
     // Let review-anchor repair finish before acknowledging the RPC.
     await Promise.resolve();
@@ -349,7 +348,7 @@ export function createEdits({ session, notify = () => {}, root, request, slug = 
       currentEntry(id);
       watched.add(id);
       const state = stateFor(id);
-      liveSnapshot(id, state);
+      liveSnapshot(id);
       return snapshot(id, state);
     },
     edit,
@@ -361,7 +360,7 @@ export function createEdits({ session, notify = () => {}, root, request, slug = 
       if (closed) return closeResult;
       closed = true;
       unsubscribe?.();
-      history.destroy();
+      documentSession.destroy();
       closeResult = mirror?.flush();
       return closeResult;
     },
