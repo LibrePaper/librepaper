@@ -1127,6 +1127,49 @@ window.visualDraftAcrossMounts = async () => {
   }
 };
 
+window.visualDraftAcrossSessions = async (changeSource) => {
+  const original = joinSession({ send: () => {}, mayEdit: true });
+  const other = joinSession({ send: () => {}, mayEdit: true });
+  const file = original.addText("draft.tex", ${JSON.stringify("\begin{verbatim}
+start
+\end{verbatim}")});
+  const otherFile = other.addText("other.md", "Other session");
+  const host = document.createElement("section");
+  document.body.append(host);
+  const editor = createClassComponent({
+    component: Editor, target: host, props: { session: original, file, visual: true },
+  });
+  const waitFor = async selector => {
+    for (let attempt = 0; attempt < 100; attempt++) {
+      const element = host.querySelector(selector);
+      if (element) return element;
+      await new Promise(resolve => setTimeout(resolve, 25));
+    }
+    throw new Error("Missing editor control " + selector);
+  };
+  try {
+    (await waitFor(".pmv2-opaque")).click();
+    (await waitFor(".pmv2-source-overlay[open] textarea")).value = "unsaved verbatim draft";
+    editor.$set({ session: other, file: otherFile, visual: false });
+    await waitFor(".cm-editor");
+    if (changeSource) fromAPeer(original.doc, peer =>
+      peer.getMap("files").get(file).insert(0, "Peer edit.\n\n"));
+    editor.$set({ session: original, file, visual: true });
+    await waitFor(".pmv2-opaque");
+    const recovery = await waitFor(".pm-app-recovery");
+    const resume = [...recovery.querySelectorAll("button")].find(button => button.textContent.trim() === "Resume edit");
+    const draft = recovery.querySelector("textarea").value;
+    const stale = Boolean(recovery.querySelector(".pm-draft-comparison"));
+    resume?.click();
+    return { draft, stale, openedDraft: host.querySelector(".pmv2-source-overlay[open] textarea")?.value ?? null };
+  } finally {
+    editor.$destroy();
+    original.leave();
+    other.leave();
+    host.remove();
+  }
+};
+
 window.editorCheckReady = true;
 `;
 
@@ -1228,6 +1271,12 @@ try {
   }
   assert.equal(ready, true, "Editor did not mount in Chromium");
   assert.equal(await evaluate("visualDraftAcrossMounts()"), "unsaved verbatim draft", "a Visual source draft survives replacing the editor component");
+  assert.deepEqual(await evaluate("visualDraftAcrossSessions(false)"), {
+    draft: "unsaved verbatim draft", stale: false, openedDraft: "unsaved verbatim draft",
+  }, "returning to the original session can resume a draft when its source is unchanged");
+  assert.deepEqual(await evaluate("visualDraftAcrossSessions(true)"), {
+    draft: "unsaved verbatim draft", stale: true, openedDraft: null,
+  }, "a peer edit in the original session makes the retained draft stale");
   const result = await evaluate("editorCheck()");
   assert.equal(result.sameView, true);
   assert.equal(result.secondText, "beta");

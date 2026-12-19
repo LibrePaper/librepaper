@@ -958,7 +958,7 @@
       readRecovery: () => drafts?.get(id),
       // Teardown may report a draft after the next document became active.
       onRecovery(fileId, draft) {
-        const invalidated = editTextOf(owner, id)?.id !== textId || pathOfDoc(owner, id) !== path;
+        const invalidated = editTextOf(owner, id)?.id !== textId || ownerSession.pathOf(id) !== path;
         if (invalidated && !draft) return;
         if (invalidated) draft = { ...draft, stale: true, reason: "source-changed" };
         if (draft) drafts?.set(fileId, draft);
