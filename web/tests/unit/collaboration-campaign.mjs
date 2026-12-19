@@ -6,6 +6,8 @@ import { createProjectSession } from "../../src/lib/project-session.js";
 
 const protocol = "librepaper.room.v3";
 const quote = "quoted passage";
+const notes = `Other ${quote}.`;
+const notesQuoteFrom = "Other ".length;
 const encode = bytes => Buffer.from(bytes).toString("base64");
 const vectorOf = session => encode(session.doc.oplogVersion().encode());
 const sort = text => [...text].sort().join("");
@@ -131,10 +133,10 @@ async function campaign({ peers, network, operations }) {
     await room.join("");
     const id = room.session.addText(path, initial);
     const textId = room.session.textOf(id).id;
-    const inactive = room.session.addText("notes.md", "Other quoted passage.");
+    const inactive = room.session.addText("notes.md", notes);
     const files = [id, inactive];
     for (const fileId of files) room.session.anchors.get(fileId);
-    anchorText(room.session, inactive, "notes-comment", 6, 20);
+    anchorText(room.session, inactive, "notes-comment", notesQuoteFrom, notesQuoteFrom + quote.length);
     assertAnchorParity(room.session, files, "room baseline");
     const base = encode(room.session.doc.export({ mode: "snapshot" }));
     await Promise.all(clients.map(client => client.join(vectorOf(room.session), base)));
@@ -171,14 +173,25 @@ async function campaign({ peers, network, operations }) {
         } else if (kind === "undo") {
           const undo = new UndoManager(session.doc, { mergeInterval: 0, excludeOriginPrefixes: [ANCHORS_ORIGIN] });
           const offscreen = (peer + round) % 2 ? id : inactive;
+          const readOffscreen = () => session.textOf(offscreen).toString();
+          const replacement = tag(round, peer, 0);
+          const expectedPaper = replacements.has(replacement) ? priorBody.replace(marker(round), replacement) : priorBody;
+          const before = offscreen === inactive ? notes : expectedPaper;
+          assert.equal(readOffscreen(), before, "offscreen text matches the expected state before editing");
+          const insertion = tag(round, peer, 2);
+          const withInsertion = insertion + before;
           try {
-            editText(session, offscreen, 0, 0, tag(round, peer, 2));
+            editText(session, offscreen, 0, 0, insertion);
+            assert.equal(readOffscreen(), withInsertion, "offscreen insertion changes only the intended prefix");
             assertAnchorParity(session, files, `peer ${peer} undo setup in round ${round}`);
             assert.equal(undo.undo(), true, "local insertion can be undone");
+            assert.equal(readOffscreen(), before, "undo restores exact offscreen text");
             assertAnchorParity(session, files, `peer ${peer} after undo in round ${round}`);
             assert.equal(undo.redo(), true, "local insertion can be redone");
+            assert.equal(readOffscreen(), withInsertion, "redo restores the same offscreen insertion");
             assertAnchorParity(session, files, `peer ${peer} after redo in round ${round}`);
             assert.equal(undo.undo(), true, "local insertion can be undone again");
+            assert.equal(readOffscreen(), before, "second undo restores exact offscreen text");
             session.doc.commit();
           } finally {
             undo.free();
@@ -261,6 +274,13 @@ async function campaign({ peers, network, operations }) {
 
       const liveHead = room.session.doc.version();
       const roomAnchors = files.map(fileId => anchorResults(room.session, fileId));
+      assert.equal(room.session.textOf(inactive).toString(), notes, "temporary edits leave notes unchanged");
+      const [noteAnchor] = roomAnchors[1];
+      assert.equal(roomAnchors[1].length, 1, "notes retain their original anchor");
+      assert.equal(noteAnchor.id, "notes-comment");
+      assert.equal(noteAnchor.detached, false, "notes anchor stays attached");
+      assert.deepEqual([noteAnchor.from, noteAnchor.to], [notesQuoteFrom, notesQuoteFrom + quote.length]);
+      assert.equal(notes.slice(noteAnchor.from, noteAnchor.to), quote, "notes anchor still owns its original passage");
       for (const [peer, client] of clients.entries()) {
         const { session } = client;
         const incoming = peer === 0 ? delivery : peer === 1 ? [...delivery].reverse() : shuffle(delayed, salt ^ (peer + 1));
