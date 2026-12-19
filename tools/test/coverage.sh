@@ -1,0 +1,79 @@
+#!/usr/bin/env bash
+# Run the workspace coverage pilot. Requires installed web dependencies and
+# llvm-tools-preview for the active Rust toolchain.
+set -euo pipefail
+export LC_ALL=C
+
+fail() {
+  printf '%s\n' "$*" >&2
+  exit 1
+}
+
+[[ $# -eq 1 && -n $1 ]] || fail "Usage: $0 OUTPUT_DIRECTORY"
+mkdir -p -- "$1"
+output=$(mktemp -d "$(cd -- "$1" && pwd -P)/coverage.XXXXXXXX")
+printf 'Coverage output: %s\n' "$output"
+cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.."
+
+host=$(rustc -vV | sed -n 's/^host: //p')
+[[ -n $host ]] || fail "Could not determine the active Rust toolchain host"
+llvm="$(rustc --print sysroot)/lib/rustlib/$host/bin"
+[[ -x $llvm/llvm-profdata && -x $llvm/llvm-cov ]] ||
+  fail "Install llvm-tools-preview for the active Rust toolchain with rustup component add llvm-tools-preview"
+
+modules=(project-session edit-transactions edit-history offline-persistence)
+(
+  cd web
+  includes=()
+  tests=(tests/unit/workspace-trace.mjs)
+  for module in "${modules[@]}"; do
+    includes+=("--test-coverage-include=src/lib/$module.js")
+    tests+=("tests/unit/$module.mjs")
+  done
+  for test_file in "${tests[@]}"; do
+    [[ -s $test_file ]] || fail "Missing or empty workspace test: $test_file"
+  done
+  node --experimental-transform-types --import ./tests/helpers/ts-resolve.mjs \
+    --experimental-test-coverage --test-reporter=tap "${includes[@]}" \
+    --test "${tests[@]}"
+) | tee "$output/web.txt"
+
+for module in "${modules[@]}"; do
+  grep -Fq "$module.js" "$output/web.txt" ||
+    fail "No coverage reported for $module.js"
+done
+grep -Eq '^# pass [1-9][0-9]*$' "$output/web.txt" ||
+  fail "No workspace tests passed"
+
+# Apply instrumentation only to the document crate's unit-test harness.
+cargo rustc -p librepaper-document --profile test --lib --message-format=json \
+  -- -C instrument-coverage > "$output/cargo.jsonl"
+binary=$(node --input-type=module - "$output/cargo.jsonl" <<'JS'
+import { readFileSync } from 'node:fs';
+
+const messages = readFileSync(process.argv[2], 'utf8').trim().split('\n').map(JSON.parse);
+const executables = messages.filter(message =>
+  message.reason === 'compiler-artifact' &&
+  message.target.name === 'librepaper_document' &&
+  message.profile.test &&
+  message.executable
+);
+if (executables.length !== 1) {
+  throw new Error('Expected exactly one document unit-test executable');
+}
+console.log(executables[0].executable);
+JS
+)
+[[ -x $binary ]] || fail "Document unit-test executable is missing"
+LLVM_PROFILE_FILE="$output/document-%p.profraw" "$binary" | tee "$output/rust-tests.txt"
+grep -Eq '^test result: ok\. [1-9][0-9]* passed' "$output/rust-tests.txt" ||
+  fail "No document unit tests passed"
+
+shopt -s nullglob
+profiles=("$output"/document-*.profraw)
+(( ${#profiles[@]} > 0 )) || fail "No raw Rust coverage profiles produced"
+"$llvm/llvm-profdata" merge -sparse "${profiles[@]}" -o "$output/document.profdata"
+"$llvm/llvm-cov" report "$binary" -instr-profile="$output/document.profdata" |
+  tee "$output/rust.txt"
+grep -Eq '^TOTAL[[:space:]]+[1-9][0-9]*[[:space:]]' "$output/rust.txt" ||
+  fail "No Rust coverage regions reported"
