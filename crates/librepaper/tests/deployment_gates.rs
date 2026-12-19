@@ -223,6 +223,10 @@ async fn aborted_compaction_commit_preserves_writes_across_engine_restart() {
 
     let catalog = Arc::new(connected(&url).await);
     truncate(&catalog).await;
+    sqlx::query("DROP TRIGGER IF EXISTS test_abort_compaction_commit ON document_updates")
+        .execute(catalog.pool())
+        .await
+        .unwrap();
     let writer = catalog.claim_writer().await.unwrap();
     let owner = seed_account(&catalog, slug).await;
     seed_document(&catalog, owner, slug).await;
@@ -286,8 +290,7 @@ async fn aborted_compaction_commit_preserves_writes_across_engine_restart() {
     // Restrict the fault to this document and remove it before inspecting the
     // result, including when the worker returns an unexpected result.
     sqlx::raw_sql(
-        "DROP TRIGGER IF EXISTS test_abort_compaction_commit ON document_updates;
-         CREATE OR REPLACE FUNCTION test_abort_compaction_commit() RETURNS trigger
+        "CREATE OR REPLACE FUNCTION test_abort_compaction_commit() RETURNS trigger
          LANGUAGE plpgsql AS $$
          BEGIN
              IF EXISTS (

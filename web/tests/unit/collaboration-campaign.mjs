@@ -83,7 +83,8 @@ function endpoint(index) {
 async function campaign({ peers, network, operations }) {
   const room = endpoint(peers);
   const clients = Array.from({ length: peers }, (_, index) => endpoint(index));
-  const initial = network.map((_, round) => marker(round)).join("") + ` [${quote}]`;
+  const suffix = ` [${quote}]`;
+  const initial = network.map((_, round) => marker(round)).join("") + suffix;
   const removed = new Set();
   const inserted = [];
   const anchors = new Set();
@@ -98,9 +99,14 @@ async function campaign({ peers, network, operations }) {
 
     for (const [round, { offline, salt }] of network.entries()) {
       const previous = vectorOf(room.session);
+      const priorBody = room.session.textOf(id).toString();
+      const replacements = new Set();
+      const prefixes = new Set();
+      const authors = new Set();
       for (const peer of offline) clients[peer].disconnect();
 
       for (const { peer, kind } of operations.filter(operation => operation.round === round)) {
+        authors.add(peer);
         const { session } = clients[peer];
         const text = session.textOf(id);
         if (kind === "replace") {
@@ -110,10 +116,12 @@ async function campaign({ peers, network, operations }) {
           session.doc.commit();
           removed.add(marker(round));
           inserted.push(tag(round, peer, 0));
+          replacements.add(tag(round, peer, 0));
         } else if (kind === "insert") {
           text.insert(0, tag(round, peer, 1));
           session.doc.commit();
           inserted.push(tag(round, peer, 1));
+          prefixes.add(tag(round, peer, 1));
         } else if (kind === "undo") {
           const undo = new UndoManager(session.doc, { mergeInterval: 0 });
           try {
@@ -143,6 +151,9 @@ async function campaign({ peers, network, operations }) {
       // Offline outbound frames were dropped. Rejoining the old server head
       // should send a catch-up through the same transport as live edits.
       await Promise.all(offline.map(peer => clients[peer].join(previous)));
+      for (const peer of authors) {
+        assert.ok(clients[peer].pending() > 0, "author has pending durability before transport acknowledgement");
+      }
       const authored = clients.map(({ session }) => session.doc.oplogVersion());
       const frames = clients.flatMap((client, peer) =>
         client.frames.splice(0).map(frame => ({ peer, ...frame })));
@@ -164,6 +175,24 @@ async function campaign({ peers, network, operations }) {
       const newCharacters = new Set(inserted);
       assert.equal([...body].filter(char => !newCharacters.has(char)).join(""), surviving.join(""),
         "unmodified characters retain their baseline order");
+      assert.ok(body.endsWith(suffix), "all edit tags precede the literal suffix");
+      const target = marker(round);
+      const priorSurvivors = replacements.size ? priorBody.replace(target, "") : priorBody;
+      assert.equal([...body].filter(char => !replacements.has(char) && !prefixes.has(char)).join(""),
+        priorSurvivors, "new edits preserve the order of all surviving prior content");
+      if (replacements.size) {
+        const at = priorBody.indexOf(target);
+        const left = at === 0 ? -1 : body.indexOf(priorBody[at - 1]);
+        const right = body.indexOf(priorBody[at + 1]);
+        for (const replacement of replacements) {
+          const index = body.indexOf(replacement);
+          assert.ok(left < index && index < right, "replacement stays between its surviving neighbors");
+        }
+      }
+      const firstPrior = body.indexOf(priorSurvivors[0]);
+      for (const prefix of prefixes) {
+        assert.ok(body.indexOf(prefix) < firstPrior, "prefix insertion precedes all surviving prior content");
+      }
       for (const version of authored) {
         assert.ok([0, 1].includes(head.compare(version)), "room covers every authored operation");
       }
