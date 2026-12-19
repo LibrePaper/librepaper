@@ -3,6 +3,19 @@ import { Decoration, DecorationSet } from "prosemirror-view";
 
 const key = new PluginKey("librepaper-v2-review"), empty = DecorationSet.empty;
 const color = value => typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value) ? value : null;
+export function addSourceHighlight(result, map, length, item, attrs) {
+  if (!Number.isInteger(item.from) || !Number.isInteger(item.to)) return;
+  const fragments = map.fragments?.(item.from, item.to);
+  if (fragments) {
+    for (const { from, to } of fragments) result.push(Decoration.inline(from, to, attrs));
+    return;
+  }
+  const from = map.toVisual(item.from, 1), to = map.toVisual(item.to, -1);
+  if (!Number.isInteger(from) || !Number.isInteger(to)) return;
+  const start = Math.max(0, Math.min(from, length)), end = Math.max(0, Math.min(to, length));
+  if (start < end) result.push(Decoration.inline(start, end, attrs));
+}
+
 function decorations(doc, review, lookup) {
   if (!review || review.clean === true || typeof review.source !== "string") return empty;
   if (!review.comments?.length && !review.authors?.spans?.length && !review.authors?.length &&
@@ -10,18 +23,7 @@ function decorations(doc, review, lookup) {
   const current = lookup?.();
   if (!current?.map || current.source !== review.source || current.format !== review.format || current.doc !== doc) return empty;
   const map = current.map, length = doc.content.size, result = [];
-  const inline = (item, attrs) => {
-    if (!Number.isInteger(item.from) || !Number.isInteger(item.to)) return;
-    const fragments = map.fragments?.(item.from, item.to);
-    if (fragments) {
-      for (const { from, to } of fragments) result.push(Decoration.inline(from, to, attrs));
-      return;
-    }
-    const from = map.toVisual(item.from, 1), to = map.toVisual(item.to, -1);
-    if (!Number.isInteger(from) || !Number.isInteger(to)) return;
-    const start = Math.max(0, Math.min(from, length)), end = Math.max(0, Math.min(to, length));
-    if (start < end) result.push(Decoration.inline(start, end, attrs));
-  };
+  const inline = (item, attrs) => addSourceHighlight(result, map, length, item, attrs);
   for (const item of review.comments || []) inline(item, {
     class: `pm-review-comment${item.highlight ? " pm-review-highlight" : ""}${item.selected ? " pm-review-selected" : ""}`,
     "data-review-comment": String(item.id),

@@ -6,7 +6,7 @@ import { svelte } from "@sveltejs/vite-plugin-svelte";
 import tailwindcss from "@tailwindcss/vite";
 import { createServer } from "node:http";
 import { fileURLToPath } from "node:url";
-import { dirname, join, sep } from "node:path";
+import { join, sep } from "node:path";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { createHash } from "node:crypto";
@@ -14,7 +14,8 @@ import { chromium } from "playwright-core";
 import { loroAlias, contentType } from "../helpers/loro.mjs";
 import { requireChromiumExecutable } from "../helpers/browser-executable.mjs";
 
-const root = dirname(dirname(dirname(dirname(fileURLToPath(import.meta.url)))));
+const root = fileURLToPath(new URL("../../../", import.meta.url));
+const source = "Alpha **bold** target omega.\n\nSecond paragraph.";
 const temporary = mkdtempSync(join(tmpdir(), "librepaper-collaborator-cursors-"));
 const output = join(temporary, "build");
 const entry = join(temporary, "entry.js");
@@ -35,13 +36,12 @@ writeFileSync(entry, [
   `const forward = (side, message) => { const other = peers[side === "left" ? "right" : "left"]; if (!other) return; if (message.type === "doc-update") other.session.apply(message.update); else if (message.type === "doc-presence") other.session.applyPresence(message.update); };`,
   `window.mountPeers = async () => {
     peers.left = { session: joinSession({ send: message => forward("left", message), mayEdit: true, name: "Left", accountId: "left", presenceId: () => "left-tab" }) };
-    file = peers.left.session.addText("paper.md", "Alpha target omega.\\n\\nSecond paragraph.");
+    file = peers.left.session.addText("paper.md", ${JSON.stringify(source)});
     peers.right = { session: joinSession({ send: message => forward("right", message), mayEdit: true, name: "Right", accountId: "right", presenceId: () => "right-tab" }) };
     peers.right.session.doc.import(peers.left.session.doc.export({ mode: "snapshot" }));
     for (const side of ["left", "right"]) await peers[side].session.start({ protocol: "librepaper.room.v3", vector: "", durableVector: "", updates: [] });
     for (const side of ["left", "right"]) {
       const host = document.createElement("main"); host.dataset.peer = side; host.style.cssText = "width:48vw;display:inline-block;vertical-align:top;"; document.body.append(host);
-      peers[side].host = host;
       peers[side].component = createClassComponent({ component: Editor, target: host, props: { session: peers[side].session, format: "markdown", file, keys: "default", visual: true, imageUrl: async () => "", editable: true } });
     }
     await tick();
@@ -49,6 +49,12 @@ writeFileSync(entry, [
   `window.setMode = async (side, visual) => { peers[side].component.$set({ visual }); await tick(); };`,
   `window.selectPeer = (side, from, to) => peers[side].component.selectIn(file, from, to);`,
   `window.peerPlace = side => { const other = peers[side === "left" ? "right" : "left"]; return peers[side].session.caretOf(other.session.doc.peerIdStr); };`,
+  `window.watchCaret = () => {
+    window.withdrawals = 0;
+    peers.right.session.ephemeral.subscribe(event => {
+      if (event.removed.includes(peers.left.session.doc.peerIdStr + "-cm-cursor")) window.withdrawals++;
+    });
+  };`,
   `window.peerText = side => peers[side].session.textOf(file).toString();`,
 ].join("\n"));
 
@@ -73,7 +79,7 @@ try {
     const file = join(output, path.slice(1));
     if (file.startsWith(output + sep) && existsSync(file)) { response.setHeader("Content-Type", contentType(file)); response.end(readFileSync(file)); return; }
     response.setHeader("Content-Type", "text/html");
-    response.end('<link rel="stylesheet" href="/cursors.css"><script type="module" src="/cursors.js"></script>');
+    response.end('<!doctype html><link rel="stylesheet" href="/cursors.css"><script type="module" src="/cursors.js"></script>');
   });
   await new Promise((resolve, reject) => { server.once("error", reject); server.listen(0, "127.0.0.1", resolve); });
   browser = await chromium.launch({ executablePath: requireChromiumExecutable() });
@@ -83,7 +89,6 @@ try {
   await page.goto(`http://127.0.0.1:${server.address().port}`);
   await page.evaluate(() => window.mountPeers());
 
-  const source = "Alpha target omega.\n\nSecond paragraph.";
   const start = source.indexOf("target");
   const ready = async (side, visual) => page.waitForFunction(({ side, visual }) => {
     const host = document.querySelector(`[data-peer="${side}"]`);
@@ -106,32 +111,31 @@ try {
       const rendered = page.locator(marker("right", receiverVisual, from !== to)).first();
       await rendered.waitFor({ state: "visible" });
       if (receiverVisual) {
+        assert.match(await rendered.getAttribute("class"), /user-color-[0-9a-f]{6}/);
         assert.equal(await rendered.getAttribute("data-peer-name"), "Left");
         if (from !== to) assert.equal(await rendered.textContent(), "target");
-      } else if (from === to) assert.match(await rendered.textContent(), /Left/);
+      } else if (from === to) assert.match(await rendered.evaluate(el => el.style.getPropertyValue("--name")), /Left/);
     }
   }
 
-  // Type before the other peer's selection in a focused Visual editor.
-  // Its Loro anchors must move, then paint in both receiver modes.
+  // After typing, check the sender’s new caret and selection in both receiver modes.
   await page.evaluate(async () => { await window.setMode("left", true); await window.setMode("right", true); });
   await ready("left", true);
   await ready("right", true);
-  await page.evaluate(({ start }) => window.selectPeer("right", start, start + 6), { start });
   await page.evaluate(() => window.selectPeer("left", 0, 0));
+  await page.waitForFunction(() => window.peerPlace("right")?.head === 0);
+  await page.evaluate(() => window.watchCaret());
   await page.keyboard.type("New ");
   await page.waitForFunction(() => window.peerText("right").startsWith("New "));
-  await page.waitForFunction(({ start }) => {
-    const place = window.peerPlace("left");
-    return place?.anchor === start + 4 && place?.head === start + 10;
-  }, { start });
-  const visualSelection = page.locator(marker("left", true, true)).first();
-  await visualSelection.waitFor({ state: "visible" });
-  assert.equal(await visualSelection.textContent(), "target");
-  assert.equal(await visualSelection.getAttribute("data-peer-name"), "Right");
-  await page.evaluate(() => window.setMode("left", false));
-  await ready("left", false);
-  await page.locator(marker("left", false, true)).first().waitFor({ state: "visible" });
+  await page.waitForFunction(() => window.peerPlace("right")?.head === 4);
+  assert.equal(await page.evaluate(() => window.withdrawals), 0, "typing should not withdraw the cursor");
+  await page.evaluate(start => window.selectPeer("left", start + 10, start + 4), start);
+  await page.waitForFunction(() => document.querySelector('[data-peer="right"] .pm-peer-selection')?.textContent === "target");
+  await page.waitForFunction(start => window.peerPlace("right")?.anchor === start + 10 && window.peerPlace("right")?.head === start + 4, start);
+  await page.evaluate(() => window.setMode("right", false));
+  await page.locator(marker("right", false, true)).first().waitFor({ state: "visible" });
+  await page.evaluate(() => window.selectPeer("right", 0, 0));
+  await page.waitForFunction(() => !window.peerPlace("right"));
   assert.deepEqual(errors, []);
 } finally {
   await browser?.close();
