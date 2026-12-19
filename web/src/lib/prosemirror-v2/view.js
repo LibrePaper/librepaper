@@ -82,7 +82,7 @@ export function createNativeMathRenderer(project = null, getSource = () => "") {
  * @typedef {Object} EditorOptions
  * @property {string} [source]
  * @property {"latex" | "typst" | "markdown" | "quarto"} [format]
- * @property {(plan: NonNullable<ReturnType<typeof planEdit>> & {baseSource: string, isolateUndo?: boolean}) => boolean} [onChange]
+ * @property {(plan: NonNullable<ReturnType<typeof planEdit>> & {baseSource: string, isolateUndo?: boolean}) => boolean | {source: string, revision: number}} [onChange]
  * @property {() => boolean} [onUndo]
  * @property {() => boolean} [onRedo]
  * @property {(record: any, reason: string) => void} [onRejectedDraft]

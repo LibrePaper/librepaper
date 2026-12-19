@@ -3276,6 +3276,10 @@
       // A run that threw (the desktop app went away, say) leaves its reason
       // where the failure message sends the reader, in place of an older log.
       if (gone()) return none("stopped", true);
+      if (error?.name === "AbortError" || error?.name === "Canceled") {
+        runPhase = "idle";
+        return none("stopped", true);
+      }
       runPhase = "failed";
       runLog = error?.message || String(error);
       runDiagnostics = [];
