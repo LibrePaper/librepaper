@@ -4,7 +4,6 @@
   import { m } from "../lib/paraglide/messages.js";
   import Icon from "./Icon.svelte";
   import { draftComparison } from "../lib/prosemirror-shared/draft-comparison.js";
-  import { validateEditPlan } from "../lib/edit-transactions.js";
   import { VERBS } from "../lib/annotating.js";
   import { rankEntries, entryLabel, entryDetail } from "../lib/bibliography.js";
 
@@ -254,21 +253,14 @@
     if (!live || (editor && editor.getSource() !== live.source)) return false;
     // The pane stays attached to the same text through a directory rename.
     // Resolve its path for the proposal while retaining the mounted binding.
-    const intent = { ...plan, file: { ...mountedFileRef, path: live?.file.path }, baseRevision: projectedRevision };
-    const changes = validateEditPlan(intent, live);
-    if (!changes) return false;
-    if (!changes.length) return { source: live.source, revision: live.revision };
-    const history = getVisualHistory();
-    if (!history) return false;
-    /** @type {{ result?: { source: string, revision: number } | null }} */
-    const submission = {};
-    history.visualGroups.run(history.bindingManager(), plan.isolateUndo, () => {
-      applying = true;
-      try {
-        submission.result = submitVisualEdit(intent);
-      } finally { applying = false; }
-    });
-    const { result } = submission;
+    const intent = { ...plan, file: { ...mountedFileRef, path: live.file.path }, baseRevision: projectedRevision };
+    applying = true;
+    let result;
+    try {
+      result = submitVisualEdit(intent);
+    } finally {
+      applying = false;
+    }
     if (!result) return false;
     projectedRevision = result.revision;
     return { source: result.source, revision: result.revision };
@@ -331,14 +323,7 @@
           onRecovery(fileId, source == null ? null : typeof source === "object" ? source : {source, reason});
         },
         onUndo: () => isActive(token) && Boolean(readMountedSnapshot()) && (getVisualHistory()?.undo() ?? false),
-        onRedo: () => {
-          if (!isActive(token) || !readMountedSnapshot()) return false;
-          const history = getVisualHistory();
-          if (!history) return false;
-          const accepted = history.redo();
-          if (accepted) history.visualGroups.isolateNext(history.bindingManager());
-          return accepted;
-        },
+        onRedo: () => isActive(token) && Boolean(readMountedSnapshot()) && (getVisualHistory()?.redoVisual() ?? false),
       });
       editor.setPresence(peers);
       if (pendingSourceSelection) {

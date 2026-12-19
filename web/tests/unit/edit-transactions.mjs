@@ -195,12 +195,12 @@ test("selection endpoints must be valid UTF-16 offsets in the planned result", (
 test("a visual isolation boundary also covers the next edit and closes on a failed dispatch", () => {
   const events = [];
   const manager = { groupStart: () => events.push("start"), groupEnd: () => events.push("end") };
-  const groups = createEditTransactionGroups();
-  groups.run(manager, true, () => events.push("first"));
-  groups.run(manager, false, () => events.push("second"));
-  groups.run(manager, false, () => events.push("third"));
-  groups.isolateNext(manager);
-  assert.throws(() => groups.run(manager, false, () => { throw new Error("dispatch"); }), /dispatch/);
+  const groups = createEditTransactionGroups(manager);
+  groups.run(true, () => events.push("first"));
+  groups.run(false, () => events.push("second"));
+  groups.run(false, () => events.push("third"));
+  groups.isolateNext();
+  assert.throws(() => groups.run(false, () => { throw new Error("dispatch"); }), /dispatch/);
   assert.deepEqual(events, ["start", "first", "end", "start", "second", "end", "third", "start", "end"]);
 });
 
@@ -238,9 +238,9 @@ test("a stale second plan or duplicate file rejects the entire batch before open
   let groups = 0;
   options.history = {
     ...history,
-    runBatch(write) {
+    runBatch: write => {
       groups++;
-      return write();
+      return history.runBatch(write);
     },
   };
   revisions.set("g", 2);

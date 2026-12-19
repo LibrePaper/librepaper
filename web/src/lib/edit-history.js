@@ -34,21 +34,18 @@ function withUndoGroup(manager, write) {
   try { return write(); } finally { manager?.groupEnd(); }
 }
 
-/** Keep the boundary after an isolated Visual edit, including when the next edit is ordinary typing. */
-export function createEditTransactionGroups() {
-  /** @type {GroupManager | null | undefined} */
-  let isolatedManager = null;
+/** Keep the boundary after an isolated Visual edit, including when the next edit is ordinary typing.
+ * @param {GroupManager} manager
+ */
+export function createEditTransactionGroups(manager) {
+  let isolateNext = false;
   return {
-    /** @param {GroupManager | undefined} manager */
-    isolateNext(manager) { isolatedManager = manager; },
-    /** @param {GroupManager | undefined} currentManager
-     * @param {boolean} isolateUndo
-     * @param {() => void} write
-     */
-    run(currentManager, isolateUndo, write) {
-      const manager = isolateUndo || currentManager === isolatedManager ? currentManager : null;
-      withUndoGroup(manager, write);
-      isolatedManager = isolateUndo ? currentManager : null;
+    isolateNext() { isolateNext = true; },
+    /** @template T @param {boolean} isolateUndo @param {() => T} write @returns {T} */
+    run(isolateUndo, write) {
+      const result = withUndoGroup(isolateUndo || isolateNext ? manager : null, write);
+      isolateNext = isolateUndo;
+      return result;
     },
   };
 }
@@ -63,6 +60,7 @@ export function createEditHistory(doc, { mergeInterval = MERGE_GROUPED, ownsVisu
     mergeInterval,
     excludeOriginPrefixes: [DIRECTORY_ORIGIN, ANCHORS_ORIGIN, LINE_ENDINGS_ORIGIN, PRUNE_ORIGIN],
   });
+  const visualGroups = createEditTransactionGroups(manager);
   const reviewManager = reviewUndoManager(doc, manager, ownsVisualCaret, activeTextId);
   // Undo can restore a reviewed file while a code or data file is active.
   // Every binding must capture the same review cursors for redo.
@@ -88,12 +86,20 @@ export function createEditHistory(doc, { mergeInterval = MERGE_GROUPED, ownsVisu
       return reviewManager.attachView(hooks);
     },
     bindingManager: () => reviewManager,
-    visualGroups: createEditTransactionGroups(),
+    runVisualEdit: visualGroups.run,
+    isolateNextVisualEdit: visualGroups.isolateNext,
+    /** @template T @param {() => T} write @returns {T} */
+    runBatch: write => withUndoGroup(manager, write),
     canUndo: () => manager.canUndo(),
     canRedo: () => manager.canRedo(),
     // Review-anchor repair runs in a microtask after Loro finishes undo or redo.
     undo: () => undoEditHistory(reviewManager),
     redo: () => redoEditHistory(reviewManager),
+    redoVisual() {
+      if (!redoEditHistory(reviewManager)) return false;
+      visualGroups.isolateNext();
+      return true;
+    },
     destroy: () => manager.free(),
 
     // The callback must submit synchronously so the group covers every commit.

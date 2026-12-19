@@ -4,7 +4,7 @@ import { LoroDoc, LoroText, UndoManager } from "loro-crdt";
 import { ANCHORS_ORIGIN, AnchorIndex, MoveMemory, createAnchor, resolveAnchors, statusOf } from "../../src/lib/anchors.js";
 import { readEditSnapshot, submitEditTransaction } from "../../src/lib/edit-transactions.js";
 import { LINE_ENDINGS_ORIGIN } from "../../src/lib/line-endings.js";
-import { createEditHistory, createEditTransactionGroups as documentGroups } from "../../src/lib/edit-history.js";
+import { createEditHistory } from "../../src/lib/edit-history.js";
 import { PRUNE_ORIGIN, listChanges, resolveFile, trackedSplice } from "../../src/lib/track-changes.js";
 
 const author = { who: "writer", author: "Writer" };
@@ -50,12 +50,12 @@ function undoTrace(manager, sources) {
 }
 
 test("ordinary typing and visual isolation match the previous document-wide history", () => {
-  function exercise(manager, { append, sources }, groups) {
-    groups.run(manager, false, () => append("main", "A"));
-    groups.run(manager, false, () => append("other", "B"));
-    groups.run(manager, true, () => append("main", "C"));
-    groups.run(manager, false, () => append("other", "D"));
-    return undoTrace(manager, sources);
+  function exercise(history, { append, sources }) {
+    history.runVisualEdit(false, () => append("main", "A"));
+    history.runVisualEdit(false, () => append("other", "B"));
+    history.runVisualEdit(true, () => append("main", "C"));
+    history.runVisualEdit(false, () => append("other", "D"));
+    return undoTrace(history.bindingManager(), sources);
   }
 
   const before = fixture(), after = fixture();
@@ -76,7 +76,7 @@ test("ordinary typing and visual isolation match the previous document-wide hist
       ["one two threeA", "otherB"],
       ["one two three", "other"],
     ]);
-    assert.deepEqual(exercise(history.bindingManager(), after, documentGroups()), expected);
+    assert.deepEqual(exercise(history, after), expected);
   } finally {
     previous.free();
     history.destroy();

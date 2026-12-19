@@ -913,8 +913,8 @@
       ? { path: pathOfDoc(doc, fileId), revision: fileId === activeFile ? editorController.revision : undefined }
       : null);
   }
-  function visualEditOptions(history) {
-    return { tracked, me, schedulePrune: scheduleIdlePrune, onTextCommit: () => history?.onVimLocalEdit() };
+  function visualEditOptions() {
+    return { tracked, me, schedulePrune: scheduleIdlePrune };
   }
   function makePMTarget(owner, id, path) {
     const ownerSession = session;
@@ -968,7 +968,12 @@
       submitVisualEdit(plan) {
         if (!edits || !isCurrent() || !useProseMirror || !editable) return null;
         const history = getVisualHistory();
-        const result = withVisualUndoSelection(history, [plan], () => edits.transact(plan, visualEditOptions(history)));
+        if (!history) return null;
+        const result = withVisualUndoSelection(history, [plan], () => edits.transact(plan, {
+          ...visualEditOptions(),
+          visualUndo: { isolate: Boolean(plan.isolateUndo) },
+        }));
+        if (!result.accepted && "committed" in result && result.committed) reconcileShown();
         return result.accepted ? result.snapshots[0] : null;
       },
       readRecovery: () => drafts?.get(id),
@@ -1829,10 +1834,10 @@
     const history = editHistory;
     const submitted = withVisualUndoSelection(history, editPlans, () => context.transactBatch(editPlans, {
       selection,
-      ...visualEditOptions(history),
+      ...visualEditOptions(),
     }));
     if (submitted.committed || (submitted.accepted && editPlans.some(plan => plan.source !== plan.baseSource))) {
-      history?.visualGroups.isolateNext(history.bindingManager());
+      history?.isolateNextVisualEdit();
     }
     if (!submitted.accepted && submitted.committed) reconcileShown();
     return submitted;
