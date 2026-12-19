@@ -33,7 +33,8 @@ export async function checkV2Preview(page) {
           return format === "quarto" ? `<section class="level${level}">${heading}</section>` : heading;
         }).join("");
         const codeMarkup = format === "latex" ? '<pre class="ltx_verbatim"><code>code block sample</code></pre>' : '<pre><code>code block sample</code></pre>';
-        const markup = titleMarkup + headingMarkup + proseMarkup + codeMarkup;
+        const previewProseMarkup = format === "latex" ? proseMarkup.replace("<figcaption>", '<figcaption><span class="caption-label">Figure 1:</span><span class="ltx_tag ltx_tag_figure">Figure 1:</span>') : proseMarkup;
+        const markup = titleMarkup + headingMarkup + previewProseMarkup + codeMarkup;
         await page.evaluate(({ format, source }) => window.mountCustomPaper(format, source), { format, source });
         const editor = page.locator(".pm-paper .pmv2-content");
         await editor.waitFor({ state: "visible" });
@@ -70,9 +71,25 @@ export async function checkV2Preview(page) {
             pairs.push(["subtitle", editor.locator("p").filter({ hasText: /^Style subtitle$/ }), probe.locator("#title-block-header .subtitle"), true]);
             pairs.push(["caption", editor.locator("figcaption p"), probe.locator("figcaption"), false]);
           }
+          if (format === "latex") {
+            const label = probe.locator(".caption-label");
+            const expectedLabel = probe.locator(".ltx_tag.ltx_tag_figure");
+            await Promise.all([label.waitFor({ state: "visible" }), expectedLabel.waitFor({ state: "attached" })]);
+            const [actual, expected] = await Promise.all([
+              label.evaluate(element => { const style = getComputedStyle(element); return [style.color, style.marginRight]; }),
+              expectedLabel.evaluate(element => { const style = getComputedStyle(element); return [style.color, style.marginRight]; }),
+            ]);
+            for (const [index, property] of ["color", "margin-right"].entries()) {
+              if (actual[index] !== expected[index]) failures.push(`${format}/${width}/caption-label/${property}: ${actual[index]} vs ${expected[index]}`);
+            }
+          }
           const codeProbe = probe.locator(format === "latex" ? "pre.ltx_verbatim" : "pre").last();
           const codeRealNode = editor.locator("pre.pmv2-code-block").first();
-          await codeProbe.evaluate((element, text) => { element.textContent = text; }, await codeRealNode.textContent());
+          const expectedEditorCode = format === "org" ? "code block sample" : format === "latex"
+            ? "\\begin{verbatim}\ncode block sample\n\\end{verbatim}"
+            : "```text\ncode block sample\n```";
+          assert.equal((await codeRealNode.textContent()).trim(), expectedEditorCode, `${format}/${width}: editor retains its native code block delimiters`);
+          assert.equal((await codeProbe.locator("code").textContent()).trim(), "code block sample", `${format}/${width}: preview contains only code body`);
           pairs.push(["codeblock", codeRealNode, codeProbe, true]);
           for (const [label, actualNode, expectedNode, margins] of pairs) {
             await actualNode.first().waitFor({ state: "visible" });
@@ -90,11 +107,13 @@ export async function checkV2Preview(page) {
           }
           const readCodeBox = locator => locator.evaluate(element => {
             const style = getComputedStyle(element), box = element.getBoundingClientRect();
-            return { width: box.width / parseFloat(getComputedStyle(element.parentElement).width), height: box.height, padding: [style.paddingTop, style.paddingRight, style.paddingBottom, style.paddingLeft],
+            return { width: box.width / parseFloat(getComputedStyle(element.parentElement).width), height: box.height, line: parseFloat(style.lineHeight), padding: [style.paddingTop, style.paddingRight, style.paddingBottom, style.paddingLeft],
               background: style.backgroundColor, border: [style.borderWidth, style.borderStyle, style.borderColor, style.borderRadius] };
           });
           const [codeReal, codeExpected] = await Promise.all([readCodeBox(codeRealNode), readCodeBox(codeProbe)]);
-          for (const property of ["height", "background"]) if (codeReal[property] !== codeExpected[property]) failures.push(`${format}/${width}/codeblock/${property}: ${codeReal[property]} vs ${codeExpected[property]}`);
+          const delimiterHeight = format === "org" ? 0 : 2 * codeReal.line;
+          if (Math.abs(codeReal.height - codeExpected.height - delimiterHeight) > 0.5) failures.push(`${format}/${width}/codeblock/height: ${codeReal.height} vs ${codeExpected.height} plus ${delimiterHeight} delimiter pixels`);
+          if (codeReal.background !== codeExpected.background) failures.push(`${format}/${width}/codeblock/background: ${codeReal.background} vs ${codeExpected.background}`);
           if (Math.abs(codeReal.width - codeExpected.width) > 0.01) failures.push(`${format}/${width}/codeblock/available-width: ${codeReal.width} vs ${codeExpected.width}`);
           for (const property of ["padding", "border"]) if (JSON.stringify(codeReal[property]) !== JSON.stringify(codeExpected[property])) failures.push(`${format}/${width}/codeblock/${property}: ${codeReal[property]} vs ${codeExpected[property]}`);
           assert.equal(await page.evaluate(() => window.currentText()), source, `${format}/${width}: presentation leaves native source unchanged`);

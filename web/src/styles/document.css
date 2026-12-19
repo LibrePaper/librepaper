@@ -5,7 +5,7 @@
 body{max-width:44rem;margin:0 auto;padding:3rem 1.25rem 5rem;background:var(--lp-paper);color:var(--lp-ink);font:var(--lp-prose-font);font-variant-numeric:lining-nums proportional-nums;text-wrap:pretty;hanging-punctuation:first;-webkit-font-smoothing:antialiased;overflow-wrap:break-word}
 ::selection{background:color-mix(in srgb,var(--lp-accent) 20%,transparent)}
 /* headings */
-.section-number,.header-section-number,.ltx_tag{margin-right:.5em;color:var(--lp-muted);font-weight:600;font-variant-numeric:lining-nums tabular-nums}
+.section-number,.header-section-number,:where(.ltx_tag){margin-right:.5em;color:var(--lp-muted);font-weight:600;font-variant-numeric:lining-nums tabular-nums}
 .unnumbered .section-number{display:none}
 .section-number[data-number]::before{content:attr(data-number)}
 a.anchor{display:none}

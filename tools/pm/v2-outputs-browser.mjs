@@ -9,7 +9,7 @@ export async function checkV2Outputs(page) {
   const unsafe = '<script>window.v2OutputActivated++</script><img src="javascript:window.v2OutputActivated++" onerror="window.v2OutputActivated++"><p><a href="javascript:window.v2OutputActivated++" onclick="window.v2OutputActivated++">Unsafe link</a></p>';
   const results = { version: 1, path: "main.qmd", cells: [
     { fingerprint: "old-caption", label: "fig-demo", html: `<p>CAPTION SAVED</p><table><tbody><tr><td>Saved cell</td></tr></tbody></table>${unsafe}` },
-    { fingerprint: "old-plain", label: "plain-demo", html: '<div class="cell-output cell-output-stdout">&#10;<pre><code>PLAIN SAVED&#10;  1  2</code></pre>&#10;</div>' },
+    { fingerprint: "old-plain", label: "plain-demo", html: '<div class="cell-output cell-output-stdout">&#10;<pre><code>PLAIN SAVED&#10;  1  2</code></pre>&#10;</div><div class="cell-output cell-output-stderr"><pre>SECOND OUTPUT</pre></div>' },
   ] };
   const outputs = page.locator(".pmv2-content .pm-quarto-cell-rendered");
   const exact = async expected => {
@@ -37,7 +37,8 @@ export async function checkV2Outputs(page) {
     }), { source, results });
     await page.locator(".pmv2-content").waitFor({ state: "visible" });
     await checkOutputs(); await exact(source);
-    const stdout = outputs.nth(1).locator("pre");
+    const stdout = outputs.nth(1).locator("pre").first();
+    const stderr = outputs.nth(1).locator("pre").nth(1);
     const stdoutStyle = await stdout.evaluate(el => ({
       background: getComputedStyle(el).backgroundColor,
       padding: getComputedStyle(el).padding,
@@ -56,7 +57,7 @@ export async function checkV2Outputs(page) {
       const frame = document.createElement("iframe");
       frame.dataset.stdoutProbe = "true";
       frame.style.cssText = "position:fixed;left:-10000px;top:0;width:600px;height:300px;border:0";
-      frame.srcdoc = `<!doctype html><style>${css}</style><body><pre>preceding output</pre><div class="cell-output cell-output-stdout"><pre><code>PLAIN SAVED\n  1  2</code></pre><table><tbody><tr><td>Saved cell</td></tr></tbody></table></div><pre>preceding output</pre><div class="lp-cell-output"><pre><code>PLAIN SAVED\n  1  2</code></pre><table><tbody><tr><td>Saved cell</td></tr></tbody></table></div><div class="lp-cell-output-stale"></div></body>`;
+      frame.srcdoc = `<!doctype html><style>${css}</style><body><pre>preceding output</pre><div class="cell-output cell-output-stdout"><pre><code>PLAIN SAVED\n  1  2</code></pre></div><div class="cell-output cell-output-stderr"><pre>SECOND OUTPUT</pre><table><tbody><tr><td>Saved cell</td></tr></tbody></table></div><pre>preceding output</pre><div class="lp-cell-output"><pre><code>PLAIN SAVED\n  1  2</code></pre><table><tbody><tr><td>Saved cell</td></tr></tbody></table></div><div class="cell-output lp-cell-output-stale">stale</div></body>`;
       document.body.append(frame);
     }, css);
     const probe = page.frameLocator('iframe[data-stdout-probe="true"]');
@@ -64,6 +65,20 @@ export async function checkV2Outputs(page) {
     assert.ok(Number(staleOpacity) < 1, "stale results are dimmed");
     assert.equal(staleOpacity, await probe.locator(".lp-cell-output-stale").evaluate(el => getComputedStyle(el).opacity), "stale opacity matches preview");
     const snapshot = (locator, props) => locator.evaluate((el, props) => Object.fromEntries(props.map(p => [p, getComputedStyle(el)[p]])), props);
+    const borders = ["borderLeftStyle", "borderLeftWidth"];
+    const wrapper = page.locator(".pmv2-content .pm-quarto-cell-output").nth(1);
+    const staleBorder = await snapshot(wrapper, borders);
+    const currentBorder = await outputs.nth(1).evaluate(el => {
+      el.classList.remove("pm-quarto-cell-stale");
+      try {
+        const { borderLeftStyle, borderLeftWidth } = getComputedStyle(el.parentElement);
+        return { borderLeftStyle, borderLeftWidth };
+      } finally { el.classList.add("pm-quarto-cell-stale"); }
+    });
+    assert.equal(currentBorder.borderLeftStyle, "solid");
+    assert.equal(staleBorder.borderLeftStyle, "dashed");
+    assert.deepEqual(staleBorder, await snapshot(probe.locator(".lp-cell-output-stale"), borders));
+    assert.deepEqual(currentBorder, await snapshot(probe.locator(".lp-cell-output"), borders));
     for (const selector of [".cell-output-stdout", ".lp-cell-output"]) {
       const preview = probe.locator(`${selector} pre`);
       const props = ["backgroundColor", "padding", "whiteSpace", "fontFamily", "fontSize", "lineHeight"];
@@ -71,13 +86,20 @@ export async function checkV2Outputs(page) {
       assert.deepEqual(got, expected, `${selector} stdout styles match preview`);
       const actualGap = await stdout.evaluate(el => el.getBoundingClientRect().top - el.closest(".pm-quarto-cell-output").previousElementSibling.getBoundingClientRect().bottom);
       const previewGap = await preview.evaluate(el => el.parentElement.getBoundingClientRect().top - el.parentElement.previousElementSibling.getBoundingClientRect().bottom);
+      assert.ok(actualGap >= 0 && actualGap <= 8, `${selector} stdout top gap is compact: ${actualGap}px`);
       assert.ok(Math.abs(actualGap - previewGap) < 2, `${selector} output gap matches preview`);
       const cellProps = ["paddingTop", "paddingRight", "paddingBottom", "paddingLeft", "borderTopWidth", "borderRightWidth", "borderBottomWidth", "borderLeftWidth"];
-      const [cellGot, cellExpected] = await Promise.all([snapshot(outputs.first().locator("td"), cellProps), snapshot(probe.locator(`${selector} td`), cellProps)]);
+      const [cellGot, cellExpected] = await Promise.all([snapshot(outputs.first().locator("td"), cellProps), snapshot(probe.locator(selector === ".cell-output-stdout" ? ".cell-output-stderr td" : ".lp-cell-output td"), cellProps)]);
       assert.deepEqual(cellGot, cellExpected, `${selector} saved table cell styles match preview`);
     }
-    assert.ok(Math.abs(stdoutStyle.outerHeight - stdoutStyle.preHeight) < 2,
-      `stdout wrapper should not add a large vertical gap: outer ${stdoutStyle.outerHeight}px, pre ${stdoutStyle.preHeight}px`);
+    const second = await stderr.evaluate(el => {
+      const box = el.getBoundingClientRect();
+      return { height: box.height, gap: box.top - el.parentElement.previousElementSibling.querySelector("pre").getBoundingClientRect().bottom };
+    });
+    const previewGap = await probe.locator(".cell-output-stderr").evaluate(el =>
+      el.getBoundingClientRect().top - el.previousElementSibling.getBoundingClientRect().bottom);
+    assert.ok(second.gap > 0 && Math.abs(second.gap - previewGap) < 1, "stdout and stderr have the same separation as preview");
+    assert.ok(Math.abs(stdoutStyle.outerHeight - stdoutStyle.preHeight - second.height - second.gap) < 2, "no additional wrapper spacing");
     const url = page.url();
     await outputs.first().getByText("Unsafe link", { exact: true }).click();
     assert.equal(page.url(), url);
