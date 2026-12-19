@@ -234,6 +234,18 @@ const mdTree = { main: "doc/main.md", texts: { "doc/main.md": "x" }, assets: { "
   );
 }
 
+// A PDF built from another captured tree cannot cross the export boundary.
+{
+  const render = makeRender((source) => ({
+    pdf: pdfBytes,
+    compiledTree: { ...source, texts: { ...source.texts, [source.main]: "different input" } },
+  }));
+  await assert.rejects(
+    exportFile({ ...base, target: "pdf", format: "latex", tree: mdTree, render, run: makeRun() }),
+    { message: "The PDF could not be made." },
+  );
+}
+
 // An export with the desktop build on takes each file the format has a command for from that command.
 {
   const qmdTree = { main: "a.qmd", texts: { "a.qmd": "# t" }, assets: {} };

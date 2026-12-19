@@ -174,7 +174,11 @@ export async function exportFile({ tree: given, resultsFiles = null, ...options 
 /** @param {any} args */
 async function exportFilled({ target, format, tree, missing = [], placeholders = missing, title, slug, project = "", preview, previewCurrent, render: renderIn, run, local = false, compiler = compilerAvailable }) {
   const reused = previewCurrent && preview?.kind === target ? preview : null;
-  const render = (source, name, options = {}) => renderIn(source, name, { ...options, exact: true });
+  const render = async (source, name, options = {}) => {
+    const result = await renderIn(source, name, { ...options, exact: true });
+    if (result?.compiledTree && result.compiledTree !== source) throw failure(null, target);
+    return result;
+  };
 
   // The desktop app builds the target itself, with no Pandoc step. The frame
   // is not reused: its page may predate the last run and lack the cells' results.
@@ -211,12 +215,12 @@ async function exportFilled({ target, format, tree, missing = [], placeholders =
     } else if (format === "org") {
       // LaTeX when this deployment has its compiler, else the Typst route.
       result = compiler("latex")
-        ? await render(await orgLatexTree(tree, { run }), title, { format: "pdf", project, exact: true })
+        ? await render(await orgLatexTree(tree, { run }), title, { format: "pdf", project })
         : await render(await typstTree(tree, { from: "org", run }), title, { format: "pdf", project });
     } else if (format === "markdown" || format === "quarto") {
       result = await render(tree, title, { format: "pdf", project, buildPreferences: MARKDOWN_PDF });
     } else {
-      result = await render(tree, title, { format: "pdf", project, exact: true });
+      result = await render(tree, title, { format: "pdf", project });
     }
     if (!result?.pdf) throw failure(result, "pdf");
     return result.pdf;
