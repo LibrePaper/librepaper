@@ -14,6 +14,7 @@ export function installEditorDocumentCss(document) {
     .pm-content.pmv2-content {
       --lp-paper: var(--color-shell, Canvas);
       --lp-ink: var(--pm-ink, var(--color-text, CanvasText));
+      --lp-accent: var(--pm-accent, var(--color-brand, LinkText));
       ${surface}
       @media not print {
         [data-mode="dark"] & { --lp-code-tint: 6%; }

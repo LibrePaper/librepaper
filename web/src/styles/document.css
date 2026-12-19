@@ -5,18 +5,13 @@
 body{max-width:44rem;margin:0 auto;padding:3rem 1.25rem 5rem;background:var(--lp-paper);color:var(--lp-ink);font:var(--lp-prose-font);font-variant-numeric:lining-nums proportional-nums;text-wrap:pretty;hanging-punctuation:first;-webkit-font-smoothing:antialiased;overflow-wrap:break-word}
 ::selection{background:color-mix(in srgb,var(--lp-accent) 20%,transparent)}
 /* headings */
-.section-number{margin-right:.5em;color:var(--lp-muted);font-weight:600;font-variant-numeric:lining-nums tabular-nums}
+.section-number,.header-section-number,.ltx_tag{margin-right:.5em;color:var(--lp-muted);font-weight:600;font-variant-numeric:lining-nums tabular-nums}
 .unnumbered .section-number{display:none}
 .section-number[data-number]::before{content:attr(data-number)}
 a.anchor{display:none}
 /* text-level */
-a{color:var(--lp-accent);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.18em;text-decoration-color:color-mix(in srgb,var(--lp-accent) 35%,transparent)}
-a:hover{text-decoration-color:var(--lp-accent)}
-.crossref,.quarto-crossref,a.quarto-xref{text-decoration:none}:is(.crossref,.quarto-crossref,a.quarto-xref):hover{text-decoration:underline}
 kbd{font:.8em var(--lp-mono);padding:.05em .4em;border:1px solid var(--lp-rule);border-bottom-width:2px;border-radius:4px;background:var(--lp-paper)}
 mark,.mark{background:var(--lp-mark);color:inherit;padding:0 .1em;border-radius:2px}
-.smallcaps,.ltx_font_smallcaps{font-variant:small-caps;letter-spacing:.03em}.underline,.ltx_underline,.ltx_framed_underline{text-decoration:underline}
-hr{border:0;border-top:1px solid var(--lp-rule);margin:2.5rem 0}
 video{max-width:100%;height:auto}
 /* blocks */
 li:has(>input[type=checkbox]){list-style:none}li>input[type=checkbox]{accent-color:var(--lp-accent);margin:0 .45em 0 -1.4rem;vertical-align:-.1em}
@@ -28,26 +23,25 @@ li.task-todo>input[type=checkbox]::before{content:none}
 li.task-done>input[type=checkbox]::before{clip-path:polygon(14% 44%,0 65%,50% 100%,100% 16%,80% 0,43% 62%)}
 li.task-doing>input[type=checkbox]::before{inset:30%;border-radius:50%}
 li.task-cancelled>input[type=checkbox]::before{background:linear-gradient(45deg,transparent calc(50% - .055em),currentColor calc(50% - .055em) calc(50% + .055em),transparent calc(50% + .055em)),linear-gradient(-45deg,transparent calc(50% - .055em),currentColor calc(50% - .055em) calc(50% + .055em),transparent calc(50% + .055em))}
-li.task-done,li.task-cancelled{color:var(--lp-muted)}li:is(.task-done,.task-cancelled)>:is(ul,ol){color:var(--lp-ink)}
+li:is(.task-done,.task-cancelled)>:is(ul,ol){color:var(--lp-ink)}
 /* code */
 .code-filename{font:.78rem var(--lp-sans);color:var(--lp-muted);background:var(--lp-code-bg);border:1px solid var(--lp-rule);border-bottom:0;border-radius:8px 8px 0 0;padding:.45rem 1rem 0;margin:0}
 .code-filename+pre{border-top:0;border-radius:0 0 8px 8px;margin-top:0;padding-top:.3rem}
 .code-fold>summary{cursor:pointer;color:var(--lp-muted);font:.8rem var(--lp-sans);margin-bottom:.4rem;padding-left:1rem}
-/* cell outputs: verbatim console text on the page, aligned with the code text */
 .cell-output-stderr,.cell-output-warning,.cell-output-message,.cell-output-error{--c:color-mix(in srgb,var(--lp-warning) 60%,transparent)}
 .cell-output-error{--c:color-mix(in srgb,var(--lp-caution) 60%,transparent)}
 .cell-output-display{padding:0;border:0}
-.cell-output-stale,.lp-cell-output-stale{opacity:.5}
 /* title block, abstract, toc */
 .affiliation-ref{font:.7em var(--lp-sans);color:var(--lp-muted)}
 .affiliation{display:inline-block;margin:0 1em 0 0}
-.abstract{margin:1.25rem 0 0;font-size:1.0625rem;color:var(--lp-ink);border:0;padding:0}
-.abstract-title{font:600 .8rem var(--lp-sans);letter-spacing:.01em;color:var(--lp-ink);margin:0 0 .3rem}
-.keywords{font:.85rem var(--lp-sans);color:var(--lp-muted);margin:.8rem 0 0}.keywords-label{font-weight:600;color:var(--lp-ink)}
-.toc{font:.9rem var(--lp-sans);margin:0 0 2.25rem}
-.toc-title{font:600 .8rem var(--lp-sans);color:var(--lp-muted);margin:0 0 .5rem}
+.abstract,.ltx_abstract{margin:1.25rem 0 0;font-size:1.0625rem;color:var(--lp-ink);border:0;padding:0}
+.abstract-title,.abstract .block-title,.ltx_title_abstract,.ltx_title_keywords,.ltx_title_acknowledgements{font:600 .8rem var(--lp-sans);letter-spacing:.01em;color:var(--lp-ink);text-align:left;border:0;margin:0 0 .3rem}
+.keywords,.ltx_keywords{font:.85rem var(--lp-sans);color:var(--lp-muted);margin:.8rem 0 0}.keywords-label{font-weight:600;color:var(--lp-ink)}
+.ltx_keywords{margin-bottom:1rem}
+.toc,#TOC,.ltx_toclist{font:.9rem var(--lp-sans)}.toc,#TOC{margin:0 0 2.25rem}
+.toc-title,#toc-title{font:600 .8rem var(--lp-sans);color:var(--lp-muted);margin:0 0 .5rem}
 .toc :is(ol,ul){list-style:none;padding:0;margin:0}.toc :is(ol,ul) :is(ol,ul){padding-left:1.8em}.toc li{margin:.15rem 0}
-.toc a{color:var(--lp-ink);text-decoration:none}.toc a:hover{color:var(--lp-accent)}
+.toc a,#TOC a,.ltx_toclist a{color:var(--lp-ink);text-decoration:none}.toc a:hover,#TOC a:hover,.ltx_toclist a:hover{color:var(--lp-accent)}
 .toc .section-number{display:inline-block;min-width:1.8em;margin:0;color:var(--lp-muted);font-variant-numeric:lining-nums tabular-nums}.toc li li .section-number{min-width:2.6em}.toc li li li .section-number{min-width:3.4em}
 /* figures and tables */
 figure:is(:has(>img),:has(>p>img),:has(>a>img),:has(>div>img)):not(.table,.margin,.subfigure,.figure-grid,.figure-layout,[class*=column-]):not(:has(img[style*="%"])){width:fit-content;min-width:min(100%,26rem);max-width:100%;margin-left:auto;margin-right:auto}
@@ -57,16 +51,17 @@ figure:is(:has(>img),:has(>p>img),:has(>a>img),:has(>div>img)):not(.table,.margi
 figure.table{text-align:left;overflow-x:auto}figure.table figcaption{margin:0 0 .5rem}
 figure.table table,figure.table+table{margin-bottom:.5rem}
 /* theorems, proofs */
-.theorem{margin:1.4rem 0}.theorem p{margin:0}
+.theorem,.lp-quarto :is(div.theorem,div.lemma,div.corollary,div.proposition,div.conjecture,div.definition,div.example,div.exercise,div.remark),.ltx_theorem{margin:1.4rem 0}
+.theorem p,.lp-quarto :is(div.theorem,div.lemma,div.corollary,div.proposition,div.conjecture,div.definition,div.example,div.exercise,div.remark) p,.ltx_theorem .ltx_para{margin:0}
 .theorem-thm,.theorem-lem,.theorem-cor,.theorem-prp,.theorem-cnj{font-style:italic}
 .theorem-def,.theorem-exm,.theorem-exr,.theorem-sol,.theorem-rem{font-style:normal}
 .theorem-label{font-weight:650;font-style:normal;color:var(--lp-ink)}.theorem-name{font-weight:400;font-style:normal;color:var(--lp-ink)}
-.proof{margin:1.4rem 0}.proof-label{font-style:italic}
-.proof>:last-child::after{content:"\220E";float:right;font-style:normal;color:var(--lp-muted)}
+.proof,.ltx_proof{margin:1.4rem 0}.proof-label{font-style:italic}
+.proof>:last-child::after,.ltx_proof>.ltx_para:last-child::after{content:"\220E";float:right;font-style:normal;color:var(--lp-muted)}
 /* callouts */
 .callout{--c:var(--lp-note);margin:1.5rem 0;padding:.8rem 1rem;border:1px solid color-mix(in srgb,var(--c) 25%,var(--lp-paper));border-left:3px solid var(--c);background:color-mix(in srgb,var(--c) var(--lp-tint),var(--lp-paper));border-radius:8px;color:var(--lp-ink)}
 .callout-tip{--c:var(--lp-tip)}.callout-warning{--c:var(--lp-warning)}.callout-important{--c:var(--lp-important)}.callout-caution{--c:var(--lp-caution)}
-.callout-title{font:600 .85rem var(--lp-sans);color:var(--c);margin:0 0 .25rem}
+.callout-title,.callout-title-container{font:600 .85rem var(--lp-sans);color:var(--c);margin:0 0 .25rem}
 summary.callout-title{cursor:pointer;list-style:none}summary.callout-title::-webkit-details-marker{display:none}
 summary.callout-title::before{content:"";display:inline-block;width:.35em;height:.35em;margin-right:.65em;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(-45deg) translate(-.1em,-.1em);transition:transform .15s}
 details[open]>summary.callout-title::before{transform:rotate(45deg) translate(-.1em,-.1em)}
@@ -87,56 +82,39 @@ aside.margin,figure.margin{margin:0 0 1em;padding:.4rem 0 .4rem .8rem;border-lef
 .ltx_page_main{margin:0;padding:0}.ltx_page_logo,.ltx_page_footer,.ltx_nodisplay,.ltx_rdf{display:none}
 .ltx_authors{text-align:left}.ltx_creator{display:block}
 .ltx_personname{display:block;font:500 1rem var(--lp-sans)}.ltx_annotated_personname>.ltx_personname{display:inline}.ltx_role_affiliation,.ltx_contact,.ltx_dates,.ltx_date{display:block;font:.85rem var(--lp-sans);color:var(--lp-muted);margin:.2rem 0}
-.ltx_abstract{margin:1.25rem 0 0;font-size:1.0625rem}
-.ltx_title_abstract,.ltx_title_keywords,.ltx_title_acknowledgements{font:600 .8rem var(--lp-sans);letter-spacing:.01em;text-align:left;border:0;margin:0 0 .3rem}
-.ltx_keywords{margin:.8rem 0 1rem;font:.85rem var(--lp-sans);color:var(--lp-muted)}
-.ltx_tag{margin-right:.5em;color:var(--lp-muted);font-weight:600;font-variant-numeric:lining-nums tabular-nums}
 .ltx_title .ltx_tag_section,.ltx_title .ltx_tag_subsection,.ltx_title .ltx_tag_subsubsection,.ltx_title .ltx_tag_appendix{margin-right:.5em}
-.ltx_para{margin:0 0 1em}.ltx_para>.ltx_p{margin:0 0 .6rem}.ltx_p{margin:0 0 1em}
 .ltx_font_italic{font-style:italic}.ltx_font_bold{font-weight:650}.ltx_font_typewriter{font-family:var(--lp-mono)}.ltx_font_sansserif{font-family:var(--lp-sans)}.ltx_font_slanted{font-style:oblique}.ltx_font_upright{font-style:normal}
 .ltx_figure,.ltx_table,.ltx_float{display:block}.ltx_table{text-align:left;overflow-x:auto}
 .ltx_flex_figure{display:flex;flex-wrap:wrap;gap:1rem;justify-content:center}.ltx_flex_cell{flex:1}
 .ltx_caption{display:block}
-.ltx_tag_figure,.ltx_tag_table{font-weight:600;color:var(--lp-ink);margin-right:.3em}
-.ltx_graphics{max-width:100%;height:auto;background:var(--lp-img-background);box-sizing:border-box;padding:var(--lp-img-pad);border-radius:6px;outline:1px solid var(--lp-rule);outline-offset:0;filter:var(--lp-img-filter)}
-.ltx_tabular{border-collapse:collapse;line-height:1.4;border-top:1px solid color-mix(in srgb,var(--lp-ink) 85%,var(--lp-paper));border-bottom:1px solid color-mix(in srgb,var(--lp-ink) 85%,var(--lp-paper));font-family:var(--lp-sans);font-size:.9rem;margin:0 auto}
-.ltx_td,.ltx_th{padding:.5rem .75rem;border:0;vertical-align:baseline;text-wrap:wrap}.ltx_th{font-weight:600}
+.ltx_tabular{line-height:var(--lp-table-leading);font-family:var(--lp-sans);margin:0 auto}.ltx_th{font-weight:600}
 .ltx_border_t,.ltx_border_tt{border-top:1px solid color-mix(in srgb,var(--lp-ink) 60%,var(--lp-paper))}.ltx_border_b,.ltx_border_bb{border-bottom:1px solid color-mix(in srgb,var(--lp-ink) 60%,var(--lp-paper))}
 .ltx_border_l,.ltx_border_r,.ltx_border_ll,.ltx_border_rr{border-left:0;border-right:0}
 .ltx_align_left{text-align:left}.ltx_align_center{text-align:center}.ltx_align_right{text-align:right}
 /* LaTeXML uses layout tables for display math. Keep the surrounding text size. */
 table.ltx_equation,table.ltx_equationgroup,.ltx_eqn_table{width:100%;border:0;margin:var(--lp-equation-margin) 0;border-collapse:collapse;font-size:inherit}
 .ltx_equation td,.ltx_eqn_cell{border:0;padding:.2rem 0;vertical-align:middle}.ltx_eqn_eqno,.ltx_tag_equation{text-align:right;margin:0;color:var(--lp-muted);white-space:nowrap;font-variant-numeric:lining-nums tabular-nums}
-.ltx_theorem{margin:1.4rem 0}.ltx_theorem .ltx_para{margin:0}
 .ltx_theorem .ltx_title_theorem{display:inline;font:inherit;font-family:var(--lp-serif);letter-spacing:normal;font-weight:650;border:0;margin:0 .5em 0 0}.ltx_theorem .ltx_tag_theorem{color:var(--lp-ink);margin:0;font-weight:inherit}
 .ltx_theorem .ltx_font_italic,.ltx_theorem .ltx_para{font-style:italic}.ltx_theorem .ltx_title_theorem *{font-style:normal}
-.ltx_proof{margin:1.4rem 0}.ltx_proof .ltx_title{display:inline;font:inherit;font-family:var(--lp-serif);letter-spacing:normal;font-style:italic;border:0;margin:0 .5em 0 0}
-.ltx_proof>.ltx_para:last-child::after{content:"\220E";float:right;color:var(--lp-muted)}
-.ltx_note_type,.ltx_note_content>.ltx_note_mark{display:none}.ltx_note_outer{display:inline}.ltx_note_mark{font:.7em var(--lp-sans);vertical-align:super}
+.ltx_proof .ltx_title{display:inline;font:inherit;font-family:var(--lp-serif);letter-spacing:normal;font-style:italic;border:0;margin:0 .5em 0 0}
+.ltx_note_type,.ltx_note_content>.ltx_note_mark{display:none}.ltx_note_outer{display:inline}.ltx_note_mark{vertical-align:super}
 .ltx_biblist{list-style:none;padding:0}.ltx_bibtag{margin-right:.5em}
-.ltx_listing,.ltx_verbatim{background:var(--lp-code-bg);color:var(--lp-code-ink);border:1px solid var(--lp-rule);border-radius:8px;padding:.8rem 1rem;overflow-x:auto;font:.85rem/1.5 var(--lp-mono);margin:0 0 1em}
 .ltx_listingline{white-space:pre}
-.ltx_toclist{list-style:none;padding:0;font:.9rem var(--lp-sans)}.ltx_toclist .ltx_toclist{padding-left:1.1rem}.ltx_tocentry{margin:.15rem 0}.ltx_toclist a{color:var(--lp-ink);text-decoration:none}.ltx_toclist a:hover{color:var(--lp-accent)}
-.ltx_itemize,.ltx_enumerate,.ltx_description{padding-left:1.4rem}.ltx_item{margin:.25rem 0}
+.ltx_toclist{list-style:none;padding:0}.ltx_toclist .ltx_toclist{padding-left:1.1rem}.ltx_tocentry{margin:.15rem 0}
+.ltx_itemize,.ltx_enumerate,.ltx_description{padding-left:var(--lp-list-indent)}.ltx_item{margin:var(--lp-list-gap) 0}
 /* LaTeXML writes each item as a tag span followed by a block paragraph; its own stylesheet, which the house style replaces, is what put the tag beside the text. Hang the tag in the margin like a list marker. */
 li.ltx_item{position:relative}li.ltx_item>.ltx_tag_item{position:absolute;right:100%;margin-right:.45em;color:var(--lp-muted);font-weight:inherit;white-space:nowrap}li.ltx_item>.ltx_para{margin:0}li.ltx_item>.ltx_para>.ltx_p{margin:0 0 .4rem}li.ltx_item>.ltx_para:last-child>.ltx_p:last-child{margin-bottom:0}.ltx_description .ltx_tag_item{margin:0;color:inherit;font-weight:inherit}dd.ltx_item>.ltx_para{margin:0}li.ltx_item>.ltx_para>:is(.ltx_itemize,.ltx_enumerate){margin:.25rem 0}
 .ltx_ref{text-decoration:none}.ltx_ERROR{color:var(--lp-caution)}
 .ltx_marginpar_left,.ltx_marginpar{font:.8rem/1.45 var(--lp-sans);color:var(--lp-muted)}
 /* adapter: Typst HTML */
 /* adapter: Quarto pages (html.lp-quarto; the Bootstrap theme is removed by the host) */
-.header-section-number{margin-right:.5em;color:var(--lp-muted);font-weight:600;font-variant-numeric:lining-nums tabular-nums}
 .screen-reader-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .quarto-title-meta-heading,.code-copy-button,.callout-icon-container,.callout-btn-toggle{display:none}
-.quarto-title-meta-contents{font:.85rem var(--lp-sans);color:var(--lp-muted)}.quarto-title-meta-contents p{margin:0 0 .2rem}.quarto-title-meta-author{font:500 1rem var(--lp-sans);color:var(--lp-ink);margin:.8rem 0 .2rem}
-.abstract .block-title{font:600 .8rem var(--lp-sans);letter-spacing:.01em;color:var(--lp-ink);text-align:left;margin:0 0 .3rem}
+.quarto-title-meta-contents{font:.85rem var(--lp-sans);color:var(--lp-muted)}.quarto-title-meta-contents p{margin:0 0 .2rem}
 .keywords .block-title,.keywords p{display:inline}.keywords .block-title{font:600 .85rem var(--lp-sans);color:var(--lp-ink);margin-right:.5em}
-#TOC{font:.9rem var(--lp-sans);margin:0 0 2.25rem}
-#toc-title{font:600 .8rem var(--lp-sans);color:var(--lp-muted);border:0;margin:0 0 .5rem}
-#TOC ul{list-style:none;padding:0;margin:0}#TOC ul ul{padding-left:1.1rem}#TOC li{margin:.15rem 0}#TOC a{color:var(--lp-ink);text-decoration:none}#TOC a:hover{color:var(--lp-accent)}
-.callout-header{display:flex}.callout-title-container{font:600 .85rem var(--lp-sans);color:var(--c);margin:0 0 .25rem}
+#TOC ul{list-style:none;padding:0;margin:0}#TOC ul ul{padding-left:1.1rem}#TOC li{margin:.15rem 0}#toc-title{border:0}
+.callout-header{display:flex}
 .callout-note{--c:var(--lp-note)}.callout-collapse.collapse{display:block}.callout-body-container>:last-child{margin-bottom:0}
-.lp-quarto :is(div.theorem,div.lemma,div.corollary,div.proposition,div.conjecture,div.definition,div.example,div.exercise,div.remark){margin:1.4rem 0}
-.lp-quarto :is(div.theorem,div.lemma,div.corollary,div.proposition,div.conjecture,div.definition,div.example,div.exercise,div.remark) p{margin:0}
 .lp-quarto :is(div.theorem,div.lemma,div.corollary,div.proposition,div.conjecture){font-style:italic}.lp-quarto .theorem-title{font-style:normal}.theorem-title strong{font-weight:650}.proof-title{font-style:italic}
 figure.quarto-float-tbl{text-align:left;overflow-x:auto}figure.quarto-float figcaption.quarto-float-caption-top{margin:0 0 .5rem}
 a.footnote-ref,.footnote-back{text-decoration:none}

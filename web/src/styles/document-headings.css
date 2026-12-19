@@ -10,5 +10,6 @@ h5,h6{font-family:var(--lp-serif);letter-spacing:normal;font-size:var(--lp-h56-s
 .ltx_title_paragraph,.ltx_title_subparagraph{font-size:var(--lp-h56-size);font-family:var(--lp-serif);letter-spacing:normal;font-weight:400;font-style:italic;display:inline;margin:0 .5em 0 0}
 .lp-quarto section.level1>h1,.pmv2-quarto-section{font-size:var(--lp-h2-size);margin-top:var(--lp-h2-before)}
 .title-block,#title-block-header,.pmv2-title-block{margin:0 0 2rem;padding:0 0 1.5rem;border-inline-start:0;border-bottom:1px solid var(--lp-rule);text-align:left}
-.author,.ltx_authors,.pmv2-document-author{font:500 1rem/1.4 var(--lp-sans);color:var(--lp-ink);margin:.8rem 0 .2rem}
+.author,.ltx_authors,.pmv2-document-author,.quarto-title-meta-author{font:500 1rem/1.4 var(--lp-sans);color:var(--lp-ink);margin:.8rem 0 .2rem}
+.quarto-title-meta-author{line-height:normal}
 .affiliations,.date,.pmv2-document-affiliation,.pmv2-document-date{font:.85rem var(--lp-sans);color:var(--lp-muted);margin:.2rem 0}
