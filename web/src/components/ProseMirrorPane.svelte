@@ -9,7 +9,7 @@
   import { VERBS } from "../lib/annotating.js";
   import { rankEntries, entryLabel, entryDetail } from "../lib/bibliography.js";
 
-  let { target, format, spellcheck = false, project, subscribeProject = null, sourcePath = null, fileId, activeFile, bibliography = [], keys = "default", review = null, recoveryDraft = null, quartoResults = null, resultsRevision = "", onRecovery = () => {}, onCaret = () => {}, onEditInSource = null, canEditInSource = false, peers = [], onPresence = () => {} } = $props();
+  let { target, format, spellcheck = false, project, subscribeProject = null, sourcePath = null, fileId, activeFile, isActive = () => true, bibliography = [], keys = "default", review = null, recoveryDraft = null, quartoResults = null, resultsRevision = "", onRecovery = () => {}, onCaret = () => {}, onEditInSource = null, canEditInSource = false, peers = [], onPresence = () => {} } = $props();
   let host = $state(null);
   let editor;
   let activeMarks = $state(/** @type {string[]} */ ([]));
@@ -98,7 +98,7 @@
   }
 
   function publishPresence() {
-    onPresence(isFocused() ? getSourceSelection() : null);
+    if (ownsPane()) onPresence(isFocused() ? getSourceSelection() : null, token);
   }
 
   $effect(() => {
@@ -117,6 +117,11 @@
   export function mountToken() { return token; }
   const mountedId = untrack(() => fileId);
   export function mountedFile() { return mountedId; }
+  function ownsPane() {
+    if (!isActive(token) || mountedId !== fileId || activeFile() !== mountedId) return false;
+    const source = target ? sourceString(target.state.doc) : null;
+    return !editor || editor.getSource() === source;
+  }
 
   export function selectSource(anchor, head = anchor, focus = true, flash = false) {
     if (!editor) { pendingSourceSelection = { anchor, head, focus, flash }; return true; }
@@ -231,7 +236,8 @@
   let isolatedManager = null;
 
   function fromVisual(plan) {
-    if (applying || !target || target.state.readOnly || !plan || typeof plan.baseSource !== "string") return false;
+    if (applying || !ownsPane() ||
+        !target || target.state.readOnly || !plan || typeof plan.baseSource !== "string") return false;
     const view = target;
     const old = sourceString(view.state.doc);
     if (old !== plan.baseSource) return false;
@@ -281,6 +287,7 @@
         review, recoveryDraft,
         initialSourceSelection: { anchor: selection.anchor, head: selection.head },
         labels, onChange: plan => {
+          if (disposed) return false;
           const accepted = fromVisual(plan);
           if (!accepted) queueMicrotask(() => { if (!disposed && target) syncDocument(target.state.doc); });
           return accepted;
@@ -289,6 +296,7 @@
         onMode: mode => { vimMode = mode; unsupportedKeys = ""; },
         onUnsupported: keys => { unsupportedKeys = keys; },
         onSelect: selection => {
+          if (disposed || !ownsPane()) return;
           activeMarks = selection.activeMarks ?? [];
           mixedMarks = selection.mixedMarks ?? [];
           maxHeading = selection.maxHeading;
@@ -300,7 +308,7 @@
           }
           updateNativeCopyAvailability();
           onCaret();
-          if (isFocused()) onPresence(getSourceSelection());
+          if (isFocused()) onPresence(getSourceSelection(), token);
         },
         onRejectedDraft: (source, reason) => {
           if (source == null && recoveryDraft?.kind) return;
@@ -324,9 +332,9 @@
     return () => {
       disposed = true;
       const selection = editor?.getSourceSelection();
-      if (selection && target && activeFile() === fileId && sourceString(target.state.doc) === editor.getSource()) target.dispatch({ selection: EditorSelection.range(selection.anchor, selection.head) });
+      if (selection && target && mountedId === fileId && activeFile() === mountedId && sourceString(target.state.doc) === editor.getSource()) target.dispatch({ selection: EditorSelection.range(selection.anchor, selection.head) });
+      if (isActive(token)) onPresence(null, token);
       editor?.destroy();
-      onPresence(null);
       editor = null;
       sourceDocument = null;
       sourceText = "";

@@ -79,6 +79,7 @@ const pageSource = [
   `window.addTestFile = (path,text) => current.session.addText(path,text);
   window.showTestFile = async (id,format) => { current.file=id; current.format=format; current.component.$set({file:id,format}); await tick(); };`,
   `window.currentText = () => current.session.textOf(current.file).toString();`,
+  `window.staleVisualPaneCheck = async () => { const oldView=document.querySelector('.pm-paper').pmV2.view; const before=current.session.textOf(current.file).toString(); await switchSource(false); const transaction=oldView.state.tr.insertText('STALE',1); try { oldView.dispatch(transaction); } catch (error) { if (!oldView.isDestroyed) throw error; } await tick(); const after=current.session.textOf(current.file).toString(); await switchSource(true); return {before,after,detached:!oldView.dom.isConnected}; };`,
   `window.remoteInsert = (text, at) => { const target=current.session.doc; const peer=new LoroDoc(); peer.import(target.export({mode:"snapshot"})); peer.getMap("files").get(current.file).insert(at,text); peer.commit(); target.import(peer.export({mode:"update",from:target.oplogVersion()})); };`,
   `window.remoteDelete = (from, to) => { const target=current.session.doc; const peer=new LoroDoc(); peer.import(target.export({mode:"snapshot"})); peer.getMap("files").get(current.file).delete(from,to-from); peer.commit(); target.import(peer.export({mode:"update",from:target.oplogVersion()})); };`,
   `window.switchSource = async visual => { current.component.$set({visual}); await tick(); };`,
@@ -220,6 +221,9 @@ try {
       const reviewRefresh = await page.evaluate("reviewRefreshDoesNotPublishSelection()");
       assert.ok(reviewRefresh.reviewDispatches > 0, "changing the selected review decoration dispatches a review update");
       assert.equal(reviewRefresh.notices, 0, "a focused review decoration refresh must not republish the selection");
+      const stalePane = await page.evaluate("staleVisualPaneCheck()");
+      assert.equal(stalePane.after, stalePane.before, "a detached Visual pane cannot commit an edit to the active file");
+      assert.equal(stalePane.detached, true, "switching to Source detaches the old Visual pane");
       await checkV2TableNavigation(page);
       await checkV2Org(page);
       await checkV2Outputs(page);

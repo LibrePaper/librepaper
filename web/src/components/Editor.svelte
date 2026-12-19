@@ -1091,12 +1091,14 @@
   function updateVisualPeers(state) {
     remoteVisualPeers = visualPeers(state.field(ephemeralStateField, false));
   }
-  function visualSelectionChanged(selection) {
-    if (!pmTarget || !session?.ephemeral) return;
+  function visualSelectionChanged(selection, paneToken) {
+    if (!pmTarget || !pmPane || pmPane.mountToken() !== paneToken || pmTarget.id !== showing ||
+        pmTarget.owner !== session?.doc || pmPane.mountedFile() !== pmTarget.id || !session?.ephemeral) return;
     const owner = pmTarget.owner, id = pmTarget.id;
     const text = session.textOf(id);
     if (!text) return;
     const user = localCursorUser(session.localPresence?.());
+    if (selection && (selection.file !== id || selection.from < 0 || selection.to < selection.from || selection.to > text.length)) return;
     publishVisualSelection(owner, text, session.ephemeral, selection, user);
   }
   const pmRecoveryByDocument = new WeakMap();
@@ -2703,7 +2705,7 @@
 
 {#if useProseMirror && pmTarget}
   {#key pmTarget}
-    <ProseMirrorPane bind:this={pmPane} target={pmTarget.view} format={documentFormat(pmTarget.path)} spellcheck={proofing !== "off" && !usesHarper(proofing, documentFormat(pmTarget.path), () => pmTarget.view.state.doc.toString())} project={() => paperProject(pmTarget.path)} subscribeProject={(refresh) => watchIncludeFiles(refresh, pmTarget.id)} sourcePath={pmTarget.path} fileId={pmTarget.id} bibliography={bibliographyEntries()} keys={keys} review={pmReview} quartoResults={(path) => quartoResults?.(path) ?? null} {resultsRevision} recoveryDraft={pmRecoveryByFile[pmTarget.id] ?? null} onRecovery={pmTarget.onRecovery} onCaret={() => oncaret?.()} activeFile={() => pmTarget?.id} onEditInSource={onEditInSource} canEditInSource={Boolean(onEditInSource) && !tracked && !suggestOnly} peers={remoteVisualPeers} onPresence={visualSelectionChanged} />
+    <ProseMirrorPane bind:this={pmPane} target={pmTarget.view} isActive={(paneToken) => pmPane?.mountToken() === paneToken && pmTarget?.id === showing && pmTarget?.owner === session?.doc} format={documentFormat(pmTarget.path)} spellcheck={proofing !== "off" && !usesHarper(proofing, documentFormat(pmTarget.path), () => pmTarget.view.state.doc.toString())} project={() => paperProject(pmTarget.path)} subscribeProject={(refresh) => watchIncludeFiles(refresh, pmTarget.id)} sourcePath={pmTarget.path} fileId={pmTarget.id} bibliography={bibliographyEntries()} keys={keys} review={pmReview} quartoResults={(path) => quartoResults?.(path) ?? null} {resultsRevision} recoveryDraft={pmRecoveryByFile[pmTarget.id] ?? null} onRecovery={pmTarget.onRecovery} onCaret={() => oncaret?.()} activeFile={() => pmTarget?.id} onEditInSource={onEditInSource} canEditInSource={Boolean(onEditInSource) && !tracked && !suggestOnly} peers={remoteVisualPeers} onPresence={visualSelectionChanged} />
   {/key}
 {/if}
 <div class="editorhost" bind:this={host} style:display={useProseMirror ? "none" : undefined}></div>
