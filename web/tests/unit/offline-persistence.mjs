@@ -189,6 +189,7 @@ function storedCopy(snapshot, initialUpdates = [], legacyIdentity = null) {
   const states = new Map([[legacyKey || key, snapshot]]);
   let rows = initialUpdates;
   let nextWrite;
+  let nextReadError;
   const database = {
     close() {},
     transaction(stores, mode) {
@@ -208,7 +209,11 @@ function storedCopy(snapshot, initialUpdates = [], legacyIdentity = null) {
               return {
                 getAll(project) {
                   assert.equal(project, key);
-                  return request(rows.slice());
+                  if (!nextReadError) return request(rows.slice());
+                  const pending = { error: nextReadError };
+                  nextReadError = undefined;
+                  queueMicrotask(() => pending.onerror());
+                  return pending;
                 },
                 count(project) {
                   assert.equal(project, key);
@@ -250,6 +255,7 @@ function storedCopy(snapshot, initialUpdates = [], legacyIdentity = null) {
     get legacyState() { return states.get(legacyKey); },
     get rows() { return rows; },
     abortNextWrite(error) { nextWrite = () => error; },
+    failNextUpdateRead(error) { nextReadError = error; },
   };
 }
 
@@ -315,6 +321,50 @@ test("a failed first snapshot write is reported and the next save restores both 
     await assertReopened(store.persistence, new LoroDoc());
   } finally {
     handle.close();
+  }
+});
+
+test("failed hydration preserves the offline copy across a terminal short join and flush", async () => {
+  const seed = new LoroDoc();
+  append(seed, "snapshot");
+  const record = snapshotRecord(seed);
+  const from = seed.oplogVersion();
+  append(seed, " and uninspected edits");
+  const rows = [{ id: "first", update: seed.export({ mode: "update", from }) }];
+  const store = storedCopy(record, rows);
+  const error = new DOMException("Could not read the delta log", "UnknownError");
+  store.failNextUpdateRead(error);
+  const unjoinable = [];
+  let discards = 0;
+  let handle;
+  const session = createProjectSession({
+    send() {},
+    onState() {},
+    onUnjoinable: (info) => unjoinable.push(info),
+    presenceId: () => "failed-hydration",
+    persistence: {
+      open(doc, events) {
+        handle = store.persistence.open(doc, events);
+        return { ...handle, discard: () => { discards += 1; return handle.discard(); } };
+      },
+    },
+  });
+  try {
+    const vector = btoa(String.fromCharCode(...seed.oplogVersion().encode()));
+    await session.rows({ protocol: "librepaper.room.v3", vector, updates: [] });
+    assert.equal(handle.hydrationFacts().failed, true);
+    assert.equal(session.doc.oplogVersion().toJSON().size, 0);
+    assert.deepEqual(unjoinable, [{ empty: false }]);
+    assert.equal(discards, 0);
+
+    append(session.doc, "an edit on the failed handle");
+    await assert.rejects(session.persist(), (failure) => failure === error);
+    await assert.rejects(handle.discard(), (failure) => failure === error);
+    assert.equal(store.state, record);
+    assert.equal(store.rows, rows);
+    await assertReopened(store.persistence, seed);
+  } finally {
+    session.leave();
   }
 });
 

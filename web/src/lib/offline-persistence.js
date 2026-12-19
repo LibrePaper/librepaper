@@ -39,7 +39,8 @@ export function durableProjectPersistence(identity, indexedDB_ = globalThis.inde
       // The stored pieces of a copy that could not be loaded on its own, kept
       // so the session can replay them once it has joined the server's base.
       let deferred = [];
-      const facts = { found: false, snapshotBytes: 0, rows: 0, pendingPeers: 0, discarded: false, deferredPieces: 0 };
+      let hydrationError;
+      const facts = { failed: false, found: false, snapshotBytes: 0, rows: 0, pendingPeers: 0, discarded: false, deferredPieces: 0 };
       // Set by close() so the final write can run after `closed` is true,
       // including the re-runs that writes and compaction chain onto themselves.
       let finishing = false;
@@ -57,7 +58,7 @@ export function durableProjectPersistence(identity, indexedDB_ = globalThis.inde
       }
 
       async function putState() {
-        if ((closed && !finishing) || writing || !dirty) return pendingFlush;
+        if (facts.failed || (closed && !finishing) || writing || !dirty) return pendingFlush;
         if (replaceStored && deferred.length && doc.oplogVersion().toJSON().size === 0) return pendingFlush;
         dirty = false;
         writing = true;
@@ -173,7 +174,7 @@ export function durableProjectPersistence(identity, indexedDB_ = globalThis.inde
 
       // Folds the stored deltas into the snapshot off the typing path.
       function compact(retry = false) {
-        if (closed) return;
+        if (closed || facts.failed) return;
         if (writing) { scheduleCompaction(); return; }
         writing = true;
         pendingFlush = (async () => {
@@ -314,6 +315,10 @@ export function durableProjectPersistence(identity, indexedDB_ = globalThis.inde
           if (typeof globalThis.addEventListener === "function") globalThis.addEventListener("pagehide", pageHidden);
           events.hydrated();
         } catch (error) {
+          // The cache may still hold edits we could not inspect. Keep this
+          // handle read-only until a fresh session can hydrate the copy.
+          facts.failed = true;
+          hydrationError = error;
           hydrating = false;
           if (closed) return;
           events.failed(error);
@@ -336,6 +341,7 @@ export function durableProjectPersistence(identity, indexedDB_ = globalThis.inde
         },
         async flush() {
           await hydration;
+          if (facts.failed) throw hydrationError;
           // An explicit flush writes now, so the pending pause is not needed.
           clearTimeout(writeTimer);
           writeTimer = null;
@@ -354,6 +360,7 @@ export function durableProjectPersistence(identity, indexedDB_ = globalThis.inde
         // the delete so it cannot recreate the record.
         async discard() {
           await hydration;
+          if (facts.failed) throw hydrationError;
           closed = true;
           clearTimeout(writeTimer);
           writeTimer = null;

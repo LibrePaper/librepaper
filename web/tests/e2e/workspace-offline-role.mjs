@@ -41,6 +41,7 @@ async function main() {
   await installRoomOutage(context);
   await runDowngradeRound("Source", peerId, peerCookie);
   await runDowngradeRound("Visual", peerId, peerCookie);
+  await runSuggesterRound(peerId, peerCookie);
 }
 
 async function assertPeerRole(slug, cookie, role, canEdit) {
@@ -141,6 +142,96 @@ async function runDowngradeRound(mode, accountId, peerCookie) {
   assert.deepEqual(texts(await snapshot(slug)).sort(), expectedTexts.sort(), "server snapshot has exactly one copy of the recovered edit");
   await page.close();
   console.log(`workspace-offline-role (${mode}): browser sent no pending bytes during the server-side downgrade and restored editor recovered the exact local edit`);
+}
+
+async function runSuggesterRound(accountId, peerCookie) {
+  const ordinary = " Pending ordinary edit.";
+  const tracked = " Pending tracked edit.";
+  const suggestion = " New suggestion.";
+  const project = await deployment.publish({
+    title: "Offline editor returns as suggester",
+    source_format: "markdown",
+    source: "# Offline role downgrade\n\nOrdinary line.\n\nTracked line.\n\nSuggestion line.\n",
+  });
+  const slug = project.slug;
+  deployment.postgres.setDocumentGrant({ slug, accountId, role: "editor" });
+  await assertPeerRole(slug, peerCookie, "editor", true);
+  const page = await context.newPage();
+  page.setDefaultTimeout(20000);
+  const editor = page.locator(".cm-content");
+  const tracking = page.locator(".tracking-toggle input");
+  const changes = page.locator(".changes-panel");
+  const insertions = page.locator(".change-row .insertion");
+  const showChanges = async () => {
+    if (await changes.isVisible()) return;
+    await page.locator('button[aria-label="Changes"], button[data-tip="Changes"]').first().click();
+    await changes.waitFor({ state: "visible" });
+  };
+  const append = async (line, text) => {
+    const target = editor.locator(".cm-line").filter({ hasText: line });
+    await target.click();
+    await page.keyboard.press("End");
+    await page.keyboard.insertText(text);
+    await until("inserted " + text.trim(), async () => (await target.innerText()).includes(text));
+  };
+  const serverText = async () => texts(await snapshot(slug)).find(text => text.includes("Ordinary line."));
+  const metadata = `**/api/documents/${slug}`;
+
+  try {
+    await page.goto(new URL(`/docs/${slug}`, deployment.browserBase).href);
+    await editor.waitFor({ state: "visible", timeout: 60000 });
+    await showChanges();
+    assert.equal(await tracking.isChecked(), false, "editor starts with tracking off");
+    const original = await serverText();
+    assert.ok(original);
+    await page.route(metadata, route => route.fulfill({ status: 503 }));
+    await disconnectRoom(page);
+    await page.locator(".presence-offline").waitFor({ state: "visible", timeout: 60000 });
+    await append("Ordinary line.", ordinary);
+    await page.locator(".tracking-toggle").click();
+    await until("editor tracking enabled", () => tracking.isChecked());
+    await append("Tracked line.", tracked);
+    await insertions.filter({ hasText: tracked.trim() }).first().waitFor({ state: "visible" });
+    assert.equal(await insertions.filter({ hasText: ordinary.trim() }).count(), 0);
+    await page.waitForFunction(() => window.dispatchEvent(new Event("beforeunload", { cancelable: true })));
+    assert.equal(await serverText(), original, "neither edit reached the server while offline");
+
+    deployment.postgres.setDocumentGrant({ slug, accountId, role: "suggester" });
+    await assertPeerRole(slug, peerCookie, "suggester", false);
+    await page.unroute(metadata);
+    await restoreRoom(page);
+    await page.reload();
+    await editor.waitFor({ state: "visible", timeout: 60000 });
+    await showChanges();
+    await until("suggester tracking locked on", async () => (await tracking.isDisabled()) && (await tracking.isChecked()));
+
+    await append("Suggestion line.", suggestion);
+    await insertions.filter({ hasText: suggestion.trim() }).first().waitFor({ state: "visible" });
+    const suggestedText = await until("tracked suggestion reached the server", async () => {
+      const source = await serverText();
+      return source?.includes(suggestion) && source;
+    }, 60000);
+    assert.ok(!suggestedText.includes(ordinary), "the downgraded session did not replay untracked editor text");
+
+    deployment.postgres.setDocumentGrant({ slug, accountId, role: "editor" });
+    await assertPeerRole(slug, peerCookie, "editor", true);
+    await page.reload();
+    await editor.waitFor({ state: "visible", timeout: 60000 });
+    const recoveredText = original
+      .replace("Ordinary line.", "Ordinary line." + ordinary)
+      .replace("Tracked line.", "Tracked line." + tracked)
+      .replace("Suggestion line.", "Suggestion line." + suggestion);
+    await until("promotion recovers both offline edits and retains the new suggestion", async () =>
+      (await editor.locator(".cm-line").allTextContents()).join("\n") === recoveredText, 60000);
+    await showChanges();
+    await insertions.filter({ hasText: tracked.trim() }).first().waitFor({ state: "visible" });
+    await insertions.filter({ hasText: suggestion.trim() }).first().waitFor({ state: "visible" });
+    assert.equal(await insertions.filter({ hasText: ordinary.trim() }).count(), 0);
+    await until("promoted editor persists recovered source", async () => (await serverText()) === recoveredText, 60000);
+  } finally {
+    await page.close();
+  }
+  console.log("workspace-offline-role (Suggester): offline editor text recovered on promotion and suggester tracking remained usable");
 }
 
 try {

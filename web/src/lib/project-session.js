@@ -170,7 +170,7 @@ export function uniquePresences(states, { localClient = null, localTab = "" } = 
  * mayEdit?: boolean,
  * suggestOnly?: boolean,
  * standalone?: boolean,
- * persistence?: { open?: (doc: LoroDoc, events: PersistenceEvents) => { hydration?: unknown, flush?: () => Promise<unknown>, close?: () => void, discard?: () => Promise<unknown>, takeDeferred?: () => Uint8Array[], deferredReplayed?: () => void, hydrationFacts?: () => { found?: boolean, snapshotBytes?: number, rows?: number, pendingPeers?: number, discarded?: boolean, deferredPieces?: number } } | null },
+ * persistence?: { open?: (doc: LoroDoc, events: PersistenceEvents) => { hydration?: unknown, flush?: () => Promise<unknown>, close?: () => void, discard?: () => Promise<unknown>, takeDeferred?: () => Uint8Array[], deferredReplayed?: () => void, hydrationFacts?: () => { failed?: boolean, found?: boolean, snapshotBytes?: number, rows?: number, pendingPeers?: number, discarded?: boolean, deferredPieces?: number } } | null },
  * fetchReference?: (reference: string) => Promise<Uint8Array>,
  * presenceId?: () => string,
  * presenceColour?: (seed: string, taken: string[]) => string,
@@ -890,8 +890,10 @@ export function createProjectSession({
   function reportUnjoinable() {
     if (unjoinableReported) return;
     unjoinableReported = true;
-    // The live graph excludes deferred edits that still need a server base.
-    const empty = doc.oplogVersion().toJSON().size === 0 && !persister?.hydrationFacts?.().deferredPieces;
+    // The live graph excludes deferred edits and any copy hydration could not inspect.
+    const facts = persister?.hydrationFacts?.();
+    const empty = doc.oplogVersion().toJSON().size === 0
+      && hydration !== "failed" && !facts?.failed && !facts?.deferredPieces;
     void (async () => {
       if (empty) {
         try {
