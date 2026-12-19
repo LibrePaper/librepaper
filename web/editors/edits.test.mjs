@@ -172,6 +172,8 @@ test("presence API sends all records and removes only its own records on close",
   remote.set("peer-unrelated-cm-cursor", { anchor: null, head: null });
   const before = remote.getAllStates();
   local.ephemeral.apply(remote.encodeAll());
+  // Loro orders writes by millisecond. Publish after the automatic join reply.
+  t.mock.timers.tick(1);
   const api = createApi({
     session: local,
     request: async () => new Response(null, { status: 404 }),
@@ -183,8 +185,9 @@ test("presence API sends all records and removes only its own records on close",
 
     const own = local.localPresence();
     const remoteStates = remote.getAllStates();
-    for (const key of [`${own.peer}-cm-cursor`, `${own.peer}-cm-user`, `user:${own.tab}`]) assert.ok(remoteStates[key]);
-    assert.deepEqual(remoteStates[`${own.peer}-cm-user`].name, "Local");
+    assert.equal(remoteStates[`user:${own.tab}`].file, file);
+    assert.equal(remoteStates[`${own.peer}-cm-user`].name, "Local");
+    assert.ok(remoteStates[`${own.peer}-cm-cursor`]);
 
     assert.ok(local.ephemeral.get("user:unrelated-tab"));
     api.close();
