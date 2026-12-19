@@ -94,16 +94,17 @@ suite_smoke() {
 }
 
 # The web integration tests that drive a real deployment. `make test` runs
-# these files too, but without a binary and a database each one skips, so this
-# is the only place they are known to run. Every file runs, and the failures
-# are listed at the end.
+# these files too, where deployment cases skip without a binary and database.
+# The inventory lists the files selected here. Failures are listed at the end.
 suite_integration() {
+	local tests
+	tests="$(node tools/test/inventory.mjs integration)" || return 1
 	if [[ -z "${LIBREPAPER_TEST_BINARY:-}" ]]; then make --no-print-directory "$BIN"; fi
 	with_disposable_postgres integration
 	# The tests run from web/, so the binary is named from the root.
 	case "$LIBREPAPER_TEST_BINARY" in /*) ;; *) export LIBREPAPER_TEST_BINARY="$PWD/$LIBREPAPER_TEST_BINARY" ;; esac
 	local failed="" test
-	for test in $(grep -lE 'startDeployment|deploymentBinary|LIBREPAPER_TEST_BINARY' web/tests/integration/*.mjs); do
+	while IFS= read -r test; do
 		printf '%s: ' "$(basename "$test")"
 		if (cd web && timeout 600 node --experimental-transform-types --import ./tests/helpers/ts-resolve.mjs "../$test" >/dev/null 2>&1); then
 			echo ok
@@ -111,7 +112,7 @@ suite_integration() {
 			echo FAILED
 			failed="$failed $(basename "$test")"
 		fi
-	done
+	done <<< "$tests"
 	[ -z "$failed" ] || { echo "failed:$failed"; return 1; }
 }
 

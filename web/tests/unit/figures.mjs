@@ -15,7 +15,6 @@ import { markSignedOut } from "../../src/lib/signed-out.js";
 
 const hex = (bytes) => [...bytes].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 const digestOf = async (bytes) => hex(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)));
-const tick = () => new Promise((resolve) => setTimeout(resolve, 15));
 const linkUrl = (sha) => `/api/documents/doc/assets/${sha}/link`;
 const bytesUrl = (sha) => `/api/documents/doc/assets/${sha}`;
 const isLink = (url) => url.startsWith("/api/") && url.endsWith("/link");
@@ -55,6 +54,17 @@ function flakyReply(status, options) {
 // answered on the next turn. Stores are plain Maps keyed by digest.
 function fakeIndexedDB() {
   const databases = new Map(); // name -> Map<store name, Map<key, value>>
+  let pending = 0;
+  const schedule = (run) => {
+    pending++;
+    setImmediate(() => {
+      try {
+        run();
+      } finally {
+        pending--;
+      }
+    });
+  };
   const storeOf = (stores, name) => {
     const records = stores.get(name);
     const answer = (run) => {
@@ -66,7 +76,7 @@ function fakeIndexedDB() {
       } catch (thrown) {
         error = thrown;
       }
-      setTimeout(() => {
+      schedule(() => {
         if (error) {
           request.error = error;
           request.onerror?.();
@@ -91,11 +101,11 @@ function fakeIndexedDB() {
             const step = () => {
               const i = at;
               request.result = i < rows.length
-                ? { primaryKey: rows[i][0], value: rows[i][1], continue() { at = i + 1; setTimeout(step); } }
+                ? { primaryKey: rows[i][0], value: rows[i][1], continue() { at = i + 1; schedule(step); } }
                 : null;
               request.onsuccess?.();
             };
-            setTimeout(step);
+            schedule(step);
             return request;
           },
         };
@@ -105,10 +115,17 @@ function fakeIndexedDB() {
   const api = {
     databases,
     opens: 0,
+    async settle() {
+      // Check on the next turn so promise continuations can queue follow-up
+      // requests, including the deletes after a cursor reaches its end.
+      do {
+        await new Promise((resolve) => setImmediate(resolve));
+      } while (pending > 0);
+    },
     open(name) {
       api.opens++;
       const request = {};
-      setTimeout(() => {
+      schedule(() => {
         const fresh = !databases.has(name);
         if (fresh) databases.set(name, new Map());
         const stores = databases.get(name);
@@ -440,7 +457,7 @@ __resetAssetTestState();
     const result = await gather("doc", { "fig.png": sha });
     assert.deepEqual([...result.assets["fig.png"]], [...body]);
     assert.equal(calls.filter((call) => !isLink(call.url)).length, 1, "fetched again");
-    await tick();
+    await fake.settle();
     const stored = fake.databases.get(ASSET_DATABASE).get("bytes").get(sha);
     assert.deepEqual([...stored], [...body]);
     assert.equal(fake.databases.get(ASSET_DATABASE).get("meta").get(sha).size, body.byteLength);
@@ -466,17 +483,23 @@ __resetAssetTestState();
     const bytesStore = () => fake.databases.get(ASSET_DATABASE).get("bytes");
     const metaStore = () => fake.databases.get(ASSET_DATABASE).get("meta");
     await gather("doc", { "1.png": shas[0] });
-    await tick();
+    await fake.settle();
+    assert.deepEqual([...bytesStore().keys()], [shas[0]]);
     await gather("doc", { "2.png": shas[1] });
-    await tick();
+    await fake.settle();
+    assert.deepEqual([...bytesStore().keys()], shas.slice(0, 2));
+    // Give the first two writes distinct ages even if they share a clock tick.
+    metaStore().get(shas[0]).used = 1;
+    metaStore().get(shas[1]).used = 2;
     await gather("doc", { "3.png": shas[2] });
-    await tick();
+    await fake.settle();
     const expected = [shas[1], shas[2]].sort();
     assert.deepEqual([...metaStore().keys()].sort(), expected, "the oldest entry was evicted from meta");
     assert.deepEqual([...bytesStore().keys()].sort(), expected, "and from bytes");
     await gather("doc", { "huge.png": shas[3] });
-    await tick();
-    assert.equal(bytesStore().has(shas[3]), false, "an asset over the cap is not stored");
+    await fake.settle();
+    assert.deepEqual([...bytesStore().keys()].sort(), expected, "an asset over the cap is not stored");
+    assert.deepEqual([...metaStore().keys()].sort(), expected);
   }, { indexedDB: fake, capBytes: 100 });
 }
 
@@ -581,7 +604,7 @@ __resetAssetTestState();
   }, async () => {
     keep([shaB, shaC]);
     await gather("doc", { "c.png": shaC });
-    await tick();
+    await fake.settle();
     const bytesStore = fake.databases.get(ASSET_DATABASE).get("bytes");
     const metaStore = fake.databases.get(ASSET_DATABASE).get("meta");
     assert.equal(bytesStore.has(shaA), false, "the old entry that is not kept is evicted");
@@ -612,7 +635,7 @@ __resetAssetTestState();
   }, async () => {
     keep([shaB, shaC, shaD]);
     await gather("doc", { "c.png": shaC });
-    await tick();
+    await fake.settle();
     const bytesStore = fake.databases.get(ASSET_DATABASE).get("bytes");
     const metaStore = fake.databases.get(ASSET_DATABASE).get("meta");
     assert.equal(bytesStore.has(shaA), false, "the evictable entry goes first");
@@ -642,7 +665,7 @@ __resetAssetTestState();
     keep([shaB]);
     release();
     await gather("doc", { "c.png": shaC });
-    await tick();
+    await fake.settle();
     const bytesStore = fake.databases.get(ASSET_DATABASE).get("bytes");
     assert.equal(bytesStore.has(shaB), false, "after release the entry is no longer kept, so it is evicted");
     assert.equal(bytesStore.has(shaC), true);
@@ -704,7 +727,7 @@ await scenario((url) => {
   }, async () => {
     const result = await gather("doc", { "fig.png": sha });
     assert.deepEqual([...result.assets["fig.png"]], [...body]);
-    await tick();
+    await fake.settle();
     assert.equal(fake.opens, 0);
     assert.equal(fake.databases.size, 0);
   }, { indexedDB: fake });
