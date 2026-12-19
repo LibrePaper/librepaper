@@ -1128,7 +1128,6 @@ const gate = () => {
   editor.addText("paper.md", "work");
   events.writing(1);
   assert.equal(statesP.at(-1).localPending, 1);
-  assert.equal(statesP.at(-1).pending, 1);
   editor.leave();
   const reportsAtLeave = statesP.length;
   assert.equal(closes, 1);

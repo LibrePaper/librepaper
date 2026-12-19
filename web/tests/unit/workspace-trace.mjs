@@ -158,12 +158,15 @@ async function trace(operations) {
           const rows = remoteRows.splice(0);
           if (operation.reverse) rows.reverse();
           delivery.push(rows.map(row => row.label));
-          await local.session.rows({ protocol, vector: head(server), updates: rows.map(row => row.update) });
+          const from = server.oplogVersion();
+          await local.session.rows({ protocol, vector: encode(from.encode()), updates: rows.map(row => row.update) });
           assert.equal(local.session.joined, true, "joined across reordered rows");
           seenRight = right;
-          const updates = sendToServer(local);
-          assert.ok(updates.length, "reconnect sent a catch-up frame");
-          for (const update of updates) peer.session.apply(update);
+          const expectedUpdate = encode(local.session.doc.export({ mode: "update", from }));
+          assert.equal(local.sent.length, 1, "reconnect sends exactly one catch-up frame");
+          assert.equal(local.sent[0].update, expectedUpdate, "catch-up exports exactly the history beyond the room head");
+          const [update] = sendToServer(local);
+          peer.session.apply(update);
           seenLeft = left;
           seenPath = path;
           assert.equal(local.state().pending > 0, dirty, "transport acknowledgement versus durability");
@@ -263,12 +266,22 @@ test("offline undo across a rename survives reversed peer rows and reload", asyn
   ]);
 });
 
-const seeds = process.env.WORKSPACE_TRACE_SEED === undefined
-  ? [0, 1, 42, 2026, 0x5eed, 0xdeadbeef]
-  : [Number(process.env.WORKSPACE_TRACE_SEED)];
+test("a clean reconnect after durable coverage stays saved", async () => {
+  await exercise("clean-reconnect", [
+    { kind: "local", insert: "x" },
+    { kind: "reconnect" },
+    { kind: "reconnect" },
+  ]);
+});
+
+const replaySeed = process.env.WORKSPACE_TRACE_SEED;
+if (replaySeed !== undefined) {
+  assert.ok(/^\d+$/.test(replaySeed) && Number(replaySeed) <= 0xffffffff,
+    "WORKSPACE_TRACE_SEED must be a decimal integer from 0 through 4294967295");
+}
+const seeds = replaySeed === undefined ? [0, 1, 42, 2026, 0x5eed, 0xdeadbeef] : [Number(replaySeed)];
 for (const seed of seeds) {
   test(`workspace state trace seed ${seed}`, async () => {
-    assert.ok(Number.isSafeInteger(seed), "WORKSPACE_TRACE_SEED must be an integer");
     await exercise(seed, generated(seed));
   });
 }

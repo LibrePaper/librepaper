@@ -59,6 +59,10 @@ async function runDowngradeRound(mode) {
     await page.getByRole("switch", { name: "Visual mode" }).click();
     await prose.getByText("Original text.", { exact: true }).waitFor({ state: "visible" });
   }
+  let updates = 0;
+  page.on("websocket", socket => socket.on("framesent", ({ payload }) => {
+    if (typeof payload === "string" && payload.includes('"doc-update')) updates++;
+  }));
   await deployment.halt();
   await page.locator(".presence-offline").waitFor({ state: "visible", timeout: 60000 });
   const offlineEdit = originalText.replace("Original text.", "Original text. Pending offline edit.");
@@ -88,18 +92,22 @@ async function runDowngradeRound(mode) {
   await deployment.restart();
   await until("automatic downgrade navigation", async () =>
     (await page.evaluate(() => performance.timeOrigin)) !== initialTimeOrigin && metadataCount >= 2, 60000);
-  await page.locator("main.reader").waitFor({ state: "visible", timeout: 60000 });
+  const reader = page.locator("main.reader");
+  await reader.getByText("Original text.", { exact: true }).first().waitFor({ state: "visible", timeout: 60000 });
   const editable = editor.or(page.locator('.pm-paper .ProseMirror[contenteditable="true"]'));
-  await until("commenter Reader has no editable Source or Visual editor", async () => !(await editable.count()), 60000);
+  assert.equal(await editable.count(), 0, "commenter Reader has no editable Source or Visual editor");
   assert.deepEqual(texts(await snapshot(slug)).sort(), texts(initial).sort(), "offline edit did not reach the server snapshot");
+
+  assert.equal(updates, 0, "the browser sends no document updates through the simulated downgrade");
 
   await page.unroute(`**/api/documents/${slug}`);
   await page.reload();
   if (mode === "Visual") {
-    await editor.or(prose).first().waitFor({ state: "visible" });
-    if (await editor.isVisible()) await page.getByRole("switch", { name: "Visual mode" }).click();
-    await prose.getByText("Original text. Pending offline edit.", { exact: true }).waitFor({ state: "visible" });
-    await page.getByRole("switch", { name: "Visual mode" }).click();
+    const visualSwitch = page.getByRole("switch", { name: "Visual mode" });
+    await visualSwitch.waitFor({ state: "visible", timeout: 60000 });
+    if ((await visualSwitch.getAttribute("aria-checked")) === "false") await visualSwitch.click();
+    await prose.getByText("Original text. Pending offline edit.", { exact: true }).waitFor({ state: "visible", timeout: 60000 });
+    await visualSwitch.click();
   }
   await page.locator(".cm-content").waitFor({ state: "visible", timeout: 60000 });
   const editorLines = () => page.locator(".cm-content .cm-line").allTextContents().then((lines) => lines.join("\n"));
@@ -110,7 +118,7 @@ async function runDowngradeRound(mode) {
   const expectedTexts = texts(initial).map((text) => text === originalText ? offlineEdit : text);
   assert.deepEqual(texts(await snapshot(slug)).sort(), expectedTexts.sort(), "server snapshot has exactly one copy of the recovered edit");
   await page.close();
-  console.log(`workspace-offline-role (${mode}): commenter received no pending bytes and restored editor recovered the exact local edit`);
+  console.log(`workspace-offline-role (${mode}): browser sent no pending bytes during simulated downgrade and restored editor recovered the exact local edit`);
 }
 
 try {

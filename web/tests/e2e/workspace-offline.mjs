@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { installRoomOutage, disconnectRoom, restoreRoom } from "../helpers/room-outage.mjs";
-// Exercise a signed-in Reader's real disconnect, local durability, reload and
-// reconnect path. Requires a built binary, Chromium and disposable PostgreSQL.
+// Exercise a signed-in Reader's real disconnect, local durability, reload,
+// browser restart and reconnect path. Requires a built binary, Chromium and disposable PostgreSQL.
 import { chromium } from "playwright-core";
 import { requireChromiumExecutable } from "../helpers/browser-executable.mjs";
 import { deploymentBinary, startDeployment, until } from "../helpers/deployment.mjs";
@@ -17,7 +20,7 @@ const visualEdit = " Café 東京 🌱";
 const firstEdit = "First edit after disconnect.";
 const reloadEdit = "Second edit after reload.";
 const pageUrl = (slug) => new URL(`/docs/${slug}`, deployment.browserBase).href;
-let browser;
+let profile;
 let context;
 let page;
 
@@ -65,20 +68,29 @@ async function waitOfflineBadgeSustained() {
   assert.equal(await badge.textContent(), label, "offline badge remains stable beyond the disconnect grace period");
 }
 
-async function main() {
-  browser = await chromium.launch({ executablePath: requireChromiumExecutable(), headless: true, args: ["--no-sandbox"] });
-  context = await browser.newContext({ viewport: { width: 1400, height: 900 }, ignoreHTTPSErrors: true });
+async function openProfile() {
+  context = await chromium.launchPersistentContext(profile, {
+    executablePath: requireChromiumExecutable(),
+    headless: true,
+    args: ["--no-sandbox"],
+    viewport: { width: 1400, height: 900 },
+    ignoreHTTPSErrors: true,
+  });
   await context.addCookies([{
     name: "librepaper_session",
     value: deployment.cookie.slice(deployment.cookie.indexOf("=") + 1),
     url: deployment.browserBase,
   }]);
+  await installRoomOutage(context);
+  [page] = context.pages();
+  page.setDefaultTimeout(20000);
+}
 
+async function main() {
+  profile = await mkdtemp(join(tmpdir(), "librepaper-workspace-offline-"));
+  await openProfile();
   const project = await deployment.publish({ title: "Offline reader", source_format: "markdown", source: original });
   const slug = project.slug;
-  await installRoomOutage(context);
-  page = await context.newPage();
-  page.setDefaultTimeout(20000);
   await page.goto(pageUrl(slug));
   await page.locator(".cm-content").waitFor({ state: "visible" });
   await until("cached Reader shell is ready", () => page.evaluate(`navigator.serviceWorker?.ready.then((registration) => Boolean(registration.active))`), 30000);
@@ -132,7 +144,18 @@ async function main() {
   await until("full offline reload hydrates all edits", async () => await editorText() === expectedAfterReload, 20000);
   assert.equal(await page.evaluate(() => navigator.onLine), false);
   assert.equal(textIn(await snapshot(slug)), original, "offline edits still exist only in this profile");
-  await context.setOffline(false);
+
+  // Closing the persistent context exits Chromium and leaves the profile on disk.
+  await context.close();
+  context = undefined;
+  await openProfile();
+  await page.addInitScript((origin) => {
+    if (location.origin === origin) sessionStorage.setItem("blockRoom", "1");
+  }, new URL(deployment.browserBase).origin);
+  await page.goto(pageUrl(slug));
+  await waitOfflineBadgeSustained();
+  await until("browser restart hydrates all local edits", async () => await editorText() === expectedAfterReload, 20000);
+  assert.equal(textIn(await snapshot(slug)), original, "relaunch leaves offline edits undelivered");
 
   // Let the room reconnect automatically without another reload.
   await restoreRoom(page);
@@ -140,13 +163,19 @@ async function main() {
   await until("exact source reaches server", async () => textIn(await snapshot(slug)) === expectedAfterReload, 30000);
   await until("reconnected editor converges exactly", async () => await editorText() === expectedAfterReload, 30000);
   assert.equal(textIn(await snapshot(slug)), expectedAfterReload, "server snapshot contains the exact recovered text");
-  console.log("workspace offline e2e: disconnected edits persisted, survived reload, and converged after reconnect");
+  console.log("workspace offline e2e: disconnected edits survived reload and browser restart, then converged after reconnect");
 }
 
 try {
   await main();
 } finally {
-  await context?.close();
-  await browser?.close();
-  await deployment.stop();
+  try {
+    await context?.close();
+  } finally {
+    try {
+      if (profile) await rm(profile, { recursive: true, force: true });
+    } finally {
+      await deployment.stop();
+    }
+  }
 }
