@@ -8,6 +8,7 @@ export function createRunPreview({ preference: initialPreference, schedule, coor
 
   function showRun(run, path) {
     if (!run || run.path !== path) return;
+    if (run.quarto) stale = run.sourceGeneration !== schedule.generation;
     const page = run.page.kind === "pdf"
       ? { ...run.page, bytes: run.page.bytes.slice() }
       : run.page;
@@ -39,7 +40,7 @@ export function createRunPreview({ preference: initialPreference, schedule, coor
       const page = pdf
         ? { kind: "pdf", sha: digest, bytes: new Uint8Array(rendered.pdf).slice() }
         : { kind: "html", html: rendered.html };
-      last = { path, sourceGeneration, page };
+      last = { path, sourceGeneration, page, quarto };
       if (quarto) stale = sourceGeneration !== schedule.generation;
       return last;
     },

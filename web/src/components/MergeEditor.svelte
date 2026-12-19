@@ -1,44 +1,27 @@
 <script>
-  // A compact two pane merge editor. The old label is deliberately
-  // read-only; the live side is editable and is written back through the
-  // caller after every accepted hunk or manual edit.
+  // A read-only comparison or historical source snapshot.
   import { m } from "../lib/paraglide/messages.js";
   import { untrack } from "svelte";
-  import { EditorState, Prec, StateEffect, StateField } from "@codemirror/state";
+  import { EditorState, StateEffect, StateField } from "@codemirror/state";
   import { Decoration, EditorView, lineNumbers, keymap } from "@codemirror/view";
-  import { defaultKeymap, indentWithTab } from "@codemirror/commands";
+  import { defaultKeymap } from "@codemirror/commands";
   import { MergeView, getChunks, unifiedMergeView } from "@codemirror/merge";
-  import { LoroExtensions } from "../../vendor/loro-codemirror/index.ts";
-  import { undoManagerField, undo as undoCommand, redo as redoCommand } from "../lib/loro-undo.js";
-  import { UndoManager } from "loro-crdt";
-  import { DIRECTORY_ORIGIN } from "../lib/project-session.js";
   import { sourceLanguage } from "../lib/source-language.js";
   import { wordDiff } from "../lib/word-diff.js";
   import { sourceHighlighting } from "../lib/source-highlight.js";
-  import IconButton from "./IconButton.svelte";
 
   let {
     path = "",
     oldText = "",
     newText = "",
-    liveText = null,
-    ephemeral = null,
-    loroDoc = null,
-    editable = false,
     diff = true,
     baselineLabel = m.mergeeditor_baseline_default(),
     targetLabel = m.mergeeditor_target_default(),
-    // A short remark for the header, such as which file the comparison is
-    // about.
-    note = "",
     // Off when the caller shows the sides itself, as the history workspace does.
     header = true,
-    onlive,
-    onclose,
     // Called with the number of changed blocks after each (re)build.
     onchanges = undefined,
-    // When > 0 (and the view is a read-only diff), a host narrower than this
-    // many CSS pixels shows one unified editor instead of two panes.
+    // A positive threshold switches narrow comparisons to one unified pane.
     unifiedBelow = 0,
   } = $props();
 
@@ -86,7 +69,7 @@
     provide: (field) => EditorView.decorations.from(field),
   });
 
-  const unified = $derived(unifiedBelow > 0 && diff && !editable && hostWidth > 0 && hostWidth < unifiedBelow);
+  const unified = $derived(unifiedBelow > 0 && diff && hostWidth > 0 && hostWidth < unifiedBelow);
 
   $effect(() => {
     if (!host) return;
@@ -98,57 +81,30 @@
     return () => observer.disconnect();
   });
 
-  // `side` names the pane a screen reader has landed in: CodeMirror's editable
-  // is a textbox, and two unnamed textboxes side by side are two of "edit
-  // text" with nothing to tell them apart.
-  function extensions(readOnly = false, collaborative = false, side = "", loroDoc = null, loroText = null, undoManager = null) {
-    // Ours has to outrank the Mod-z LoroExtensions binds at Prec.high, and
-    // `undoManagerField` hands it the same manager. See lib/loro-undo.js.
-    const keyboardExtensions = collaborative && loroDoc && loroText && undoManager
-      ? [undoManagerField.init(() => undoManager),
-         Prec.highest(keymap.of([
-           { key: "Mod-z", run: undoCommand, preventDefault: true },
-           { key: "Mod-Shift-z", run: redoCommand, preventDefault: true },
-         ]))]
-      : [];
-    const collaborativeExtensions = collaborative && loroDoc && loroText && undoManager
-      ? [LoroExtensions(loroDoc, undefined, undoManager, () => loroText)]
-      : [];
+  // Label each content region with its version for screen readers.
+  function extensions(side) {
     return [
       EditorView.contentAttributes.of({ "aria-label": side || m.common_source() }),
       lineNumbers(),
-      keymap.of([indentWithTab, ...defaultKeymap]),
-      ...keyboardExtensions,
+      keymap.of(defaultKeymap),
       EditorView.lineWrapping,
       activeField,
-      ...collaborativeExtensions,
       sourceHighlighting,
       sourceLanguage(path),
-      ...(readOnly ? [EditorState.readOnly.of(true), EditorView.editable.of(false)] : []),
+      EditorState.readOnly.of(true),
+      EditorView.editable.of(false),
     ];
   }
 
   $effect(() => {
-    // Rebuild when permissions change. This matters when an editor's lease is
-    // revoked while a comparison is open: the editable side disappears with
-    // the permission and no stale revert control remains actionable.
-    void editable;
     const single = unified;
     if (!host) return;
-    // An undo manager is built from the document, not from one text in it:
-    // it records the operations this peer made, and a peer makes them across
-    // files. Handing it the text threw "expected instance of LoroDoc" from
-    // inside wasm while the effect was running, which Svelte reported as an
-    // unhandled rejection naming neither this line nor the argument.
-    const undoManager = editable && liveText && loroDoc
-      ? new UndoManager(loroDoc, { excludeOriginPrefixes: [DIRECTORY_ORIGIN] })
-      : null;
     merge = diff && single
       ? new EditorView({
         state: EditorState.create({
           doc: String(newText || ""),
           extensions: [
-            extensions(true, false, targetLabel),
+            extensions(targetLabel),
             unifiedMergeView({ original: String(oldText || ""), highlightChanges: true, gutter: true, mergeControls: false, collapseUnchanged: collapse, diffConfig }),
           ],
         }),
@@ -156,13 +112,9 @@
       })
       : diff
       ? new MergeView({
-        a: { doc: String(oldText || ""), extensions: extensions(true, false, baselineLabel) },
-        b: {
-          doc: liveText?.toString() ?? String(newText || ""),
-          extensions: extensions(!editable, Boolean(editable && liveText), targetLabel, editable && liveText ? loroDoc : null, editable && liveText ? liveText : null, undoManager),
-        },
+        a: { doc: String(oldText || ""), extensions: extensions(baselineLabel) },
+        b: { doc: String(newText || ""), extensions: extensions(targetLabel) },
         orientation: "a-b",
-        ...(editable ? { revertControls: "a-to-b" } : {}),
         highlightChanges: true,
         gutter: true,
         collapseUnchanged: collapse,
@@ -170,7 +122,7 @@
         parent: host,
       })
       : new EditorView({
-        state: EditorState.create({ doc: String(oldText || ""), extensions: extensions(true, false, baselineLabel) }),
+        state: EditorState.create({ doc: String(oldText || ""), extensions: extensions(baselineLabel) }),
         parent: host,
       });
     active = -1;
@@ -193,10 +145,6 @@
       chunkList = [];
     };
   });
-
-  export function changeCount() {
-    return chunkList.length;
-  }
 
   // Scrolls change `index` (0-based, document order) to the middle of the host
   // and marks it. The host is the scroller, not the editors, so after asking
@@ -232,10 +180,7 @@
     <header class="merge-toolbar flex items-center justify-between gap-2 border-[var(--color-divider)] border-b p-2">
       <div class="truncate text-sm">
         <strong>{path || m.mergeeditor_document()}</strong><span class="panel-muted">{diff ? m.mergeeditor_sides({ baseline: baselineLabel, target: targetLabel }) : m.mergeeditor_source_only({ baseline: baselineLabel })}</span>
-        {#if note}<span class="panel-muted"> — {note}</span>{/if}
       </div>
-      {#if onlive}<button type="button" class="btn btn-sm lp-control-tonal-brand" onclick={() => onlive()}>{m.mergeeditor_restore()}</button>{/if}
-      {#if onclose}<IconButton icon="x" label={m.mergeeditor_close()} tone="plain" onclick={() => onclose()} />{/if}
     </header>
   {/if}
   <div class="merge-host min-h-0 flex-1" bind:this={host}></div>

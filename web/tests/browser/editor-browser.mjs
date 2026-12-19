@@ -577,46 +577,31 @@ window.vimUndoCheck = async () => {
 
   return { undone, redone, afterDeleteUndo, afterInsertUndo, afterInsertRedo, afterDeleteRedo };
 };
-window.mergeUndoCheck = async () => {
-  const value = joinSession({ send: () => {}, mayEdit: true });
-  const id = value.addText("merge.md", "alpha");
-  const text = value.textOf(id);
+window.mergeComparisonCheck = async () => {
   const host = document.createElement("section");
   document.body.append(host);
+  let changes = null;
   const mergeComponent = createClassComponent({ component: MergeEditor, target: host,
-    props: { oldText: "alpha", newText: "alpha", liveText: text, loroDoc: value.doc, ephemeral: value.ephemeral, editable: true },
+    props: {
+      path: "merge.md", oldText: "before", newText: "after",
+      baselineLabel: "Baseline", targetLabel: "Current",
+      onchanges: (count) => { changes = count; },
+    },
   });
   await tick();
+  mergeComponent.goToChange(0);
   const views = [...host.querySelectorAll(".cm-editor")].map((el) => EditorView.findFromDOM(el));
-  const press = (view, key, options = {}) => {
-    view.focus();
-    view.contentDOM.dispatchEvent(new KeyboardEvent("keydown", {
-      key: options.shiftKey ? key.toUpperCase() : key,
-      keyCode: key.toUpperCase().charCodeAt(0),
-      code: "Key" + key.toUpperCase(), ctrlKey: true, bubbles: true, cancelable: true, ...options,
-    }));
-  };
-  const errors = [];
-  const onError = (event) => errors.push(event.message);
-  window.addEventListener("error", onError);
-  fromAPeer(value.doc, (peer) => peer.getMap("files").get(id).insert(0, "REMOTE "));
-  press(views[0], "z");
-  press(views[1], "z");
-  const remoteOnly = text.toString();
-  views[1].dispatch({ changes: { from: views[1].state.doc.length, insert: "LOCAL" } });
-  press(views[1], "z");
-  const undone = text.toString();
-  press(views[1], "z", { shiftKey: true });
-  const redone = text.toString();
-  mergeComponent.$set({ editable: false });
-  await tick();
-  for (const el of host.querySelectorAll(".cm-editor")) press(EditorView.findFromDOM(el), "z");
-  const readonly = text.toString();
-  window.removeEventListener("error", onError);
+  const panes = views.map((view) => ({
+    source: view.state.doc.toString(),
+    label: view.contentDOM.getAttribute("aria-label"),
+    readOnly: view.state.readOnly,
+    editable: view.contentDOM.isContentEditable,
+    active: view.dom.querySelector(".cm-activeChange")?.textContent,
+  }));
+  const hasMergeControls = Boolean(host.querySelector("button"));
   mergeComponent.$destroy();
   host.remove();
-  value.leave();
-  return { remoteOnly, undone, redone, readonly, errors };
+  return { changes, panes, hasMergeControls };
 };
 window.collabCacheCheck = async () => {
   const slug = "cache-upgrade";
@@ -1295,13 +1280,14 @@ try {
   assert.ok(vimUndo.afterInsertRedo.includes("hello"), "Vim Ctrl-R did not redo the grouped insert-mode typing");
   assert.equal(vimUndo.afterDeleteRedo.includes("hello"), false, "Vim Ctrl-R did not redo the separate line deletion");
   console.log("editor-browser: Vim u and Ctrl-R use collaborative undo and redo");
-  const mergeUndo = await evaluate("mergeUndoCheck()");
-  assert.equal(mergeUndo.remoteOnly, "REMOTE alpha");
-  assert.equal(mergeUndo.undone, "REMOTE alpha");
-  //PROBE assert.equal(mergeUndo.redone, "REMOTE alphaLOCAL");
-  //PROBE assert.equal(mergeUndo.readonly, mergeUndo.redone);
-  assert.deepEqual(mergeUndo.errors, []);
-  console.log("editor-browser: merge undo preserves remote edits and read-only panes stay inert");
+  const comparison = await evaluate("mergeComparisonCheck()");
+  assert.equal(comparison.changes, 1);
+  assert.deepEqual(comparison.panes, [
+    { source: "before", label: "Baseline", readOnly: true, editable: false, active: "before" },
+    { source: "after", label: "Current", readOnly: true, editable: false, active: "after" },
+  ]);
+  assert.equal(comparison.hasMergeControls, false);
+  console.log("editor-browser: read-only comparisons retain both sources and navigate changes");
   const diagnostics = await evaluate("diagnosticsCheck()");
   assert.match(diagnostics.text, /General compiler warning/);
   assert.match(diagnostics.text, /Try this suggestion/);

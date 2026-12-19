@@ -80,7 +80,7 @@
     {#if note}<p class="git-file-note">{note}</p>{/if}
     <div class="git-file-host">
       {#if MergeEditor}
-        <MergeEditor {path} {oldText} {newText} editable={false} unifiedBelow={720}
+        <MergeEditor {path} {oldText} {newText} unifiedBelow={720}
                      baselineLabel={oldLabel} targetLabel={newLabel} />
       {:else if mergeFailed}
         <p role="alert">{m.gitfileworkspace_editor_failed()}</p>

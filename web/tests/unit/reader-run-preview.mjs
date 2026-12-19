@@ -73,3 +73,21 @@ test("clearing the frame republishes the held run once and updates staleness", (
   assert.equal(controller.hold(true, path), true);
   assert.equal(effects.length, 8);
 });
+
+test("switching back to stored Quarto output after editing the draft marks the output stale", () => {
+  const { effects, schedule, controller } = setup();
+  const path = "paper.qmd";
+  const context = { format: "quarto", allowed: true, path, output: "html" };
+  controller.record(path, 1, { html: "<p>Run output</p>" }, { quarto: true });
+
+  controller.select("draft");
+  schedule.generation++;
+  assert.equal(controller.hold(controller.active(context), path), false);
+  assert.equal(controller.stale, false);
+
+  controller.select("run");
+  assert.equal(controller.active(context), true);
+  controller.show(path);
+  assert.deepEqual(effects.at(-1), [{ kind: "html", html: "<p>Run output</p>" }, 1]);
+  assert.equal(controller.stale, true);
+});
