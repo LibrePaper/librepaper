@@ -127,19 +127,24 @@ async function checkSourceAfterTextReplacement(page) {
 
   // Replace the text while Source is still mounted on the previous container.
   const next = "Replaced while Source was open.";
-  await page.evaluate(text => window.replaceCurrentText(text), next);
-  const displayed = await source.textContent();
-  const result = await page.evaluate(() => window.editorComponent().replaceIn(
-    window.activeFile(), [{ from: 0, to: 0, insert: "STALE" }],
-  ));
-  assert.equal(result, false);
-  assert.equal(await source.textContent(), displayed);
+  const { textId, stale } = await page.evaluate(text => {
+    const textId = window.replaceCurrentText(text);
+    const stale = window.editorComponent().replaceIn(window.activeFile(), [{ from: 0, to: 0, insert: "STALE" }]);
+    return { textId, stale };
+  }, next);
+  assert.equal(stale, false);
+  await source.getByText(next, { exact: true }).waitFor();
   assert.equal(await page.evaluate(() => window.currentText()), next);
 
-  await source.focus();
+  const binding = await page.evaluate(() => {
+    const editor = window.editorComponent();
+    editor.selectIn(window.activeFile(), 0, 0, { focus: true });
+    return editor.activeSelection()?.textBinding;
+  });
+  assert.equal(binding, textId);
   await page.keyboard.press("y");
-  assert.equal(await source.textContent(), displayed);
-  assert.equal(await page.evaluate(() => window.currentText()), next);
+  assert.equal(await source.textContent(), "y" + next);
+  assert.equal(await page.evaluate(() => window.currentText()), "y" + next);
 }
 
 async function checkBackwardSelectionAcrossRemoteBatch(page) {

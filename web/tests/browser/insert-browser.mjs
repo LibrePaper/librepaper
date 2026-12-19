@@ -148,10 +148,16 @@ window.sourceBibliographyContainerCheck = async () => {
   await setupInsert('markdown', source);
   const bibliography = session.addText(path, '@article{existing,title={Existing}}');
   const original = session.textOf(bibliography).toString();
+  const position = source.indexOf('AFTER');
+  selectInsert(position);
+  const stale = component.getInsertContext();
+  view().contentDOM.blur();
+  const replacement = source.replace('AFTER', 'REPLACED');
   fromAPeer(session.doc, peer => {
     const text = peer.getMap('files').setContainer(file, new LoroText());
-    text.insert(0, source);
+    text.insert(0, replacement);
   });
+  const insertedWhileStale = component.applyInsertResult({ text: 'BAD' }, stale);
   // Invoke import before the editor can rebind to the replacement container.
   let refused = false;
   try {
@@ -159,8 +165,15 @@ window.sourceBibliographyContainerCheck = async () => {
   } catch (error) {
     refused = error.message === 'This file changed or was removed. Select it again.';
   }
-  return { refused, untouched: session.textOf(bibliography).toString() === original };
+  await tick();
+  const rebound = view().state.doc.toString() === replacement;
+  const focused = view().hasFocus;
+  selectInsert(position);
+  const insertedAfterRebind = component.applyInsertResult({ text: 'BAD' }, stale);
+  return { refused, untouched: session.textOf(bibliography).toString() === original,
+    insertedWhileStale, rebound, focused, insertedAfterRebind };
 };
+window.sourceContainerText = () => session.textOf(file).toString();
 let sourceTarget;
 window.switchToVisual=async()=>{
   selectInsert(0,5);
@@ -660,7 +673,12 @@ try {
   assert.deepEqual(trackedInsert.changeFiles,trackedInsert.expectedFiles,"the tracked Insert and its cross-file edit are each recorded as a change in their own file");
   assert.match(trackedInsert.shown,/Before TRACKED AFTER/);
   assert.deepEqual(await evaluate("fileIdentityCheck()"),{ok:false,active:"Before AFTER",old:"NOTES",replaced:"NOTES"},"an edit to a path that now names another file is refused before anything is written");
-  assert.deepEqual(await evaluate("sourceBibliographyContainerCheck()"),{refused:true,untouched:true},"Source bibliography import refuses a replaced active container before editing the bibliography");
+  assert.deepEqual(await evaluate("sourceBibliographyContainerCheck()"), {
+    refused: true, untouched: true, insertedWhileStale: false, rebound: true, focused: false, insertedAfterRebind: false,
+  }, "Source rejects stale writes, then rebinds without taking focus or reviving an old Insert target");
+  await page.command("Input.insertText", { text: "TYPED " });
+  await until("Source typing commits to the replacement container", () => evaluate("sourceContainerText().endsWith('Before TYPED REPLACED')"), 5000);
+  assert.match((await evaluate("insertState()")).text, /Before TYPED REPLACED$/);
   await evaluate("setupInsert('quarto')");await evaluate("selectInsert(7)");await chooseIn("Document","toc");await until("Quarto TOC",()=>evaluate(`Boolean(document.querySelector('[role="dialog"][data-state="open"]'))`),5000);await confirm();assert.match((await evaluate("insertState()")).text,/toc: true/);
   // A snippet inserts its placeholders as CodeMirror fields: the first is selected, and Tab moves to the next.
   await evaluate("setupInsert('markdown','Before AFTER')");await evaluate("selectInsert(7)");

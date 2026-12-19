@@ -2681,7 +2681,16 @@
         });
         queueMicrotask(() => {
           if (session !== activeSession || activeDocument !== doc) return;
-          if (view && batch.by === "local" && batch.origin !== ANCHORS_ORIGIN && batch.origin !== PRUNE_ORIGIN) {
+          const text = view && !useProseMirror && showing ? getTextFromDoc(showing) : null;
+          if (view && text && !editorController.isBound(showing, text.id)) {
+            sourceSelection = null;
+            visualSnippet = null;
+            viewEdited = false;
+            indexDirty = true;
+            bindEditorFile(showing, text.id);
+            view.setState(sourceState(showing));
+            prepareSource(false);
+          } else if (view && batch.by === "local" && batch.origin !== ANCHORS_ORIGIN && batch.origin !== PRUNE_ORIGIN) {
             if (viewEdited) viewEdited = false;
             else reconcileShown();
           }
