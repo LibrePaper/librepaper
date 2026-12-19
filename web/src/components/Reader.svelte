@@ -403,15 +403,12 @@
         location.reload();
         return;
       }
-      closeFailed = true;
     } catch (error) {
-      if (!readerDisposed) {
-        closeFailed = true;
-        warn(String(error), "reader:close-failed");
-      }
-    } finally {
-      closeInProgress = false;
+      if (readerDisposed) return;
+      warn(String(error), "reader:close-failed");
     }
+    closeFailed = true;
+    closeInProgress = false;
   }
 
   const mayEdit = $derived(lifecycle.state.mayEdit);

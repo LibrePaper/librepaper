@@ -545,8 +545,12 @@ const pageSource = [
     return ephemeral.getAllStates()[doc.peerIdStr + "-cm-cursor"] ?? null;
   };
   window.renameCurrentFile = path => {
-    current.session.doc.getMap("paths").set(current.file, path);
-    current.session.doc.commit();
+    const target = current.session.doc;
+    const peer = new LoroDoc();
+    peer.import(target.export({ mode: "snapshot" }));
+    peer.getMap("paths").set(current.file, path);
+    peer.commit();
+    target.import(peer.export({ mode: "update", from: target.oplogVersion() }));
   };
   window.replaceCurrentText = source => {
     const { doc } = current.session;
