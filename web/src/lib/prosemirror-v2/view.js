@@ -9,7 +9,7 @@ import { visualVim } from "../prosemirror-shared/vim.js";
 import { includedSource } from "./includes.js";
 import { DOMSerializer } from "prosemirror-model";
 import { schema, projection, visibleText } from "./projection.js";
-import { EditorState, Plugin, NodeSelection, TextSelection } from "prosemirror-state";
+import { AllSelection, EditorState, Plugin, NodeSelection, Selection, TextSelection } from "prosemirror-state";
 import { Decoration, DecorationSet, EditorView } from "prosemirror-view";
 import { keymap } from "prosemirror-keymap";
 import { ReplaceStep } from "prosemirror-transform";
@@ -222,6 +222,10 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
   };
   const getSourceSelection = () => {
     const { anchor, head, from, to, empty } = view.state.selection;
+    if (view.state.selection instanceof AllSelection) {
+      const range = sourceRange(snapshot, selectedPieces(from, to));
+      return range && { anchor: range.from, head: range.to };
+    }
     if (visualFields !== nativeFields && !view.state.selection.$from.sameParent(view.state.selection.$to)) {
       let unrepresentable = false;
       view.state.doc.nodesBetween(from, to, (node, pos) => {
@@ -362,12 +366,12 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
       reason: "transaction-crosses-hidden-comment" }, "transaction-crosses-hidden-comment");
     return true;
   };
-  const replace = (from, to, text, transaction = null, isolateUndo = text === "" && !view.state.selection.empty) => {
+  const planReplacement = (from, to, text) => {
     if (from < to && !text) {
       const paragraphs = deleteParagraphs(from, to);
-      if (paragraphs) return commit(paragraphs, isolateUndo);
+      if (paragraphs) return paragraphs;
     }
-    if (crossesHiddenComment(from, to, text)) return false;
+    if (crossesHiddenComment(from, to, text)) return null;
     const { field, range } = visualOwner(from, to) || {};
     const target = from < to ? replacementTarget(from, to) : null;
     const localFrom = field && nativeLocal(field, from - range.from);
@@ -380,8 +384,8 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
       styledEdge = !text || whitespaceSeam;
       if (styledEdge) {
         const replacement = planReplaceRange(snapshot, { ...target, text });
-        if (replacement) return commit(replacement, isolateUndo, transaction);
-        if (whitespaceSeam) return false;
+        if (replacement) return replacement;
+        if (whitespaceSeam) return null;
       }
     }
     const sameParent = view.state.doc.resolve(from).sameParent(view.state.doc.resolve(to));
@@ -390,9 +394,10 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
       : sameParent
         ? target && planSpan(snapshot, { pieces: target.pieces, text })
         : planParagraphSpan(snapshot, { from: nativeAt(from, 1), to: nativeAt(to, -1), text });
-    return commit(plan ?? (!styledEdge && target && planReplaceRange(snapshot, { ...target, text })),
-      isolateUndo, transaction);
+    return plan ?? (!styledEdge && target && planReplaceRange(snapshot, { ...target, text }));
   };
+  const replace = (from, to, text, transaction = null, isolateUndo = text === "" && !view.state.selection.empty) =>
+    commit(planReplacement(from, to, text), isolateUndo, transaction);
   const sameMarks = (left, right) => left.length === right.length && left.every(mark => right.includes(mark));
   const captureTypingStyle = () => {
     const { selection, storedMarks } = view.state, field = fieldFor(selection.from, selection.to);
@@ -461,19 +466,54 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
   // A handled event never reaches ProseMirror's HTML serializer. A refused one
   // sets no data, which leaves both the source and the system clipboard alone.
   let richClipboard = createRichClipboard();
-  const writeClipboard = (event, cut) => {
+  const clipboardSelection = () => {
     const { from, to } = view.state.selection;
-    if (from === to) return false;
-    event.preventDefault();
-    const data = event.clipboardData, pieces = data && selectedPieces(from, to), selected = data && selectedSource(pieces);
-    const text = data && (selectedClipboardText(snapshot, pieces, selected?.range) ?? selected?.text);
+    if (from === to) return null;
+    const pieces = selectedPieces(from, to), selected = selectedSource(pieces);
+    const text = selectedClipboardText(snapshot, pieces, selected?.range) ?? selected?.text;
+    if (!text) return null;
     const candidate = createRichClipboard();
-    const token = text && candidate.copy(snapshot, pieces, text, selected?.range);
-    if (text && (!cut || !crossesHiddenComment(from, to, "") && replace(from, to, "", null, true))) {
-      richClipboard = candidate;
-      data.setData("text/plain", text);
-      if (token) data.setData(richClipboardType, token);
+    const token = candidate.copy(snapshot, pieces, text, selected?.range);
+    return { text, token, remember: () => { richClipboard = candidate; } };
+  };
+  const prepareCut = () => {
+    const { from, to } = view.state.selection;
+    const plan = from < to && !crossesHiddenComment(from, to, "") && planReplacement(from, to, "");
+    if (plan) return () => {
+      const accepted = commit(plan, true);
+      if (!accepted && statusTimer == null) refusedEdit();
+      return accepted;
+    };
+    if (statusTimer == null) refusedEdit();
+    return null;
+  };
+  const writeClipboard = (event, cut) => {
+    if (view.state.selection.empty) return false;
+    event.preventDefault();
+    const data = event.clipboardData, content = data && clipboardSelection();
+    const apply = content && cut && prepareCut();
+    if (content && (!cut || (apply && apply()))) {
+      content.remember();
+      data.setData("text/plain", content.text);
+      if (content.token) data.setData(richClipboardType, content.token);
     } else if (cut && statusTimer == null) refusedEdit();
+    return true;
+  };
+  const pasteClipboard = ({ html, text, token }) => {
+    if (!text) return false;
+    const data = new DataTransfer();
+    data.setData("text/plain", text);
+    if (html) data.setData("text/html", html);
+    if (token) data.setData(richClipboardType, token);
+    const event = new ClipboardEvent("paste", { clipboardData: data });
+    return html ? view.pasteHTML(html, event) : view.pasteText(text, event);
+  };
+  const selectAll = () => {
+    const { state } = view, { doc } = state;
+    const first = Selection.atStart(doc), last = Selection.atEnd(doc);
+    const selection = first instanceof TextSelection && last instanceof TextSelection
+      ? TextSelection.create(doc, first.from, last.to) : new AllSelection(doc);
+    view.dispatch(state.tr.setSelection(selection));
     return true;
   };
   const command = (kind, side) => {
@@ -835,7 +875,7 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
   });
   host.pmV2 = { view, getSnapshot: () => snapshot };
   return { view, retainDraft, resumeDraft(record) { const resumed = overlay.resume(record); if (resumed) { retainedDraft = null; clearEditStatus(); } return resumed; }, discardDraft() { retainedDraft = null; clearEditStatus(); }, getSnapshot: () => snapshot, applyPlan: plan => commit(plan, true), formatPlan: plan => formatAction(commit(plan, true)), getSource: () => source, getSourceSelection, getActiveMarks: () => selectionMarks().activeMarks, getMixedMarks: () => selectionMarks().mixedMarks, captureTypingStyle, setSource, toggleMark, focus: () => view.focus(),
-    getSelectedSource,
+    getSelectedSource, clipboardSelection, prepareCut, pasteClipboard, selectAll,
     insertDisplayMath() {
       if (pendingSourceDraft()) return formatAction(false);
       const plan = planDisplayMath(snapshot, getSourceSelection());

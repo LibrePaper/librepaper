@@ -159,6 +159,63 @@ window.visualInsertCheck=async()=>{
   await tick();
   return {captured,ok,stale,text:session.textOf(file).toString()};
 };
+window.visualEditMenuCheck=async()=>{
+  const annotations = [];
+  component.$set({annotating:true,onannotate:(verb,selection)=>annotations.push({verb,...selection})});
+  await tick();
+  const descriptor = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+  let copied;
+  const clipboard = {
+    writeText: async text => { copied = text; },
+    readText: async () => 'PASTE',
+    read: async () => [{types:['text/plain','text/html'], getType: async type => new Blob([type === 'text/html' ? '<strong>PASTE</strong>' : 'PASTE'])}],
+  };
+  Object.defineProperty(navigator, 'clipboard', {configurable:true,value:clipboard});
+  const text = () => session.textOf(file).toString();
+  const select = word => {
+    const from = text().indexOf(word);
+    component.selectIn(file,from,from+word.length);
+  };
+  try {
+    component.selectIn(file,6,6);
+    const atCaret = component.editAvailability();
+    select('target');
+    const onSelection = component.editAvailability();
+    await component.editCommand('copy');
+    const copy = copied;
+    await component.editCommand('comment');
+    await component.editCommand('bold');
+    const bold = text();
+    await component.editCommand('undo');
+    const undo = text();
+    select('target');
+    await component.editCommand('cut');
+    const cut = text(), cutCopy = copied;
+    await component.editCommand('paste');
+    const paste = text();
+    await component.editCommand('select-all');
+    const all = component.activeSelection(), parked = insertState().selection;
+    const focused = document.activeElement?.matches('.ProseMirror');
+
+    let finishRead;
+    clipboard.readText = () => new Promise(resolve => { finishRead = resolve; });
+    const pending = component.editCommand('paste-plain').then(() => false, () => true);
+    select('omega');
+    finishRead?.('STALE');
+    const stale = await pending;
+    let finishWrite;
+    clipboard.writeText = () => new Promise(resolve => { finishWrite = resolve; });
+    const pendingCut = component.editCommand('cut').then(() => false, () => true);
+    select('Alpha');
+    finishWrite?.();
+    const staleCut = await pendingCut;
+    return {atCaret,onSelection,copy,annotations,bold,undo,cut,cutCopy,paste,
+      all:[all?.from,all?.to],parked,focused,stale,staleCut,afterStale:text()};
+  } finally {
+    if (descriptor) Object.defineProperty(navigator, 'clipboard', descriptor);
+    else delete navigator.clipboard;
+  }
+};
 window.insertReady=true;
 `);
 let server, page;
@@ -320,6 +377,28 @@ try {
   assert.equal(visualInsert.captured?.text,"target","Visual Insert captures the mapped Visual selection");
   assert.equal(visualInsert.ok,true,"Visual Insert accepts a current mapped selection");
   assert.equal(visualInsert.text,"Alpha **bold** INSERT omega","Visual Insert replaces the selected source range");
+  await evaluate("setupInsert('markdown','Alpha target omega')");
+  await evaluate("switchToVisual()");
+  await until("Visual edit menu ready",()=>evaluate("Boolean(document.querySelector('.ProseMirror'))"),5000);
+  const visualEdit = await evaluate("visualEditMenuCheck()");
+  assert.equal(visualEdit.atCaret.copy,false,"the parked Source selection cannot enable Visual Copy");
+  assert.equal(visualEdit.atCaret.cut,false,"the parked Source selection cannot enable Visual Cut");
+  assert.equal(visualEdit.onSelection.copy,true);
+  assert.equal(visualEdit.onSelection.comment,true);
+  assert.equal(Boolean(visualEdit.onSelection.replace),false,"Source Replace is unavailable in Visual");
+  assert.equal(visualEdit.copy,"target");
+  assert.deepEqual(visualEdit.annotations.map(({verb,from,to})=>[verb,from,to]),[["comment",6,12]]);
+  assert.equal(visualEdit.bold,"Alpha **target** omega");
+  assert.equal(visualEdit.undo,"Alpha target omega");
+  assert.equal(visualEdit.cutCopy,"target");
+  assert.equal(visualEdit.cut,"Alpha  omega");
+  assert.equal(visualEdit.paste,"Alpha **PASTE** omega");
+  assert.deepEqual(visualEdit.all,[0,visualEdit.paste.length]);
+  assert.equal(visualEdit.parked,"Alpha","Visual Select All leaves the Source selection parked");
+  assert.equal(visualEdit.focused,true);
+  assert.equal(visualEdit.stale,true,"a Visual selection change invalidates an outstanding clipboard read");
+  assert.equal(visualEdit.staleCut,true,"a Visual selection change invalidates an outstanding clipboard write for Cut");
+  assert.equal(visualEdit.afterStale,visualEdit.paste);
   await evaluate("setupInsert('markdown','Before')");await evaluate("selectInsert(6)");await choose("footnote");await until("footnote inserted",()=>evaluate("insertState().text.includes('[^note-1]')"),5000);assert.match((await evaluate("insertState()")).text,/^Before\[\^note-1\]\n\n\[\^note-1\]: Note\./);
   assert.deepEqual(await evaluate("atomicSetupCheck()"),{applied:true,undone:true,conflict:false,text:"BEFPEERORE AFTER"});
   const trackedInsert=await evaluate("trackedMultiFileInsertCheck()");

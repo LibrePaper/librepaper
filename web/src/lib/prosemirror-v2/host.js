@@ -4,6 +4,7 @@ import { planList } from "./lists.js";
 import { planCitation } from "./citations.js";
 import { figureAsset } from "./figure.js";
 import { planHeading, headingState, maxHeadingLevel } from "./headings.js";
+import { richClipboardType } from "./clipboard.js";
 import { createEditor, createNativeMathRenderer } from "./view.js";
 
 // Map positions by explicit remote changes, or one guarded textual delta.
@@ -57,8 +58,14 @@ export function createAppEditor(host, { source, format, onChange, onUndo, onRedo
     },
     find: editor.find,
     getSelectedSource: editor.getSelectedSource,
+    canRunCommands: () => !ime.active && !editor.view.composing,
+    clipboardType: `web ${richClipboardType}`,
+    clipboardSelection: editor.clipboardSelection,
+    prepareCut: editor.prepareCut,
+    pasteClipboard: editor.pasteClipboard,
     command(name) {
       if (ime.active) return false;
+      if (name === "select-all") return editor.selectAll();
       if (name === "displayMath") return editor.insertDisplayMath();
       if (name === "undo") return onUndo() === true;
       if (name === "redo") return onRedo() === true;

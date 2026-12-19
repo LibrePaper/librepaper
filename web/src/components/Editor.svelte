@@ -1556,7 +1556,7 @@
   // formatSelection because `format` is the document's format prop.
   export function formatSelection(id) {
     if (!view || editable === false) return false;
-    if (pmPane) return pmPane.formatSelection(id);
+    if (useProseMirror) return visualEditPane()?.formatSelection(id) ?? false;
     const done = applyFormat(view, formatOf(pathOfDoc(session.doc, showing)), id);
     view.focus();
     return done;
@@ -1576,11 +1576,38 @@
   }
   probeClipboard();
 
+  const visualFormats = {
+    bold: "bold", italic: "italic", "numbered-list": "ordered", "bulleted-list": "bullet",
+    ...Object.fromEntries([1, 2, 3, 4, 5, 6].map(level => [`heading-${level}`, `h${level}`])),
+  };
+
+  function visualEditPane() {
+    if (!useProseMirror || !pmPane?.canRunCommands()) return null;
+    const text = getTextFromDoc(showing);
+    return text && visualInsertReady(text) ? pmPane : null;
+  }
+
   export function editAvailability() {
     if (!view) return {};
-    const selected = !view.state.selection.main.empty;
     const manager = undoManager;
+    if (useProseMirror) {
+      const pane = visualEditPane();
+      if (!pane) return {};
+      const mapped = activeSelection();
+      const selected = Boolean(mapped && mapped.from < mapped.to);
+      const maxHeading = pane.maxMenuHeading();
+      return {
+        undo: manager?.canUndo?.() ?? false,
+        redo: manager?.canRedo?.() ?? false,
+        cut: selected, copy: selected,
+        paste: Boolean(mapped) && pasteReadable, "paste-plain": Boolean(mapped) && pasteReadable,
+        "select-all": true, find: true, comment: Boolean(annotating) && selected,
+        ...Object.fromEntries(Object.keys(visualFormats).map(id => [id, Boolean(mapped) &&
+          (!id.startsWith("heading-") || Number(id.slice(8)) <= maxHeading)])),
+      };
+    }
     const format = formatHere();
+    const selected = !view.state.selection.main.empty;
     return {
       undo: editable && (manager?.canUndo?.() ?? false),
       redo: editable && (manager?.canRedo?.() ?? false),
@@ -1646,25 +1673,79 @@
   // The Edit menu's paste reads the clipboard itself, so it can reach the HTML
   // the browser holds. Where read() is missing or refused, readText() gives the
   // plain text as before, and a refusal of that is left to the caller.
-  async function readClipboard() {
+  async function readClipboard(type = null) {
     let items;
     try {
       items = await navigator.clipboard.read();
     } catch {
       return { html: "", text: await navigator.clipboard.readText() };
     }
-    const item = items.find((entry) => entry.types.includes("text/html"));
+    const item = items.find(entry => entry.types.includes("text/html")) ??
+      (type && items.find(entry => entry.types.includes("text/plain")));
     if (!item) return { html: "", text: await navigator.clipboard.readText() };
-    const html = await (await item.getType("text/html")).text();
+    const html = item.types.includes("text/html") ? await (await item.getType("text/html")).text() : "";
     const text = item.types.includes("text/plain") ? await (await item.getType("text/plain")).text() : "";
-    return { html, text };
+    const token = type && item.types.includes(type) ? await (await item.getType(type)).text() : "";
+    return { html, text, token };
+  }
+
+  async function writeVisualClipboard(type, { text, token }) {
+    if (token && typeof ClipboardItem === "function" && navigator.clipboard.write) {
+      try {
+        await navigator.clipboard.write([new ClipboardItem({
+          "text/plain": new Blob([text], { type: "text/plain" }),
+          [type]: new Blob([token], { type: type.slice(4) }),
+        })]);
+        return;
+      } catch { /* Fall back to plain clipboard data. */ }
+    }
+    await navigator.clipboard.writeText(text);
+  }
+
+  async function editVisualCommand(command) {
+    const pane = visualEditPane();
+    if (!pane) return;
+    if (command === "find") return pane.openSearch();
+    pane.focus();
+    if (command === "comment") return onannotate?.("comment", selection());
+    if (command === "undo" || command === "redo" || command === "select-all" || Object.hasOwn(visualFormats, command)) {
+      return pane.runCommand(visualFormats[command] ?? command);
+    }
+    const target = pane.captureClipboardTarget();
+    if (!target) return;
+    const mount = selectionMount, revision = selectionRevision;
+    const current = () => visualEditPane() === pane && mount === selectionMount && revision === selectionRevision && target.isCurrent();
+    if (command === "copy" || command === "cut") {
+      const content = target.content();
+      if (!content) return;
+      const cut = command === "cut" ? target.prepareCut() : null;
+      if (command === "cut" && !cut) return;
+      await writeVisualClipboard(target.type, content);
+      content.remember();
+      if (cut) {
+        if (!current()) throw new Error(m.editor_cut_changed());
+        cut();
+      }
+    } else if (command === "paste" || command === "paste-plain") {
+      let clip;
+      try {
+        clip = command === "paste" ? await readClipboard(target.type) : { html: "", text: await navigator.clipboard.readText() };
+      } catch (error) {
+        pasteReadable = false;
+        throw error;
+      }
+      if (!current()) throw new Error(m.editor_paste_changed());
+      target.paste(clip);
+    }
   }
 
   export async function editCommand(command) {
-    if (command === "find" && useProseMirror) { pmPane?.openSearch(); return; }
     if (!editAvailability()[command]) return;
+    if (useProseMirror) return editVisualCommand(command);
     const target = view;
     const state = target.state;
+    const mount = selectionMount;
+    const current = () => view === target && target.state === state && mount === selectionMount && editable && !useProseMirror;
     target.focus();
     if (command === "undo") undoCommand(target);
     else if (command === "redo") redoCommand(target);
@@ -1686,7 +1767,7 @@
       const { from, to } = state.selection.main;
       await navigator.clipboard.writeText(state.sliceDoc(from, to));
       if (command === "cut") {
-        if (view !== target || target.state !== state || !editable) throw new Error(m.editor_cut_changed());
+        if (!current()) throw new Error(m.editor_cut_changed());
         target.dispatch({ changes: { from, to }, selection: { anchor: from }, annotations: Transaction.userEvent.of("delete.cut") });
       }
     } else if (command === "paste" || command === "paste-plain") {
@@ -1699,7 +1780,7 @@
         pasteReadable = false;
         throw error;
       }
-      if (view !== target || target.state !== state || !editable) throw new Error(m.editor_paste_changed());
+      if (!current()) throw new Error(m.editor_paste_changed());
       // With several cursors the clipboard text goes to each one as it is: converted markup per cursor is not worth losing CodeMirror's line-wise paste.
       insertPaste(target, { ...clip, plain: command === "paste-plain" || state.selection.ranges.length > 1 });
     }

@@ -90,6 +90,24 @@
   export function isReady() { return Boolean(editor); }
   export function isFocused() { return Boolean(editor?.view?.hasFocus()); }
   export function getSource() { return editor?.getSource() ?? null; }
+  export function canRunCommands() { return editor?.canRunCommands() ?? false; }
+  export function maxMenuHeading() { return maxHeading; }
+
+  export function runCommand(name) { return editor?.command(name) ?? false; }
+
+  export function captureClipboardTarget() {
+    const current = editor;
+    if (!current?.canRunCommands()) return null;
+    const { doc, selection, storedMarks } = current.view.state;
+    return {
+      type: current.clipboardType,
+      content: current.clipboardSelection,
+      prepareCut: current.prepareCut,
+      paste: current.pasteClipboard,
+      isCurrent: () => editor === current && current.canRunCommands() && current.view.state.doc === doc &&
+        current.view.state.selection === selection && current.view.state.storedMarks === storedMarks,
+    };
+  }
 
   export function getSourceSelection() {
     const range = editor?.getSourceSelection();
@@ -219,7 +237,7 @@
 
   export function formatSelection(id) {
     const command = ({ bullets: "bullet", numbers: "ordered", inlineMath: "math" })[id] ?? id;
-    return editor?.command(command) ?? false;
+    return runCommand(command);
   }
 
   export function syncDocument(document, changes = null) {
