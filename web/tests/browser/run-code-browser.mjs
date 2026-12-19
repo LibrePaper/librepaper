@@ -21,10 +21,35 @@ const entry = join(temp, "entry.js");
 const room = join(temp, "room.js");
 const out = join(temp, "build");
 writeFileSync(room, `
-export function openRoom(_slug, {onConnected}) {
+import { LoroDoc, LoroText } from "loro-crdt";
+
+const encode = bytes => btoa(String.fromCharCode(...bytes));
+const delayed = new URLSearchParams(location.search).has("delayed");
+const server = new LoroDoc();
+if (delayed) {
+  const text = new LoroText();
+  text.insert(0, "= Run snapshot");
+  server.getMap("files").setContainer("main.typ", text);
+  server.getMap("paths").set("main.typ", "main.typ");
+  server.getMap("assets").set("figure.png", "a".repeat(64));
+  server.commit();
+}
+
+export function openRoom(_slug, {onMessage, onConnected}) {
   window.roomConnected = onConnected;
   queueMicrotask(() => onConnected(true));
-  return { send() { return {ok:true}; }, sendLive() { return {ok:true}; }, close() {} };
+  return {
+    send(message) {
+      if (delayed && message.type === "doc-open") queueMicrotask(() => {
+        const vector = encode(server.oplogVersion().encode());
+        const update = encode(server.export({ mode: "update" }));
+        onMessage({type:"doc-state", protocol:"librepaper.room.v3", vector, durableVector:vector, updates:[update]});
+      });
+      return {ok:true};
+    },
+    sendLive() { return {ok:true}; },
+    close() {},
+  };
 }
 `);
 writeFileSync(entry, `
@@ -46,10 +71,31 @@ const account = {name:'Tester',providers:[]};
 const params = new URLSearchParams(location.search);
 const format = params.get('format') === 'typst' ? 'typst' : 'quarto';
 // What the host's switches say: with host=off the server has turned agents and local builds off. The test can also turn them off later, as a host restarting the server would.
+let releaseFigure;
+const figureReady = new Promise(resolve => { releaseFigure = resolve; });
 const hostSwitches = () => (params.get('host') === 'off' || window.hostTurnedOff ? { agents: false, local_builds: false } : {});
-globalThis.fetch = async (url) => {
+globalThis.fetch = async (url, options) => {
   const path = String(url);
-  if (path.includes('/__lp/')) { (window.lpCalls ||= []).push(path); return Response.json({}); }
+  if (path.includes('/__lp/')) {
+    (window.lpCalls ||= []).push(path);
+    if (params.has('delayed') && path.includes('/run-directory?')) {
+      window.runFolderRequested = true;
+      return Response.json({path:'/tmp/test-run', exists:true});
+    }
+    if (path.endsWith('/jobs') && options.method === 'POST') {
+      const form = await new Response(options.body, {headers: options.headers}).formData();
+      window.runRequest = JSON.parse(await form.get('job').text());
+      return Response.json({reason:'test_submission', error:'Test stopped after submission'}, {status:400});
+    }
+    return Response.json({});
+  }
+  if (params.has('delayed') && path.includes('/assets/')) {
+    if (!path.endsWith('/link')) {
+      window.releaseFigure = releaseFigure;
+      await figureReady;
+    }
+    return new Response(null, {status:404});
+  }
   if (path.endsWith('/me')) return Response.json(account);
   if (path.endsWith('/config')) return Response.json({ extensions: ['.qmd', '.md', '.typ'], text_extensions: ['.qmd', '.md', '.typ'], asset_extensions: ['.png'], derived_extensions: [], ...hostSwitches() });
   if (path === '/api/documents/paper') return Response.json({title:'Run code',created_at:'test',role:'owner',source_format:format,docs_origin:location.origin});
@@ -58,9 +104,10 @@ globalThis.fetch = async (url) => {
   if (path.includes('/comments')) return {ok:true,json:async()=>({comments:[]})};
   return {ok:false,json:async()=>({})};
 };
-const { update, buildPreferenceUser } = await import(${JSON.stringify(join(root,"web/src/lib/build-preferences.js"))});
+const { read, update, buildPreferenceUser } = await import(${JSON.stringify(join(root,"web/src/lib/build-preferences.js"))});
+window.currentTypstOutput = () => read({origin: location.origin, user: buildPreferenceUser(account)}, 'typst').output;
 // This person's stored Typst preference: this computer renders Typst (Run code is offered).
-if (params.get('local') === '1') update({origin: location.origin, user: buildPreferenceUser(account)}, 'typst', {backend:'local'});
+if (params.get('local') === '1') update({origin: location.origin, user: buildPreferenceUser(account)}, 'typst', {backend:'local', ...(params.has('delayed') ? {output:'pdf'} : {})});
 const { default: Reader } = await import(${JSON.stringify(join(root,"web/src/components/Reader.svelte"))});
 const { mount } = await import(${JSON.stringify(join(root,"web/node_modules/svelte/src/index-client.js"))});
 mount(Reader, {target:document.body});
@@ -74,7 +121,7 @@ try {
     if(path === "/docs/paper") {
       const desktop = new URL(req.url, "http://localhost").searchParams.get("desktop") === "1";
       const desktopScript = desktop
-        ? '<script>window.__LIBREPAPER_DESKTOP__ = Object.freeze({ base: location.origin + "/__lp/", version: "test" });</script>'
+        ? '<script>window.__LIBREPAPER_DESKTOP__ = Object.freeze({ base: location.origin + "/__lp/", version: "test", protocol: { oldest: 3, current: "3.5.0" } });</script>'
         : "";
       res.setHeader("content-type","text/html");
       res.end('<!doctype html><html data-theme="librepaper"><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/librepaper-web.css"></head><body>' + desktopScript + '<script type="module" src="/check.js"></script></body></html>');
@@ -176,6 +223,37 @@ try {
   await until('Run gone once the page reconnected',async()=>!(await runButtonExists()),10000);
   await until('Agent tab gone once the page reconnected',async()=>!(await agentTabExists()),10000);
 
+  // Case 9: changing the preview format while the run gathers its project
+  // figures leaves the pending desktop job on the format selected at Run.
+  await b.navigate(`${desktopUrl}&format=typst&local=1&delayed=1`);
+  await until('the project and Run folder are loaded', async () => (await runButtonExists()) &&
+    b.evaluate('window.runFolderRequested && typeof window.releaseFigure === "function"'), 10000);
+  await b.evaluate(`document.querySelector('${runButton}').click()`);
+  await until('Run waits for its figure', () => b.evaluate('Boolean(document.querySelector(".run-main .run-spin"))'), 5000);
+  assert.equal(await renderCalls(), 0, 'no job has started with the figure still pending');
+
+  const clickAt = async ({ x, y }) => {
+    for (const type of ["mouseMoved", "mousePressed", "mouseReleased"]) {
+      await b.command("Input.dispatchMouseEvent", { type, x, y, button: "left", clickCount: 1, buttons: type === "mousePressed" ? 1 : 0 });
+    }
+  };
+  await clickAt(await b.evaluate(`(() => {
+    const r = document.querySelector('[data-menubar=view]').getBoundingClientRect();
+    return {x:r.left + r.width / 2, y:r.top + r.height / 2};
+  })()`));
+  await until('the View menu opens', () => b.evaluate(`document.querySelector('[data-menubar=view]').dataset.state === 'open'`), 5000);
+  await clickAt(await b.evaluate(`(() => {
+    const trigger = document.querySelector('[data-menubar=view]');
+    const menu = document.getElementById(trigger.getAttribute('aria-controls'));
+    const item = [...menu.querySelectorAll('.menuitem')].find(node => node.textContent.trim() === 'HTML');
+    const r = item.getBoundingClientRect();
+    return {x:r.left + r.width / 2, y:r.top + r.height / 2};
+  })()`));
+  await until('the preview preference switches to HTML', () => b.evaluate('window.currentTypstOutput() === "html"'), 5000);
+  await b.evaluate('window.releaseFigure()');
+  await until('the prepared run reaches the desktop bridge', () => b.evaluate('Boolean(window.runRequest)'), 10000);
+  assert.equal(await b.evaluate('window.runRequest.output'), 'pdf', 'Run uses the output captured before gathering figures');
+
   assert.deepEqual(await b.evaluate('window.testErrors'),[]);
-  console.log("run-code-browser: not offered in a browser, offered in the desktop app, nothing runs until Run, Run asks for a folder; Typst is offered Run only when this computer renders it; a host with both switches off gets neither Run nor the Agent tab; a host that turns them off is obeyed when the page reconnects");
+  console.log("run-code-browser: not offered in a browser, offered in the desktop app, nothing runs until Run, Run asks for a folder; Typst is offered Run only when this computer renders it; a host with both switches off gets neither Run nor the Agent tab; a host that turns them off is obeyed when the page reconnects; a pending Run retains its output format");
 } finally { await b?.close(); serverHttp?.close(); removeTemporary(temp); }

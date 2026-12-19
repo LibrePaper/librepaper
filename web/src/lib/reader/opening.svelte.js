@@ -32,6 +32,7 @@ import { createReaderCollaboration } from "./collaboration.js";
  *   peers: number,
  *   settled: boolean,
  *   openedLocally: boolean,
+ *   closing: boolean,
  * }} OpeningState
  */
 
@@ -135,7 +136,6 @@ export function createOpening({
     // could not be reached, so the page says it may be missing newer changes.
     openedLocally: false,
     closing: false,
-    document: {},
   });
   // Raw on purpose, as the header says.
   let session = $state.raw(null);

@@ -205,9 +205,10 @@ suite_integration() {
 
 # The ordinary deployment browser scenarios.
 suite_e2e() {
+	local tests test command missing="" failed=0
+	tests="$(node tools/test/inventory.mjs e2e)" || return 1
 	require_chromium
 	require_test_binary
-	local test command missing="" failed=0
 	for command in quarto Rscript; do
 		command -v "$command" >/dev/null || missing="$missing $command"
 	done
@@ -216,20 +217,21 @@ suite_e2e() {
 		return 1
 	fi
 	with_disposable_postgres e2e
-	for test in browser-smoke history-browser track-changes-browser quarto-publish connect-browser git-reader-browser; do
-		if [[ "$test" = quarto-publish && -n "$missing" ]]; then
+	while IFS= read -r test; do
+		if [[ "$test" = */quarto-publish.mjs && -n "$missing" ]]; then
 			echo "quarto-publish.mjs: skipped (missing from PATH:$missing)"
 			continue
 		fi
-		deployment_case "$test.mjs" "$root" node "web/tests/e2e/$test.mjs" "$BIN" || failed=1
-	done
+		deployment_case "$test" "$root" node "$test" "$BIN" || failed=1
+	done <<< "$tests"
 	return "$failed"
 }
 
 suite_workspace() {
+	local tests command test failed=0
+	tests="$(node tools/test/inventory.mjs workspace)" || return 1
 	require_chromium
 	export CHROMIUM="$LIBREPAPER_CHROMIUM"
-	local command test failed=0
 	for command in "${NVIM:-nvim}" "${BUN:-bun}"; do
 		if ! "$command" --version >/dev/null; then
 			echo "the workspace suite needs a working $command executable" >&2
@@ -269,11 +271,12 @@ suite_workspace() {
 	fi
 	export LIBREPAPER_TEST_BRIDGE_CLI="$BIN"
 	with_disposable_postgres workspace
-	for test in web/editors/*.test.mjs; do
-		deployment_case "$test" "$root" node --experimental-transform-types --import ./web/tests/helpers/ts-resolve.mjs --test --test-reporter=tap "$test" || failed=1
-	done
-	for test in web/tests/e2e/workspace-*.mjs web/tests/e2e/visual-review-browser.mjs; do
+	while IFS= read -r test; do
 		case "$test" in
+			web/editors/*)
+				deployment_case "$test" "$root" node --experimental-transform-types --import ./web/tests/helpers/ts-resolve.mjs --test --test-reporter=tap "$test" || failed=1
+				continue
+				;;
 			*/workspace-cross-version.mjs | */workspace-rollback.mjs) [[ -n "$previous" ]] || continue ;;
 			*/visual-review-browser.mjs)
 				if [[ "${LIBREPAPER_WORKSPACE_CORE_ONLY:-0}" = 1 ]]; then
@@ -283,7 +286,7 @@ suite_workspace() {
 				;;
 		esac
 		deployment_case "$test" "$root" node "$test" "$BIN" || failed=1
-	done
+	done <<< "$tests"
 	return "$failed"
 }
 

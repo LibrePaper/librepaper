@@ -19,7 +19,7 @@ Every run had 79 passes, seven skips and zero failures. The seven skips were age
 
 With existing dependencies and pins, `cd web && bun run build` took 23.05 s with an empty output directory and 22.73 s with existing output (1.19 and 1.20 GiB sampled RSS). This excludes initial dependency downloads and a cold Rust toolchain build.
 
-## Shared Chromium fixture pilot
+## Historical shared Chromium fixture pilot
 
 Three theme cases ran with a fresh Chromium context per case, first in dark, light, system order and then in reverse. The pilot timings exclude fixture source generation and HTTP server startup. Phase timings are sums across the three cases.
 
@@ -30,7 +30,7 @@ Three theme cases ran with a fresh Chromium context per case, first in dark, lig
 | Per case | Shared | 774 / 832 ms | 161 / 176 ms | 78 / 74 ms |
 | Shared | Shared | 704 / 651 ms | 52 / 55 ms | 75 / 70 ms |
 
-Case execution and reload together took 160–189 ms per run. Chromium shutdown accounted for 1.36 s in the first per-case baseline run and varied across runs. All 24 cases passed. The pilot isolates fixture state with fresh contexts. The real suites retain separate browser processes because they exercise profiles, restart and native input.
+Case execution and reload together took 160–189 ms per run. Chromium shutdown accounted for 1.36 s in the first per-case baseline run and varied across runs. All 24 cases passed. The experiment isolated fixture state with fresh contexts. Its standalone script was retired. The current suites use separate browser processes to exercise profiles, restart and native input.
 
 ## Executed scenarios and reliability
 

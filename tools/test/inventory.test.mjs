@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -37,6 +38,20 @@ test("inventory describes the current entry points and gaps", () => {
   assert.ok(!report.ciGaps.includes(viewer.path));
   assert.ok(report.baselineCiGaps.includes(viewer.path));
   assert.ok(entries.get("web/tests/browser/completion-browser.mjs").expectedSkip.partial);
+});
+
+test("deployment suite lists match the inventory", () => {
+  const { tests } = inventory(root);
+  for (const suite of ["integration", "e2e", "workspace"]) {
+    const listed = execFileSync(process.execPath, ["tools/test/inventory.mjs", suite], {
+      cwd: root,
+      encoding: "utf8",
+    }).trim().split("\n");
+    const expected = tests.filter(({ commands }) => commands.includes(`tools/test/suite ${suite}`))
+      .map(({ path }) => path);
+    assert.ok(expected.length > 0);
+    assert.deepEqual(listed.sort(), expected.sort());
+  }
 });
 
 test("new test files and stale declarations are surfaced", (t) => {

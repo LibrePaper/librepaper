@@ -371,12 +371,7 @@
     },
     onFiles: (events, active, by) => filesChanged(events, active, by),
     onAwareness: () => { if (!readerDisposed) refreshPeers(); },
-    onDocumentChanged: async () => {
-      const { persisted } = await lifecycle.close();
-      if (readerDisposed) return;
-      if (persisted) location.reload();
-      else say(m.readerb_edits_unsaved(), { kind: "problem", id: "reader:edits-unsaved" });
-    },
+    onDocumentChanged: reloadAfterClose,
     onUnjoinable: ({ empty }) => {
       // Diagnostic record only: what the reader sees below is unchanged.
       warn(empty ? "document is empty" : "document cannot be joined", "reader:unjoinable");
@@ -394,7 +389,23 @@
     },
   });
   /** @type {ReaderDocument} */
-  const doc = $derived(lifecycle.state.document);
+  let doc = $state({});
+  let closeFailed = $state(false);
+  let closeInProgress = $state(false);
+
+  async function reloadAfterClose() {
+    if (readerDisposed || closeInProgress) return;
+    closeInProgress = true;
+    const { persisted } = await lifecycle.close();
+    if (readerDisposed) return;
+    if (persisted) {
+      location.reload();
+      return;
+    }
+    closeFailed = true;
+    closeInProgress = false;
+  }
+
   const mayEdit = $derived(lifecycle.state.mayEdit);
   const connected = $derived(lifecycle.state.connected);
   const persistence = $derived(lifecycle.state.persistence);
@@ -1535,7 +1546,7 @@
       // arrives as an ordinary update into the document everyone holds. All
       // that is left to do here is the title.
       if (event.title) {
-        lifecycle.state.document = { ...doc, title: event.title };
+        doc = { ...doc, title: event.title };
         document.title = `${event.title} · LibrePaper`;
       }
       return;
@@ -2730,6 +2741,10 @@
     let missingFigures = [];
     try {
       const tree = given || capturePreviewTree(treeNow());
+      const typst = format === "typst";
+      // Typst keeps its own output choice; Markdown and Quarto share theirs.
+      const toPdf = output ? output === "pdf" : typst ? typstOutput !== "html" : buildPreferences.output === "pdf";
+      const preferences = { ...buildPreferences, backend: "local", output: toPdf ? "pdf" : "html" };
       if (Object.keys(tree.digests || {}).length) {
         const { held, missing } = await gatherFigures(tree.digests);
         if (gone()) return none("stopped", true);
@@ -2739,9 +2754,6 @@
       }
       const heading = await headingOf(tree);
       if (gone()) return none("stopped", true);
-      const typst = format === "typst";
-      // Typst keeps its own output choice; Markdown and Quarto share theirs.
-      const toPdf = output ? output === "pdf" : typst ? typstOutput !== "html" : buildPreferences.output === "pdf";
       // Quarto HTML runs carry cell tags, so each output finds its cell even
       // when Quarto wrote no div for it. The tags are not in the stored record.
       const runTree = format === "quarto" && !toPdf ? tagCells(tree) : tree;
@@ -2768,7 +2780,7 @@
       guardFailure = executionFailure();
       if (guardFailure) return denyRun(guardFailure);
       const rendered = await renderers.render(runTree, heading, {
-        buildPreferences: { ...buildPreferences, backend: "local", output: toPdf ? "pdf" : "html" },
+        buildPreferences: preferences,
         project: SLUG,
         wanted,
         exact: true,
@@ -3800,7 +3812,7 @@
     : "",
   );
   // The height of the demo banner, taken off the workspace so the page does not scroll.
-  let demoBannerHeight = $state(0);
+  let readerBannerHeight = $state(0);
   // Kept current for the background work that consults it.
   $effect(() => {
     const track = () => {
@@ -4751,7 +4763,7 @@
 
   // A document is shown once the server has answered for it.
   function showDocument(found) {
-    lifecycle.state.document = found;
+    doc = found;
     document.title = `${found.title} · LibrePaper`;
     // The server refuses a documents host equal to the app host, so the
     // page only has to refuse to invent one: falling back to the app's own
@@ -4795,9 +4807,9 @@
       onError: (error) => {
         if (error?.status === 401) {
           documentNeedsSignIn = true;
-          lifecycle.state.document = { title: m.readerc_title_sign_in() };
+          doc = { title: m.readerc_title_sign_in() };
         } else if (error?.status === 404) {
-          lifecycle.state.document = { title: m.readerc_title_not_found() };
+          doc = { title: m.readerc_title_not_found() };
           say(
             me.providers?.length && !identity
               ? m.readerc_doc_missing_sign_in()
@@ -4805,13 +4817,13 @@
             { kind: "problem", id: "reader:not-found" },
           );
         } else if (error?.status) {
-          lifecycle.state.document = { title: m.readerc_title_unavailable() };
+          doc = { title: m.readerc_title_unavailable() };
           say(
             m.readerc_server_open_failed({ status: error.status }),
             { kind: "problem", id: "reader:not-found" },
           );
         } else {
-          lifecycle.state.document = { title: m.readerc_title_unavailable() };
+          doc = { title: m.readerc_title_unavailable() };
           say(
             m.readerc_server_unreachable(),
             { kind: "problem", id: "reader:not-found" },
@@ -5262,8 +5274,13 @@
   {/if}
 {/snippet}
 
-{#if DEMO}
-  <div class="demo-banner" role="status" bind:clientHeight={demoBannerHeight}>
+{#if closeFailed}
+  <div class="reader-banner" bind:clientHeight={readerBannerHeight}>
+    <span role="status">{m.readerb_edits_unsaved()}</span>
+    <button type="button" class="btn btn-sm lp-control-neutral" disabled={closeInProgress} onclick={reloadAfterClose}>{m.common_retry()}</button>
+  </div>
+{:else if DEMO}
+  <div class="reader-banner" role="status" bind:clientHeight={readerBannerHeight}>
     <span>{m.readerd_demo_banner()}</span>
     <span class="demo-banner-actions">
       <a class="btn btn-sm lp-control-brand" href="/signin">{m.common_sign_in()}</a>
@@ -5368,7 +5385,7 @@
       class:no-comments={!shown.comments} class:source-right={sourceSide === "right"}
       class:mobile-document={activeMobileView === "document"} class:mobile-source={activeMobileView === "source"}
       class:mobile-sidebar={activeMobileView === "sidebar"} class:adapted={compact} class:phone-tabs={tabsShown} class:bar-hidden={barHidden && !compact}
-      style="height: calc(100dvh - var(--librepaper-bar-visible, var(--librepaper-bar)) - {demoBannerHeight}px - var(--librepaper-phone-chrome, 0px));{compact ? ` --librepaper-phone-chrome: calc(${phoneChrome});` : ''} --librepaper-activity: {px(ACTIVITY_WIDTH, unit)}px; --librepaper-editor: {pixels(PANES.editor, panes)}px; --librepaper-sidebar: {pixels(PANES.sidebar, panes)}px">
+      style="height: calc(100dvh - var(--librepaper-bar-visible, var(--librepaper-bar)) - {readerBannerHeight}px - var(--librepaper-phone-chrome, 0px));{compact ? ` --librepaper-phone-chrome: calc(${phoneChrome});` : ''} --librepaper-activity: {px(ACTIVITY_WIDTH, unit)}px; --librepaper-editor: {pixels(PANES.editor, panes)}px; --librepaper-sidebar: {pixels(PANES.sidebar, panes)}px">
   <!-- What this page is. The title is in the bar, where it is a span beside
        the menus rather than a heading, so the one heading a screen reader
        looks for first is here instead: said once, seen by nobody. -->
@@ -5993,7 +6010,7 @@
     font-size: var(--text-xs);
     pointer-events: none;
   }
-  .demo-banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--spacing) calc(var(--spacing) * 3); padding: calc(var(--spacing) * 1.5) var(--panel-padding, calc(var(--spacing) * 4)); border-bottom: 1px solid var(--color-border-strong); background: var(--color-subtle); color: var(--color-text); font-size: var(--text-sm); }
+  .reader-banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--spacing) calc(var(--spacing) * 3); padding: calc(var(--spacing) * 1.5) var(--panel-padding, calc(var(--spacing) * 4)); border-bottom: 1px solid var(--color-border-strong); background: var(--color-subtle); color: var(--color-text); font-size: var(--text-sm); }
   .demo-banner-actions { display: inline-flex; align-items: center; gap: calc(var(--spacing) * 2); }
   .editorpane.comparing { grid-template-rows: auto minmax(0, 1fr); }
   .bar-toggle { display: inline-flex; align-items: center; gap: calc(var(--spacing) * 1.5); cursor: pointer; font-size: var(--text-sm); white-space: nowrap; }

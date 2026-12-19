@@ -56,7 +56,9 @@ const usage = `Usage: node tools/test/tier.mjs [--list] fast|pr|full|nightly|rel
        node tools/test/tier.mjs [--list] affected CHANGED_PATH [...]
        node tools/test/tier.mjs [--list] failed BROWSER_REPORT.json
 
-Pass repository-relative paths for focused and affected. --list prints the plan without running it.`;
+Pass repository-relative paths for focused and affected. --list prints the plan without running it.
+Affected selects individual tests only when every path is an existing top-level unit
+or browser test. Source changes, deleted tests and other paths select the full tier.`;
 
 const unitPath = /^web\/tests\/unit\/[\w.-]+\.(?:mjs|js)$/;
 const browserPath = /^web\/tests\/browser\/[\w.-]+\.mjs$/;

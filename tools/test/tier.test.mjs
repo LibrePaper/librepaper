@@ -25,6 +25,7 @@ test("affected combines exact test paths and falls back for shared or unknown pa
     "web/src/lib/document-session.js", "web/src/lib/editor-controller.js",
   ]) {
     assert.deepEqual(plan("affected", [path]), plan("full", []));
+    assert.deepEqual(plan("affected", ["web/tests/browser/editor-browser.mjs", path]), plan("full", []));
   }
   assert.throws(() => plan("affected", []), /Missing selector/);
 });

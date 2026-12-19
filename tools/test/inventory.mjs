@@ -25,8 +25,8 @@ const integration = {
 
 const e2e = {
   suite: [
-    "browser-smoke.mjs", "connect-browser.mjs", "git-reader-browser.mjs",
-    "history-browser.mjs", "quarto-publish.mjs", "track-changes-browser.mjs",
+    "browser-smoke.mjs", "history-browser.mjs", "track-changes-browser.mjs",
+    "quarto-publish.mjs", "connect-browser.mjs", "git-reader-browser.mjs",
   ],
   workspace: [
     "workspace-layout.mjs", "workspace-offline-revocation.mjs",
@@ -175,12 +175,33 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
       console.log(JSON.stringify(report, null, 2));
       break;
     case "integration":
-      if (!report.errors.length) {
-        const paths = report.tests.filter(({ suite }) =>
-          suite === "integration-deployment" || suite === "integration-mixed");
-        console.log(paths.map(({ path }) => path).join("\n"));
+    case "e2e":
+    case "workspace": {
+      if (report.errors.length) break;
+      const pathsFor = (...suites) => report.tests
+        .filter(({ suite }) => suites.includes(suite)).map(({ path }) => path);
+      let paths;
+      switch (process.argv[2]) {
+        case "integration":
+          paths = pathsFor("integration-deployment", "integration-mixed");
+          break;
+        case "e2e":
+          paths = e2e.suite.map((name) => `web/tests/e2e/${name}`);
+          break;
+        case "workspace": {
+          const scenarios = pathsFor("workspace", "workspace-optional");
+          const visualReview = "web/tests/e2e/visual-review-browser.mjs";
+          paths = [
+            ...pathsFor("bridge"),
+            ...scenarios.filter((path) => path !== visualReview),
+            ...scenarios.filter((path) => path === visualReview),
+          ];
+          break;
+        }
       }
+      console.log(paths.join("\n"));
       break;
+    }
     case undefined:
       for (const [suite, count] of Object.entries(report.counts)) console.log(`${suite}: ${count}`);
       for (const { suite, path } of report.tests) console.log(`${suite.padEnd(24)} ${path}`);
@@ -189,7 +210,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
       console.log(`Stage 9a baseline CI coverage gaps (${report.baselineCiGaps.length}):\n${report.baselineCiGaps.join("\n")}`);
       break;
     default:
-      report.errors.push("usage: node tools/test/inventory.mjs [--json|integration]");
+      report.errors.push("usage: node tools/test/inventory.mjs [--json|integration|e2e|workspace]");
   }
   for (const error of report.errors) console.error(error);
   if (report.errors.length) process.exitCode = 1;

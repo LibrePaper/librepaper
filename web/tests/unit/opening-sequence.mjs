@@ -215,6 +215,33 @@ function harness(overrides = {}) {
   assert.equal(made[0].closed, 1);
 }
 
+// After a persistence error the same session can be flushed again while
+// commands and delayed session callbacks remain gated.
+{
+  const { lifecycle, made } = harness();
+  await lifecycle.prepare({ role: "suggester" });
+  const active = lifecycle.session;
+  let attempts = 0;
+  active.persist = async () => {
+    attempts++;
+    if (attempts === 1) throw new Error("storage unavailable");
+    made[0].options.onState({ pending: 1, local: true, localPending: 0, localError: "", joined: true });
+  };
+  made[0].options.onState({ pending: 1, local: false, localPending: 0, localError: "storage unavailable", joined: true });
+  assert.equal((await lifecycle.close()).persisted, false);
+  assert.equal(lifecycle.atRisk, true);
+  assert.equal(made[0].closed, 0);
+
+  made[0].options.onSession(fakeSession());
+  await lifecycle.prepare({ role: "owner" });
+  assert.equal(lifecycle.session, active);
+  assert.deepEqual(lifecycle.capabilities, { source: false, directory: false, suggestOnly: false });
+  assert.deepEqual(await lifecycle.close(), { persisted: true, error: null });
+  assert.equal(attempts, 2);
+  assert.equal(lifecycle.atRisk, false);
+  assert.equal(made[0].closed, 1);
+}
+
 // A standalone session is seeded with the session that was just made.
 {
   const seeded = [];
