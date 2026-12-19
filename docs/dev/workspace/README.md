@@ -91,6 +91,8 @@ Desktop continues to use the browser reader in its web view and its existing loc
 
 [The work order](work-order.md) is the sole authoritative sequence and set of phase gates. It starts by probing suspected safety defects and fixing confirmed failures, then establishes a reader-level executable baseline. Lifecycle composition, rendering request identity, selection, shared editing semantics with Neovim bridge parity, the Visual writer, and retirement of the hidden CodeMirror view follow in that order. [Stage 9](work-order.md#stage-9-improve-test-coverage-reliability-and-speed) improves test coverage, reliability and speed across the project. Language work and Git presentation can proceed independently. Each implementation PR identifies the behavior it changes, the owner that moved, the old path removed, the evidence collected, and the recovery path.
 
+Resume testing with the [post-Stage 10 proposals](test-next.md).
+
 Use one rollback rule throughout. Revert the last change and release the prior compatible build. Test the return in the same browser profile with its IndexedDB, service worker, cached offline shell, and pending work intact. The prior build must open and deliver pending edits once. Preserve recoverable local bytes and reconcile later confirmed server edits. A server backup is for a demonstrated server data incident, with document-scoped repair where possible.
 
 Stop expanding a phase when its owner becomes a forwarding layer, duplicate mutable state grows, an invariant lacks behavioral evidence, or the change needs an unexplained storage or protocol migration. Retain useful completed extractions. The result is better ownership and safer document behavior, even if the hidden CodeMirror view remains.

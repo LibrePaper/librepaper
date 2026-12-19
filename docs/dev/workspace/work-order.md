@@ -100,7 +100,11 @@ Gate on the full Stage 2 reader matrix, parity with the existing selection and e
 
 ## Stage 9. Improve test coverage, reliability and speed
 
-See the [measured results and open release gate](test-results.md), [test tiers](test-tiers.md), [behavior matrix](test-matrix.md) and [test inventory](test-inventory.md).
+See the [measured results](test-results.md), [test tiers](test-tiers.md), [behavior matrix](test-matrix.md) and [test inventory](test-inventory.md).
+
+Resume with the [post-Stage 10 testing proposals](test-next.md). Start with comments and history together on a real two-author deployment, including restore, trim and reconnect. Minimize anchor seeds 3077 and 3888 first. Seeds 3085 and 3689 still need placement decisions.
+
+The [ten-minute replay report](test-throughput-replay.json) records a successful local run within the existing 10-second cold projection deadline. Repeat the workload on an isolated release runner before using the timings as a performance baseline.
 
 Make it easy to tell which behaviors a green run verified, reproduce failures and get fast feedback on a local change. Use the Stage 2 reader matrix and the three-client trace as starting points. This work can proceed even if Stage 8 retains the hidden view. [Issue #164](https://github.com/LibrePaper/librepaper/issues/164) covers the Chromium scheduling part.
 
