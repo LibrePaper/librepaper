@@ -37,9 +37,12 @@ writeFileSync(entry, [
   "window.citationPrepare = () => { const view = EditorView.findFromDOM(document.querySelector('.cm-editor')); view.dispatch({ selection: { anchor: view.state.doc.length } }); view.focus(); };",
   "window.citationPoint = (word) => { const view = EditorView.findFromDOM(document.querySelector('.cm-editor')); const box = view.coordsAtPos(view.state.doc.toString().indexOf(word) + 3); return { x: box.left + 1, y: (box.top + box.bottom) / 2 }; };",
   "window.citationState = () => { const view = EditorView.findFromDOM(document.querySelector('.cm-editor')); return { popup: Boolean(document.querySelector('.cm-tooltip-autocomplete')), popupText: document.querySelector('.cm-tooltip-autocomplete')?.textContent || '', text: view.state.doc.toString() }; };",
-  `window.zoteroImportCheck = async (replace = false) => {
+  `window.zoteroImportCheck = async (change = "") => {
     const value = joinSession({ send: () => {}, mayEdit: true });
     const paper = value.addText("paper.md", "See ");
+    const selected = change === "delete" || change === "replace-bib" ? "b.bib" : undefined;
+    const bib = selected ? value.addText(selected, "Original.") : null;
+    if (selected) value.addText("a.bib", "Other.");
     const fetchBefore = globalThis.fetch;
     const zoteroCalls = [];
     const bibliographyReports = [];
@@ -64,7 +67,7 @@ writeFileSync(entry, [
           citation_key: "Riv2024", authors: ["Jane Smith"], title: "Rivers", year: "2024", item_type: "article", zotero_item: "ITEM123",
         }] }), { status: 200, headers: { "content-type": "application/json" } });
         if (url.includes("/zotero/items/ITEM123")) {
-          if (replace) {
+          if (change) {
             startFetch();
             await waitForReplacement;
           }
@@ -76,21 +79,33 @@ writeFileSync(entry, [
         return fetchBefore(input, init);
       };
       await tick();
-      if (replace) {
+      if (change) {
         const before = value.textOf(paper).id;
-        const pending = editor.importZoteroItems([{ zotero_item: "ITEM123", key: "Riv2024" }])
+        const context = change === "replace-paper" ? undefined : editor.getInsertContext();
+        if (change !== "replace-paper" && !context) throw new Error("Missing citation dialog context");
+        const pending = editor.importZoteroItems([{ zotero_item: "ITEM123", key: "Riv2024" }], selected, context)
           .then(() => "", error => error.message);
         await Promise.race([started, pending.then(error => {
           throw new Error("Zotero import completed before requesting the item: " + error);
         })]);
-        const peer = new LoroDoc();
-        peer.import(value.doc.export({ mode: "update" }));
-        peer.getMap("files").setContainer(paper, new LoroText()).insert(0, "Replacement.");
-        peer.commit();
-        value.doc.import(peer.export({ mode: "update", from: value.doc.oplogVersion() }));
+        if (change === "close") {
+          editor.releaseInsertContext(context);
+        } else {
+          const peer = new LoroDoc();
+          peer.import(value.doc.export({ mode: "update" }));
+          const files = peer.getMap("files");
+          if (change === "delete") {
+            files.delete(bib);
+            peer.getMap("paths").delete(bib);
+          } else {
+            files.setContainer(bib ?? paper, new LoroText()).insert(0, "Replacement.");
+          }
+          peer.commit();
+          value.doc.import(peer.export({ mode: "update", from: value.doc.oplogVersion() }));
+        }
         await tick();
         const view = EditorView.findFromDOM(host.querySelector(".cm-editor"));
-        const rebound = view.state.doc.toString() === "Replacement.";
+        const rebound = view.state.doc.toString() === (change === "replace-paper" ? "Replacement." : "See ");
         finishFetch();
         return {
           error: await pending,
@@ -98,6 +113,8 @@ writeFileSync(entry, [
           replaced: value.textOf(paper).id !== before,
           text: value.textOf(paper).toString(),
           bibliography: value.idOf("references.bib"),
+          first: value.textOf(value.idOf("a.bib"))?.toString() ?? "",
+          selected: value.textOf(value.idOf("b.bib"))?.toString() ?? "",
         };
       }
       editor.startTracking();
@@ -288,14 +305,18 @@ try {
   assert.ok(zotero.changeCount > 0, "the tracked import recorded no change");
   assert.deepEqual(zotero.changeFiles, [zotero.paperId], "the tracked import recorded a change in another file");
   console.log("citations-browser: tracked Zotero imports are recorded as changes");
-  const replaced = await evaluate("zoteroImportCheck(true)");
-  assert.deepEqual(replaced, {
-    error: "The document changed while Zotero answered. Try again.",
-    rebound: true,
-    replaced: true,
-    text: "Replacement.",
-    bibliography: "",
-  });
+  for (const change of ["replace-paper", "delete", "replace-bib", "close"]) {
+    const result = await evaluate(`zoteroImportCheck(${JSON.stringify(change)})`);
+    assert.deepEqual(result, {
+      error: "The document changed while Zotero answered. Try again.",
+      rebound: true,
+      replaced: change === "replace-paper",
+      text: change === "replace-paper" ? "Replacement." : "See ",
+      bibliography: "",
+      first: change === "delete" || change === "replace-bib" ? "Other." : "",
+      selected: change === "replace-bib" ? "Replacement." : "",
+    }, change);
+  }
   const front = await evaluate("bibliographyFrontmatterCheck()");
   assert.match(front.text, /^---\nbibliography: references\.bib\n---\n/);
   assert.equal(front.head, front.text.length, "the caret moved past the frontmatter the import added");

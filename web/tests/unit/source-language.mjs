@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { EditorState } from "@codemirror/state";
+import { Compartment, EditorState } from "@codemirror/state";
 import { LanguageDescription, ensureSyntaxTree, foldable, syntaxTree } from "@codemirror/language";
 import { languages } from "@codemirror/language-data";
 import { highlightTree, tagHighlighter, tags } from "@lezer/highlight";
@@ -23,6 +23,15 @@ assert.equal(codeLanguage(""), null);
 // trees for fenced code. sourceLanguage itself remains a synchronous editor
 // extension; the fence descriptions retain CodeMirror's lazy loading.
 await Promise.all([codeLanguage("r").load(), codeLanguage("python").load()]);
+
+for (const [before, after] of [["notes.md", "draft.md"], ["paper.qmd", "draft.qmd"]]) {
+  const language = new Compartment();
+  const initial = EditorState.create({ doc: "# Heading\n\nBody", extensions: language.of(sourceLanguage(before)) });
+  const tree = syntaxTree(initial);
+  assert.equal(tree.length, initial.doc.length);
+  const updated = initial.update({ effects: language.reconfigure(sourceLanguage(after)) }).state;
+  assert.strictEqual(syntaxTree(updated), tree, `${before} lost its parse tree during reconfiguration`);
+}
 
 function highlighted(path, source, fallback = "") {
   const state = EditorState.create({ doc: source, extensions: sourceLanguage(path, fallback) });

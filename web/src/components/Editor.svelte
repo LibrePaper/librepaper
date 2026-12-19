@@ -856,12 +856,33 @@
     return keys;
   }
 
+  function bibliographyImportGuard(file, bibPath, context) {
+    const target = context && editorController.insertTarget(context.targetId);
+    const bibBinding = () => {
+      const id = textIdForPath(file.owner, bibPath);
+      return { id: id || undefined, containerId: id ? getTextFromDoc(id)?.id : undefined };
+    };
+    const bibliography = bibPath ? (context ? target?.fileSnapshots.get(bibPath) : bibBinding()) : undefined;
+    return () => {
+      if (!editable || !file.isCurrent() || (!useProseMirror && !view)) return false;
+      if (context && (!target || editorController.insertTarget(context.targetId) !== target ||
+          target.session !== session || target.doc !== file.owner || target.file !== file.id ||
+          context.path !== file.path || target.selectionIdentity.textBinding !== file.editFile.containerId)) return false;
+      if (!bibPath) return true;
+      const { id, containerId } = bibBinding();
+      return id === bibliography?.id && containerId === bibliography?.containerId &&
+        bibliographyImportTargets().files.includes(bibPath);
+    };
+  }
+
   /// Imports several Zotero items for the Insert > Citation dialog. Errors throw to the caller. It returns the citation key of each item, in order.
-  export async function importZoteroItems(items, bibPath) {
+  export async function importZoteroItems(items, bibPath, context = null) {
     const file = fileTarget;
     if (!editable || !file?.isCurrent() || (!useProseMirror && !view)) throw new Error(m.editor_zotero_needs_file());
+    const isCurrent = bibliographyImportGuard(file, bibPath, context);
+    if (!isCurrent()) throw new Error(m.editor_zotero_changed());
     const fetchedItems = await Promise.all(items.map((item) => zoteroItem(item.zotero_item)));
-    if (!editable || !file.isCurrent()) throw new Error(m.editor_zotero_changed());
+    if (!isCurrent()) throw new Error(m.editor_zotero_changed());
     return writeBibliographyImports(file.owner, file.id, file.path, fetchedItems.map((fetched, index) => (target) => planZoteroImport({
       ...target, bibPath, item: { ...fetched, zotero_item: items[index].zotero_item },
     })));
@@ -881,10 +902,12 @@
   }
 
   /// Adds looked-up DOI entries ({ doi, key, bibtex }) to the project's .bib for the Insert > Citation dialog. It returns the citation key of each entry, in order.
-  export async function importDoiEntries(entries, bibPath) {
+  export async function importDoiEntries(entries, bibPath, context = null) {
+    const file = fileTarget;
     if (!editable || !session || !showing || (!useProseMirror && !view)) throw new Error(m.editor_doi_needs_file());
-    const doc = session.doc, activeFile = showing, activePath = pathOfDoc(doc, showing);
-    return writeBibliographyImports(doc, activeFile, activePath, entries.map((doiEntry) => (target) =>
+    if (!file?.isCurrent()) throw new Error(m.project_session_file_changed());
+    if (!bibliographyImportGuard(file, bibPath, context)()) throw new Error(m.common_insertion_target_changed());
+    return writeBibliographyImports(file.owner, file.id, file.path, entries.map((doiEntry) => (target) =>
       planDoiImport({ ...target, bibPath, entry: doiEntry })));
   }
 

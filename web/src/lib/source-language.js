@@ -39,15 +39,22 @@ export function codeLanguage(info) {
   return LanguageDescription.matchLanguageName(languages, name, false) || null;
 }
 
-// GitHub-flavoured Markdown (tables, strikethrough, task lists and autolinks) with
-// Pandoc and Quarto syntax (math, fenced divs, citations, attributes).
-// The base is required because markdown() defaults to plain CommonMark.
-const markdownSupport = () => yamlFrontmatter({
-  content: markdown({ base: markdownLanguage, codeLanguages: codeLanguage, extensions: pandocExtensions }),
-});
+function createMarkdownSupport() {
+  // The base enables GitHub-flavoured Markdown. Pandoc adds math, fenced
+  // divs, citations and attributes.
+  const language = yamlFrontmatter({
+    content: markdown({ base: markdownLanguage, codeLanguages: codeLanguage, extensions: pandocExtensions }),
+  });
+  // Tab, Shift-Tab and Enter fall through outside a pipe table.
+  const tables = Prec.high(keymap.of(pipeTableKeymap("markdown", pipeTableAt)));
+  const markdownExtensions = [language, tables];
+  return { markdown: markdownExtensions, quarto: [...markdownExtensions, quartoOptions] };
+}
 
-// Tab, Shift-Tab and Enter move through pipe tables; outside a table they fall through.
-const markdownTables = () => Prec.high(keymap.of(pipeTableKeymap("markdown", pipeTableAt)));
+// Keep the parser identity across reconfiguration so CodeMirror can retain
+// its parse tree. Code-fence descriptions still load their support lazily.
+/** @type {ReturnType<typeof createMarkdownSupport> | undefined} */
+let markdownSupport;
 
 function byFormat(format) {
   switch ((format || "").toLowerCase()) {
@@ -56,9 +63,9 @@ function byFormat(format) {
     case "typst": return typst();
     case "org": return org();
     case "html": return html();
-    case "quarto": return [markdownSupport(), markdownTables(), quartoOptions];
+    case "quarto": return (markdownSupport ??= createMarkdownSupport()).quarto;
     case "markdown":
-    case "md": return [markdownSupport(), markdownTables()];
+    case "md": return (markdownSupport ??= createMarkdownSupport()).markdown;
     default: return [];
   }
 }

@@ -29,9 +29,9 @@
    * onfocus?: () => void;
    * oncancel?: (context: InsertMenuContext | null) => void;
    * onzoterosearch?: ((query: string) => Promise<ZoteroEntry[]>) | null;
-   * onzoteroimport?: (items: ZoteroEntry[], bibPath?: string) => Promise<string[]>;
+   * onzoteroimport?: (items: ZoteroEntry[], bibPath: string | undefined, context: InsertMenuContext) => Promise<string[]>;
    * ondoilookup?: ((text: string) => Promise<DoiEntry>) | null;
-   * ondoiimport?: (entries: DoiEntry[], bibPath?: string) => Promise<string[]>;
+   * ondoiimport?: (entries: DoiEntry[], bibPath: string | undefined, context: InsertMenuContext) => Promise<string[]>;
    * ontargets?: () => { files: string[], declared: boolean };
    * keys?: Record<string, string>;
    * disabled?: boolean;
@@ -267,8 +267,8 @@
   }
   async function submit() {
     if (!dialog || !captured || busy) return;
-    if (dialog === "citation" && source === "zotero") return submitImport(() => onzoteroimport?.(zoteroSelected, targetChoice), m.insertmenu_zotero_import_failed());
-    if (dialog === "citation" && source === "doi") return submitImport(() => ondoiimport?.(doiSelected, targetChoice), m.insertmenu_doi_import_failed());
+    if (dialog === "citation" && source === "zotero") return submitImport((context) => onzoteroimport?.(zoteroSelected, targetChoice, context), m.insertmenu_zotero_import_failed());
+    if (dialog === "citation" && source === "doi") return submitImport((context) => ondoiimport?.(doiSelected, targetChoice, context), m.insertmenu_doi_import_failed());
     busy = true;
     try { await insert(dialog, insertionOptions(), captured); }
     catch (cause) { error = errorMessage(cause, m.insertmenu_generate_failed()); }
@@ -276,13 +276,15 @@
   }
   // Importing writes the items into the project bibliography, so the context
   // captured when the dialog opened is stale afterwards. A fresh one is taken.
-  /** @param {() => Promise<string[]> | undefined} importItems @param {string} failed */
+  /** @param {(context: InsertMenuContext) => Promise<string[]> | undefined} importItems @param {string} failed */
   async function submitImport(importItems, failed) {
+    const context = captured;
+    if (!context) return;
     const generation = dialogGeneration;
     busy = true;
     error = "";
     try {
-      const keys = await importItems();
+      const keys = await importItems(context);
       if (generation !== dialogGeneration) return;
       const stale = captured;
       oncancel?.(stale);
@@ -292,10 +294,11 @@
         error = m.insertmenu_document_changed();
         return;
       }
+      busy = false;
       insert("citation", { ...insertionOptions(), keys }, captured);
     }
-    catch (cause) { error = errorMessage(cause, failed); }
-    finally { busy = false; }
+    catch (cause) { if (generation === dialogGeneration) error = errorMessage(cause, failed); }
+    finally { if (generation === dialogGeneration) busy = false; }
   }
   /** @type {HTMLInputElement | undefined} */
   let uploadInput = $state();
