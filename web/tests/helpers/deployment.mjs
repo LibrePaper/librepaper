@@ -211,6 +211,9 @@ export async function startDeployment({
     postgres,
     get log() { return log; },
     stop,
+    /// Stop the process without dropping the test database or data directory.
+    /// A later `restart()` reuses the same port and deployment state.
+    halt,
     /// Stop the process and start it again on the same database, object
     /// store and port. What survives this is what PostgreSQL holds, not what
     /// the previous process happened to have in memory.

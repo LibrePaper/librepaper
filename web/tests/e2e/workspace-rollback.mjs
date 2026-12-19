@@ -8,6 +8,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { browser, until, removeTemporary } from "../helpers/browser-driver.mjs";
 import { startDeployment } from "../helpers/deployment.mjs";
+import { readerBundleUrl } from "../helpers/reader-bundle.mjs";
 
 const previousBinary = process.env.LIBREPAPER_PREVIOUS_BINARY;
 const candidateBinary = process.env.LIBREPAPER_TEST_BINARY;
@@ -86,6 +87,8 @@ async function main() {
     { message: ${JSON.stringify(pendingMessage)}, error: "Simulated offline submission" }
   ]))`);
   await openPaper(slug, "Text from the previous version.");
+  const previousBundleUrl = await readerBundleUrl(page);
+  assert.ok(previousBundleUrl, "previous client exposes its reader bundle URL");
   const pendingDraft = () => page.evaluate(`JSON.parse(localStorage.getItem(${JSON.stringify(`librepaper-submissions-${slug}`)} ) || "[]")
     .some((item) => item.message?.body === ${JSON.stringify(pendingMessage.body)} && item.message?.temp_id === ${JSON.stringify(pendingId)})`);
   assert.equal(await pendingDraft(), true, "the unsent comment remains pending in the profile");
@@ -97,6 +100,9 @@ async function main() {
   switchBinary(candidate);
   await deployment.restart();
   await openPaper(slug, "Text from the previous version.");
+  const candidateBundleUrl = await readerBundleUrl(page);
+  assert.ok(candidateBundleUrl, "candidate client exposes its reader bundle URL");
+  assert.notEqual(candidateBundleUrl, previousBundleUrl, "candidate uses a different reader bundle");
   assert.equal(await pendingDraft(), true, "the pending submission survives the candidate restart");
   await writeAndWait(slug, candidateEdit);
   const afterCandidate = await snapshot(slug);
@@ -107,6 +113,7 @@ async function main() {
   switchBinary(previous);
   await deployment.restart();
   await openPaper(slug, "Edited by the candidate.");
+  assert.equal(await readerBundleUrl(page), previousBundleUrl, "rollback restores the previous reader bundle");
   assert.equal(await pendingDraft(), true, "the pending submission survives rollback");
   const afterRollback = await snapshot(slug);
   assert.deepEqual(stableIds(afterRollback), ids, "rollback keeps the existing file ids");
