@@ -69,7 +69,7 @@ async function runRevocationRound(mode, peerCookie) {
   const prose = peer.locator(".pm-paper .ProseMirror");
   if (mode === "Visual") {
     await peer.getByRole("switch", { name: "Visual mode" }).click();
-    await prose.getByText("Original text.", { exact: true }).waitFor({ state: "visible" });
+    await prose.getByText("Original text.", { exact: true }).waitFor({ state: "visible", timeout: 60000 });
   }
   countUpdates = true;
   await disconnectRoom(peer);
@@ -90,8 +90,25 @@ async function runRevocationRound(mode, peerCookie) {
     await peer.keyboard.type(pending);
     await until("pending edit visible", async () => (await editor.locator(".cm-line").allTextContents()).join("\n").includes("Pending revoked edit."));
   }
+  // Ctrl-S reports persistence through the Source editor. Check the Visual
+  // transaction reached Source, then return to Visual before revocation.
+  const visual = peer.getByRole("switch", { name: "Visual mode" });
+  if (mode === "Visual") {
+    await visual.click();
+    await editor.getByText("Original text. Pending revoked edit.", { exact: true }).waitFor({ state: "visible" });
+    await editor.click();
+  }
   await peer.waitForFunction(() => window.dispatchEvent(new Event("beforeunload", { cancelable: true })));
+  await peer.keyboard.press("Control+s");
+  const status = peer.locator('[role="status"]');
+  await until("offline save status", async () =>
+    (await status.allTextContents()).join(" ").includes("Offline. Your latest changes are in this browser only"), 15000);
 
+  if (mode === "Visual") {
+    await visual.click();
+    await prose.getByText("Original text. Pending revoked edit.", { exact: true }).waitFor({ state: "visible" });
+  }
+  const initialTimeOrigin = await peer.evaluate(() => performance.timeOrigin);
   const metadataPath = `/api/documents/${project.slug}`;
   let browserDenied = false;
   peer.on("response", (response) => {
@@ -113,12 +130,15 @@ async function runRevocationRound(mode, peerCookie) {
 
   // Re-enable the native endpoint; room.js retries the closed socket itself.
   await restoreRoom(peer);
-  await until("browser receives server revocation", () => browserDenied, 60000);
+  await until("browser reloads after server revocation", async () =>
+    browserDenied && (await peer.evaluate(() => performance.timeOrigin)) !== initialTimeOrigin, 60000);
+  await peer.locator("main.reader h1.sr-only").filter({
+    hasText: /^(Document not found|Sign in required|Document unavailable)$/,
+  }).waitFor({ state: "attached", timeout: 60000 });
   const editable = editor.or(peer.locator('.pm-paper .ProseMirror[contenteditable="true"]'));
   await until("revocation removes both editable surfaces", async () => (await editable.count()) === 0, 60000);
   assert.equal(updates, 0, "a reconnect never sends the pending edit after revocation");
   assert.deepEqual(await snapshot(project.slug), originalTexts, "offline edit did not reach the server snapshot");
-  await peer.close();
   console.log(`workspace-offline-revocation (${mode}): revoked peer sent no pending bytes and lost editor access`);
 }
 

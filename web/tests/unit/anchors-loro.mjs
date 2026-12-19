@@ -528,7 +528,7 @@ test("two peers that re-place one comment concurrently merge to one peer's place
 });
 
 test("a move that meets a concurrent edit converges to a whole placement", () => {
-  const text = "one two three";
+  const text = "one two three four";
   const A = makeDoc(1, { f1: text });
   createAnchor(A, "f1", "a1", 4, 7, ctx(text, 4, 7));
   A.commit();
@@ -538,10 +538,11 @@ test("a move that meets a concurrent edit converges to a whole placement", () =>
 
   applyOperation(
     A,
-    [{ fileId: "f1", edits: [{ from: 4, to: 8, insert: "" }, { from: 13, to: 13, insert: " two" }] }],
+    [{ fileId: "f1", edits: [{ from: 4, to: 8, insert: "" }, { from: 14, to: 14, insert: "two " }] }],
     new MoveMemory(),
     {},
   );
+  assertAttached(A, "a1", 10, 13, "two");
   applyOperation(B, [{ fileId: "f1", edits: [{ from: 5, to: 6, insert: "X" }] }], new MoveMemory(), {});
   const placeA = A.getMap(ANCHORS).get("a1").get("place");
   const placeB = B.getMap(ANCHORS).get("a1").get("place");
@@ -934,8 +935,12 @@ test("a concurrent insertion meets a deleted anchor start", async (t) => {
 
   assert.equal(textOf(A), "one Xwo three");
   assert.deepEqual(resolveAnchors(A, "f1").map(a => [a.from, a.to]), [[5, 7]]);
-  await t.test("loaded index agrees with cursors", { todo: "foreign shift, reduced from seed 3437" }, () => {
-    assertIndexMatches(indexA, A);
+  const cached = indexA.anchors("f1").map(placed);
+  const expected = resolveAnchors(A, "f1").map(placed);
+  const knownShift = isDeepStrictEqual(cached, [{ ...expected[0], from: 4 }]);
+  await t.test("loaded index agrees with cursors", (subtest) => {
+    if (knownShift) subtest.todo("foreign shift, reduced from seed 3437");
+    assert.deepEqual(cached, expected);
   });
 });
 

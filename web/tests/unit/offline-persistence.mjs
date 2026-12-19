@@ -129,12 +129,14 @@ test("a session recovers a quota-aborted edit locally while it still awaits serv
   let reopened;
   try {
     await session.start(join);
+    sent.length = 0;
     assert.equal(states.at(-1).pending, 0);
     assert.equal(states.at(-1).local, true);
 
     const text = session.doc.getText("t");
     text.insert(5, " plus edit");
     session.doc.commit();
+    assert.equal(sent.filter(message => message.type === "doc-update").length, 1);
     const edit = sent.at(-1);
     assert.equal(edit.type, "doc-update");
     session.acknowledge(edit.seq);
