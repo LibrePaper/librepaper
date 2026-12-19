@@ -3338,19 +3338,8 @@
 
   const configureLatex = (format, owner = session) => buildSettings.configureLatex(format, owner, buildUserId);
 
-  // The most recent LaTeX compile result -- success or failure -- kept whole
-  // for Diagnostics' "Compiled with" block and "Earlier attempts" list
-  // (preserve both attempts' logs when a browser failure
-  // led to a local attempt). Null for every other format.
-  // Set by the "Compile now" button and read once, at the next
-  // `renderers.render` call: the plainest way to ask for
-  // `latex.compile(tree, {manual: true})` semantics without `renderers.js`
-  // growing a LaTeX-specific parameter of its own. Cleared as soon as it is
-  // read, so it applies to exactly the one compile it was meant for.
-  let manualCompile = false;
   function compileNow() {
-    manualCompile = true;
-    paintPreview();
+    return paintPreview(true);
   }
 
   // Whether this browser is the one producing the pages. There is no chooser
@@ -3610,7 +3599,7 @@
   // In Quarto output mode an edit does not redraw the pane: the draft would
   // replace the real layout. The run's page is put back only if something else
   // is on screen, and the note says it is out of date.
-  async function paintPreview() {
+  async function paintPreview(manual = false) {
     if (quartoOutputMode) {
       if (lastRunPage.sourceGeneration !== schedule.generation) quartoOutputStale = true;
       if (!runPageShown) showLastRun();
@@ -3618,7 +3607,7 @@
     }
     runPageShown = false;
     quartoOutputStale = false;
-    return renderCoordinator.request();
+    return manual ? renderPreview.requestManual() : renderCoordinator.request();
   }
 
   // The render itself is `reader/preview-render.js`. What stays here is the
@@ -3673,12 +3662,6 @@
     tree: () => treeNow(),
     gather: (digests, options) => gatherFigures(digests, options),
     heading: (tree) => headingOf(tree),
-    takeManual: () => {
-      const manual = manualCompile;
-      manualCompile = false;
-      return manual;
-    },
-    manualPending: () => manualCompile,
     onsynctex: (parsed) => { painted.synctex = parsed; },
     send: (message) => tell(message),
     clearDebounce: () => {

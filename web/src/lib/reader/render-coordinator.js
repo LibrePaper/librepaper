@@ -1,20 +1,26 @@
-// Serializes preview renders, coalesces bursts into the newest request, and
-// owns the ordering used to reject results captured before navigation or a
-// strict source change. The renderer itself remains injected so this state
-// machine can be tested without mounting Reader.svelte.
+// Serializes renders, coalesces automatic previews into the newest request,
+// and runs explicit compiles in the order they were requested. It also owns
+// the ordering used to reject results for an earlier view or source change.
+/** @param {{navigation: () => number, source: () => number, main: () => string,
+ * render: (ticket: number) => Promise<void>, onIdle?: () => void}} options */
 export function createRenderCoordinator({ navigation, source, main, render, onIdle = () => {} }) {
   let issued = 0;
   let committed = 0;
   let running = false;
   let queued = false;
+  /** @type {Array<() => void>} */
+  const manuals = [];
 
-  async function execute(ticket) {
+  /** @param {number} ticket */
+  async function execute(ticket, paint = render) {
     running = true;
     try {
-      await render(ticket);
+      await paint(ticket);
     } finally {
       running = false;
-      if (queued) {
+      const manual = manuals.shift();
+      if (manual) manual();
+      else if (queued) {
         queued = false;
         void execute(issued);
       } else {
@@ -32,8 +38,21 @@ export function createRenderCoordinator({ navigation, source, main, render, onId
     return execute(issued);
   }
 
+  /** @param {(ticket: number) => Promise<void>} paint */
+  function requestManual(paint) {
+    const ticket = ++issued;
+    // The explicit capture already covers an automatic preview requested
+    // before it. An edit after this capture can still queue a new preview.
+    queued = false;
+    if (!running) return execute(ticket, paint);
+    return new Promise((resolve, reject) => {
+      manuals.push(() => { execute(ticket, paint).then(resolve, reject); });
+    });
+  }
+
   return {
     request,
+    requestManual,
     invalidate() { issued += 1; },
     // The frame now shows something newer than any render that is running or
     // queued, so they are all superseded.
@@ -58,6 +77,7 @@ export function createRenderCoordinator({ navigation, source, main, render, onId
     atLeastCommitted: (ticket) => ticket >= committed,
     get committed() { return committed; },
     get running() { return running; },
-    get queued() { return queued; },
+    get queued() { return queued || manuals.length > 0; },
+    get manualQueued() { return manuals.length > 0; },
   };
 }

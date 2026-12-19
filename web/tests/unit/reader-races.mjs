@@ -302,8 +302,6 @@ const preview = (values = {}) => {
     tree: () => harness.tree(),
     gather: values.gather || (async () => ({ held: { assets: {}, urls: {} }, missing: [] })),
     heading: values.heading || (async () => "Title"),
-    takeManual: values.takeManual,
-    manualPending: values.manualPending,
     lastPage: values.lastPage,
     rememberPreview: (path, page, identity) => harness.remembered.push({ path, page, identity }),
     onsynctex: (parsed) => harness.synctex.push(parsed),
@@ -312,6 +310,7 @@ const preview = (values = {}) => {
     repaint: () => { harness.repaints = (harness.repaints || 0) + 1; },
   });
   harness.paint = () => harness.coordinator.request();
+  harness.compileNow = () => harness.render.requestManual();
   return harness;
 };
 
@@ -1441,15 +1440,12 @@ console.log('reader-races: a restore is confirmed against the project it will re
 // switch to another entry each behave as the design says.
 {
   let compiles = 0;
-  let manual = false;
   const texts = { "a.typ": "alpha", "b.typ": "beta" };
   const trees = { current: "a.typ" };
   const harness = preview({
     facts: { format: "typst", everPainted: true },
     tree: () => ({ main: trees.current, texts: { ...texts }, digests: {} }),
     snapshotDigest: async (tree) => `digest:${tree.main}:${tree.texts[tree.main]}`,
-    takeManual: () => { const was = manual; manual = false; return was; },
-    manualPending: () => manual,
     renderers: {
       formatOf: () => "typst", previewFormatOf: () => "typst",
       producesPdf: () => true,
@@ -1474,8 +1470,7 @@ console.log('reader-races: a restore is confirmed against the project it will re
   await run();
   assert.equal(compiles, 2, "a changed source compiles again");
 
-  manual = true;
-  await run();
+  await harness.compileNow();
   assert.equal(compiles, 3, "a manual render always compiles");
 
   // A, B, A: the second visit to A is served from memory.
@@ -1487,6 +1482,92 @@ console.log('reader-races: a restore is confirmed against the project it will re
   assert.equal(compiles, 4, "A comes back without a compile");
 }
 console.log("reader-races: an unchanged file is painted from memory");
+
+// A queued manual compile keeps the text and figures from the click, even
+// when another manual compile or a fresh automatic preview arrives first.
+for (const manualInputs of [["B"], ["B", "C"]]) {
+  const main = "paper.tex";
+  const texts = { [main]: "A" };
+  const digests = { "figure.png": "figure-A" };
+  const latest = manualInputs.length === 1 ? "C" : "D";
+  const expected = ["A", ...manualInputs, latest];
+  const calls = [];
+  const gates = new Map(expected.map((text) => [text, deferred()]));
+  const harness = preview({
+    facts: { format: "latex", everPainted: true, latexOutput: "html", latexContinuous: true },
+    tree: () => ({ main, texts, digests }),
+    renderers: {
+      previewFormatOf: () => "latex", producesPdf: () => true,
+      render: async (tree, _title, options) => {
+        const text = tree.texts[main];
+        calls.push({ text, figure: tree.digests["figure.png"], manual: !!options.manual });
+        await gates.get(text).promise;
+        return { html: `<p>${text}</p>`, compiledTree: tree, diagnostics: [] };
+      },
+    },
+  });
+  const editTo = (text) => {
+    texts[main] = text;
+    digests["figure.png"] = `figure-${text}`;
+    harness.facts.source++;
+  };
+  const running = harness.paint();
+  await new Promise(setImmediate);
+  assert.deepEqual(calls.map(({ text }) => text), ["A"]);
+  const manuals = manualInputs.map((text) => {
+    editTo(text);
+    return harness.compileNow();
+  });
+  editTo(latest);
+  await harness.paint();
+  assert.deepEqual(calls.map(({ text }) => text), ["A"], "the active preview still owns the renderer");
+
+  gates.get("A").resolve();
+  await running;
+  for (const [index, text] of manualInputs.entries()) {
+    await new Promise(setImmediate);
+    assert.deepEqual(calls[index + 1], { text, figure: `figure-${text}`, manual: true });
+    gates.get(text).resolve();
+    await manuals[index];
+    assert.deepEqual(harness.published.map(({ html }) => html), ["<p>A</p>"], "obsolete manual results cannot paint");
+    assert.deepEqual(harness.remembered.map(({ page }) => page.html), ["<p>A</p>"], "obsolete manual results cannot replace the retained page");
+  }
+  await new Promise(setImmediate);
+  assert.deepEqual(calls.map(({ text }) => text), expected);
+  assert.deepEqual(calls.at(-1), { text: latest, figure: `figure-${latest}`, manual: false });
+  gates.get(latest).resolve();
+  await new Promise(setImmediate);
+  assert.deepEqual(harness.published.map(({ html }) => html), ["<p>A</p>", `<p>${latest}</p>`]);
+}
+
+// The local renderer checks permission again after asynchronous preparation.
+for (const change of ["source", "engine", "consent"]) {
+  const finished = deferred();
+  let canExecute;
+  const harness = preview({
+    facts: { format: "latex", everPainted: true, localExecution: true,
+      buildPreferences: { engine: "pdflatex", backend: "local", output: "pdf" } },
+    tree: () => ({ main: "paper.tex", texts: { "paper.tex": "LaTeX" }, digests: {} }),
+    renderers: {
+      previewFormatOf: () => "latex", producesPdf: () => true,
+      render: (_tree, _title, options) => {
+        canExecute = options.canExecute;
+        return finished.promise;
+      },
+    },
+  });
+  const compile = harness.compileNow();
+  await new Promise(setImmediate);
+  assert.equal(canExecute(), true);
+  if (change === "source") harness.facts.source++;
+  if (change === "engine") harness.facts.buildPreferences.engine = "xelatex";
+  if (change === "consent") harness.facts.localExecution = false;
+  assert.equal(canExecute(), change === "source", `${change} rechecked before local execution`);
+  finished.resolve({ pdf: new Uint8Array([1]), diagnostics: [] });
+  await compile;
+  assert.deepEqual(harness.published, [], `${change} rejects the manual output`);
+  assert.equal(harness.state.lastLatexResult, null);
+}
 
 // An empty frame is given the stored page for the file, unless the frame is
 // already painted or the compile paints first.
@@ -1546,12 +1627,9 @@ console.log("reader-races: an empty frame gets the stored page as a stand-in");
 // Only ordinary automatic LaTeX HTML previews request a warmed preamble.
 {
   const requests = [];
-  let manual = false;
   const harness = preview({
     facts: { format: "latex", latexOutput: "html", buildPreferences: { engine: "pdflatex", backend: "browser", output: "html" } },
     tree: () => ({ main: "paper.tex", texts: { "paper.tex": "x" }, digests: {} }),
-    takeManual: () => manual,
-    manualPending: () => manual,
     renderers: {
       previewFormatOf: () => "latex", producesPdf: () => true,
       render: async (_source, _title, options) => { requests.push(options); return options.format === "html" ? { ok: true, html: "<p>ok</p>" } : { ok: true, pdf: new Uint8Array([1]) }; },
@@ -1568,8 +1646,7 @@ console.log("reader-races: an empty frame gets the stored page as a stand-in");
   await harness.paint();
   assert.equal(harness.published.at(-1).kind, "html");
   assert.equal(requests.length, 2, "switching back to HTML reuses the warmed page");
-  manual = true;
-  await harness.paint();
+  await harness.compileNow();
   assert.equal(requests.length, 3, "manual preview forces a new compile");
   assert.equal(requests.at(-1).warmLatexml, undefined, "manual render bypasses preamble warming");
 }
@@ -1578,18 +1655,16 @@ console.log("reader-races: an empty frame gets the stored page as a stand-in");
 {
   let tail;
   let requested;
-  let manual = false;
   const pages = [{ width: 100, height: 200 }];
   const harness = preview({
     facts: { format: "latex", viewerPage: 3, buildPreferences: { engine: "texyon", backend: "browser", output: "pdf" } },
     tree: () => ({ main: "paper.tex", texts: { "paper.tex": "x" }, digests: {} }),
-    takeManual: () => manual,
     renderers: {
       previewFormatOf: () => "latex", producesPdf: () => true,
       render: async (_source, _title, options) => {
         requested = options;
         tail = options.texyonPreview?.onTail;
-        return manual ? { ok: true, pdf: new Uint8Array([1]), diagnostics: [] }
+        return options.manual ? { ok: true, pdf: new Uint8Array([1]), diagnostics: [] }
           : { ok: true, texyonPages: pages, diagnostics: [] };
       },
       failurePage: async () => "",
@@ -1611,8 +1686,7 @@ console.log("reader-races: an empty frame gets the stored page as a stand-in");
   tail(pages, { ok: true, diagnostics: [], log: "" });
   assert.equal(harness.state.failure, true, "stale tail cannot clear failure");
   assert.equal(harness.published.length, 2, "edit rejects the old tail");
-  manual = true;
-  await harness.paint();
+  await harness.compileNow();
   assert.equal(requested.texyonPreview, undefined, "manual compile requests a PDF");
   assert.equal(harness.published.at(-1).kind, "pdf");
 }
