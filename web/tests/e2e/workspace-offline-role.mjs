@@ -52,6 +52,7 @@ async function assertPeerRole(slug, cookie, role, canEdit) {
   assert.ok(response.ok, `peer metadata: ${response.status} ${JSON.stringify(metadata)}`);
   assert.equal(metadata.role, role);
   assert.equal(metadata.can_edit, canEdit);
+  return metadata;
 }
 
 async function runDowngradeRound(mode, accountId, peerCookie) {
@@ -148,14 +149,15 @@ async function runSuggesterRound(accountId, peerCookie) {
   const ordinary = " Pending ordinary edit.";
   const tracked = " Pending tracked edit.";
   const suggestion = " New suggestion.";
+  const offlineSuggestion = " Pending suggestion.";
   const project = await deployment.publish({
     title: "Offline editor returns as suggester",
     source_format: "markdown",
-    source: "# Offline role downgrade\n\nOrdinary line.\n\nTracked line.\n\nSuggestion line.\n",
+    source: "# Offline role downgrade\n\nOrdinary line.\n\nTracked line.\n\nSuggestion line.\n\nOffline suggestion line.\n",
   });
   const slug = project.slug;
   deployment.postgres.setDocumentGrant({ slug, accountId, role: "editor" });
-  await assertPeerRole(slug, peerCookie, "editor", true);
+  const { document_id: documentId } = await assertPeerRole(slug, peerCookie, "editor", true);
   const page = await context.newPage();
   page.setDefaultTimeout(20000);
   const editor = page.locator(".cm-content");
@@ -176,6 +178,25 @@ async function runSuggesterRound(accountId, peerCookie) {
   };
   const serverText = async () => texts(await snapshot(slug)).find(text => text.includes("Ordinary line."));
   const metadata = `**/api/documents/${slug}`;
+  const stateScopes = () => page.evaluate(async id => {
+    const database = await new Promise((resolve, reject) => {
+      const request = indexedDB.open("librepaper-offline-v2");
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    try {
+      const keys = await new Promise((resolve, reject) => {
+        const request = database.transaction("states", "readonly").objectStore("states").getAllKeys();
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+      return keys.map(key => JSON.parse(key))
+        .filter(([version, origin, document]) => version === 2 && origin === location.origin && document === id)
+        .map(([, , , access]) => access).sort();
+    } finally {
+      database.close();
+    }
+  }, documentId);
 
   try {
     await page.goto(new URL(`/docs/${slug}`, deployment.browserBase).href);
@@ -213,21 +234,35 @@ async function runSuggesterRound(accountId, peerCookie) {
     }, 60000);
     assert.ok(!suggestedText.includes(ordinary), "the downgraded session did not replay untracked editor text");
 
+    await page.route(metadata, route => route.fulfill({ status: 503 }));
+    await disconnectRoom(page);
+    await page.locator(".presence-offline").waitFor({ state: "visible", timeout: 60000 });
+    await append("Offline suggestion line.", offlineSuggestion);
+    await insertions.filter({ hasText: offlineSuggestion.trim() }).first().waitFor({ state: "visible" });
+    await page.waitForFunction(() => window.dispatchEvent(new Event("beforeunload", { cancelable: true })));
+    assert.ok(!(await serverText()).includes(offlineSuggestion), "the pending suggestion remains local during the outage");
+    assert.deepEqual(await stateScopes(), ["", "suggester"], "both access scopes have a local copy");
+
     deployment.postgres.setDocumentGrant({ slug, accountId, role: "editor" });
     await assertPeerRole(slug, peerCookie, "editor", true);
+    await page.unroute(metadata);
+    await restoreRoom(page);
     await page.reload();
     await editor.waitFor({ state: "visible", timeout: 60000 });
     const recoveredText = original
       .replace("Ordinary line.", "Ordinary line." + ordinary)
       .replace("Tracked line.", "Tracked line." + tracked)
-      .replace("Suggestion line.", "Suggestion line." + suggestion);
+      .replace("Suggestion line.", "Suggestion line." + suggestion)
+      .replace("Offline suggestion line.", "Offline suggestion line." + offlineSuggestion);
     await until("promotion recovers both offline edits and retains the new suggestion", async () =>
       (await editor.locator(".cm-line").allTextContents()).join("\n") === recoveredText, 60000);
     await showChanges();
     await insertions.filter({ hasText: tracked.trim() }).first().waitFor({ state: "visible" });
     await insertions.filter({ hasText: suggestion.trim() }).first().waitFor({ state: "visible" });
+    await insertions.filter({ hasText: offlineSuggestion.trim() }).first().waitFor({ state: "visible" });
     assert.equal(await insertions.filter({ hasText: ordinary.trim() }).count(), 0);
     await until("promoted editor persists recovered source", async () => (await serverText()) === recoveredText, 60000);
+    assert.deepEqual(await stateScopes(), ["", "suggester"], "promotion retains both access scopes");
   } finally {
     await page.close();
   }

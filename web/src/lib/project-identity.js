@@ -2,6 +2,7 @@
 // Keep this value independent of URLs used for navigation: slugs can be
 // reused, and the same slug on two servers names two different projects.
 export const PROJECT_IDENTITY_VERSION = 2;
+export const SUGGESTER_ACCESS = "suggester";
 
 /** @typedef {{server?: string, documentId?: string, slug?: string, createdAt?: string, access?: string}} ProjectIdentityInput */
 /** @typedef {{version: 2, origin: string, documentId: string, access: string} | {version: 1, origin: string, slug: string, createdAt: string}} ProjectIdentity */

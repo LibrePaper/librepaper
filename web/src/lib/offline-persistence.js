@@ -16,9 +16,10 @@ const COMPACT_AFTER_BYTES = 4 * 1024 * 1024;
 // offline copy if the tab dies; the server has it anyway.
 const WRITE_DELAY = 250;
 
-export function durableProjectPersistence(identity, indexedDB_ = globalThis.indexedDB, legacyIdentity = null) {
+export function durableProjectPersistence(identity, indexedDB_ = globalThis.indexedDB, legacyIdentity = null, suggesterIdentity = null) {
   const key = projectIdentityKey(identity);
   const legacyKey = legacyIdentity ? projectIdentityKey(legacyIdentity) : null;
+  const suggesterKey = suggesterIdentity ? projectIdentityKey(suggesterIdentity) : null;
   return {
     open(doc, events) {
       let database;
@@ -39,6 +40,7 @@ export function durableProjectPersistence(identity, indexedDB_ = globalThis.inde
       // The stored pieces of a copy that could not be loaded on its own, kept
       // so the session can replay them once it has joined the server's base.
       let deferred = [];
+      let deferredSuggestions = [];
       let hydrationError;
       const facts = { failed: false, found: false, snapshotBytes: 0, rows: 0, pendingPeers: 0, discarded: false, deferredPieces: 0 };
       // Set by close() so the final write can run after `closed` is true,
@@ -242,6 +244,26 @@ export function durableProjectPersistence(identity, indexedDB_ = globalThis.inde
         void putState();
       }
 
+      async function readSuggestions() {
+        if (!suggesterKey || suggesterKey === key) return [];
+        const transaction = database.transaction([STATES, UPDATES], "readonly");
+        const [saved, pending] = await Promise.all([
+          requestResult(transaction.objectStore(STATES).get(suggesterKey)),
+          updatesFor(transaction, suggesterKey),
+        ]);
+        if (!saved) return pending.map(item => new Uint8Array(item.update));
+        const scratch = new LoroDoc();
+        const first = scratch.import(new Uint8Array(saved.snapshot));
+        const updates = [...(saved.updates || []), ...pending.map(item => item.update)].map(update => new Uint8Array(update));
+        const rest = updates.length ? scratch.importBatch(updates) : null;
+        if (first?.pending?.size || rest?.pending?.size) return [new Uint8Array(saved.snapshot), ...updates];
+        const coverage = doc.oplogVersion().compare(scratch.oplogVersion());
+        if (coverage === 0 || coverage === 1) return [];
+        // Replay operations against the joined server base. A standalone
+        // snapshot may have trimmed history that another snapshot cannot merge.
+        return [scratch.export({ mode: "update", ...(scratch.isShallow() ? { from: scratch.shallowSinceVV() } : {}) })];
+      }
+
       const hydration = (async () => {
         try {
           database = await openOfflineDatabase(indexedDB_);
@@ -315,6 +337,16 @@ export function durableProjectPersistence(identity, indexedDB_ = globalThis.inde
               if (pending.length) persistedVector = doc.oplogVersion().encode();
             }
           }
+          deferredSuggestions = await readSuggestions();
+          if (closed) return;
+          const mergedSuggestions = deferredSuggestions.length > 0 && deferred.length === 0
+            && doc.oplogVersion().length() > 0
+            && !doc.fork().importBatch(deferredSuggestions)?.pending?.size;
+          if (mergedSuggestions) {
+            doc.importBatch(deferredSuggestions);
+            deferredSuggestions = [];
+          }
+          facts.deferredPieces += deferredSuggestions.length;
           hydrating = false;
           unsubscribe = doc.subscribe(changed);
           if (closed) {
@@ -324,6 +356,7 @@ export function durableProjectPersistence(identity, indexedDB_ = globalThis.inde
           }
           if (typeof globalThis.addEventListener === "function") globalThis.addEventListener("pagehide", pageHidden);
           events.hydrated();
+          if (mergedSuggestions) changed();
         } catch (error) {
           // The cache may still hold edits we could not inspect. Keep this
           // handle read-only until a fresh session can hydrate the copy.
@@ -343,10 +376,11 @@ export function durableProjectPersistence(identity, indexedDB_ = globalThis.inde
         /// The bytes of a stored copy that could not be loaded on its own. The
         /// session replays them once it has joined; acknowledgement follows a successful replay.
         takeDeferred() {
-          return deferred.slice();
+          return [...deferred, ...deferredSuggestions];
         },
         deferredReplayed() {
           deferred = [];
+          deferredSuggestions = [];
           facts.deferredPieces = 0;
         },
         async flush() {

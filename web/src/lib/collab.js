@@ -3,7 +3,7 @@
 // reference fetcher, and presence identity to project-session.js.
 import { authHeaders } from "./api.js";
 import { durableProjectPersistence } from "./offline-persistence.js";
-import { projectIdentity } from "./project-identity.js";
+import { projectIdentity, SUGGESTER_ACCESS } from "./project-identity.js";
 import { presenceColour } from "./presence-colour.js";
 import { createProjectSession, randomPresenceId } from "./project-session.js";
 import { keyFor } from "./storage.js";
@@ -60,10 +60,15 @@ export function join({ slug, documentId = "", createdAt = "", key = "", persiste
   // A document known only by slug+createdAt (no documentId yet) still needs a
   // primary key to persist under -- fall back to legacyIdentity rather than
   // silently skipping local storage.
-  const primaryIdentity = identity || legacyIdentity;
+  const suggesterIdentity = identity ? { ...identity, access: SUGGESTER_ACCESS } : null;
+  // A suggester can recover only a cache authored while suggestions were
+  // required. Legacy keys lack an access scope, so they are editor-only.
+  const primaryIdentity = options.suggestOnly ? suggesterIdentity : identity || legacyIdentity;
   const browserStore = persistence === undefined && primaryIdentity && options.mayEdit !== false
     && typeof indexedDB !== "undefined"
-    ? durableProjectPersistence(primaryIdentity, globalThis.indexedDB, identity ? legacyIdentity : null)
+    ? durableProjectPersistence(primaryIdentity, globalThis.indexedDB,
+      identity && !options.suggestOnly ? legacyIdentity : null,
+      options.suggestOnly ? null : suggesterIdentity)
     : persistence;
   const project = createProjectSession({
     ...options,

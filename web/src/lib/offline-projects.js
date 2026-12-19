@@ -1,6 +1,6 @@
 // This module is imported by the landing page, so it must stay free of loro-crdt.
 // Loro-backed persistence lives in offline-persistence.js.
-import { projectIdentity, projectIdentityKey } from "./project-identity.js";
+import { projectIdentity, projectIdentityKey, SUGGESTER_ACCESS } from "./project-identity.js";
 import { OFFLINE_DATABASE as DATABASE, localDataForgotten } from "./local-data.js";
 import { m } from "./paraglide/messages.js";
 
@@ -101,7 +101,9 @@ export async function rememberProject(metadata, indexedDB_ = globalThis.indexedD
     createdAt: metadata.created_at || metadata.createdAt,
   });
   const key = projectIdentityKey(identity);
-  const state = await readStore(STATES, key, indexedDB_);
+  if (metadata.role === "suggester" && identity.version !== 2) throw new Error(m.offline_projects_wait_saving());
+  const stateIdentity = metadata.role === "suggester" ? { ...identity, access: SUGGESTER_ACCESS } : identity;
+  const state = await readStore(STATES, projectIdentityKey(stateIdentity), indexedDB_);
   if (!state) throw new Error(m.offline_projects_wait_saving());
   const record = {
     key,
