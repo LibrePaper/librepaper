@@ -125,6 +125,6 @@ td .pmv2-break { color: var(--color-text-secondary, GrayText); background: none;
 .pmv2-include-preview { font: inherit; white-space: normal; padding: .5em 1em; }
 
 /* Live collaborator presence. */
-.pmv2-content .pm-peer-selection { background: color-mix(in srgb, var(--pm-peer-color, var(--color-brand)) 24%, transparent); }
-.pmv2-content .pm-peer-caret { display: inline-block; position: relative; width: 0; height: 1em; margin-inline-start: -2px; vertical-align: text-bottom; border-inline-start: 2px solid currentColor; pointer-events: none; }
-.pmv2-content .pm-peer-caret::after { content: attr(data-peer-name); position: absolute; z-index: 5; inset-block-end: 100%; inset-inline-start: -2px; padding: 1px 4px; border-radius: 3px; background: currentColor; color: Canvas; font: 10px/1.4 system-ui; white-space: nowrap; }
+.pmv2-content .pm-peer-selection { background: color-mix(in srgb, var(--presence, var(--color-brand)) 24%, transparent); }
+.pmv2-content .pm-peer-caret { display: inline-block; position: relative; width: 0; height: 1em; margin-inline-start: -2px; vertical-align: text-bottom; border-inline-start: 2px solid var(--presence, var(--color-brand)); pointer-events: none; }
+.pmv2-content .pm-peer-caret::after { content: attr(data-peer-name); position: absolute; z-index: 5; inset-block-end: 100%; inset-inline-start: -2px; padding: 1px 4px; border-radius: 3px; background: var(--presence, var(--color-brand)); color: white; font: 10px/1.4 system-ui; white-space: nowrap; }

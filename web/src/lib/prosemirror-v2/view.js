@@ -32,10 +32,12 @@ import "./view.css";
 
 function presenceDecorations(peers, map) {
   return peers.flatMap(peer => {
-    const anchor = map.toVisual(peer.anchor, 1), head = map.toVisual(peer.head ?? peer.anchor, -1);
-    if (!Number.isInteger(anchor) || !Number.isInteger(head)) return [];
-    const classes = String(peer.colorClassName || ""), start = Math.min(anchor, head), end = Math.max(anchor, head);
-    const ranges = start < end ? (map.fragments(start, end) ?? [{ from: start, to: end }]) : [];
+    const sourceHead = peer.head ?? peer.anchor;
+    const head = map.toVisual(sourceHead, -1);
+    if (!Number.isInteger(head)) return [];
+    const classes = String(peer.colorClassName || "");
+    const sourceStart = Math.min(peer.anchor, sourceHead), sourceEnd = Math.max(peer.anchor, sourceHead);
+    const ranges = sourceStart < sourceEnd ? (map.fragments(sourceStart, sourceEnd) ?? []) : [];
     const decorations = ranges.filter(range => range.from < range.to).map(range =>
       Decoration.inline(range.from, range.to, { class: `pm-peer-selection ${classes}`, "data-peer-name": peer.name || "" }));
     decorations.push(Decoration.widget(head, () => {
@@ -144,7 +146,7 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
   // The shared plugin draws inline marks only; a comment over a protected block marks the block itself.
   const blockMarks = new Plugin({ props: { decorations: state => DecorationSet.create(state.doc,
     [...(landing ? [landing] : []),
-    ...presenceDecorations(presencePeers, lookupReview().map),
+    ...(presencePeers.length ? presenceDecorations(presencePeers, lookupReview().map) : []),
     ...(reviewSource === source && !reviewData?.clean && reviewData?.comments || []).flatMap(comment =>
       lookupReview().map.blocks(comment.from, comment.to).map(({ start, end }) => Decoration.node(start, end, {
         class: `pm-review-comment${comment.highlight ? " pm-review-highlight" : ""}${comment.selected ? " pm-review-selected" : ""}`,
