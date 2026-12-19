@@ -3,7 +3,9 @@ import test from "node:test";
 import { mkdtemp, readFile, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { EphemeralStore } from "loro-crdt";
 import { createProjectSession } from "../src/lib/project-session.js";
+import { createApi } from "./api.mjs";
 import { createEdits } from "./edits.mjs";
 
 async function fixture(source = "") {
@@ -149,5 +151,47 @@ test("file RPC returns listings and preserves ids across directory actions", asy
     await assert.rejects(() => f.edits.file({ action: "rename", file: id, path: "../outside.md" }));
   } finally {
     await f.close();
+  }
+});
+
+test("presence API sends all records and removes only its own records on close", (t) => {
+  t.mock.timers.enable({ apis: ["Date", "setTimeout"], now: Date.now() });
+  const remote = new EphemeralStore(30000);
+  const local = createProjectSession({
+    name: "Local",
+    presenceId: () => "local-tab",
+    standalone: true,
+    send(frame) {
+      if (frame.type === "doc-presence") remote.apply(Buffer.from(frame.update, "base64"));
+    },
+  });
+  local.setRules({ text_extensions: ["md"] });
+  const file = local.addText("document.md", "hello world\n");
+  remote.set("user:unrelated-tab", { name: "Unrelated", peer: "peer-unrelated", tab: "unrelated-tab" });
+  remote.set("peer-unrelated-cm-user", { name: "Unrelated", colorClassName: "user-color-0072b2" });
+  remote.set("peer-unrelated-cm-cursor", { anchor: null, head: null });
+  const before = remote.getAllStates();
+  local.ephemeral.apply(remote.encodeAll());
+  const api = createApi({
+    session: local,
+    request: async () => new Response(null, { status: 404 }),
+    slug: "test-project",
+  });
+  try {
+    api.presence({ file, offset: 1, selection_end: 4 });
+    t.mock.timers.tick(100);
+
+    const own = local.localPresence();
+    const remoteStates = remote.getAllStates();
+    for (const key of [`${own.peer}-cm-cursor`, `${own.peer}-cm-user`, `user:${own.tab}`]) assert.ok(remoteStates[key]);
+    assert.deepEqual(remoteStates[`${own.peer}-cm-user`].name, "Local");
+
+    assert.ok(local.ephemeral.get("user:unrelated-tab"));
+    api.close();
+    assert.deepEqual(remote.getAllStates(), before);
+    assert.ok(local.ephemeral.get("user:unrelated-tab"));
+  } finally {
+    local.leave();
+    remote.destroy();
   }
 });
