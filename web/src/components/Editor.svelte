@@ -522,6 +522,10 @@
   /** @type {ReturnType<typeof createDocumentSession> | null} */
   let documentSession = null;
 
+  function canWriteOffscreen(doc = session?.doc) {
+    return Boolean(doc && activeDocument === doc && session?.doc === doc && documentSession?.canWriteOffscreen());
+  }
+
   function writeText(fileId, text, from, to, insert) {
     return writeOffscreen(fileId, text, [{ from, to, insert }]);
   }
@@ -680,6 +684,7 @@
       if (id) goToIn(id, at);
     },
     applyEdits: (edits) => {
+      if (!canWriteOffscreen()) return;
       const byPath = new Map();
       for (const edit of edits) {
         if (!byPath.has(edit.path)) byPath.set(edit.path, []);
@@ -735,6 +740,7 @@
   }
 
   function writeSourceBibliographyImport(doc, activeFile, activePath, makePlan) {
+    if (!canWriteOffscreen(doc)) throw new Error(m.project_session_file_changed());
     const { regId, reg, target } = bibliographyImportTarget(doc, activeFile, activePath);
     const plan = makePlan(target);
     const bibId = textIdForPath(doc, plan.path);
@@ -1739,25 +1745,24 @@
     const entryText = tree.texts?.[entryPath] || "";
     const source = target.visualSource ?? view?.state.doc.toString();
     if (source == null) return null;
-    // The stable file ID behind each path, kept beside the target rather than
-    // in the context. applyInsertResult compares against it, so a path that
-    // names a different file by the time the dialog applies is refused.
+    // A path and file ID can survive a replacement of their text container.
+    // Capture all three so setup edits cannot be redirected to new text.
     const projectFiles = projectPaths(doc, rules ?? null).files;
-    target.fileIds = new Map(Object.keys(tree.texts || {}).map(filePath => {
+    const visual = target.surface === "visual";
+    const paths = new Set(Object.keys(tree.texts || {}));
+    if (path) paths.add(path);
+    target.fileSnapshots = new Map();
+    for (const filePath of paths) {
       const file = projectFiles.get(filePath);
-      return [filePath, file?.kind === "text" ? file.id : ""];
-    }));
-    if (path) target.fileIds.set(path, showing);
-    if (target.surface === "visual") {
-      target.fileSnapshots = new Map();
-      for (const [filePath, fileId] of target.fileIds) {
-        const containerId = getTextFromDoc(fileId)?.id;
-        target.fileSnapshots.set(filePath, {
-          containerId,
-          revision: documentSession?.textRevision(containerId) ?? 0,
-          source: filePath === path ? source : tree.texts[filePath],
-        });
-      }
+      const id = filePath === path ? showing : file?.kind === "text" ? file.id : "";
+      const containerId = getTextFromDoc(id)?.id;
+      if (!containerId) continue;
+      target.fileSnapshots.set(filePath, {
+        id,
+        containerId,
+        revision: visual ? documentSession?.textRevision(containerId) ?? 0 : undefined,
+        source: filePath === path ? source : tree.texts[filePath],
+      });
     }
     const targetId = editorController.rememberInsertTarget(target);
     if (!targetId) return null;
@@ -1946,7 +1951,7 @@
     const doc = target.doc;
     if (!loroText) return false;
     if (target.surface === "visual" && (!useProseMirror || !visualInsertReady(loroText))) return false;
-    if (target.surface === "source" && (useProseMirror || !view)) return false;
+    if (target.surface === "source" && (useProseMirror || !view || !canWriteOffscreen(doc))) return false;
     if (!editorController.canApplyInsert(activeSelection(), target, loroText.toString())) return false;
 
     // Resolve the captured cursors in UTF-16 and confirm the selected text.
@@ -1980,19 +1985,14 @@
       if (!edit) return false;
       const path = edit.path || capturedContext.path;
       const fileId = textIdForPath(doc, path);
-      // A path can name a different file by the time the dialog applies: a
-      // collaborator may have renamed the file away and created another at the
-      // same path. Refuse the whole insertion rather than redirect the edit.
-      if (target.fileIds.get(path) !== fileId) return false;
+      const captured = target.fileSnapshots.get(path);
+      if (!captured || captured.id !== fileId) return false;
       const fileText = getTextFromDoc(fileId);
-      const snapshot = path === capturedContext.path ? capturedContext.text : capturedContext.files?.find(file => file.path === path)?.text;
-      if (!fileText) return false;
+      if (!fileText || captured.containerId !== fileText.id) return false;
       const current = fileText.toString();
-      if (visualBatch) {
-        const captured = target.fileSnapshots.get(path);
-        if (!captured || captured.containerId !== fileText.id || captured.source !== snapshot ||
-            captured.source !== current || captured.revision !== (documentSession?.textRevision(fileText.id) ?? 0)) return false;
-      }
+      const snapshot = path === capturedContext.path ? capturedContext.text : capturedContext.files?.find(file => file.path === path)?.text;
+      if (visualBatch && (captured.source !== snapshot || captured.source !== current
+          || captured.revision !== (documentSession?.textRevision(fileText.id) ?? 0))) return false;
       const change = mapAdditionalInsertEdit(edit, snapshot, current);
       const key = keyOf(fileText);
       if (!change || (key === showingKey && change.from < to && change.to > from)) return false;
@@ -2201,7 +2201,7 @@
         ])),
         sourceBinding({
           doc: bound, fileId: id, text, owner,
-          isCurrent: () => owner === documentSession,
+          isCurrent: () => owner === documentSession && session?.doc === bound,
           anchors: session.anchors, anchorMemory: session.anchorMemory,
           presence: store ? { store, user: { name: userName, colorClassName } } : undefined,
           readReview: () => ({ tracked, me }),

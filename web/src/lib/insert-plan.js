@@ -1,5 +1,5 @@
-// Source can rebase endpoints in an unchanged prefix or suffix. An endpoint
-// in or at the edge of the changed span is ambiguous.
+// Source can rebase an edit wholly inside the unchanged prefix or suffix.
+// An edit touching or crossing the changed span could overwrite newer text.
 export function mapAdditionalInsertEdit(edit, snapshot, current) {
   const { from, to, insert } = edit;
   if (!Number.isInteger(from) || !Number.isInteger(to) || typeof insert !== "string"
@@ -13,10 +13,12 @@ export function mapAdditionalInsertEdit(edit, snapshot, current) {
     end--;
     currentEnd--;
   }
-  const offset = (at) => at < prefix ? at : at > end ? at + currentEnd - end : null;
-  const start = offset(from);
-  const finish = offset(to);
-  return start == null || finish == null ? null : { from: start, to: finish, insert };
+  if (to < prefix) return { from, to, insert };
+  if (from > end) {
+    const shift = currentEnd - end;
+    return { from: from + shift, to: to + shift, insert };
+  }
+  return null;
 }
 
 export function insertStartAfterEdits(from, edits) {

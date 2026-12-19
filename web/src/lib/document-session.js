@@ -50,6 +50,10 @@ export function createDocumentSession(doc, { anchors, anchorMemory, history: his
     return textRevisions.get(containerId) ?? 0;
   }
 
+  function canWriteOffscreen() {
+    return !disposed && Boolean(anchors && anchorMemory);
+  }
+
   /** Apply offscreen edits in the file's original coordinates. Text and review
    * records share one commit. Comment anchors follow in their excluded origin.
    * @param {string} fileId
@@ -58,8 +62,9 @@ export function createDocumentSession(doc, { anchors, anchorMemory, history: his
    * @param {{tracked: boolean, me: Parameters<typeof trackedSplices>[3]}} review
    */
   function writeOffscreen(fileId, containerId, edits, { tracked, me }) {
-    const text = disposed ? null : editTextOf(doc, fileId);
-    if (!text || text.id !== containerId || !anchors || !anchorMemory) return false;
+    if (!canWriteOffscreen()) return false;
+    const text = editTextOf(doc, fileId);
+    if (!text || text.id !== containerId) return false;
     const ascending = edits.map(({ from, to, insert }) => ({ from, to, insert: toLf(insert) })).sort((a, b) => a.from - b.from);
     const before = text.toString();
     anchors.get(fileId);
@@ -125,6 +130,7 @@ export function createDocumentSession(doc, { anchors, anchorMemory, history: his
     forTarget,
     observeChanges,
     textRevision,
+    canWriteOffscreen,
     writeOffscreen,
     /** @param {string} fileId */
     textOf: fileId => editTextOf(doc, fileId),

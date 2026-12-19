@@ -12,6 +12,9 @@ test("additional Insert edits rebase through unchanged text", () => {
     { from: 13, to: 15, insert: "YZ" });
   assert.equal(mapAdditionalInsertEdit({ from: 4, to: 4, insert: "!" }, snapshot, current), null);
   assert.equal(mapAdditionalInsertEdit({ from: 7, to: 7, insert: "!" }, snapshot, current), null);
+  assert.equal(mapAdditionalInsertEdit({ from: 1, to: 9, insert: "replacement" }, snapshot, current), null);
+  assert.equal(mapAdditionalInsertEdit({ from: 5, to: 5, insert: "!" }, snapshot, current), null);
+  assert.equal(mapAdditionalInsertEdit({ from: 1, to: 9, insert: "" }, snapshot, current), null);
   assert.deepEqual(mapAdditionalInsertEdit({ from: 4, to: 7, insert: "new" }, snapshot, snapshot),
     { from: 4, to: 7, insert: "new" });
   assert.equal(mapAdditionalInsertEdit({ from: 7, to: 12, insert: "!" }, snapshot, snapshot), null);
