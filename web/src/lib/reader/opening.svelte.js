@@ -214,6 +214,7 @@ export function createOpening({
             error = failure;
           }
         }
+        persisted = persisted && !opening.atRisk;
         collaboration?.close();
         return { persisted, error };
       })();

@@ -179,8 +179,17 @@ function harness(overrides = {}) {
   assert.equal(first, second);
   assert.equal(lifecycle.atRisk, true, "a failed/uncovered local target remains guarded while closing");
   assert.equal(flushes, 1);
+  lifecycle.state.persistence = { pending: 1, local: true, localPending: 0, localError: "", joined: true };
   resolveFlush();
   assert.deepEqual(await first, { persisted: true, error: null });
+  assert.equal(made[0].closed, 1);
+}
+{
+  const { lifecycle, made } = harness();
+  await lifecycle.prepare({ role: "editor", source_format: "latex" });
+  lifecycle.state.persistence = { pending: 1, local: false, localPending: 0, localError: "", joined: true };
+  lifecycle.session.persist = async () => {};
+  assert.deepEqual(await lifecycle.close(), { persisted: false, error: null });
   assert.equal(made[0].closed, 1);
 }
 {
