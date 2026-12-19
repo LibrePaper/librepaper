@@ -4,6 +4,7 @@ import { authenticatedRelease } from "./release-auth.js";
 import { createEngine } from "./driver.js";
 import { fetchVerified, warmRelease } from "./resources.js";
 import { m } from "../paraglide/messages.js";
+import { stageEngine } from "./staging.js";
 
 const DEADLINE_MS = 240_000;
 
@@ -149,7 +150,9 @@ export function createHtmlCompiler({
   let engine = null;
   let engineKey = null;
   /** @type {number|null} */
-  let lastSeconds = null;
+  let warmSeconds = null;
+  let hasCompiled = false;
+  let timingMain = null;
   /** @type {LatexRelease|null} */
   let pinned = null;
   let pinnedBase = null;
@@ -166,6 +169,7 @@ export function createHtmlCompiler({
     engine?.terminate();
     engine = null;
     engineKey = null;
+    warmSeconds = null;
   }
 
   function cancel({ keepWarm = false } = {}) {
@@ -274,6 +278,8 @@ export function createHtmlCompiler({
     downloadStep = null;
     engineStep?.end("done");
     engineKey = key;
+    warmSeconds = null;
+    hasCompiled = false;
     return target;
   }
 
@@ -291,13 +297,13 @@ export function createHtmlCompiler({
     if (current !== epoch) throw superseded();
     const compileStarted = Date.now();
     projectPath(tree.main);
-    await target.flushCache();
-    for (const [path, content] of Object.entries({ ...tree.texts, ...tree.assets })) {
-      projectPath(path);
-      const slash = path.lastIndexOf("/");
-      if (slash >= 0) await target.mkdir(path.slice(0, slash));
-      await target.writeFile(path, content);
+    if (timingMain !== tree.main) {
+      timingMain = tree.main;
+      warmSeconds = null;
+      hasCompiled = false;
     }
+    for (const path of [...Object.keys(tree.texts ?? {}), ...Object.keys(tree.assets ?? {})]) projectPath(path);
+    await stageEngine(target, tree, { canRetain: target.supportsLatexmlRetain === true });
     if (current !== epoch) throw superseded();
     target.setMainFile(tree.main);
     const convertStep = steps.begin({ kind: "convert", label: m.latex_step_convert(), detail: "LaTeXML" });
@@ -322,7 +328,16 @@ export function createHtmlCompiler({
     }
     const ended = Date.now();
     const seconds = (ended - started) / 1000;
-    if (ok) lastSeconds = (ended - compileStarted) / 1000;
+    if (ok) {
+      const lastSeconds = (ended - compileStarted) / 1000;
+      const preambleRebuilt = /warmed preamble in /.test(String(result.log ?? ""));
+      if (options.warm === true && hasCompiled && !preambleRebuilt) {
+        warmSeconds = warmSeconds == null ? lastSeconds : warmSeconds * 0.7 + lastSeconds * 0.3;
+      } else if (preambleRebuilt) {
+        warmSeconds = null;
+      }
+    }
+    hasCompiled = true;
     convertStep?.end(ok ? "done" : "failed", { log: String(result.log ?? ""), logName: "latexml.log" });
     return {
       html: ok ? withoutFooter(result.html) : null,
@@ -410,8 +425,8 @@ export function createHtmlCompiler({
     } catch { /* best effort: a compile fetches what it needs */ }
   }
 
-  /** Seconds the last completed compile took, or null before one has. */
-  const lastCompileSeconds = () => lastSeconds;
+  /** Smoothed seconds for successful warm compiles, or null before one has. */
+  const lastCompileSeconds = () => warmSeconds;
 
   return { compile, cancel, configuration, warm, lastCompileSeconds };
 }

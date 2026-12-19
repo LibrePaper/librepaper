@@ -86,7 +86,9 @@ assert.equal(warm.instances[0].runs[1].files["fig.png"], undefined, "deleted fil
     });
     const result = await timed.compile(tree("timed"), { base });
     assert.equal(result.seconds, 20.5, "the result includes worker initialization");
-    assert.equal(timed.lastCompileSeconds(), 0.5, "the scheduling duration excludes worker initialization");
+    assert.equal(timed.lastCompileSeconds(), null, "manual compiles do not seed scheduling");
+    await timed.compile(tree("timed"), { base, warm: true });
+    assert.equal(timed.lastCompileSeconds(), 0.5);
   } finally {
     Date.now = realNow;
   }
@@ -300,4 +302,91 @@ console.log("latex-html: warm resources, snapshots, queued edits, cancellation, 
   assert.equal(hungBuild.list().at(-1).status, "timeout");
   hungBuild.finish();
   stepped.cancel();
+}
+
+// Retention writes only changed inputs, deletes removed files, and recovers
+// with a complete flush when the controller cannot retain its filesystem.
+{
+  const { stageEngine } = await import("../../src/lib/latex/staging.js");
+  const writes = [];
+  let flushes = 0;
+  const engine = {
+    kind: "latexml", staged: null, files: new Map(), fail: false,
+    async mkdir() {},
+    async flushCache() { flushes++; this.files.clear(); },
+    async writeFile(path, value) { writes.push(path); this.files.set(path, value); },
+    async retain(keep) {
+      if (this.fail) throw new Error("unsupported");
+      for (const path of this.files.keys()) if (!keep.includes(path)) this.files.delete(path);
+      return [];
+    },
+  };
+  const asset = Uint8Array.of(1, 2);
+  await stageEngine(engine, tree("one", { "fig.png": asset }), { canRetain: true });
+  writes.length = 0;
+  await stageEngine(engine, tree("two", { "fig.png": asset }), { canRetain: true });
+  assert.deepEqual(writes, ["paper/main.tex"]);
+  writes.length = 0;
+  asset[0] = 9;
+  await stageEngine(engine, tree("two", { "fig.png": asset }), { canRetain: true });
+  assert.deepEqual(writes, ["fig.png"], "snapshots survive in-place asset mutation");
+  writes.length = 0;
+  await stageEngine(engine, tree("two"), { canRetain: true });
+  assert.equal(engine.files.has("fig.png"), false);
+  assert.deepEqual(writes, []);
+  assert.equal(flushes, 1);
+  engine.fail = true;
+  await stageEngine(engine, tree("three"), { canRetain: true });
+  assert.equal(flushes, 2);
+  assert.deepEqual(writes, ["paper/main.tex"]);
+}
+
+// Only successful reused warm conversions contribute to the scheduling EMA.
+{
+  const realNow = Date.now;
+  let now = 0;
+  let duration = 1000;
+  let ok = true;
+  let log = "";
+  Date.now = () => now;
+  const timedWarm = harness({ run: () => {
+    now += duration;
+    return { ok, html: ok ? "<p>ok</p>" : null, log };
+  } });
+  try {
+    const options = { base, warm: true };
+    await timedWarm.compile(tree("first"), options);
+    assert.equal(timedWarm.lastCompileSeconds(), null, "first warm request is startup");
+    duration = 2000;
+    await timedWarm.compile(tree("second"), options);
+    assert.equal(timedWarm.lastCompileSeconds(), 2, "first reused warm request seeds EMA");
+    duration = 4000;
+    await timedWarm.compile(tree("third"), options);
+    assert.equal(timedWarm.lastCompileSeconds(), 2 * 0.7 + 4 * 0.3, "EMA weights the latest sample by 0.3");
+    duration = 9000;
+    await timedWarm.compile(tree("manual"), { base });
+    assert.equal(timedWarm.lastCompileSeconds(), 2 * 0.7 + 4 * 0.3, "manual conversions do not affect EMA");
+    ok = false;
+    await timedWarm.compile(tree("failure"), options);
+    assert.equal(timedWarm.lastCompileSeconds(), 2 * 0.7 + 4 * 0.3, "failed conversions do not affect EMA");
+    ok = true;
+    log = "warmed preamble in 3.0s";
+    await timedWarm.compile(tree("new preamble"), options);
+    assert.equal(timedWarm.lastCompileSeconds(), null, "rebuilt preambles reset the estimate");
+    log = "";
+    duration = 500;
+    await timedWarm.compile(tree("reused new preamble"), options);
+    assert.equal(timedWarm.lastCompileSeconds(), 0.5);
+    const switched = { main: "other.tex", texts: { "other.tex": "other document" }, assets: {} };
+    await timedWarm.compile(switched, options);
+    assert.equal(timedWarm.lastCompileSeconds(), null, "switching main files resets warm-up");
+    await timedWarm.compile(switched, options);
+    assert.equal(timedWarm.lastCompileSeconds(), 0.5);
+    timedWarm.cancel();
+    await timedWarm.compile(switched, options);
+    assert.equal(timedWarm.lastCompileSeconds(), null, "a new engine resets warm-up");
+  } finally {
+    timedWarm.cancel();
+    Date.now = realNow;
+  }
 }

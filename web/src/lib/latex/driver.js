@@ -34,6 +34,7 @@
 
 import { evictOtherReleases, fetchVerified, readWorkingSet, writeWorkingSet } from "./resources.js";
 import { RETAIN_KINDS } from "./staging.js";
+import { latexmlControllerExtension } from "./latexml-controller.js";
 
 const GZIP_MAGIC = [0x1f, 0x8b];
 
@@ -208,7 +209,9 @@ class EngineDriver {
         /return new URL\(path, self\.location\.href\)\.href;/g,
         "return self.__librepaperLocateFile(path);",
       );
-      const sourceUrl = URL.createObjectURL(new Blob([withLocateFile], { type: "text/javascript" }));
+      const extension = this.kind === "latexml" ? latexmlControllerExtension(source) : "";
+      this.supportsLatexmlRetain = Boolean(extension);
+      const sourceUrl = URL.createObjectURL(new Blob([withLocateFile, extension], { type: "text/javascript" }));
       this.blobUrls.push(sourceUrl);
       host = { source: sourceUrl, imports: dependencyUrls, assets: assetUrls };
     }
@@ -339,7 +342,7 @@ class EngineDriver {
   /// found changed since the host last wrote them, or that are missing; those
   /// are gone from `/work` now and must be written again by the caller.
   async retain(keep) {
-    if (!RETAIN_KINDS.has(this.kind)) throw new Error("retain is not supported by " + this.kind);
+    if (this.kind === "latexml" ? !this.supportsLatexmlRetain : !RETAIN_KINDS.has(this.kind)) throw new Error("retain is not supported by " + this.kind);
     const paths = new Set(keep);
     if (this._fmtFilename) paths.add(this._fmtFilename);
     const reply = await this._ask({ cmd: "retain", keep: [...paths] }, "retain");

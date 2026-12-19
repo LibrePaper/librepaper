@@ -170,13 +170,6 @@ Last paragraph closes the document.
     return tab.evaluate(`document.execCommand('insertText', false, ${JSON.stringify(text)})`);
   };
 
-  // A slow cold compile disables continuous updates until a faster pass.
-  // Warm the engine with a separate paragraph before measuring typing.
-  const warmMarker = "Last paragraph closes";
-  const warmText = " warmed";
-  assert.ok(await typeAt(warmMarker, warmMarker.length, warmMarker.length, warmText), "the warm-up edit was typed");
-  await elapsedUntil("warm-up preview", async () => (await frameText()).includes(warmMarker + warmText), COMPILE_LIMIT);
-
   // Layout shift is summed over the frame's life; typing must not add to it.
   await frame(`(() => {
     window.__lpShift = 0;
@@ -192,9 +185,9 @@ Last paragraph closes the document.
   // each distinct preview text seen while typing.
   const typeFor = async (marker, letters) => {
     const at = marker.length;
+    const seen = [await frameText()];
     assert.ok(await typeAt(marker, at, at, letters[0]), "the first character was typed");
     const started = Date.now();
-    const seen = [await frameText()];
     const times = [];
     let index = 1;
     let next = started + 150;
@@ -218,6 +211,25 @@ Last paragraph closes the document.
   const marker = "Second paragraph has several";
   const alphabet = "abcdefghijklmnopqrstuvwxyz";
 
+  // Observe actual worker requests, rather than counting provisional DOM patches.
+  await tab.evaluate(`(() => {
+    window.__lpCompiles = 0;
+    window.__lpCompleted = 0;
+    const original = Worker.prototype.postMessage;
+    const watched = new WeakSet();
+    Worker.prototype.postMessage = function(message, ...args) {
+      if (!watched.has(this)) {
+        watched.add(this);
+        this.addEventListener('message', event => {
+          if (event.data?.cmd === 'compile') window.__lpCompleted++;
+        });
+      }
+      if (message?.cmd === 'compilelatex') window.__lpCompiles++;
+      return original.call(this, message, ...args);
+    };
+    return true;
+  })()`);
+
   // (a) Unset preference: continuous LaTeX HTML compilation is on by default.
   // The preview changes while typing.
   const on = await typeFor(marker, alphabet);
@@ -230,17 +242,25 @@ Last paragraph closes the document.
   // Let the last compile settle before the second half.
   await elapsedUntil("settled preview", async () => (await frameText()).includes(`${marker}${on.latest}`), COMPILE_LIMIT);
 
+  await elapsedUntil("full reconciliation request", () => tab.evaluate("window.__lpCompiles > 0"), COMPILE_LIMIT);
+  const requests = await tab.evaluate("window.__lpCompiles");
+  console.log(`live-preview-browser: ${requests} full conversion(s) for ${on.typed} keystrokes`);
+  assert.ok(requests < on.typed / 2, `${requests} full compiles for ${on.typed} plain-text keystrokes`);
+  // Allow the real engine pass to replace the provisional paragraph, then
+  // assert the final bounded replacement survives that reconciliation.
+  await elapsedUntil("full reconciliation complete", () => tab.evaluate("window.__lpCompleted > 0"), COMPILE_LIMIT);
+  assert.ok((await frameText()).includes(`${marker}${on.latest}`), "last edit survives full reconciliation");
+
   // (b) Preference off: nothing changes while typing, the text arrives after.
   await setPreference(false);
-  await tab.navigate(`${appBase}/docs/${slug}`);
-  await until("HTML frame again", () => tab.evaluate(`document.querySelector('iframe')?.src.includes('/raw/')`));
-  await until("compile again", async () => (await tab.text()).includes("Second paragraph"), COMPILE_LIMIT);
-  await until("editor again", () => tab.evaluate(`Boolean(document.querySelector('.cm-content'))`));
-  await pause(500);
+  // Change the setting in the open document. Reloading here can deliver a
+  // cached page while we are counting updates from this batch of typing.
+  const beforeOff = await tab.evaluate("window.__lpCompiles");
   const off = await typeFor("First paragraph has", "QWERTYUIOP");
   console.log(`live-preview-browser: preference off, ${off.seen.length - 1} preview updates during ${off.typed} keystrokes`);
   assert.equal(off.seen.length, 1, `preference off: the preview must not change while typing, saw ${off.seen.length - 1} changes`);
   const stopped = Date.now();
+  assert.equal(await tab.evaluate("window.__lpCompiles"), beforeOff, "no conversions while opted out and typing");
   await elapsedUntil("update after typing stops", async () => (await frameText()).includes(`First paragraph has${off.latest}`), 10000);
   assert.ok((await frameText()).includes(`First paragraph has${off.latest}`), "the settled preference-off preview contains the exact latest bounded edit");
   console.log(`live-preview-browser: preference off, preview updated ${Date.now() - stopped} ms after typing stopped`);

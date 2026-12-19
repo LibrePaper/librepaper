@@ -472,3 +472,23 @@ function fakeClock() {
   schedule.bump();
   assert.equal(schedule.generation, 3);
 }
+
+// A prose patch replaces any pending fast paint with one trailing reconcile.
+{
+  const clock = fakeClock();
+  let paints = 0;
+  const schedule = createSourceSchedule({
+    ...clock, editing: () => true, format: () => "latex", continuous: () => true,
+    latexDebounce: () => 200, hidden: () => false, paint: () => paints++,
+  });
+  schedule.changed();
+  schedule.changed({ patched: true });
+  assert.equal(clock.frames.size, 0);
+  assert.equal(clock.timers.size, 1);
+  assert.equal([...clock.timers.values()][0].ms, 500);
+  schedule.changed({ patched: true });
+  assert.equal(clock.timers.size, 1);
+  assert.equal(paints, 0);
+  clock.fireTimers();
+  assert.equal(paints, 1);
+}

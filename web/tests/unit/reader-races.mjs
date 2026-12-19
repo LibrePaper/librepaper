@@ -1552,3 +1552,38 @@ console.log("reader-races: an empty frame gets the stored page as a stand-in");
   assert.equal(requested.texyonPreview, undefined, "manual compile requests a PDF");
   assert.equal(harness.published.at(-1).kind, "pdf");
 }
+
+// A full compile already pending cannot replace a newer transient prose page.
+{
+  let text = "\\begin{document}\n\nHello world.\n\n\\end{document}";
+  const pending = deferred();
+  const started = deferred();
+  const harness = preview({
+    facts: { format: "latex", latexOutput: "html", latexContinuous: true },
+    tree: () => ({ main: "paper.tex", texts: { "paper.tex": text }, digests: {} }),
+    renderers: {
+      producesPdf: () => true,
+      previewFormatOf: () => "latex",
+      render: async () => {
+        if (text.includes("Hello world.")) return { html: '<p class="ltx_p">Hello world.</p>', ok: true };
+        started.resolve();
+        return pending.promise;
+      },
+    },
+  });
+  await harness.paint();
+  text = text.replace("world", "friend");
+  harness.facts.source++;
+  const painting = harness.paint();
+  await started.promise;
+  text = text.replace("friend", "reader");
+  harness.facts.source++;
+  assert.equal(harness.render.patchProse(), true);
+  const transient = harness.published.at(-1);
+  assert.match(transient.html, /Hello reader/);
+  assert.equal(harness.remembered.length, 1);
+  pending.resolve({ html: '<p class="ltx_p">Hello friend.</p>', ok: true });
+  await painting;
+  assert.equal(harness.published.at(-1), transient);
+  assert.equal(harness.remembered.length, 1);
+}

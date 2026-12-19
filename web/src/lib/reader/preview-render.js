@@ -1,3 +1,4 @@
+import { patchLatexProse } from "./latex-prose.js";
 import { acceptTexyonTail } from "../latex.js";
 import { m } from "../paraglide/messages.js";
 import { figureSyntaxReady, referencedFigures } from "../figure-references.js";
@@ -110,6 +111,10 @@ export function createPreviewRenderer({
   /// A file whose source has not changed since comes back from here without a
   /// compile. The store behind `rememberPreview` covers the next visit; this
   /// covers switching back and forth within one.
+  let prose = null;
+  let patchedSource = -1;
+  const proseKey = (at) => JSON.stringify([at.navigation, at.format, at.latexOutput, at.buildPreferences, at.localExecution, at.runDirectory, at.runResults?.updatedAt]);
+  const proseTree = (value) => ({ main: value.main, texts: { ...value.texts }, digests: { ...value.digests } });
   const most = 8;
   /** @type {Map<string, { key: string, page: any, diagnostics: any[], latex: any, log: string, steps?: any[], synctex: unknown }>} */
   const finished = new Map();
@@ -178,6 +183,7 @@ export function createPreviewRenderer({
     // the pre-hydration placeholder above. Never leave the previous document
     // or its downloadable artifact on screen after select-all/delete.
     if (!String(source.texts?.[source.main] ?? "").trim()) {
+      if (patchedSource > capturedSource) return;
       coordinator.commit(ticket);
       status.clearDocx();
       framePreview.clear?.();
@@ -233,7 +239,12 @@ export function createPreviewRenderer({
         if (coordinator.superseded(guard) || facts().disposed) return;
         if (keyOf(early) === held.key) {
           // Unchanged since it was drawn: no spinner, no compile, no fetch.
+          if (patchedSource > capturedSource) return;
           coordinator.commit(ticket);
+          if (format === "latex" && htmlPreview && held.page.kind === "html") {
+            prose = { key: proseKey(start), tree: proseTree(source), page: held.page };
+            patchedSource = -1;
+          }
           if (held.latex) status.recordLatex(held.latex);
           else status.recordLog(held.log);
           status.recordSteps?.(held.steps);
@@ -405,6 +416,7 @@ export function createPreviewRenderer({
         if (!unchanged) return;
       }
       if (liveTexyon && !liveCurrent()) return;
+      if (patchedSource > capturedSource) return;
       coordinator.commit(ticket);
       if (rendered.ok !== false && rendered.texyonPages?.length) {
         onsynctex(null);
@@ -445,6 +457,10 @@ export function createPreviewRenderer({
           steps: rendered?.steps || [],
           synctex: null,
         };
+        if (format === "latex" && htmlPreview && !pdf && rendered.ok !== false && capturedSource === facts().source) {
+          prose = { key: proseKey(start), tree: proseTree(source), page: done.page };
+          patchedSource = -1;
+        }
         show(done, { identity, capturedProjectDigest, capturedSource });
         if (rendered.ok !== false) keep(slot, source.main, done, identity);
         // SyncTeX is navigation metadata, not part of the rendered page.
@@ -523,5 +539,14 @@ export function createPreviewRenderer({
       if (announced && coordinator.atLeastCommitted(ticket)) status.finish();
     }
   }
+  render.patchProse = () => {
+    const at = facts();
+    if (!prose || at.disposed || !at.paintsTheFrame || at.format !== "latex" || at.latexOutput !== "html" || manualPending() || prose.key !== proseKey(at)) return false;
+    const html = patchLatexProse(prose.tree, proseTree(tree()), prose.page.html);
+    if (html === null) return false;
+    patchedSource = at.source;
+    framePreview.publish({ ...prose.page, html }, at.source);
+    return true;
+  };
   return render;
 }

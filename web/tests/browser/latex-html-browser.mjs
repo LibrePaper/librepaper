@@ -150,8 +150,8 @@ See equation~\eqref{eq:test}.
 \end{minipage}
 \end{document}`;
   const png = Array.from(Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aJXcAAAAASUVORK5CYII=", "base64"));
-  async function render(text, chapter = "Included chapter content.", settings = {}, warm = false) {
-    const tree = { main: "main.tex", texts: { "main.tex": text, ...(chapter === null ? {} : { "parts/section.tex": chapter }) } };
+  async function render(text, chapter = "Included chapter content.", settings = {}, warm = false, extraTexts = {}) {
+    const tree = { main: "main.tex", texts: { "main.tex": text, ...extraTexts, ...(chapter === null ? {} : { "parts/section.tex": chapter }) } };
     await tab.evaluate(`window.result = null; window.failure = null;
       window.compile({...${JSON.stringify(tree)},assets:{'pixel.png':Uint8Array.from(${JSON.stringify(png)})}}, {base:${JSON.stringify(mirrorBase)},settings:${JSON.stringify(settings)},warm:${warm}})
       .then(value=>window.result=value,error=>window.failure=error.message); true`);
@@ -210,6 +210,27 @@ See equation~\eqref{eq:test}.
   assert.equal(changedInclude.ok, true, changedInclude.log);
   assert.match(changedInclude.html, /Changed included chapter content/);
   assert.doesNotMatch(changedInclude.html, /Included chapter content/);
+  for (const chapter of ["Repeated included revision one.", "Repeated included revision two.", "Included chapter content."]) {
+    const included = await render(changedPreamble, chapter, {}, true);
+    assert.equal(included.ok, true, included.log);
+    assert.doesNotMatch(included.log || "", /warmed preamble in/, "included body edits must reuse the preamble");
+    assert.ok(included.html.includes(chapter), "included body changes and reverts use current bytes");
+  }
+  const manual = await render(changedPreamble, "Manual full included revision.", {}, false);
+  assert.equal(manual.ok, true, manual.log);
+  assert.match(manual.html, /Manual full included revision/);
+  const externalPreamble = String.raw`\documentclass{article}
+\input{config}
+\begin{document}\externalword{} nested definition.\end{document}`;
+  for (const word of ["Alpha", "Beta", "Alpha"]) {
+    const external = await render(externalPreamble, null, {}, true, {
+      "config.tex": String.raw`\input{nested/settings}`,
+      "nested/settings.tex": `\\newcommand{\\externalword}{${word}}`,
+    });
+    assert.equal(external.ok, true, external.log);
+    assert.match(external.log || "", /warmed preamble in/, "nested preamble input changes must rebuild");
+    assert.match(external.html, new RegExp(`${word}\\s*(?:<[^>]+>\\s*)*nested definition`));
+  }
   const missing = await render(changedPreamble, null, {}, true);
   assert.doesNotMatch(missing.html || "", /[Ii]ncluded chapter content/, "deleted inputs must not survive a worker reuse");
   assert.ok(!missing.ok || /section|missing|not found/i.test(missing.log), "missing input must be diagnosed");
@@ -221,6 +242,39 @@ See equation~\eqref{eq:test}.
     fullConversionTimes.push(fullResult.seconds);
   }
   console.log(`latex-html-browser: repeated body edits ${warmBodyTimes.map(seconds => seconds.toFixed(2)).join(", ")}s; full conversions ${fullConversionTimes.map(seconds => seconds.toFixed(2)).join(", ")}s`);
+
+  const bookDirectory = join(root, "web/src/templates/book/latex");
+  const bookTexts = Object.fromEntries([
+    "chapters/01-introduction.tex", "chapters/02-methods.tex", "chapters/03-results.tex", "chapters/appendix.tex", "references.bib",
+  ].map(path => [path, readFileSync(join(bookDirectory, path), "utf8")]));
+  const bookSource = readFileSync(join(bookDirectory, "main.tex"), "utf8")
+    .replace("{{title}}", "Browser benchmark").replace("{{author}}", "Browser author");
+  const bookPrime = await render(bookSource, null, {}, true, bookTexts);
+  assert.equal(bookPrime.ok, true, bookPrime.log);
+  for (const kind of ["main", "chapter"]) {
+    const timings = [];
+    for (let index = 0; index < 3; index++) {
+      const marker = `Book ${kind} revision ${index}.`;
+      const texts = { ...bookTexts };
+      let main = bookSource;
+      if (kind === "main") main = main.replace("This book collects", `${marker} This book collects`);
+      else texts["chapters/01-introduction.tex"] += `\n${marker}\n`;
+      const result = await render(main, null, {}, true, texts);
+      assert.equal(result.ok, true, result.log);
+      assert.ok(result.html.includes(marker), `${kind} edit must render current bytes`);
+      if (kind === "chapter") assert.doesNotMatch(result.log || "", /warmed preamble in/);
+      timings.push(Math.round(result.seconds * 1000));
+    }
+    console.log(`latex-html-browser: book ${kind} edits ${timings.join(", ")} ms`);
+  }
+  const mixedBody = Array.from({ length: 120 }, (_, index) =>
+    `${("Mixed prose for a long document with several displayed equations. ").repeat(17)}\n\n\\[\\frac{x_${index}^2+1}{y+2}\\]\n\n`).join("");
+  const longSource = `\\documentclass{article}\n\\usepackage{amsmath}\n\\begin{document}\n${mixedBody}\nLong document final marker.\n\\end{document}`;
+  await render(longSource, null, {}, true);
+  const mixed = await render(longSource.replace("Mixed prose", "Edited prose"), null, {}, true);
+  assert.equal(mixed.ok, true, mixed.log);
+  assert.match(mixed.html, /Long document final marker/);
+  console.log(`latex-html-browser: long mixed document ${Math.round(mixed.seconds * 1000)} ms`);
 
   console.log(`latex-html-browser: HTML, MathML, images, includes, warm edits and file deletion passed (cold ${first.seconds.toFixed(2)}s; warm ${second.seconds.toFixed(2)}s)`);
 

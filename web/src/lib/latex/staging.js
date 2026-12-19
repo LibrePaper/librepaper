@@ -14,7 +14,7 @@
 /// Engine kinds whose controller answers `retain` and `flushcache` alike.
 /// Kept in sync with the controllers' own support; `driver.js` checks the
 /// same set before sending the command.
-export const RETAIN_KINDS = new Set(["pdftex", "xetex", "luatex", "dvipdfm"]);
+export const RETAIN_KINDS = new Set(["pdftex", "xetex", "luatex", "dvipdfm", "latexml"]);
 
 export function dirname(path) {
   const at = path.lastIndexOf("/");
@@ -59,6 +59,11 @@ function sameValue(previous, next) {
 /// `retain` keeps its names so a compile's own changes to them are reported
 /// dirty instead of silently deleted.
 export async function stageEngine(engine, tree, { canRetain = false, generated = null } = {}) {
+  const snapshot = (previous = null) => new Map(entries.map(([path, value]) => {
+    if (engine.kind !== "latexml" || !(value instanceof Uint8Array)) return [path, value];
+    const old = previous?.get(path);
+    return [path, sameBytes(old, value) ? old : value.slice()];
+  }));
   const supported = canRetain === true && RETAIN_KINDS.has(engine.kind);
   const texts = tree?.texts ?? {};
   const assets = tree?.assets ?? {};
@@ -85,7 +90,7 @@ export async function stageEngine(engine, tree, { canRetain = false, generated =
           await engine.writeFile(path, value);
         }
       }
-      engine.staged = new Map(entries);
+      engine.staged = snapshot(previous);
       return;
     }
   }
@@ -94,5 +99,5 @@ export async function stageEngine(engine, tree, { canRetain = false, generated =
   await engine.flushCache();
   await writeFiles(engine, texts);
   await writeFiles(engine, assets);
-  engine.staged = supported ? new Map(entries) : null;
+  engine.staged = supported ? snapshot() : null;
 }

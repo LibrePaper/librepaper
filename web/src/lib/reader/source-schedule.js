@@ -135,7 +135,16 @@ export function createSourceSchedule({
     return () => clearTimer(id);
   }
 
-  function changed({ remote = false } = {}) {
+  function changed({ remote = false, patched = false } = {}) {
+    if (patched && !remote && editing()) {
+      if (previewFrame !== null) previewFrame();
+      previewFrame = null;
+      clearTimer(capTimer);
+      capTimer = null;
+      clearTimer(previewTimer);
+      previewTimer = setTimer(() => { previewTimer = null; run(); }, Math.max(500, latexDebounce()));
+      return;
+    }
     // Fast formats use a short bounded preview cadence. Only LaTeX owns its
     // longer compiler debounce; postponing this timer for every Typst
     // keystroke would starve the preview indefinitely. While this browser

@@ -3692,7 +3692,10 @@
     }
     // The keystroke, which is what the diagnostic wait is measured from.
     diagnosticPainter.typed();
-    schedule.changed({ remote });
+    const patched = sourceFormat === "latex" && latexOutput === "html"
+      && !remote && editing && !document.hidden
+      && readLiveCompile(buildScope(), "latex") && renderPreview.patchProse();
+    schedule.changed({ remote, patched });
   }
 
   // The outline is worked out from the whole file, so a burst of typing
