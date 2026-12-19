@@ -51,7 +51,9 @@ export async function checkV2Outputs(page) {
     assert.equal(stdoutStyle.padding, "0px");
     assert.equal(stdoutStyle.text, "PLAIN SAVED\n  1  2");
     assert.equal(stdoutStyle.whiteSpace, "pre");
-    const staleOpacity = await outputs.nth(1).evaluate(el => getComputedStyle(el).opacity);
+    const wrapper = page.locator(".pmv2-content .pm-quarto-cell-output").nth(1);
+    assert.equal(await outputs.nth(1).evaluate(el => getComputedStyle(el).opacity), "1", "stale content is dimmed only once");
+    const staleOpacity = await wrapper.evaluate(el => getComputedStyle(el).opacity);
     const css = await page.evaluate(() => window.houseCss);
     await page.evaluate(css => {
       const frame = document.createElement("iframe");
@@ -66,7 +68,6 @@ export async function checkV2Outputs(page) {
     assert.equal(staleOpacity, await probe.locator(".lp-cell-output-stale").evaluate(el => getComputedStyle(el).opacity), "stale opacity matches preview");
     const snapshot = (locator, props) => locator.evaluate((el, props) => Object.fromEntries(props.map(p => [p, getComputedStyle(el)[p]])), props);
     const borders = ["borderLeftStyle", "borderLeftWidth"];
-    const wrapper = page.locator(".pmv2-content .pm-quarto-cell-output").nth(1);
     const staleBorder = await snapshot(wrapper, borders);
     const currentBorder = await outputs.nth(1).evaluate(el => {
       el.classList.remove("pm-quarto-cell-stale");
