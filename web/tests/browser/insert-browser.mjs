@@ -135,6 +135,24 @@ window.fileIdentityCheck=async()=>{
   const ok=component.applyInsertResult({text:'TRACKED ',additionalEdits:[{path:'notes.md',from:0,to:0,insert:'SETUP '}]},context);
   return {ok,active:session.textOf(file).toString(),old:session.textOf(notes).toString(),replaced:session.textOf(replaced).toString()};
 };
+let sourceTarget;
+window.switchToVisual=async()=>{
+  selectInsert(0,5);
+  sourceTarget=component.getInsertContext();
+  component.$set({visual:true});
+  await tick();
+};
+window.visualInsertCheck=async()=>{
+  const stale=component.applyInsertResult({text:'WRONG'},sourceTarget);
+  const from=insertState().text.indexOf('target');
+  component.selectIn(file,from,from+6);
+  await tick();
+  const context=component.getInsertContext();
+  const captured=context?.selection;
+  const ok=Boolean(context)&&component.applyInsertResult({text:'INSERT'},context);
+  await tick();
+  return {captured,ok,stale,text:session.textOf(file).toString()};
+};
 window.insertReady=true;
 `);
 let server, page;
@@ -286,6 +304,14 @@ try {
   await chooseIn("Lists","bulleted-list");
   await until("selection converted to list",async()=>/^\s*- alpha\n- beta/.test((await evaluate("insertState()")).text),5000);
   assert.deepEqual(await evaluate("targetChecks()"),{switched:false,readonly:false});
+  await evaluate("setupInsert('markdown','Alpha **bold** target omega')");
+  await evaluate("switchToVisual()");
+  await until("Visual editor ready",()=>evaluate("Boolean(document.querySelector('.ProseMirror'))"),5000);
+  const visualInsert=await evaluate("visualInsertCheck()");
+  assert.equal(visualInsert.stale,false,"a Source dialog cannot apply after switching to Visual");
+  assert.equal(visualInsert.captured?.text,"target","Visual Insert captures the mapped Visual selection");
+  assert.equal(visualInsert.ok,true,"Visual Insert accepts a current mapped selection");
+  assert.equal(visualInsert.text,"Alpha **bold** INSERT omega","Visual Insert replaces the selected source range");
   await evaluate("setupInsert('markdown','Before')");await evaluate("selectInsert(6)");await choose("footnote");await until("footnote inserted",()=>evaluate("insertState().text.includes('[^note-1]')"),5000);assert.match((await evaluate("insertState()")).text,/^Before\[\^note-1\]\n\n\[\^note-1\]: Note\./);
   assert.deepEqual(await evaluate("atomicSetupCheck()"),{applied:true,undone:true,conflict:false,text:"BEFPEERORE AFTER"});
   const trackedInsert=await evaluate("trackedMultiFileInsertCheck()");

@@ -1698,6 +1698,12 @@
     }
   }
 
+  function visualInsertReady(text) {
+    if (!pmPane?.isReady() || pmPane.mountedFile() !== showing) return false;
+    const source = text.toString();
+    return pmPane.getSource() === source && view.state.doc.toString() === source;
+  }
+
   // Capture the target using Loro cursors. Unlike raw CodeMirror offsets, these
   // survive edits made by collaborators while an Insert dialog is open. The
   // session and file identity are retained so a late dialog result cannot
@@ -1707,7 +1713,11 @@
     const doc = session.doc;
     const loroText = getTextFromDoc(showing);
     if (!loroText) return null;
-    const { from, to } = view.state.selection.main;
+    // In Visual mode the mounted CodeMirror view has a parked selection.
+    if (useProseMirror && !visualInsertReady(loroText)) return null;
+    const range = useProseMirror ? pmPane.getSourceSelection() : view.state.selection.main;
+    if (!range || (useProseMirror && range.file !== showing)) return null;
+    const { from, to } = range;
     return {
       session,
       doc,
@@ -1716,6 +1726,9 @@
       fromCursor: cursorAt(loroText, from, 0),
       toCursor: cursorAt(loroText, to, 0),
       capturedText: view.state.sliceDoc(from, to),
+      surface: useProseMirror ? "visual" : "source",
+      from,
+      to,
     };
   }
 
@@ -1748,7 +1761,7 @@
       format: insertFormat,
       path,
       text: view.state.doc.toString(),
-      selection: { from: view.state.selection.main.from, to: view.state.selection.main.to, text: target.capturedText },
+      selection: { from: target.from, to: target.to, text: target.capturedText },
       entryText,
       entryPath,
       files: Object.entries(tree.texts || {}).map(([filePath, text]) => ({ path: filePath, text: String(text ?? "") })),
@@ -1778,6 +1791,8 @@
     const loroText = getTextFromDoc(showing);
     const doc = target.doc;
     if (!loroText) return false;
+    if (target.surface === "visual" && (!useProseMirror || !visualInsertReady(loroText))) return false;
+    if (target.surface === "source" && useProseMirror) return false;
 
     // Resolve cursors to current positions, updating them if Loro indicates staleness.
     let fromCursor = target.fromCursor;
