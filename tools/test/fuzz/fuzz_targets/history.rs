@@ -31,6 +31,7 @@ fn assert_model(doc: &LoroDoc, model: &Model) {
     assert_eq!(session::texts_of(doc), texts);
     assert_eq!(session::text_ids_of(doc), ids);
     assert_eq!(session::paths_of(doc).len(), ids.len());
+    assert_eq!(doc.get_map("files").len(), model.len());
 }
 
 fn apply_batch(doc: &LoroDoc, path: &str, body: &str, args: &[u8]) -> String {

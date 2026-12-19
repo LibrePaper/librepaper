@@ -28,7 +28,11 @@ registerHooks({
     const source = readFileSync(fileURLToPath(url), "utf8");
     const { outputText } = ts.transpileModule(source, {
       fileName: fileURLToPath(url),
-      compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+      compilerOptions: {
+        module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022,
+        inlineSourceMap: Boolean(process.env.LIBREPAPER_WEB_COVERAGE),
+        inlineSources: Boolean(process.env.LIBREPAPER_WEB_COVERAGE),
+      },
     });
     return { format: "module", source: outputText, shortCircuit: true };
   },

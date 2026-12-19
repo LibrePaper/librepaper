@@ -1,8 +1,18 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { compareReports, parseRust, parseWeb } from './coverage-wide.mjs';
+import { compareReports, parseRust, parseWeb, rustTestCounts } from './coverage-wide.mjs';
 
 const identity = path => path;
+
+test('Rust test counts use the parent summary after a subprocess summary', () => {
+  const log = [
+    'running 5 tests',
+    'running 1 test',
+    'test result: ok. 1 passed; 0 failed; 0 ignored; 4 filtered out; finished in 0.01s',
+    'test result: ok. 4 passed; 0 failed; 1 ignored; 0 filtered out; finished in 0.02s',
+  ].join('\n');
+  assert.deepEqual(rustTestCounts(log), { passed: 4, ignored: 1 });
+});
 
 test('Rust coverage counts mapped lines and ignores sources outside the inventory', () => {
   const coverage = [

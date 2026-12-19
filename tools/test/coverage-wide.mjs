@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { closeSync, existsSync, mkdtempSync, mkdirSync, openSync, readFileSync, writeFileSync } from 'node:fs';
+import { closeSync, existsSync, mkdtempSync, mkdirSync, openSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -130,7 +130,7 @@ function webCoverage(output, tracked) {
   const coverage = join(output, 'web-coverage.json');
   const counts = join(output, 'web-counts.json');
   run('node', [
-    '--experimental-transform-types', '--import', './tests/helpers/ts-resolve.mjs',
+    '--enable-source-maps', '--experimental-transform-types', '--import', './tests/helpers/ts-resolve.mjs',
     '--experimental-test-coverage', '--test-coverage-include=src/**',
     '--test-coverage-exclude=src/lib/paraglide/**', '--test-concurrency=3',
     '--test-reporter', thisFile,
@@ -141,6 +141,12 @@ function webCoverage(output, tracked) {
   });
   const tests = readJson(counts);
   return { files: parseWeb(readJson(coverage), tracked), tests };
+}
+
+export function rustTestCounts(log) {
+  const results = [...log.matchAll(/^test result: ok\. (\d+) passed; 0 failed; (\d+) ignored;/gm)];
+  const result = results.at(-1);
+  return result && { passed: Number(result[1]), ignored: Number(result[2]) };
 }
 
 function rustCoverage(output, tracked, llvm) {
@@ -175,19 +181,21 @@ function rustCoverage(output, tracked, llvm) {
       if (artifacts.length !== 1) throw new Error(`Expected one unit harness for ${label}`);
       const binary = artifacts[0].executable;
       if (binaries.includes(binary)) throw new Error(`Duplicate unit harness for ${label}`);
-      const profile = join(output, `${label}.profraw`);
+      const profileDirectory = join(output, `${label}.profiles`);
+      mkdirSync(profileDirectory);
       const testLog = join(output, `${label}.tests.txt`);
       run(binary, [], {
         cwd: dirname(pkg.manifest_path), log: testLog,
-        env: { ...process.env, LLVM_PROFILE_FILE: profile },
+        env: { ...process.env, LLVM_PROFILE_FILE: join(profileDirectory, '%p.profraw') },
       });
-      const result = readFileSync(testLog, 'utf8').match(/^test result: ok\. (\d+) passed; 0 failed; (\d+) ignored;/m);
-      if (!result || !existsSync(profile)) throw new Error(`No unit result or raw profile for ${label}`);
-      const passed = Number(result[1]);
-      const ignored = Number(result[2]);
-      targets.push({ package: pkg.name, target: target.name, kind, passed, ignored });
+      const counts = rustTestCounts(readFileSync(testLog, 'utf8'));
+      const harnessProfiles = readdirSync(profileDirectory, { withFileTypes: true })
+        .filter(entry => entry.isFile() && /^\d+\.profraw$/.test(entry.name))
+        .map(entry => join(profileDirectory, entry.name));
+      if (!counts || harnessProfiles.length === 0) throw new Error(`No unit result or raw profile for ${label}`);
+      targets.push({ package: pkg.name, target: target.name, kind, ...counts });
       binaries.push(binary);
-      profiles.push(profile);
+      profiles.push(...harnessProfiles);
     }
   }
   if (binaries.length === 0 || !targets.some(target => target.passed > 0)) {
