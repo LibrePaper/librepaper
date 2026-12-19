@@ -614,6 +614,46 @@ function sourceLog() {
   }
 }
 
+// The server accepted the first edit before the acknowledgement was lost.
+// The next edit never reached it. One catch-up must carry only the missing
+// work, and the save stays pending until the new head is durable.
+{
+  const states = [];
+  const sent = [];
+  const editor = createProjectSession({ send: (message) => sent.push(message), onState: (state) => states.push(state), presenceId: () => "durable-reconnect" });
+  const receiver = createProjectSession({ send: () => {}, onState: () => {}, mayEdit: false, presenceId: () => "reconnect-receiver" });
+  try {
+    await editor.start({ protocol: "librepaper.room.v3", vector: "", updates: [] });
+    const file = editor.addText("buffered.md", "buffered");
+    receiver.apply(sent.filter((message) => message.type === "doc-update").at(-1).update);
+    const buffered = receiver.doc.oplogVersion();
+    const head = encode(buffered.encode());
+    assert.equal(bodyOf(receiver), "buffered");
+
+    editor.textOf(file).insert("buffered".length, " and missing");
+    editor.doc.commit();
+    editor.disconnected();
+    sent.length = 0;
+    await editor.start({ protocol: "librepaper.room.v3", vector: head, durableVector: "", updates: [] });
+    const catchups = sent.filter((message) => message.type === "doc-update");
+    assert.equal(catchups.length, 1, "the reconnect sent one catch-up");
+    const [catchup] = catchups;
+    assert.equal(catchup.update, encode(editor.doc.export({ mode: "update", from: buffered })));
+    receiver.apply(catchup.update);
+    assert.equal(bodyOf(receiver), "buffered and missing");
+
+    editor.acknowledge(catchup.seq);
+    editor.durable(head);
+    assert.equal(states.at(-1).pending, 1, "the acknowledgement and older durable head leave the new work pending");
+
+    editor.durable(encode(receiver.doc.oplogVersion().encode()));
+    assert.equal(states.at(-1).pending, 0, "durable coverage clears the pending save");
+  } finally {
+    editor.leave();
+    receiver.leave();
+  }
+}
+
 // A peer's later typing is not this browser's save target. Coverage of the
 // earlier local vector is sufficient even while that later work is buffered.
 {
@@ -1086,6 +1126,9 @@ const gate = () => {
     persistence: { open(_doc, handlers) { events = handlers; return { close() { closes += 1; } }; } },
   });
   editor.addText("paper.md", "work");
+  events.writing(1);
+  assert.equal(statesP.at(-1).localPending, 1);
+  assert.equal(statesP.at(-1).pending, 1);
   editor.leave();
   const reportsAtLeave = statesP.length;
   assert.equal(closes, 1);

@@ -24,12 +24,6 @@ async function main() {
   const binary = process.argv[2] || deploymentBinary();
   deployment = await startDeployment({ label: "workspace_offline_role", binary });
   if (!deployment || deployment.unavailable) throw new Error(deployment?.unavailable || `no librepaper binary at ${binary}`);
-  const project = await deployment.publish({
-    title: "Offline role downgrade",
-    source_format: "markdown",
-    source: "# Offline role downgrade\n\nOriginal text.\n",
-  });
-  const slug = project.slug;
   const chromiumPath = process.env.CHROMIUM || execFileSync("which", ["chromium"], { encoding: "utf8" }).trim();
   browser = await chromium.launch({ executablePath: chromiumPath, headless: true, args: ["--ignore-certificate-errors"] });
   context = await browser.newContext({ viewport: { width: 1440, height: 960 }, ignoreHTTPSErrors: true });
@@ -38,6 +32,17 @@ async function main() {
     value: deployment.cookie.slice(deployment.cookie.indexOf("=") + 1),
     url: deployment.browserBase,
   }]);
+  await runDowngradeRound("Source");
+  await runDowngradeRound("Visual");
+}
+
+async function runDowngradeRound(mode) {
+  const project = await deployment.publish({
+    title: `Offline role downgrade in ${mode}`,
+    source_format: "markdown",
+    source: "# Offline role downgrade\n\nOriginal text.\n",
+  });
+  const slug = project.slug;
   const page = await context.newPage();
   page.setDefaultTimeout(20000);
   const documentUrl = new URL(`/docs/${slug}`, deployment.browserBase).href;
@@ -49,13 +54,25 @@ async function main() {
   const originalText = texts(initial).find((text) => text.includes("Original text."));
   assert.ok(originalText, "server snapshot contains original Markdown");
 
+  const prose = page.locator(".pm-paper .ProseMirror");
+  if (mode === "Visual") {
+    await page.getByRole("switch", { name: "Visual mode" }).click();
+    await prose.getByText("Original text.", { exact: true }).waitFor({ state: "visible" });
+  }
   await deployment.halt();
   await page.locator(".presence-offline").waitFor({ state: "visible", timeout: 60000 });
   const offlineEdit = originalText.replace("Original text.", "Original text. Pending offline edit.");
-  await editor.click();
-  await page.keyboard.press("Control+A");
-  await page.keyboard.type(offlineEdit);
-  await until("offline edit visible in editor", async () => (await editor.innerText()).includes("Pending offline edit."), 30000);
+  if (mode === "Visual") {
+    await prose.getByText("Original text.", { exact: true }).click();
+    await page.keyboard.press("End");
+    await page.keyboard.insertText(" Pending offline edit.");
+    await prose.getByText("Original text. Pending offline edit.", { exact: true }).waitFor({ state: "visible" });
+  } else {
+    await editor.click();
+    await page.keyboard.press("Control+A");
+    await page.keyboard.type(offlineEdit);
+    await until("offline edit visible in editor", async () => (await editor.innerText()).includes("Pending offline edit."), 30000);
+  }
   await page.waitForFunction(() => window.dispatchEvent(new Event("beforeunload", { cancelable: true })));
 
   let metadataCount = 0;
@@ -72,20 +89,28 @@ async function main() {
   await until("automatic downgrade navigation", async () =>
     (await page.evaluate(() => performance.timeOrigin)) !== initialTimeOrigin && metadataCount >= 2, 60000);
   await page.locator("main.reader").waitFor({ state: "visible", timeout: 60000 });
-  await until("commenter Reader has no source editor", async () => !(await page.locator(".cm-content").count()), 60000);
-  assert.equal(await page.locator(".cm-content").count(), 0, "downgraded commenter has no editable source");
-  assert.ok(texts(await snapshot(slug)).includes(originalText), "offline edit did not reach the server snapshot");
-  assert.ok(!texts(await snapshot(slug)).some((text) => text.includes("Pending offline edit.")), "server never received pending offline bytes");
+  const editable = editor.or(page.locator('.pm-paper .ProseMirror[contenteditable="true"]'));
+  await until("commenter Reader has no editable Source or Visual editor", async () => !(await editable.count()), 60000);
+  assert.deepEqual(texts(await snapshot(slug)).sort(), texts(initial).sort(), "offline edit did not reach the server snapshot");
 
   await page.unroute(`**/api/documents/${slug}`);
   await page.reload();
+  if (mode === "Visual") {
+    await editor.or(prose).first().waitFor({ state: "visible" });
+    if (await editor.isVisible()) await page.getByRole("switch", { name: "Visual mode" }).click();
+    await prose.getByText("Original text. Pending offline edit.", { exact: true }).waitFor({ state: "visible" });
+    await page.getByRole("switch", { name: "Visual mode" }).click();
+  }
   await page.locator(".cm-content").waitFor({ state: "visible", timeout: 60000 });
   const editorLines = () => page.locator(".cm-content .cm-line").allTextContents().then((lines) => lines.join("\n"));
   await until("recovered local offline edit", async () => (await editorLines()).includes("Pending offline edit."), 60000);
   const recovered = await editorLines();
   assert.equal(recovered, offlineEdit, "restoring editor access recovers the exact pending source");
   await until("recovered edit in server snapshot", async () => texts(await snapshot(slug)).includes(offlineEdit), 60000);
-  console.log("workspace-offline-role: commenter received no pending bytes; restored editor recovered exact local edit");
+  const expectedTexts = texts(initial).map((text) => text === originalText ? offlineEdit : text);
+  assert.deepEqual(texts(await snapshot(slug)).sort(), expectedTexts.sort(), "server snapshot has exactly one copy of the recovered edit");
+  await page.close();
+  console.log(`workspace-offline-role (${mode}): commenter received no pending bytes and restored editor recovered the exact local edit`);
 }
 
 try {
