@@ -255,6 +255,7 @@ window.visualMultiFileInsertCheck=async()=>{
   select('INSERT');
   await tick();
   const beforeRoundTrip = component.getInsertContext();
+  if (!beforeRoundTrip?.targetId) throw new Error("Expected a fresh Visual Insert target before the peer round trip");
   for (const replacement of ['Y','X']) {
     fromAPeer(session.doc, peer => {
       const text = peer.getMap('files').get(notes);
