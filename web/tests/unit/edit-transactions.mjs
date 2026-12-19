@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { LoroDoc, LoroText } from "loro-crdt";
-import { AnchorIndex, MoveMemory } from "../../src/lib/anchors.js";
+import { AnchorIndex, createAnchor, MoveMemory } from "../../src/lib/anchors.js";
 import { createEditHistory, createEditTransactionGroups } from "../../src/lib/edit-history.js";
 import { acknowledgeEditPlan, planSourceEdits, readEditSnapshot, submitEditBatch, submitEditTransaction, validateEditPlan } from "../../src/lib/edit-transactions.js";
 import { listChanges } from "../../src/lib/track-changes.js";
@@ -181,11 +181,16 @@ test("a visual isolation boundary also covers the next edit and closes on a fail
   assert.deepEqual(events, ["start", "first", "end", "start", "second", "end", "third", "start", "end"]);
 });
 
-function batchFixture() {
+function batchFixture(withAnchors = false) {
   const { doc, files, text } = fixture();
   const other = files.setContainer("g", new LoroText());
   other.insert(0, "second");
   doc.commit();
+  if (withAnchors) {
+    assert.equal(createAnchor(doc, "f", "first-comment", 1, 3, { exact: "😀", prefix: "a", suffix: "bc" }), true);
+    assert.equal(createAnchor(doc, "g", "second-comment", 0, 6, { exact: "second", prefix: "", suffix: "" }), true);
+    doc.commit();
+  }
   const revisions = new Map([["f", 1], ["g", 1]]);
   const readSnapshot = fileId => readEditSnapshot(doc, fileId, `${fileId}.md`, revisions.get(fileId));
   const plans = [
@@ -224,13 +229,18 @@ test("a stale second plan or duplicate file rejects the entire batch before open
 });
 
 test("a tracked batch commits both files with one undo and redo step", async () => {
-  const { doc, text, other, plans, options, history } = batchFixture();
+  const { doc, text, other, plans, options, history } = batchFixture(true);
   const selection = { anchor: 3, head: 1 };
   const sources = () => [text.toString(), other.toString()];
   const changedFiles = () => [...new Set(listChanges(doc).map(change => change.file))].sort();
+  const anchors = new AnchorIndex(doc);
+  const anchorMemory = new MoveMemory();
   try {
+    assert.equal(history.canUndo(), false);
+    anchors.load("f");
+    anchors.load("g");
     const result = submitEditBatch(plans, {
-      ...options, selection, tracked: true, me: { who: "test", author: "Test" },
+      ...options, selection, anchors, anchorMemory, tracked: true, me: { who: "test", author: "Test" },
     });
     assert.equal(result.accepted, true);
     assert.deepEqual(result.snapshots, [options.readSnapshot("f"), options.readSnapshot("g")]);
@@ -249,5 +259,29 @@ test("a tracked batch commits both files with one undo and redo step", async () 
     assert.deepEqual(sources(), ["aébc", "other"]);
     assert.deepEqual(changedFiles(), ["f", "g"]);
     assert.equal(history.canRedo(), false);
+  } finally { history.destroy(); }
+});
+
+test("a failing commit callback observes both written files and leaves one undo step", t => {
+  const { text, other, plans, options, history } = batchFixture();
+  const sources = () => [text.toString(), other.toString()];
+  const failure = new Error("commit callback");
+  const log = t.mock.method(console, "error", () => {});
+  let observed;
+  try {
+    const result = submitEditBatch(plans, {
+      ...options,
+      onCommitted: (_edits, fileId) => {
+        observed = { fileId, sources: sources() };
+        throw failure;
+      },
+    });
+    assert.deepEqual(observed, { fileId: "f", sources: ["aébc", "other"] });
+    assert.equal(result.accepted, false);
+    assert.equal(result.committed, true);
+    assert.equal(log.mock.calls[0]?.arguments[1], failure);
+    assert.equal(history.undo(), true);
+    assert.deepEqual(sources(), ["a😀bc", "second"]);
+    assert.equal(history.canUndo(), false);
   } finally { history.destroy(); }
 });

@@ -186,6 +186,15 @@ window.visualMultiFileInsertCheck=async()=>{
     source:afterInsert[0].slice(mapped.from,mapped.to),
     visible:window.getSelection()?.toString(),
   };
+  const caret = mapped.to;
+  component.selectIn(file,caret,caret);
+  const proseMirror = document.querySelector('.pm-paper').pmV2.view;
+  const { from, to } = proseMirror.state.selection;
+  const typed = proseMirror.props.handleTextInput(proseMirror,from,to,'Z');
+  const afterTyping = sources();
+  await component.editCommand('undo');
+  await tick();
+  const afterTypingUndo = sources();
   await component.editCommand('undo');
   await tick();
   const afterUndo = sources();
@@ -198,13 +207,14 @@ window.visualMultiFileInsertCheck=async()=>{
   const stale = component.getInsertContext();
   fromAPeer(session.doc, peer => {
     const text = peer.getMap('files').get(notes);
-    text.delete(6,3);
-    text.insert(6,'PEER');
+    text.delete(7,1);
+    text.insert(7,'X');
   });
   await tick();
   const refused = component.applyInsertResult({...result,text:'BAD'},stale);
   await tick();
-  return {applied,afterInsert,selection,afterUndo,afterRedo,refused,afterRefusal:sources()};
+  return {applied,afterInsert,selection,typed,afterTyping,afterTypingUndo,afterUndo,afterRedo,
+    refused,afterRefusal:sources()};
 };
 window.visualEditMenuCheck=async()=>{
   const annotations = [];
@@ -431,10 +441,13 @@ try {
     applied:true,
     afterInsert:["Beginning **bold** INSERT omega","Notes NEW end"],
     selection:{source:"INSERT",visible:"INSERT"},
+    typed:true,
+    afterTyping:["Beginning **bold** INSERTZ omega","Notes NEW end"],
+    afterTypingUndo:["Beginning **bold** INSERT omega","Notes NEW end"],
     afterUndo:["Alpha **bold** target omega","Notes OLD end"],
     afterRedo:["Beginning **bold** INSERT omega","Notes NEW end"],
     refused:false,
-    afterRefusal:["Beginning **bold** INSERT omega","Notes PEER end"],
+    afterRefusal:["Beginning **bold** INSERT omega","Notes NXW end"],
   },"Visual Insert maps selection across setup edits, undoes and redoes both files together, and refuses a stale auxiliary edit");
   await evaluate("setupInsert('markdown','Alpha target omega')");
   await evaluate("switchToVisual()");

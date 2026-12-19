@@ -194,8 +194,8 @@ function missingEditState({ tracked, me, anchors, anchorMemory }) {
   return null;
 }
 
-/** @param {PreparedEdit} prepared @param {SubmitOptions | BatchOptions} options @param {() => void} [markWritten] */
-function writeEdit({ live, text, edits }, { anchors, anchorMemory, tracked = false, me, origin, schedulePrune, history, onTextCommit, onCommitted }, markWritten) {
+/** @param {PreparedEdit} prepared @param {SubmitOptions | BatchOptions} options @param {() => void} [markWritten] @returns {(() => void) | undefined} */
+function writeEdit({ live, text, edits }, { anchors, anchorMemory, tracked = false, me, origin, schedulePrune, history, onTextCommit }, markWritten) {
   const { doc, fileId } = live.file;
   const snapshot = captureBoundTracking(doc, fileId);
   if (anchors && anchors.get(fileId).text !== live.source) anchors.load(fileId);
@@ -221,8 +221,7 @@ function writeEdit({ live, text, edits }, { anchors, anchorMemory, tracked = fal
   }
   const batches = [{ before: () => live.source, edits }];
   const createdFragments = commitBoundTracking({ doc, fileId, snapshot, readBatches: () => batches, tracked, me: me ?? { who: "", author: "" }, schedulePrune });
-  if (anchors) commitBoundAnchors({ doc, fileId, anchors, anchorMemory, batches, createdFragments });
-  onCommitted?.(edits, fileId);
+  if (anchors) return () => commitBoundAnchors({ doc, fileId, anchors, anchorMemory, batches, createdFragments });
 }
 
 /** @param {PreparedEdit} prepared @param {SubmitOptions["readSnapshot"]} readSnapshot */
@@ -247,7 +246,8 @@ export function submitEditTransaction(plan, options) {
     if (reason) return { accepted: false, reason };
   }
   if (!prepared.edits.length) return { accepted: true, snapshots: [prepared.live], selection };
-  writeEdit(prepared, { ...options, onCommitted: edits => onCommitted?.(edits) });
+  writeEdit(prepared, options)?.();
+  onCommitted?.(prepared.edits);
   const result = acknowledgePrepared(prepared, readSnapshot);
   if (!result) return { accepted: false, reason: "result-mismatch", committed: true };
   return { accepted: true, snapshots: [result], selection };
@@ -259,7 +259,7 @@ export function submitEditTransaction(plan, options) {
  * @param {BatchOptions} options
  */
 export function submitEditBatch(plans, options) {
-  const { readSnapshot, selection, history } = options;
+  const { readSnapshot, selection, history, onCommitted } = options;
   if (!Array.isArray(plans)) return { accepted: false, reason: "stale-or-invalid-plan" };
   const prepared = [];
   const files = new Set();
@@ -286,12 +286,19 @@ export function submitEditBatch(plans, options) {
 
   let committed = false;
   try {
+    const anchorWrites = [];
     manager.groupStart();
     try {
-      for (const edit of writes) writeEdit(edit, options, () => { committed = true; });
+      for (const edit of writes) {
+        const writeAnchors = writeEdit(edit, options, () => { committed = true; });
+        if (writeAnchors) anchorWrites.push(writeAnchors);
+      }
     } finally {
       manager.groupEnd();
     }
+    // Anchor commits use an excluded origin, which can split an open undo group.
+    for (const writeAnchors of anchorWrites) writeAnchors();
+    for (const { edits, live } of writes) onCommitted?.(edits, live.file.fileId);
     const snapshots = [];
     for (const edit of prepared) {
       const snapshot = acknowledgePrepared(edit, readSnapshot);
@@ -299,7 +306,8 @@ export function submitEditBatch(plans, options) {
       snapshots.push(snapshot);
     }
     return { accepted: true, snapshots, selection };
-  } catch {
+  } catch (error) {
+    console.error("Failed to submit edit batch", error);
     return { accepted: false, reason: "write-failed", committed };
   }
 }

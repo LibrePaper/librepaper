@@ -257,6 +257,10 @@
 
   const transactionGroups = createEditTransactionGroups();
 
+  export function isolateNextEdit() {
+    transactionGroups.isolateNext(getVisualHistory()?.bindingManager());
+  }
+
   function fromVisual(plan) {
     if (applying || !plan || !isActive(token)) return false;
     const live = readMountedSnapshot();
@@ -340,9 +344,8 @@
         onUndo: () => isActive(token) && Boolean(readMountedSnapshot()) && (getVisualHistory()?.undo() ?? false),
         onRedo: () => {
           if (!isActive(token) || !readMountedSnapshot()) return false;
-          const history = getVisualHistory();
-          const accepted = history?.redo() ?? false;
-          if (accepted) transactionGroups.isolateNext(history?.bindingManager());
+          const accepted = getVisualHistory()?.redo() ?? false;
+          if (accepted) isolateNextEdit();
           return accepted;
         },
       });

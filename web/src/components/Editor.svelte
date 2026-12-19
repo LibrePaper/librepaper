@@ -1730,11 +1730,24 @@
     const entryPath = entry || path;
     const entryText = tree.texts?.[entryPath] || "";
     const source = target.visualSource ?? view.state.doc.toString();
-    // The stable container behind each path, kept beside the target rather than
+    // The stable file ID behind each path, kept beside the target rather than
     // in the context. applyInsertResult compares against it, so a path that
     // names a different file by the time the dialog applies is refused.
-    target.fileIds = new Map(Object.keys(tree.texts || {}).map(filePath => [filePath, textIdForPath(doc, filePath)]));
+    const projectFiles = projectPaths(doc, rules ?? null).files;
+    target.fileIds = new Map(Object.keys(tree.texts || {}).map(filePath => {
+      const file = projectFiles.get(filePath);
+      return [filePath, file?.kind === "text" ? file.id : ""];
+    }));
     if (path) target.fileIds.set(path, showing);
+    if (target.surface === "visual") {
+      target.fileSnapshots = new Map();
+      for (const [filePath, fileId] of target.fileIds) {
+        target.fileSnapshots.set(filePath, {
+          containerId: getTextFromDoc(fileId)?.id,
+          source: filePath === path ? source : tree.texts[filePath],
+        });
+      }
+    }
     return {
       format: insertFormat,
       path,
@@ -1762,7 +1775,7 @@
 
   function applyVisualInsert(result, capturedContext, plans, showingKey, from, to, focus) {
     const doc = session.doc, activeFile = showing, activeView = view, pane = pmPane;
-    if (typeof result?.text !== "string" || activeView.state.readOnly || !pane) return false;
+    if (activeView.state.readOnly || !pane) return false;
     const revisions = new Map();
     const readSnapshot = (fileId) => doc === session?.doc && activeFile === showing && activeView === view
       ? readEditSnapshot(doc, fileId, pathOfDoc(doc, fileId), fileId === activeFile ? selectionRevision : revisions.get(fileId) ?? 0)
@@ -1811,6 +1824,7 @@
       }
       return false;
     }
+    if (editPlans.some(plan => plan.source !== plan.baseSource)) pane.isolateNextEdit();
     pane.selectSource(selection.anchor, selection.head, focus);
     releaseInsertContext(capturedContext);
     return true;
@@ -1880,6 +1894,7 @@
       if (offset > snapshot.length - suffix) return offset + current.length - snapshot.length;
       return null;
     };
+    const visualBatch = target.surface === "visual" && !result.snippet;
     for (const edit of result.additionalEdits || []) {
       if (!Number.isInteger(edit?.from) || !Number.isInteger(edit?.to) || typeof edit.insert !== "string") return false;
       const path = edit.path || capturedContext.path;
@@ -1891,13 +1906,19 @@
       const fileText = getTextFromDoc(fileId);
       const snapshot = path === capturedContext.path ? capturedContext.text : capturedContext.files?.find(file => file.path === path)?.text;
       if (!fileText || typeof snapshot !== "string" || edit.from < 0 || edit.to < edit.from || edit.to > snapshot.length) return false;
-      const editFrom = mapOffset(edit.from, snapshot, fileText.toString()), editTo = mapOffset(edit.to, snapshot, fileText.toString());
+      const current = fileText.toString();
+      if (visualBatch) {
+        const captured = target.fileSnapshots.get(path);
+        if (!captured || captured.containerId !== fileText.id || captured.source !== snapshot || captured.source !== current) return false;
+      }
+      const editFrom = visualBatch ? edit.from : mapOffset(edit.from, snapshot, current);
+      const editTo = visualBatch ? edit.to : mapOffset(edit.to, snapshot, current);
       const key = keyOf(fileText);
       if (editFrom == null || editTo == null || (key === showingKey && editFrom < to && editTo > from)) return false;
       if (!plans.has(key)) plans.set(key, { file: fileId, text: fileText, edits: [] });
       plans.get(key).edits.push({ from: editFrom, to: editTo, insert: edit.insert });
     }
-    if (target.surface === "visual" && !result.snippet) {
+    if (visualBatch) {
       return applyVisualInsert(result, capturedContext, plans, showingKey, from, to, focus);
     }
     const changes = plans.get(showingKey).edits;
