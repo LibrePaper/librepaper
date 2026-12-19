@@ -20,6 +20,7 @@ function screenshot() {
 async function settle() {
   await until("Reader fonts and layout", () => tab.evaluate(`document.fonts.status === "loaded"
     && document.querySelector(".cm-content")
+    && !document.querySelector("#reader-document .cover, #reader-document .render-line")
     && !!document.querySelector("main.reader")`), 60000);
   await tab.evaluate(`new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))`);
   await tab.evaluate(`(() => {
@@ -32,6 +33,7 @@ async function settle() {
 async function captureStable(name) {
   await settle();
   const first = await screenshot();
+  await tab.evaluate(`new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))`);
   const second = await screenshot();
   assert.ok(first.equals(second), `${name} screenshot is stable after fonts and animations settle`);
   if (output) writeFileSync(join(output, `${name}.png`), first);
