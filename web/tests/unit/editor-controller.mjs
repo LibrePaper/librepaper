@@ -20,7 +20,8 @@ test("Insert uses the visible directed selection when switching to Visual", () =
   assert.equal(controller.canApplyInsert(active, target, source), true);
   assert.equal(source.slice(0, active.from) + "INSERT" + source.slice(active.to), "Alpha **bold** INSERT omega.");
   assert.equal(controller.visualSelection({ ...surface, mountedFile: "elsewhere" }), null);
-  assert.equal(controller.visualSelection({ ...surface, displayedSource: "" }), null);
+  assert.ok(controller.visualSelection({ ...surface, displayedSource: "" }) === null,
+    "a Visual selection against outdated displayed source is rejected");
   assert.equal(controller.canApplyInsert(controller.visualSelection({ ...surface, surfaceToken: Symbol() }), target, source), false);
   assert.equal(controller.isCurrentVisualSelection("file", "replacement", surface.selection), false);
   assert.equal(controller.isCurrentVisualSelection("file", "text", surface.selection), true);
@@ -107,7 +108,7 @@ test("The active surface owns Insert targets until release or detach", () => {
   controller.setSurface("visual");
   assert.equal(read(), null);
   assert.equal(controller.isActiveSurface("source", oldMount), false);
-  assert.equal(controller.insertTarget(id), undefined);
+  assert.ok(controller.insertTarget(id) === undefined, "detaching the surface clears its Insert target");
   controller.setSurface("source");
   assert.equal(controller.isActiveSurface("source", oldMount), false);
   assert.equal(controller.rememberInsertTarget(target), null);
