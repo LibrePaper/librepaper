@@ -101,7 +101,7 @@ assert.doesNotMatch(readerSource, /setQuartoPreviewMode|setTypstPreviewMode|star
 assert.doesNotMatch(readerSource, /livePreviewOwnsPane|liveServing|liveTargets|liveShown/i);
 assert.doesNotMatch(previewSource, /livePreviewOwnsPane/i);
 // The switch sits in the top bar and the View menu, and it is the consent.
-assert.match(readerSource, /\{#snippet localExecutionControl\(\)\}[\s\S]*?<RunButton phase=\{runPhase\}[\s\S]*?onrun=\{runCode\}[\s\S]*?\{:else if runCodeOffered\}[\s\S]*?role="switch"[\s\S]*?aria-checked=\{localExecution\}[\s\S]*?onclick=\{toggleLocalExecution\}/);
+assert.match(readerSource, /\{#snippet localExecutionControl\(\)\}[\s\S]*?<RunButton phase=\{runState\.phase\}[\s\S]*?onrun=\{runCode\}[\s\S]*?\{:else if runCodeOffered\}[\s\S]*?role="switch"[\s\S]*?aria-checked=\{localExecution\}[\s\S]*?onclick=\{toggleLocalExecution\}/);
 // The switch is offered in the desktop app, for every document this person may
 // edit outright (not only suggest) whose format is set to this computer.
 assert.match(readerSource, /const runCodeOffered = \$derived\(mayEdit && !suggestOnly && buildsHere && buildPreferences\.backend === "local"\)/);

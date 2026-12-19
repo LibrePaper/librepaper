@@ -14,7 +14,7 @@
   import { createHistorySource } from "../lib/reader/history-source.svelte.js";
   import { CURRENT, NOTHING } from "../lib/history-endpoints.js";
   import ComparisonBar from "./reader/ComparisonBar.svelte";
-  import { createComparison } from "../lib/reader/comparison.svelte.js";
+  import { createComparison, createGitWorkspace } from "../lib/reader/comparison.svelte.js";
   import { createWebGit } from "../lib/reader/web-git.svelte.js";
   import { createWebConnection } from "../lib/reader/web-connection.svelte.js";
   import { diagnosticContext } from "../lib/assistant-review.js";
@@ -110,6 +110,7 @@
   import { read as readBuildPreferences, buildPreferenceUser, readAccessibilityCheck, readDefaultPreview, readQuartoPreviewSource, readLiveCompile, readShareResults, writeShareResults, readAgentRun, writeAgentRun, update as updateBuildPreferences } from "../lib/build-preferences.js";
   import { checkPdf } from "../lib/pdfcheck/client.js";
   import { locale } from "../lib/locale.js";
+  import { createRunLifecycle, initialRunState } from "../lib/reader/run-lifecycle.js";
   import { createSharedResults, publishProblem } from "../lib/reader/shared-results.svelte.js";
   import { splitResults, staleCells, tagCells } from "../lib/quarto-results.js";
   import { isCalepinRecord, recordOf as calepinRecordOf, staleChunks, usesCalepin } from "../lib/calepin-results.js";
@@ -512,29 +513,15 @@
   // A Quarto or Typst document's code runs only when Run is pressed. Between
   // runs the preview is the browser's draft with the last run's output under
   // each cell (or, for Typst, the files Calepin stored).
-  let runPhase = $state("idle");
-  // When the running Run began, for the preview corner's elapsed time.
-  let runStartedAt = $state(0);
+  let runState = $state.raw(initialRunState());
+  const runLifecycle = createRunLifecycle((patch) => { runState = { ...runState, ...patch }; });
   let ownResults = $state.raw(null);
   let staleCount = $state(0);
-  // Each Run takes a number; Stop moves the counter on, so a call that was
-  // stopped can tell, after any await, that it no longer owns the state.
-  let runGeneration = 0;
-  // The log of the last completed Run. The next draft render replaces the
-  // render status's log with its own, so Diagnostics reads this one instead.
-  let runLog = $state("");
-  // What the last completed Run said about the document, such as a file its
-  // code reads from the Run directory that is missing. Kept here for the same
-  // reason as the log: the next draft render would otherwise erase it.
-  let runDiagnostics = $state.raw([]);
   // A Run to PDF keeps no per-cell results, so its time is kept on its own.
   let lastPdfRunAt = $state("");
   const lastRunAt = $derived(
     (ownResults?.updatedAt ?? "") > lastPdfRunAt ? ownResults?.updatedAt ?? "" : lastPdfRunAt,
   );
-  // The running Run's controller, so Stop can end the job before it starts as
-  // well as while it runs. Not reactive: nothing renders from it.
-  let runAbort = null;
   // A Quarto or Typst document needs a folder to run its code in. Its code
   // never runs on this computer until Run is pressed and a folder is set.
   let runDirectory = $state("");
@@ -1013,7 +1000,7 @@
       if (!readAgentRun(buildScope(), SLUG)) return errorReply("run_disabled", "The owner has not enabled \"Let agents run code\" for this project.");
       // A run is of the file the preview shows.
       if (request.path !== previewPath) return errorReply("run_unavailable", "Open this file in the editor before running it.");
-      if (runPhase === "running") return errorReply("busy", "A run is already in progress.");
+      if (runState.phase === "running") return errorReply("busy", "A run is already in progress.");
       // No await between the check, the capture and the start, so the run and
       // the reply describe the same file.
       const tree = capturePreviewTree(treeNow());
@@ -1861,62 +1848,24 @@
   function beginComparison(kind) {
     comparison.begin(kind, editorAreaView);
   }
-  // A conflicted file from the Git panel, resolved in the editor area in place
-  // of the source. Choosing another file replaces it; closing clears it.
-  let gitConflictPath = $state("");
-  // The layout a document-only view had before the workspace needed the source pane.
-  let gitConflictLayout = "";
-  async function openGitConflict(path) {
-    // A conflict replaces a file view that is open.
-    if (gitFile) leaveGitFile();
-    if (comparison.kind) endComparison();
-    gitConflictPath = path;
-    lazy.gitConflictWorkspace.load().catch(() => {});
-    // The workspace is drawn in the source pane, which a document-only view or
-    // a phone has not opened.
-    if (!compact && layout === "document") {
-      gitConflictLayout = layout;
-      arrangement.state.layout = "split";
-    }
+  const gitWorkspace = createGitWorkspace();
+  const gitConflictPath = $derived(gitWorkspace.current?.kind === "conflict" ? gitWorkspace.current.path : "");
+  const gitFile = $derived(gitWorkspace.current?.kind === "file" ? gitWorkspace.current : null);
+
+  async function openGitWorkspace(next) {
+    if (!gitWorkspace.open(next, arrangement.state, compact, endComparison)) return;
+    const component = next.kind === "conflict" ? lazy.gitConflictWorkspace : lazy.gitFileWorkspace;
+    component.load().catch(() => {});
     await startEditing();
-    if (gitConflictPath !== path) return;
-    arrangement.showMobileView("source");
+    if (gitWorkspace.current === next) arrangement.showMobileView("source");
   }
-  function closeGitConflict() {
-    gitConflictPath = "";
-    if (gitConflictLayout && !compact && layout === "split") arrangement.state.layout = gitConflictLayout;
-    gitConflictLayout = "";
-    if (compact) arrangement.showMobileView("sidebar");
+  const openGitConflict = (path) => openGitWorkspace({ kind: "conflict", path });
+  const openGitFile = (path, side) => openGitWorkspace({ kind: "file", path, side });
+  function closeGitWorkspace(kind) {
+    if (gitWorkspace.close(kind, arrangement.state, compact) && compact) arrangement.showMobileView("sidebar");
   }
-  // A file from the Git panel's Incoming or Outgoing list, shown read-only in
-  // the editor area in place of the source. Opening another file replaces it;
-  // closing clears it. Ignored while a conflict is open.
-  let gitFile = $state(null);
-  let gitFileLayout = "";
-  async function openGitFile(path, side) {
-    if (gitConflictPath) return;
-    if (comparison.kind) endComparison();
-    gitFile = { path, side };
-    lazy.gitFileWorkspace.load().catch(() => {});
-    if (!compact && layout === "document") {
-      gitFileLayout = layout;
-      arrangement.state.layout = "split";
-    }
-    await startEditing();
-    if (gitFile?.path !== path || gitFile?.side !== side) return;
-    arrangement.showMobileView("source");
-  }
-  // Clears the file view and gives back the layout it took, without moving the
-  // phone's view: a conflict that replaces it sets its own.
-  function leaveGitFile() {
-    gitFile = null;
-    if (gitFileLayout && !compact && layout === "split") arrangement.state.layout = gitFileLayout;
-    gitFileLayout = "";
-  }
-  function closeGitFile() {
-    leaveGitFile();
-    if (compact) arrangement.showMobileView("sidebar");
-  }
+  const closeGitConflict = () => closeGitWorkspace("conflict");
+  const closeGitFile = () => closeGitWorkspace("file");
   // The file view ends when there is no connection status any more, and when a
   // merge opens: the conflict workspace takes over then.
   $effect(() => {
@@ -2520,7 +2469,7 @@
           },
         };
       }),
-      provide("buildLog", () => (runsExplicitly && runLog ? runLog : renderStatus.state.lastLog) || renderStatus.state.lastLatexResult?.log || ""),
+      provide("buildLog", () => (runsExplicitly && runState.log ? runState.log : renderStatus.state.lastLog) || renderStatus.state.lastLatexResult?.log || ""),
     ];
     return () => undo.forEach((unregister) => unregister());
   });
@@ -2647,7 +2596,7 @@
     // A run on this computer draws its own output, so it never re-runs
     // because its own upload came back. A run in progress is never cut short
     // by a collaborator's results arriving.
-    if (readerDisposed || ownResults || runPhase === "running" || (next?.updatedAt ?? "") === (before ?? "")) return;
+    if (readerDisposed || ownResults || runState.phase === "running" || (next?.updatedAt ?? "") === (before ?? "")) return;
     stopRendering();
     void paintPreview();
   }
@@ -2725,7 +2674,7 @@
       runDirectoryHas = next;
       // The draft's wording for a missing figure depends on the answer.
       const changed = !before || before.size !== next.size || present.some((path) => !before.has(path));
-      if (changed && runPhase !== "running") {
+      if (changed && runState.phase !== "running") {
         stopRendering();
         void paintPreview();
       }
@@ -2753,34 +2702,32 @@
   // the browser's draft reads them back, so the preview stays the draft.
   async function runCode({ refreshCache = false, output = "", tree: given = null, agentPath = undefined } = {}) {
     const none = (reason, cancelled = false, log = "") => ({ ok: false, cancelled, output: "none", diagnostics: [], log, reason, missing: [] });
-    if (runPhase === "running" || readerDisposed) return none("busy");
+    if (readerDisposed) return none("busy");
     if (!runDir.usable) {
+      if (runLifecycle.running) return none("busy");
       pendingRun = { refreshCache };
       runDirPageOpen = true;
       return none("no_run_directory");
     }
-    runPhase = "running";
-    runStartedAt = Date.now();
+    const run = runLifecycle.start();
+    if (!run) return none("busy");
     const directoryAtStart = runDirectory;
     // The document's format as the run starts: the reader may move to another
     // file while figures are gathered, and the run is still this one's.
     const format = sourceFormat;
-    const mine = ++runGeneration;
     // What the run was started against: the unmatched fallback page is only
     // shown if the reader is still looking at the same document.
     const navigation = target.navigation;
     const source = schedule.generation;
-    const gone = () => mine !== runGeneration || readerDisposed;
+    const gone = run.gone;
     /** @type {ReturnType<typeof runExecutionGuard>} */
     let guardFailure = "";
     const denyRun = (reason) => {
-      runPhase = "idle";
+      run.finish();
       if (agentPath === undefined) say(m.common_desktop_app_failed(), { kind: "problem" });
       return none(reason);
     };
     let missingFigures = [];
-    const controller = new AbortController();
-    runAbort = controller;
     try {
       const tree = given || capturePreviewTree(treeNow());
       if (Object.keys(tree.digests || {}).length) {
@@ -2832,7 +2779,7 @@
         },
         ...(typst ? { format: toPdf ? "pdf" : "html" } : {}),
         ...(format === "quarto" && refreshCache ? { refreshCache: true } : {}),
-        signal: controller.signal,
+        signal: run.signal,
       });
       if (gone()) return none("stopped", true);
       const page = toPdf ? rendered?.pdf : rendered?.html;
@@ -2843,10 +2790,9 @@
         missing: missingFigures,
       };
       const done = (ok) => ({ ok, cancelled: false, reason: ok ? "" : "failed", ...details });
-      runLog = details.log;
-      runDiagnostics = details.diagnostics;
+      run.report(details.log, details.diagnostics);
       if (rendered?.ok === false || (typst || toPdf ? !page : typeof page !== "string")) {
-        runPhase = "failed";
+        run.fail();
         return done(false);
       }
       if (typst) {
@@ -2859,7 +2805,7 @@
           // The files Calepin stored go into the browser's own draft, PDF or
           // HTML, so the preview stays the draft between runs.
           keepRunResults(record);
-          runPhase = "idle";
+          run.finish();
           stopRendering();
           void paintPreview();
           shareRunResults(record);
@@ -2872,7 +2818,7 @@
         const digest = toPdf ? await renderers.snapshotDigest(tree) : "";
         if (gone()) return none("stopped", true);
         const runPage = runPreview.record(tree.main, source, rendered, { pdf: toPdf, digest });
-        runPhase = "idle";
+        run.finish();
         lastPdfRunAt = new Date().toISOString();
         runPreview.showFresh(runPage, previewPath, navigation);
         return done(true);
@@ -2888,7 +2834,7 @@
         // HTML run of this file, which a PDF run cannot split out.
         const record = pdfRunRecord({ path: tree.main, own: ownResults, shared: sharedResults.state.record, files: runFiguresOf(rendered.results) });
         keepRunResults(record);
-        runPhase = "idle";
+        run.finish();
         lastPdfRunAt = new Date().toISOString();
         runPreview.showFresh(runPage, previewPath, navigation);
         shareRunResults(record);
@@ -2908,7 +2854,7 @@
         const inlinesHeld = held.length === inlineCount && held.every((entry) => entry.html);
         const record = withRunFigures(split.record, runFiguresOf(rendered.results));
         keepRunResults(record);
-        runPhase = "idle";
+        run.finish();
         // The next edit's draft carries the outputs either way (ownResults);
         // a repaint now would replace the page that shows the inline results.
         // In Quarto output mode the run's page is the preview, whatever came back.
@@ -2920,7 +2866,7 @@
         shareRunResults(record);
         return done(true);
       }
-      runPhase = "idle";
+      run.finish();
       if (split.reason === "no-cells") {
         // Nothing to share. The cells may live in included files, whose
         // outputs cannot be paired with the main file, so the run's own page
@@ -2951,27 +2897,25 @@
       if (gone()) return none("stopped", true);
       if (error?.name === "AbortError" || error?.name === "Canceled") {
         if (guardFailure) return denyRun(guardFailure);
-        runPhase = "idle";
+        run.finish();
         return none("stopped", true);
       }
-      runPhase = "failed";
-      runLog = error?.message || String(error);
-      runDiagnostics = [];
-      return none("failed", false, runLog);
+      run.fail();
+      const log = error?.message || String(error);
+      run.report(log, []);
+      return none("failed", false, log);
     } finally {
-      if (runAbort === controller) runAbort = null;
+      run.release();
     }
   }
   function showLastRun() {
     runPreview.show(previewPath);
   }
   function stopRun() {
-    runGeneration++;
     // The signal also stops a run that has not started its job yet, which
     // cancelPreview alone cannot reach.
-    runAbort?.abort();
+    runLifecycle.stop();
     renderers.cancelPreview({ keepWarm: true });
-    runPhase = "idle";
   }
   // How many cells have changed since the last run, counted a moment after
   // typing stops so that the parse does not follow every keystroke.
@@ -3055,10 +2999,10 @@
     // A Typst draft has no place for the line that says whose run its
     // results are, so a collaborator's results are named here.
     sourceFormat === "typst" && runResults?.calepin && !ownResults ? { severity: "info", message: runResults.note } : null,
-    runPhase === "failed" ? { severity: "error", message: m.readerb_run_failed() } : null,
+    runState.phase === "failed" ? { severity: "error", message: m.readerb_run_failed() } : null,
   // An item with no message is dropped. An empty error would show as a blank
   // entry and would hide the failed render's own message.
-  ].filter((item) => item?.message).map((item) => ({ ...item, source: "local-app" })).concat(runsExplicitly ? runDiagnostics : []));
+  ].filter((item) => item?.message).map((item) => ({ ...item, source: "local-app" })).concat(runsExplicitly ? runState.diagnostics : []));
   // Backups that are off say nothing. Only a failing backup is reported.
   const backupDiagnostics = $derived.by(() => {
     const data = backupStatus.active ? backupStatus.data : null;
@@ -3901,6 +3845,12 @@
 
   /* --------------------------------------------------------- the phone shell */
 
+  const menuSource = $derived({
+    format: sourceFormat, compilesHere, toolbarPath, editing,
+    editorReady: Boolean(editor), figureShown: Boolean(shownFigure),
+  });
+  const menuOutputs = $derived({ displayedFormat, latexOutput, typstOutput, markdownOutput, pdfOffered: quartoPdfOffered });
+
   // The layers the phone opens over the document, its header and its bars.
   // `reader/phone.svelte.js` owns what they add up to and what each row does;
   // the effects that tie them to the browser stay here.
@@ -3917,15 +3867,15 @@
     participants: () => participants,
     role: () => ({ mayEdit, suggestOnly, mayChat, me }),
     title: () => doc.title,
-    source: () => ({ format: sourceFormat, compilesHere, toolbarPath, editing, editorReady: Boolean(editor), figureShown: Boolean(shownFigure) }),
+    source: () => menuSource,
     demo: () => ({ on: DEMO, hint: DEMO_HINT }),
     hasDesktop: () => hasDesktop,
     exportable: () => exportable,
     canExportComments: () => canExportComments,
     can: () => can,
     editGroups: () => editGroups,
-    outputs: () => ({ displayedFormat, latexOutput, typstOutput, markdownOutput, pdfOffered: quartoPdfOffered }),
-    view: () => ({ linked, visual, runCodeOffered, localExecution, explicitRun: runsExplicitly, running: runPhase === "running" }),
+    outputs: () => menuOutputs,
+    view: () => ({ linked, visual, runCodeOffered, localExecution, explicitRun: runsExplicitly, running: runState.phase === "running" }),
     insertMenu: () => insertMenu,
     refreshEditAvailability: () => refreshEditAvailability(),
     chooseFileCommand: (id) => chooseFileCommand(id),
@@ -4407,11 +4357,12 @@
   // The path of the file the preview is locked on. The lock itself is held by
   // the target, by identity, so a rename keeps it.
   const lockedPath = $derived(files.find((file) => file.id === lockedFile)?.path || "");
-  const toolbarPath = $derived(files.find((file) => file.id === openFile)?.path || "");
-  const openTextPath = $derived(files.find((file) => file.id === openFile && file.kind === "text")?.path || "");
+  const openFileEntry = $derived(files.find((file) => file.id === openFile) ?? null);
+  const toolbarPath = $derived(openFileEntry?.path || "");
+  const openTextPath = $derived(openFileEntry?.kind === "text" ? toolbarPath : "");
   const previewNoteItems = $derived(previewNotes({
     openPath: toolbarPath,
-    openIsText: files.find((file) => file.id === openFile)?.kind === "text",
+    openIsText: openFileEntry?.kind === "text",
     target: { path: previewPath, reason: previewReason },
   }));
   const editorFormat = $derived(toolbarPath ? renderers.formatOf(toolbarPath) : sourceFormat);
@@ -4544,7 +4495,7 @@
   // preview. Only somebody with no source pane ever does: for them a file
   // that cannot be previewed has nowhere else to be shown.
   let viewing = $state(false);
-  const heldFile = $derived(!mayEdit && viewing ? files.find((file) => file.id === openFile) || null : null);
+  const heldFile = $derived(!mayEdit && viewing ? openFileEntry : null);
 
   // A failure is reported once the render has settled as failed. One that a
   // retry is already superseding is not.
@@ -4875,6 +4826,7 @@
       // disconnects, which the socket closing does on its own; this is only
       // this browser letting go of its half.
       readerDisposed = true;
+      runLifecycle.stop();
       // A page compiled in the last few seconds is still waiting out its
       // settling pause. Leaving is the moment it is worth most: it is the
       // page this document will open with next time.
@@ -5286,19 +5238,19 @@
   {/if}
 {/snippet}
 {#snippet runStatus()}
-  {#if runPhase === "running"}<RunStatus since={runStartedAt} onstop={stopRun} tool={sourceFormat === "typst" ? "calepin" : "quarto"} />
+  {#if runState.phase === "running"}<RunStatus since={runState.startedAt} onstop={stopRun} tool={sourceFormat === "typst" ? "calepin" : "quarto"} />
   {:else if quartoOutputMode && runPreview.stale}<p class="quarto-output-stale">{m.readerd_quarto_output_stale()}</p>{/if}
 {/snippet}
 {#snippet localExecutionControl()}
   {#if runCodeOffered && runsExplicitly}
-    <RunButton phase={runPhase} stale={staleCount} {lastRunAt} onrun={runCode} onstop={stopRun} emphasis={quartoOutputMode && runPreview.stale}
+    <RunButton phase={runState.phase} stale={staleCount} {lastRunAt} onrun={runCode} onstop={stopRun} emphasis={quartoOutputMode && runPreview.stale}
       canRefresh={sourceFormat === "quarto"} onrefresh={() => runCode({ refreshCache: true })}
       share={shareResults} onshare={setShareResults}
       directoryName={runDir.status?.path ? leaf(runDir.status.path) : ""}
       directoryPath={runDir.status?.path ? runDir.shorten(runDir.status.path) : ""}
       directoryMissing={Boolean(runDir.status?.path) && !runDir.usable}
       ondirectory={chooseRunDirectory}
-      canViewLast={runPreview.hasPage(previewPath) && runPhase !== "running"}
+      canViewLast={runPreview.hasPage(previewPath) && runState.phase !== "running"}
       onviewlast={showLastRun} />
   {:else if runCodeOffered}
     <label class="bar-toggle" data-tip={m.readerd_run_code_hint()}>
@@ -5363,10 +5315,10 @@
   {/snippet}
   {#snippet menus()}
     <Menus role={{ mayEdit, suggestOnly, me, canSeeSharing, canPublish, canExportComments }} demo={DEMO} demoHint={DEMO_HINT} {tabs} {hasDesktop}
-      source={{ format: sourceFormat, compilesHere, toolbarPath, editing, editorReady: Boolean(editor), figureShown: Boolean(shownFigure) }}
+      source={menuSource}
       {exportable}
       view={{ compact, activeMobileView, layout, sourceSide, editorShare: sizes[PANES.editor.key], linked, visual }}
-      outputs={{ displayedFormat, latexOutput, typstOutput, markdownOutput, pdfOffered: quartoPdfOffered }}
+      outputs={menuOutputs}
       {can} keys={MENU_KEYS} {editGroups} bind:downloadOpen
       onfile={(command) => void chooseFileCommand(command)}
       onedit={chooseEditCommand}
@@ -5529,7 +5481,7 @@
       provenance={renderState.lastLatexResult?.provenance || null}
       attempts={renderState.lastLatexResult?.attempts || []}
       onagent={agentOffered ? askDiagnostic : undefined}
-      log={runsExplicitly && runLog ? runLog : renderState.lastLatexResult?.log || renderState.lastLog || ""}
+      log={runsExplicitly && runState.log ? runState.log : renderState.lastLatexResult?.log || renderState.lastLog || ""}
       logOpen={renderState.lastLatexResult ? undefined : false} />
     </PanelBoundary>
   {/snippet}
@@ -5852,7 +5804,7 @@
            notice={previewChip ? previewNotice : undefined}
            cover={painted.state.empty ? emptyCover : waitingUp ? waitingCover : undefined}
            status={runStatus}
-           dimmed={runsExplicitly && (runPhase === "running" || runPhase === "failed")}
+           dimmed={runsExplicitly && (runState.phase === "running" || runState.phase === "failed")}
            busy={previewBusy && !waitingUp}
            progress={!waitingUp ? waitProgress : null}
            away={documentNeedsSignIn || Boolean(heldFile) || !shown.document || (noCompiler || failedBeforeRender) || Boolean(projection.state.unreadable) || Boolean(previewCard)} />

@@ -33,3 +33,45 @@ export function createComparison() {
     },
   };
 }
+
+// Incoming/outgoing files and merge conflicts both occupy the source pane.
+// A conflict can replace a read-only file, and owns the pane until resolved.
+/** @typedef {{ kind: "conflict", path: string } | { kind: "file", path: string, side: "incoming" | "outgoing" }} GitWorkspace */
+/** @typedef {{ layout: string }} WorkspaceLayout */
+export function createGitWorkspace() {
+  /** @type {GitWorkspace | null} */
+  let current = $state.raw(null);
+  let splitForGit = false;
+
+  /** @param {WorkspaceLayout} arrangement @param {boolean} compact */
+  function restoreLayout(arrangement, compact) {
+    if (splitForGit && !compact && arrangement.layout === "split") arrangement.layout = "document";
+    splitForGit = false;
+  }
+
+  return {
+    get current() { return current; },
+    /** @param {GitWorkspace} next @param {WorkspaceLayout} arrangement @param {boolean} compact @param {() => void} closeComparison */
+    open(next, arrangement, compact, closeComparison) {
+      if (current?.kind === "conflict" && next.kind === "file") return false;
+      if (current?.kind === "file" && next.kind === "conflict") {
+        current = null;
+        restoreLayout(arrangement, compact);
+      }
+      closeComparison();
+      current = next;
+      if (!compact && arrangement.layout === "document") {
+        splitForGit = true;
+        arrangement.layout = "split";
+      }
+      return true;
+    },
+    /** @param {GitWorkspace["kind"]} kind @param {WorkspaceLayout} arrangement @param {boolean} compact */
+    close(kind, arrangement, compact) {
+      if (current?.kind !== kind) return false;
+      current = null;
+      restoreLayout(arrangement, compact);
+      return true;
+    },
+  };
+}
