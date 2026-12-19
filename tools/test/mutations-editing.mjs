@@ -1,0 +1,65 @@
+const transactions = "edit-transactions";
+const history = "edit-history";
+const selection = "editor-selection";
+const patches = "text-patches";
+
+function mutation(module, name, before, after, suites = [module]) {
+  return {
+    name,
+    file: `src/lib/${module}.js`,
+    suites: suites.map(suite => `tests/unit/${suite}.mjs`),
+    before,
+    after,
+  };
+}
+
+export const mutations = [
+  mutation(transactions, "accept edit plans for an identically named file in another document",
+    "a?.doc === b.doc && ", ""),
+  mutation(transactions, "accept edit plans after the target has moved",
+    "a.path === b.path && ", ""),
+  mutation(transactions, "accept a replacement text container with identical content",
+    " || text.id !== containerId", ""),
+  mutation(transactions, "ignore an edit's expected source slice",
+    " || splitsPair(base, to) ||\n        base.slice(from, to) !== expected",
+    " || splitsPair(base, to)"),
+  mutation(transactions, "preserve adjacent edits as separate replacements",
+    "if (previous?.to === from) {", "if (previous?.to === from && previous.from === from) {"),
+  mutation(transactions, "drop edit origin when committing text",
+    "doc.commit(origin === undefined ? undefined : { origin });", "doc.commit();"),
+  mutation(transactions, "acknowledge a stale snapshot after a committed replacement",
+    "const result = acknowledgeEditPlan(plan, readSnapshot(plan.file.fileId));",
+    "const result = readSnapshot(plan.file.fileId);"),
+  mutation(transactions, "allow a caret inside a UTF-16 surrogate pair",
+    "offset <= source.length && !splitsPair(source, offset)", "offset <= source.length"),
+  mutation(history, "report redo success without applying the redo",
+    "  manager.redo();\n  return true;", "  return true;", [transactions]),
+  mutation(history, "split every edit inside a Vim insert session",
+    "inserting ? MERGE_SESSION : mergeInterval", "inserting ? 0 : mergeInterval"),
+  mutation(history, "merge successive Vim insert sessions into one undo step",
+    "      if (inserting) return;\n      pendingVimBoundary = true;",
+    "      if (inserting) return;"),
+  mutation(history, "merge the first edit after switching editor mode",
+    "if (changed) pendingModeBoundary = true;", "if (changed) pendingModeBoundary = false;"),
+  mutation(history, "leave undo merging disabled after switching editor mode",
+    "      // Restore grouping before the review records join the binding's step.\n      applyMergeInterval();",
+    "      // Restore grouping before the review records join the binding's step."),
+  mutation(history, "include maintenance commits in document undo",
+    "excludeOriginPrefixes: [DIRECTORY_ORIGIN, ANCHORS_ORIGIN, LINE_ENDINGS_ORIGIN, PRUNE_ORIGIN]",
+    "excludeOriginPrefixes: [DIRECTORY_ORIGIN, ANCHORS_ORIGIN, LINE_ENDINGS_ORIGIN]"),
+  mutation(history, "omit RPC undo boundaries",
+    "reviewManager.captureRpc(() => withUndoGroup(manager, write), fileId)",
+    "reviewManager.captureRpc(write, fileId)"),
+  mutation(selection, "report all selections as forward",
+    'direction: main.head < main.anchor ? "backward" : "forward"', 'direction: "forward"'),
+  mutation(selection, "use the anchor as the start of backward selections",
+    "from: Math.min(anchor, head)", "from: anchor"),
+  mutation(selection, "accept a visual selection from an old parse mount",
+    " && current.mountToken === captured.mountToken", ""),
+  mutation(patches, "count UTF-16 units as UTF-8 patch offsets",
+    "bytes += encoder.encode(from.slice(units, index)).length;", "bytes += index - units;"),
+  mutation(patches, "use the replacement range to end the original byte span",
+    "const end = at(toA);", "const end = at(toB);"),
+  mutation(patches, "use old source text as the patch replacement",
+    "replacement: to.slice(fromB, toB)", "replacement: from.slice(fromA, toA)"),
+];

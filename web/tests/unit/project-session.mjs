@@ -540,23 +540,39 @@ function sourceLog() {
 
 // `doc-gap` (§5 step 4): the server refused a batch because its start vector
 // was not covered and dropped it rather than queueing it, so the client's
-// answer is an export from the vector the server actually holds -- exactly
-// what `catchUp` already does for a join, which is why `gap` is one line.
+// answer is an export from the vector the server actually holds.
 {
-  const sentD = [];
-  const editor = createProjectSession({ send: (message) => sentD.push(message), onState: () => {}, presenceId: () => "gap-editor" });
+  const sent = [];
+  const editor = createProjectSession({ send: (message) => sent.push(message), onState: () => {}, presenceId: () => "gap-editor" });
+  const receiver = createProjectSession({ send: () => {}, onState: () => {}, mayEdit: false, presenceId: () => "gap-receiver" });
   try {
-    const early = editor.doc.oplogVersion();
-    editor.addText("a.md", "first");
-    editor.addText("b.md", "second");
-    sentD.length = 0;
-    editor.gap(encode(early.encode()));
-    assert.equal(sentD.length, 1, "a gap reply produces exactly one export, not one per refused batch");
-    assert.equal(sentD[0].type, "doc-update");
-    const expected = encode(editor.doc.export({ mode: "update", from: early }));
-    assert.equal(sentD[0].update, expected, "the export starts at the vector the server named, not at whatever was pending before");
+    const file = editor.addText("a.md", "first");
+    receiver.apply(sent.find((message) => message.type === "doc-update").update);
+    assert.equal(bodyOf(receiver), "first");
+    const serverVersion = receiver.doc.oplogVersion();
+    for (const word of [" second", " third"]) {
+      const body = editor.textOf(file);
+      body.insert(body.length, word);
+      editor.doc.commit();
+    }
+
+    sent.length = 0;
+    editor.gap(encode(serverVersion.encode()));
+    assert.equal(sent.length, 1, "one export recovers both missing edits");
+    const [recovery] = sent;
+    assert.equal(recovery.type, "doc-update");
+    assert.equal(recovery.update, encode(editor.doc.export({ mode: "update", from: serverVersion })));
+    receiver.apply(recovery.update);
+    assert.equal(bodyOf(receiver), "first second third");
+
+    sent.length = 0;
+    editor.gap(encode(receiver.doc.oplogVersion().encode()));
+    assert.equal(sent.length, 1);
+    assert.equal(sent[0].update, encode(editor.doc.export({ mode: "update", from: receiver.doc.oplogVersion() })),
+      "a caught-up server receives an empty delta");
   } finally {
     editor.leave();
+    receiver.leave();
   }
 }
 

@@ -78,3 +78,11 @@ path = "fuzz_targets/protocol.rs"
 test = false
 doc = false
 bench = false
+
+# Valid editor transactions, incremental sync, and historical checkout.
+[[bin]]
+name = "history"
+path = "fuzz_targets/history.rs"
+test = false
+doc = false
+bench = false

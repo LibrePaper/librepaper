@@ -1,5 +1,7 @@
 // Run from a prepared checkout: node tools/test/mutations.mjs
 // Prepare web dependencies and messages with bun install and bun run i18n in web/.
+// Add --extended for the larger campaign, --filter <substring> to select by
+// mutation name, and --report <file> to write the results as JSON.
 import { spawnSync } from "node:child_process";
 import { cp, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -205,7 +207,35 @@ function verifyReplay(workspace) {
   return true;
 }
 
-async function main() {
+export async function campaign(extended = false) {
+  if (!extended) return pilot;
+  const modules = await Promise.all([
+    import("./mutations-storage.mjs"),
+    import("./mutations-editing.mjs"),
+    import("./mutations-review.mjs"),
+    import("./mutations-session.mjs"),
+  ]);
+  return [...pilot, ...modules.flatMap(module => module.mutations)];
+}
+
+export function options(args) {
+  const parsed = {};
+  for (let i = 0; i < args.length; i++) {
+    const flag = args[i];
+    if (flag === "--extended") {
+      parsed.extended = true;
+    } else if (flag === "--filter" || flag === "--report") {
+      const value = args[++i];
+      if (!value || value.startsWith("--")) throw new Error(`Missing value for ${flag}`);
+      parsed[flag.slice(2)] = value;
+    } else {
+      throw new Error(`Unknown option: ${flag}`);
+    }
+  }
+  return parsed;
+}
+
+async function runCampaign(selected, report) {
   const workspace = await mkdtemp(join(tmpdir(), "librepaper-mutations-"));
   try {
     for (const entry of ["src", "tests", "package.json"]) {
@@ -213,58 +243,82 @@ async function main() {
     }
     await symlink(join(webRoot, "node_modules"), join(workspace, "node_modules"), "dir");
 
-    const originals = await Promise.all(pilot.map(async mutation => {
-      const file = join(workspace, mutation.file);
-      const source = await readFile(file, "utf8");
-      return { file, source, changed: substitute(source, mutation) };
-    }));
-    for (const suite of new Set(pilot.flatMap(mutation => mutation.suites))) {
-      const control = runSuite(workspace, suite);
-      if (outcome(control) !== "passed") {
-        reportFailure(`Control failed: ${suite}`, control);
+    const controls = [...new Set(selected.flatMap(mutation => mutation.suites))]
+      .map(suite => ({ label: suite, run: () => runSuite(workspace, suite) }));
+    if (selected.some(mutation => mutation.replay)) {
+      controls.push({ label: `${replay.suite} seed ${replay.seed}`, run: () => runReplay(workspace) });
+    }
+    for (const { label, run } of controls) {
+      const control = run();
+      const status = outcome(control);
+      report.controls.push({ suite: label, status });
+      if (status !== "passed") {
+        reportFailure(`Control failed: ${label}`, control);
         return 1;
       }
-      console.log(`Control passed: ${suite}`);
+      console.log(`Control passed: ${label}`);
     }
-    const controlReplay = runReplay(workspace);
-    if (outcome(controlReplay) !== "passed") {
-      reportFailure(`Control failed: ${replay.suite} seed ${replay.seed}`, controlReplay);
-      return 1;
-    }
-    console.log(`Control passed: ${replay.suite} seed ${replay.seed}`);
 
-    let failed = false;
-    for (const [index, mutation] of pilot.entries()) {
-      const { file, source, changed } = originals[index];
+    for (const mutation of selected) {
+      const entry = { name: mutation.name, file: mutation.file, status: "error", suites: [] };
+      report.mutations.push(entry);
+      const file = join(workspace, mutation.file);
+      let source;
+      let changed;
+      try {
+        source = await readFile(file, "utf8");
+        changed = substitute(source, mutation);
+      } catch (error) {
+        entry.error = error.message;
+        console.error(`Runner error: ${mutation.name}: ${error.message}`);
+        continue;
+      }
+
       await writeFile(file, changed);
       try {
-        let killed = false;
         for (const suite of mutation.suites) {
           const result = runSuite(workspace, suite);
           const status = outcome(result);
+          entry.suites.push({ suite, status });
           if (status === "error") {
             reportFailure(`Runner error: ${mutation.name} in ${suite}`, result);
-            failed = true;
           } else {
-            console.log(`${status === "passed" ? "Survived" : "Killed"}: ${mutation.name} in ${suite}`);
-            killed ||= status === "killed";
+            console.log(`${status === "passed" ? "Passed" : "Killed"}: ${mutation.name} in ${suite}`);
           }
         }
-        failed ||= !killed;
-        if (mutation.replay && !verifyReplay(workspace)) failed = true;
+        if (mutation.replay) entry.replay = verifyReplay(workspace) ? "reproduced" : "error";
+        if (entry.replay === "error" || entry.suites.some(suite => suite.status === "error")) continue;
+        entry.status = entry.suites.some(suite => suite.status === "killed") ? "killed" : "survived";
+        if (entry.status === "survived") console.error(`Survived: ${mutation.name}`);
       } finally {
         await writeFile(file, source);
       }
     }
-    return Number(failed);
+    return Number(report.mutations.some(mutation => mutation.status !== "killed"));
   } finally {
     await rm(workspace, { recursive: true, force: true });
   }
 }
 
+async function main({ extended = false, filter, report: reportPath }) {
+  const report = { campaign: extended ? "extended" : "pilot", filter: filter ?? null, controls: [], mutations: [] };
+  try {
+    const selected = (await campaign(extended)).filter(mutation => !filter || mutation.name.includes(filter));
+    if (!selected.length) throw new Error(`No mutations match "${filter}"`);
+    report.exitCode = await runCampaign(selected, report);
+  } catch (error) {
+    report.error = error.message;
+    report.exitCode = 1;
+    console.error(error.message);
+  } finally {
+    if (reportPath) await writeFile(reportPath, `${JSON.stringify(report, null, 2)}\n`);
+  }
+  return report.exitCode;
+}
+
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
   try {
-    process.exitCode = await main();
+    process.exitCode = await main(options(process.argv.slice(2)));
   } catch (error) {
     console.error(error.message);
     process.exitCode = 1;

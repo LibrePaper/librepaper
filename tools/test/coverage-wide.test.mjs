@@ -1,0 +1,53 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { compareReports, parseRust, parseWeb } from './coverage-wide.mjs';
+
+const identity = path => path;
+
+test('Rust coverage counts mapped lines and ignores sources outside the inventory', () => {
+  const coverage = [
+    'SF:/__librepaper_coverage_workspace__/crates/demo/src/lib.rs', 'DA:3,2', 'DA:7,0', 'end_of_record',
+    'SF:/external/crates/demo/src/lib.rs', 'DA:1,1', 'end_of_record',
+  ].join('\n');
+  assert.deepEqual(parseRust(coverage, new Set(['crates/demo/src/lib.rs'])), {
+    'crates/demo/src/lib.rs': { covered: 1, total: 2, uncovered: [7] },
+  });
+});
+
+test('Node coverage requires a structured summary and consistent line counters', () => {
+  const path = 'web/src/demo.ts';
+  const covered = {
+    path, coveredLineCount: 1, totalLineCount: 2,
+    lines: [{ line: 6, count: 2 }, { line: 7, count: 0 }],
+  };
+  const tracked = new Set([path]);
+  assert.deepEqual(parseWeb({ files: [covered] }, tracked, identity), {
+    [path]: { covered: 1, total: 2, uncovered: [7] },
+  });
+  assert.throws(() => parseWeb({}, tracked, identity), /No Node coverage summary/);
+  assert.throws(() => parseWeb({ files: [{ ...covered, lines: [] }] }, tracked, identity), /invalid/);
+});
+
+test('Baseline comparison lists changed, newly measured and no longer measured files', () => {
+  const full = { covered: 2, total: 2, uncovered: [] };
+  const partial = { covered: 1, total: 2, uncovered: [2] };
+  const before = {
+    version: 1,
+    scope: { rust: 'Rust units', web: 'Web units' },
+    rust: { files: { 'same.rs': full, 'gone.rs': full, 'old.rs': full } },
+    web: { files: { 'same.ts': full } },
+  };
+  const after = {
+    ...before,
+    rust: { files: { 'same.rs': full, 'old.rs': partial, 'new.rs': full } },
+  };
+  assert.deepEqual(compareReports(before, after), {
+    rust: {
+      changed: { 'old.rs': { before: { covered: 2, total: 2 }, after: { covered: 1, total: 2 } } },
+      added: ['new.rs'],
+      removed: ['gone.rs'],
+    },
+    web: { changed: {}, added: [], removed: [] },
+  });
+  assert.throws(() => compareReports({ ...before, version: 2 }, after), /Unsupported baseline/);
+});

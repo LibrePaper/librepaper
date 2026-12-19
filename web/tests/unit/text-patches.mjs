@@ -43,6 +43,11 @@ function applied(text, patches) {
 // A boundary inside a surrogate pair moves outward.
 assert.equal(applied("x😀y", textPatches("a.md", "x😀y", "x😁y")), "x😁y");
 
+// A narrower replacement still consumes the entire original character.
+assert.deepEqual(textPatches("a.md", "é😀!", "éx!"), [
+  { path: "a.md", start: 2, end: 6, exact: "😀", replacement: "x" },
+]);
+
 // No difference, no patch.
 assert.deepEqual(textPatches("a.md", "same\n", "same\n"), []);
 

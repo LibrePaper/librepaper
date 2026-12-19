@@ -1,0 +1,156 @@
+const persistence = "src/lib/offline-persistence.js";
+const projects = "src/lib/offline-projects.js";
+const identity = "src/lib/project-identity.js";
+const persistenceSuite = "tests/unit/offline-persistence.mjs";
+const projectsSuite = "tests/unit/offline-projects.mjs";
+const identitySuite = "tests/unit/project-session.mjs";
+
+export const mutations = [
+  {
+    name: "append after hydration from the old snapshot vector",
+    file: persistence,
+    suites: [persistenceSuite],
+    before: "              if (pending.length) persistedVector = doc.oplogVersion().encode();",
+    after: "",
+  },
+  {
+    name: "hydrate only the first piece of a stored copy",
+    file: persistence,
+    suites: [persistenceSuite],
+    before: "const rest = pieces.length > 1 ? scratch.importBatch(pieces.slice(1)) : null;",
+    after: "const rest = null;",
+  },
+  {
+    name: "omit the stored delta count from hydration facts",
+    file: persistence,
+    suites: [persistenceSuite],
+    before: "facts.rows = pending.length;",
+    after: "facts.rows = saved.updates?.length || 0;",
+  },
+  {
+    name: "report a copy with pending peers as usable",
+    file: persistence,
+    suites: [persistenceSuite],
+    before: "              facts.discarded = true;",
+    after: "              facts.discarded = false;",
+  },
+  {
+    name: "return only the snapshot when replay requests deferred pieces",
+    file: persistence,
+    suites: [persistenceSuite],
+    before: "return deferred.slice();",
+    after: "return deferred.slice(0, 1);",
+  },
+  {
+    name: "retain the deferred piece count after successful replay",
+    file: persistence,
+    suites: [persistenceSuite],
+    before: "          facts.deferredPieces = 0;",
+    after: "",
+  },
+  {
+    name: "retain folded delta rows after idle compaction",
+    file: persistence,
+    suites: [persistenceSuite],
+    before: "              for (const item of pending) updates.delete([key, item.id]);\n              states.put(next, key);",
+    after: "              states.put(next, key);",
+  },
+  {
+    name: "suppress the failure notification when idle compaction aborts",
+    file: persistence,
+    suites: [persistenceSuite],
+    before: "          } catch (error) {\n            events.failed(error);\n          }\n          writing = false;",
+    after: "          } catch {\n          }\n          writing = false;",
+  },
+  {
+    name: "leave the snapshot on disk when discarding an offline copy",
+    file: persistence,
+    suites: [persistenceSuite],
+    before: "          states.delete(key);",
+    after: "",
+  },
+  {
+    name: "leave the delta log on disk when discarding an offline copy",
+    file: persistence,
+    suites: [persistenceSuite],
+    before: "          for (const item of pending) updates.delete([key, item.id]);\n          states.delete(key);",
+    after: "          states.delete(key);",
+  },
+  {
+    name: "wait for debounce even when the page hides",
+    file: persistence,
+    suites: [persistenceSuite],
+    before: 'globalThis.addEventListener("pagehide", pageHidden)',
+    after: 'globalThis.addEventListener("pageshow", pageHidden)',
+  },
+  {
+    name: "leave the previous identity on disk after migrating a copy",
+    file: persistence,
+    suites: [persistenceSuite],
+    before: "              migration.objectStore(STATES).delete(legacyKey);",
+    after: "",
+  },
+  {
+    name: "present an aborted transaction as saved before reporting the error",
+    file: persistence,
+    suites: [persistenceSuite],
+    before: "            writing = false;\n            events.failed(error);\n            throw error;",
+    after: "            writing = false;\n            events.persisted();\n            events.failed(error);\n            throw error;",
+  },
+  {
+    name: "omit unresolved peers from hydration facts",
+    file: persistence,
+    suites: [projectsSuite],
+    before: "            facts.pendingPeers = unresolved;",
+    after: "",
+  },
+  {
+    name: "remove the saved state when forgetting a project",
+    file: projects,
+    suites: [projectsSuite],
+    before: '    const transaction = database.transaction(PROJECTS, "readwrite");\n    const done = transactionDone(transaction);\n    transaction.objectStore(PROJECTS).delete(key);',
+    after: '    const transaction = database.transaction([PROJECTS, STATES], "readwrite");\n    const done = transactionDone(transaction);\n    transaction.objectStore(PROJECTS).delete(key);\n    transaction.objectStore(STATES).delete(key);',
+  },
+  {
+    name: "drop an existing shell cache mark when remembering a project",
+    file: projects,
+    suites: [projectsSuite],
+    before: "if (existing?.shellReady && existing.shellBuild === buildId()) {",
+    after: "if (record.shellReady && existing?.shellBuild === buildId()) {",
+  },
+  {
+    name: "reuse a shell cached by a previous build",
+    file: projects,
+    suites: [projectsSuite],
+    before: "existing?.shellReady && existing.shellBuild === buildId()",
+    after: "existing?.shellReady",
+  },
+  {
+    name: "omit the documents origin from cached project metadata",
+    file: projects,
+    suites: [projectsSuite],
+    before: "      ...(metadata.docs_origin ? { docs_origin: metadata.docs_origin } : {}),",
+    after: "",
+  },
+  {
+    name: "infer offline sharing visibility from moderation permission",
+    file: projects,
+    suites: [projectsSuite],
+    before: "can_see_sharing: Boolean(metadata.can_see_sharing),",
+    after: "can_see_sharing: Boolean(metadata.can_moderate),",
+  },
+  {
+    name: "include the navigation path in a project identity",
+    file: identity,
+    suites: [identitySuite],
+    before: 'new URL(server || globalThis.location?.origin || "http://localhost").origin',
+    after: 'new URL(server || globalThis.location?.origin || "http://localhost").href',
+  },
+  {
+    name: "identify legacy copies solely by server and slug",
+    file: identity,
+    suites: [identitySuite],
+    before: 'identity?.documentId ? identity?.access || "" : identity?.createdAt,',
+    after: 'identity?.documentId ? identity?.access || "" : "",',
+  },
+];

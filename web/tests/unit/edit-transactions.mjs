@@ -58,13 +58,26 @@ test("stale revisions and a cached snapshot cannot write after a concurrent edit
   assert.equal(submitEditTransaction(plan, { readSnapshot }).accepted, false);
 });
 
-test("file identity includes the owning document, path and text container", () => {
+test("a plan cannot target an identical file in another document", () => {
+  const { base, plan } = fixture();
+  const { doc, readSnapshot } = fixture();
+  const live = readSnapshot();
+  assert.equal(validateEditPlan(plan, { ...base, file: { ...base.file, doc } }), null);
+
+  assert.equal(submitEditTransaction(plan, { readSnapshot }).accepted, false);
+  assert.deepEqual(readSnapshot(), live);
+});
+
+test("a plan cannot target a moved file at the same revision", () => {
+  const { doc, base, plan, readSnapshot } = fixture();
+  const moved = readEditSnapshot(doc, "f", "moved.md", base.revision);
+  assert.equal(validateEditPlan(plan, moved), null);
+  assert.equal(submitEditTransaction(plan, { readSnapshot: () => moved }).accepted, false);
+  assert.deepEqual(readSnapshot(), base);
+});
+
+test("a plan cannot target a replacement text container with identical content", () => {
   const { doc, files, base, plan, readSnapshot } = fixture();
-  const differentDoc = fixture();
-  assert.equal(submitEditTransaction(plan, { readSnapshot: differentDoc.readSnapshot }).accepted, false);
-  assert.equal(submitEditTransaction(plan, {
-    readSnapshot: () => readEditSnapshot(doc, "f", "moved.md", base.revision),
-  }).accepted, false);
   const replacement = files.setContainer("f", new LoroText());
   replacement.insert(0, base.source);
   doc.commit();
@@ -75,12 +88,11 @@ test("file identity includes the owning document, path and text container", () =
   assert.equal(readSnapshot().source, base.source);
 });
 
-test("invalid ranges, expected slices, planned sources and a missing tracking author make no writes", () => {
+test("invalid ranges, planned sources and a missing tracking author make no writes", () => {
   const { doc, base, plan, readSnapshot } = fixture();
   for (const invalid of [
     { source: "wrong" },
     { changes: undefined },
-    { changes: [{ ...plan.changes[0], expected: "wrong" }] },
     { changes: [{ from: -1, to: 0, insert: "!", expected: "" }] },
     { changes: [{ from: 2, to: 2, insert: "!", expected: "" }] },
     { changes: [...plan.changes, { from: 1, to: 4, insert: "!", expected: "😀b" }] },
@@ -91,6 +103,17 @@ test("invalid ranges, expected slices, planned sources and a missing tracking au
   assert.equal(submitEditTransaction(plan, { readSnapshot, tracked: true }).accepted, false);
   assert.equal(doc.opCount(), base.revision);
   assert.equal(readSnapshot().source, base.source);
+});
+
+test("a mismatched expected slice rejects an otherwise valid plan", () => {
+  const { base, plan, readSnapshot } = fixture();
+  const [first, ...rest] = plan.changes;
+  const stale = { ...plan, changes: [{ ...first, expected: "x" }, ...rest] };
+
+  assert.equal(planSourceEdits(base, stale.changes), null);
+  assert.equal(validateEditPlan(stale, base), null);
+  assert.equal(submitEditTransaction(stale, { readSnapshot }).accepted, false);
+  assert.deepEqual(readSnapshot(), base);
 });
 
 test("an empty plan acknowledges its revision without touching tracking or anchors", () => {

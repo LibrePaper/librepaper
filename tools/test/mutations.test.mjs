@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
-import { outcome, pilot, substitute } from "./mutations.mjs";
+import { campaign, options, outcome, pilot, substitute } from "./mutations.mjs";
 
 test("substitutes exactly one literal match without expanding replacement syntax", () => {
   const mutation = { name: "example", before: "b", after: "$&" };
@@ -10,9 +10,29 @@ test("substitutes exactly one literal match without expanding replacement syntax
   assert.throws(() => substitute("abbc", mutation), /Stale mutation/);
 });
 
+test("keeps the default campaign at 16 mutations and extends it in a stable order", async () => {
+  assert.equal((await campaign()).length, 16);
+  const extended = await campaign(true);
+  assert.ok(extended.length > pilot.length);
+  assert.deepEqual(extended.slice(0, pilot.length), pilot);
+  assert.deepEqual(await campaign(true), extended);
+});
+
+test("parses campaign options and rejects missing values or unknown flags", () => {
+  assert.deepEqual(options([]), {});
+  assert.deepEqual(options(["--extended", "--filter", "offline vector", "--report", "report.json"]), {
+    extended: true,
+    filter: "offline vector",
+    report: "report.json",
+  });
+  assert.throws(() => options(["--filter", "--extended"]), /Missing value for --filter/);
+  assert.throws(() => options(["--report"]), /Missing value for --report/);
+  assert.throws(() => options(["--unknown"]), /Unknown option: --unknown/);
+});
+
 test("every mutation has a distinct name and an unambiguous source substitution", async () => {
   const names = new Set();
-  for (const mutation of pilot) {
+  for (const mutation of await campaign(true)) {
     assert.ok(!names.has(mutation.name), `Duplicate mutation: ${mutation.name}`);
     names.add(mutation.name);
     assert.ok(mutation.suites.length, `Missing suite: ${mutation.name}`);
