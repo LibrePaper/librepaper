@@ -30,7 +30,12 @@ test("inventory describes the current entry points and gaps", () => {
     assert.ok(report.baselineCiGaps.includes(path));
   }
   assert.ok(report.ciGaps.includes("web/tests/e2e/visual-review-browser.mjs"));
-  assert.ok(entries.get("web/tests/browser/viewer.mjs").expectedSkip.full);
+  const viewer = entries.get("web/tests/browser/viewer.mjs");
+  assert.equal(viewer.ci, "test");
+  assert.ok(viewer.commands.includes("tools/test/suite browser viewer.mjs"));
+  assert.ok(viewer.expectedSkip.full);
+  assert.ok(!report.ciGaps.includes(viewer.path));
+  assert.ok(report.baselineCiGaps.includes(viewer.path));
   assert.ok(entries.get("web/tests/browser/paper-typing-budget-browser.mjs").expectedSkip.partial);
 });
 

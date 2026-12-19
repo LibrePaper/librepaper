@@ -37,6 +37,13 @@ jobs:
           texlive-bibtex-extra texlive-xetex biber
       - run: node tools/test/inventory.mjs --json > "$RUNNER_TEMP/test-inventory.json"
       - run: make test
+      - name: LaTeX PDF viewer in Chrome
+        run: |
+          node tools/test/latex/texlive.mjs --viewer-pdfs
+          test -s tools/test/latex/corpus/article/main.pdf
+          test -s tools/test/latex/corpus/paper/main.pdf
+          test -f web/dist/viewer.html
+          tools/test/suite browser viewer.mjs
 
   # The local service runs on every desktop platform, so how it starts, picks
   # its port and is found runs on Windows and macOS too. Linux is covered by

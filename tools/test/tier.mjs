@@ -157,12 +157,13 @@ function main(args) {
     const web = command === "node";
     const browser = command === "tools/test/suite" && commandArgs[0] === "browser";
     const integration = command === "tools/test/suite" && commandArgs[0] === "integration";
+    const workspaceRun = command === "tools/test/suite" && commandArgs[0] === "workspace";
     const releaseThroughput = tier === "release" && command === "tools/test/suite" && commandArgs[0] === "throughput";
     const makeCheck = command === "make" && commandArgs[0] === "check";
     const binary = resolve(root, "dist/librepaper");
     const commandEnv = {
       ...(browser || makeCheck ? { LIBREPAPER_BROWSER_REQUIRE_DB: "1" } : {}),
-      ...(browser || integration ? { LIBREPAPER_TEST_BINARY: binary, LIBREPAPER_BIN: binary } : {}),
+      ...(browser || integration || workspaceRun ? { LIBREPAPER_TEST_BINARY: binary, LIBREPAPER_BIN: binary } : {}),
       ...(releaseThroughput ? { LIBREPAPER_REQUIRE_THROUGHPUT: "1" } : {}),
     };
     if (list) {

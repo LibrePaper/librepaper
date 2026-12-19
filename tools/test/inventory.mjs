@@ -68,7 +68,7 @@ const browserCiOptional = new Set([
   "agent-compile-browser.mjs", "frame-isolation-browser.mjs",
   "latex-browser.mjs", "latex-html-browser.mjs", "live-preview-browser.mjs",
   "paper-latex-browser.mjs", "paper-overlays-formats-browser.mjs", "paper-space-browser.mjs",
-  "paper-typing-budget-browser.mjs", "viewer.mjs",
+  "paper-typing-budget-browser.mjs",
 ]);
 
 export function inventory(cwd = resolve(import.meta.dirname, "../..")) {
@@ -137,7 +137,12 @@ export function inventory(cwd = resolve(import.meta.dirname, "../..")) {
     add(path, "web-unit", ["make test-web-unit"], "test");
   }
   for (const path of supported("web/tests/browser", "mjs")) {
-    add(path, "browser", ["tools/test/suite browser"], "browser", browserSkips[path.split("/").at(-1)]);
+    const name = path.split("/").at(-1);
+    if (name === "viewer.mjs") {
+      add(path, "browser", ["tools/test/suite browser", "tools/test/suite browser viewer.mjs"], "test", browserSkips[name], "browser");
+    } else {
+      add(path, "browser", ["tools/test/suite browser"], "browser", browserSkips[name]);
+    }
   }
   for (const path of files(["tools/**/*.test.mjs", "web/tools/*.test.mjs"])) {
     add(path, "tools", ["make test-tools"], "test");
