@@ -17,6 +17,7 @@ import { encodeYamlEdit } from "./yaml.js";
 import { fitFixedEdit } from "./fixed.js";
 import { guardLinkEdit, keepsSpans, linkExtent, spansOf } from "./links.js";
 import { movesTypstMarkup, typstLinkTest } from "./typst-links.js";
+import { escapeLiteralText } from "./escapes.js";
 import { escapeNativeText, paragraphStartEscape } from "../prosemirror-shared/native.js";
 
 const validText = text => {
@@ -35,8 +36,7 @@ function encode(text, format, source, from, to, kind, preserveMarker = true) {
   if (format === "org") return { from, to, insert: text, caret: from + text.length };
   const lineStart = source.lastIndexOf("\n", from - 1) + 1, before = source.slice(lineStart, from);
   const lineEnd = source.indexOf("\n", to), tail = source.slice(to, lineEnd < 0 ? source.length : lineEnd);
-  let insert = escapeNativeText(text, format, before);
-  if (format === "markdown" || format === "quarto") insert = insert.replaceAll("$", () => "\\$");
+  let insert = escapeLiteralText(text, format, before);
   const linked = format === "typst" ? typstLinkTest(before + insert + tail) : null;
   if ((format === "markdown" || format === "quarto") && /[!^]$/.test(insert) && source[to] === "[" &&
       markdownInlineAt(source, to, source.length)?.bodyFrom != null) insert = insert.slice(0, -1) + "\\" + insert.at(-1);

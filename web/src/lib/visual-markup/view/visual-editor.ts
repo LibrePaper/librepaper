@@ -1,21 +1,13 @@
 import { foldedRanges } from '@codemirror/language';
-import { Compartment, EditorSelection, EditorState, Extension, Facet, Prec, RangeSet, StateEffect, StateField } from '@codemirror/state';
+import { EditorSelection, EditorState, Extension, Facet, Prec, RangeSet, StateEffect, StateField } from '@codemirror/state';
 import { BlockType, Decoration, DecorationSet, EditorView, keymap, ViewPlugin, ViewUpdate } from '@codemirror/view';
-import { ConfigService, DEFAULT_CONFIG, EditorConfig } from '../core/config';
+import { DEFAULT_CONFIG } from '../core/config';
 import { getLanguage } from '../core/language';
 import { Token } from '../core/tokens';
 import { onOrgSyntax, onTypstSyntax } from '../../source-trees.js';
 import { refreshFolds } from '../../visual/folds.js';
 import { buildDecorations, caretParked, revealRanges, sameReveal } from './decorations';
-import { createTheme } from './theme';
 import './widgets';
-
-export interface VisualEditorOptions {
-  language?: string;
-  showCommands?: boolean;
-  onModeChange?: (mode: 'source' | 'visual') => void;
-  config?: Partial<EditorConfig>;
-}
 
 interface VisualState {
   enabled: boolean;
@@ -503,78 +495,4 @@ export function visualExtension(): Extension {
 // visual layer or its parse is waiting for a rebuild after an edit.
 export function visualTokens(state: EditorState): Token[] | null {
   return state.field(decorationField, false)?.tokens ?? null;
-}
-
-export class VisualCodeMirrorEditor {
-  private view: EditorView;
-  private options: VisualEditorOptions;
-  private configService: ConfigService;
-  private enabled = false;
-  private themeCompartment = new Compartment();
-  private unsubscribe: () => void;
-
-  constructor(view: EditorView, options: VisualEditorOptions = {}) {
-    this.view = view;
-    this.options = options;
-    this.configService = new ConfigService({
-      ...options.config,
-      showCommands: options.showCommands ?? options.config?.showCommands,
-      language: options.language ?? options.config?.language
-    });
-
-    this.view.dispatch({
-      effects: StateEffect.appendConfig.of([
-        visualExtension(),
-        this.themeCompartment.of(createTheme(this.configService.get()))
-      ])
-    });
-
-    this.unsubscribe = this.configService.subscribe(config => this.sync(config));
-    this.sync(this.configService.get());
-  }
-
-  setVisualMode(enabled: boolean): void {
-    if (this.enabled === enabled) return;
-    this.enabled = enabled;
-    this.view.dispatch({ effects: setVisualState.of({ enabled }) });
-    this.options.onModeChange?.(enabled ? 'visual' : 'source');
-  }
-
-  toggleMode(): void {
-    this.setVisualMode(!this.enabled);
-  }
-
-  setLanguage(language: string): void {
-    this.configService.update({ language });
-  }
-
-  updateOptions(options: VisualEditorOptions): void {
-    this.options = { ...this.options, ...options };
-    this.configService.update({
-      ...options.config,
-      ...(options.showCommands === undefined ? {} : { showCommands: options.showCommands }),
-      ...(options.language === undefined ? {} : { language: options.language })
-    });
-  }
-
-  getConfig(): EditorConfig {
-    return this.configService.get();
-  }
-
-  destroy(): void {
-    this.unsubscribe();
-  }
-
-  private sync(config: EditorConfig): void {
-    this.view.dispatch({
-      effects: [
-        setVisualState.of({
-          enabled: this.enabled,
-          showCommands: config.showCommands,
-          language: config.language
-        }),
-        this.themeCompartment.reconfigure(createTheme(config))
-      ]
-    });
-  }
 }

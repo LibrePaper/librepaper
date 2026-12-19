@@ -1,4 +1,4 @@
-import { escapeNativeText } from "../prosemirror-shared/native.js";
+import { escapeLiteralText } from "./escapes.js";
 import { edge } from "./graphemes.js";
 import { nativeField } from "./field-spelling.js";
 import { planEdit } from "./model.js";
@@ -37,9 +37,9 @@ const markdownFormat = format => format === "markdown" || format === "quarto";
 
 function spellInsertion(format, text, desired) {
   if (format === "org") return text;
-  let escaped = escapeNativeText(text, format);
+  let escaped = escapeLiteralText(text, format);
   if (markdownFormat(format)) {
-    escaped = escaped.replace(/[$^~&]/g, char => "\\" + char);
+    escaped = escaped.replace(/[\^~&]/g, char => "\\" + char);
     if (desired.some(scriptMark)) escaped = escaped.replaceAll(" ", "\\ ");
   } else if (format === "typst") {
     escaped = escaped.replace(/[/`]/g, char => "\\" + char);

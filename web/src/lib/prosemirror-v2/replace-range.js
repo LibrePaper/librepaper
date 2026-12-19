@@ -1,4 +1,5 @@
-import { escapeNativeText, paragraphStartEscape } from "../prosemirror-shared/native.js";
+import { escapeLiteralText } from "./escapes.js";
+import { paragraphStartEscape } from "../prosemirror-shared/native.js";
 import { nativeField } from "./field-spelling.js";
 import { changedMiddle, edge } from "./graphemes.js";
 import { inlineChanges } from "./mark-range.js";
@@ -84,8 +85,8 @@ function render(format, source, preferred, before, added, after, attempt) {
 
 function escapeReplacement(text, format) {
   if (format === "org") return text;
-  const raw = escapeNativeText(text, format);
-  if (format === "markdown" || format === "quarto") return raw.replace(/[$^~]/g, "\\$&");
+  const raw = escapeLiteralText(text, format);
+  if (format === "markdown" || format === "quarto") return raw.replace(/[\^~]/g, "\\$&");
   if (format === "typst") return raw.replace(/[/`]/g, "\\$&");
   return raw;
 }

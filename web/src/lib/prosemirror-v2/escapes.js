@@ -1,3 +1,10 @@
+import { escapeNativeText } from "../prosemirror-shared/native.js";
+
+export function escapeLiteralText(text, format, before) {
+  const escaped = escapeNativeText(text, format, before);
+  return format === "markdown" || format === "quarto" ? escaped.replaceAll("$", () => "\\$") : escaped;
+}
+
 const latexCommands = new Map([
   ["\\textbackslash{}", "\\"], ["\\textasciitilde{}", "~"], ["\\textasciicircum{}", "^"],
 ]);
