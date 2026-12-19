@@ -2,7 +2,6 @@ import { EditorState, Prec } from "@codemirror/state";
 import { ViewPlugin } from "@codemirror/view";
 import { LoroEphemeralPlugin, LoroUndoPlugin } from "../../vendor/loro-codemirror/index.ts";
 import { LoroSyncPluginValue, loroSyncAnnotation } from "../../vendor/loro-codemirror/sync.ts";
-import { captureBoundTracking, commitBoundAnchors, commitBoundTracking } from "./edit-transactions.js";
 
 /** @typedef {import("@codemirror/state").Transaction} Transaction */
 /** @typedef {import("@codemirror/view").ViewUpdate} ViewUpdate */
@@ -62,6 +61,7 @@ function reviewBatches(update) {
 }
 
 /** @typedef {ReturnType<typeof import("./document-session.js").createDocumentSession>} DocumentSession */
+/** @typedef {NonNullable<ReturnType<ReturnType<DocumentSession["forSource"]>["begin"]>>} FinishSourceEdit */
 /**
  * @param {{
  *   doc: import("loro-crdt").LoroDoc,
@@ -69,66 +69,53 @@ function reviewBatches(update) {
  *   text: import("loro-crdt").LoroText,
  *   owner: DocumentSession,
  *   isCurrent: () => boolean,
- *   anchors: import("./anchors.js").AnchorIndex,
- *   anchorMemory: import("./anchors.js").MoveMemory,
  *   presence?: {store: Parameters<typeof LoroEphemeralPlugin>[1], user: Parameters<typeof LoroEphemeralPlugin>[2]},
- *   readReview: () => Pick<Parameters<typeof commitBoundTracking>[0], "tracked" | "me">,
+ *   readReview: Parameters<FinishSourceEdit>[1],
  *   schedulePrune: () => void,
  *   onLocalEdit: () => void,
  * }} options
  */
 export function sourceBinding({
-  doc, fileId, text, owner, isCurrent, anchors, anchorMemory, presence, readReview, schedulePrune, onLocalEdit,
+  doc, fileId, text, owner, isCurrent, presence, readReview, schedulePrune, onLocalEdit,
 }) {
-  const history = owner.history;
+  const binding = owner.forSource(fileId, text.id, isCurrent);
   const getText = () => text;
-  const isBound = () => isCurrent() && owner.textOf(fileId)?.id === text.id;
-  /** @type {WeakMap<ViewUpdate, ReturnType<typeof captureBoundTracking>>} */
-  const snapshots = new WeakMap();
+  /** @type {WeakMap<ViewUpdate, FinishSourceEdit>} */
+  const pending = new WeakMap();
 
-  // Read review coordinates before the binding commits and Loro moves their cursors.
+  // Capture before the native text commit moves review cursors.
   const before = ViewPlugin.define(() => ({
     update(update) {
       if (!update.docChanged || !update.transactions.some(transaction =>
-        transaction.docChanged && transaction.annotation(loroSyncAnnotation) === undefined) || !isBound()) return;
-      history.beforeLocalEdit();
-      snapshots.set(update, captureBoundTracking(doc, fileId));
+        transaction.docChanged && transaction.annotation(loroSyncAnnotation) === undefined)) return;
+      const finish = binding.begin();
+      if (finish) pending.set(update, finish);
     },
   }));
 
-  const sync = ViewPlugin.define(view => new SourceSyncPluginValue(view, doc, getText, batches =>
-    owner.writeSourceUpdate(fileId, text.id, batches)
-  ));
+  const sync = ViewPlugin.define(view => new SourceSyncPluginValue(view, doc, getText, binding.write));
 
-  // Run after the text commit and Vim's undo boundary. The review commit
-  // creates deletion fragments that the following anchor commit may use.
+  // Preserve native ordering: text, undo boundary, review, then anchors.
   const after = Prec.lowest(ViewPlugin.define(() => {
-    anchors.load(fileId);
+    binding.loadAnchors();
     return {
       update(update) {
-        const snapshot = snapshots.get(update);
-        if (!snapshot) return;
-        snapshots.delete(update);
-        history.afterLocalEdit();
-        if (!isBound()) return;
+        const finish = pending.get(update);
+        if (!finish) return;
+        pending.delete(update);
         let batches;
-        const readBatches = () => batches ??= reviewBatches(update);
-        const createdFragments = commitBoundTracking({
-          doc, fileId, snapshot, readBatches, ...readReview(), schedulePrune,
-        });
-        onLocalEdit();
-        commitBoundAnchors({ doc, fileId, anchors, anchorMemory, batches: readBatches(), createdFragments });
+        finish(() => batches ??= reviewBatches(update), readReview, schedulePrune, onLocalEdit);
       },
     };
   }));
 
   return [
     EditorState.changeFilter.of(transaction =>
-      !transaction.docChanged || transaction.annotation(loroSyncAnnotation) !== undefined || isBound()
+      !transaction.docChanged || transaction.annotation(loroSyncAnnotation) !== undefined || binding.isBound()
     ),
     before,
     sync,
-    LoroUndoPlugin(doc, history.bindingManager(), getText),
+    LoroUndoPlugin(doc, binding.undoManager, getText),
     presence ? LoroEphemeralPlugin(doc, presence.store, presence.user, getText) : [],
     after,
   ];

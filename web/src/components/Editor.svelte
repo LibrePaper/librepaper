@@ -2260,7 +2260,6 @@
         sourceBinding({
           doc: bound, fileId: id, text, owner,
           isCurrent: () => owner === documentSession && session?.doc === bound,
-          anchors: session.anchors, anchorMemory: session.anchorMemory,
           presence: store ? { store, user: { name: userName, colorClassName } } : undefined,
           readReview: () => ({ tracked, me }),
           schedulePrune: scheduleIdlePrune,

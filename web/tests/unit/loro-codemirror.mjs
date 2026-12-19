@@ -113,7 +113,7 @@ const setup = async ({ initial, sourceBinding = false } = {}) => {
     extensions: [undoManagerField.init(() => manager)],
   }));
   const sync = view.attach(sourceBinding
-    ? new SourceSyncPluginValue(view, doc, bindingText, updates => documentSession.writeSourceUpdate("main.md", bound.id, updates))
+    ? new SourceSyncPluginValue(view, doc, bindingText, documentSession.forSource("main.md", bound.id).write)
     : new LoroSyncPluginValue(view, doc, bindingText));
   view.attach(new UndoPluginValue(view, doc, manager, bindingText));
   await Promise.resolve();

@@ -43,6 +43,22 @@ test("a guarded target rereads the location and source for submission", () => {
   }
 });
 
+test("a session transaction reads Loro text once for validation and once for acknowledgment", t => {
+  const { doc, session } = fixture();
+  const edits = session.forTarget(() => ({ path: "main.md", revision: doc.opCount() }));
+  try {
+    const base = edits.readSnapshot("file");
+    const plan = planSourceEdits(base, [{ from: 0, to: 3, expected: "old", insert: "new" }]);
+    const read = t.mock.method(LoroText.prototype, "toString");
+    const result = edits.transact(plan, {});
+    assert.equal(result.accepted, true);
+    assert.equal(result.snapshots[0].source, "new");
+    assert.equal(read.mock.callCount(), 2);
+  } finally {
+    session.destroy();
+  }
+});
+
 test("an RPC uses session history and the target goes stale on teardown", () => {
   const { doc, text, session } = fixture();
   const edits = session.forTarget(() => ({ path: "main.md", revision: doc.opCount(), containerId: text.id }));

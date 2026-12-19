@@ -28,12 +28,23 @@ export function editTextOf(doc, fileId) {
  * @returns {EditSnapshot | null}
  */
 export function readEditSnapshot(doc, fileId, path, revisionAt) {
+  return readEditBinding(doc, fileId, path, revisionAt)?.snapshot ?? null;
+}
+
+/** Read a trusted snapshot and its binding together for DocumentSession.
+ * @param {LoroDoc} doc
+ * @param {string} fileId
+ * @param {string} path
+ * @param {number | ((containerId: string) => number)} revisionAt
+ * @returns {{snapshot: EditSnapshot, text: LoroText} | null}
+ */
+export function readEditBinding(doc, fileId, path, revisionAt) {
   if (!doc || !fileId || !path) return null;
   const text = editTextOf(doc, fileId);
   if (!text) return null;
   const revision = typeof revisionAt === "function" ? revisionAt(text.id) : revisionAt;
   if (!Number.isInteger(revision) || revision < 0) return null;
-  return { file: { doc, fileId, path, containerId: text.id }, revision, source: text.toString() };
+  return { snapshot: { file: { doc, fileId, path, containerId: text.id }, revision, source: text.toString() }, text };
 }
 
 function sameFile(a, b) {
@@ -182,18 +193,28 @@ function coalesceEdits(changes) {
 
 /** @typedef {Omit<SourceEdit, "expected">[]} TextEdits */
 /** @typedef {ReturnType<typeof import("./edit-history.js").createEditHistory>} EditHistory */
-/** @typedef {{readSnapshot: (fileId: string) => EditSnapshot | null, anchors?: import('./anchors.js').AnchorIndex, anchorMemory?: import('./anchors.js').MoveMemory, tracked?: boolean, me?: {who: string, author: string}, selection?: {anchor: number, head: number}, schedulePrune?: () => void, history?: Pick<EditHistory, "beforeLocalEdit" | "afterLocalEdit"> & Partial<Pick<EditHistory, "runVisualEdit">>, visualUndo?: {isolate: boolean}}} SubmitOptions */
+/** @typedef {{readSnapshot: (fileId: string) => EditSnapshot | null, readBinding?: (fileId: string) => ReturnType<typeof readEditBinding>, anchors?: import('./anchors.js').AnchorIndex, anchorMemory?: import('./anchors.js').MoveMemory, tracked?: boolean, me?: {who: string, author: string}, selection?: {anchor: number, head: number}, schedulePrune?: () => void, history?: Pick<EditHistory, "beforeLocalEdit" | "afterLocalEdit"> & Partial<Pick<EditHistory, "runVisualEdit">>, visualUndo?: {isolate: boolean}}} SubmitOptions */
 /** @typedef {Omit<SubmitOptions, "history" | "visualUndo"> & {history?: Pick<EditHistory, "runBatch" | "beforeLocalEdit" | "afterLocalEdit">}} BatchOptions */
 /** @typedef {{plan: EditPlan, live: EditSnapshot, text: import('loro-crdt').LoroText, edits: TextEdits, hasChanges: boolean}} PreparedEdit */
 
-/** @param {EditPlan} plan @param {SubmitOptions["readSnapshot"]} readSnapshot @returns {PreparedEdit | null} */
-function prepareEdit(plan, readSnapshot) {
-  const live = plan?.file && readSnapshot(plan.file.fileId);
-  const changes = validateEditPlan(plan, live);
-  if (!changes || !live) return null;
-  const { doc, fileId, containerId } = live.file;
+/** @param {string} fileId @param {Pick<SubmitOptions, "readSnapshot" | "readBinding">} reader */
+function currentBinding(fileId, { readSnapshot, readBinding }) {
+  if (readBinding) return readBinding(fileId);
+  const snapshot = readSnapshot(fileId);
+  if (!snapshot) return null;
+  const { doc, containerId } = snapshot.file;
   const text = editTextOf(doc, fileId);
-  if (!text || text.id !== containerId || text.toString() !== live.source) return null;
+  if (!text || text.id !== containerId || text.toString() !== snapshot.source) return null;
+  return { snapshot, text };
+}
+
+/** @param {EditPlan} plan @param {Pick<SubmitOptions, "readSnapshot" | "readBinding">} reader @returns {PreparedEdit | null} */
+function prepareEdit(plan, reader) {
+  const binding = plan?.file && currentBinding(plan.file.fileId, reader);
+  if (!binding) return null;
+  const { snapshot: live, text } = binding;
+  const changes = validateEditPlan(plan, live);
+  if (!changes) return null;
   return { plan, live, text, edits: coalesceEdits(changes), hasChanges: changes.length > 0 };
 }
 
@@ -246,11 +267,10 @@ function writeEdit({ live, text, edits }, { anchors, anchorMemory, tracked = fal
   if (anchors) return () => commitBoundAnchors({ doc, fileId, anchors, anchorMemory, batches, createdFragments });
 }
 
-/** @param {PreparedEdit} prepared @param {SubmitOptions["readSnapshot"]} readSnapshot */
-function acknowledgePrepared({ plan, text }, readSnapshot) {
-  const result = acknowledgeEditPlan(plan, readSnapshot(plan.file.fileId));
-  const current = editTextOf(plan.file.doc, plan.file.fileId);
-  return result && current?.id === text.id && current.toString() === result.source ? result : null;
+/** @param {PreparedEdit} prepared @param {Pick<SubmitOptions, "readSnapshot" | "readBinding">} reader */
+function acknowledgePrepared({ plan }, reader) {
+  const binding = currentBinding(plan.file.fileId, reader);
+  return acknowledgeEditPlan(plan, binding?.snapshot ?? null);
 }
 
 /** @param {EditPlan} plan @param {SubmitOptions} options */
@@ -262,7 +282,7 @@ export function submitEditTransaction(plan, options) {
  * @param {EditPlan} plan @param {Omit<SubmitOptions, "history" | "visualUndo">} options
  */
 export function submitOffscreenEdit(plan, options) {
-  return submitEdits([plan], options, { commitTogether: true });
+  return submitEdits([plan], options, "offscreen");
 }
 
 /** Validate the entire batch before any write. The optional selection belongs
@@ -271,19 +291,20 @@ export function submitOffscreenEdit(plan, options) {
  * @param {BatchOptions} options
  */
 export function submitEditBatch(plans, options) {
-  return submitEdits(plans, options, { batch: true });
+  return submitEdits(plans, options, "batch");
 }
 
 /** @param {EditPlan[]} plans @param {Omit<SubmitOptions, "history"> & {history?: SubmitOptions["history"] & Partial<NonNullable<BatchOptions["history"]>>}} options
- * @param {{batch?: boolean, commitTogether?: boolean}} [mode]
+ * @param {"single" | "offscreen" | "batch"} [mode]
  */
-function submitEdits(plans, options, { batch = false, commitTogether = false } = {}) {
-  const { readSnapshot, selection } = options;
+function submitEdits(plans, options, mode = "single") {
+  const { selection } = options;
+  const batch = mode === "batch";
   if (!Array.isArray(plans)) return { accepted: false, reason: "stale-or-invalid-plan" };
   const prepared = [];
   const files = new Set();
   for (const plan of plans) {
-    const edit = prepareEdit(plan, readSnapshot);
+    const edit = prepareEdit(plan, options);
     if (!edit || files.has(edit.live.file.fileId) ||
         (prepared.length && prepared[0].live.file.doc !== edit.live.file.doc)) {
       return { accepted: false, reason: "stale-or-invalid-plan" };
@@ -308,7 +329,7 @@ function submitEdits(plans, options, { batch = false, commitTogether = false } =
     const anchorWrites = [];
     const write = () => {
       for (const edit of writes) {
-        const writeAnchors = writeEdit(edit, options, commitTogether, () => { committed = true; });
+        const writeAnchors = writeEdit(edit, options, mode === "offscreen", () => { committed = true; });
         if (writeAnchors) anchorWrites.push(writeAnchors);
       }
     };
@@ -320,7 +341,7 @@ function submitEdits(plans, options, { batch = false, commitTogether = false } =
     for (const writeAnchors of anchorWrites) writeAnchors();
     const snapshots = [];
     for (const edit of prepared) {
-      const snapshot = acknowledgePrepared(edit, readSnapshot);
+      const snapshot = acknowledgePrepared(edit, options);
       if (!snapshot) return { accepted: false, reason: "result-mismatch", committed };
       snapshots.push(snapshot);
     }

@@ -1,11 +1,11 @@
 import { toLf } from "./line-endings.js";
 import { createEditHistory } from "./edit-history.js";
-import { applyTextSplices, editTextOf, planSourceEdits, readEditSnapshot, submitEditBatch, submitEditTransaction, submitOffscreenEdit } from "./edit-transactions.js";
+import { applyTextSplices, captureBoundTracking, commitBoundAnchors, commitBoundTracking, editTextOf, planSourceEdits, readEditBinding, submitEditBatch, submitEditTransaction, submitOffscreenEdit } from "./edit-transactions.js";
 
 /** @typedef {{path: string, revision?: number, containerId?: string, source?: string}} EditLocation */
 /** @typedef {Parameters<import("loro-crdt").LoroDoc["subscribe"]>[0]} DocumentObserver */
-/** @typedef {Omit<Parameters<typeof submitEditTransaction>[1], "readSnapshot" | "history" | keyof AnchorState>} SubmitOptions */
-/** @typedef {Omit<Parameters<typeof submitEditBatch>[1], "readSnapshot" | "history" | keyof AnchorState>} BatchOptions */
+/** @typedef {Omit<Parameters<typeof submitEditTransaction>[1], "readSnapshot" | "readBinding" | "history" | keyof AnchorState>} SubmitOptions */
+/** @typedef {Omit<Parameters<typeof submitEditBatch>[1], "readSnapshot" | "readBinding" | "history" | keyof AnchorState>} BatchOptions */
 
 /** @typedef {Pick<Parameters<typeof submitEditTransaction>[1], "anchors" | "anchorMemory">} AnchorState */
 
@@ -59,12 +59,12 @@ export function createDocumentSession(doc, { anchors, anchorMemory, history: his
    * @param {{tracked: boolean, me: {who: string, author: string}, readPath: () => string}} options
    */
   function prepareOffscreen(fileId, containerId, edits, { tracked, me, readPath }) {
-    const readSnapshot = () => {
+    const readBinding = () => {
       if (!canWriteOffscreen()) return null;
-      const path = readPath();
-      const snapshot = path ? readEditSnapshot(doc, fileId, path, textRevision) : null;
-      return snapshot?.file.containerId === containerId ? snapshot : null;
+      const binding = readEditBinding(doc, fileId, readPath(), textRevision);
+      return binding?.snapshot.file.containerId === containerId ? binding : null;
     };
+    const readSnapshot = () => readBinding()?.snapshot ?? null;
     const snapshot = readSnapshot();
     if (!snapshot) return null;
     const plan = planSourceEdits(snapshot, edits.map(({ from, to, insert }) => ({
@@ -72,7 +72,7 @@ export function createDocumentSession(doc, { anchors, anchorMemory, history: his
     })));
     if (!plan || (tracked && (typeof me?.who !== "string" || typeof me?.author !== "string"))) return null;
     return () => submitOffscreenEdit(plan, {
-      ...anchorState, tracked, me, readSnapshot,
+      ...anchorState, tracked, me, readSnapshot, readBinding,
     }).accepted;
   }
 
@@ -83,26 +83,29 @@ export function createDocumentSession(doc, { anchors, anchorMemory, history: his
    */
   function forTarget(resolveLocation) {
     /** @param {string} fileId */
-    function readSnapshot(fileId) {
+    function readBinding(fileId) {
       if (disposed) return null;
       const location = resolveLocation(fileId);
       if (!location) return null;
-      const snapshot = readEditSnapshot(doc, fileId, location.path, location.revision === undefined ? textRevision : location.revision);
+      const binding = readEditBinding(doc, fileId, location.path, location.revision === undefined ? textRevision : location.revision);
+      const snapshot = binding?.snapshot;
       if (!snapshot ||
           (location.containerId !== undefined && snapshot.file.containerId !== location.containerId) ||
           (location.source !== undefined && snapshot.source !== location.source)) return null;
-      return snapshot;
+      return binding;
     }
+    /** @param {string} fileId */
+    const readSnapshot = fileId => readBinding(fileId)?.snapshot ?? null;
 
     return {
       readSnapshot,
       /** @param {Parameters<typeof submitEditTransaction>[0]} plan @param {SubmitOptions} options */
       transact(plan, options) {
-        return submitEditTransaction(plan, { ...options, ...anchorState, readSnapshot, history });
+        return submitEditTransaction(plan, { ...options, ...anchorState, readSnapshot, readBinding, history });
       },
       /** @param {Parameters<typeof submitEditBatch>[0]} plans @param {BatchOptions} options */
       transactBatch(plans, options) {
-        return submitEditBatch(plans, { ...options, ...anchorState, readSnapshot, history });
+        return submitEditBatch(plans, { ...options, ...anchorState, readSnapshot, readBinding, history });
       },
       /** @param {Parameters<typeof submitEditTransaction>[0]} plan
        * @param {SubmitOptions} options
@@ -111,7 +114,54 @@ export function createDocumentSession(doc, { anchors, anchorMemory, history: his
       transactRpc(plan, options) {
         if (disposed) return { accepted: false, reason: "stale-or-invalid-plan" };
         // RPC grouping encompasses the transaction's text and review commits.
-        return history.runRpc(() => submitEditTransaction(plan, { ...options, ...anchorState, readSnapshot }), plan.file.fileId);
+        return history.runRpc(() => submitEditTransaction(plan, { ...options, ...anchorState, readSnapshot, readBinding }), plan.file.fileId);
+      },
+    };
+  }
+
+  /** Bind the ordered native write phases to a single Source container.
+   * @param {string} fileId
+   * @param {string} containerId
+   * @param {() => boolean} [isCurrent]
+   */
+  function forSource(fileId, containerId, isCurrent = () => true) {
+    const currentText = () => {
+      if (disposed || !isCurrent()) return null;
+      const text = editTextOf(doc, fileId);
+      return text?.id === containerId ? text : null;
+    };
+    return {
+      isBound: () => Boolean(currentText()),
+      undoManager: history.bindingManager(),
+      loadAnchors: () => anchors?.load(fileId),
+      /** @param {import("./edit-transactions.js").TextEdits[]} batches */
+      write(batches) {
+        const text = currentText();
+        if (!text || !batches.length) return;
+        for (const edits of batches) applyTextSplices(text, edits);
+        doc.commit();
+      },
+      begin() {
+        if (!currentText()) return null;
+        history.beforeLocalEdit();
+        const snapshot = captureBoundTracking(doc, fileId);
+        /** @param {() => import("./edit-transactions.js").BoundBatch[]} readBatches
+         * @param {() => Pick<Parameters<typeof commitBoundTracking>[0], "tracked" | "me">} readReview
+         * @param {() => void} schedulePrune
+         * @param {() => void} onLocalEdit
+         */
+        function finish(readBatches, readReview, schedulePrune, onLocalEdit) {
+          history.afterLocalEdit();
+          if (!currentText()) return;
+          const createdFragments = commitBoundTracking({
+            doc, fileId, snapshot, readBatches, ...readReview(), schedulePrune,
+          });
+          onLocalEdit();
+          if (anchors && anchorMemory) {
+            commitBoundAnchors({ doc, fileId, anchors, anchorMemory, batches: readBatches(), createdFragments });
+          }
+        }
+        return finish;
       },
     };
   }
@@ -119,24 +169,13 @@ export function createDocumentSession(doc, { anchors, anchorMemory, history: his
   return {
     history,
     forTarget,
+    forSource,
     observeChanges,
     textRevision,
     canWriteOffscreen,
     prepareOffscreen,
     /** @param {string} fileId */
     textOf: fileId => editTextOf(doc, fileId),
-    /** Source's binding supplies local batches in CodeMirror transaction order.
-     * @param {string} fileId
-     * @param {string} containerId
-     * @param {import("./edit-transactions.js").TextEdits[]} batches
-     */
-    writeSourceUpdate(fileId, containerId, batches) {
-      if (disposed || !batches.length) return;
-      const text = editTextOf(doc, fileId);
-      if (!text || text.id !== containerId) return;
-      for (const edits of batches) applyTextSplices(text, edits);
-      doc.commit();
-    },
     destroy() {
       if (disposed) return;
       disposed = true;
