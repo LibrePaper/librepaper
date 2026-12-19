@@ -1555,13 +1555,24 @@ for (const manualInputs of [["B"], ["B", "C"]]) {
 }
 
 // The local renderer checks permission again after asynchronous preparation.
-for (const change of ["source", "engine", "consent"]) {
+for (const change of ["source", "bookkeeping", "digest-race", "engine", "consent"]) {
   const finished = deferred();
+  const comparing = deferred();
+  const liveDigest = deferred();
+  let digests = 0;
+  let text = "LaTeX";
   let canExecute;
   const harness = preview({
-    facts: { format: "latex", everPainted: true, localExecution: true,
+    facts: { format: "latex", everPainted: true, localExecution: true, buildsHere: true, mayEdit: true, suggestOnly: false, desktop: true,
       buildPreferences: { engine: "pdflatex", backend: "local", output: "pdf" } },
-    tree: () => ({ main: "paper.tex", texts: { "paper.tex": "LaTeX" }, digests: {} }),
+    tree: () => ({ main: "paper.tex", texts: { "paper.tex": text }, digests: {} }),
+    snapshotDigest: async (tree) => {
+      if (++digests === 2 && change === "digest-race") {
+        comparing.resolve();
+        await liveDigest.promise;
+      }
+      return tree.texts["paper.tex"];
+    },
     renderers: {
       previewFormatOf: () => "latex", producesPdf: () => true,
       render: (_tree, _title, options) => {
@@ -1573,14 +1584,27 @@ for (const change of ["source", "engine", "consent"]) {
   const compile = harness.compileNow();
   await new Promise(setImmediate);
   assert.equal(canExecute(), true);
-  if (change === "source") harness.facts.source++;
+  if (change === "source") text = "Edited LaTeX";
+  const moved = ["source", "bookkeeping", "digest-race"].includes(change);
+  if (moved) harness.facts.source++;
   if (change === "engine") harness.facts.buildPreferences.engine = "xelatex";
   if (change === "consent") harness.facts.localExecution = false;
-  assert.equal(canExecute(), change === "source", `${change} rechecked before local execution`);
+  assert.equal(canExecute(), moved, `${change} rechecked before local execution`);
   finished.resolve({ pdf: new Uint8Array([1]), diagnostics: [] });
+  if (change === "digest-race") {
+    await comparing.promise;
+    text = "Edited during hashing";
+    harness.facts.source++;
+    liveDigest.resolve();
+  }
   await compile;
-  assert.deepEqual(harness.published, [], `${change} rejects the manual output`);
-  assert.equal(harness.state.lastLatexResult, null);
+  if (change === "bookkeeping") {
+    assert.deepEqual(harness.publishedSources, [harness.facts.source]);
+    assert.deepEqual(harness.state.lastLatexResult.pdf, new Uint8Array([1]));
+  } else {
+    assert.deepEqual(harness.published, [], `${change} rejects the manual output`);
+    assert.equal(harness.state.lastLatexResult, null);
+  }
 }
 
 // An empty frame is given the stored page for the file, unless the frame is

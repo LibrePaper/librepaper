@@ -388,11 +388,12 @@ export function createPreviewRenderer({
         },
       });
       debug("preview: result", Boolean(rendered?.pdf), rendered?.ok, rendered?.failure?.message || "");
-      if (manual ? (staleManual() || abandoned()) : facts().disposed) return;
+      if (manual ? abandoned() : facts().disposed) return;
       // The compile queue merges jobs: this render may have been replaced by
       // another caller's (an agent's compile), and the result then describes
       // that tree. It is neither shown nor kept; the preview asks again.
       if (rendered?.compiledTree && rendered.compiledTree !== source) {
+        if (staleManual()) return;
         debug("preview: result is for another tree, rendering again");
         repaint();
         return;
@@ -434,15 +435,25 @@ export function createPreviewRenderer({
           && identity === await snapshotDigest(tree());
         if (!unchanged) return;
       }
-      if (staleManual() || (liveTexyon && !liveCurrent())) return;
-      if (patchedSource > capturedSource) return;
+      let publicationSource = capturedSource;
+      const at = facts();
+      if (staleManual(at)) {
+        // A bookkeeping commit may advance the generation without changing
+        // the tree. Check the generation again after hashing the live tree.
+        const liveSource = at.source;
+        if (format !== "latex" || abandoned() || identity !== await snapshotDigest(tree())
+            || liveSource !== facts().source || abandoned()) return;
+        publicationSource = liveSource;
+      }
+      if (liveTexyon && !liveCurrent()) return;
+      if (patchedSource > publicationSource) return;
       coordinator.commit(ticket);
       if (manual) recordOutput();
       if (rendered.ok !== false && rendered.texyonPages?.length) {
         onsynctex(null);
         status.clearDocx();
         status.succeeded();
-        framePreview.publish({ kind: "texyon", pages: rendered.texyonPages, sha: identity }, capturedSource);
+        framePreview.publish({ kind: "texyon", pages: rendered.texyonPages, sha: identity }, publicationSource);
         onRendered(identity, capturedProjectDigest);
         diagnostics.rendered({ page: false, diagnostics: contextual });
         return;
@@ -454,7 +465,7 @@ export function createPreviewRenderer({
         status.recordDocx({
           bytes: new Uint8Array(buffer.slice(0)),
           snapshot: identity,
-          source: capturedSource,
+          source: publicationSource,
           navigation: capturedNavigation,
         });
       } else if (artifactKind !== "docx") status.clearDocx();
@@ -481,7 +492,7 @@ export function createPreviewRenderer({
           prose = { key: proseKey(start), tree: proseTree(source), page: done.page, identity, projectDigest: capturedProjectDigest };
           patchedSource = -1;
         }
-        show(done, { identity, capturedProjectDigest, capturedSource });
+        show(done, { identity, capturedProjectDigest, capturedSource: publicationSource });
         if (rendered.ok !== false) keep(slot, source.main, done, identity);
         // SyncTeX is navigation metadata, not part of the rendered page.
         // Large maps can take long enough to decompress and index that
@@ -492,8 +503,8 @@ export function createPreviewRenderer({
             // one kept for the file.
             if (finished.get(slot) === done) done.synctex = parsed;
             const at = facts();
-            if (!at.disposed && !staleManual(at) && (!manual || capturedMain === tree().main) && coordinator.isCommitted(ticket)
-                && capturedNavigation === at.navigation && capturedSource === at.source) {
+            if (!at.disposed && (!manual || (manualViewCurrent(at) && capturedMain === tree().main)) && coordinator.isCommitted(ticket)
+                && capturedNavigation === at.navigation && publicationSource === at.source) {
               onsynctex(parsed);
             }
           }).catch(() => {
@@ -510,7 +521,7 @@ export function createPreviewRenderer({
       restoreProse();
       // No new page: an already painted page stays up transiently while the
       // diagnostics for the current source settle.
-      if (capturedSource !== facts().source) return;
+      if (publicationSource !== facts().source) return;
       // A log the parser found nothing in is still the only account there
       // is of what happened, and its last lines are where an engine says
       // why it stopped.
@@ -532,7 +543,7 @@ export function createPreviewRenderer({
         const page = await renderers.failurePage(await heading(source), format).catch(() => null);
         const at = facts();
         if (!at.disposed && page && coordinator.atLeastCommitted(ticket) && capturedNavigation === at.navigation
-            && !staleManual(at) && (!manual || capturedMain === tree().main)) {
+            && (!manual || (manualViewCurrent(at) && capturedMain === tree().main && publicationSource === at.source))) {
           send({ type: "preview", html: page });
         }
       }
