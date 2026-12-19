@@ -522,3 +522,26 @@ for (const seconds of [0.5, 1.1]) {
   clock.fireTimers();
   assert.equal(paints, 2);
 }
+
+// A busy pass retains local priority and the first remote burst deadline.
+for (const localFirst of [true, false]) {
+  const clock = fakeClock();
+  let busy = false;
+  const schedule = createSourceSchedule({
+    ...clock, editing: () => true, format: () => "latex",
+    continuousInterval: () => 150, busy: () => busy,
+    hidden: () => false, paint: () => { busy = true; },
+  });
+  schedule.changed();
+  clock.fireFrames();
+  clock.advance(100);
+  schedule.changed({ remote: !localFirst });
+  clock.advance(100);
+  schedule.changed({ remote: true });
+  clock.advance(100);
+  schedule.changed({ remote: true });
+  busy = false;
+  schedule.finished();
+  assert.equal([...clock.timers.values()][0].ms, localFirst ? 0 : 800,
+    "remote edits preserve local priority or their original deadline");
+}

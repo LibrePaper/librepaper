@@ -43,7 +43,7 @@ export function patchLatexProse(previousTree, nextTree, html, sources) {
     const attribute = opening.match(/\bdata-sourcepos\s*=\s*(["'])(.*?)\1/i);
     const position = parseSourcepos(attribute?.[2]);
     if (!position || sources[position.tag] !== path ||
-        position.from > sourceLine || position.to < sourceLine) continue;
+        position.from !== sourceLine || position.to !== sourceLine) continue;
     // Only direct text children qualify; nested math and spans remain opaque.
     const content = paragraph[0].slice(opening.length, paragraph[0].lastIndexOf('</'));
     let depth = 0, cursor = 0;

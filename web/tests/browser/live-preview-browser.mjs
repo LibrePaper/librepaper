@@ -183,7 +183,7 @@ Last paragraph closes the document.
 
   // One character every 150 ms for 8 s into the middle of a paragraph, noting
   // each distinct preview text seen while typing.
-  const typeFor = async (marker, letters) => {
+  const typeFor = async (marker, letters, expectProvisional = false) => {
     const at = marker.length;
     const seen = [await frameText()];
     assert.ok(await typeAt(marker, at, at, letters[0]), "the first character was typed");
@@ -204,7 +204,14 @@ Last paragraph closes the document.
         next += 150;
       }
       const text = await frameText();
-      if (text !== seen.at(-1)) { seen.push(text); times.push(Date.now() - started); }
+      if (text !== seen.at(-1)) {
+        if (expectProvisional && seen.length === 1) {
+          assert.equal(await tab.evaluate("window.__lpCompiles"), 0,
+            "the first eligible edit appears before any full compile request");
+        }
+        seen.push(text);
+        times.push(Date.now() - started);
+      }
       await pause(20);
     }
     return { seen, times, typed: index, latest: letters.slice(0, 2) + letters[(index - 1) % letters.length], started };
@@ -250,7 +257,7 @@ Last paragraph closes the document.
 
   // (a) Unset preference: continuous LaTeX HTML compilation is on by default.
   // The preview changes while typing.
-  const on = await typeFor(marker, alphabet);
+  const on = await typeFor(marker, alphabet, true);
   const updates = on.seen.length - 1;
   console.log(`live-preview-browser: preference on, ${updates} preview updates during ${on.typed} keystrokes, at ${JSON.stringify(on.times)} ms`);
   assert.ok(updates >= 2, `expected at least 2 preview updates while typing, saw ${updates}`);
@@ -273,6 +280,8 @@ Last paragraph closes the document.
       result.cmd === 'compilelatex' && result.lastEdit === ${lastEdit} && result.requested >= ${lastEdit})`);
     return Boolean(completed);
   }, COMPILE_LIMIT);
+  assert.ok(completed.requested - lastEdit >= 480,
+    `final compile started ${completed.requested - lastEdit} ms after the last edit; expected 500 ms inactivity (20 ms clock tolerance)`);
   await elapsedUntil("final edit full preview published", () => frame(`window.__lpPublications.some(publication => {
     if (publication.published < ${completed.completed}) return false;
     const document = new DOMParser().parseFromString(publication.html, 'text/html');

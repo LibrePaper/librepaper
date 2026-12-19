@@ -227,6 +227,7 @@ export function createPreviewRenderer({
           || capturedMain !== prose.tree.main || capturedMain !== tree().main || prose.key !== proseKey(at)) return false;
       framePreview.publish(prose.page);
       patchedSource = -1;
+      onRendered(prose.identity, prose.projectDigest);
       return true;
     };
     try {
@@ -251,7 +252,7 @@ export function createPreviewRenderer({
           if (patchedSource > capturedSource) return;
           coordinator.commit(ticket);
           if (format === "latex" && htmlPreview && held.page.kind === "html") {
-            prose = { key: proseKey(start), tree: proseTree(source), page: held.page };
+            prose = { key: proseKey(start), tree: proseTree(source), page: held.page, identity: early, projectDigest: capturedProjectDigest };
             patchedSource = -1;
           }
           if (held.latex) status.recordLatex(held.latex);
@@ -466,8 +467,8 @@ export function createPreviewRenderer({
           steps: rendered?.steps || [],
           synctex: null,
         };
-        if (format === "latex" && htmlPreview && !pdf && rendered.ok !== false && capturedSource === facts().source) {
-          prose = { key: proseKey(start), tree: proseTree(source), page: done.page };
+        if (format === "latex" && htmlPreview && !pdf && rendered.ok !== false) {
+          prose = { key: proseKey(start), tree: proseTree(source), page: done.page, identity, projectDigest: capturedProjectDigest };
           patchedSource = -1;
         }
         show(done, { identity, capturedProjectDigest, capturedSource });

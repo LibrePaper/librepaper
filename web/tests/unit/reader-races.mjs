@@ -1629,3 +1629,43 @@ for (const failure of ["html", "empty", "throw"]) {
   assert.equal(harness.published.at(-1).html, compiled);
   assert.ok(exportIdentity, "undo restores verified export identity");
 }
+
+// An accepted intermediate compile becomes the baseline for later failures.
+{
+  let text = "\\begin{document}\n\nHello world.\n\n\\end{document}";
+  let calls = 0;
+  let exportIdentity;
+  const pending = deferred();
+  const started = deferred();
+  const page = (word) => `<p class="ltx_p" data-sourcepos="0:3:1-0:3:12">Hello ${word}.</p>`;
+  const harness = preview({
+    facts: { format: "latex", latexOutput: "html", latexContinuous: true },
+    tree: () => ({ main: "paper.tex", texts: { "paper.tex": text }, digests: {} }),
+    onRendered: (identity) => { exportIdentity = identity; },
+    renderers: {
+      producesPdf: () => true, previewFormatOf: () => "latex",
+      render: async () => {
+        if (++calls === 1) return { ok: true, html: page("world"), sources: ["paper.tex"] };
+        if (calls === 2) { started.resolve(); return pending.promise; }
+        return { ok: false };
+      },
+    },
+  });
+  await harness.paint();
+  text = text.replace("world", "friend");
+  harness.facts.source++;
+  const painting = harness.paint();
+  await started.promise;
+  text = text.replace("friend", "reader");
+  harness.facts.source++;
+  pending.resolve({ ok: true, html: page("friend"), sources: ["paper.tex"] });
+  await painting;
+  const verifiedIdentity = exportIdentity;
+  assert.equal(harness.published.at(-1).html, page("friend"));
+  assert.equal(harness.render.patchProse(), true);
+  assert.equal(exportIdentity, "");
+  await harness.paint();
+  assert.equal(harness.published.at(-1).html, page("friend"));
+  assert.equal(exportIdentity, verifiedIdentity);
+  assert.equal(harness.remembered.length, 2);
+}

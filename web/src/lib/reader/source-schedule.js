@@ -83,8 +83,8 @@ export function createSourceSchedule({
   // that is still in progress. Only the latest edit needs a follow-up.
   let pending = false;
   let lastChange = 0;
-  let pendingRemote = false;
-  let pendingPatched = false;
+  let remoteDeadline = null;
+  let patchDeadline = null;
   let previewTimer = null;
   let previewFrame = null;
   let targetTimer = null;
@@ -149,8 +149,13 @@ export function createSourceSchedule({
 
   function changed({ remote = false, patched = false } = {}) {
     lastChange = now();
-    pendingRemote = remote;
-    pendingPatched = patched && !remote && editing();
+    // A remote burst keeps its initial deadline. A local edit takes
+    // priority and its trailing reconciliation cannot be postponed remotely.
+    const waiting = pending || previewFrame !== null || previewTimer !== null || capTimer !== null;
+    if (!remote || !waiting) {
+      remoteDeadline = remote ? lastChange + remoteDelay : null;
+      patchDeadline = patched && !remote && editing() ? lastChange + 500 : null;
+    }
     if (busy()) {
       pending = true;
       if (previewFrame !== null) previewFrame();
@@ -255,9 +260,9 @@ export function createSourceSchedule({
       const time = now();
       const quiet = time - lastChange;
       let wait;
-      if (pendingPatched) wait = 500 - quiet;
+      if (patchDeadline !== null) wait = patchDeadline - time;
       else if (!editing() || interval === null) wait = Math.max(latexDebounce(), editing() ? 0 : passive) - quiet;
-      else wait = Math.max(pendingRemote ? remoteDelay - quiet : 0, lastPaint === null ? 0 : interval - (time - lastPaint));
+      else wait = Math.max(remoteDeadline !== null ? remoteDeadline - time : 0, lastPaint === null ? 0 : interval - (time - lastPaint));
       clearTimer(previewTimer);
       previewTimer = setTimer(() => { previewTimer = null; run(); }, Math.max(0, wait));
     },

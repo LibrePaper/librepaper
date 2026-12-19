@@ -47,3 +47,10 @@ test('does not patch matching prose when the changed line is display math', () =
   const html = '<p class="ltx_p" data-sourcepos="0:7:1-0:7:9">Example x</p>';
   assert.equal(patch(before, after, html, ['main.tex']), null);
 });
+
+test('declines a multiline paragraph containing math and matching plain prose', () => {
+  const before = tree(source('Example x\n$\nx\n$'));
+  const after = tree(source('Example x\n$\ny\n$'));
+  const html = '<p class="ltx_p" data-sourcepos="0:3:1-0:6:2">Example x<math>x</math></p>';
+  assert.equal(patch(before, after, html, ['main.tex']), null);
+});
