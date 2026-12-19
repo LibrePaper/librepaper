@@ -8,7 +8,10 @@ import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const suites = {
-  editing: ["edit-transactions.mjs", "editor-selection.mjs", "edit-history.mjs", "transaction-trace.mjs"],
+  editing: [
+    "document-session.mjs", "editor-controller.mjs", "editing-imports.mjs",
+    "edit-transactions.mjs", "editor-selection.mjs", "edit-history.mjs", "transaction-trace.mjs",
+  ],
   session: ["project-session.mjs", "collab-awareness.mjs", "reader-races.mjs"],
   render: ["render-coordinator.mjs", "render-identity.mjs", "render-diagnostics.mjs"],
 };

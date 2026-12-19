@@ -20,7 +20,10 @@ test("affected combines exact test paths and falls back for shared or unknown pa
   const commands = plan("affected", ["web/tests/unit/project-session.mjs", "web/tests/browser/editor-browser.mjs"]);
   assert.equal(commands[0].at(-1), "tests/unit/project-session.mjs");
   assert.deepEqual(commands[2], ["tools/test/suite", "browser", "editor-browser.mjs"]);
-  for (const path of ["web/tests/helpers/ts-resolve.mjs", "Cargo.lock", "web/tests/unit/removed.mjs"]) {
+  for (const path of [
+    "web/tests/helpers/ts-resolve.mjs", "Cargo.lock", "web/tests/unit/removed.mjs",
+    "web/src/lib/document-session.js", "web/src/lib/editor-controller.js",
+  ]) {
     assert.deepEqual(plan("affected", [path]), plan("full", []));
   }
   assert.throws(() => plan("affected", []), /Missing selector/);
@@ -98,9 +101,12 @@ test("replay recognizes aliases of the source report", (t) => {
 test("fast adds editing, offline and workspace coverage", () => {
   const [fast] = plan("fast", []);
   const [editing] = plan("focused", ["editing"]);
-  assert.ok(editing.includes("tests/unit/edit-history.mjs"));
+  for (const file of ["edit-history.mjs", "document-session.mjs", "editor-controller.mjs", "editing-imports.mjs"]) {
+    assert.ok(editing.includes(`tests/unit/${file}`));
+    assert.ok(fast.includes(`tests/unit/${file}`));
+  }
   assert.ok(!editing.includes("tests/unit/track-changes.mjs"));
-  for (const file of ["edit-history.mjs", "offline-persistence.mjs", "workspace-trace.mjs", "track-changes.mjs"]) {
+  for (const file of ["offline-persistence.mjs", "workspace-trace.mjs", "track-changes.mjs"]) {
     assert.ok(fast.includes(`tests/unit/${file}`));
   }
 });

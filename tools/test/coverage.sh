@@ -22,7 +22,7 @@ llvm="$(rustc --print sysroot)/lib/rustlib/$host/bin"
 [[ -x $llvm/llvm-profdata && -x $llvm/llvm-cov ]] ||
   fail "Install llvm-tools-preview for the active Rust toolchain with rustup component add llvm-tools-preview"
 
-modules=(project-session edit-transactions edit-history offline-persistence)
+modules=(project-session document-session editor-controller edit-transactions edit-history offline-persistence)
 (
   cd web
   includes=()
