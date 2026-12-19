@@ -1601,31 +1601,24 @@
   }
 
   export function editAvailability() {
-    const history = editHistory;
-    if (useProseMirror) {
-      const pane = visualEditPane();
-      if (!pane) return {};
-      const mapped = activeSelection();
-      const selected = Boolean(mapped && mapped.from < mapped.to);
+    const pane = useProseMirror ? visualEditPane() : null;
+    if (useProseMirror ? !pane : !view) return {};
+    const mapped = pane ? activeSelection() : view?.state.selection.main;
+    const availability = editorController.editAvailability({
+      history: editHistory, editable: Boolean(pane) || editable, selection: mapped, pasteReadable, annotating,
+    });
+    if (pane) {
       const maxHeading = pane.maxMenuHeading();
       return {
-        undo: history?.canUndo() ?? false,
-        redo: history?.canRedo() ?? false,
-        cut: selected, copy: selected,
-        paste: Boolean(mapped) && pasteReadable, "paste-plain": Boolean(mapped) && pasteReadable,
-        "select-all": true, find: true, comment: Boolean(annotating) && selected,
+        ...availability,
         ...Object.fromEntries(Object.keys(visualFormats).map(id => [id, Boolean(mapped) &&
           (!id.startsWith("heading-") || Number(id.slice(8)) <= maxHeading)])),
       };
     }
-    if (!view) return {};
     const format = formatHere();
-    const selected = !view.state.selection.main.empty;
     return {
-      undo: editable && (history?.canUndo() ?? false),
-      redo: editable && (history?.canRedo() ?? false),
-      cut: editable && selected, copy: selected,
-      paste: editable && pasteReadable, "paste-plain": editable && pasteReadable, "select-all": true, find: true, replace: editable,
+      ...availability,
+      replace: editable,
       "go-to-definition": true, "find-references": true, "rename-symbol": editable,
       bold: editable, italic: editable,
       link: editable && canLink(format),
@@ -1635,9 +1628,6 @@
       "heading-5": editable && canHeading(format, 5), "heading-6": editable && canHeading(format, 6),
       // The Org structure commands, in an Org file only.
       ...Object.fromEntries(Object.keys(ORG_COMMANDS).map((id) => [id, editable && format === "org"])),
-      // A comment is made on a selection in the source, and only where the
-      // reader may comment: the same question the bar over a selection asks.
-      comment: Boolean(annotating) && editable && selected,
       "tab-focus": Boolean(view),
     };
   }

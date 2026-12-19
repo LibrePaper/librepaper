@@ -46,6 +46,21 @@ export function createEditorController() {
         ranges: [{ anchor: selection.anchor, head: selection.head }],
       });
     },
+    editAvailability({ history, editable, selection, pasteReadable, annotating }) {
+      const selected = Boolean(selection && selection.from < selection.to);
+      const paste = editable && Boolean(selection) && pasteReadable;
+      return {
+        undo: editable && (history?.canUndo() ?? false),
+        redo: editable && (history?.canRedo() ?? false),
+        cut: editable && selected,
+        copy: selected,
+        paste,
+        "paste-plain": paste,
+        "select-all": true,
+        find: true,
+        comment: Boolean(annotating) && editable && selected,
+      };
+    },
     canApplyInsert(current, target, source) {
       const captured = target.selectionIdentity;
       if (!current || !isBound(current.file, current.textBinding) || current.mountToken !== mountToken || current.mountToken !== captured?.mountToken

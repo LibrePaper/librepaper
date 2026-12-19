@@ -49,3 +49,36 @@ test("Source keeps all directed ranges and validates cursor targets by binding a
   controller.unbindFile();
   assert.equal(read("text"), null);
 });
+
+test("Common Edit commands apply the same rules to a mapped Source or Visual range", () => {
+  const controller = createEditorController();
+  const options = {
+    history: { canUndo: () => true, canRedo: () => false },
+    editable: true,
+    selection: { from: 1, to: 6 },
+    pasteReadable: true,
+    annotating: true,
+  };
+  assert.deepEqual(controller.editAvailability(options), {
+    undo: true, redo: false, cut: true, copy: true, paste: true, "paste-plain": true,
+    "select-all": true, find: true, comment: true,
+  });
+  assert.equal(controller.editAvailability({ ...options, pasteReadable: false }).paste, false);
+  assert.equal(controller.editAvailability({ ...options, annotating: false }).comment, false);
+
+  const readOnly = controller.editAvailability({ ...options, editable: false });
+  assert.deepEqual(readOnly, {
+    undo: false, redo: false, cut: false, copy: true, paste: false, "paste-plain": false,
+    "select-all": true, find: true, comment: false,
+  });
+
+  const unmapped = controller.editAvailability({ ...options, selection: null });
+  assert.deepEqual(unmapped, {
+    undo: true, redo: false, cut: false, copy: false, paste: false, "paste-plain": false,
+    "select-all": true, find: true, comment: false,
+  });
+
+  const caret = controller.editAvailability({ ...options, selection: { from: 1, to: 1 } });
+  assert.equal(caret.paste, true);
+  assert.equal(caret.copy, false);
+});
