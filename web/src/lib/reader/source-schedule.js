@@ -24,6 +24,7 @@ export function latexTypingInterval(optedIn, seconds) {
  *   continuous?: () => boolean,
  *   continuousInterval?: () => number | null,
  *   paint?: () => unknown,
+ *   busy?: () => boolean,
  *   retarget?: () => unknown,
  *   hidden?: () => boolean,
  *   requestFrame?: (run: () => void) => unknown,
@@ -50,6 +51,7 @@ export function createSourceSchedule({
   continuousInterval = null,
   // Paints the preview.
   paint = () => {},
+  busy = () => false,
   // Works out the preview target again.
   retarget = () => {},
   // True when the page is hidden, where frames do not run.
@@ -77,6 +79,12 @@ export function createSourceSchedule({
   now = () => (globalThis.performance?.now?.() ?? Date.now()),
 } = {}) {
   let generation = 0;
+  // A request made while LaTeXML runs must use the estimate from the pass
+  // that is still in progress. Only the latest edit needs a follow-up.
+  let pending = false;
+  let lastChange = 0;
+  let pendingRemote = false;
+  let pendingPatched = false;
   let previewTimer = null;
   let previewFrame = null;
   let targetTimer = null;
@@ -105,6 +113,10 @@ export function createSourceSchedule({
   function run() {
     if (hidden()) {
       stale = true;
+      return;
+    }
+    if (busy()) {
+      pending = true;
       return;
     }
     lastPaint = now();
@@ -136,6 +148,19 @@ export function createSourceSchedule({
   }
 
   function changed({ remote = false, patched = false } = {}) {
+    lastChange = now();
+    pendingRemote = remote;
+    pendingPatched = patched && !remote && editing();
+    if (busy()) {
+      pending = true;
+      if (previewFrame !== null) previewFrame();
+      previewFrame = null;
+      clearTimer(capTimer);
+      capTimer = null;
+      clearTimer(previewTimer);
+      previewTimer = null;
+      return;
+    }
     if (patched && !remote && editing()) {
       if (previewFrame !== null) previewFrame();
       previewFrame = null;
@@ -223,9 +248,23 @@ export function createSourceSchedule({
     get generation() { return generation; },
     bump() { generation += 1; },
     changed,
+    finished() {
+      if (!pending || busy()) return;
+      pending = false;
+      const interval = format() === "latex" ? activeTypingInterval() : typingInterval;
+      const time = now();
+      const quiet = time - lastChange;
+      let wait;
+      if (pendingPatched) wait = 500 - quiet;
+      else if (!editing() || interval === null) wait = Math.max(latexDebounce(), editing() ? 0 : passive) - quiet;
+      else wait = Math.max(pendingRemote ? remoteDelay - quiet : 0, lastPaint === null ? 0 : interval - (time - lastPaint));
+      clearTimer(previewTimer);
+      previewTimer = setTimer(() => { previewTimer = null; run(); }, Math.max(0, wait));
+    },
     // Cancels the pending preview timer and the pending typing cap. A pending
     // frame is left alone.
     cancel() {
+      pending = false;
       clearTimer(previewTimer);
       previewTimer = null;
       clearTimer(capTimer);
@@ -243,6 +282,7 @@ export function createSourceSchedule({
       targetTimer = setTimer(() => retarget(), targetPause);
     },
     dispose() {
+      pending = false;
       clearTimer(previewTimer);
       clearTimer(capTimer);
       clearTimer(targetTimer);

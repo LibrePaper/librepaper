@@ -197,6 +197,7 @@ Last paragraph closes the document.
         await tab.evaluate(`(() => {
           const selection = getSelection();
           if (${index} >= 3) selection.modify('extend', 'backward', 'character');
+          window.__lpLastEdit = Date.now();
           return document.execCommand('insertText', false, ${JSON.stringify(letter)});
         })()`);
         index += 1;
@@ -214,19 +215,36 @@ Last paragraph closes the document.
   // Observe actual worker requests, rather than counting provisional DOM patches.
   await tab.evaluate(`(() => {
     window.__lpCompiles = 0;
-    window.__lpCompleted = 0;
+    window.__lpCompleted = [];
     const original = Worker.prototype.postMessage;
-    const watched = new WeakSet();
+    const watched = new WeakMap();
     Worker.prototype.postMessage = function(message, ...args) {
       if (!watched.has(this)) {
-        watched.add(this);
+        const pending = [];
+        watched.set(this, pending);
         this.addEventListener('message', event => {
-          if (event.data?.cmd === 'compile') window.__lpCompleted++;
+          if (event.data?.cmd === 'compile') {
+            const request = pending.shift();
+            if (request) window.__lpCompleted.push({ ...request, completed: Date.now() });
+          }
         });
       }
-      if (message?.cmd === 'compilelatex') window.__lpCompiles++;
+      if (/^compile/.test(message?.cmd || '')) {
+        watched.get(this).push({ cmd: message.cmd, requested: Date.now(), lastEdit: window.__lpLastEdit });
+        if (message.cmd === 'compilelatex') window.__lpCompiles++;
+      }
       return original.call(this, message, ...args);
     };
+    return true;
+  })()`);
+
+  await frame(`(() => {
+    window.__lpPublications = [];
+    window.addEventListener('message', event => {
+      if (event.data?.type === 'preview' && typeof event.data.html === 'string') {
+        window.__lpPublications.push({ published: Date.now(), html: event.data.html });
+      }
+    });
     return true;
   })()`);
 
@@ -248,7 +266,18 @@ Last paragraph closes the document.
   assert.ok(requests < on.typed / 2, `${requests} full compiles for ${on.typed} plain-text keystrokes`);
   // Allow the real engine pass to replace the provisional paragraph, then
   // assert the final bounded replacement survives that reconciliation.
-  await elapsedUntil("full reconciliation complete", () => tab.evaluate("window.__lpCompleted > 0"), COMPILE_LIMIT);
+  const lastEdit = await tab.evaluate("window.__lpLastEdit");
+  let completed;
+  await elapsedUntil("final edit full reconciliation complete", async () => {
+    completed = await tab.evaluate(`window.__lpCompleted.find(result =>
+      result.cmd === 'compilelatex' && result.lastEdit === ${lastEdit} && result.requested >= ${lastEdit})`);
+    return Boolean(completed);
+  }, COMPILE_LIMIT);
+  await elapsedUntil("final edit full preview published", () => frame(`window.__lpPublications.some(publication => {
+    if (publication.published < ${completed.completed}) return false;
+    const document = new DOMParser().parseFromString(publication.html, 'text/html');
+    return document.body.textContent.includes(${JSON.stringify(`${marker}${on.latest}`)});
+  })`), COMPILE_LIMIT);
   assert.ok((await frameText()).includes(`${marker}${on.latest}`), "last edit survives full reconciliation");
 
   // (b) Preference off: nothing changes while typing, the text arrives after.

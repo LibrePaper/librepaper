@@ -494,3 +494,31 @@ function fakeClock() {
   clock.fireTimers();
   assert.equal(paints, 1);
 }
+
+// An active HTML pass holds automatic requests until its measured timing lands.
+for (const seconds of [0.5, 1.1]) {
+  const clock = fakeClock();
+  let busy = false;
+  let duration = 0.05;
+  let paints = 0;
+  const schedule = createSourceSchedule({
+    ...clock, editing: () => true, format: () => "latex",
+    continuousInterval: () => latexTypingInterval(true, duration),
+    latexDebounce: () => 2000, busy: () => busy,
+    hidden: () => false, paint: () => { paints++; busy = true; },
+  });
+  schedule.changed();
+  clock.fireFrames();
+  clock.advance(100);
+  schedule.changed();
+  assert.equal(clock.frames.size, 0);
+  assert.equal(clock.timers.size, 0);
+  clock.advance(100);
+  duration = seconds;
+  busy = false;
+  schedule.finished();
+  assert.equal(paints, 1);
+  assert.equal([...clock.timers.values()][0].ms, seconds > 1 ? 1900 : 550);
+  clock.fireTimers();
+  assert.equal(paints, 2);
+}

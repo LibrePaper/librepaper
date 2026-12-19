@@ -295,6 +295,7 @@ const preview = (values = {}) => {
     renderers: values.renderers,
     snapshotDigest: values.snapshotDigest || (async (tree) => `test-render-digest:${JSON.stringify([tree?.main, tree?.texts])}`),
     diagnosticContext,
+    onRendered: values.onRendered,
     parseSynctex: values.parseSynctex,
     checkPdf: values.checkPdf,
     facts: () => facts,
@@ -1565,7 +1566,7 @@ console.log("reader-races: an empty frame gets the stored page as a stand-in");
       producesPdf: () => true,
       previewFormatOf: () => "latex",
       render: async () => {
-        if (text.includes("Hello world.")) return { html: '<p class="ltx_p">Hello world.</p>', ok: true };
+        if (text.includes("Hello world.")) return { html: '<p class="ltx_p" data-sourcepos="0:3:1-0:3:12">Hello world.</p>', sources: ['paper.tex'], ok: true };
         started.resolve();
         return pending.promise;
       },
@@ -1586,4 +1587,45 @@ console.log("reader-races: an empty frame gets the stored page as a stand-in");
   await painting;
   assert.equal(harness.published.at(-1), transient);
   assert.equal(harness.remembered.length, 1);
+}
+
+// Failed reconciliation removes provisional edits without caching them.
+for (const failure of ["html", "empty", "throw"]) {
+  let text = "\\begin{document}\n\nHello world.\n\n\\end{document}";
+  let calls = 0;
+  let exportIdentity = "";
+  const compiled = '<p class="ltx_p" data-sourcepos="0:3:1-0:3:12">Hello world.</p>';
+  const harness = preview({
+    facts: { format: "latex", latexOutput: "html", latexContinuous: true },
+    tree: () => ({ main: "paper.tex", texts: { "paper.tex": text }, digests: {} }),
+    onRendered: (identity) => { exportIdentity = identity; },
+    renderers: {
+      producesPdf: () => true, previewFormatOf: () => "latex",
+      render: async () => {
+        if (++calls === 1) return { ok: true, html: compiled, sources: ["paper.tex"] };
+        if (failure === "throw") throw new Error("compile failed");
+        return { ok: false, ...(failure === "html" ? { html: "failed output" } : {}) };
+      },
+    },
+  });
+  await harness.paint();
+  assert.ok(exportIdentity);
+  text = text.replace("world", "friend");
+  harness.facts.source++;
+  assert.equal(harness.render.patchProse(), true);
+  assert.equal(exportIdentity, "", "provisional edits invalidate export");
+  text = text.replace("friend", "world");
+  harness.facts.source++;
+  assert.equal(harness.render.patchProse(), false);
+  assert.equal(exportIdentity, "", "undo before reconciliation cannot export provisional HTML");
+  text = text.replace("world", "friend");
+  harness.facts.source++;
+  await harness.paint();
+  assert.equal(harness.published.at(-1).html, compiled, failure);
+  assert.equal(harness.remembered.length, 1);
+  text = text.replace("friend", "world");
+  harness.facts.source++;
+  await harness.paint();
+  assert.equal(harness.published.at(-1).html, compiled);
+  assert.ok(exportIdentity, "undo restores verified export identity");
 }

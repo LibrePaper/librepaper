@@ -220,6 +220,15 @@ export function createPreviewRenderer({
       strictSource: (slow && !continuousHtml) || format === "quarto",
       capturedMain: source.main,
     };
+    const restoreProse = () => {
+      const at = facts();
+      if (!prose || patchedSource < 0 || at.disposed || !at.paintsTheFrame
+          || capturedNavigation !== at.navigation || capturedSource !== at.source
+          || capturedMain !== prose.tree.main || capturedMain !== tree().main || prose.key !== proseKey(at)) return false;
+      framePreview.publish(prose.page);
+      patchedSource = -1;
+      return true;
+    };
     try {
       // A manual render is the reader forcing a recompile, so it never takes
       // the shortcut below. It is only looked at here; the compile takes it.
@@ -444,7 +453,7 @@ export function createPreviewRenderer({
       // came with it are painted on the same slow schedule the errors are, so
       // that a font name half typed does not flash a badge on every
       // keystroke.
-      if (pdf || typeof html === "string") {
+      if ((pdf || typeof html === "string") && !(format === "latex" && htmlPreview && rendered.ok === false && patchedSource >= 0)) {
         const buffer = pdf?.buffer ? pdf.buffer.slice(pdf.byteOffset, pdf.byteOffset + pdf.byteLength) : pdf;
         const done = {
           key: keyOf(identity),
@@ -487,6 +496,7 @@ export function createPreviewRenderer({
         diagnostics.rendered({ page: false, diagnostics: contextual });
         return;
       }
+      restoreProse();
       // No new page: an already painted page stays up transiently while the
       // diagnostics for the current source settle.
       if (capturedSource !== facts().source) return;
@@ -524,6 +534,7 @@ export function createPreviewRenderer({
         // The same string the status is set to, said once: what the reader is
         // told and what the diagnostics record must not be able to differ.
         const reason = String(error.message || m.preview_render_could_not_render());
+        restoreProse();
         status.failed(reason);
         console.error(`${format}: could not render:`, error);
         diagnostics.rendered({
@@ -542,8 +553,9 @@ export function createPreviewRenderer({
   render.patchProse = () => {
     const at = facts();
     if (!prose || at.disposed || !at.paintsTheFrame || at.format !== "latex" || at.latexOutput !== "html" || manualPending() || prose.key !== proseKey(at)) return false;
-    const html = patchLatexProse(prose.tree, proseTree(tree()), prose.page.html);
+    const html = patchLatexProse(prose.tree, proseTree(tree()), prose.page.html, prose.page.sources);
     if (html === null) return false;
+    onRendered("", "");
     patchedSource = at.source;
     framePreview.publish({ ...prose.page, html }, at.source);
     return true;

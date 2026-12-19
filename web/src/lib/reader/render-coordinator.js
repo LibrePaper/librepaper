@@ -2,7 +2,7 @@
 // owns the ordering used to reject results captured before navigation or a
 // strict source change. The renderer itself remains injected so this state
 // machine can be tested without mounting Reader.svelte.
-export function createRenderCoordinator({ navigation, source, main, render }) {
+export function createRenderCoordinator({ navigation, source, main, render, onIdle = () => {} }) {
   let issued = 0;
   let committed = 0;
   let running = false;
@@ -17,6 +17,8 @@ export function createRenderCoordinator({ navigation, source, main, render }) {
       if (queued) {
         queued = false;
         void execute(issued);
+      } else {
+        onIdle();
       }
     }
   }

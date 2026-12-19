@@ -1,9 +1,11 @@
+import { parseSourcepos } from '../sourcepos.js';
+
 const unsafe = /[\\{}%#$&_~^<>\r\n]/;
 const escapeHtml = text => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 
 /** Optimistically patch one verbatim prose paragraph; full compilation still reconciles it. */
-export function patchLatexProse(previousTree, nextTree, html) {
-  if (!previousTree || !nextTree || typeof html !== 'string' ||
+export function patchLatexProse(previousTree, nextTree, html, sources) {
+  if (!Array.isArray(sources) || !previousTree || !nextTree || typeof html !== 'string' ||
       typeof previousTree.main !== 'string' || previousTree.main !== nextTree.main ||
       !previousTree.texts || !nextTree.texts || !previousTree.digests || !nextTree.digests) return null;
   const paths = new Set([...Object.keys(previousTree.texts), ...Object.keys(nextTree.texts)]);
@@ -30,6 +32,7 @@ export function patchLatexProse(previousTree, nextTree, html) {
   const lineEnd = nextBreak < 0 ? before.length : nextBreak;
   const line = before.slice(lineStart, lineEnd);
   if (unsafe.test(line) || !line.trim()) return null;
+  const sourceLine = before.slice(0, lineStart).split('\n').length;
   const needle = escapeHtml(line);
   const replacement = escapeHtml(before.slice(lineStart, start) + inserted + before.slice(oldEnd, lineEnd));
   const hits = [];
@@ -37,6 +40,10 @@ export function patchLatexProse(previousTree, nextTree, html) {
     const opening = paragraph[0].match(/^<p\b[^>]*>/i)[0];
     const classes = opening.match(/\bclass\s*=\s*(["'])(.*?)\1/i);
     if (!classes || !classes[2].split(/\s+/).includes('ltx_p')) continue;
+    const attribute = opening.match(/\bdata-sourcepos\s*=\s*(["'])(.*?)\1/i);
+    const position = parseSourcepos(attribute?.[2]);
+    if (!position || sources[position.tag] !== path ||
+        position.from > sourceLine || position.to < sourceLine) continue;
     // Only direct text children qualify; nested math and spans remain opaque.
     const content = paragraph[0].slice(opening.length, paragraph[0].lastIndexOf('</'));
     let depth = 0, cursor = 0;

@@ -2463,6 +2463,7 @@
     },
     continuous: () => (sourceFormat === "latex" && previewPreferences.engine === "texyon" && latexOutput === "pdf" && !localExecution),
     continuousInterval: latexHtmlInterval,
+    busy: () => sourceFormat === "latex" && latexOutput === "html" && renderCoordinator.running,
     paint: () => paintPreview(),
     retarget: () => target.update(),
   });
@@ -2473,6 +2474,7 @@
     // Called rather than passed: the renderer is built further down the file,
     // and this closure is what lets the coordinator exist before it.
     render: (ticket) => renderPreview(ticket),
+    onIdle: () => schedule.finished(),
   });
 
   /// Fetches the figures a tree's digests point to and reports which of the
@@ -4563,6 +4565,7 @@
       const tree = capturePreviewTree(treeNow());
       const format = displayedFormat;
       const preview = framePreview.preview();
+      const previewIdentity = renderedIdentity;
       const local = exportsLocally;
       const resultsFiles = resultsFilesFor(tree.main);
       // A figure that could not be fetched, or that is in neither the project
@@ -4582,7 +4585,7 @@
         slug: SLUG,
         project: SLUG,
         preview,
-        previewCurrent: Boolean(renderedIdentity) && renderedIdentity === await renderers.snapshotDigest(tree),
+        previewCurrent: Boolean(previewIdentity) && previewIdentity === await renderers.snapshotDigest(tree),
         resultsFiles,
         render: renderers.render,
         run: pandoc,
