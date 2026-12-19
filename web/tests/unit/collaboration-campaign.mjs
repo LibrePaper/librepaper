@@ -324,6 +324,7 @@ async function minimize(schedule, failure) {
   let operations = schedule.operations;
   for (let size = Math.ceil(operations.length / 2); size > 0; size = Math.floor(size / 2)) {
     for (let from = 0; from < operations.length;) {
+      await setImmediate();
       const candidate = [...operations.slice(0, from), ...operations.slice(from + size)];
       try {
         await campaign({ ...schedule, operations: candidate });

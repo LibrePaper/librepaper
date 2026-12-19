@@ -179,6 +179,7 @@ let sourceTarget;
 window.switchToVisual=async()=>{
   selectInsert(0,5);
   sourceTarget=component.getInsertContext();
+  if (!sourceTarget?.targetId) throw new Error("Expected a Source Insert target before switching surfaces");
   component.$set({visual:true});
   await tick();
 };
