@@ -6,12 +6,6 @@ export const EDITABLE_COMMANDS = new Set([
   'caption', 'caption*', 'subcaption', 'captionof'
 ]);
 
-export const FORMATTING_COMMANDS = new Map([
-  ['textbf', 'strong'],
-  ['textit', 'em'],
-  ['emph', 'em']
-]);
-
 export const COMMAND_CLASSES = new Map([
   ['textbf', 'cm-lv-bold'],
   ['textit', 'cm-lv-italic'],

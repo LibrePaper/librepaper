@@ -2,7 +2,7 @@ import { cssColor } from '../../core/color';
 import { registerLanguage, Language, LanguageCommands, TokenStyle } from '../../core/language';
 import { Token } from '../../core/tokens';
 import { COMMANDS, ENVIRONMENTS, type EnvironmentRender, type Render } from './catalog';
-import { ARGUMENT_COUNT, COMMAND_CLASSES, EDITABLE_COMMANDS, FIRST_ARGUMENT_COMMANDS, LIST_ENVIRONMENTS, REF_COMMANDS, VERBATIM_ENVIRONMENTS } from './commands';
+import { COMMAND_CLASSES, EDITABLE_COMMANDS, FIRST_ARGUMENT_COMMANDS, LIST_ENVIRONMENTS, REF_COMMANDS, VERBATIM_ENVIRONMENTS } from './commands';
 import { tokenizeLatex } from './tree';
 import { table } from './table';
 import { figure, latexImageStyle } from './figure';
@@ -229,26 +229,11 @@ export const latex: Language = {
   commands,
   table,
   figure,
-  colorCommands: ['textcolor', 'colorbox', 'color', 'fcolorbox'],
   imageSrc(source, token) {
     return token.body ? source.slice(token.body.from, token.body.to).trim() : null;
   },
   imageStyle: latexImageStyle,
   hiddenSummary
 };
-
-export function setMacroSignatures(signatures: Record<string, { signature?: string } | number>): void {
-  for (const name of Object.keys(signatures)) {
-    const entry = signatures[name];
-    const count = typeof entry === 'number' ? entry : countMandatory(entry.signature);
-    if (count > 0) ARGUMENT_COUNT.set(name, count);
-  }
-}
-
-function countMandatory(signature = ''): number {
-  return (signature.match(/m/g) ?? []).length;
-}
-
-export * from './commands';
 
 registerLanguage(latex);

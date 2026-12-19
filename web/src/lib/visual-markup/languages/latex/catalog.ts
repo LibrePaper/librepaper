@@ -10,7 +10,7 @@ export type Render =
   | { kind: 'widget'; widget: WidgetKind; block?: boolean }
   | { kind: 'source' };                       // recognized, shown as source
 
-export interface CommandSpec { args: string; render: Render }
+interface CommandSpec { args: string; render: Render }
 // args: xparse-style letters read left to right: 's' optional star, 'o' optional [..], 'm' mandatory {..}.
 
 export type EnvironmentRender =
@@ -25,7 +25,7 @@ export type EnvironmentRender =
   | { kind: 'columns' } | { kind: 'box' }                   // multicols; minipage, framed boxes
   | { kind: 'plain' };                                      // body shown normally, delimiters collapse
 
-export interface EnvironmentSpec { args: string; render: EnvironmentRender }
+interface EnvironmentSpec { args: string; render: EnvironmentRender }
 
 type CommandRow = [name: string, args: string, render: Render];
 type EnvironmentRow = [name: string, args: string, render: EnvironmentRender];

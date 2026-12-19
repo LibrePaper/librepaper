@@ -147,13 +147,6 @@ function foldState(state, folds, open) {
   return { folds, drawn, decorations, taken, open };
 }
 
-/// Shows the source of every fold, or folds them again: the editor command.
-/// Returns true, as a command does.
-export function toggleAllFolds(view) {
-  view.dispatch({ effects: showAllFolds.of(!foldsAllOpen(view.state)) });
-  return true;
-}
-
 /// Whether every fold's source is shown; false where the fold layer is absent.
 export function foldsAllOpen(state) {
   return state.field(showAllField, false) ?? false;

@@ -1,6 +1,5 @@
 import { SvelteSet } from "svelte/reactivity";
-
-const SUPPORTED_FORMATS = new Set(["latex", "typst", "markdown", "quarto", "org"]);
+import { supportsFormat } from "../prosemirror-v2/formats.js";
 
 /**
  * Session-only Visual mode opt-in used by trial builds. An absent setting
@@ -11,7 +10,7 @@ export function createVisualTrial(setting) {
   const configured = setting !== undefined && setting !== null;
   const allowed = new Set(
     configured
-      ? String(setting).split(",").map((format) => format.trim()).filter((format) => SUPPORTED_FORMATS.has(format))
+      ? String(setting).split(",").map((format) => format.trim()).filter(supportsFormat)
       : [],
   );
   const enabledForSession = new SvelteSet();

@@ -1,10 +1,8 @@
-import { EditorScope } from './scope';
-import { ToolbarEntry } from './toolbar';
 import { Range, Token } from './tokens';
 
-export type ParseMode = 'markup' | 'code';
+type ParseMode = 'markup' | 'code';
 
-export interface RuleContext {
+interface RuleContext {
   source: string;
   depth: number;
   mode: ParseMode;
@@ -66,7 +64,7 @@ export interface LanguageCommands {
   color(kind: 'text' | 'background', color: string, text: string): string;
 }
 
-export interface CellPosition {
+interface CellPosition {
   row: number;
   col: number;
 }
@@ -130,7 +128,6 @@ export interface Language {
   commands: LanguageCommands;
   table?: TableAdapter;
   figure?: FigureAdapter;
-  colorCommands?: string[];
   // Builds the tokens from the shared syntax tree. Null when the tree is not available yet
   // (Typst before typst-syntax.wasm loads); the caller then draws no tokens.
   tokenize(source: string): Token[] | null;
@@ -139,7 +136,6 @@ export interface Language {
   // Summarises a run of fully hidden source lines. Returns a short chip label, or null
   // to remove the run without a chip (it is then layout-only source).
   hiddenSummary?(text: string): string | null;
-  toolbar?(scope: EditorScope): ToolbarEntry[];
 }
 
 const registry = new Map<string, Language>();
@@ -152,8 +148,4 @@ export function getLanguage(id: string): Language {
   const language = registry.get(id);
   if (!language) throw new Error(`Unknown visual editor language: ${id}`);
   return language;
-}
-
-export function listLanguages(): Language[] {
-  return [...registry.values()];
 }

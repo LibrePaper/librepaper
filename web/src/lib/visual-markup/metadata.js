@@ -1,49 +1,6 @@
 // The metadata of a LaTeX document: the commands that set its title block, and
-// the plain text of their arguments. Nothing here imports CodeMirror, so the
+// the plain text of title and author arguments. Nothing here imports CodeMirror, so the
 // rules can be read and reasoned about on their own.
-
-import { blankedComments, latexCommands, readArguments } from "../latex-language/args.js";
-
-/// The commands that set the title block.
-export const METADATA_COMMANDS = [
-  "title",
-  "author",
-  "date",
-  "thanks",
-  "affil",
-  "affiliation",
-  "address",
-  "institute",
-  "email",
-  "subtitle",
-];
-
-// The commands whose argument is drawn as a line under the authors.
-const AFFIL_COMMANDS = new Set(["affil", "affiliation", "address", "institute", "email"]);
-
-const METADATA_NAMES = new Set(METADATA_COMMANDS);
-
-/// Blanks each % comment with spaces, keeping every offset where it was. The
-/// comments come from the LaTeX parse, so a % inside \url{...} or \verb stays.
-export function blankComments(text) {
-  return blankedComments(text);
-}
-
-/// The metadata commands in a source, in source order, that start before `before`.
-/// Each is { name, from, to, argFrom, argTo }: `from` and `to` cover the whole
-/// command, optional arguments included; `argFrom` and `argTo` are inside the braces.
-export function findMetadata(source, before = source.length) {
-  const { code, commands } = latexCommands(source);
-  const found = [];
-  for (const command of commands) {
-    if (command.from >= before) break;
-    if (command.type !== "command" || !METADATA_NAMES.has(command.name)) continue;
-    const argument = readArguments(code, command.to).find((arg) => arg.kind === "group");
-    if (!argument) continue;
-    found.push({ name: command.name, from: command.from, to: argument.to, argFrom: argument.from + 1, argTo: argument.to - 1 });
-  }
-  return found;
-}
 
 /// The pieces of an author list, split at each top-level \and. Each piece is
 /// { from, to } with the whitespace around it left out, and empty pieces are dropped.
@@ -81,43 +38,8 @@ export function authorSegments(source, argFrom, argTo) {
   return pieces;
 }
 
-/// The parts of the title block that \maketitle draws, in source order: the title,
-/// each author, each affiliation line, and the date. Each part is
-/// { kind, index, from, text }. `from` is where a click puts the caret (the start of
-/// that command's argument), or null for a default that has no source to go to.
-/// Only commands before `before` count.
-export function titleParts(source, before = source.length) {
-  const blanked = blankComments(source);
-  const found = findMetadata(source, before);
-  const lastOf = (name) => found.filter((entry) => entry.name === name).at(-1);
-  const argument = (entry) => cleanTitle(blanked.slice(entry.argFrom, entry.argTo));
-
-  const title = lastOf("title");
-  const date = lastOf("date");
-
-  const authors = found
-    .filter((entry) => entry.name === "author")
-    .flatMap((entry) => authorSegments(blanked, entry.argFrom, entry.argTo))
-    .map((piece) => ({ from: piece.from, text: cleanTitle(blanked.slice(piece.from, piece.to)) }))
-    .filter((piece) => piece.text !== "");
-
-  const affils = found
-    .filter((entry) => AFFIL_COMMANDS.has(entry.name))
-    .map((entry) => ({ from: entry.argFrom, text: argument(entry) }))
-    .filter((piece) => piece.text !== "");
-
-  return [
-    // A title with no \title command is the placeholder, and has nothing to click.
-    { kind: "title", index: 0, from: title ? title.argFrom : null, text: title ? argument(title) : "" },
-    ...authors.map((piece, index) => ({ kind: "author", index, ...piece })),
-    ...affils.map((piece, index) => ({ kind: "affil", index, ...piece })),
-    // LaTeX prints today's date when there is no \date; an empty \date prints nothing.
-    { kind: "date", index: 0, from: date ? date.argFrom : null, text: date ? argument(date) : longToday() },
-  ];
-}
-
 // The index of the brace that closes one opened just before `from`, or -1.
-export function closingBrace(source, from) {
+function closingBrace(source, from) {
   let depth = 1;
   for (let i = from; i < source.length; i++) {
     const character = source[i];
@@ -129,7 +51,7 @@ export function closingBrace(source, from) {
 }
 
 /// The text without every \command{...} of this name, braces and contents included.
-export function withoutCommand(text, command) {
+function withoutCommand(text, command) {
   const pattern = new RegExp(`\\\\${command}\\s*\\{`, "g");
   let out = "";
   let kept = 0;
@@ -145,7 +67,7 @@ export function withoutCommand(text, command) {
 }
 
 /// Today's date in the reader's locale, in long form.
-export function longToday() {
+function longToday() {
   return new Date().toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" });
 }
 

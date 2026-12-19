@@ -42,7 +42,7 @@ export function attributesOf(source: string, node: SyntaxNode | null): Attribute
 }
 
 // A cross-reference key's kind and the key with that kind lower-cased, or null for an ordinary citation key.
-export function crossReference(key: string): { kind: string; key: string; capital: boolean } | null {
+function crossReference(key: string): { kind: string; key: string; capital: boolean } | null {
   const prefix = XREF_PREFIX.exec(key);
   if (!prefix) return null;
   const kind = prefix[1].toLowerCase();

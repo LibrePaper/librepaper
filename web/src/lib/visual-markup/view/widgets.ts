@@ -10,7 +10,7 @@ import { m } from "../../paraglide/messages.js";
 import { iconElement } from '../../icons.js';
 import { placeholderUrl } from '../../missing-figures.js';
 
-export class MathWidget extends WidgetType {
+class MathWidget extends WidgetType {
   private text: string;
   private content: string;
   private display: boolean;
@@ -42,7 +42,7 @@ export class MathWidget extends WidgetType {
   }
 }
 
-export class ImageWidget extends WidgetType {
+class ImageWidget extends WidgetType {
   private src: string;
   private alt: string;
   private destroyed = false;
@@ -125,7 +125,7 @@ export class ImageWidget extends WidgetType {
 }
 
 
-export class FigureWidget extends WidgetType {
+class FigureWidget extends WidgetType {
   private model: FigureModel;
   private key: string;
   private resolver: ImageResolver | null;
@@ -236,7 +236,7 @@ export class FigureWidget extends WidgetType {
 
 // Clicks on a widget must reach the editor as a caret move, not be swallowed by the widget.
 // Clicking a widget moves the caret onto it, which reveals its source.
-export function revealOnMousedown(view: EditorView, element: HTMLElement): void {
+function revealOnMousedown(view: EditorView, element: HTMLElement): void {
   element.addEventListener('mousedown', event => {
     event.preventDefault();
     view.dispatch({ selection: { anchor: view.posAtDOM(element) } });

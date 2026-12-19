@@ -8,12 +8,12 @@ import { createWidget } from './widget-registry';
 import { PillWidget } from './widgets';
 import { m } from "../../paraglide/messages.js";
 
-export interface BuildOptions {
+interface BuildOptions {
   language: Language;
   showCommands: boolean;
 }
 
-export interface BuildResult {
+interface BuildResult {
   decorations: DecorationSet;
   atomic: RangeSet<Decoration>;
   tokens: Token[];

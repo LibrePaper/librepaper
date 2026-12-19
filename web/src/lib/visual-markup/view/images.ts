@@ -1,11 +1,10 @@
 import { Facet } from '@codemirror/state';
 
-export type ImageFetcher = (resolvedPath: string, src: string) => Promise<string | null>;
+type ImageFetcher = (resolvedPath: string, src: string) => Promise<string | null>;
 
 export interface ImageResolver {
   currentPath(): string;
   resolve: ImageFetcher;
-  dispose?(): void;
 }
 
 export const imageResolver = Facet.define<ImageResolver, ImageResolver | null>({
@@ -29,30 +28,4 @@ export function resolveImagePath(currentPath: string, src: string): string {
   }
 
   return `/${parts.join('/')}`;
-}
-
-export function createImageResolver(currentPath: () => string, fetch: ImageFetcher): ImageResolver {
-  const cache = new Map<string, Promise<string | null>>();
-
-  return {
-    currentPath,
-    resolve(resolvedPath, src) {
-      let pending = cache.get(resolvedPath);
-
-      if (!pending) {
-        pending = fetch(resolvedPath, src);
-        cache.set(resolvedPath, pending);
-      }
-
-      return pending;
-    },
-    dispose() {
-      for (const pending of cache.values()) {
-        pending.then(url => {
-          if (url) URL.revokeObjectURL(url);
-        });
-      }
-      cache.clear();
-    }
-  };
 }

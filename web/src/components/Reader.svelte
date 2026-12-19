@@ -86,7 +86,7 @@
   import Icon from "./Icon.svelte";
   import IconButton from "./IconButton.svelte";
   import { DOCUMENTATION_URL } from "../lib/site-links.js";
-  import { VISUAL_FORMATS } from "../lib/visual-markup/formats.js";
+  import { supportsFormat } from "../lib/prosemirror-v2/formats.js";
   import Modal from "./Modal.svelte";
   import Toasts from "./Toasts.svelte";
   import { say, toaster } from "../lib/toast.svelte.js";
@@ -4448,9 +4448,7 @@
   }));
   const editorFormat = $derived(toolbarPath ? renderers.formatOf(toolbarPath) : sourceFormat);
   const visual = $derived(visualTrial.configured ? visualTrial.visualFor(editorFormat) : visualPreference);
-  // The visual layer draws only the formats in VISUAL_FORMATS, so the toggle is offered for those alone.
-  // The visual layer reads Quarto as Markdown.
-  const visualAvailable = $derived(VISUAL_FORMATS.has(editorFormat === "quarto" ? "markdown" : editorFormat));
+  const visualAvailable = $derived(supportsFormat(editorFormat));
   // Says which file the pane shows when the open file is drawn inside the
   // file that includes it. A locked preview has no chip: the solid eye in
   // Files says it.
@@ -5138,7 +5136,6 @@
   const EDIT_COMMANDS = [
     "undo", "redo", "cut", "copy", "paste", "paste-plain", "select-all", "find", "replace", "bold", "italic",
     "link", "comment", "numbered-list", "bulleted-list", "heading-1", "heading-2", "heading-3", "heading-4", "heading-5", "heading-6",
-    "visual-show-source",
   ];
   const LAYOUT_COMMANDS = ["linked", "show-in-preview", "show-in-source", "layout-source", "layout-document", "layout-split", "side-left", "side-right"];
   const TEXT_SIZE_COMMANDS = ["text-bigger", "text-smaller", "text-reset"];

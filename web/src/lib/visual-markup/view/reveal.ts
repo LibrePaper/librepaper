@@ -1,8 +1,8 @@
-import { Facet, StateField, type EditorState, type Extension } from '@codemirror/state';
+import { Facet, StateField, type EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import type { Range } from '../core/tokens';
 
-export interface RevealRange extends Range {
+interface RevealRange extends Range {
   color?: string;
 }
 
@@ -22,15 +22,4 @@ export const caretParked = StateField.define<boolean>({
 // The selection ranges that reveal source: none while the caret is parked.
 export function revealingSelection(state: EditorState): readonly { from: number; to: number }[] {
   return state.field(caretParked, false) ? [] : state.selection.ranges;
-}
-
-export function revealAt(positions: readonly number[], color?: string): Extension {
-  return revealRanges.of(positions.map(pos => ({ from: pos, to: pos, color })));
-}
-
-export function revealFrom(
-  deps: Parameters<typeof revealRanges.compute>[0],
-  compute: (state: EditorState) => readonly RevealRange[]
-): Extension {
-  return revealRanges.compute(deps, compute);
 }

@@ -11,7 +11,16 @@
 // rendered DOM.
 import { EditorSelection, Prec, StateEffect, StateField } from "@codemirror/state";
 import { Decoration, EditorView, keymap, ViewPlugin, WidgetType } from "@codemirror/view";
-import { caretParked, createWidget, getLanguage, isExternal, resolveImagePath, revealingSelection, stepIntoBlocksPlugin } from "../visual-markup/markup.ts";
+import "../visual-markup/languages/latex/index.ts";
+import "../visual-markup/languages/typst/index.ts";
+import "../visual-markup/languages/markdown/index.ts";
+import "../visual-markup/languages/org/index.ts";
+import "../visual-markup/view/widgets.ts";
+import { getLanguage } from "../visual-markup/core/language.ts";
+import { isExternal, resolveImagePath } from "../visual-markup/view/images.ts";
+import { caretParked, revealingSelection } from "../visual-markup/view/reveal.ts";
+import { stepIntoBlocksPlugin } from "../visual-markup/view/visual-editor.ts";
+import { createWidget } from "../visual-markup/view/widget-registry.ts";
 import "../visual-markup/visual-markup.css";
 import { loadKatex } from "../katex.js";
 import { applyNumbering, displaySources, typeset, untypeset } from "../math.js";

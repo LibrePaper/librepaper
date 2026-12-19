@@ -276,7 +276,6 @@ export const typst: Language = {
   commands,
   table,
   figure,
-  colorCommands: ['text', 'highlight'],
   imageSrc(source, token) {
     const args = token.args?.[0];
     if (!args) return null;

@@ -3,7 +3,7 @@ import type { Render } from '../latex/catalog';
 
 // How a Typst function call draws. Keys are full dotted names (figure.caption); the dispatcher
 // falls back to the first segment (calc.min -> calc) when a dotted name has no entry of its own.
-export interface FunctionSpec { render: Render }
+interface FunctionSpec { render: Render }
 
 type FunctionRow = [name: string, render: Render];
 
