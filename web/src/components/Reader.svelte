@@ -19,7 +19,7 @@
   import { createWebGit } from "../lib/reader/web-git.svelte.js";
   import { createWebConnection } from "../lib/reader/web-connection.svelte.js";
   import { diagnosticContext } from "../lib/assistant-review.js";
-  import { createCompileResponder, errorReply, compileReply, parseCompileRequest } from "../lib/agent-compile.js";
+  import { runExecutionGuard, createCompileResponder, errorReply, compileReply, parseCompileRequest } from "../lib/agent-compile.js";
   import { passageContext, sourcePassage } from "../lib/assistant.js";
   import { candidateTree, capturePreviewTree, previewCandidate } from "../lib/assistant-preview.js";
   import { orphanState } from "../lib/orphan.js";
@@ -1140,11 +1140,12 @@
       // No await between the check, the capture and the start, so the run and
       // the reply describe the same file.
       const tree = capturePreviewTree(treeNow());
-      const started = runCode({ output, tree, allowed: () => readAgentRun(buildScope(), SLUG) });
+      const started = runCode({ output, tree, agentPath: request.path });
       const digest = renderers.snapshotDigest({ ...tree, main: "" });
       const outcome = await started;
       const revision = await digest;
       if (outcome.reason === "run_disabled") return errorReply("run_disabled", "The owner has not enabled \"Let agents run code\" for this project.");
+      if (outcome.reason === "run_unavailable") return errorReply("run_unavailable", "The desktop app, Run directory or requested file is no longer available.");
       if (outcome.cancelled) return errorReply("failed", "The run was stopped.");
       const diagnostics = [...outcome.diagnostics, ...missingFigureWarnings(outcome.missing)].map((item) => diagnosticContext(item, tree, revision));
       return compileReply({
@@ -3041,7 +3042,7 @@
   // makes is not the preview: its cell outputs are split out and spliced under
   // the draft's cells. For Typst, Calepin's stored files are kept instead, and
   // the browser's draft reads them back, so the preview stays the draft.
-  async function runCode({ refreshCache = false, output = "", tree: given = null, allowed = null } = {}) {
+  async function runCode({ refreshCache = false, output = "", tree: given = null, agentPath = undefined } = {}) {
     const none = (reason, cancelled = false, log = "") => ({ ok: false, cancelled, output: "none", diagnostics: [], log, reason, missing: [] });
     if (runPhase === "running" || readerDisposed) return none("busy");
     if (!runDir.usable) {
@@ -3051,6 +3052,7 @@
     }
     runPhase = "running";
     runStartedAt = Date.now();
+    const directoryAtStart = runDirectory;
     // The document's format as the run starts: the reader may move to another
     // file while figures are gathered, and the run is still this one's.
     const format = sourceFormat;
@@ -3101,14 +3103,30 @@
       const wanted = wantedPaths(referencedFigures(tree), tree);
       // Consent is read again just before the job goes out: it may have been
       // withdrawn while the figures and heading were gathered.
-      if (allowed && !allowed()) {
+      // The desktop bridge and Run directory can also disappear while those
+      // inputs are being gathered. Recheck them at the execution boundary.
+      const executionFailure = () => runExecutionGuard({
+        desktop: Boolean(localQuarto.desktop()),
+        permitted: runCodeOffered,
+        available: runDir.usable,
+        fileExists: Boolean(tree.main && tree.main in (liveTreeNow().texts || {})),
+        directory: directoryAtStart,
+        currentDirectory: runDirectory,
+        path: agentPath,
+        currentPath: previewPath,
+        consent: agentPath === undefined || readAgentRun(buildScope(), SLUG),
+      });
+      const guardFailure = executionFailure();
+      if (guardFailure) {
         runPhase = "idle";
-        return none("run_disabled");
+        return none(guardFailure);
       }
       const rendered = await renderers.render(runTree, heading, {
         buildPreferences: { ...buildPreferences, backend: "local", output: toPdf ? "pdf" : "html" },
         project: SLUG,
         wanted,
+        exact: true,
+        canExecute: () => !gone() && !executionFailure(),
         ...(typst ? { format: toPdf ? "pdf" : "html" } : {}),
         ...(format === "quarto" && refreshCache ? { refreshCache: true } : {}),
         signal: controller.signal,

@@ -1,13 +1,35 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { compactDiagnostic } from "../../src/lib/diagnostic-bounds.js";
-import { compileReply, createCompileResponder, errorReply, parseCompileRequest } from "../../src/lib/agent-compile.js";
+import { runExecutionGuard, compileReply, createCompileResponder, errorReply, parseCompileRequest } from "../../src/lib/agent-compile.js";
 
 const id = `compile_${"a".repeat(32)}`;
 const frame = (extra = {}) => ({ type: "compile_request", id, path: "paper.tex", output: null, run: false, expires_at: 2000, ...extra });
 
 test("a valid compile request is parsed", () => {
   assert.deepEqual(parseCompileRequest(frame({ output: "pdf" }), 1000), { id, path: "paper.tex", output: "pdf", run: false, expires_at: 2000 });
+});
+
+test("compile requests stay separate from candidate preview requests", () => {
+  assert.equal(parseCompileRequest(frame({ run: true }), 1000).run, true);
+  assert.equal(parseCompileRequest({ ...frame(), type: "preview_request", candidate_id: "candidate_1" }, 1000), null);
+  assert.equal(parseCompileRequest(frame({ run: "true" }), 1000), null);
+});
+
+test("agent Run rechecks live availability, permission, path, directory and consent", () => {
+  const valid = {
+    desktop: true, permitted: true, available: true, fileExists: true,
+    path: "paper.qmd", currentPath: "paper.qmd",
+    directory: "/work/run", currentDirectory: "/work/run", consent: true,
+  };
+  assert.equal(runExecutionGuard(valid), "");
+  assert.equal(runExecutionGuard({ ...valid, desktop: false }), "run_unavailable");
+  assert.equal(runExecutionGuard({ ...valid, permitted: false }), "run_unavailable");
+  assert.equal(runExecutionGuard({ ...valid, fileExists: false }), "run_unavailable");
+  assert.equal(runExecutionGuard({ ...valid, available: false }), "run_unavailable");
+  assert.equal(runExecutionGuard({ ...valid, path: "other.qmd" }), "run_unavailable");
+  assert.equal(runExecutionGuard({ ...valid, currentDirectory: "/work/changed" }), "run_unavailable");
+  assert.equal(runExecutionGuard({ ...valid, consent: false }), "run_disabled");
 });
 
 test("a bad id, an unknown output or an expired request is refused", () => {
