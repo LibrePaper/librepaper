@@ -90,6 +90,40 @@ async function checkBackwardSelectionAcrossModes(page) {
   await assertSelection();
 }
 
+async function checkSourceAfterTextReplacement(page) {
+  const initial = "Original text.";
+  const replacement = "Updated text.";
+  const visual = page.locator(".pmv2-content");
+  const source = page.locator(".editorhost .cm-content");
+
+  for (const cached of [false, true]) {
+    await page.evaluate(text => window.mountCustomPaper("markdown", text), initial);
+    await visual.waitFor({ state: "visible" });
+    if (cached) {
+      await page.evaluate(() => window.switchSource(false));
+      await source.waitFor({ state: "visible" });
+      await page.evaluate(() => window.switchSource(true));
+      await visual.waitFor({ state: "visible" });
+    }
+
+    const textId = await page.evaluate(text => window.replaceCurrentText(text), replacement);
+    assert.equal(await page.evaluate(() => window.editorComponent().activeSelection()), null);
+    await page.evaluate(() => window.switchSource(false));
+    await source.waitFor({ state: "visible" });
+    const selection = await page.evaluate(() => {
+      const editor = window.editorComponent();
+      editor.selectIn(window.activeFile(), 0, 7, { focus: true });
+      const { anchor, head, textBinding } = editor.activeSelection();
+      return { anchor, head, textBinding };
+    });
+    assert.deepEqual(selection, { anchor: 0, head: 7, textBinding: textId });
+    assert.equal(await source.textContent(), replacement);
+
+    await page.keyboard.press("x");
+    assert.equal(await page.evaluate(() => window.currentText()), "x text.");
+  }
+}
+
 async function checkBackwardSelectionAcrossRemoteBatch(page) {
   const source = "Alpha beta gamma.";
   const updated = "Alpha new beta gamma extra.";
@@ -323,7 +357,7 @@ const pageSource = [
   `import { tick } from ${JSON.stringify(join(root, "web/node_modules/svelte/src/index-client.js"))};`,
   `import { SvelteMap } from ${JSON.stringify(join(root, "web/node_modules/svelte/src/reactivity/index-client.js"))};`,
   `import { join as joinSession } from ${JSON.stringify(join(root, "web/src/lib/collab.js"))};`,
-  `import { LoroDoc } from "loro-crdt";`,
+  `import { LoroDoc, LoroText } from "loro-crdt";`,
   `import { createAnchor, editsFromDelta } from ${JSON.stringify(join(root, "web/src/lib/anchors.js"))};`,
   `import { listChanges, reject, accept } from ${JSON.stringify(join(root, "web/src/lib/track-changes.js"))};`,
   `import { documentFonts } from ${JSON.stringify(join(root, "web/src/lib/document-fonts.js"))}; window.documentFonts = documentFonts;`,
@@ -342,7 +376,14 @@ const pageSource = [
   `window.activePeer = () => current.session.doc.peerIdStr; window.activeFile = () => current.file; window.changes = () => listChanges(current.session.doc); window.decide = (id,yes) => (yes ? accept : reject)(current.session.doc,id);`,
   `window.addTestFile = (path,text) => current.session.addText(path,text);
   window.showTestFile = async (id,format) => { current.file=id; current.format=format; current.component.$set({file:id,format}); await tick(); };`,
-  `window.currentText = () => current.session.textOf(current.file).toString();`,
+  `window.currentText = () => current.session.textOf(current.file).toString();
+  window.replaceCurrentText = source => {
+    const { doc } = current.session;
+    const text = doc.getMap("files").setContainer(current.file, new LoroText());
+    text.insert(0, source);
+    doc.commit();
+    return text.id;
+  };`,
   `window.observeVisualWrites = () => {
     const { doc } = current.session;
     const { file } = current;
@@ -535,6 +576,7 @@ try {
       assert.equal(stalePane.after, stalePane.before, "a detached Visual pane cannot commit an edit to the active file");
       assert.equal(stalePane.detached, true, "switching to Source detaches the old Visual pane");
       await checkBackwardSelectionAcrossModes(page);
+      await checkSourceAfterTextReplacement(page);
       await checkBackwardSelectionAcrossRemoteBatch(page);
       await checkBackwardSelectionAfterReopeningFile(page);
       await checkVisualWriter(page);

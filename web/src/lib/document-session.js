@@ -16,7 +16,7 @@ export function createDocumentSession(doc, historyOptions) {
   /** @type {(() => void) | undefined} */
   let stopObserving;
 
-  /** Start tracking text revisions before notifying the adapter of each batch.
+  /** Replace any previous observer. Update text revisions before notifying the adapter.
    * @param {Parameters<typeof doc.subscribe>[0]} onChange
    */
   function observeChanges(onChange) {

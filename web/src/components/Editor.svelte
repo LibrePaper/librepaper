@@ -1029,7 +1029,7 @@
       getVisualHistory,
       readSourceSelection(source) {
         if (!isCurrent()) return undefined;
-        const state = states.get(owner)?.get(id);
+        const state = states.get(owner)?.get(textId);
         if (!state) return undefined;
         if (state.doc.toString() === source) {
           const { anchor, head } = state.selection.main;
@@ -1140,9 +1140,9 @@
   // history and the selection where they were -- which is the whole
   // difference between a directory of files and one text somebody keeps
   // scrolling through.
-  // A CodeMirror state owns a Loro binding and undo field. File ids are only
-  // unique inside a document, and a session swap brings a new document, so
-  // cache states under their owning LoroDoc as well as the file id.
+  // A CodeMirror state owns a Loro binding and undo field. Cache it under
+  // the owning LoroDoc and the LoroText container ID because a file can
+  // keep its ID when its text is replaced.
   // The scroll position is not part of an EditorState, so setState drops it.
   // It is kept in its own small cache, `tops`, as the place from scrollPlace()
   // (the position on the top screen row and the pixels scrolled into it), and
@@ -1548,7 +1548,7 @@
         pmTarget.editFile.containerId === text.id ? pmTarget.lastCaret : undefined;
       const head = activeSelection()?.head ??
         last ??
-        states.get(activeDocument)?.get(showing)?.selection.main.head;
+        states.get(activeDocument)?.get(text.id)?.selection.main.head;
       if (head == null) return null;
       const scroll = topMap(session.doc).get(showing) ?? { top: 0, offset: 0 };
       return { caret: Math.max(0, Math.min(head, text.length)), ...scroll };
@@ -2189,8 +2189,7 @@
   }
 
   /// Builds the state for one file, bound to its own LoroText.
-  function stateFor(id) {
-    const text = getTextFromDoc(id);
+  function stateFor(id, text) {
     const path = pathOfDoc(session.doc, id);
     const bound = session.doc;
     const history = editHistory;
@@ -2607,8 +2606,9 @@
     const state = view.state;
     const text = getTextFromDoc(showing);
     const source = state.doc.toString();
-    if (text && pmTarget?.owner === activeDocument && pmTarget.id === showing &&
-        pmTarget.editFile.containerId === text.id && text.toString() === source) {
+    const mountedTextId = pmTarget?.owner === activeDocument && pmTarget.id === showing
+      ? pmTarget.editFile.containerId : null;
+    if (text && mountedTextId === text.id && text.toString() === source) {
       const { anchor, head, from, to, empty } = state.selection.main;
       const start = cursorAt(text, from, empty ? 0 : -1, source);
       // Keep the right edge on the last selected character so edits immediately
@@ -2621,14 +2621,15 @@
           start, end, backward: head < anchor });
       }
     }
-    stateMap(activeDocument).set(showing, state);
+    if (mountedTextId) stateMap(activeDocument).set(mountedTextId, state);
     topMap(activeDocument).set(showing, scrollPlace());
   }
 
   function sourceState(id) {
     const documentStates = stateMap(activeDocument);
-    const state = documentStates.get(id) ?? stateFor(id);
-    const next = getTextFromDoc(id).toString();
+    const text = getTextFromDoc(id);
+    const state = documentStates.get(text.id) ?? stateFor(id, text);
+    const next = text.toString();
     const previous = state.doc.toString();
     let result = previous === next ? state : state.update({
       changes: textChange(previous, next),
@@ -2653,7 +2654,7 @@
       }
       if (effects.length) result = result.update({ effects }).state;
     }
-    documentStates.set(id, result);
+    documentStates.set(text.id, result);
     return result;
   }
 
@@ -2687,7 +2688,14 @@
   }
 
   function mountSource(parent, focus) {
-    if (view || !parent || !showing || useProseMirror || !session || !getTextFromDoc(showing)) return;
+    if (view || !parent || !showing || useProseMirror || !session) return;
+    const text = getTextFromDoc(showing);
+    if (!text) return;
+    // A file can keep its ID while its LoroText is replaced during Visual.
+    if (!editorController.isBound(showing, text.id)) {
+      editorController.bindFile(showing, text.id);
+      pmTarget = makePMTarget(activeDocument, showing, pathOfDoc(activeDocument, showing));
+    }
     const target = new EditorView({ state: sourceState(showing), parent });
     view = target;
     viewCallbacks.set(target, { onsave, onquit });
