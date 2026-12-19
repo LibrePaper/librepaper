@@ -1,3 +1,4 @@
+import { LoroText } from "loro-crdt";
 import { ANCHORS_ORIGIN } from "./anchors.js";
 import { planCommentAnchorFollowing } from "./comment-anchor-following.js";
 import { CHANGES, adoptResolved, planEditBatches, plannedWrite, resolveFileCached, shiftResolved, writePlanned, writtenState } from "./track-changes.js";
@@ -17,7 +18,7 @@ import { CHANGES, adoptResolved, planEditBatches, plannedWrite, resolveFileCache
  */
 export function editTextOf(doc, fileId) {
   const value = doc?.getMap("files").get(fileId);
-  return value?.kind?.() === "Text" ? /** @type {import('loro-crdt').LoroText} */ (value) : null;
+  return value instanceof LoroText ? value : null;
 }
 
 /** Read the current Loro text at the location and revision supplied by the session adapter.
@@ -204,6 +205,27 @@ function missingEditState({ tracked, me, anchors, anchorMemory }) {
   return null;
 }
 
+/** Apply ascending splices in the coordinates before this edit batch.
+ * @param {import("loro-crdt").LoroText} text
+ * @param {TextEdits} edits
+ * @param {() => void} [markWritten]
+ */
+export function applyTextSplices(text, edits, markWritten) {
+  let shift = 0;
+  for (const { from, to, insert } of edits) {
+    const removed = to - from;
+    if (removed) {
+      text.delete(from + shift, removed);
+      markWritten?.();
+    }
+    if (insert) {
+      text.insert(from + shift, insert);
+      markWritten?.();
+    }
+    shift += insert.length - removed;
+  }
+}
+
 /** @param {PreparedEdit} prepared @param {SubmitOptions | BatchOptions} options @param {() => void} [markWritten] @returns {(() => void) | undefined} */
 function writeEdit({ live, text, edits }, { anchors, anchorMemory, tracked = false, me, origin, schedulePrune, history, onTextCommit }, markWritten) {
   const { doc, fileId } = live.file;
@@ -211,19 +233,7 @@ function writeEdit({ live, text, edits }, { anchors, anchorMemory, tracked = fal
   if (anchors && anchors.get(fileId).text !== live.source) anchors.load(fileId);
   history?.beforeLocalEdit();
   try {
-    let shift = 0;
-    for (const { from, to, insert } of edits) {
-      const removed = to - from;
-      if (removed) {
-        text.delete(from + shift, removed);
-        markWritten?.();
-      }
-      if (insert) {
-        text.insert(from + shift, insert);
-        markWritten?.();
-      }
-      shift += insert.length - removed;
-    }
+    applyTextSplices(text, edits, markWritten);
     doc.commit(origin === undefined ? undefined : { origin });
     onTextCommit?.();
   } finally {

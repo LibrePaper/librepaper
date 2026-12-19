@@ -220,7 +220,8 @@
   } from "@codemirror/lint";
   import { supportsFormat } from "../lib/prosemirror-v2/formats.js";
   import { createDocumentSession } from "../lib/document-session.js";
-  import { LoroExtensions } from "../../vendor/loro-codemirror/index.ts";
+  import { LoroEphemeralPlugin, LoroUndoPlugin } from "../../vendor/loro-codemirror/index.ts";
+  import { sourceSplices, sourceSync } from "../lib/source-binding.js";
   import { ephemeralEffect, ephemeralStateField } from "../../vendor/loro-codemirror/ephemeral.ts";
   import { visualPeers, publishVisualSelection, localCursorUser } from "../lib/visual-presence.js";
   import { createEditorController } from "../lib/editor-controller.js";
@@ -254,9 +255,9 @@
   import { commentMarks, commentMarksField, setCommentMarks as setCommentMarksEffect } from "../lib/source-comment-marks.js";
   import { authorshipRuns, summarize, markSpans } from "../lib/authorship.js";
   import { authorshipMarks, setAuthorshipMarks } from "../lib/authorship-marks.js";
-  import { CHANGES, PRUNE_ORIGIN, resolveFile, resolveFileCached, trackedSplices, untrackedSplices, prune } from "../lib/track-changes.js";
+  import { CHANGES, PRUNE_ORIGIN, resolveFileCached, prune } from "../lib/track-changes.js";
   import { DIRECTORY_ORIGIN } from "../lib/project-session.js";
-  import { ANCHORS_ORIGIN, fragmentRangesFor } from "../lib/anchors.js";
+  import { ANCHORS_ORIGIN } from "../lib/anchors.js";
   import { captureBoundTracking, commitBoundAnchors, commitBoundTracking, editTextOf, planSourceEdits } from "../lib/edit-transactions.js";
   import { visualChangeSet } from "../lib/visual-changes.js";
   import { projectDirectory, projectPaths } from "../lib/projection.js";
@@ -551,18 +552,14 @@
   function boundEditBatches(update) {
     return update.transactions.filter(transaction => transaction.docChanged).map(transaction => {
       if (!recordsEdits(transaction)) return { edits: null };
-      const edits = [];
-      transaction.changes.iterChanges((from, to, fromB, toB, insert) => {
-        edits.push({ from, to, insert: insert.sliceString(0, insert.length, "\n") });
-      });
-      return { edits, before: () => transaction.startState.doc.toString() };
+      return { edits: sourceSplices(transaction), before: () => transaction.startState.doc.toString() };
     });
   }
 
-  function trackChanges(fileId, history) {
+  function trackChanges(fileId, history, isBound) {
     let snapshot;
     let created = [];
-    const isLocal = update => update.docChanged && update.transactions.some(transaction => transaction.docChanged && recordsEdits(transaction));
+    const isLocal = update => update.docChanged && isBound() && update.transactions.some(transaction => transaction.docChanged && recordsEdits(transaction));
     const before = ViewPlugin.define(() => {
       const doc = session.doc;
       return {
@@ -591,12 +588,12 @@
   // Anchor following runs behind tracking so it can attach to new fragments.
   // The index loads here while the view and the document agree. It follows
   // imports and undo itself and the Reader handles Changes panel decisions.
-  function anchorsPlugin(fileId, createdFragments) {
+  function anchorsPlugin(fileId, createdFragments, isBound) {
     return Prec.lowest(ViewPlugin.define(() => {
       session.anchors.load(fileId);
       return {
         update(update) {
-          if (!update.docChanged || !update.transactions.some(recordsEdits)) return;
+          if (!update.docChanged || !isBound() || !update.transactions.some(recordsEdits)) return;
           viewEdited = true;
           const { doc, anchors, anchorMemory } = session;
           commitBoundAnchors({ doc, fileId, anchors, anchorMemory, batches: boundEditBatches(update),
@@ -617,36 +614,13 @@
   /** @type {ReturnType<typeof createDocumentSession> | null} */
   let documentSession = null;
 
-  /// Writes a file that is not on screen, and records the edit in the anchor
-  /// index, which only sees the file on screen through its plugin. The text is
-  /// committed before the records are written, so the commit that carries the
-  /// text keeps its origin and stays in the undo history.
   function writeText(fileId, text, from, to, insert) {
-    writeTexts(fileId, text, [{ from, to, insert }]);
+    return writeOffscreen(fileId, text, [{ from, to, insert }]);
   }
 
-  /// Writes several edits to a file that is not on screen, in one pass: one
-  /// read of the text, one commit of the splices and one anchor record. `edits`
-  /// are { from, to, insert } in the coordinates of `text`, not overlapping, in
-  /// any order. The splices run from the end of the file back, so each offset
-  /// is still valid when it is used. The anchor index takes the edits in
-  /// ascending order, as its Edit contract requires.
-  function writeTexts(fileId, text, edits) {
-    const doc = session.doc;
-    const ascending = edits.map(({ from, to, insert }) => ({ from, to, insert: toLf(insert) })).sort((a, b) => a.from - b.from);
-    const before = text.toString();
-    session.anchors.get(fileId);
-    const known = new Set(doc.getMap(CHANGES).size ? resolveFile(doc, fileId).gaps.flatMap((gap) => gap.fragments.map((f) => f.id)) : []);
-    if (tracked) trackedSplices(doc, fileId, ascending, me);
-    else untrackedSplices(doc, fileId, ascending);
-    doc.commit();
-    let fragments = [];
-    if (ascending.some((edit) => edit.to > edit.from) && doc.getMap(CHANGES).size) {
-      const created = resolveFile(doc, fileId).gaps.flatMap((gap) => gap.fragments.filter((f) => !known.has(f.id)).map((f) => ({ id: f.id, text: f.text, at: gap.at })));
-      fragments = fragmentRangesFor(before, ascending, created);
-    }
-    session.anchors.record([{ fileId, edits: ascending, fragments }], session.anchorMemory);
-    doc.commit({ origin: ANCHORS_ORIGIN });
+  function writeOffscreen(fileId, text, edits) {
+    return activeDocument === session?.doc &&
+      (documentSession?.writeOffscreen(fileId, text.id, edits, { tracked, me }) ?? false);
   }
 
   /// Start recording what is typed as tracked changes.
@@ -817,7 +791,9 @@
         }
         const text = getTextFromDoc(id);
         if (!text) continue;
-        for (const { from, to, insert } of [...list].sort((a, b) => b.from - a.from)) writeText(id, text, from, to, insert);
+        for (const { from, to, insert } of [...list].sort((a, b) => b.from - a.from)) {
+          if (!writeText(id, text, from, to, insert)) return;
+        }
       }
     },
   };
@@ -858,11 +834,13 @@
     if (bib) {
       if (plan.addition) {
         const end = bib.toString().length;
-        writeText(bibId, bib, end, end, plan.addition);
+        if (!writeText(bibId, bib, end, end, plan.addition)) throw new Error(m.project_session_file_changed());
       }
     } else addTextToDoc(doc, plan.path, plan.bibtex);
     if (plan.registration && reg && regId !== activeFile) {
-      writeText(regId, reg, plan.registration.from, plan.registration.to, plan.registration.insert);
+      if (!writeText(regId, reg, plan.registration.from, plan.registration.to, plan.registration.insert)) {
+        throw new Error(m.project_session_file_changed());
+      }
     }
     registerImport(plan, regId, activeFile);
     return plan.key;
@@ -1371,9 +1349,8 @@
       view.dispatch({ changes: sorted.map(({ from, to, insert }) => ({ from, to, insert })) });
       return true;
     }
-    const text = session.textOf(id);
-    if (!text) return false;
-    writeTexts(id, text, sorted);
+    const text = getTextFromDoc(id);
+    if (!text || !writeOffscreen(id, text, sorted)) return false;
     // As importDoiEntries does: prune drops the records of files that are gone,
     // empty records that have stayed empty, and stale cursors that have stayed
     // stale. The edits above can leave such records behind.
@@ -1608,7 +1585,7 @@
 
   export function editAvailability() {
     const pane = useProseMirror ? visualEditPane() : null;
-    if (useProseMirror ? !pane : !view) return {};
+    if (useProseMirror ? !pane : !view || !pmTarget?.isCurrent()) return {};
     if (!editorController.isActiveSurface(pane ? "visual" : "source")) return {};
     const mapped = pane ? activeSelection() : view?.state.selection.main;
     const availability = editorController.editAvailability({
@@ -1753,7 +1730,7 @@
     const target = view;
     const state = target.state;
     const mount = editorController.mountToken;
-    const current = () => view === target && target.state === state && editorController.isActiveSurface("source", mount) && editable && !useProseMirror;
+    const current = () => view === target && target.state === state && pmTarget?.isCurrent() && editorController.isActiveSurface("source", mount) && editable && !useProseMirror;
     target.focus();
     if (command === "undo") undoCommand(target);
     else if (command === "redo") redoCommand(target);
@@ -2171,7 +2148,12 @@
     // Every other file the insertion touches. The one on screen went through
     // the transaction above; writing it here as well would apply it twice.
     for (const [key, plan] of plans) if (key !== showingKey) {
-      for (const edit of [...plan.edits].reverse()) writeText(plan.file, plan.text, edit.from, edit.to, edit.insert);
+      for (const edit of [...plan.edits].reverse()) {
+        if (!writeText(plan.file, plan.text, edit.from, edit.to, edit.insert)) {
+          releaseInsertContext(capturedContext);
+          return false;
+        }
+      }
     }
     if (tracked) prune(doc);
     doc.commit();
@@ -2208,7 +2190,10 @@
     const { name: userName, colorClassName } = localCursorUser(session.localPresence?.());
     const store = session.ephemeral;
 
-    const tracking = trackChanges(id, history);
+    const owner = documentSession;
+    const getBoundText = () => text;
+    const isBound = () => owner === documentSession && owner?.textOf(id)?.id === text.id;
+    const tracking = trackChanges(id, history, isBound);
     const historyManager = history.bindingManager();
     return EditorState.create({
       doc: text.toString(),
@@ -2326,7 +2311,7 @@
           },
         }),
         // Undo and redo are ours, not the binding's. The binding binds Mod-z
-        // at Prec.high from inside LoroExtensions, so ours has to outrank it
+        // at Prec.high from inside LoroUndoPlugin, so ours has to outrank it
         // to be the one that runs; `undoManagerField` hands it the same
         // manager the binding was given. See lib/loro-undo.js for why.
         editHistoryField.init(() => history),
@@ -2342,11 +2327,13 @@
         // open on different files at once; they all share the same LoroDoc.
         // Before the binding, so the records are read before the text is written.
         tracking.before,
-        LoroExtensions(bound, store && { user: { name: userName, colorClassName }, ephemeral: store }, historyManager, () => text),
+        sourceSync(bound, getBoundText, batches => owner?.writeSourceUpdate(id, text.id, batches)),
+        LoroUndoPlugin(bound, historyManager, getBoundText),
+        store ? LoroEphemeralPlugin(bound, store, { name: userName, colorClassName }, getBoundText) : [],
         // After the binding, so the text is written when this one looks.
         tracking.after,
         // After the change plugin, so the anchors follow records already written.
-        anchorsPlugin(id, tracking.created),
+        anchorsPlugin(id, tracking.created, isBound),
         commentMarkExtension,
         changeMarkClickExtension,
         EditorView.updateListener.of((update) => {

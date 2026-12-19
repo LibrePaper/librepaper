@@ -1,5 +1,8 @@
+import { ANCHORS_ORIGIN, fragmentRangesFor } from "./anchors.js";
+import { toLf } from "./line-endings.js";
+import { CHANGES, resolveFile, trackedSplices, untrackedSplices } from "./track-changes.js";
 import { createEditHistory } from "./edit-history.js";
-import { editTextOf, readEditSnapshot, submitEditBatch, submitEditTransaction } from "./edit-transactions.js";
+import { applyTextSplices, editTextOf, readEditSnapshot, submitEditBatch, submitEditTransaction } from "./edit-transactions.js";
 
 /** @typedef {{path: string, revision?: number, containerId?: string, source?: string}} EditLocation */
 /** @typedef {Omit<Parameters<typeof submitEditTransaction>[1], "readSnapshot" | "history" | keyof AnchorState>} SubmitOptions */
@@ -47,9 +50,39 @@ export function createDocumentSession(doc, { anchors, anchorMemory, history: his
     return textRevisions.get(containerId) ?? 0;
   }
 
+  /** Apply offscreen edits in the file's original coordinates. Text and review
+   * records share one commit. Comment anchors follow in their excluded origin.
+   * @param {string} fileId
+   * @param {string} containerId
+   * @param {Parameters<typeof untrackedSplices>[2]} edits
+   * @param {{tracked: boolean, me: Parameters<typeof trackedSplices>[3]}} review
+   */
+  function writeOffscreen(fileId, containerId, edits, { tracked, me }) {
+    const text = disposed ? null : editTextOf(doc, fileId);
+    if (!text || text.id !== containerId || !anchors || !anchorMemory) return false;
+    const ascending = edits.map(({ from, to, insert }) => ({ from, to, insert: toLf(insert) })).sort((a, b) => a.from - b.from);
+    const before = text.toString();
+    anchors.get(fileId);
+    const known = new Set(doc.getMap(CHANGES).size ? resolveFile(doc, fileId).gaps.flatMap(gap => gap.fragments.map(fragment => fragment.id)) : []);
+    if (tracked) trackedSplices(doc, fileId, ascending, me);
+    else untrackedSplices(doc, fileId, ascending);
+    doc.commit();
+    let fragments = [];
+    if (ascending.some(edit => edit.to > edit.from) && doc.getMap(CHANGES).size) {
+      const created = resolveFile(doc, fileId).gaps.flatMap(gap => gap.fragments
+        .filter(fragment => !known.has(fragment.id))
+        .map(({ id, text }) => ({ id, text, at: gap.at })));
+      fragments = fragmentRangesFor(before, ascending, created);
+    }
+    anchors.record([{ fileId, edits: ascending, fragments }], anchorMemory);
+    doc.commit({ origin: ANCHORS_ORIGIN });
+    return true;
+  }
+
   /** The adapter resolves its current path, revision and write target on each
    * read, including validation and acknowledgment. Without a revision override,
    * use the observed revision of the same binding that supplies the source.
+   * Targets without a revision override require an active observer.
    * @param {(fileId: string) => EditLocation | null} resolveLocation
    */
   function forTarget(resolveLocation) {
@@ -57,7 +90,7 @@ export function createDocumentSession(doc, { anchors, anchorMemory, history: his
     function readSnapshot(fileId) {
       if (disposed) return null;
       const location = resolveLocation(fileId);
-      if (!location) return null;
+      if (!location || (location.revision === undefined && !stopObserving)) return null;
       const snapshot = readEditSnapshot(doc, fileId, location.path, location.revision === undefined ? textRevision : location.revision);
       if (!snapshot ||
           (location.containerId !== undefined && snapshot.file.containerId !== location.containerId) ||
@@ -92,8 +125,21 @@ export function createDocumentSession(doc, { anchors, anchorMemory, history: his
     forTarget,
     observeChanges,
     textRevision,
+    writeOffscreen,
     /** @param {string} fileId */
     textOf: fileId => editTextOf(doc, fileId),
+    /** Source's binding supplies local batches in CodeMirror transaction order.
+     * @param {string} fileId
+     * @param {string} containerId
+     * @param {import("./edit-transactions.js").TextEdits[]} batches
+     */
+    writeSourceUpdate(fileId, containerId, batches) {
+      if (disposed || !batches.length) return;
+      const text = editTextOf(doc, fileId);
+      if (!text || text.id !== containerId) return;
+      for (const edits of batches) applyTextSplices(text, edits);
+      doc.commit();
+    },
     destroy() {
       if (disposed) return;
       disposed = true;

@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { LoroDoc, LoroText } from "loro-crdt";
+import { AnchorIndex, ANCHORS_ORIGIN, createAnchor, MoveMemory } from "../../src/lib/anchors.js";
+import { listChanges } from "../../src/lib/track-changes.js";
 import { createDocumentSession } from "../../src/lib/document-session.js";
 import { planSourceEdits } from "../../src/lib/edit-transactions.js";
 
@@ -102,6 +104,61 @@ test("a target uses the current binding's revision and rejects a replaced bindin
     assert.equal(edits.transact(plan, {}).accepted, false);
     assert.equal(replacement.toString(), base.source);
   } finally {
+    session.destroy();
+  }
+});
+
+test("implicit revisions require an active observer", () => {
+  const { doc, text, session } = fixture();
+  const implicit = session.forTarget(() => ({ path: "main.md" }));
+  const explicit = session.forTarget(() => ({ path: "main.md", revision: doc.opCount() }));
+  const replace = snapshot => planSourceEdits(snapshot, [{ from: 0, to: 1, expected: "o", insert: "O" }]);
+  try {
+    assert.equal(implicit.readSnapshot("file"), null);
+    assert.equal(implicit.transact(replace(explicit.readSnapshot("file")), {}).accepted, false);
+    assert.equal(text.toString(), "old");
+
+    const stop = session.observeChanges(() => {});
+    assert.equal(implicit.transact(replace(implicit.readSnapshot("file")), {}).accepted, true);
+    const current = implicit.readSnapshot("file");
+    const plan = planSourceEdits(current, [{ from: 0, to: 1, expected: "O", insert: "o" }]);
+    stop();
+    assert.equal(implicit.readSnapshot("file"), null);
+    assert.equal(implicit.transact(plan, {}).accepted, false);
+    assert.equal(explicit.readSnapshot("file").source, "Old");
+  } finally {
+    session.destroy();
+  }
+});
+
+test("offscreen edits preserve the binding, review commit and anchor origin", () => {
+  const doc = new LoroDoc();
+  const text = doc.getMap("files").setContainer("file", new LoroText());
+  text.insert(0, "abcdef");
+  createAnchor(doc, "file", "comment", 2, 4, { exact: "cd", prefix: "ab", suffix: "ef" });
+  doc.commit();
+  const anchors = new AnchorIndex(doc);
+  const session = createDocumentSession(doc, { anchors, anchorMemory: new MoveMemory() });
+  const batches = [];
+  const unsubscribe = doc.subscribe(batch => batches.push(batch));
+  const review = { tracked: true, me: { who: "user", author: "User" } };
+  const edits = [{ from: 2, to: 4, insert: "" }, { from: 0, to: 1, insert: "X\r\n" }];
+  try {
+    assert.equal(session.writeOffscreen("file", "old-binding", edits, review), false);
+    assert.equal(text.toString(), "abcdef");
+    assert.equal(batches.length, 0);
+
+    assert.equal(session.writeOffscreen("file", text.id, edits, review), true);
+    assert.equal(text.toString(), "X\nbef");
+    assert.ok(listChanges(doc).length);
+    assert.equal(batches.length, 2);
+    assert.notEqual(batches[0].origin, ANCHORS_ORIGIN);
+    assert.equal(batches[1].origin, ANCHORS_ORIGIN);
+    assert.equal(session.history.undo(), true);
+    assert.equal(text.toString(), "abcdef");
+    assert.deepEqual(listChanges(doc), []);
+  } finally {
+    unsubscribe();
     session.destroy();
   }
 });
