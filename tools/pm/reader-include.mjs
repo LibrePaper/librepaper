@@ -1,5 +1,11 @@
 import assert from "node:assert/strict";
 
+function readSource(wantVisual) {
+  return wantVisual
+    ? document.querySelector(".pm-paper")?.pmV2?.getSnapshot().source
+    : document.querySelector(".cm-content")?.textContent;
+}
+
 const fixtures = {
   latex: {
     main: "main.tex",
@@ -49,18 +55,22 @@ export async function checkIncluded(page, deployment, format) {
     const wantVisual = mode === "visual";
     if ((await visual.getAttribute("aria-checked")) !== String(wantVisual)) await visual.click();
     await page.locator(sourceSelector).first().waitFor({state: "visible"});
-    const host = page.locator(".cm-content");
-    assert.match(await host.textContent(), /sections\/included/);
+    assert.match(await page.evaluate(readSource, wantVisual), /sections\/included/);
     await passage.dblclick({ position: { x: 40, y: 12 } });
     const flash = page.locator(landing);
     await flash.waitFor({ state: "visible", timeout: 5000 });
     assert.match(await flash.textContent(), /distinctive included passage/,
       `${format} preview jump landed in the included source in ${mode} mode`);
-    assert.match(await host.textContent(), /distinctive included passage/);
+    assert.match(await page.evaluate(readSource, wantVisual), /distinctive included passage/);
     if (wantVisual) await page.locator(".pm-paper .pmv2-content").filter({ hasText: "distinctive included passage" }).waitFor({ state: "visible" });
     await flash.waitFor({ state: "detached", timeout: 3000 });
     await page.getByText(fixture.main, {exact: true}).first().click();
-    await page.waitForFunction(() => document.querySelector(".cm-content")?.textContent.includes("sections/included"));
+    await page.waitForFunction(wantVisual => {
+      const source = wantVisual
+        ? document.querySelector(".pm-paper")?.pmV2?.getSnapshot().source
+        : document.querySelector(".cm-content")?.textContent;
+      return source?.includes("sections/included");
+    }, wantVisual);
     if (!wantVisual) await visual.click();
     await page.locator(".pm-paper .pmv2-content").waitFor({ state: "visible" });
   }
