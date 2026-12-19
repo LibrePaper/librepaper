@@ -1480,7 +1480,9 @@ mod revocation {
         wait_for_type(&mut owner_ws, "doc-update", Duration::from_secs(5)).await;
         assert_eq!(document_update_rows(&catalog, document_id).await, 0);
 
-        // Let the successful authorization from the edit age out before
+        assert_eq!(failed_flush_attempts(&catalog).await, 0);
+
+        // Let the handshake authorization age out before
         // revoking the link, then send the ping without another delay.
         tokio::time::sleep(Duration::from_millis(1100)).await;
         sqlx::query("UPDATE share_links SET revoked_at=now() WHERE document_id=$1")
@@ -1489,9 +1491,9 @@ mod revocation {
             .await
             .expect("revoke the edit link without running the all-socket sweep");
 
-        // The ping reaches the real per-frame authorization check. The close
-        // and room departure must proceed even while its flush transaction is
-        // failing in the trigger.
+        // The ping prompts a recheck. The periodic check can win this race.
+        // Both paths must close the socket and leave the room even when
+        // the trigger rejects the flush.
         let _ = editor_ws
             .send(WsMessage::Text(json!({"type": "ping"}).to_string().into()))
             .await;
