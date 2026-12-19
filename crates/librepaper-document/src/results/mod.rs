@@ -90,3 +90,47 @@ impl DocumentMetadata {
 pub fn document_metadata(source_format: &str) -> DocumentMetadata {
     DocumentMetadata::from_source_format(source_format)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{document_metadata, DocumentMetadata, DraftFormat, ExecutionEngine};
+
+    #[test]
+    fn stored_quarto_source_uses_markdown_draft_and_quarto_engine() {
+        assert_eq!(
+            document_metadata("quarto"),
+            DocumentMetadata {
+                execution_engine: ExecutionEngine::Quarto,
+                draft_format: DraftFormat::Markdown,
+            }
+        );
+    }
+
+    #[test]
+    fn missing_stored_format_preserves_the_legacy_html_default() {
+        assert_eq!(
+            document_metadata(""),
+            DocumentMetadata {
+                execution_engine: ExecutionEngine::None,
+                draft_format: DraftFormat::Html,
+            }
+        );
+    }
+
+    #[test]
+    fn unknown_stored_format_becomes_other_with_no_engine() {
+        assert_eq!(
+            document_metadata("future-format"),
+            DocumentMetadata {
+                execution_engine: ExecutionEngine::None,
+                draft_format: DraftFormat::Other,
+            }
+        );
+    }
+
+    #[test]
+    fn explicit_metadata_rejects_legacy_and_unknown_aliases() {
+        assert!(DraftFormat::parse("quarto").is_err());
+        assert!(ExecutionEngine::parse("calepin").is_err());
+    }
+}

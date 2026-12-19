@@ -10,7 +10,7 @@ const encode = bytes => Buffer.from(bytes).toString("base64");
 const decode = encoded => Buffer.from(encoded, "base64");
 const head = doc => encode(doc.oplogVersion().encode());
 
-function client(name, persistence, mayEdit = true) {
+function client(name, persistence, mayEdit = true, peerId) {
   const sent = [];
   let state;
   let closed = false;
@@ -20,6 +20,7 @@ function client(name, persistence, mayEdit = true) {
     onState: current => { state = current; },
     persistence, mayEdit,
   });
+  if (peerId !== undefined) session.doc.setPeerId(peerId);
   const history = createEditHistory(session.doc, { mergeInterval: 0 });
   return {
     session, history, sent, state: () => state,
@@ -323,4 +324,165 @@ for (const seed of seeds) {
   test(`workspace state trace seed ${seed}`, async () => {
     await exercise(seed, generated(seed));
   });
+}
+
+function overlapSchedule(seed, variant) {
+  let state = seed >>> 0;
+  function pick(size) {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+    return (state >>> 16) % size;
+  }
+
+  const from = 1 + pick(5);
+  const to = from + 4 + pick(8 - from);
+  const whole = [from, to];
+  const ranges = {
+    exact: { offline: whole, writer: whole, deleter: whole },
+    nested: { offline: [from + 1, to - 1], writer: whole, deleter: [from + 1, to] },
+    staggered: { offline: [from + 1, to - 1], writer: [from + 2, to], deleter: [from, to - 2] },
+  }[variant];
+  const offline = pick(3);
+  const writer = (offline + 1 + pick(2)) % 3;
+  const deleter = 3 - offline - writer;
+  const joinRows = ["insert", "delete"];
+  joinRows.splice(pick(3), 0, "other-delete");
+  joinRows.splice(pick(joinRows.length + 1), 0, "insert");
+
+  return {
+    ranges, offline, writer, deleter, joinRows,
+    inserts: [String.fromCharCode(65 + pick(26)), String.fromCharCode(97 + pick(26))],
+    deliverCatchupFirst: pick(2) === 0,
+  };
+}
+
+async function overlappingTrace(seed, variant) {
+  const schedule = overlapSchedule(seed, variant);
+  const { ranges, inserts, joinRows } = schedule;
+  const server = new LoroDoc();
+  const replicas = [0, 1, 2].map(index => client(`overlap-${index}`, undefined, true, index + 1));
+  const offline = replicas[schedule.offline];
+  const writer = replicas[schedule.writer];
+  const deleter = replicas[schedule.deleter];
+  const source = "<0123456789>";
+  const deletedOffsets = Array.from(source, (_, offset) =>
+    Object.values(ranges).some(([from, to]) => from <= offset && offset < to));
+  // Each schedule has a contiguous deletion union. Its complement must
+  // survive exactly, on either side of the concurrent inserts.
+  const prefix = source.slice(0, deletedOffsets.indexOf(true));
+  const suffix = source.slice(deletedOffsets.lastIndexOf(true) + 1);
+  const expectedInserts = [...inserts].sort().join("");
+  let stage = "bootstrap";
+  let fileId;
+
+  function receive(replica) {
+    assert.equal(replica.sent.length, 1, "one outgoing update");
+    const { update, seq } = replica.sent.shift();
+    server.import(decode(update));
+    replica.session.acknowledge(seq);
+    return update;
+  }
+
+  function edit(replica, from, to, expected, insert) {
+    const { session, history } = replica;
+    const readSnapshot = () => readEditSnapshot(session.doc, fileId, "overlap.md", session.doc.opCount());
+    const plan = planSourceEdits(readSnapshot(), [{ from, to, expected, insert }]);
+    assert.ok(plan, "overlapping source plan");
+    const result = history.runRpc(() => submitEditTransaction(plan, {
+      readSnapshot, history, anchors: session.anchors, anchorMemory: session.anchorMemory,
+    }), fileId);
+    assert.equal(result.accepted, true, "accepted overlapping edit");
+  }
+
+  function checkSource(actual, middle) {
+    assert.equal(actual.slice(0, prefix.length), prefix, "untouched prefix");
+    assert.equal(actual.slice(-suffix.length), suffix, "untouched suffix");
+    // The two unique inserts must each survive once. Their relative order
+    // belongs to Loro, so the oracle makes no assertion about that order.
+    assert.equal([...actual.slice(prefix.length, -suffix.length)].sort().join(""), middle,
+      "deleted base characters and exact surviving inserts");
+  }
+
+  try {
+    fileId = replicas[0].session.addText("overlap.md", source);
+    const baselineUpdate = receive(replicas[0]);
+    const baseline = head(server);
+    for (const replica of replicas) {
+      await replica.session.start({
+        protocol, vector: baseline, durableVector: baseline, updates: [baselineUpdate],
+      });
+      assert.equal(replica.session.joined, true, "baseline joined");
+      receive(replica);
+      assert.equal(replica.state().pending, 0, "baseline durable");
+    }
+
+    stage = "concurrent edits";
+    offline.session.disconnected();
+    edit(offline, ...ranges.offline, source.slice(...ranges.offline), inserts[0]);
+    edit(writer, ...ranges.writer, source.slice(...ranges.writer), "");
+    const deletion = receive(writer);
+    const [writerStart] = ranges.writer;
+    edit(writer, writerStart, writerStart, "", inserts[1]);
+    const insertion = receive(writer);
+    edit(deleter, ...ranges.deleter, source.slice(...ranges.deleter), "");
+    const otherDeletion = receive(deleter);
+    for (const [replica, [from, to], insert] of [
+      [offline, ranges.offline, inserts[0]],
+      [writer, ranges.writer, inserts[1]],
+      [deleter, ranges.deleter, ""],
+    ]) {
+      assert.equal(replica.session.textOf(fileId).toString(),
+        source.slice(0, from) + insert + source.slice(to), "source before peer delivery");
+    }
+
+    stage = "reconnect with delayed and reordered rows";
+    const rows = { insert: insertion, delete: deletion, "other-delete": otherDeletion };
+    const beforeCatchup = server.oplogVersion();
+    const beforeCatchupHead = head(server);
+    offline.sent.length = 0;
+    await offline.session.rows({
+      protocol, vector: beforeCatchupHead, durableVector: beforeCatchupHead,
+      updates: joinRows.map(label => rows[label]),
+    });
+    assert.equal(offline.session.joined, true, "joined after dependent row arrived before its prerequisite");
+    checkSource(offline.session.textOf(fileId).toString(), expectedInserts);
+    assert.equal(offline.sent[0]?.update,
+      encode(offline.session.doc.export({ mode: "update", from: beforeCatchup })),
+      "only history missing from the room is uploaded");
+    const catchup = receive(offline);
+    assert.ok(offline.state().pending > 0, "acknowledgement leaves offline edits pending");
+    offline.session.durable(beforeCatchupHead);
+    assert.ok(offline.state().pending > 0, "stale durable head cannot cover offline edits");
+
+    stage = "replica convergence";
+    for (const [replica, updates] of [
+      [writer, [otherDeletion]],
+      [deleter, [insertion, deletion, insertion]],
+    ]) {
+      const deliveries = schedule.deliverCatchupFirst ? [catchup, ...updates] : [...updates, catchup];
+      for (const update of [...deliveries, catchup]) replica.session.apply(update);
+    }
+    const roomSource = server.getMap("files").get(fileId).toString();
+    checkSource(roomSource, expectedInserts);
+    for (const replica of replicas) {
+      assert.equal(replica.session.textOf(fileId).toString(), roomSource, "identical room and replica source");
+      assert.equal(replica.session.doc.oplogVersion().compare(server.oplogVersion()), 0, "identical room and replica vectors");
+      replica.session.durable(head(server));
+      assert.equal(replica.state().pending, 0, "complete durable head covers local edits");
+    }
+  } catch (error) {
+    const observed = replicas.map(replica => ({
+      source: fileId && replica.session.textOf(fileId)?.toString(),
+      pending: replica.state()?.pending,
+      vector: head(replica.session.doc),
+    }));
+    throw new Error(JSON.stringify({ seed, variant, stage, schedule, prefix, suffix, expectedInserts, observed, room: head(server) }), { cause: error });
+  } finally {
+    for (const replica of replicas) replica.close();
+  }
+}
+
+for (const seed of seeds) {
+  for (const variant of ["exact", "nested", "staggered"]) {
+    test(`${variant} overlapping workspace edits seed ${seed}`, () => overlappingTrace(seed, variant));
+  }
 }

@@ -444,4 +444,24 @@ mod tests {
     fn org_document_format() {
         assert_eq!(document_format("paper.org"), Some("org"));
     }
+
+    #[test]
+    fn quarto_title_prefers_front_matter_over_the_heading() {
+        let source = "\u{feff}---\r\ntitle: 'Analysis: Results'\r\n...\r\n# Draft";
+        assert_eq!(title_from_quarto(source), "Analysis: Results");
+    }
+
+    #[test]
+    fn quarto_title_falls_back_to_heading_while_metadata_is_incomplete() {
+        let source = "---\ntitle: Unfinished\n# Draft";
+        assert_eq!(title_from_quarto(source), "Draft");
+    }
+
+    #[test]
+    fn publish_format_accepts_case_and_legacy_extension_aliases() {
+        assert_eq!(document_format("draft.MARKDOWN"), Some("markdown"));
+        assert_eq!(document_format("draft.LTX"), Some("latex"));
+        assert_eq!(document_format("draft.QMD"), Some("quarto"));
+        assert_eq!(document_format("draft.qmd.bak"), None);
+    }
 }

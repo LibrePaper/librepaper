@@ -90,7 +90,7 @@ pub fn describe_seconds(seconds: i64) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::parse_retention;
+    use super::{describe_seconds, parse_expire_from, parse_retention};
 
     #[test]
     fn positive_subsecond_retention_cannot_turn_expiry_off() {
@@ -98,5 +98,33 @@ mod tests {
         assert!(parse_retention("0.5s").is_err());
         assert_eq!(parse_retention("1s").unwrap(), 1);
         assert_eq!(parse_retention("never").unwrap(), 0);
+    }
+
+    #[test]
+    fn retention_accepts_fractional_days_and_compound_durations() {
+        assert_eq!(parse_retention(" 0.5D ").unwrap(), 43_200);
+        assert_eq!(parse_retention("1h30m500ms").unwrap(), 5_400);
+        assert_eq!(parse_retention(" OFF ").unwrap(), 0);
+    }
+
+    #[test]
+    fn retention_rejects_zero_and_durations_with_trailing_numbers() {
+        assert!(parse_retention("0s").is_err());
+        assert!(parse_retention("1h30").is_err());
+        assert!(parse_retention("NaNd").is_err());
+    }
+
+    #[test]
+    fn expiry_origin_defaults_to_updated_and_normalizes_created() {
+        assert_eq!(parse_expire_from(" ").unwrap(), "updated");
+        assert_eq!(parse_expire_from(" CREATED ").unwrap(), "created");
+        assert!(parse_expire_from("published").is_err());
+    }
+
+    #[test]
+    fn expiry_label_uses_the_largest_exact_day_or_hour_unit() {
+        assert_eq!(describe_seconds(86_400), "1d");
+        assert_eq!(describe_seconds(7_200), "2h");
+        assert_eq!(describe_seconds(5_400), "5400s");
     }
 }

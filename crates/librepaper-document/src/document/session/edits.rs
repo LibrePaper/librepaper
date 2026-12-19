@@ -245,3 +245,109 @@ mod overlap_tests {
         assert_eq!(run(&[edit(2, 2, "Y"), edit(0, 2, "X")]), None);
     }
 }
+
+#[cfg(test)]
+mod mutation_tests {
+    use super::*;
+    use crate::document::session::{assets_of, new_doc, paths_of, text_ids_of, text_of};
+
+    #[test]
+    fn an_out_of_bounds_batch_leaves_the_text_unchanged() {
+        let doc = new_doc();
+        put_text(&doc, "main.tex", "a😀b");
+        let edits = [
+            Edit {
+                at: 0,
+                delete: 1,
+                insert: "A".into(),
+            },
+            Edit {
+                at: 3,
+                delete: usize::MAX,
+                insert: "B".into(),
+            },
+        ];
+        assert!(!apply_edits_at(&doc, "main.tex", &edits));
+        assert_eq!(text_of(&doc, "main.tex").as_deref(), Some("a😀b"));
+    }
+
+    #[test]
+    fn an_edit_requires_a_text_at_the_path() {
+        let doc = new_doc();
+        Roots::new(&doc)
+            .paths()
+            .insert("orphan", "orphan.tex")
+            .unwrap();
+
+        assert!(!apply_edits_at(&doc, "missing.tex", &[]));
+        assert!(!apply_edits_at(&doc, "orphan.tex", &[]));
+        assert!(!rename_path(&doc, "orphan.tex", "new.tex"));
+        assert_eq!(
+            paths_of(&doc).get("orphan").map(String::as_str),
+            Some("orphan.tex")
+        );
+    }
+
+    #[test]
+    fn explicit_creation_refuses_an_existing_id_or_path() {
+        let doc = new_doc();
+        assert!(put_text_with_id(&doc, "id", "main.tex", ""));
+        assert!(!put_text_with_id(&doc, "id", "other.tex", "same id"));
+        assert!(!put_text_with_id(&doc, "other", "main.tex", "same path"));
+
+        assert_eq!(text_of(&doc, "main.tex").as_deref(), Some(""));
+        assert_eq!(text_of(&doc, "other.tex"), None);
+        assert_eq!(
+            text_ids_of(&doc).get("main.tex").map(String::as_str),
+            Some("id")
+        );
+        assert_eq!(put_text(&doc, "main.tex", "new body"), "id");
+        assert_eq!(text_of(&doc, "main.tex").as_deref(), Some("new body"));
+    }
+
+    #[test]
+    fn renaming_to_an_occupied_path_preserves_both_files() {
+        let doc = new_doc();
+        put_text(&doc, "main.tex", "first");
+        put_text(&doc, "other.tex", "second");
+
+        assert!(!rename_path(&doc, "main.tex", "other.tex"));
+        assert!(!rename_path(&doc, "missing.tex", "new.tex"));
+        assert_eq!(text_of(&doc, "main.tex").as_deref(), Some("first"));
+        assert_eq!(text_of(&doc, "other.tex").as_deref(), Some("second"));
+    }
+
+    #[test]
+    fn removing_a_text_clears_its_id_and_path() {
+        let doc = new_doc();
+        assert!(put_text_with_id(&doc, "retired", "main.tex", "first"));
+        assert!(put_text_with_id(&doc, "keep", "other.tex", "second"));
+
+        assert!(remove_path(&doc, "main.tex"));
+        assert!(!remove_path(&doc, "main.tex"));
+        assert_eq!(text_of(&doc, "main.tex"), None);
+        assert_eq!(text_of(&doc, "other.tex").as_deref(), Some("second"));
+        assert!(!paths_of(&doc).contains_key("retired"));
+        assert!(put_text_with_id(&doc, "retired", "main.tex", "recreated"));
+        assert_eq!(text_of(&doc, "main.tex").as_deref(), Some("recreated"));
+    }
+
+    #[test]
+    fn asset_removal_preserves_other_names_for_the_same_digest() {
+        let doc = new_doc();
+        put_asset(&doc, "first.png", "original");
+        put_asset(&doc, "first.png", "shared");
+        put_asset(&doc, "second.png", "shared");
+
+        assert_eq!(
+            assets_of(&doc).get("first.png").map(String::as_str),
+            Some("shared")
+        );
+        assert!(remove_asset(&doc, "first.png"));
+        assert!(!remove_asset(&doc, "first.png"));
+        assert_eq!(
+            assets_of(&doc),
+            std::collections::BTreeMap::from([("second.png".into(), "shared".into())])
+        );
+    }
+}

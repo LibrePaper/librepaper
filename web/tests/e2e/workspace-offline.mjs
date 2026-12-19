@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { installRoomOutage, disconnectRoom, restoreRoom } from "../helpers/room-outage.mjs";
 // Exercise a signed-in Reader's real disconnect, local durability, reload,
-// browser restart and reconnect path. Requires a built binary, Chromium and disposable PostgreSQL.
+// renderer crash, browser restart and reconnect path. Requires a built binary, Chromium and disposable PostgreSQL.
 import { chromium } from "playwright-core";
 import { requireChromiumExecutable } from "../helpers/browser-executable.mjs";
 import { deploymentBinary, startDeployment, until } from "../helpers/deployment.mjs";
@@ -19,6 +19,7 @@ const original = "# Offline reader\n\nAn initial paragraph.\n";
 const visualEdit = " Café 東京 🌱";
 const firstEdit = "First edit after disconnect.";
 const reloadEdit = "Second edit after reload.";
+const crashEdit = "Third edit before renderer crash.";
 const pageUrl = (slug) => new URL(`/docs/${slug}`, deployment.browserBase).href;
 let profile;
 let context;
@@ -86,6 +87,12 @@ async function openProfile() {
   page.setDefaultTimeout(20000);
 }
 
+async function blockRoomOnNavigation(targetPage) {
+  await targetPage.addInitScript((origin) => {
+    if (location.origin === origin) sessionStorage.setItem("blockRoom", "1");
+  }, new URL(deployment.browserBase).origin);
+}
+
 async function main() {
   profile = await mkdtemp(join(tmpdir(), "librepaper-workspace-offline-"));
   await openProfile();
@@ -145,25 +152,44 @@ async function main() {
   assert.equal(await page.evaluate(() => navigator.onLine), false);
   assert.equal(textIn(await snapshot(slug)), original, "offline edits still exist only in this profile");
 
+  await append(crashEdit);
+  await requestOfflineStatus();
+  const expectedAfterCrash = `${expectedAfterReload}${crashEdit}\n`;
+  await until("offline editor has exact pre-crash source", async () => await editorText() === expectedAfterCrash, 15000);
+
+  const crashedPage = page;
+  const session = await context.newCDPSession(crashedPage);
+  const crashed = crashedPage.waitForEvent("crash", { timeout: 60000 });
+  // The renderer may disappear before it replies to the CDP command.
+  void session.send("Page.crash").catch(() => {});
+  await crashed;
+
+  page = await context.newPage();
+  page.setDefaultTimeout(20000);
+  await blockRoomOnNavigation(page);
+  await page.goto(pageUrl(slug));
+  await page.locator(".cm-content").waitFor({ state: "visible" });
+  await until("offline page recovers exact source after renderer crash", async () => await editorText() === expectedAfterCrash, 20000);
+  assert.equal(await page.evaluate(() => navigator.onLine), false);
+  assert.equal(textIn(await snapshot(slug)), original, "renderer crash recovery leaves offline edits undelivered");
+
   // Closing the persistent context exits Chromium and leaves the profile on disk.
   await context.close();
   context = undefined;
   await openProfile();
-  await page.addInitScript((origin) => {
-    if (location.origin === origin) sessionStorage.setItem("blockRoom", "1");
-  }, new URL(deployment.browserBase).origin);
+  await blockRoomOnNavigation(page);
   await page.goto(pageUrl(slug));
   await waitOfflineBadgeSustained();
-  await until("browser restart hydrates all local edits", async () => await editorText() === expectedAfterReload, 20000);
+  await until("browser restart hydrates all local edits", async () => await editorText() === expectedAfterCrash, 20000);
   assert.equal(textIn(await snapshot(slug)), original, "relaunch leaves offline edits undelivered");
 
   // Let the room reconnect automatically without another reload.
   await restoreRoom(page);
   await until("room reconnects", () => page.locator("nav .presence .presence-offline").count().then((count) => count === 0), 30000);
-  await until("exact source reaches server", async () => textIn(await snapshot(slug)) === expectedAfterReload, 30000);
-  await until("reconnected editor converges exactly", async () => await editorText() === expectedAfterReload, 30000);
-  assert.equal(textIn(await snapshot(slug)), expectedAfterReload, "server snapshot contains the exact recovered text");
-  console.log("workspace offline e2e: disconnected edits survived reload and browser restart, then converged after reconnect");
+  await until("exact source reaches server", async () => textIn(await snapshot(slug)) === expectedAfterCrash, 30000);
+  await until("reconnected editor converges exactly", async () => await editorText() === expectedAfterCrash, 30000);
+  assert.equal(textIn(await snapshot(slug)), expectedAfterCrash, "server snapshot contains the exact recovered text");
+  console.log("workspace offline e2e: disconnected edits survived reload, renderer crash and browser restart, then converged after reconnect");
 }
 
 try {

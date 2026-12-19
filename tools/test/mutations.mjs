@@ -9,6 +9,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const webRoot = fileURLToPath(new URL("../../web/", import.meta.url));
 const transactions = "tests/unit/edit-transactions.mjs";
 const session = "tests/unit/project-session.mjs";
+const offline = "tests/unit/offline-persistence.mjs";
 const replay = {
   suite: "tests/unit/workspace-trace.mjs",
   seed: 42,
@@ -45,6 +46,90 @@ export const pilot = [
     suites: [transactions, "tests/unit/edit-history.mjs"],
     before: "isolateUndo || currentManager === isolatedManager ? currentManager : null",
     after: "isolateUndo ? currentManager : null",
+  },
+  {
+    name: "acknowledge a changed source at the old revision",
+    file: "src/lib/edit-transactions.js",
+    suites: [transactions],
+    before: "result.revision > plan.baseRevision",
+    after: "result.revision >= plan.baseRevision",
+  },
+  {
+    name: "report undo success without applying the undo",
+    file: "src/lib/edit-history.js",
+    suites: [transactions, replay.suite],
+    before: "  manager.undo();\n  return true;",
+    after: "  return true;",
+  },
+  {
+    name: "export an empty catch-up after reconnect",
+    file: "src/lib/project-session.js",
+    suites: [session],
+    before: 'const whole = doc.export({ mode: "update", from });',
+    after: 'const whole = doc.export({ mode: "update", from: doc.oplogVersion() });',
+  },
+  {
+    name: "complete a join while a concurrent peer row is missing",
+    file: "src/lib/project-session.js",
+    suites: [session],
+    before: "if (coverage !== 0 && coverage !== 1) {",
+    after: "if (coverage === -1) {",
+  },
+  {
+    name: "replace newer durable coverage with an older receipt",
+    file: "src/lib/project-session.js",
+    suites: [session],
+    before: "durableCoverage = mergeVectors(durableCoverage, next);",
+    after: "durableCoverage = next;",
+  },
+  {
+    name: "discard deferred offline edits after receiving the server base",
+    file: "src/lib/project-session.js",
+    suites: [session],
+    before: "          noteImport(doc.importBatch(deferred));",
+    after: "",
+  },
+  {
+    name: "hide an offline transaction abort from the caller",
+    file: "src/lib/offline-persistence.js",
+    suites: [offline],
+    before: "            events.failed(error);\n            throw error;",
+    after: "            events.failed(error);",
+  },
+  {
+    name: "advance the offline vector without storing the edit",
+    file: "src/lib/offline-persistence.js",
+    suites: [offline],
+    before: 'from: VersionVector.decode(persistedVector)',
+    after: 'from: doc.oplogVersion()',
+  },
+  {
+    name: "delete delta rows without folding them into the compacted snapshot",
+    file: "src/lib/offline-persistence.js",
+    suites: [offline],
+    before: "merging.import(new Uint8Array(current.snapshot));\n              for (const item of pending) merging.import(new Uint8Array(item.update));",
+    after: "merging.import(new Uint8Array(current.snapshot));",
+  },
+  {
+    name: "skip the first byte of each update chunk",
+    file: "src/lib/project-session.js",
+    suites: [session],
+    before: "update.subarray(from, Math.min(update.byteLength, from + UPDATE_CHUNK_BYTES))",
+    after: "update.subarray(from + 1, Math.min(update.byteLength, from + UPDATE_CHUNK_BYTES))",
+  },
+  {
+    name: "duplicate a file selected at a stale path",
+    file: "src/lib/project-session.js",
+    suites: [session],
+    before: "const file = this.list().find((file) => file.kind === entry.kind && file.id === entry.id && file.path === entry.path);",
+    after: "const file = this.list().find((file) => file.kind === entry.kind && file.id === entry.id);",
+  },
+  {
+    name: "collapse a peer selection to its anchor",
+    file: "src/lib/project-session.js",
+    suites: [session],
+    before: "const head = published.head ? offsetOf(Cursor.decode(published.head)) : from;",
+    after: "const head = from;",
   },
 ];
 

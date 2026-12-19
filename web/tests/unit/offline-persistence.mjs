@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { LoroDoc } from "loro-crdt";
 import { durableProjectPersistence } from "../../src/lib/offline-persistence.js";
-import { projectIdentity } from "../../src/lib/project-identity.js";
+import { projectIdentity, projectIdentityKey } from "../../src/lib/project-identity.js";
 import { createProjectSession } from "../../src/lib/project-session.js";
 
 function request(value) {
@@ -175,5 +175,400 @@ test("a session recovers a quota-aborted edit locally while it still awaits serv
   } finally {
     reopened?.leave();
     session.leave();
+  }
+});
+
+const identity = projectIdentity({
+  server: "https://example.test",
+  documentId: "22222222-2222-4222-8222-222222222222",
+});
+
+function storedCopy(snapshot, initialUpdates = [], legacyIdentity = null) {
+  const key = projectIdentityKey(identity);
+  const legacyKey = legacyIdentity && projectIdentityKey(legacyIdentity);
+  const states = new Map([[legacyKey || key, snapshot]]);
+  let rows = initialUpdates;
+  let nextWrite;
+  const database = {
+    close() {},
+    transaction(stores, mode) {
+      const changes = [];
+      const transaction = {
+        objectStore(store) {
+          assert.ok([stores].flat().includes(store));
+          if (store === "states") return {
+            get: (key) => request(states.get(key)),
+            put: (value, key) => changes.push(() => states.set(key, value)),
+            delete: (key) => changes.push(() => states.delete(key)),
+          };
+          assert.equal(store, "updates");
+          return {
+            index: () => ({
+              getAll: () => request(rows.slice()),
+              count: () => request(rows.length),
+            }),
+            add: (row) => changes.push(() => { rows = [...rows, row]; }),
+            delete: ([, id]) => changes.push(() => {
+              rows = rows.filter((row) => row.id !== id);
+            }),
+          };
+        },
+      };
+      if (mode === "readwrite") {
+        const finish = nextWrite;
+        nextWrite = undefined;
+        setImmediate(() => {
+          const error = finish?.();
+          if (error) {
+            transaction.error = error;
+            transaction.onabort();
+            return;
+          }
+          for (const change of changes) change();
+          transaction.oncomplete();
+        });
+      }
+      return transaction;
+    },
+  };
+  return {
+    persistence: durableProjectPersistence(identity, { open: () => request(database) }, legacyIdentity),
+    get state() { return states.get(key); },
+    get legacyState() { return states.get(legacyKey); },
+    get rows() { return rows; },
+    abortNextWrite(error) { nextWrite = () => error; },
+  };
+}
+
+function append(doc, value) {
+  const text = doc.getText("t");
+  text.insert(text.length, value);
+  doc.commit();
+}
+
+function snapshotRecord(doc) {
+  return {
+    version: 3,
+    snapshot: doc.export({ mode: "snapshot" }),
+    vector: doc.oplogVersion().encode(),
+  };
+}
+
+function openCopy(persistence, failures = []) {
+  const doc = new LoroDoc();
+  const handle = persistence.open(doc, {
+    hydrated() {},
+    writing() {},
+    persisted() {},
+    failed(error) { failures.push(error); },
+  });
+  return { doc, handle, failures };
+}
+
+async function assertReopened(persistence, expected) {
+  const { doc, handle, failures } = openCopy(persistence);
+  try {
+    await handle.hydration;
+    assert.deepEqual(failures, []);
+    assert.equal(doc.getText("t").toString(), expected.getText("t").toString());
+    assert.equal(doc.oplogVersion().compare(expected.oplogVersion()), 0);
+  } finally {
+    handle.close();
+  }
+}
+
+test("a first offline copy is atomic when its snapshot write aborts", async () => {
+  const store = storedCopy(undefined);
+  const { doc, handle, failures } = openCopy(store.persistence);
+  try {
+    await handle.hydration;
+    append(doc, "first offline edit");
+    const error = new DOMException("Aborted", "AbortError");
+    store.abortNextWrite(error);
+    await assert.rejects(handle.flush(), { name: "AbortError" });
+    assert.deepEqual(failures, [error]);
+    assert.equal(store.state, undefined);
+    assert.deepEqual(store.rows, []);
+
+    append(doc, " and another");
+    await handle.flush();
+    assert.equal(store.state.version, 3);
+    assert.deepEqual(store.rows, []);
+    await assertReopened(store.persistence, doc);
+
+    await handle.discard();
+    assert.equal(store.state, undefined);
+    assert.deepEqual(store.rows, []);
+    await assertReopened(store.persistence, new LoroDoc());
+  } finally {
+    handle.close();
+  }
+});
+
+test("hydration joins deltas stored out of causal order and appends from their combined vector", async () => {
+  const seed = new LoroDoc();
+  append(seed, "base");
+  const record = snapshotRecord(seed);
+  const base = seed.oplogVersion();
+  append(seed, " first");
+  const first = seed.export({ mode: "update", from: base });
+  const midpoint = seed.oplogVersion();
+  append(seed, " second");
+  const second = seed.export({ mode: "update", from: midpoint });
+  const store = storedCopy(record, [
+    { id: "a", update: second },
+    { id: "b", update: first },
+  ]);
+  const { doc, handle, failures } = openCopy(store.persistence);
+  try {
+    await handle.hydration;
+    assert.deepEqual(failures, []);
+    assert.equal(handle.hydrationFacts().rows, 2);
+    assert.equal(doc.getText("t").toString(), "base first second");
+    assert.equal(doc.oplogVersion().compare(seed.oplogVersion()), 0);
+    append(doc, " third");
+    await handle.flush();
+
+    const isolated = new LoroDoc();
+    isolated.import(seed.export({ mode: "snapshot" }));
+    isolated.import(store.rows.at(-1).update);
+    assert.equal(isolated.oplogVersion().compare(doc.oplogVersion()), 0);
+    await assertReopened(store.persistence, doc);
+  } finally {
+    handle.close();
+  }
+});
+
+test("deferred edits stay on disk until replay supplies their missing base", async () => {
+  const remote = new LoroDoc();
+  append(remote, "server base");
+  const base = remote.export({ mode: "snapshot" });
+  const baseVector = remote.oplogVersion();
+  append(remote, " deferred");
+  const deferred = remote.export({ mode: "update", from: baseVector });
+  const record = { version: 3, snapshot: deferred };
+  const store = storedCopy(record);
+  const { doc, handle, failures } = openCopy(store.persistence);
+  try {
+    await handle.hydration;
+    assert.deepEqual(failures, []);
+    assert.equal(handle.hydrationFacts().discarded, true);
+    assert.equal(handle.hydrationFacts().deferredPieces, 1);
+    assert.equal(doc.getText("t").toString(), "");
+    await handle.flush();
+    assert.equal(store.state, record);
+    assert.deepEqual(store.rows, []);
+
+    append(doc, "independent ");
+    await handle.flush();
+    assert.equal(store.state, record);
+    assert.equal(store.rows.length, 1);
+
+    const deferredReader = openCopy(store.persistence);
+    try {
+      await deferredReader.handle.hydration;
+      assert.deepEqual(deferredReader.failures, []);
+      assert.deepEqual(deferredReader.handle.takeDeferred(), [deferred, store.rows[0].update]);
+    } finally {
+      deferredReader.handle.close();
+    }
+
+    doc.import(base);
+    doc.importBatch(handle.takeDeferred());
+    handle.deferredReplayed();
+    assert.equal(handle.hydrationFacts().deferredPieces, 0);
+    await handle.flush();
+    assert.deepEqual(store.rows, []);
+    assert.ok(doc.getText("t").toString().includes("server base deferred"));
+    assert.ok(doc.getText("t").toString().includes("independent "));
+    await assertReopened(store.persistence, doc);
+  } finally {
+    handle.close();
+  }
+});
+
+function captureIdleCallbacks(t) {
+  const idle = [];
+  const original = Object.getOwnPropertyDescriptor(globalThis, "requestIdleCallback");
+  Object.defineProperty(globalThis, "requestIdleCallback", {
+    configurable: true,
+    value: (callback) => idle.push(callback),
+  });
+  t.after(() => {
+    if (original) Object.defineProperty(globalThis, "requestIdleCallback", original);
+    else delete globalThis.requestIdleCallback;
+  });
+  return idle;
+}
+
+function compactionFixture() {
+  const seed = new LoroDoc();
+  append(seed, "base ");
+  const record = snapshotRecord(seed);
+  const rows = Array.from({ length: 255 }, (_, index) => {
+    const from = seed.oplogVersion();
+    append(seed, String(index % 10));
+    return { id: String(index).padStart(3, "0"), update: seed.export({ mode: "update", from }) };
+  });
+  return { seed, record, store: storedCopy(record, rows) };
+}
+
+test("idle compaction folds a full delta log into a snapshot and preserves subsequent edits", async (t) => {
+  const idle = captureIdleCallbacks(t);
+  const { seed, record, store } = compactionFixture();
+  const { doc, handle, failures } = openCopy(store.persistence);
+  try {
+    await handle.hydration;
+    assert.equal(doc.oplogVersion().compare(seed.oplogVersion()), 0);
+    append(doc, " before compaction");
+    await handle.flush();
+    assert.equal(store.rows.length, 256);
+    assert.equal(store.state, record);
+    assert.equal(idle.length, 1);
+
+    idle.shift()();
+    append(doc, " during compaction");
+    await handle.flush();
+    assert.deepEqual(failures, []);
+    assert.equal(store.rows.length, 1);
+    const compacted = new LoroDoc();
+    compacted.import(store.state.snapshot);
+    assert.equal(compacted.getText("t").toString(), seed.getText("t").toString() + " before compaction");
+    await assertReopened(store.persistence, doc);
+
+    await handle.discard();
+    assert.equal(store.state, undefined);
+    assert.deepEqual(store.rows, []);
+  } finally {
+    handle.close();
+  }
+});
+
+test("a corrupt snapshot can be discarded and replaced by a recovered copy", async () => {
+  const corrupt = { version: 3, snapshot: Uint8Array.of(1, 2, 3) };
+  const store = storedCopy(corrupt);
+  const { doc, handle, failures } = openCopy(store.persistence);
+  try {
+    await handle.hydration;
+    assert.equal(failures.length, 1);
+    assert.equal(store.state, corrupt);
+    assert.equal(doc.getText("t").toString(), "");
+    await handle.discard();
+  } finally {
+    handle.close();
+  }
+
+  const recovered = openCopy(store.persistence);
+  try {
+    await recovered.handle.hydration;
+    assert.deepEqual(recovered.failures, []);
+    append(recovered.doc, "recovered from server");
+    await recovered.handle.flush();
+    await assertReopened(store.persistence, recovered.doc);
+  } finally {
+    recovered.handle.close();
+  }
+});
+
+test("pagehide starts persisting a dirty copy before the debounce fires", async (t) => {
+  const target = new EventTarget();
+  for (const method of ["addEventListener", "removeEventListener"]) {
+    const original = Object.getOwnPropertyDescriptor(globalThis, method);
+    Object.defineProperty(globalThis, method, {
+      configurable: true,
+      value: target[method].bind(target),
+    });
+    t.after(() => {
+      if (original) Object.defineProperty(globalThis, method, original);
+      else delete globalThis[method];
+    });
+  }
+
+  const seed = new LoroDoc();
+  append(seed, "saved");
+  const store = storedCopy(snapshotRecord(seed));
+  const doc = new LoroDoc();
+  let writes = 0;
+  const saved = Promise.withResolvers();
+  const handle = store.persistence.open(doc, {
+    hydrated() {},
+    writing() { writes++; },
+    failed: saved.reject,
+    persisted: saved.resolve,
+  });
+  try {
+    await handle.hydration;
+    append(doc, " before pagehide");
+    assert.deepEqual(store.rows, []);
+    const beforeHide = writes;
+    target.dispatchEvent(new Event("pagehide"));
+    assert.ok(writes > beforeHide, "a write starts synchronously on pagehide");
+    await saved.promise;
+    assert.equal(store.rows.length, 1);
+    await assertReopened(store.persistence, doc);
+  } finally {
+    handle.close();
+  }
+});
+
+test("hydration moves a legacy identity and preserves its full history through the next save", async () => {
+  const seed = new LoroDoc();
+  append(seed, "legacy history");
+  const legacy = projectIdentity({
+    server: identity.origin,
+    slug: "legacy-project",
+    createdAt: "2026-01-01T00:00:00Z",
+  });
+  assert.notEqual(projectIdentityKey(identity), projectIdentityKey(legacy));
+  const previous = seed.export({ mode: "update" });
+  const store = storedCopy(previous, [], legacy);
+  const { doc, handle, failures } = openCopy(store.persistence);
+  try {
+    assert.equal(store.state, undefined);
+    assert.equal(store.legacyState, previous);
+    await handle.hydration;
+    assert.deepEqual(failures, []);
+    assert.equal(store.legacyState, undefined);
+    assert.equal(store.state, previous);
+    assert.equal(doc.oplogVersion().compare(seed.oplogVersion()), 0);
+    append(doc, " plus offline edit");
+    await handle.flush();
+    assert.equal(store.state.version, 3);
+    assert.equal(store.legacyState, undefined);
+    await assertReopened(store.persistence, doc);
+  } finally {
+    handle.close();
+  }
+});
+
+test("an aborted idle compaction retains its snapshot and full update log", async (t) => {
+  const idle = captureIdleCallbacks(t);
+  const { record, store } = compactionFixture();
+  const { doc, handle, failures } = openCopy(store.persistence);
+  try {
+    await handle.hydration;
+    append(doc, " durable edit");
+    await handle.flush();
+    const pending = store.rows;
+    assert.equal(pending.length, 256);
+
+    const error = new DOMException("Aborted", "AbortError");
+    store.abortNextWrite(error);
+    idle.shift()();
+    await handle.flush();
+    assert.deepEqual(failures, [error]);
+    assert.equal(store.state, record);
+    assert.equal(store.rows, pending);
+    await assertReopened(store.persistence, doc);
+
+    append(doc, " after abort");
+    await handle.flush();
+    idle.shift()();
+    await handle.flush();
+    assert.deepEqual(failures, [error]);
+    assert.deepEqual(store.rows, []);
+    await assertReopened(store.persistence, doc);
+  } finally {
+    handle.close();
   }
 });

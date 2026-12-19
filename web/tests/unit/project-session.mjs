@@ -1,6 +1,7 @@
-import { LoroDoc, VersionVector } from "loro-crdt";
+import { test } from "node:test";
+import { EphemeralStore, LoroDoc, VersionVector } from "loro-crdt";
 import assert from "node:assert/strict";
-import { createProjectSession } from "../../src/lib/project-session.js";
+import { createProjectSession, uniquePresences } from "../../src/lib/project-session.js";
 import { assertSameProject, projectIdentity, sameProject } from "../../src/lib/project-identity.js";
 
 const encode = (bytes) => btoa(String.fromCharCode(...bytes));
@@ -1558,3 +1559,378 @@ const unjoinablePersistence = (discards) => ({
 }
 
 console.log("project-session: persistence, identity, swap, directory changes, protocol join shapes, doc-gap, acknowledgement boundaries, pressure retry, join cancellation, join trace and unjoinable joins passed");
+
+// Directory commands carry both stable identity and the path the caller saw.
+test("directory commands reject stale paths and duplicate files independently", async () => {
+  const rules = { extensions: [".md", ".png"], text_extensions: [".md"], asset_extensions: [".png"],
+    derived_extensions: [], max_path: 200, max_files: 200, log_quota_bytes: 1000000, storage: { per_owner: 1000000 } };
+  const directory = createProjectSession({ send() {} });
+  try {
+    const original = directory.addText("draft.md", "first\r\nsecond");
+    const stale = directory.list()[0];
+    directory.renameFile(original, "paper.md", "text");
+    assert.equal(directory.idOf("draft.md"), "");
+    assert.equal(directory.idOf("paper.md"), original);
+    assert.throws(() => directory.duplicateEntry(stale, "copy.md", rules), {
+      message: "This file changed or was removed. Select it again.",
+    });
+    assert.throws(() => directory.removeEntries([directory.list()[0], stale]), {
+      message: "draft.md: this item changed or was removed. Select it again.",
+    });
+    assert.deepEqual(directory.list(), [{ id: original, path: "paper.md", kind: "text" }]);
+
+    const copy = directory.duplicateEntry(directory.list()[0], "copy.md", rules);
+    assert.notEqual(copy, original);
+    assert.equal(directory.idOf("copy.md"), copy);
+    assert.equal(directory.textOf(copy).toString(), "first\nsecond");
+    directory.textOf(copy).insert(0, "copy: ");
+    assert.equal(directory.textOf(original).toString(), "first\nsecond");
+
+    const sha = "c".repeat(64);
+    directory.putAsset("figure.png", sha);
+    const figure = directory.list().find(({ path }) => path === "figure.png");
+    assert.equal(directory.duplicateEntry(figure, "figure-copy.png", rules), "figure-copy.png");
+    assert.equal(directory.tree().digests["figure-copy.png"], sha);
+
+    directory.removeFile(copy);
+    directory.removeAsset("figure-copy.png");
+    assert.equal(directory.textOf(copy), null);
+    assert.deepEqual(directory.list().map(({ path }) => path), ["figure.png", "paper.md"]);
+  } finally {
+    directory.leave();
+  }
+});
+
+test("removing the final selected descendants cleans the explicit folder", async () => {
+  const directory = createProjectSession({ send() {} });
+  try {
+    directory.addText("chapter/one.md", "one");
+    const other = directory.addText("chapter/two.md", "two");
+    directory.putAsset("chapter/figure.png", "d".repeat(64));
+    directory.removeEntries([directory.list().find(({ id }) => id === other)]);
+    assert.deepEqual(directory.folders(), ["chapter"]);
+    const chapter = { kind: "folder", path: "chapter" };
+    directory.removeEntries([chapter, ...directory.list()]);
+    assert.deepEqual(directory.list(), []);
+    assert.deepEqual(directory.folders(), []);
+  } finally {
+    directory.leave();
+  }
+});
+
+test("render trees reflect pending text and isolate caller-owned maps", async () => {
+  const directory = createProjectSession({ send() {} });
+  try {
+    const id = directory.addText("paper.md", "before");
+    const first = directory.tree();
+    assert.deepEqual(first.files["paper.md"], { kind: "text", id });
+    first.texts["paper.md"] = "tampered";
+    delete first.files["paper.md"];
+    assert.equal(directory.tree().texts["paper.md"], "before");
+    directory.textOf(id).insert(6, " after");
+    assert.equal(directory.tree().texts["paper.md"], "before after");
+    directory.doc.commit();
+    assert.equal(directory.tree().texts["paper.md"], "before after");
+    directory.renameFile(id, "renamed.md");
+    assert.deepEqual(Object.keys(directory.tree().texts), ["renamed.md"]);
+  } finally {
+    directory.leave();
+  }
+});
+
+for (const [permissions, message] of [
+  [{ mayEdit: false }, "This project is read-only."],
+  [{ suggestOnly: true }, "You can only suggest changes to the text."],
+]) {
+  test(permissions.mayEdit === false ? "read-only directory mutations are rejected" : "suggest-only directory mutations are rejected", () => {
+    const restricted = createProjectSession({ send() {}, ...permissions });
+    try {
+      const entry = { id: "missing", path: "paper.md", kind: "text" };
+      for (const mutate of [
+        () => restricted.addText("paper.md"),
+        () => restricted.addFolder("chapter", {}),
+        () => restricted.relocate([entry], "elsewhere.md", {}, true),
+        () => restricted.removeEntries([entry]),
+        () => restricted.duplicateEntry(entry, "copy.md", {}),
+        () => restricted.removeFile(entry.id),
+      ]) {
+        assert.throws(mutate, { message });
+      }
+      if (permissions.suggestOnly) {
+        assert.throws(() => restricted.renameFile(entry.id, "rename.md"), { message });
+        assert.throws(() => restricted.removeAsset("figure.png"), { message });
+        assert.throws(() => restricted.putAsset("figure.png", "e".repeat(64)), { message });
+      }
+      assert.deepEqual(restricted.list(), []);
+      assert.deepEqual(restricted.folders(), []);
+    } finally {
+      restricted.leave();
+    }
+  });
+}
+
+for (const [label, suffix] of [
+  ["truncated length header", Uint8Array.of(0)],
+  ["truncated batch", Uint8Array.of(0, 0, 0, 2, 0)],
+]) {
+  test(`referenced rows reject a ${label} before importing any batch`, async () => {
+    const { base, head } = sourceLog();
+    const blob = new Uint8Array(4 + base.length + suffix.length);
+    new DataView(blob.buffer).setUint32(0, base.length);
+    blob.set(base, 4);
+    blob.set(suffix, 4 + base.length);
+    const digest = Buffer.from(await crypto.subtle.digest("SHA-256", blob)).toString("hex");
+    const joiner = createProjectSession({ send() {}, fetchReference: async () => blob });
+    try {
+      await assert.rejects(joiner.rows({
+        protocol: "librepaper.room.v3", vector: encode(head.encode()), ref: "rows", digest,
+      }), { message: "referenced document state failed its integrity check" });
+      assert.equal(joiner.joined, false);
+      assert.equal(joiner.doc.oplogVersion().length(), 0);
+      assert.deepEqual(joiner.list(), []);
+    } finally {
+      joiner.leave();
+    }
+  });
+}
+
+test("standalone persistence can finish after the session leaves", async () => {
+  const records = [];
+  let events;
+  let finishFlush;
+  let closed = 0;
+  const standalone = createProjectSession({
+    standalone: true,
+    send: (message) => assert.fail(`unexpected transport message ${message.type}`),
+    onState: (state) => records.push(state),
+    persistence: { open(_doc, handlers) {
+      events = handlers;
+      return {
+        flush: () => new Promise((resolve) => { finishFlush = resolve; }),
+        close: () => { closed += 1; },
+      };
+    } },
+  });
+  let left = false;
+  try {
+    assert.equal(standalone.joined, true);
+    standalone.addText("offline.md", "draft");
+    events.writing(3);
+    assert.equal(records.at(-1).pending, 3);
+    const flush = standalone.persist();
+    const reports = records.length;
+    standalone.leave();
+    left = true;
+    events.persisted();
+    finishFlush();
+    await flush;
+    standalone.apply("invalid");
+    standalone.applyPresence("invalid");
+    standalone.durable("invalid");
+    standalone.acknowledge(1);
+    assert.equal(closed, 1);
+    assert.equal(records.length, reports);
+    assert.equal(bodyOf(standalone), "draft");
+  } finally {
+    if (!left) standalone.leave();
+  }
+});
+
+test("server durability clears pending work after local storage fails to open", async () => {
+  const records = [];
+  const interrupted = createProjectSession({
+    send() {},
+    onState: (state) => records.push(state),
+    persistence: { open() { throw new Error("could not open local storage"); } },
+  });
+  try {
+    assert.equal(records.at(-1).local, false);
+    assert.equal(records.at(-1).localError, "could not open local storage");
+    await interrupted.persist();
+    interrupted.addText("offline.md", "draft");
+    assert.equal(records.at(-1).pending, 1);
+    assert.equal(interrupted.lastAcknowledgedAt(), null);
+    interrupted.durable(encode(interrupted.doc.oplogVersion().encode()));
+    assert.equal(records.at(-1).pending, 0);
+    assert.equal(records.at(-1).localError, "could not open local storage");
+    assert.equal(typeof interrupted.lastAcknowledgedAt(), "number");
+  } finally {
+    interrupted.leave();
+  }
+});
+
+test("presence records exclude the local browser and deduplicate tabs", async () => {
+  const local = { user: { tab: "mine" } };
+  const first = { user: { tab: "shared" } };
+  const latest = { user: { tab: "shared" } };
+  const untabbed = { user: {} };
+  const entries = [[1, local], [2, local], [3, null], [4, first], [5, latest], [6, untabbed]];
+  assert.deepEqual(uniquePresences(entries, { localClient: 1, localTab: "mine" }), [
+    { key: "shared", client: 5, state: latest },
+    { key: "client:6", client: 6, state: untabbed },
+  ]);
+  assert.deepEqual(uniquePresences(null), []);
+});
+
+test("participants and carets resolve to the current directory", async () => {
+  const directory = createProjectSession({ send() {}, presenceId: () => "local", accountId: "mine" });
+  try {
+    const file = directory.addText("paper.md", "abcd");
+    directory.inFile(file);
+    directory.ephemeral.set("user:other-tab", { account: "mine", name: "My Other Tab" });
+    directory.ephemeral.set("user:guest", { name: "Grace Brewster Hopper", file });
+    directory.ephemeral.set("user:alice-idle", { account: "alice", name: "Alice" });
+    directory.ephemeral.set("user:alice-editing", { account: "alice", name: "Alice", file, peer: "9", color: "blue" });
+    directory.ephemeral.set("user:unnamed", { file });
+    directory.ephemeral.set("unrelated", { name: "Ignored", file });
+    assert.deepEqual(directory.participants().sort((a, b) => a.key.localeCompare(b.key)), [
+      { key: "account:alice", name: "Alice", colour: "blue", file, peer: "9" },
+      { key: "user:guest", name: "Grace Brewster Hopper", colour: "", file, peer: "" },
+      { key: "user:unnamed", name: "Anonymous", colour: "", file, peer: "" },
+    ]);
+    assert.deepEqual(directory.whereEveryoneIs().get(file).sort(), ["?", "A", "GB"]);
+    assert.equal(directory.localPresence().file, file);
+
+    const anchor = directory.textOf(file).getCursor(1).encode();
+    const head = directory.textOf(file).getCursor(3).encode();
+    directory.ephemeral.set("9-cm-cursor", { anchor, head });
+    assert.deepEqual(directory.caretOf("9"), { file, anchor: 1, head: 3 });
+    directory.ephemeral.set("9-cm-cursor", { anchor });
+    assert.deepEqual(directory.caretOf("9"), { file, anchor: 1, head: 1 });
+    directory.ephemeral.set("bad-cm-cursor", { anchor: Uint8Array.of(255) });
+    assert.equal(directory.caretOf("bad"), null);
+    assert.equal(directory.caretOf("unknown"), null);
+    directory.removeFile(file);
+    assert.equal(directory.caretOf("9"), null);
+  } finally {
+    directory.leave();
+  }
+});
+
+test("oversize local updates travel in ordered chunks and replay exactly", () => {
+  const sent = [];
+  const editor = createProjectSession({ send: (message) => sent.push(message) });
+  try {
+    // Keep the payload above the chunk limit even if the update compresses text.
+    const bytes = Buffer.alloc(720_000);
+    let seed = 0x12345678;
+    for (let i = 0; i < bytes.length; i++) {
+      seed ^= seed << 13;
+      seed ^= seed >>> 17;
+      seed ^= seed << 5;
+      bytes[i] = seed & 0xff;
+    }
+    const body = bytes.toString("base64");
+    const file = editor.addText("large.md", body);
+    const [start, ...rest] = sent;
+    const end = rest.pop();
+    assert.equal(start.type, "doc-update-start");
+    assert.equal(start.chunks, 2);
+    assert.equal(rest.length, start.chunks);
+    const parts = rest.map((frame, index) => {
+      assert.equal(frame.type, "doc-update-chunk");
+      assert.equal(frame.seq, start.seq);
+      assert.equal(frame.index, index);
+      return Buffer.from(frame.update, "base64");
+    });
+    assert.equal(parts[0].length, 600_000);
+    assert.ok(parts[1].length > 0 && parts[1].length <= 600_000);
+    assert.deepEqual(end, { type: "doc-update-end", seq: start.seq });
+
+    const update = Buffer.concat(parts);
+    assert.equal(update.length, start.size);
+    const receiver = new LoroDoc();
+    receiver.import(update);
+    assert.equal(receiver.getMap("paths").get(file), "large.md");
+    assert.equal(receiver.getMap("files").get(file).toString(), body);
+    assert.equal(receiver.oplogVersion().compare(editor.doc.oplogVersion()), 0);
+    assert.equal(editor.unacknowledgedCount(), 1);
+    editor.acknowledge(start.seq);
+    assert.equal(editor.unacknowledgedCount(), 0);
+  } finally {
+    editor.leave();
+  }
+});
+
+test("presence throttles by key, answers new peers once and cancels delivery on leave", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
+  const sent = [];
+  const timers = new Map();
+  const heartbeat = new Set();
+  const remote = createProjectSession({ send() {}, presenceId: () => "alpha", presenceColour: () => "red" });
+  const editor = createProjectSession({
+    send: (message) => { if (message.type === "doc-presence") sent.push(message); },
+    presenceId: () => "zulu",
+    presenceColour: (_seed, taken) => taken.includes("red") ? "blue" : "red",
+    setTimer(callback, delay) { timers.set(callback, delay); return callback; },
+    clearTimer(callback) { timers.delete(callback); },
+    setRepeat(callback) { heartbeat.add(callback); return callback; },
+    clearRepeat(callback) { heartbeat.delete(callback); },
+  });
+  let left = false;
+  const flush = () => {
+    assert.equal(timers.size, 1);
+    const [callback] = timers.keys();
+    timers.delete(callback);
+    callback();
+  };
+  // Decode each frame independently so an equal-timestamp entry already in
+  // the recipient cannot mask the bytes the sender just published.
+  const receive = () => sent.splice(0).map(({ update }) => {
+    const recipient = new EphemeralStore(30_000);
+    try {
+      recipient.apply(decode(update));
+      return recipient.getAllStates();
+    } finally {
+      recipient.destroy();
+    }
+  });
+  try {
+    await editor.start({ protocol: "librepaper.room.v3", vector: "", updates: [] });
+    assert.equal(heartbeat.size, 1);
+    assert.equal(receive()[0]["user:zulu"].color, "red");
+
+    editor.inFile("first");
+    editor.inFile("latest");
+    editor.ephemeral.set("123-cm-cursor", { label: "old" });
+    editor.ephemeral.set("123-cm-cursor", { label: "new" });
+    assert.equal(sent.length, 0);
+    flush();
+    assert.equal(sent.length, 2);
+    const local = receive();
+    assert.deepEqual(local.map((frame) => Object.keys(frame)), [["user:zulu"], ["123-cm-cursor"]]);
+    assert.equal(local[0]["user:zulu"].file, "latest");
+    assert.deepEqual(local[1]["123-cm-cursor"], { label: "new" });
+
+    const importRemote = () => editor.applyPresence(Buffer.from(remote.ephemeral.encode("user:alpha")).toString("base64"));
+    importRemote();
+    assert.equal(sent.length, 1, "a new peer gets the local announcement");
+    assert.equal(editor.localPresence().color, "blue");
+    assert.deepEqual(Object.keys(receive()[0]), ["user:zulu"]);
+    flush();
+    assert.equal(sent.length, 1, "the new colour is published through the throttle");
+    const recoloured = receive()[0];
+    assert.deepEqual(Object.keys(recoloured), ["user:zulu"]);
+    assert.equal(recoloured["user:zulu"].color, "blue");
+
+    t.mock.timers.tick(1000);
+    remote.inFile("other");
+    importRemote();
+    assert.equal(editor.ephemeral.get("user:alpha").file, "other");
+    assert.equal(sent.length, 0, "updates from a known peer are never echoed");
+    assert.equal(timers.size, 0);
+
+    editor.inFile("unsent");
+    assert.equal(timers.size, 1);
+    const [late] = timers.keys();
+    editor.leave();
+    left = true;
+    assert.equal(timers.size, 0);
+    assert.equal(heartbeat.size, 0);
+    late();
+    assert.equal(sent.length, 0);
+  } finally {
+    if (!left) editor.leave();
+    remote.leave();
+  }
+});

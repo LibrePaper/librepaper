@@ -116,6 +116,77 @@ test("document history takes back local edits across files and preserves imports
   }
 });
 
+test("isolated document history matches a seeded snapshot model across files", () => {
+  const { doc, sources, append } = fixture();
+  const history = createEditHistory(doc, { mergeInterval: 0 });
+  const peer = new LoroDoc();
+  peer.setPeerId(2);
+  const files = ["main", "other"];
+  const remotePrefixes = ["", ""];
+  const past = [], future = [];
+  let local = sources();
+  const seed = 0x4c505248;
+  let state = seed;
+  const next = limit => {
+    state ^= state << 13;
+    state ^= state >>> 17;
+    state ^= state << 5;
+    return (state >>> 0) % limit;
+  };
+
+  try {
+    // Guarantee a divergent edit after undo, even if the seed changes.
+    const initialActions = ["edit", "undo", "remote", "edit", "redo"];
+    const actions = ["edit", "edit", "remote", "undo", "redo"];
+    for (let step = 0; step < 80; step += 1) {
+      const action = initialActions[step] ?? actions[next(actions.length)];
+      const file = next(files.length);
+      const value = `[${step}]`;
+      switch (action) {
+        case "edit": {
+          const edited = next(3) === 0 ? [file, 1 - file] : [file];
+          history.runRpc(() => {
+            for (const index of edited) append(files[index], value);
+          });
+          past.push(local);
+          local = local.map((source, index) => edited.includes(index) ? source + value : source);
+          future.length = 0;
+          break;
+        }
+        case "remote": {
+          peer.import(doc.export({ mode: "snapshot" }));
+          peer.getMap("files").get(files[file]).insert(0, value);
+          peer.commit();
+          doc.import(peer.export({ mode: "update", from: doc.oplogVersion() }));
+          remotePrefixes[file] = value + remotePrefixes[file];
+          break;
+        }
+        case "undo":
+          if (history.canUndo()) history.undo();
+          if (past.length) {
+            future.push(local);
+            local = past.pop();
+          }
+          break;
+        case "redo":
+          if (history.canRedo()) history.redo();
+          if (future.length) {
+            past.push(local);
+            local = future.pop();
+          }
+          break;
+      }
+      const context = `seed 0x${seed.toString(16)}, step ${step} (${action})`;
+      assert.deepEqual(sources(), local.map((source, index) => remotePrefixes[index] + source), context);
+      assert.equal(history.canUndo(), past.length > 0, context);
+      assert.equal(history.canRedo(), future.length > 0, context);
+    }
+  } finally {
+    history.destroy();
+    peer.free();
+  }
+});
+
 test("document undo and redo through the shared history retain review cursors", async () => {
   const { doc, text } = fixture();
   const history = createEditHistory(doc);

@@ -55,3 +55,35 @@ pub fn suffixed(path: &str, nth: usize) -> String {
     };
     format!("{stem} ({nth}){extension}")
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{placeholder, suffixed};
+
+    #[test]
+    fn placeholder_filters_and_caps_the_peer_id() {
+        assert_eq!(
+            placeholder("/ab-12/éCD_34567890"),
+            "unnamed-ab12CD345678.txt"
+        );
+    }
+
+    #[test]
+    fn placeholder_has_a_fallback_when_no_ascii_id_remains() {
+        assert_eq!(placeholder("/é/"), "unnamed.txt");
+    }
+
+    #[test]
+    fn suffix_preserves_the_final_file_extension() {
+        assert_eq!(
+            suffixed("draft.v1/paper.en.tex", 3),
+            "draft.v1/paper.en (3).tex"
+        );
+    }
+
+    #[test]
+    fn suffix_does_not_treat_a_directory_dot_as_an_extension() {
+        assert_eq!(suffixed("draft.v1/README", 2), "draft.v1/README (2)");
+        assert_eq!(suffixed(".gitignore", 2), ".gitignore (2)");
+    }
+}

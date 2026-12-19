@@ -285,3 +285,116 @@ test("a failing commit callback observes both written files and leaves one undo 
     assert.equal(history.canUndo(), false);
   } finally { history.destroy(); }
 });
+
+test("an untracked edit shifts a pending insertion, then removes it when the edit overlaps it", () => {
+  const { doc, readSnapshot } = fixture();
+  const edit = (from, to, insert, options = {}) => {
+    const base = readSnapshot();
+    const plan = planSourceEdits(base, [{ from, to, insert, expected: base.source.slice(from, to) }]);
+    assert.equal(submitEditTransaction(plan, { readSnapshot, ...options }).accepted, true);
+  };
+
+  edit(5, 5, "!", { tracked: true, me: { who: "test", author: "Test" } });
+  const [pending] = listChanges(doc);
+  assert.equal(pending.inserted, "!");
+  assert.equal(pending.from, 5);
+
+  edit(0, 0, "é");
+  const [shifted] = listChanges(doc);
+  assert.equal(shifted.id, pending.id);
+  assert.equal(shifted.inserted, "!");
+  assert.equal(shifted.from, 6);
+
+  edit(6, 7, "");
+  assert.deepEqual(listChanges(doc), []);
+  assert.equal(readSnapshot().source, "éa😀bc");
+});
+
+test("adjacent edits reach the commit callback as a single replacement", () => {
+  const { readSnapshot } = fixture();
+  const plan = planSourceEdits(readSnapshot(), [
+    { from: 3, to: 4, insert: "東", expected: "b" },
+    { from: 1, to: 3, insert: "🚀", expected: "😀" },
+    { from: 4, to: 4, insert: "", expected: "" },
+  ]);
+  const committed = [];
+  const result = submitEditTransaction(plan, { readSnapshot, onCommitted: edits => committed.push(edits) });
+  assert.equal(result.accepted, true);
+  assert.deepEqual(committed, [[{ from: 1, to: 4, insert: "🚀東" }]]);
+  assert.equal(readSnapshot().source, "a🚀東c");
+});
+
+test("invalid selections, stale plans and missing history leave the batch state intact", () => {
+  const { doc, plans, revisions, options, history } = batchFixture(true);
+  const before = doc.toJSON();
+  const revision = doc.opCount();
+  const callbacks = {
+    onTextCommit: () => assert.fail("rejected batch committed text"),
+    onCommitted: () => assert.fail("rejected batch reported committed edits"),
+  };
+  try {
+    for (const [batch, overrides, reason] of [
+      [plans, { selection: { anchor: 5, head: 0 } }, "invalid-selection"],
+      [[], { selection: { anchor: 0, head: 0 } }, "invalid-selection"],
+      [plans, { history: undefined }, "missing-history"],
+      [plans, { tracked: true }, "missing-author"],
+    ]) {
+      assert.deepEqual(submitEditBatch(batch, { ...options, ...callbacks, ...overrides }), {
+        accepted: false, reason,
+      });
+    }
+    revisions.set("g", 2);
+    assert.deepEqual(submitEditBatch(plans, { ...options, ...callbacks }), {
+      accepted: false, reason: "stale-or-invalid-plan",
+    });
+    assert.deepEqual(doc.toJSON(), before);
+    assert.equal(doc.opCount(), revision);
+    assert.equal(history.canUndo(), false);
+  } finally { history.destroy(); }
+});
+
+test("seeded Unicode splices agree with an independent code point model", () => {
+  const { readSnapshot } = fixture();
+  const alphabet = ["a", "é", "\u0301", "東", "\n", "😀", "𐐷", "\u200d"];
+  let seed = 8675309;
+  const pick = limit => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return Math.floor(seed / 2 ** 32 * limit);
+  };
+  let model = Array.from(readSnapshot().source);
+  for (let round = 0; round < 100; round++) {
+    const base = readSnapshot();
+    const context = `round ${round}`;
+    const edits = [];
+    const replacements = [];
+    for (let start = 0; start <= model.length && edits.length < 4;) {
+      start += pick(4);
+      if (start > model.length) break;
+      const end = Math.min(start + pick(4), model.length);
+      const replacement = Array.from({ length: pick(4) }, () => alphabet[pick(alphabet.length)]);
+      const from = model.slice(0, start).join("").length;
+      const expected = model.slice(start, end).join("");
+      edits.push({ from, to: from + expected.length, insert: replacement.join(""), expected });
+      replacements.push({ start, end, replacement });
+      start = Math.max(start + 1, end);
+    }
+    for (const { start, end, replacement } of replacements.reverse()) {
+      model.splice(start, end - start, ...replacement);
+    }
+
+    const expectedSource = model.join("");
+    const plan = planSourceEdits(base, edits.reverse());
+    assert.equal(plan?.source, expectedSource, context);
+    const result = submitEditTransaction(plan, { readSnapshot });
+    assert.equal(result.accepted, true, context);
+    assert.equal(result.snapshots[0].source, expectedSource, context);
+    assert.deepEqual(result.snapshots, [readSnapshot()], context);
+    if (expectedSource !== base.source) {
+      const committed = readSnapshot();
+      assert.deepEqual(submitEditTransaction(plan, { readSnapshot }), {
+        accepted: false, reason: "stale-or-invalid-plan",
+      }, context);
+      assert.deepEqual(readSnapshot(), committed, context);
+    }
+  }
+});
