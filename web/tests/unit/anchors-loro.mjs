@@ -830,11 +830,13 @@ for (const { steps, mergeInterval, restored } of backspaceUndoCases) {
 }
 
 const repeatedEdgeCuts = [
-  { side: "head", word: "llama", remaining: "ama", offsets: [4, 4] },
-  { side: "tail", word: "ball", remaining: "ba", offsets: [7, 6] },
+  { side: "head", part: "letters", word: "llama", remaining: "ama", offsets: [4, 4], length: 1 },
+  { side: "tail", part: "letters", word: "ball", remaining: "ba", offsets: [7, 6], length: 1 },
+  { side: "head", part: "lines", word: "a\na\nrest", remaining: "rest", offsets: [4, 4], length: 2 },
+  { side: "tail", part: "lines", word: "resta\na\n", remaining: "rest", offsets: [10, 8], length: 2 },
 ];
-for (const { side, word, remaining, offsets } of repeatedEdgeCuts) {
-  test(`one undo restores two matching letters trimmed from the ${side}`, () => {
+for (const { side, part, word, remaining, offsets, length } of repeatedEdgeCuts) {
+  test(`one undo restores two matching ${part} trimmed from the ${side}`, () => {
     const text = `one ${word} three`;
     const end = 4 + word.length;
     const doc = makeDoc(1, { f1: text });
@@ -846,7 +848,7 @@ for (const { side, word, remaining, offsets } of repeatedEdgeCuts) {
     index.load("f1");
     index.attach(memory);
     for (const from of offsets) {
-      index.apply([{ fileId: "f1", edits: [{ from, to: from + 1, insert: "" }] }], memory);
+      index.apply([{ fileId: "f1", edits: [{ from, to: from + length, insert: "" }] }], memory);
     }
     assert.equal(textOf(doc), `one ${remaining} three`);
     assertIndexMatches(index, doc);
@@ -859,19 +861,32 @@ for (const { side, word, remaining, offsets } of repeatedEdgeCuts) {
   });
 }
 
-test("an ordinary paste of repeated text leaves a matching trim at the edge unclaimed", () => {
+test("pasting and redoing repeated text leave a matching trim at the edge unclaimed", () => {
   const text = "one ball three";
   const doc = makeDoc(1, { f1: text });
   createAnchor(doc, "f1", "a1", 4, 8, ctx(text, 4, 8));
   doc.commit();
+  const manager = new UndoManager(doc, { mergeInterval: 0, excludeOriginPrefixes: [ANCHORS_ORIGIN] });
   const memory = new MoveMemory();
   const index = new AnchorIndex(doc);
+  index.load("f1");
+  index.attach(memory);
   const apply = (edit) => index.apply([{ fileId: "f1", edits: [edit] }], memory);
   apply({ from: 7, to: 8, insert: "" });
   apply({ from: 7, to: 7, insert: "ll" });
   assert.equal(textOf(doc), "one balll three");
   const anchor = anchorsById(doc).get("a1");
   assert.deepEqual([anchor.from, anchor.to, statusOf(doc, anchor)], [4, 7, "modified"]);
+  assertIndexMatches(index, doc);
+
+  assert.equal(manager.undo(), true);
+  assert.equal(textOf(doc), "one bal three");
+  assertIndexMatches(index, doc);
+
+  assert.equal(manager.redo(), true);
+  assert.equal(textOf(doc), "one balll three");
+  const redone = anchorsById(doc).get("a1");
+  assert.deepEqual([redone.from, redone.to, statusOf(doc, redone)], [4, 7, "modified"]);
   assertIndexMatches(index, doc);
 });
 

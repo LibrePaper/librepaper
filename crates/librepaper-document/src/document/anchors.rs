@@ -592,7 +592,7 @@ fn plan_file(w: &mut Work, memory: &mut MoveMemory) {
         adj += n as isize - (et - ef) as isize;
     }
     w.after = cur;
-    // A moved anchor is written again so that its cursors are checked. Its quote
+    // Check a moved anchor’s cursors before deciding whether to write. Its quote
     // keys stay as they are: a change inside the passage must show as modified.
     for i in moved {
         let pa = &mut w.anchors[i];

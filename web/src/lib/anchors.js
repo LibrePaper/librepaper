@@ -95,6 +95,7 @@ function movedNewline(hay, text) {
 // last piece. An entry whose pieces applied nothing stays for a later insertion.
 export class MoveMemory {
   #limit;
+  /** @type {RememberedDeletion[]} */
   #entries = [];
 
   /** @param {number} [limit] how many deletions are remembered */
@@ -124,22 +125,54 @@ export class MoveMemory {
    * @param {number} [below] only entries below this index are scanned, so a
    *   caller passes the last hit's index to pass over an entry whose pieces did
    *   not apply. By default every entry is scanned.
-   * @param {(entry: RememberedDeletion) => number | null} [historyEdge] locates
-   *   an occurrence from the edges of its anchors during local undo or redo.
+   * @param {Map<RememberedDeletion, number> | null} [historyGroup] gives the
+   *   occurrences proven by a group of consecutive cuts.
    * @returns {{ entry: RememberedDeletion, index: number, at: number, shift: number } | null}
    *   at is where the text starts in `inserted`, as it was or with its newline
    *   moved (see movedNewline); a held offset lands at `at + shift + offset`.
    */
-  find(inserted, free = () => true, below = this.#entries.length, historyEdge) {
+  find(inserted, free = () => true, below = this.#entries.length, historyGroup) {
     for (let i = Math.min(below, this.#entries.length) - 1; i >= 0; i--) {
       const entry = this.#entries[i];
-      let hit = once(inserted, entry.text, 0) ?? movedNewline(inserted, entry.text);
-      if (!hit && historyEdge) {
-        const at = historyEdge(entry);
-        if (at !== null) hit = { at, shift: 0 };
-      }
+      const at = historyGroup?.get(entry);
+      const hit = at === undefined
+        ? once(inserted, entry.text, 0) ?? movedNewline(inserted, entry.text)
+        : { at, shift: 0 };
       if (!hit || !free(hit.at, hit.at + entry.text.length)) continue;
       return { entry, index: i, at: hit.at, shift: hit.shift };
+    }
+    return null;
+  }
+
+  /**
+   * A local history insertion can restore several cuts of the same edge at
+   * once. Require consecutive entries that cover the entire insertion so one
+   * remembered trim cannot interpret a redone paste as a grouped restoration.
+   * @param {{ at: number, text: string }} insertion
+   * @param {Anchor[]} anchors
+   * @returns {Map<RememberedDeletion, number> | null}
+   */
+  historyGroup(insertion, anchors) {
+    const newest = this.#entries.at(-1);
+    const side = newest?.held[0]?.side;
+    if (!newest || !side || this.#entries.length < 2) return null;
+    const edge = insertion.at + (side === "head" ? insertion.text.length : 0);
+    const ids = new Set(newest.held.map((h) => h.id));
+    for (const id of ids) {
+      const anchor = anchors.find((a) => a.id === id);
+      if (!anchor || !attached(anchor) || (side === "head" ? anchor.from : anchor.to) !== edge) return null;
+    }
+    const group = new Map();
+    let used = 0;
+    for (let i = this.#entries.length - 1; i >= 0; i--) {
+      const entry = this.#entries[i];
+      if (entry.held.length !== ids.size || entry.held.some((h) =>
+        !ids.has(h.id) || h.side !== side || h.offset !== 0 || h.text !== entry.text)) return null;
+      const at = side === "head" ? insertion.text.length - used - entry.text.length : used;
+      if (at < 0 || !insertion.text.startsWith(entry.text, at)) return null;
+      group.set(entry, at);
+      used += entry.text.length;
+      if (used === insertion.text.length) return group.size > 1 ? group : null;
     }
     return null;
   }
@@ -318,13 +351,12 @@ export function planOperation(files, memory, { context = CONTEXT_UNITS, foreign 
       /** @type {{ from: number, to: number }[]} */
       const claimed = [];
       const free = (from, to) => !claimed.some((c) => from < c.to && to > c.from);
-      /** @type {((entry: RememberedDeletion) => number | null) | undefined} */
-      const historyEdge = fromHistory ? (entry) => atHistoryEdge(entry, w.anchors, ins) : undefined;
+      const historyGroup = fromHistory ? memory.historyGroup(ins, w.anchors) : null;
       // Each find looks below the last hit, so an entry whose pieces did not
       // apply is passed over, and does not shadow an older entry with the same
       // text.
       let below = memory.size;
-      for (let hit = memory.find(ins.text, free, below, historyEdge); hit; hit = memory.find(ins.text, free, below, historyEdge)) {
+      for (let hit = memory.find(ins.text, free, below, historyGroup); hit; hit = memory.find(ins.text, free, below, historyGroup)) {
         const { entry } = hit;
         below = hit.index;
         let applied = false;
@@ -381,24 +413,6 @@ export function planOperation(files, memory, { context = CONTEXT_UNITS, foreign 
   }
 
   return { files: work.map((w) => ({ fileId: w.fileId, after: w.after, anchors: w.anchors })) };
-}
-
-// A grouped undo can restore consecutive cuts at one edge as a single
-// insertion. If their text repeats, the current anchor edges identify which
-// occurrence can rejoin. Every held piece must point to that same occurrence.
-/** @param {RememberedDeletion} entry @param {Anchor[]} anchors @param {{ at: number, text: string }} insertion */
-function atHistoryEdge(entry, anchors, insertion) {
-  let at = null;
-  for (const held of entry.held) {
-    if (!held.side) return null;
-    const anchor = anchors.find((a) => a.id === held.id);
-    if (!anchor || !attached(anchor)) return null;
-    const from = held.side === "head" ? anchor.from - held.text.length : anchor.to;
-    const occurrence = from - held.offset - insertion.at;
-    if (at !== null && at !== occurrence) return null;
-    at = occurrence;
-  }
-  return at !== null && at >= 0 && insertion.text.startsWith(entry.text, at) ? at : null;
 }
 
 // Where a position goes when [ef, et) is deleted.
