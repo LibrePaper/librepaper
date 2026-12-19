@@ -54,12 +54,12 @@ async function checkVisualWriter(page) {
   const source = "Alpha beta.\n\nFollowing paragraph.";
   const inserted = source.replace("Alpha", "Alpha🙂é");
   const visual = page.locator(".pmv2-content");
-  const mount = async (tracking = false) => {
+  const mount = async (tracking = false, recordRanges = false) => {
     await page.evaluate(({ source, tracking }) => window.mountCustomPaper("markdown", source, "default", {
       tracking, me: { who: "writer", author: "Writer" },
     }), { source, tracking });
     await visual.waitFor({ state: "visible" });
-    await page.evaluate(() => window.observeVisualWrites());
+    await page.evaluate(recordRanges => window.observeVisualWrites(recordRanges), recordRanges);
   };
   const read = () => page.evaluate(() => window.readVisualWrites());
   const assertSource = (result, expected) => {
@@ -160,6 +160,21 @@ async function checkVisualWriter(page) {
     await page.keyboard.press("Control+Shift+z");
     assertWrite(await read(), expected);
   }
+
+  await mount(false, true);
+  await selectBeta();
+  await page.keyboard.press("Control+b");
+  const bold = source.replace("beta", "**beta**");
+  const formatted = await read();
+  assertSource(formatted, bold);
+  assert.deepEqual(formatted.writes, [{
+    annotation: "undo", source: bold,
+    ranges: [{ from: 6, to: 6, insert: "**" }, { from: 10, to: 10, insert: "**" }],
+  }]);
+  await page.keyboard.press("Control+z");
+  assertSource(await read(), source);
+  await page.keyboard.press("Control+Shift+z");
+  assertSource(await read(), bold);
 }
 
 const temporary = mkdtempSync(join(tmpdir(), "librepaper-prosemirror-browser-"));
@@ -196,7 +211,7 @@ const pageSource = [
   `window.addTestFile = (path,text) => current.session.addText(path,text);
   window.showTestFile = async (id,format) => { current.file=id; current.format=format; current.component.$set({file:id,format}); await tick(); };`,
   `window.currentText = () => current.session.textOf(current.file).toString();`,
-  `window.observeVisualWrites = () => {
+  `window.observeVisualWrites = recordRanges => {
     const { doc } = current.session;
     const { file } = current;
     const source = currentText();
@@ -211,7 +226,14 @@ const pageSource = [
     const mirror = EditorView.findFromDOM(current.host.querySelector(".cm-editor"));
     mirror.dispatch({ effects: StateEffect.appendConfig.of(EditorView.updateListener.of(update => {
       for (const transaction of update.transactions) if (transaction.docChanged) {
-        writes.push({ annotation: transaction.annotation(loroSyncAnnotation) ?? null, source: transaction.newDoc.toString() });
+        const write = { annotation: transaction.annotation(loroSyncAnnotation) ?? null, source: transaction.newDoc.toString() };
+        if (recordRanges) {
+          write.ranges = [];
+          transaction.changes.iterChanges((from, to, _fromNew, _toNew, inserted) => {
+            write.ranges.push({ from, to, insert: inserted.toString() });
+          });
+        }
+        writes.push(write);
       }
     })) });
     window.readVisualWrites = () => {

@@ -6,7 +6,7 @@
   import Icon from "./Icon.svelte";
   import { draftComparison } from "../lib/prosemirror-shared/draft-comparison.js";
   import { undo, redo, undoManagerField } from "../lib/loro-undo.js";
-  import { acknowledgeEditPlan, validateEditPlan } from "../lib/edit-transactions.js";
+  import { validateEditPlan } from "../lib/edit-transactions.js";
   import { createEditTransactionGroups } from "../lib/edit-history.js";
   import { VERBS } from "../lib/annotating.js";
   import { rankEntries, entryLabel, entryDetail } from "../lib/bibliography.js";
@@ -270,16 +270,13 @@
     const changes = validateEditPlan(intent, live);
     if (!changes || sourceString(view.state.doc) !== live.source) return false;
     if (!changes.length) return { source: live.source, revision: live.revision };
-    const useWriter = changes.length === 1;
-    let written;
+    let result;
     transactionGroups.run(view.state.field(undoManagerField, false), plan.isolateUndo, () => {
       applying = true;
       try {
-        if (useWriter) written = submitVisualEdit(intent);
-        else view.dispatch({ changes: changes.map(({from, to, insert}) => ({from, to, insert})) });
+        result = submitVisualEdit(intent);
       } finally { applying = false; }
     });
-    const result = useWriter ? written : acknowledgeEditPlan(intent, getEditSnapshot());
     if (!result || sourceString(view.state.doc) !== result.source) return false;
     projectedRevision = result.revision;
     return { source: result.source, revision: result.revision };

@@ -20,6 +20,7 @@ import {
 import { createEditHistory } from "../../src/lib/edit-history.js";
 import { planCommentAnchorFollowing } from "../../src/lib/comment-anchor-following.js";
 import {
+  listChanges,
   planEditBatches,
   plannedWrite,
   resolveFile,
@@ -321,6 +322,74 @@ test("a shared Visual insertion matches the binding at a mode boundary through u
     } finally {
       undoBinding.destroy();
       binding.destroy();
+      history.destroy();
+    }
+  }
+
+  assert.deepEqual(await exercise(true), await exercise(false));
+});
+
+test("separated delimiters preserve the anchored text through tracked undo and redo", async () => {
+  const edits = [
+    { from: 4, to: 4, insert: "**" },
+    { from: 7, to: 7, insert: "**" },
+  ];
+
+  async function exercise(useShared) {
+    const current = fixture();
+    const { doc, text, commits } = current;
+    const history = createEditHistory(doc, { mergeInterval: Number.MAX_SAFE_INTEGER });
+    const interior = text.getCursor(5);
+    const identity = interior.pos();
+    assert.ok(identity);
+
+    function read(interiorOffset) {
+      assert.equal(doc.getCursorPos(interior).offset, interiorOffset);
+      assert.deepEqual(text.getCursor(interiorOffset).pos(), identity);
+      const rows = listChanges(doc).map(({ from, to, inserted, deleted }) => ({
+        from, to, inserted, deleted,
+      }));
+      return { ...snapshot(doc, text), rows };
+    }
+
+    try {
+      const initial = read(5);
+      if (useShared) {
+        const target = editTarget(current, () => doc.opCount());
+        const live = target.readSnapshot();
+        const result = submitEditTransaction({
+          file: live.file,
+          baseRevision: live.revision,
+          baseSource: live.source,
+          source: "one **two** three",
+          changes: edits.map((edit) => ({ ...edit, expected: "" })),
+        }, { ...target, history });
+        assert.equal(result.accepted, true);
+      } else {
+        const start = EditorState.create({ doc: SOURCE });
+        legacyUpdate(current, [start.update({ changes: edits })], history);
+      }
+
+      const applied = read(7);
+      assert.equal(applied.source, "one **two** three");
+      assert.deepEqual(applied.rows, [
+        { from: 4, to: 6, inserted: "**", deleted: "" },
+        { from: 9, to: 11, inserted: "**", deleted: "" },
+      ]);
+      assert.deepEqual(applied.anchors, [{
+        id: "comment", from: 6, to: 9, exact: "two", detached: false, fragment: null,
+      }]);
+
+      assert.equal(history.undo(), true);
+      await Promise.resolve();
+      const undone = read(5);
+      assert.deepEqual(undone, initial);
+      assert.equal(history.redo(), true);
+      await Promise.resolve();
+      const redone = read(7);
+      assert.deepEqual(redone, applied);
+      return { commits, applied, undone, redone };
+    } finally {
       history.destroy();
     }
   }
