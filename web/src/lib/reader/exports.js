@@ -211,12 +211,12 @@ async function exportFilled({ target, format, tree, missing = [], placeholders =
     } else if (format === "org") {
       // LaTeX when this deployment has its compiler, else the Typst route.
       result = compiler("latex")
-        ? await render(await orgLatexTree(tree, { run }), title, { format: "pdf", project })
+        ? await render(await orgLatexTree(tree, { run }), title, { format: "pdf", project, exact: true })
         : await render(await typstTree(tree, { from: "org", run }), title, { format: "pdf", project });
     } else if (format === "markdown" || format === "quarto") {
       result = await render(tree, title, { format: "pdf", project, buildPreferences: MARKDOWN_PDF });
     } else {
-      result = await render(tree, title, { format: "pdf", project });
+      result = await render(tree, title, { format: "pdf", project, exact: true });
     }
     if (!result?.pdf) throw failure(result, "pdf");
     return result.pdf;

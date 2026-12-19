@@ -6,6 +6,8 @@ Source and Visual are permanent first-class editors. CodeMirror remains the Sour
 
 ## Stage 0. Probe current document safety
 
+The recorded Stage 0 evidence, deployment limits, and required gates are in [the baseline note](baseline.md).
+
 Before moving ownership, investigate the suspected failure paths in the actual reader. The reports about offline availability, persistence during debounce, deferred recovery operations, role changes, comment retry, and LaTeX queue results came from static inspection. Treat them as hypotheses until a focused reproduction establishes current behavior.
 
 Relevant starting points include `Reader.svelte`, `reader/opening.svelte.js`, `reader/collaboration.js`, `project-session.js`, `offline-persistence.js`, `reader/annotations.svelte.js`, `submissions.js`, `latex.js`, `reader/exports.js`, and the offline browser scenarios. Add temporary or permanent focused reproductions as appropriate. Establish what the UI permits while opening, disconnected, hydrated from a local copy, joined, and awaiting durable coverage. Probe the debounce window and deferred rows before declaring a local document empty. Check permissions on reconnect and downgrade. Queue a PDF export and a new edit behind an active LaTeX compilation and compare the actual compiled tree to the requested tree.

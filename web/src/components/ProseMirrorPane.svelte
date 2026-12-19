@@ -89,6 +89,7 @@
   export function focus() { editor?.focus(); }
   export function isReady() { return Boolean(editor); }
   export function isFocused() { return Boolean(editor?.view?.hasFocus()); }
+  export function getSource() { return editor?.getSource() ?? null; }
 
   export function getSourceSelection() {
     const range = editor?.getSourceSelection();

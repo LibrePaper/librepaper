@@ -169,7 +169,8 @@ export function createOpening({
     // A close is only worth interrupting when the work has reached neither this
     // browser's storage nor the server.
     get atRisk() {
-      return Boolean(state.mayEdit && (state.persistence.localError || (state.persistence.pending && !state.persistence.local)));
+      return Boolean(state.mayEdit && (state.persistence.localError
+        || (state.persistence.pending && (!state.persistence.local || state.persistence.localPending))));
     },
     /// The document has answered for this browser, or has been found unable to.
     settle() {

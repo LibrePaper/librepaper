@@ -121,7 +121,7 @@ const fakeFetch = async (url) => {
   return jsonResponse(RELEASE);
 };
 
-const latex = await import("../../src/lib/latex.js?latex-controller-check");
+const latex = await import("../../src/lib/latex.js");
 // Live helper identities ignore prose edits but track citations and databases.
 {
   const tree = { main: "paper.tex", texts: { "paper.tex": "\\bibliography{refs}\n\\cite{one} prose", "refs.bib": "entry" } };
@@ -136,6 +136,8 @@ const latex = await import("../../src/lib/latex.js?latex-controller-check");
 }
 const bibliography = await import("../../src/lib/latex/bibliography.js");
 const projectionDigest = await import("../../src/lib/projection-digest.js");
+const { exportFile } = await import("../../src/lib/reader/exports.js");
+const { render } = await import("../../src/lib/renderers.js");
 
 function tick(times = 1) {
   let p = Promise.resolve();
@@ -1525,6 +1527,46 @@ console.log("latex controller: queue, bibliography reuse, routing and lifecycle 
   assert.equal(helperWorker.messages.filter(message => message.cmd === "tex").length, passes);
   assert.equal(received[1].texts["main.bbl"], "generated bibliography");
   assert.equal(second.compiledTree, edited);
+  latex._testing.reset();
+}
+
+// A browser PDF export keeps its requested tree when a preview queues behind
+// it. Exercise exportFile -> renderers.render -> latex.compile as one path.
+{
+  latex._testing.reset();
+  let release;
+  const gate = new Promise((resolve) => { release = resolve; });
+  let calls = 0;
+  latex._testing.inject({ worker: FakeWorker, fetch: fakeFetch });
+  const project = nextProject();
+  latex.configure({ project, settings: { engine: "pdflatex", release: "r1" } });
+  FakeWorker.nextTexReplies = [async (message) => {
+    calls += 1;
+    const staged = worker().staged.at(-1).tree.texts[message.main];
+    if (calls === 1) await gate;
+    return { status: 0, pdf: enc.encode(`%PDF:${staged}`), synctex: null, log: `ok:${staged}`, outputs: {} };
+  }];
+  const a = tree("main.tex", "A");
+  const b = tree("main.tex", "B");
+  const c = tree("main.tex", "C");
+  const previous = worker();
+  const first = latex.compile(a);
+  const active = await untilWorker(previous);
+  await untilMessage(active, (message) => message.cmd === "tex");
+  let exportRenderStarted = false;
+  const renderExport = (...args) => {
+    exportRenderStarted = true;
+    return render(...args);
+  };
+  const exported = exportFile({ target: "pdf", format: "latex", tree: b, title: "Paper", slug: "paper", project, render: renderExport, compiler: () => true });
+  assert.ok(await until(() => exportRenderStarted), "the export reached the renderer");
+  const preview = render(c, "Paper", { format: "pdf", project });
+  release();
+  await first;
+  const file = await exported;
+  await preview;
+  assert.deepEqual(new Uint8Array(await file.blob.arrayBuffer()), enc.encode("%PDF:B"), "the exported PDF contains the exact requested tree");
+  assert.deepEqual(worker().staged.map((message) => message.tree.texts["main.tex"]), ["A", "B", "C"], "export and preview each compile their own queued snapshot");
   latex._testing.reset();
 }
 

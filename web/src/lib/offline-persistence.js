@@ -214,6 +214,8 @@ export function durableProjectPersistence(identity, indexedDB_ = globalThis.inde
       // is the sole update that must not dirty the record again.
       function changed() {
         if (closed || hydrating) return;
+        // The previous local copy no longer covers this edit during the debounce.
+        if (!dirty) events.writing(1);
         dirty = true;
         if (writeTimer === null) {
           writeTimer = setTimeout(() => { writeTimer = null; void putState(); }, WRITE_DELAY);

@@ -274,6 +274,9 @@ function harness(overrides = {}) {
   assert.equal(lifecycle.atRisk, true);
   lifecycle.state.persistence.local = true;
   assert.equal(lifecycle.atRisk, false, "this browser has it");
+  lifecycle.state.persistence.localPending = 1;
+  assert.equal(lifecycle.atRisk, true, "the previous local copy does not cover a debounced edit");
+  lifecycle.state.persistence.localPending = 0;
   lifecycle.state.persistence.localError = "quota";
   assert.equal(lifecycle.atRisk, true, "a failed local write leaves it nowhere");
 }

@@ -90,14 +90,15 @@ const pendingCalls = new Map(); // id -> {resolve, reject, timer, orphan}
 // Resolvers of callers waiting for every orphaned call to be answered.
 let orphanWaiters = [];
 
-// One job runs at a time. Previews merge into the newest queued tree, while
-// TeXyoN full builds keep their captured trees in order. `jobGeneration`
+// One job runs at a time. Previews merge into the newest queued tree, exact
+// callers keep their own queue entries, and TeXyoN full builds keep their
+// captured trees in order. `jobGeneration`
 // is the "monotonically increasing local generation" section "Project
 // configuration and identity" asks every Job to carry; it advances exactly
 // once per job that actually starts, which is also the only thing compared
 // to decide whether a result may become `status().lastResult`.
 let running = false;
-const queued = []; // { tree, manual, steps, waiting: [], failing: [] }[]
+const queued = []; // { tree, manual, exact, steps, waiting: [], failing: [] }[]
 let activeToken = null; // { cancelled: boolean } for the job currently running
 let activeCallbacks = null; // { waiting, failing } for that same job
 let jobGeneration = 0;
@@ -1398,24 +1399,29 @@ export function debounce(passMs = lastPassMs ?? DEBOUNCE_MAX) {
 /// Compiles a tree. `manual` marks a request the reader is starting
 /// immediately rather than after its debounce; the queue behaves the same
 /// either way; the reader is the one that decides when to call this.
-/// `steps` is an optional build-steps recorder. When a newer call replaces a
-/// queued one, the job runs once and records into the newest call's recorder.
+/// `exact` keeps a caller's snapshot as its own queue entry instead of
+/// coalescing it with preview requests. `steps` is an optional build-steps
+/// recorder. When a newer preview replaces a queued one, the job runs once
+/// and records into the newest call's recorder.
 /// TeXyoN full builds keep their captured trees across later requests.
-/** @param {any} tree @param {{ manual?: boolean, steps?: any, texyonPreview?: import("./latex/texyon.js").TexyonPreview }} [options] */
-export function compile(tree, { manual = false, steps = null, texyonPreview = undefined } = {}) {
+/** @param {any} tree @param {{ manual?: boolean, exact?: boolean, steps?: any, texyonPreview?: import("./latex/texyon.js").TexyonPreview }} [options] */
+export function compile(tree, { manual = false, exact = false, steps = null, texyonPreview = undefined } = {}) {
   if (!currentProject) return Promise.reject(new Error("no LaTeX project configured"));
   return new Promise((resolve, reject) => {
     if (queued.length) {
       const stale = queued.at(-1);
+      // Exports must keep the exact snapshot they requested. Preview renders
+      // still coalesce with one another, but may not replace an export (or be
+      // absorbed into one) while it waits behind the active compile.
       const full = manual || !texyonPreview;
       const staleFull = stale.manual || !stale.texyonPreview;
-      if (currentSettings.engine === "texyon" && stale.tree !== tree && (full || staleFull)) {
-        queued.push({ tree, manual, steps, texyonPreview: manual ? undefined : texyonPreview, waiting: [resolve], failing: [reject] });
+      if (exact || stale.exact || (currentSettings.engine === "texyon" && stale.tree !== tree && (full || staleFull))) {
+        queued.push({ tree, manual, exact, steps, texyonPreview: manual || exact ? undefined : texyonPreview, waiting: [resolve], failing: [reject] });
       } else {
         queued[queued.length - 1] = { tree, manual: manual || stale.manual, steps: steps || stale.steps, texyonPreview: manual || stale.manual || !stale.texyonPreview ? undefined : texyonPreview, waiting: [...stale.waiting, resolve], failing: [...stale.failing, reject] };
       }
     } else {
-      queued.push({ tree, manual, steps, texyonPreview: manual ? undefined : texyonPreview, waiting: [resolve], failing: [reject] });
+      queued.push({ tree, manual, exact, steps, texyonPreview: manual || exact ? undefined : texyonPreview, waiting: [resolve], failing: [reject] });
     }
     pump();
   });
