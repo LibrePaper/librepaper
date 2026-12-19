@@ -3,6 +3,13 @@ const suites = ["tests/unit/project-session.mjs"];
 
 export const mutations = [
   {
+    name: "discard unread offline edits after a terminal short join",
+    file,
+    suites: ["tests/unit/offline-persistence.mjs"],
+    before: '      && hydration !== "failed" && !facts?.failed && !facts?.secondaryError && !facts?.deferredPieces;',
+    after: "      && !facts?.deferredPieces;",
+  },
+  {
     name: "require durable coverage to advance beyond the saved edit",
     file, suites,
     before: "return relation === 0 || relation === 1;",

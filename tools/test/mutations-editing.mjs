@@ -74,6 +74,8 @@ export const mutations = [
   mutation(insert, "allow an additional Insert edit to touch the changed text boundary",
     "if (to < stablePrefix) return { from, to, insert };",
     "if (to <= stablePrefix) return { from, to, insert };"),
+  mutation(insert, "rebase an additional Insert edit onto an ambiguous repeated passage",
+    "const stablePrefix = Math.min(prefix, sharedLength - suffix);", "const stablePrefix = prefix;"),
   mutation(patches, "count UTF-16 units as UTF-8 patch offsets",
     "bytes += encoder.encode(from.slice(units, index)).length;", "bytes += index - units;"),
   mutation(patches, "use the replacement range to end the original byte span",

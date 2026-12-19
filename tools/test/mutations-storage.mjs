@@ -7,6 +7,13 @@ const identitySuite = "tests/unit/project-session.mjs";
 
 export const mutations = [
   {
+    name: "allow an explicit flush to replace unread offline edits after failed hydration",
+    file: persistence,
+    suites: [persistenceSuite],
+    before: "          if (facts.failed) throw hydrationError;",
+    after: "          facts.failed = false;",
+  },
+  {
     name: "append after hydration from the old snapshot vector",
     file: persistence,
     suites: [persistenceSuite],
