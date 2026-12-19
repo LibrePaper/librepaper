@@ -76,9 +76,9 @@ test("observed text revisions track separate containers before notifying the ada
     stop();
     text.insert(0, "!");
     doc.commit();
-    assert.equal(session.textRevision(text.id), 1);
-    session.observeChanges(() => assert.fail("disposed session reported a change"));
+    assert.equal(session.textRevision(text.id), 2);
     session.destroy();
+    session.observeChanges(() => assert.fail("disposed session reported a change"));
     other.insert(0, "?");
     doc.commit();
     assert.equal(session.textRevision(other.id), 0);
@@ -103,7 +103,7 @@ test("replacing a document observer retires its callback and stop handle", () =>
     text.insert(4, "?");
     doc.commit();
     assert.deepEqual(calls, ["second"]);
-    assert.equal(session.textRevision(text.id), 1);
+    assert.equal(session.textRevision(text.id), 2);
   } finally {
     session.destroy();
   }
@@ -114,7 +114,7 @@ test("a browser session tracks edits between view observers without calling the 
   const text = doc.getMap("files").setContainer("file", new LoroText());
   text.insert(0, "old");
   doc.commit();
-  const session = createDocumentSession(doc, { keepRevisions: true });
+  const session = createDocumentSession(doc);
   const changes = [];
   const stopFirst = session.observeChanges(() => changes.push("first"));
   try {
@@ -137,7 +137,6 @@ test("a browser session tracks edits between view observers without calling the 
 test("a target uses the current binding's revision and rejects a replaced binding", () => {
   const { doc, text, session } = fixture();
   const edits = session.forTarget(() => ({ path: "main.md" }));
-  session.observeChanges(() => {});
   try {
     text.insert(3, "!");
     doc.commit();
@@ -161,29 +160,6 @@ test("a target uses the current binding's revision and rejects a replaced bindin
   }
 });
 
-test("implicit revisions require an active observer", () => {
-  const { doc, text, session } = fixture();
-  const implicit = session.forTarget(() => ({ path: "main.md" }));
-  const explicit = session.forTarget(() => ({ path: "main.md", revision: doc.opCount() }));
-  const replace = snapshot => planSourceEdits(snapshot, [{ from: 0, to: 1, expected: "o", insert: "O" }]);
-  try {
-    assert.equal(implicit.readSnapshot("file"), null);
-    assert.equal(implicit.transact(replace(explicit.readSnapshot("file")), {}).accepted, false);
-    assert.equal(text.toString(), "old");
-
-    const stop = session.observeChanges(() => {});
-    assert.equal(implicit.transact(replace(implicit.readSnapshot("file")), {}).accepted, true);
-    const current = implicit.readSnapshot("file");
-    const plan = planSourceEdits(current, [{ from: 0, to: 1, expected: "O", insert: "o" }]);
-    stop();
-    assert.equal(implicit.readSnapshot("file"), null);
-    assert.equal(implicit.transact(plan, {}).accepted, false);
-    assert.equal(explicit.readSnapshot("file").source, "Old");
-  } finally {
-    session.destroy();
-  }
-});
-
 test("offscreen edits preserve the binding, review commit and anchor origin", () => {
   const doc = new LoroDoc();
   const text = doc.getMap("files").setContainer("file", new LoroText());
@@ -193,7 +169,7 @@ test("offscreen edits preserve the binding, review commit and anchor origin", ()
   doc.commit();
   const anchors = new AnchorIndex(doc);
   const session = createDocumentSession(doc, {
-    anchors, anchorMemory: new MoveMemory(), keepRevisions: true,
+    anchors, anchorMemory: new MoveMemory(),
   });
   const batches = [];
   const unsubscribe = doc.subscribe(batch => batches.push(batch));

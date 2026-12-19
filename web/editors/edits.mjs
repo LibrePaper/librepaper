@@ -219,11 +219,15 @@ export function createEdits({ session, notify = () => {}, root, request, slug = 
     return { files, file: resulting };
   }
 
+  function syncFileState(id, state) {
+    const file = entry(id);
+    if (recordCurrent(id, state, file)) mirror?.update({ ...file, text: state.text });
+  }
+
   const { readSnapshot: liveSnapshot, transactRpc } = documentSession.forTarget((id) => {
     const file = entry(id);
-    if (file?.kind !== "text") return null;
-    const state = stateFor(id);
-    if (recordCurrent(id, state, file)) mirror?.update({ ...file, text: state.text });
+    const state = states.get(id);
+    if (file?.kind !== "text" || !state) return null;
     return { path: file.path, revision: state.rev, containerId: state.containerId, source: state.text };
   });
 
@@ -232,6 +236,7 @@ export function createEdits({ session, notify = () => {}, root, request, slug = 
     currentEntry(id);
     const state = stateFor(id);
     watched.add(id);
+    syncFileState(id, state);
     const live = liveSnapshot(id);
     if (!live) throw new Error("editor file changed before edit");
     const revision = asInteger(params.rev, "rev");
@@ -270,10 +275,10 @@ export function createEdits({ session, notify = () => {}, root, request, slug = 
     try {
       result = transactRpc(plan, {});
     } finally {
-      state.pending = null;
-      // Reconcile from the session even if the core rejected after committing.
-      const file = entry(id);
-      if (recordCurrent(id, state, file)) mirror?.update({ ...file, text: state.text });
+      // onFiles records the text commit before acknowledgment. Also reconcile
+      // on a rejected or throwing write while its exact span is still known.
+      try { syncFileState(id, state); }
+      finally { state.pending = null; }
     }
     if (!result.accepted && (!result.committed || !liveSnapshot(id))) {
       await mirror?.flush();
@@ -288,12 +293,11 @@ export function createEdits({ session, notify = () => {}, root, request, slug = 
     currentEntry(id);
     const state = stateFor(id);
     watched.add(id);
-    liveSnapshot(id);
+    syncFileState(id, state);
     if (!history[action]()) return snapshot(id, state);
     // Let review-anchor repair finish before acknowledging the RPC.
     await Promise.resolve();
-    const file = entry(id);
-    if (recordCurrent(id, state, file)) mirror?.update({ ...file, text: state.text });
+    syncFileState(id, state);
     await mirror?.flush();
     return snapshot(id, state);
   }
@@ -349,7 +353,7 @@ export function createEdits({ session, notify = () => {}, root, request, slug = 
       currentEntry(id);
       watched.add(id);
       const state = stateFor(id);
-      liveSnapshot(id);
+      syncFileState(id, state);
       return snapshot(id, state);
     },
     edit,

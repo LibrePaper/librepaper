@@ -11,32 +11,25 @@ import { applyTextSplices, editTextOf, planSourceEdits, readEditSnapshot, submit
 
 /** Own the edit history and bind guarded adapters to one authoritative Loro document.
  * @param {import("loro-crdt").LoroDoc} doc
- * @param {AnchorState & {history?: Parameters<typeof createEditHistory>[1], keepRevisions?: boolean}} [options]
+ * @param {AnchorState & {history?: Parameters<typeof createEditHistory>[1]}} [options]
  */
-export function createDocumentSession(doc, { anchors, anchorMemory, history: historyOptions, keepRevisions = false } = {}) {
+export function createDocumentSession(doc, { anchors, anchorMemory, history: historyOptions } = {}) {
   const history = createEditHistory(doc, historyOptions);
   const anchorState = { anchors, anchorMemory };
   const textRevisions = new Map();
   let disposed = false;
   /** @type {DocumentObserver | undefined} */
   let notify;
-  /** @type {(() => void) | undefined} */
-  let stopTracking;
-
-  function trackChanges() {
-    return doc.subscribe(batch => {
-      for (const event of batch.events) {
-        if (event.diff.type === "text") {
-          textRevisions.set(event.target, textRevision(event.target) + 1);
-        }
+  const stopTracking = doc.subscribe(batch => {
+    for (const event of batch.events) {
+      if (event.diff.type === "text") {
+        textRevisions.set(event.target, textRevision(event.target) + 1);
       }
-      notify?.(batch);
-    });
-  }
-  if (keepRevisions) stopTracking = trackChanges();
+    }
+    notify?.(batch);
+  });
 
-  /** Replace any previous view observer. The browser keeps tracking revisions
-   * across view mounts, even when there is no view to notify.
+  /** Attach a view observer while the session keeps tracking revisions.
    * @param {DocumentObserver} onChange
    */
   function observeChanges(onChange) {
@@ -44,13 +37,8 @@ export function createDocumentSession(doc, { anchors, anchorMemory, history: his
     /** @type {DocumentObserver} */
     const listener = batch => onChange(batch);
     notify = listener;
-    stopTracking ||= trackChanges();
     return () => {
-      if (notify !== listener) return;
-      notify = undefined;
-      if (keepRevisions) return;
-      stopTracking?.();
-      stopTracking = undefined;
+      if (notify === listener) notify = undefined;
     };
   }
 
@@ -60,7 +48,7 @@ export function createDocumentSession(doc, { anchors, anchorMemory, history: his
   }
 
   function canWriteOffscreen() {
-    return !disposed && Boolean(anchors && anchorMemory && stopTracking);
+    return !disposed && Boolean(anchors && anchorMemory);
   }
 
   /** Prepare edits in the file's original coordinates. The returned writer
@@ -91,7 +79,6 @@ export function createDocumentSession(doc, { anchors, anchorMemory, history: his
   /** The adapter resolves its current path, revision and write target on each
    * read, including validation and acknowledgment. Without a revision override,
    * use the observed revision of the same binding that supplies the source.
-   * Targets without a revision override require an active observer.
    * @param {(fileId: string) => EditLocation | null} resolveLocation
    */
   function forTarget(resolveLocation) {
@@ -99,7 +86,7 @@ export function createDocumentSession(doc, { anchors, anchorMemory, history: his
     function readSnapshot(fileId) {
       if (disposed) return null;
       const location = resolveLocation(fileId);
-      if (!location || (location.revision === undefined && !stopTracking)) return null;
+      if (!location) return null;
       const snapshot = readEditSnapshot(doc, fileId, location.path, location.revision === undefined ? textRevision : location.revision);
       if (!snapshot ||
           (location.containerId !== undefined && snapshot.file.containerId !== location.containerId) ||
@@ -154,8 +141,7 @@ export function createDocumentSession(doc, { anchors, anchorMemory, history: his
       if (disposed) return;
       disposed = true;
       notify = undefined;
-      stopTracking?.();
-      stopTracking = undefined;
+      stopTracking();
       textRevisions.clear();
       history.destroy();
     },

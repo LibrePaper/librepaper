@@ -1100,6 +1100,18 @@ window.visualDraftAcrossMounts = async () => {
     for (let attempt = 0; attempt < 100 && !host.querySelector(".pmv2-opaque"); attempt++) {
       await new Promise(resolve => setTimeout(resolve, 25));
     }
+    const overlappingHost = document.createElement("section");
+    document.body.append(overlappingHost);
+    const overlapping = createClassComponent({
+      component: Editor, target: overlappingHost, props: { session: project, file },
+    });
+    try {
+      await tick();
+      if (overlappingHost.querySelector(".cm-editor")) throw new Error("A second view acquired the project editing state");
+    } finally {
+      overlapping.$destroy();
+      overlappingHost.remove();
+    }
     host.querySelector(".pmv2-opaque")?.click();
     const dialog = host.querySelector(".pmv2-source-overlay[open]");
     if (!dialog) throw new Error("Visual did not open the verbatim source");

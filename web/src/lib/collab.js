@@ -92,9 +92,8 @@ export function join({ slug, documentId = "", createdAt = "", key = "", persiste
     // use and survives hiding the editor for a comparison or another pane.
     /** @param {() => BrowserEditingState} create */
     mountEditing(create) {
-      if (left) return null;
-      // Concurrent views need their own observer and selection hooks.
-      if (mounted) return undefined;
+      // There is one editor binding per browser project.
+      if (left || mounted) return null;
       const state = editing ||= create();
       mounted = true;
       return { state, release() {

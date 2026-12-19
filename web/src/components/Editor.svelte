@@ -930,7 +930,6 @@
     const user = localCursorUser(session.localPresence?.());
     publishVisualSelection(owner, text, session.ephemeral, selection, user);
   }
-  const standaloneRecovery = new WeakMap();
   /** @type {Map<string, any> | null} */
   let recovery = null;
   let pmRecoveryRevision = $state(0);
@@ -2752,21 +2751,15 @@
     const doc = activeSession?.doc;
     if (!doc) return;
     return untrack(() => {
-      const createEditing = () => ({
+      const mounted = activeSession.mountEditing(() => ({
         documentSession: createDocumentSession(doc, {
           anchors: activeSession.anchors,
           anchorMemory: activeSession.anchorMemory,
-          keepRevisions: true,
         }),
         recovery: new Map(),
-      });
-      const mounted = activeSession.mountEditing?.(createEditing);
-      if (mounted === null) return;
-      const editing = mounted?.state ?? createEditing();
-      if (!mounted) {
-        editing.recovery = standaloneRecovery.get(doc) ?? editing.recovery;
-        standaloneRecovery.set(doc, editing.recovery);
-      }
+      }));
+      if (!mounted) return;
+      const editing = mounted.state;
       activeDocument = doc;
       documentSession = editing.documentSession;
       recovery = editing.recovery;
@@ -2849,8 +2842,7 @@
         unmountSource();
         // Release view hooks after their CodeMirror binding is destroyed.
         detachHistory();
-        if (mounted) mounted.release();
-        else editing.documentSession.destroy();
+        mounted.release();
         documentSession = null;
         recovery = null;
         editorController.unbindFile();
