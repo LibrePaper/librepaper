@@ -3,6 +3,7 @@ import { acceptTexyonTail } from "../latex.js";
 import { m } from "../paraglide/messages.js";
 import { figureSyntaxReady, referencedFigures } from "../figure-references.js";
 import { fillFigures, referenceFigures } from "../missing-figures.js";
+import { captureRenderInput } from "./render-identity.js";
 
 // One render of the document, from the source in this tab.
 //
@@ -161,19 +162,15 @@ export function createPreviewRenderer({
       refreshFrame();
       return;
     }
-    const source = tree();
-    const capturedNavigation = start.navigation;
-    const capturedSource = start.source;
-    const capturedProjectDigest = start.projectDigest || "";
+    const liveTree = tree();
+    const format = renderers.previewFormatOf(liveTree.main);
+    const htmlPreview = (format === "typst" && start.typstOutput === "html")
+      || (format === "latex" && start.latexOutput === "html");
+    const markdownPdf = ["markdown", "quarto"].includes(format) && start.buildPreferences.output === "pdf";
+    const captured = captureRenderInput({ facts: start, tree: liveTree, format, htmlPreview, markdownPdf });
+    const source = captured.tree;
+    const { navigation: capturedNavigation, source: capturedSource, projectDigest: capturedProjectDigest } = captured;
     let identity = "";
-    const format = renderers.previewFormatOf(source.main);
-    // The saved output of a collaborator's run, for the draft to show under
-    // its code cells. A Typst draft gets the files Calepin stored. Set on
-    // every render so a stale one never lingers. Only the file the results
-    // were made from gets them.
-    const saved = start.runResults && start.runResults.path === source.main ? start.runResults : null;
-    source.quartoResults = format === "quarto" && saved?.cells ? { cells: saved.cells, inlines: saved.inlines ?? null, note: saved.note } : null;
-    source.calepinResults = format === "typst" && saved?.files ? { files: saved.files } : null;
     debug("preview: tree", source.main, format, Object.keys(source.texts || {}).length);
     // The collaboration session exists before its first document state arrives.
     // Rendering that placeholder used to call the renderer registry with an
@@ -196,9 +193,6 @@ export function createPreviewRenderer({
     // The paged formats produce a flow page unless this browser has asked for
     // pages. Whether the source pane is open does not come into it: HTML is
     // the default output, and a reader is shown what an author is shown.
-    const htmlPreview = (format === "typst" && start.typstOutput === "html")
-      || (format === "latex" && start.latexOutput === "html");
-    const markdownPdf = ["markdown", "quarto"].includes(format) && start.buildPreferences.output === "pdf";
     const paged = (renderers.producesPdf(format) && !htmlPreview) || markdownPdf;
     const slow = format === "latex";
     // A render on this computer runs the document's code, which can take a
@@ -207,18 +201,18 @@ export function createPreviewRenderer({
     // there from here: their code runs only on an explicit Run.
     const explicitRun = format === "quarto" || format === "typst";
     const announced = paged || htmlPreview
-      || (!explicitRun && start.localExecution && start.buildPreferences?.backend === "local");
+      || (!explicitRun && captured.localExecution && captured.buildPreferences?.backend === "local");
     // Compiling while typing: a result for older text is still worth showing.
-    const continuousHtml = htmlPreview && format === "latex" && Boolean(start.latexContinuous);
+    const continuousHtml = htmlPreview && format === "latex" && Boolean(captured.latexContinuous);
     // Shared by both guard points so asset fetching and compilation reject
     // against the same captured navigation, source policy, and main path.
-    const capturedMain = source.main;
+    const capturedMain = captured.main;
     const guard = {
       ticket,
       capturedNavigation,
       capturedSource,
-      strictSource: (slow && !continuousHtml) || format === "quarto",
-      capturedMain: source.main,
+      strictSource: captured.strictSource,
+      capturedMain: captured.main,
     };
     const restoreProse = () => {
       const at = facts();
@@ -235,9 +229,9 @@ export function createPreviewRenderer({
       // the shortcut below. It is only looked at here; the compile takes it.
       const manualWaiting = manualPending();
       /** @param {string} id */
-      const keyOf = (id) => JSON.stringify([id, format, htmlPreview, markdownPdf, start.buildPreferences, start.localExecution, start.runDirectory ?? "", start.runResults?.updatedAt ?? "", [...(start.runDirectoryHas ?? [])].sort().join("\0")]);
+      const keyOf = captured.keyOf;
       // Keep the two LaTeX views independently so a PDF build cannot evict the HTML preview.
-      const slot = format === "latex" && htmlPreview ? `html\0${source.main}` : source.main;
+      const slot = captured.slot;
       const held = finished.get(slot);
       /** @type {string | undefined} */
       let early;
@@ -266,7 +260,7 @@ export function createPreviewRenderer({
       // An empty pane gets the last page this file drew rather than nothing
       // while the new one compiles. The stored page is not awaited here, so a
       // fast render is never delayed by it.
-      if (!facts().everPainted && !(format === "latex" && !htmlPreview && start.buildPreferences.engine === "texyon")) {
+      if (!facts().everPainted && !(format === "latex" && !htmlPreview && captured.buildPreferences.engine === "texyon")) {
         if (held) framePreview.publish(fresh(held.page));
         else {
           void lastPage(source.main).then((record) => {
@@ -322,7 +316,7 @@ export function createPreviewRenderer({
       }
       const { missing: missingFigures } = fillFigures(source, {
         references: referencedFigures(source),
-        resultsFiles: saved?.files ?? null,
+        resultsFiles: captured.runResults?.files ?? null,
       });
       // The live flow page names run figures by reference, as project
       // figures, so its HTML does not carry their bytes on every keystroke.
@@ -344,14 +338,13 @@ export function createPreviewRenderer({
       const options = { ...(manual ? { manual: true } : {}) };
       if (htmlPreview) options.format = "html";
       if (htmlPreview && format === "latex" && !manual) options.warmLatexml = true;
-      const current = facts();
       // Run code is a switch that is off whenever a document opens and is
       // never stored. While it is off, a format set to this computer is
       // drawn by this browser's own renderer, and a document never runs on
       // this computer without consent. Quarto and Typst have no switch: they
       // are always drawn here as a draft, and their code runs only when Run
       // is pressed.
-      const build = !explicitRun && current.localExecution ? current.buildPreferences : { ...current.buildPreferences, backend: "browser" };
+      const build = !explicitRun && captured.localExecution ? captured.buildPreferences : { ...captured.buildPreferences, backend: "browser" };
       const liveTexyon = !manual && !htmlPreview && format === "latex"
         && build.engine === "texyon" && build.backend === "browser";
       const liveCurrent = () => {
@@ -360,11 +353,11 @@ export function createPreviewRenderer({
           && capturedSource === at.source && capturedMain === tree().main
           && at.paintsTheFrame && at.latexOutput !== "html"
           && at.buildPreferences.engine === "texyon"
-          && at.localExecution === start.localExecution;
+          && at.localExecution === captured.localExecution;
       };
       /** @type {import("../latex/texyon.js").TexyonPreview | undefined} */
       const texyonPreview = liveTexyon ? {
-        viewport: [Math.max(0, (start.viewerPage || 1) - 1), Math.max(0, start.viewerPage || 1)],
+        viewport: [Math.max(0, (captured.viewerPage || 1) - 1), Math.max(0, captured.viewerPage || 1)],
         onTail: (pages, result) => {
           if (!coordinator.isCommitted(ticket) || !liveCurrent()) return;
           if (result) {
@@ -377,7 +370,9 @@ export function createPreviewRenderer({
           if (pages.length) framePreview.publish({ kind: "texyon", pages, sha: identity }, capturedSource);
         },
       } : undefined;
-      rendered = await renderers.render(source, title, { ...options, ...(texyonPreview ? { texyonPreview } : {}), buildPreferences: build, project: slug });
+      rendered = await renderers.render(source, title, { ...options, ...(texyonPreview ? { texyonPreview } : {}), buildPreferences: build, project: slug,
+        canExecute: () => { const at = facts(); return at.localExecution && at.buildPreferences.backend === "local" && !at.disposed
+          && captured.navigation === at.navigation && captured.main === tree().main; } });
       debug("preview: result", Boolean(rendered?.pdf), rendered?.ok, rendered?.failure?.message || "");
       if (facts().disposed) return;
       // The compile queue merges jobs: this render may have been replaced by
@@ -400,7 +395,7 @@ export function createPreviewRenderer({
       const figureWarnings = (format === "quarto" || format === "typst")
         ? missingFigures.map((figure) => ({
           severity: "warning",
-          message: start.runDirectoryHas?.has(figure.path)
+          message: captured.runDirectoryHas.includes(figure.path)
             ? m.preview_render_figure_in_run_directory({ name: figure.name })
             : m.preview_render_figure_not_found({ name: figure.name }),
           file: figure.file, line: figure.line, column: 1, end_line: figure.line, end_column: 1,
@@ -415,7 +410,7 @@ export function createPreviewRenderer({
       // Typst may show that intermediate progress while the queued render
       // catches up. Navigation and main-file changes still invalidate it;
       // LaTeX keeps its strict source guard.
-      if (format === "latex" && facts().buildPreferences.engine !== start.buildPreferences.engine) return;
+      if (format === "latex" && facts().buildPreferences.engine !== captured.buildPreferences.engine) return;
       if (coordinator.superseded(guard)) {
         // Collaboration can emit a bookkeeping-only commit while a
         // slow compile is running. Accept the result when the canonical tree
