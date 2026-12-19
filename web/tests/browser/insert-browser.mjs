@@ -151,6 +151,7 @@ window.sourceBibliographyContainerCheck = async () => {
   const position = source.indexOf('AFTER');
   selectInsert(position);
   const stale = component.getInsertContext();
+  if (!stale?.targetId) throw new Error("Expected an active Source Insert target before replacement");
   view().contentDOM.blur();
   const replacement = source.replace('AFTER', 'REPLACED');
   fromAPeer(session.doc, peer => {
@@ -238,6 +239,7 @@ window.visualMultiFileInsertCheck=async()=>{
   select('INSERT');
   await tick();
   const stale = component.getInsertContext();
+  if (!stale?.targetId) throw new Error("Expected an active Visual Insert target before replacement");
   fromAPeer(session.doc, peer => {
     const text = peer.getMap('files').get(notes);
     text.delete(7,1);
