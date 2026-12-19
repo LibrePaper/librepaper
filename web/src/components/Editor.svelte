@@ -523,7 +523,7 @@
   let documentSession = null;
 
   function canWriteOffscreen(doc = session?.doc) {
-    return Boolean(doc && activeDocument === doc && session?.doc === doc && documentSession?.canWriteOffscreen());
+    return Boolean(doc && activeDocument === doc && session?.doc === doc && pmTarget?.isCurrent() && documentSession?.canWriteOffscreen());
   }
 
   function writeText(fileId, text, from, to, insert) {

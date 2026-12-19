@@ -67,10 +67,10 @@ assert.match(readerSource, /current page is still rendering/);
 assert.match(viteSource, /let watchingBuild = false;[\s\S]*?configResolved\(config\) \{ watchingBuild = Boolean\(config\.build\.watch\); \}[\s\S]*?if \(watchingBuild\)/);
 assert.match(offlineSource, /request\.onblocked = \(\) => \{[\s\S]*?blocked = true;[\s\S]*?reject\(/);
 assert.match(persistenceSource, /pendingFlush\.catch\(\(\) => \{\}\)\.finally/);
-// Destroy the view's history consumers before freeing their shared history,
-// then clear both the cached editor states and the history reference.
+// Destroy the view's history consumers before disposing the session that owns
+// their history. Unbind the controller and clear the old document's UI caches.
 assert.match(editorSource, /function unmountSource\(\) \{[^}]*?view\.destroy\(\);[^}]*?view = null;/);
-assert.match(editorSource, /unmountSource\(\);[^}]*?editHistory\?\.destroy\(\);[^}]*?states = new WeakMap\(\);[^}]*?editHistory = null;/);
+assert.match(editorSource, /unmountSource\(\);[^}]*?documentSession\?\.destroy\(\);\s*documentSession = null;\s*editorController\.unbindFile\(\);\s*states = new WeakMap\(\);\s*tops = new WeakMap\(\);\s*editHistory = null;/);
 assert.match(readerSource, /\["markdown", "quarto"\]\.includes\(displayedFormat\) && markdownOutput === "pdf"[\s\S]*?\? "pdf"/);
 assert.match(readerSource, /const quartoPdfOffered = \$derived\(buildsHere \|\| displayedFormat !== "quarto"\)/);
 assert.match(readerSource, /const markdownOutput = \$derived\(quartoPdfOffered && buildPreferences\.output === "pdf"/);
@@ -90,7 +90,7 @@ assert.doesNotMatch(readerSource, /granted\(|local-execution\.js|localExecutionC
 // Turning the switch changes who renders, so what was in flight stops and the
 // pane is drawn again. Quarto has no switch: it runs on an explicit Run.
 assert.match(readerSource, /function toggleLocalExecution\(\) \{\s*localExecution = !localExecution;\s*stopRendering\(\);\s*void paintPreview\(\);/);
-assert.match(readerSource, /async function runCode\([^)]*\) \{[\s\S]*?if \(!runDir\.usable\) \{\s*pendingRun = \{ refreshCache \};\s*runDirPageOpen = true;[\s\S]*?backend: "local", output: toPdf \? "pdf" : "html"/);
+assert.match(readerSource, /async function runCode\([^)]*\) \{[\s\S]*?if \(!runDir\.usable\) \{\s*if \(runLifecycle\.running\) return none\("busy"\);\s*pendingRun = \{ refreshCache \};\s*runDirPageOpen = true;[\s\S]*?backend: "local", output: toPdf \? "pdf" : "html"/);
 // Switching Run code on opens the Run directory dialog. The navbar and the
 // phone strip no longer show the folder; Settings > Tools does.
 assert.doesNotMatch(readerSource, /RunDirectoryControl|run-directory-strip|runStrip/);

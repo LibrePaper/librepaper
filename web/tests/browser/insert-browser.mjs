@@ -142,6 +142,25 @@ window.fileIdentityCheck=async()=>{
   const ok=component.applyInsertResult({text:'TRACKED ',additionalEdits:[{path:'notes.md',from:0,to:0,insert:'SETUP '}]},context);
   return {ok,active:session.textOf(file).toString(),old:session.textOf(notes).toString(),replaced:session.textOf(replaced).toString()};
 };
+window.sourceBibliographyContainerCheck = async () => {
+  const path = 'container-check.bib';
+  const source = ${JSON.stringify('---\nbibliography: container-check.bib\n---\n\nBefore AFTER')};
+  await setupInsert('markdown', source);
+  const bibliography = session.addText(path, '@article{existing,title={Existing}}');
+  const original = session.textOf(bibliography).toString();
+  fromAPeer(session.doc, peer => {
+    const text = peer.getMap('files').setContainer(file, new LoroText());
+    text.insert(0, source);
+  });
+  // Invoke import before the editor can rebind to the replacement container.
+  let refused = false;
+  try {
+    await component.importDoiEntries([{ doi: '10.1234/example', key: 'example', bibtex: '@article{example,title={Example}}' }], path);
+  } catch (error) {
+    refused = error.message === 'This file changed or was removed. Select it again.';
+  }
+  return { refused, untouched: session.textOf(bibliography).toString() === original };
+};
 let sourceTarget;
 window.switchToVisual=async()=>{
   selectInsert(0,5);
@@ -641,6 +660,7 @@ try {
   assert.deepEqual(trackedInsert.changeFiles,trackedInsert.expectedFiles,"the tracked Insert and its cross-file edit are each recorded as a change in their own file");
   assert.match(trackedInsert.shown,/Before TRACKED AFTER/);
   assert.deepEqual(await evaluate("fileIdentityCheck()"),{ok:false,active:"Before AFTER",old:"NOTES",replaced:"NOTES"},"an edit to a path that now names another file is refused before anything is written");
+  assert.deepEqual(await evaluate("sourceBibliographyContainerCheck()"),{refused:true,untouched:true},"Source bibliography import refuses a replaced active container before editing the bibliography");
   await evaluate("setupInsert('quarto')");await evaluate("selectInsert(7)");await chooseIn("Document","toc");await until("Quarto TOC",()=>evaluate(`Boolean(document.querySelector('[role="dialog"][data-state="open"]'))`),5000);await confirm();assert.match((await evaluate("insertState()")).text,/toc: true/);
   // A snippet inserts its placeholders as CodeMirror fields: the first is selected, and Tab moves to the next.
   await evaluate("setupInsert('markdown','Before AFTER')");await evaluate("selectInsert(7)");

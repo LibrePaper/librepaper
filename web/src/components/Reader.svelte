@@ -3845,10 +3845,6 @@
 
   /* --------------------------------------------------------- the phone shell */
 
-  const menuSource = $derived({
-    format: sourceFormat, compilesHere, toolbarPath, editing,
-    editorReady: Boolean(editor), figureShown: Boolean(shownFigure),
-  });
   const menuOutputs = $derived({ displayedFormat, latexOutput, typstOutput, markdownOutput, pdfOffered: quartoPdfOffered });
 
   // The layers the phone opens over the document, its header and its bars.
@@ -4359,6 +4355,10 @@
   const lockedPath = $derived(files.find((file) => file.id === lockedFile)?.path || "");
   const openFileEntry = $derived(files.find((file) => file.id === openFile) ?? null);
   const toolbarPath = $derived(openFileEntry?.path || "");
+  const menuSource = $derived({
+    format: sourceFormat, compilesHere, toolbarPath, editing,
+    editorReady: Boolean(editor), figureShown: Boolean(shownFigure),
+  });
   const openTextPath = $derived(openFileEntry?.kind === "text" ? toolbarPath : "");
   const previewNoteItems = $derived(previewNotes({
     openPath: toolbarPath,
