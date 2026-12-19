@@ -967,12 +967,16 @@
   function makePMTarget(owner, id, targetView, path) {
     const getEditSnapshot = () => owner === session?.doc && id === showing
       ? readEditSnapshot(owner, id, pathOfDoc(owner, id), selectionRevision) : null;
+    const isCurrent = () => owner === session?.doc && id === showing && targetView === view;
+    const getVisualHistory = () => isCurrent() ? editHistory : null;
     return { owner, id, view: targetView, path,
       editFile: { doc: owner, fileId: id, containerId: getTextFromDoc(id)?.id },
       getEditSnapshot,
+      getVisualHistory,
+      mirrorMatches: (source) => isCurrent() && targetView.state.doc.toString() === source,
       submitVisualEdit(plan) {
         if (targetView !== view || targetView.state.readOnly) return null;
-        const history = targetView.state.field(editHistoryField, false);
+        const history = getVisualHistory();
         const result = submitEditTransaction(plan, {
           readSnapshot: getEditSnapshot,
           history,
@@ -1261,6 +1265,7 @@
   /// The text as it stands, which is what a save publishes.
   export function text(expectedFile) {
     if (expectedFile && showing !== expectedFile) return null;
+    if (useProseMirror) return session?.textOf(showing)?.toString() ?? "";
     return view ? view.state.doc.toString() : "";
   }
 
@@ -1723,6 +1728,7 @@
     const tree = treeForDoc(doc);
     const entryPath = entry || path;
     const entryText = tree.texts?.[entryPath] || "";
+    const source = target.visualSource ?? view.state.doc.toString();
     // The stable container behind each path, kept beside the target rather than
     // in the context. applyInsertResult compares against it, so a path that
     // names a different file by the time the dialog applies is refused.
@@ -1731,7 +1737,7 @@
     return {
       format: insertFormat,
       path,
-      text: view.state.doc.toString(),
+      text: source,
       selection: { from: target.from, to: target.to, text: target.capturedText },
       entryText,
       entryPath,
@@ -1739,7 +1745,7 @@
       bibliography: bibliographyEntries(),
       targetId: (() => {
         const id = `insert-${Date.now()}-${Math.random().toString(36).slice(2)}`;
-        target.snapshotText = view.state.doc.toString();
+        target.snapshotText = source;
         // Targets are independent. Each UI releases its own when it inserts or
         // gives up, and the cap only bounds a UI that forgets to.
         insertTargets.set(id, target);
@@ -1953,7 +1959,7 @@
           indexDirty = true;
           syncMappedCommentMarks(update.state, id);
           selectionRevision++;
-          pmPane?.syncDocument(update.state.doc, update.changes, selectionRevision);
+          pmPane?.syncDocument(update.changes);
         }),
         // Where a compile's errors are shown: the gutter mark, and with it the
         // underline and the hover the lint extension draws. Drawn only while
@@ -2650,7 +2656,7 @@
 
 {#if useProseMirror && pmTarget}
   {#key pmTarget}
-    <ProseMirrorPane bind:this={pmPane} target={pmTarget.view} isActive={(paneToken) => pmPane?.mountToken() === paneToken && pmTarget?.id === showing && pmTarget?.owner === session?.doc} format={documentFormat(pmTarget.path)} spellcheck={proofing !== "off" && !usesHarper(proofing, documentFormat(pmTarget.path), () => pmTarget.view.state.doc.toString())} project={() => paperProject(pmTarget.path)} subscribeProject={(refresh) => watchIncludeFiles(refresh, pmTarget.id)} sourcePath={pmTarget.path} fileId={pmTarget.id} bibliography={bibliographyEntries()} keys={keys} review={pmReview} quartoResults={(path) => quartoResults?.(path) ?? null} {resultsRevision} recoveryDraft={pmRecoveryByFile[pmTarget.id] ?? null} onRecovery={pmTarget.onRecovery} onCaret={() => oncaret?.()} getSelectionRevision={() => selectionRevision} editFile={pmTarget.editFile} getEditSnapshot={pmTarget.getEditSnapshot} submitVisualEdit={pmTarget.submitVisualEdit} activeFile={() => pmTarget?.id} onEditInSource={onEditInSource} canEditInSource={Boolean(onEditInSource) && !tracked && !suggestOnly} peers={remoteVisualPeers} onPresence={visualSelectionChanged} />
+    <ProseMirrorPane bind:this={pmPane} target={pmTarget.view} isActive={(paneToken) => pmPane?.mountToken() === paneToken && pmTarget?.id === showing && pmTarget?.owner === session?.doc} format={documentFormat(pmTarget.path)} spellcheck={proofing !== "off" && !usesHarper(proofing, documentFormat(pmTarget.path), () => pmTarget.getEditSnapshot()?.source ?? "")} project={() => paperProject(pmTarget.path)} subscribeProject={(refresh) => watchIncludeFiles(refresh, pmTarget.id)} sourcePath={pmTarget.path} fileId={pmTarget.id} bibliography={bibliographyEntries()} keys={keys} review={pmReview} quartoResults={(path) => quartoResults?.(path) ?? null} {resultsRevision} recoveryDraft={pmRecoveryByFile[pmTarget.id] ?? null} onRecovery={pmTarget.onRecovery} onCaret={() => oncaret?.()} getVisualHistory={pmTarget.getVisualHistory} mirrorMatches={pmTarget.mirrorMatches} editFile={pmTarget.editFile} getEditSnapshot={pmTarget.getEditSnapshot} submitVisualEdit={pmTarget.submitVisualEdit} activeFile={() => pmTarget?.id} onEditInSource={onEditInSource} canEditInSource={Boolean(onEditInSource) && !tracked && !suggestOnly} peers={remoteVisualPeers} onPresence={visualSelectionChanged} />
   {/key}
 {/if}
 <div class="editorhost" bind:this={host} style:display={useProseMirror ? "none" : undefined}></div>

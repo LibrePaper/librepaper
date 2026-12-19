@@ -5,13 +5,12 @@
   import { m } from "../lib/paraglide/messages.js";
   import Icon from "./Icon.svelte";
   import { draftComparison } from "../lib/prosemirror-shared/draft-comparison.js";
-  import { undo, redo, undoManagerField } from "../lib/loro-undo.js";
   import { validateEditPlan } from "../lib/edit-transactions.js";
   import { createEditTransactionGroups } from "../lib/edit-history.js";
   import { VERBS } from "../lib/annotating.js";
   import { rankEntries, entryLabel, entryDetail } from "../lib/bibliography.js";
 
-  let { target, format, spellcheck = false, project, subscribeProject = null, sourcePath = null, fileId, activeFile, isActive = () => true, bibliography = [], keys = "default", review = null, recoveryDraft = null, quartoResults = null, resultsRevision = "", onRecovery = () => {}, onCaret = () => {}, getSelectionRevision, editFile, getEditSnapshot, submitVisualEdit, onEditInSource = null, canEditInSource = false, peers = [], onPresence = () => {} } = $props();
+  let { target, format, spellcheck = false, project, subscribeProject = null, sourcePath = null, fileId, activeFile, isActive = () => true, bibliography = [], keys = "default", review = null, recoveryDraft = null, quartoResults = null, resultsRevision = "", onRecovery = () => {}, onCaret = () => {}, editFile, getEditSnapshot, mirrorMatches, getVisualHistory, submitVisualEdit, onEditInSource = null, canEditInSource = false, peers = [], onPresence = () => {} } = $props();
   let host = $state(null);
   let editor;
   let activeMarks = $state(/** @type {string[]} */ ([]));
@@ -20,17 +19,6 @@
   let pendingSourceSelection = null;
   let applying = false;
   let projectedRevision = null;
-  // CodeMirror Text is immutable. Keep only the currently observed document,
-  // so synchronous host echo and post-dispatch validation share one flatten.
-  let sourceDocument = null;
-  let sourceText = "";
-  function sourceString(document) {
-    if (sourceDocument !== document) {
-      sourceText = document.toString();
-      sourceDocument = document;
-    }
-    return sourceText;
-  }
 
   let searchOpen = $state(false);
   let searchQuery = $state("");
@@ -73,7 +61,7 @@
   }
   const comparison = $derived(draftComparison(recoveryDraft, comparisonSource));
   const recoveryMessage = $derived(recoveryDraft?.reason === "source-changed" ? m.pm_source_outdated() : recoveryDraft?.reason === "transaction-crosses-hidden-comment" && canEditInSource ? m.pm_hidden_comment_conflict() : m.pm_source_invalid());
-  const compositionCanOpenSource = $derived(recoveryDraft?.kind === "composition" && !recoveryDraft.stale && canEditInSource && Number.isInteger(recoveryDraft.from) && (target ? sourceString(target.state.doc) : undefined) === recoveryDraft.baseSource);
+  const compositionCanOpenSource = $derived(recoveryDraft?.kind === "composition" && !recoveryDraft.stale && canEditInSource && Number.isInteger(recoveryDraft.from) && comparisonSource === recoveryDraft.baseSource);
   let labels = {
     document: m.pm_document(), editMath: m.pm_edit_math(),
     apply: m.pm_apply(), cancel: m.pm_cancel(), discard: m.pm_discard(), delete: m.common_delete(), editCitation: m.pm_edit_citation(),
@@ -139,10 +127,18 @@
   const mountedId = untrack(() => fileId);
   const mountedFileRef = untrack(() => editFile);
   export function mountedFile() { return mountedId; }
+  function readMountedSnapshot() {
+    if (activeFile() !== mountedId || mountedId !== fileId) return null;
+    const live = getEditSnapshot();
+    return live && live.file.doc === mountedFileRef.doc &&
+      live.file.fileId === mountedFileRef.fileId && live.file.containerId === mountedFileRef.containerId
+      ? live : null;
+  }
+
   function ownsPane() {
-    if (!isActive(token) || mountedId !== fileId || activeFile() !== mountedId) return false;
-    const source = target ? sourceString(target.state.doc) : null;
-    return !editor || editor.getSource() === source;
+    if (!isActive(token)) return false;
+    const live = readMountedSnapshot();
+    return live != null && (!editor || editor.getSource() === live.source);
   }
 
   export function selectSource(anchor, head = anchor, focus = true, flash = false) {
@@ -248,38 +244,40 @@
     return runCommand(command);
   }
 
-  export function syncDocument(document, changes = null, revision = getSelectionRevision()) {
-    const next = sourceString(document);
-    comparisonSource = next;
-    if (applying || !editor || !target) return;
-    projectedRevision = revision;
-    if (next === editor.getSource()) return;
+  export function syncDocument(changes = null) {
+    if (!isActive(token)) return;
+    const live = readMountedSnapshot();
+    if (!live) return;
+    comparisonSource = live.source;
+    if (applying || !editor) return;
+    projectedRevision = live.revision;
+    if (live.source === editor.getSource()) return;
     applying = true;
-    try { editor.setSource(next, changes); } finally { applying = false; }
+    try { editor.setSource(live.source, changes); } finally { applying = false; }
   }
 
   const transactionGroups = createEditTransactionGroups();
 
   function fromVisual(plan) {
-    if (applying || !ownsPane() || !target || target.state.readOnly || !plan) return false;
-    const view = target;
-    const live = getEditSnapshot();
+    if (applying || !plan || !isActive(token)) return false;
+    const live = readMountedSnapshot();
+    if (!live || !target || target.state.readOnly || (editor && editor.getSource() !== live.source)) return false;
     // The pane stays attached to the same text through a directory rename.
     // Resolve its path for the proposal while retaining the mounted binding.
     const intent = { ...plan, file: { ...mountedFileRef, path: live?.file.path }, baseRevision: projectedRevision };
     const changes = validateEditPlan(intent, live);
-    if (!changes || sourceString(view.state.doc) !== live.source) return false;
+    if (!changes || !mirrorMatches(live.source)) return false;
     if (!changes.length) return { source: live.source, revision: live.revision };
     /** @type {{ result?: { source: string, revision: number } | null }} */
     const submission = {};
-    transactionGroups.run(view.state.field(undoManagerField, false), plan.isolateUndo, () => {
+    transactionGroups.run(getVisualHistory()?.bindingManager(), plan.isolateUndo, () => {
       applying = true;
       try {
         submission.result = submitVisualEdit(intent);
       } finally { applying = false; }
     });
     const { result } = submission;
-    if (!result || sourceString(view.state.doc) !== result.source) return false;
+    if (!result || !mirrorMatches(result.source)) return false;
     projectedRevision = result.revision;
     return { source: result.source, revision: result.revision };
   }
@@ -288,30 +286,34 @@
     let disposed = false;
     async function start() {
       const { createAppEditor, prepareAppEditor } = await import("../lib/prosemirror-v2/host.js");
-      if (disposed || !host || !target) return;
+      if (disposed || !host || !isActive(token) || !target) return;
+      let live = readMountedSnapshot();
+      if (!live) return;
       // Org projects unparsed source as an opaque block if its parser is unavailable.
       if (format === "org") {
-        await prepareAppEditor(format, sourceString(target.state.doc));
-        if (disposed || !host || !target) return;
+        await prepareAppEditor(format, live.source);
+        if (disposed || !host || !isActive(token) || !target) return;
+        live = readMountedSnapshot();
+        if (!live) return;
       }
-      const currentSource = sourceString(target.state.doc);
-      projectedRevision = getSelectionRevision();
+      const currentSource = live.source;
+      projectedRevision = live.revision;
       comparisonSource = currentSource;
       if (recoveryDraft?.kind && !recoveryDraft.stale && recoveryDraft.baseSource !== currentSource) {
         onRecovery(fileId, { ...recoveryDraft, stale: true, reason: "source-changed" });
       }
-      const selection = target.state.selection.main;
+      const selection = mirrorMatches(currentSource) ? target.state.selection.main : null;
       annotationDismissedFor = null;
       searchOpen = false;
       editor = createAppEditor(host, {
         source: currentSource, format, project, subscribeProject, vim: keys === "vim",
         quartoResults: currentQuartoResults(),
         review, recoveryDraft,
-        initialSourceSelection: { anchor: selection.anchor, head: selection.head },
+        initialSourceSelection: selection ? { anchor: selection.anchor, head: selection.head } : undefined,
         labels, onChange: plan => {
           if (disposed) return false;
           const accepted = fromVisual(plan);
-          if (!accepted) queueMicrotask(() => { if (!disposed && target) syncDocument(target.state.doc); });
+          if (!accepted) queueMicrotask(() => { if (!disposed) syncDocument(); });
           return accepted;
         },
         onSearch: () => { void openSearch(); },
@@ -336,9 +338,12 @@
           if (source == null && recoveryDraft?.kind) return;
           onRecovery(fileId, source == null ? null : typeof source === "object" ? source : {source, reason});
         },
-        onUndo: () => undo(target), onRedo: () => {
-          const accepted = redo(target);
-          if (accepted) transactionGroups.isolateNext(target.state.field(undoManagerField, false));
+        onUndo: () => isActive(token) && Boolean(readMountedSnapshot()) && (getVisualHistory()?.undo() ?? false),
+        onRedo: () => {
+          if (!isActive(token) || !readMountedSnapshot()) return false;
+          const history = getVisualHistory();
+          const accepted = history?.redo() ?? false;
+          if (accepted) transactionGroups.isolateNext(history?.bindingManager());
           return accepted;
         },
       });
@@ -354,12 +359,13 @@
     return () => {
       disposed = true;
       const selection = editor?.getSourceSelection();
-      if (selection && target && mountedId === fileId && activeFile() === mountedId && sourceString(target.state.doc) === editor.getSource()) target.dispatch({ selection: EditorSelection.range(selection.anchor, selection.head) });
+      const live = readMountedSnapshot();
+      if (selection && live && target && editor?.getSource() === live.source && mirrorMatches(live.source)) {
+        target.dispatch({ selection: EditorSelection.range(selection.anchor, selection.head) });
+      }
       if (isActive(token)) onPresence(null, token);
       editor?.destroy();
       editor = null;
-      sourceDocument = null;
-      sourceText = "";
     };
   });
 </script>

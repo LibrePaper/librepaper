@@ -161,20 +161,51 @@ async function checkVisualWriter(page) {
     assertWrite(await read(), expected);
   }
 
-  await mount(false, true);
-  await selectBeta();
+  await mount(true, true);
+  assert.equal(await caret(), true);
+  await type("X");
+  assertSource(await read(), typedOnce);
+  await page.evaluate(() => window.editorComponent().selectIn(window.activeFile(), 7, 11));
   await page.keyboard.press("Control+b");
-  const bold = source.replace("beta", "**beta**");
+  const bold = typedOnce.replace("beta", "**beta**");
   const formatted = await read();
   assertSource(formatted, bold);
   assert.deepEqual(formatted.writes, [{
     annotation: "undo", source: bold,
-    ranges: [{ from: 6, to: 6, insert: "**" }, { from: 10, to: 10, insert: "**" }],
+    ranges: [{ from: 7, to: 7, insert: "**" }, { from: 11, to: 11, insert: "**" }],
   }]);
+  const typedChange = { who: "writer", inserted: "X", deleted: "" };
+  const delimiter = { who: "writer", inserted: "**", deleted: "" };
+  assert.deepEqual(await tracking(), [typedChange, delimiter, delimiter]);
+  await page.keyboard.press("Control+z");
+  assertSource(await read(), typedOnce);
+  assert.deepEqual(await tracking(), [typedChange]);
   await page.keyboard.press("Control+z");
   assertSource(await read(), source);
+  assert.deepEqual(await tracking(), []);
+  await page.keyboard.press("Control+Shift+z");
+  assertSource(await read(), typedOnce);
   await page.keyboard.press("Control+Shift+z");
   assertSource(await read(), bold);
+  assert.deepEqual(await tracking(), [typedChange, delimiter, delimiter]);
+
+  await mount(true);
+  await page.evaluate(from => window.editorComponent().selectIn(window.activeFile(), from, from + "paragraph".length),
+    source.indexOf("paragraph"));
+  await page.keyboard.press("Backspace");
+  const deleted = source.replace("paragraph", "");
+  const deletion = await read();
+  assert.equal(deletion.source, deleted);
+  assert.equal(deletion.mirror, deleted);
+  assert.deepEqual(deletion.writes, [{ annotation: "undo", source: deleted }]);
+  assert.deepEqual(await tracking(), [{ who: "writer", inserted: "", deleted: "paragraph" }]);
+  assert.equal(deletion.anchor.detached, true);
+  assert.equal(deletion.anchor.length, "paragraph".length);
+  assert.equal(deletion.anchor.offset, 0);
+  assert.ok(deletion.anchor.fragment);
+  await page.keyboard.press("Control+z");
+  assertWrite(await read(), source);
+  assert.deepEqual(await tracking(), []);
 }
 
 const temporary = mkdtempSync(join(tmpdir(), "librepaper-prosemirror-browser-"));
@@ -241,7 +272,9 @@ const pageSource = [
       const anchor = anchors.find(item => item.id === "visual-writer-anchor");
       return {
         writes: writes.splice(0), source: currentText(), mirror: mirror.state.doc.toString(),
-        anchor: anchor && { from: anchor.from, to: anchor.to, exact: text.slice(anchor.from, anchor.to) },
+        anchor: anchor && (anchor.detached
+          ? { detached: true, length: anchor.length, offset: anchor.offset, fragment: anchor.fragment }
+          : { from: anchor.from, to: anchor.to, exact: text.slice(anchor.from, anchor.to) }),
       };
     };
   };`,
