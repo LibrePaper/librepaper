@@ -98,6 +98,53 @@ Remove the visual dependency on a mounted CodeMirror view only after all Visual 
 
 Gate on the full Stage 2 reader matrix, parity with the existing selection and editing behavior, DOM and screenshot comparisons, the three-client trace with every supported edit and history path in that trace using the shared core, and proof that no Visual operation reads or dispatches through the hidden view. Include a rollback with the same Neovim bridge cache as well as the same browser profile. If the gate fails, keep the hidden view and the independently useful selection and shared-core extractions.
 
+## Stage 9. Improve test coverage, reliability and speed
+
+Make it easy to tell which behaviors a green run verified, reproduce failures and get fast feedback on a local change. Use the Stage 2 reader matrix and the three-client trace as starting points. This work can proceed even if Stage 8 retains the hidden view. [Issue #164](https://github.com/LibrePaper/librepaper/issues/164) covers the Chromium scheduling part.
+
+### 9a. Measure the suite and expose gaps
+
+Inventory Rust, web, tool, browser, deployment, database, bridge and platform tests against [the documented commands](../../architecture/building.md#test-suites) and CI jobs. Record each suite's prerequisites, trigger, isolation needs and expected skips. Identify tests that no job runs, tests that run twice and scripts that exit successfully without exercising their subject. Replace source-text searches for deployment tests with explicit discovery rules. Flag new unclassified tests in CI.
+
+Benchmark cold and warm runs on a recorded machine and revision. Separate build, fixture setup, browser startup and test execution. Record wall time, peak memory and intermittent failures. Produce human-readable and machine-readable results that distinguish passes, failures, expected failures, optional skips and missing prerequisites. A missing prerequisite in a required job fails that job. Preserve the first failure on retry, with a reproduction command, logs and relevant browser traces or screenshots.
+
+### 9b. Reduce browser setup and scheduling costs
+
+Fetch pinned assets once. Compare repeated full runs with 1, 2, 4 and 6 workers before selecting a configurable default. Keep a single-worker mode. Schedule long files early, isolate ports, profiles, temporary paths and deployment state, and run timing-sensitive checks without competing workloads. Preserve per-file timeouts, browser selection, LaTeX arguments and failure reports. Verify that every selected file runs exactly once, an injected failure returns a nonzero status and interruption leaves no child processes behind.
+
+Measure the cost of repeated Vite builds and browser launches separately. Pilot shared fixture bundles and a browser process per worker with a fresh context per case. Keep dedicated processes and deliberately reused profiles where restart, crash, native input, persistence or rollback is the behavior under test. Compare results with serial execution and vary test order to detect state leaks.
+
+### 9c. Define local and CI test tiers
+
+Keep existing commands usable during migration. Support selecting a subsystem, affected tests or previous failures. Fall back to broader checks for shared inputs or uncertain dependencies. Treat these as provisional warm-build targets on the reference machine and revise them against the measurements from 9a.
+
+| Tier | Scope | Target |
+|---|---|---|
+| Focused | Affected unit tests during editing | Under 5 seconds |
+| Fast | Deterministic logic and contract tests | Under 1 minute |
+| Pull request | Rust, web, types, critical browser and integration paths | Under 5 minutes |
+| Full | Ordinary browser and deployment scenarios alongside the standard checks | Under 15 minutes |
+| Nightly | Randomized traces, compatibility, recovery and platform combinations | 30–90 minutes |
+| Release | Upgrade, rollback, backup and restore, stress and performance qualification | Complete all required scenarios |
+
+Publish which tier exercises each required behavior, including the separate disposable PostgreSQL jobs. Keep high-risk paths in pull request checks. Report any coverage moved to a less frequent tier and explain why.
+
+### 9d. Test document behavior across clients and failures
+
+Map editing, selection, history, anchors, suggestions, permissions, file identity and recovery across the headless core, Source, Visual and Neovim. Link each supported case to executable evidence for local, concurrent and offline operation where applicable. Distinguish unsupported capabilities from untested ones. Replace assertions about implementation text with behavioral checks where the contract is observable.
+
+Extend the existing seeded fuzz tests with property-based and model-based cases. Generate sequences of edits, disconnects, renames, permission changes, undo and reconnect. Check convergence, preservation of peer edits, stable file identity, preservation of acknowledged work and delivery of pending edits exactly once after reconnect. Compare the same supported actions across clients and against the previous release where compatibility is required. Compare exact source, selections, review records and durable results.
+
+Inject failures at known boundaries, including a lost acknowledgment, a browser close before durable coverage, a server restart, storage exhaustion and a late compiler response. Save the seed, fixture, operation order, delivery schedule and observed states. Minimize failing traces, replay them with one command and retain confirmed defects as deterministic regressions.
+
+### 9e. Measure effectiveness and performance
+
+Collect Rust and JavaScript coverage alongside the behavior matrix. Pilot mutation testing on revision checks, permission decisions, persistence acknowledgments and undo boundaries. Investigate surviving mutations and add tests for genuine gaps before setting any coverage threshold. Track duration and intermittent failures over time.
+
+Keep deterministic checks such as edit counts in the fast suite. Measure latency on controlled workers and run sustained throughput and memory benchmarks separately. Preserve existing performance limits while changing the runner.
+
+Gate Stage 9 on a published before-and-after comparison of runtime, peak memory, intermittent failures and executed coverage. Demonstrate that a missing required dependency fails visibly, a generated failure can be replayed and a deliberately introduced behavior regression is caught. Retain serial execution as the fallback if parallel runs lose coverage or introduce unexplained failures.
+
 ## Independent and optional work
 
 Git outcome presentation can be fixed independently. The companion's typed internal results, a common Git service, and changes spanning web and desktop need their own value case. Language capability work should begin with a live ProseMirror inventory, then move only demonstrated shared behavior. Keep format-specific parsers and syntax. Remove legacy `paperVisual` only after confirming the shipped caller graph, retaining shared engines. Svelte component decomposition follows stable state ownership. None of these are prerequisites for the lifecycle or shared editor core.
