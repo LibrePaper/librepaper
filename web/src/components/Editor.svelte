@@ -1412,7 +1412,9 @@
 
   export function selection() {
     const snapshot = activeSelection();
-    return snapshot && snapshot.from < snapshot.to ? snapshot : null;
+    if (!snapshot || snapshot.from === snapshot.to) return null;
+    const { file, from, to } = snapshot;
+    return { file, from, to };
   }
 
   let flashTimer = 0;
