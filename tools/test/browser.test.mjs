@@ -16,12 +16,13 @@ function fixture(t, scripts) {
   const browser = join(web, "tests", "browser");
   mkdirSync(browser, { recursive: true });
   for (const [name, source] of Object.entries(scripts)) writeFileSync(join(browser, name), source);
+  // Do not let a caller's trace path escape the fixture.
   const reportPath = join(directory, "artifacts", "report.json");
   return {
     directory,
     options: {
       web,
-      env: { ...process.env, TMPDIR: directory, LIBREPAPER_BROWSER_WORKERS: "2", LIBREPAPER_BROWSER_REPORT: reportPath },
+      env: { ...process.env, TRACE: "", TMPDIR: directory, LIBREPAPER_BROWSER_WORKERS: "2", LIBREPAPER_BROWSER_REPORT: reportPath },
     },
     report: () => JSON.parse(readFileSync(reportPath, "utf8")),
   };
@@ -74,11 +75,12 @@ test("retains failure logs and reports optional skips and missing pinned assets"
   const { options, report } = fixture(t, {
     "build.mjs": "console.log('no built viewer at web/dist; skipping');",
     "failure.mjs": "console.log('injected failure'); process.exit(7);",
-    "optional.mjs": "console.log('no executable; skipping');",
-    "prerequisite.mjs": "console.log('web/wasm/page.wasm missing, skipped');",
+    "optional.mjs": "console.warn('Warning: an unrelated warning'); console.log('no executable; skipping');",
+    "prerequisite.mjs": "console.log('markdown ok'); console.log('typst skipped (missing wasm typst.wasm)');",
+    "typing.mjs": "console.log('markdown ok'); console.log('typst 300 skip    missing wasm typst.wasm');",
   });
   assert.equal(await runBrowserSuite(options), 1);
-  const [build, failure, optional, prerequisite] = report().results;
+  const [build, failure, optional, prerequisite, typing] = report().results;
   assert.equal(build.status, "missing-prerequisite");
   assert.equal(failure.status, "failed");
   assert.equal(failure.code, 7);
@@ -86,11 +88,36 @@ test("retains failure logs and reports optional skips and missing pinned assets"
   assert.match(readFileSync(failure.log, "utf8"), /injected failure/);
   assert.equal(optional.status, "skipped");
   assert.equal(prerequisite.status, "missing-prerequisite");
+  assert.equal(typing.status, "missing-prerequisite");
   const originalReport = join(dirname(failure.log), "report.json");
   assert.equal(await runBrowserSuite({ ...options, names: ["optional.mjs"] }), 0);
   assert.equal(report().results.length, 1);
   const originalFailure = JSON.parse(readFileSync(originalReport, "utf8")).results[1];
   assert.deepEqual(originalFailure, failure);
+});
+
+test("retains visual screenshots and paper editing traces outside per-case temporary directories", async (t) => {
+  const { directory, options, report } = fixture(t, {
+    "visual-screenshots.mjs": `
+      import { mkdirSync, writeFileSync } from "node:fs";
+      import { join } from "node:path";
+      const out = process.argv[process.argv.indexOf("--out") + 1];
+      mkdirSync(out);
+      writeFileSync(join(out, "image.png"), "screenshot");
+    `,
+    "paper-editing-browser.mjs": `
+      import { writeFileSync } from "node:fs";
+      writeFileSync(process.env.TRACE, "trace");
+    `,
+  });
+  assert.equal(await runBrowserSuite(options), 0);
+  const scratch = dirname(report().results[0].log);
+  assert.equal(readFileSync(join(scratch, "screenshots", "image.png"), "utf8"), "screenshot");
+  assert.equal(readFileSync(join(scratch, "paper-editing-trace.json"), "utf8"), "trace");
+  const trace = join(directory, "custom-trace.json");
+  options.env.TRACE = trace;
+  assert.equal(await runBrowserSuite({ ...options, names: ["paper-editing-browser.mjs"] }), 0);
+  assert.equal(readFileSync(trace, "utf8"), "trace");
 });
 
 test("bounds a fixture with a timeout", async (t) => {

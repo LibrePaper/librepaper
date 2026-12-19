@@ -10,7 +10,7 @@ const root = resolve(dirname(runner), "../..");
 // Run via tools/test/suite browser [case.mjs ...] after Chromium and pins setup.
 // LIBREPAPER_BROWSER_WORKERS accepts 1–6 (default 1). Set
 // LIBREPAPER_BROWSER_REPORT to an output path to retain timing history between
-// runs. Logs are kept in the run's temporary directory. A one-line fixture
+// runs. Logs and diagnostic artifacts stay in the run directory. A fixture
 // skip is optional unless it reports a missing pinned WASM asset or build.
 
 // These fixtures either bind a server to a randomly selected fixed-range port
@@ -18,7 +18,7 @@ const root = resolve(dirname(runner), "../..");
 const exclusive = new Set([
   "agent-compile-browser.mjs", "latex-html-browser.mjs", "live-preview-browser.mjs",
   "offline-reload-browser.mjs", "paper-typing-budget-browser.mjs", "transport-browser.mjs",
-  "typst-viewer.mjs", "viewer.mjs",
+  "typst-viewer.mjs", "viewer.mjs", "tip-browser.mjs",
 ]);
 
 const longCases = [
@@ -41,12 +41,15 @@ function runCase({ name, web, scratch, env, timeoutMs, active, replay }) {
   const temporary = mkdtempSync(join(scratch, "w-"));
   const log = join(scratch, name + ".log");
   const descriptor = openSync(log, "w");
+  const caseEnv = { ...env, BROWSER: "chromium", TMPDIR: temporary, LIBREPAPER_BROWSER_MANAGED: "1" };
   const args = name === "latex-browser.mjs" ? ["chromium"] : [];
+  if (name === "visual-screenshots.mjs") args.push("--out", join(scratch, "screenshots"));
+  if (name === "paper-editing-browser.mjs") caseEnv.TRACE ||= join(scratch, "paper-editing-trace.json");
   let child;
   try {
     child = childProcess.spawn(process.execPath, [join(web, "tests/browser", name), ...args], {
       cwd: web,
-      env: { ...env, BROWSER: "chromium", TMPDIR: temporary, LIBREPAPER_BROWSER_MANAGED: "1" },
+      env: caseEnv,
       detached: true,
       stdio: ["ignore", descriptor, descriptor],
     });
@@ -72,19 +75,25 @@ function runCase({ name, web, scratch, env, timeoutMs, active, replay }) {
       active.delete(stop);
       killGroup(child.pid, "SIGKILL");
       const lines = readFileSync(log, "utf8").trim().split("\n");
-      const skips = lines.filter((line) => /\bskipp(?:ing|ed)\b/i.test(line) && !line.includes("skipped or repeated:"));
+      const output = lines.filter((line) => !/^\s*(?:\(node:\d+\) .*Warning:|\(Use `node |Warning:)/i.test(line));
+      const skips = output.filter((line) =>
+        /\bskipp(?:ing|ed)\b|\bskip\s{2,}/i.test(line) && !line.includes("skipped or repeated:"),
+      );
       if (!status) {
-        if (code !== 0) status = "failed";
-        else if (skips.length === 1 && lines.length === 1) {
-          const missingRequired = /no pinned .*wasm|web\/wasm|web\/dist/.test(skips[0]);
-          status = missingRequired ? "missing-prerequisite" : "skipped";
-        } else status = "passed";
+        const missingRequired = skips.some((line) => /no pinned .*wasm|missing wasm|web\/wasm|web\/dist/i.test(line));
+        if (missingRequired) status = "missing-prerequisite";
+        else if (code !== 0) status = "failed";
+        else if (skips.length === 1 && output.length === 1) status = "skipped";
+        else status = "passed";
       }
       const retained = status !== "passed" && status !== "skipped";
       if (!retained) rmSync(temporary, { recursive: true, force: true });
       const durationMs = Math.round(performance.now() - start);
       console.log(`${name}: ${status} (${(durationMs / 1000).toFixed(1)}s)`);
       if (status === "skipped") console.log(`  ${skips[0]}`);
+      if (status === "passed" && skips.length) {
+        console.log(`  Partial skips (${skips.length} messages). See ${log}`);
+      }
       if (retained) {
         console.error(`  Log: ${log}\n  Replay: ${replay}\n${lines.slice(-40).map((line) => "    " + line).join("\n")}`);
       }
@@ -112,7 +121,7 @@ export async function runBrowserSuite({
   }
   if (!selected.length) throw new Error("No browser tests found");
 
-  const scratch = mkdtempSync(join(env.TMPDIR || tmpdir(), "lp-b-"));
+  const scratch = mkdtempSync(resolve(env.TMPDIR || tmpdir(), "lp-b-"));
   const reportPath = join(scratch, "report.json");
   const configuredReport = env.LIBREPAPER_BROWSER_REPORT ? resolve(env.LIBREPAPER_BROWSER_REPORT) : undefined;
   const previous = new Map();
