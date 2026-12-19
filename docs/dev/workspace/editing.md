@@ -1,6 +1,6 @@
 # Editing in a shared document session
 
-This chapter specifies how the workspace edits one project file through source and visual surfaces. It belongs beside [the workspace overview](README.md), [sessions](session.md), [rendering](rendering.md), [languages](languages.md), [compatibility](compatibility.md), and [Git](git.md). Those chapters own layout, session lifecycle, output, language support, compatibility policy, and repository workflow. This chapter owns document state, selection, edit authority, and the transition away from a hidden source editor. It proposes an internal web architecture. It changes no wire protocol, persisted project format, Loro container layout, or server contract.
+This chapter specifies how the workspace edits one project file through source and visual surfaces. It belongs beside [the workspace overview](README.md), [sessions](session.md), [rendering](rendering.md), [languages](languages.md), [compatibility](compatibility.md), and [Git](git.md). Those chapters own layout, session lifecycle, output, language support, compatibility policy, and repository workflow. This chapter owns document state, selection, edit authority, and the transition away from a hidden source editor. The [workspace work order](work-order.md) governs the sequence and release gates. Source and Visual are permanent first-class editors. CodeMirror remains the Source editor and ProseMirror remains the Visual editor. Both are equal clients of the editor-independent LibrePaper editing core over Loro. LibrePaper owns commands, transactions, tracked changes, comment anchors, undo and redo coordination, and presence. The existing Loro `UndoManager` remains the sole history engine for each Loro document. The plan proposes an internal web architecture. It changes no wire protocol, persisted project format, Loro container layout, or server contract.
 
 ## Current path and the fault line
 
@@ -12,7 +12,7 @@ One active selection is required. Consider `Alpha **bold** target omega.`. The u
 
 ## Ownership
 
-Introduce a headless `DocumentSession` for one open project session and a selected file identity. It wraps the existing session and Loro document. It owns file lookup by Loro container ID, source snapshots, Loro subscriptions, edit transaction submission, undo manager lifetime, review metadata, remote presence, and per-file state. It does not render DOM or import CodeMirror or ProseMirror. A file path is a display and lookup value. The Loro text container ID, scoped to its owning Loro document, remains the write identity even across a rename.
+Introduce a headless `DocumentSession` for one open project session and its editable file bindings. It wraps the existing session and Loro document. It owns file lookup by Loro container ID, source snapshots, Loro subscriptions, edit transaction submission, undo manager lifetime, review metadata, remote presence, and per-file state. It does not render DOM or import CodeMirror or ProseMirror. A file path is a display and lookup value. The Loro text container ID, scoped to its owning Loro document, remains the write identity even across a rename.
 
 `EditorController` is the single command and focus coordinator for an active `DocumentSession`. It owns the active file, active surface ID, one authoritative source selection, mode changes, `editAvailability`, captured Insert targets, and dispatch of edit plans. It refuses commands from a detached surface or a file that is no longer active. It publishes source selection to review, presence, and UI consumers. It asks the surface to focus and reveal after an accepted edit, rather than moving a hidden view. `editAvailability` reports whether the active range can be mapped and edited, with a reason when it cannot. Toolbars and menus consume that answer before enabling an action.
 
@@ -25,7 +25,7 @@ type FileRef = {
   sessionToken: object;
   fileId: string;
   path: string;
-  containerId?: string;
+  containerId: string;
 };
 type SourceRange = { anchor: number; head: number; assoc?: -1 | 1 };
 type Selection = {
@@ -34,21 +34,29 @@ type Selection = {
   ranges: readonly SourceRange[];
   revision: number;
   surfaceId: string;
+  mountToken: object;
 };
-type SourceEdit = { from: number; to: number; insert: string; expected?: string };
+type SourceEdit = { from: number; to: number; insert: string; expected: string };
 type EditIntent = {
   files: readonly {
     file: FileRef;
     baseRevision: number;
-    edits: readonly SourceEdit[];
+    baseSource: string;
+    source: string;
+    changes: readonly SourceEdit[];
   }[];
-  selectionAfter?: SourceRange;
+  selectionAfter?: Pick<Selection, 'primary' | 'ranges'>;
+  isolateUndo?: boolean;
   origin: 'typing' | 'paste' | 'format' | 'insert' | 'review';
 };
+type EditResult =
+  | { accepted: true; snapshots: readonly (SourceSnapshot & { file: FileRef })[]; selection?: Selection }
+  | { accepted: false; reason: string };
+type SourceSnapshot = { source: string; revision: number };
 interface EditorSurface {
   id: string;
-  attach(controller: EditorController, file: FileRef): void;
-  render(snapshot: { source: string; revision: number }): void;
+  attach(controller: EditorController, file: FileRef, mountToken: object): void;
+  render(snapshot: SourceSnapshot): void;
   readSelection(): readonly SourceRange[];
   setSelection(ranges: readonly SourceRange[]): void;
   reveal(range: SourceRange): void;
@@ -56,14 +64,14 @@ interface EditorSurface {
   detach(): void;
 }
 interface EditorController {
-  activate(surfaceId: string, file: FileRef): void;
-  publishSelection(surfaceId: string, ranges: readonly SourceRange[]): void;
+  activate(surfaceId: string, mountToken: object, file: FileRef): void;
+  publishSelection(selection: Selection): void;
   editAvailability(command: string): { allowed: boolean; reason?: string };
   captureInsertTarget(): AnchoredTarget | null;
-  submit(surfaceId: string, intent: EditIntent): EditResult;
+  submit(context: Pick<Selection, 'file' | 'surfaceId' | 'mountToken' | 'revision'>, intent: EditIntent): EditResult;
 }
 interface DocumentSession {
-  snapshot(file: FileRef): { source: string; revision: number };
+  snapshot(file: FileRef): SourceSnapshot;
   transact(intent: EditIntent): EditResult;
   capture(file: FileRef, ranges: readonly SourceRange[]): AnchoredTarget;
   undo(): EditResult;
@@ -71,7 +79,7 @@ interface DocumentSession {
 }
 ```
 
-The controller accepts a selection event only from its active surface and current file. It stores a Loro cursor for each endpoint where a target must survive asynchronous work or remote edits. Ordinary immediate commands can use source offsets tied to a snapshot revision. CodeMirror may have multiple ranges, so the source adapter publishes all of them with one primary range. Commands that support multiple ranges retain them. A visual adapter that supports only one range must explicitly collapse on activation or report unavailable for a command that needs all ranges. It must not leave hidden secondary ranges able to edit. When a mode changes, the outgoing surface publishes its final selection, the controller maps that source range into the incoming surface, and only then does the incoming surface become command active. If mapping cannot represent the range, the incoming surface reveals the corresponding source block or reports that the action is unavailable. It never silently falls back to an earlier caret.
+The controller accepts a selection or edit event only when the surface ID, mount token, owning session, file ID, text container ID and source revision match the active binding. A remount receives a fresh mount token. A new parse carries the source revision it maps. A file without a bound text container cannot submit editing events. The controller stores a Loro cursor for each endpoint where a target must survive asynchronous work or remote edits. Ordinary immediate commands can use source offsets tied to a snapshot revision. CodeMirror may have multiple ranges, so the source adapter publishes all of them with one primary range. Commands that support multiple ranges retain them. A visual adapter that supports only one range must explicitly collapse on activation or report unavailable for a command that needs all ranges. It must not leave hidden secondary ranges able to edit. When a mode changes, the outgoing surface publishes its final selection, the controller maps that source range into the incoming surface, and only then does the incoming surface become command active. If mapping cannot represent the range, the incoming surface reveals the corresponding source block or reports that the action is unavailable. It never silently falls back to an earlier caret.
 
 ## Source coordinates and visual mapping
 
@@ -83,23 +91,28 @@ The visual parser's snapshot and mapping must be updated together. A selection e
 
 ## Edit transactions
 
-All user edits submit a plan through `DocumentSession.transact`. The plan carries a file identity, base revision, ordered nonoverlapping source changes, expected text for replacements when appropriate, origin, and an optional resulting selection. The session validates every range against the current text before writing anything. It checks that the owning Loro document and text container still match, that replacement expectations hold, and that the current revision can be mapped safely. A remote edit outside the target can be rebased through Loro cursors or a validated change map. A remote edit overlapping the target rejects the whole plan. A stale path that now names another container also rejects it. A visual parser that cannot account for a source change rejects its plan before mutation and retains its draft for recovery.
+All user edits submit a plan through `DocumentSession.transact` after the controller validates the active mount. Every affected file carries its owning session, file ID, text container ID, base revision, exact expected source, structured changes, and planned source. The intent also carries its origin and any resulting directed selection. Revalidate the file and text binding before writing. Reject any stale revision, exact-source mismatch, or path that now names a different container. Anchored targets may be resolved to plan a new edit against the current snapshot. A submitted stale plan is rejected as a whole, including when the remote edit falls outside its ranges. Keep the visual draft available for recovery.
 
-The session records a coherent logical user action with the existing Loro origin and undo semantics. That grouping does not claim atomic persistence across files or a new storage transaction. It preserves review records, tracked change planning, anchor mapping, and the exclusions already used for directory, anchor, line ending, and prune origins in `Editor.svelte`. It preserves the review undo facade in `loro-review-undo.js` while moving its lifecycle out of `EditorState`. A multi-file Insert plan validates all file identities and edits before the first write. Its visible file and auxiliary file changes belong to the same logical undo action. The controller applies the returned selection after the accepted commit and tells the active surface to reveal it. A rejected plan has no write and does not move selection.
+Keep the existing ProseMirror plan contract from `prosemirror-v2/view.js` and `ProseMirrorPane.svelte`. Check that editing is permitted and no host apply is in progress. Require a string `baseSource` equal to the authoritative source and an array of `changes`. Require integer, in-bounds, nonoverlapping ranges, string inserts and exact matching `expected` slices. Reconstruct the result by applying the changes in descending source order and require it to equal the string `source`. An empty change list succeeds only when the planned source equals the base source and does not open an undo group. For a nonempty plan, preserve `isolateUndo` and the current manager's preceding isolated-edit boundary. Begin the group when either requires it, close it in a finally block, and retain isolation for the next write only when requested. Keep the host echo guard around the write. A successful acknowledgment identifies the authoritative resulting source and revision for every affected file and carries the resulting selection when available. Preserve the ProseMirror gateway's post-apply equality check against `plan.source` before the pane installs the accepted result. A tracking or anchor path whose resulting source violates that contract remains on the existing path until equivalent behavior is demonstrated.
+
+The session records a coherent logical user action with the existing Loro origin and undo semantics. That grouping does not claim atomic persistence across files or a new storage transaction. It preserves review records, tracked change planning, anchor mapping, and the exclusions already used for directory, anchor, line ending, and prune origins in `Editor.svelte`. It preserves the review undo facade in `loro-review-undo.js` while moving its lifecycle out of `EditorState`. A multi-file Insert plan validates all file identities and edits before the first write. Its visible file and auxiliary file changes belong to the same logical undo action. The controller applies the returned selection after the accepted commit and tells the active surface to reveal it. A plan rejected during validation has no write and does not move selection. A mismatch detected after dispatch requires reconciliation against the live document. Preserve the draft and never retry the operation blindly.
 
 Source typing can initially pass through a CodeMirror adapter that translates a CodeMirror transaction into the shared plan. Remote and session commits flow back as render updates marked as external, so the adapter does not submit them again. Visual editing continues to use the existing planners in `web/src/lib/prosemirror-v2/`, including `replace-range.js`, mark handling, and review checks. The visual adapter sends their source edits to the session directly. The controller owns the guard against a second submission from a host echo. `Editor.svelte` becomes composition and UI wiring rather than the place where an invisible view is used as the write gateway.
 
-Undo and redo are commands on the session. They apply through the existing Loro manager, restore a source selection for the active user, and publish a single resulting snapshot. The visual surface maps that selection back into its document. Mode changes place the same undo boundary currently used in `Editor.svelte`, so an edit before a switch does not accidentally merge with one after it. Review accept and reject remain document operations with their existing origins and anchor effects. No surface keeps an independent authoritative history.
+Undo and redo are commands on the session. They apply through the existing Loro `UndoManager` for the Loro document, restore directed source selection through the existing cursor metadata, and publish the resulting snapshots. Preserve review-anchor metadata, Vim grouping, origin exclusions, and teardown order. The visual surface maps that selection back into its document. Mode changes place the same undo boundary currently used in `Editor.svelte`, so an edit before a switch does not accidentally merge with one after it. Review accept and reject remain document operations with their existing origins and anchor effects. No surface keeps an independent authoritative history.
 
-The source adapter retains CodeMirror's current IME transaction and binding semantics while it is the active source surface. The visual adapter owns provisional composition text privately until its planner can submit a complete source edit. While composing visually, remote snapshots can be buffered or mapped only where the current visual implementation can prove safety. If a concurrent edit crosses the composition range, preserve the draft and offer the current recovery path from `ProseMirrorPane.svelte`. A mode or file switch first finishes or cancels the composition according to the active surface's established behavior, then transfers selection. The visual adapter does not publish half-composed text to Loro. Offline operation still writes to the same local Loro document and existing persistence path in `web/src/lib/offline-persistence.js`. Reconnection imports remote changes through the session subscription, with the same validation and selection transformation as any other remote batch.
+The source adapter retains CodeMirror's current IME transaction and binding semantics while it is the active source surface. The visual adapter owns provisional composition text privately until its planner can submit a complete source edit. While composing visually, preserve the current IME path for remote snapshots. The composition adapter can produce a new plan against its latest authoritative source when its existing composition mapping deems that safe. The shared writer still requires the exact base source and revision on that new plan. If a concurrent edit crosses the composition range, preserve the draft and offer the current recovery path from `ProseMirrorPane.svelte`. A mode or file switch first finishes or cancels the composition according to the active surface's established behavior, then transfers selection. The visual adapter does not publish half-composed text to Loro. Where the reader permits offline editing, it still writes to the same local Loro document and existing persistence path in `web/src/lib/offline-persistence.js`. Reconnection imports remote changes through the session subscription, with the same validation and selection transformation as any other remote batch.
 
 ## Migration and exit
 
-First extract the source addressed selection and edit target code from `Editor.svelte` into a controller facade while CodeMirror remains the sole writer. Route Insert, formatting, comments, and toolbar state through the controller. Add a regression test for the `Alpha **bold** target omega.` sequence and verify Insert replaces `target`, never `Alpha`. Keep the existing source behavior and undo binding in this phase.
+Follow stages 5 through 8 of the [workspace work order](work-order.md), after establishing the reader baseline and isolating any confirmed defects.
 
-Next move visual selection publication and source mapping into the visual adapter. Make mode switches transfer the active selection explicitly. Port the pane's planned writes from `target.dispatch` to `DocumentSession.transact`, while its source subscription reads session snapshots. Move undo, review, presence, and recovery ownership one path at a time. At each cutover, compare resulting source, Loro identities, review anchors, undo grouping, local presence, and restored selection against the current path. Keep a development switch that routes the visual pane through the previous CodeMirror gateway for diagnosis and rollback during migration.
+1. Publish source-addressed selection first. Introduce the controller facade while CodeMirror and its existing Loro binding remain the writer. Have each surface publish its active selection and transfer that selection on mode switches. Once both publishers are in place, route Insert, formatting, comments, presence, review selection, and toolbar state through the controller. Keep tracking and anchor transaction semantics in place. Cover the `Alpha **bold** target omega.` regression and require Insert to replace `target`.
+2. Characterize the binding and plugin order. Extract tracked-change planning and comment-anchor following into editor-independent modules while the current writer still invokes them. Compare suggestion records, anchor movement, and persisted effects at each extraction. Then extract transaction grouping and undo coordination with the existing Loro manager, review metadata, selection cursors, Vim grouping, origin exclusions, mode boundaries, and resource destruction order. Preserve both editors' IME and recovery behavior.
+3. Route one narrow Visual operation through the shared writer. Expand operation by operation after proving equivalent source, Loro identities, tracking, anchors, undo grouping, selection, presence, collaboration, offline persistence, and recovery. Move snapshot reads to the session. Keep the hidden CodeMirror view until all Visual reads and writes use the shared core.
+4. Retire the hidden view after the full reader matrix and visual comparisons pass. Remove the CodeMirror `target` from `ProseMirrorPane.svelte`, its view-state bus, every Visual read of `target.state.selection` and write through `target.dispatch`, the ephemeral-store blur proxy, and Visual-only lifecycle coupling. Prove that Visual mounts and operates with no CodeMirror view. CodeMirror still mounts for Source and ProseMirror still mounts for Visual.
 
-The hidden CodeMirror exit is complete when `ProseMirrorPane.svelte` no longer receives a CodeMirror `target`, no visual command reads `target.state.selection`, no visual edit calls `target.dispatch`, and visual mode can mount without a CodeMirror view. Source mode still mounts CodeMirror when selected. Remove the gateway switch, hidden view, and the `Editor.svelte` ephemeral store blur proxy only after the acceptance cases pass. If a phase regresses editing, return that phase to the old gateway through the switch and retain the rejected plan or draft. Rollback does not convert documents or change server data.
+For rollback, revert the last change and release the prior compatible build. Verify in the same browser profile with IndexedDB, its service worker and cached shell, and pending edits intact. The prior build must reopen the project and deliver pending edits once. Preserve recovery drafts and local work. If the final gate fails, retain the hidden view and keep independently verified extractions.
 
 ## Acceptance
 
