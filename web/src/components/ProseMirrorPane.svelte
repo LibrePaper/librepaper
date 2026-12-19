@@ -228,6 +228,8 @@
     editor?.setQuartoResults?.(results);
   });
 
+  export function isApplyingEdit() { return applying; }
+
   export function syncDocument(changes = null) {
     if (applying || !isActive(token)) return;
     const live = getEditSnapshot();

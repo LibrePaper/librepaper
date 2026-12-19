@@ -1272,10 +1272,13 @@
 
   export function activeSelection() {
     if (useProseMirror) {
-      if (!fileTarget?.matchesPane(pmPane)) return null;
-      const text = getTextFromDoc(fileTarget.id);
+      const binding = fileTarget;
+      if (!binding?.matchesPane(pmPane)) return null;
+      const selection = pmPane.getSourceSelection();
+      if (!selection || selection.revision !== documentSession?.textRevision(binding.editFile.containerId)) return null;
+      const text = getTextFromDoc(binding.id);
       return text ? editorController.visualSelection({
-        selection: pmPane.getSourceSelection(), source: text.toString(), displayedSource: pmPane.getSource(),
+        selection, source: text.toString(), displayedSource: pmPane.getSource(),
       }) : null;
     }
     if (!view) return null;
@@ -1782,16 +1785,23 @@
    */
   function withVisualUndoSelection(history, plans, submit) {
     const manager = history?.bindingManager();
-    const selection = activeSelection();
-    const text = getTextFromDoc(showing);
-    if (!manager || !selection || selection.file !== showing || !text ||
-        selection.textBinding !== text.id || selection.from < 0 || selection.to > text.length ||
-        !plans.some(plan => plan.file.doc === activeDocument && plan.file.fileId === showing &&
-          plan.file.containerId === text.id && plan.baseRevision === selection.revision &&
-          plan.source !== plan.baseSource)) return submit();
+    const binding = fileTarget;
+    if (!manager || !binding?.matchesPane(pmPane)) return submit();
+    const plan = plans.find(({ file, source, baseSource }) =>
+      file.doc === binding.owner && file.fileId === binding.id && file.path === binding.path &&
+      file.containerId === binding.editFile.containerId && source !== baseSource);
+    if (!plan) return submit();
+    // The writer checks the exact base against Loro before it can push an undo
+    // entry. Here we only need to verify that the pane selected on that base.
+    const selection = editorController.visualSelection({
+      selection: pmPane.getSourceSelection(), source: plan.baseSource, displayedSource: pmPane.getSource(),
+    });
+    if (!selection || selection.revision !== plan.baseRevision) return submit();
+    const text = getTextFromDoc(binding.id);
+    if (!text || text.id !== plan.file.containerId || selection.to > text.length) return submit();
 
-    const anchor = cursorAt(text, selection.anchor, 0);
-    const head = cursorAt(text, selection.head, 0);
+    const anchor = cursorAt(text, selection.anchor, 0, plan.baseSource);
+    const head = cursorAt(text, selection.head, 0, plan.baseSource);
     if (!anchor || !head) return submit();
     manager.setOnPush(isUndo => ({ value: null, cursors: isUndo ? [anchor, head] : [] }));
     try {
@@ -2677,26 +2687,35 @@
           const activeTextId = fileTarget?.editFile.containerId;
           if (!fileTarget?.isCurrent() || !batch.events.some((event) => event.target === activeTextId && event.diff.type === "text" &&
               event.diff.diff.some((delta) => delta.insert || delta.delete))) return;
-          const revision = documentSession.textRevision(activeTextId);
-          const revisionSteps = batch.events.filter(event => event.target === activeTextId && event.diff.type === "text").length;
           indexDirty = true;
           if (useProseMirror) {
             const pane = fileTarget.matchesPane(pmPane) ? pmPane : null;
-            const before = pane?.getSource();
-            const text = getTextFromDoc(showing);
             const snippet = visualSnippet;
             visualSnippet = null;
-            if (text && text.id === activeTextId) {
-              const after = text.toString();
-              const changes = visualChangeSet(batch.events, activeTextId, before, after);
-              if (changes && snippet?.target === fileTarget && snippet.source === before &&
-                  snippet.revision === revision - revisionSteps) {
-                visualSnippet = { target: fileTarget, source: after, revision,
-                  effects: StateEffect.mapEffects(snippet.effects, changes) };
+            const hasCommentMarks = commentList.some(entry => entry.file === showing);
+            // A pane submitting its own plan will update from the writer's
+            // acknowledgment. Map decorations here only when they need it.
+            const paneNeedsSync = pane && !(batch.by === "local" && pane.isApplyingEdit());
+            if (paneNeedsSync || snippet || hasCommentMarks) {
+              const before = pane?.getSource();
+              const text = getTextFromDoc(showing);
+              if (text && text.id === activeTextId) {
+                const after = text.toString();
+                const changes = visualChangeSet(batch.events, activeTextId, before, after);
+                if (changes && snippet?.target === fileTarget && snippet.source === before) {
+                  const revision = documentSession.textRevision(activeTextId);
+                  const revisionSteps = batch.events.filter(event => event.target === activeTextId && event.diff.type === "text").length;
+                  if (snippet.revision === revision - revisionSteps) {
+                    visualSnippet = { target: fileTarget, source: after, revision,
+                      effects: StateEffect.mapEffects(snippet.effects, changes) };
+                  }
+                }
+                if (hasCommentMarks) {
+                  const marks = changes ?? visualChangeSet(batch.events, activeTextId, null, after);
+                  if (marks) syncVisualCommentMarks(showing, marks);
+                }
+                if (paneNeedsSync) pane.syncDocument(before == null ? null : changes);
               }
-              const marks = changes ?? visualChangeSet(batch.events, activeTextId, null, after);
-              if (marks) syncVisualCommentMarks(showing, marks);
-              pane?.syncDocument(before == null ? null : changes);
             }
             onchange?.();
           }
