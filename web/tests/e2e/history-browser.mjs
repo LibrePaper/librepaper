@@ -26,10 +26,10 @@ const revised = "# History acceptance\n\nThe blue fox watches the quiet river.\n
 const cookie = deployment.cookie;
 const browserBase = deployment.browserBase;
 
-async function request(path, method = "GET", body) {
+async function request(path, method = "GET", body, session = cookie) {
   const response = await fetch(new URL(path, deployment.base), {
     method,
-    headers: { "content-type": "application/json", "x-librepaper-client": "1", cookie },
+    headers: { "content-type": "application/json", "x-librepaper-client": "1", cookie: session },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
   const text = await response.text();
@@ -37,6 +37,16 @@ async function request(path, method = "GET", body) {
   try { value = JSON.parse(text); } catch { value = text; }
   assert.ok(response.ok, `${method} ${path}: ${response.status} ${text}`);
   return value;
+}
+
+async function discussionSnapshot(path, session) {
+  const { comments, complete } = await request(path, "GET", undefined, session);
+  assert.equal(complete, true);
+  return Promise.all(comments.map(async ({ id, body, creator, created, edited, mine, resolved, resolved_at }) => {
+    const page = await request(`${path}/${id}/replies`, "GET", undefined, session);
+    assert.equal(page.complete, true);
+    return { id, body, creator, created, edited, mine, resolved, resolvedAt: resolved_at, replies: page.replies };
+  }));
 }
 
 async function main() {
@@ -49,6 +59,24 @@ async function main() {
   const slug = document.slug;
   const shareUrl = new URL(document.share_url, browserBase);
   const historyPath = `/api/documents/${slug}/history`;
+  const commentsPath = `/api/documents/${slug}/comments`;
+  const authorName = "History Coauthor";
+  const authorHandle = "history-coauthor";
+  const authorId = deployment.postgres.seedRegisteredAccount({
+    provider: "github", subject: `github:${authorHandle}`, handle: authorHandle, displayName: authorName,
+  });
+  deployment.postgres.setDocumentGrant({ slug, accountId: authorId, role: "suggester" });
+  const authorCookie = sessionCookie({
+    dataDirectory: deployment.data, accountId: authorId, handle: authorHandle, name: authorName,
+  });
+  const submit = (message, session) => request(commentsPath, "POST", { ...message, request_id: randomUUID() }, session);
+  const { comment: firstThread } = await submit({
+    type: "comment", document: true, body: "Original discussion.",
+  });
+  const { reply: firstReply } = await submit({
+    type: "reply", comment_id: firstThread.id, body: "First reply before the checkpoint.",
+  }, authorCookie);
+  assert.ok(firstThread.id && firstReply.id);
   const first = await request(`${historyPath}/current`, "PATCH", {
     label: "Original draft", request_id: randomUUID(),
   });
@@ -82,6 +110,39 @@ async function main() {
   });
   assert.ok(second.sha);
   assert.notEqual(second.sha, first.sha);
+
+  const { comment: laterThread } = await submit({
+    type: "comment", document: true, body: "Discussion added after the checkpoint.",
+  }, authorCookie);
+  const { reply: laterReply } = await submit({
+    type: "reply", comment_id: firstThread.id, body: "Second reply after the checkpoint.",
+  });
+  const threadBody = "Revised discussion with exact wording.";
+  const replyBody = "Edited first reply\n\nA second line.";
+  await submit({ type: "edit", comment_id: firstThread.id, body: threadBody });
+  await submit({ type: "edit", comment_id: firstThread.id, reply_id: firstReply.id, body: replyBody }, authorCookie);
+  await submit({ type: "resolve", comment_id: firstThread.id, resolved: true });
+  const discussion = await discussionSnapshot(commentsPath);
+  assert.deepEqual(discussion.map(thread => thread.id), [firstThread.id, laterThread.id]);
+  const [earlier, later] = discussion;
+  assert.equal(earlier.body, threadBody);
+  assert.equal(earlier.creator, firstThread.creator);
+  assert.equal(earlier.mine, true);
+  assert.ok(earlier.edited && earlier.resolvedAt);
+  assert.equal(earlier.resolved, true);
+  assert.equal(later.body, "Discussion added after the checkpoint.");
+  assert.equal(later.creator, authorName);
+  assert.equal(later.mine, false);
+  assert.equal(later.resolved, false);
+  assert.deepEqual(later.replies, []);
+  assert.deepEqual(earlier.replies.map(({ id, creator, body, mine }) => ({ id, creator, body, mine })), [
+    { id: firstReply.id, creator: authorName, body: replyBody, mine: false },
+    { id: laterReply.id, creator: firstThread.creator, body: "Second reply after the checkpoint.", mine: true },
+  ]);
+  assert.ok(earlier.replies[0].edited);
+  const coauthorDiscussion = await discussionSnapshot(commentsPath, authorCookie);
+  assert.deepEqual(coauthorDiscussion.map(thread => thread.mine), [false, true]);
+  assert.deepEqual(coauthorDiscussion[0].replies.map(reply => reply.mine), [true, false]);
 
   // The read link still needs a registered identity. This distinct account
   // exercises its read-only role without inheriting the owner's edit session.
@@ -166,7 +227,10 @@ async function main() {
   assert.equal(restoredTree.texts["document.md"], original);
   const live = await request(`/api/documents/${slug}/snapshot`);
   assert.equal(live.texts["document.md"], original, "the live document holds the restored source");
-  console.log("history e2e: reader role, owner comparison refresh, restore, and durable source passed");
+  assert.deepEqual(await discussionSnapshot(commentsPath), discussion, "restoring source preserves the current discussion");
+  assert.deepEqual(await discussionSnapshot(commentsPath, authorCookie), coauthorDiscussion,
+    "the second author reads the same discussion and ownership after restore");
+  console.log("history e2e: reader role, owner comparison refresh, restore, durable source, and discussion passed");
 }
 
 try {

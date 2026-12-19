@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { UndoManager } from "loro-crdt";
-import { createAnchor, resolveAnchors } from "../../src/lib/anchors.js";
+import { ANCHORS_ORIGIN, createAnchor, resolveAnchors } from "../../src/lib/anchors.js";
 import { createProjectSession } from "../../src/lib/project-session.js";
 
 const protocol = "librepaper.room.v3";
@@ -89,6 +89,34 @@ function endpoint(index) {
   };
 }
 
+const byAnchorId = (a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+
+function anchorResults(session, fileId) {
+  return resolveAnchors(session.doc, fileId).sort(byAnchorId);
+}
+
+function assertAnchorParity(session, files, checkpoint) {
+  for (const fileId of files) {
+    const { text, anchors } = session.anchors.get(fileId);
+    assert.equal(text, session.textOf(fileId).toString(), `anchor index text matches the live file\n${checkpoint}`);
+    assert.deepEqual([...anchors].sort(byAnchorId), anchorResults(session, fileId),
+      `anchor index results match fresh resolution\n${checkpoint}`);
+  }
+}
+
+function editText(session, fileId, from, to, insert) {
+  session.anchors.apply([{ fileId, edits: [{ from, to, insert }] }], session.anchorMemory);
+}
+
+function anchorText(session, fileId, anchor, from, to) {
+  const body = session.textOf(fileId).toString();
+  assert.equal(createAnchor(session.doc, fileId, anchor, from, to, {
+    exact: body.slice(from, to), prefix: body.slice(0, from), suffix: body.slice(to),
+  }), true, "comment can attach to the existing passage");
+  session.doc.commit({ origin: ANCHORS_ORIGIN });
+  session.anchors.refresh([anchor]);
+}
+
 async function campaign({ peers, network, operations }) {
   const room = endpoint(peers);
   const clients = Array.from({ length: peers }, (_, index) => endpoint(index));
@@ -103,8 +131,14 @@ async function campaign({ peers, network, operations }) {
     await room.join("");
     const id = room.session.addText(path, initial);
     const textId = room.session.textOf(id).id;
+    const inactive = room.session.addText("notes.md", "Other quoted passage.");
+    const files = [id, inactive];
+    for (const fileId of files) room.session.anchors.get(fileId);
+    anchorText(room.session, inactive, "notes-comment", 6, 20);
+    assertAnchorParity(room.session, files, "room baseline");
     const base = encode(room.session.doc.export({ mode: "snapshot" }));
     await Promise.all(clients.map(client => client.join(vectorOf(room.session), base)));
+    for (const [peer, { session }] of clients.entries()) assertAnchorParity(session, files, `peer ${peer} baseline`);
 
     for (const [round, { offline, salt }] of network.entries()) {
       const previous = vectorOf(room.session);
@@ -113,6 +147,10 @@ async function campaign({ peers, network, operations }) {
       const prefixes = new Set();
       let insideQuote;
       const authors = new Set();
+      for (const [peer, { session }] of clients.entries()) {
+        session.inFile((peer + round) % 2 ? inactive : id);
+        assertAnchorParity(session, files, `peer ${peer} file switch in round ${round}`);
+      }
       for (const peer of offline) clients[peer].disconnect();
 
       for (const { peer, kind, offset } of operations.filter(operation => operation.round === round)) {
@@ -122,22 +160,25 @@ async function campaign({ peers, network, operations }) {
         if (kind === "replace") {
           const at = text.toString().indexOf(marker(round));
           assert.ok(at >= 0, "concurrent replacement still sees its baseline character");
-          text.splice(at, 1, tag(round, peer, 0));
-          session.doc.commit();
+          editText(session, id, at, at + 1, tag(round, peer, 0));
           removed.add(marker(round));
           inserted.push(tag(round, peer, 0));
           replacements.add(tag(round, peer, 0));
         } else if (kind === "insert") {
-          text.insert(0, tag(round, peer, 1));
-          session.doc.commit();
+          editText(session, id, 0, 0, tag(round, peer, 1));
           inserted.push(tag(round, peer, 1));
           prefixes.add(tag(round, peer, 1));
         } else if (kind === "undo") {
-          const undo = new UndoManager(session.doc, { mergeInterval: 0 });
+          const undo = new UndoManager(session.doc, { mergeInterval: 0, excludeOriginPrefixes: [ANCHORS_ORIGIN] });
+          const offscreen = (peer + round) % 2 ? id : inactive;
           try {
-            text.insert(0, tag(round, peer, 2));
-            session.doc.commit();
+            editText(session, offscreen, 0, 0, tag(round, peer, 2));
+            assertAnchorParity(session, files, `peer ${peer} undo setup in round ${round}`);
             assert.equal(undo.undo(), true, "local insertion can be undone");
+            assertAnchorParity(session, files, `peer ${peer} after undo in round ${round}`);
+            assert.equal(undo.redo(), true, "local insertion can be redone");
+            assertAnchorParity(session, files, `peer ${peer} after redo in round ${round}`);
+            assert.equal(undo.undo(), true, "local insertion can be undone again");
             session.doc.commit();
           } finally {
             undo.free();
@@ -151,25 +192,25 @@ async function campaign({ peers, network, operations }) {
           assert.ok(from >= 0, "comment author sees the expected passage");
           const to = from + expectedQuote.length;
           const anchor = `comment-${round}`;
-          assert.equal(createAnchor(session.doc, id, anchor, from, to, {
-            exact: expectedQuote, prefix: body.slice(0, from), suffix: body.slice(to),
-          }), true, "comment can attach to the existing passage");
-          session.doc.commit();
+          anchorText(session, id, anchor, from, to);
           anchors.add(anchor);
         } else if (kind === "quote-insert") {
           const from = text.toString().indexOf(expectedQuote);
           assert.ok(from >= 0, "insertion author sees the expected passage");
           insideQuote = quoteTag(round);
-          text.insert(from + offset, insideQuote);
-          session.doc.commit();
+          editText(session, id, from + offset, from + offset, insideQuote);
           inserted.push(insideQuote);
           expectedQuote = expectedQuote.slice(0, offset) + insideQuote + expectedQuote.slice(offset);
         }
+        assertAnchorParity(session, files, `peer ${peer} after ${kind} in round ${round}`);
       }
 
       // Offline outbound frames were dropped. Rejoining the old server head
       // should send a catch-up through the same transport as live edits.
-      await Promise.all(offline.map(peer => clients[peer].join(previous)));
+      await Promise.all(offline.map(async peer => {
+        await clients[peer].join(previous);
+        assertAnchorParity(clients[peer].session, files, `peer ${peer} rejoin in round ${round}`);
+      }));
       for (const peer of authors) {
         assert.ok(clients[peer].pending() > 0, "author has pending durability before transport acknowledgement");
       }
@@ -177,8 +218,10 @@ async function campaign({ peers, network, operations }) {
       const frames = clients.flatMap((client, peer) =>
         client.frames.splice(0).map(frame => ({ peer, ...frame })));
       const delayed = [...frames, ...frames.filter((_, index) => index % 3 === 0)];
-      for (const frame of shuffle(delayed, salt)) {
+      const delivery = shuffle(delayed, salt);
+      for (const [index, frame] of delivery.entries()) {
         room.session.apply(frame.update);
+        assertAnchorParity(room.session, files, `room import ${index} in round ${round}`);
         const client = clients[frame.peer];
         const pending = client.pending();
         client.session.acknowledge(frame.seq);
@@ -216,14 +259,25 @@ async function campaign({ peers, network, operations }) {
         assert.ok([0, 1].includes(head.compare(version)), "room covers every authored operation");
       }
 
+      const liveHead = room.session.doc.version();
+      const roomAnchors = files.map(fileId => anchorResults(room.session, fileId));
       for (const [peer, client] of clients.entries()) {
         const { session } = client;
-        for (const frame of shuffle(delayed, salt ^ (peer + 1))) session.apply(frame.update);
+        const incoming = peer === 0 ? delivery : peer === 1 ? [...delivery].reverse() : shuffle(delayed, salt ^ (peer + 1));
+        for (const [index, frame] of incoming.entries()) {
+          session.apply(frame.update);
+          assertAnchorParity(session, files, `peer ${peer} import ${index} in round ${round}`);
+        }
         assert.equal(session.doc.oplogVersion().compare(head), 0, "peer reaches the durable room vector");
-        assert.equal(session.textOf(id).toString(), body, "peer converges on exact room text order");
-        assert.deepEqual(session.list().map(file => [file.id, file.path]), [[id, path]], "rename preserves file identity");
+        assert.equal(session.doc.version().compare(liveHead), 0, "peer reaches the room's live document vector");
+        for (const [index, fileId] of files.entries()) {
+          assert.equal(session.textOf(fileId).toString(), room.session.textOf(fileId).toString(), "peer converges on exact room text order");
+          assert.deepEqual(anchorResults(session, fileId), roomAnchors[index], "peer converges on exact room anchor results");
+        }
+        assert.deepEqual(new Map(session.list().map(file => [file.id, file.path])),
+          new Map([[id, path], [inactive, "notes.md"]]), "rename preserves file identity");
         assert.equal(session.textOf(id).id, textId, "rename preserves text container identity");
-        const resolved = resolveAnchors(session.doc, id);
+        const resolved = anchorResults(session, id);
         assert.deepEqual(resolved.map(anchor => anchor.id).sort(), [...anchors].sort(), "comment anchors converge");
         for (const anchor of resolved) {
           assert.equal(anchor.detached, false, "comment remains attached");
