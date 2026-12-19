@@ -1947,7 +1947,7 @@
     if (connected) return "";
     if (openedLocally) return m.reader_offline_local_copy();
     if (!mayEdit || !session) return m.common_reconnecting();
-    return persistence.local
+    return persistence.local && !persistence.localPending && !persistence.localError
       ? m.reader_offline_kept_locally()
       : m.reader_offline_reconnecting();
   });

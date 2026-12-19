@@ -1239,6 +1239,7 @@ async function run() {
     Boolean(await vimTab.eval(`return Boolean(document.querySelector(".cm-content"))`)),
   );
   await vimTab.eval(`localStorage.setItem("librepaper-keymap", JSON.stringify("default")); return true;`);
+  await requiredUntil("the Vim edit is safe to reload", () => vimTab.eval(`return window.dispatchEvent(new Event("beforeunload", {cancelable:true}));`));
   await reloadPage(vimTab, "default keymap");
   await requiredUntil("the editor remounts with the keys turned off", async () =>
     Boolean(await vimTab.eval(`return Boolean(document.querySelector(".cm-content"))`)),
