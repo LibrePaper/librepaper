@@ -308,7 +308,8 @@
   import { authorshipMarks, setAuthorshipMarks } from "../lib/authorship-marks.js";
   import { CHANGES, PRUNE_ORIGIN, planEditBatches, plannedWrite, writePlanned, writtenState, resolveFile, resolveFileCached, adoptResolved, shiftResolved, trackedSplices, untrackedSplices, prune } from "../lib/track-changes.js";
   import { DIRECTORY_ORIGIN } from "../lib/project-session.js";
-  import { ANCHORS_ORIGIN, composeEdits, fragmentRangesFor } from "../lib/anchors.js";
+  import { ANCHORS_ORIGIN, fragmentRangesFor } from "../lib/anchors.js";
+  import { planCommentAnchorFollowing } from "../lib/comment-anchor-following.js";
   import { projectDirectory, projectPaths } from "../lib/projection.js";
   import { openingFile } from "../lib/opening.js";
   import { toLf, healLineEndings, LINE_ENDINGS_ORIGIN } from "../lib/line-endings.js";
@@ -731,10 +732,9 @@
             steps.push({ transaction, edits });
           }
           if (!steps.length) return;
-          const composed = composeEdits(steps.map((step) => step.edits));
-          // The text before the edit is only read when something was deleted.
-          const fragments = composed.some((edit) => edit.to > edit.from) ? fragmentRangesFor(steps[0].transaction.startState.doc.toString(), composed, createdFragments()) : [];
-          session.anchors.record([{ fileId, edits: composed, fragments }], session.anchorMemory);
+          const planned = planCommentAnchorFollowing(steps,
+            () => steps[0].transaction.startState.doc.toString(), createdFragments);
+          session.anchors.record([{ fileId, ...planned }], session.anchorMemory);
           doc.commit({ origin: ANCHORS_ORIGIN });
         },
       };
