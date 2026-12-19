@@ -267,12 +267,12 @@ function snapshotRecord(doc) {
   };
 }
 
-function openCopy(persistence, failures = []) {
+function openCopy(persistence, failures = [], persisted = () => {}) {
   const doc = new LoroDoc();
   const handle = persistence.open(doc, {
     hydrated() {},
     writing() {},
-    persisted() {},
+    persisted,
     failed(error) { failures.push(error); },
   });
   return { doc, handle, failures };
@@ -557,7 +557,9 @@ test("hydration moves a legacy identity and preserves its full history through t
 test("an aborted idle compaction reports failure and retries with the full update log", async (t) => {
   const idle = captureIdleCallbacks(t);
   const { record, store } = compactionFixture();
-  const { doc, handle, failures } = openCopy(store.persistence);
+  const failures = [];
+  const saved = [];
+  const { doc, handle } = openCopy(store.persistence, failures, () => saved.push("saved"));
   try {
     await handle.hydration;
     append(doc, " durable edit");
@@ -574,11 +576,15 @@ test("an aborted idle compaction reports failure and retries with the full updat
     assert.equal(store.rows, pending);
     await assertReopened(store.persistence, doc);
 
-    append(doc, " after abort");
+    assert.deepEqual(saved, ["saved"]);
+    store.abortNextWrite(error);
+    await assert.rejects(handle.flush(), { name: "AbortError" });
+    assert.deepEqual(saved, ["saved"]);
+    assert.equal(store.rows, pending);
+
     await handle.flush();
-    idle.shift()();
-    await handle.flush();
-    assert.deepEqual(failures, [error]);
+    assert.deepEqual(failures, [error, error]);
+    assert.deepEqual(saved, ["saved", "saved"]);
     assert.deepEqual(store.rows, []);
     await assertReopened(store.persistence, doc);
   } finally {

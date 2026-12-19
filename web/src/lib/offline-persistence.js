@@ -32,6 +32,7 @@ export function durableProjectPersistence(identity, indexedDB_ = globalThis.inde
       // so a steady-state write never has to read them back.
       let pendingBytes = 0;
       let compactScheduled = false;
+      let compactionFailed = false;
       // Set when hydration found a stored copy that cannot be joined. The
       // first write after replay replaces it with a snapshot of the live document.
       let replaceStored = false;
@@ -171,7 +172,7 @@ export function durableProjectPersistence(identity, indexedDB_ = globalThis.inde
       }
 
       // Folds the stored deltas into the snapshot off the typing path.
-      async function compact() {
+      function compact(retry = false) {
         if (closed) return;
         if (writing) { scheduleCompaction(); return; }
         writing = true;
@@ -197,14 +198,23 @@ export function durableProjectPersistence(identity, indexedDB_ = globalThis.inde
               await done;
             }
           } catch (error) {
+            compactionFailed = true;
             events.failed(error);
+            writing = false;
+            if (dirty) return putState();
+            if (retry) throw error;
+            return;
           }
+          const recovered = compactionFailed;
+          compactionFailed = false;
           writing = false;
+          if (recovered && !dirty) events.persisted();
           // Chained through the returned promise, not `void` in a finally, so
           // close() waits for a change that arrived during compaction too.
           if (dirty) return putState();
         })();
         pendingFlush.catch(() => {});
+        return pendingFlush;
       }
 
       // The offline copy is a recovery point, not merely an outbox. Persist
@@ -332,7 +342,10 @@ export function durableProjectPersistence(identity, indexedDB_ = globalThis.inde
           const current = doc.oplogVersion().encode();
           if (!stored || !persistedVector || current.byteLength !== persistedVector.byteLength
               || current.some((byte, index) => byte !== persistedVector[index])) dirty = true;
-          if (dirty && !closed) await putState();
+          if (!closed) {
+            if (dirty) await putState();
+            else if (compactionFailed && !writing) await compact(true);
+          }
           await pendingFlush;
         },
         // Deletes this project's offline copy: the snapshot record and every
