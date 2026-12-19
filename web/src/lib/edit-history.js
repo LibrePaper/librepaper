@@ -63,10 +63,7 @@ export function createEditHistory(doc, { mergeInterval = MERGE_GROUPED, ownsVisu
     mergeInterval,
     excludeOriginPrefixes: [DIRECTORY_ORIGIN, ANCHORS_ORIGIN, LINE_ENDINGS_ORIGIN, PRUNE_ORIGIN],
   });
-  let view = { ownsVisualCaret, activeTextId };
-  const reviewManager = reviewUndoManager(doc, manager,
-    () => view.ownsVisualCaret?.() ?? false,
-    () => view.activeTextId?.());
+  const reviewManager = reviewUndoManager(doc, manager, ownsVisualCaret, activeTextId);
   // Undo can restore a reviewed file while a code or data file is active.
   // Every binding must capture the same review cursors for redo.
   // A headless client also needs review metadata on redo. The browser binding
@@ -84,15 +81,11 @@ export function createEditHistory(doc, { mergeInterval = MERGE_GROUPED, ownsVisu
   }
 
   return {
-    /** @param {typeof view} hooks */
+    /** @param {Parameters<typeof reviewManager.attachView>[0]} hooks */
     attachView(hooks) {
-      view = hooks;
       // The next mount starts a new step even if it chooses the same surface.
       if (visualMode !== null) pendingModeBoundary = true;
-      return () => {
-        if (view !== hooks) return;
-        view = { ownsVisualCaret, activeTextId };
-      };
+      return reviewManager.attachView(hooks);
     },
     bindingManager: () => reviewManager,
     visualGroups: createEditTransactionGroups(),

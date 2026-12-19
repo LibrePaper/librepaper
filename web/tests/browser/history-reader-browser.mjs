@@ -50,7 +50,15 @@ export function openRoom(_slug, {onMessage, onConnected}) {
   queueMicrotask(() => onConnected(true));
   return { send(message) {
     if (message.type === 'doc-open') setTimeout(() => onMessage({type:'doc-state',protocol:'librepaper.room.v3',vector:encode(server.oplogVersion().encode()),durableVector:encode(server.oplogVersion().encode()),updates:[encode(server.export({ mode: "update" }))]}), location.search.includes('slowjoin') ? 350 : 0);
-    if (message.type === 'doc-update') server.import(decode(message.update));
+    if (message.type === 'doc-update') {
+      server.import(decode(message.update));
+      persist();
+      const vector = encode(server.oplogVersion().encode());
+      queueMicrotask(() => {
+        onMessage({type:'doc-ack', upTo:message.seq});
+        onMessage({type:'doc-durable', vector});
+      });
+    }
     return {ok:true};
   }, sendLive() { return {ok:true}; }, close() { updateSub2?.(); } };
 }`);
@@ -271,7 +279,7 @@ try {
     const from = view.state.doc.toString().indexOf("purple");
     view.dispatch({ changes: { from, to: from + 6, insert: "orange" } });
   })()`);
-  await until('live text edit', () => tab.evaluate(`window.readHistoryTestEditor().state.doc.toString() === ${JSON.stringify(pendingEdit)}`), 3000);
+  await until('live text edit', () => tab.evaluate(`window.readHistoryTestEditor().state.doc.toString() === ${JSON.stringify(pendingEdit)} && window.historyLive.source() === ${JSON.stringify(pendingEdit)}`), 3000);
   await select(1);
   await until('history replaces the edited view', () => tab.evaluate(`Boolean(document.querySelector('.history-workspace')) && !window.liveEditorBeforeHistory.dom.isConnected`), 3000);
   await tab.evaluate(`[...document.querySelectorAll('.comparison-bar button')].find(b => b.textContent.trim() === 'Close').click()`);
@@ -284,7 +292,7 @@ try {
     view.contentDOM.dispatchEvent(new KeyboardEvent('keydown', {key:'z', code:'KeyZ', ctrlKey:!mac, metaKey:mac, bubbles:true, cancelable:true}));
     delete window.liveEditorBeforeHistory;
   })()`);
-  await until('undo restores the edit made before history', () => tab.evaluate(`window.readHistoryTestEditor()?.state.doc.toString() === ${JSON.stringify(current)}`), 3000);
+  await until('undo restores the edit made before history', () => tab.evaluate(`window.readHistoryTestEditor()?.state.doc.toString() === ${JSON.stringify(current)} && window.historyLive.source() === ${JSON.stringify(current)}`), 3000);
   // After a pencil pick or a pair the setting is not Latest, so switch back if a comparison is open.
   await select(1);
   await useLatest();

@@ -76,11 +76,11 @@ export function join({ slug, documentId = "", createdAt = "", key = "", persiste
   });
   /** @type {BrowserEditingState | undefined} */
   let editing;
-  let mounts = 0;
+  let mounted = false;
   let left = false;
 
   function disposeEditing() {
-    if (!left || mounts !== 0 || !editing) return;
+    if (!left || mounted || !editing) return;
     editing.recovery.clear();
     editing.documentSession.destroy();
     editing = undefined;
@@ -93,10 +93,12 @@ export function join({ slug, documentId = "", createdAt = "", key = "", persiste
     /** @param {() => BrowserEditingState} create */
     mountEditing(create) {
       if (left) return null;
+      // Concurrent views need their own observer and selection hooks.
+      if (mounted) return undefined;
       const state = editing ||= create();
-      mounts++;
+      mounted = true;
       return { state, release() {
-        mounts--;
+        mounted = false;
         disposeEditing();
       } };
     },

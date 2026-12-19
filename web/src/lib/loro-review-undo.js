@@ -10,6 +10,8 @@ const equalBytes = (a, b) => a instanceof Uint8Array && b instanceof Uint8Array 
  */
 export function reviewUndoManager(doc, manager, ownsVisualCaret = () => false, activeTextId = undefined) {
   if (adapters.has(manager)) return adapters.get(manager);
+  const originalView = { ownsVisualCaret, activeTextId };
+  let view = originalView;
   /** @type {{isUndo: boolean, entries: ReturnType<typeof capture>} | undefined} */
   let captured;
   /** @param {string} [fileId] */
@@ -44,6 +46,13 @@ export function reviewUndoManager(doc, manager, ownsVisualCaret = () => false, a
     try { return run(); } finally { captured = previous; }
   };
   const adapter = {
+    /** @param {typeof originalView} hooks */
+    attachView(hooks) {
+      view = hooks;
+      return () => {
+        if (view === hooks) view = originalView;
+      };
+    },
     // Each push records the cursors from before the operation changed the text.
     undo: () => withReviewCursors(false, () => manager.undo()),
     redo: () => withReviewCursors(true, () => manager.redo()),
@@ -85,9 +94,9 @@ export function reviewUndoManager(doc, manager, ownsVisualCaret = () => false, a
         // The binding restores these cursors on a timer. Visual already owns the caret
         // and may have handed it back to Source by the time that timer runs.
         const cursors = item.cursors.slice(0, metadata?.count ?? 0);
-        const textId = activeTextId?.();
-        const wrongFile = activeTextId && cursors.some(cursor => cursor.containerId() !== textId);
-        listener?.(isUndo, { value: metadata?.selection ?? null, cursors: ownsVisualCaret() || wrongFile ? [] : cursors }, range);
+        const textId = view.activeTextId?.();
+        const wrongFile = view.activeTextId && cursors.some(cursor => cursor.containerId() !== textId);
+        listener?.(isUndo, { value: metadata?.selection ?? null, cursors: view.ownsVisualCaret() || wrongFile ? [] : cursors }, range);
         if (!metadata?.review?.length) return;
         // Leave the manager's callback before writing excluded maintenance ops.
         queueMicrotask(() => {
