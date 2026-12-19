@@ -843,13 +843,11 @@
 
   /// Imports several Zotero items for the Insert > Citation dialog. Errors throw to the caller. It returns the citation key of each item, in order.
   export async function importZoteroItems(items, bibPath) {
-    if (!editable || !session || !showing || (!useProseMirror && !view)) throw new Error(m.editor_zotero_needs_file());
-    const activeSession = session, doc = session.doc, activeFile = showing, activePath = pathOfDoc(doc, showing);
+    const file = fileTarget;
+    if (!editable || !file?.isCurrent() || (!useProseMirror && !view)) throw new Error(m.editor_zotero_needs_file());
     const fetchedItems = await Promise.all(items.map((item) => zoteroItem(item.zotero_item)));
-    if (session !== activeSession || session.doc !== doc || showing !== activeFile || pathOfDoc(doc, activeFile) !== activePath || !editable) {
-      throw new Error(m.editor_zotero_changed());
-    }
-    return writeBibliographyImports(doc, activeFile, activePath, fetchedItems.map((fetched, index) => (target) => planZoteroImport({
+    if (!editable || !file.isCurrent()) throw new Error(m.editor_zotero_changed());
+    return writeBibliographyImports(file.owner, file.id, file.path, fetchedItems.map((fetched, index) => (target) => planZoteroImport({
       ...target, bibPath, item: { ...fetched, zotero_item: items[index].zotero_item },
     })));
   }

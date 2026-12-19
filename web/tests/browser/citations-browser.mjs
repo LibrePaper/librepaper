@@ -8,6 +8,7 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { chromiumTargets, spawnChromium, removeTemporary, stopBrowserProcess } from "../helpers/browser-driver.mjs";
+import { loroAlias } from "../helpers/loro.mjs";
 
 const root = dirname(dirname(dirname(dirname(fileURLToPath(import.meta.url)))));
 const temporary = mkdtempSync(join(tmpdir(), "librepaper-citations-check-"));
@@ -25,6 +26,7 @@ writeFileSync(entry, [
   "import { join as joinSession } from " + imports("web/src/lib/collab.js") + ";",
   "import { projectDirectory } from " + imports("web/src/lib/projection.js") + ";",
   "import { configure as configureDesktop } from " + imports("web/src/lib/desktop/client.js") + ";",
+  "import { LoroDoc, LoroText } from \"loro-crdt\";",
   "import Editor from " + imports("web/src/components/Editor.svelte") + ";",
   `globalThis.LIBREPAPER_MODULES = { bibliography: ${JSON.stringify(bibliographyUrl)} };`,
   "const session = joinSession({ send: () => {}, mayEdit: true });",
@@ -35,12 +37,15 @@ writeFileSync(entry, [
   "window.citationPrepare = () => { const view = EditorView.findFromDOM(document.querySelector('.cm-editor')); view.dispatch({ selection: { anchor: view.state.doc.length } }); view.focus(); };",
   "window.citationPoint = (word) => { const view = EditorView.findFromDOM(document.querySelector('.cm-editor')); const box = view.coordsAtPos(view.state.doc.toString().indexOf(word) + 3); return { x: box.left + 1, y: (box.top + box.bottom) / 2 }; };",
   "window.citationState = () => { const view = EditorView.findFromDOM(document.querySelector('.cm-editor')); return { popup: Boolean(document.querySelector('.cm-tooltip-autocomplete')), popupText: document.querySelector('.cm-tooltip-autocomplete')?.textContent || '', text: view.state.doc.toString() }; };",
-  `window.zoteroImportCheck = async () => {
+  `window.zoteroImportCheck = async (replace = false) => {
     const value = joinSession({ send: () => {}, mayEdit: true });
     const paper = value.addText("paper.md", "See ");
     const fetchBefore = globalThis.fetch;
     const zoteroCalls = [];
     const bibliographyReports = [];
+    let startFetch, finishFetch;
+    const started = new Promise(resolve => { startFetch = resolve; });
+    const waitForReplacement = new Promise(resolve => { finishFetch = resolve; });
     const host = document.createElement("section");
     document.body.append(host);
     const editor = createClassComponent({ component: Editor, target: host, props: {
@@ -58,13 +63,43 @@ writeFileSync(entry, [
         if (url.includes("/zotero/search?")) return new Response(JSON.stringify({ entries: [{
           citation_key: "Riv2024", authors: ["Jane Smith"], title: "Rivers", year: "2024", item_type: "article", zotero_item: "ITEM123",
         }] }), { status: 200, headers: { "content-type": "application/json" } });
-        if (url.includes("/zotero/items/ITEM123")) return new Response(JSON.stringify({
-          citation_key: "Riv2024", zotero_item: "ITEM123",
-          bibtex: "@article{Riv2024,\\n  title={Rivers},\\n  x-librepaper-zotero-item={ITEM123}\\n}\\n",
-        }), { status: 200, headers: { "content-type": "application/json" } });
+        if (url.includes("/zotero/items/ITEM123")) {
+          if (replace) {
+            startFetch();
+            await waitForReplacement;
+          }
+          return new Response(JSON.stringify({
+            citation_key: "Riv2024", zotero_item: "ITEM123",
+            bibtex: "@article{Riv2024,\\n  title={Rivers},\\n  x-librepaper-zotero-item={ITEM123}\\n}\\n",
+          }), { status: 200, headers: { "content-type": "application/json" } });
+        }
         return fetchBefore(input, init);
       };
       await tick();
+      if (replace) {
+        const before = value.textOf(paper).id;
+        const pending = editor.importZoteroItems([{ zotero_item: "ITEM123", key: "Riv2024" }])
+          .then(() => "", error => error.message);
+        await Promise.race([started, pending.then(error => {
+          throw new Error("Zotero import completed before requesting the item: " + error);
+        })]);
+        const peer = new LoroDoc();
+        peer.import(value.doc.export({ mode: "update" }));
+        peer.getMap("files").setContainer(paper, new LoroText()).insert(0, "Replacement.");
+        peer.commit();
+        value.doc.import(peer.export({ mode: "update", from: value.doc.oplogVersion() }));
+        await tick();
+        const view = EditorView.findFromDOM(host.querySelector(".cm-editor"));
+        const rebound = view.state.doc.toString() === "Replacement.";
+        finishFetch();
+        return {
+          error: await pending,
+          rebound,
+          replaced: value.textOf(paper).id !== before,
+          text: value.textOf(paper).toString(),
+          bibliography: value.idOf("references.bib"),
+        };
+      }
       editor.startTracking();
       await tick();
       const view = EditorView.findFromDOM(host.querySelector(".cm-editor"));
@@ -188,7 +223,7 @@ writeFileSync(entry, [
 ].join("\n"));
 let server, browser, socket;
 try {
-  await build({ configFile: false, root: join(root, "web"), plugins: [svelte()], logLevel: "error", build: { outDir: output, emptyOutDir: true, lib: { entry, formats: ["es"], fileName: () => "citations-check.js" } } });
+  await build({ configFile: false, root: join(root, "web"), resolve: { alias: loroAlias }, plugins: [svelte()], logLevel: "error", build: { outDir: output, emptyOutDir: true, lib: { entry, formats: ["es"], fileName: () => "citations-check.js" } } });
   server = createServer((request, response) => {
     if (request.url === bibliographyUrl) { response.setHeader("Content-Type", "application/wasm"); response.end(bibliographyBytes); return; }
     const file = join(output, request.url.slice(1));
@@ -253,6 +288,14 @@ try {
   assert.ok(zotero.changeCount > 0, "the tracked import recorded no change");
   assert.deepEqual(zotero.changeFiles, [zotero.paperId], "the tracked import recorded a change in another file");
   console.log("citations-browser: tracked Zotero imports are recorded as changes");
+  const replaced = await evaluate("zoteroImportCheck(true)");
+  assert.deepEqual(replaced, {
+    error: "The document changed while Zotero answered. Try again.",
+    rebound: true,
+    replaced: true,
+    text: "Replacement.",
+    bibliography: "",
+  });
   const front = await evaluate("bibliographyFrontmatterCheck()");
   assert.match(front.text, /^---\nbibliography: references\.bib\n---\n/);
   assert.equal(front.head, front.text.length, "the caret moved past the frontmatter the import added");
