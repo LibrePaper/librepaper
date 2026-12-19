@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 
 import { spawnSync } from "node:child_process";
-import { accessSync, constants, copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
+import { accessSync, constants, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, isAbsolute, join, resolve } from "node:path";
+import { isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
@@ -114,6 +114,12 @@ export function validateReplayReport(reportPath, selected) {
   }
 }
 
+export function sameReportFile(sourceReport, configuredReport) {
+  const source = statSync(sourceReport, { throwIfNoEntry: false });
+  const destination = statSync(configuredReport, { throwIfNoEntry: false });
+  return Boolean(source && destination && source.dev === destination.dev && source.ino === destination.ino);
+}
+
 function failed(reportPath) {
   const { results } = readBrowserReport(reportPath);
   const retryable = new Set(["failed", "timeout", "missing-prerequisite", "interrupted", "not-run", "intermittent"]);
@@ -189,9 +195,14 @@ function main(args) {
       continue;
     }
     const replay = browser && tier === "failed";
-    const scratch = replay ? mkdtempSync(join(tmpdir(), "librepaper-tier-")) : undefined;
+    const configuredReport = replay && env.LIBREPAPER_BROWSER_REPORT
+      ? resolve(root, env.LIBREPAPER_BROWSER_REPORT)
+      : undefined;
+    const scratch = replay && (!configuredReport || sameReportFile(paths[0], configuredReport))
+      ? mkdtempSync(join(tmpdir(), "librepaper-tier-"))
+      : undefined;
     try {
-      const replayReport = scratch ? join(scratch, "report.json") : undefined;
+      const replayReport = scratch ? join(scratch, "report.json") : configuredReport;
       if (replayReport) commandEnv.LIBREPAPER_BROWSER_REPORT = replayReport;
       const result = spawnSync(command, commandArgs, {
         cwd: web ? resolve(root, "web") : root,
@@ -199,20 +210,15 @@ function main(args) {
         stdio: "inherit",
       });
       if (result.error) throw result.error;
-      if (replayReport && env.LIBREPAPER_BROWSER_REPORT && isFile(replayReport)) {
-        const configuredReport = resolve(root, env.LIBREPAPER_BROWSER_REPORT);
-        if (configuredReport !== resolve(paths[0])) {
-          try {
-            mkdirSync(dirname(configuredReport), { recursive: true });
-            copyFileSync(replayReport, configuredReport);
-          } catch (error) {
-            if (result.status === 0) throw error;
-            console.error(error.message);
-          }
+      if (result.status !== 0) return result.status ?? 1;
+      if (replayReport) {
+        try {
+          validateReplayReport(replayReport, commandArgs.slice(1));
+        } catch (error) {
+          console.error(error.message);
+          return 1;
         }
       }
-      if (result.status !== 0) return result.status ?? 1;
-      if (replayReport) validateReplayReport(replayReport, commandArgs.slice(1));
     } finally {
       if (scratch) rmSync(scratch, { recursive: true, force: true });
     }

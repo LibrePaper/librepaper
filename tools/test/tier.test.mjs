@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { linkSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { plan, validateReplayReport } from "./tier.mjs";
+import { plan, sameReportFile, validateReplayReport } from "./tier.mjs";
 
 test("focused resolves subsystems and exact unit paths without duplicates", () => {
   const [command] = plan("focused", ["session", "web/tests/unit/project-session.mjs"]);
@@ -73,6 +73,26 @@ test("browser replay requires a complete, passing report for the explicit select
   }
   fixture([{ name, status: "passed" }], "SIGINT");
   assert.throws(() => validateReplayReport(path, [name]), /interrupted: SIGINT/);
+});
+
+test("replay recognizes aliases of the source report", (t) => {
+  const directory = mkdtempSync(join(tmpdir(), "librepaper-tier-"));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const source = join(directory, "source.json");
+  const symlink = join(directory, "symlink.json");
+  const hardlink = join(directory, "hardlink.json");
+  const distinct = join(directory, "distinct.json");
+  writeFileSync(source, "{}");
+  writeFileSync(distinct, "{}");
+  symlinkSync(source, symlink);
+  linkSync(source, hardlink);
+
+  for (const destination of [source, symlink, hardlink]) {
+    assert.equal(sameReportFile(source, destination), true);
+  }
+  for (const destination of [distinct, join(directory, "missing.json")]) {
+    assert.equal(sameReportFile(source, destination), false);
+  }
 });
 
 test("fast adds editing, offline and workspace coverage", () => {
