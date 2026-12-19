@@ -45,16 +45,41 @@ try {
   // the server's buffered work is durable.
   session.acknowledge(sent.at(-1).seq);
   assert.equal(states.at(-1).pending, 1);
+  assert.equal(states.at(-1).serverDurable, false);
   session.durable(encode(session.doc.oplogVersion().encode()));
   assert.equal(states.at(-1).pending, 0);
 
   persistenceEvents.failed(new Error("quota full"));
   assert.equal(states.at(-1).localError, "quota full");
+  assert.equal(states.at(-1).serverDurable, true);
   assert.equal(states.at(-1).local, false);
 } finally {
   session.leave();
 }
 assert.equal(closed, true);
+
+test("durable coverage does not account for unread or deferred cache data", async () => {
+  for (const cache of [{ failed: true }, { deferredPieces: 1 }]) {
+    const reports = [];
+    const editor = createProjectSession({
+      send: () => {},
+      onState: (state) => reports.push(state),
+      persistence: { open: () => ({
+        hydration: Promise.resolve(),
+        hydrationFacts: () => cache,
+      }) },
+    });
+    try {
+      editor.addText("paper.md", "latest edits");
+      await editor.start({ protocol: "librepaper.room.v3", vector: "", updates: [] });
+      editor.durable(encode(editor.doc.oplogVersion().encode()));
+      assert.equal(reports.at(-1).pending, 0);
+      assert.equal(reports.at(-1).serverDurable, false);
+    } finally {
+      editor.leave();
+    }
+  }
+});
 
 // renameFile accepts the old asset id or text id and must not infer
 // existence from a LoroMap API that does not exist. Missing entries stay
@@ -662,6 +687,7 @@ function sourceLog() {
     editor.acknowledge(catchup.seq);
     editor.durable(head);
     assert.equal(states.at(-1).pending, 1, "the acknowledgement and older durable head leave the new work pending");
+    assert.equal(states.at(-1).serverDurable, false);
 
     editor.durable(encode(receiver.doc.oplogVersion().encode()));
     assert.equal(states.at(-1).pending, 0, "durable coverage clears the pending save");

@@ -44,7 +44,7 @@ setLoroClasses({ Cursor, LoroMap });
 
 /** @typedef {{ name?: string, color?: string, tab?: string, account?: string, file?: string, peer?: string, anchor?: Uint8Array, head?: Uint8Array }} PresenceState */
 /** @typedef {{ type: string, [key: string]: unknown }} SessionMessage */
-/** @typedef {{ local: boolean, pending: number, localPending: number, localError: string, joined: boolean }} SessionState */
+/** @typedef {{ local: boolean, pending: number, localPending: number, localError: string, joined: boolean, serverDurable: boolean }} SessionState */
 /** @typedef {{ hydrated: () => void, writing: (count?: number) => void, persisted: () => void, failed: (error: Error) => void }} PersistenceEvents */
 /** @typedef {{ id: string, path: string, kind: "text" | "asset", sha?: string }} ProjectFile */
 /** @typedef {ProjectFile | { kind: "folder", id: string, path: string }} ProjectEntry */
@@ -532,15 +532,26 @@ export function createProjectSession({
   // adapter is not cancelled with it: an outstanding write still finishes,
   // because the bytes it is putting on disk are what makes the next reload
   // safe. What stops is the delivery, not the work.
-  const report = () => left ? undefined : onState?.({
-    // Keep this numeric for the existing toolbar truthiness checks. It is a
-    // save signal, not a count of transport batches.
-    pending: standalone ? localPending : Number(mayEdit && !coveredByDurable()),
-    local,
-    localPending,
-    localError,
-    joined,
-  });
+  function report() {
+    if (left) return;
+    const covered = coveredByDurable();
+    const cache = persister?.hydrationFacts?.();
+    onState?.({
+      // Keep this numeric for the existing toolbar truthiness checks. It is a
+      // save signal, not a count of transport batches.
+      pending: standalone ? localPending : Number(mayEdit && !covered),
+      local,
+      localPending,
+      localError,
+      joined,
+      // A zero pending count also occurs before any server confirmation.
+      // Deferred or unread cache data may contain work outside the target.
+      serverDurable: Boolean(mayEdit && !standalone && durableCoverage && covered
+        && hydrationCaptured && (hydration === "none" || hydration === "done")
+        && !cache?.failed && !cache?.deferredPieces
+        && deferredReplayed !== "pending" && deferredReplayed !== "failed"),
+    });
+  }
   const openMessage = () => {
     const version = doc.oplogVersion();
     openSentAt = Date.now();
@@ -590,6 +601,7 @@ export function createProjectSession({
       // so there is no coverage confirmation to record here any more.
     }) || null;
   } catch (error) {
+    hydration = "failed";
     localError = error?.message || String(error || m.project_session_local_persistence_failed());
   }
   if (persister?.hydration) {
@@ -600,11 +612,12 @@ export function createProjectSession({
       hydrationMs = Date.now() - createdAt;
       if (hydration === "done" && !persister?.hydrationFacts?.().deferredPieces && doc.oplogVersion().toJSON().size > 0) {
         usable = true;
-        report();
       }
+      report();
     }, () => {
       hydration = "failed";
       hydrationMs = Date.now() - createdAt;
+      report();
     });
   }
   // Sessions without an asynchronous persistence adapter are hydrated at
