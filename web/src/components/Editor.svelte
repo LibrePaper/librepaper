@@ -273,6 +273,8 @@
   import { supportsFormat } from "../lib/prosemirror-v2/formats.js";
   import { reviewUndoManager } from "../lib/loro-review-undo.js";
   import { LoroExtensions } from "../../vendor/loro-codemirror/index.ts";
+  import { ephemeralStateField } from "../../vendor/loro-codemirror/ephemeral.ts";
+  import { visualPeers, publishVisualSelection, localCursorUser } from "../lib/visual-presence.js";
   import { undoManagerField, undo as undoCommand, redo as redoCommand } from "../lib/loro-undo.js";
   import { LoroText, UndoManager } from "loro-crdt";
 
@@ -1096,6 +1098,18 @@
   /** @type {any} */
   let pmTarget = $state.raw(null);
   let pmPane = $state.raw(null);
+  let remoteVisualPeers = $state.raw([]);
+  function updateVisualPeers(state) {
+    remoteVisualPeers = visualPeers(state.field(ephemeralStateField, false));
+  }
+  function visualSelectionChanged(selection) {
+    if (!pmTarget || !session?.ephemeral) return;
+    const owner = pmTarget.owner, id = pmTarget.id;
+    const text = session.textOf(id);
+    if (!text) return;
+    const user = localCursorUser(session.localPresence?.());
+    publishVisualSelection(owner, text, session.ephemeral, selection, user);
+  }
   const pmRecoveryByDocument = new WeakMap();
   let pmRecoveryRevision = $state(0);
   const pmRecoveryByFile = $derived.by(() => {
@@ -1906,11 +1920,7 @@
     // its hash dropped. Somebody with no colour yet gets no class, and the
     // stylesheet falls back to a theme token rather than to a colour written
     // down here.
-    const who = session.localPresence?.();
-    const userName = who?.name || "Anonymous";
-    const colorClassName = typeof who?.color === "string" && who.color.startsWith("#")
-      ? `user-color-${who.color.slice(1).toLowerCase()}`
-      : "";
+    const { name: userName, colorClassName } = localCursorUser(session.localPresence?.());
 
     const tracking = trackChanges(id);
     const reviewHistory = supportsFormat(documentFormat(path));
@@ -2050,6 +2060,18 @@
         // Before the binding, so the records are read before the text is written.
         tracking.before,
         LoroExtensions(bound, session.ephemeral && { user: { name: userName, colorClassName }, ephemeral: session.ephemeral }, historyManager, () => text),
+        EditorView.updateListener.of((update) => {
+          if (view !== update.view) return;
+          if (update.startState.field(ephemeralStateField, false) !== update.state.field(ephemeralStateField, false))
+            updateVisualPeers(update.state);
+          if (!useProseMirror) return;
+          // The hidden CodeMirror binding clears its own caret after document
+          // updates. Restore the visual caret once that update has finished.
+          if (update.docChanged) queueMicrotask(() => {
+            if (view === update.view && useProseMirror && pmPane?.mountedFile() === showing && pmPane.isFocused())
+              visualSelectionChanged(pmPane?.getSourceSelection());
+          });
+        }),
         // After the binding, so the text is written when this one looks.
         tracking.after,
         // After the change plugin, so the anchors follow records already written.
@@ -2373,6 +2395,7 @@
       }).state);
     }
     view.setState(documentStates.get(id));
+    updateVisualPeers(view.state);
     activeDocument = document_;
     syncKeys(view);
     syncFeatures(view, id);
@@ -2436,6 +2459,7 @@
       });
       if (showing) {
         pmTarget = makePMTarget(session.doc, showing, view, pathOfDoc(session.doc, showing));
+        updateVisualPeers(view.state);
         syncSourceLanguage(view, showing);
       }
       untrack(() => viewCallbacks.set(view, { onsave, onquit }));
@@ -2637,7 +2661,7 @@
 
 {#if useProseMirror && pmTarget}
   {#key pmTarget}
-    <ProseMirrorPane bind:this={pmPane} target={pmTarget.view} format={documentFormat(pmTarget.path)} spellcheck={proofing !== "off" && !usesHarper(proofing, documentFormat(pmTarget.path), () => pmTarget.view.state.doc.toString())} project={() => paperProject(pmTarget.path)} subscribeProject={(refresh) => watchIncludeFiles(refresh, pmTarget.id)} sourcePath={pmTarget.path} fileId={pmTarget.id} bibliography={bibliographyEntries()} keys={keys} review={pmReview} quartoResults={(path) => quartoResults?.(path) ?? null} {resultsRevision} recoveryDraft={pmRecoveryByFile[pmTarget.id] ?? null} onRecovery={pmTarget.onRecovery} onCaret={() => oncaret?.()} activeFile={() => pmTarget?.id} onEditInSource={onEditInSource} canEditInSource={Boolean(onEditInSource) && !tracked && !suggestOnly} />
+    <ProseMirrorPane bind:this={pmPane} target={pmTarget.view} format={documentFormat(pmTarget.path)} spellcheck={proofing !== "off" && !usesHarper(proofing, documentFormat(pmTarget.path), () => pmTarget.view.state.doc.toString())} project={() => paperProject(pmTarget.path)} subscribeProject={(refresh) => watchIncludeFiles(refresh, pmTarget.id)} sourcePath={pmTarget.path} fileId={pmTarget.id} bibliography={bibliographyEntries()} keys={keys} review={pmReview} quartoResults={(path) => quartoResults?.(path) ?? null} {resultsRevision} recoveryDraft={pmRecoveryByFile[pmTarget.id] ?? null} onRecovery={pmTarget.onRecovery} onCaret={() => oncaret?.()} activeFile={() => pmTarget?.id} onEditInSource={onEditInSource} canEditInSource={Boolean(onEditInSource) && !tracked && !suggestOnly} peers={remoteVisualPeers} onPresence={visualSelectionChanged} />
   {/key}
 {/if}
 <div class="editorhost" bind:this={host} style:display={useProseMirror ? "none" : undefined}></div>

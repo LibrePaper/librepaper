@@ -9,7 +9,7 @@
   import { VERBS } from "../lib/annotating.js";
   import { rankEntries, entryLabel, entryDetail } from "../lib/bibliography.js";
 
-  let { target, format, spellcheck = false, project, subscribeProject = null, sourcePath = null, fileId, activeFile, bibliography = [], keys = "default", review = null, recoveryDraft = null, quartoResults = null, resultsRevision = "", onRecovery = () => {}, onCaret = () => {}, onEditInSource = null, canEditInSource = false } = $props();
+  let { target, format, spellcheck = false, project, subscribeProject = null, sourcePath = null, fileId, activeFile, bibliography = [], keys = "default", review = null, recoveryDraft = null, quartoResults = null, resultsRevision = "", onRecovery = () => {}, onCaret = () => {}, onEditInSource = null, canEditInSource = false, peers = [], onPresence = () => {} } = $props();
   let host = $state(null);
   let editor;
   let activeMarks = $state(/** @type {string[]} */ ([]));
@@ -88,12 +88,21 @@
 
   export function focus() { editor?.focus(); }
   export function isReady() { return Boolean(editor); }
+  export function isFocused() { return Boolean(editor?.view?.hasFocus()); }
 
   export function getSourceSelection() {
     const range = editor?.getSourceSelection();
     if (!range) return null;
     return { file: fileId, from: Math.min(range.anchor, range.head), to: Math.max(range.anchor, range.head), ...range };
   }
+
+  function publishPresence() {
+    onPresence(isFocused() ? getSourceSelection() : null);
+  }
+
+  $effect(() => {
+    editor?.setPresence(peers);
+  });
 
   function annotateSelection(which) {
     const selection = getSourceSelection();
@@ -287,6 +296,7 @@
           }
           updateNativeCopyAvailability();
           onCaret();
+          publishPresence();
         },
         onRejectedDraft: (source, reason) => {
           if (source == null && recoveryDraft?.kind) return;
@@ -298,6 +308,7 @@
           return accepted;
         },
       });
+      editor.setPresence(peers);
       if (pendingSourceSelection) {
         const pending = pendingSourceSelection;
         pendingSourceSelection = null;
@@ -311,6 +322,7 @@
       const selection = editor?.getSourceSelection();
       if (selection && target && activeFile() === fileId && sourceString(target.state.doc) === editor.getSource()) target.dispatch({ selection: EditorSelection.range(selection.anchor, selection.head) });
       editor?.destroy();
+      onPresence(null);
       editor = null;
       sourceDocument = null;
       sourceText = "";
@@ -423,7 +435,7 @@
       </div>
     </details>
   {/if}
-  <div class="pm-app-scroll"><article class="pm-app-page"><div bind:this={host} class="pm-paper"></div></article></div>
+  <div class="pm-app-scroll"><article class="pm-app-page"><div bind:this={host} class="pm-paper" onfocusin={() => queueMicrotask(publishPresence)} onfocusout={() => queueMicrotask(publishPresence)}></div></article></div>
 </div>
 
 <style>
