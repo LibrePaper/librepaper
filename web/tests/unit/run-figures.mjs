@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { pdfRunRecord, runFigureCount, runFiguresOf, wantedPaths, withRunFigures } from "../../src/lib/run-figures.js";
+import { figuresOnlyRunRecord, pdfRunRecord, runFigureCount, runFiguresOf, wantedPaths, withRunFigures } from "../../src/lib/run-figures.js";
 
 const b64 = (text) => Buffer.from(text).toString("base64");
 
@@ -50,4 +50,14 @@ test("pdfRunRecord keeps the last HTML run's cells and carries this run's figure
   assert.deepEqual(pdfRunRecord({ path: "p.qmd", own: null, shared, files }).cells, [{ id: 2 }]);
   assert.deepEqual(pdfRunRecord({ path: "p.qmd", own: { ...own, path: "other.qmd" }, shared: null, files }), { version: 1, path: "p.qmd", cells: [], inlines: [], files });
   assert.deepEqual(pdfRunRecord({ path: "p.qmd", shared: { engine: "calepin", path: "p.qmd", files: [] } }), { version: 1, path: "p.qmd", cells: [], inlines: [] });
+});
+
+test("figures-only runs publish new figures and clear earlier results for the same file", () => {
+  const path = "p.qmd";
+  const files = [{ path: "fig/a.png", base64: "AA==" }];
+  const empty = { version: 1, path, cells: [], inlines: [] };
+  assert.deepEqual(figuresOnlyRunRecord({ path, files }), { ...empty, files });
+  assert.deepEqual(figuresOnlyRunRecord({ path, own: { path }, files: [] }), empty);
+  assert.deepEqual(figuresOnlyRunRecord({ path, shared: { path }, files: [] }), empty);
+  assert.equal(figuresOnlyRunRecord({ path, own: { path: "other.qmd" }, files: [] }), null);
 });

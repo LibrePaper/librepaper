@@ -24,7 +24,7 @@
   import * as latex from "../lib/latex.js";
   import { parse as parseSynctex, lineAt as synctexLineAt } from "../lib/synctex.js";
   import * as localQuarto from "../lib/desktop/client.js";
-  import { newWindowId, openEditorLink, windowUrl } from "../lib/reader/preview-window.js";
+  import { openPreviewSession } from "../lib/reader/preview-window.js";
   import { agentsAllowed, localBuildsAllowed } from "../lib/host-switches.js";
   import { backups as backupStatusStore } from "../lib/desktop/backups.svelte.js";
   import { basename } from "../lib/file-manager.js";
@@ -115,7 +115,7 @@
   import { isCalepinRecord, recordOf as calepinRecordOf, staleChunks, usesCalepin } from "../lib/calepin-results.js";
   import { figureSyntaxReady, referencedFigures } from "../lib/figure-references.js";
   import { resultsFigureUrl } from "../lib/missing-figures.js";
-  import { pdfRunRecord, runFiguresOf, wantedPaths, withRunFigures } from "../lib/run-figures.js";
+  import { figuresOnlyRunRecord, pdfRunRecord, runFiguresOf, wantedPaths, withRunFigures } from "../lib/run-figures.js";
   import RunButton from "./reader/RunButton.svelte";
   import RunStatus from "./reader/RunStatus.svelte";
   import Avatar from "./Avatar.svelte";
@@ -621,12 +621,10 @@
     if (!readerDisposed) void paintPreview();
   }
 
-  // The preview in its own window, while there is one: `{ id, link, win }`.
+  // The detached preview session, while there is one.
   // The frame's messages then come through the link and the in-pane frame is
   // left alone, so the page stays where it was when the window closes.
   let popout = $state.raw(null);
-  // The layout to come back to when the preview window closes.
-  let popoutLayout = "split";
   // The system viewer's file, once the reader has opened one this session.
   let systemViewer = null;
   // System-viewer rewrites run one at a time; a newer PDF replaces a queued one.
@@ -634,7 +632,7 @@
   let systemViewerNext = null;
   const tell = (message, transfer) => {
     if (popout) {
-      popout.link.tell(message);
+      popout.tell(message);
       return true;
     }
     return preview?.tell(message, transfer);
@@ -2740,6 +2738,18 @@
       clearTimeout(timer);
     };
   });
+  function keepRunResults(record, files = record.files) {
+    const result = isCalepinRecord(record)
+      ? { engine: "calepin", files }
+      : { cells: record.cells, inlines: record.inlines, files };
+    ownResults = { ...result, path: record.path, updatedAt: new Date().toISOString() };
+  }
+  function shareRunResults(record) {
+    // Use the current sharing choice and access, including at upload time.
+    if (!shareResults || !mayEdit) return false;
+    void sharedResults.upload(record, () => !readerDisposed && shareResults && mayEdit).catch(() => sharedResults.skip("unmatched"));
+    return true;
+  }
   // Run the document's code once on this computer. For Quarto the page it
   // makes is not the preview: its cell outputs are split out and spliced under
   // the draft's cells. For Typst, Calepin's stored files are kept instead, and
@@ -2764,7 +2774,6 @@
     const navigation = target.navigation;
     const source = schedule.generation;
     const gone = () => mine !== runGeneration || readerDisposed;
-    let done = (ok) => none(ok ? "" : "failed");
     /** @type {ReturnType<typeof runExecutionGuard>} */
     let guardFailure = "";
     const denyRun = (reason) => {
@@ -2829,24 +2838,21 @@
         signal: controller.signal,
       });
       if (gone()) return none("stopped", true);
-      done = (ok) => ({
-        ok,
-        cancelled: false,
-        output: toPdf ? (rendered?.pdf?.byteLength ? "pdf" : "none") : (typeof rendered?.html === "string" ? "html" : "none"),
+      const page = toPdf ? rendered?.pdf : rendered?.html;
+      const details = {
+        output: toPdf ? (rendered?.pdf?.byteLength ? "pdf" : "none") : (typeof page === "string" ? "html" : "none"),
         diagnostics: rendered?.diagnostics || [],
         log: rendered?.log || rendered?.failure?.message || "",
-        reason: ok ? "" : "failed",
         missing: missingFigures,
-      });
-      // The run's log is what Diagnostics shows, whether it worked or not.
-      runLog = rendered?.log || rendered?.failure?.message || "";
-      runDiagnostics = rendered?.diagnostics || [];
+      };
+      const done = (ok) => ({ ok, cancelled: false, reason: ok ? "" : "failed", ...details });
+      runLog = details.log;
+      runDiagnostics = details.diagnostics;
+      if (rendered?.ok === false || (typst || toPdf ? !page : typeof page !== "string")) {
+        runPhase = "failed";
+        return done(false);
+      }
       if (typst) {
-        const page = toPdf ? rendered?.pdf : rendered?.html;
-        if (rendered?.ok === false || !page) {
-          runPhase = "failed";
-          return done(false);
-        }
         const record = calepinRecordOf(rendered.results, tree.main);
         if (record) {
           // The run's own page is kept whether or not the draft shows it.
@@ -2855,13 +2861,11 @@
           runPreview.record(tree.main, source, rendered, { pdf: toPdf, digest: recordDigest });
           // The files Calepin stored go into the browser's own draft, PDF or
           // HTML, so the preview stays the draft between runs.
-          ownResults = { engine: "calepin", files: record.files, path: tree.main, updatedAt: new Date().toISOString() };
+          keepRunResults(record);
           runPhase = "idle";
           stopRendering();
           void paintPreview();
-          if (shareResults && mayEdit) {
-            void sharedResults.upload(record, () => !readerDisposed && shareResults && mayEdit).catch(() => sharedResults.skip("unmatched"));
-          }
+          shareRunResults(record);
           return done(true);
         }
         // The command stored no results (an edited command, say), so there
@@ -2877,10 +2881,6 @@
         return done(true);
       }
       if (toPdf) {
-        if (rendered?.ok === false || !rendered?.pdf) {
-          runPhase = "failed";
-          return done(false);
-        }
         // The PDF is the run's page as it came, with the code's output in it;
         // there is nothing to split. The next edit repaints the browser PDF
         // draft as usual, which is intended: the draft cannot show outputs.
@@ -2890,18 +2890,12 @@
         // The run's figures are published with the cell outputs of the last
         // HTML run of this file, which a PDF run cannot split out.
         const record = pdfRunRecord({ path: tree.main, own: ownResults, shared: sharedResults.state.record, files: runFiguresOf(rendered.results) });
-        ownResults = { cells: record.cells, inlines: record.inlines, files: record.files, path: tree.main, updatedAt: new Date().toISOString() };
+        keepRunResults(record);
         runPhase = "idle";
         lastPdfRunAt = new Date().toISOString();
         runPreview.showFresh(runPage, previewPath, navigation);
-        if (shareResults && mayEdit) {
-          void sharedResults.upload(record, () => !readerDisposed && shareResults && mayEdit).catch(() => sharedResults.skip("unmatched"));
-        }
+        shareRunResults(record);
         return done(true);
-      }
-      if (rendered?.ok === false || typeof rendered?.html !== "string") {
-        runPhase = "failed";
-        return done(false);
       }
       // Inline values sit in the prose, which the draft can only show when
       // every one of them came back from the run. Otherwise the run's own page
@@ -2916,7 +2910,7 @@
         const held = split.record.inlines ?? [];
         const inlinesHeld = held.length === inlineCount && held.every((entry) => entry.html);
         const record = withRunFigures(split.record, runFiguresOf(rendered.results));
-        ownResults = { cells: record.cells, inlines: record.inlines, files: record.files, path: tree.main, updatedAt: new Date().toISOString() };
+        keepRunResults(record);
         runPhase = "idle";
         // The next edit's draft carries the outputs either way (ownResults);
         // a repaint now would replace the page that shows the inline results.
@@ -2926,11 +2920,7 @@
           stopRendering();
           void paintPreview();
         }
-        // Sharing may have been turned off, or edit access lost, while the
-        // run was being split: the choice at upload time is the one that counts.
-        if (shareResults && mayEdit) {
-          void sharedResults.upload(record, () => !readerDisposed && shareResults && mayEdit).catch(() => sharedResults.skip("unmatched"));
-        }
+        shareRunResults(record);
         return done(true);
       }
       runPhase = "idle";
@@ -2941,25 +2931,14 @@
         // with no code at all loses nothing by showing it. Figures the run
         // made (an include: false producer cell) are still kept and shared.
         const files = runFiguresOf(rendered.results);
-        if (files.length) {
-          ownResults = { cells: [], inlines: [], files, path: tree.main, updatedAt: new Date().toISOString() };
-          if (shareResults && mayEdit) {
-            const record = { version: 1, path: tree.main, cells: [], inlines: [], files };
-            void sharedResults.upload(record, () => !readerDisposed && shareResults && mayEdit).catch(() => sharedResults.skip("unmatched"));
-          }
-        } else {
-          // A run that made no figures still replaces what an earlier run
-          // left for this document, so stale figures do not outlive it.
-          const sharedHeld = sharedResults.state.record;
-          const hadPrevious = ownResults?.path === tree.main || (sharedHeld && sharedHeld.path === tree.main);
-          if (hadPrevious) {
-            ownResults = { cells: [], inlines: [], files: [], path: tree.main, updatedAt: new Date().toISOString() };
-            if (shareResults && mayEdit) {
-              const record = { version: 1, path: tree.main, cells: [], inlines: [] };
-              void sharedResults.upload(record, () => !readerDisposed && shareResults && mayEdit).catch(() => sharedResults.skip("unmatched"));
-            } else sharedResults.skip("none");
-          } else sharedResults.skip("none");
-        }
+        const record = figuresOnlyRunRecord({
+          path: tree.main, files, own: ownResults, shared: sharedResults.state.record,
+        });
+        if (record) {
+          keepRunResults(record, files);
+          const sharing = shareRunResults(record);
+          if (!sharing && !files.length) sharedResults.skip("none");
+        } else sharedResults.skip("none");
         runPreview.showFresh(runPage, previewPath, navigation);
         return done(true);
       }
@@ -3191,43 +3170,36 @@
   // the source pane takes the place of the preview until it is closed again.
   function openPreviewWindow() {
     if (popout) {
-      popout.link.focus();
-      popout.win?.focus?.();
+      popout.focus();
       return;
     }
-    const id = newWindowId();
-    const link = openEditorLink({
-      id,
-      onHello: () => link.source({ src: frameSrc, docsOrigin, title: document.title }),
-      onLoad: () => frameLoaded(),
-      onFrameMessage: (message) => fromFrame(message),
-      onBye: () => endPreviewWindow(true),
+    const session = openPreviewSession({
+      host: window,
+      desktop: hasDesktop,
+      layout,
+      source: previewWindowSource,
+      onLoad: frameLoaded,
+      onFrameMessage: fromFrame,
+      onReturn: restorePreview,
     });
-    // The desktop app opens its own window and returns null; in a browser null
-    // means the pop-up was blocked.
-    const win = window.open(windowUrl(location, id), "_blank", "popup,width=900,height=1000");
-    if (!hasDesktop && !win) {
-      link.dispose();
+    if (!session) {
       say(m.reader_popup_blocked(), { kind: "problem", id: "reader:popup-blocked" });
       return;
     }
-    popoutLayout = layout;
-    // The new frame starts with its pages as they are, like any fresh frame:
-    // the remembered inversion and zoom are sent again once it has drawn.
+    // A fresh frame needs the remembered inversion and zoom after it draws.
     invertSent = false;
     densitySent = false;
-    popout = { id, link, win };
+    popout = session;
     arrangement.state.layout = "source";
   }
 
-  // Closes the preview window, from here or from the window itself. The
-  // in-pane frame is handed the latest PDF again, as on any other reload.
-  function endPreviewWindow(fromWindow = false) {
-    if (!popout) return;
-    if (!fromWindow) popout.link.close();
-    popout.link.dispose();
+  function previewWindowSource() {
+    return { src: frameSrc, docsOrigin, title: document.title };
+  }
+
+  function restorePreview(previousLayout) {
     popout = null;
-    if (layout === "source") arrangement.state.layout = popoutLayout;
+    if (layout === "source") arrangement.state.layout = previousLayout;
     frameLoaded();
     // The window may have changed the inversion and zoom while the in-pane
     // frame was not listening, so send them again.
@@ -3238,14 +3210,13 @@
   // The reader brought the preview back with the layout switch: the window
   // is no longer needed for it.
   $effect(() => {
-    if (popout && layout !== "source") untrack(() => endPreviewWindow());
+    if (popout && layout !== "source") untrack(() => popout.returnToReader());
   });
 
   // The window's frame follows the in-pane frame's address and origin.
   $effect(() => {
-    const src = frameSrc;
-    const origin = docsOrigin;
-    if (untrack(() => popout)) untrack(() => popout.link.source({ src, docsOrigin: origin, title: document.title }));
+    const source = previewWindowSource();
+    untrack(() => popout?.source(source));
   });
 
   // The kind of frame follows the tree being displayed, including a
@@ -4655,9 +4626,18 @@
     }
   }
 
-  // An outline entry is a source navigation command. It may be the first
-  // source command in a document-only or compact view, so mount the lazy
-  // editor before asking it to move the caret.
+  // Outline and search can be the first source commands in a document-only
+  // or compact view. Open the file even for readers without an editor.
+  async function openSourceEditor(file, { requireCurrentFile = false } = {}) {
+    openTheFile(file);
+    if (!mayEdit) return false;
+    if (!editing) await startEditing();
+    if (readerDisposed || (requireCurrentFile && file.id !== openFile)) return false;
+    arrangement.showMobileView("source");
+    await tick();
+    return true;
+  }
+
   async function openOutlineHeading(heading) {
     if (!mayEdit || !session || !heading) return;
     const id = openFile;
@@ -4666,11 +4646,7 @@
     rememberPlace(id, heading.from);
     outlineActiveFrom = heading.from;
     const revision = outlineRevision;
-    openTheFile(file);
-    if (!editing) await startEditing();
-    if (readerDisposed || id !== openFile) return;
-    arrangement.showMobileView("source");
-    await tick();
+    if (!await openSourceEditor(file, { requireCurrentFile: true })) return;
     if (readerDisposed || id !== openFile || revision !== outlineRevision || !editor
         || !outlineHeadings.some((item) => item.from === heading.from)) return;
     if (editor.goToIn) editor.goToIn(id, heading.from);
@@ -4706,22 +4682,12 @@
     return moved;
   }
 
-  // A search result is a place in the source. Like an outline entry, it may be
-  // the first source command in a document-only or compact view, so the lazy
-  // editor is mounted before it is asked to select anything. Someone who may
-  // only read has no source pane: the file is opened and that is all. `focus`
-  // false leaves the cursor in the search box, for stepping with Enter.
+  // `focus` false leaves the cursor in the search box for stepping with Enter.
   async function openSearchResult({ id, from, to, focus = true }) {
     const file = files.find((entry) => (entry.id || entry.path) === id && entry.kind === "text");
     if (!file) return;
     rememberPlace(file.id, from);
-    openTheFile(file);
-    if (!mayEdit) return;
-    if (!editing) await startEditing();
-    if (readerDisposed) return;
-    arrangement.showMobileView("source");
-    await tick();
-    editor?.selectIn?.(id, from, to, { focus });
+    if (await openSourceEditor(file)) editor?.selectIn?.(id, from, to, { focus });
   }
 
   // The edits are planned here, after the editor is ready, from the file's text
@@ -4924,10 +4890,7 @@
       schedule.dispose();
       projection.dispose();
       boot.dispose();
-      if (popout) {
-        popout.link.close();
-        popout.link.dispose();
-      }
+      popout?.dispose();
       framePreview.dispose();
       stopLatex();
       pendingChat?.dispose();
@@ -5303,7 +5266,7 @@
   }, "body > nav, .mobile-mode-switch, .tool-band-slot"));
 </script>
 
-<svelte:window bind:innerWidth={arrangement.state.width} onresize={() => (arrangement.state.unit = measure())} onkeydown={shortcut} onbeforeunload={beforeUnload} onpagehide={() => { keepPlace(); popout?.link.close(); session?.leave(); }} />
+<svelte:window bind:innerWidth={arrangement.state.width} onresize={() => (arrangement.state.unit = measure())} onkeydown={shortcut} onbeforeunload={beforeUnload} onpagehide={() => { keepPlace(); popout?.requestClose(); session?.leave(); }} />
 
 {#snippet faceSwitch()}
   <div class="face-switch" role="group" aria-label={m.readerd_workspace_view()}>

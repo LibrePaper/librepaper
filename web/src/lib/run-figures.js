@@ -55,11 +55,6 @@ export function runFigureCount(files) {
   return (Array.isArray(files) ? files : []).filter((file) => isRunFigurePath(file?.path)).length;
 }
 
-/** The Run-directory figures among `files`. @param {Array<{ path?: string }> | null | undefined} files */
-export function runFigureFiles(files) {
-  return (Array.isArray(files) ? files : []).filter((file) => isRunFigurePath(file?.path));
-}
-
 /** A Quarto record with this run's figures on it; unchanged when there are none.
  * @template {object} T @param {T} record @param {Array<object>} files
  * @returns {T & { files?: Array<object> }} */
@@ -78,4 +73,12 @@ export function pdfRunRecord({ path, own = null, shared = null, files = [] }) {
   const base = usable(own) ? own : usable(shared) ? shared : null;
   const record = { version: 1, path, cells: base ? base.cells : [], inlines: base?.inlines ?? [] };
   return withRunFigures(record, files);
+}
+
+/** Publish this run's figures, or clear an earlier run for the same file
+ * when the latest run produced no cells or figures.
+ * @param {{ path: string, own?: { path: string } | null, shared?: { path: string } | null, files: Array<object> }} input */
+export function figuresOnlyRunRecord({ path, own, shared, files }) {
+  if (!files.length && own?.path !== path && shared?.path !== path) return null;
+  return withRunFigures({ version: 1, path, cells: [], inlines: [] }, files);
 }

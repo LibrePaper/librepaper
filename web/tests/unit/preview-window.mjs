@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  WINDOW_HASH_PREFIX, windowIdFromHash, newWindowId, channelName, windowUrl, openEditorLink, openWindowLink,
+  WINDOW_HASH_PREFIX, windowIdFromHash, newWindowId, channelName, windowUrl, openEditorLink, openPreviewSession, openWindowLink,
 } from "../../src/lib/reader/preview-window.js";
 
 // An in-memory BroadcastChannel: same-named channels hear each other but not
@@ -222,4 +222,80 @@ test("dispose stops delivery in both directions and closes the channel", async (
   await tick();
   assert.deepEqual(seen.tells, []);
   assert.equal(channels.get(channelName(id))?.size ?? 0, 0);
+});
+
+test("a detached preview reuses its window and restores layout when the window leaves", async () => {
+  const received = [];
+  let source = { src: "/old", docsOrigin: null, title: "Paper" };
+  let id;
+  const session = openPreviewSession({
+    host: {
+      location: { pathname: "/paper", search: "?v=2" },
+      open(url) {
+        assert.match(url, /^\/paper\?v=2#preview-window-/);
+        id = windowIdFromHash(url.slice(url.indexOf("#")));
+        return { focus: () => received.push("browser focus") };
+      },
+    },
+    desktop: false,
+    layout: "split",
+    source: () => source,
+    onLoad: () => received.push("load"),
+    onFrameMessage: (message) => received.push(message),
+    onReturn: (layout) => received.push(layout),
+    Channel: FakeChannel,
+  });
+  const win = openWindowLink({
+    id,
+    onSource: (next) => received.push(next),
+    onFocus: () => received.push("channel focus"),
+    onClose: () => assert.fail("the window already left"),
+    Channel: FakeChannel,
+  });
+
+  source = { ...source, src: "/new" };
+  win.hello();
+  win.load();
+  win.frame({ type: "ready" });
+  session.focus();
+  await tick();
+  assert.deepEqual(received, ["browser focus", "load", { type: "ready" }, "channel focus", source]);
+
+  win.bye();
+  await tick();
+  session.returnToReader();
+  session.dispose();
+  assert.deepEqual(received.slice(5), ["split"]);
+  assert.equal(channels.get(channelName(id))?.size, 1);
+  win.dispose();
+});
+
+test("a desktop popup can return no handle, and teardown closes it only once", async () => {
+  let id;
+  let closes = 0;
+  const options = {
+    host: {
+      location: { pathname: "/paper", search: "" },
+      open(url) {
+        id = windowIdFromHash(url.slice(url.indexOf("#")));
+        return null;
+      },
+    },
+    layout: "preview",
+    source: () => ({ src: "/paper", docsOrigin: null }),
+    onReturn: () => assert.fail("the reader is leaving"),
+    Channel: FakeChannel,
+  };
+  assert.equal(openPreviewSession({ ...options, desktop: false }), null);
+  assert.equal(channels.get(channelName(id))?.size, 0);
+  const session = openPreviewSession({ ...options, desktop: true });
+  const win = openWindowLink({ id, onClose: () => closes++, Channel: FakeChannel });
+
+  session.requestClose();
+  session.dispose();
+  session.dispose();
+  await tick();
+  assert.equal(closes, 1);
+  assert.equal(channels.get(channelName(id))?.size, 1);
+  win.dispose();
 });
