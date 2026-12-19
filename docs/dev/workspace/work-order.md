@@ -22,6 +22,8 @@ These changes have their own acceptance criteria. A later architecture migration
 
 ## Stage 2. Establish a reader-level compatibility baseline
 
+See the [reader baseline](reader-baseline.md) for reproducible checks and current limits.
+
 Build repeatable traces against the existing full reader before changing ownership. Pin the exact baseline commit and asset revisions. Preserve a separate previous release reference for old-client compatibility. Use the existing e2e deployment setup and fixtures where useful. A restored server backup is appropriate for release qualification involving history, IDs, comments, and assets. It need not be recreated for every small extraction.
 
 Cover opening, editing, undo and redo, Source and Visual switches, review, rendering, export, file operations, desktop and phone layouts, role changes, reconnect, and the confirmed offline behavior from Stage 0. Capture stable full-reader screenshots and intermediate interaction states. Compare stable reference frames against themselves first. Test existing CSS placement, focus, selection, scrolling, keyboard behavior, accessibility relationships, preview locking, and detached windows.
