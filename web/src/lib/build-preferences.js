@@ -73,7 +73,7 @@ const liveCompiling = (format) => `live-compile:${format}`;
 export function readLiveCompile(scope, format = "latex") {
   try {
     const stored = JSON.parse(storage()?.getItem(key(scope, liveCompiling(format))) || "null");
-    return stored === null ? format === "latex" : stored === true;
+    return typeof stored === "boolean" ? stored : format === "latex";
   } catch { return format === "latex"; }
 }
 
