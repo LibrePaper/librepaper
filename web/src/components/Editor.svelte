@@ -490,17 +490,18 @@
     pruneWaitingSince = 0;
     const run = () => {
       pruneIdle = null;
-      const doc = session?.doc;
-      if (!doc || !doc.getMap(CHANGES).size) return;
-      prune(doc);
-      // Under its own origin, so undo leaves the tidying out (see the
-      // UndoManager below) and the view does not reconcile for it.
-      doc.commit({ origin: PRUNE_ORIGIN });
+      pruneTrackedRecords(session?.doc);
     };
     pruneIdle = typeof globalThis.requestIdleCallback === "function"
       ? { idle: globalThis.requestIdleCallback(run, { timeout: 5000 }) }
       : { timer: setTimeout(run, 0) };
   }
+  function pruneTrackedRecords(doc) {
+    if (!doc?.getMap(CHANGES).size) return;
+    prune(doc);
+    doc.commit({ origin: PRUNE_ORIGIN });
+  }
+
   function cancelIdlePrune() {
     clearTimeout(pruneTimer);
     pruneTimer = null;
@@ -799,12 +800,16 @@
     return { edits, creations, keys, bias };
   }
 
-  function applySourceBibliographyEdits(doc, activeFile, edits, bias) {
-    if (!view || !canWriteOffscreen(doc) || view.state.readOnly) return false;
-    const activeText = getTextFromDoc(activeFile);
-    if (!activeText || view.state.doc.toString() !== activeText.toString()) return false;
-
+  // Preflight every file before writing. Apply auxiliary files before the
+  // visible command, so a refused auxiliary write cannot leave a snippet
+  // inserted while its caller receives a failure and retries the insertion.
+  function applySourceFileEdits(doc, activeFile, edits, applyActive) {
     const sourceView = view;
+    if (!sourceView || !canWriteOffscreen(doc) || sourceView.state.readOnly) return false;
+    const activeText = getTextFromDoc(activeFile);
+    const activeDoc = sourceView.state.doc;
+    if (!activeText || activeDoc.toString() !== activeText.toString()) return false;
+
     const changes = sourceView.state.changes(edits.get(activeFile) ?? []);
     const offscreen = [];
     for (const [id, fileEdits] of edits) {
@@ -817,12 +822,18 @@
     }
 
     for (const write of offscreen) if (!write()) return false;
-    if (!changes.empty) {
-      sourceView.dispatch({ changes, selection: sourceView.state.selection.map(changes, bias ?? -1) });
-    }
-    if (tracked) prune(doc);
-    doc.commit();
+    if (view !== sourceView || sourceView.state.doc !== activeDoc || sourceView.state.readOnly || !canWriteOffscreen(doc)) return false;
+    applyActive(sourceView, changes);
+    if (tracked) pruneTrackedRecords(doc);
     return true;
+  }
+
+  function applySourceBibliographyEdits(doc, activeFile, edits, bias) {
+    return applySourceFileEdits(doc, activeFile, edits, (sourceView, changes) => {
+      if (!changes.empty) {
+        sourceView.dispatch({ changes, selection: sourceView.state.selection.map(changes, bias ?? -1) });
+      }
+    });
   }
 
   /// The .bib files the Insert > Citation dialog can import into: { files, declared }. No files when no editable file is showing.
@@ -1320,11 +1331,7 @@
     }
     const text = getTextFromDoc(id);
     if (!text || !writeOffscreen(id, text, sorted)) return false;
-    // As importDoiEntries does: prune drops the records of files that are gone,
-    // empty records that have stayed empty, and stale cursors that have stayed
-    // stale. The edits above can leave such records behind.
-    if (tracked) prune(session.doc);
-    session.doc.commit();
+    if (tracked) pruneTrackedRecords(session.doc);
     return true;
   }
 
@@ -2058,38 +2065,28 @@
     changes.sort((a, b) => a.from - b.from || a.to - b.to);
     for (let i = 1; i < changes.length; i++) if (changes[i - 1].to > changes[i].from) return false;
 
-    const writeAuxiliary = [];
-    for (const [key, plan] of plans) {
-      if (key === showingKey) continue;
+    const sourceEdits = new Map();
+    for (const plan of plans.values()) {
       plan.edits.sort((a, b) => a.from - b.from || a.to - b.to);
-      const write = prepareOffscreen(plan.file, plan.text, plan.edits);
-      if (!write) return false;
-      writeAuxiliary.push(write);
+      sourceEdits.set(plan.file, plan.edits);
     }
-    if (result.snippet) {
-      // The snippet command stretches its range to the live selection when the
-      // two start together, so the selection is put on the captured range first.
-      const insertionEnd = insertionStart + to - from;
-      view.dispatch({ changes, selection: { anchor: insertionStart, head: insertionEnd } });
-      snippet(snippetTemplate(result.text))(view, null, insertionStart, insertionEnd);
-      view.dispatch({ effects: EditorView.scrollIntoView(view.state.selection.main.head) });
-    } else {
-      const selection = insertResultSelection(insertionStart, result.text, result.selection);
-      view.dispatch({ changes, selection, effects: EditorView.scrollIntoView(selection.head) });
-    }
-    // Every other file the insertion touches. The one on screen went through
-    // the transaction above; writing it here as well would apply it twice.
-    for (const write of writeAuxiliary) {
-      if (!write()) {
-        releaseInsertContext(capturedContext);
-        return false;
+    const applied = applySourceFileEdits(doc, showing, sourceEdits, (sourceView, activeChanges) => {
+      if (result.snippet) {
+        // The snippet command stretches its range to the live selection when the
+        // two start together, so the selection is put on the captured range first.
+        const insertionEnd = insertionStart + to - from;
+        sourceView.dispatch({ changes: activeChanges, selection: { anchor: insertionStart, head: insertionEnd } });
+        snippet(snippetTemplate(result.text))(sourceView, null, insertionStart, insertionEnd);
+        sourceView.dispatch({ effects: EditorView.scrollIntoView(sourceView.state.selection.main.head) });
+      } else {
+        const selection = insertResultSelection(insertionStart, result.text, result.selection);
+        sourceView.dispatch({ changes: activeChanges, selection, effects: EditorView.scrollIntoView(selection.head) });
       }
-    }
-    if (tracked) prune(doc);
-    doc.commit();
+    });
+    if (!applied) return false;
     releaseInsertContext(capturedContext);
-    // A picker that stays open keeps the keyboard. On a phone, focusing the editor would raise the virtual keyboard.
-    if (focus) view.focus();
+    // A picker that stays open keeps the keyboard.
+    if (focus) view?.focus();
     return true;
   }
 

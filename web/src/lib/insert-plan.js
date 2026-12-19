@@ -8,18 +8,22 @@ export function mapAdditionalInsertEdit(edit, snapshot, current) {
       || typeof snapshot !== "string" || from < 0 || to < from || to > snapshot.length
       || splitsPair(snapshot, from) || splitsPair(snapshot, to)) return null;
   if (snapshot === current) return { from, to, insert };
+  const sharedLength = Math.min(snapshot.length, current.length);
   let prefix = 0;
-  while (prefix < snapshot.length && prefix < current.length && snapshot[prefix] === current[prefix]) prefix++;
-  let end = snapshot.length;
-  let currentEnd = current.length;
-  while (end > prefix && currentEnd > prefix && snapshot[end - 1] === current[currentEnd - 1]) {
-    end--;
-    currentEnd--;
-  }
-  if (to < prefix) return { from, to, insert };
-  if (from > end) {
-    const shift = currentEnd - end;
-    return { from: from + shift, to: to + shift, insert };
+  while (prefix < sharedLength && snapshot[prefix] === current[prefix]) prefix++;
+  let suffix = 0;
+  while (suffix < sharedLength && snapshot[snapshot.length - 1 - suffix] === current[current.length - 1 - suffix]) suffix++;
+
+  // When the matches overlap, repeated text lets the changed span slide.
+  // Keep only the context that survives every equally short placement.
+  const stablePrefix = Math.min(prefix, sharedLength - suffix);
+  const stableSuffix = Math.min(suffix, sharedLength - prefix);
+  if (to < stablePrefix) return { from, to, insert };
+  if (from > snapshot.length - stableSuffix) {
+    const shift = current.length - snapshot.length;
+    if (!splitsPair(current, from + shift) && !splitsPair(current, to + shift)) {
+      return { from: from + shift, to: to + shift, insert };
+    }
   }
   return null;
 }

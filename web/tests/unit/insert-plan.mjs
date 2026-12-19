@@ -20,6 +20,17 @@ test("additional Insert edits rebase through unchanged text", () => {
   assert.equal(mapAdditionalInsertEdit({ from: 7, to: 12, insert: "!" }, snapshot, snapshot), null);
 });
 
+test("additional Insert edits reject a change that could slide through repeated text", () => {
+  const snapshot = "left aaaa right";
+  const replacement = { from: 6, to: 7, insert: "X" };
+  assert.equal(mapAdditionalInsertEdit(replacement, snapshot, "left aaaaa right"), null);
+  assert.equal(mapAdditionalInsertEdit(replacement, snapshot, "left aaa right"), null);
+  assert.deepEqual(mapAdditionalInsertEdit({ from: 1, to: 3, insert: "X" }, snapshot, "left aaaaa right"),
+    { from: 1, to: 3, insert: "X" });
+  assert.deepEqual(mapAdditionalInsertEdit({ from: 11, to: 13, insert: "X" }, snapshot, "left aaaaa right"),
+    { from: 12, to: 14, insert: "X" });
+});
+
 test("setup edits shift Insert and the resulting selection keeps its direction", () => {
   const start = insertStartAfterEdits(6, [
     { from: 0, to: 1, insert: "abc" },
