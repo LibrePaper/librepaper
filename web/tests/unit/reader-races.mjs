@@ -984,8 +984,7 @@ console.log("reader-races: continuous preview, render coalescing and navigation 
   assert.equal(sent.length, 1, "the initial y-open is sent when the socket opens");
   assert.equal(collaboration.syncStatus().opensSent, 1, "a normal open reports one open sent");
   assert.equal(fetches, 0, "the first open trusts the document the boot just fetched");
-  rooms[0].onConnected(false);
-  const stale = rooms[0].onConnected(true);
+  const stale = rooms[0].onConnected(false);
   const current = rooms[0].onConnected(true);
   second.resolve({ ok: true, json: async () => ({ created_at: "first", role: "editor" }) });
   await current;
@@ -1085,10 +1084,13 @@ for (const latest of [
 ]) {
   const sent = [];
   let changed = 0;
+  let fetches = 0;
   const fake = fakeCollaboration();
   let roomOptions;
   const collaboration = createReaderCollaboration({
-    slug: "example", fetcher: async () => ({ ok: true, json: async () => latest }),
+    slug: "example", fetcher: async () => ({ ok: true, json: async () => (++fetches === 1
+      ? { created_at: "first", role: "editor" }
+      : latest) }),
     openRoom: (_slug, options) => {
       roomOptions = options;
       return { send: (message) => sent.push(message), sendLive: () => ({ ok: true }), close: () => {} };
@@ -1098,11 +1100,38 @@ for (const latest of [
     onDocumentChanged: () => changed++,
   });
   collaboration.start({ created_at: "first", role: "editor" });
-  roomOptions.onConnected(false);
+  await roomOptions.onConnected(false);
   await roomOptions.onConnected(true);
   collaboration.close();
   assert.equal(changed, 1, "changed metadata invalidates the old session");
   assert.equal(sent.filter((message) => message.type === "doc-open").length, 0, "the invalidated session never opens");
+}
+
+// Revocation and deletion can be reported before the room protocol handshake.
+for (const status of [401, 403, 404, 429, 503]) {
+  const sent = [];
+  const changes = [];
+  let roomOptions;
+  const fake = fakeCollaboration();
+  const collaboration = createReaderCollaboration({
+    slug: "example",
+    fetcher: async () => ({ ok: false, status }),
+    openRoom: (_slug, options) => {
+      roomOptions = options;
+      return { send: (message) => sent.push(message), sendLive: () => ({ ok: true }), close: () => {} };
+    },
+    collab: fake.module,
+    getCanEdit: () => true,
+    onDocumentChanged: (reason) => changes.push(reason),
+  });
+  collaboration.start({ created_at: "first", role: "editor" });
+  await roomOptions.onConnected(true);
+  await roomOptions.onConnected(false);
+  collaboration.close();
+  assert.deepEqual(changes, status === 429 || status >= 500 ? [] : ["document"],
+    `${status} distinguishes an outage from lost authority`);
+  assert.equal(sent.filter((message) => message.type === "doc-open").length, 1,
+    `${status} during disconnect does not send another doc-open`);
 }
 
 // Late notifications cannot reach a disposed reader. Two halves: the session
@@ -1171,13 +1200,15 @@ for (const latest of [
   assert.deepEqual(events, ["state", "peers"], "a session that outlives its owner updates nothing");
 }
 
-// A metadata retry and a pending chat timeout are both cancelled by teardown.
+// Metadata is checked after disconnect, but a failed check while down is an
+// outage: it does not claim the session is connected or schedule retries.
 {
   const timers = [];
   const fake = fakeCollaboration();
   let roomOptions;
   const collaboration = createReaderCollaboration({
     slug: "example", fetcher: async () => { throw new Error("offline"); },
+    getCanEdit: () => true,
     openRoom: (_slug, options) => {
       roomOptions = options;
       return { send: () => {}, sendLive: () => ({ ok: true }), close: () => {} };
@@ -1188,8 +1219,11 @@ for (const latest of [
     clearTimer: (id) => { const timer = timers.find((item) => item.id === id); if (timer) timer.cleared = true; },
   });
   collaboration.start({ created_at: "first", role: "editor" });
-  roomOptions.onConnected(false);
+  await roomOptions.onConnected(false);
+  assert.equal(timers.length, 0, "metadata outage while down schedules no reconnect retry");
+  assert.equal(collaboration.syncStatus().opensSent, 0, "metadata check while down sends no doc-open");
   await roomOptions.onConnected(true);
+  assert.equal(timers.length, 1, "a live connection metadata failure keeps its retry");
   collaboration.close();
   assert.equal(timers.length, 1, "metadata failure schedules one retry");
   assert.equal(timers[0].cleared, true, "teardown clears metadata retry");

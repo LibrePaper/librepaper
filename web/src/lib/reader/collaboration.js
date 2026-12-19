@@ -210,11 +210,13 @@ export function createReaderCollaboration({
       firstOpen = false;
       session?.disconnected();
       onConnected(false);
-      return;
+      // A revoked editor link may be rejected before the room handshake. Check
+      // metadata while down, but do not open or retry until the room reconnects.
+      if (!sourceSync || !session || !getCanEdit()) return;
     }
     const active = session;
     if ((sourceSync && !active) || disposed) return;
-    active?.disconnected();
+    if (up) active?.disconnected();
     if (firstOpen) {
       firstOpen = false;
       setDocumentCheck("skipped");
@@ -226,7 +228,11 @@ export function createReaderCollaboration({
       setDocumentCheck("pending");
       const response = await fetcher(`/api/documents/${slug}`, { headers: keyHeaders(key) });
       if (disposed || stale() || session !== active) return;
-      if (!response.ok) return changed("document");
+      if (!response.ok) {
+        // A transient metadata outage cannot establish a loss of access.
+        if (response.status >= 500 || response.status === 429) throw new Error("metadata unavailable");
+        return changed("document");
+      }
       const latest = await response.json();
       if (disposed || stale() || session !== active) return;
       if (document_.document_id || latest.document_id) {
@@ -244,12 +250,14 @@ export function createReaderCollaboration({
       }
       if (capabilityChanged(document_, latest)) return changed("capability");
       setDocumentCheck("ok");
+      if (!up) return;
       if (sourceSync && room?.send(active.open())?.ok) opensSent += 1;
       onConnected(true);
-    } catch (error) {
+    } catch {
       if (disposed || stale() || session !== active) return;
       documentCheckFailures += 1;
       setDocumentCheck("failed");
+      if (!up) return;
       clearRetry();
       retryTimer = setTimer(() => {
         retryTimer = null;
