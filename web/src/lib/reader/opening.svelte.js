@@ -141,6 +141,8 @@ export function createOpening({
   let session = $state.raw(null);
   let collaboration = $state.raw(null);
   let closePromise = null;
+  let tearingDown = false;
+  let roomRetired = false;
 
   function notifyPermissions() {
     permissionsChanged(opening.capabilities);
@@ -194,15 +196,18 @@ export function createOpening({
     settle() {
       state.settled = true;
     },
-    /// Leave the room.
-    close() {
+    /// Leave the room once it is safe, or retire it on page teardown.
+    close({ teardown = false } = {}) {
+      if (teardown) tearingDown = true;
       if (closePromise) return closePromise;
       // Invalidate opening and UI callbacks before waiting for persistence.
       // Persistence state remains observable so the unload guard can react.
-      state.closing = true;
-      state.mayEdit = false;
-      state.suggestOnly = false;
-      notifyPermissions();
+      if (!state.closing) {
+        state.closing = true;
+        state.mayEdit = false;
+        state.suggestOnly = false;
+        notifyPermissions();
+      }
       closePromise = (async () => {
         let persisted = true;
         let error = null;
@@ -214,10 +219,16 @@ export function createOpening({
             error = failure;
           }
         }
-        persisted = persisted && !opening.atRisk;
-        collaboration?.close();
-        return { persisted, error };
-      })();
+        return { persisted: persisted && !opening.atRisk, error };
+      })().then((result) => {
+        if (result.persisted || tearingDown) {
+          roomRetired = true;
+          collaboration?.close();
+        } else {
+          closePromise = null;
+        }
+        return result;
+      });
       return closePromise;
     },
 
@@ -239,7 +250,10 @@ export function createOpening({
         getSuggestOnly: () => state.suggestOnly,
         sourceSync,
         standalone,
-        onMessage: (message) => { if (!state.closing) onMessage(message); },
+        onMessage: (message) => {
+          if (state.closing) opening.receive(message);
+          else onMessage(message);
+        },
         onConnected: (up) => {
           if (state.closing) return;
           state.connected = up;
@@ -307,7 +321,7 @@ export function createOpening({
     /// their carets are. A reader receives all of this too -- that is how they
     /// see the current text -- and sends none of it.
     receive(event) {
-      if (state.closing) return false;
+      if (roomRetired || (state.closing && event.type !== "doc-ack" && event.type !== "doc-durable")) return false;
       if (event.type === "doc-state") {
         const active = session;
         active

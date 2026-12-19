@@ -371,11 +371,10 @@
     onFiles: (events, active, by) => filesChanged(events, active, by),
     onAwareness: () => { if (!readerDisposed) refreshPeers(); },
     onDocumentChanged: async () => {
-      // Stop new edits before navigating away, but keep dirty state honest
-      // until its local write finishes. A failed write leaves beforeunload
-      // active so the user can choose what to do.
-      await lifecycle.close();
-      if (!readerDisposed) location.reload();
+      const { persisted } = await lifecycle.close();
+      if (readerDisposed) return;
+      if (persisted) location.reload();
+      else say(m.readerb_edits_unsaved(), { kind: "problem", id: "reader:edits-unsaved" });
     },
     onUnjoinable: ({ empty }) => {
       // Diagnostic record only: what the reader sees below is unchanged.
@@ -5307,7 +5306,7 @@
       // A page teardown is best effort, but flush the session's current local
       // persistence target before its resources are retired. The lifecycle
       // owner reports failure internally and still invalidates callbacks.
-      void lifecycle.close();
+      void lifecycle.close({ teardown: true });
     };
   });
 

@@ -134,8 +134,7 @@ function harness(overrides = {}) {
   assert.equal(made[1].closed, 1);
 }
 
-// A controlled close flushes before retiring the collaboration and reports a
-// failed flush without claiming that the local target is recoverable.
+// A controlled close flushes before retiring the collaboration.
 {
   const { lifecycle, made } = harness();
   await lifecycle.start({ role: "editor" });
@@ -190,6 +189,17 @@ function harness(overrides = {}) {
   lifecycle.state.persistence = { pending: 1, local: false, localPending: 0, localError: "", joined: true };
   lifecycle.session.persist = async () => {};
   assert.deepEqual(await lifecycle.close(), { persisted: false, error: null });
+  assert.equal(made[0].closed, 0);
+  assert.equal(lifecycle.capabilities.source, false);
+  made[0].options.onMessage({ type: "doc-ack", upTo: 2 });
+  assert.deepEqual(lifecycle.session.calls, [["ack", 2]]);
+  assert.equal(lifecycle.atRisk, true, "transport acknowledgement is not durability");
+  lifecycle.session.durable = () => {
+    made[0].options.onState({ pending: 0, local: false, localPending: 0, localError: "", joined: true });
+  };
+  made[0].options.onMessage({ type: "doc-durable" });
+  assert.equal(lifecycle.atRisk, false);
+  assert.deepEqual(await lifecycle.close(), { persisted: true, error: null });
   assert.equal(made[0].closed, 1);
 }
 {
@@ -200,6 +210,8 @@ function harness(overrides = {}) {
   const result = await lifecycle.close();
   assert.equal(result.persisted, false);
   assert.equal(result.error, failure);
+  assert.equal(made[0].closed, 0);
+  assert.deepEqual(await lifecycle.close({ teardown: true }), result);
   assert.equal(made[0].closed, 1);
 }
 
