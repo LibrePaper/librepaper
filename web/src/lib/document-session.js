@@ -5,6 +5,7 @@ import { createEditHistory } from "./edit-history.js";
 import { applyTextSplices, editTextOf, readEditSnapshot, submitEditBatch, submitEditTransaction } from "./edit-transactions.js";
 
 /** @typedef {{path: string, revision?: number, containerId?: string, source?: string}} EditLocation */
+/** @typedef {Parameters<import("loro-crdt").LoroDoc["subscribe"]>[0]} DocumentObserver */
 /** @typedef {Omit<Parameters<typeof submitEditTransaction>[1], "readSnapshot" | "history" | keyof AnchorState>} SubmitOptions */
 /** @typedef {Omit<Parameters<typeof submitEditBatch>[1], "readSnapshot" | "history" | keyof AnchorState>} BatchOptions */
 
@@ -12,37 +13,47 @@ import { applyTextSplices, editTextOf, readEditSnapshot, submitEditBatch, submit
 
 /** Own the edit history and bind guarded adapters to one authoritative Loro document.
  * @param {import("loro-crdt").LoroDoc} doc
- * @param {AnchorState & {history?: Parameters<typeof createEditHistory>[1]}} [options]
+ * @param {AnchorState & {history?: Parameters<typeof createEditHistory>[1], keepRevisions?: boolean}} [options]
  */
-export function createDocumentSession(doc, { anchors, anchorMemory, history: historyOptions } = {}) {
+export function createDocumentSession(doc, { anchors, anchorMemory, history: historyOptions, keepRevisions = false } = {}) {
   const history = createEditHistory(doc, historyOptions);
   const anchorState = { anchors, anchorMemory };
   const textRevisions = new Map();
   let disposed = false;
+  /** @type {DocumentObserver | undefined} */
+  let notify;
   /** @type {(() => void) | undefined} */
-  let stopObserving;
+  let stopTracking;
 
-  /** Replace any previous observer. Update text revisions before notifying the adapter.
-   * @param {Parameters<typeof doc.subscribe>[0]} onChange
-   */
-  function observeChanges(onChange) {
-    stopObserving?.();
-    if (disposed) return () => {};
-    const unsubscribe = doc.subscribe((batch) => {
+  function trackChanges() {
+    return doc.subscribe(batch => {
       for (const event of batch.events) {
         if (event.diff.type === "text") {
           textRevisions.set(event.target, textRevision(event.target) + 1);
         }
       }
-      onChange(batch);
+      notify?.(batch);
     });
-    const stop = () => {
-      if (stopObserving !== stop) return;
-      stopObserving = undefined;
-      unsubscribe();
+  }
+  if (keepRevisions) stopTracking = trackChanges();
+
+  /** Replace any previous view observer. The browser keeps tracking revisions
+   * across view mounts, even when there is no view to notify.
+   * @param {DocumentObserver} onChange
+   */
+  function observeChanges(onChange) {
+    if (disposed) return () => {};
+    /** @type {DocumentObserver} */
+    const listener = batch => onChange(batch);
+    notify = listener;
+    stopTracking ||= trackChanges();
+    return () => {
+      if (notify !== listener) return;
+      notify = undefined;
+      if (keepRevisions) return;
+      stopTracking?.();
+      stopTracking = undefined;
     };
-    stopObserving = stop;
-    return stop;
   }
 
   /** @param {string | undefined} containerId */
@@ -95,7 +106,7 @@ export function createDocumentSession(doc, { anchors, anchorMemory, history: his
     function readSnapshot(fileId) {
       if (disposed) return null;
       const location = resolveLocation(fileId);
-      if (!location || (location.revision === undefined && !stopObserving)) return null;
+      if (!location || (location.revision === undefined && !stopTracking)) return null;
       const snapshot = readEditSnapshot(doc, fileId, location.path, location.revision === undefined ? textRevision : location.revision);
       if (!snapshot ||
           (location.containerId !== undefined && snapshot.file.containerId !== location.containerId) ||
@@ -149,7 +160,9 @@ export function createDocumentSession(doc, { anchors, anchorMemory, history: his
     destroy() {
       if (disposed) return;
       disposed = true;
-      stopObserving?.();
+      notify = undefined;
+      stopTracking?.();
+      stopTracking = undefined;
       textRevisions.clear();
       history.destroy();
     },

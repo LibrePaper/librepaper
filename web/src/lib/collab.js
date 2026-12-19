@@ -47,6 +47,7 @@ function browserReferenceFetcher({ slug, key = "", fetcher = globalThis.fetch })
 }
 
 /** @typedef {Parameters<typeof createProjectSession>[0]} SessionOptions */
+/** @typedef {{documentSession: ReturnType<typeof import("./document-session.js").createDocumentSession>, recovery: Map<string, any>}} BrowserEditingState */
 /** @typedef {Omit<SessionOptions, "persistence"|"fetchReference"|"presenceId"|"presenceColour"> & {slug: string, documentId?: string, createdAt?: string, key?: string, persistence?: NonNullable<SessionOptions["persistence"]> | null, fetchReference?: (reference: string) => Promise<Uint8Array>, presenceId?: SessionOptions["presenceId"], presenceColour?: SessionOptions["presenceColour"]}} JoinOptions */
 /** @param {JoinOptions} options */
 export function join({ slug, documentId = "", createdAt = "", key = "", persistence, fetchReference, ...options }) {
@@ -64,7 +65,7 @@ export function join({ slug, documentId = "", createdAt = "", key = "", persiste
     && typeof indexedDB !== "undefined"
     ? durableProjectPersistence(primaryIdentity, globalThis.indexedDB, identity ? legacyIdentity : null)
     : persistence;
-  return createProjectSession({
+  const project = createProjectSession({
     ...options,
     presenceId: options.presenceId || browserPresenceId,
     // Who it is decides the colour, so the same person is the same colour in
@@ -72,5 +73,39 @@ export function join({ slug, documentId = "", createdAt = "", key = "", persiste
     presenceColour: options.presenceColour || presenceColour,
     persistence: browserStore,
     fetchReference: fetchReference || browserReferenceFetcher({ slug, key }),
+  });
+  /** @type {BrowserEditingState | undefined} */
+  let editing;
+  let mounts = 0;
+  let left = false;
+
+  function disposeEditing() {
+    if (!left || mounts !== 0 || !editing) return;
+    editing.recovery.clear();
+    editing.documentSession.destroy();
+    editing = undefined;
+  }
+
+  const leaveProject = project.leave;
+  return Object.assign(project, {
+    // The factory belongs to the lazy Editor chunk. History begins on first
+    // use and survives hiding the editor for a comparison or another pane.
+    /** @param {() => BrowserEditingState} create */
+    mountEditing(create) {
+      if (left) return null;
+      const state = editing ||= create();
+      mounts++;
+      return { state, release() {
+        mounts--;
+        disposeEditing();
+      } };
+    },
+    leave() {
+      if (left) return;
+      left = true;
+      // A view may still be unmounting. Its Loro bindings must detach first.
+      disposeEditing();
+      leaveProject();
+    },
   });
 }

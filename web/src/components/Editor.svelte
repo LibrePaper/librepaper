@@ -894,11 +894,13 @@
     const user = localCursorUser(session.localPresence?.());
     publishVisualSelection(owner, text, session.ephemeral, selection, user);
   }
-  const pmRecoveryByDocument = new WeakMap();
+  const standaloneRecovery = new WeakMap();
+  /** @type {Map<string, any> | null} */
+  let recovery = null;
   let pmRecoveryRevision = $state(0);
-  const pmRecoveryByFile = $derived.by(() => {
+  const pmRecovery = $derived.by(() => {
     void pmRecoveryRevision;
-    return pmTarget?.owner ? pmRecoveryByDocument.get(pmTarget.owner) ?? {} : {};
+    return pmTarget?.readRecovery();
   });
   let sourceSelection = null;
   // Carry the field effects to Source alongside the Visual selection handoff.
@@ -916,6 +918,7 @@
   }
   function makePMTarget(owner, id, path) {
     const ownerSession = session;
+    const drafts = recovery;
     const textId = getTextFromDoc(id)?.id;
     const isCurrent = () => ownerSession === session && owner === session?.doc &&
       id === showing && target === pmTarget && getTextFromDoc(id)?.id === textId;
@@ -968,8 +971,13 @@
         const result = withVisualUndoSelection(history, [plan], () => edits.transact(plan, visualEditOptions(history)));
         return result.accepted ? result.snapshots[0] : null;
       },
+      readRecovery: () => drafts?.get(id),
       // Teardown may report a draft after the next document became active.
-      onRecovery: (fileId, recovery) => updatePMRecovery(owner, fileId, recovery),
+      onRecovery(fileId, draft) {
+        if (draft) drafts?.set(fileId, draft);
+        else drafts?.delete(fileId);
+        pmRecoveryRevision++;
+      },
     };
     return target;
   }
@@ -989,15 +997,6 @@
       else localCleanView = Boolean(value);
     },
   });
-  function updatePMRecovery(owner, id, recovery) {
-    if (!owner || !id) return;
-    const next = { ...pmRecoveryByDocument.get(owner) };
-    if (recovery) next[id] = recovery;
-    else delete next[id];
-    if (Object.keys(next).length) pmRecoveryByDocument.set(owner, next);
-    else pmRecoveryByDocument.delete(owner);
-    pmRecoveryRevision++;
-  }
   const useProseMirror = $derived(visual && editable && pmTarget && supportsFormat(documentFormat(pmTarget.path)));
 
   $effect(() => {
@@ -2629,16 +2628,30 @@
     const doc = activeSession?.doc;
     if (!doc) return;
     return untrack(() => {
-      activeDocument = doc;
-      documentSession = createDocumentSession(doc, {
-        anchors: activeSession.anchors,
-        anchorMemory: activeSession.anchorMemory,
-        history: {
-          ownsVisualCaret: () => Boolean(useProseMirror && pmPane?.isReady()),
-          activeTextId: () => pmTarget?.editFile.containerId,
-        },
+      const createEditing = () => ({
+        documentSession: createDocumentSession(doc, {
+          anchors: activeSession.anchors,
+          anchorMemory: activeSession.anchorMemory,
+          keepRevisions: true,
+        }),
+        recovery: new Map(),
       });
-      editHistory = documentSession.history;
+      const mounted = activeSession.mountEditing?.(createEditing);
+      if (mounted === null) return;
+      const editing = mounted?.state ?? createEditing();
+      if (!mounted) {
+        editing.recovery = standaloneRecovery.get(doc) ?? editing.recovery;
+        standaloneRecovery.set(doc, editing.recovery);
+      }
+      activeDocument = doc;
+      documentSession = editing.documentSession;
+      recovery = editing.recovery;
+      editHistory = editing.documentSession.history;
+      const detachHistory = editHistory.attachView({
+        ownsVisualCaret: () => Boolean(useProseMirror && pmPane?.isReady()),
+        activeTextId: () => pmTarget?.editFile.containerId,
+      });
+      let observing = true;
       editHistory.setVisualMode(visual);
       const first = file || textIdForPath(doc, openingFile(treeForDoc(doc).texts)) || "";
       show(first, { announce: false });
@@ -2680,7 +2693,7 @@
           }
         });
         queueMicrotask(() => {
-          if (session !== activeSession || activeDocument !== doc) return;
+          if (!observing || session !== activeSession || activeDocument !== doc) return;
           const text = view && !useProseMirror && showing ? getTextFromDoc(showing) : null;
           if (view && text && !editorController.isBound(showing, text.id)) {
             sourceSelection = null;
@@ -2702,6 +2715,7 @@
       refreshBibliography();
       refreshIndex();
       return () => {
+        observing = false;
         bibliographyGeneration += 1;
         clearTimeout(bibliographyTimer);
         clearTimeout(indexTimer);
@@ -2713,9 +2727,12 @@
         unsubscribeFont();
         unsubscribeLineHeight();
         unmountSource();
-        // Release the manager only after its CodeMirror binding is destroyed.
-        documentSession?.destroy();
+        // Release view hooks after their CodeMirror binding is destroyed.
+        detachHistory();
+        if (mounted) mounted.release();
+        else editing.documentSession.destroy();
         documentSession = null;
+        recovery = null;
         editorController.unbindFile();
         states = new WeakMap();
         tops = new WeakMap();
@@ -2882,7 +2899,7 @@
       {keys}
       review={pmReview}
       {quartoResults}
-      recoveryDraft={pmRecoveryByFile[pmTarget.id] ?? null}
+      recoveryDraft={pmRecovery ?? null}
       onRecovery={pmTarget.onRecovery}
       onCaret={() => oncaret?.()}
       getVisualHistory={pmTarget.getVisualHistory}
@@ -2898,14 +2915,14 @@
   {/key}
 {/if}
 <div class="editorhost" bind:this={host} style:display={useProseMirror ? "none" : undefined}></div>
-{#if !useProseMirror && pmTarget && pmRecoveryByFile[pmTarget.id]}
+{#if !useProseMirror && pmTarget && pmRecovery}
   <details open role="alert" style="position:fixed;right:1rem;bottom:1rem;z-index:30;width:min(32rem,calc(100vw - 2rem));padding:.6rem .8rem;border:1px solid var(--color-border);border-radius:.5rem;background:var(--color-raised);color:var(--color-text);box-shadow:0 8px 24px color-mix(in srgb,var(--color-text) 16%,transparent)">
-    <summary>{pmRecoveryByFile[pmTarget.id].draft != null
-      ? pmRecoveryByFile[pmTarget.id].stale ? m.pm_dialog_draft_stale() : m.pm_dialog_draft_recovered()
-      : pmRecoveryByFile[pmTarget.id].kind === "composition" ? m.pm_composition_conflict()
-      : pmRecoveryByFile[pmTarget.id].reason === "source-changed" ? m.pm_source_outdated() : m.pm_source_invalid()}</summary>
-    <textarea readonly aria-label={m.pm_source()} value={pmRecoveryByFile[pmTarget.id].draft ?? pmRecoveryByFile[pmTarget.id].source} style="display:block;width:100%;max-height:10rem;margin-top:.45rem;padding:.4rem;resize:vertical;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font:.8rem/1.4 ui-monospace,monospace"></textarea>
-    <button type="button" onclick={() => updatePMRecovery(pmTarget.owner, pmTarget.id, null)}>{m.pm_discard()}</button>
+    <summary>{pmRecovery.draft != null
+      ? pmRecovery.stale ? m.pm_dialog_draft_stale() : m.pm_dialog_draft_recovered()
+      : pmRecovery.kind === "composition" ? m.pm_composition_conflict()
+      : pmRecovery.reason === "source-changed" ? m.pm_source_outdated() : m.pm_source_invalid()}</summary>
+    <textarea readonly aria-label={m.pm_source()} value={pmRecovery.draft ?? pmRecovery.source} style="display:block;width:100%;max-height:10rem;margin-top:.45rem;padding:.4rem;resize:vertical;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font:.8rem/1.4 ui-monospace,monospace"></textarea>
+    <button type="button" onclick={() => pmTarget.onRecovery(pmTarget.id, null)}>{m.pm_discard()}</button>
   </details>
 {/if}
 

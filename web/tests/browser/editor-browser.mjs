@@ -1102,6 +1102,34 @@ window.multiTabPersistenceCheck = async () => {
   return text;
 };
 
+window.visualDraftAcrossMounts = async () => {
+  const project = joinSession({ send: () => {}, mayEdit: true });
+  const file = project.addText("draft.tex", ${JSON.stringify("\\begin{verbatim}\nstart\n\\end{verbatim}")});
+  const host = document.createElement("section");
+  document.body.append(host);
+  const mountDraft = visual => createClassComponent({
+    component: Editor, target: host, props: { session: project, file, visual },
+  });
+  let editor = mountDraft(true);
+  try {
+    for (let attempt = 0; attempt < 100 && !host.querySelector(".pmv2-opaque"); attempt++) {
+      await new Promise(resolve => setTimeout(resolve, 25));
+    }
+    host.querySelector(".pmv2-opaque")?.click();
+    const dialog = host.querySelector(".pmv2-source-overlay[open]");
+    if (!dialog) throw new Error("Visual did not open the verbatim source");
+    dialog.querySelector("textarea").value = "unsaved verbatim draft";
+    editor.$destroy();
+    editor = mountDraft(false);
+    await tick();
+    return host.querySelector('details[role="alert"] textarea')?.value;
+  } finally {
+    editor.$destroy();
+    project.leave();
+    host.remove();
+  }
+};
+
 window.editorCheckReady = true;
 `;
 
@@ -1202,6 +1230,7 @@ try {
     await wait(100);
   }
   assert.equal(ready, true, "Editor did not mount in Chromium");
+  assert.equal(await evaluate("visualDraftAcrossMounts()"), "unsaved verbatim draft", "a Visual source draft survives replacing the editor component");
   const result = await evaluate("editorCheck()");
   assert.equal(result.sameView, true);
   assert.equal(result.secondText, "beta");

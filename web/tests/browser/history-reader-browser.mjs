@@ -56,6 +56,11 @@ export function openRoom(_slug, {onMessage, onConnected}) {
 }`);
 writeFileSync(entry, `
 import ${JSON.stringify(join(root, "web/src/styles/app.css"))};
+import { EditorView } from ${JSON.stringify(join(root, "web/node_modules/@codemirror/view/dist/index.js"))};
+window.readHistoryTestEditor = () => {
+  const element = document.querySelector(".cm-editor");
+  return element ? EditorView.findFromDOM(element) : null;
+};
 window.testErrors=[];
 addEventListener('error', event => window.testErrors.push(event.error?.stack || event.message));
 addEventListener('unhandledrejection', event => window.testErrors.push(String(event.reason)));
@@ -260,6 +265,26 @@ try {
   assert.equal(await tab.evaluate(`document.querySelector('.comparison-says')?.textContent || ""`), "Version history");
   await tab.evaluate(`[...document.querySelectorAll('.comparison-bar button')].find(b => b.textContent.trim() === 'Close').click()`);
   await until('closing a comparison restores the live source', () => tab.evaluate(`!document.querySelector('.history-workspace') && !document.querySelector('.comparison-bar') && document.querySelectorAll('.cm-content').length === 1 && document.querySelector('.cm-content').textContent === ${JSON.stringify(current)}`), 4000);
+  const pendingEdit = current.replace("purple", "orange");
+  await tab.evaluate(`(() => {
+    const view = window.liveEditorBeforeHistory = window.readHistoryTestEditor();
+    const from = view.state.doc.toString().indexOf("purple");
+    view.dispatch({ changes: { from, to: from + 6, insert: "orange" } });
+  })()`);
+  await until('live text edit', () => tab.evaluate(`window.readHistoryTestEditor().state.doc.toString() === ${JSON.stringify(pendingEdit)}`), 3000);
+  await select(1);
+  await until('history replaces the edited view', () => tab.evaluate(`Boolean(document.querySelector('.history-workspace')) && !window.liveEditorBeforeHistory.dom.isConnected`), 3000);
+  await tab.evaluate(`[...document.querySelectorAll('.comparison-bar button')].find(b => b.textContent.trim() === 'Close').click()`);
+  await until('live editor remounts with the committed edit', () => tab.evaluate(`!document.querySelector('.history-workspace') && window.readHistoryTestEditor()?.state.doc.toString() === ${JSON.stringify(pendingEdit)}`), 3000);
+  assert.equal(await tab.evaluate(`window.readHistoryTestEditor() === window.liveEditorBeforeHistory`), false);
+  await tab.evaluate(`(() => {
+    const view = window.readHistoryTestEditor();
+    const mac = /Mac/.test(navigator.platform);
+    view.focus();
+    view.contentDOM.dispatchEvent(new KeyboardEvent('keydown', {key:'z', code:'KeyZ', ctrlKey:!mac, metaKey:mac, bubbles:true, cancelable:true}));
+    delete window.liveEditorBeforeHistory;
+  })()`);
+  await until('undo restores the edit made before history', () => tab.evaluate(`window.readHistoryTestEditor()?.state.doc.toString() === ${JSON.stringify(current)}`), 3000);
   // After a pencil pick or a pair the setting is not Latest, so switch back if a comparison is open.
   await select(1);
   await useLatest();

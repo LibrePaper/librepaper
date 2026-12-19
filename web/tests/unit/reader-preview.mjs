@@ -67,10 +67,10 @@ assert.match(readerSource, /current page is still rendering/);
 assert.match(viteSource, /let watchingBuild = false;[\s\S]*?configResolved\(config\) \{ watchingBuild = Boolean\(config\.build\.watch\); \}[\s\S]*?if \(watchingBuild\)/);
 assert.match(offlineSource, /request\.onblocked = \(\) => \{[\s\S]*?blocked = true;[\s\S]*?reject\(/);
 assert.match(persistenceSource, /pendingFlush\.catch\(\(\) => \{\}\)\.finally/);
-// Destroy the view's history consumers before disposing the session that owns
-// their history. Unbind the controller and clear the old document's UI caches.
+// Destroy the view's history consumers before releasing their session state.
+// Unbind the controller and clear the old document's UI caches.
 assert.match(editorSource, /function unmountSource\(\) \{[^}]*?view\.destroy\(\);[^}]*?view = null;/);
-assert.match(editorSource, /unmountSource\(\);[^}]*?documentSession\?\.destroy\(\);\s*documentSession = null;\s*editorController\.unbindFile\(\);\s*states = new WeakMap\(\);\s*tops = new WeakMap\(\);\s*editHistory = null;/);
+assert.match(editorSource, /unsubscribeChanges\(\);[^}]*?unmountSource\(\);[^}]*?detachHistory\(\);\s*if \(mounted\) mounted\.release\(\);\s*else editing\.documentSession\.destroy\(\);\s*documentSession = null;\s*recovery = null;\s*editorController\.unbindFile\(\);\s*states = new WeakMap\(\);\s*tops = new WeakMap\(\);\s*editHistory = null;/);
 assert.match(readerSource, /\["markdown", "quarto"\]\.includes\(displayedFormat\) && markdownOutput === "pdf"[\s\S]*?\? "pdf"/);
 assert.match(readerSource, /const quartoPdfOffered = \$derived\(buildsHere \|\| displayedFormat !== "quarto"\)/);
 assert.match(readerSource, /const markdownOutput = \$derived\(quartoPdfOffered && buildPreferences\.output === "pdf"/);

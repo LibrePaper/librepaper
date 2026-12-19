@@ -109,6 +109,31 @@ test("replacing a document observer retires its callback and stop handle", () =>
   }
 });
 
+test("a browser session tracks edits between view observers without calling the detached view", () => {
+  const doc = new LoroDoc();
+  const text = doc.getMap("files").setContainer("file", new LoroText());
+  text.insert(0, "old");
+  doc.commit();
+  const session = createDocumentSession(doc, { keepRevisions: true });
+  const changes = [];
+  const stopFirst = session.observeChanges(() => changes.push("first"));
+  try {
+    stopFirst();
+    text.insert(3, "!");
+    doc.commit();
+    assert.deepEqual(changes, []);
+    assert.equal(session.textRevision(text.id), 1);
+
+    session.observeChanges(() => changes.push("second"));
+    assert.equal(session.history.undo(), true);
+    assert.equal(text.toString(), "old");
+    assert.equal(session.textRevision(text.id), 2);
+    assert.deepEqual(changes, ["second"]);
+  } finally {
+    session.destroy();
+  }
+});
+
 test("a target uses the current binding's revision and rejects a replaced binding", () => {
   const { doc, text, session } = fixture();
   const edits = session.forTarget(() => ({ path: "main.md" }));
