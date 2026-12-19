@@ -274,23 +274,48 @@ const fixtureDeleted = (f, id) =>
 
 for (const f of fixtures.filter((x) => x.state.changes.length === 0 && x.state.gaps.length === 0)) {
   const doc = makeDoc(f.before);
-  const text = doc.getMap("files").get("f1");
-  let adj = 0;
-  for (const e of f.edits) {
-    if (e.to > e.from) text.delete(e.from + adj, e.to - e.from);
-    if (e.insert) text.insert(e.from + adj, e.insert);
-    adj += e.insert.length - (e.to - e.from);
+  const batchDoc = makeDoc(f.before);
+  const snapshot = resolveFileCached(batchDoc, "f1");
+  const texts = [doc, batchDoc].map((source) => source.getMap("files").get("f1"));
+  for (const text of texts) {
+    let adj = 0;
+    for (const e of f.edits) {
+      if (e.to > e.from) text.delete(e.from + adj, e.to - e.from);
+      if (e.insert) text.insert(e.from + adj, e.insert);
+      adj += e.insert.length - (e.to - e.from);
+    }
+    assert.equal(text.toString(), f.after, f.name);
   }
-  assert.equal(text.toString(), f.after, f.name);
   recordEdits(doc, "f1", f.before, { changes: [], gaps: [] }, f.edits, f.me, { now: 3 });
   doc.commit();
-  const rows = resolveChanges(doc, "f1")
-    .map(({ who, from, to, deleted }) => ({ who, from, to, deleted }))
-    .sort(byJson);
+
+  const batches = [{ before: f.before, edits: f.edits }];
+  const plannedBatches = planEditBatches(snapshot, batches, f.me, {
+    run: null,
+    untracked: false,
+    now: 3,
+    mintId: () => crypto.randomUUID(),
+  });
+  if (plannedBatches.touched.size) {
+    const planned = plannedWrite(snapshot, plannedBatches.state, plannedBatches.touched);
+    const written = writePlanned(batchDoc, "f1", planned);
+    const adopted = writtenState(batchDoc, planned, written, snapshot, plannedBatches.batchEdits);
+    if (adopted) adoptResolved(batchDoc, "f1", adopted);
+  }
+  batchDoc.commit();
+  const imported = new LoroDoc();
+  imported.import(batchDoc.export({ mode: "snapshot" }));
+  assert.equal(textOf(imported), f.after, f.name);
+
   const expected = f.expect.changes
     .map((c) => ({ who: c.who, from: c.from, to: c.to, deleted: fixtureDeleted(f, c.id) }))
     .sort(byJson);
-  assert.deepEqual(rows, expected, `round trip: ${f.name}`);
+  for (const [label, source] of [["recordEdits", doc], ["imported batch", imported]]) {
+    const rows = resolveChanges(source, "f1")
+      .map(({ who, from, to, deleted }) => ({ who, from, to, deleted }))
+      .sort(byJson);
+    assert.deepEqual(rows, expected, `round trip (${label}): ${f.name}`);
+  }
 }
 
 // Typing character by character stays one change.

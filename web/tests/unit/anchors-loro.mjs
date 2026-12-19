@@ -42,6 +42,7 @@ import {
   restoreByFragments,
   statusOf,
 } from "../../src/lib/anchors.js";
+import { planCommentAnchorFollowing } from "../../src/lib/comment-anchor-following.js";
 import { CHANGES, accept, reject, resolveFile, trackedSplice } from "../../src/lib/track-changes.js";
 
 const BOB = { who: "bob", author: "Bob" };
@@ -147,6 +148,7 @@ function assertIndexMatches(index, doc, fileId = "f1", { collapsedAnywhere = fal
 function editInTwoCommits(doc, index, memory, fileId, edits) {
   const before = doc.oplogVersion();
   const text = doc.getMap("files").get(fileId);
+  const beforeSource = text.toString();
   let adj = 0;
   for (const edit of edits) {
     const ef = edit.from + adj;
@@ -158,7 +160,8 @@ function editInTwoCommits(doc, index, memory, fileId, edits) {
   doc.commit();
   const afterText = doc.oplogVersion();
   const textOnly = doc.export({ mode: "update", from: before });
-  index.record([{ fileId, edits }], memory, {});
+  const planned = planCommentAnchorFollowing([{ edits }], () => beforeSource, () => []);
+  index.record([{ fileId, ...planned }], memory, {});
   doc.commit({ origin: ANCHORS_ORIGIN });
   const rest = doc.export({ mode: "update", from: afterText });
   return { textOnly, rest };
@@ -537,25 +540,20 @@ function trackedDeletion() {
   const [changeId] = trackedSplice(A, "f1", 4, 8, "", BOB);
   A.commit();
   assert.equal(typeof changeId, "string");
-  const fragments = resolveFile(A, "f1")
-    .gaps.flatMap((gap) => gap.fragments)
-    .filter((fragment) => fragment.change === changeId);
+  const fragments = resolveFile(A, "f1").gaps.flatMap((gap) =>
+    gap.fragments
+      .filter((fragment) => fragment.change === changeId)
+      .map((fragment) => ({ ...fragment, at: gap.at })),
+  );
   assert.equal(fragments.length, 1, "one fragment for one deletion");
   const [fragment] = fragments;
-  recordOperation(
-    A,
-    [
-      {
-        fileId: "f1",
-        before,
-        anchors: resolved,
-        edits: [{ from: 4, to: 8, insert: "" }],
-        fragments: [{ id: fragment.id, edit: 0, start: 0, end: fragment.text.length }],
-      },
-    ],
-    memory,
-    {},
-  );
+  const edits = [{ from: 4, to: 8, insert: "" }];
+  const planned = planCommentAnchorFollowing([{ edits }], () => before, () => fragments);
+  assert.deepEqual(planned, {
+    edits,
+    fragments: [{ id: fragment.id, edit: 0, start: 0, end: fragment.text.length }],
+  });
+  recordOperation(A, [{ fileId: "f1", before, anchors: resolved, ...planned }], memory, {});
   A.commit({ origin: ANCHORS_ORIGIN });
   return { A, changeId, fragment };
 }
