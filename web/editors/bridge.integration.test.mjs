@@ -191,6 +191,7 @@ test("real bridge, Neovim-facing RPC, and browser edits converge on a deployment
   const markerFile = join(bridgeCache, "nvim-marker");
   const cookie = deployment.cookie;
   let page;
+  let visualPage;
   let transport;
   let nvimProcess;
   const bridgeEnv = {
@@ -365,6 +366,16 @@ test("real bridge, Neovim-facing RPC, and browser edits converge on a deployment
     // changes that buffer; the browser remains the observable peer.
     await transport.close();
     transport = null;
+    // Start the second isolated peer after the deployment restart, so it
+    // joins the recovered session in Visual mode alongside the Source peer.
+    visualPage = await browser("chromium", join(profile, "visual-browser"), 41000 + Math.floor(Math.random() * 10000));
+    await visualPage.setCookie("librepaper_session", cookie.slice(cookie.indexOf("=") + 1), deployment.browserBase);
+    await visualPage.navigate(new URL(`/docs/${slug}?edit=1`, deployment.browserBase).href);
+    await until("second browser editor", () => visualPage.evaluate("document.querySelector('.cm-content')?.textContent.includes('Recovered text')"));
+    await until("Visual switch", () => visualPage.evaluate("Boolean([...document.querySelectorAll('[role=switch]')].find(el => el.getAttribute('aria-label') === 'Visual mode'))"));
+    assert.equal(await visualPage.evaluate("[...document.querySelectorAll('[role=switch]')].find(el => el.getAttribute('aria-label') === 'Visual mode').getAttribute('aria-checked')"), "false");
+    await visualPage.evaluate(`([...document.querySelectorAll('[role=switch]')].find(el => el.getAttribute('aria-label') === 'Visual mode')).click()`);
+    await until("Visual surface ready", () => visualPage.evaluate("Boolean(document.querySelector('.pm-paper .ProseMirror'))"));
     const headless = join(repository, "editors/neovim/tests/headless.lua");
     nvimProcess = spawn(nvim, ["--headless", "-u", "NONE", "-l", headless], {
       cwd: repository,
@@ -399,6 +410,31 @@ test("real bridge, Neovim-facing RPC, and browser edits converge on a deployment
     const seenMarker = await readMarker();
     assert.match(seenMarker, /Browser peer edit/);
 
+    // Make an actual edit in the second browser's Visual surface. Wait until
+    // the source peer and Neovim both observe it before
+    // asking Neovim to undo its local edit.
+    await writeFile(phaseFile, "visual\n");
+    await until("Visual source paragraph", () => visualPage.evaluate(`Boolean([...document.querySelectorAll('.pm-paper .ProseMirror p')].find(p => p.textContent.includes('headless Neovim'))) `));
+    await visualPage.evaluate(`(() => {
+      const paragraph = [...document.querySelectorAll('.pm-paper .ProseMirror p')].find(p => p.textContent.includes('headless Neovim'));
+      paragraph.closest('.ProseMirror').focus();
+      const range = document.createRange(); range.selectNodeContents(paragraph); range.collapse(false);
+      getSelection().removeAllRanges(); getSelection().addRange(range);
+    })()`);
+    await until("Visual paragraph selection focused", () => visualPage.evaluate(`(() => {
+      const editor = document.querySelector('.pm-paper .ProseMirror');
+      const selection = getSelection();
+      return Boolean(editor && editor.contains(selection?.focusNode) && document.activeElement === editor);
+    })()`));
+    await visualPage.command("Input.insertText", {text:" Visual peer insertion"});
+    await until("Visual peer insertion in Visual surface", () => visualPage.evaluate("document.querySelector('.pm-paper .ProseMirror')?.textContent.includes('Visual peer insertion')"));
+    await until("Visual peer insertion in Source surface", () => page.evaluate("document.querySelector('.cm-content')?.textContent.includes('Visual peer insertion')"));
+    await waitMarker("Neovim sees Visual insertion", (marker) => marker.startsWith("visual-seen\n"));
+    await visualPage.evaluate("document.querySelector('.pm-paper .ProseMirror').blur()");
+    const visualSeenMarker = await readMarker();
+    assert.match(visualSeenMarker, /Browser peer edit/);
+    assert.match(visualSeenMarker, /Visual peer insertion/);
+
     await writeFile(phaseFile, "undo\n");
     await waitMarker("headless Neovim undo", (marker) => marker.startsWith("undo\n"));
     const undoMarker = await readMarker();
@@ -414,6 +450,11 @@ test("real bridge, Neovim-facing RPC, and browser edits converge on a deployment
     await writeFile(phaseFile, "save\n");
     await waitMarker("headless Neovim save", (marker) => marker.startsWith("saved\n"));
     const savedMarker = await readMarker();
+    const converged = `["headless Neovim", "Browser peer edit", "Visual peer insertion"].every(text => document.querySelector(".pm-paper .ProseMirror")?.textContent.includes(text))`;
+    await until("Visual peer sees all three edits after redo", () => visualPage.evaluate(converged));
+    // Leave Neovim as the only remote cursor for the disconnect assertion.
+    await visualPage.close();
+    visualPage = null;
     assert.match(savedMarker, /synced/);
     await writeFile(phaseFile, "continue\n");
     await until("saved Neovim text in browser", () => page.evaluate("document.querySelector('.cm-content')?.textContent.includes('Browser peer edit')"));
@@ -448,6 +489,7 @@ test("real bridge, Neovim-facing RPC, and browser edits converge on a deployment
     }
     await transport?.close().catch(() => {});
     await page?.close().catch(() => {});
+    await visualPage?.close().catch(() => {});
     await deployment.stop();
     await rm(bridgeCache, { recursive: true, force: true });
     removeTemporary(profile);

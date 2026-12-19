@@ -106,16 +106,24 @@ wait_for(function() return buffer_text():find("Browser peer edit", 1, true) ~= n
   "Neovim did not receive the browser edit")
 mark({ "seen", marker_text(buffer_text()) })
 
+wait_for(function() return phase() == "visual" end, "Visual browser phase was not requested")
+wait_for(function() return buffer_text():find("Visual peer insertion", 1, true) ~= nil end,
+  "Neovim did not receive the Visual browser insertion")
+mark({ "visual-seen", marker_text(buffer_text()) })
+
 wait_for(function() return phase() == "undo" end, "undo phase was not requested")
 vim.cmd("normal u")
 wait_for(function() return not buffer_text():find("headless Neovim", 1, true) end, "undo did not remove local text")
 local after_undo = buffer_text()
 assert(after_undo:find("Browser peer edit", 1, true), "undo removed the peer edit")
+assert(after_undo:find("Visual peer insertion", 1, true), "undo removed the Visual peer insertion")
 mark({ "undo", marker_text(after_undo) })
 
 wait_for(function() return phase() == "redo" end, "redo phase was not requested")
 vim.api.nvim_feedkeys(vim.keycode("<C-r>"), "mx", false)
 wait_for(function() return buffer_text():find("headless Neovim", 1, true) ~= nil end, "redo did not restore local text")
+assert(buffer_text():find("Browser peer edit", 1, true), "redo removed the browser peer edit")
+assert(buffer_text():find("Visual peer insertion", 1, true), "redo removed the Visual peer insertion")
 mark({ "redo", marker_text(buffer_text()) })
 
 wait_for(function() return phase() == "save" end, "save phase was not requested")
