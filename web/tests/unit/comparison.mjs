@@ -53,7 +53,6 @@ const { createComparison, createGitWorkspace } = await loadRunes(new URL("../../
   assert.equal(comparison.end(), before);
 }
 
-console.log("comparison: ok");
 
 {
   const workspace = createGitWorkspace();
@@ -94,3 +93,4 @@ console.log("comparison: ok");
   workspace.open(file, arrangement, true, closeComparison);
   assert.equal(arrangement.layout, "document", "a phone switches faces without borrowing a desktop pane");
 }
+console.log("comparison: ok");

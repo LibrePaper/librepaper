@@ -82,6 +82,18 @@ export async function checkWritingSelections(page) {
     assert.deepEqual(await content.locator("strong").allTextContents(), ["outer inner tail"]);
     await undo(nested);
 
+    if (format === "markdown") {
+      const final = "Last paragraph.";
+      await mount(final);
+      await select(final.length);
+      await page.keyboard.press("Enter");
+      await sourceIs(final + "\n\n", "Enter opens an empty paragraph at the document end");
+      const { anchor, head } = await page.evaluate(() => window.editorComponent().activeSelection());
+      assert.deepEqual([anchor, head], [final.length + 2, final.length + 2]);
+      await page.keyboard.press("Backspace");
+      await sourceIs(final, "Backspace removes the empty paragraph at the document end");
+    }
+
     if (format === "latex") {
       const heading = "\\section{Heading}\n\nFirst paragraph.";
       await mount(heading);
@@ -117,21 +129,42 @@ export async function checkWritingSelections(page) {
     range.setStart(text, 0);
     range.setEnd(text, 1);
     const first = range.getBoundingClientRect();
+    let last = first;
+    let rowEnd = 1;
     for (let offset = 1; offset < text.length; offset++) {
       if (text.data[offset] === " ") continue;
       range.setStart(text, offset);
       range.setEnd(text, offset + 1);
       const next = range.getBoundingClientRect();
       if (next.top > first.bottom && next.width > 0) {
-        return { offset, x: next.left + next.width / 4, y: (next.top + next.bottom) / 2 };
+        const right = Math.min(element.getBoundingClientRect().right, window.innerWidth);
+        const x = (last.right + right) / 2;
+        const y = (last.top + last.bottom) / 2;
+        return {
+          word: { offset, x: next.left + next.width / 4, y: (next.top + next.bottom) / 2 },
+          margin: x > last.right && element.contains(document.elementFromPoint(x, y)) ? { x, y, rowEnd, nextStart: offset } : null,
+        };
       }
+      last = next;
+      rowEnd = offset + 1;
     }
     return null;
   });
   assert.ok(point, "the paragraph wraps across rendered rows");
-  await page.mouse.click(point.x, point.y);
+  const { word, margin } = point;
+  await page.mouse.click(word.x, word.y);
   await page.keyboard.insertText("X");
-  assert.equal(await page.evaluate(() => window.currentText()), wrapped.slice(0, point.offset) + "X" + wrapped.slice(point.offset));
+  assert.equal(await page.evaluate(() => window.currentText()), wrapped.slice(0, word.offset) + "X" + wrapped.slice(word.offset));
+  await page.keyboard.press("ControlOrMeta+z");
+  assert.equal(await page.evaluate(() => window.currentText()), wrapped);
+
+  assert.ok(margin, "the first row has a point past its rendered text inside the editor");
+  await page.mouse.click(margin.x, margin.y);
+  const { anchor, head } = await page.evaluate(() => window.editorComponent().activeSelection());
+  assert.equal(anchor, head, "clicking past the row collapses the selection");
+  assert.ok(head >= margin.rowEnd && head <= margin.nextStart, "the caret lands at the clicked row's wrap boundary");
+  await page.keyboard.insertText("X");
+  assert.equal(await page.evaluate(() => window.currentText()), wrapped.slice(0, head) + "X" + wrapped.slice(head));
   await page.keyboard.press("ControlOrMeta+z");
   assert.equal(await page.evaluate(() => window.currentText()), wrapped);
 }
