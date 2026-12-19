@@ -59,10 +59,6 @@ const editorSource = englishSource(await readFile(new URL("../../src/components/
 // and bind LaTeX to a stable owner across source refreshes.
 assert.match(readerSource, /renderers\.offerLatex\([\s\S]*?if \(!mayEdit\) \{/);
 assert.match(readerSource, /configureLatex\(format, format \? \(session \|\| readerProjectOwner\) : undefined\)/);
-// The source identity stamped on a finished page is the one captured when
-// that render began, never a refreshed project's live identity.
-assert.match(previewSource, /const capturedProjectDigest = start\.projectDigest \|\| ""/);
-assert.match(previewSource, /onRendered\(identity, capturedProjectDigest\)/);
 assert.match(readerSource, /const renderedProjectCurrent = \$derived\.by\(\(\) =>\s*mayEdit \|\|/);
 assert.match(readerSource, /shownVerbs = \$derived\.by\(\(\) => pending && renderedProjectCurrent/);
 assert.match(readerSource, /current page is still rendering/);
@@ -109,12 +105,6 @@ assert.doesNotMatch(readerSource, /Run code on this computer/);
 // The browser makes Markdown and Quarto PDFs itself, so no card sends the
 // author to a local tool for one.
 assert.doesNotMatch(readerSource, /pdfNeedsLocalTool|pdfNeedsLocalExecution|PDF needs/);
-// A document nobody approved for execution is drawn by the browser, whatever
-// the stored choice for its format says. The condition used to carry a
-// `typeof` guard, because the only way to test it was to slice it out of the
-// component into a context that had never declared the name; it is an argument
-// now.
-assert.match(previewSource, /const explicitRun = format === "quarto" \|\| format === "typst";[\s\S]*?const build = !explicitRun && current\.localExecution \? current\.buildPreferences : \{ \.\.\.current\.buildPreferences, backend: "browser" \};/);
 // Quarto never renders on this computer from the preview, and nothing there
 // shares results any more: that happens from the Run action.
 assert.doesNotMatch(previewSource, /shareRun|runDirectoryReady/);

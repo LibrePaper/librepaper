@@ -315,6 +315,35 @@ const preview = (values = {}) => {
   return harness;
 };
 
+// The finished preview retains the project digest captured before the
+// asynchronous render, even if the live project metadata changes meanwhile.
+{
+  const rendered = deferred();
+  let finished;
+  const harness = preview({
+    onRendered: (identity, projectDigest) => { finished = { identity, projectDigest }; },
+    facts: { format: "markdown", everPainted: true, projectDigest: "project-at-start",
+      buildPreferences: { backend: "local", output: "html" }, localExecution: false },
+    tree: () => ({ main: "main.md", texts: { "main.md": "x" }, digests: {} }),
+    snapshotDigest: async () => "digest-captured",
+    renderers: {
+      formatOf: () => "markdown", previewFormatOf: () => "markdown",
+      render: (_tree, _title, options) => {
+        assert.equal(options.buildPreferences.backend, "browser");
+        return rendered.promise;
+      }, producesPdf: () => false,
+      failurePage: async () => "<p>failure</p>",
+    },
+  });
+  const pending = harness.paint();
+  harness.facts.projectDigest = "project-after-edit";
+  rendered.resolve({ html: "<p>done</p>", diagnostics: [] });
+  await pending;
+  assert.deepEqual(finished, {
+    identity: "digest-captured", projectDigest: "project-at-start",
+  });
+}
+
 // A compiler result with neither html nor pdf leaves the existing preview up.
 {
   const rendered = deferred();
