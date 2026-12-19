@@ -86,8 +86,15 @@ function runCase({ name, web, scratch, env, timeoutMs, active, replay }) {
         else if (skips.length === 1 && output.length === 1) status = "skipped";
         else status = "passed";
       }
-      const retained = status !== "passed" && status !== "skipped";
-      if (!retained) rmSync(temporary, { recursive: true, force: true });
+      let retained = status !== "passed" && status !== "skipped";
+      if (!retained) {
+        try {
+          rmSync(temporary, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+        } catch (error) {
+          retained = true;
+          console.warn(`Could not remove ${temporary}: ${error.message}`);
+        }
+      }
       const durationMs = Math.round(performance.now() - start);
       console.log(`${name}: ${status} (${(durationMs / 1000).toFixed(1)}s)`);
       if (status === "skipped") console.log(`  ${skips[0]}`);
@@ -127,6 +134,9 @@ export async function runBrowserSuite({
   const previous = new Map();
   try {
     const report = JSON.parse(readFileSync(configuredReport ?? reportPath, "utf8"));
+    for (const [name, ms] of Object.entries(report.durations ?? {})) {
+      if (Number.isFinite(ms)) previous.set(name, ms);
+    }
     for (const result of report.results ?? []) {
       if (result.status === "passed") previous.set(result.name, result.durationMs);
     }
@@ -161,7 +171,11 @@ export async function runBrowserSuite({
     // Drain the pool before running each exclusive fixture on its own.
     await Promise.all(Array.from({ length: workers }, () => consume(shared)));
     await consume(serial);
+    for (const result of results.values()) {
+      if (result.status === "passed") previous.set(result.name, result.durationMs);
+    }
     const report = {
+      durations: Object.fromEntries(previous),
       workers,
       interruption: interruption ?? null,
       durationMs: Math.round(performance.now() - started),
