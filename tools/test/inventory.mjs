@@ -28,12 +28,14 @@ const e2e = {
     "browser-smoke.mjs", "connect-browser.mjs", "git-reader-browser.mjs",
     "history-browser.mjs", "quarto-publish.mjs", "track-changes-browser.mjs",
   ],
-  standalone: [
-    "latex-e2e.mjs", "visual-review-browser.mjs", "visual-trial-browser.mjs",
-    "workspace-cross-version.mjs", "workspace-layout.mjs",
-    "workspace-offline-revocation.mjs", "workspace-offline-role.mjs",
-    "workspace-offline.mjs", "workspace-popout.mjs", "workspace-rollback.mjs",
+  workspace: [
+    "workspace-layout.mjs", "workspace-offline-revocation.mjs",
+    "workspace-offline-role.mjs", "workspace-offline.mjs", "workspace-popout.mjs",
   ],
+  workspaceOptional: [
+    "visual-review-browser.mjs", "workspace-cross-version.mjs", "workspace-rollback.mjs",
+  ],
+  standalone: ["latex-e2e.mjs", "visual-trial-browser.mjs"],
 };
 
 export const browserSkips = {
@@ -60,14 +62,29 @@ export const browserSkips = {
   "viewer.mjs": { full: "Built shell and LaTeX corpus PDFs" },
 };
 
+// The browser job builds the shell and binary, fetches pins, and starts
+// PostgreSQL. These remaining optional probes depend on extra inputs or support.
+const browserCiOptional = new Set([
+  "agent-compile-browser.mjs", "completion-browser.mjs", "frame-isolation-browser.mjs",
+  "latex-browser.mjs", "latex-html-browser.mjs", "live-preview-browser.mjs",
+  "paper-latex-browser.mjs", "paper-overlays-formats-browser.mjs", "paper-space-browser.mjs",
+  "paper-typing-budget-browser.mjs", "transport-browser.mjs", "viewer.mjs",
+]);
+
 export function inventory(cwd = resolve(import.meta.dirname, "../..")) {
   const files = (pattern) => globSync(pattern, { cwd, exclude: ["**/node_modules"] }).map(path => path.replaceAll("\\", "/")).sort();
   const entries = new Map();
   const errors = [];
 
-  function add(path, suite, commands, ci, expectedSkip) {
+  function add(path, suite, commands, ci, expectedSkip, baselineCi = ci) {
     if (entries.has(path)) errors.push(`duplicate classification: ${path}`);
-    entries.set(path, { path, suite, commands, ci, ...(expectedSkip && { expectedSkip }) });
+    entries.set(path, { path, suite, commands, ci, baselineCi, ...(expectedSkip && { expectedSkip }) });
+  }
+
+  for (const path of files("web/tests/**/*.{js,mjs,cjs,ts,mts,cts,jsx,tsx}")) {
+    if (!["browser", "e2e", "fixtures", "helpers", "integration", "unit"].includes(path.split("/")[2])) {
+      errors.push(`unrecognized web test root: ${path}`);
+    }
   }
 
   function supported(directory, extensions, helpers = []) {
@@ -97,16 +114,24 @@ export function inventory(cwd = resolve(import.meta.dirname, "../..")) {
 
   classify("web/tests/integration", "mjs,js", integration, (group) => group === "local"
     ? ["integration-local", ["make test-web-unit"], "test"]
-    : [`integration-${group}`, ["make test-web-unit", "tools/test/suite integration"], null,
-      "Deployment cases skip without the binary and a PostgreSQL URL in make test"]);
-  classify("web/tests/e2e", "mjs", e2e, (group, name) => [
-    `e2e-${group}`,
-    group === "standalone" ? [`node web/tests/e2e/${name}`] : [
-      "tools/test/suite e2e",
-      ...(name === "browser-smoke.mjs" ? ["tools/test/suite smoke"] : []),
-    ],
-    null,
-  ]);
+    : [`integration-${group}`, ["make test-web-unit", "tools/test/suite integration"], "browser", null, null]);
+  classify("web/tests/e2e", "mjs", e2e, (group, name) => {
+    switch (group) {
+      case "suite":
+        return ["e2e-suite", [
+          "tools/test/suite e2e",
+          ...(name === "browser-smoke.mjs" ? ["tools/test/suite smoke"] : []),
+        ], "browser", null, null];
+      case "workspace":
+        return ["workspace", ["tools/test/suite workspace"], "browser", null, null];
+      case "workspaceOptional":
+        return ["workspace-optional", ["tools/test/suite workspace"], null, {
+          full: name === "visual-review-browser.mjs" ? "LaTeXML mirror" : "LIBREPAPER_PREVIOUS_BINARY",
+        }];
+      default:
+        return ["e2e-standalone", [`node web/tests/e2e/${name}`], null];
+    }
+  });
 
   for (const path of supported("web/tests/unit", "mjs,js", ["web/tests/unit/helpers/html-tree.mjs"])) {
     add(path, "web-unit", ["make test-web-unit"], "test");
@@ -117,11 +142,19 @@ export function inventory(cwd = resolve(import.meta.dirname, "../..")) {
   for (const path of files(["tools/**/*.test.mjs", "web/tools/*.test.mjs"])) {
     add(path, "tools", ["make test-tools"], "test");
   }
-  for (const path of files("web/editors/*.test.mjs")) {
-    add(path, "bridge", [`node --experimental-transform-types --import ./web/tests/helpers/ts-resolve.mjs --test ${path}`], null);
+  for (const path of files("web/editors/**/*.{test,check,spec}.{js,mjs,cjs,ts,mts,cts,jsx,tsx}")) {
+    if (/^web\/editors\/[^/]+\.test\.mjs$/.test(path)) {
+      add(path, "bridge", ["tools/test/suite workspace"], "browser", null, null);
+    } else {
+      errors.push(`unsupported editor test path: ${path}`);
+    }
   }
-  for (const path of files("tools/dev/windows-vm.check.mjs")) {
-    add(path, "platform", ["tools/test/suite windows-vm"], null);
+  for (const path of files("tools/**/*.check.mjs")) {
+    if (path === "tools/dev/windows-vm.check.mjs") {
+      add(path, "platform", ["tools/test/suite windows-vm"], null);
+    } else {
+      errors.push(`unclassified tool check: ${path}`);
+    }
   }
 
   const tests = [...entries.values()].sort((a, b) => a.path.localeCompare(b.path, "en"));
@@ -130,7 +163,9 @@ export function inventory(cwd = resolve(import.meta.dirname, "../..")) {
   return {
     counts, tests, errors,
     overlaps: tests.filter(({ commands }) => commands.length > 1).map(({ path }) => path),
-    ciGaps: tests.filter(({ ci, expectedSkip }) => !ci || expectedSkip).map(({ path }) => path),
+    ciGaps: tests.filter(({ ci, suite, path }) =>
+      !ci || (suite === "browser" && browserCiOptional.has(path.split("/").at(-1)))).map(({ path }) => path),
+    baselineCiGaps: tests.filter(({ baselineCi, expectedSkip }) => !baselineCi || expectedSkip).map(({ path }) => path),
   };
 }
 
@@ -151,7 +186,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
       for (const [suite, count] of Object.entries(report.counts)) console.log(`${suite}: ${count}`);
       for (const { suite, path } of report.tests) console.log(`${suite.padEnd(24)} ${path}`);
       console.log(`Runner overlaps (${report.overlaps.length}):\n${report.overlaps.join("\n")}`);
-      console.log(`CI coverage gaps (${report.ciGaps.length}):\n${report.ciGaps.join("\n")}`);
+      console.log(`Current CI coverage gaps (${report.ciGaps.length}):\n${report.ciGaps.join("\n")}`);
+      console.log(`Stage 9a baseline CI coverage gaps (${report.baselineCiGaps.length}):\n${report.baselineCiGaps.join("\n")}`);
       break;
     default:
       report.errors.push("usage: node tools/test/inventory.mjs [--json|integration]");

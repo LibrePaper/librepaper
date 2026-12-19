@@ -17,8 +17,15 @@ usage: tools/test/suite <suite>
   deploy-install boot the packaged Compose kit with a local database (./manage status, check, apply) and a managed one (./manage upgrade) (needs Docker; builds the images from this checkout unless DEPLOY_SMOKE_APP_IMAGE is set)
   browser [case.mjs ...]  component tests in headless Chromium (set LIBREPAPER_CHROMIUM to override)
   smoke       drive the reader in headless Chromium against a real server (needs docker and chromium)
-  e2e         smoke, history and track-changes deployment scenarios (needs docker and chromium)
+  e2e         deployment browser scenarios (needs Docker and Chromium)
+              set LIBREPAPER_REQUIRE_QUARTO=1 to require Quarto and R
   integration the web integration tests that need a deployment (needs docker)
+  workspace   editor bridge, workspace, and Visual review scenarios
+              needs Chromium, PostgreSQL, Neovim, Bun, and a LaTeX mirror for Visual review
+              set LIBREPAPER_WORKSPACE_CORE_ONLY=1 to skip Visual review in CI
+              set LIBREPAPER_PREVIOUS_BINARY to exercise the previous release and its bridge
+              set LIBREPAPER_PREVIOUS_BRIDGE_CLI to override that bridge binary
+              set LIBREPAPER_REQUIRE_ROLLBACK=1 to require the previous release
   external    Quarto/R/Python and real local-service integration tests
   windows-vm  the tools/dev/windows-vm wrapper against fake quickemu and quickget
   fuzz        every fuzz target for FUZZ_SECONDS (default 60) each
@@ -75,58 +82,145 @@ suite_smoke() {
 	node web/tests/e2e/browser-smoke.mjs "$BIN"
 }
 
-# The web integration tests that drive a real deployment. `make test` runs
-# these files too, where deployment cases skip without a binary and database.
-# The inventory lists the files selected here. Failures are listed at the end.
-suite_integration() {
-	local tests
-	tests="$(node tools/test/inventory.mjs integration)" || return 1
+# Resolve binary paths before invoking tests from web/. Never fall back to PATH.
+require_test_binary() {
 	if [[ -z "${LIBREPAPER_TEST_BINARY:-}" ]]; then make --no-print-directory "$BIN"; fi
-	# The tests run from web/, so resolve the binary from the root first.
-	case "$BIN" in /*) ;; *) BIN="$PWD/$BIN" ;; esac
+	[[ "$BIN" = /* ]] || BIN="$root/$BIN"
 	if [[ ! -f "$BIN" || ! -x "$BIN" ]]; then
-		echo "integration needs an executable librepaper binary at $BIN" >&2
+		echo "LIBREPAPER_TEST_BINARY must name an executable file: $BIN" >&2
 		return 1
 	fi
+}
+
+# Required deployment tests must not quietly succeed by skipping their scenario.
+deployment_case() {
+	local test="$1" directory="$2" log
+	shift 2
+	printf '%s: ' "$(basename "$test")"
+	log="$(mktemp "${TMPDIR:-/tmp}/librepaper-deployment-test.XXXXXX")" || return 1
+	if (cd "$directory" && timeout 900 "$@" </dev/null >"$log" 2>&1) &&
+		awk '
+			/(^[[:space:]]*skipping:|; skipping([[:space:]]|$)|^# skipped [1-9][0-9]*$)/ { skipped = 1 }
+			END { exit skipped }
+		' "$log"; then
+		echo ok
+		rm -f "$log"
+	else
+		echo "FAILED (private log: $log)" >&2
+		return 1
+	fi
+}
+
+# The web integration tests that drive a real deployment. Each script must
+# report completion under its own name, and must not report a deployment skip.
+suite_integration() {
+	local tests test name log failed=0
+	tests="$(node tools/test/inventory.mjs integration)" || return 1
+	require_test_binary
 	with_disposable_postgres integration
-	local failed="" test name output
 	while IFS= read -r test; do
 		name="$(basename "$test" .mjs)"
-		if output="$(cd web && timeout 600 node --experimental-transform-types --import ./tests/helpers/ts-resolve.mjs "../$test" </dev/null 2>&1)"; then
-			printf '%s\n' "$output"
-			# Each test reports completed work with its name. A successful
-			# process exit and a skipped scenario are not sufficient evidence.
-			if printf '%s\n' "$output" | awk -v label="$name:" '
+		log="$(mktemp "${TMPDIR:-/tmp}/librepaper-integration-test.XXXXXX")"
+		if (cd web && timeout 600 node --experimental-transform-types --import ./tests/helpers/ts-resolve.mjs "../$test" </dev/null >"$log" 2>&1) &&
+			awk -v label="$name:" '
 				index($0, label) == 1 {
 					if ($0 ~ /; skipping/) skipped = 1
 					else ran = 1
 				}
 				END { exit !(ran && !skipped) }
-			'; then
-				printf '%s: ok\n' "$name"
-				continue
-			fi
-			echo "$name: missing completion evidence or skipped deployment"
+			' "$log"; then
+			printf '%s: ok\n' "$name"
+			rm -f "$log"
 		else
-			printf '%s\n' "$output"
+			echo "$name: FAILED (private log: $log)" >&2
+			failed=1
 		fi
-		printf '%s: FAILED\n' "$name"
-		failed="$failed $name"
 	done <<< "$tests"
-	[ -z "$failed" ] || { echo "failed:$failed"; return 1; }
+	return "$failed"
 }
 
-# Smoke plus the history and track-changes deployment scenarios.
+# The ordinary deployment browser scenarios.
 suite_e2e() {
 	require_chromium
-	if [[ -z "${LIBREPAPER_TEST_BINARY:-}" ]]; then make --no-print-directory "$BIN"; fi
+	require_test_binary
+	local test command missing="" failed=0
+	for command in quarto Rscript; do
+		command -v "$command" >/dev/null || missing="$missing $command"
+	done
+	if [[ -n "$missing" && "${LIBREPAPER_REQUIRE_QUARTO:-0}" = 1 ]]; then
+		echo "quarto-publish.mjs requires tools missing from PATH:$missing" >&2
+		return 1
+	fi
 	with_disposable_postgres e2e
-	node web/tests/e2e/browser-smoke.mjs "$BIN"
-	node web/tests/e2e/history-browser.mjs "$BIN"
-	node web/tests/e2e/track-changes-browser.mjs "$BIN"
-	node web/tests/e2e/quarto-publish.mjs "$BIN"
-	node web/tests/e2e/connect-browser.mjs "$BIN"
-	node web/tests/e2e/git-reader-browser.mjs "$BIN"
+	for test in browser-smoke history-browser track-changes-browser quarto-publish connect-browser git-reader-browser; do
+		if [[ "$test" = quarto-publish && -n "$missing" ]]; then
+			echo "quarto-publish.mjs: skipped (missing from PATH:$missing)"
+			continue
+		fi
+		deployment_case "$test.mjs" "$root" node "web/tests/e2e/$test.mjs" "$BIN" || failed=1
+	done
+	return "$failed"
+}
+
+suite_workspace() {
+	require_chromium
+	export CHROMIUM="$LIBREPAPER_CHROMIUM"
+	local command test failed=0
+	for command in "${NVIM:-nvim}" "${BUN:-bun}"; do
+		if ! "$command" --version >/dev/null; then
+			echo "the workspace suite needs a working $command executable" >&2
+			return 1
+		fi
+	done
+
+	local previous="${LIBREPAPER_PREVIOUS_BINARY:-}" previous_bridge="${LIBREPAPER_PREVIOUS_BRIDGE_CLI:-}"
+	if [[ -z "$previous" ]]; then
+		if [[ "${LIBREPAPER_REQUIRE_ROLLBACK:-0}" = 1 ]]; then
+			echo "set LIBREPAPER_PREVIOUS_BINARY to run required cross-version and rollback scenarios" >&2
+			return 1
+		fi
+		echo "workspace-cross-version.mjs and workspace-rollback.mjs: skipped (LIBREPAPER_PREVIOUS_BINARY is unset)"
+	else
+		[[ "$previous" = /* ]] || previous="$root/$previous"
+		if [[ ! -f "$previous" || ! -x "$previous" ]]; then
+			echo "LIBREPAPER_PREVIOUS_BINARY must name an executable file: $previous" >&2
+			return 1
+		fi
+		export LIBREPAPER_PREVIOUS_BINARY="$previous"
+		previous_bridge="${previous_bridge:-$previous}"
+	fi
+	if [[ -n "$previous_bridge" ]]; then
+		[[ "$previous_bridge" = /* ]] || previous_bridge="$root/$previous_bridge"
+		if [[ ! -f "$previous_bridge" || ! -x "$previous_bridge" ]]; then
+			echo "LIBREPAPER_PREVIOUS_BRIDGE_CLI must name an executable file: $previous_bridge" >&2
+			return 1
+		fi
+		export LIBREPAPER_PREVIOUS_BRIDGE_CLI="$previous_bridge"
+	fi
+
+	require_test_binary
+	if ! timeout 30 "$BIN" bridge </dev/null; then
+		echo "the workspace suite needs a binary built with the bridge embedded: $BIN" >&2
+		return 1
+	fi
+	export LIBREPAPER_TEST_BRIDGE_CLI="$BIN"
+	with_disposable_postgres workspace
+	for test in web/editors/*.test.mjs; do
+		deployment_case "$test" "$root" node --experimental-transform-types --import ./web/tests/helpers/ts-resolve.mjs --test --test-reporter=tap "$test" || failed=1
+	done
+	for test in web/tests/e2e/workspace-*.mjs web/tests/e2e/visual-review-browser.mjs; do
+		case "$test" in
+			*/workspace-cross-version.mjs | */workspace-rollback.mjs) [[ -n "$previous" ]] || continue ;;
+			*/visual-review-browser.mjs)
+				if [[ "${LIBREPAPER_WORKSPACE_CORE_ONLY:-0}" = 1 ]]; then
+					echo "visual-review-browser.mjs: skipped (LIBREPAPER_WORKSPACE_CORE_ONLY=1 omits the LaTeX mirror scenario)"
+					continue
+				fi
+				;;
+		esac
+		deployment_case "$test" "$root" node "$test" "$BIN" || failed=1
+	done
+	return "$failed"
 }
 
 suite_external() {
@@ -241,6 +335,7 @@ case "${1:-help}" in
 	smoke) suite_smoke ;;
 	e2e) suite_e2e ;;
 	integration) suite_integration ;;
+	workspace) suite_workspace ;;
 	external) suite_external ;;
 	windows-vm) suite_windows_vm ;;
 	fuzz) suite_fuzz ;;
