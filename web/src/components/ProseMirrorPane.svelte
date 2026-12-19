@@ -8,7 +8,7 @@
   import { VERBS } from "../lib/annotating.js";
   import { rankEntries, entryLabel, entryDetail } from "../lib/bibliography.js";
 
-  let { readSourceSelection, restoreSourceSelection, format, spellcheck = false, project, subscribeProject = null, sourcePath = null, fileId, activeFile, isActive = () => true, bibliography = [], keys = "default", review = null, recoveryDraft = null, quartoResults = null, resultsRevision = "", onRecovery = () => {}, onCaret = () => {}, editFile, getEditSnapshot, getVisualHistory, submitVisualEdit, onEditInSource = null, canEditInSource = false, peers = [], onPresence = () => {} } = $props();
+  let { readSourceSelection, restoreSourceSelection, format, spellcheck = false, project, subscribeProject = null, sourcePath = null, fileId, activeFile, isActive = () => true, bibliography = [], keys = "default", review = null, recoveryDraft = null, quartoResults = null, onRecovery = () => {}, onCaret = () => {}, editFile, getEditSnapshot, getVisualHistory, submitVisualEdit, onEditInSource = null, canEditInSource = false, peers = [], onPresence = () => {} } = $props();
   let host = $state(null);
   let editor;
   let activeMarks = $state(/** @type {string[]} */ ([]));
@@ -231,9 +231,7 @@
     return typeof quartoResults === "function" ? quartoResults(main) : quartoResults;
   }
   $effect(() => {
-    void quartoResults;
-    void resultsRevision;
-    editor?.setQuartoResults?.(currentQuartoResults(), resultsRevision);
+    editor?.setQuartoResults?.(currentQuartoResults());
   });
 
   export function syncDocument(changes = null) {

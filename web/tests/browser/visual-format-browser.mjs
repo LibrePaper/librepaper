@@ -1,9 +1,8 @@
 // A browser-level check for source formatting operations: bold, italic,
 // underline, headings and lists, in each of the four markup formats.
 //
-// A plain CodeMirror view is mounted with the visual layer on, and the
-// formatting actions are applied to it through applyFormat and read back with
-// formatState. Every check reads the shared document text and the reported
+// A plain CodeMirror view receives formatting actions through applyFormat.
+// The check reads formatting state with formatState. Every check reads the shared document text and the reported
 // state only. Each format is run in turn, one log line per format, and every
 // failing expectation is collected and reported together at the end.
 
@@ -94,7 +93,6 @@ const formats = {
 // (EditorView, EditorState, applyFormat, formatState), so its
 // source is copied into the entry as it stands. It drives the editor and
 // returns one snapshot per step; the Node side decides what each one must say.
-// Every format mounts a plain view, as in the paper view, where the toolbar reads the source instead of the layer's tokens.
 async function formatCheck(format, sample) {
   let view = null;
   const mount = () => {

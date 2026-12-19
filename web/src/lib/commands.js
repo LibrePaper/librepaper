@@ -177,12 +177,9 @@ export const typeable = (descriptor) => {
 // A definition is: what it is called, where it belongs, who executes it, what
 // it is bound to, and when it can be asked for.
 //
-// `owner` is "editor" for the commands CodeMirror runs, or "changes" for keys
-// the Changes panel answers itself inside its own focus. Those are listed here
-// so the menus can print their keys and the help table can name them, and the
-// window dispatcher never registers them: undo inside a text editor belongs to
-// the text editor, and a second implementation on the window would be a second
-// answer to what undo means.
+// `owner` identifies shortcuts handled by the editor or the Changes panel.
+// Their bindings are available to the menus and help table. The window
+// shortcut matcher only considers commands without an owner.
 //
 // `keys` is the bindings, most-preferred first. A platform-only binding is
 // written as an object with `apple` or `other`, which is how redo carries
@@ -353,11 +350,8 @@ export function categories(commands = COMMANDS) {
   return order.map((name) => ({ name, commands: groups.get(name) }));
 }
 
-/// Which command a chord asks for, or null. `commands` is passed in so a test
-/// can ask the question of a list it wrote itself.
-///
-/// The editor's own commands are not matched here. They are in the list for
-/// the menus and the help table; the window must not run a second undo.
+/// Which window command a chord asks for, or null. `commands` lets callers
+/// supply a custom command list.
 export function match(canonical, { commands = COMMANDS, apple = APPLE } = {}) {
   if (!canonical) return null;
   for (const command of commands) {
@@ -388,11 +382,8 @@ export function commandFor(event, context = {}, { commands = COMMANDS, apple = A
   const command = match(canonical, { commands, apple });
   if (!command) return null;
   if (typeable(canonical) && writing(target)) return null;
-  // An editor-owned command is run by CodeMirror when the focus is in the source.
-  // The window would run it a second time on the same keystroke.
-  if (command.owner === "editor" && writing(target)) return null;
-  // The source is the one place a command can ask about the focus itself: the
-  // Alt chords must know whether the keys are the editor's.
+  // The Alt chords for workspace menus use source focus to yield to Vim and
+  // Emacs bindings.
   const available = command.available || ALWAYS;
   return available({ ...context, inSource: Boolean(target?.closest?.(".cm-editor")) }) ? command : null;
 }

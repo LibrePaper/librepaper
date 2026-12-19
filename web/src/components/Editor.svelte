@@ -292,16 +292,12 @@
     // A suggester's typing is always tracked: tracking starts on and cannot be stopped.
     suggestOnly = false,
     visual = false, cleanView = false, oncleanview = undefined, imageUrl = null,
-    // (digests) => Promise of path -> bytes, for formats that compile figures in the paper view (or null).
-    figureBytes = null,
     // { query, caseSensitive, wholeWord, regex } | null: the search whose matches are marked.
     searchQuery = null,
     // A getter for the files of the last run (or null); figures that are not project files are drawn from them.
     resultsFiles = null,
     // A getter from a file's path to the saved Quarto results of its last run, or null.
     quartoResults = null,
-    // Names which run those files are of; when it changes, figure widgets draw again.
-    resultsRevision = "",
     analyze = analyzeBibliography,
     onchange, oncaret, onfilechange, onbibliography, onsave, onquit, oncomment, onchangeselect, onEditInSource = null,
     // Whether the bar over a selection offers the annotating verbs, and what
@@ -2550,13 +2546,15 @@
       if (session.directoryChanged(events) || events.some(event => event.path?.[0] === "files" && event.path[1] !== currentFile)) refresh();
     });
   }
-  // The project as the Typst paper view compiles in it: the same texts and
-  // asset digests the preview's tree is made of, and the figure resolver.
-  function paperProject(path) {
+  function visualEditorProject(path) {
     const tree = session.doc ? treeForDoc(session.doc) : { texts: {}, digests: {} };
-    const texts = {};
-    for (const [file, text] of Object.entries(tree.texts)) texts[file] = String(text ?? "");
-    return { main: path, texts, assets: { ...tree.digests }, assetUrl: (file) => untrack(() => imageUrl)?.(file) ?? null, figureBytes: (digests) => untrack(() => figureBytes)?.(digests) ?? Promise.resolve({}), resultsFiles: () => untrack(() => resultsFiles)?.() ?? null, quartoResults: () => untrack(() => quartoResults)?.(path) ?? null, resultsRevision: untrack(() => resultsRevision) ?? "" };
+    return {
+      main: path,
+      texts: tree.texts,
+      assets: tree.digests,
+      assetUrl: (file) => untrack(() => imageUrl)?.(file) ?? null,
+      resultsFiles: () => untrack(() => resultsFiles)?.() ?? null,
+    };
   }
   function addTextToDoc(doc, path, body = "") {
     const files = doc.getMap("files"), paths = doc.getMap("paths");
@@ -3003,7 +3001,36 @@
 
 {#if useProseMirror && pmTarget}
   {#key pmTarget}
-    <ProseMirrorPane bind:this={pmPane} readSourceSelection={pmTarget.readSourceSelection} restoreSourceSelection={pmTarget.restoreSourceSelection} isActive={(paneToken) => pmPane?.mountToken() === paneToken && pmTarget?.id === showing && pmTarget?.owner === session?.doc} format={documentFormat(pmTarget.path)} spellcheck={proofing !== "off" && !usesHarper(proofing, documentFormat(pmTarget.path), () => pmTarget.getEditSnapshot()?.source ?? "")} project={() => paperProject(pmTarget.path)} subscribeProject={(refresh) => watchIncludeFiles(refresh, pmTarget.id)} sourcePath={pmTarget.path} fileId={pmTarget.id} bibliography={bibliographyEntries()} keys={keys} review={pmReview} quartoResults={(path) => quartoResults?.(path) ?? null} {resultsRevision} recoveryDraft={pmRecoveryByFile[pmTarget.id] ?? null} onRecovery={pmTarget.onRecovery} onCaret={() => oncaret?.()} getVisualHistory={pmTarget.getVisualHistory} editFile={pmTarget.editFile} getEditSnapshot={pmTarget.getEditSnapshot} submitVisualEdit={pmTarget.submitVisualEdit} activeFile={() => pmTarget?.id} onEditInSource={onEditInSource} canEditInSource={Boolean(onEditInSource) && !tracked && !suggestOnly} peers={remoteVisualPeers} onPresence={visualSelectionChanged} />
+    <ProseMirrorPane
+      bind:this={pmPane}
+      readSourceSelection={pmTarget.readSourceSelection}
+      restoreSourceSelection={pmTarget.restoreSourceSelection}
+      isActive={(paneToken) => pmPane?.mountToken() === paneToken
+        && pmTarget?.id === showing && pmTarget?.owner === session?.doc}
+      format={documentFormat(pmTarget.path)}
+      spellcheck={proofing !== "off"
+        && !usesHarper(proofing, documentFormat(pmTarget.path), () => pmTarget.getEditSnapshot()?.source ?? "")}
+      project={() => visualEditorProject(pmTarget.path)}
+      subscribeProject={(refresh) => watchIncludeFiles(refresh, pmTarget.id)}
+      sourcePath={pmTarget.path}
+      fileId={pmTarget.id}
+      bibliography={bibliographyEntries()}
+      {keys}
+      review={pmReview}
+      {quartoResults}
+      recoveryDraft={pmRecoveryByFile[pmTarget.id] ?? null}
+      onRecovery={pmTarget.onRecovery}
+      onCaret={() => oncaret?.()}
+      getVisualHistory={pmTarget.getVisualHistory}
+      editFile={pmTarget.editFile}
+      getEditSnapshot={pmTarget.getEditSnapshot}
+      submitVisualEdit={pmTarget.submitVisualEdit}
+      activeFile={() => pmTarget?.id}
+      onEditInSource={onEditInSource}
+      canEditInSource={Boolean(onEditInSource) && !tracked && !suggestOnly}
+      peers={remoteVisualPeers}
+      onPresence={visualSelectionChanged}
+    />
   {/key}
 {/if}
 <div class="editorhost" bind:this={host} style:display={useProseMirror ? "none" : undefined}></div>

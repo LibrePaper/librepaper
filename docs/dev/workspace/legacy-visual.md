@@ -10,7 +10,7 @@
 
 ## Harness dependencies
 
-`web/tests/helpers/paper-editor.svelte` instantiates `paperVisual`. The browser tests that load it are `paper-editing-browser.mjs`, `paper-latex-browser.mjs`, `paper-overlays-browser.mjs`, `paper-overlays-formats-browser.mjs`, `paper-space-browser.mjs`, `paper-title-block-browser.mjs`, `paper-typing-budget-browser.mjs` and `paper-typst-template-browser.mjs`. The extension loads `visual-markup.css`, mounts fold and step-into-block behavior, and pulls in the paper format, decoration, overlay and rendering modules.
+`web/tests/helpers/paper-editor.svelte` instantiates `paperVisual`. The browser tests that load it are `paper-editing-browser.mjs`, `paper-latex-browser.mjs`, `paper-overlays-browser.mjs`, `paper-overlays-formats-browser.mjs`, `paper-space-browser.mjs`, `paper-title-block-browser.mjs`, `paper-typing-budget-browser.mjs` and `paper-typst-template-browser.mjs`. The harness imports both `markup.css` and `visual-markup.css`. The extension mounts fold and step-into-block behavior and pulls in the paper format, decoration, overlay and rendering modules.
 
 `web/tests/browser/visual-format-browser.mjs` is the remaining consumer of `visual-markup/formatting.js`. Unit tests import parts of both directories directly. They cover paper format adapters, blocks, renderers and mapping, as well as visual tokens, reveals, folds, tables, catalogues and document facts. `web/tools/paper-golden.mjs` and `web/tools/paper-bench/typst-blocks.mjs` import paper adapters and renderers. `web/tools/visual-golden.mjs` imports the visual tokenizer. Removing the legacy browser mount alone would leave these consumers in place.
 
