@@ -1923,16 +1923,17 @@
     const { name: userName, colorClassName } = localCursorUser(session.localPresence?.());
     // CodeMirror remains mounted behind the visual editor. Its blur and document
     // updates must not withdraw the caret currently owned by ProseMirror.
-    const sourceEphemeral = session.ephemeral && {
-      get: (...args) => session.ephemeral.get(...args),
-      getAllStates: (...args) => session.ephemeral.getAllStates(...args),
-      subscribe: (...args) => session.ephemeral.subscribe(...args),
-      set: (...args) => session.ephemeral.set(...args),
-      delete: (key) => {
-        if (key === getCursorEphemeralKey(bound) && useProseMirror && pmPane?.isFocused()) return;
-        session.ephemeral.delete(key);
+    const store = session.ephemeral;
+    const sourceEphemeral = store && new Proxy(store, {
+      get(target, property) {
+        if (property === "delete") return (key) => {
+          if (key === getCursorEphemeralKey(bound) && useProseMirror && pmPane?.isFocused()) return;
+          return target.delete(key);
+        };
+        const value = target[property];
+        return typeof value === "function" ? value.bind(target) : value;
       },
-    };
+    });
 
     const tracking = trackChanges(id);
     const reviewHistory = supportsFormat(documentFormat(path));
