@@ -35,7 +35,8 @@ export async function checkWritingIme(page, peer, source, format, savedSource) {
     await peer.keyboard.press("Backspace");
     await until("peer deletion delivered while composing", async () => (await sourceText(peer)).includes("is ."));
     await until("persisted peer deletion", async () => await savedSource() === deleted, 15000);
-    // The owner defers the remote source while the browser is composing.
+    // The owner receives the remote source while deferring its display during composition.
+    await page.waitForFunction(expected => document.querySelector(".pm-paper")?.pmV2?.getSource?.() === expected, deleted);
     await page.waitForFunction(selector => document.querySelector(selector)?.textContent?.includes("obseかなrved"), visualSelector);
     await cdp.send("Input.insertText", { text: "仮名" });
     const recovery = page.locator(".pm-app-recovery textarea");
