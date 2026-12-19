@@ -1442,6 +1442,18 @@ mod revocation {
     #[tokio::test]
     #[ignore = "requires LIBREPAPER_TEST_POSTGRES_URL; run with --test-threads=1"]
     async fn inbound_revocation_closes_and_departs_after_flush_failure_then_retries_buffer() {
+        revocation_closes_and_departs_after_flush_failure_then_retries_buffer(true).await;
+    }
+
+    #[tokio::test]
+    #[ignore = "requires LIBREPAPER_TEST_POSTGRES_URL; run with --test-threads=1"]
+    async fn periodic_revocation_closes_and_departs_after_flush_failure_then_retries_buffer() {
+        revocation_closes_and_departs_after_flush_failure_then_retries_buffer(false).await;
+    }
+
+    async fn revocation_closes_and_departs_after_flush_failure_then_retries_buffer(
+        prompt_editor_recheck: bool,
+    ) {
         let url = test_database_url();
         let slug = "authority-revoked-flush-retry";
         let Deployed {
@@ -1482,21 +1494,23 @@ mod revocation {
 
         assert_eq!(failed_flush_attempts(&catalog).await, 0);
 
-        // Let the handshake authorization age out before
-        // revoking the link, then send the ping without another delay.
-        tokio::time::sleep(Duration::from_millis(1100)).await;
+        if prompt_editor_recheck {
+            // Let the handshake authorization age out before revoking
+            // the link and prompting a recheck.
+            tokio::time::sleep(Duration::from_millis(1100)).await;
+        }
         sqlx::query("UPDATE share_links SET revoked_at=now() WHERE document_id=$1")
             .bind(document_id)
             .execute(catalog.pool())
             .await
             .expect("revoke the edit link without running the all-socket sweep");
 
-        // The ping prompts a recheck. The periodic check can win this race.
-        // Both paths must close the socket and leave the room even when
-        // the trigger rejects the flush.
-        let _ = editor_ws
-            .send(WsMessage::Text(json!({"type": "ping"}).to_string().into()))
-            .await;
+        if prompt_editor_recheck {
+            // The periodic check can win the race with this ping.
+            let _ = editor_ws
+                .send(WsMessage::Text(json!({"type": "ping"}).to_string().into()))
+                .await;
+        }
         let editor_closed = wait_for_close(&mut editor_ws, Duration::from_secs(5)).await;
 
         let sequencer = registry

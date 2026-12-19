@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 
 import { spawnSync } from "node:child_process";
-import { accessSync, constants, readFileSync, statSync } from "node:fs";
-import { isAbsolute, resolve } from "node:path";
+import { accessSync, constants, copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
@@ -94,12 +95,27 @@ function affected(paths) {
   ];
 }
 
-function failed(reportPath) {
-  const { results } = JSON.parse(readFileSync(reportPath, "utf8"));
-  if (!Array.isArray(results) || results.some((result) =>
+function readBrowserReport(reportPath) {
+  const report = JSON.parse(readFileSync(reportPath, "utf8"));
+  if (!Array.isArray(report?.results) || report.results.some((result) =>
     typeof result?.name !== "string" || typeof result.status !== "string")) {
     throw new Error("Expected a browser report with name and status for each result");
   }
+  return report;
+}
+
+export function validateReplayReport(reportPath, selected) {
+  const { interruption, results } = readBrowserReport(reportPath);
+  if (interruption) throw new Error(`Browser replay was interrupted: ${interruption}`);
+  const statuses = new Map(results.map(({ name, status }) => [name, status]));
+  for (const name of selected) {
+    const status = statuses.get(name);
+    if (status !== "passed") throw new Error(`Browser replay did not pass ${name}: ${status ?? "missing result"}`);
+  }
+}
+
+function failed(reportPath) {
+  const { results } = readBrowserReport(reportPath);
   const retryable = new Set(["failed", "timeout", "missing-prerequisite", "interrupted", "not-run", "intermittent"]);
   const failures = results.filter(({ status }) => retryable.has(status));
   if (!failures.length) throw new Error("Browser report contains no failed tests");
@@ -172,13 +188,34 @@ function main(args) {
       console.log(`${web ? "web/" : "./"} ${prefix}${[command, ...commandArgs].join(" ")}`);
       continue;
     }
-    const result = spawnSync(command, commandArgs, {
-      cwd: web ? resolve(root, "web") : root,
-      env: { ...env, ...commandEnv },
-      stdio: "inherit",
-    });
-    if (result.error) throw result.error;
-    if (result.status !== 0) return result.status ?? 1;
+    const replay = browser && tier === "failed";
+    const scratch = replay ? mkdtempSync(join(tmpdir(), "librepaper-tier-")) : undefined;
+    try {
+      const replayReport = scratch ? join(scratch, "report.json") : undefined;
+      if (replayReport) commandEnv.LIBREPAPER_BROWSER_REPORT = replayReport;
+      const result = spawnSync(command, commandArgs, {
+        cwd: web ? resolve(root, "web") : root,
+        env: { ...env, ...commandEnv },
+        stdio: "inherit",
+      });
+      if (result.error) throw result.error;
+      if (replayReport && env.LIBREPAPER_BROWSER_REPORT && isFile(replayReport)) {
+        const configuredReport = resolve(root, env.LIBREPAPER_BROWSER_REPORT);
+        if (configuredReport !== resolve(paths[0])) {
+          try {
+            mkdirSync(dirname(configuredReport), { recursive: true });
+            copyFileSync(replayReport, configuredReport);
+          } catch (error) {
+            if (result.status === 0) throw error;
+            console.error(error.message);
+          }
+        }
+      }
+      if (result.status !== 0) return result.status ?? 1;
+      if (replayReport) validateReplayReport(replayReport, commandArgs.slice(1));
+    } finally {
+      if (scratch) rmSync(scratch, { recursive: true, force: true });
+    }
   }
 }
 

@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { plan } from "./tier.mjs";
+import { fileURLToPath } from "node:url";
+import { plan, validateReplayReport } from "./tier.mjs";
 
 test("focused resolves subsystems and exact unit paths without duplicates", () => {
   const [command] = plan("focused", ["session", "web/tests/unit/project-session.mjs"]);
@@ -28,7 +30,7 @@ test("failed replays browser failures and rejects unavailable or empty selection
   const directory = mkdtempSync(join(tmpdir(), "librepaper-tier-"));
   t.after(() => rmSync(directory, { recursive: true, force: true }));
   const path = join(directory, "report.json");
-  const fixture = (results) => writeFileSync(path, JSON.stringify({ results }));
+  const fixture = (results, interruption = null) => writeFileSync(path, JSON.stringify({ results, interruption }));
   fixture([
     { name: "editor-browser.mjs", status: "failed" },
     { name: "offline-reload-browser.mjs", status: "timeout" },
@@ -39,10 +41,38 @@ test("failed replays browser failures and rejects unavailable or empty selection
     ["make", "dist/librepaper"],
     ["tools/test/suite", "browser", "editor-browser.mjs", "offline-reload-browser.mjs", "changes-browser.mjs"],
   ]);
+  fixture([
+    { name: "editor-browser.mjs", status: "passed" },
+    { name: "offline-reload-browser.mjs", status: "interrupted" },
+    { name: "transport-browser.mjs", status: "not-run" },
+  ], "SIGINT");
+  assert.deepEqual(plan("failed", [path]).at(-1), [
+    "tools/test/suite", "browser", "offline-reload-browser.mjs", "transport-browser.mjs",
+  ]);
   fixture([{ name: "missing.mjs", status: "failed" }]);
   assert.throws(() => plan("failed", [path]), /Unknown browser test/);
   fixture([]);
   assert.throws(() => plan("failed", [path]), /no failed tests/);
+});
+
+test("browser replay requires a complete, passing report for the explicit selection", (t) => {
+  const directory = mkdtempSync(join(tmpdir(), "librepaper-tier-"));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const path = join(directory, "report.json");
+  const name = "editor-browser.mjs";
+  const fixture = (results, interruption = null) => writeFileSync(path, JSON.stringify({ results, interruption }));
+
+  assert.throws(() => validateReplayReport(path, [name]), /ENOENT/);
+  fixture([{ name, status: "passed" }]);
+  validateReplayReport(path, [name]);
+  fixture([]);
+  assert.throws(() => validateReplayReport(path, [name]), /missing result/);
+  for (const status of ["skipped", "not-run", "interrupted"]) {
+    fixture([{ name, status }]);
+    assert.throws(() => validateReplayReport(path, [name]), new RegExp(status));
+  }
+  fixture([{ name, status: "passed" }], "SIGINT");
+  assert.throws(() => validateReplayReport(path, [name]), /interrupted: SIGINT/);
 });
 
 test("fast adds editing, offline and workspace coverage", () => {
@@ -62,4 +92,21 @@ test("PR, nightly and release include distinct higher-risk scenarios", () => {
   assert.ok(plan("nightly", []).some((command) => command.join(" ") === "tools/dev/db test"));
   assert.ok(plan("release", []).some((command) => command.join(" ") === "tools/test/suite backup"));
   assert.ok(plan("release", []).some((command) => command.join(" ") === "tools/test/suite throughput"));
+});
+
+test("tier plans expose required prerequisites despite inherited overrides", () => {
+  const script = fileURLToPath(new URL("./tier.mjs", import.meta.url));
+  const env = {
+    ...process.env,
+    LIBREPAPER_BROWSER_REQUIRE_DB: "0",
+    LIBREPAPER_REQUIRE_QUARTO: "0",
+    LIBREPAPER_REQUIRE_ROLLBACK: "0",
+    LIBREPAPER_REQUIRE_THROUGHPUT: "0",
+  };
+  const list = (tier) => execFileSync(process.execPath, [script, "--list", tier], { env, encoding: "utf8" });
+  assert.match(list("pr"), /LIBREPAPER_BROWSER_REQUIRE_DB=1 .*tools\/test\/suite browser/);
+  assert.match(list("nightly"), /LIBREPAPER_REQUIRE_QUARTO=1/);
+  const release = list("release");
+  assert.match(release, /LIBREPAPER_REQUIRE_ROLLBACK=1/);
+  assert.match(release, /LIBREPAPER_REQUIRE_THROUGHPUT=1 tools\/test\/suite throughput/);
 });
