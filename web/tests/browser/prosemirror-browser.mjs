@@ -90,6 +90,30 @@ async function checkBackwardSelectionAcrossModes(page) {
   await assertSelection();
 }
 
+async function checkRenameAcrossVisualFormats(page) {
+  const initial = "Selected sentence.";
+  const visual = page.locator(".pmv2-content");
+  const source = page.locator(".editorhost .cm-content");
+  await page.evaluate(text => window.mountCustomPaper("markdown", text), initial);
+  await visual.getByText(initial, { exact: true }).waitFor();
+  const stale = await page.evaluate(() => {
+    const editor = window.editorComponent();
+    editor.selectIn(window.activeFile(), 0, 8);
+    window.renameCurrentFile("paper.html");
+    return editor.activeSelection();
+  });
+  assert.equal(stale, null);
+  await source.getByText(initial, { exact: true }).waitFor();
+  await source.focus();
+  await page.keyboard.press("End");
+  await page.keyboard.press("x");
+  assert.equal(await page.evaluate(() => window.currentText()), initial + "x");
+
+  await page.evaluate(() => window.renameCurrentFile("renamed.md"));
+  await visual.getByText(initial + "x", { exact: true }).waitFor();
+  await source.waitFor({ state: "hidden" });
+}
+
 async function checkSourceAfterTextReplacement(page) {
   const initial = "Original text.";
   const visual = page.locator(".pmv2-content");
@@ -107,8 +131,13 @@ async function checkSourceAfterTextReplacement(page) {
 
     const replacement = cached ? "Updated text.\r\nAnother line." : "Updated text.";
     const normalized = cached ? "Updated text.\nAnother line." : replacement;
-    const textId = await page.evaluate(text => window.replaceCurrentText(text), replacement);
-    assert.equal(await page.evaluate(() => window.editorComponent().activeSelection()), null);
+    const { textId, staleSelection } = await page.evaluate(text => {
+      const textId = window.replaceCurrentText(text);
+      return { textId, staleSelection: window.editorComponent().activeSelection() };
+    }, replacement);
+    assert.equal(staleSelection, null);
+    await visual.getByText("Updated text.", { exact: !cached }).waitFor();
+    await page.waitForFunction(id => window.editorComponent().activeSelection()?.textBinding === id, textId);
     await page.evaluate(() => window.switchSource(false));
     await source.waitFor({ state: "visible" });
     const selection = await page.evaluate(() => {
@@ -466,6 +495,10 @@ const pageSource = [
   `window.addTestFile = (path,text) => current.session.addText(path,text);
   window.showTestFile = async (id,format) => { current.file=id; current.format=format; current.component.$set({file:id,format}); await tick(); };`,
   `window.currentText = () => current.session.textOf(current.file).toString();
+  window.renameCurrentFile = path => {
+    current.session.doc.getMap("paths").set(current.file, path);
+    current.session.doc.commit();
+  };
   window.replaceCurrentText = source => {
     const { doc } = current.session;
     const text = doc.getMap("files").setContainer(current.file, new LoroText());
@@ -666,6 +699,7 @@ try {
       assert.equal(stalePane.detached, true, "switching to Source detaches the old Visual pane");
       await checkBackwardSelectionAcrossModes(page);
       await checkSourceAfterTextReplacement(page);
+      await checkRenameAcrossVisualFormats(page);
       await checkBackwardSelectionAcrossRemoteBatch(page);
       await checkBackwardSelectionAfterReopeningFile(page);
       await checkVisualWriter(page);

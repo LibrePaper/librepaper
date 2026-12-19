@@ -515,7 +515,7 @@
   // the cached result, so the cache-hit check in refreshBibliography would
   // always fail.
   let parsedBibliography = $state.raw(null);
-  const editorController = createEditorController();
+  const editorController = createEditorController(textId => documentSession?.textRevision(textId) ?? 0);
   // Every cached file state uses the history of this editor's session.
   let editHistory = null;
   /** @type {ReturnType<typeof createDocumentSession> | null} */
@@ -912,26 +912,28 @@
   // Carry the field effects to Source alongside the Visual selection handoff.
   /** @type {{target: any, source: string, revision: number, effects: Transaction["effects"]} | null} */
   let visualSnippet = null;
-  // The controller's active revision tracks the visible editor; other files
-  // use their Loro binding's observed revision from the document session.
-  function visualEditTarget(doc, activeFile, canRead) {
-    return documentSession?.forTarget((fileId) => canRead(fileId)
-      ? { path: pathOfDoc(doc, fileId), revision: fileId === activeFile ? editorController.revision : undefined }
-      : null);
+  function visualEditTarget(doc, canRead) {
+    return documentSession?.forTarget((fileId) => {
+      if (!canRead(fileId)) return null;
+      const path = directoryPath(doc, fileId);
+      return path ? { path } : null;
+    });
   }
   function visualEditOptions() {
     return { tracked, me, schedulePrune: scheduleIdlePrune };
   }
-  function makePMTarget(owner, id, path) {
+  function makePMTarget(owner, id, textId, path) {
     const ownerSession = session;
     const drafts = recovery;
-    const textId = getTextFromDoc(id)?.id;
     const isCurrent = () => ownerSession === session && owner === session?.doc &&
-      id === showing && target === pmTarget && getTextFromDoc(id)?.id === textId;
-    const edits = visualEditTarget(owner, id, fileId => fileId === id && isCurrent());
+      id === showing && target === pmTarget && getTextFromDoc(id)?.id === textId &&
+      directoryPath(owner, id) === path;
+    const edits = visualEditTarget(owner, fileId => fileId === id && isCurrent());
     const getEditSnapshot = () => edits?.readSnapshot(id) ?? null;
     const getVisualHistory = () => isCurrent() ? editHistory : null;
-    const target = { owner, id, path, isCurrent,
+    const previousPaneToken = pmPane?.mountToken();
+    const ownsPane = pane => Boolean(pane && pane.mountToken() !== previousPaneToken && isCurrent());
+    const target = { owner, id, path, isCurrent, ownsPane,
       editFile: { doc: owner, fileId: id, containerId: textId },
       getEditSnapshot,
       getVisualHistory,
@@ -985,6 +987,9 @@
       readRecovery: () => drafts?.get(id),
       // Teardown may report a draft after the next document became active.
       onRecovery(fileId, draft) {
+        const invalidated = editTextOf(owner, id)?.id !== textId || directoryPath(owner, id) !== path;
+        if (invalidated && !draft) return;
+        if (invalidated) draft = { ...draft, stale: true, reason: "source-changed" };
         if (draft) drafts?.set(fileId, draft);
         else drafts?.delete(fileId);
         pmRecoveryRevision++;
@@ -1299,9 +1304,9 @@
   export function activeSelection() {
     if (!showing || !session || activeDocument !== session.doc) return null;
     const text = getTextFromDoc(showing);
-    if (!text) return null;
+    if (!text || !pmTarget?.isCurrent()) return null;
     if (useProseMirror) {
-      if (!pmTarget?.isCurrent() || !pmPane || pmPane.mountedFile() !== showing
+      if (!pmTarget.ownsPane(pmPane) || pmPane.mountedFile() !== showing
           || pmPane.mountedContainer() !== text.id) return null;
       return editorController.visualSelection({
         file: showing, mountedFile: pmPane.mountedFile(), textBinding: text.id, surfaceToken: pmPane.mountToken(),
@@ -1624,8 +1629,9 @@
     }
     const target = pane.captureClipboardTarget();
     if (!target) return;
-    const mount = editorController.mountToken, revision = editorController.revision;
-    const current = () => visualEditPane() === pane && editorController.isActiveSurface("visual", mount) && revision === editorController.revision && target.isCurrent();
+    const mount = editorController.mountToken, textId = pmTarget?.editFile.containerId;
+    const revision = documentSession?.textRevision(textId);
+    const current = () => visualEditPane() === pane && editorController.isActiveSurface("visual", mount) && revision === documentSession?.textRevision(textId) && target.isCurrent();
     if (command === "copy" || command === "cut") {
       const content = target.content();
       if (!content) return;
@@ -1698,8 +1704,8 @@
 
   function visualInsertReady(text, allowLoadingPane = false) {
     const binding = pmTarget?.editFile;
-    if (!binding || binding.doc !== session?.doc || binding.fileId !== showing ||
-        binding.containerId !== text.id || pmPane?.mountedFile() !== showing) return false;
+    if (!pmTarget?.ownsPane(pmPane) || !binding || binding.containerId !== text.id ||
+        pmPane?.mountedFile() !== showing || pmPane.mountedContainer() !== text.id) return false;
     return pmPane.isReady() ? pmPane.getSource() === text.toString() : allowLoadingPane;
   }
 
@@ -1800,9 +1806,9 @@
     if (!text || !visualInsertReady(text, allowLoadingPane)) return null;
     const mountToken = pane.mountToken();
     const isCurrent = () => owner === session && doc === session?.doc && activeFile === showing &&
-      target === pmTarget && pane === pmPane && mountToken === pane.mountToken() &&
+      target === pmTarget && target?.isCurrent() && pane === pmPane && mountToken === pane.mountToken() &&
       pane.mountedFile() === activeFile && useProseMirror && editable;
-    const edits = visualEditTarget(doc, activeFile, isCurrent);
+    const edits = visualEditTarget(doc, isCurrent);
     return edits && { activeFile, pane, ...edits };
   }
 
@@ -1945,7 +1951,7 @@
     const selected = pane.selectSource(selection.anchor, selection.head, focus);
     visualSnippet = selected && snippetExpansion?.effects.length
       ? { target, source: snippetExpansion.newDoc.toString(),
-          revision: editorController.revision, effects: snippetExpansion.effects }
+          revision: documentSession?.textRevision(target.editFile.containerId) ?? 0, effects: snippetExpansion.effects }
       : null;
     releaseInsertContext(capturedContext);
     return true;
@@ -2058,10 +2064,10 @@
     if (editable && healLineEndings(getTextFromDoc(id))) session.doc.commit({ origin: LINE_ENDINGS_ORIGIN });
   }
 
-  function bindEditorFile(id, textId) {
+  function bindEditorFile(id, textId, path = directoryPath(activeDocument, id)) {
     editorController.bindFile(id, textId);
     healFile(id);
-    pmTarget = makePMTarget(activeDocument, id, pathOfDoc(activeDocument, id));
+    pmTarget = makePMTarget(activeDocument, id, textId, path);
     editorController.setSurface(useProseMirror ? "visual" : "source");
   }
 
@@ -2106,7 +2112,7 @@
         indentOnInput(),
         highlightSelectionMatches(),
         sourceHighlighting,
-        sourceLanguage(path, format),
+        languageCompartment.of(sourceLanguage(path, format)),
         completionCompartment.of(completionOn(untrack(() => completion), completionProject)),
         completionExtension({
           project: completionProject,
@@ -2289,10 +2295,13 @@
   /// view shows, which decides whether proofing applies. Like `syncKeys`, it
   /// reads the props without tracking, so the effect at the end of the script
   /// is the one that follows them.
+  const languageCompartment = new Compartment();
+
   function syncFeatures(target, id = showing) {
     if (!target) return;
     target.dispatch({
       effects: [
+        languageCompartment.reconfigure(sourceLanguage(directoryPath(session.doc, id), format)),
         completionCompartment.reconfigure(completionOn(untrack(() => completion), completionProject)),
         bracketsCompartment.reconfigure(bracketsOn(untrack(() => brackets))),
         latexAssistCompartment.reconfigure(latexAssistOn(untrack(() => latexAssist), sourceFormat(pathOfDoc(session.doc, id), format) === "latex")),
@@ -2318,6 +2327,56 @@
     const doc = session?.doc;
     if (documentSession && activeDocument === doc) return documentSession.textOf(id);
     return editTextOf(doc, id);
+  }
+
+  // Cache the validated paths for edit guards. An open transaction or a
+  // version not yet seen by the observer must read the live directory.
+  let bindingPaths = null;
+  function directoryPath(doc, id) {
+    if (!doc || !id) return "";
+    const currentRules = rules ?? null;
+    const pending = doc.getPendingTxnLength() > 0;
+    const version = doc.version();
+    if (!pending && bindingPaths?.doc === doc && bindingPaths.rules === currentRules &&
+        bindingPaths.version.compare(version) === 0) return bindingPaths.paths.get(id) ?? "";
+    const paths = new Map();
+    for (const [path, file] of projectPaths(doc, currentRules).files) {
+      if (file.kind === "text") paths.set(file.id, path);
+    }
+    if (!pending && doc === activeDocument) bindingPaths = { doc, rules: currentRules, version, paths };
+    return paths.get(id) ?? "";
+  }
+
+  function refreshEditorBinding() {
+    const doc = activeDocument;
+    if (!doc || doc !== session?.doc || !showing) return false;
+    const text = getTextFromDoc(showing);
+    const oldTarget = pmTarget;
+    const path = directoryPath(doc, showing);
+    if (text ? oldTarget?.editFile.containerId === text.id && oldTarget.path === path : !oldTarget) return false;
+
+    sourceSelection = null;
+    visualSnippet = null;
+    viewEdited = false;
+    indexDirty = true;
+    const draft = recovery?.get(showing);
+    if (draft && oldTarget) oldTarget.onRecovery(showing, { ...draft, stale: true, reason: "source-changed" });
+    if (text) {
+      bindEditorFile(showing, text.id, path);
+      if (view && !useProseMirror) {
+        view.setState(sourceState(showing));
+        prepareSource(false);
+      } else if (view) {
+        focusSource = view.hasFocus;
+        unmountSource();
+      }
+    } else {
+      unmountSource();
+      editorController.unbindFile();
+      pmTarget = null;
+    }
+    onchange?.();
+    return true;
   }
 
   // These ask for the paths alone, without the texts: they run on every
@@ -2549,8 +2608,7 @@
     if (view || !parent || !showing || useProseMirror || !session) return;
     const text = getTextFromDoc(showing);
     if (!text) return;
-    // A file can keep its ID while its LoroText is replaced during Visual.
-    if (!editorController.isBound(showing, text.id)) bindEditorFile(showing, text.id);
+    if (!pmTarget?.isCurrent()) return;
     const target = new EditorView({ state: sourceState(showing), parent });
     view = target;
     viewCallbacks.set(target, { onsave, onquit });
@@ -2574,7 +2632,7 @@
       const { anchor, head } = pending.selection;
       if (snippet?.target === pmTarget && snippet.source === pending.source &&
         pmTarget.editFile.containerId === getTextFromDoc(showing)?.id &&
-        snippet.revision === editorController.revision) {
+        snippet.revision === documentSession?.textRevision(pmTarget.editFile.containerId)) {
         target.dispatch({ effects: snippet.effects });
       }
       target.dispatch({ selection: EditorSelection.range(anchor, head) });
@@ -2660,10 +2718,16 @@
       const unsubscribeChanges = documentSession.observeChanges((batch) => {
         untrack(() => {
           if (session !== activeSession || activeDocument !== doc || !showing) return;
+          if (bindingPaths?.doc === doc) {
+            if (activeSession.directoryChanged?.(batch.events) ?? batch.events.some(event =>
+              event.diff.type !== "text" && ["files", "paths", "assets"].includes(event.path?.[0]))) bindingPaths = null;
+            else bindingPaths.version = doc.version();
+          }
           const activeTextId = pmTarget?.editFile.containerId;
-          if (!batch.events.some((event) => event.target === activeTextId && event.diff.type === "text" &&
+          if (!pmTarget?.isCurrent() || !batch.events.some((event) => event.target === activeTextId && event.diff.type === "text" &&
               event.diff.diff.some((delta) => delta.insert || delta.delete))) return;
-          editorController.sourceChanged();
+          const revision = documentSession.textRevision(activeTextId);
+          const revisionSteps = batch.events.filter(event => event.target === activeTextId && event.diff.type === "text").length;
           indexDirty = true;
           if (useProseMirror) {
             const pane = pmPane?.mountedFile() === showing ? pmPane : null;
@@ -2675,8 +2739,8 @@
               const after = text.toString();
               const changes = visualChangeSet(batch.events, activeTextId, before, after);
               if (changes && snippet?.target === pmTarget && snippet.source === before &&
-                  snippet.revision === editorController.revision - 1) {
-                visualSnippet = { target: pmTarget, source: after, revision: editorController.revision,
+                  snippet.revision === revision - revisionSteps) {
+                visualSnippet = { target: pmTarget, source: after, revision,
                   effects: StateEffect.mapEffects(snippet.effects, changes) };
               }
               const marks = changes ?? visualChangeSet(batch.events, activeTextId, null, after);
@@ -2688,17 +2752,7 @@
         });
         queueMicrotask(() => {
           if (!observing || session !== activeSession || activeDocument !== doc) return;
-          const text = view && !useProseMirror && showing ? getTextFromDoc(showing) : null;
-          if (view && text && !editorController.isBound(showing, text.id)) {
-            sourceSelection = null;
-            visualSnippet = null;
-            viewEdited = false;
-            indexDirty = true;
-            bindEditorFile(showing, text.id);
-            view.setState(sourceState(showing));
-            prepareSource(false);
-            onchange?.();
-          } else if (view && batch.by === "local" && batch.origin !== ANCHORS_ORIGIN && batch.origin !== PRUNE_ORIGIN) {
+          if (!refreshEditorBinding() && view && batch.by === "local" && batch.origin !== ANCHORS_ORIGIN && batch.origin !== PRUNE_ORIGIN) {
             if (viewEdited) viewEdited = false;
             else reconcileShown();
           }
@@ -2736,6 +2790,7 @@
         focusSource = true;
         lastSeen = null;
         pmTarget = null;
+        bindingPaths = null;
         pmPane = null;
         activeDocument = null;
         showing = "";
@@ -2750,6 +2805,11 @@
       show(id);
       scheduleBibliography();
     });
+  });
+
+  $effect(() => {
+    void rules;
+    untrack(refreshEditorBinding);
   });
 
   $effect.pre(() => {
@@ -2876,30 +2936,31 @@
 
 {#if useProseMirror && pmTarget}
   {#key pmTarget}
+    {@const boundTarget = pmTarget}
     <ProseMirrorPane
       bind:this={pmPane}
-      readSourceSelection={pmTarget.readSourceSelection}
-      restoreSourceSelection={pmTarget.restoreSourceSelection}
+      readSourceSelection={boundTarget.readSourceSelection}
+      restoreSourceSelection={boundTarget.restoreSourceSelection}
       isActive={(paneToken) => pmPane?.mountToken() === paneToken
-        && pmTarget?.id === showing && pmTarget?.owner === session?.doc}
-      format={documentFormat(pmTarget.path)}
+        && boundTarget.ownsPane(pmPane)}
+      format={documentFormat(boundTarget.path)}
       spellcheck={proofing !== "off"
-        && !usesHarper(proofing, documentFormat(pmTarget.path), () => pmTarget.getEditSnapshot()?.source ?? "")}
-      project={() => visualEditorProject(pmTarget.path)}
-      subscribeProject={(refresh) => watchIncludeFiles(refresh, pmTarget.id)}
-      sourcePath={pmTarget.path}
-      fileId={pmTarget.id}
+        && !usesHarper(proofing, documentFormat(boundTarget.path), () => boundTarget.getEditSnapshot()?.source ?? "")}
+      project={() => visualEditorProject(boundTarget.path)}
+      subscribeProject={(refresh) => watchIncludeFiles(refresh, boundTarget.id)}
+      sourcePath={boundTarget.path}
+      fileId={boundTarget.id}
       bibliography={bibliographyEntries()}
       {keys}
       review={pmReview}
       {quartoResults}
       recoveryDraft={pmRecovery ?? null}
-      onRecovery={pmTarget.onRecovery}
+      onRecovery={boundTarget.onRecovery}
       onCaret={() => oncaret?.()}
-      getVisualHistory={pmTarget.getVisualHistory}
-      editFile={pmTarget.editFile}
-      getEditSnapshot={pmTarget.getEditSnapshot}
-      submitVisualEdit={pmTarget.submitVisualEdit}
+      getVisualHistory={boundTarget.getVisualHistory}
+      editFile={boundTarget.editFile}
+      getEditSnapshot={boundTarget.getEditSnapshot}
+      submitVisualEdit={boundTarget.submitVisualEdit}
       activeFile={() => pmTarget?.id}
       onEditInSource={onEditInSource}
       canEditInSource={Boolean(onEditInSource) && !tracked && !suggestOnly}
