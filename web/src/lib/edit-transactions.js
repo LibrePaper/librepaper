@@ -2,8 +2,6 @@ import { ANCHORS_ORIGIN } from "./anchors.js";
 import { planCommentAnchorFollowing } from "./comment-anchor-following.js";
 import { CHANGES, adoptResolved, planEditBatches, plannedWrite, resolveFileCached, shiftResolved, writePlanned, writtenState } from "./track-changes.js";
 
-export { createEditTransactionGroups } from "./edit-history.js";
-
 /** @typedef {import("loro-crdt").LoroDoc} LoroDoc */
 /** @typedef {{doc: LoroDoc, fileId: string, path: string, containerId: string}} EditFile */
 /** @typedef {{file: EditFile, revision: number, source: string}} EditSnapshot */

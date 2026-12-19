@@ -5,10 +5,10 @@ import { cursorAt } from "./loro-cursor.js";
 const adapters = new WeakMap();
 const equalBytes = (a, b) => a instanceof Uint8Array && b instanceof Uint8Array && a.length === b.length && a.every((byte, index) => byte === b[index]);
 
-/** V2 trial facade: retain the binding's selection/sync implementation, adding
- * review anchors to its transformed history cursors. No real-manager patch.
+/** Add review anchors alongside the binding's transformed selection cursors.
+ * @param {() => string | undefined} [activeTextId]
  */
-export function reviewUndoManager(doc, manager, ownsVisualCaret = () => false) {
+export function reviewUndoManager(doc, manager, ownsVisualCaret = () => false, activeTextId = undefined) {
   if (adapters.has(manager)) return adapters.get(manager);
   let captured = [];
   const capture = () => {
@@ -74,7 +74,10 @@ export function reviewUndoManager(doc, manager, ownsVisualCaret = () => false) {
         const metadata = item.value;
         // The binding restores these cursors on a timer. Visual already owns the caret
         // and may have handed it back to Source by the time that timer runs.
-        listener?.(isUndo, { value: metadata?.selection ?? null, cursors: ownsVisualCaret() ? [] : item.cursors.slice(0, metadata?.count ?? 0) }, range);
+        const cursors = item.cursors.slice(0, metadata?.count ?? 0);
+        const textId = activeTextId?.();
+        const wrongFile = activeTextId && cursors.some(cursor => cursor.containerId() !== textId);
+        listener?.(isUndo, { value: metadata?.selection ?? null, cursors: ownsVisualCaret() || wrongFile ? [] : cursors }, range);
         if (isUndo || !metadata?.review?.length) return;
         // Leave the manager's callback before writing excluded maintenance ops.
         queueMicrotask(() => {

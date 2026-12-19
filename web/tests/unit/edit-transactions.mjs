@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { LoroDoc, LoroText } from "loro-crdt";
 import { AnchorIndex, MoveMemory } from "../../src/lib/anchors.js";
-import { acknowledgeEditPlan, createEditTransactionGroups, readEditSnapshot, submitEditTransaction, validateEditPlan } from "../../src/lib/edit-transactions.js";
+import { createEditTransactionGroups } from "../../src/lib/edit-history.js";
+import { acknowledgeEditPlan, readEditSnapshot, submitEditTransaction, validateEditPlan } from "../../src/lib/edit-transactions.js";
 
 function fixture() {
   const doc = new LoroDoc();

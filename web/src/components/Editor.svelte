@@ -1864,9 +1864,14 @@
     if (editable && healLineEndings(text)) session.doc.commit({ origin: LINE_ENDINGS_ORIGIN });
     const path = pathOfDoc(session.doc, id);
     const bound = session.doc;
-    const history = editHistory ??= createEditHistory(bound, {
-      ownsVisualCaret: () => Boolean(useProseMirror && pmPane?.isReady()),
-    });
+    if (!editHistory) {
+      editHistory = createEditHistory(bound, {
+        ownsVisualCaret: () => Boolean(useProseMirror && pmPane?.isReady()),
+        activeTextId: () => pmTarget?.editFile.containerId,
+      });
+      editHistory.setVisualMode(untrack(() => visual));
+    }
+    const history = editHistory;
 
     // Who the caret belongs to. The session publishes {name, color, tab}; the
     // binding wants {name, colorClassName}, and paints through a class rather

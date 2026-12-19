@@ -297,3 +297,46 @@ test("review history suppresses caret restoration when Visual owns it", () => {
     history.destroy();
   }
 });
+
+test("back-to-back tracked RPCs undo separately and restore precise review spans on redo", async () => {
+  const { doc, text, readSnapshot, plan } = fixture();
+  const history = createEditHistory(doc, { mergeInterval: 0 });
+  const replace = (from, to, insert) => history.runRpc(() => submitEditTransaction(
+    plan("main", from, to, insert),
+    { readSnapshot, tracked: true, me: author, origin: "rpc" },
+  ));
+  const spans = () => listChanges(doc).filter(row => row.inserted).map(({ id, from, to, inserted }) =>
+    ({ id, from, to, inserted })).sort((left, right) => left.from - right.from);
+  const coordinates = entries => entries.map(({ from, to, inserted }) => [from, to, inserted]);
+
+  try {
+    assert.equal(replace(4, 7, "second").accepted, true);
+    const first = spans();
+    assert.deepEqual(coordinates(first), [[4, 10, "second"]]);
+    assert.equal(replace(11, 16, "third").accepted, true);
+    const both = spans();
+    assert.deepEqual(coordinates(both), [[4, 10, "second"], [11, 16, "third"]]);
+
+    history.undo();
+    await Promise.resolve();
+    assert.equal(text("main").toString(), "one second three");
+    assert.deepEqual(spans(), first);
+    history.undo();
+    await Promise.resolve();
+    assert.equal(text("main").toString(), "one two three");
+    assert.deepEqual(listChanges(doc), []);
+    assert.equal(history.canUndo(), false);
+
+    history.redo();
+    await Promise.resolve();
+    assert.equal(text("main").toString(), "one second three");
+    assert.deepEqual(spans(), first);
+    history.redo();
+    await Promise.resolve();
+    assert.equal(text("main").toString(), "one second third");
+    assert.deepEqual(spans(), both);
+    assert.equal(history.canRedo(), false);
+  } finally {
+    history.destroy();
+  }
+});

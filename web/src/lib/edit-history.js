@@ -56,14 +56,17 @@ export function createEditTransactionGroups() {
 /** One history per editing client and document, shared across its file bindings.
  * Destroy the bindings before freeing the manager and its WASM callbacks.
  * @param {import("loro-crdt").LoroDoc} doc
- * @param {{ mergeInterval?: number, ownsVisualCaret?: () => boolean }} [options]
+ * @param {{ mergeInterval?: number, ownsVisualCaret?: () => boolean, activeTextId?: () => string | undefined }} [options]
  */
-export function createEditHistory(doc, { mergeInterval = MERGE_GROUPED, ownsVisualCaret } = {}) {
+export function createEditHistory(doc, { mergeInterval = MERGE_GROUPED, ownsVisualCaret, activeTextId } = {}) {
   const manager = new UndoManager(doc, {
     mergeInterval,
     excludeOriginPrefixes: [DIRECTORY_ORIGIN, ANCHORS_ORIGIN, LINE_ENDINGS_ORIGIN, PRUNE_ORIGIN],
   });
-  const reviewManager = reviewUndoManager(doc, manager, ownsVisualCaret);
+  const reviewManager = reviewUndoManager(doc, manager, ownsVisualCaret, activeTextId);
+  // Code and data bindings also guard selection cursors, while their undo
+  // continues to skip collecting review anchors.
+  const selectionManager = activeTextId ? { ...reviewManager, undo: () => manager.undo() } : manager;
   // A headless client also needs review metadata on redo. The browser binding
   // replaces these callbacks with its selection capture and restoration hooks.
   reviewManager.setOnPush(null);
@@ -79,15 +82,17 @@ export function createEditHistory(doc, { mergeInterval = MERGE_GROUPED, ownsVisu
   }
 
   return {
-    bindingManager(review = false) { return review ? reviewManager : manager; },
+    bindingManager(review = false) { return review ? reviewManager : selectionManager; },
     canUndo: () => manager.canUndo(),
     canRedo: () => manager.canRedo(),
     undo: () => undoEditHistory(reviewManager),
+    // Review-anchor repair runs in a microtask after Loro finishes redo.
     redo: () => redoEditHistory(reviewManager),
     destroy: () => manager.free(),
 
-    // Use with a zero merge interval for RPC clients. An RPC's text and review
-    // commits still form one step even though adjacent RPCs never merge.
+    // The callback must submit synchronously so the group covers every commit.
+    // With a zero merge interval, each RPC's text and review commits form one
+    // step and adjacent RPCs stay separate.
     /** @template T @param {() => T} write @returns {T} */
     runRpc(write) { return withUndoGroup(manager, write); },
 
