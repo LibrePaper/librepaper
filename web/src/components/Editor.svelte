@@ -238,7 +238,7 @@
   import { sourceHighlighting } from "../lib/source-highlight.js";
   import { analyzeBibliography } from "../lib/bibliography-engine.js";
   import { cslText, cslToBibtex, cslYear, fetchDoi, normaliseDoi } from "../lib/doi.js";
-  import { bibliographyCache, bibliographyTargets, bibliographyCacheKey, bibliographyCompletion, bibliographyNeedsAnalysis, citationContext, planDoiImport, planZoteroImport, selectedBibliographyFiles } from "../lib/bibliography.js";
+  import { bibliographyCache, bibliographyCacheKey, bibliographyCompletion, bibliographyNeedsAnalysis, citationContext, selectedBibliographyFiles } from "../lib/bibliography.js";
   import { citationKeysExtension, citationsChanged } from "../lib/citation-keys-extension.js";
   import { completionExtension, completionWake, formatOfPath } from "../lib/completion/index.js";
   import { createLiveIndex } from "../lib/document-index/live.js";
@@ -255,7 +255,7 @@
   import { authorshipRuns, summarize, markSpans } from "../lib/authorship.js";
   import { authorshipMarks, setAuthorshipMarks } from "../lib/authorship-marks.js";
   import { CHANGES, PRUNE_ORIGIN, resolveFileCached, prune } from "../lib/track-changes.js";
-  import { checkPlacement } from "../lib/file-manager.js";
+  import { bibliographyFormat as formatOf, bibliographyImportTargets as listBibliographyImportTargets, planBibliographyImports } from "../lib/bibliography-import.js";
   import { ANCHORS_ORIGIN } from "../lib/anchors.js";
   import { editTextOf, planSourceEdits } from "../lib/edit-transactions.js";
   import { visualChangeSet } from "../lib/visual-changes.js";
@@ -569,14 +569,6 @@
   let bibliographyGeneration = 0;
   let bibliographyTimer = null;
   let lastBibliographyKey = "";
-  function formatOf(path) {
-    const lower = String(path || "").toLowerCase();
-    if (lower.endsWith(".typ")) return "typst";
-    if (lower.endsWith(".md") || lower.endsWith(".markdown") || lower.endsWith(".qmd")) return "markdown";
-    if (lower.endsWith(".tex") || lower.endsWith(".ltx")) return "latex";
-    if (lower.endsWith(".org")) return "org";
-    return "";
-  }
   function bibliographyEntries() { return parsedBibliography?.entries || []; }
   function bibliographyRequest() {
     const doc = session.doc;
@@ -741,66 +733,6 @@
     return zoteroEntries(await searchZotero(query));
   }
 
-  function bibliographyImportTarget(doc, activeFile, activePath) {
-    const tree = treeForDoc(doc);
-    // Register in the preview's file when it shares the citing file's format.
-    const entryId = entry && formatOf(entry) === formatOf(activePath) ? textIdForPath(doc, entry) : "";
-    const regPath = entryId ? entry : activePath;
-    const regId = entryId || activeFile;
-    const reg = getTextFromDoc(regId);
-    return { regId, reg, target: {
-      source: reg?.toString() || "", targetPath: regPath, texts: tree.texts,
-      format: formatOf(regPath), chapterPath: activePath,
-      chapterText: getTextFromDoc(activeFile)?.toString() || "",
-      entryPath: entry || "", entryText: (entry && tree.texts[entry]) || "",
-    } };
-  }
-
-  function planBibliographyImports(doc, activeFile, activePath, makePlans) {
-    const { regId, reg, target } = bibliographyImportTarget(doc, activeFile, activePath);
-    if (!reg) throw new Error(m.project_session_file_changed());
-    const texts = { ...target.texts };
-    const keys = [];
-    const bibliographies = new Set();
-    let source = target.source;
-    let registration;
-    let registrationCount = 0;
-    for (const makePlan of makePlans) {
-      const plan = makePlan({ ...target, texts, source,
-        chapterText: activeFile === regId ? source : target.chapterText,
-        entryText: target.entryPath === target.targetPath ? source : target.entryText,
-      });
-      keys.push(plan.key);
-      bibliographies.add(plan.path);
-      // Existing files preserve their trailing whitespace, as the Source append does.
-      texts[plan.path] = plan.create ? toLf(plan.bibtex) : texts[plan.path] + toLf(plan.addition);
-      if (plan.registration) {
-        const { from, to, insert } = plan.registration;
-        source = source.slice(0, from) + toLf(insert) + source.slice(to);
-        registration = plan.registration;
-        registrationCount++;
-      }
-    }
-    if (registrationCount > 1) registration = textChange(target.source, source);
-    const edits = new Map();
-    if (registration) edits.set(regId, [registration]);
-    const creations = new Map();
-    for (const path of bibliographies) {
-      const bibId = textIdForPath(doc, path);
-      if (!Object.hasOwn(target.texts, path)) {
-        creations.set(path, texts[path]);
-        continue;
-      }
-      const original = target.texts[path];
-      if (!bibId || getTextFromDoc(bibId)?.toString() !== original) throw new Error(m.project_session_file_changed());
-      if (texts[path] === original) continue;
-      const end = original.length;
-      edits.set(bibId, [...(edits.get(bibId) ?? []), { from: end, to: end, insert: texts[path].slice(end) }]);
-    }
-    const bias = registration && regId === activeFile ? (registration.from === 0 ? 1 : -1) : null;
-    return { edits, creations, keys, bias };
-  }
-
   // Preflight every file before writing. Apply auxiliary files before the
   // visible command, so a refused auxiliary write cannot leave a snippet
   // inserted while its caller receives a failure and retries the insertion.
@@ -840,30 +772,22 @@
   /// The .bib files the Insert > Citation dialog can import into: { files, declared }. No files when no editable file is showing.
   export function bibliographyImportTargets() {
     if (!editable || !session || !showing || (!useProseMirror && !view)) return { files: [], declared: false };
-    const { target } = bibliographyImportTarget(session.doc, showing, pathOfDoc(session.doc, showing));
-    try { return bibliographyTargets(target); }
+    const file = fileTarget;
+    if (!file?.isCurrent()) return { files: [], declared: false };
+    try { return listBibliographyImportTargets(session, file.id, file.path, entry); }
     catch { return { files: [], declared: false }; }
   }
 
-  function writeBibliographyImports(doc, activeFile, activePath, makePlans) {
-    if (!makePlans.length) return [];
+  function writeBibliographyImports(file, kind, records, bibPath) {
+    if (!records.length) return [];
     let keys;
     try {
-      const { edits, creations, keys: plannedKeys, bias } = planBibliographyImports(doc, activeFile, activePath, makePlans);
-      if (creations.size) {
-        session.assertCanAddText();
-        const files = session.list();
-        const folders = session.folders();
-        const placementRules = rules ?? { text_extensions: [".bib"] };
-        for (const path of creations.keys()) {
-          const file = { kind: /** @type {const} */ ("text"), path };
-          if (checkPlacement(placementRules, file, files, folders) !== path) throw new Error(m.project_session_file_changed());
-          files.push({ ...file, id: "" });
-        }
-      }
+      const { edits, creations, keys: plannedKeys, bias } = planBibliographyImports(session, {
+        activeFile: file.id, activePath: file.path, entryPath: entry, kind, records, bibPath, rules,
+      });
       const applied = useProseMirror
         ? applyVisualExternalEdits(edits, bias)
-        : applySourceBibliographyEdits(doc, activeFile, edits, bias);
+        : applySourceBibliographyEdits(file.owner, file.id, edits, bias);
       if (!applied) throw new Error(m.project_session_file_changed());
       for (const [path, body] of creations) session.addText(path, body);
       keys = plannedKeys;
@@ -885,8 +809,7 @@
     return () => {
       if (!editable || !file.isCurrent() || (!useProseMirror && !view)) return false;
       if (context && (!target || editorController.insertTarget(context.targetId) !== target ||
-          target.session !== session || target.doc !== file.owner || target.file !== file.id ||
-          context.path !== file.path || target.selectionIdentity.textBinding !== file.editFile.containerId)) return false;
+          context.path !== file.path)) return false;
       if (!bibPath) return true;
       const { id, containerId } = bibBinding();
       return id === bibliography?.id && containerId === bibliography?.containerId &&
@@ -902,9 +825,9 @@
     if (!isCurrent()) throw new Error(m.editor_zotero_changed());
     const fetchedItems = await Promise.all(items.map((item) => zoteroItem(item.zotero_item)));
     if (!isCurrent()) throw new Error(m.editor_zotero_changed());
-    return writeBibliographyImports(file.owner, file.id, file.path, fetchedItems.map((fetched, index) => (target) => planZoteroImport({
-      ...target, bibPath, item: { ...fetched, zotero_item: items[index].zotero_item },
-    })));
+    return writeBibliographyImports(file, "zotero", fetchedItems.map((fetched, index) => ({
+      ...fetched, zotero_item: items[index].zotero_item,
+    })), bibPath);
   }
 
   /// Looks a DOI up on doi.org for the Insert > Citation dialog. It throws an Error with a message for the person.
@@ -926,8 +849,7 @@
     if (!editable || !session || !showing || (!useProseMirror && !view)) throw new Error(m.editor_doi_needs_file());
     if (!file?.isCurrent()) throw new Error(m.project_session_file_changed());
     if (!bibliographyImportGuard(file, bibPath, context)()) throw new Error(m.common_insertion_target_changed());
-    return writeBibliographyImports(file.owner, file.id, file.path, entries.map((doiEntry) => (target) =>
-      planDoiImport({ ...target, bibPath, entry: doiEntry })));
+    return writeBibliographyImports(file, "doi", entries, bibPath);
   }
 
   let host = $state(null);
