@@ -104,10 +104,11 @@ globalThis.fetch = async (url, options) => {
   if (path.includes('/comments')) return {ok:true,json:async()=>({comments:[]})};
   return {ok:false,json:async()=>({})};
 };
-const { read, update, buildPreferenceUser } = await import(${JSON.stringify(join(root,"web/src/lib/build-preferences.js"))});
-window.currentTypstOutput = () => read({origin: location.origin, user: buildPreferenceUser(account)}, 'typst').output;
+const { update, writeDefaultPreview, buildPreferenceUser } = await import(${JSON.stringify(join(root,"web/src/lib/build-preferences.js"))});
 // This person's stored Typst preference: this computer renders Typst (Run code is offered).
-if (params.get('local') === '1') update({origin: location.origin, user: buildPreferenceUser(account)}, 'typst', {backend:'local', ...(params.has('delayed') ? {output:'pdf'} : {})});
+const scope = {origin: location.origin, user: buildPreferenceUser(account)};
+if (params.get('local') === '1') update(scope, 'typst', {backend:'local'});
+if (params.has('delayed')) writeDefaultPreview(scope, 'typst', 'pdf');
 const { default: Reader } = await import(${JSON.stringify(join(root,"web/src/components/Reader.svelte"))});
 const { mount } = await import(${JSON.stringify(join(root,"web/node_modules/svelte/src/index-client.js"))});
 mount(Reader, {target:document.body});
@@ -237,19 +238,23 @@ try {
       await b.command("Input.dispatchMouseEvent", { type, x, y, button: "left", clickCount: 1, buttons: type === "mousePressed" ? 1 : 0 });
     }
   };
-  await clickAt(await b.evaluate(`(() => {
-    const r = document.querySelector('[data-menubar=view]').getBoundingClientRect();
-    return {x:r.left + r.width / 2, y:r.top + r.height / 2};
-  })()`));
-  await until('the View menu opens', () => b.evaluate(`document.querySelector('[data-menubar=view]').dataset.state === 'open'`), 5000);
-  await clickAt(await b.evaluate(`(() => {
-    const trigger = document.querySelector('[data-menubar=view]');
-    const menu = document.getElementById(trigger.getAttribute('aria-controls'));
-    const item = [...menu.querySelectorAll('.menuitem')].find(node => node.textContent.trim() === 'HTML');
-    const r = item.getBoundingClientRect();
-    return {x:r.left + r.width / 2, y:r.top + r.height / 2};
-  })()`));
-  await until('the preview preference switches to HTML', () => b.evaluate('window.currentTypstOutput() === "html"'), 5000);
+  const viewMenu = '[data-menubar=view]';
+  const formatItem = (format) => `[data-part=item][data-value="format-${format}"]`;
+  const centerOf = (selector) => b.evaluate(`(() => {
+    const r = document.querySelector(${JSON.stringify(selector)})?.getBoundingClientRect();
+    return r?.width ? {x:r.left + r.width / 2, y:r.top + r.height / 2} : null;
+  })()`);
+  const openView = async () => {
+    await clickAt(await centerOf(viewMenu));
+    await until('the View menu displays its format choices', async () => Boolean(await centerOf(formatItem('html'))), 5000);
+  };
+  const checkedFormat = (format) => b.evaluate(`document.querySelector(${JSON.stringify(formatItem(format))})?.querySelector('.menuitem-check')?.textContent.trim() === '✓'`);
+  await openView();
+  assert.equal(await checkedFormat('pdf'), true, 'the preview starts in PDF');
+  await clickAt(await centerOf(formatItem('html')));
+  await until('the View menu closes after changing output', () => b.evaluate(`document.querySelector(${JSON.stringify(viewMenu)}).dataset.state === 'closed'`), 5000);
+  await openView();
+  assert.equal(await checkedFormat('html'), true, 'the preview switches to HTML during Run');
   await b.evaluate('window.releaseFigure()');
   await until('the prepared run reaches the desktop bridge', () => b.evaluate('Boolean(window.runRequest)'), 10000);
   assert.equal(await b.evaluate('window.runRequest.output'), 'pdf', 'Run uses the output captured before gathering figures');
