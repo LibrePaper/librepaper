@@ -5,6 +5,7 @@
 
 import { cursorAt } from "../src/lib/loro-cursor.js";
 import { PRESENCE_PREFIX } from "../src/lib/project-session.js";
+import { splitResults } from "../src/lib/quarto-results.js";
 
 /** @typedef {{ session: object, notify?: (method: string, params?: unknown) => void, root?: string, request: (path: string, init?: RequestInit) => Promise<Response>, slug: string, server?: string, save?: () => Promise<unknown> }} ApiOptions */
 
@@ -196,6 +197,24 @@ export function createApi({ session, notify = () => {}, request, slug, save }) {
   }
 
   const api = {
+    async publishResults(params = {}) {
+      const requested = String(params.file || "");
+      const file = session.list().find((entry) => entry.id === requested || entry.path === requested);
+      if (!file || file.kind !== "text" || !/\.qmd$/i.test(file.path)) throw new Error("publishResults requires a Quarto source file");
+      const source = String(params.source ?? "");
+      const current = session.textOf(file.id)?.toString?.() || "";
+      if (current !== source) throw new Error("source changed while publishing results");
+      const files = Object.fromEntries(session.list()
+        .filter((entry) => entry.kind === "text")
+        .map((entry) => [entry.path, session.textOf(entry.id)?.toString?.() || ""]));
+      const split = await splitResults(String(params.html ?? ""), source, { path: file.path, files });
+      if (!split.ok) throw new Error(split.reason === "no-cells" ? "document has no executable cells" : "results do not match the source document");
+      return getJson(request, pathFor(slug, "/results"), {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(split.record),
+      });
+    },
     presence(params = {}) {
       if (Object.prototype.hasOwnProperty.call(params, "name") && typeof session?.rename === "function") {
         const local = localPresence(session);

@@ -1,0 +1,99 @@
+name: Release VS Code Extension
+
+on:
+  workflow_run:
+    workflows: ["Release"]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Stable release tag (for example v0.0.105)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+  attestations: read
+
+jobs:
+  package:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.workflow_sha }}
+          fetch-depth: 1
+      - name: Resolve stable release
+        id: release
+        env:
+          DISPATCH_TAG: ${{ inputs.tag }}
+          RELEASE_SHA: ${{ github.event.workflow_run.head_sha }}
+          RUN_HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+        shell: bash
+        run: bash tools/release/resolve-stable-release.sh
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        if: steps.release.outputs.proceed == 'true'
+        with:
+          ref: ${{ steps.release.outputs.sha }}
+          persist-credentials: false
+          fetch-depth: 1
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        if: steps.release.outputs.proceed == 'true'
+        with:
+          node-version: 24
+      - name: Download and verify release binaries
+        if: steps.release.outputs.proceed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.release.outputs.tag }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tmp=$(mktemp -d)
+          trap 'rm -rf "$tmp"' EXIT
+          fetch() {
+            local cargo_target="$1" vsce_target="$2" archive extracted binary
+            mkdir -p "$tmp/$cargo_target" "$tmp/$cargo_target/unpacked"
+            gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "*${cargo_target}*" --dir "$tmp/$cargo_target"
+            archive=$(find "$tmp/$cargo_target" -maxdepth 1 -type f \( -name '*.tar.xz' -o -name '*.zip' \) | head -n1)
+            [ -n "$archive" ] || { echo "No archive for $cargo_target" >&2; exit 1; }
+            gh attestation verify "$archive" --repo "$GITHUB_REPOSITORY" --signer-workflow LibrePaper/librepaper/.github/workflows/release.yml
+            case "$archive" in
+              *.zip) unzip -q "$archive" -d "$tmp/$cargo_target/unpacked" ;;
+              *) tar -xJf "$archive" -C "$tmp/$cargo_target/unpacked" ;;
+            esac
+            binary=$(find "$tmp/$cargo_target/unpacked" -type f -name 'librepaper' -o -type f -name 'librepaper.exe' | head -n1)
+            [ -n "$binary" ] || { echo "No librepaper binary in $archive" >&2; exit 1; }
+            (cd editors/vscode && npm run package -- --target "$vsce_target" --binary "$binary")
+          }
+          npm --prefix editors/vscode ci --no-audit --no-fund
+          npm --prefix editors/vscode run check
+          npm --prefix editors/vscode test
+          fetch x86_64-unknown-linux-musl linux-x64
+          fetch aarch64-unknown-linux-musl linux-arm64
+          fetch x86_64-apple-darwin darwin-x64
+          fetch aarch64-apple-darwin darwin-arm64
+          fetch x86_64-pc-windows-msvc win32-x64
+          (cd editors/vscode && npm run package)
+      - name: Publish packages
+        if: steps.release.outputs.proceed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.release.outputs.tag }}
+          VSCE_PAT: ${{ secrets.VSCE_PAT }}
+          OVSX_PAT: ${{ secrets.OVSX_PAT || secrets.VSX_PAT }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh release upload "$TAG" editors/vscode/dist/*.vsix
+          if [ -n "${VSCE_PAT:-}" ]; then
+            for vsix in editors/vscode/dist/*.vsix; do
+              npx --prefix editors/vscode vsce publish --no-dependencies --packagePath "$vsix" -p "$VSCE_PAT"
+            done
+          fi
+          if [ -n "${OVSX_PAT:-}" ]; then
+            for vsix in editors/vscode/dist/*.vsix; do
+              npx --prefix editors/vscode ovsx publish "$vsix" -p "$OVSX_PAT"
+            done
+          fi

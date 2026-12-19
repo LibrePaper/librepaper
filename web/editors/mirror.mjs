@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import { lstat, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
-import { dirname, join, relative, sep } from "node:path";
+import { dirname, isAbsolute, join, relative } from "node:path";
 
 /**
  * The editor cache is deliberately a boring directory mirror.  This module
@@ -52,7 +52,7 @@ async function regularFile(path) {
 
 /** @param {{root: string, notify?: (method: string, params: object) => void}} options */
 export function createMirror({ root, notify = () => {} }) {
-  if (typeof root !== "string" || !root.startsWith("/")) throw new Error("mirror root must be absolute");
+  if (typeof root !== "string" || !isAbsolute(root)) throw new Error("mirror root must be absolute");
   const known = new Map();
   let paths = new Set();
   const manifest = `${root}.librepaper-manifest.json`;
@@ -84,15 +84,16 @@ export function createMirror({ root, notify = () => {} }) {
   const targetFor = (projectPath) => {
     const clean = cleanRelativePath(projectPath);
     const target = join(root, ...clean.split("/"));
-    const back = relative(root, target);
-    if (back === ".." || back.startsWith(`..${sep}`) || back.includes(`..${sep}..`)) throw new Error("project path escapes the project root");
+    const back = relative(root, target).replaceAll("\\", "/");
+    if (back === ".." || back.startsWith("../") || back.includes("/../")) throw new Error("project path escapes the project root");
     return { clean, target };
   };
 
   async function put(projectPath, bytes) {
     const { clean, target } = targetFor(projectPath);
     const body = Buffer.from(bytes);
-    await directory(root, dirname(relative(root, target)) === "." ? "" : dirname(relative(root, target)));
+    const parent = dirname(relative(root, target)).replaceAll("\\", "/");
+    await directory(root, parent === "." ? "" : parent);
     const old = await regularFile(target);
     const oldDigest = old && digest(old);
     const previous = known.get(clean);
