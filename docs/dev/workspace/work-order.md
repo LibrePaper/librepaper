@@ -100,6 +100,8 @@ Gate on the full Stage 2 reader matrix, parity with the existing selection and e
 
 ## Stage 9. Improve test coverage, reliability and speed
 
+See the [measured results and open release gate](test-results.md), [test tiers](test-tiers.md), [behavior matrix](test-matrix.md) and [test inventory](test-inventory.md).
+
 Make it easy to tell which behaviors a green run verified, reproduce failures and get fast feedback on a local change. Use the Stage 2 reader matrix and the three-client trace as starting points. This work can proceed even if Stage 8 retains the hidden view. [Issue #164](https://github.com/LibrePaper/librepaper/issues/164) covers the Chromium scheduling part.
 
 ### 9a. Measure the suite and expose gaps

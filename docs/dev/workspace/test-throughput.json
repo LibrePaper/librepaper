@@ -1,0 +1,31 @@
+{
+  "profile": "release",
+  "status": "failed",
+  "duration_seconds": 600,
+  "is_full_length_run": true,
+  "editors": 3,
+  "typing_elapsed_seconds": 600.06988529,
+  "rows_written": 21,
+  "rows_per_minute": 2.0997554299714123,
+  "relay_latency": {
+    "samples": 14820,
+    "p50_us": 17,
+    "p95_us": 95,
+    "p99_us": 135,
+    "max_us": 49116
+  },
+  "relay_accepted": 14820,
+  "relay_retried": 0,
+  "editor_terminal_reasons": [],
+  "log_bytes": 3345032,
+  "projection_latency_first_us": null,
+  "projection_latency_warm": {
+    "samples": 0
+  },
+  "failure": {
+    "phase": "first_projection",
+    "run_elapsed_seconds": 625.543452766,
+    "projection_elapsed_us": 25439716,
+    "error": "Unreadable(\"reading it took 25s, past the 10s this deployment allows\")"
+  }
+}
