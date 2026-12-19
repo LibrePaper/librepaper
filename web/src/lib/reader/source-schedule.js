@@ -11,9 +11,9 @@
 export function latexTypingInterval(optedIn, seconds) {
   if (!optedIn) return null;
   const ms = seconds == null ? null : seconds * 1000;
-  if (ms === null || ms < 150) return 150;
-  if (ms <= 500) return ms + 100;
-  return null;
+  if (ms === null) return 150;
+  if (ms > 1000) return null;
+  return Math.max(150, ms * 1.5);
 }
 
 /**
@@ -142,7 +142,7 @@ export function createSourceSchedule({
       clearTimer(capTimer);
       capTimer = null;
       clearTimer(previewTimer);
-      previewTimer = setTimer(() => { previewTimer = null; run(); }, Math.max(500, latexDebounce()));
+      previewTimer = setTimer(() => { previewTimer = null; run(); }, 500);
       return;
     }
     // Fast formats use a short bounded preview cadence. Only LaTeX owns its

@@ -4,27 +4,29 @@
 import assert from "node:assert/strict";
 import { createSourceSchedule, latexTypingInterval } from "../../src/lib/reader/source-schedule.js";
 
-// Compile timing policy keeps unknown and fast runs on the existing cap,
-// gives medium runs 100 ms breathing room, and falls back to quiet debounce.
+// Compile timing policy uses 1.5x estimated duration through one second,
+// with a 150 ms floor, then falls back to quiet debounce.
 assert.equal(latexTypingInterval(false, 0.2), null);
 assert.equal(latexTypingInterval(true, null), 150);
-assert.equal(latexTypingInterval(true, 0.149), 150);
-assert.equal(latexTypingInterval(true, 0.15), 250);
-assert.equal(latexTypingInterval(true, 0.5), 600);
-assert.equal(latexTypingInterval(true, 0.501), null);
+assert.equal(latexTypingInterval(true, 0.099), 150);
+assert.equal(latexTypingInterval(true, 0.1), 150);
+assert.equal(latexTypingInterval(true, 0.15), 225);
+assert.equal(latexTypingInterval(true, 0.5), 750);
+assert.equal(latexTypingInterval(true, 1), 1500);
+assert.equal(latexTypingInterval(true, 1.001), null);
 
 // Medium LaTeX uses its adaptive interval on the existing cap timer.
 {
   const clock = fakeClock();
   const schedule = createSourceSchedule({
-    ...clock, editing: () => true, format: () => "latex", continuousInterval: () => 250,
+    ...clock, editing: () => true, format: () => "latex", continuousInterval: () => latexTypingInterval(true, 0.5),
     latexDebounce: () => 2000, hidden: () => false,
   });
   schedule.changed();
   clock.fireFrames();
   clock.advance(80);
   schedule.changed();
-  assert.equal([...clock.timers.values()][0].ms, 170, "medium LaTeX waits out its adaptive cap");
+  assert.equal([...clock.timers.values()][0].ms, 670, "medium LaTeX waits out its adaptive cap");
 }
 
 function fakeClock() {
@@ -479,7 +481,7 @@ function fakeClock() {
   let paints = 0;
   const schedule = createSourceSchedule({
     ...clock, editing: () => true, format: () => "latex", continuous: () => true,
-    latexDebounce: () => 200, hidden: () => false, paint: () => paints++,
+    latexDebounce: () => 1500, hidden: () => false, paint: () => paints++,
   });
   schedule.changed();
   schedule.changed({ patched: true });

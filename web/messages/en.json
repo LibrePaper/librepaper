@@ -2386,7 +2386,7 @@
   "live_chat_history_read_failed": "Chat history could not be read. Trying again.",
   "live_chat_older_failed": "Older messages could not be read.",
   "live_chat_older_failed_status": "Older messages could not be read ({status}).",
-  "livecompile_description": "The HTML preview updates as you type by default. Slower previews update less often. If compilation takes over 500 ms, the preview waits for a pause in typing. Turn this off to reduce CPU use.",
+  "livecompile_description": "Plain text updates immediately. Slower conversions may wait for a pause in typing. Turn this off to save CPU.",
   "livecompile_title": "Update the preview while typing",
   "machine_load_failed": "Could not load this computer's settings.",
   "machine_request_failed": "The request could not be completed.",
