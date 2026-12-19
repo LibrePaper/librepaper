@@ -2386,7 +2386,7 @@
   "live_chat_history_read_failed": "Não foi possível ler o histórico do chat. Tentando novamente.",
   "live_chat_older_failed": "Não foi possível ler as mensagens mais antigas.",
   "live_chat_older_failed_status": "Não foi possível ler as mensagens mais antigas ({status}).",
-  "livecompile_description": "Compila a pré-visualização HTML continuamente enquanto você digita, em vez de esperar uma pausa. As alterações aparecem mais cedo, mas um núcleo do processador fica ocupado durante a digitação. Documentos longos continuam a esperar uma pausa.",
+  "livecompile_description": "A pré-visualização HTML é atualizada enquanto você digita por padrão. Compilações de duração média são espaçadas; documentos que levam mais de 500 ms aguardam uma pausa. Desative esta opção para poupar CPU.",
   "livecompile_title": "Atualizar a pré-visualização durante a digitação",
   "machine_load_failed": "Não foi possível carregar as configurações deste computador.",
   "machine_request_failed": "Não foi possível concluir a solicitação.",

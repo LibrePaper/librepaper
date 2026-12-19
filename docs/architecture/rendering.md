@@ -19,7 +19,7 @@ LaTeX engines and TeX Live packages are fetched from `latex/<sha256>/` on the mi
 
 TeXyoN’s engine (`texyon.wasm`) and initial data pack (`texyon-pack.tar.gz`) are pinned in `assets.lock` and fetched from `wasm/<sha256>/<file>` on the asset mirror. Its JavaScript worker ships with the web app. Additional packages are fetched on demand from `bundles.texyon.org`.
 
-LaTeX waits for a pause in typing before it compiles. Turn on **Update the preview while typing** in Settings, under LaTeX, to compile continuously. Changes show sooner, at the cost of one busy processor core while you type.
+LaTeX updates its HTML preview while you type by default. It spaces out updates for medium conversions and waits for a pause when a conversion takes longer than 500 ms. Conversions under 150 ms update immediately; those from 150 to 500 ms wait for the conversion time plus 100 ms before compiling again. Turn off **Update the preview while typing** in Settings, under LaTeX, to save CPU.
 
 Browser TeX compiles from the directory containing the selected entry `.tex` file. Package and input lookup, including `\bibliography`, starts there. A same-named file elsewhere in the project is not a fallback. Nested chapter paths stay relative to the entry file. For example, `paper/main.tex` can use `\input{chapters/intro}` with the chapter at `paper/chapters/intro.tex`. If shared files are at the project root, move them beside the entry or update the references, such as `\usepackage{../mystyle}` and `\bibliography{../refs}`.
 

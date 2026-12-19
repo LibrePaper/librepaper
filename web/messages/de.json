@@ -2386,7 +2386,7 @@
   "live_chat_history_read_failed": "Der Chatverlauf konnte nicht gelesen werden. Es wird erneut versucht.",
   "live_chat_older_failed": "Ältere Nachrichten konnten nicht gelesen werden.",
   "live_chat_older_failed_status": "Ältere Nachrichten konnten nicht gelesen werden ({status}).",
-  "livecompile_description": "Kompiliert die HTML-Vorschau fortlaufend während des Tippens, statt auf eine Pause zu warten. Änderungen erscheinen früher, aber ein Prozessorkern bleibt beim Tippen ausgelastet. Lange Dokumente warten weiterhin auf eine Pause.",
+  "livecompile_description": "Die HTML-Vorschau wird standardmäßig beim Tippen aktualisiert. Mittellange Kompilierungen werden zeitlich gestaffelt; bei Dokumenten mit mehr als 500 ms wird eine Pause abgewartet. Deaktivieren Sie diese Option, um CPU zu sparen.",
   "livecompile_title": "Vorschau während des Tippens aktualisieren",
   "machine_load_failed": "Die Einstellungen dieses Computers konnten nicht geladen werden.",
   "machine_request_failed": "Die Anfrage konnte nicht abgeschlossen werden.",

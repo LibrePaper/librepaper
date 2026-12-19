@@ -2371,7 +2371,7 @@
   "live_chat_history_read_failed": "チャット履歴を読み込めませんでした。再試行しています。",
   "live_chat_older_failed": "以前のメッセージを読み込めませんでした。",
   "live_chat_older_failed_status": "以前のメッセージを読み込めませんでした（{status}）。",
-  "livecompile_description": "一時停止を待たずに、入力中も HTML プレビューを継続的にコンパイルします。変更が早く表示されますが、入力中はプロセッサのコア 1 つが使われ続けます。長い文書では引き続き一時停止を待ちます。",
+  "livecompile_description": "HTML プレビューはデフォルトで入力中に更新されます。中程度の時間がかかるコンパイルでは更新間隔を空け、500 ms を超える文書では一時停止を待ちます。CPU を節約するにはこの設定をオフにします。",
   "livecompile_title": "入力中にプレビューを更新",
   "machine_load_failed": "このコンピューターの設定を読み込めませんでした。",
   "machine_request_failed": "リクエストを完了できませんでした。",

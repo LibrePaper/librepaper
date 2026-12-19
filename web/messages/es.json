@@ -2386,7 +2386,7 @@
   "live_chat_history_read_failed": "No se pudo leer el historial del chat. Reintentando.",
   "live_chat_older_failed": "No se pudieron leer los mensajes anteriores.",
   "live_chat_older_failed_status": "No se pudieron leer los mensajes anteriores ({status}).",
-  "livecompile_description": "Compila la vista previa HTML de forma continua mientras escribe, en lugar de esperar una pausa. Los cambios aparecen antes, pero un núcleo del procesador permanece ocupado mientras escribe. Los documentos largos siguen esperando una pausa.",
+  "livecompile_description": "La vista previa HTML se actualiza mientras escribe de forma predeterminada. Las compilaciones de duración media se espacian; los documentos que tardan más de 500 ms esperan una pausa. Desactive esta opción para ahorrar CPU.",
   "livecompile_title": "Actualizar la vista previa mientras se escribe",
   "machine_load_failed": "No se pudo cargar la configuración de este equipo.",
   "machine_request_failed": "No se pudo completar la solicitud.",
