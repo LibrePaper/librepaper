@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
+import { loadRunes } from "../helpers/runes.mjs";
+
+const { createAnnotationDraft } = await loadRunes(new URL("../../src/lib/reader/annotation-draft.svelte.js", import.meta.url));
 
 // Exercise Reader's actual selection capture.
 //
@@ -13,21 +16,27 @@ import vm from "node:vm";
 // server, from the checkpoint it holds, at the moment the comment is made.
 const reader = readFileSync(new URL("../../src/components/Reader.svelte", import.meta.url), "utf8");
 const start = reader.indexOf("  function showSelection(");
-const end = reader.indexOf("  function placeBar(", start);
+const end = reader.indexOf("\n  }", start);
 assert.ok(start > 0 && end > start);
 const ctx = vm.createContext({
   mayEdit: true, renderedProjectDigest: "",
-  pending: null, docText: "same phrase",
   bar: { shown: true },
   placeBar: () => {},
 });
-vm.runInContext(reader.slice(start, end), ctx);
+ctx.annotationDraft = createAnnotationDraft({
+  mayEdit: () => ctx.mayEdit,
+  mayChat: () => true,
+  renderedDigest: () => ctx.renderedProjectDigest,
+  projectDigest: () => undefined,
+  comment: () => {},
+});
+vm.runInContext(reader.slice(start, end + "\n  }".length), ctx);
 
 vm.runInContext(
   "showSelection({exact:'same phrase',prefix:'before ',suffix:' after',position:7}, {})",
   ctx,
 );
-const captured = ctx.pending;
+const captured = ctx.annotationDraft.pending;
 assert.equal(captured.exact, "same phrase");
 assert.equal(captured.prefix, "before ");
 assert.equal(captured.suffix, " after");
@@ -40,15 +49,15 @@ for (const field of ["source", "path", "revision", "file_id", "start", "end"]) {
 // A selection with no words is not a passage, and so is not something to
 // comment on. There is nothing else an annotation can be about.
 vm.runInContext("showSelection({exact:'',prefix:'',suffix:'',position:3}, {})", ctx);
-assert.equal(ctx.pending, null);
+assert.equal(ctx.annotationDraft.pending, null);
 vm.runInContext("showSelection(null, {})", ctx);
-assert.equal(ctx.pending, null);
+assert.equal(ctx.annotationDraft.pending, null);
 
 // A reader annotating the current projection says which project digest was
 // actually rendered, so a later source change cannot retarget the passage.
 ctx.mayEdit = false;
 ctx.renderedProjectDigest = "project-1";
 vm.runInContext("showSelection({exact:'same phrase',prefix:'',suffix:'',position:0}, {})", ctx);
-assert.equal(ctx.pending.render_digest, "project-1");
+assert.equal(ctx.annotationDraft.pending.render_digest, "project-1");
 
 console.log("reader-assistant: a selection is what the page showed, and carries no source identity");

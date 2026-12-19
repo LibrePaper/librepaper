@@ -1,0 +1,59 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { loadRunes } from "../helpers/runes.mjs";
+
+const { createRunPreview } = await loadRunes(new URL("../../src/lib/reader/run-preview.svelte.js", import.meta.url));
+
+function setup() {
+  const effects = [];
+  const schedule = { generation: 1, cancel: () => effects.push("cancel") };
+  const target = { navigation: 1, bump: () => effects.push("bump") };
+  const controller = createRunPreview({
+    preference: "run",
+    schedule,
+    target,
+    coordinator: { claim: () => effects.push("claim") },
+    publish: (page, generation) => effects.push([page, generation]),
+  });
+  return { effects, schedule, controller };
+}
+
+test("Quarto retains its run page on edits only for the matching path and output", () => {
+  const { effects, schedule, controller } = setup();
+  const context = { format: "quarto", allowed: true, path: "paper.qmd", output: "html" };
+  assert.equal(controller.active(context), false);
+  controller.record(context.path, 1, { html: "<p>Run output</p>" }, { quarto: true });
+  assert.equal(controller.active({ ...context, allowed: false }), false);
+  assert.equal(controller.active({ ...context, format: "typst" }), false);
+  assert.equal(controller.active({ ...context, output: "pdf" }), false);
+  assert.equal(controller.active({ ...context, path: "appendix.qmd" }), false);
+  assert.equal(controller.hold(controller.active(context), context.path), true);
+  assert.deepEqual(effects, ["cancel", "claim", "bump", [{ kind: "html", html: "<p>Run output</p>" }, 1]]);
+  schedule.generation++;
+  assert.equal(controller.hold(controller.active(context), context.path), true);
+  assert.equal(controller.stale, true);
+  assert.equal(effects.length, 4);
+  controller.select("draft");
+  assert.equal(controller.hold(controller.active(context), context.path), false);
+  assert.equal(controller.stale, false);
+});
+
+test("automatic publication respects source and navigation and PDF replay owns its bytes", () => {
+  const { effects, schedule, controller } = setup();
+  const path = "paper.qmd";
+  const run = controller.record(path, 1, { pdf: new Uint8Array([42]) }, { pdf: true, digest: "digest", quarto: true });
+  controller.record(path, 2, { html: "<p>Newer output</p>" }, { quarto: true });
+  controller.showFresh(run, path, 0);
+  controller.showFresh(run, "appendix.qmd", 1);
+  assert.deepEqual(effects, []);
+  controller.showFresh(run, path, 1);
+  const [page] = effects.at(-1);
+  structuredClone(page.bytes, { transfer: [page.bytes.buffer] });
+  controller.showFresh(run, path, 1);
+  assert.deepEqual(effects.at(-1), [{ kind: "pdf", sha: "digest", bytes: new Uint8Array([42]) }, 1]);
+  schedule.generation++;
+  controller.showFresh(run, path, 1);
+  assert.equal(effects.length, 8);
+  controller.show(path);
+  assert.deepEqual(effects.at(-1), [{ kind: "html", html: "<p>Newer output</p>" }, 2]);
+});

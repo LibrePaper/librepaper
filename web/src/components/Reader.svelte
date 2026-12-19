@@ -7,6 +7,7 @@
   import { linkedScrollTop, surroundingHeadings } from "../lib/heading-scroll.js";
   import { barHiddenAfter, revealOnNavFocus, watchScrolls } from "../lib/bar-scroll.js";
   import * as renderers from "../lib/renderers.js";
+  import { createRunPreview } from "../lib/reader/run-preview.svelte.js";
   import * as quarto from "../lib/engines/quarto.js";
   import * as figures from "../lib/figures.js";
   import * as history from "../lib/history.js";
@@ -18,7 +19,7 @@
   import { createWebConnection } from "../lib/reader/web-connection.svelte.js";
   import { diagnosticContext } from "../lib/assistant-review.js";
   import { runExecutionGuard, createCompileResponder, errorReply, compileReply, parseCompileRequest } from "../lib/agent-compile.js";
-  import { passageContext, sourcePassage } from "../lib/assistant.js";
+  import { sourcePassage } from "../lib/assistant.js";
   import { candidateTree, capturePreviewTree, previewCandidate } from "../lib/assistant-preview.js";
   import * as latex from "../lib/latex.js";
   import { parse as parseSynctex, lineAt as synctexLineAt } from "../lib/synctex.js";
@@ -29,6 +30,7 @@
   import { basename } from "../lib/file-manager.js";
   import { createReviewDecisions } from "../lib/reader/review-decisions.js";
   import { createReviewState } from "../lib/reader/review-state.svelte.js";
+  import { createAnnotationDraft } from "../lib/reader/annotation-draft.svelte.js";
   import { createAnnotations } from "../lib/reader/annotations.svelte.js";
   import { createCommentPlacement, sourceCommentMarks } from "../lib/reader/comment-placement.js";
   import { createReaderBoot } from "../lib/reader/boot.js";
@@ -140,7 +142,7 @@
   import { readPlace, savePlace } from "../lib/reader/place.js";
   import { HIGHLIGHT_COLORS, colorName } from "../lib/annotation-colors.js";
   import { recenteredLeft, placeBar as placeSelectionBar } from "../lib/annotation-bar.js";
-  import { VERBS, motivationFor } from "../lib/annotating.js";
+  import { VERBS } from "../lib/annotating.js";
   import InsertMenu from "./InsertMenu.svelte";
   import Menus from "./reader/Menus.svelte";
   import Sidebar from "./layout/Sidebar.svelte";
@@ -514,7 +516,6 @@
   let runPhase = $state("idle");
   // The page the last successful run made, kept so "View last run's output"
   // can show it on demand. `path` is the run's main file.
-  let lastRunPage = $state.raw(null);
   // When the running Run began, for the preview corner's elapsed time.
   let runStartedAt = $state(0);
   let ownResults = $state.raw(null);
@@ -613,7 +614,7 @@
     setBuildPreferences(updateBuildPreferences(buildScope(), sourceFormat, { output: next }));
     target.bump();
     renderers.cancelPreview({ keepWarm: true });
-    runPageShown = false;
+    runPreview.frameCleared();
     framePreview?.clear();
     painted.reset({ keepSynctex: true });
     renderStatus.resetFailure();
@@ -814,7 +815,7 @@
         if (!popout) showSelection(message.selector, message.rect);
         break;
       case "annotate":
-        if (!popout && pending) annotate("comment");
+        if (!popout && annotationDraft.pending) annotate("comment");
         break;
       case "caret":
         followDocumentClick(Number(message.offset) || 0, message.pdf);
@@ -896,13 +897,17 @@
   //
   // What the bar offers over what is selected. Nothing is offered when
   // nothing is.
-  const renderedProjectCurrent = $derived.by(() =>
-    mayEdit || Boolean(renderedProjectDigest && renderedProjectDigest === projection.state.project?.project_digest),
-  );
-  const shownVerbs = $derived.by(() => pending && renderedProjectCurrent ? VERBS : []);
+  const annotationDraft = createAnnotationDraft({
+    mayEdit: () => mayEdit,
+    mayChat: () => mayChat,
+    renderedDigest: () => renderedProjectDigest,
+    projectDigest: () => projection.state.project?.project_digest,
+    comment: (selection, annotation) =>
+      annotations.comment(selection, annotation, identity || doc.commenting_as || "Anonymous"),
+  });
+  const shownVerbs = $derived.by(() => annotationDraft.pending && annotationDraft.renderCurrent ? VERBS : []);
   let highlightColor = $state(HIGHLIGHT_COLORS[0]);
   let palette = $state(false);
-  let pending = $state(null);
   let assistantRequest = $state(null);
   let selectionRevision = Promise.resolve("");
   let bar = $state({ shown: false, left: 0, top: 0, center: 0 });
@@ -912,26 +917,9 @@
   // when scrolling up. The bottom tab bar stays put.
   let barHidden = $state(false);
 
-  // What was selected, as the page had it. That is all this browser sends and
-  // all it can honestly send: which passage of which source file those words
-  // came from is the server's answer, worked out against the checkpoint it
-  // holds -- a reader of a published document has no source here to answer it
-  // from, and an editor's answer would still have to be checked.
   function showSelection(selector, rect) {
-    if (!selector?.exact) {
-      bar = { ...bar, shown: false };
-      pending = null;
-      return;
-    }
-    pending = {
-      exact: String(selector.exact),
-      prefix: String(selector.prefix || ""),
-      suffix: String(selector.suffix || ""),
-      position: Number.isInteger(selector.position) && selector.position >= 0 ? selector.position : null,
-      ...(selector.hint ? { hint: selector.hint } : {}),
-    };
-    pending.render_digest = mayEdit ? "" : renderedProjectDigest;
-    placeBar(rect);
+    if (annotationDraft.selectPreview(selector)) placeBar(rect);
+    else bar = { ...bar, shown: false };
   }
 
   // The agent runs only in the desktop app. A browser says so, with a way to get it.
@@ -1245,10 +1233,6 @@
 
   /* -------------------------------------------------------------- annotating */
 
-  // The draft being written, or null. It holds the anchor it was started
-  // from rather than reading `pending`, so a stray selection elsewhere in
-  // the document cannot move a note that is half written onto other words.
-  let composing = $state(null);
   let identityDialog = $state(null);
   let deleteCommentsDialog = $state(null);
 
@@ -1258,19 +1242,13 @@
   // in: a composer in a panel nobody is looking at is a dialog that failed to
   // open.
   function openDraft() {
-    if (!pending) return;
-    composing = {
-      // A fresh id per draft: the composer keeps the words being typed in its
-      // own state, so starting a second draft has to be a second component
-      // rather than the first one handed new props.
-      id: crypto.randomUUID(),
-      pending,
-    };
+    const draft = annotationDraft.open();
+    if (!draft) return;
     collaborationTab = "comments";
     // A draft started in the source keeps the source on screen when the
     // column opens beside it on a tight split; one started in the preview
     // keeps the preview.
-    arrangement.focusPane(pending.source ? "source" : "document");
+    arrangement.focusPane(draft.pending.source ? "source" : "document");
     if (panel !== "collaboration") void arrangement.showPanel("collaboration");
     if (compact) arrangement.showMobileView("sidebar");
   }
@@ -1288,15 +1266,11 @@
   // never opens a draft: the passage is the whole annotation, so the click
   // that names the verb is also the one that makes it.
   function annotate(which) {
-    if (!pending || !mayChat) return;
-    if (!renderedProjectCurrent) {
-      say(m.reader_source_rendering(), { kind: "problem", id: "reader:source-rendering" });
-      return;
-    }
+    if (!canAnnotate()) return;
     bar = { ...bar, shown: false };
     palette = false;
     if (which === "highlight") {
-      submitAnnotation({ motivation: "highlighting", body: "" });
+      annotationSubmitted(annotationDraft.submit({ motivation: "highlighting", body: "", color: highlightColor }));
       return;
     }
     if (!identity && me.providers?.length) {
@@ -1315,15 +1289,7 @@
     const sel = editor.selection();
     if (!sel) return;
     const text = editor.text(sel.file) ?? editor.text();
-    const { prefix, suffix } = passageContext(text, sel.from, sel.to);
-    pending = {
-      exact: text.slice(sel.from, sel.to),
-      prefix,
-      suffix,
-      position: null,
-      render_digest: "",
-      source: { file_id: sel.file, start: sel.from, end: sel.to },
-    };
+    annotationDraft.selectSource(text, sel);
     annotate(which);
   }
 
@@ -1331,20 +1297,17 @@
   // It names no passage, so there is no selection to make: the draft is opened
   // as a comment on the document, with nothing to quote.
   function commentOnDocument() {
-    if (!mayChat) return;
-    if (!renderedProjectCurrent) {
-      say(m.reader_source_rendering(), { kind: "problem", id: "reader:source-rendering" });
-      return;
-    }
-    pending = {
-      exact: "",
-      prefix: "",
-      suffix: "",
-      position: null,
-      whole: true,
-      render_digest: mayEdit ? "" : renderedProjectDigest,
-    };
+    if (!canAnnotate({ whole: true })) return;
+    annotationDraft.selectDocument();
     annotate("comment");
+  }
+
+  function canAnnotate(options = {}) {
+    const status = annotationDraft.availability(options);
+    if (status === "rendering") {
+      say(m.reader_source_rendering(), { kind: "problem", id: "reader:source-rendering" });
+    }
+    return status === "ready";
   }
 
   // Picking a colour highlights with it, rather than arming a colour for a
@@ -1355,46 +1318,19 @@
     annotate("highlight");
   }
 
-  function submitAnnotation({ motivation, body }) {
-    if (!pending || !mayChat) return false;
-    if (!mayEdit && pending.render_digest !== projection.state.project?.project_digest) {
+  /** @param {ReturnType<typeof annotationDraft.submit>} status */
+  function annotationSubmitted(status) {
+    if (status === "moved") {
       say(m.reader_source_moved(), { kind: "problem", id: "reader:source-moved" });
-      return false;
     }
-    // The server determines the author when it acknowledges the submission.
-    annotations.comment(pending, { motivation, body, color: motivation === "highlighting" ? highlightColor : undefined }, identity || doc.commenting_as || "Anonymous");
-    pending = null;
-    // A new annotation is unresolved, so under the Resolved filter it would
-    // be made and then hidden, in the list and in the text alike.
+    if (status !== "sent") return false;
+    // A new annotation is unresolved, so the Resolved filter would hide it.
     if (commentStatus === "resolved") commentStatus = "open";
     return true;
   }
 
-  // What the composer sends. The passage comes from the draft rather than
-  // from `pending`, so a stray selection made while someone is typing cannot
-  // retarget what they are writing about, and a refusal leaves the card open
-  // with the words still in it.
-  //
-  // One exception, and it is the recovery this reader asks for by name: when
-  // the document has been published to since the draft was started, it says
-  // "refresh, select it again, and submit". Selecting it again has to mean
-  // something, so a fresh selection made against the projection now on
-  // screen replaces the one the draft was holding -- which is stale by then
-  // and would only be refused.
   function sendDraft({ body }) {
-    if (!composing) return false;
-    const held = composing.pending;
-    const moved = !mayEdit && held.render_digest !== projection.state.project?.project_digest;
-    const reselected = moved && pending && pending.render_digest === renderedProjectDigest;
-    pending = reselected ? { ...pending } : held;
-    if (!submitAnnotation({ motivation: motivationFor("comment"), body })) return false;
-    composing = null;
-    return true;
-  }
-
-  function cancelDraft() {
-    composing = null;
-    pending = null;
+    return annotationSubmitted(annotationDraft.send(body));
   }
 
   const resolve = annotations.resolve;
@@ -1693,7 +1629,7 @@
     configure: (format) => configureLatex(format, format ? (session || readerProjectOwner) : undefined),
     warm: (format, text) => warmEngine(format, text),
     invalidate: () => renderCoordinator.invalidate(),
-    clearFrame: () => { runPageShown = false; framePreview.clear(); },
+    clearFrame: () => { runPreview.frameCleared(); framePreview.clear(); },
     navigateFrame: () => { if (docsOrigin) navigateFrame(); },
     cancelDebounce: () => schedule.cancel(),
     resetStatus: () => renderStatus.resetFailure(),
@@ -2658,30 +2594,23 @@
       : buildPreferences,
   );
   const buildScope = () => buildSettings.scopeFor(buildUserId);
-  // Quarto output mode: the preview is the page Quarto made on the last Run,
-  // not the browser's draft, which cannot show a custom format's layout. It
-  // holds only once a Run has made a page for this file in the output now
-  // chosen, so the pane is never blank. Typst is left out: its draft is real
-  // Typst.
-  let quartoPreviewSource = $state(readQuartoPreviewSource(buildScope()));
-  // An edit has come since the page the pane shows was made. `schedule.generation`
-  // is not reactive, so the flag carries it.
-  let quartoOutputStale = $state(false);
-  // The frame shows the run's page now, so edits need not publish it again.
-  let runPageShown = false;
-  const quartoOutputMode = $derived(
-    sourceFormat === "quarto" && quartoPreviewSource === "run" && runCodeOffered && Boolean(lastRunPage)
-      && lastRunPage.path === previewPath
-      && lastRunPage.page.kind === (buildPreferences.output === "pdf" ? "pdf" : "html"),
-  );
+  const runPreview = createRunPreview({
+    preference: readQuartoPreviewSource(buildScope()),
+    schedule,
+    coordinator: renderCoordinator,
+    target,
+    publish: (page, source) => framePreview?.publish(page, source),
+  });
+  const quartoOutputMode = $derived(runPreview.active({
+    format: sourceFormat,
+    allowed: runCodeOffered,
+    path: previewPath,
+    output: buildPreferences.output,
+  }));
   function setQuartoPreviewSource(value) {
-    quartoPreviewSource = value;
-    if (value === "run" && quartoOutputMode) showLastRun();
-    else {
-      quartoOutputStale = false;
-      runPageShown = false;
-      void paintPreview();
-    }
+    runPreview.select(value);
+    if (quartoOutputMode) showLastRun();
+    else void paintPreview();
   }
   $effect(() => {
     const format = sourceFormat;
@@ -2848,20 +2777,6 @@
     let missingFigures = [];
     const controller = new AbortController();
     runAbort = controller;
-    // The run's own page replaces the draft, unless the reader moved to
-    // another file or edited since. Bumping the target keeps a draft that is
-    // still in flight from painting over it.
-    const showRunPage = (tree, page) => {
-      if (navigation === target.navigation && source === schedule.generation && tree.main === previewPath) {
-        // The frame now shows something newer than any draft that is
-        // scheduled, running or queued, so they must not paint over it.
-        schedule.cancel();
-        renderCoordinator.claim();
-        target.bump();
-        runPageShown = true;
-        framePreview?.publish(page, source);
-      }
-    };
     try {
       const tree = given || capturePreviewTree(treeNow());
       if (Object.keys(tree.digests || {}).length) {
@@ -2939,7 +2854,7 @@
           // The run's own page is kept whether or not the draft shows it.
           const recordDigest = toPdf ? await renderers.snapshotDigest(tree) : "";
           if (gone()) return none("stopped", true);
-          lastRunPage = { path: tree.main, sourceGeneration: source, page: toPdf ? { kind: "pdf", sha: recordDigest, bytes: new Uint8Array(rendered.pdf).slice() } : { kind: "html", html: rendered.html } };
+          runPreview.record(tree.main, source, rendered, { pdf: toPdf, digest: recordDigest });
           // The files Calepin stored go into the browser's own draft, PDF or
           // HTML, so the preview stays the draft between runs.
           ownResults = { engine: "calepin", files: record.files, path: tree.main, updatedAt: new Date().toISOString() };
@@ -2957,10 +2872,10 @@
         sharedResults.skip("none");
         const digest = toPdf ? await renderers.snapshotDigest(tree) : "";
         if (gone()) return none("stopped", true);
-        lastRunPage = { path: tree.main, sourceGeneration: source, page: toPdf ? { kind: "pdf", sha: digest, bytes: new Uint8Array(rendered.pdf).slice() } : { kind: "html", html: rendered.html } };
+        const runPage = runPreview.record(tree.main, source, rendered, { pdf: toPdf, digest });
         runPhase = "idle";
         lastPdfRunAt = new Date().toISOString();
-        showRunPage(tree, toPdf ? { kind: "pdf", sha: digest, bytes: new Uint8Array(rendered.pdf).slice() } : { kind: "html", html: rendered.html });
+        runPreview.showFresh(runPage, previewPath, navigation);
         return done(true);
       }
       if (toPdf) {
@@ -2973,15 +2888,14 @@
         // draft as usual, which is intended: the draft cannot show outputs.
         const digest = await renderers.snapshotDigest(tree);
         if (gone()) return none("stopped", true);
-        lastRunPage = { path: tree.main, sourceGeneration: source, page: { kind: "pdf", sha: digest, bytes: new Uint8Array(rendered.pdf).slice() } };
-        quartoOutputStale = source !== schedule.generation;
+        const runPage = runPreview.record(tree.main, source, rendered, { pdf: true, digest, quarto: true });
         // The run's figures are published with the cell outputs of the last
         // HTML run of this file, which a PDF run cannot split out.
         const record = pdfRunRecord({ path: tree.main, own: ownResults, shared: sharedResults.state.record, files: runFiguresOf(rendered.results) });
         ownResults = { cells: record.cells, inlines: record.inlines, files: record.files, path: tree.main, updatedAt: new Date().toISOString() };
         runPhase = "idle";
         lastPdfRunAt = new Date().toISOString();
-        showRunPage(tree, { kind: "pdf", sha: digest, bytes: new Uint8Array(rendered.pdf).slice() });
+        runPreview.showFresh(runPage, previewPath, navigation);
         if (shareResults && mayEdit) {
           void sharedResults.upload(record, () => !readerDisposed && shareResults && mayEdit).catch(() => sharedResults.skip("unmatched"));
         }
@@ -2999,8 +2913,7 @@
       // caption labels, which the draft would then add a second time.
       const split = await splitResults(rendered.exportHtml ?? rendered.html, tree.texts[tree.main] ?? "", { path: tree.main, files: tree.texts });
       if (gone()) return none("stopped", true);
-      lastRunPage = { path: tree.main, sourceGeneration: source, page: { kind: "html", html: rendered.html } };
-      quartoOutputStale = source !== schedule.generation;
+      const runPage = runPreview.record(tree.main, source, rendered, { quarto: true });
       if (split.ok) {
         const held = split.record.inlines ?? [];
         const inlinesHeld = held.length === inlineCount && held.every((entry) => entry.html);
@@ -3010,7 +2923,7 @@
         // The next edit's draft carries the outputs either way (ownResults);
         // a repaint now would replace the page that shows the inline results.
         // In Quarto output mode the run's page is the preview, whatever came back.
-        if ((inlineCount > 0 && !inlinesHeld) || (quartoOutputMode && !quartoOutputStale)) showRunPage(tree, { kind: "html", html: rendered.html });
+        if ((inlineCount > 0 && !inlinesHeld) || (quartoOutputMode && !runPreview.stale)) runPreview.showFresh(runPage, previewPath, navigation);
         else {
           stopRendering();
           void paintPreview();
@@ -3049,13 +2962,13 @@
             } else sharedResults.skip("none");
           } else sharedResults.skip("none");
         }
-        showRunPage(tree, { kind: "html", html: rendered.html });
+        runPreview.showFresh(runPage, previewPath, navigation);
         return done(true);
       }
       // The output could not be matched to the cells, so it cannot be spliced
       // into the draft: show the run's own page instead.
       sharedResults.skip("unmatched");
-      showRunPage(tree, { kind: "html", html: rendered.html });
+      runPreview.showFresh(runPage, previewPath, navigation);
       say(m.readerb_run_unmatched());
       return done(true);
     } catch (error) {
@@ -3075,18 +2988,8 @@
       if (runAbort === controller) runAbort = null;
     }
   }
-  // Shows the page the last run made, on demand. The next edit repaints the
-  // draft as after any run. The published copy of the bytes is its own, since
-  // publishing may transfer the buffer.
   function showLastRun() {
-    const last = lastRunPage;
-    if (!last || last.path !== previewPath) return;
-    const page = last.page.kind === "pdf" ? { ...last.page, bytes: last.page.bytes.slice() } : last.page;
-    schedule.cancel();
-    renderCoordinator.claim();
-    target.bump();
-    runPageShown = true;
-    framePreview?.publish(page, last.sourceGeneration ?? null);
+    runPreview.show(previewPath);
   }
   function stopRun() {
     runGeneration++;
@@ -3391,13 +3294,7 @@
   // replace the real layout. The run's page is put back only if something else
   // is on screen, and the note says it is out of date.
   async function paintPreview(manual = false) {
-    if (quartoOutputMode) {
-      if (lastRunPage.sourceGeneration !== schedule.generation) quartoOutputStale = true;
-      if (!runPageShown) showLastRun();
-      return;
-    }
-    runPageShown = false;
-    quartoOutputStale = false;
+    if (runPreview.hold(quartoOutputMode, previewPath)) return;
     return manual ? renderPreview.requestManual() : renderCoordinator.request();
   }
 
@@ -3554,7 +3451,9 @@
   // readers without the source.
   const agentSelection = $derived.by(() => {
     if (sourcePassageNow) return { source: sourcePassageNow, exact: sourcePassageNow.exact };
-    return !mayEdit && pending && !pending.whole ? pending : null;
+    if (mayEdit) return null;
+    const pending = annotationDraft.pending;
+    return pending && !pending.whole ? pending : null;
   });
   function outlineCaretChanged() {
     outlineTextChanged();
@@ -5433,18 +5332,18 @@
 {/snippet}
 {#snippet runStatus()}
   {#if runPhase === "running"}<RunStatus since={runStartedAt} onstop={stopRun} tool={sourceFormat === "typst" ? "calepin" : "quarto"} />
-  {:else if quartoOutputMode && quartoOutputStale}<p class="quarto-output-stale">{m.readerd_quarto_output_stale()}</p>{/if}
+  {:else if quartoOutputMode && runPreview.stale}<p class="quarto-output-stale">{m.readerd_quarto_output_stale()}</p>{/if}
 {/snippet}
 {#snippet localExecutionControl()}
   {#if runCodeOffered && runsExplicitly}
-    <RunButton phase={runPhase} stale={staleCount} {lastRunAt} onrun={runCode} onstop={stopRun} emphasis={quartoOutputMode && quartoOutputStale}
+    <RunButton phase={runPhase} stale={staleCount} {lastRunAt} onrun={runCode} onstop={stopRun} emphasis={quartoOutputMode && runPreview.stale}
       canRefresh={sourceFormat === "quarto"} onrefresh={() => runCode({ refreshCache: true })}
       share={shareResults} onshare={setShareResults}
       directoryName={runDir.status?.path ? leaf(runDir.status.path) : ""}
       directoryPath={runDir.status?.path ? runDir.shorten(runDir.status.path) : ""}
       directoryMissing={Boolean(runDir.status?.path) && !runDir.usable}
       ondirectory={chooseRunDirectory}
-      canViewLast={Boolean(lastRunPage && lastRunPage.path === previewPath) && runPhase !== "running"}
+      canViewLast={runPreview.hasPage(previewPath) && runPhase !== "running"}
       onviewlast={showLastRun} />
   {:else if runCodeOffered}
     <label class="bar-toggle" data-tip={m.readerd_run_code_hint()}>
@@ -5627,11 +5526,11 @@
       ondelete={askDelete} ondeletemany={askDeleteMany} onreply={reply} onedit={edit}
       onagent={agentOffered ? askCommentAssistant : undefined}
       onattach={mayEdit ? attachComment : undefined} attachable={sourceSelected}
-      {composing} {needsLogin} signInHref={signInHref()}
+      composing={annotationDraft.composing} {needsLogin} signInHref={signInHref()}
       page={annotations.state.page}
       onloadmore={() => void annotations.loadMore()}
       onloadreplies={(comment) => void annotations.loadReplies(comment)}
-      oncommentsend={sendDraft} oncommentcancel={cancelDraft} oncommentdocument={commentOnDocument} />
+      oncommentsend={sendDraft} oncommentcancel={annotationDraft.cancel} oncommentdocument={commentOnDocument} />
     {@render pendingRecovery("collaboration")}
     </PanelBoundary>
   {/snippet}

@@ -59,8 +59,10 @@ const editorSource = englishSource(await readFile(new URL("../../src/components/
 // and bind LaTeX to a stable owner across source refreshes.
 assert.match(readerSource, /roleKnown: \(document_\) => \{[^{}]*?renderers\.offerLatex\(offeredRenderers\.includes\("latex"\)\);[^{}]*?if \(!mayEdit && !openedLocally\) \{/);
 assert.match(readerSource, /configureLatex\(format, format \? \(session \|\| readerProjectOwner\) : undefined\)/);
-assert.match(readerSource, /const renderedProjectCurrent = \$derived\.by\(\(\) =>\s*mayEdit \|\|/);
-assert.match(readerSource, /shownVerbs = \$derived\.by\(\(\) => pending && renderedProjectCurrent/);
+// Annotation verbs require both a selection and the controller's render
+// eligibility. The controller's current and stale cases are exercised in
+// annotation-draft.mjs.
+assert.match(readerSource, /shownVerbs = \$derived\.by\(\(\) => annotationDraft\.pending && annotationDraft\.renderCurrent \? VERBS : \[\]/);
 assert.match(readerSource, /current page is still rendering/);
 assert.match(viteSource, /let watchingBuild = false;[\s\S]*?configResolved\(config\) \{ watchingBuild = Boolean\(config\.build\.watch\); \}[\s\S]*?if \(watchingBuild\)/);
 assert.match(offlineSource, /request\.onblocked = \(\) => \{[\s\S]*?blocked = true;[\s\S]*?reject\(/);
