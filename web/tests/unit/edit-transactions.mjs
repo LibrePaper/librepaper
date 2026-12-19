@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { LoroDoc, LoroText } from "loro-crdt";
 import { AnchorIndex, createAnchor, MoveMemory } from "../../src/lib/anchors.js";
-import { createEditHistory, createEditTransactionGroups } from "../../src/lib/edit-history.js";
+import { createEditTransactionGroups } from "../../src/lib/browser-edit-history.js";
+import { createEditHistory } from "../../src/lib/edit-history.js";
 import { acknowledgeEditPlan, planSourceEdits, readEditSnapshot, submitEditBatch, submitEditTransaction, validateEditPlan } from "../../src/lib/edit-transactions.js";
 import { listChanges } from "../../src/lib/track-changes.js";
 
@@ -306,7 +307,6 @@ test("a failure starting the second write leaves the first write in one undo ste
         ...history,
         beforeLocalEdit() {
           if (++writes === 2) throw failure;
-          history.beforeLocalEdit();
         },
       },
     });

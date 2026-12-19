@@ -11,10 +11,11 @@ import { applyTextSplices, captureBoundTracking, commitBoundAnchors, commitBound
 
 /** Own the edit history and bind guarded adapters to one authoritative Loro document.
  * @param {import("loro-crdt").LoroDoc} doc
- * @param {AnchorState & {history?: Parameters<typeof createEditHistory>[1]}} [options]
+ * @param {AnchorState & {history?: Parameters<typeof createEditHistory>[1], editHistory?: ReturnType<typeof createEditHistory> & import("./edit-transactions.js").LocalEditHistory}} [options]
  */
-export function createDocumentSession(doc, { anchors, anchorMemory, history: historyOptions } = {}) {
-  const history = createEditHistory(doc, historyOptions);
+export function createDocumentSession(doc, { anchors, anchorMemory, history: historyOptions, editHistory } = {}) {
+  /** @type {ReturnType<typeof createEditHistory> & import("./edit-transactions.js").LocalEditHistory} */
+  const history = editHistory ?? createEditHistory(doc, historyOptions);
   const anchorState = { anchors, anchorMemory };
   const textRevisions = new Map();
   let disposed = false;
@@ -143,7 +144,7 @@ export function createDocumentSession(doc, { anchors, anchorMemory, history: his
       },
       begin() {
         if (!currentText()) return null;
-        history.beforeLocalEdit();
+        history.beforeLocalEdit?.();
         const snapshot = captureBoundTracking(doc, fileId);
         /** @param {() => import("./edit-transactions.js").BoundBatch[]} readBatches
          * @param {() => Pick<Parameters<typeof commitBoundTracking>[0], "tracked" | "me">} readReview
@@ -151,7 +152,7 @@ export function createDocumentSession(doc, { anchors, anchorMemory, history: his
          * @param {() => void} onLocalEdit
          */
         function finish(readBatches, readReview, schedulePrune, onLocalEdit) {
-          history.afterLocalEdit();
+          history.afterLocalEdit?.();
           if (!currentText()) return;
           const createdFragments = commitBoundTracking({
             doc, fileId, snapshot, readBatches, ...readReview(), schedulePrune,

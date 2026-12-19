@@ -193,8 +193,9 @@ function coalesceEdits(changes) {
 
 /** @typedef {Omit<SourceEdit, "expected">[]} TextEdits */
 /** @typedef {ReturnType<typeof import("./edit-history.js").createEditHistory>} EditHistory */
-/** @typedef {{readSnapshot: (fileId: string) => EditSnapshot | null, readBinding?: (fileId: string) => ReturnType<typeof readEditBinding>, anchors?: import('./anchors.js').AnchorIndex, anchorMemory?: import('./anchors.js').MoveMemory, tracked?: boolean, me?: {who: string, author: string}, selection?: {anchor: number, head: number}, schedulePrune?: () => void, history?: Pick<EditHistory, "beforeLocalEdit" | "afterLocalEdit"> & Partial<Pick<EditHistory, "runVisualEdit">>, visualUndo?: {isolate: boolean}}} SubmitOptions */
-/** @typedef {Omit<SubmitOptions, "history" | "visualUndo"> & {history?: Pick<EditHistory, "runBatch" | "beforeLocalEdit" | "afterLocalEdit">}} BatchOptions */
+/** @typedef {{beforeLocalEdit?: () => void, afterLocalEdit?: () => void, runVisualEdit?: <T>(isolate: boolean, write: () => T) => T}} LocalEditHistory */
+/** @typedef {{readSnapshot: (fileId: string) => EditSnapshot | null, readBinding?: (fileId: string) => ReturnType<typeof readEditBinding>, anchors?: import('./anchors.js').AnchorIndex, anchorMemory?: import('./anchors.js').MoveMemory, tracked?: boolean, me?: {who: string, author: string}, selection?: {anchor: number, head: number}, schedulePrune?: () => void, history?: LocalEditHistory, visualUndo?: {isolate: boolean}}} SubmitOptions */
+/** @typedef {Omit<SubmitOptions, "history" | "visualUndo"> & {history?: Pick<EditHistory, "runBatch"> & Omit<LocalEditHistory, "runVisualEdit">}} BatchOptions */
 /** @typedef {{plan: EditPlan, live: EditSnapshot, text: import('loro-crdt').LoroText, edits: TextEdits, hasChanges: boolean}} PreparedEdit */
 
 /** @param {string} fileId @param {Pick<SubmitOptions, "readSnapshot" | "readBinding">} reader */
@@ -254,12 +255,12 @@ function writeEdit({ live, text, edits }, { anchors, anchorMemory, tracked = fal
   if (commitTogether) {
     applyTextSplices(text, edits, markWritten);
   } else {
-    history?.beforeLocalEdit();
+    history?.beforeLocalEdit?.();
     try {
       applyTextSplices(text, edits, markWritten);
       doc.commit();
     } finally {
-      history?.afterLocalEdit();
+      history?.afterLocalEdit?.();
     }
   }
   const batches = [{ before: () => live.source, edits }];

@@ -13,7 +13,7 @@ const coreRoots = [
   "review-edits.js",
 ];
 
-const browserRoots = ["editor-controller.js", "editor-selection.js"];
+const browserRoots = ["browser-edit-history.js", "editor-controller.js", "editor-selection.js"];
 
 // Review new dependencies for browser and bridge compatibility before adding
 // them here. Follow approved local modules to catch their new imports too.

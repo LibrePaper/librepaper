@@ -4,6 +4,7 @@ import { LoroDoc, LoroText, UndoManager } from "loro-crdt";
 import { ANCHORS_ORIGIN, AnchorIndex, MoveMemory, createAnchor, resolveAnchors, statusOf } from "../../src/lib/anchors.js";
 import { readEditSnapshot, submitEditTransaction } from "../../src/lib/edit-transactions.js";
 import { LINE_ENDINGS_ORIGIN } from "../../src/lib/line-endings.js";
+import { createBrowserEditHistory } from "../../src/lib/browser-edit-history.js";
 import { createEditHistory } from "../../src/lib/edit-history.js";
 import { PRUNE_ORIGIN, listChanges, resolveFile, trackedSplice } from "../../src/lib/track-changes.js";
 
@@ -60,7 +61,7 @@ test("ordinary typing and visual isolation match the previous document-wide hist
 
   const before = fixture(), after = fixture();
   const previous = new UndoManager(before.doc, { mergeInterval: Number.MAX_SAFE_INTEGER, excludeOriginPrefixes: excluded });
-  const history = createEditHistory(after.doc, { mergeInterval: Number.MAX_SAFE_INTEGER });
+  const history = createBrowserEditHistory(after.doc, { mergeInterval: Number.MAX_SAFE_INTEGER });
   try {
     before.append("main", "A");
     before.append("other", "B");
@@ -276,7 +277,7 @@ test("Vim groups one insert session and starts a fresh item on the next normal-m
 
   const before = fixture(), after = fixture();
   const previous = new UndoManager(before.doc);
-  const history = createEditHistory(after.doc);
+  const history = createBrowserEditHistory(after.doc);
   let pending = true, inserting = false;
   const apply = () => previous.setMergeInterval(pending ? 0 : inserting ? Number.MAX_SAFE_INTEGER : 1000);
   try {
@@ -309,7 +310,7 @@ test("Vim groups one insert session and starts a fresh item on the next normal-m
 test("entering and leaving Visual matches the previous mode-boundary merge intervals", () => {
   const before = fixture(), after = fixture();
   const previous = new UndoManager(before.doc, { mergeInterval: 1000 });
-  const history = createEditHistory(after.doc);
+  const history = createBrowserEditHistory(after.doc);
   try {
     before.append("main", "S");
     previous.setMergeInterval(0);

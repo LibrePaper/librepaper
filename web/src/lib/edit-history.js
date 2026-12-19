@@ -5,8 +5,7 @@ import { reviewUndoManager } from "./loro-review-undo.js";
 import { DIRECTORY_ORIGIN } from "./directory-origin.js";
 import { PRUNE_ORIGIN } from "./track-changes.js";
 
-const MERGE_GROUPED = 1000;
-const MERGE_SESSION = Number.MAX_SAFE_INTEGER;
+export const MERGE_GROUPED = 1000;
 
 /** @typedef {Pick<UndoManager, "groupStart" | "groupEnd">} GroupManager */
 
@@ -29,25 +28,9 @@ export function redoEditHistory(manager) {
  * @param {() => T} write
  * @returns {T}
  */
-function withUndoGroup(manager, write) {
+export function withUndoGroup(manager, write) {
   manager?.groupStart();
   try { return write(); } finally { manager?.groupEnd(); }
-}
-
-/** Keep the boundary after an isolated Visual edit, including when the next edit is ordinary typing.
- * @param {GroupManager} manager
- */
-export function createEditTransactionGroups(manager) {
-  let isolateNext = false;
-  return {
-    isolateNext() { isolateNext = true; },
-    /** @template T @param {boolean} isolateUndo @param {() => T} write @returns {T} */
-    run(isolateUndo, write) {
-      const result = withUndoGroup(isolateUndo || isolateNext ? manager : null, write);
-      isolateNext = isolateUndo;
-      return result;
-    },
-  };
 }
 
 /** One history per editing client and document, shared across its file bindings.
@@ -60,7 +43,6 @@ export function createEditHistory(doc, { mergeInterval = MERGE_GROUPED, ownsVisu
     mergeInterval,
     excludeOriginPrefixes: [DIRECTORY_ORIGIN, ANCHORS_ORIGIN, LINE_ENDINGS_ORIGIN, PRUNE_ORIGIN],
   });
-  const visualGroups = createEditTransactionGroups(manager);
   const reviewManager = reviewUndoManager(doc, manager, ownsVisualCaret, activeTextId);
   // Undo can restore a reviewed file while a code or data file is active.
   // Every binding must capture the same review cursors for redo.
@@ -69,25 +51,10 @@ export function createEditHistory(doc, { mergeInterval = MERGE_GROUPED, ownsVisu
   reviewManager.setOnPush(null);
   reviewManager.setOnPop(null);
 
-  /** @type {boolean | null} */
-  let visualMode = null;
-  let pendingModeBoundary = false, isolatingModeEdit = false;
-  let inserting = false, pendingVimBoundary = false;
-
-  function applyMergeInterval() {
-    manager.setMergeInterval(pendingVimBoundary ? 0 : inserting ? MERGE_SESSION : mergeInterval);
-  }
-
   return {
     /** @param {Parameters<typeof reviewManager.attachView>[0]} hooks */
-    attachView(hooks) {
-      // The next mount starts a new step even if it chooses the same surface.
-      if (visualMode !== null) pendingModeBoundary = true;
-      return reviewManager.attachView(hooks);
-    },
+    attachView: hooks => reviewManager.attachView(hooks),
     bindingManager: () => reviewManager,
-    runVisualEdit: visualGroups.run,
-    isolateNextVisualEdit: visualGroups.isolateNext,
     /** @template T @param {() => T} write @returns {T} */
     runBatch: write => withUndoGroup(manager, write),
     canUndo: () => manager.canUndo(),
@@ -95,11 +62,6 @@ export function createEditHistory(doc, { mergeInterval = MERGE_GROUPED, ownsVisu
     // Review-anchor repair runs in a microtask after Loro finishes undo or redo.
     undo: () => undoEditHistory(reviewManager),
     redo: () => redoEditHistory(reviewManager),
-    redoVisual() {
-      if (!redoEditHistory(reviewManager)) return false;
-      visualGroups.isolateNext();
-      return true;
-    },
     destroy: () => manager.free(),
 
     // The callback must submit synchronously so the group covers every commit.
@@ -107,55 +69,5 @@ export function createEditHistory(doc, { mergeInterval = MERGE_GROUPED, ownsVisu
     // step and adjacent RPCs stay separate.
     /** @template T @param {() => T} write @param {string} [fileId] @returns {T} */
     runRpc(write, fileId) { return reviewManager.captureRpc(() => withUndoGroup(manager, write), fileId); },
-
-    /** @param {boolean} visual */
-    setVisualMode(visual) {
-      const changed = visualMode !== null && visualMode !== visual;
-      if (changed) pendingModeBoundary = true;
-      visualMode = visual;
-      return changed;
-    },
-    beforeLocalEdit() {
-      if (!pendingModeBoundary) return;
-      manager.setMergeInterval(0);
-      pendingModeBoundary = false;
-      isolatingModeEdit = true;
-    },
-    afterLocalEdit() {
-      if (!isolatingModeEdit) return;
-      isolatingModeEdit = false;
-      // Restore grouping before the review records join the binding's step.
-      applyMergeInterval();
-    },
-
-    /** @param {boolean} inInsertMode */
-    startVim(inInsertMode) {
-      inserting = inInsertMode;
-      pendingVimBoundary = true;
-      applyMergeInterval();
-    },
-    onVimKey() {
-      // The key arrives before Vim changes mode. A normal-mode change starts
-      // a step that includes the operator and the insert session following it.
-      if (inserting) return;
-      pendingVimBoundary = true;
-      applyMergeInterval();
-    },
-    /** @param {boolean} inInsertMode */
-    onVimMode(inInsertMode) {
-      inserting = inInsertMode;
-      applyMergeInterval();
-    },
-    onVimLocalEdit() {
-      // The binding has already committed the edit at the pending boundary.
-      if (!pendingVimBoundary) return;
-      pendingVimBoundary = false;
-      applyMergeInterval();
-    },
-    endVim() {
-      pendingVimBoundary = false;
-      inserting = false;
-      applyMergeInterval();
-    },
   };
 }

@@ -18,6 +18,7 @@ import {
   readEditSnapshot,
   submitEditTransaction,
 } from "../../src/lib/edit-transactions.js";
+import { createBrowserEditHistory } from "../../src/lib/browser-edit-history.js";
 import { createEditHistory } from "../../src/lib/edit-history.js";
 import {
   listChanges,
@@ -70,9 +71,9 @@ function legacyUpdate({ doc, text, index, memory }, transactions, history) {
   const before = resolveFile(doc, FILE);
   const binding = new LoroSyncPluginValue({ state: transactions.at(-1).state }, doc, () => text);
   try {
-    history?.beforeLocalEdit();
+    history?.beforeLocalEdit?.();
     binding.update({ docChanged: true, transactions });
-    history?.afterLocalEdit();
+    history?.afterLocalEdit?.();
   } finally {
     binding.destroy();
   }
@@ -232,7 +233,7 @@ test("a shared Visual insertion matches the binding at a mode boundary through u
   async function exercise(useShared) {
     const current = fixture();
     const { doc, text, commits } = current;
-    const history = createEditHistory(doc, { mergeInterval: Number.MAX_SAFE_INTEGER, ownsVisualCaret: () => true });
+    const history = createBrowserEditHistory(doc, { mergeInterval: Number.MAX_SAFE_INTEGER, ownsVisualCaret: () => true });
     let revision = 0;
     const view = {
       state: EditorState.create({ doc: SOURCE }),

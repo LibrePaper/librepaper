@@ -44,7 +44,7 @@ export const pilot = [
   },
   {
     name: "drop boundary after isolated edit",
-    file: "src/lib/edit-history.js",
+    file: "src/lib/browser-edit-history.js",
     suites: [transactions, "tests/unit/edit-history.mjs"],
     before: "      isolateNext = isolateUndo;",
     after: "      isolateNext = false;",

@@ -1,5 +1,6 @@
 const transactions = "edit-transactions";
 const history = "edit-history";
+const browserHistory = "browser-edit-history";
 const selection = "editor-selection";
 const patches = "text-patches";
 const session = "document-session";
@@ -36,16 +37,16 @@ export const mutations = [
     "offset <= source.length && !splitsPair(source, offset)", "offset <= source.length"),
   mutation(history, "report redo success without applying the redo",
     "  manager.redo();\n  return true;", "  return true;", [transactions]),
-  mutation(history, "split every edit inside a Vim insert session",
-    "inserting ? MERGE_SESSION : mergeInterval", "inserting ? 0 : mergeInterval"),
-  mutation(history, "merge successive Vim insert sessions into one undo step",
+  mutation(browserHistory, "split every edit inside a Vim insert session",
+    "inserting ? MERGE_SESSION : mergeInterval", "inserting ? 0 : mergeInterval", [history]),
+  mutation(browserHistory, "merge successive Vim insert sessions into one undo step",
     "      if (inserting) return;\n      pendingVimBoundary = true;",
-    "      if (inserting) return;"),
-  mutation(history, "merge the first edit after switching editor mode",
-    "if (changed) pendingModeBoundary = true;", "if (changed) pendingModeBoundary = false;"),
-  mutation(history, "leave undo merging disabled after switching editor mode",
-    "      // Restore grouping before the review records join the binding's step.\n      applyMergeInterval();",
-    "      // Restore grouping before the review records join the binding's step."),
+    "      if (inserting) return;", [history]),
+  mutation(browserHistory, "merge the first edit after switching editor mode",
+    "if (changed) pendingModeBoundary = true;", "if (changed) pendingModeBoundary = false;", [history]),
+  mutation(browserHistory, "leave undo merging disabled after switching editor mode",
+    "      isolatingModeEdit = false;\n      applyMergeInterval();",
+    "      isolatingModeEdit = false;", [history]),
   mutation(history, "include maintenance commits in document undo",
     "excludeOriginPrefixes: [DIRECTORY_ORIGIN, ANCHORS_ORIGIN, LINE_ENDINGS_ORIGIN, PRUNE_ORIGIN]",
     "excludeOriginPrefixes: [DIRECTORY_ORIGIN, ANCHORS_ORIGIN, LINE_ENDINGS_ORIGIN]"),

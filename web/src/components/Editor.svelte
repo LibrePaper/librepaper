@@ -66,7 +66,7 @@
     return spellcheckExtension(prose);
   };
 
-  /** @type {StateField<ReturnType<typeof import("../lib/edit-history.js").createEditHistory> | undefined>} */
+  /** @type {StateField<ReturnType<typeof import("../lib/browser-edit-history.js").createBrowserEditHistory> | undefined>} */
   const editHistoryField = StateField.define({
     create: () => undefined,
     update: (history) => history,
@@ -219,6 +219,7 @@
     forEachDiagnostic,
   } from "@codemirror/lint";
   import { supportsFormat } from "../lib/prosemirror-v2/formats.js";
+  import { createBrowserEditHistory } from "../lib/browser-edit-history.js";
   import { createDocumentSession } from "../lib/document-session.js";
   import { sourceBinding } from "../lib/source-binding.js";
   import { ephemeralEffect, ephemeralStateField } from "../../vendor/loro-codemirror/ephemeral.ts";
@@ -2715,19 +2716,24 @@
     const doc = activeSession?.doc;
     if (!doc) return;
     return untrack(() => {
-      const mounted = activeSession.mountEditing(() => ({
-        documentSession: createDocumentSession(doc, {
-          anchors: activeSession.anchors,
-          anchorMemory: activeSession.anchorMemory,
-        }),
-        recovery: new Map(),
-      }));
+      const mounted = activeSession.mountEditing(() => {
+        const history = createBrowserEditHistory(doc);
+        return {
+          history,
+          documentSession: createDocumentSession(doc, {
+            anchors: activeSession.anchors,
+            anchorMemory: activeSession.anchorMemory,
+            editHistory: history,
+          }),
+          recovery: new Map(),
+        };
+      });
       if (!mounted) return;
       const editing = mounted.state;
       activeDocument = doc;
       documentSession = editing.documentSession;
       recovery = editing.recovery;
-      editHistory = editing.documentSession.history;
+      editHistory = editing.history;
       const detachHistory = editHistory.attachView({
         ownsVisualCaret: () => Boolean(useProseMirror && fileTarget?.ownsPane(pmPane) && pmPane?.isReady()),
         activeTextId: () => fileTarget?.editFile.containerId,
