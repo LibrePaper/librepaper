@@ -111,6 +111,25 @@ wait_for(function() return buffer_text():find("Visual peer insertion", 1, true) 
   "Neovim did not receive the Visual browser insertion")
 mark({ "visual-seen", marker_text(buffer_text()) })
 
+local function rename_phase(name, path)
+  wait_for(function() return phase() == name end, name .. " was not requested")
+  local renamed
+  lp.rpc("file", { action = "rename", file = entry.id, path = path }, function(result, err)
+    assert(not err, err)
+    renamed = result.file
+  end)
+  wait_for(function()
+    return renamed and vim.fn.fnamemodify(vim.api.nvim_buf_get_name(buffer), ":t") == path
+  end, "managed buffer did not follow rename to " .. path)
+  assert(renamed.id == entry.id and renamed.path == path)
+  assert(lp.file(buffer) == entry.id, "rename changed the managed buffer's file ID")
+  assert(buffer_text():find("Visual peer insertion", 1, true), "rename lost the Visual edit")
+  mark({ name })
+end
+
+rename_phase("rename-source", "renamed-acceptance.md")
+rename_phase("restore-source-path", entry.path)
+
 wait_for(function() return phase() == "undo" end, "undo phase was not requested")
 vim.cmd("normal u")
 wait_for(function() return not buffer_text():find("headless Neovim", 1, true) end, "undo did not remove local text")

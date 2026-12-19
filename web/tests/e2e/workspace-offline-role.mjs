@@ -1,9 +1,9 @@
-// A pending editor change survives a simulated metadata downgrade. This
-// uses a real deployment, Chromium and IndexedDB-backed browser profile.
+// A pending editor change survives a server-side account grant downgrade.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { chromium } from "playwright-core";
-import { deploymentBinary, startDeployment, until } from "../helpers/deployment.mjs";
+import { deploymentBinary, sessionCookie, startDeployment, until } from "../helpers/deployment.mjs";
+import { installRoomOutage, disconnectRoom, restoreRoom } from "../helpers/room-outage.mjs";
 
 let deployment;
 let browser;
@@ -27,22 +27,43 @@ async function main() {
   const chromiumPath = process.env.CHROMIUM || execFileSync("which", ["chromium"], { encoding: "utf8" }).trim();
   browser = await chromium.launch({ executablePath: chromiumPath, headless: true, args: ["--ignore-certificate-errors"] });
   context = await browser.newContext({ viewport: { width: 1440, height: 960 }, ignoreHTTPSErrors: true });
+  const peerId = deployment.postgres.seedRegisteredAccount({
+    provider: "github", subject: "github:offline-role-peer", handle: "offline-role-peer", displayName: "Offline Role Peer",
+  });
+  const peerCookie = sessionCookie({
+    dataDirectory: deployment.data, accountId: peerId, handle: "offline-role-peer", name: "Offline Role Peer",
+  });
   await context.addCookies([{
     name: "librepaper_session",
-    value: deployment.cookie.slice(deployment.cookie.indexOf("=") + 1),
+    value: peerCookie.slice(peerCookie.indexOf("=") + 1),
     url: deployment.browserBase,
   }]);
-  await runDowngradeRound("Source");
-  await runDowngradeRound("Visual");
+  await installRoomOutage(context);
+  await runDowngradeRound("Source", peerId, peerCookie);
+  await runDowngradeRound("Visual", peerId, peerCookie);
 }
 
-async function runDowngradeRound(mode) {
+async function assertPeerRole(slug, cookie, role, canEdit) {
+  const response = await fetch(new URL(`/api/documents/${slug}`, deployment.base), {
+    headers: { cookie, "x-librepaper-client": "1" },
+  });
+  const metadata = await response.json();
+  assert.ok(response.ok, `peer metadata: ${response.status} ${JSON.stringify(metadata)}`);
+  assert.equal(metadata.role, role);
+  assert.equal(metadata.can_edit, canEdit);
+}
+
+async function runDowngradeRound(mode, accountId, peerCookie) {
   const project = await deployment.publish({
     title: `Offline role downgrade in ${mode}`,
     source_format: "markdown",
     source: "# Offline role downgrade\n\nOriginal text.\n",
   });
   const slug = project.slug;
+  // The share API changes link metadata or rotates keys. Seed the account
+  // grant directly so this browser keeps the same session and document URL.
+  deployment.postgres.setDocumentGrant({ slug, accountId, role: "editor" });
+  await assertPeerRole(slug, peerCookie, "editor", true);
   const page = await context.newPage();
   page.setDefaultTimeout(20000);
   const documentUrl = new URL(`/docs/${slug}`, deployment.browserBase).href;
@@ -65,7 +86,7 @@ async function runDowngradeRound(mode) {
     await prose.getByText("Original text.", { exact: true }).waitFor({ state: "visible" });
   }
   countUpdates = true;
-  await deployment.halt();
+  await disconnectRoom(page);
   await page.locator(".presence-offline").waitFor({ state: "visible", timeout: 60000 });
   const offlineEdit = originalText.replace("Original text.", "Original text. Pending offline edit.");
   if (mode === "Visual") {
@@ -81,19 +102,11 @@ async function runDowngradeRound(mode) {
   }
   await page.waitForFunction(() => window.dispatchEvent(new Event("beforeunload", { cancelable: true })));
 
-  let metadataCount = 0;
-  await page.route(`**/api/documents/${slug}`, async (route) => {
-    const response = await route.fetch();
-    const originalMetadata = await response.json();
-    metadataCount++;
-    await route.fulfill({
-      response,
-      json: { ...originalMetadata, role: "commenter", can_edit: false, can_moderate: false, can_see_sharing: false },
-    });
-  });
-  await deployment.restart();
+  deployment.postgres.setDocumentGrant({ slug, accountId, role: "commenter" });
+  await assertPeerRole(slug, peerCookie, "commenter", false);
+  await restoreRoom(page);
   await until("automatic downgrade navigation", async () =>
-    (await page.evaluate(() => performance.timeOrigin)) !== initialTimeOrigin && metadataCount >= 2, 60000);
+    (await page.evaluate(() => performance.timeOrigin)) !== initialTimeOrigin, 60000);
   const reader = page.locator("main.reader");
   await reader.waitFor({ state: "visible" });
   await reader.frameLocator("iframe").getByText("Original text.", { exact: true }).first().waitFor({ state: "visible", timeout: 60000 });
@@ -101,9 +114,10 @@ async function runDowngradeRound(mode) {
   assert.equal(await editable.count(), 0, "commenter Reader has no editable Source or Visual editor");
   assert.deepEqual(texts(await snapshot(slug)).sort(), texts(initial).sort(), "offline edit did not reach the server snapshot");
 
-  assert.equal(updates, 0, "the browser sends no document updates through the simulated downgrade");
+  assert.equal(updates, 0, "the browser sends no document updates after the server downgrades the account");
 
-  await page.unroute(`**/api/documents/${slug}`);
+  deployment.postgres.setDocumentGrant({ slug, accountId, role: "editor" });
+  await assertPeerRole(slug, peerCookie, "editor", true);
   await page.reload();
   if (mode === "Visual") {
     const visualSwitch = page.getByRole("switch", { name: "Visual mode" });
@@ -121,7 +135,7 @@ async function runDowngradeRound(mode) {
   const expectedTexts = texts(initial).map((text) => text === originalText ? offlineEdit : text);
   assert.deepEqual(texts(await snapshot(slug)).sort(), expectedTexts.sort(), "server snapshot has exactly one copy of the recovered edit");
   await page.close();
-  console.log(`workspace-offline-role (${mode}): browser sent no pending bytes during simulated downgrade and restored editor recovered the exact local edit`);
+  console.log(`workspace-offline-role (${mode}): browser sent no pending bytes during the server-side downgrade and restored editor recovered the exact local edit`);
 }
 
 try {

@@ -489,10 +489,26 @@ test("real bridge, Neovim-facing RPC, and browser edits converge on a deployment
     await expectBrowserEdits("Source undo preserves the Visual and Neovim edits", "Browser peer edit");
     await pressHistoryKey(page, sourceSurface, true);
     await expectBrowserEdits("Source redo restores its edit on both surfaces", null);
+    // Keep the Visual peer's history live while Neovim renames the active
+    // source. Its next undo and redo must still target the same file.
+    await writeFile(phaseFile, "rename-source\n");
+    await waitMarker("Neovim follows active source rename", (marker) => marker === "rename-source\n");
+    const browserShowsPath = (peer, path) => peer.evaluate(
+      `document.querySelector("#docTitle")?.getAttribute("data-tip") === ${JSON.stringify(path)}`
+    );
+    await until("both browser peers follow the rename", async () =>
+      await browserShowsPath(page, "renamed-acceptance.md")
+        && await browserShowsPath(visualPage, "renamed-acceptance.md"));
     await pressHistoryKey(visualPage, visualSurface, false);
     await expectBrowserEdits("Visual undo preserves the Source and Neovim edits", "Visual peer insertion");
     await pressHistoryKey(visualPage, visualSurface, true);
     await expectBrowserEdits("Visual redo restores its edit on both surfaces", null);
+
+    await writeFile(phaseFile, "restore-source-path\n");
+    await waitMarker("Neovim follows restored source path", (marker) => marker === "restore-source-path\n");
+
+    await until("both browser peers follow the restored path", async () =>
+      await browserShowsPath(page, file.path) && await browserShowsPath(visualPage, file.path));
 
     await writeFile(phaseFile, "undo\n");
     await waitMarker("headless Neovim undo", (marker) => marker.startsWith("undo\n"));

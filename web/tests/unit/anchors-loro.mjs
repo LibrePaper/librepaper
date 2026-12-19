@@ -1519,6 +1519,42 @@ test("fuzz: three peers editing the same passages leave every record whole", () 
 // the same text keeps one peer's place, which can point at what the other peer
 // left behind (seed 3247). The index shifts a remote insertion at a deleted
 // anchor start into the anchor, where the cursors resolve past it (seed 3437).
+test("a concurrent trim and move leaves the anchor on the surviving quote", async (t) => {
+  const text = "AB IJK LMN OPQR";
+  const A = makeDoc(1, { f1: text, f2: "" });
+  createAnchor(A, "f1", "a1", 3, 6, ctx(text, 3, 6));
+  A.commit();
+  const B = new LoroDoc();
+  B.setPeerId(2);
+  B.import(A.export({ mode: "snapshot" }));
+  const C = new LoroDoc();
+  C.setPeerId(3);
+  C.import(A.export({ mode: "snapshot" }));
+  const apply = (doc, edits) => applyOperation(doc, [{ fileId: "f1", edits }], new MoveMemory(), {});
+
+  // A adds to the source between J and K. C moves the original three letters.
+  apply(A, [{ from: 5, to: 5, insert: "g" }]);
+  apply(C, [{ from: 3, to: 6, insert: "" }, { from: 10, to: 10, insert: "IJK" }]);
+  assertAttached(C, "a1", 7, 10, "IJK");
+
+  // Give B's concurrent trim the later placement timestamp without importing
+  // C's move. Its new endpoints are J and K in the original occurrence.
+  B.getMap("files").get("f2").insert(0, "other document text");
+  B.commit();
+  apply(B, [{ from: 3, to: 4, insert: "" }]);
+  sync(A, B);
+  sync(A, C);
+  sync(A, B);
+
+  assert.equal(textOf(A), "AB g LMNIJK OPQR");
+  const anchor = anchorsById(A).get("a1");
+  const knownSource = anchor?.from === 3 && anchor.to === 4 && statusOf(A, anchor) === "modified";
+  await t.test("the anchor follows IJK to its destination", (subtest) => {
+    if (knownSource) subtest.todo("one peer's place wins, reduced from seed 3247");
+    assertAttached(A, "a1", 8, 11, "IJK");
+  });
+});
+
 test("fuzz: a move that meets a concurrent edit follows the surviving text", { todo: "one peer's place wins" }, () => {
   overlappingPeers(3247);
 });

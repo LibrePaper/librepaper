@@ -3530,3 +3530,134 @@ async fn shutdown_waits_for_scratch_and_drains_instead_of_reporting_empty() {
     assert_eq!(pending.scratch_used(), 0);
     assert_eq!(catalog.flushed.lock().unwrap().len(), 1);
 }
+
+/// Reconstructs the throughput benchmark's 1 MiB seed and three independent
+/// typists without network, pacing, PostgreSQL or object storage. The largest
+/// prefix matches the full report's 14,820 accepted typing updates.
+#[test]
+#[ignore = "release timing diagnostic; run with --ignored --nocapture"]
+fn typing_history_reconstruction_probe() {
+    use std::time::Instant;
+
+    use librepaper_document::document::{paths, projection, session};
+
+    use crate::log::sequencer::SnapshotMode;
+    use crate::storage::worker::prove_coverage;
+
+    const SEED_BYTES: usize = 1024 * 1024;
+    const PATH: &str = "paper.md";
+
+    let seed = session::new_doc();
+    seed.set_peer_id(1).unwrap();
+    session::put_text(&seed, PATH, &"x".repeat(SEED_BYTES));
+    seed.commit();
+    let opening = session::encode_state(&seed);
+    let mut editors: Vec<_> = (1..=3)
+        .map(|peer| {
+            let doc = session::new_doc();
+            doc.set_peer_id(peer).unwrap();
+            doc.import(&opening).unwrap();
+            let vector = session::encode_vector(&doc);
+            (peer, doc, vector, SEED_BYTES)
+        })
+        .collect();
+    let mut batches = vec![opening];
+    let mut expected_body_bytes = SEED_BYTES;
+    let mut previous_rounds = 0;
+    let config = Configuration::default();
+    let rules = paths::rules(&config);
+
+    for rounds in [0, 10, 100, 1_000, 4_940] {
+        for sent in previous_rounds..rounds {
+            for (peer, doc, vector, len) in &mut editors {
+                let chunk = format!(" edit{sent}from{peer}");
+                let chunk_bytes = chunk.len();
+                let applied = session::apply_edits_at(
+                    doc,
+                    PATH,
+                    &[session::Edit {
+                        at: *len,
+                        delete: 0,
+                        insert: chunk,
+                    }],
+                );
+                assert!(applied);
+                *len += chunk_bytes;
+                expected_body_bytes += chunk_bytes;
+                doc.commit();
+                let update = session::encode_diff(doc, vector).unwrap();
+                assert!(!update.is_empty());
+                batches.push(update);
+                *vector = session::encode_vector(doc);
+            }
+        }
+        previous_rounds = rounds;
+
+        let (opening, updates) = batches.split_first().unwrap();
+        let replay = session::new_doc();
+        let started = Instant::now();
+        replay.import(opening).unwrap();
+        let opening_import = started.elapsed();
+        let started = Instant::now();
+        for update in updates {
+            replay.import(update).unwrap();
+        }
+        let update_import = started.elapsed();
+
+        let started = Instant::now();
+        let projected = projection::project(&replay, &rules);
+        let project = started.elapsed();
+
+        let batched = session::new_doc();
+        let started = Instant::now();
+        batched.import_batch(&batches).unwrap();
+        let batch_import = started.elapsed();
+        let started = Instant::now();
+        let batched_projection = projection::project(&batched, &rules);
+        let batch_project = started.elapsed();
+        assert_eq!(batched_projection, projected);
+        assert_eq!(batched.oplog_vv(), replay.oplog_vv());
+        assert_eq!(batched.oplog_frontiers(), replay.oplog_frontiers());
+
+        let started = Instant::now();
+        let snapshot = replay.export(ExportMode::Snapshot).unwrap();
+        let snapshot_export = started.elapsed();
+        let vector = replay.oplog_vv().encode();
+        let started = Instant::now();
+        prove_coverage(
+            &snapshot,
+            &vector,
+            replay.len_changes(),
+            SnapshotMode::Full,
+            replay.is_shallow(),
+        )
+        .unwrap();
+        let snapshot_coverage = started.elapsed();
+
+        let compacted = session::new_doc();
+        let started = Instant::now();
+        compacted.import(&snapshot).unwrap();
+        let snapshot_import = started.elapsed();
+        let started = Instant::now();
+        let compacted_projection = projection::project(&compacted, &rules);
+        let snapshot_project = started.elapsed();
+
+        let replay_bytes = opening.len() + updates.iter().map(Vec::len).sum::<usize>();
+        eprintln!(
+            "{} updates, {replay_bytes} replay bytes, {} snapshot bytes: \
+             opening import {opening_import:?}, update import {update_import:?}, \
+             replay projection {project:?}, batch import {batch_import:?}, \
+             batch projection {batch_project:?}, snapshot export {snapshot_export:?}, \
+             coverage proof {snapshot_coverage:?}, snapshot import {snapshot_import:?}, \
+             snapshot projection {snapshot_project:?}",
+            updates.len(),
+            snapshot.len(),
+        );
+
+        assert_eq!(projected.texts[PATH].len(), expected_body_bytes);
+        assert_eq!(compacted_projection, projected);
+        assert_eq!(compacted.oplog_vv(), replay.oplog_vv());
+        assert_eq!(compacted.oplog_frontiers(), replay.oplog_frontiers());
+        assert_eq!(compacted.len_changes(), replay.len_changes());
+    }
+}
