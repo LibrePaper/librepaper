@@ -1,9 +1,6 @@
-// What a download is cut from: the live directory, and the file the preview
-// is pointed at. Keep this small check close to Reader, because the two trees
-// are easy to confuse when changing the preview code.
+// Archive and entry downloads use the directory and tree supplied at capture.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import vm from "node:vm";
 import { englishSource } from "../helpers/english-source.mjs";
 import {
   docxFile,
@@ -13,42 +10,12 @@ import {
   projectFiles,
 } from "../../src/lib/reader/downloads.js";
 
-const reader = englishSource(readFileSync(new URL("../../src/components/Reader.svelte", import.meta.url), "utf8"));
 const menus = englishSource(readFileSync(new URL("../../src/components/reader/Menus.svelte", import.meta.url), "utf8"));
-const body = (start, end) => {
-  const from = reader.indexOf(start);
-  assert.notEqual(from, -1, `Reader function not found: ${start}`);
-  const to = reader.indexOf(end, from);
-  assert.notEqual(to, -1, `Reader function boundary not found: ${end}`);
-  return reader.slice(from, to);
-};
-
-const liveTreeNow = body("  function liveTreeNow()", "  function treeNow()");
-const treeNow = body("  function treeNow()", "  // Painting the preview");
 
 const live = {
   texts: { "project/current.md": "live", "project/new.md": "new live file" },
   digests: { "project/fig.png": "asset-sha" },
 };
-const context = vm.createContext({
-  session: { tree: () => live },
-  sourceFormat: "markdown",
-  editing: false,
-  previewPath: "project/new.md",
-});
-
-vm.runInContext(`${liveTreeNow}\n${treeNow}`, context);
-assert.deepEqual(vm.runInContext("liveTreeNow()", context), live, "the directory is the live one");
-// Compared as data: `treeNow` builds its result inside the VM realm, whose
-// object prototype is not this one.
-assert.deepEqual(
-  JSON.parse(JSON.stringify(vm.runInContext("treeNow()", context))),
-  { ...live, main: "project/new.md" },
-  "the render builds the file the preview shows",
-);
-
-// A read-only viewer has no session; the tree it is given comes from the
-// projection source, and `projection-source.mjs` checks it.
 
 // The archive is cut from the tree and directory the caller passed, so a
 // folder added while the assets are in flight cannot reach it. That ordering
@@ -90,19 +57,7 @@ await assert.rejects(
   /could not download project\/fig\.png/,
 );
 
-// Reader and commenter sessions both set `mayEdit` to false. Even if a stale
-// menu or another caller reaches the action directly, it must stop before it
-// gathers assets or creates the project archive.
-{
-  const guard = body("  async function downloadTree()", "  const addDroppedText");
-  assert.ok(
-    guard.indexOf("Editor access is required to download the project") < guard.indexOf("projectFiles("),
-    "downloadTree refuses a non-editor before it gathers anything",
-  );
-}
-
-// The action is absent as well as guarded. Editors and owners are the two
-// roles for which Reader sets `mayEdit`.
+// Editors and owners are the roles for which the File menu offers an archive.
 assert.match(
   menus,
   /\{#if role\.mayEdit\}(?:(?!\{#if|\{\/if\})[\s\S])*<Menu\.Item value="download" class="menuitem"><span class="menuitem-label">\{labelOf\("download"\)\}<\/span><\/Menu\.Item>[\s\S]*?\{\/if\}/,

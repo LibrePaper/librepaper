@@ -244,6 +244,15 @@ try {
   assert.ok(commentsFile.text.includes("Done in the next draft."), "the export holds the reply");
   console.log("reader-download: Comments saved");
 
+  await closeMenus(); await pause(300);
+  await openDownload();
+  await choose("Download project");
+  const project = await taken(6);
+  assert.equal(project.name, `${SLUG}.zip`);
+  assert.equal(project.head.slice(0, 2), "PK", "the project is a zip");
+  assert.ok(project.text.includes("main.md"), "the project archive contains its live source file");
+  console.log("reader-download: Project archive saved");
+
   // 6. View > PDF previews in the browser. The harness serves no real PDF
   // viewer, so only the frame path and the absence of an error are checked.
   await closeMenus(); await pause(300);

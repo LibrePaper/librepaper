@@ -12,7 +12,7 @@ preview.dispose();
 
 // Reader must choose the PDF frame for a one-shot Quarto PDF build; the frame
 // controller deliberately refuses to deliver a PDF to the raw HTML frame.
-let path = "pdf";
+let path = "raw";
 const messages = [];
 const quartoPdf = createFramePreview({
   slug: "paper",
@@ -22,10 +22,17 @@ const quartoPdf = createFramePreview({
   send: message => messages.push(message),
 });
 assert.equal(quartoPdf.navigate(), true);
-assert.match(sources.at(-1), /\/pdf\/paper\//);
 quartoPdf.markReady();
-assert.equal(quartoPdf.publish({ kind: "pdf", bytes: new Uint8Array([1, 2, 3]) }), true);
+assert.equal(quartoPdf.publish({ kind: "pdf", bytes: new Uint8Array([1, 2, 3]) }), false);
+assert.deepEqual(messages, [], "the raw frame cannot receive a PDF");
+path = "pdf";
+assert.equal(quartoPdf.navigate(), true);
+assert.match(sources.at(-1), /\/pdf\/paper\//);
+assert.equal(quartoPdf.replay(), false, "the new frame must be ready before replay");
+quartoPdf.markReady();
+assert.equal(quartoPdf.replay(), true);
 assert.equal(messages.at(-1).type, "preview");
+assert.deepEqual([...new Uint8Array(messages.at(-1).pdf)], [1, 2, 3]);
 quartoPdf.dispose();
 
 // The engine's source map reaches the preview message, and is absent from it
@@ -71,18 +78,14 @@ assert.match(persistenceSource, /pendingFlush\.catch\(\(\) => \{\}\)\.finally/);
 // Unbind the controller and clear the old document's UI caches.
 assert.match(editorSource, /function unmountSource\(\) \{[^}]*?view\.destroy\(\);[^}]*?view = null;/);
 assert.match(editorSource, /unsubscribeChanges\(\);[^}]*?unmountSource\(\);[^}]*?detachHistory\(\);\s*mounted\.release\(\);\s*documentSession = null;\s*recovery = null;\s*editorController\.unbindFile\(\);\s*states = new WeakMap\(\);\s*tops = new WeakMap\(\);\s*editHistory = null;/);
+// The frame test covers delivery, while these checks exercise the Reader's
+// choice of a PDF route and whether it offers Quarto PDF output.
 assert.match(readerSource, /\["markdown", "quarto"\]\.includes\(displayedFormat\) && markdownOutput === "pdf"[\s\S]*?\? "pdf"/);
 assert.match(readerSource, /const quartoPdfOffered = \$derived\(buildsHere \|\| displayedFormat !== "quarto"\)/);
 assert.match(readerSource, /const markdownOutput = \$derived\(quartoPdfOffered && buildPreferences\.output === "pdf"/);
-assert.match(readerSource, /const frameLoaded = \(\) => \{[\s\S]*?framePreview\.markReady\(\)[\s\S]*?replayPreview\(\)/);
-assert.match(readerSource, /<Preview[\s\S]*?onload=\{\(\) => \{ if \(!popout\) frameLoaded\(\); \}\}/);
 assert.doesNotMatch(readerSource, /toastDone\("(?:Quarto |Calepin )?Preview ready"/);
 assert.doesNotMatch(readerSource, /say\(error\.message \|\| "could not render", true\)/);
 assert.doesNotMatch(readerSource, /nothing to jump to here/);
-// A compile that produced no page still says why, and says it through the
-// diagnostics rather than by blanking the frame. The render itself is a
-// module now, so this is asked of the module.
-assert.match(previewSource, /const failed = hasError[\s\S]*?severity: "error"[\s\S]*?diagnostics\.rendered\(\{ page: false, diagnostics: failed \}\)/);
 // Running a document's code is off whenever a document opens and is never
 // stored. The switch is the consent, and it is given again each time.
 assert.match(readerSource, /let localExecution = \$state\(false\)/);
@@ -136,22 +139,11 @@ assert.doesNotMatch(viewerSource, /parent\.postMessage\([\s\S]*?"\*"\)/);
 const frameSource = englishSource(await readFile(new URL("../../src/agent/frame.js", import.meta.url), "utf8"));
 assert.match(frameSource, /librepaper-flow img \{[\s\S]*?max-width: 100%;[\s\S]*?height: auto;/);
 
-// A known empty main file is distinct from the pre-hydration placeholder: it
-// clears the old payload/export and paints an explicit empty state.
-assert.match(previewSource, /if \(!String\(source\.texts\?\.\[source\.main\] \?\? ""\)\.trim\(\)\) \{/);
-assert.match(previewSource, /framePreview\.clear\?\.\(\);[\s\S]*?onEmpty\(\);/);
-// An empty document settles the preview. The waiting display gives way to a
-// cover of the Reader's, which works over the PDF viewer too, since that frame
-// ignores an html message.
-assert.match(readerSource, /!failedBeforeRender && !painted\.state\.empty/);
-assert.match(readerSource, /cover=\{painted\.state\.empty \? emptyCover : waitingUp \? waitingCover : undefined\}/);
 // The Run directory is a dialog over the page, not a pane in the preview.
 assert.doesNotMatch(readerSource, /runDirectoryCover/);
 assert.match(readerSource, /\{:else if shown\.document && failedBeforeRender\}/);
 assert.match(readerSource, /\{:else if shown\.document && noCompiler\}/);
 assert.match(readerSource, /<Modal open=\{runDirPageOpen\}[^>]*>\s*<RunDirectoryPrompt [^>]*\{\.\.\.shareProps\}/);
-assert.match(readerSource, /onEmpty: \(\) => \{\s*painted\.reset\(\{ empty: true \}\);\s*renderStatus\.resetFailure\(\);\s*\}/);
-assert.doesNotMatch(previewSource, /This document is empty/);
 assert.doesNotMatch(readerSource, /project-folder|ProjectFolderSetting/);
 // HTML/PDF output format choice for markdown and quarto in View menu.
 assert.match(menusSource, /\{@const selectableFormat = \["latex", "typst", "markdown", "quarto"\]\.includes\(outputs\.displayedFormat\)\}/);

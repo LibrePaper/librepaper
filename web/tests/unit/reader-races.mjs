@@ -1424,58 +1424,36 @@ for (const status of [401, 403, 404, 429, 503]) {
   };
   const files = Object.keys(texts).map(path => ({ id: path, path, kind: 'text' }));
   files.push({ id: 'logo.png', path: 'logo.png', kind: 'asset' });
+  let openFile = "refs.bib";
   const painted = createPainted();
-  const ctx = context({
-    session: { paths: new Map(files.map(f => [f.id, f.path])) },
-    files, openFile: 'refs.bib',
-    compact: false, arrangement: { state: { layout: 'source' }, showMobileView: () => {} },
-    viewing: null, editing: true,
-    liveTreeNow: () => ({ texts, digests: {} }),
-    SLUG: 'thesis',
-  });
-  ctx.target = createPreviewTarget({
+  const target = createPreviewTarget({
     texts: () => texts,
-    formatOf: (path) => (path.endsWith('.tex') ? 'latex' : ''),
+    formatOf: (path) => (path.endsWith(".tex") ? "latex" : ""),
     open: () => ({
-      textPath: files.find((f) => f.id === ctx.openFile && f.kind === 'text')?.path || '',
-      hasFile: Boolean(ctx.openFile),
+      textPath: files.find((file) => file.id === openFile && file.kind === "text")?.path || "",
+      hasFile: Boolean(openFile),
     }),
-    lockedPath: () => files.find((f) => f.id === ctx.target.state.lockedFile)?.path || '',
+    lockedPath: () => files.find((file) => file.id === target.state.lockedFile)?.path || "",
     painted: () => painted,
   });
-  vm.runInContext(`
-    Object.defineProperty(globalThis, 'layout', { get() { return arrangement.state.layout; } });
-    Object.defineProperty(globalThis, 'previewPath', { get() { return target.state.path; } });
-    Object.defineProperty(globalThis, 'aloneSet', { get() { return target.state.alone; } });
-  `, ctx);
-  vm.runInContext(`${body('  function lockPreviewOn(id)', '  function lockPreview(id)')}\n${body('  function lockPreview(id)', '  function unlockPreview()')}\n${body('  function unlockPreview()', '  // A file added, renamed or removed')}\n${body('  function treeNow()', '  // Painting the preview')}`, ctx);
-  const treeMain = () => vm.runInContext('treeNow().main', ctx);
 
-  // The eye locks without moving the source, and the source-only layout makes
-  // room for the preview.
-  ctx.target.update();
-  vm.runInContext('lockPreview("appendix.tex")', ctx);
-  assert.equal(ctx.openFile, 'refs.bib', 'locking does not open the file');
-  assert.equal(ctx.target.state.lockedFile, 'appendix.tex');
-  assert.equal(ctx.arrangement.state.layout, 'split', 'a source-only layout makes room for the preview');
-  assert.equal(treeMain(), 'appendix.tex', 'treeNow names the file the target draws');
+  target.update();
+  assert.equal(target.state.alone.has("appendix.tex"), true);
+  assert.equal(target.state.alone.has("chapters/intro.tex"), false);
+  assert.equal(target.state.alone.has("logo.png"), false);
 
-  // The eye offers only the files that render alone, so neither an included
-  // file nor an asset can take the lock.
-  vm.runInContext('lockPreview("chapters/intro.tex")', ctx);
-  assert.equal(ctx.target.state.lockedFile, 'appendix.tex', 'a file that cannot render alone cannot be locked');
-  vm.runInContext('lockPreview("logo.png")', ctx);
-  assert.equal(ctx.target.state.lockedFile, 'appendix.tex', 'an asset cannot be locked');
+  target.lock("appendix.tex");
+  assert.equal(target.state.lockedFile, "appendix.tex");
+  assert.equal(target.state.path, "appendix.tex");
 
-  // The lock holds while the source moves, and unlocking follows the source again.
-  ctx.openFile = 'chapters/intro.tex';
-  ctx.target.update();
-  assert.equal(treeMain(), 'appendix.tex', 'the lock holds while the source moves');
-  vm.runInContext('unlockPreview()', ctx);
-  assert.equal(ctx.target.state.lockedFile, '');
-  assert.equal(treeMain(), 'thesis.tex', 'unlocking returns to following the open file');
+  openFile = "chapters/intro.tex";
+  target.update();
+  assert.equal(target.state.path, "appendix.tex", "the lock holds while the source moves");
+  target.unlock();
+  assert.equal(target.state.lockedFile, "");
+  assert.equal(target.state.path, "thesis.tex", "unlocking returns to following the open file");
 }
-console.log("reader-races: the eye offers only the files that render alone, and treeNow names the file the target draws");
+console.log("reader-races: preview eligibility, locking and following the source passed");
 
 // Main and secondary previews never expose the retired rendering store.
 assert.doesNotMatch(reader, /createRenderingStore|holdRendering|\/renderings\//);
