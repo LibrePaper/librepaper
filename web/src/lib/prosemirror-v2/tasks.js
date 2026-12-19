@@ -32,6 +32,7 @@ export function taskDecorations(doc, tasks, activate) {
     button.type = "button";
     button.className = "pmv2-task-box";
     button.dataset.taskBox = String(task.boxAt);
+    button.dataset.taskState = state;
     button.setAttribute("aria-label", labels[state]());
     button.textContent = glyphs[state];
     button.addEventListener("click", () => {

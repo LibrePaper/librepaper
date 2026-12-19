@@ -55,10 +55,6 @@
     padding: 10px;
   }
 }
-.pmv2-content .pmv2-link > span {
-  color: var(--pm-accent, var(--color-brand, LinkText));
-  text-decoration: underline;
-}
 .pmv2-content .pmv2-link-source {
   margin-inline-start: .2em;
   padding: 0 .15em;
