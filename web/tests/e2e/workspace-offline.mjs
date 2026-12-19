@@ -1,0 +1,124 @@
+import assert from "node:assert/strict";
+import { installRoomOutage, disconnectRoom, restoreRoom } from "../helpers/room-outage.mjs";
+// Exercise a signed-in Reader's real disconnect, local durability, reload and
+// reconnect path. Requires a built binary, Chromium and disposable PostgreSQL.
+import { chromium } from "playwright-core";
+import { requireChromiumExecutable } from "../helpers/browser-executable.mjs";
+import { deploymentBinary, startDeployment, until } from "../helpers/deployment.mjs";
+
+const binary = process.argv[2] || deploymentBinary();
+const deployment = await startDeployment({ label: "workspace_offline", binary });
+if (!deployment || deployment.unavailable) {
+  throw new Error(deployment?.unavailable || `no librepaper binary at ${binary}; build it first`);
+}
+
+const original = "# Offline reader\n\nAn initial paragraph.\n";
+const firstEdit = "First edit after disconnect.";
+const reloadEdit = "Second edit after reload.";
+const pageUrl = (slug) => new URL(`/docs/${slug}`, deployment.browserBase).href;
+let browser;
+let context;
+let page;
+
+async function snapshot(slug) {
+  const response = await fetch(new URL(`/api/documents/${slug}/snapshot`, deployment.base), {
+    headers: { cookie: deployment.cookie, "x-librepaper-client": "1" },
+  });
+  const body = await response.json();
+  assert.ok(response.ok, `snapshot ${slug}: ${response.status} ${JSON.stringify(body)}`);
+  return body;
+}
+
+function textIn(snapshotBody) {
+  return Object.values(snapshotBody.texts || {}).find((text) => typeof text === "string");
+}
+
+async function editorText() {
+  return page.locator(".cm-content .cm-line").evaluateAll((lines) => lines.map((line) => line.textContent).join("\n"));
+}
+
+async function append(text) {
+  const editor = page.locator(".cm-content");
+  await editor.waitFor({ state: "visible", timeout: 15000 });
+  await editor.click();
+  await page.keyboard.press("Control+End");
+  await page.keyboard.insertText(`${text}\n`);
+  await until(`editor contains ${text}`, async () => (await editorText()).includes(text), 10000);
+}
+
+async function requestOfflineStatus() {
+  await page.waitForFunction(() => window.dispatchEvent(new Event("beforeunload", { cancelable: true })));
+  await page.keyboard.press("Control+s");
+  const status = page.locator('[role="status"]');
+  await until("offline save status", async () => {
+    const content = (await status.allTextContents()).join(" ");
+    return content.includes("Offline. Your latest changes are in this browser only");
+  }, 15000);
+}
+
+async function waitOfflineBadgeSustained() {
+  const badge = page.locator("nav .presence .presence-offline");
+  await badge.waitFor({ state: "visible", timeout: 10000 });
+  const label = await badge.textContent();
+  await new Promise((resolve) => setTimeout(resolve, 3000));
+  assert.equal(await badge.textContent(), label, "offline badge remains stable beyond the disconnect grace period");
+}
+
+async function main() {
+  browser = await chromium.launch({ executablePath: requireChromiumExecutable(), headless: true, args: ["--no-sandbox"] });
+  context = await browser.newContext({ viewport: { width: 1400, height: 900 }, ignoreHTTPSErrors: true });
+  await context.addCookies([{
+    name: "librepaper_session",
+    value: deployment.cookie.slice(deployment.cookie.indexOf("=") + 1),
+    url: deployment.browserBase,
+  }]);
+
+  const project = await deployment.publish({ title: "Offline reader", source_format: "markdown", source: original });
+  const slug = project.slug;
+  await installRoomOutage(context);
+  page = await context.newPage();
+  page.setDefaultTimeout(20000);
+  await page.goto(pageUrl(slug));
+  await page.locator(".cm-content").waitFor({ state: "visible" });
+  await until("cached Reader shell is ready", () => page.evaluate(`navigator.serviceWorker?.ready.then((registration) => Boolean(registration.active))`), 30000);
+  await until("Reader shell is cached", () => page.evaluate(`caches.match(location.href).then(Boolean)`), 30000);
+  await disconnectRoom(page);
+  await waitOfflineBadgeSustained();
+
+  await append(firstEdit);
+  await requestOfflineStatus();
+  const expected = `${original}${firstEdit}\n`;
+  await until("offline editor has exact source", async () => await editorText() === expected, 15000);
+
+  assert.equal(textIn(await snapshot(slug)), original);
+  await page.reload();
+  await until("local source before room reconnect", async () => await editorText() === expected, 20000);
+  await append(reloadEdit);
+  await requestOfflineStatus();
+  const expectedAfterReload = `${expected}${reloadEdit}\n`;
+  await until("reloaded offline editor has exact source", async () => await editorText() === expectedAfterReload, 15000);
+
+  await context.setOffline(true);
+  await page.reload();
+  await page.locator(".cm-content").waitFor({ state: "visible", timeout: 20000 });
+  await until("full offline reload hydrates both edits", async () => await editorText() === expectedAfterReload, 20000);
+  assert.equal(await page.evaluate(() => navigator.onLine), false);
+  assert.equal(textIn(await snapshot(slug)), original, "both offline edits still exist only in this profile");
+  await context.setOffline(false);
+
+  // Let the room reconnect automatically without another reload.
+  await restoreRoom(page);
+  await until("room reconnects", () => page.locator("nav .presence .presence-offline").count().then((count) => count === 0), 30000);
+  await until("exact source reaches server", async () => textIn(await snapshot(slug)) === expectedAfterReload, 30000);
+  await until("reconnected editor converges exactly", async () => await editorText() === expectedAfterReload, 30000);
+  assert.equal(textIn(await snapshot(slug)), expectedAfterReload, "server snapshot contains the exact recovered text");
+  console.log("workspace offline e2e: disconnected edits persisted, survived reload, and converged after reconnect");
+}
+
+try {
+  await main();
+} finally {
+  await context?.close();
+  await browser?.close();
+  await deployment.stop();
+}

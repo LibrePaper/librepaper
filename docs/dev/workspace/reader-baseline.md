@@ -1,8 +1,9 @@
 # Workspace Stage 2 reader baseline
 
 The baseline is `dev` at `8b6897832`. Integrated corrections are `9bd5338e9`,
-and the tested Reader source matches `9756fd699`. The three-client trace is
+and the initial Reader source matches `9756fd699`. The three-client trace is
 `f12234642` and the cross-version checks are `324d10615`.
+Offline editing and access checks were corrected in `8840dca68`.
 
 ## Environment
 
@@ -44,6 +45,9 @@ node tests/e2e/history-browser.mjs
 node tests/e2e/track-changes-browser.mjs
 node tests/e2e/visual-review-browser.mjs
 node tests/e2e/workspace-cross-version.mjs
+node tests/e2e/workspace-offline.mjs
+node tests/e2e/workspace-offline-role.mjs # metadata override scenario
+node tests/e2e/workspace-offline-revocation.mjs # real revoked editor link
 node --test editors/bridge.integration.test.mjs
 ```
 
@@ -69,6 +73,14 @@ node tests/e2e/visual-trial-browser.mjs
   editor-surface switch.
 - A local write in the debounce window counts as pending. The Reader waits
   for local persistence before claiming that offline work is kept locally.
+- The offline regression opens a real Markdown document, interrupts the room
+  while HTTP still works, edits, reloads, edits again, then reloads with all
+  network access disabled. Both edits were still local before reconnect.
+  The browser and server then converged on the exact expected text.
+- A simulated metadata downgrade to commenter disabled editing and kept the
+  pending text local until editor access returned. In a separate test the
+  owner revoked an actual editor link. The peer lost the editor and the
+  server retained the original text.
 - The original control and initial candidate timed out at `writing-peer.mjs:40`.
   Review decoration updates republished the focused cursor, triggering another
   review update. Fix `9756fd699` stops selection notifications for review-only
@@ -98,9 +110,11 @@ The Visual editor withdrew its cursor before the Neovim disconnect assertion.
 
 ## Limits
 
-Both clients unmount Source after a sustained room disconnect. The
+The installed release and the initial baseline both unmounted Source after a
+sustained room disconnect. The corrected Reader keeps it mounted. The
 cross-version trace exercises edits before disconnection and convergence
-after reconnect. It cannot establish continuous offline editing. See the
+after reconnect. Offline reload requires the Reader shell, project metadata
+and usable text to have been cached successfully in that profile. See the
 [Stage 0 evidence](baseline.md) for the separate recovery probes.
 
 Tracked changes, comment anchors and IME still need three-client coverage.

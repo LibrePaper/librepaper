@@ -370,8 +370,19 @@
     },
     onFiles: (events, active, by) => filesChanged(events, active, by),
     onAwareness: () => { if (!readerDisposed) refreshPeers(); },
-    onDocumentChanged: () => {
-      location.reload();
+    onDocumentChanged: async () => {
+      // Stop new edits before navigating away, but keep dirty state honest
+      // until its local write finishes. A failed write leaves beforeunload
+      // active so the user can choose what to do.
+      capabilityInvalidated = true;
+      ws.canEdit = false;
+      timeline.state.canEdit = false;
+      try {
+        await session?.persist();
+      } catch {
+        // The persistence adapter reports the failure to the unload guard.
+      }
+      if (!readerDisposed) location.reload();
     },
     onUnjoinable: ({ empty }) => {
       // Diagnostic record only: what the reader sees below is unchanged.
@@ -389,7 +400,8 @@
       say(error.message || m.reader_open_failed(), { kind: "problem", id: "reader:open-failed" });
     },
   });
-  const mayEdit = $derived(lifecycle.state.mayEdit);
+  let capabilityInvalidated = $state(false);
+  const mayEdit = $derived(lifecycle.state.mayEdit && !capabilityInvalidated);
   const connected = $derived(lifecycle.state.connected);
   const persistence = $derived(lifecycle.state.persistence);
   // A completed join ends the retry: the next failure may reload again.
@@ -4706,9 +4718,10 @@
   // on a reconnect keeps its file ids, and a place whose file is gone is skipped.
   const jumps = createJumps();
   const fileExists = (id) => Boolean(session?.paths?.get(id));
-  // Whether there is a text to edit yet. The directory arrives after the
-  // session joins, and the editor has nothing to bind to before then.
-  const sourceBound = $derived(Boolean(session && persistence.joined && files.some((file) => file.kind === "text")));
+  // The directory can arrive from the room or a usable local graph. A socket
+  // loss keeps authorized text available; a capability change closes editing.
+  const sourceBound = $derived(Boolean(session && mayEdit && (persistence.joined || session.usable)
+    && files.some((file) => file.kind === "text")));
   const folders = $derived(ws.folders);
   const openFile = $derived(ws.openFile);
   const rules = $derived(ws.rules);

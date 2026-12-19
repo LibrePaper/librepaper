@@ -41,10 +41,23 @@ export async function checkDeletedReviewAnchor(page, peer, format, readPersisted
   assert.equal(typeof readPersistedSource, "function", `${format}: anchor identity check needs persisted source`);
   const commentCard = client => client.locator(".comments-panel article.comment-card")
     .filter({ hasText: `Visual review thread: ${format}` }).first();
-  const commentMark = client => client.locator('.pm-paper .ProseMirror [data-review-comment]:not(.pm-review-highlight)')
-    .filter({ hasText: passage }).first();
-  await commentMark(page).waitFor({ state: "visible" });
-  await commentMark(peer).waitFor({ state: "visible" });
+  const commentId = await page.locator('.pm-paper .ProseMirror [data-review-comment]:not(.pm-review-highlight)')
+    .evaluateAll(nodes => {
+      const textById = new Map();
+      for (const node of nodes) {
+        const id = node.getAttribute("data-review-comment");
+        textById.set(id, (textById.get(id) || "") + node.textContent);
+      }
+      return [...textById].find(([, text]) => text === "The first paragraph.")?.[0] || null;
+    });
+  assert.ok(commentId, `${format}: capture the original comment id before peer edits`);
+  const commentMark = client => client.locator(`.pm-paper .ProseMirror [data-review-comment="${commentId}"]:not(.pm-review-highlight)`);
+  await commentMark(page).first().waitFor({ state: "visible" });
+  await commentMark(peer).first().waitFor({ state: "visible" });
+  for (const client of [page, peer]) {
+    assert.equal((await commentMark(client).allTextContents()).join(""), passage,
+      `${format}: original comment id marks the exact passage`);
+  }
 
   // Put identical prose in a different paragraph before removing the
   // annotated one. The later text must not become the old comment's anchor.
@@ -64,7 +77,10 @@ export async function checkDeletedReviewAnchor(page, peer, format, readPersisted
   }, 60000);
 
   for (const client of [page, peer]) {
-    await commentMark(client).click();
+    // A peer caret can split the comment into adjacent marked fragments.
+    // Click the first fragment by the original id, after checking their exact
+    // concatenated passage above.
+    await commentMark(client).first().click();
     await commentCard(client).waitFor({ state: "visible" });
   }
   await peer.waitForTimeout(1100); // Separate insertion and deletion in the shared editor undo history.

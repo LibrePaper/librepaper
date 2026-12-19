@@ -352,6 +352,9 @@ export function createProjectSession({
   // Whether this browser has been given the server's copy since the socket
   // last came up. Until it has, what is here may be behind.
   let joined = false;
+  // Once this session has a complete, usable local text graph, it remains
+  // usable across a room disconnect. An unresolved local copy does not qualify.
+  let usable = false;
   let presenceTimer = null;
   const pendingPresence = new Set();
   // The server refused an update because it had nowhere to keep it, and is
@@ -607,6 +610,10 @@ export function createProjectSession({
       // A failure the persistence reported first stays a failure.
       if (hydration === "pending") hydration = "done";
       hydrationMs = Date.now() - createdAt;
+      if (hydration === "done" && !persister?.hydrationFacts?.().deferredPieces && doc.oplogVersion().toJSON().size > 0) {
+        usable = true;
+        report();
+      }
     }, () => {
       hydration = "failed";
       hydrationMs = Date.now() - createdAt;
@@ -964,6 +971,7 @@ export function createProjectSession({
     shortCompare = null;
     shortMissingPeers = null;
     joined = true;
+    usable = true;
     if (mayEdit && !standalone) startHeartbeat();
     announcePresence();
     if (mayEdit) catchUp(vector);
@@ -990,6 +998,9 @@ export function createProjectSession({
     },
     get joined() {
       return joined;
+    },
+    get usable() {
+      return usable;
     },
 
     /// When the server last acknowledged this browser's work, in epoch

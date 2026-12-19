@@ -174,6 +174,85 @@ function sourceLog() {
   return { base, row1, row2, head, text };
 }
 
+// Reader source availability follows a complete local graph, not socket
+// connectivity or a partial server base. Hydration must finish successfully
+// and must not leave recovery pieces unresolved before it qualifies.
+{
+  const { base, row1, row2, head } = sourceLog();
+  const empty = createProjectSession({ send: () => {}, onState: () => {} });
+  try {
+    assert.equal(empty.usable, false, "an empty session has no source to edit");
+    await empty.start({ protocol: "librepaper.room.v3", vector: "", updates: [] });
+    assert.equal(empty.usable, true, "a completed empty room can accept its first file");
+  } finally {
+    empty.leave();
+  }
+
+  const partial = createProjectSession({ send: () => {}, onState: () => {} });
+  try {
+    await partial.start({ protocol: "librepaper.room.v3", vector: encode(head.encode()), base: encode(base), updates: [] });
+    assert.equal(partial.joined, false);
+    assert.equal(partial.usable, false, "a base that falls short of the advertised head is not yet usable");
+    await partial.rows({ protocol: "librepaper.room.v3", vector: encode(head.encode()), updates: [encode(row1), encode(row2)] });
+    assert.equal(partial.joined, true);
+    assert.equal(partial.usable, true, "the complete server graph makes source usable");
+    partial.disconnected();
+    assert.equal(partial.joined, false);
+    assert.equal(partial.usable, true, "a successful source remains usable after disconnect");
+  } finally {
+    partial.leave();
+  }
+
+  const hydrated = createProjectSession({
+    send: () => {}, onState: () => {},
+    persistence: { open(doc, events) {
+      doc.import(base);
+      events.hydrated();
+      return { hydration: Promise.resolve(), hydrationFacts: () => ({ deferredPieces: 0 }), close() {} };
+    } },
+  });
+  try {
+    assert.equal(hydrated.joined, false, "stored data can load before any room join");
+    await Promise.resolve();
+    await Promise.resolve();
+    assert.equal(hydrated.usable, true, "successfully hydrated stored text is usable before join");
+  } finally {
+    hydrated.leave();
+  }
+
+  const unresolved = createProjectSession({
+    send: () => {}, onState: () => {},
+    persistence: { open(doc, events) {
+      doc.import(base);
+      events.hydrated();
+      return { hydration: Promise.resolve(), hydrationFacts: () => ({ deferredPieces: 1 }), close() {} };
+    } },
+  });
+  try {
+    await Promise.resolve();
+    await Promise.resolve();
+    assert.equal(unresolved.usable, false, "hydration with unresolved recovery pieces is not usable");
+  } finally {
+    unresolved.leave();
+  }
+
+  const failed = createProjectSession({
+    send: () => {}, onState: () => {},
+    persistence: { open(doc, events) {
+      doc.import(base);
+      events.hydrated();
+      return { hydration: Promise.reject(new Error("storage read failed")), hydrationFacts: () => ({ deferredPieces: 0 }), close() {} };
+    } },
+  });
+  try {
+    await Promise.resolve();
+    await Promise.resolve();
+    assert.equal(failed.usable, false, "a failed hydration never makes stored bytes available");
+  } finally {
+    failed.leave();
+  }
+}
+
 // Join from an empty vector (§6.2 step 5): the base arrives inline on
 // `doc-state` and the rows that came after it arrive on the `doc-rows` that
 // follows. Both advertise the full server vector, so the base frame cannot
