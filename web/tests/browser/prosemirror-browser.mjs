@@ -49,6 +49,70 @@ import { requireChromiumExecutable } from "../helpers/browser-executable.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = dirname(dirname(dirname(here)));
+
+async function checkVisualWriter(page) {
+  const source = "Alpha beta.\n\nFollowing paragraph.";
+  const inserted = source.replace("Alpha", "Alpha🙂é");
+  const visual = page.locator(".pmv2-content");
+  const mount = async (tracking = false) => {
+    await page.evaluate(({ source, tracking }) => window.mountCustomPaper("markdown", source, "default", {
+      tracking, me: { who: "writer", author: "Writer" },
+    }), { source, tracking });
+    await visual.waitFor({ state: "visible" });
+    await page.evaluate(() => window.observeVisualWrites());
+  };
+  const read = () => page.evaluate(() => window.readVisualWrites());
+  const assertSource = (result, expected) => {
+    assert.equal(result.source, expected);
+    assert.equal(result.mirror, expected);
+    const from = expected.indexOf("paragraph");
+    assert.deepEqual(result.anchor, { from, to: from + "paragraph".length, exact: "paragraph" });
+  };
+  const type = insert => page.evaluate(insert => window.typeVisualText(insert), insert);
+  const caret = () => page.evaluate(() => window.caretAt("Alpha", 5));
+
+  await mount();
+  assert.equal(await caret(), true);
+  await type("🙂é");
+  const insertion = await read();
+  assertSource(insertion, inserted);
+  assert.deepEqual(insertion.writes, [{ annotation: "undo", source: inserted }], "Visual insertion mirrors one committed write");
+  await page.keyboard.press("Control+z");
+  assertSource(await read(), source);
+  await page.keyboard.press("Control+Shift+z");
+  assertSource(await read(), inserted);
+  await page.evaluate(() => window.switchSource(false));
+  await page.locator(".editorhost .cm-content").waitFor({ state: "visible" });
+  assertSource(await read(), inserted);
+  await page.evaluate(() => window.switchSource(true));
+  await visual.getByText("Alpha🙂é beta.", { exact: true }).waitFor({ state: "visible" });
+  assertSource(await read(), inserted);
+
+  await mount(true);
+  assert.equal(await caret(), true);
+  await type("X");
+  const trackedSource = source.replace("Alpha", "AlphaX");
+  const tracked = await read();
+  assertSource(tracked, trackedSource);
+  assert.deepEqual(tracked.writes, [{ annotation: "undo", source: trackedSource }], "tracked insertion also mirrors one committed write");
+  const tracking = () => page.evaluate(() => window.changes().map(({ who, inserted, deleted }) => ({ who, inserted, deleted })));
+  assert.deepEqual(await tracking(), [{ who: "writer", inserted: "X", deleted: "" }]);
+  await page.keyboard.press("Control+z");
+  assertSource(await read(), source);
+  assert.deepEqual(await tracking(), []);
+  await page.keyboard.press("Control+Shift+z");
+  assertSource(await read(), trackedSource);
+  assert.deepEqual(await tracking(), [{ who: "writer", inserted: "X", deleted: "" }]);
+
+  await mount();
+  await page.evaluate(() => window.editorComponent().selectIn(window.activeFile(), 6, 10));
+  await type("new");
+  const replacement = await read();
+  const replaced = source.replace("beta", "new");
+  assertSource(replacement, replaced);
+  assert.deepEqual(replacement.writes, [{ annotation: null, source: replaced }], "Visual replacement writes through the original CodeMirror path");
+}
+
 const temporary = mkdtempSync(join(tmpdir(), "librepaper-prosemirror-browser-"));
 const output = join(temporary, "build");
 const entry = join(temporary, "entry.js");
@@ -64,6 +128,10 @@ const pageSource = [
   `import { tick } from ${JSON.stringify(join(root, "web/node_modules/svelte/src/index-client.js"))};`,
   `import { join as joinSession } from ${JSON.stringify(join(root, "web/src/lib/collab.js"))};`,
   `import { LoroDoc } from "loro-crdt";`,
+  `import { StateEffect } from ${JSON.stringify(join(root, "web/node_modules/@codemirror/state/dist/index.js"))};`,
+  `import { EditorView } from ${JSON.stringify(join(root, "web/node_modules/@codemirror/view/dist/index.js"))};`,
+  `import { loroSyncAnnotation } from ${JSON.stringify(join(root, "web/vendor/loro-codemirror/sync.ts"))};`,
+  `import { createAnchor } from ${JSON.stringify(join(root, "web/src/lib/anchors.js"))};`,
   `import { listChanges, reject, accept } from ${JSON.stringify(join(root, "web/src/lib/track-changes.js"))};`,
   `import { documentFonts } from ${JSON.stringify(join(root, "web/src/lib/document-fonts.js"))}; window.documentFonts = documentFonts;`,
   `import houseCss from ${JSON.stringify(join(root, "web/src/lib/house-css.js"))}; window.houseCss = houseCss;`,
@@ -79,6 +147,38 @@ const pageSource = [
   `window.addTestFile = (path,text) => current.session.addText(path,text);
   window.showTestFile = async (id,format) => { current.file=id; current.format=format; current.component.$set({file:id,format}); await tick(); };`,
   `window.currentText = () => current.session.textOf(current.file).toString();`,
+  `window.observeVisualWrites = () => {
+    const { doc } = current.session;
+    const { file } = current;
+    const source = currentText();
+    const exact = "paragraph";
+    const from = source.indexOf(exact), to = from + exact.length;
+    createAnchor(doc, file, "visual-writer-anchor", from, to, {
+      exact, prefix: source.slice(0, from), suffix: source.slice(to),
+    });
+    doc.commit();
+    current.session.anchors.load(file);
+    const writes = [];
+    const mirror = EditorView.findFromDOM(current.host.querySelector(".cm-editor"));
+    mirror.dispatch({ effects: StateEffect.appendConfig.of(EditorView.updateListener.of(update => {
+      for (const transaction of update.transactions) if (transaction.docChanged) {
+        writes.push({ annotation: transaction.annotation(loroSyncAnnotation) ?? null, source: transaction.newDoc.toString() });
+      }
+    })) });
+    window.readVisualWrites = () => {
+      const { text, anchors } = current.session.anchors.get(file);
+      const anchor = anchors.find(item => item.id === "visual-writer-anchor");
+      return {
+        writes: writes.splice(0), source: currentText(), mirror: mirror.state.doc.toString(),
+        anchor: anchor && { from: anchor.from, to: anchor.to, exact: text.slice(anchor.from, anchor.to) },
+      };
+    };
+  };`,
+  `window.typeVisualText = insert => {
+    const view = document.querySelector(".pm-paper").pmV2.view;
+    const { from, to } = view.state.selection;
+    return view.props.handleTextInput(view, from, to, insert);
+  };`,
   `window.staleVisualPaneCheck = async () => { const oldView=document.querySelector('.pm-paper').pmV2.view; const before=current.session.textOf(current.file).toString(); await switchSource(false); const transaction=oldView.state.tr.insertText('STALE',1); try { oldView.dispatch(transaction); } catch (error) { if (!oldView.isDestroyed) throw error; } await tick(); const after=current.session.textOf(current.file).toString(); await switchSource(true); return {before,after,detached:!oldView.dom.isConnected}; };`,
   `window.remoteInsert = (text, at) => { const target=current.session.doc; const peer=new LoroDoc(); peer.import(target.export({mode:"snapshot"})); peer.getMap("files").get(current.file).insert(at,text); peer.commit(); target.import(peer.export({mode:"update",from:target.oplogVersion()})); };`,
   `window.remoteDelete = (from, to) => { const target=current.session.doc; const peer=new LoroDoc(); peer.import(target.export({mode:"snapshot"})); peer.getMap("files").get(current.file).delete(from,to-from); peer.commit(); target.import(peer.export({mode:"update",from:target.oplogVersion()})); };`,
@@ -224,6 +324,7 @@ try {
       const stalePane = await page.evaluate("staleVisualPaneCheck()");
       assert.equal(stalePane.after, stalePane.before, "a detached Visual pane cannot commit an edit to the active file");
       assert.equal(stalePane.detached, true, "switching to Source detaches the old Visual pane");
+      await checkVisualWriter(page);
       await checkV2TableNavigation(page);
       await checkV2Org(page);
       await checkV2Outputs(page);

@@ -260,7 +260,7 @@
   import { CHANGES, PRUNE_ORIGIN, resolveFile, resolveFileCached, trackedSplices, untrackedSplices, prune } from "../lib/track-changes.js";
   import { DIRECTORY_ORIGIN } from "../lib/project-session.js";
   import { ANCHORS_ORIGIN, fragmentRangesFor } from "../lib/anchors.js";
-  import { captureBoundTracking, commitBoundAnchors, commitBoundTracking, readEditSnapshot } from "../lib/edit-transactions.js";
+  import { captureBoundTracking, commitBoundAnchors, commitBoundTracking, readEditSnapshot, submitEditTransaction } from "../lib/edit-transactions.js";
   import { projectDirectory, projectPaths } from "../lib/projection.js";
   import { openingFile } from "../lib/opening.js";
   import { toLf, healLineEndings, LINE_ENDINGS_ORIGIN } from "../lib/line-endings.js";
@@ -965,10 +965,30 @@
     return pmTarget?.owner ? pmRecoveryByDocument.get(pmTarget.owner) ?? {} : {};
   });
   function makePMTarget(owner, id, targetView, path) {
+    const getEditSnapshot = () => owner === session?.doc && id === showing
+      ? readEditSnapshot(owner, id, pathOfDoc(owner, id), selectionRevision) : null;
     return { owner, id, view: targetView, path,
       editFile: { doc: owner, fileId: id, containerId: getTextFromDoc(id)?.id },
-      getEditSnapshot: () => owner === session?.doc && id === showing
-        ? readEditSnapshot(owner, id, pathOfDoc(owner, id), selectionRevision) : null,
+      getEditSnapshot,
+      submitVisualInsertion(plan) {
+        if (targetView !== view || targetView.state.readOnly) return null;
+        const history = targetView.state.field(editHistoryField, false);
+        const result = submitEditTransaction(plan, {
+          readSnapshot: getEditSnapshot,
+          history,
+          anchors: session.anchors, anchorMemory: session.anchorMemory,
+          tracked, me, schedulePrune: scheduleIdlePrune,
+          // The source Vim plugin skips the annotated mirror update.
+          onTextCommit: () => history?.onVimLocalEdit(),
+          onCommitted(edits) {
+            targetView.dispatch({
+              changes: edits,
+              annotations: [loroSyncAnnotation.of("undo"), Transaction.addToHistory.of(false)],
+            });
+          },
+        });
+        return result.accepted ? result.snapshots[0] : null;
+      },
       // Teardown may report a draft after the next document became active.
       // Bind ownership when creating the pane, not when receiving its callback.
       onRecovery: (fileId, recovery) => updatePMRecovery(owner, fileId, recovery),
@@ -2630,7 +2650,7 @@
 
 {#if useProseMirror && pmTarget}
   {#key pmTarget}
-    <ProseMirrorPane bind:this={pmPane} target={pmTarget.view} isActive={(paneToken) => pmPane?.mountToken() === paneToken && pmTarget?.id === showing && pmTarget?.owner === session?.doc} format={documentFormat(pmTarget.path)} spellcheck={proofing !== "off" && !usesHarper(proofing, documentFormat(pmTarget.path), () => pmTarget.view.state.doc.toString())} project={() => paperProject(pmTarget.path)} subscribeProject={(refresh) => watchIncludeFiles(refresh, pmTarget.id)} sourcePath={pmTarget.path} fileId={pmTarget.id} bibliography={bibliographyEntries()} keys={keys} review={pmReview} quartoResults={(path) => quartoResults?.(path) ?? null} {resultsRevision} recoveryDraft={pmRecoveryByFile[pmTarget.id] ?? null} onRecovery={pmTarget.onRecovery} onCaret={() => oncaret?.()} getSelectionRevision={() => selectionRevision} editFile={pmTarget.editFile} getEditSnapshot={pmTarget.getEditSnapshot} activeFile={() => pmTarget?.id} onEditInSource={onEditInSource} canEditInSource={Boolean(onEditInSource) && !tracked && !suggestOnly} peers={remoteVisualPeers} onPresence={visualSelectionChanged} />
+    <ProseMirrorPane bind:this={pmPane} target={pmTarget.view} isActive={(paneToken) => pmPane?.mountToken() === paneToken && pmTarget?.id === showing && pmTarget?.owner === session?.doc} format={documentFormat(pmTarget.path)} spellcheck={proofing !== "off" && !usesHarper(proofing, documentFormat(pmTarget.path), () => pmTarget.view.state.doc.toString())} project={() => paperProject(pmTarget.path)} subscribeProject={(refresh) => watchIncludeFiles(refresh, pmTarget.id)} sourcePath={pmTarget.path} fileId={pmTarget.id} bibliography={bibliographyEntries()} keys={keys} review={pmReview} quartoResults={(path) => quartoResults?.(path) ?? null} {resultsRevision} recoveryDraft={pmRecoveryByFile[pmTarget.id] ?? null} onRecovery={pmTarget.onRecovery} onCaret={() => oncaret?.()} getSelectionRevision={() => selectionRevision} editFile={pmTarget.editFile} getEditSnapshot={pmTarget.getEditSnapshot} submitVisualInsertion={pmTarget.submitVisualInsertion} activeFile={() => pmTarget?.id} onEditInSource={onEditInSource} canEditInSource={Boolean(onEditInSource) && !tracked && !suggestOnly} peers={remoteVisualPeers} onPresence={visualSelectionChanged} />
   {/key}
 {/if}
 <div class="editorhost" bind:this={host} style:display={useProseMirror ? "none" : undefined}></div>

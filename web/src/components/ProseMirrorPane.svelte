@@ -11,7 +11,7 @@
   import { VERBS } from "../lib/annotating.js";
   import { rankEntries, entryLabel, entryDetail } from "../lib/bibliography.js";
 
-  let { target, format, spellcheck = false, project, subscribeProject = null, sourcePath = null, fileId, activeFile, isActive = () => true, bibliography = [], keys = "default", review = null, recoveryDraft = null, quartoResults = null, resultsRevision = "", onRecovery = () => {}, onCaret = () => {}, getSelectionRevision, editFile, getEditSnapshot, onEditInSource = null, canEditInSource = false, peers = [], onPresence = () => {} } = $props();
+  let { target, format, spellcheck = false, project, subscribeProject = null, sourcePath = null, fileId, activeFile, isActive = () => true, bibliography = [], keys = "default", review = null, recoveryDraft = null, quartoResults = null, resultsRevision = "", onRecovery = () => {}, onCaret = () => {}, getSelectionRevision, editFile, getEditSnapshot, submitVisualInsertion, onEditInSource = null, canEditInSource = false, peers = [], onPresence = () => {} } = $props();
   let host = $state(null);
   let editor;
   let activeMarks = $state(/** @type {string[]} */ ([]));
@@ -270,13 +270,17 @@
     const changes = validateEditPlan(intent, live);
     if (!changes || sourceString(view.state.doc) !== live.source) return false;
     if (!changes.length) return { source: live.source, revision: live.revision };
+    const [{ from, to, insert }] = changes;
+    const useWriter = !plan.isolateUndo && changes.length === 1 && from === to && insert.length > 0 && !insert.includes("\n");
+    let written;
     transactionGroups.run(view.state.field(undoManagerField, false), plan.isolateUndo, () => {
       applying = true;
       try {
-        view.dispatch({ changes: changes.map(({from, to, insert}) => ({from, to, insert})) });
+        if (useWriter) written = submitVisualInsertion(intent);
+        else view.dispatch({ changes: changes.map(({from, to, insert}) => ({from, to, insert})) });
       } finally { applying = false; }
     });
-    const result = acknowledgeEditPlan(intent, getEditSnapshot());
+    const result = useWriter ? written : acknowledgeEditPlan(intent, getEditSnapshot());
     if (!result || sourceString(view.state.doc) !== result.source) return false;
     projectedRevision = result.revision;
     return { source: result.source, revision: result.revision };

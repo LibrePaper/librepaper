@@ -154,13 +154,15 @@ function coalesceEdits(changes) {
   return edits;
 }
 
-/** Submit a synchronous edit to a Loro document without a mounted editor. The
+/** Submit a synchronous edit to a Loro document. The
  * adapter owns the live file lookup, source revision and capability gate.
+ * A mounted adapter can mirror the committed edits and advance its revision
+ * in onCommitted before the acknowledgment reads a fresh snapshot.
  * A committed mismatch requires reconciliation before another submission.
  * @param {EditPlan} plan
- * @param {{readSnapshot: (fileId: string) => EditSnapshot | null, anchors?: import('./anchors.js').AnchorIndex, anchorMemory?: import('./anchors.js').MoveMemory, tracked?: boolean, me?: {who: string, author: string}, origin?: string, selection?: {anchor: number, head: number}, schedulePrune?: () => void}} options
+ * @param {{readSnapshot: (fileId: string) => EditSnapshot | null, anchors?: import('./anchors.js').AnchorIndex, anchorMemory?: import('./anchors.js').MoveMemory, tracked?: boolean, me?: {who: string, author: string}, origin?: string, selection?: {anchor: number, head: number}, schedulePrune?: () => void, history?: Pick<ReturnType<typeof import("./edit-history.js").createEditHistory>, "beforeLocalEdit" | "afterLocalEdit">, onTextCommit?: () => void, onCommitted?: (edits: Omit<SourceEdit, "expected">[]) => void}} options
  */
-export function submitEditTransaction(plan, { readSnapshot, anchors, anchorMemory, tracked = false, me, origin, selection, schedulePrune }) {
+export function submitEditTransaction(plan, { readSnapshot, anchors, anchorMemory, tracked = false, me, origin, selection, schedulePrune, history, onTextCommit, onCommitted }) {
   const live = plan?.file && readSnapshot(plan.file.fileId);
   const changes = validateEditPlan(plan, live);
   if (!changes) return { accepted: false, reason: "stale-or-invalid-plan" };
@@ -176,17 +178,24 @@ export function submitEditTransaction(plan, { readSnapshot, anchors, anchorMemor
 
   const snapshot = captureBoundTracking(doc, fileId);
   if (anchors && anchors.get(fileId).text !== live.source) anchors.load(fileId);
-  let shift = 0;
-  for (const { from, to, insert } of edits) {
-    const removed = to - from;
-    if (removed) text.delete(from + shift, removed);
-    if (insert) text.insert(from + shift, insert);
-    shift += insert.length - removed;
+  history?.beforeLocalEdit();
+  try {
+    let shift = 0;
+    for (const { from, to, insert } of edits) {
+      const removed = to - from;
+      if (removed) text.delete(from + shift, removed);
+      if (insert) text.insert(from + shift, insert);
+      shift += insert.length - removed;
+    }
+    doc.commit(origin === undefined ? undefined : { origin });
+    onTextCommit?.();
+  } finally {
+    history?.afterLocalEdit();
   }
-  doc.commit(origin === undefined ? undefined : { origin });
   const batches = [{ before: () => live.source, edits }];
   const createdFragments = commitBoundTracking({ doc, fileId, snapshot, readBatches: () => batches, tracked, me: me ?? { who: "", author: "" }, schedulePrune });
   if (anchors) commitBoundAnchors({ doc, fileId, anchors, anchorMemory, batches, createdFragments });
+  onCommitted?.(edits);
   const result = acknowledgeEditPlan(plan, readSnapshot(fileId));
   if (!result || text.toString() !== result.source) return { accepted: false, reason: "result-mismatch", committed: true };
   return { accepted: true, snapshots: [result], selection };

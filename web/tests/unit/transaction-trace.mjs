@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { EditorState } from "@codemirror/state";
+import { EditorState, Transaction } from "@codemirror/state";
 import { LoroDoc, LoroText } from "loro-crdt";
 import { LoroSyncPluginValue, loroSyncAnnotation } from "../../vendor/loro-codemirror/sync.ts";
+import { UndoPluginValue } from "../../vendor/loro-codemirror/undo.ts";
 import {
   ANCHORS_ORIGIN,
   AnchorIndex,
@@ -16,6 +17,7 @@ import {
   readEditSnapshot,
   submitEditTransaction,
 } from "../../src/lib/edit-transactions.js";
+import { createEditHistory } from "../../src/lib/edit-history.js";
 import { planCommentAnchorFollowing } from "../../src/lib/comment-anchor-following.js";
 import {
   planEditBatches,
@@ -63,11 +65,13 @@ function snapshot(doc, text) {
   };
 }
 
-function legacyUpdate({ doc, text, index, memory }, transactions) {
+function legacyUpdate({ doc, text, index, memory }, transactions, history) {
   const before = resolveFile(doc, FILE);
   const binding = new LoroSyncPluginValue({ state: transactions.at(-1).state }, doc, () => text);
   try {
+    history?.beforeLocalEdit();
     binding.update({ docChanged: true, transactions });
+    history?.afterLocalEdit();
   } finally {
     binding.destroy();
   }
@@ -221,4 +225,105 @@ test("adjacent replacements match CodeMirror's tracked deletion and anchor", () 
   assert.deepEqual(final.gaps.map(({ deleted }) => deleted), [["two"]]);
   assert.equal(final.anchors[0].detached, true);
   assert.equal(final.anchors[0].fragment.text, "two");
+});
+
+test("a shared Visual insertion matches the binding at a mode boundary through undo and redo", async () => {
+  async function exercise(useShared) {
+    const current = fixture();
+    const { doc, text, commits } = current;
+    const history = createEditHistory(doc, { mergeInterval: Number.MAX_SAFE_INTEGER, ownsVisualCaret: () => true });
+    let revision = 0;
+    const view = {
+      state: EditorState.create({ doc: SOURCE }),
+      dispatch(spec) {
+        const transaction = this.state.update(spec);
+        this.state = transaction.state;
+        if (transaction.docChanged) revision++;
+        binding.update({ docChanged: transaction.docChanged, transactions: [transaction] });
+      },
+    };
+    const binding = new LoroSyncPluginValue(view, doc, () => text);
+    const undoBinding = new UndoPluginValue(view, doc, history.bindingManager(), () => text);
+    function boundEdit(edit) {
+      const transaction = view.state.update({ changes: edit });
+      view.state = transaction.state;
+      revision++;
+      legacyUpdate(current, [transaction], history);
+    }
+
+    try {
+      history.setVisualMode(false);
+      boundEdit({ from: SOURCE.length, insert: "!" });
+      assert.equal(history.setVisualMode(true), true);
+      const live = readEditSnapshot(doc, FILE, "draft.md", revision);
+      const edit = { from: 0, to: 0, insert: "A " };
+      if (useShared) {
+        const plan = {
+          file: live.file, baseRevision: live.revision, baseSource: live.source,
+          source: edit.insert + live.source, changes: [{ ...edit, expected: "" }],
+        };
+        const phases = [];
+        const target = {
+          ...editTarget(current, () => revision),
+          history: {
+            beforeLocalEdit() { phases.push("before"); history.beforeLocalEdit(); },
+            afterLocalEdit() { phases.push("after"); history.afterLocalEdit(); },
+          },
+          schedulePrune: () => phases.push("prune"),
+          onCommitted(edits) {
+            phases.push("mirror");
+            view.dispatch({
+              changes: edits,
+              annotations: [loroSyncAnnotation.of("undo"), Transaction.addToHistory.of(false)],
+            });
+          },
+        };
+        const beforeState = view.state;
+        const beforeCommits = commits.length;
+        assert.equal(submitEditTransaction({ ...plan, baseRevision: revision - 1 }, target).accepted, false);
+        assert.deepEqual(phases, []);
+        assert.equal(view.state, beforeState);
+        assert.equal(commits.length, beforeCommits);
+        assert.equal(text.toString(), live.source);
+
+        const result = submitEditTransaction(plan, target);
+        assert.equal(result.accepted, true);
+        assert.equal(result.snapshots[0].revision, live.revision + 1);
+        assert.deepEqual(phases, ["before", "after", "prune", "mirror"]);
+      } else {
+        boundEdit(edit);
+      }
+
+      function read() {
+        assert.equal(view.state.doc.toString(), text.toString());
+        return snapshot(doc, text);
+      }
+      const applied = read();
+      const writes = [...commits];
+      assert.equal(applied.source, "A one two three!");
+      assert.deepEqual(applied.changes.map(({ from, to }) => [from, to]), [[0, 2], [15, 16]]);
+      assert.deepEqual(applied.anchors.map(({ from, to, exact }) => [from, to, exact]), [[6, 9, "two"]]);
+      assert.equal(history.undo(), true);
+      await Promise.resolve();
+      const undone = read();
+      assert.equal(undone.source, "one two three!");
+      assert.deepEqual(undone.changes.map(({ from, to }) => [from, to]), [[13, 14]]);
+      assert.equal(history.undo(), true);
+      await Promise.resolve();
+      assert.equal(read().source, SOURCE);
+      assert.equal(history.redo(), true);
+      await Promise.resolve();
+      assert.deepEqual(read(), undone);
+      assert.equal(history.redo(), true);
+      await Promise.resolve();
+      assert.deepEqual(read(), applied);
+      return { writes, applied, undone };
+    } finally {
+      undoBinding.destroy();
+      binding.destroy();
+      history.destroy();
+    }
+  }
+
+  assert.deepEqual(await exercise(true), await exercise(false));
 });

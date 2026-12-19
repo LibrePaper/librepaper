@@ -13,6 +13,7 @@ if (!deployment || deployment.unavailable) {
 }
 
 const original = "# Offline reader\n\nAn initial paragraph.\n";
+const visualEdit = " Café 東京 🌱";
 const firstEdit = "First edit after disconnect.";
 const reloadEdit = "Second edit after reload.";
 const pageUrl = (slug) => new URL(`/docs/${slug}`, deployment.browserBase).href;
@@ -85,9 +86,21 @@ async function main() {
   await disconnectRoom(page);
   await waitOfflineBadgeSustained();
 
+  const visual = page.getByRole("switch", { name: "Visual mode" });
+  await visual.click();
+  const prose = page.locator(".pm-paper .ProseMirror");
+  await prose.getByText("An initial paragraph.", { exact: true }).click();
+  await page.keyboard.press("End");
+  await page.keyboard.insertText(visualEdit);
+  const editedParagraph = `An initial paragraph.${visualEdit}`;
+  await prose.getByText(editedParagraph, { exact: true }).waitFor({ state: "visible" });
+  await visual.click();
+  const expectedVisual = original.replace("An initial paragraph.", editedParagraph);
+  await until("offline Visual edit appears exactly in Source", async () => await editorText() === expectedVisual, 15000);
+
   await append(firstEdit);
   await requestOfflineStatus();
-  const expected = `${original}${firstEdit}\n`;
+  const expected = `${expectedVisual}${firstEdit}\n`;
   await until("offline editor has exact source", async () => await editorText() === expected, 15000);
 
   assert.equal(textIn(await snapshot(slug)), original);
@@ -101,9 +114,9 @@ async function main() {
   await context.setOffline(true);
   await page.reload();
   await page.locator(".cm-content").waitFor({ state: "visible", timeout: 20000 });
-  await until("full offline reload hydrates both edits", async () => await editorText() === expectedAfterReload, 20000);
+  await until("full offline reload hydrates all edits", async () => await editorText() === expectedAfterReload, 20000);
   assert.equal(await page.evaluate(() => navigator.onLine), false);
-  assert.equal(textIn(await snapshot(slug)), original, "both offline edits still exist only in this profile");
+  assert.equal(textIn(await snapshot(slug)), original, "offline edits still exist only in this profile");
   await context.setOffline(false);
 
   // Let the room reconnect automatically without another reload.
