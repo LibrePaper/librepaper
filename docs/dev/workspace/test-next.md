@@ -12,6 +12,16 @@ These are local results using the release benchmark binary and throughput checks
 
 `make test` passed 1,781 Rust tests (453 skipped), 1,574 web tests and 3,081 tooling tests before the last grouped-undo changes. After those changes, 145 focused web tests, the Chromium anchor fixture and type checks passed. The seeded Rust–JavaScript history test also passed.
 
+## Stage 16 progress
+
+The [live history scenario](../../../web/tests/e2e/history-browser.mjs) mounts the owner's Source editor and history comparison, restores through the UI, and checks the exact restored source in fresh server reads. Two authenticated authors create and edit discussion through the server API. Reads as each author compare thread and reply IDs, order, attribution, bodies, and resolution across restore, including discussion added after the checkpoint. A thread anchored after an emoji checks immutable original identity, exact UTF-16 endpoints, file identity, and the attachment's tree digest across source edits and restore. The scenario covers mounted Source and history UI and two-author discussion durability. Visual attachment display, two-author presence, reply races during restore, and trim with two editors remain open.
+
+The [seeded collaboration campaign](../../../web/tests/unit/collaboration-campaign.mjs) now checks cached anchor results against fresh resolution on each replica, including inactive files, local operations, rejoin and reordered delivery. It checks exact source through an offscreen insertion, undo, redo, and a second undo, then checks the original notes passage and converged anchor results. This is replica-level evidence. The separate intent seeds and cross-runtime corpus below remain open.
+
+The [editing mutation catalogue](../../../tools/test/mutations-editing.mjs) adds six cases covering document-session observer and snapshot guards, controller selection and Insert-target invalidation, and the Insert rebase boundary.
+
+Stage 13 retired the old CodeMirror Visual harness and moved typing qualification to a [live Visual fixture](legacy-visual.md). Source keeps native CodeMirror input and Visual keeps ProseMirror input. Both use the shared editing core.
+
 ## 1. Test discussion and history together
 
 Start with two authors on a real deployment. The current restore path replaces source while discussion lives in separate database records. Specify current discussion as the expected result, including threads added after the checkpoint. Submitted comment and reply edits do not enter document undo. Reverse one by editing it back and verify that document undo leaves both bodies alone.

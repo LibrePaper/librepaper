@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { setImmediate } from "node:timers/promises";
 import { UndoManager } from "loro-crdt";
 import { ANCHORS_ORIGIN, createAnchor, resolveAnchors } from "../../src/lib/anchors.js";
 import { createProjectSession } from "../../src/lib/project-session.js";
@@ -361,5 +362,11 @@ test("seeded collaboration survives concurrent editing and delayed room delivery
       ].join("\n"), { cause: error });
     }
     if (replay) break;
+    const completed = index + 1;
+    if (completed % 100 === 0) {
+      process.stderr.write(`Collaboration campaign completed ${completed}/${count} scenarios\n`);
+    }
+    // Give the runtime a turn to finalize WASM handles from closed sessions.
+    if (completed % 10 === 0 && completed < count) await setImmediate();
   }
 });
