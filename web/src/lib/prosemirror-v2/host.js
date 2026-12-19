@@ -47,7 +47,7 @@ export function createAppEditor(host, { source, format, onChange, onUndo, onRedo
   onSelect?.({ ...initial, activeMarks: editor.getActiveMarks(), mixedMarks: editor.getMixedMarks(), from: initial && Math.min(initial.anchor, initial.head), to: initial && Math.max(initial.anchor, initial.head), ...headingState(editor.getSnapshot(), initial), maxHeading: maxHeadingLevel(format) });
   return {
     resumeDraft: editor.resumeDraft, discardDraft: editor.discardDraft,
-    view: editor.view, focus: editor.focus, setQuartoResults: editor.setQuartoResults, setReview: ime.setReview, setVim: editor.setVim, destroy() { detachProject?.(); detachIme(); editor.destroy(); nativeMath?.destroy(); }, getSource: ime.getSource,
+    view: editor.view, focus: editor.focus, setQuartoResults: editor.setQuartoResults, setReview: ime.setReview, setPresence: editor.setPresence, setVim: editor.setVim, destroy() { detachProject?.(); detachIme(); editor.destroy(); nativeMath?.destroy(); }, getSource: ime.getSource,
     getSourceSelection: () => ime.active ? null : editor.getSourceSelection(), selectSource: editor.selectSource, setSource: ime.sync,
     insertCitation(key, target = { source: editor.getSource(), selection: editor.getSourceSelection() }) {
       if (ime.active || editor.view.composing || !target) return false;

@@ -117,7 +117,7 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     return true;
   };
   const retainDraft = (record, reason) => { retainedDraft = record; try { onRejectedDraft?.(record, reason); } catch { /* Keep the local copy. */ } };
-  let reviewData = review, reviewSource = source, reviewDoc, mappedReview;
+  let reviewData = review, reviewSource = source, reviewDoc, mappedReview, presencePeers = [];
   let hostAuthors = review?.authors;
   // Only current projection coordinates reach the shared presentation plugin.
   // A source change withholds old host ranges until setReview supplies fresh ones.
@@ -128,6 +128,19 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
   // The shared plugin draws inline marks only; a comment over a protected block marks the block itself.
   const blockMarks = new Plugin({ props: { decorations: state => DecorationSet.create(state.doc,
     [...(landing ? [landing] : []),
+    ...presencePeers.flatMap(peer => {
+      const map = lookupReview().map;
+      const anchor = map.toVisual(peer.anchor, 1), head = map.toVisual(peer.head, -1);
+      if (!Number.isInteger(anchor) || !Number.isInteger(head)) return [];
+      const decorations = anchor === head ? [Decoration.widget(anchor, () => {
+        const caret = document.createElement("span"); caret.className = `pm-peer-caret ${peer.colorClassName || ""}`;
+        caret.dataset.peerName = peer.name || ""; return caret;
+      }, { side: 1 })] : [Decoration.inline(Math.min(anchor, head), Math.max(anchor, head), {
+        class: `pm-peer-selection ${peer.colorClassName || ""}`, "data-peer-name": peer.name || "",
+        style: /^#[0-9a-f]{6}$/i.test(peer.color) ? `--pm-peer-color: ${peer.color}` : undefined
+      })];
+      return decorations;
+    }),
     ...(reviewSource === source && !reviewData?.clean && reviewData?.comments || []).flatMap(comment =>
       lookupReview().map.blocks(comment.from, comment.to).map(({ start, end }) => Decoration.node(start, end, {
         class: `pm-review-comment${comment.highlight ? " pm-review-highlight" : ""}${comment.selected ? " pm-review-selected" : ""}`,
@@ -840,6 +853,10 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
       hostAuthors = next.authors;
       reviewSource = source;
       updateReview(view, reviewState());
+    },
+    setPresence(peers = []) {
+      presencePeers = peers;
+      view.updateState(view.state);
     },
     setVim(enabled) {
       const next = Boolean(enabled);
