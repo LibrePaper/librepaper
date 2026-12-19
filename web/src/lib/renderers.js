@@ -231,7 +231,7 @@ export async function render(tree, title, options = {}) {
   }
 }
 
-async function renderBuild(tree, title, { manual = false, format: requestedFormat = "pdf", configuration = null, buildPreferences = null, project = "", signal = null, wanted = [], refreshCache = false, texyonPreview = undefined } = {}, steps = null) {
+async function renderBuild(tree, title, { manual = false, format: requestedFormat = "pdf", configuration = null, buildPreferences = null, project = "", signal = null, wanted = [], refreshCache = false, texyonPreview = undefined, warmLatexml = false } = {}, steps = null) {
   const source = tree.texts?.[tree.main] ?? "";
   const format = previewFormatOf(tree.main);
   // A format set to this computer renders there, through the command Settings
@@ -309,6 +309,7 @@ async function renderBuild(tree, title, { manual = false, format: requestedForma
           base: configuration?.latex?.base || latex.at(),
           settings,
           configuration: configuration?.latex,
+          ...(warmLatexml ? { warm: true } : {}),
           steps,
         }),
         houseStyleCss(),

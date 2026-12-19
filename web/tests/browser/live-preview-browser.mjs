@@ -201,7 +201,12 @@ Last paragraph closes the document.
     let next = started + 150;
     while (Date.now() - started < 8000) {
       if (Date.now() >= next) {
-        await tab.evaluate(`document.execCommand('insertText', false, ${JSON.stringify(letters[index % letters.length])})`);
+        const letter = letters[index % letters.length];
+        await tab.evaluate(`(() => {
+          const selection = getSelection();
+          if (${index} >= 3) selection.modify('extend', 'backward', 'character');
+          return document.execCommand('insertText', false, ${JSON.stringify(letter)});
+        })()`);
         index += 1;
         next += 150;
       }
@@ -209,7 +214,7 @@ Last paragraph closes the document.
       if (text !== seen.at(-1)) { seen.push(text); times.push(Date.now() - started); }
       await pause(20);
     }
-    return { seen, times, typed: index, started };
+    return { seen, times, typed: index, latest: letters.slice(0, 2) + letters[(index - 1) % letters.length], started };
   };
   const marker = "Second paragraph has several";
   const alphabet = "abcdefghijklmnopqrstuvwxyz";
@@ -223,7 +228,7 @@ Last paragraph closes the document.
   console.log(`live-preview-browser: layout shift while typing ${shift.toFixed(4)}`);
   assert.ok(shift < 0.01, `layout shift ${shift}`);
   // Let the last compile settle before the second half.
-  await elapsedUntil("settled preview", async () => (await frameText()).includes(alphabet.slice(0, 3)), COMPILE_LIMIT);
+  await elapsedUntil("settled preview", async () => (await frameText()).includes(`${marker}${on.latest}`), COMPILE_LIMIT);
 
   // (b) Preference off: nothing changes while typing, the text arrives after.
   await setPreference(false);
@@ -236,7 +241,8 @@ Last paragraph closes the document.
   console.log(`live-preview-browser: preference off, ${off.seen.length - 1} preview updates during ${off.typed} keystrokes`);
   assert.equal(off.seen.length, 1, `preference off: the preview must not change while typing, saw ${off.seen.length - 1} changes`);
   const stopped = Date.now();
-  await elapsedUntil("update after typing stops", async () => (await frameText()) !== off.seen[0], 10000);
+  await elapsedUntil("update after typing stops", async () => (await frameText()).includes(`First paragraph has${off.latest}`), 10000);
+  assert.ok((await frameText()).includes(`First paragraph has${off.latest}`), "the settled preference-off preview contains the exact latest bounded edit");
   console.log(`live-preview-browser: preference off, preview updated ${Date.now() - stopped} ms after typing stopped`);
 } catch (error) {
   if (appLog) console.error("Application log:\n", appLog);

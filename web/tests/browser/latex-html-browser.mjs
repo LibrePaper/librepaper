@@ -150,10 +150,10 @@ See equation~\eqref{eq:test}.
 \end{minipage}
 \end{document}`;
   const png = Array.from(Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aJXcAAAAASUVORK5CYII=", "base64"));
-  async function render(text, chapter = "Included chapter content.", settings = {}) {
+  async function render(text, chapter = "Included chapter content.", settings = {}, warm = false) {
     const tree = { main: "main.tex", texts: { "main.tex": text, ...(chapter === null ? {} : { "parts/section.tex": chapter }) } };
     await tab.evaluate(`window.result = null; window.failure = null;
-      window.compile({...${JSON.stringify(tree)},assets:{'pixel.png':Uint8Array.from(${JSON.stringify(png)})}}, {base:${JSON.stringify(mirrorBase)},settings:${JSON.stringify(settings)}})
+      window.compile({...${JSON.stringify(tree)},assets:{'pixel.png':Uint8Array.from(${JSON.stringify(png)})}}, {base:${JSON.stringify(mirrorBase)},settings:${JSON.stringify(settings)},warm:${warm}})
       .then(value=>window.result=value,error=>window.failure=error.message); true`);
     await until("LaTeXML conversion", () => tab.evaluate("window.result !== null || window.failure !== null"), 245000);
     const error = await tab.evaluate("window.failure");
@@ -185,9 +185,43 @@ See equation~\eqref{eq:test}.
   assert.doesNotMatch(second.html, /First live paragraph/);
   const warmFetched = await tab.evaluate(`performance.getEntriesByType('resource').filter(e => e.name.startsWith(${JSON.stringify(mirrorBase)})).length`);
   assert.equal(warmFetched, fetched, "warm edits reuse already downloaded packages");
-  const missing = await render(source, null);
-  assert.doesNotMatch(missing.html || "", /Included chapter content/, "deleted inputs must not survive a worker reuse");
+
+  // Exercise the opt-in preview path with a stable preamble and included file.
+  // The timings are reported as measurements only: WASM startup and CI load vary.
+  const previewPrime = await render(source, "Included chapter content.", {}, true);
+  assert.equal(previewPrime.ok, true, previewPrime.log);
+  assert.match(previewPrime.html, /Included chapter content/);
+  assert.match(previewPrime.html, /<math\b/);
+  assert.match(previewPrime.html, /data:image\/png;base64,/);
+  const warmBodyTimes = [];
+  const fullConversionTimes = [];
+  for (let index = 0; index < 3; index++) {
+    const edited = source.replace("live paragraph", `body revision ${index} live paragraph`);
+    const warmResult = await render(edited, "Included chapter content.", {}, true);
+    assert.equal(warmResult.ok, true, warmResult.log);
+    assert.match(warmResult.html, new RegExp(`body revision ${index} live paragraph`));
+    warmBodyTimes.push(warmResult.seconds);
+  }
+  const changedPreamble = source.replace("\\newcommand{\\greeting}{First}", "\\newcommand{\\greeting}{Updated}");
+  const changedMacro = await render(changedPreamble, "Included chapter content.", {}, true);
+  assert.equal(changedMacro.ok, true, changedMacro.log);
+  assert.match(changedMacro.html, /Updated\s*(?:<[^>]+>\s*)*live paragraph/);
+  const changedInclude = await render(changedPreamble, "Changed included chapter content.", {}, true);
+  assert.equal(changedInclude.ok, true, changedInclude.log);
+  assert.match(changedInclude.html, /Changed included chapter content/);
+  assert.doesNotMatch(changedInclude.html, /Included chapter content/);
+  const missing = await render(changedPreamble, null, {}, true);
+  assert.doesNotMatch(missing.html || "", /[Ii]ncluded chapter content/, "deleted inputs must not survive a worker reuse");
   assert.ok(!missing.ok || /section|missing|not found/i.test(missing.log), "missing input must be diagnosed");
+  for (let index = 0; index < 3; index++) {
+    const edited = source.replace("live paragraph", `body revision ${index} live paragraph`);
+    const fullResult = await render(edited, "Included chapter content.", {}, false);
+    assert.equal(fullResult.ok, true, fullResult.log);
+    assert.match(fullResult.html, new RegExp(`body revision ${index} live paragraph`));
+    fullConversionTimes.push(fullResult.seconds);
+  }
+  console.log(`latex-html-browser: repeated body edits ${warmBodyTimes.map(seconds => seconds.toFixed(2)).join(", ")}s; full conversions ${fullConversionTimes.map(seconds => seconds.toFixed(2)).join(", ")}s`);
+
   console.log(`latex-html-browser: HTML, MathML, images, includes, warm edits and file deletion passed (cold ${first.seconds.toFixed(2)}s; warm ${second.seconds.toFixed(2)}s)`);
 
   if (legacyRelease) {

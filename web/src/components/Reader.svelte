@@ -2457,7 +2457,10 @@
   const schedule = createSourceSchedule({
     editing: () => editing,
     format: () => sourceFormat,
-    latexDebounce: () => latex.debounce(),
+    latexDebounce: () => {
+      if (sourceFormat !== "latex" || latexOutput !== "html") return latex.debounce();
+      return latex.debounce((renderers.latexHtmlLastSeconds() ?? 0) * 1000);
+    },
     continuous: () => latexContinuous() || (sourceFormat === "latex" && previewPreferences.engine === "texyon" && latexOutput === "pdf" && !localExecution),
     paint: () => paintPreview(),
     retarget: () => target.update(),

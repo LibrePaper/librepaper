@@ -1390,9 +1390,9 @@ function pump() {
 
 /// How long the preview should wait for the source to be quiet before it
 /// compiles, in milliseconds.
-export function debounce() {
-  if (lastPassMs === null) return DEBOUNCE_MAX;
-  return Math.min(DEBOUNCE_MAX, Math.max(DEBOUNCE_MIN, lastPassMs));
+/** @param {number} [passMs] Supply the HTML timing, or default to the last PDF pass. */
+export function debounce(passMs = lastPassMs ?? DEBOUNCE_MAX) {
+  return Math.min(DEBOUNCE_MAX, Math.max(DEBOUNCE_MIN, passMs));
 }
 
 /// Compiles a tree. `manual` marks a request the reader is starting

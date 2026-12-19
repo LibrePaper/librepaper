@@ -289,6 +289,7 @@ export function createHtmlCompiler({
     downloadStep = null;
     const target = await prepare(base.endsWith("/") ? base : `${base}/`, options.settings, current, options.configuration, steps);
     if (current !== epoch) throw superseded();
+    const compileStarted = Date.now();
     projectPath(tree.main);
     await target.flushCache();
     for (const [path, content] of Object.entries({ ...tree.texts, ...tree.assets })) {
@@ -319,8 +320,9 @@ export function createHtmlCompiler({
       const tail = String(result.log ?? "").split("\n").filter((line) => line.trim()).slice(-12).join("\n");
       diagnostics.push(diagnostic(tail || m.html_conversion_failed(), [], tree.main));
     }
-    const seconds = (Date.now() - started) / 1000;
-    if (ok) lastSeconds = seconds;
+    const ended = Date.now();
+    const seconds = (ended - started) / 1000;
+    if (ok) lastSeconds = (ended - compileStarted) / 1000;
     convertStep?.end(ok ? "done" : "failed", { log: String(result.log ?? ""), logName: "latexml.log" });
     return {
       html: ok ? withoutFooter(result.html) : null,

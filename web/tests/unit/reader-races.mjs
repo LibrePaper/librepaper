@@ -1479,6 +1479,37 @@ console.log("reader-races: an unchanged file is painted from memory");
 }
 console.log("reader-races: an empty frame gets the stored page as a stand-in");
 
+// Only ordinary automatic LaTeX HTML previews request a warmed preamble.
+{
+  const requests = [];
+  let manual = false;
+  const harness = preview({
+    facts: { format: "latex", latexOutput: "html", buildPreferences: { engine: "pdflatex", backend: "browser", output: "html" } },
+    tree: () => ({ main: "paper.tex", texts: { "paper.tex": "x" }, digests: {} }),
+    takeManual: () => manual,
+    manualPending: () => manual,
+    renderers: {
+      previewFormatOf: () => "latex", producesPdf: () => true,
+      render: async (_source, _title, options) => { requests.push(options); return options.format === "html" ? { ok: true, html: "<p>ok</p>" } : { ok: true, pdf: new Uint8Array([1]) }; },
+      failurePage: async () => "",
+    },
+  });
+  await harness.paint();
+  assert.equal(requests[0].warmLatexml, true, "automatic LaTeX HTML preview warms the preamble");
+  harness.facts.latexOutput = harness.facts.buildPreferences.output = "pdf";
+  await harness.paint();
+  assert.equal(requests.length, 2, "switching to PDF compiles once");
+  assert.equal(requests[1].warmLatexml, undefined);
+  harness.facts.latexOutput = harness.facts.buildPreferences.output = "html";
+  await harness.paint();
+  assert.equal(harness.published.at(-1).kind, "html");
+  assert.equal(requests.length, 2, "switching back to HTML reuses the warmed page");
+  manual = true;
+  await harness.paint();
+  assert.equal(requests.length, 3, "manual preview forces a new compile");
+  assert.equal(requests.at(-1).warmLatexml, undefined, "manual render bypasses preamble warming");
+}
+
 // TeXyoN tails can finish after the initial page commit, but never after edits.
 {
   let tail;

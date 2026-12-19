@@ -69,6 +69,29 @@ assert.equal(warm.verified.length, 1);
 assert.equal(warm.verified[0].check.sha256, "a".repeat(64));
 assert.equal(warm.instances[0].config.texliveUrl, "https://example.org/latex/bundles/");
 assert.equal(warm.instances[0].runs[1].files["fig.png"], undefined, "deleted files do not leak into a later edit");
+
+// The scheduling duration starts after one-time worker startup, while the
+// returned result retains the full wall time for the first compile.
+{
+  const realNow = Date.now;
+  let now = 10_000;
+  Date.now = () => now;
+  try {
+    const timed = harness({
+      init: async () => { now += 20_000; },
+      run: async () => {
+        now += 500;
+        return { ok: true, html: "<p>timed</p>", diagnostics: [], log: "" };
+      },
+    });
+    const result = await timed.compile(tree("timed"), { base });
+    assert.equal(result.seconds, 20.5, "the result includes worker initialization");
+    assert.equal(timed.lastCompileSeconds(), 0.5, "the scheduling duration excludes worker initialization");
+  } finally {
+    Date.now = realNow;
+  }
+}
+
 await warm.compile(tree("new release"), { base, settings: { release: "r2" } });
 assert.equal(warm.instances.length, 1, "legacy release settings do not pin HTML previews");
 assert.equal(warm.instances[0].dead, false);

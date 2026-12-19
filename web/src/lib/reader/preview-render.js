@@ -114,11 +114,11 @@ export function createPreviewRenderer({
   /** @type {Map<string, { key: string, page: any, diagnostics: any[], latex: any, log: string, steps?: any[], synctex: unknown }>} */
   const finished = new Map();
   /// The one place a finished render is kept, in memory and in the store.
-  /** @param {string} path @param {{ key: string, page: any, diagnostics: any[], latex: any, log: string, steps?: any[], synctex: unknown }} done @param {string} identity */
-  const keep = (path, done, identity) => {
+  /** @param {string} slot @param {string} path @param {{ key: string, page: any, diagnostics: any[], latex: any, log: string, steps?: any[], synctex: unknown }} done @param {string} identity */
+  const keep = (slot, path, done, identity) => {
     // Delete first so the map's order is recency, then drop the oldest.
-    finished.delete(path);
-    finished.set(path, done);
+    finished.delete(slot);
+    finished.set(slot, done);
     while (finished.size > most) finished.delete(finished.keys().next().value);
     rememberPreview(path, done.page, identity);
   };
@@ -220,7 +220,9 @@ export function createPreviewRenderer({
       const manualWaiting = manualPending();
       /** @param {string} id */
       const keyOf = (id) => JSON.stringify([id, format, htmlPreview, markdownPdf, start.buildPreferences, start.localExecution, start.runDirectory ?? "", start.runResults?.updatedAt ?? "", [...(start.runDirectoryHas ?? [])].sort().join("\0")]);
-      const held = finished.get(source.main);
+      // Keep the two LaTeX views independently so a PDF build cannot evict the HTML preview.
+      const slot = format === "latex" && htmlPreview ? `html\0${source.main}` : source.main;
+      const held = finished.get(slot);
       /** @type {string | undefined} */
       let early;
       if (held && !manualWaiting) {
@@ -317,9 +319,10 @@ export function createPreviewRenderer({
       let rendered;
       const title = await heading(source);
       if (facts().disposed) return;
-      /** @type {{ manual?: boolean, format?: string }} */
+      /** @type {{ manual?: boolean, format?: string, warmLatexml?: boolean }} */
       const options = { ...(manual ? { manual: true } : {}) };
       if (htmlPreview) options.format = "html";
+      if (htmlPreview && format === "latex" && !manual) options.warmLatexml = true;
       const current = facts();
       // Run code is a switch that is off whenever a document opens and is
       // never stored. While it is off, a format set to this computer is
@@ -443,7 +446,7 @@ export function createPreviewRenderer({
           synctex: null,
         };
         show(done, { identity, capturedProjectDigest, capturedSource });
-        if (rendered.ok !== false) keep(source.main, done, identity);
+        if (rendered.ok !== false) keep(slot, source.main, done, identity);
         // SyncTeX is navigation metadata, not part of the rendered page.
         // Large maps can take long enough to decompress and index that
         // awaiting them here left a finished PDF behind the placeholder.
@@ -451,7 +454,7 @@ export function createPreviewRenderer({
           void parseSynctex(synctex, Object.keys(source.texts || {}), source.main).then((parsed) => {
             // The same map serves the next visit, if this render is still the
             // one kept for the file.
-            if (finished.get(capturedMain) === done) done.synctex = parsed;
+            if (finished.get(slot) === done) done.synctex = parsed;
             const at = facts();
             if (!at.disposed && coordinator.isCommitted(ticket)
                 && capturedNavigation === at.navigation && capturedSource === at.source) {
