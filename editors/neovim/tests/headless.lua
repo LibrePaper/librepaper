@@ -122,6 +122,7 @@ wait_for(function() return phase() == "save" end, "save phase was not requested"
 vim.cmd("write")
 wait_for(function() return lp.status() == "synced" end, "Neovim save did not become synced")
 mark({ "saved", lp.status(), marker_text(buffer_text()) })
+wait_for(function() return phase() == "continue" end, "continue phase was not requested")
 
 -- Directory commands operate on a newly added project buffer and must retain
 -- its CRDT file id while changing its project-relative path.
@@ -159,6 +160,18 @@ lp.rpc("files", {}, function(result, err)
 end)
 wait_for(function() return moved end, "LPFile move did not update the project path")
 
+-- Return to the browser-visible source before quitting and publish its caret
+-- explicitly.  The marker is written only after the bridge accepted this
+-- presence, so the browser can distinguish it from an older session.
+vim.api.nvim_set_current_buf(buffer)
+vim.api.nvim_win_set_cursor(0, { 1, 0 })
+local caret_published = false
+lp.rpc("presence", { file = entry.id, offset = 0, selection_end = 0 }, function(_, err)
+  assert(not err, err)
+  caret_published = true
+end)
+wait_for(function() return caret_published end, "Neovim did not publish its final caret")
+mark({ "caret-ready" })
 wait_for(function() return phase() == "quit" end, "quit phase was not requested")
 print("headless Neovim bridge acceptance passed")
 vim.cmd("qa!")

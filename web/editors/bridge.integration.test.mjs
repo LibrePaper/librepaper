@@ -336,7 +336,14 @@ test("real bridge, Neovim-facing RPC, and browser edits converge on a deployment
     await until("reconnected edit in browser", () => page.evaluate("document.querySelector('.cm-content').textContent.includes('Recovered text')"));
     assert.equal(typeof afterRestart.rev, "number", "reconnect must retain a durable revision");
 
+    await transport.call("presence", { file: file.id, offset: 0, selection_end: 0 });
+    await until("bridge caret visible before RPC close", () => page.evaluate(
+      "!!document.querySelector('.cm-editor .loro-cursor')"
+    ));
     await transport.close();
+    await until("bridge caret cleared on RPC close", () => page.evaluate(
+      "!document.querySelector('.cm-editor .loro-cursor')"
+    ), 3000);
     transport = rpcProcess(bridgeEnv);
     const reopened = await transport.call("open", { slug, server: deployment.base, token });
     assert.equal(reopened.slug, slug);
@@ -403,6 +410,7 @@ test("real bridge, Neovim-facing RPC, and browser edits converge on a deployment
     await waitMarker("headless Neovim save", (marker) => marker.startsWith("saved\n"));
     const savedMarker = await readMarker();
     assert.match(savedMarker, /synced/);
+    await writeFile(phaseFile, "continue\n");
     await until("saved Neovim text in browser", () => page.evaluate("document.querySelector('.cm-content')?.textContent.includes('Browser peer edit')"));
 
     const exited = new Promise((resolve, reject) => {
@@ -416,11 +424,18 @@ test("real bridge, Neovim-facing RPC, and browser edits converge on a deployment
         resolve({ code, signal });
       });
     });
+    await waitMarker("headless Neovim final caret", (marker) => marker.startsWith("caret-ready\n"));
+    await until("headless Neovim caret in browser", () => page.evaluate(
+      "!!document.querySelector('.cm-editor .loro-cursor')"
+    ), 3000);
     await writeFile(phaseFile, "quit\n");
     const exit = await exited;
     assert.equal(exit.code, 0, `headless Neovim failed (${exit.signal}): ${nvimOutput}`);
     assert.match(nvimOutput, /headless Neovim bridge acceptance passed/);
     await until("headless Neovim edit in browser", () => page.evaluate("document.querySelector('.cm-content')?.textContent.includes('headless Neovim')"));
+    await until("headless Neovim caret cleared after quit", () => page.evaluate(
+      "!document.querySelector('.cm-editor .loro-cursor')"
+    ), 3000);
   } finally {
     if (nvimProcess && nvimProcess.exitCode === null && nvimProcess.signalCode === null) {
       nvimProcess.kill("SIGKILL");
