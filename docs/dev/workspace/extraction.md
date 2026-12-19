@@ -33,3 +33,14 @@ The same-profile previous → candidate → previous deployment preserved text a
 The tracking fixtures compare author and tracking modes against sequential planning. For initially empty review records, writing the batch to Loro and importing its snapshot produced the expected source and review rows. The anchor tests now pass planned edits through the remote index and tracked deletion fixtures, including acceptance and rejection by another session. The Neovim bridge and browser converged on a live deployment.
 
 The Visual trial build preserved exact Typst and Markdown source through editing, switching surfaces, undo and reopening. Ordinary typing and completed composition both check the writer's resulting source and revision. The composition tests use synthetic events. They do not establish native IME parity.
+
+## Review decisions through 5970a4a67
+
+Claude Fable and high-effort Astra independently reviewed the combined changes at `d868bf376`. Their findings led to the following corrections.
+
+- Controlled close checks actual persistence coverage. If the latest edits are still exposed, the reader blocks new writes, keeps listening for durability receipts and shows the unsaved-edits message. It skips the reload. Page teardown still retires the room.
+- The desktop client rechecks permission after encoding the request, immediately before submission. Run preserves the reason for denial. An export can reuse only a delivered frame carrying the matching source identity. Showing an old Run invalidates that reuse.
+- Compile Now keeps separate captures in order. Coalescing them would violate the Stage 4 requirement for different explicit inputs. A pane change can cancel its own manual work, including an active desktop job. Exact exports and agent jobs keep their captured LaTeX engine and build artifacts. A bookkeeping-only source generation change can still publish a manual LaTeX result after the live digest and view are rechecked.
+- The Visual writer acknowledges source and revision through the IME adapter. A proposed additional presence cleanup on file switch would duplicate the existing CodeMirror ephemeral plugin's destruction hook, which clears the cursor and user keys. The mount guard stays in place to protect newer selections.
+
+At `5970a4a67`, type checking reported no errors or warnings. The affected unit and integration run passed 220 tests with the two existing TODOs. All 11 browser suites passed. Deployment checks covered the four Visual review formats, trial builds, the bridge, agent compilation, preview, history, layout, pop-out windows and the offline scenarios above. The Typst peer undo assertion timed out once during parallel deployments and passed in an isolated rerun with the same assertion and timeout. Its cause remains unconfirmed.
