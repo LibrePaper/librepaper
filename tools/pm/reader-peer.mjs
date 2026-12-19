@@ -183,18 +183,16 @@ export async function checkReaderPeer(page, peer, format) {
     };
   });
   const beforeUndo = await undoState(page);
-  // Loro can group Owner with Peer or split Peer across typing groups.
-  // Each undo must remove a suffix of Peer or reach one of the two legal endpoints.
-  const peerInsertion = " Peer";
-  const undoTargets = [
-    beforeText + " Remote",
-    ...Array.from({ length: peerInsertion.length + 1 }, (_, length) =>
-      beforeText + " Owner" + peerInsertion.slice(0, length) + " Remote"),
-  ];
+  // Loro can split the local typing at any character. Stop when undo reaches
+  // the full Owner insertion or removes all local typing.
+  const ownerInsertionLength = " Owner".length;
+  const localTyping = " Owner Peer";
+  const undoTargets = Array.from({ length: localTyping.length + 1 }, (_, length) =>
+    beforeText + localTyping.slice(0, length) + " Remote");
   const undoHistory = [restoredText];
   let targetIndex = undoTargets.length - 1;
   try {
-    while (targetIndex > 1) {
+    while (targetIndex > 0 && targetIndex !== ownerInsertionLength) {
       const allowed = undoTargets.slice(0, targetIndex);
       await ownerEditor.press("Control+z");
       await page.waitForFunction(expected =>
