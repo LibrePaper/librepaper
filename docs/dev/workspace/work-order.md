@@ -1,0 +1,91 @@
+# Workspace architecture work order
+
+This is the authoritative sequence for changing project lifecycle, rendering, and editing ownership. It incorporates the contracts in [the overview](README.md), [sessions](session.md), [editing](editing.md), [rendering](rendering.md), and [compatibility](compatibility.md). Git and language work are independent proposals. Each implementation pull request should state the user-visible behavior it changes, the owner that moved, the old path removed, the evidence collected, and the recovery path.
+
+Source and Visual are permanent first-class editors. CodeMirror remains the Source editor. ProseMirror remains the Visual editor. LibrePaper owns shared document behavior over Loro, including transactions, tracked changes, comment anchors, undo and redo, presence, and commands. Loro's existing `UndoManager` remains the history engine. The work order extracts its coordination from CodeMirror in stages. Removing the hidden CodeMirror view is a destination gated by demonstrated equivalence, not a prerequisite for the lifecycle work.
+
+## PR 0. Probe current document safety
+
+Before moving ownership, investigate the suspected failure paths in the actual reader. The reports about offline availability, persistence during debounce, deferred recovery operations, role changes, comment retry, and LaTeX queue results came from static inspection. Treat them as hypotheses until a focused reproduction establishes current behavior.
+
+Relevant starting points include `Reader.svelte`, `reader/opening.svelte.js`, `reader/collaboration.js`, `project-session.js`, `offline-persistence.js`, `reader/annotations.svelte.js`, `submissions.js`, `latex.js`, `reader/exports.js`, and the offline browser scenarios. Add temporary or permanent focused reproductions as appropriate. Establish what the UI permits while opening, disconnected, hydrated from a local copy, joined, and awaiting durable coverage. Probe the debounce window and deferred rows before declaring a local document empty. Check permissions on reconnect and downgrade. Queue a PDF export and a new edit behind an active LaTeX compilation and compare the actual compiled tree to the requested tree.
+
+Gate each finding on a reproducible behavior trace and the exact source revision. Record whether it is an existing defect, a conservative limitation, or an unsupported scenario. Do not silently promise that the architecture fixes a defect. A confirmed data loss, wrong-document export, or authority bypass is fixed in a separately scoped PR before any owner is moved.
+
+## PR 1. Fix independently confirmed defects
+
+Give each confirmed defect its own focused change and regression case. Likely candidates include Visual Insert reading the parked Source selection and Git activity describing a conflict stop as an empty transfer. Address an export identity or offline recovery issue only after PR 0 proves the failure and establishes a safe fix.
+
+These changes have their own acceptance criteria. A later architecture migration must preserve the corrected behavior rather than codifying the previous bug as a compatibility oracle.
+
+## PR 2. Establish a reader-level compatibility baseline
+
+Build repeatable traces against the existing full reader before changing ownership. Pin the exact baseline commit and asset revisions. Preserve a separate previous release reference for old-client compatibility. Use the existing e2e deployment setup and fixtures where useful. A restored server backup is appropriate for release qualification involving history, IDs, comments, and assets. It need not be recreated for every small extraction.
+
+Cover opening, editing, undo and redo, Source and Visual switches, review, rendering, export, file operations, desktop and phone layouts, role changes, reconnect, and the confirmed offline behavior from PR 0. Capture stable full-reader screenshots and intermediate interaction states. Compare stable reference frames against themselves first. Test existing CSS placement, focus, selection, scrolling, keyboard behavior, accessibility relationships, preview locking, and detached windows.
+
+Replace tests that inspect the literal contents of `Reader.svelte` with behavioral tests before moving functions those tests slice out. The current seven-file inventory is `downloads.mjs`, `reader-assistant.mjs`, `reader-comment-fallback.mjs`, `reader-pdf-fixes.mjs`, `reader-preview.mjs`, `reader-races.mjs`, and `workspace.mjs` under `web/tests/unit`. Convert only the source-shape assertions affected by a given move. A refactor should not make a test pass vacuously because its target function moved.
+
+For the data oracle, compare source, stable file IDs, paths, assets, metadata, review records, history behavior, and local persistence keys. Existing records retain their IDs. IDs generated during a trace can be related through a trace-local mapping. Test an upgrade and rollback in the same browser profile, with its IndexedDB, cached shell, service worker and pending submissions intact. Separate two clean profiles are useful for controlled visual comparisons but do not represent a returning user.
+
+Gate on known current behavior being documented, correctness fixes being called out separately, deterministic traces, and no unexplained visual or data changes.
+
+## PR 3. Introduce a small lifecycle owner
+
+Compose the current opening, collaboration, session, directory, and disposal modules behind a small owner. Let it report opening status, current document metadata and capabilities, source access, subscriptions, and disposal. Preserve existing Svelte rune state where it is effective. Keep the current reader shell and markup. Keep one project opening per page load, matching the existing reload behavior for document identity or capability replacement.
+
+Do not add a generic ports and immutable snapshot framework in advance of a real second consumer. Do not key existing offline records differently during this extraction. Preserve the current identity and access behavior until a separately designed migration proves how old cached work remains discoverable. The editor availability state must reflect the actual established combination of local usability, permission, room connectivity, join completion, recoverability, and server durability.
+
+A controlled close must invalidate old callbacks, stop accepting writes, and flush or report the latest local persistence target before retiring resources. Browser shutdown remains best effort. Deferred operations and failed replay bytes remain recoverable until an explicit recovery decision. Comment drafts remain unconfirmed until authoritative evidence arrives. Keep manual retry and discard behavior unless a separate product change authorizes automatic retries.
+
+Gate on the behavior established in PR 2, a single lifecycle owner for moved state, same-profile rollback, and no new storage or wire format.
+
+## PR 4. Correct rendering request identity
+
+Before extracting a rendering controller, capture the actual inputs for preview, manual compile, Run, export, and agent operations. Include source and project identity, renderer settings, build preferences, relevant assets and Run outputs. Preserve per-format freshness, cache invalidation, tree deltas, and navigation rules already present.
+
+First make wrong-input PDF export impossible. Protected requests must not coalesce across different captured inputs for any engine. Validate the actual compiled tree at the export boundary. Cancellation from one caller must not interrupt unrelated queued or running work. Record `compile_request` and `preview_request` separately. Recheck permission, local execution setting, desktop availability and path validity at the time execution starts. Preserve the current agent guards.
+
+After these invariants are independently tested, wrap existing scheduling behind a small render coordinator and migrate one caller at a time. Keep preview selection separate from the selected editable file. Preserve frame ready handshakes, page identity, and the relation between a displayed projection and its selection messages. Do not deep-copy and hash the entire project on every keystroke. Immutable request identity can reuse stable content digests and renderer tree deltas.
+
+Gate on exact-source export tests, independent cancellation, renderer freshness cases, and existing HTML, PDF, TeXyoN, Quarto and Run behavior.
+
+## PR 5. Make selection authoritative across both editors
+
+Publish selection from each active surface with a mount token, file and text binding identity, source revision, direction, ranges, and primary range. Commands, Insert, formatting, comments, presence and review consume the active selection. A stale event from a previous mount, file, parse, or text binding is rejected.
+
+Retain the current CodeMirror writer and Loro binding. Do not change tracked-change or anchor transaction semantics in this step. Do not add automatic rebase. Initially require the existing exact base-source precondition for Visual plans. The apply acknowledgment must identify the resulting source and revision before a surface installs it.
+
+Gate on the Visual Insert regression, mode switching, multiple Source selections, Unicode offsets, stale dialogs, remote edits, comments, review selection, and presence. Both editors must agree on the selected source range.
+
+## PR 6. Extract document behavior from CodeMirror plugins
+
+Characterize the current binding and plugin ordering before moving code. Extract tracked-change planning and comment-anchor following into tested modules while the existing writer still invokes them. Then extract transaction grouping and undo coordination. Keep Loro's `UndoManager` as the engine. Preserve selection cursors and review-anchor metadata handled by `loro-review-undo.js`, Vim grouping, origin exclusions, mode boundaries, and resource destruction order.
+
+Source and Visual adapters become equal clients of the shared editing core. Each translates its native user gesture into a LibrePaper edit intent. LibrePaper validates file and text binding identity, base revision and exact expected source, applies tracking and anchor rules, writes through the established Loro semantics, and returns the authoritative resulting source, revision and selection. Preserve CodeMirror IME and binding behavior while it is the Source surface. Preserve ProseMirror provisional composition and recovery behavior while it is the Visual surface.
+
+Start with no stale-plan rebase. A rebase changes the actual result from the planned result and requires a richer acknowledgment and proof that comments, review, selection and the surface representation all update consistently. Add it only for a demonstrated user need.
+
+Gate every extracted responsibility against the current plugin output and persisted document effects. Test suggestion records, anchor movement, undo and redo, remote updates, offline persistence, IME, and recovery. Both editors must create the same document semantics for equivalent operations.
+
+## PR 7. Give ProseMirror the shared writer
+
+Once PR 6 proves equivalence, route one narrow Visual edit operation through the shared editing core. Expand the set of operations only after each has equivalent source, tracking, anchors, undo, presence, collaboration, offline and recovery behavior. Keep an immediate code-level revert path for each operation during development. Do not create a permanent runtime toggle between two independent document writers.
+
+Gate on exact local edits, stale-plan rejection, cross-file insertions, suggestion and comment behavior, undo boundaries, concurrent changes, same-profile offline editing, and recovery. The hidden CodeMirror view remains until all Visual reads and writes use the shared core.
+
+## PR 8. Retire the hidden CodeMirror view
+
+Remove the visual dependency on a mounted CodeMirror view only after all Visual transactions use the shared core. Remove its state bus, view-target dispatch, blur-presence proxy and any visual-mode-only lifecycle coupling. Keep CodeMirror as the Source editor. Keep ProseMirror as the Visual editor. Keep the shared Loro engine and LibrePaper document semantics.
+
+Gate on the full PR 2 reader matrix, parity with the existing selection and editing behavior, DOM and screenshot comparisons, and proof that no Visual operation reads or dispatches through the hidden view. If the gate fails, keep the hidden view and the independently useful selection and shared-core extractions.
+
+## Independent and optional work
+
+Git outcome presentation can be fixed independently. The companion's typed internal results, a common Git service, and changes spanning web and desktop need their own value case. Language capability work should begin with a live ProseMirror inventory, then move only demonstrated shared behavior. Keep format-specific parsers and syntax. Remove legacy `paperVisual` only after confirming the shipped caller graph, retaining shared engines. Svelte component decomposition follows stable state ownership. None of these are prerequisites for the lifecycle or shared editor core.
+
+## Rollback and stop conditions
+
+Use one rollback rule. Revert the last change and release the prior compatible build. Test that rollback in the same browser profile with its existing local storage, service worker, cached offline shell and pending work. The old build must open and deliver the pending edits once. Never clear local work to make a rollback pass. Preserve recoverable bytes and reconcile later confirmed server edits. Restore a server backup only for a demonstrated server data incident, with document-scoped repair where possible.
+
+Stop expanding a phase when its owner becomes a forwarding layer, duplicate mutable state grows, an invariant lacks a behavioral test, or a migration needs an unexplained storage or protocol change. Keep the useful completed extractions. The success criterion is lower coupling and safer document behavior, even if the hidden CodeMirror view remains.
