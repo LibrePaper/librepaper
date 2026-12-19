@@ -28,6 +28,23 @@ test('Node coverage requires a structured summary and consistent line counters',
   assert.throws(() => parseWeb({ files: [{ ...covered, lines: [] }] }, tracked, identity), /invalid/);
 });
 
+test('Repeated Node coverage records combine hits for the same mapped lines', () => {
+  const path = 'web/src/demo.ts';
+  const first = {
+    path, coveredLineCount: 1, totalLineCount: 3,
+    lines: [{ line: 6, count: 2 }, { line: 7, count: 0 }, { line: 8, count: 0 }],
+  };
+  const second = {
+    ...first, lines: [{ line: 8, count: 0 }, { line: 6, count: 0 }, { line: 7, count: 1 }],
+  };
+  const tracked = new Set([path]);
+  assert.deepEqual(parseWeb({ files: [first, second] }, tracked, identity), {
+    [path]: { covered: 2, total: 3, uncovered: [8] },
+  });
+  const differentRange = { ...second, lines: [{ line: 9, count: 0 }, ...second.lines.slice(1)] };
+  assert.throws(() => parseWeb({ files: [first, differentRange] }, tracked, identity), /Incompatible Node line ranges/);
+});
+
 test('Baseline comparison lists changed, newly measured and no longer measured files', () => {
   const full = { covered: 2, total: 2, uncovered: [] };
   const partial = { covered: 1, total: 2, uncovered: [2] };

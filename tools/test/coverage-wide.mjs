@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { closeSync, existsSync, mkdtempSync, mkdirSync, openSync, readFileSync, writeFileSync } from 'node:fs';
-import { join, relative, resolve } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = resolve(fileURLToPath(new URL('../..', import.meta.url)));
@@ -74,12 +74,11 @@ export function parseRust(lcov, tracked, normalize = rustSourcePath) {
 }
 
 export function parseWeb(summary, tracked, normalize = path => sourcePath(path, join(root, 'web'))) {
-  const files = {};
+  const records = new Map();
   if (!Array.isArray(summary?.files)) throw new Error('No Node coverage summary');
   for (const entry of summary.files) {
     const path = normalize(entry.path);
     if (!tracked.has(path) || entry.totalLineCount === 0) continue;
-    if (Object.hasOwn(files, path)) throw new Error(`Duplicate web coverage file ${path}`);
     if (!Array.isArray(entry.lines) || entry.lines.length !== entry.totalLineCount ||
         new Set(entry.lines.map(line => line.line)).size !== entry.totalLineCount ||
         entry.lines.some(({ line, count }) => !Number.isSafeInteger(line) || line < 1 ||
@@ -87,9 +86,25 @@ export function parseWeb(summary, tracked, normalize = path => sourcePath(path, 
       throw new Error(`Node line coverage is invalid for ${path}`);
     }
     const uncovered = entry.lines.filter(line => line.count === 0).map(line => line.line);
-    files[path] = lineCounts(entry.coveredLineCount, entry.totalLineCount, uncovered);
+    lineCounts(entry.coveredLineCount, entry.totalLineCount, uncovered);
+    const previous = records.get(path);
+    if (!previous) {
+      records.set(path, {
+        lines: new Set(entry.lines.map(line => line.line)),
+        uncovered: new Set(uncovered),
+      });
+      continue;
+    }
+    if (previous.lines.size !== entry.totalLineCount || entry.lines.some(line => !previous.lines.has(line.line))) {
+      throw new Error(`Incompatible Node line ranges for ${path}`);
+    }
+    for (const line of entry.lines) {
+      if (line.count > 0) previous.uncovered.delete(line.line);
+    }
   }
-  return files;
+  return Object.fromEntries([...records].map(([path, { lines, uncovered }]) => [
+    path, lineCounts(lines.size - uncovered.size, lines.size, [...uncovered].sort((a, b) => a - b)),
+  ]));
 }
 
 // Node test reporter. Capture structured coverage while retaining the test log.
@@ -162,7 +177,10 @@ function rustCoverage(output, tracked, llvm) {
       if (binaries.includes(binary)) throw new Error(`Duplicate unit harness for ${label}`);
       const profile = join(output, `${label}.profraw`);
       const testLog = join(output, `${label}.tests.txt`);
-      run(binary, [], { log: testLog, env: { ...process.env, LLVM_PROFILE_FILE: profile } });
+      run(binary, [], {
+        cwd: dirname(pkg.manifest_path), log: testLog,
+        env: { ...process.env, LLVM_PROFILE_FILE: profile },
+      });
       const result = readFileSync(testLog, 'utf8').match(/^test result: ok\. (\d+) passed; 0 failed; (\d+) ignored;/m);
       if (!result || !existsSync(profile)) throw new Error(`No unit result or raw profile for ${label}`);
       const passed = Number(result[1]);
