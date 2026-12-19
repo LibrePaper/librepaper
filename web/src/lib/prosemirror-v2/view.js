@@ -679,14 +679,20 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     return true;
   };
   let outputResults = cellOutputOptions?.results, outputDoc = null, outputSet = DecorationSet.empty, outputTimer, outputVersion = 0, outputSaved = null, outputPlace;
+  const clearOutputs = () => {
+    outputSaved = outputDoc = null;
+    outputSet = DecorationSet.empty;
+    view.updateState(view.state);
+  };
   const refreshOutputs = (delay = 150) => {
     clearTimeout(outputTimer);
     const version = ++outputVersion;
     if (format !== "quarto" || !outputResults) return;
     outputTimer = setTimeout(() => {
       const doc = view.state.doc, text = source, owners = objects;
+      const isCurrent = () => version === outputVersion && view.state.doc === doc && source === text;
       import("./outputs.js").then(({ cellOutputs, placeOutputs }) => {
-        if (version !== outputVersion || view.state.doc !== doc || source !== text) return;
+        if (!isCurrent()) return;
         const result = cellOutputs({ source: text, results: outputResults, project: typeof cellOutputOptions.project === "function" ? cellOutputOptions.project() : cellOutputOptions.project,
           labels: cellOutputOptions.labels, doc, objects: owners });
         outputSet = result.decorations;
@@ -694,7 +700,9 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
         outputPlace = placeOutputs;
         outputDoc = doc;
         view.updateState(view.state);
-      }).catch(() => { /* Unavailable results leave native cells usable. */ });
+      }).catch(() => {
+        if (isCurrent()) clearOutputs();
+      });
     }, delay);
   };
   const outputPlugin = cellOutputOptions && new Plugin({
@@ -906,10 +914,7 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
       // Until the pending run is rendered, the old widgets belong only to the current document.
       outputSaved = null;
       refreshOutputs(0);
-      if (next) return;
-      outputDoc = null;
-      outputSet = DecorationSet.empty;
-      view.updateState(view.state);
+      if (!next) clearOutputs();
     },
     setReview(next = {}) {
       // The same authors object still holds offsets from before the latest edits.

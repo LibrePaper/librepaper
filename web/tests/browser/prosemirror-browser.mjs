@@ -92,7 +92,6 @@ async function checkBackwardSelectionAcrossModes(page) {
 
 async function checkSourceAfterTextReplacement(page) {
   const initial = "Original text.";
-  const replacement = "Updated text.";
   const visual = page.locator(".pmv2-content");
   const source = page.locator(".editorhost .cm-content");
 
@@ -106,6 +105,8 @@ async function checkSourceAfterTextReplacement(page) {
       await visual.waitFor({ state: "visible" });
     }
 
+    const replacement = cached ? "Updated text.\r\nAnother line." : "Updated text.";
+    const normalized = cached ? "Updated text.\nAnother line." : replacement;
     const textId = await page.evaluate(text => window.replaceCurrentText(text), replacement);
     assert.equal(await page.evaluate(() => window.editorComponent().activeSelection()), null);
     await page.evaluate(() => window.switchSource(false));
@@ -117,10 +118,11 @@ async function checkSourceAfterTextReplacement(page) {
       return { anchor, head, textBinding };
     });
     assert.deepEqual(selection, { anchor: 0, head: 7, textBinding: textId });
-    assert.equal(await source.textContent(), replacement);
+    assert.equal(await page.evaluate(() => window.editorComponent().text(window.activeFile())), normalized);
+    assert.equal(await page.evaluate(() => window.currentText()), normalized);
 
     await page.keyboard.press("x");
-    assert.equal(await page.evaluate(() => window.currentText()), "x text.");
+    assert.equal(await page.evaluate(() => window.currentText()), "x" + normalized.slice(7));
   }
 }
 

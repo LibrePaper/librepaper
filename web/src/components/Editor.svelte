@@ -2188,6 +2188,12 @@
     if (editable && healLineEndings(getTextFromDoc(id))) session.doc.commit({ origin: LINE_ENDINGS_ORIGIN });
   }
 
+  function bindEditorFile(id, textId) {
+    editorController.bindFile(id, textId);
+    healFile(id);
+    pmTarget = makePMTarget(activeDocument, id, pathOfDoc(activeDocument, id));
+  }
+
   /// Builds the state for one file, bound to its own LoroText.
   function stateFor(id, text) {
     const path = pathOfDoc(session.doc, id);
@@ -2692,10 +2698,7 @@
     const text = getTextFromDoc(showing);
     if (!text) return;
     // A file can keep its ID while its LoroText is replaced during Visual.
-    if (!editorController.isBound(showing, text.id)) {
-      editorController.bindFile(showing, text.id);
-      pmTarget = makePMTarget(activeDocument, showing, pathOfDoc(activeDocument, showing));
-    }
+    if (!editorController.isBound(showing, text.id)) bindEditorFile(showing, text.id);
     const target = new EditorView({ state: sourceState(showing), parent });
     view = target;
     viewCallbacks.set(target, { onsave, onquit });
@@ -2735,9 +2738,7 @@
     sourceSelection = null;
     visualSnippet = null;
     showing = id;
-    editorController.bindFile(id, text.id);
-    healFile(id);
-    pmTarget = makePMTarget(activeDocument, id, pathOfDoc(activeDocument, id));
+    bindEditorFile(id, text.id);
     focusSource = focus;
     announced = "";
     if (useProseMirror) {
