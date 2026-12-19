@@ -1,5 +1,6 @@
 import { createMirror } from "./mirror.mjs";
-import { UndoManager } from "loro-crdt";
+import { createEditHistory } from "../src/lib/edit-history.js";
+import { readEditSnapshot, submitEditTransaction } from "../src/lib/edit-transactions.js";
 import { checkPlacement } from "../src/lib/file-manager.js";
 import { normalisePath } from "../src/lib/paths.js";
 
@@ -71,12 +72,9 @@ export function createEdits({ session, notify = () => {}, root, request, slug = 
   const states = new Map();
   const watched = new Set();
   const mirror = root ? createMirror({ root, notify }) : null;
-  // One manager per document is intentional: this is the same local-only
-  // manager used by the browser editor.  Directory transactions are excluded,
-  // and a zero merge interval makes each bridge RPC an undo step.
-  const undoManager = new UndoManager(session.doc, { excludeOriginPrefixes: ["directory"] });
-  undoManager.setMergeInterval(0);
+  const history = createEditHistory(session.doc, { mergeInterval: 0 });
   let closed = false;
+  let closeResult;
 
   const entry = (id) => session.list().find((file) => file.id === id) || null;
   const textFor = (id) => {
@@ -88,8 +86,10 @@ export function createEdits({ session, notify = () => {}, root, request, slug = 
   function stateFor(id) {
     let state = states.get(id);
     if (!state) {
-      const text = textFor(id).toString();
+      const binding = textFor(id);
+      const text = binding.toString();
       state = {
+        containerId: binding.id,
         rev: 0,
         text,
         snapshots: new Map([[0, text]]),
@@ -109,11 +109,25 @@ export function createEdits({ session, notify = () => {}, root, request, slug = 
     if (watched.has(id)) notify("changed", snapshot(id, state));
   }
 
-  function recordCurrent(id, state, pending = null) {
-    const current = textFor(id).toString();
+  function recordCurrent(id, state, file = entry(id)) {
+    if (file?.kind !== "text") return false;
+    const text = textFor(id);
+    const current = text.toString();
+    if (text.id !== state.containerId) {
+      state.containerId = text.id;
+      state.pending = null;
+      state.rev += 1;
+      state.text = current;
+      state.snapshots = new Map([[state.rev, current]]);
+      state.operations = [];
+      announce(id, state);
+      return true;
+    }
     if (current === state.text) return false;
     const before = state.text;
-    const patch = pending && pending.expected === current
+    const pending = state.pending;
+    const patch = pending && pending.file.path === file.path && pending.file.containerId === text.id
+      && pending.expected === current
       ? pending.operation
       : replacement(before, current);
     state.pending = null;
@@ -198,26 +212,12 @@ export function createEdits({ session, notify = () => {}, root, request, slug = 
     return { files, file: resulting };
   }
 
-  async function applyAtUnits(id, start, end, inserted) {
-    const state = stateFor(id);
-    const text = textFor(id);
-    const before = state.text;
-    const deleted = before.slice(start, end);
-    const expected = `${before.slice(0, start)}${inserted}${before.slice(end)}`;
-    const operation = {
-      start: unitsToByte(before, start),
-      deletedBytes: bytes(deleted),
-      insertedBytes: bytes(inserted),
-      deleted,
-      inserted,
-    };
-    state.pending = { expected, operation };
-    if (end > start) text.delete(start, end - start);
-    if (inserted) text.insert(start, inserted);
-    session.doc.commit();
-    recordCurrent(id, state, state.pending);
-    await mirror?.flush();
-    return snapshot(id, state);
+  function liveSnapshot(id, state) {
+    const file = entry(id);
+    if (file?.kind !== "text") return null;
+    if (recordCurrent(id, state, file)) mirror?.update({ ...file, text: state.text });
+    const live = readEditSnapshot(session.doc, id, file.path, state.rev);
+    return live?.file.containerId === state.containerId && live.source === state.text ? live : null;
   }
 
   async function edit(params = {}) {
@@ -225,6 +225,8 @@ export function createEdits({ session, notify = () => {}, root, request, slug = 
     currentEntry(id);
     const state = stateFor(id);
     watched.add(id);
+    const live = liveSnapshot(id, state);
+    if (!live) throw new Error("editor file changed before edit");
     const revision = asInteger(params.rev, "rev");
     if (revision > state.rev) throw new Error("revision is ahead of the current file");
     const base = state.snapshots.get(revision);
@@ -233,33 +235,59 @@ export function createEdits({ session, notify = () => {}, root, request, slug = 
     const end = asInteger(params.end, "end");
     if (end < start || end > bytes(base)) throw new Error("edit range is outside the file");
     const inserted = String(params.text ?? "");
+    if (/[\r\ud800-\udfff]/u.test(inserted)) throw new Error("edit text must be valid Unicode with LF line endings");
     const [fromByte, toByte] = transformRange(state, revision, start, end);
     const current = state.text;
     const from = byteToUnits(current, fromByte, false);
     const to = byteToUnits(current, toByte, true);
-    return applyAtUnits(id, from, Math.max(from, to), inserted);
-  }
+    const endUnit = Math.max(from, to);
+    const deleted = current.slice(from, endUnit);
+    const expected = current.slice(0, from) + inserted + current.slice(endUnit);
+    const plan = {
+      file: live.file,
+      baseRevision: live.revision,
+      baseSource: live.source,
+      source: expected,
+      changes: [{ from, to: endUnit, insert: inserted, expected: deleted }],
+    };
 
-  async function undo(params = {}) {
-    const id = String(params.file || "");
-    currentEntry(id);
-    const state = stateFor(id);
-    watched.add(id);
-    if (!undoManager.canUndo()) return snapshot(id, state);
-    undoManager.undo();
-    recordCurrent(id, state, state.pending);
+    state.pending = {
+      file: live.file,
+      expected,
+      operation: { start: unitsToByte(current, from), deleted, inserted },
+    };
+    let result;
+    try {
+      result = history.runRpc(() => submitEditTransaction(plan, {
+        readSnapshot: (fileId) => liveSnapshot(fileId, state),
+        anchors: session.anchors,
+        anchorMemory: session.anchorMemory,
+      }));
+    } finally {
+      state.pending = null;
+      // Reconcile from the session even if the core rejected after committing.
+      const file = entry(id);
+      if (recordCurrent(id, state, file)) mirror?.update({ ...file, text: state.text });
+    }
+    if (!result.accepted && (!result.committed || !liveSnapshot(id, state))) {
+      await mirror?.flush();
+      throw new Error(`editor edit rejected: ${result.reason}`);
+    }
     await mirror?.flush();
     return snapshot(id, state);
   }
 
-  async function redo(params = {}) {
+  async function changeHistory(params, action) {
     const id = String(params.file || "");
     currentEntry(id);
     const state = stateFor(id);
     watched.add(id);
-    if (!undoManager.canRedo()) return snapshot(id, state);
-    undoManager.redo();
-    recordCurrent(id, state, state.pending);
+    liveSnapshot(id, state);
+    if (!history[action]()) return snapshot(id, state);
+    // Let review-anchor repair finish before acknowledging the RPC.
+    await Promise.resolve();
+    const file = entry(id);
+    if (recordCurrent(id, state, file)) mirror?.update({ ...file, text: state.text });
     await mirror?.flush();
     return snapshot(id, state);
   }
@@ -295,7 +323,7 @@ export function createEdits({ session, notify = () => {}, root, request, slug = 
       const file = entry(id);
       if (!file || file.kind !== "text") continue;
       const state = stateFor(id);
-      recordCurrent(id, state, state.pending);
+      recordCurrent(id, state, file);
       if (mirror) mirror.update({ ...file, text: textFor(id).toString() });
     }
     if (directoryChanged) {
@@ -315,19 +343,21 @@ export function createEdits({ session, notify = () => {}, root, request, slug = 
       currentEntry(id);
       watched.add(id);
       const state = stateFor(id);
-      recordCurrent(id, state, state.pending);
+      liveSnapshot(id, state);
       return snapshot(id, state);
     },
     edit,
-    undo,
-    redo,
+    undo: (params = {}) => changeHistory(params, "undo"),
+    redo: (params = {}) => changeHistory(params, "redo"),
     file,
     refresh,
     close() {
+      if (closed) return closeResult;
       closed = true;
       unsubscribe?.();
-      undoManager.free();
-      return mirror?.flush();
+      history.destroy();
+      closeResult = mirror?.flush();
+      return closeResult;
     },
     message() {},
   };

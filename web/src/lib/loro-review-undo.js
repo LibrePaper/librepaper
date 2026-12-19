@@ -10,7 +10,8 @@ const equalBytes = (a, b) => a instanceof Uint8Array && b instanceof Uint8Array 
  */
 export function reviewUndoManager(doc, manager, ownsVisualCaret = () => false, activeTextId = undefined) {
   if (adapters.has(manager)) return adapters.get(manager);
-  let captured = [];
+  /** @type {{isUndo: boolean, entries: ReturnType<typeof capture>} | undefined} */
+  let captured;
   const capture = () => {
     const result = [];
     for (const [id, record] of doc.getMap(CHANGES).entries()) {
@@ -33,12 +34,18 @@ export function reviewUndoManager(doc, manager, ownsVisualCaret = () => false, a
     }
     return result;
   };
+  /** @template T @param {boolean} isUndo @param {() => T} run @returns {T} */
+  const withReviewCursors = (isUndo, run) => {
+    const previous = captured;
+    captured = { isUndo, entries: capture() };
+    try { return run(); } finally { captured = previous; }
+  };
   const adapter = {
-    undo() {
-      captured = capture(); // onPush(false) runs after undo removed the records.
-      try { return manager.undo(); } finally { captured = []; }
-    },
-    redo: () => manager.redo(),
+    // Each push records the cursors from before the operation changed the text.
+    undo: () => withReviewCursors(false, () => manager.undo()),
+    redo: () => withReviewCursors(true, () => manager.redo()),
+    /** @template T @param {() => T} write @returns {T} */
+    captureRpc: write => withReviewCursors(true, write),
     free: () => manager.free(),
     usedBytes: () => manager.usedBytes(),
     topRedoValue: () => manager.topRedoValue(),
@@ -62,7 +69,7 @@ export function reviewUndoManager(doc, manager, ownsVisualCaret = () => false, a
       manager.setOnPush((isUndo, ...args) => {
         const selected = listener?.(isUndo, ...args) ?? { value: null, cursors: [] };
         const cursors = [...selected.cursors], review = [];
-        if (!isUndo) for (const { cursor, ...entry } of captured) {
+        if (captured?.isUndo === isUndo) for (const { cursor, ...entry } of captured.entries) {
           review.push({ ...entry, index: cursors.length });
           cursors.push(cursor);
         }
@@ -78,7 +85,7 @@ export function reviewUndoManager(doc, manager, ownsVisualCaret = () => false, a
         const textId = activeTextId?.();
         const wrongFile = activeTextId && cursors.some(cursor => cursor.containerId() !== textId);
         listener?.(isUndo, { value: metadata?.selection ?? null, cursors: ownsVisualCaret() || wrongFile ? [] : cursors }, range);
-        if (isUndo || !metadata?.review?.length) return;
+        if (!metadata?.review?.length) return;
         // Leave the manager's callback before writing excluded maintenance ops.
         queueMicrotask(() => {
           const replacements = [];

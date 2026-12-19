@@ -1,6 +1,6 @@
 -- Headless acceptance harness. The JavaScript deployment test supplies the
 -- server, slug and token; this file deliberately uses the public plugin API
--- instead of reaching into the bridge process.
+-- to drive edits through the real CLI bridge.
 local runtime = vim.env.LIBREPAPER_NVIM_RUNTIME
 assert(runtime and runtime ~= "", "LIBREPAPER_NVIM_RUNTIME is required")
 vim.opt.rtp:prepend(runtime)
@@ -71,7 +71,7 @@ vim.api.nvim_set_current_buf(buffer)
 vim.api.nvim_buf_set_lines(buffer, 0, -1, false, {
   "# Bridge acceptance",
   "",
-  "The source was changed from headless Neovim.",
+  "The source was changed from headless Neovim. é漢😀",
 })
 
 local observed = false
@@ -125,6 +125,67 @@ wait_for(function() return buffer_text():find("headless Neovim", 1, true) ~= nil
 assert(buffer_text():find("Browser peer edit", 1, true), "redo removed the browser peer edit")
 assert(buffer_text():find("Visual peer insertion", 1, true), "redo removed the Visual peer insertion")
 mark({ "redo", marker_text(buffer_text()) })
+
+-- Use byte columns for a narrow replacement spanning an accented letter,
+-- a CJK character and a supplementary-plane emoji.
+local managed = assert(require("librepaper.buffer").state(entry.id))
+local function replace_in_buffer(old, new)
+  for row, line in ipairs(vim.api.nvim_buf_get_lines(buffer, 0, -1, false)) do
+    local first, last = line:find(old, 1, true)
+    if first then
+      vim.api.nvim_buf_set_text(buffer, row - 1, first - 1, row - 1, last, { new })
+      return
+    end
+  end
+  error("replacement target missing: " .. old)
+end
+local function expect_source(expected, previous_rev)
+  wait_for(function()
+    return not managed.sending and managed.text == expected and managed.rev > previous_rev
+  end, "managed buffer did not acknowledge source: " .. expected)
+  local snapshot
+  lp.rpc("read", { file = entry.id }, function(result, err)
+    assert(not err, err)
+    snapshot = result
+  end)
+  wait_for(function() return snapshot ~= nil end, "authoritative read did not complete")
+  assert(snapshot.text == expected and snapshot.rev == managed.rev, "bridge returned a different source or revision")
+  local visible = buffer_text() .. (vim.bo[buffer].eol and "\n" or "")
+  assert(visible == expected, "buffer differs from authoritative source")
+  return snapshot.rev
+end
+
+wait_for(function() return phase() == "utf8" end, "UTF-8 phase was not requested")
+local original, original_rev = managed.text, managed.rev
+local replacement = original:gsub("é漢😀", "ê字🚀")
+replace_in_buffer("é漢😀", "ê字🚀")
+local edit_rev = expect_source(replacement, original_rev)
+vim.cmd("normal u")
+local undo_rev = expect_source(original, edit_rev)
+vim.api.nvim_feedkeys(vim.keycode("<C-r>"), "mx", false)
+local redo_rev = expect_source(replacement, undo_rev)
+mark({ "utf8", vim.json.encode({ text = replacement, rev = redo_rev }) })
+
+wait_for(function() return phase() == "overlap" end, "overlap phase was not requested")
+local peer_source = replacement:gsub("ê字🚀", "ø文🦊")
+local peer_rev = expect_source(peer_source, redo_rev)
+local stale_error
+local notify = vim.notify
+vim.notify = function(message, ...)
+  if tostring(message):find("stale edit overlaps a concurrent change", 1, true) then
+    stale_error = tostring(message)
+  end
+  return notify(message, ...)
+end
+-- Retain the pre-peer snapshot for the outgoing edit to model a delayed
+-- change notification. The buffer event and the recovery RPCs remain real.
+managed.text, managed.rev = replacement, redo_rev
+replace_in_buffer("ø文🦊", "local draft")
+local recovered = peer_source:gsub("ø文🦊", "ø文🦊local draft")
+local recovered_rev = expect_source(recovered, peer_rev)
+vim.notify = notify
+assert(stale_error, "the stale edit did not take the overlap rejection path")
+mark({ "recovered", vim.json.encode({ text = recovered, rev = recovered_rev }) })
 
 wait_for(function() return phase() == "save" end, "save phase was not requested")
 vim.cmd("write")

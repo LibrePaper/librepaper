@@ -8,7 +8,13 @@ The Reader shell uses `createOpening` in `web/src/lib/reader/opening.svelte.js` 
 
 `Editor.svelte` reads directed ranges from the active surface through `activeSelection()`. The snapshot includes mount and surface tokens, a text binding, revision and primary range. Annotation consumers receive just the file and passage. Source Insert resolves Loro cursors after remote edits. Visual Insert checks the mounted pane, selection, revision and exact source. Visual menu commands use ProseMirror. Async clipboard operations recheck the captured target before changing text.
 
-The Source plugin order remains significant. The tracking plugin snapshots the resolved records before the Loro binding writes. The following plugin passes local batches to `planEditBatches` in `track-changes.js` and writes records once against final text. The anchor plugin then invokes `planCommentAnchorFollowing` in `comment-anchor-following.js`, reading the old source and created fragments only for deletions. The existing writer commits the results. Transaction coordination, undo grouping, the Visual dependency on CodeMirror and the Neovim bridge remain in place.
+The Source plugin order remains significant. The tracking plugin snapshots the resolved records before the Loro binding writes. The following plugin passes local batches to `planEditBatches` in `track-changes.js` and writes records once against final text. The anchor plugin then invokes `planCommentAnchorFollowing` in `comment-anchor-following.js`, reading the old source and created fragments only for deletions. The existing writer commits the results.
+
+Stage 6c extracts transaction coordination. The core checks the file and text binding, base revision, and exact source before applying a plan. It owns commit ordering and origin handling so an accepted local write does not echo back to its host. Source keeps its CodeMirror binding and plugin ordering. Visual keeps its established writer and hidden CodeMirror view through Stage 6e.
+
+Stage 6d extracts history coordination around Loro's existing `UndoManager`. Grouping remains synchronous with the edit or history command. The binding restores a selection only for the active text container when Source owns the caret. Review cursor repair runs in a microtask after history changes, even when a code file is active. Tests compare Vim grouping, mode boundaries, origin exclusions and peer edits through undo and redo.
+
+Stage 6e routes Neovim edits and history through that coordination. The bridge keeps transport, reconciliation, cache, and its revisioned UTF-8 byte range policy. The adapter resolves incoming byte ranges against revision history, returns established stale-edit errors when recovery is required, and presents a fresh UTF-16 plan against the current binding, revision, and exact source. The core rejects stale plans before mutation. A rename preserves the text binding. A new text container invalidates the old revisions even when the source is identical. A synchronous RPC group captures review cursors before the edit so undo can restore a deleted suggestion.
 
 ## Rendering callers remain distinct
 
@@ -24,7 +30,13 @@ File export runs through `web/src/lib/reader/exports.js`. It captures the curren
 
 Rollback follows the same-profile rule in `work-order.md` and the baseline at `1c4fb683e`. Retain the browser profile, IndexedDB, cached shell, service worker, pending submissions, and existing file IDs. The previous compatible build must reopen the project and deliver pending edits once. Do not clear local data to make a rollback work.
 
-Two existing concurrent anchor cases are marked TODO in `anchors-loro.mjs` (seeds 3247 and 3437). Three-client parity for tracked changes, anchors and IME remains unproven. The next proposed change is Stage 6c, which requires a separate comparison of origins, ordering and persisted effects.
+Two existing concurrent anchor cases are marked TODO in `anchors-loro.mjs` (seeds 3247 and 3437). Before Stage 7, compare the Stage 6c–6e changes with the Stage 2 baseline and record the three-client trace. Compare exact source, origins, event order, grouping, selections, review records, and anchor placement, including persisted effects after reopen.
+
+## Stage 6 comparison procedure
+
+- Run the expanded `web/editors/bridge.integration.test.mjs` against an isolated deployment using the real bundled `librepaper bridge` and the headless Neovim plugin. Compare its acknowledgments and durable effects to the [Stage 2 bridge baseline](reader-baseline.md). Sign in separately with a read-only account for the capability check.
+- Edit from the browser and Neovim, including multibyte UTF-8 text. Check that Neovim undo and redo preserve the peer's insertion. Simulate a delayed notification by holding the managed buffer at its older revision and text, then exercise the real stale RPC rejection and authoritative buffer recovery. Compare exact browser source and persisted source after reopen.
+- Record native Anthy composition in Typst, Markdown, LaTeX, and Quarto, including a browser peer's edits and the source and history effects of committing or canceling composition. Run on a graphical session with Anthy and the browser's input method integration enabled. Enable the trial Visual formats where required. The native X11 IBus Anthy run passed in all four formats, including repeated commits, cancellation and remote insertion and deletion recovery.
 
 ## Verification at 89db5d742
 

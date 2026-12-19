@@ -84,8 +84,8 @@ export function createEditHistory(doc, { mergeInterval = MERGE_GROUPED, ownsVisu
     bindingManager: () => reviewManager,
     canUndo: () => manager.canUndo(),
     canRedo: () => manager.canRedo(),
+    // Review-anchor repair runs in a microtask after Loro finishes undo or redo.
     undo: () => undoEditHistory(reviewManager),
-    // Review-anchor repair runs in a microtask after Loro finishes redo.
     redo: () => redoEditHistory(reviewManager),
     destroy: () => manager.free(),
 
@@ -93,7 +93,7 @@ export function createEditHistory(doc, { mergeInterval = MERGE_GROUPED, ownsVisu
     // With a zero merge interval, each RPC's text and review commits form one
     // step and adjacent RPCs stay separate.
     /** @template T @param {() => T} write @returns {T} */
-    runRpc(write) { return withUndoGroup(manager, write); },
+    runRpc(write) { return reviewManager.captureRpc(() => withUndoGroup(manager, write)); },
 
     /** @param {boolean} visual */
     setVisualMode(visual) {

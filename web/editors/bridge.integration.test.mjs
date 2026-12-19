@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { isAbsolute, join, resolve } from "node:path";
 import test from "node:test";
 import { browser, pause, removeTemporary, until } from "../tests/helpers/browser-driver.mjs";
-import { deploymentBinary, startDeployment } from "../tests/helpers/deployment.mjs";
+import { deploymentBinary, sessionCookie, startDeployment } from "../tests/helpers/deployment.mjs";
 
 const repository = resolve(import.meta.dirname, "../..");
 const bridge = join(repository, "web/editors/bridge.mjs");
@@ -97,7 +97,7 @@ function rpcProcess(env = process.env) {
   };
 }
 
-async function mintDeviceToken(deployment) {
+async function mintDeviceToken(deployment, cookie = deployment.cookie) {
   const json = { "content-type": "application/json", "x-librepaper-client": "1" };
   const askedResponse = await fetch(new URL("/api/auth/device", deployment.base), {
     method: "POST", headers: json, body: "{}",
@@ -106,7 +106,7 @@ async function mintDeviceToken(deployment) {
   assert.equal(askedResponse.status, 200, JSON.stringify(asked));
   const approved = await fetch(new URL("/api/auth/device/approve", deployment.base), {
     method: "POST",
-    headers: { ...json, cookie: deployment.cookie },
+    headers: { ...json, cookie },
     body: JSON.stringify({ user_code: asked.user_code }),
   });
   assert.equal(approved.status, 200, await approved.text());
@@ -197,6 +197,7 @@ test("real bridge, Neovim-facing RPC, and browser edits converge on a deployment
   const bridgeEnv = {
     ...process.env,
     LIBREPAPER_NEOVIM_CACHE: bridgeCache,
+    LIBREPAPER_BRIDGE_TOKENS: join(bridgeCache, "tokens.json"),
     XDG_STATE_HOME: join(bridgeCache, "state"),
     XDG_CONFIG_HOME: join(bridgeCache, "config"),
   };
@@ -218,6 +219,17 @@ test("real bridge, Neovim-facing RPC, and browser edits converge on a deployment
     transport = rpcProcess(bridgeEnv);
     const projects = await transport.call("list", { server: deployment.base, token });
     assert.ok(projects.some(item => item.slug === slug));
+    const reader = { handle: "nvim-bridge-reader", name: "Neovim Bridge Reader" };
+    const readerId = deployment.postgres.seedRegisteredAccount({
+      provider: "github", subject: `github:${reader.handle}`, handle: reader.handle, displayName: reader.name,
+    });
+    const readerCookie = sessionCookie({ dataDirectory: deployment.data, accountId: readerId, ...reader });
+    const readerToken = await mintDeviceToken(deployment, readerCookie);
+    const readOnlyLink = new URL(paper.share_url, deployment.base);
+    await assert.rejects(
+      () => transport.call("open", { slug: readOnlyLink.href, server: deployment.base, token: readerToken }),
+      /project is not editable/,
+    );
     const project = await transport.call("open", { slug, server: deployment.base, token });
     assert.equal(project.slug, slug);
     const files = await transport.call("files");
@@ -447,6 +459,35 @@ test("real bridge, Neovim-facing RPC, and browser edits converge on a deployment
     assert.match(redoMarker, /headless Neovim/);
     assert.match(redoMarker, /Browser peer edit/, "Neovim redo must preserve peer text");
 
+    await writeFile(phaseFile, "utf8\n");
+    await waitMarker("Neovim UTF-8 edit and history", (marker) => marker.startsWith("utf8\n"));
+    const utf8 = JSON.parse((await readMarker()).split("\n")[1]);
+    assert.match(utf8.text, /ê字🚀/);
+    assert.doesNotMatch(utf8.text, /é漢😀/);
+    assert.ok(utf8.rev > 0);
+
+    // Send the overlapping replacement from an independent CLI peer. Its
+    // cache must stay separate from the managed buffer's bridge cache.
+    transport = rpcProcess({ ...bridgeEnv, LIBREPAPER_NEOVIM_CACHE: join(bridgeCache, "overlap-peer") });
+    await transport.call("open", { slug, server: deployment.base, token });
+    const peerBase = await until("peer reads Neovim's UTF-8 edit", async () => {
+      const current = await transport.call("read", { file: file.id });
+      return current.text === utf8.text && current;
+    });
+    const start = Buffer.byteLength(peerBase.text.slice(0, peerBase.text.indexOf("ê字🚀")));
+    await writeFile(phaseFile, "overlap\n");
+    const peerEdit = await transport.call("edit", {
+      file: file.id, rev: peerBase.rev, start, end: start + Buffer.byteLength("ê字🚀"), text: "ø文🦊",
+    });
+    assert.equal(peerEdit.text, utf8.text.replace("ê字🚀", "ø文🦊"));
+    await transport.close();
+    transport = null;
+    await waitMarker("Neovim recovers overlapping draft", (marker) => marker.startsWith("recovered\n"));
+    const recovered = JSON.parse((await readMarker()).split("\n")[1]);
+    const expectedSource = utf8.text.replace("ê字🚀", "ø文🦊local draft");
+    assert.equal(recovered.text, expectedSource);
+    assert.ok(recovered.rev > utf8.rev);
+
     await writeFile(phaseFile, "save\n");
     await waitMarker("headless Neovim save", (marker) => marker.startsWith("saved\n"));
     const savedMarker = await readMarker();
@@ -457,7 +498,10 @@ test("real bridge, Neovim-facing RPC, and browser edits converge on a deployment
     visualPage = null;
     assert.match(savedMarker, /synced/);
     await writeFile(phaseFile, "continue\n");
-    await until("saved Neovim text in browser", () => page.evaluate("document.querySelector('.cm-content')?.textContent.includes('Browser peer edit')"));
+    await until("browser source matches the recovered Neovim buffer", () => page.evaluate(`
+      Array.from(document.querySelectorAll(".cm-content .cm-line"), line => line.textContent).join("\\n")
+        === ${JSON.stringify(expectedSource)}
+    `));
 
     const exited = new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
@@ -482,6 +526,14 @@ test("real bridge, Neovim-facing RPC, and browser edits converge on a deployment
     await until("headless Neovim caret cleared after quit", () => page.evaluate(
       "!document.querySelector('.cm-editor .loro-cursor')"
     ), 3000);
+    await page.close();
+    page = null;
+    await deployment.restart();
+    const persisted = await fetch(new URL(`/api/documents/${slug}/source`, deployment.base), {
+      headers: { cookie, "x-librepaper-client": "1" },
+    });
+    assert.equal(persisted.status, 200);
+    assert.equal((await persisted.json()).source, expectedSource);
   } finally {
     if (nvimProcess && nvimProcess.exitCode === null && nvimProcess.signalCode === null) {
       nvimProcess.kill("SIGKILL");

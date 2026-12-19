@@ -3,16 +3,19 @@ import test from "node:test";
 import { mkdtemp, readFile, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { EphemeralStore } from "loro-crdt";
+import { EphemeralStore, LoroDoc, LoroText } from "loro-crdt";
+import { createAnchor, resolveAnchors, statusOf } from "../src/lib/anchors.js";
 import { createProjectSession } from "../src/lib/project-session.js";
+import { resolveChanges, trackedSplice, unsuggestedText } from "../src/lib/track-changes.js";
 import { createApi } from "./api.mjs";
 import { createEdits } from "./edits.mjs";
 
-async function fixture(source = "") {
+async function fixture(source = "", prepare = () => {}) {
   const root = await mkdtemp(join(tmpdir(), "librepaper-nvim-edits-"));
   const session = createProjectSession({ send() {}, standalone: true });
   session.setRules({ text_extensions: ["md", "txt"] });
   const file = session.addText("document.md", source);
+  prepare(session.doc, file);
   const notifications = [];
   const edits = createEdits({
     session,
@@ -60,16 +63,111 @@ test("edits exposes text files, preserves LF text, and uses UTF-8 byte offsets",
   }
 });
 
-test("stale edits rebase against the current snapshot instead of dropping a peer change", async () => {
-  const f = await fixture("one two\n");
+test("stale UTF-8 edits rebase disjoint ranges and reject overlapping ranges", async () => {
+  const f = await fixture("café 😀\n");
   try {
     const base = await f.edits.read({ file: f.file });
-    const first = await f.edits.edit({ file: f.file, rev: base.rev, start: 0, end: 3, text: "ONE" });
-    const second = await f.edits.edit({ file: f.file, rev: base.rev, start: 4, end: 7, text: "TWO" });
-    assert.equal(first.text, "ONE two\n");
-    assert.equal(second.text, "ONE TWO\n");
+    const first = await f.edits.edit({ file: f.file, rev: base.rev, start: 0, end: 5, text: "茶" });
+    const second = await f.edits.edit({ file: f.file, rev: base.rev, start: 6, end: 10, text: "🌍" });
+    assert.equal(first.text, "茶 😀\n");
+    assert.equal(second.text, "茶 🌍\n");
     assert.equal(second.rev, first.rev + 1);
-    assert.equal((await f.edits.read({ file: f.file })).text, "ONE TWO\n");
+    await assert.rejects(
+      () => f.edits.edit({ file: f.file, rev: base.rev, start: 3, end: 5, text: "e" }),
+      /stale edit overlaps a concurrent change/,
+    );
+    assert.deepEqual(await f.edits.read({ file: f.file }), second);
+    assert.deepEqual(f.notifications.filter(({ method }) => method === "changed").map(({ params }) => params),
+      [first, second]);
+  } finally {
+    await f.close();
+  }
+});
+
+test("restoring a file container invalidates its old revision while a rename preserves it", async () => {
+  const f = await fixture("same\n");
+  try {
+    const { doc } = f.session;
+    const before = await f.edits.read({ file: f.file });
+    const originalId = f.session.textOf(f.file).id;
+    const restored = doc.getMap("files").setContainer(f.file, new LoroText());
+    restored.insert(0, before.text);
+    doc.commit();
+    assert.notEqual(restored.id, originalId);
+
+    await assert.rejects(() => f.edits.edit({
+      file: f.file, rev: before.rev, start: 0, end: 4, text: "stale",
+    }));
+    assert.equal(restored.toString(), before.text);
+    const fresh = await f.edits.read({ file: f.file });
+    assert.equal(fresh.text, before.text);
+    assert.ok(fresh.rev > before.rev);
+    const edited = await f.edits.edit({
+      file: f.file, rev: fresh.rev, start: 0, end: 4, text: "fresh",
+    });
+    assert.equal(edited.text, "fresh\n");
+    assert.equal(restored.toString(), edited.text);
+
+    const renamed = await f.edits.file({ action: "rename", file: f.file, path: "renamed.md" });
+    assert.equal(renamed.file.id, f.file);
+    assert.equal(f.session.textOf(f.file).id, restored.id);
+    const afterRename = await f.edits.edit({
+      file: f.file, rev: edited.rev, start: 0, end: 5, text: "renamed",
+    });
+    assert.equal(afterRename.text, "renamed\n");
+    assert.equal(restored.toString(), afterRename.text);
+  } finally {
+    await f.close();
+  }
+});
+
+test("a bridge edit and its review and anchor effects undo and redo in one step", async () => {
+  const f = await fixture("café fin\n", (doc, file) => {
+    trackedSplice(doc, file, 5, 5, "mot ", { who: "reviewer", author: "Reviewer" });
+    doc.commit();
+    assert.ok(createAnchor(doc, file, "comment", 5, 8, {
+      exact: "mot", prefix: "café ", suffix: " fin\n",
+    }));
+    doc.commit();
+  });
+  try {
+    const { doc } = f.session;
+    const changes = () => resolveChanges(doc, f.file).map(({ id }) => id);
+    const anchor = () => resolveAnchors(doc, f.file).find(({ id }) => id === "comment");
+    const base = await f.edits.read({ file: f.file });
+    const originalChanges = changes();
+    assert.equal(originalChanges.length, 1);
+    assert.equal(base.text, "café mot fin\n");
+    assert.equal(statusOf(doc, anchor()), "exact");
+    assert.equal(unsuggestedText(doc, f.file), "café fin\n");
+
+    const edited = await f.edits.edit({ file: f.file, rev: base.rev, start: 6, end: 10, text: "" });
+    assert.equal(edited.text, "café fin\n");
+    assert.deepEqual(changes(), []);
+    assert.equal(anchor().detached, true);
+    assert.equal(statusOf(doc, anchor()), "deleted");
+
+    const undone = await f.edits.undo({ file: f.file });
+    assert.equal(undone.text, base.text);
+    assert.deepEqual(changes(), originalChanges);
+    const reopened = new LoroDoc();
+    reopened.import(doc.export({ mode: "snapshot" }));
+    assert.deepEqual(resolveChanges(reopened, f.file).map(({ id, from, to }) => [id, from, to]),
+      [[originalChanges[0], 5, 9]]);
+    assert.equal(statusOf(reopened, resolveAnchors(reopened, f.file)[0]), "exact");
+    assert.equal(unsuggestedText(doc, f.file), "café fin\n");
+    assert.equal(statusOf(doc, anchor()), "exact");
+    assert.deepEqual([anchor().from, anchor().to], [5, 8]);
+    assert.deepEqual(await f.edits.undo({ file: f.file }), undone);
+
+    const redone = await f.edits.redo({ file: f.file });
+    assert.equal(redone.text, edited.text);
+    assert.deepEqual(changes(), []);
+    assert.equal(anchor().detached, true);
+    assert.equal(statusOf(doc, anchor()), "deleted");
+    assert.deepEqual([edited.rev, undone.rev, redone.rev], [base.rev + 1, base.rev + 2, base.rev + 3]);
+    assert.deepEqual(f.notifications.filter(({ method }) => method === "changed").map(({ params }) => params),
+      [edited, undone, redone]);
   } finally {
     await f.close();
   }
