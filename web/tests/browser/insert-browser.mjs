@@ -211,10 +211,13 @@ window.visualMultiFileInsertCheck=async()=>{
     text.insert(7,'X');
   });
   await tick();
+  const snippetRefused = component.applyInsertResult({...result,text:'#{1:BAD}',snippet:true},stale);
+  await tick();
+  const afterSnippetRefusal = sources();
   const refused = component.applyInsertResult({...result,text:'BAD'},stale);
   await tick();
   return {applied,afterInsert,selection,typed,afterTyping,afterTypingUndo,afterUndo,afterRedo,
-    refused,afterRefusal:sources()};
+    snippetRefused,afterSnippetRefusal,refused,afterRefusal:sources()};
 };
 window.visualSnippetInsertCheck=async()=>{
   const notesPath = 'visual-snippet-notes.md';
@@ -473,6 +476,8 @@ try {
     afterTypingUndo:["Beginning **bold** INSERT omega","Notes NEW end"],
     afterUndo:["Alpha **bold** target omega","Notes OLD end"],
     afterRedo:["Beginning **bold** INSERT omega","Notes NEW end"],
+    snippetRefused:false,
+    afterSnippetRefusal:["Beginning **bold** INSERT omega","Notes NXW end"],
     refused:false,
     afterRefusal:["Beginning **bold** INSERT omega","Notes NXW end"],
   },"Visual Insert maps selection across setup edits, undoes and redoes both files together, and refuses a stale auxiliary edit");
