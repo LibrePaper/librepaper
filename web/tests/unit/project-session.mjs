@@ -152,6 +152,42 @@ assert.throws(() => assertSameProject(first, recreated), { code: "project-identi
   }
 }
 
+test("projected text paths follow pending, imported and rules changes", () => {
+  const session = createProjectSession({ send: () => {} });
+  const main = session.addText("paper.md", "hello");
+  try {
+    assert.equal(session.pathOf(main), "paper.md");
+    assert.equal(session.idOf("paper.md"), main);
+
+    session.paths.set(main, "draft.md");
+    assert.equal(session.pathOf(main), "draft.md");
+    assert.equal(session.idOf("paper.md"), "");
+    session.paths.set(main, "paper.md");
+    session.doc.commit();
+    assert.equal(session.pathOf(main), "paper.md");
+
+    const peer = new LoroDoc();
+    const baseline = session.doc.oplogVersion();
+    peer.import(session.doc.export({ mode: "update" }));
+    peer.getMap("paths").set(main, "moved.md");
+    peer.commit();
+    session.doc.import(peer.export({ mode: "update", from: baseline }));
+    assert.equal(session.pathOf(main), "moved.md");
+    assert.equal(session.idOf("moved.md"), main);
+
+    session.setRules({ text_extensions: [".tex"], asset_extensions: [] });
+    assert.equal(session.pathOf(main), "");
+    assert.equal(session.idOf("moved.md"), "");
+    session.setRules({ text_extensions: [".md"], asset_extensions: [] });
+    assert.equal(session.pathOf(main), "moved.md");
+
+    session.removeFile(main);
+    assert.equal(session.pathOf(main), "");
+  } finally {
+    session.leave();
+  }
+});
+
 // `librepaper.room.v3`: join and gap handling (§6.2, §5 step 4, §14.2). A
 // base64 helper matching the wire encoding `project-session.js` uses
 // internally, since that function is not exported.

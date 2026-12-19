@@ -240,11 +240,45 @@ export function createProjectSession({
   // file's text sits inside `files`.
   /** @type {Set<import("loro-crdt").ContainerID>} */
   const directory = new Set([files.id, paths.id, assets.id, meta.id]);
+  let pathCache = null;
+
+  /** @param {ProjectEvent[]} events */
+  function directoryChanged(events) {
+    return !Array.isArray(events) || events.some(event =>
+      directory.has(event.target) || !Array.isArray(event.path));
+  }
+
+  /** @param {import("loro-crdt").Frontiers} a @param {import("loro-crdt").Frontiers} b */
+  function sameFrontiers(a, b) {
+    return a.length === b.length && a.every(({ peer, counter }, index) =>
+      b[index].peer === peer && b[index].counter === counter);
+  }
+
+  function projectedPaths() {
+    // Pending writes and a version the observer has not seen must read the
+    // directory directly. An uncommitted projection never enters the cache.
+    const pending = doc.getPendingTxnLength() > 0;
+    const frontiers = doc.frontiers();
+    if (!pending && pathCache && sameFrontiers(pathCache.frontiers, frontiers)) return pathCache;
+    const byPath = projectPaths(doc, projectionRules).files;
+    const byId = new Map();
+    for (const [path, file] of byPath) {
+      if (file.kind === "text") byId.set(file.id, path);
+    }
+    const paths = { frontiers, byPath, byId };
+    if (!pending) pathCache = paths;
+    return paths;
+  }
+
   // Keeps `bodyCache` correct for the life of the session. An event whose path
   // starts at `files` with a file id names the one text that changed. Anything
   // else under `files` (the map itself, a key without an id) and any event
   // without a path clears the cache.
-  const unsubscribeBodies = doc.subscribe((batch) => {
+  const unsubscribeDirectory = doc.subscribe((batch) => {
+    if (pathCache) {
+      if (directoryChanged(batch.events)) pathCache = null;
+      else if (sameFrontiers(pathCache.frontiers, batch.from)) pathCache.frontiers = batch.to;
+    }
     for (const event of batch.events) {
       const path = event.path;
       if (event.target === files.id || !Array.isArray(path)) {
@@ -1056,6 +1090,7 @@ export function createProjectSession({
     /** @param {ProjectRules} rules */
     setRules(rules) {
       projectionRules = rules || {};
+      pathCache = null;
       treeCache = null;
       bodyCache.clear();
     },
@@ -1135,8 +1170,7 @@ export function createProjectSession({
     /// Every file in the document: its id and its path, sorted by path.
     /** @returns {ProjectFile[]} */
     list() {
-      const projection = projectPaths(doc, projectionRules);
-      return [...projection.files.entries()].map(([path, file]) => ({
+      return [...projectedPaths().byPath.entries()].map(([path, file]) => ({
         id: file.source,
         path,
         ...(file.kind === "asset" ? { sha: file.digest } : {}),
@@ -1186,7 +1220,14 @@ export function createProjectSession({
     /// which is what a diagnostic carries.
     /** @param {string} path */
     idOf(path) {
-      return projectPaths(doc, projectionRules).files.get(path)?.id || "";
+      return path ? projectedPaths().byPath.get(path)?.id || "" : "";
+    },
+
+    /** The validated path of a text file, including any collision suffix.
+     * @param {string} id
+     */
+    pathOf(id) {
+      return id ? projectedPaths().byId.get(id) ?? "" : "";
     },
 
     /** @param {string} id */
@@ -1304,9 +1345,7 @@ export function createProjectSession({
     /// `files` alone -- silently stopped redrawing for every rename and move,
     /// which are changes to `paths`.
     /** @param {ProjectEvent[]} events */
-    directoryChanged(events) {
-      return !Array.isArray(events) || events.some((event) => directory.has(event.target));
-    },
+    directoryChanged,
 
     /// Says which file this browser's caret is in, so the file list can show
     /// who is where. The caret's own position is published by editor binding
@@ -1647,7 +1686,8 @@ export function createProjectSession({
 
     leave() {
       stopHeartbeat();
-      unsubscribeBodies();
+      unsubscribeDirectory();
+      pathCache = null;
       bodyCache.clear();
       clearPresenceTimer();
       clearPressureTimer();

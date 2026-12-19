@@ -258,7 +258,7 @@
   import { ANCHORS_ORIGIN } from "../lib/anchors.js";
   import { editTextOf, planSourceEdits } from "../lib/edit-transactions.js";
   import { visualChangeSet } from "../lib/visual-changes.js";
-  import { projectDirectory, projectPaths } from "../lib/projection.js";
+  import { projectDirectory } from "../lib/projection.js";
   import { openingFile } from "../lib/opening.js";
   import { toLf, healLineEndings, LINE_ENDINGS_ORIGIN } from "../lib/line-endings.js";
   import { mapAdditionalInsertEdit, insertStartAfterEdits, insertResultSelection } from "../lib/insert-plan.js";
@@ -539,7 +539,7 @@
     return owner.prepareOffscreen(fileId, text.id, edits, {
       tracked, me,
       readPath: () => activeDocument === doc && session?.doc === doc && documentSession === owner
-        ? directoryPath(doc, fileId) : "",
+        ? pathOfDoc(doc, fileId) : "",
     });
   }
 
@@ -948,7 +948,7 @@
   function visualEditTarget(doc, canRead) {
     return documentSession?.forTarget((fileId) => {
       if (!canRead(fileId)) return null;
-      const path = directoryPath(doc, fileId);
+      const path = pathOfDoc(doc, fileId);
       return path ? { path } : null;
     });
   }
@@ -960,7 +960,7 @@
     const drafts = recovery;
     const isCurrent = () => ownerSession === session && owner === session?.doc &&
       id === showing && target === fileTarget && getTextFromDoc(id)?.id === textId &&
-      directoryPath(owner, id) === path;
+      pathOfDoc(owner, id) === path;
     const edits = documentSession?.forTarget(fileId => fileId === id && path && isCurrent() ? { path } : null);
     const getEditSnapshot = () => edits?.readSnapshot(id) ?? null;
     const getVisualHistory = () => isCurrent() ? editHistory : null;
@@ -1024,7 +1024,7 @@
       readRecovery: () => drafts?.get(id),
       // Teardown may report a draft after the next document became active.
       onRecovery(fileId, draft) {
-        const invalidated = editTextOf(owner, id)?.id !== textId || directoryPath(owner, id) !== path;
+        const invalidated = editTextOf(owner, id)?.id !== textId || pathOfDoc(owner, id) !== path;
         if (invalidated && !draft) return;
         if (invalidated) draft = { ...draft, stale: true, reason: "source-changed" };
         if (draft) drafts?.set(fileId, draft);
@@ -1796,13 +1796,13 @@
     if (source == null) return null;
     // A path and file ID can survive a replacement of their text container.
     // Capture all three so setup edits cannot be redirected to new text.
-    const projectFiles = projectPaths(doc, rules ?? null).files;
+    const projectFiles = tree.files;
     const visual = target.surface === "visual";
     const paths = new Set(Object.keys(tree.texts || {}));
     if (path) paths.add(path);
     target.fileSnapshots = new Map();
     for (const filePath of paths) {
-      const file = projectFiles.get(filePath);
+      const file = projectFiles[filePath];
       const id = filePath === path ? showing : file?.kind === "text" ? file.id : "";
       const containerId = getTextFromDoc(id)?.id;
       if (!containerId) continue;
@@ -1991,7 +1991,7 @@
   export function applyInsertResult(result, capturedContext = null, { focus = true } = {}) {
     if (!result || typeof result.text !== "string" || !session || !editable) return false;
     const target = editorController.insertTarget(capturedContext?.targetId);
-    if (!target || target.session !== session || target.doc !== session.doc || target.file !== showing || directoryPath(target.doc, showing) !== capturedContext.path) return false;
+    if (!target || target.session !== session || target.doc !== session.doc || target.file !== showing || pathOfDoc(target.doc, showing) !== capturedContext.path) return false;
     const loroText = getTextFromDoc(showing);
     const doc = target.doc;
     if (!loroText) return false;
@@ -2097,7 +2097,7 @@
     if (editable && healLineEndings(getTextFromDoc(id))) session.doc.commit({ origin: LINE_ENDINGS_ORIGIN });
   }
 
-  function bindEditorFile(id, textId, path = directoryPath(activeDocument, id), restoreVisualFocus = false) {
+  function bindEditorFile(id, textId, path = pathOfDoc(activeDocument, id), restoreVisualFocus = false) {
     editorController.clearInsertTargets();
     healFile(id);
     fileTarget = makeFileTarget(activeDocument, id, textId, path, restoreVisualFocus);
@@ -2107,7 +2107,7 @@
   /// Builds the state for one file, bound to its own LoroText.
   function stateFor(id, text) {
     const bound = session.doc;
-    const path = directoryPath(bound, id);
+    const path = pathOfDoc(bound, id);
     const history = editHistory;
 
     // Who the caret belongs to. The session publishes {name, color, tab}; the
@@ -2337,7 +2337,7 @@
 
   function syncFeatures(target, id = showing) {
     if (!target) return;
-    const path = directoryPath(session.doc, id);
+    const path = pathOfDoc(session.doc, id);
     target.dispatch({
       effects: [
         sourceLabelCompartment.reconfigure(sourceLabel(path)),
@@ -2368,30 +2368,12 @@
     return editTextOf(doc, id);
   }
 
-  // Cache the validated paths for edit guards. An open transaction or a
-  // version not yet seen by the observer must read the live directory.
-  let bindingPaths = null;
-  function directoryPath(doc, id) {
-    if (!doc || !id) return "";
-    const currentRules = rules ?? null;
-    const pending = doc.getPendingTxnLength() > 0;
-    const version = doc.version();
-    if (!pending && bindingPaths?.doc === doc && bindingPaths.rules === currentRules &&
-        bindingPaths.version.compare(version) === 0) return bindingPaths.paths.get(id) ?? "";
-    const paths = new Map();
-    for (const [path, file] of projectPaths(doc, currentRules).files) {
-      if (file.kind === "text") paths.set(file.id, path);
-    }
-    if (!pending && doc === activeDocument) bindingPaths = { doc, rules: currentRules, version, paths };
-    return paths.get(id) ?? "";
-  }
-
   function refreshEditorBinding() {
     const doc = activeDocument;
     if (!doc || doc !== session?.doc || !showing) return false;
     const text = getTextFromDoc(showing);
     const oldTarget = fileTarget;
-    const path = directoryPath(doc, showing);
+    const path = pathOfDoc(doc, showing);
     if (text ? oldTarget?.editFile.containerId === text.id && oldTarget.path === path : !oldTarget) return false;
 
     const sameText = Boolean(text && oldTarget?.owner === doc && oldTarget.id === showing &&
@@ -2441,20 +2423,11 @@
     return true;
   }
 
-  // These ask for the paths alone, without the texts: they run on every
-  // keystroke, some of them inside an open transaction, where the session's
-  // tree is not cached and would read every file.
   function pathOfDoc(doc, id) {
-    if (!doc || !id) return "";
-    for (const [path, file] of projectPaths(doc, rules ?? null).files) {
-      if (file.kind === "text" && file.id === id) return path;
-    }
-    return "";
+    return doc && doc === session?.doc ? session.pathOf(id) : "";
   }
   function textIdForPath(doc, path) {
-    if (!doc || !path) return "";
-    const file = projectPaths(doc, rules ?? null).files.get(path);
-    return file?.kind === "text" ? file.id : "";
+    return doc && doc === session?.doc ? session.idOf(path) : "";
   }
   // Project facts for completion sources. The format comes from the edited
   // file's raw path, which is cheap to read. The projected path and the project
@@ -2776,12 +2749,6 @@
       const unsubscribeChanges = documentSession.observeChanges((batch) => {
         untrack(() => {
           if (session !== activeSession || activeDocument !== doc || !showing) return;
-          if (bindingPaths?.doc === doc) {
-            if (activeSession.directoryChanged?.(batch.events) ?? batch.events.some(event =>
-              event.diff.type !== "text" && typeof event.path?.[0] === "string" &&
-              ["files", "paths", "assets"].includes(event.path[0]))) bindingPaths = null;
-            else bindingPaths.version = doc.version();
-          }
           const activeTextId = fileTarget?.editFile.containerId;
           if (!fileTarget?.isCurrent() || !batch.events.some((event) => event.target === activeTextId && event.diff.type === "text" &&
               event.diff.diff.some((delta) => delta.insert || delta.delete))) return;
@@ -2811,7 +2778,8 @@
         });
         queueMicrotask(() => {
           if (!observing || session !== activeSession || activeDocument !== doc) return;
-          if (!refreshEditorBinding() && view && batch.by === "local" && batch.origin !== ANCHORS_ORIGIN && batch.origin !== PRUNE_ORIGIN) {
+          const rebound = activeSession.directoryChanged(batch.events) && refreshEditorBinding();
+          if (!rebound && view && batch.by === "local" && batch.origin !== ANCHORS_ORIGIN && batch.origin !== PRUNE_ORIGIN) {
             if (viewEdited) viewEdited = false;
             else reconcileShown();
           }
@@ -2848,7 +2816,6 @@
         focusSource = true;
         lastSeen = null;
         fileTarget = null;
-        bindingPaths = null;
         pmPane = null;
         activeDocument = null;
         showing = "";
