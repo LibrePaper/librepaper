@@ -189,20 +189,28 @@ test("offscreen edits preserve the binding, review commit and anchor origin", ()
   const text = doc.getMap("files").setContainer("file", new LoroText());
   text.insert(0, "abcdef");
   createAnchor(doc, "file", "comment", 2, 4, { exact: "cd", prefix: "ab", suffix: "ef" });
+  doc.getMap("paths").set("file", "main.md");
   doc.commit();
   const anchors = new AnchorIndex(doc);
-  const session = createDocumentSession(doc, { anchors, anchorMemory: new MoveMemory() });
+  const session = createDocumentSession(doc, {
+    anchors, anchorMemory: new MoveMemory(), keepRevisions: true,
+  });
   const batches = [];
   const unsubscribe = doc.subscribe(batch => batches.push(batch));
-  const review = { tracked: true, me: { who: "user", author: "User" } };
+  const review = {
+    tracked: true, me: { who: "user", author: "User" },
+    readPath: () => doc.getMap("paths").get("file"),
+  };
   const edits = [{ from: 2, to: 4, insert: "" }, { from: 0, to: 1, insert: "X\r\n" }];
   try {
     assert.equal(session.writeOffscreen("file", "old-binding", edits, review), false);
+    assert.equal(session.writeOffscreen("file", text.id, edits, { ...review, readPath: () => "" }), false);
     assert.equal(text.toString(), "abcdef");
     assert.equal(batches.length, 0);
 
     assert.equal(session.writeOffscreen("file", text.id, edits, review), true);
     assert.equal(text.toString(), "X\nbef");
+    assert.equal(session.textRevision(text.id), 1);
     assert.ok(listChanges(doc).length);
     assert.equal(batches.length, 2);
     assert.notEqual(batches[0].origin, ANCHORS_ORIGIN);

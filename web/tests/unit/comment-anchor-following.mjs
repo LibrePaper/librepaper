@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { composeEdits, fragmentRangesFor, MoveMemory, planOperation } from "../../src/lib/anchors.js";
-import { planCommentAnchorFollowing } from "../../src/lib/comment-anchor-following.js";
+import { planCommentAnchorFollowing } from "../../src/lib/anchors.js";
 
 function previousInlinePlanner(steps, before, fragments) {
   const edits = composeEdits(steps.map(({ edits }) => edits));

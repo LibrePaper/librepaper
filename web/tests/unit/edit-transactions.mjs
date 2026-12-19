@@ -289,28 +289,38 @@ test("a tracked batch commits both files with one undo and redo step", async () 
   } finally { history.destroy(); }
 });
 
-test("a failing text commit callback leaves the partial batch in one undo step", t => {
-  const { text, other, plans, options, history } = batchFixture();
+test("a failure starting the second write leaves the first write in one undo step", t => {
+  const { doc, text, other, plans, options, history } = batchFixture();
   const sources = () => [text.toString(), other.toString()];
-  const failure = new Error("commit callback");
+  const failure = new Error("second write");
   const log = t.mock.method(console, "error", () => {});
-  let observed;
+  const observed = [];
+  const unsubscribe = doc.subscribe(({ events }) => {
+    if (events.some(event => event.diff.type === "text")) observed.push(sources());
+  });
+  let writes = 0;
   try {
     const result = submitEditBatch(plans, {
       ...options,
-      onTextCommit: () => {
-        observed = sources();
-        throw failure;
+      history: {
+        ...history,
+        beforeLocalEdit() {
+          if (++writes === 2) throw failure;
+          history.beforeLocalEdit();
+        },
       },
     });
-    assert.deepEqual(observed, ["aébc", "second"]);
+    assert.deepEqual(observed, [["aébc", "second"]]);
     assert.equal(result.accepted, false);
     assert.equal(result.committed, true);
     assert.equal(log.mock.calls[0]?.arguments[1], failure);
     assert.equal(history.undo(), true);
     assert.deepEqual(sources(), ["a😀bc", "second"]);
     assert.equal(history.canUndo(), false);
-  } finally { history.destroy(); }
+  } finally {
+    unsubscribe();
+    history.destroy();
+  }
 });
 
 test("an untracked edit shifts a pending insertion, then removes it when the edit overlaps it", () => {
@@ -354,9 +364,6 @@ test("invalid selections, stale plans and missing history leave the batch state 
   const { doc, plans, revisions, options, history } = batchFixture(true);
   const before = doc.toJSON();
   const revision = doc.opCount();
-  const callbacks = {
-    onTextCommit: () => assert.fail("rejected batch committed text"),
-  };
   try {
     for (const [batch, overrides, reason] of [
       [plans, { selection: { anchor: 5, head: 0 } }, "invalid-selection"],
@@ -364,12 +371,12 @@ test("invalid selections, stale plans and missing history leave the batch state 
       [plans, { history: undefined }, "missing-history"],
       [plans, { tracked: true }, "missing-author"],
     ]) {
-      assert.deepEqual(submitEditBatch(batch, { ...options, ...callbacks, ...overrides }), {
+      assert.deepEqual(submitEditBatch(batch, { ...options, ...overrides }), {
         accepted: false, reason,
       });
     }
     revisions.set("g", 2);
-    assert.deepEqual(submitEditBatch(plans, { ...options, ...callbacks }), {
+    assert.deepEqual(submitEditBatch(plans, options), {
       accepted: false, reason: "stale-or-invalid-plan",
     });
     assert.deepEqual(doc.toJSON(), before);

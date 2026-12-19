@@ -1,6 +1,5 @@
 import { LoroText } from "loro-crdt";
-import { ANCHORS_ORIGIN } from "./anchors.js";
-import { planCommentAnchorFollowing } from "./comment-anchor-following.js";
+import { ANCHORS_ORIGIN, planCommentAnchorFollowing } from "./anchors.js";
 import { CHANGES, adoptResolved, planEditBatches, plannedWrite, resolveFileCached, shiftResolved, writePlanned, writtenState } from "./track-changes.js";
 
 /** @typedef {import("loro-crdt").LoroDoc} LoroDoc */
@@ -183,7 +182,7 @@ function coalesceEdits(changes) {
 
 /** @typedef {Omit<SourceEdit, "expected">[]} TextEdits */
 /** @typedef {ReturnType<typeof import("./edit-history.js").createEditHistory>} EditHistory */
-/** @typedef {{readSnapshot: (fileId: string) => EditSnapshot | null, anchors?: import('./anchors.js').AnchorIndex, anchorMemory?: import('./anchors.js').MoveMemory, tracked?: boolean, me?: {who: string, author: string}, selection?: {anchor: number, head: number}, schedulePrune?: () => void, history?: Pick<EditHistory, "beforeLocalEdit" | "afterLocalEdit"> & Partial<Pick<EditHistory, "runVisualEdit">>, visualUndo?: {isolate: boolean}, onTextCommit?: () => void}} SubmitOptions */
+/** @typedef {{readSnapshot: (fileId: string) => EditSnapshot | null, anchors?: import('./anchors.js').AnchorIndex, anchorMemory?: import('./anchors.js').MoveMemory, tracked?: boolean, me?: {who: string, author: string}, selection?: {anchor: number, head: number}, schedulePrune?: () => void, history?: Pick<EditHistory, "beforeLocalEdit" | "afterLocalEdit"> & Partial<Pick<EditHistory, "runVisualEdit">>, visualUndo?: {isolate: boolean}}} SubmitOptions */
 /** @typedef {Omit<SubmitOptions, "history" | "visualUndo"> & {history?: Pick<EditHistory, "runBatch" | "beforeLocalEdit" | "afterLocalEdit">}} BatchOptions */
 /** @typedef {{plan: EditPlan, live: EditSnapshot, text: import('loro-crdt').LoroText, edits: TextEdits, hasChanges: boolean}} PreparedEdit */
 
@@ -227,7 +226,7 @@ export function applyTextSplices(text, edits, markWritten) {
 }
 
 /** @param {PreparedEdit} prepared @param {SubmitOptions | BatchOptions} options @param {boolean} commitTogether @param {() => void} markWritten @returns {(() => void) | undefined} */
-function writeEdit({ live, text, edits }, { anchors, anchorMemory, tracked = false, me, schedulePrune, history, onTextCommit }, commitTogether, markWritten) {
+function writeEdit({ live, text, edits }, { anchors, anchorMemory, tracked = false, me, schedulePrune, history }, commitTogether, markWritten) {
   const { doc, fileId } = live.file;
   const snapshot = captureBoundTracking(doc, fileId);
   if (anchors && anchors.get(fileId).text !== live.source) anchors.load(fileId);
@@ -238,7 +237,6 @@ function writeEdit({ live, text, edits }, { anchors, anchorMemory, tracked = fal
     try {
       applyTextSplices(text, edits, markWritten);
       doc.commit();
-      onTextCommit?.();
     } finally {
       history?.afterLocalEdit();
     }
@@ -261,7 +259,7 @@ export function submitEditTransaction(plan, options) {
 }
 
 /** Commit the offscreen text and review changes together, before following anchors.
- * @param {EditPlan} plan @param {Omit<SubmitOptions, "history" | "onTextCommit" | "visualUndo">} options
+ * @param {EditPlan} plan @param {Omit<SubmitOptions, "history" | "visualUndo">} options
  */
 export function submitOffscreenEdit(plan, options) {
   return submitEdits([plan], options, { commitTogether: true });
@@ -273,13 +271,13 @@ export function submitOffscreenEdit(plan, options) {
  * @param {BatchOptions} options
  */
 export function submitEditBatch(plans, options) {
-  return submitEdits(plans, options, { batch: options });
+  return submitEdits(plans, options, { batch: true });
 }
 
-/** @param {EditPlan[]} plans @param {SubmitOptions} options
- * @param {{batch?: BatchOptions, commitTogether?: boolean}} [mode]
+/** @param {EditPlan[]} plans @param {Omit<SubmitOptions, "history"> & {history?: SubmitOptions["history"] & Partial<NonNullable<BatchOptions["history"]>>}} options
+ * @param {{batch?: boolean, commitTogether?: boolean}} [mode]
  */
-function submitEdits(plans, options, { batch, commitTogether = false } = {}) {
+function submitEdits(plans, options, { batch = false, commitTogether = false } = {}) {
   const { readSnapshot, selection } = options;
   if (!Array.isArray(plans)) return { accepted: false, reason: "stale-or-invalid-plan" };
   const prepared = [];
@@ -302,7 +300,7 @@ function submitEdits(plans, options, { batch, commitTogether = false } = {}) {
   }
   const writes = prepared.filter(edit => edit.edits.length);
   if (!writes.length) return { accepted: true, snapshots: prepared.map(edit => edit.live), selection };
-  const runBatch = batch?.history?.runBatch;
+  const runBatch = batch ? options.history?.runBatch : undefined;
   if (batch && !runBatch) return { accepted: false, reason: "missing-history" };
 
   let committed = false;

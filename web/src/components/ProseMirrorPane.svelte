@@ -236,11 +236,11 @@
   });
 
   export function syncDocument(changes = null) {
-    if (!isActive(token)) return;
+    if (applying || !isActive(token)) return;
     const live = readMountedSnapshot();
     if (!live) return;
     comparisonSource = live.source;
-    if (applying || !editor) return;
+    if (!editor) return;
     projectedRevision = live.revision;
     if (live.source === editor.getSource()) return;
     applying = true;
@@ -249,11 +249,9 @@
 
   function fromVisual(plan) {
     if (applying || !plan || !isActive(token)) return false;
-    const live = readMountedSnapshot();
-    if (!live || (editor && editor.getSource() !== live.source)) return false;
-    // The pane stays attached to the same text through a directory rename.
-    // Resolve its path for the proposal while retaining the mounted binding.
-    const intent = { ...plan, file: { ...mountedFileRef, path: live.file.path }, baseRevision: projectedRevision };
+    // The transaction validates its mounted file, source and revision against
+    // the live document before writing.
+    const intent = { ...plan, file: mountedFileRef, baseRevision: projectedRevision };
     applying = true;
     let result;
     try {
@@ -262,6 +260,7 @@
       applying = false;
     }
     if (!result) return false;
+    comparisonSource = result.source;
     projectedRevision = result.revision;
     return { source: result.source, revision: result.revision };
   }

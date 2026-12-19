@@ -60,7 +60,7 @@ export function createDocumentSession(doc, { anchors, anchorMemory, history: his
   }
 
   function canWriteOffscreen() {
-    return !disposed && Boolean(anchors && anchorMemory);
+    return !disposed && Boolean(anchors && anchorMemory && stopTracking);
   }
 
   /** Apply offscreen edits in the file's original coordinates. Text and review
@@ -68,14 +68,18 @@ export function createDocumentSession(doc, { anchors, anchorMemory, history: his
    * @param {string} fileId
    * @param {string} containerId
    * @param {import("./edit-transactions.js").TextEdits} edits
-   * @param {{tracked: boolean, me: {who: string, author: string}}} review
+   * @param {{tracked: boolean, me: {who: string, author: string}, readPath: () => string}} options
    */
-  function writeOffscreen(fileId, containerId, edits, { tracked, me }) {
+  function writeOffscreen(fileId, containerId, edits, { tracked, me, readPath }) {
     if (!canWriteOffscreen()) return false;
-    // This synchronous adapter only receives a file ID and a binding ID.
-    const readSnapshot = () => readEditSnapshot(doc, fileId, fileId, doc.opCount());
+    const readSnapshot = () => {
+      if (!canWriteOffscreen()) return null;
+      const path = readPath();
+      const snapshot = path ? readEditSnapshot(doc, fileId, path, textRevision) : null;
+      return snapshot?.file.containerId === containerId ? snapshot : null;
+    };
     const snapshot = readSnapshot();
-    if (!snapshot || snapshot.file.containerId !== containerId) return false;
+    if (!snapshot) return false;
     const plan = planSourceEdits(snapshot, edits.map(({ from, to, insert }) => ({
       from, to, insert: toLf(insert), expected: snapshot.source.slice(from, to),
     })));

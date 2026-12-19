@@ -10,6 +10,7 @@ import {
   MoveMemory,
   createAnchor,
   resolveAnchors,
+  planCommentAnchorFollowing,
 } from "../../src/lib/anchors.js";
 import {
   commitBoundAnchors,
@@ -18,7 +19,6 @@ import {
   submitEditTransaction,
 } from "../../src/lib/edit-transactions.js";
 import { createEditHistory } from "../../src/lib/edit-history.js";
-import { planCommentAnchorFollowing } from "../../src/lib/comment-anchor-following.js";
 import {
   listChanges,
   planEditBatches,

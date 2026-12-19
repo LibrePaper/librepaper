@@ -41,8 +41,8 @@ import {
   resolveAnchors,
   restoreByFragments,
   statusOf,
+  planCommentAnchorFollowing,
 } from "../../src/lib/anchors.js";
-import { planCommentAnchorFollowing } from "../../src/lib/comment-anchor-following.js";
 import { CHANGES, accept, reject, resolveFile, trackedSplice } from "../../src/lib/track-changes.js";
 
 const BOB = { who: "bob", author: "Bob" };

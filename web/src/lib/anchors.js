@@ -934,6 +934,22 @@ export function composeEdits(lists) {
   return out;
 }
 
+/** Prepare one anchor-index operation from local edit batches in transaction order.
+ * Read the old source and created fragments only when an edit deletes text.
+ * @param {{edits: Edit[]}[]} steps
+ * @param {() => string} beforeSource
+ * @param {() => CreatedFragment[]} createdFragments
+ */
+export function planCommentAnchorFollowing(steps, beforeSource, createdFragments) {
+  if (!steps.length) return null;
+  const edits = composeEdits(steps.map(({ edits }) => edits));
+  const deletes = edits.some((edit) => edit.to > edit.from);
+  const fragments = deletes
+    ? fragmentRangesFor(beforeSource(), edits, createdFragments())
+    : [];
+  return { edits, fragments };
+}
+
 /**
  * The fragment ranges of the deletions in one transaction. The walk mirrors the
  * Rust fragment_ranges. Each deletion, in edit order, looks for the first run of

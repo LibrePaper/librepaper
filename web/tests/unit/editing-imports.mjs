@@ -6,22 +6,21 @@ import { fileURLToPath } from "node:url";
 import ts from "typescript";
 
 const web = fileURLToPath(new URL("../../", import.meta.url));
-const roots = [
+const coreRoots = [
   "document-session.js",
-  "editor-controller.js",
-  "editor-selection.js",
   "edit-history.js",
   "edit-transactions.js",
   "review-edits.js",
 ];
 
+const browserRoots = ["editor-controller.js", "editor-selection.js"];
+
 // Review new dependencies for browser and bridge compatibility before adding
 // them here. Follow approved local modules to catch their new imports too.
 const packages = new Set(["loro-crdt"]);
 const sharedModules = new Set([
-  ...roots,
+  ...coreRoots,
   "anchors.js",
-  "comment-anchor-following.js",
   "directory-origin.js",
   "line-endings.js",
   "loro-classes.js",
@@ -29,6 +28,11 @@ const sharedModules = new Set([
   "loro-review-undo.js",
   "track-changes.js",
 ].map((name) => `src/lib/${name}`));
+
+const browserModules = new Set([
+  ...sharedModules,
+  ...browserRoots.map((name) => `src/lib/${name}`),
+]);
 
 function localModule(from, specifier) {
   const path = resolve(dirname(from), specifier.replace(/[?#].*$/, ""));
@@ -75,7 +79,7 @@ function imports(path) {
   return dependencies;
 }
 
-test("shared editing modules stay independent of editor and runtime adapters", () => {
+function guardImports(roots, allowedModules) {
   const visited = new Set();
   function visit(path, chain) {
     if (visited.has(path)) return;
@@ -91,7 +95,7 @@ test("shared editing modules stay independent of editor and runtime adapters", (
       const target = localModule(path, specifier);
       assert.ok(target, `Could not resolve a local module: ${edge}`);
       const name = relative(web, target).replaceAll("\\", "/");
-      assert.ok(sharedModules.has(name), `Unreviewed local dependency: ${edge} (resolves to ${name})`);
+      assert.ok(allowedModules.has(name), `Unreviewed local dependency: ${edge} (resolves to ${name})`);
       visit(target, [...chain, name]);
     }
   }
@@ -100,4 +104,12 @@ test("shared editing modules stay independent of editor and runtime adapters", (
     const name = `src/lib/${root}`;
     visit(join(web, name), [name]);
   }
+}
+
+test("shared editing modules stay independent of editor and runtime adapters", () => {
+  guardImports(coreRoots, sharedModules);
+});
+
+test("the browser editor controller stays independent of UI and runtime adapters", () => {
+  guardImports(browserRoots, browserModules);
 });
