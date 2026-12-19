@@ -1455,6 +1455,11 @@ mod revocation {
             ..
         } = deploy(&url, slug, "deployment-revoke-retry").await;
 
+        // Install the failure before buffering any update. The socket's
+        // periodic authorization check can notice revocation as soon as the
+        // link changes, before the explicit ping gets to the server.
+        inject_update_insert_failure(&catalog, document_id).await;
+
         let (mut owner_ws, _) = join(addr, &format!("/ws/{slug}"), &owner_bearer).await;
         let (mut editor_ws, _) = join(
             addr,
@@ -1475,14 +1480,15 @@ mod revocation {
         wait_for_type(&mut owner_ws, "doc-update", Duration::from_secs(5)).await;
         assert_eq!(document_update_rows(&catalog, document_id).await, 0);
 
+        // Let the successful authorization from the edit age out before
+        // revoking the link, then send the ping without another delay.
+        tokio::time::sleep(Duration::from_millis(1100)).await;
         sqlx::query("UPDATE share_links SET revoked_at=now() WHERE document_id=$1")
             .bind(document_id)
             .execute(catalog.pool())
             .await
             .expect("revoke the edit link without running the all-socket sweep");
-        tokio::time::sleep(Duration::from_millis(1100)).await;
 
-        inject_update_insert_failure(&catalog, document_id).await;
         // The ping reaches the real per-frame authorization check. The close
         // and room departure must proceed even while its flush transaction is
         // failing in the trigger.
