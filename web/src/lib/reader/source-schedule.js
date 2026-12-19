@@ -166,6 +166,7 @@ export function createSourceSchedule({
       previewTimer = null;
       return;
     }
+    if (remote && waiting && patchDeadline !== null) return;
     if (patched && !remote && editing()) {
       if (previewFrame !== null) previewFrame();
       previewFrame = null;

@@ -545,3 +545,27 @@ for (const localFirst of [true, false]) {
   assert.equal([...clock.timers.values()][0].ms, localFirst ? 0 : 800,
     "remote edits preserve local priority or their original deadline");
 }
+
+// Slow HTML estimates still preserve a pending patch reconciliation when
+// collaborators keep editing during its 500 ms wait.
+{
+  const clock = fakeClock();
+  let paints = 0;
+  const schedule = createSourceSchedule({
+    ...clock, editing: () => true, format: () => "latex",
+    continuousInterval: () => latexTypingInterval(true, 1.1),
+    latexDebounce: () => 2000, hidden: () => false,
+    paint: () => { paints++; },
+  });
+  schedule.changed({ patched: true });
+  const timer = [...clock.timers.keys()][0];
+  for (let i = 0; i < 4; i++) {
+    clock.advance(100);
+    schedule.changed({ remote: true });
+    assert.equal([...clock.timers.keys()][0], timer);
+    assert.equal(clock.timers.size, 1);
+  }
+  clock.advance(100);
+  clock.fireTimers();
+  assert.equal(paints, 1);
+}
