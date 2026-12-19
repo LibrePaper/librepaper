@@ -390,6 +390,17 @@ const output = join(temporary, "build");
 const entry = join(temporary, "entry.js");
 const katexDist = join(root, "web/node_modules/katex/dist");
 const exploreV2 = process.env.LIBREPAPER_PM_V2_EXPLORE === "1";
+const profileV2 = process.env.LIBREPAPER_PM_V2_BENCH === "1" && Boolean(process.env.LIBREPAPER_PM_V2_FILES);
+const projectionFile = join(root, "web/src/lib/projection.js");
+const projectionProbe = {
+  name: "visual-benchmark-projection",
+  transform(code, id) {
+    if (id !== projectionFile) return;
+    const declaration = /^export function projectDirectory[^\n]+\{$/m;
+    assert.match(code, declaration, "Visual benchmark requires a projectDirectory probe");
+    return code.replace(declaration, "$&\n  if (globalThis.__v2WorkSample) globalThis.__v2WorkSample.directoryProjections++;");
+  },
+};
 const wasm = Object.fromEntries(["typst", "typst-syntax", "org"].map(name => {
   const bytes = readFileSync(join(root, "web/wasm", name + ".wasm"));
   const digest = createHash("sha256").update(bytes).digest("hex");
@@ -411,8 +422,23 @@ const pageSource = [
   `globalThis.LIBREPAPER_MODULES = ${JSON.stringify(Object.fromEntries(Object.entries(wasm).map(([name, value]) => [name, `/wasm/${value.digest}/${name}.wasm`])))};`,
   `document.documentElement.dataset.theme = "librepaper"; document.documentElement.dataset.palette = "librepaper"; document.documentElement.dataset.mode = "light";`,
   `let current; let peerCurrent;`,
+  ...(profileV2 ? [`const readText = LoroText.prototype.toString;
+    LoroText.prototype.toString = function (...args) {
+      const sample = globalThis.__v2WorkSample;
+      if (sample) {
+        sample.fullTextReads++;
+        if (this.id === window.__v2ActiveTextId) sample.activeTextReads++;
+      }
+      return readText.apply(this, args);
+    };`] : []),
   `window.fixtureBibliography = request => ({entries:request.texts["refs.bib"]?[{key:"smith2020",type:"article",authors:["Jane Smith"],title:"Relevant study",year:"2020",container:"Journal"}]:[],diagnostics:[]});`,
-  `window.pmCaretNotices=0; window.mountCustomPaper = async (format, source, keys="default", extraProps={}) => { window.disposePeerPapers?.(); if (current) { current.stopObservingText?.(); current.component.$destroy(); current.session.leave(); current.host.remove(); current = null; } const ext = ({latex:"tex",typst:"typ",markdown:"md",quarto:"qmd"})[format] ?? format; const host=document.createElement("main"); document.body.append(host); const session=joinSession({send:()=>{},mayEdit:true}); const file=session.addText("paper."+ext,source); const props={...extraProps}; if(props.assetFixture){for (const [path,sha] of Object.entries(props.assetFixture)) session.putAsset(path,sha);delete props.assetFixture;}if(props.citationFixture){const bib=props.citationFixture;delete props.citationFixture;session.addText("refs.bib",bib);props.analyze=window.fixtureBibliography;} const component=createClassComponent({component:Editor,target:host,props:{session,format,file,keys,visual:true,imageUrl:async () => "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='50'/%3E",editable:true,oncaret:()=>window.pmCaretNotices++,...props}}); await tick(); current={host,session,file,component,format}; return session.textOf(file).toString(); };`,
+  `window.pmCaretNotices=0; window.mountCustomPaper = async (format, source, keys="default", extraProps={}) => { window.disposePeerPapers?.(); if (current) { current.stopObservingText?.(); current.component.$destroy(); current.session.leave(); current.host.remove(); current = null; } const ext = ({latex:"tex",typst:"typ",markdown:"md",quarto:"qmd"})[format] ?? format; const host=document.createElement("main"); document.body.append(host); const session=joinSession({send:()=>{},mayEdit:true}); const file=session.addText("paper."+ext,source); const props={...extraProps}; if(props.projectFileCount){ const count=props.projectFileCount; delete props.projectFileCount;
+    for (let index=1; index<count; index++) {
+      const path="notes/chapter-"+Math.floor(index/20)+"/section-"+index+".md";
+      session.addText(path, ("Section "+index+" records observations from the study.\\n\\n").repeat(20));
+    }
+    window.__v2ActiveTextId=session.textOf(file).id;
+  } if(props.assetFixture){for (const [path,sha] of Object.entries(props.assetFixture)) session.putAsset(path,sha);delete props.assetFixture;}if(props.citationFixture){const bib=props.citationFixture;delete props.citationFixture;session.addText("refs.bib",bib);props.analyze=window.fixtureBibliography;} const component=createClassComponent({component:Editor,target:host,props:{session,format,file,keys,visual:true,imageUrl:async () => "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='50'/%3E",editable:true,oncaret:()=>window.pmCaretNotices++,...props}}); await tick(); current={host,session,file,component,format}; return session.textOf(file).toString(); };`,
   `window.editorComponent = () => current.component;`,
   `window.renderTypstDocument = async () => {
     const source = current.session.textOf(current.file).toString();
@@ -559,7 +585,7 @@ try {
   await build({
     configFile: false, root: join(root, "web"),
     define: { __KATEX__: JSON.stringify("/katex/") }, resolve: { alias: loroAlias },
-    plugins: [tailwindcss(), svelte()], logLevel: "error",
+    plugins: [tailwindcss(), svelte(), ...(profileV2 ? [projectionProbe] : [])], logLevel: "error",
     build: { outDir: output, emptyOutDir: true, lib: { entry, formats: ["es"], fileName: () => "prosemirror-check.js", cssFileName: "prosemirror-check" } },
   });
   server = createServer((request, response) => {
