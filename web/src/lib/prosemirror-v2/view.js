@@ -903,8 +903,12 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     setQuartoResults(next) {
       if (!cellOutputOptions) return;
       outputResults = next;
-      outputSaved = outputDoc = null; outputSet = DecorationSet.empty;
+      // Until the pending run is rendered, the old widgets belong only to the current document.
+      outputSaved = null;
       refreshOutputs(0);
+      if (next) return;
+      outputDoc = null;
+      outputSet = DecorationSet.empty;
       view.updateState(view.state);
     },
     setReview(next = {}) {

@@ -338,7 +338,7 @@ const pageSource = [
   `window.editorComponent = () => current.component;`,
   `const quartoResults = new SvelteMap();
   window.readQuartoResults = path => quartoResults.get(path) ?? null;
-  window.saveQuartoResults = (path, results) => quartoResults.set(path, results);`,
+  window.saveQuartoResults = async (path, results) => { quartoResults.set(path, results); await tick(); };`,
   `window.activePeer = () => current.session.doc.peerIdStr; window.activeFile = () => current.file; window.changes = () => listChanges(current.session.doc); window.decide = (id,yes) => (yes ? accept : reject)(current.session.doc,id);`,
   `window.addTestFile = (path,text) => current.session.addText(path,text);
   window.showTestFile = async (id,format) => { current.file=id; current.format=format; current.component.$set({file:id,format}); await tick(); };`,

@@ -172,6 +172,23 @@ export async function checkV2Outputs(page) {
       await checkOutputs();
       assert.equal(await pencil.count(), 1, `${label}: undo restores whole-cell source access`);
     }
+    const replacement = { ...results, cells: results.cells.map((cell, index) => ({
+      ...cell, html: `<p>REPLACEMENT ${index + 1}</p>`,
+    })) };
+    const retained = await page.evaluate(async replacement => {
+      await window.saveQuartoResults("paper.qmd", replacement);
+      return [...document.querySelectorAll(".pmv2-content .pm-quarto-cell-rendered")].map(element => element.textContent);
+    }, replacement);
+    assert.ok(retained[0]?.includes("CAPTION SAVED"), "old output stays visible while replacement is pending");
+    assert.ok(retained[1]?.includes("PLAIN SAVED"));
+    await outputs.nth(0).getByText("REPLACEMENT 1", { exact: true }).waitFor();
+    await outputs.nth(1).getByText("REPLACEMENT 2", { exact: true }).waitFor();
+    const cleared = await page.evaluate(async () => {
+      await window.saveQuartoResults("paper.qmd", null);
+      return document.querySelectorAll(".pmv2-content .pm-quarto-cell-rendered").length;
+    });
+    assert.equal(cleared, 0, "removing results clears output in the same reactive update");
+    await exact(source);
   } finally {
     await page.evaluate(() => { window.saveQuartoResults("paper.qmd", null); delete window.v2OutputPane; });
     await page.evaluate(() => { document.querySelector(".pmv2-content")?.removeEventListener("keyup", window.v2OutputKeyCheck); document.querySelector('iframe[data-stdout-probe="true"]')?.remove(); delete window.v2OutputKeyCheck; delete window.v2OutputKeyChecks; delete window.v2OutputActivated; delete window.v2OutputPrevious; });
