@@ -1130,9 +1130,7 @@ window.visualDraftAcrossMounts = async () => {
 window.visualDraftAcrossSessions = async (changeSource) => {
   const original = joinSession({ send: () => {}, mayEdit: true });
   const other = joinSession({ send: () => {}, mayEdit: true });
-  const file = original.addText("draft.tex", ${JSON.stringify("\begin{verbatim}
-start
-\end{verbatim}")});
+  const file = original.addText("draft.tex", ${JSON.stringify("\\begin{verbatim}\nstart\n\\end{verbatim}")});
   const otherFile = other.addText("other.md", "Other session");
   const host = document.createElement("section");
   document.body.append(host);
@@ -1153,7 +1151,7 @@ start
     editor.$set({ session: other, file: otherFile, visual: false });
     await waitFor(".cm-editor");
     if (changeSource) fromAPeer(original.doc, peer =>
-      peer.getMap("files").get(file).insert(0, "Peer edit.\n\n"));
+      peer.getMap("files").get(file).insert(0, "Peer edit.\\n\\n"));
     editor.$set({ session: original, file, visual: true });
     await waitFor(".pmv2-opaque");
     const recovery = await waitFor(".pm-app-recovery");
