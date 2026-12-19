@@ -213,7 +213,7 @@
   import { defaultKeymap, indentWithTab, selectAll, toggleTabFocusMode } from "@codemirror/commands";
   import { autocompletion, closeBrackets, closeBracketsKeymap, completionKeymap, snippet, startCompletion } from "@codemirror/autocomplete";
   import { searchKeymap, highlightSelectionMatches, openSearchPanel } from "@codemirror/search";
-  import { bracketMatching, foldGutter, foldKeymap, indentOnInput } from "@codemirror/language";
+  import { bracketMatching, foldGutter, foldKeymap, indentOnInput, indentUnit } from "@codemirror/language";
   import {
     lintGutter,
     lintKeymap,
@@ -964,9 +964,12 @@
     void pmRecoveryRevision;
     return pmTarget?.owner ? pmRecoveryByDocument.get(pmTarget.owner) ?? {} : {};
   });
-  function mirrorVisualEdits(targetView, edits) {
+  /** @param {Transaction} [snippetTransaction] */
+  function mirrorVisualEdits(targetView, edits, snippetTransaction) {
     targetView.dispatch({
       changes: edits,
+      selection: snippetTransaction?.newSelection,
+      effects: snippetTransaction?.effects,
       annotations: [loroSyncAnnotation.of("undo"), Transaction.addToHistory.of(false)],
     });
   }
@@ -1780,9 +1783,11 @@
     const readSnapshot = (fileId) => doc === session?.doc && activeFile === showing && activeView === view
       ? readEditSnapshot(doc, fileId, pathOfDoc(doc, fileId), fileId === activeFile ? selectionRevision : revisions.get(fileId) ?? 0)
       : null;
-    const insert = toLf(result.text);
+    let insert = toLf(result.text);
     const editPlans = [];
     let insertionStart = from;
+    /** @type {Transaction | undefined} */
+    let snippetTransaction;
     for (const [key, { file, edits }] of plans) {
       const snapshot = readSnapshot(file);
       if (!snapshot || String(snapshot.file.containerId) !== key) return false;
@@ -1795,6 +1800,33 @@
         for (const edit of changes) {
           if (edit.to <= from) insertionStart += edit.insert.length - (edit.to - edit.from);
         }
+        if (result.snippet) {
+          changes.sort((a, b) => a.from - b.from || a.to - b.to);
+          const setup = planSourceEdits(snapshot, changes);
+          if (!setup) return false;
+          const insertionEnd = insertionStart + to - from;
+          // Run CodeMirror's template expansion against the source after setup.
+          // Only the committed batch is mirrored into the mounted editor.
+          const state = EditorState.create({
+            doc: setup.source,
+            selection: { anchor: insertionStart, head: insertionEnd },
+            extensions: [
+              indentUnit.of(activeView.state.facet(indentUnit)),
+              EditorState.allowMultipleSelections.of(true),
+            ],
+          });
+          /** @type {Transaction[]} */
+          const transactions = [];
+          snippet(snippetTemplate(insert))({
+            state, dispatch: transaction => transactions.push(transaction),
+          }, null, insertionStart, insertionEnd);
+          snippetTransaction = transactions[0];
+          if (!snippetTransaction) return false;
+          snippetTransaction.changes.iterChanges((_from, _to, _start, _end, text) => {
+            insert = text.toString();
+          });
+          if (snippetTransaction.changes.empty) insert = "";
+        }
         changes.push({ from, to, insert, expected: snapshot.source.slice(from, to) });
       }
       changes.sort((a, b) => a.from - b.from || a.to - b.to);
@@ -1805,16 +1837,22 @@
     const offset = (value) => insertionStart + (Number.isInteger(value)
       ? toLf(result.text.slice(0, Math.max(0, value))).length
       : insert.length);
-    const selection = { anchor: offset(result.selection?.anchor), head: offset(result.selection?.head) };
+    const firstField = snippetTransaction?.newSelection.main;
+    const selection = firstField
+      ? { anchor: firstField.anchor, head: firstField.head }
+      : { anchor: offset(result.selection?.anchor), head: offset(result.selection?.head) };
     const history = editHistory;
+    let mirrored = false;
     const submitted = submitEditBatch(editPlans, {
       readSnapshot, selection, history,
       anchors: session.anchors, anchorMemory: session.anchorMemory,
       tracked, me, schedulePrune: scheduleIdlePrune,
       onTextCommit: () => history?.onVimLocalEdit(),
       onCommitted(edits, fileId) {
-        if (fileId === activeFile) mirrorVisualEdits(activeView, edits);
-        else revisions.set(fileId, (revisions.get(fileId) ?? 0) + 1);
+        if (fileId === activeFile) {
+          mirrorVisualEdits(activeView, edits, snippetTransaction);
+          mirrored = true;
+        } else revisions.set(fileId, (revisions.get(fileId) ?? 0) + 1);
       },
     });
     if (submitted.committed || (submitted.accepted && editPlans.some(plan => plan.source !== plan.baseSource))) {
@@ -1827,6 +1865,7 @@
       }
       return false;
     }
+    if (snippetTransaction && !mirrored) mirrorVisualEdits(activeView, [], snippetTransaction);
     pane.selectSource(selection.anchor, selection.head, focus);
     releaseInsertContext(capturedContext);
     return true;
@@ -1896,7 +1935,7 @@
       if (offset > snapshot.length - suffix) return offset + current.length - snapshot.length;
       return null;
     };
-    const visualBatch = target.surface === "visual" && !result.snippet;
+    const visualBatch = target.surface === "visual";
     for (const edit of result.additionalEdits || []) {
       if (!Number.isInteger(edit?.from) || !Number.isInteger(edit?.to) || typeof edit.insert !== "string") return false;
       const path = edit.path || capturedContext.path;

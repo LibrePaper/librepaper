@@ -216,6 +216,33 @@ window.visualMultiFileInsertCheck=async()=>{
   return {applied,afterInsert,selection,typed,afterTyping,afterTypingUndo,afterUndo,afterRedo,
     refused,afterRefusal:sources()};
 };
+window.visualSnippetInsertCheck=async()=>{
+  const notesPath = 'visual-snippet-notes.md';
+  const notes = session.addText(notesPath,'Notes OLD end');
+  const sources = () => [session.textOf(file).toString(),session.textOf(notes).toString()];
+  const target = sources()[0].indexOf('target');
+  component.selectIn(file,target,target+6);
+  await tick();
+  const context = component.getInsertContext();
+  const applied = component.applyInsertResult({
+    text:'before #{1:first} then #{2:second}',
+    snippet:true,
+    additionalEdits:[
+      {path:context.path,from:0,to:5,insert:'Beginning'},
+      {path:notesPath,from:6,to:9,insert:'NEW'},
+    ],
+  },context);
+  await tick();
+  const afterInsert = sources();
+  const { from, to } = component.activeSelection();
+  const selection = {from,to,visible:window.getSelection()?.toString()};
+  await component.editCommand('undo');
+  await tick();
+  const afterUndo = sources();
+  await component.editCommand('redo');
+  await tick();
+  return {applied,afterInsert,selection,afterUndo,afterRedo:sources()};
+};
 window.visualEditMenuCheck=async()=>{
   const annotations = [];
   component.$set({annotating:true,onannotate:(verb,selection)=>annotations.push({verb,...selection})});
@@ -449,6 +476,17 @@ try {
     refused:false,
     afterRefusal:["Beginning **bold** INSERT omega","Notes NXW end"],
   },"Visual Insert maps selection across setup edits, undoes and redoes both files together, and refuses a stale auxiliary edit");
+  await evaluate("setupInsert('markdown','Alpha target omega')");
+  await evaluate("switchToVisual()");
+  await until("Visual snippet Insert ready",()=>evaluate("Boolean(document.querySelector('.ProseMirror'))"),5000);
+  const withSnippet = ["Beginning before first then second omega","Notes NEW end"];
+  assert.deepEqual(await evaluate("visualSnippetInsertCheck()"),{
+    applied:true,
+    afterInsert:withSnippet,
+    selection:{from:17,to:22,visible:"first"},
+    afterUndo:["Alpha target omega","Notes OLD end"],
+    afterRedo:withSnippet,
+  },"Visual snippet Insert selects its first placeholder after setup and undoes and redoes both files together");
   await evaluate("setupInsert('markdown','Alpha target omega')");
   await evaluate("switchToVisual()");
   await until("Visual edit menu ready",()=>evaluate("Boolean(document.querySelector('.ProseMirror'))"),5000);
