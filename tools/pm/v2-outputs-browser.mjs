@@ -9,7 +9,7 @@ export async function checkV2Outputs(page) {
   const unsafe = '<script>window.v2OutputActivated++</script><img src="javascript:window.v2OutputActivated++" onerror="window.v2OutputActivated++"><p><a href="javascript:window.v2OutputActivated++" onclick="window.v2OutputActivated++">Unsafe link</a></p>';
   const results = { version: 1, path: "main.qmd", cells: [
     { fingerprint: "old-caption", label: "fig-demo", html: `<p>CAPTION SAVED</p>${unsafe}` },
-    { fingerprint: "old-plain", label: "plain-demo", html: "<p>PLAIN SAVED</p>" },
+    { fingerprint: "old-plain", label: "plain-demo", html: '<div class="cell-output cell-output-stdout">&#10;<pre><code>PLAIN SAVED&#10;  1  2</code></pre>&#10;</div>' },
   ] };
   const outputs = page.locator(".pmv2-content .pm-quarto-cell-rendered");
   const exact = async expected => {
@@ -37,6 +37,21 @@ export async function checkV2Outputs(page) {
     }), { source, results });
     await page.locator(".pmv2-content").waitFor({ state: "visible" });
     await checkOutputs(); await exact(source);
+    const stdout = outputs.nth(1).locator("pre");
+    const stdoutStyle = await stdout.evaluate(el => ({
+      background: getComputedStyle(el).backgroundColor,
+      padding: getComputedStyle(el).padding,
+      whiteSpace: getComputedStyle(el).whiteSpace,
+      text: el.textContent,
+      outerHeight: el.closest(".pm-quarto-cell-output").getBoundingClientRect().height,
+      preHeight: el.getBoundingClientRect().height,
+    }));
+    assert.equal(stdoutStyle.background, "rgba(0, 0, 0, 0)");
+    assert.equal(stdoutStyle.padding, "0px");
+    assert.equal(stdoutStyle.text, "PLAIN SAVED\n  1  2");
+    assert.equal(stdoutStyle.whiteSpace, "pre");
+    assert.ok(Math.abs(stdoutStyle.outerHeight - stdoutStyle.preHeight) < 2,
+      `stdout wrapper should not add a large vertical gap: outer ${stdoutStyle.outerHeight}px, pre ${stdoutStyle.preHeight}px`);
     const url = page.url();
     await outputs.first().getByText("Unsafe link", { exact: true }).click();
     assert.equal(page.url(), url);
