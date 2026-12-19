@@ -1,16 +1,19 @@
 import { createEditHistory } from "./edit-history.js";
-import { readEditSnapshot, submitEditBatch, submitEditTransaction } from "./edit-transactions.js";
+import { editTextOf, readEditSnapshot, submitEditBatch, submitEditTransaction } from "./edit-transactions.js";
 
-/** @typedef {{path: string, revision: number, containerId?: string, source?: string}} EditLocation */
-/** @typedef {Omit<Parameters<typeof submitEditTransaction>[1], "readSnapshot" | "history">} SubmitOptions */
-/** @typedef {Omit<Parameters<typeof submitEditBatch>[1], "readSnapshot" | "history">} BatchOptions */
+/** @typedef {{path: string, revision?: number, containerId?: string, source?: string}} EditLocation */
+/** @typedef {Omit<Parameters<typeof submitEditTransaction>[1], "readSnapshot" | "history" | keyof AnchorState>} SubmitOptions */
+/** @typedef {Omit<Parameters<typeof submitEditBatch>[1], "readSnapshot" | "history" | keyof AnchorState>} BatchOptions */
+
+/** @typedef {Pick<Parameters<typeof submitEditTransaction>[1], "anchors" | "anchorMemory">} AnchorState */
 
 /** Own the edit history and bind guarded adapters to one authoritative Loro document.
  * @param {import("loro-crdt").LoroDoc} doc
- * @param {Parameters<typeof createEditHistory>[1]} [historyOptions]
+ * @param {AnchorState & {history?: Parameters<typeof createEditHistory>[1]}} [options]
  */
-export function createDocumentSession(doc, historyOptions) {
+export function createDocumentSession(doc, { anchors, anchorMemory, history: historyOptions } = {}) {
   const history = createEditHistory(doc, historyOptions);
+  const anchorState = { anchors, anchorMemory };
   const textRevisions = new Map();
   let disposed = false;
   /** @type {(() => void) | undefined} */
@@ -45,7 +48,8 @@ export function createDocumentSession(doc, historyOptions) {
   }
 
   /** The adapter resolves its current path, revision and write target on each
-   * read, including both transaction validation and acknowledgment.
+   * read, including validation and acknowledgment. Without a revision override,
+   * use the observed revision of the same binding that supplies the source.
    * @param {(fileId: string) => EditLocation | null} resolveLocation
    */
   function forTarget(resolveLocation) {
@@ -54,7 +58,7 @@ export function createDocumentSession(doc, historyOptions) {
       if (disposed) return null;
       const location = resolveLocation(fileId);
       if (!location) return null;
-      const snapshot = readEditSnapshot(doc, fileId, location.path, location.revision);
+      const snapshot = readEditSnapshot(doc, fileId, location.path, location.revision === undefined ? textRevision : location.revision);
       if (!snapshot ||
           (location.containerId !== undefined && snapshot.file.containerId !== location.containerId) ||
           (location.source !== undefined && snapshot.source !== location.source)) return null;
@@ -65,11 +69,11 @@ export function createDocumentSession(doc, historyOptions) {
       readSnapshot,
       /** @param {Parameters<typeof submitEditTransaction>[0]} plan @param {SubmitOptions} options */
       transact(plan, options) {
-        return submitEditTransaction(plan, { ...options, readSnapshot, history });
+        return submitEditTransaction(plan, { ...options, ...anchorState, readSnapshot, history });
       },
       /** @param {Parameters<typeof submitEditBatch>[0]} plans @param {BatchOptions} options */
       transactBatch(plans, options) {
-        return submitEditBatch(plans, { ...options, readSnapshot, history });
+        return submitEditBatch(plans, { ...options, ...anchorState, readSnapshot, history });
       },
       /** @param {Parameters<typeof submitEditTransaction>[0]} plan
        * @param {SubmitOptions} options
@@ -78,7 +82,7 @@ export function createDocumentSession(doc, historyOptions) {
       transactRpc(plan, options) {
         if (disposed) return { accepted: false, reason: "stale-or-invalid-plan" };
         // RPC grouping encompasses the transaction's text and review commits.
-        return history.runRpc(() => submitEditTransaction(plan, { ...options, readSnapshot }), plan.file.fileId);
+        return history.runRpc(() => submitEditTransaction(plan, { ...options, ...anchorState, readSnapshot }), plan.file.fileId);
       },
     };
   }
@@ -88,6 +92,8 @@ export function createDocumentSession(doc, historyOptions) {
     forTarget,
     observeChanges,
     textRevision,
+    /** @param {string} fileId */
+    textOf: fileId => editTextOf(doc, fileId),
     destroy() {
       if (disposed) return;
       disposed = true;

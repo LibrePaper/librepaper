@@ -11,19 +11,29 @@ import { CHANGES, adoptResolved, planEditBatches, plannedWrite, resolveFileCache
 /** @typedef {{id: string, text: string, at: number}} CreatedFragment */
 /** @typedef {Pick<ReturnType<typeof resolveFileCached>, 'changes' | 'gaps'> & {orphans?: ReturnType<typeof resolveFileCached>['orphans']}} ReviewSnapshot */
 
-function liveText(doc, fileId) {
-  const value = doc.getMap("files").get(fileId);
+/** Find the live text binding at a project file ID.
+ * @param {LoroDoc | null | undefined} doc
+ * @param {string} fileId
+ */
+export function editTextOf(doc, fileId) {
+  const value = doc?.getMap("files").get(fileId);
   return value?.kind?.() === "Text" ? /** @type {import('loro-crdt').LoroText} */ (value) : null;
 }
 
 /** Read the current Loro text at the location and revision supplied by the session adapter.
  * @param {LoroDoc} doc
+ * @param {string} fileId
+ * @param {string} path
+ * @param {number | ((containerId: string) => number)} revisionAt
  * @returns {EditSnapshot | null}
  */
-export function readEditSnapshot(doc, fileId, path, revision) {
-  if (!doc || !fileId || !path || !Number.isInteger(revision) || revision < 0) return null;
-  const text = liveText(doc, fileId);
-  return text && { file: { doc, fileId, path, containerId: text.id }, revision, source: text.toString() };
+export function readEditSnapshot(doc, fileId, path, revisionAt) {
+  if (!doc || !fileId || !path) return null;
+  const text = editTextOf(doc, fileId);
+  if (!text) return null;
+  const revision = typeof revisionAt === "function" ? revisionAt(text.id) : revisionAt;
+  if (!Number.isInteger(revision) || revision < 0) return null;
+  return { file: { doc, fileId, path, containerId: text.id }, revision, source: text.toString() };
 }
 
 function sameFile(a, b) {
@@ -182,7 +192,7 @@ function prepareEdit(plan, readSnapshot) {
   const changes = validateEditPlan(plan, live);
   if (!changes || !live) return null;
   const { doc, fileId, containerId } = live.file;
-  const text = liveText(doc, fileId);
+  const text = editTextOf(doc, fileId);
   if (!text || text.id !== containerId || text.toString() !== live.source) return null;
   return { plan, live, text, edits: coalesceEdits(changes), hasChanges: changes.length > 0 };
 }
@@ -227,7 +237,7 @@ function writeEdit({ live, text, edits }, { anchors, anchorMemory, tracked = fal
 /** @param {PreparedEdit} prepared @param {SubmitOptions["readSnapshot"]} readSnapshot */
 function acknowledgePrepared({ plan, text }, readSnapshot) {
   const result = acknowledgeEditPlan(plan, readSnapshot(plan.file.fileId));
-  const current = liveText(plan.file.doc, plan.file.fileId);
+  const current = editTextOf(plan.file.doc, plan.file.fileId);
   return result && current?.id === text.id && current.toString() === result.source ? result : null;
 }
 

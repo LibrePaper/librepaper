@@ -257,7 +257,7 @@
   import { CHANGES, PRUNE_ORIGIN, resolveFile, resolveFileCached, trackedSplices, untrackedSplices, prune } from "../lib/track-changes.js";
   import { DIRECTORY_ORIGIN } from "../lib/project-session.js";
   import { ANCHORS_ORIGIN, fragmentRangesFor } from "../lib/anchors.js";
-  import { captureBoundTracking, commitBoundAnchors, commitBoundTracking, planSourceEdits } from "../lib/edit-transactions.js";
+  import { captureBoundTracking, commitBoundAnchors, commitBoundTracking, editTextOf, planSourceEdits } from "../lib/edit-transactions.js";
   import { visualChangeSet } from "../lib/visual-changes.js";
   import { projectDirectory, projectPaths } from "../lib/projection.js";
   import { openingFile } from "../lib/opening.js";
@@ -611,7 +611,6 @@
   // the cached result, so the cache-hit check in refreshBibliography would
   // always fail.
   let parsedBibliography = $state.raw(null);
-  const insertTargets = new Map();
   const editorController = createEditorController();
   // Every cached file state uses the history of this editor's session.
   let editHistory = null;
@@ -1013,14 +1012,22 @@
   // Carry the field effects to Source alongside the Visual selection handoff.
   /** @type {{target: any, source: string, revision: number, effects: Transaction["effects"]} | null} */
   let visualSnippet = null;
+  // The controller's active revision tracks the visible editor; other files
+  // use their Loro binding's observed revision from the document session.
+  function visualEditTarget(doc, activeFile, canRead) {
+    return documentSession?.forTarget((fileId) => canRead(fileId)
+      ? { path: pathOfDoc(doc, fileId), revision: fileId === activeFile ? editorController.revision : undefined }
+      : null);
+  }
+  function visualEditOptions(history) {
+    return { tracked, me, schedulePrune: scheduleIdlePrune, onTextCommit: () => history?.onVimLocalEdit() };
+  }
   function makePMTarget(owner, id, path) {
     const ownerSession = session;
     const textId = getTextFromDoc(id)?.id;
     const isCurrent = () => ownerSession === session && owner === session?.doc &&
       id === showing && target === pmTarget && getTextFromDoc(id)?.id === textId;
-    const edits = documentSession?.forTarget((fileId) => isCurrent() && fileId === id
-      ? { path: pathOfDoc(owner, id), revision: editorController.revision }
-      : null);
+    const edits = visualEditTarget(owner, id, fileId => fileId === id && isCurrent());
     const getEditSnapshot = () => edits?.readSnapshot(id) ?? null;
     const getVisualHistory = () => isCurrent() ? editHistory : null;
     const target = { owner, id, path, isCurrent,
@@ -1066,11 +1073,7 @@
       submitVisualEdit(plan) {
         if (!edits || !isCurrent() || !useProseMirror || !editable) return null;
         const history = getVisualHistory();
-        const result = withVisualUndoSelection(history, [plan], () => edits.transact(plan, {
-          anchors: session.anchors, anchorMemory: session.anchorMemory,
-          tracked, me, schedulePrune: scheduleIdlePrune,
-          onTextCommit: () => history?.onVimLocalEdit(),
-        }));
+        const result = withVisualUndoSelection(history, [plan], () => edits.transact(plan, visualEditOptions(history)));
         return result.accepted ? result.snapshots[0] : null;
       },
       // Teardown may report a draft after the next document became active.
@@ -1482,14 +1485,17 @@
   export function focus() {
     if (useProseMirror) {
       const id = showing;
+      const mount = editorController.mountToken;
       const focusPane = () => {
-        if (useProseMirror && showing === id && pmPane?.mountedFile() === id) pmPane.focus();
+        if (useProseMirror && editorController.isActiveSurface("visual", mount)
+            && pmTarget?.isCurrent() && pmPane?.mountedFile() === id
+            && pmPane.mountedContainer() === pmTarget.editFile.containerId) pmPane.focus();
       };
       if (pmPane?.mountedFile() === id) focusPane();
       else void tick().then(focusPane);
       return;
     }
-    view?.focus();
+    if (editorController.isActiveSurface("source")) view?.focus();
   }
 
   /// Scrolls the caret into sight when the keyboard has covered the lower part
@@ -1603,6 +1609,7 @@
   export function editAvailability() {
     const pane = useProseMirror ? visualEditPane() : null;
     if (useProseMirror ? !pane : !view) return {};
+    if (!editorController.isActiveSurface(pane ? "visual" : "source")) return {};
     const mapped = pane ? activeSelection() : view?.state.selection.main;
     const availability = editorController.editAvailability({
       history: editHistory, editable: Boolean(pane) || editable, selection: mapped, pasteReadable, annotating,
@@ -1715,7 +1722,7 @@
     const target = pane.captureClipboardTarget();
     if (!target) return;
     const mount = editorController.mountToken, revision = editorController.revision;
-    const current = () => visualEditPane() === pane && mount === editorController.mountToken && revision === editorController.revision && target.isCurrent();
+    const current = () => visualEditPane() === pane && editorController.isActiveSurface("visual", mount) && revision === editorController.revision && target.isCurrent();
     if (command === "copy" || command === "cut") {
       const content = target.content();
       if (!content) return;
@@ -1746,7 +1753,7 @@
     const target = view;
     const state = target.state;
     const mount = editorController.mountToken;
-    const current = () => view === target && target.state === state && mount === editorController.mountToken && editable && !useProseMirror;
+    const current = () => view === target && target.state === state && editorController.isActiveSurface("source", mount) && editable && !useProseMirror;
     target.focus();
     if (command === "undo") undoCommand(target);
     else if (command === "redo") redoCommand(target);
@@ -1865,6 +1872,9 @@
         });
       }
     }
+    target.snapshotText = source;
+    const targetId = editorController.rememberInsertTarget(target);
+    if (!targetId) return null;
     return {
       format: insertFormat,
       path,
@@ -1874,20 +1884,12 @@
       entryPath,
       files: Object.entries(tree.texts || {}).map(([filePath, text]) => ({ path: filePath, text: String(text ?? "") })),
       bibliography: bibliographyEntries(),
-      targetId: (() => {
-        const id = `insert-${Date.now()}-${Math.random().toString(36).slice(2)}`;
-        target.snapshotText = source;
-        // Targets are independent. Each UI releases its own when it inserts or
-        // gives up, and the cap only bounds a UI that forgets to.
-        insertTargets.set(id, target);
-        while (insertTargets.size > 32) insertTargets.delete(insertTargets.keys().next().value);
-        return id;
-      })(),
+      targetId,
     };
   }
 
   export function releaseInsertContext(context) {
-    if (context?.targetId) insertTargets.delete(context.targetId);
+    editorController.releaseInsertTarget(context?.targetId);
   }
 
   function visualBatchContext({ allowLoadingPane = false } = {}) {
@@ -1899,10 +1901,7 @@
     const isCurrent = () => owner === session && doc === session?.doc && activeFile === showing &&
       target === pmTarget && pane === pmPane && mountToken === pane.mountToken() &&
       pane.mountedFile() === activeFile && useProseMirror && editable;
-    const edits = documentSession?.forTarget((fileId) => isCurrent()
-      ? { path: pathOfDoc(doc, fileId), revision: fileId === activeFile ? editorController.revision
-        : documentSession?.textRevision(getTextFromDoc(fileId)?.id) ?? 0 }
-      : null);
+    const edits = visualEditTarget(doc, activeFile, isCurrent);
     return edits && { activeFile, pane, ...edits };
   }
 
@@ -1940,9 +1939,7 @@
     const history = editHistory;
     const submitted = withVisualUndoSelection(history, editPlans, () => context.transactBatch(editPlans, {
       selection,
-      anchors: session.anchors, anchorMemory: session.anchorMemory,
-      tracked, me, schedulePrune: scheduleIdlePrune,
-      onTextCommit: () => history?.onVimLocalEdit(),
+      ...visualEditOptions(history),
     }));
     if (submitted.committed || (submitted.accepted && editPlans.some(plan => plan.source !== plan.baseSource))) {
       history?.visualGroups.isolateNext(history.bindingManager());
@@ -2062,7 +2059,7 @@
   // snippet share the active editor's Loro transaction and undo entry.
   export function applyInsertResult(result, capturedContext = null, { focus = true } = {}) {
     if (!result || typeof result.text !== "string" || !session || !editable) return false;
-    const target = insertTargets.get(capturedContext?.targetId);
+    const target = editorController.insertTarget(capturedContext?.targetId);
     if (!target || target.session !== session || target.doc !== session.doc || target.file !== showing || pathOfDoc(target.doc, showing) !== capturedContext.path) return false;
     const loroText = getTextFromDoc(showing);
     const doc = target.doc;
@@ -2192,6 +2189,7 @@
     editorController.bindFile(id, textId);
     healFile(id);
     pmTarget = makePMTarget(activeDocument, id, pathOfDoc(activeDocument, id));
+    editorController.setSurface(useProseMirror ? "visual" : "source");
   }
 
   /// Builds the state for one file, bound to its own LoroText.
@@ -2446,9 +2444,9 @@
 
   // Get the text for a file from the room's document.
   function getTextFromDoc(id) {
-    const doc = session.doc;
-    const text = doc?.getMap("files")?.get(id);
-    return text?.kind?.() === "Text" ? text : null;
+    const doc = session?.doc;
+    if (documentSession && activeDocument === doc) return documentSession.textOf(id);
+    return editTextOf(doc, id);
   }
 
   // These ask for the paths alone, without the texts: they run on every
@@ -2772,8 +2770,12 @@
     return untrack(() => {
       activeDocument = doc;
       documentSession = createDocumentSession(doc, {
-        ownsVisualCaret: () => Boolean(useProseMirror && pmPane?.isReady()),
-        activeTextId: () => pmTarget?.editFile.containerId,
+        anchors: activeSession.anchors,
+        anchorMemory: activeSession.anchorMemory,
+        history: {
+          ownsVisualCaret: () => Boolean(useProseMirror && pmPane?.isReady()),
+          activeTextId: () => pmTarget?.editFile.containerId,
+        },
       });
       editHistory = documentSession.history;
       editHistory.setVisualMode(visual);
@@ -2843,7 +2845,6 @@
         // Release the manager only after its CodeMirror binding is destroyed.
         documentSession?.destroy();
         documentSession = null;
-        insertTargets.clear();
         editorController.unbindFile();
         states = new WeakMap();
         tops = new WeakMap();
@@ -2874,7 +2875,8 @@
     const activeVisual = visual;
     const ownsVisual = useProseMirror;
     untrack(() => {
-      if (editHistory?.setVisualMode(activeVisual)) editorController.switchSurface();
+      editHistory?.setVisualMode(activeVisual);
+      editorController.setSurface(ownsVisual ? "visual" : "source");
       if (!target || target.owner !== session?.doc) return;
       if (ownsVisual) {
         if (view) {

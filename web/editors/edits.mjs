@@ -72,14 +72,18 @@ export function createEdits({ session, notify = () => {}, root, request, slug = 
   const states = new Map();
   const watched = new Set();
   const mirror = root ? createMirror({ root, notify }) : null;
-  const documentSession = createDocumentSession(session.doc, { mergeInterval: 0 });
+  const documentSession = createDocumentSession(session.doc, {
+    anchors: session.anchors,
+    anchorMemory: session.anchorMemory,
+    history: { mergeInterval: 0 },
+  });
   const { history } = documentSession;
   let closed = false;
   let closeResult;
 
   const entry = (id) => session.list().find((file) => file.id === id) || null;
   const textFor = (id) => {
-    const text = session.textOf(id);
+    const text = documentSession.textOf(id);
     if (!text) throw new Error(`text file not found: ${id}`);
     return text;
   };
@@ -264,10 +268,7 @@ export function createEdits({ session, notify = () => {}, root, request, slug = 
     };
     let result;
     try {
-      result = transactRpc(plan, {
-        anchors: session.anchors,
-        anchorMemory: session.anchorMemory,
-      });
+      result = transactRpc(plan, {});
     } finally {
       state.pending = null;
       // Reconcile from the session even if the core rejected after committing.

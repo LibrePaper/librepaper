@@ -6,17 +6,29 @@ export function createEditorController() {
   let revision = 0;
   let activeFile = null;
   let activeTextBinding = null;
+  let surface = "source";
+  const insertTargets = new Map();
+
+  function invalidateMount() {
+    mountToken = Symbol();
+    insertTargets.clear();
+  }
+  const isActiveSurface = (candidate, token = mountToken) =>
+    Boolean(activeFile && activeTextBinding && surface === candidate && token === mountToken);
+  const isCurrentInsertTarget = ({ surface, file, selectionIdentity }) =>
+    Boolean(selectionIdentity && isActiveSurface(surface, selectionIdentity.mountToken)
+      && isBound(file, selectionIdentity.textBinding));
 
   function bindFile(file, textBinding) {
     activeFile = file;
     activeTextBinding = textBinding;
-    mountToken = Symbol();
+    invalidateMount();
     revision = 0;
   }
   const isBound = (file, textBinding) =>
     Boolean(file && textBinding && file === activeFile && textBinding === activeTextBinding);
   const isCurrentVisualSelection = (file, textBinding, selection) =>
-    isBound(file, textBinding) && selection?.revision === revision &&
+    isActiveSurface("visual") && isBound(file, textBinding) && selection?.revision === revision &&
     (!selection.file || selection.file === file) &&
     Number.isInteger(selection.anchor) && Number.isInteger(selection.head);
 
@@ -25,17 +37,23 @@ export function createEditorController() {
     get mountToken() { return mountToken; },
     get revision() { return revision; },
     bindFile,
-    unbindFile() { bindFile(null, null); },
+    unbindFile() {
+      bindFile(null, null);
+      surface = "source";
+    },
     isBound,
     isCurrentVisualSelection,
-    switchSurface() {
-      mountToken = Symbol();
+    isActiveSurface,
+    setSurface(next) {
+      if (next === surface) return;
+      surface = next;
+      invalidateMount();
     },
     sourceChanged() {
       revision += 1;
     },
     sourceSelection(file, textBinding, ranges, primary) {
-      if (!isBound(file, textBinding)) return null;
+      if (!isActiveSurface("source") || !isBound(file, textBinding)) return null;
       return selectionSnapshot({ file, textBinding, mountToken, surfaceToken: mountToken, revision, ranges, primary });
     },
     visualSelection({ file, mountedFile, textBinding, surfaceToken, selection, source, displayedSource }) {
@@ -61,12 +79,22 @@ export function createEditorController() {
         comment: Boolean(annotating) && editable && selected,
       };
     },
+    rememberInsertTarget(target) {
+      if (!isCurrentInsertTarget(target) || (target.surface === "visual" && target.selectionIdentity.revision !== revision)) return null;
+      const id = `insert-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+      // Each dialog releases its own target. Bound abandoned entries as well.
+      insertTargets.set(id, target);
+      if (insertTargets.size > 32) insertTargets.delete(insertTargets.keys().next().value);
+      return id;
+    },
+    insertTarget(id) { return insertTargets.get(id); },
+    releaseInsertTarget(id) { insertTargets.delete(id); },
     canApplyInsert(current, target, source) {
       const captured = target.selectionIdentity;
-      if (!current || !isBound(current.file, current.textBinding) || current.mountToken !== mountToken || current.mountToken !== captured?.mountToken
+      if (!current || !isCurrentInsertTarget(target) || current.mountToken !== mountToken
           || current.textBinding !== captured.textBinding || current.file !== target.file) return false;
       return target.surface === "source"
-        || (sameVisualSelection(current, captured) && target.visualSource === source);
+        || (current.revision === revision && sameVisualSelection(current, captured) && target.visualSource === source);
     },
   };
 }
