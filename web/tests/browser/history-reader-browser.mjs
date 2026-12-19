@@ -35,8 +35,9 @@ const saved = localStorage.getItem('history-test-source');
 if (saved) server.import(decode(saved));
 let text = server.getMap('files').get('main');
 if (!text) {
-  text = new LoroText(); text.insert(0, ${JSON.stringify(current)});
-  server.getMap('files').setContainer('main', text); server.getMap('paths').set('main', 'main.html');
+  text = server.getMap('files').setContainer('main', new LoroText());
+  text.insert(0, ${JSON.stringify(current)});
+  server.getMap('paths').set('main', 'main.html');
   server.commit();
 }
 const persist = () => localStorage.setItem('history-test-source', encode(server.export({ mode: "update" })));
