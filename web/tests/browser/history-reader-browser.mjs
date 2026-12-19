@@ -73,9 +73,24 @@ window.readHistoryTestEditor = () => {
 window.testErrors=[];
 addEventListener('error', event => window.testErrors.push(event.error?.stack || event.message));
 addEventListener('unhandledrejection', event => window.testErrors.push(String(event.reason)));
-const {default: Reader}=await import(${JSON.stringify(join(root, "web/src/components/Reader.svelte"))});
 const {mount}=await import(${JSON.stringify(join(root, "web/node_modules/svelte/src/index-client.js"))});
-mount(Reader,{target:document.body});
+if (location.search.includes('search-replace-failure')) {
+  const {default: Search}=await import(${JSON.stringify(join(root, "web/src/components/reader/Search.svelte"))});
+  window.replaceAttempts = [];
+  mount(Search, {target:document.body, props:{
+    files:[{id:'one',path:'a.md'}, {id:'two',path:'b.md'}],
+    textsFor:() => ({one:'needle', two:'needle'}),
+    canReplace:true,
+    seed:{text:'needle',n:1},
+    onreplace:async (id) => {
+      window.replaceAttempts.push(id);
+      return id !== 'one';
+    },
+  }});
+} else {
+  const {default: Reader}=await import(${JSON.stringify(join(root, "web/src/components/Reader.svelte"))});
+  mount(Reader,{target:document.body});
+}
 `);
 let http, tab;
 let delayedSha = "";
@@ -379,6 +394,19 @@ try {
   await until('the authors tab still lists its rows after returning to history', () => tab.evaluate(authorsRows), 10000);
   console.log('history reader: the authors tab keeps its content after visiting another panel');
   console.log('history reader: paged history and preview isolation passed');
+  assert.deepEqual(await tab.evaluate("window.testErrors"), []);
+
+  // Reader reports an unavailable editor by returning false. Replace All
+  // must leave later files alone and let the user retry after the failure.
+  await tab.navigate(`${origin}/docs/paper?search-replace-failure`);
+  const replaceToggle = `document.querySelector('button[aria-controls="search-replace-row"]')`;
+  const replaceAll = `document.querySelector('#search-replace-row button')`;
+  await until("search replacement controls", () => tab.evaluate(`Boolean(${replaceToggle})`), 3000);
+  await tab.evaluate(`${replaceToggle}.click()`);
+  await until("both files can be replaced", () => tab.evaluate(`${replaceAll}?.disabled === false`), 3000);
+  await tab.evaluate(`${replaceAll}.click()`);
+  await until("failed replacement released the button", () => tab.evaluate(`window.replaceAttempts.length > 0 && ${replaceAll}?.disabled === false`), 3000);
+  assert.deepEqual(await tab.evaluate("window.replaceAttempts"), ["one"], "a failed replacement stops before the next file");
   assert.deepEqual(await tab.evaluate("window.testErrors"), []);
 } catch (error) {
   if (tab) console.error(await tab.evaluate(`JSON.stringify({errors:window.testErrors,selected:[...document.querySelectorAll('.timeline-here')].map(node=>node.textContent),source:[...document.querySelectorAll('.cm-content')].map(node=>node.textContent)})`));
