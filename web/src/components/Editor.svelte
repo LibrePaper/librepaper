@@ -224,7 +224,7 @@
   import { supportsFormat } from "../lib/prosemirror-v2/formats.js";
   import { createEditHistory } from "../lib/edit-history.js";
   import { LoroExtensions } from "../../vendor/loro-codemirror/index.ts";
-  import { ephemeralStateField, getCursorEphemeralKey } from "../../vendor/loro-codemirror/ephemeral.ts";
+  import { getCursorEphemeralKey } from "../../vendor/loro-codemirror/ephemeral.ts";
   import { visualPeers, publishVisualSelection, localCursorUser } from "../lib/visual-presence.js";
   import { selectionSnapshot, sameVisualSelection } from "../lib/editor-selection.js";
   import { undoManagerField, undo as undoCommand, redo as redoCommand } from "../lib/loro-undo.js";
@@ -984,9 +984,6 @@
   let pmTarget = $state.raw(null);
   let pmPane = $state.raw(null);
   let remoteVisualPeers = $state.raw([]);
-  function updateVisualPeers(state) {
-    remoteVisualPeers = visualPeers(state.field(ephemeralStateField, false));
-  }
   function visualSelectionChanged(selection, paneToken) {
     if (!pmTarget || !pmPane || pmPane.mountToken() !== paneToken || pmTarget.id !== showing ||
         pmTarget.owner !== session?.doc || pmPane.mountedFile() !== pmTarget.id || !session?.ephemeral) return;
@@ -1079,6 +1076,30 @@
     pmRecoveryRevision++;
   }
   const useProseMirror = $derived(visual && editable && pmTarget && supportsFormat(documentFormat(pmTarget.path)));
+
+  $effect(() => {
+    const activeSession = session;
+    const target = useProseMirror ? pmTarget : null;
+    if (!target || target.owner !== activeSession?.doc || !activeSession.ephemeral) {
+      remoteVisualPeers = [];
+      return;
+    }
+    const refresh = () => {
+      remoteVisualPeers = visualPeers(activeSession, target.id);
+    };
+    const stopPresence = activeSession.ephemeral.subscribe((event) => {
+      if (event.by !== "local") refresh();
+    });
+    // Re-resolve carets after edits, including imports that arrive after a
+    // caret, and clear or restore them when checking out another version.
+    const stopDocument = target.owner.subscribe(refresh);
+    refresh();
+    return () => {
+      stopPresence();
+      stopDocument();
+    };
+  });
+
   let view = null;
   // One editor state per file, made the first time that file is opened and
   // kept afterwards. Switching files swaps the state rather than rebuilding
@@ -2283,11 +2304,6 @@
         // Before the binding, so the records are read before the text is written.
         tracking.before,
         LoroExtensions(bound, sourceEphemeral && { user: { name: userName, colorClassName }, ephemeral: sourceEphemeral }, historyManager, () => text),
-        EditorView.updateListener.of((update) => {
-          if (view !== update.view) return;
-          if (update.startState.field(ephemeralStateField, false) !== update.state.field(ephemeralStateField, false))
-            updateVisualPeers(update.state);
-        }),
         // After the binding, so the text is written when this one looks.
         tracking.after,
         // After the change plugin, so the anchors follow records already written.
@@ -2611,7 +2627,6 @@
       }).state);
     }
     view.setState(documentStates.get(id));
-    updateVisualPeers(view.state);
     activeDocument = document_;
     syncKeys(view);
     syncFeatures(view, id);
@@ -2678,7 +2693,6 @@
       });
       if (showing) {
         pmTarget = makePMTarget(session.doc, showing, view, pathOfDoc(session.doc, showing));
-        updateVisualPeers(view.state);
         syncSourceLanguage(view, showing);
       }
       untrack(() => viewCallbacks.set(view, { onsave, onquit }));
