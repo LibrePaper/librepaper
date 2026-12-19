@@ -261,6 +261,7 @@
   import { DIRECTORY_ORIGIN } from "../lib/project-session.js";
   import { ANCHORS_ORIGIN, fragmentRangesFor } from "../lib/anchors.js";
   import { captureBoundTracking, commitBoundAnchors, commitBoundTracking, planSourceEdits, readEditSnapshot, submitEditBatch, submitEditTransaction } from "../lib/edit-transactions.js";
+  import { visualChangeSet } from "../lib/visual-changes.js";
   import { projectDirectory, projectPaths } from "../lib/projection.js";
   import { openingFile } from "../lib/opening.js";
   import { toLf, healLineEndings, LINE_ENDINGS_ORIGIN } from "../lib/line-endings.js";
@@ -2181,10 +2182,7 @@
         indexEditing(indexContext),
         EditorView.updateListener.of((update) => {
           if (!update.docChanged) return;
-          indexDirty = true;
           syncMappedCommentMarks(update.state, id);
-          selectionRevision++;
-          pmPane?.syncDocument(update.changes);
         }),
         // Where a compile's errors are shown: the gutter mark, and with it the
         // underline and the hover the lint extension draws. Drawn only while
@@ -2709,12 +2707,27 @@
       // Changes imported from other people, or decided by them, arrive in the
       // document without a keystroke here. A local write from outside the
       // view, such as a decision in the Changes panel, is copied into it.
-      const unsubscribeChanges = session.doc.subscribe((batch) => {
+      const subscribedDoc = session.doc;
+      const unsubscribeChanges = subscribedDoc.subscribe((batch) => {
         for (const event of batch.events) {
           if (event.diff.type === "text") {
             textRevisions.set(event.target, (textRevisions.get(event.target) ?? 0) + 1);
           }
         }
+        untrack(() => {
+          if (session?.doc !== subscribedDoc || activeDocument !== subscribedDoc || !showing) return;
+          const activeText = getTextFromDoc(showing);
+          if (!activeText) return;
+          const activeTextId = activeText.id;
+          if (!batch.events.some((event) => event.target === activeTextId && event.diff.type === "text" &&
+              event.diff.diff.some((delta) => delta.insert || delta.delete))) return;
+          // Visual submissions read the new revision when the commit returns.
+          selectionRevision++;
+          indexDirty = true;
+          if (pmTarget?.owner === subscribedDoc && pmTarget.id === showing && pmPane?.mountedFile() === showing) {
+            pmPane.syncDocument(visualChangeSet(batch.events, activeTextId, pmPane.getSource(), activeText.toString()));
+          }
+        });
         queueMicrotask(() => {
           if (batch.by === "local") {
             // A commit that came from typing in this view cannot have diverged

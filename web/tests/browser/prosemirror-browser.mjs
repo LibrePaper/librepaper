@@ -77,6 +77,29 @@ async function checkBackwardSelectionAcrossModes(page) {
   await assertSelection();
 }
 
+async function checkBackwardSelectionAcrossRemoteBatch(page) {
+  const source = "Alpha beta gamma.";
+  const updated = "Alpha new beta gamma extra.";
+  const visual = page.locator(".pmv2-content");
+  const readSelection = () => page.evaluate(() => {
+    const { anchor, head } = window.editorComponent().activeSelection();
+    return { anchor, head };
+  });
+
+  await page.evaluate(source => window.mountCustomPaper("markdown", source), source);
+  await visual.waitFor({ state: "visible" });
+  await page.evaluate(() => window.editorComponent().selectIn(window.activeFile(), 10, 6));
+  assert.deepEqual(await readSelection(), { anchor: 10, head: 6 });
+
+  await page.evaluate(() => window.remoteInsertBatch([
+    { at: 16, text: " extra" },
+    { at: 5, text: " new" },
+  ]));
+  await visual.getByText(updated, { exact: true }).waitFor({ state: "visible" });
+  assert.equal(await page.evaluate(() => window.currentText()), updated);
+  assert.deepEqual(await readSelection(), { anchor: 14, head: 10 });
+}
+
 async function checkVisualWriter(page) {
   const source = "Alpha beta.\n\nFollowing paragraph.";
   const inserted = source.replace("Alpha", "Alpha🙂é");
@@ -331,6 +354,15 @@ const pageSource = [
   };`,
   `window.staleVisualPaneCheck = async () => { const oldView=document.querySelector('.pm-paper').pmV2.view; const before=current.session.textOf(current.file).toString(); await switchSource(false); const transaction=oldView.state.tr.insertText('STALE',1); try { oldView.dispatch(transaction); } catch (error) { if (!oldView.isDestroyed) throw error; } await tick(); const after=current.session.textOf(current.file).toString(); await switchSource(true); return {before,after,detached:!oldView.dom.isConnected}; };`,
   `window.remoteInsert = (text, at) => { const target=current.session.doc; const peer=new LoroDoc(); peer.import(target.export({mode:"snapshot"})); peer.getMap("files").get(current.file).insert(at,text); peer.commit(); target.import(peer.export({mode:"update",from:target.oplogVersion()})); };`,
+  `window.remoteInsertBatch = inserts => {
+    const target = current.session.doc;
+    const peer = new LoroDoc();
+    peer.import(target.export({ mode: "snapshot" }));
+    const file = peer.getMap("files").get(current.file);
+    for (const { at, text } of inserts) file.insert(at, text);
+    peer.commit();
+    target.import(peer.export({ mode: "update", from: target.oplogVersion() }));
+  };`,
   `window.remoteDelete = (from, to) => { const target=current.session.doc; const peer=new LoroDoc(); peer.import(target.export({mode:"snapshot"})); peer.getMap("files").get(current.file).delete(from,to-from); peer.commit(); target.import(peer.export({mode:"update",from:target.oplogVersion()})); };`,
   `window.switchSource = async visual => { current.component.$set({visual}); await tick(); };`,
   `window.selectionRange = () => { const selection=document.querySelector(".pm-paper").pmV2.view.state.selection; return [selection.from,selection.to]; };`,
@@ -475,6 +507,7 @@ try {
       assert.equal(stalePane.after, stalePane.before, "a detached Visual pane cannot commit an edit to the active file");
       assert.equal(stalePane.detached, true, "switching to Source detaches the old Visual pane");
       await checkBackwardSelectionAcrossModes(page);
+      await checkBackwardSelectionAcrossRemoteBatch(page);
       await checkVisualWriter(page);
       await checkV2TableNavigation(page);
       await checkV2Org(page);
