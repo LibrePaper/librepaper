@@ -6,7 +6,6 @@
   import Icon from "./Icon.svelte";
   import { draftComparison } from "../lib/prosemirror-shared/draft-comparison.js";
   import { validateEditPlan } from "../lib/edit-transactions.js";
-  import { createEditTransactionGroups } from "../lib/edit-history.js";
   import { VERBS } from "../lib/annotating.js";
   import { rankEntries, entryLabel, entryDetail } from "../lib/bibliography.js";
 
@@ -255,12 +254,6 @@
     try { editor.setSource(live.source, changes); } finally { applying = false; }
   }
 
-  const transactionGroups = createEditTransactionGroups();
-
-  export function isolateNextEdit() {
-    transactionGroups.isolateNext(getVisualHistory()?.bindingManager());
-  }
-
   function fromVisual(plan) {
     if (applying || !plan || !isActive(token)) return false;
     const live = readMountedSnapshot();
@@ -271,9 +264,11 @@
     const changes = validateEditPlan(intent, live);
     if (!changes || !mirrorMatches(live.source)) return false;
     if (!changes.length) return { source: live.source, revision: live.revision };
+    const history = getVisualHistory();
+    if (!history) return false;
     /** @type {{ result?: { source: string, revision: number } | null }} */
     const submission = {};
-    transactionGroups.run(getVisualHistory()?.bindingManager(), plan.isolateUndo, () => {
+    history.visualGroups.run(history.bindingManager(), plan.isolateUndo, () => {
       applying = true;
       try {
         submission.result = submitVisualEdit(intent);
@@ -344,8 +339,10 @@
         onUndo: () => isActive(token) && Boolean(readMountedSnapshot()) && (getVisualHistory()?.undo() ?? false),
         onRedo: () => {
           if (!isActive(token) || !readMountedSnapshot()) return false;
-          const accepted = getVisualHistory()?.redo() ?? false;
-          if (accepted) isolateNextEdit();
+          const history = getVisualHistory();
+          if (!history) return false;
+          const accepted = history.redo();
+          if (accepted) history.visualGroups.isolateNext(history.bindingManager());
           return accepted;
         },
       });

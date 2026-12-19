@@ -1817,6 +1817,9 @@
         else revisions.set(fileId, (revisions.get(fileId) ?? 0) + 1);
       },
     });
+    if (submitted.committed || (submitted.accepted && editPlans.some(plan => plan.source !== plan.baseSource))) {
+      history?.visualGroups.isolateNext(history.bindingManager());
+    }
     if (!submitted.accepted) {
       if (submitted.committed) {
         releaseInsertContext(capturedContext);
@@ -1824,7 +1827,6 @@
       }
       return false;
     }
-    if (editPlans.some(plan => plan.source !== plan.baseSource)) pane.isolateNextEdit();
     pane.selectSource(selection.anchor, selection.head, focus);
     releaseInsertContext(capturedContext);
     return true;

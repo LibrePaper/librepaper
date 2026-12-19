@@ -82,6 +82,7 @@ export function createEditHistory(doc, { mergeInterval = MERGE_GROUPED, ownsVisu
 
   return {
     bindingManager: () => reviewManager,
+    visualGroups: createEditTransactionGroups(),
     canUndo: () => manager.canUndo(),
     canRedo: () => manager.canRedo(),
     // Review-anchor repair runs in a microtask after Loro finishes undo or redo.
