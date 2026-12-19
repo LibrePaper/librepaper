@@ -3563,7 +3563,7 @@
       }
     }
   ],
-  "web_connection_pushed_project_nothing": "已从仓库 pull：没有需要发送的新内容。",
+  "web_connection_pushed_project_nothing": "项目已与仓库保持同步。",
   "web_connection_repository_up_to_date": "仓库已是最新。",
   "web_connection_retry_files": [
     {

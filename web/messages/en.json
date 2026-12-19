@@ -3578,7 +3578,7 @@
       }
     }
   ],
-  "web_connection_pushed_project_nothing": "Pulled from repository: nothing new to send.",
+  "web_connection_pushed_project_nothing": "The project is already up to date with the repository.",
   "web_connection_repository_up_to_date": "The repository is up to date.",
   "web_connection_retry_files": [
     {

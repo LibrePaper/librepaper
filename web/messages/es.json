@@ -3578,7 +3578,7 @@
       }
     }
   ],
-  "web_connection_pushed_project_nothing": "Se hizo pull desde el repositorio: nada nuevo que enviar.",
+  "web_connection_pushed_project_nothing": "El proyecto ya está al día con el repositorio.",
   "web_connection_repository_up_to_date": "El repositorio está actualizado.",
   "web_connection_retry_files": [
     {

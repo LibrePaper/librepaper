@@ -3578,7 +3578,7 @@
       }
     }
   ],
-  "web_connection_pushed_project_nothing": "Obtention depuis le dépôt : rien de nouveau à envoyer.",
+  "web_connection_pushed_project_nothing": "Le projet est déjà à jour par rapport au dépôt.",
   "web_connection_repository_up_to_date": "Le dépôt est à jour.",
   "web_connection_retry_files": [
     {

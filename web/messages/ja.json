@@ -3563,7 +3563,7 @@
       }
     }
   ],
-  "web_connection_pushed_project_nothing": "リポジトリからプルしました：送信する新しい変更はありません。",
+  "web_connection_pushed_project_nothing": "プロジェクトはすでにリポジトリの最新状態と一致しています。",
   "web_connection_repository_up_to_date": "リポジトリは最新です。",
   "web_connection_retry_files": [
     {

@@ -3578,7 +3578,7 @@
       }
     }
   ],
-  "web_connection_pushed_project_nothing": "Aus dem Repository gepullt: nichts Neues zum Senden.",
+  "web_connection_pushed_project_nothing": "Das Projekt ist bereits auf dem Stand des Repositorys.",
   "web_connection_repository_up_to_date": "Das Repository ist auf dem neuesten Stand.",
   "web_connection_retry_files": [
     {
