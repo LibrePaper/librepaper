@@ -31,13 +31,13 @@ test("an accepted headless edit reports the authoritative source, revision and d
   const unsubscribe = doc.subscribe(batch => origins.push(batch.origin));
   const selection = { anchor: 3, head: 1 };
   try {
-    const result = submitEditTransaction(plan, { readSnapshot, origin: "test-edit", selection });
+    const result = submitEditTransaction(plan, { readSnapshot, selection });
     assert.equal(result.accepted, true);
     assert.equal(result.snapshots[0].source, "aéb!");
     assert.ok(result.snapshots[0].revision > base.revision);
     assert.deepEqual(result.snapshots, [readSnapshot()]);
     assert.deepEqual(result.selection, selection);
-    assert.deepEqual(origins, ["test-edit"]);
+    assert.equal(origins.length, 1);
   } finally { unsubscribe(); }
 });
 
@@ -222,10 +222,14 @@ function batchFixture(withAnchors = false) {
   ];
   assert.ok(plans.every(Boolean));
   const history = createEditHistory(doc, { mergeInterval: 0 });
-  const options = {
-    readSnapshot, history,
-    onCommitted: (_edits, fileId) => revisions.set(fileId, revisions.get(fileId) + 1),
-  };
+  doc.subscribe(({ events }) => {
+    for (const [fileId, container] of [["f", text], ["g", other]]) {
+      if (events.some(event => event.target === container.id && event.diff.type === "text")) {
+        revisions.set(fileId, revisions.get(fileId) + 1);
+      }
+    }
+  });
+  const options = { readSnapshot, history };
   return { doc, text, other, plans, revisions, options, history };
 }
 
@@ -234,10 +238,10 @@ test("a stale second plan or duplicate file rejects the entire batch before open
   let groups = 0;
   options.history = {
     ...history,
-    bindingManager: () => ({
-      groupStart: () => { groups++; },
-      groupEnd: () => {},
-    }),
+    runBatch(write) {
+      groups++;
+      return write();
+    },
   };
   revisions.set("g", 2);
   const before = doc.opCount();
@@ -285,7 +289,7 @@ test("a tracked batch commits both files with one undo and redo step", async () 
   } finally { history.destroy(); }
 });
 
-test("a failing commit callback observes both written files and leaves one undo step", t => {
+test("a failing text commit callback leaves the partial batch in one undo step", t => {
   const { text, other, plans, options, history } = batchFixture();
   const sources = () => [text.toString(), other.toString()];
   const failure = new Error("commit callback");
@@ -294,12 +298,12 @@ test("a failing commit callback observes both written files and leaves one undo 
   try {
     const result = submitEditBatch(plans, {
       ...options,
-      onCommitted: (_edits, fileId) => {
-        observed = { fileId, sources: sources() };
+      onTextCommit: () => {
+        observed = sources();
         throw failure;
       },
     });
-    assert.deepEqual(observed, { fileId: "f", sources: ["aébc", "other"] });
+    assert.deepEqual(observed, ["aébc", "second"]);
     assert.equal(result.accepted, false);
     assert.equal(result.committed, true);
     assert.equal(log.mock.calls[0]?.arguments[1], failure);
@@ -333,17 +337,16 @@ test("an untracked edit shifts a pending insertion, then removes it when the edi
   assert.equal(readSnapshot().source, "éa😀bc");
 });
 
-test("adjacent edits reach the commit callback as a single replacement", () => {
-  const { readSnapshot } = fixture();
+test("adjacent edits produce a single tracked replacement", () => {
+  const { doc, readSnapshot } = fixture();
   const plan = planSourceEdits(readSnapshot(), [
     { from: 3, to: 4, insert: "東", expected: "b" },
     { from: 1, to: 3, insert: "🚀", expected: "😀" },
     { from: 4, to: 4, insert: "", expected: "" },
   ]);
-  const committed = [];
-  const result = submitEditTransaction(plan, { readSnapshot, onCommitted: edits => committed.push(edits) });
+  const result = submitEditTransaction(plan, { readSnapshot, tracked: true, me: { who: "test", author: "Test" } });
   assert.equal(result.accepted, true);
-  assert.deepEqual(committed, [[{ from: 1, to: 4, insert: "🚀東" }]]);
+  assert.deepEqual(listChanges(doc).map(change => change.inserted), ["🚀東"]);
   assert.equal(readSnapshot().source, "a🚀東c");
 });
 
@@ -353,7 +356,6 @@ test("invalid selections, stale plans and missing history leave the batch state 
   const revision = doc.opCount();
   const callbacks = {
     onTextCommit: () => assert.fail("rejected batch committed text"),
-    onCommitted: () => assert.fail("rejected batch reported committed edits"),
   };
   try {
     for (const [batch, overrides, reason] of [

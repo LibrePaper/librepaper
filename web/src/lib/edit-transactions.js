@@ -183,8 +183,8 @@ function coalesceEdits(changes) {
 
 /** @typedef {Omit<SourceEdit, "expected">[]} TextEdits */
 /** @typedef {ReturnType<typeof import("./edit-history.js").createEditHistory>} EditHistory */
-/** @typedef {{readSnapshot: (fileId: string) => EditSnapshot | null, anchors?: import('./anchors.js').AnchorIndex, anchorMemory?: import('./anchors.js').MoveMemory, tracked?: boolean, me?: {who: string, author: string}, origin?: string, selection?: {anchor: number, head: number}, schedulePrune?: () => void, history?: Pick<EditHistory, "beforeLocalEdit" | "afterLocalEdit">, onTextCommit?: () => void, onCommitted?: (edits: TextEdits) => void}} SubmitOptions */
-/** @typedef {Omit<SubmitOptions, "history" | "onCommitted"> & {history?: Pick<EditHistory, "bindingManager" | "beforeLocalEdit" | "afterLocalEdit">, onCommitted?: (edits: TextEdits, fileId: string) => void}} BatchOptions */
+/** @typedef {{readSnapshot: (fileId: string) => EditSnapshot | null, anchors?: import('./anchors.js').AnchorIndex, anchorMemory?: import('./anchors.js').MoveMemory, tracked?: boolean, me?: {who: string, author: string}, selection?: {anchor: number, head: number}, schedulePrune?: () => void, history?: Pick<EditHistory, "beforeLocalEdit" | "afterLocalEdit"> & Partial<Pick<EditHistory, "runVisualEdit">>, visualUndo?: {isolate: boolean}, onTextCommit?: () => void}} SubmitOptions */
+/** @typedef {Omit<SubmitOptions, "history" | "visualUndo"> & {history?: Pick<EditHistory, "runBatch" | "beforeLocalEdit" | "afterLocalEdit">}} BatchOptions */
 /** @typedef {{plan: EditPlan, live: EditSnapshot, text: import('loro-crdt').LoroText, edits: TextEdits, hasChanges: boolean}} PreparedEdit */
 
 /** @param {EditPlan} plan @param {SubmitOptions["readSnapshot"]} readSnapshot @returns {PreparedEdit | null} */
@@ -226,18 +226,22 @@ export function applyTextSplices(text, edits, markWritten) {
   }
 }
 
-/** @param {PreparedEdit} prepared @param {SubmitOptions | BatchOptions} options @param {() => void} [markWritten] @returns {(() => void) | undefined} */
-function writeEdit({ live, text, edits }, { anchors, anchorMemory, tracked = false, me, origin, schedulePrune, history, onTextCommit }, markWritten) {
+/** @param {PreparedEdit} prepared @param {SubmitOptions | BatchOptions} options @param {boolean} commitTogether @param {() => void} markWritten @returns {(() => void) | undefined} */
+function writeEdit({ live, text, edits }, { anchors, anchorMemory, tracked = false, me, schedulePrune, history, onTextCommit }, commitTogether, markWritten) {
   const { doc, fileId } = live.file;
   const snapshot = captureBoundTracking(doc, fileId);
   if (anchors && anchors.get(fileId).text !== live.source) anchors.load(fileId);
-  history?.beforeLocalEdit();
-  try {
+  if (commitTogether) {
     applyTextSplices(text, edits, markWritten);
-    doc.commit(origin === undefined ? undefined : { origin });
-    onTextCommit?.();
-  } finally {
-    history?.afterLocalEdit();
+  } else {
+    history?.beforeLocalEdit();
+    try {
+      applyTextSplices(text, edits, markWritten);
+      doc.commit();
+      onTextCommit?.();
+    } finally {
+      history?.afterLocalEdit();
+    }
   }
   const batches = [{ before: () => live.source, edits }];
   const createdFragments = commitBoundTracking({ doc, fileId, snapshot, readBatches: () => batches, tracked, me: me ?? { who: "", author: "" }, schedulePrune });
@@ -251,26 +255,16 @@ function acknowledgePrepared({ plan, text }, readSnapshot) {
   return result && current?.id === text.id && current.toString() === result.source ? result : null;
 }
 
-/** Submit a synchronous edit. The adapter supplies live revisions and may
- * mirror edits in onCommitted before acknowledgment reads a fresh snapshot.
- * @param {EditPlan} plan
- * @param {SubmitOptions} options
- */
+/** @param {EditPlan} plan @param {SubmitOptions} options */
 export function submitEditTransaction(plan, options) {
-  const { readSnapshot, selection, onCommitted } = options;
-  const prepared = prepareEdit(plan, readSnapshot);
-  if (!prepared) return { accepted: false, reason: "stale-or-invalid-plan" };
-  if (selection != null && !validSelection(selection, plan.source)) return { accepted: false, reason: "invalid-selection" };
-  if (prepared.hasChanges) {
-    const reason = missingEditState(options);
-    if (reason) return { accepted: false, reason };
-  }
-  if (!prepared.edits.length) return { accepted: true, snapshots: [prepared.live], selection };
-  writeEdit(prepared, options)?.();
-  onCommitted?.(prepared.edits);
-  const result = acknowledgePrepared(prepared, readSnapshot);
-  if (!result) return { accepted: false, reason: "result-mismatch", committed: true };
-  return { accepted: true, snapshots: [result], selection };
+  return submitEdits([plan], options);
+}
+
+/** Commit the offscreen text and review changes together, before following anchors.
+ * @param {EditPlan} plan @param {Omit<SubmitOptions, "history" | "onTextCommit" | "visualUndo">} options
+ */
+export function submitOffscreenEdit(plan, options) {
+  return submitEdits([plan], options, { commitTogether: true });
 }
 
 /** Validate the entire batch before any write. The optional selection belongs
@@ -279,7 +273,14 @@ export function submitEditTransaction(plan, options) {
  * @param {BatchOptions} options
  */
 export function submitEditBatch(plans, options) {
-  const { readSnapshot, selection, history, onCommitted } = options;
+  return submitEdits(plans, options, { batch: options });
+}
+
+/** @param {EditPlan[]} plans @param {SubmitOptions} options
+ * @param {{batch?: BatchOptions, commitTogether?: boolean}} [mode]
+ */
+function submitEdits(plans, options, { batch, commitTogether = false } = {}) {
+  const { readSnapshot, selection } = options;
   if (!Array.isArray(plans)) return { accepted: false, reason: "stale-or-invalid-plan" };
   const prepared = [];
   const files = new Set();
@@ -301,24 +302,24 @@ export function submitEditBatch(plans, options) {
   }
   const writes = prepared.filter(edit => edit.edits.length);
   if (!writes.length) return { accepted: true, snapshots: prepared.map(edit => edit.live), selection };
-  const manager = history?.bindingManager();
-  if (!manager) return { accepted: false, reason: "missing-history" };
+  const runBatch = batch?.history?.runBatch;
+  if (batch && !runBatch) return { accepted: false, reason: "missing-history" };
 
   let committed = false;
   try {
     const anchorWrites = [];
-    manager.groupStart();
-    try {
+    const write = () => {
       for (const edit of writes) {
-        const writeAnchors = writeEdit(edit, options, () => { committed = true; });
+        const writeAnchors = writeEdit(edit, options, commitTogether, () => { committed = true; });
         if (writeAnchors) anchorWrites.push(writeAnchors);
       }
-    } finally {
-      manager.groupEnd();
-    }
+    };
+    if (runBatch) runBatch(write);
+    else if (options.visualUndo && options.history?.runVisualEdit) {
+      options.history.runVisualEdit(options.visualUndo.isolate, write);
+    } else write();
     // Anchor commits use an excluded origin, which can split an open undo group.
     for (const writeAnchors of anchorWrites) writeAnchors();
-    for (const { edits, live } of writes) onCommitted?.(edits, live.file.fileId);
     const snapshots = [];
     for (const edit of prepared) {
       const snapshot = acknowledgePrepared(edit, readSnapshot);
@@ -327,6 +328,7 @@ export function submitEditBatch(plans, options) {
     }
     return { accepted: true, snapshots, selection };
   } catch (error) {
+    if (!batch) throw error;
     console.error("Failed to submit edit batch", error);
     return { accepted: false, reason: "write-failed", committed };
   }

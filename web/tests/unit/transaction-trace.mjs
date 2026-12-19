@@ -271,13 +271,6 @@ test("a shared Visual insertion matches the binding at a mode boundary through u
             afterLocalEdit() { phases.push("after"); history.afterLocalEdit(); },
           },
           schedulePrune: () => phases.push("prune"),
-          onCommitted(edits) {
-            phases.push("mirror");
-            view.dispatch({
-              changes: edits,
-              annotations: [loroSyncAnnotation.of("undo"), Transaction.addToHistory.of(false)],
-            });
-          },
         };
         const beforeState = view.state;
         const beforeCommits = commits.length;
@@ -287,10 +280,20 @@ test("a shared Visual insertion matches the binding at a mode boundary through u
         assert.equal(commits.length, beforeCommits);
         assert.equal(text.toString(), live.source);
 
-        const result = submitEditTransaction(plan, target);
-        assert.equal(result.accepted, true);
-        assert.equal(result.snapshots[0].revision, live.revision + 1);
-        assert.deepEqual(phases, ["before", "after", "prune", "mirror"]);
+        const unsubscribe = doc.subscribe(({ events }) => {
+          if (!events.some(event => event.target === text.id && event.diff.type === "text")) return;
+          phases.push("mirror");
+          view.dispatch({
+            changes: edit,
+            annotations: [loroSyncAnnotation.of("undo"), Transaction.addToHistory.of(false)],
+          });
+        });
+        try {
+          const result = submitEditTransaction(plan, target);
+          assert.equal(result.accepted, true);
+          assert.equal(result.snapshots[0].revision, live.revision + 1);
+          assert.deepEqual(phases, ["before", "mirror", "after", "prune"]);
+        } finally { unsubscribe(); }
       } else {
         boundEdit(edit);
       }

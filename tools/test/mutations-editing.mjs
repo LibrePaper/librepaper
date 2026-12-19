@@ -28,8 +28,6 @@ export const mutations = [
     " || splitsPair(base, to)"),
   mutation(transactions, "preserve adjacent edits as separate replacements",
     "if (previous?.to === from) {", "if (previous?.to === from && previous.from === from) {"),
-  mutation(transactions, "drop edit origin when committing text",
-    "doc.commit(origin === undefined ? undefined : { origin });", "doc.commit();"),
   mutation(transactions, "acknowledge a stale snapshot after a committed replacement",
     "const result = acknowledgeEditPlan(plan, readSnapshot(plan.file.fileId));",
     "const result = readSnapshot(plan.file.fileId);"),

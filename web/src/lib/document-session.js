@@ -1,8 +1,6 @@
-import { ANCHORS_ORIGIN, fragmentRangesFor } from "./anchors.js";
 import { toLf } from "./line-endings.js";
-import { CHANGES, resolveFile, trackedSplices, untrackedSplices } from "./track-changes.js";
 import { createEditHistory } from "./edit-history.js";
-import { applyTextSplices, editTextOf, readEditSnapshot, submitEditBatch, submitEditTransaction } from "./edit-transactions.js";
+import { applyTextSplices, editTextOf, planSourceEdits, readEditSnapshot, submitEditBatch, submitEditTransaction, submitOffscreenEdit } from "./edit-transactions.js";
 
 /** @typedef {{path: string, revision?: number, containerId?: string, source?: string}} EditLocation */
 /** @typedef {Parameters<import("loro-crdt").LoroDoc["subscribe"]>[0]} DocumentObserver */
@@ -69,30 +67,21 @@ export function createDocumentSession(doc, { anchors, anchorMemory, history: his
    * records share one commit. Comment anchors follow in their excluded origin.
    * @param {string} fileId
    * @param {string} containerId
-   * @param {Parameters<typeof untrackedSplices>[2]} edits
-   * @param {{tracked: boolean, me: Parameters<typeof trackedSplices>[3]}} review
+   * @param {import("./edit-transactions.js").TextEdits} edits
+   * @param {{tracked: boolean, me: {who: string, author: string}}} review
    */
   function writeOffscreen(fileId, containerId, edits, { tracked, me }) {
     if (!canWriteOffscreen()) return false;
-    const text = editTextOf(doc, fileId);
-    if (!text || text.id !== containerId) return false;
-    const ascending = edits.map(({ from, to, insert }) => ({ from, to, insert: toLf(insert) })).sort((a, b) => a.from - b.from);
-    const before = text.toString();
-    anchors.get(fileId);
-    const known = new Set(doc.getMap(CHANGES).size ? resolveFile(doc, fileId).gaps.flatMap(gap => gap.fragments.map(fragment => fragment.id)) : []);
-    if (tracked) trackedSplices(doc, fileId, ascending, me);
-    else untrackedSplices(doc, fileId, ascending);
-    doc.commit();
-    let fragments = [];
-    if (ascending.some(edit => edit.to > edit.from) && doc.getMap(CHANGES).size) {
-      const created = resolveFile(doc, fileId).gaps.flatMap(gap => gap.fragments
-        .filter(fragment => !known.has(fragment.id))
-        .map(({ id, text }) => ({ id, text, at: gap.at })));
-      fragments = fragmentRangesFor(before, ascending, created);
-    }
-    anchors.record([{ fileId, edits: ascending, fragments }], anchorMemory);
-    doc.commit({ origin: ANCHORS_ORIGIN });
-    return true;
+    // This synchronous adapter only receives a file ID and a binding ID.
+    const readSnapshot = () => readEditSnapshot(doc, fileId, fileId, doc.opCount());
+    const snapshot = readSnapshot();
+    if (!snapshot || snapshot.file.containerId !== containerId) return false;
+    const plan = planSourceEdits(snapshot, edits.map(({ from, to, insert }) => ({
+      from, to, insert: toLf(insert), expected: snapshot.source.slice(from, to),
+    })));
+    return plan !== null && submitOffscreenEdit(plan, {
+      ...anchorState, tracked, me, readSnapshot,
+    }).accepted;
   }
 
   /** The adapter resolves its current path, revision and write target on each
