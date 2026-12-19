@@ -125,15 +125,25 @@ writeFileSync(entry, [
         for (let attempt = 0; attempt < 100 && !editor.activeSelection(); attempt++) {
           await new Promise((resolve) => setTimeout(resolve, 25));
         }
-        if (doi) {
-          const keys = await editor.importDoiEntries([
-            { doi: "10.1000/rivers", key: "rivers", bibtex: "@article{rivers, title={Rivers}, doi={10.1000/rivers}}" },
-            { doi: "10.1000/basins", key: "basins", bibtex: "@article{basins, title={River Basins}, doi={10.1000/basins}}" },
-          ]);
-          await tick();
-          const projection = projectDirectory(value.doc, null);
-          return { keys, text: value.textOf(paper).toString(), bibliography: projection.texts.get("references.bib") };
+      }
+      if (doi) {
+        const entries = [
+          { doi: "10.1000/rivers", key: "rivers", bibtex: "@article{rivers, title={Rivers}, doi={10.1000/rivers}}" },
+          { doi: "10.1000/basins", key: "basins", bibtex: "@article{basins, title={River Basins}, doi={10.1000/basins}}" },
+        ];
+        let refused = false;
+        try {
+          await editor.importDoiEntries([entries[0], { ...entries[1], key: null }]);
+        } catch {
+          refused = true;
         }
+        const before = { text: value.textOf(paper).toString(), bibliography: value.idOf("references.bib") };
+        const keys = await editor.importDoiEntries(entries);
+        await tick();
+        const projection = projectDirectory(value.doc, null);
+        return { refused, before, keys, text: value.textOf(paper).toString(), bibliography: projection.texts.get("references.bib") };
+      }
+      if (visual) {
         editor.startTracking();
         await tick();
         const from = original.indexOf("rivers");
@@ -264,10 +274,14 @@ try {
   assert.deepEqual(visual.undone, [body, originalBib], "one Visual undo restores the paper and its bibliography");
   assert.equal(visual.remainingChanges, 0, "Visual undo removes the import's tracked changes");
   console.log("citations-browser: Visual Zotero import preserved the selection, tracked both files, and undid both together");
-  const doi = await evaluate("bibliographyFrontmatterCheck({ visual: true, doi: true })");
-  assert.deepEqual(doi.keys, ["rivers", "basins"]);
-  assert.match(doi.text, /^---\nbibliography: references\.bib\n---\n/);
-  assert.match(doi.bibliography, /@article\{rivers, title=\{Rivers\}, doi=\{10\.1000\/rivers\}\}/);
-  assert.match(doi.bibliography, /@article\{basins, title=\{River Basins\}, doi=\{10\.1000\/basins\}\}/);
-  console.log("citations-browser: Visual DOI import created and registered a bibliography containing both entries");
+  for (const visual of [false, true]) {
+    const doi = await evaluate(`bibliographyFrontmatterCheck({ visual: ${visual}, doi: true })`);
+    assert.equal(doi.refused, true);
+    assert.deepEqual(doi.before, { text: visual ? body : "", bibliography: "" });
+    assert.deepEqual(doi.keys, ["rivers", "basins"]);
+    assert.match(doi.text, /^---\nbibliography: references\.bib\n---\n/);
+    assert.match(doi.bibliography, /@article\{rivers, title=\{Rivers\}, doi=\{10\.1000\/rivers\}\}/);
+    assert.match(doi.bibliography, /@article\{basins, title=\{River Basins\}, doi=\{10\.1000\/basins\}\}/);
+  }
+  console.log("citations-browser: Source and Visual plan both DOI entries before editing");
 } finally { socket?.close(); await stopBrowserProcess(browser); server?.close(); removeTemporary(temporary); }

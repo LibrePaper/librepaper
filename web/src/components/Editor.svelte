@@ -225,7 +225,6 @@
   import { visualPeers, publishVisualSelection, localCursorUser } from "../lib/visual-presence.js";
   import { createEditorController } from "../lib/editor-controller.js";
   import { undoManagerField, undo as undoCommand, redo as redoCommand } from "../lib/loro-undo.js";
-  import { LoroText } from "loro-crdt";
 
   import { sourceFormat, sourceLanguage } from "../lib/source-language.js";
   import { latexAssist as latexAssistExtensions } from "../lib/latex-language/index.js";
@@ -255,7 +254,7 @@
   import { authorshipRuns, summarize, markSpans } from "../lib/authorship.js";
   import { authorshipMarks, setAuthorshipMarks } from "../lib/authorship-marks.js";
   import { CHANGES, PRUNE_ORIGIN, resolveFileCached, prune } from "../lib/track-changes.js";
-  import { DIRECTORY_ORIGIN } from "../lib/project-session.js";
+  import { checkPlacement } from "../lib/file-manager.js";
   import { ANCHORS_ORIGIN } from "../lib/anchors.js";
   import { editTextOf, planSourceEdits } from "../lib/edit-transactions.js";
   import { visualChangeSet } from "../lib/visual-changes.js";
@@ -739,30 +738,9 @@
     } };
   }
 
-  function writeSourceBibliographyImport(doc, activeFile, activePath, makePlan) {
-    if (!canWriteOffscreen(doc)) throw new Error(m.project_session_file_changed());
+  function planBibliographyImports(doc, activeFile, activePath, makePlans) {
     const { regId, reg, target } = bibliographyImportTarget(doc, activeFile, activePath);
-    const plan = makePlan(target);
-    const bibId = textIdForPath(doc, plan.path);
-    const bib = bibId ? getTextFromDoc(bibId) : null;
-    if (bib) {
-      if (plan.addition) {
-        const end = bib.toString().length;
-        if (!writeText(bibId, bib, end, end, plan.addition)) throw new Error(m.project_session_file_changed());
-      }
-    } else addTextToDoc(doc, plan.path, plan.bibtex);
-    if (plan.registration && reg && regId !== activeFile) {
-      if (!writeText(regId, reg, plan.registration.from, plan.registration.to, plan.registration.insert)) {
-        throw new Error(m.project_session_file_changed());
-      }
-    }
-    registerImport(plan, regId, activeFile);
-    return plan.key;
-  }
-
-  function writeVisualBibliographyImports(doc, activeFile, activePath, makePlans) {
-    if (!makePlans.length) return [];
-    const { regId, target } = bibliographyImportTarget(doc, activeFile, activePath);
+    if (!reg) throw new Error(m.project_session_file_changed());
     const texts = { ...target.texts };
     const keys = [];
     const bibliographies = new Set();
@@ -791,19 +769,44 @@
     const creations = new Map();
     for (const path of bibliographies) {
       const bibId = textIdForPath(doc, path);
-      if (!bibId) {
+      if (!Object.hasOwn(target.texts, path)) {
         creations.set(path, texts[path]);
         continue;
       }
       const original = target.texts[path];
+      if (!bibId || getTextFromDoc(bibId)?.toString() !== original) throw new Error(m.project_session_file_changed());
       if (texts[path] === original) continue;
       const end = original.length;
       edits.set(bibId, [...(edits.get(bibId) ?? []), { from: end, to: end, insert: texts[path].slice(end) }]);
     }
     const bias = registration && regId === activeFile ? (registration.from === 0 ? 1 : -1) : null;
-    if (!applyVisualExternalEdits(edits, bias)) throw new Error(m.project_session_file_changed());
-    for (const [path, bibtex] of creations) addTextToDoc(doc, path, bibtex);
-    return keys;
+    return { edits, creations, keys, bias };
+  }
+
+  function applySourceBibliographyEdits(doc, activeFile, edits, bias) {
+    if (!view || !canWriteOffscreen(doc) || view.state.readOnly) return false;
+    const activeText = getTextFromDoc(activeFile);
+    if (!activeText || view.state.doc.toString() !== activeText.toString()) return false;
+
+    const sourceView = view;
+    const changes = sourceView.state.changes(edits.get(activeFile) ?? []);
+    const offscreen = [];
+    for (const [id, fileEdits] of edits) {
+      if (id === activeFile) continue;
+      const text = getTextFromDoc(id);
+      if (!text) return false;
+      offscreen.push({ id, text, edits: fileEdits });
+    }
+
+    for (const plan of offscreen) {
+      if (!writeOffscreen(plan.id, plan.text, plan.edits)) return false;
+    }
+    if (!changes.empty) {
+      sourceView.dispatch({ changes, selection: sourceView.state.selection.map(changes, bias ?? -1) });
+    }
+    if (tracked) prune(doc);
+    doc.commit();
+    return true;
   }
 
   /// The .bib files the Insert > Citation dialog can import into: { files, declared }. No files when no editable file is showing.
@@ -815,14 +818,27 @@
   }
 
   function writeBibliographyImports(doc, activeFile, activePath, makePlans) {
+    if (!makePlans.length) return [];
     let keys;
     try {
-      if (useProseMirror) keys = writeVisualBibliographyImports(doc, activeFile, activePath, makePlans);
-      else {
-        keys = makePlans.map(makePlan => writeSourceBibliographyImport(doc, activeFile, activePath, makePlan));
-        if (tracked) prune(doc);
-        doc.commit();
+      const { edits, creations, keys: plannedKeys, bias } = planBibliographyImports(doc, activeFile, activePath, makePlans);
+      if (creations.size) {
+        session.assertCanAddText();
+        const files = session.list();
+        const folders = session.folders();
+        const placementRules = rules ?? { text_extensions: [".bib"] };
+        for (const path of creations.keys()) {
+          const file = { kind: /** @type {const} */ ("text"), path };
+          if (checkPlacement(placementRules, file, files, folders) !== path) throw new Error(m.project_session_file_changed());
+          files.push({ ...file, id: "" });
+        }
       }
+      const applied = useProseMirror
+        ? applyVisualExternalEdits(edits, bias)
+        : applySourceBibliographyEdits(doc, activeFile, edits, bias);
+      if (!applied) throw new Error(m.project_session_file_changed());
+      for (const [path, body] of creations) session.addText(path, body);
+      keys = plannedKeys;
     } catch (error) {
       if (error?.code === "bibliography_not_bibtex") throw new Error(m.editor_bibliography_not_bibtex());
       throw error;
@@ -842,16 +858,6 @@
     return writeBibliographyImports(doc, activeFile, activePath, fetchedItems.map((fetched, index) => (target) => planZoteroImport({
       ...target, bibPath, item: { ...fetched, zotero_item: items[index].zotero_item },
     })));
-  }
-
-  // Source imports dispatch the active registration through CodeMirror.
-  // A caret where frontmatter is inserted at the top moves past it, so the citation lands in the body.
-  // A caret where a bibliography is inserted lower down stays before it.
-  function registerImport(plan, regId, activeFile) {
-    if (!useProseMirror && plan.registration && regId === activeFile) {
-      const changes = view.state.changes(plan.registration);
-      view.dispatch({ changes, selection: view.state.selection.map(changes, plan.registration.from === 0 ? 1 : -1) });
-    }
   }
 
   /// Looks a DOI up on doi.org for the Insert > Citation dialog. It throws an Error with a message for the person.
@@ -2408,23 +2414,6 @@
       resultsFiles: () => untrack(() => resultsFiles)?.() ?? null,
     };
   }
-  function addTextToDoc(doc, path, body = "") {
-    const files = doc.getMap("files"), paths = doc.getMap("paths");
-    let id = "";
-    do {
-      const bytes = new Uint8Array(6);
-      crypto.getRandomValues(bytes);
-      const random = [...bytes].map((byte) => byte.toString(16).padStart(2, "0")).join("");
-      id = random;
-    } while (files.get(id) !== undefined || paths.get(id) !== undefined);
-    const text = new LoroText();
-    if (body) text.insert(0, toLf(body));
-    files.setContainer(id, text);
-    paths.set(id, path);
-    doc.commit({ origin: DIRECTORY_ORIGIN });
-    return id;
-  }
-
   /// Shows a file, keeping the state of the one being left. The view is made
   /// once and re-stated, rather than destroyed and rebuilt, so that switching
   /// files does not flash.

@@ -967,6 +967,11 @@ export function createProjectSession({
     return true;
   }
 
+  function assertCanAddText() {
+    if (!mayEdit) throw new Error(m.common_project_read_only());
+    if (suggestOnly) throw new Error(m.common_project_suggest_only());
+  }
+
   return {
     doc,
     files,
@@ -1175,13 +1180,14 @@ export function createProjectSession({
       return text instanceof LoroText ? text : null;
     },
 
+    assertCanAddText,
+
     /// Makes a file. One transaction, so no peer ever sees a text without the
     /// name it is known by. The body is stored with LF line endings, see
     /// lib/line-endings.js.
     /** @param {string} path @param {string} [body] */
     addText(path, body = "") {
-      if (!mayEdit) throw new Error(m.common_project_read_only());
-      if (suggestOnly) throw new Error(m.common_project_suggest_only());
+      assertCanAddText();
       body = toLf(body);
       const id = mintId();
       const text = new LoroText();
