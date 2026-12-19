@@ -593,6 +593,8 @@ console.log("reader-races: all checks passed");
 {
   const releases = [];
   const configurations = [];
+  const cancellations = [];
+  const outputs = [];
   let paints = 0;
   const makeSession = () => {
     const observers = new Set();
@@ -615,7 +617,11 @@ console.log("reader-races: all checks passed");
     read: () => ({ selection: "automatic", backend: "browser", engine: "auto" }),
     paint: () => paints++,
     latex: {
-      configure: (value) => configurations.push(value), cancel: () => {}, setSettings: () => {},
+      configure: (value) => configurations.push(value),
+      cancel: () => cancellations.push("all"),
+      cancelPreview: () => cancellations.push("preview"),
+      setPreviewOutput: (value) => outputs.push(value),
+      setSettings: () => assert.fail("a view change must keep the installed compiler settings"),
       // Compiler releases are mirror-global. Reader setup must not fetch a
       // release list or write an automatic project pin.
       releases: () => { throw new Error("reader must not load compiler releases"); },
@@ -627,18 +633,26 @@ console.log("reader-races: all checks passed");
   assert.equal(configurations[0].project, "project");
   assert.equal(first.observers.size, 0);
   assert.equal(paints, 0);
+  settings.choose({ selection: "automatic", backend: "browser", engine: "auto", format: "latex", output: "pdf" }, "latex");
+  assert.deepEqual(outputs, ["pdf"]);
   settings.configureLatex("markdown", first, "anonymous");
+  settings.follow({ format: "markdown", user: "anonymous" });
   settings.configureLatex("latex", first, "anonymous");
+  settings.follow({ format: "latex", user: "anonymous" });
+  assert.equal(configurations.length, 1, "returning to LaTeX keeps its compiler configuration");
+  assert.deepEqual(cancellations, ["preview"]);
   assert.equal(first.observers.size, 0);
   assert.equal(first.writes.length, 0);
   const second = makeSession();
   settings.configureLatex("latex", second, "anonymous");
+  assert.deepEqual(cancellations, ["preview", "all"], "session replacement retires protected work");
   assert.equal(first.observers.size, 0);
   assert.equal(second.observers.size, 0);
   assert.equal(first.writes.length, 0);
   assert.equal(second.writes.length, 0);
   assert.equal(releases.length, 0, "readers must not load or pin a compiler release");
   settings.stopLatex();
+  assert.deepEqual(cancellations, ["preview", "all", "all"]);
   assert.equal(second.observers.size, 0);
   // A cold reader has no edit permission and still compiles from source.
   settings.configureLatex("latex", makeSession(), "anonymous");

@@ -2909,7 +2909,7 @@
   $effect(() => {
     const format = sourceFormat;
     const user = buildUserId;
-    if (format) untrack(() => buildSettings.follow({ format, user }));
+    untrack(() => buildSettings.follow({ format, user }));
   });
   const setBuildPreferences = (next) => buildSettings.choose(next, sourceFormat);
   // Shared results: the output of the last local run of a Quarto or Typst

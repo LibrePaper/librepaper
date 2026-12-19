@@ -341,6 +341,11 @@ function normalizeSettings(next = {}) {
   return { engine, backend, tool, output: next.output || "html", options: next.options && typeof next.options === "object" ? { ...next.options } : {} };
 }
 
+/// Selects which engine to warm for the preview without disturbing builds.
+export function setPreviewOutput(output) {
+  currentSettings = { ...currentSettings, output };
+}
+
 /// An engine change clears the bibliography cache and starts a fresh routing
 /// session rather than trying to reconcile artifacts across toolchains.
 export function setSettings(next) {

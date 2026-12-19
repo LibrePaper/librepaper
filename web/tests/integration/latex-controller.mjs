@@ -261,7 +261,9 @@ function nextProject() {
   const protectedQueued = latex.compile(tree("main.tex", "protected queued"), { exact: true });
   controller.abort();
   await assert.rejects(aborted, { name: "AbortError" });
+  latex.setPreviewOutput("pdf");
   latex.cancelPreview();
+  assert.equal(latex.settings().output, "pdf");
   releaseFirst();
   await first;
   const protectedResult = await protectedQueued;
