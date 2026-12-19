@@ -73,6 +73,25 @@ is a separate operator step described in the private runbook
 
 The desktop app is signed on Windows and signed and notarized on macOS. Settings, credentials, test releases and troubleshooting are in [Release binaries](dev/release-binaries.md).
 
+## VS Code extension
+
+The extension is a separate VSIX artifact. The `Release VS Code Extension`
+workflow checks out the stable tag, runs `npm ci` in `editors/vscode`, packages
+platform VSIX files with `npm run package`, and uploads them to the same GitHub
+Release. It uses Node 24.
+
+The extension prefers a bundled platform binary and then `librepaper` on
+`PATH`. If a release cannot provide a matching binary for a platform, document
+that users must install the desktop/CLI package separately or set the
+machine-scoped `librepaper.binaryPath` setting. A VSIX without a usable CLI is
+not a complete installation.
+
+Marketplace publishing is optional. Store the publisher tokens as Actions
+secrets (`VSCE_PAT` for Visual Studio Marketplace and `OVSX_PAT` for Open VSX),
+grant them only to the publishing job, and never include them in logs or package
+contents. GitHub's normal
+`GITHUB_TOKEN` is sufficient for attaching a VSIX to the repository Release.
+
 ## Repository secrets
 
 Configure these Actions secrets in `LibrePaper/librepaper`:

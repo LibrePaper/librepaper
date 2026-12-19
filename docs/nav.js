@@ -33,6 +33,7 @@ export const nav = [
     label: "Editors",
     pages: [
       { path: "editors/neovim", label: "Neovim" },
+      { path: "editors/vscode", label: "Visual Studio Code" },
     ],
   },
   {
