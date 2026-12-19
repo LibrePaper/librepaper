@@ -58,6 +58,12 @@ test("edits exposes text files, preserves LF text, and uses UTF-8 byte offsets",
     assert.equal((await f.edits.read({ file: f.file })).text, after.text);
     assert.equal(await readFile(join(f.root, "document.md"), "utf8"), after.text);
     assert.ok(f.notifications.some(({ method, params }) => method === "changed" && params.file === f.file && params.rev === after.rev));
+    const normalized = await f.edits.edit({ file: f.file, rev: after.rev, start: 0, end: 0, text: "a\r\nb\rc" });
+    assert.equal(normalized.text, "a\nb\nccafé 🌍\n");
+    await assert.rejects(() => f.edits.edit({
+      file: f.file, rev: normalized.rev, start: 0, end: 0, text: "\ud800",
+    }), /valid Unicode/);
+    assert.deepEqual(await f.edits.read({ file: f.file }), normalized);
   } finally {
     await f.close();
   }
@@ -97,7 +103,7 @@ test("restoring a file container invalidates its old revision while a rename pre
 
     await assert.rejects(() => f.edits.edit({
       file: f.file, rev: before.rev, start: 0, end: 4, text: "stale",
-    }));
+    }), { message: "file binding changed. Copy your draft before reopening the file." });
     assert.equal(restored.toString(), before.text);
     const fresh = await f.edits.read({ file: f.file });
     assert.equal(fresh.text, before.text);

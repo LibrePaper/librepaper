@@ -12,11 +12,14 @@ export function reviewUndoManager(doc, manager, ownsVisualCaret = () => false, a
   if (adapters.has(manager)) return adapters.get(manager);
   /** @type {{isUndo: boolean, entries: ReturnType<typeof capture>} | undefined} */
   let captured;
-  const capture = () => {
+  /** @param {string} [fileId] */
+  const capture = fileId => {
     const result = [];
     for (const [id, record] of doc.getMap(CHANGES).entries()) {
       if (!(record instanceof LoroMap) || record.get("kind") !== "change") continue;
-      const text = doc.getMap("files").get(record.get("file"));
+      const file = record.get("file");
+      if (fileId !== undefined && file !== fileId) continue;
+      const text = doc.getMap("files").get(file);
       if (!text || typeof text.getCursor !== "function") continue;
       for (const key of ["start", "end"]) {
         const bytes = record.get(key);
@@ -34,18 +37,18 @@ export function reviewUndoManager(doc, manager, ownsVisualCaret = () => false, a
     }
     return result;
   };
-  /** @template T @param {boolean} isUndo @param {() => T} run @returns {T} */
-  const withReviewCursors = (isUndo, run) => {
+  /** @template T @param {boolean} isUndo @param {() => T} run @param {string} [fileId] @returns {T} */
+  const withReviewCursors = (isUndo, run, fileId) => {
     const previous = captured;
-    captured = { isUndo, entries: capture() };
+    captured = { isUndo, entries: capture(fileId) };
     try { return run(); } finally { captured = previous; }
   };
   const adapter = {
     // Each push records the cursors from before the operation changed the text.
     undo: () => withReviewCursors(false, () => manager.undo()),
     redo: () => withReviewCursors(true, () => manager.redo()),
-    /** @template T @param {() => T} write @returns {T} */
-    captureRpc: write => withReviewCursors(true, write),
+    /** @template T @param {() => T} write @param {string} [fileId] @returns {T} */
+    captureRpc: (write, fileId) => withReviewCursors(true, write, fileId),
     free: () => manager.free(),
     usedBytes: () => manager.usedBytes(),
     topRedoValue: () => manager.topRedoValue(),

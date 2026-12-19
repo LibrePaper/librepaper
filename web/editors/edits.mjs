@@ -2,6 +2,7 @@ import { createMirror } from "./mirror.mjs";
 import { createEditHistory } from "../src/lib/edit-history.js";
 import { readEditSnapshot, submitEditTransaction } from "../src/lib/edit-transactions.js";
 import { checkPlacement } from "../src/lib/file-manager.js";
+import { toLf } from "../src/lib/line-endings.js";
 import { normalisePath } from "../src/lib/paths.js";
 
 const bytes = (text) => Buffer.byteLength(text, "utf8");
@@ -90,6 +91,7 @@ export function createEdits({ session, notify = () => {}, root, request, slug = 
       const text = binding.toString();
       state = {
         containerId: binding.id,
+        firstBindingRev: 0,
         rev: 0,
         text,
         snapshots: new Map([[0, text]]),
@@ -117,6 +119,7 @@ export function createEdits({ session, notify = () => {}, root, request, slug = 
       state.containerId = text.id;
       state.pending = null;
       state.rev += 1;
+      state.firstBindingRev = state.rev;
       state.text = current;
       state.snapshots = new Map([[state.rev, current]]);
       state.operations = [];
@@ -229,13 +232,14 @@ export function createEdits({ session, notify = () => {}, root, request, slug = 
     if (!live) throw new Error("editor file changed before edit");
     const revision = asInteger(params.rev, "rev");
     if (revision > state.rev) throw new Error("revision is ahead of the current file");
+    if (revision < state.firstBindingRev) throw new Error("file binding changed. Copy your draft before reopening the file.");
     const base = state.snapshots.get(revision);
     if (base === undefined) throw new Error("revision is no longer available");
     const start = asInteger(params.start, "start");
     const end = asInteger(params.end, "end");
     if (end < start || end > bytes(base)) throw new Error("edit range is outside the file");
-    const inserted = String(params.text ?? "");
-    if (/[\r\ud800-\udfff]/u.test(inserted)) throw new Error("edit text must be valid Unicode with LF line endings");
+    const inserted = toLf(String(params.text ?? ""));
+    if (/[\ud800-\udfff]/u.test(inserted)) throw new Error("edit text must be valid Unicode with LF line endings");
     const [fromByte, toByte] = transformRange(state, revision, start, end);
     const current = state.text;
     const from = byteToUnits(current, fromByte, false);
@@ -262,7 +266,7 @@ export function createEdits({ session, notify = () => {}, root, request, slug = 
         readSnapshot: (fileId) => liveSnapshot(fileId, state),
         anchors: session.anchors,
         anchorMemory: session.anchorMemory,
-      }));
+      }), id);
     } finally {
       state.pending = null;
       // Reconcile from the session even if the core rejected after committing.

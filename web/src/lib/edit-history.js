@@ -92,8 +92,8 @@ export function createEditHistory(doc, { mergeInterval = MERGE_GROUPED, ownsVisu
     // The callback must submit synchronously so the group covers every commit.
     // With a zero merge interval, each RPC's text and review commits form one
     // step and adjacent RPCs stay separate.
-    /** @template T @param {() => T} write @returns {T} */
-    runRpc(write) { return reviewManager.captureRpc(() => withUndoGroup(manager, write)); },
+    /** @template T @param {() => T} write @param {string} [fileId] @returns {T} */
+    runRpc(write, fileId) { return reviewManager.captureRpc(() => withUndoGroup(manager, write), fileId); },
 
     /** @param {boolean} visual */
     setVisualMode(visual) {

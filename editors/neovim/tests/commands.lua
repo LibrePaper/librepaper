@@ -131,6 +131,50 @@ wait_for(function()
 end, "accepted LPSignOut did not invoke the configured CLI")
 assert_args({ "logout" }, "LPSignOut arguments")
 
+-- A replaced file binding must leave the local draft recoverable, even if
+-- a history reply arrives after the edit failure.
+local buffer = require("librepaper.buffer")
+local binding_error = "file binding changed. Copy your draft before reopening the file."
+local edit_reply, undo_reply
+local edits = 0
+local history = 0
+buffer.setup({
+  root = root,
+  request = function(method, _, reply)
+    if method == "read" then
+      reply({ text = "original\n", rev = 1 })
+    elseif method == "edit" then
+      edits = edits + 1
+      edit_reply = reply
+    elseif method == "undo" then
+      history = history + 1
+      undo_reply = reply
+    elseif method == "redo" then
+      history = history + 1
+    end
+  end,
+})
+local managed
+buffer.open({ id = "draft", path = "draft.tex" }, function(buf) managed = buf end)
+assert(managed, "could not open the managed buffer")
+vim.api.nvim_buf_set_lines(managed, 0, -1, false, { "local draft" })
+buffer.undo("draft")
+local flush_error
+buffer.flush(managed, function(err) flush_error = err end)
+edit_reply(nil, binding_error)
+undo_reply({ text = "replacement\n", rev = 2 })
+wait_for(function() return flush_error == binding_error end, "flush must report the binding error")
+assert(vim.deep_equal(vim.api.nvim_buf_get_lines(managed, 0, -1, false), { "local draft" }),
+  "a history reply must preserve the local draft after a binding change")
+vim.api.nvim_buf_set_lines(managed, 0, -1, false, { "updated local draft" })
+buffer.undo("draft")
+buffer.redo("draft")
+local second_error
+buffer.flush(managed, function(err) second_error = err end)
+assert(second_error == binding_error and edits == 1 and history == 1,
+  "a failed binding must block later edits, flush retries, and history requests")
+assert(vim.bo[managed].modified, "the unsent draft must stay marked modified")
+
 vim.fn.delete(root, "rf")
 print("headless Neovim command regression passed")
 vim.cmd("qa!")

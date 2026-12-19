@@ -167,7 +167,7 @@ local redo_rev = expect_source(replacement, undo_rev)
 mark({ "utf8", vim.json.encode({ text = replacement, rev = redo_rev }) })
 
 wait_for(function() return phase() == "overlap" end, "overlap phase was not requested")
-local peer_source = replacement:gsub("ê字🚀", "ø文🦊")
+local peer_source = replacement:gsub("ê字🚀", "ø文文🦊")
 local peer_rev = expect_source(peer_source, redo_rev)
 local stale_error
 local notify = vim.notify
@@ -180,12 +180,35 @@ end
 -- Retain the pre-peer snapshot for the outgoing edit to model a delayed
 -- change notification. The buffer event and the recovery RPCs remain real.
 managed.text, managed.rev = replacement, redo_rev
-replace_in_buffer("ø文🦊", "local draft")
-local recovered = peer_source:gsub("ø文🦊", "ø文🦊local draft")
+replace_in_buffer("ø文文🦊", "local draft")
+local recovered = peer_source:gsub("ø文文🦊", "ø文文🦊local draft")
 local recovered_rev = expect_source(recovered, peer_rev)
 vim.notify = notify
 assert(stale_error, "the stale edit did not take the overlap rejection path")
 mark({ "recovered", vim.json.encode({ text = recovered, rev = recovered_rev }) })
+
+local tracked = assert(vim.env.LIBREPAPER_NVIM_TRACKED)
+wait_for(function() return managed.text:find(tracked, 1, true) ~= nil end, "tracked insertion did not reach Neovim")
+local with_tracked, tracked_rev = managed.text, managed.rev
+local first, last = with_tracked:find(tracked, 1, true)
+assert(with_tracked:sub(1, first - 1) .. with_tracked:sub(last + 1) == recovered)
+local function tracked_phase(name, action, expected)
+  wait_for(function() return phase() == name end, name .. " was not requested")
+  action()
+  tracked_rev = expect_source(expected, tracked_rev)
+  local saved
+  lp.rpc("save", {}, function(result, err)
+    assert(not err, err)
+    saved = result
+  end)
+  wait_for(function() return saved ~= nil end, name .. " did not persist")
+  wait_for(function() return lp.status() == "synced" end, name .. " did not sync after " .. saved.state)
+  mark({ name })
+end
+tracked_phase("tracked-delete", function() replace_in_buffer(tracked, "") end, recovered)
+tracked_phase("tracked-undo", function() vim.cmd("normal u") end, with_tracked)
+tracked_phase("tracked-redo", function() vim.api.nvim_feedkeys(vim.keycode("<C-r>"), "mx", false) end, recovered)
+tracked_phase("tracked-restore", function() vim.cmd("normal u") end, with_tracked)
 
 wait_for(function() return phase() == "save" end, "save phase was not requested")
 vim.cmd("write")
