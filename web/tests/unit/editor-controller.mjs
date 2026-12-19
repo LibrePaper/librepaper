@@ -4,7 +4,7 @@ import { createEditorController } from "../../src/lib/editor-controller.js";
 
 test("Insert uses the visible directed selection when switching to Visual", () => {
   const controller = createEditorController();
-  controller.bindFile();
+  controller.bindFile("file", "text");
   const source = "Alpha **bold** target omega.";
   const parked = controller.sourceSelection("file", "text", [{ anchor: 0, head: 5 }], 0);
   controller.switchSurface();
@@ -22,13 +22,16 @@ test("Insert uses the visible directed selection when switching to Visual", () =
   assert.equal(controller.visualSelection({ ...surface, mountedFile: "elsewhere" }), null);
   assert.equal(controller.visualSelection({ ...surface, displayedSource: "" }), null);
   assert.equal(controller.canApplyInsert(controller.visualSelection({ ...surface, surfaceToken: Symbol() }), target, source), false);
+  assert.equal(controller.isCurrentVisualSelection("file", "replacement", surface.selection), false);
+  assert.equal(controller.isCurrentVisualSelection("file", "text", surface.selection), true);
   controller.sourceChanged();
+  assert.equal(controller.isCurrentVisualSelection("file", "text", surface.selection), false);
   assert.equal(controller.visualSelection(surface), null);
 });
 
 test("Source keeps all directed ranges and validates cursor targets by binding and mount", () => {
   const controller = createEditorController();
-  controller.bindFile();
+  controller.bindFile("file", "text");
   const read = (binding) => controller.sourceSelection("file", binding, [{ anchor: 1, head: 3 }, { anchor: 9, head: 5 }], 1);
   const selection = read("text");
   const target = { file: "file", surface: "source", selectionIdentity: selection };
@@ -40,6 +43,9 @@ test("Source keeps all directed ranges and validates cursor targets by binding a
   controller.sourceChanged();
   assert.equal(controller.canApplyInsert(read("text"), target), true);
   assert.equal(controller.canApplyInsert(read("replaced"), target), false);
-  controller.bindFile();
+  controller.bindFile("file", "text");
   assert.equal(controller.canApplyInsert(read("text"), target), false);
+  assert.equal(controller.sourceSelection("other", "text", selection.ranges, 0), null);
+  controller.unbindFile();
+  assert.equal(read("text"), null);
 });

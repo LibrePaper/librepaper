@@ -11,7 +11,38 @@ import { readEditSnapshot, submitEditBatch, submitEditTransaction } from "./edit
  */
 export function createDocumentSession(doc, historyOptions) {
   const history = createEditHistory(doc, historyOptions);
+  const textRevisions = new Map();
   let disposed = false;
+  /** @type {(() => void) | undefined} */
+  let stopObserving;
+
+  /** Start tracking text revisions before notifying the adapter of each batch.
+   * @param {Parameters<typeof doc.subscribe>[0]} onChange
+   */
+  function observeChanges(onChange) {
+    stopObserving?.();
+    if (disposed) return () => {};
+    const unsubscribe = doc.subscribe((batch) => {
+      for (const event of batch.events) {
+        if (event.diff.type === "text") {
+          textRevisions.set(event.target, textRevision(event.target) + 1);
+        }
+      }
+      onChange(batch);
+    });
+    const stop = () => {
+      if (stopObserving !== stop) return;
+      stopObserving = undefined;
+      unsubscribe();
+    };
+    stopObserving = stop;
+    return stop;
+  }
+
+  /** @param {string | undefined} containerId */
+  function textRevision(containerId) {
+    return textRevisions.get(containerId) ?? 0;
+  }
 
   /** The adapter resolves its current path, revision and write target on each
    * read, including both transaction validation and acknowledgment.
@@ -40,11 +71,14 @@ export function createDocumentSession(doc, historyOptions) {
       transactBatch(plans, options) {
         return submitEditBatch(plans, { ...options, readSnapshot, history });
       },
-      /** @param {Parameters<typeof submitEditTransaction>[0]} plan @param {SubmitOptions} options */
+      /** @param {Parameters<typeof submitEditTransaction>[0]} plan
+       * @param {SubmitOptions} options
+       * @returns {ReturnType<typeof submitEditTransaction>}
+       */
       transactRpc(plan, options) {
-        const write = () => submitEditTransaction(plan, { ...options, readSnapshot });
+        if (disposed) return { accepted: false, reason: "stale-or-invalid-plan" };
         // RPC grouping encompasses the transaction's text and review commits.
-        return disposed ? write() : history.runRpc(write, plan.file.fileId);
+        return history.runRpc(() => submitEditTransaction(plan, { ...options, readSnapshot }), plan.file.fileId);
       },
     };
   }
@@ -52,9 +86,13 @@ export function createDocumentSession(doc, historyOptions) {
   return {
     history,
     forTarget,
+    observeChanges,
+    textRevision,
     destroy() {
       if (disposed) return;
       disposed = true;
+      stopObserving?.();
+      textRevisions.clear();
       history.destroy();
     },
   };

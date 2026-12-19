@@ -14,11 +14,20 @@ const roots = [
   "edit-transactions.js",
 ];
 
-// The core uses Loro directly. Everything else in its import graph lives in
-// the shared library, where this guard can follow its dependencies.
+// Review new dependencies for browser and bridge compatibility before adding
+// them here. Follow approved local modules to catch their new imports too.
 const packages = new Set(["loro-crdt"]);
-const forbiddenDirectories = /^(?:desktop|paraglide|prosemirror-[^/]+|visual-markup)(?:\/|$)/;
-const forbiddenAdapters = /(?:^|\/)(?:api|cache|collab|local-data|offline-[^/]+|preview-cache|storage|sync)\.js$/;
+const sharedModules = new Set([
+  ...roots,
+  "anchors.js",
+  "comment-anchor-following.js",
+  "directory-origin.js",
+  "line-endings.js",
+  "loro-classes.js",
+  "loro-cursor.js",
+  "loro-review-undo.js",
+  "track-changes.js",
+].map((name) => `src/lib/${name}`));
 
 function localModule(from, specifier) {
   const path = resolve(dirname(from), specifier.replace(/[?#].*$/, ""));
@@ -81,11 +90,7 @@ test("shared editing modules stay independent of editor and runtime adapters", (
       const target = localModule(path, specifier);
       assert.ok(target, `Could not resolve a local module: ${edge}`);
       const name = relative(web, target).replaceAll("\\", "/");
-      assert.ok(name.startsWith("src/lib/"), `Dependency outside the shared library: ${edge}`);
-      const libraryPath = name.slice("src/lib/".length);
-      assert.ok(!forbiddenDirectories.test(libraryPath) && !forbiddenAdapters.test(libraryPath) &&
-        /\.(?:[cm]?js|ts)$/.test(libraryPath) && !/\.svelte\.[jt]s$/.test(libraryPath),
-      `Forbidden editor or runtime adapter: ${edge}`);
+      assert.ok(sharedModules.has(name), `Unreviewed local dependency: ${edge} (resolves to ${name})`);
       visit(target, [...chain, name]);
     }
   }

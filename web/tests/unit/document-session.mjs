@@ -49,3 +49,32 @@ test("an RPC uses session history and the target goes stale on teardown", () => 
     session.destroy();
   }
 });
+
+test("observed text revisions track separate containers before notifying the adapter", () => {
+  const { doc, text, session } = fixture();
+  const other = doc.getMap("files").setContainer("other", new LoroText());
+  doc.commit();
+  const observed = [];
+  const stop = session.observeChanges(() => {
+    observed.push([session.textRevision(text.id), session.textRevision(other.id)]);
+  });
+  try {
+    text.insert(0, "!");
+    doc.commit();
+    other.insert(0, "?");
+    doc.commit();
+    assert.deepEqual(observed, [[1, 0], [1, 1]]);
+    stop();
+    text.insert(0, "!");
+    doc.commit();
+    assert.equal(session.textRevision(text.id), 1);
+    session.observeChanges(() => assert.fail("disposed session reported a change"));
+    session.destroy();
+    other.insert(0, "?");
+    doc.commit();
+    assert.equal(session.textRevision(other.id), 0);
+    assert.deepEqual(observed, [[1, 0], [1, 1]]);
+  } finally {
+    session.destroy();
+  }
+});

@@ -125,6 +125,7 @@
   const mountedId = untrack(() => fileId);
   const mountedFileRef = untrack(() => editFile);
   export function mountedFile() { return mountedId; }
+  export function mountedContainer() { return mountedFileRef.containerId; }
   function readMountedSnapshot() {
     if (activeFile() !== mountedId || mountedId !== fileId) return null;
     const live = getEditSnapshot();

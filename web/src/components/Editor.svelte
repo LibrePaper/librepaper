@@ -613,7 +613,6 @@
   let parsedBibliography = $state.raw(null);
   const insertTargets = new Map();
   const editorController = createEditorController();
-  const textRevisions = new Map();
   // Every cached file state uses the history of this editor's session.
   let editHistory = null;
   /** @type {ReturnType<typeof createDocumentSession> | null} */
@@ -991,14 +990,17 @@
   let pmPane = $state.raw(null);
   let remoteVisualPeers = $state.raw([]);
   function visualSelectionChanged(selection, paneToken) {
-    if (!pmTarget || !pmPane || pmPane.mountToken() !== paneToken || pmTarget.id !== showing ||
-        pmTarget.owner !== session?.doc || pmPane.mountedFile() !== pmTarget.id || !session?.ephemeral) return;
-    const owner = pmTarget.owner, id = pmTarget.id;
+    if (!pmTarget?.isCurrent() || pmPane?.mountToken() !== paneToken ||
+        pmPane?.mountedFile() !== pmTarget.id || !session?.ephemeral) return;
+    const { owner, id } = pmTarget;
     const text = session.textOf(id);
-    if (!text) return;
+    if (!text || pmPane.mountedContainer() !== text.id || !editorController.isBound(id, text.id)) return;
+    if (selection) {
+      if (!useProseMirror || selection.file !== id || !editorController.isCurrentVisualSelection(id, text.id, selection)
+          || Math.min(selection.anchor, selection.head) < 0 || Math.max(selection.anchor, selection.head) > text.length) return;
+      pmTarget.lastCaret = selection.head;
+    }
     const user = localCursorUser(session.localPresence?.());
-    if (selection && (selection.file !== id || selection.from < 0 || selection.to < selection.from || selection.to > text.length)) return;
-    if (selection && text.id === pmTarget.editFile.containerId) pmTarget.lastCaret = selection.head;
     publishVisualSelection(owner, text, session.ephemeral, selection, user);
   }
   const pmRecoveryByDocument = new WeakMap();
@@ -1021,7 +1023,7 @@
       : null);
     const getEditSnapshot = () => edits?.readSnapshot(id) ?? null;
     const getVisualHistory = () => isCurrent() ? editHistory : null;
-    const target = { owner, id, path,
+    const target = { owner, id, path, isCurrent,
       editFile: { doc: owner, fileId: id, containerId: textId },
       getEditSnapshot,
       getVisualHistory,
@@ -1394,7 +1396,8 @@
     const text = getTextFromDoc(showing);
     if (!text) return null;
     if (useProseMirror) {
-      if (!pmPane || pmPane.mountedFile() !== showing) return null;
+      if (!pmTarget?.isCurrent() || !pmPane || pmPane.mountedFile() !== showing
+          || pmPane.mountedContainer() !== text.id) return null;
       return editorController.visualSelection({
         file: showing, mountedFile: pmPane.mountedFile(), textBinding: text.id, surfaceToken: pmPane.mountToken(),
         selection: pmPane.getSourceSelection(), source: text.toString(), displayedSource: pmPane.getSource(),
@@ -1867,7 +1870,7 @@
         const containerId = getTextFromDoc(fileId)?.id;
         target.fileSnapshots.set(filePath, {
           containerId,
-          revision: textRevisions.get(containerId) ?? 0,
+          revision: documentSession?.textRevision(containerId) ?? 0,
           source: filePath === path ? source : tree.texts[filePath],
         });
       }
@@ -1908,7 +1911,7 @@
       pane.mountedFile() === activeFile && useProseMirror && editable;
     const edits = documentSession?.forTarget((fileId) => isCurrent()
       ? { path: pathOfDoc(doc, fileId), revision: fileId === activeFile ? editorController.revision
-        : textRevisions.get(getTextFromDoc(fileId)?.id) ?? 0 }
+        : documentSession?.textRevision(getTextFromDoc(fileId)?.id) ?? 0 }
       : null);
     return edits && { activeFile, pane, ...edits };
   }
@@ -2141,7 +2144,7 @@
       if (visualBatch) {
         const captured = target.fileSnapshots.get(path);
         if (!captured || captured.containerId !== fileText.id || captured.source !== snapshot ||
-            captured.source !== current || captured.revision !== (textRevisions.get(fileText.id) ?? 0)) return false;
+            captured.source !== current || captured.revision !== (documentSession?.textRevision(fileText.id) ?? 0)) return false;
       }
       const editFrom = visualBatch ? edit.from : mapOffset(edit.from, snapshot, current);
       const editTo = visualBatch ? edit.to : mapOffset(edit.to, snapshot, current);
@@ -2727,12 +2730,14 @@
 
   let focusSource = true;
   function show(id, { focus = true, announce = true } = {}) {
-    if (!id || id === showing || activeDocument !== session?.doc || !getTextFromDoc(id)) return;
+    if (!id || id === showing || activeDocument !== session?.doc) return;
+    const text = getTextFromDoc(id);
+    if (!text) return;
     cacheSource();
     sourceSelection = null;
     visualSnippet = null;
     showing = id;
-    editorController.bindFile();
+    editorController.bindFile(id, text.id);
     healFile(id);
     pmTarget = makePMTarget(activeDocument, id, pathOfDoc(activeDocument, id));
     focusSource = focus;
@@ -2783,12 +2788,7 @@
       });
       const unsubscribeLineHeight = onLineHeight(() => view?.requestMeasure());
       const unsubscribeBibliography = activeSession.onFiles?.(scheduleBibliography);
-      const unsubscribeChanges = doc.subscribe((batch) => {
-        for (const event of batch.events) {
-          if (event.diff.type === "text") {
-            textRevisions.set(event.target, (textRevisions.get(event.target) ?? 0) + 1);
-          }
-        }
+      const unsubscribeChanges = documentSession.observeChanges((batch) => {
         untrack(() => {
           if (session !== activeSession || activeDocument !== doc || !showing) return;
           const activeTextId = pmTarget?.editFile.containerId;
@@ -2845,7 +2845,7 @@
         documentSession?.destroy();
         documentSession = null;
         insertTargets.clear();
-        textRevisions.clear();
+        editorController.unbindFile();
         states = new WeakMap();
         tops = new WeakMap();
         editHistory = null;
