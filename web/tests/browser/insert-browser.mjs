@@ -159,6 +159,53 @@ window.visualInsertCheck=async()=>{
   await tick();
   return {captured,ok,stale,text:session.textOf(file).toString()};
 };
+window.visualMultiFileInsertCheck=async()=>{
+  const notesPath = 'visual-insert-notes.md';
+  const notes = session.addText(notesPath,'Notes OLD end');
+  const sources = () => [session.textOf(file).toString(),session.textOf(notes).toString()];
+  const select = word => {
+    const from = sources()[0].indexOf(word);
+    component.selectIn(file,from,from+word.length);
+  };
+  select('target');
+  await tick();
+  const context = component.getInsertContext();
+  const result = {
+    text:'INSERT',
+    selection:{anchor:0,head:6},
+    additionalEdits:[
+      {path:context.path,from:0,to:5,insert:'Beginning'},
+      {path:notesPath,from:6,to:9,insert:'NEW'},
+    ],
+  };
+  const applied = component.applyInsertResult(result,context);
+  await tick();
+  const afterInsert = sources();
+  const mapped = component.activeSelection();
+  const selection = mapped && {
+    source:afterInsert[0].slice(mapped.from,mapped.to),
+    visible:window.getSelection()?.toString(),
+  };
+  await component.editCommand('undo');
+  await tick();
+  const afterUndo = sources();
+  await component.editCommand('redo');
+  await tick();
+  const afterRedo = sources();
+
+  select('INSERT');
+  await tick();
+  const stale = component.getInsertContext();
+  fromAPeer(session.doc, peer => {
+    const text = peer.getMap('files').get(notes);
+    text.delete(6,3);
+    text.insert(6,'PEER');
+  });
+  await tick();
+  const refused = component.applyInsertResult({...result,text:'BAD'},stale);
+  await tick();
+  return {applied,afterInsert,selection,afterUndo,afterRedo,refused,afterRefusal:sources()};
+};
 window.visualEditMenuCheck=async()=>{
   const annotations = [];
   component.$set({annotating:true,onannotate:(verb,selection)=>annotations.push({verb,...selection})});
@@ -377,6 +424,18 @@ try {
   assert.equal(visualInsert.captured?.text,"target","Visual Insert captures the mapped Visual selection");
   assert.equal(visualInsert.ok,true,"Visual Insert accepts a current mapped selection");
   assert.equal(visualInsert.text,"Alpha **bold** INSERT omega","Visual Insert replaces the selected source range");
+  await evaluate("setupInsert('markdown','Alpha **bold** target omega')");
+  await evaluate("switchToVisual()");
+  await until("Visual multi-file Insert ready",()=>evaluate("Boolean(document.querySelector('.ProseMirror'))"),5000);
+  assert.deepEqual(await evaluate("visualMultiFileInsertCheck()"),{
+    applied:true,
+    afterInsert:["Beginning **bold** INSERT omega","Notes NEW end"],
+    selection:{source:"INSERT",visible:"INSERT"},
+    afterUndo:["Alpha **bold** target omega","Notes OLD end"],
+    afterRedo:["Beginning **bold** INSERT omega","Notes NEW end"],
+    refused:false,
+    afterRefusal:["Beginning **bold** INSERT omega","Notes PEER end"],
+  },"Visual Insert maps selection across setup edits, undoes and redoes both files together, and refuses a stale auxiliary edit");
   await evaluate("setupInsert('markdown','Alpha target omega')");
   await evaluate("switchToVisual()");
   await until("Visual edit menu ready",()=>evaluate("Boolean(document.querySelector('.ProseMirror'))"),5000);

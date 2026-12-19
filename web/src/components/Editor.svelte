@@ -260,7 +260,7 @@
   import { CHANGES, PRUNE_ORIGIN, resolveFile, resolveFileCached, trackedSplices, untrackedSplices, prune } from "../lib/track-changes.js";
   import { DIRECTORY_ORIGIN } from "../lib/project-session.js";
   import { ANCHORS_ORIGIN, fragmentRangesFor } from "../lib/anchors.js";
-  import { captureBoundTracking, commitBoundAnchors, commitBoundTracking, readEditSnapshot, submitEditTransaction } from "../lib/edit-transactions.js";
+  import { captureBoundTracking, commitBoundAnchors, commitBoundTracking, planSourceEdits, readEditSnapshot, submitEditBatch, submitEditTransaction } from "../lib/edit-transactions.js";
   import { projectDirectory, projectPaths } from "../lib/projection.js";
   import { openingFile } from "../lib/opening.js";
   import { toLf, healLineEndings, LINE_ENDINGS_ORIGIN } from "../lib/line-endings.js";
@@ -964,6 +964,12 @@
     void pmRecoveryRevision;
     return pmTarget?.owner ? pmRecoveryByDocument.get(pmTarget.owner) ?? {} : {};
   });
+  function mirrorVisualEdits(targetView, edits) {
+    targetView.dispatch({
+      changes: edits,
+      annotations: [loroSyncAnnotation.of("undo"), Transaction.addToHistory.of(false)],
+    });
+  }
   function makePMTarget(owner, id, targetView, path) {
     const getEditSnapshot = () => owner === session?.doc && id === showing
       ? readEditSnapshot(owner, id, pathOfDoc(owner, id), selectionRevision) : null;
@@ -984,12 +990,7 @@
           tracked, me, schedulePrune: scheduleIdlePrune,
           // The source Vim plugin skips the annotated mirror update.
           onTextCommit: () => history?.onVimLocalEdit(),
-          onCommitted(edits) {
-            targetView.dispatch({
-              changes: edits,
-              annotations: [loroSyncAnnotation.of("undo"), Transaction.addToHistory.of(false)],
-            });
-          },
+          onCommitted: (edits) => mirrorVisualEdits(targetView, edits),
         });
         return result.accepted ? result.snapshots[0] : null;
       },
@@ -1759,6 +1760,62 @@
     if (context?.targetId) insertTargets.delete(context.targetId);
   }
 
+  function applyVisualInsert(result, capturedContext, plans, showingKey, from, to, focus) {
+    const doc = session.doc, activeFile = showing, activeView = view, pane = pmPane;
+    if (typeof result?.text !== "string" || activeView.state.readOnly || !pane) return false;
+    const revisions = new Map();
+    const readSnapshot = (fileId) => doc === session?.doc && activeFile === showing && activeView === view
+      ? readEditSnapshot(doc, fileId, pathOfDoc(doc, fileId), fileId === activeFile ? selectionRevision : revisions.get(fileId) ?? 0)
+      : null;
+    const insert = toLf(result.text);
+    const editPlans = [];
+    let insertionStart = from;
+    for (const [key, { file, edits }] of plans) {
+      const snapshot = readSnapshot(file);
+      if (!snapshot || String(snapshot.file.containerId) !== key) return false;
+      const changes = edits.map(edit => ({
+        ...edit,
+        insert: toLf(edit.insert),
+        expected: snapshot.source.slice(edit.from, edit.to),
+      }));
+      if (key === showingKey) {
+        for (const edit of changes) {
+          if (edit.to <= from) insertionStart += edit.insert.length - (edit.to - edit.from);
+        }
+        changes.push({ from, to, insert, expected: snapshot.source.slice(from, to) });
+      }
+      changes.sort((a, b) => a.from - b.from || a.to - b.to);
+      const plan = planSourceEdits(snapshot, changes);
+      if (!plan) return false;
+      editPlans.push(plan);
+    }
+    const offset = (value) => insertionStart + (Number.isInteger(value)
+      ? toLf(result.text.slice(0, Math.max(0, value))).length
+      : insert.length);
+    const selection = { anchor: offset(result.selection?.anchor), head: offset(result.selection?.head) };
+    const history = editHistory;
+    const submitted = submitEditBatch(editPlans, {
+      readSnapshot, selection, history,
+      anchors: session.anchors, anchorMemory: session.anchorMemory,
+      tracked, me, schedulePrune: scheduleIdlePrune,
+      onTextCommit: () => history?.onVimLocalEdit(),
+      onCommitted(edits, fileId) {
+        if (fileId === activeFile) mirrorVisualEdits(activeView, edits);
+        else revisions.set(fileId, (revisions.get(fileId) ?? 0) + 1);
+      },
+    });
+    if (!submitted.accepted) {
+      if (submitted.committed) {
+        releaseInsertContext(capturedContext);
+        reconcileShown();
+      }
+      return false;
+    }
+    pane.selectSource(selection.anchor, selection.head, focus);
+    releaseInsertContext(capturedContext);
+    return true;
+  }
+
   // Validate every change before touching shared text. Preamble setup and the
   // snippet share the active editor's Loro transaction and undo entry.
   export function applyInsertResult(result, capturedContext = null, { focus = true } = {}) {
@@ -1839,6 +1896,9 @@
       if (editFrom == null || editTo == null || (key === showingKey && editFrom < to && editTo > from)) return false;
       if (!plans.has(key)) plans.set(key, { file: fileId, text: fileText, edits: [] });
       plans.get(key).edits.push({ from: editFrom, to: editTo, insert: edit.insert });
+    }
+    if (target.surface === "visual" && !result.snippet) {
+      return applyVisualInsert(result, capturedContext, plans, showingKey, from, to, focus);
     }
     const changes = plans.get(showingKey).edits;
     const shift = changes.filter(edit => edit.to <= from).reduce((sum, edit) => sum + edit.insert.length - (edit.to - edit.from), 0);

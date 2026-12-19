@@ -40,6 +40,37 @@ function validSelection(selection, source) {
     offset >= 0 && offset <= source.length && !splitsPair(source, offset));
 }
 
+/** @param {string} base @param {SourceEdit[]} edits */
+function compileSourceEdits(base, edits) {
+  if (!Array.isArray(edits)) return null;
+  const changes = [...edits];
+  if (changes.some(change => !change || !Number.isInteger(change.from) || !Number.isInteger(change.to))) return null;
+  changes.sort((a, b) => a.from - b.from);
+  const parts = [];
+  let end = 0;
+  for (const { from, to, insert, expected } of changes) {
+    if (from < end || to < from || to > base.length ||
+        typeof insert !== "string" || /[\r\ud800-\udfff]/u.test(insert) || splitsPair(base, from) || splitsPair(base, to) ||
+        base.slice(from, to) !== expected) return null;
+    parts.push(base.slice(end, from), insert);
+    end = to;
+  }
+  parts.push(base.slice(end));
+  return { changes, source: parts.join("") };
+}
+
+/** Plan exact source edits against a captured snapshot without normalizing the inserts.
+ * @param {EditSnapshot | null} snapshot
+ * @param {SourceEdit[]} edits
+ * @returns {EditPlan | null}
+ */
+export function planSourceEdits(snapshot, edits) {
+  if (!snapshot?.file || typeof snapshot.source !== "string" ||
+      !Number.isInteger(snapshot.revision) || snapshot.revision < 0) return null;
+  const result = compileSourceEdits(snapshot.source, edits);
+  return result && { file: snapshot.file, baseRevision: snapshot.revision, baseSource: snapshot.source, ...result };
+}
+
 /** Validate a plan against one authoritative snapshot without writing to it or rebasing.
  * @param {EditPlan | null} plan
  * @param {EditSnapshot | null} live
@@ -47,25 +78,10 @@ function validSelection(selection, source) {
  */
 export function validateEditPlan(plan, live) {
   if (!plan?.file || !live || !sameFile(plan.file, live.file) ||
-      plan.baseRevision !== live.revision || typeof plan.baseSource !== "string" || plan.baseSource !== live.source ||
-      typeof plan.source !== "string" || !Array.isArray(plan.changes)) return null;
-  const changes = [...plan.changes];
-  if (changes.some(change => !change || !Number.isInteger(change.from) || !Number.isInteger(change.to))) return null;
-  changes.sort((a, b) => a.from - b.from);
-  const base = live.source;
-  let end = 0;
-  for (const { from, to, insert, expected } of changes) {
-    if (from < end || to < from || to > base.length ||
-        typeof insert !== "string" || /[\r\ud800-\udfff]/u.test(insert) || splitsPair(base, from) || splitsPair(base, to) ||
-        base.slice(from, to) !== expected) return null;
-    end = to;
-  }
-  let result = base;
-  for (let i = changes.length - 1; i >= 0; i--) {
-    const { from, to, insert } = changes[i];
-    result = result.slice(0, from) + insert + result.slice(to);
-  }
-  return result === plan.source ? changes : null;
+      plan.baseRevision !== live.revision || typeof plan.baseSource !== "string" ||
+      plan.baseSource !== live.source || typeof plan.source !== "string") return null;
+  const result = compileSourceEdits(live.source, plan.changes);
+  return result?.source === plan.source ? result.changes : null;
 }
 
 /** @param {EditPlan} plan @param {EditSnapshot | null} result */
@@ -154,28 +170,33 @@ function coalesceEdits(changes) {
   return edits;
 }
 
-/** Submit a synchronous edit to a Loro document. The
- * adapter owns the live file lookup, source revision and capability gate.
- * A mounted adapter can mirror the committed edits and advance its revision
- * in onCommitted before the acknowledgment reads a fresh snapshot.
- * A committed mismatch requires reconciliation before another submission.
- * @param {EditPlan} plan
- * @param {{readSnapshot: (fileId: string) => EditSnapshot | null, anchors?: import('./anchors.js').AnchorIndex, anchorMemory?: import('./anchors.js').MoveMemory, tracked?: boolean, me?: {who: string, author: string}, origin?: string, selection?: {anchor: number, head: number}, schedulePrune?: () => void, history?: Pick<ReturnType<typeof import("./edit-history.js").createEditHistory>, "beforeLocalEdit" | "afterLocalEdit">, onTextCommit?: () => void, onCommitted?: (edits: Omit<SourceEdit, "expected">[]) => void}} options
- */
-export function submitEditTransaction(plan, { readSnapshot, anchors, anchorMemory, tracked = false, me, origin, selection, schedulePrune, history, onTextCommit, onCommitted }) {
+/** @typedef {Omit<SourceEdit, "expected">[]} TextEdits */
+/** @typedef {ReturnType<typeof import("./edit-history.js").createEditHistory>} EditHistory */
+/** @typedef {{readSnapshot: (fileId: string) => EditSnapshot | null, anchors?: import('./anchors.js').AnchorIndex, anchorMemory?: import('./anchors.js').MoveMemory, tracked?: boolean, me?: {who: string, author: string}, origin?: string, selection?: {anchor: number, head: number}, schedulePrune?: () => void, history?: Pick<EditHistory, "beforeLocalEdit" | "afterLocalEdit">, onTextCommit?: () => void, onCommitted?: (edits: TextEdits) => void}} SubmitOptions */
+/** @typedef {Omit<SubmitOptions, "history" | "onCommitted"> & {history?: Pick<EditHistory, "bindingManager" | "beforeLocalEdit" | "afterLocalEdit">, onCommitted?: (edits: TextEdits, fileId: string) => void}} BatchOptions */
+/** @typedef {{plan: EditPlan, live: EditSnapshot, text: import('loro-crdt').LoroText, edits: TextEdits, hasChanges: boolean}} PreparedEdit */
+
+/** @param {EditPlan} plan @param {SubmitOptions["readSnapshot"]} readSnapshot @returns {PreparedEdit | null} */
+function prepareEdit(plan, readSnapshot) {
   const live = plan?.file && readSnapshot(plan.file.fileId);
   const changes = validateEditPlan(plan, live);
-  if (!changes) return { accepted: false, reason: "stale-or-invalid-plan" };
-  if (selection != null && !validSelection(selection, plan.source)) return { accepted: false, reason: "invalid-selection" };
+  if (!changes || !live) return null;
   const { doc, fileId, containerId } = live.file;
   const text = liveText(doc, fileId);
-  if (!text || text.id !== containerId || text.toString() !== live.source) return { accepted: false, reason: "stale-or-invalid-plan" };
-  if (!changes.length) return { accepted: true, snapshots: [live], selection };
-  if (tracked && (typeof me?.who !== "string" || typeof me?.author !== "string")) return { accepted: false, reason: "missing-author" };
-  if (Boolean(anchors) !== Boolean(anchorMemory)) return { accepted: false, reason: "missing-anchor-state" };
-  const edits = coalesceEdits(changes);
-  if (!edits.length) return { accepted: true, snapshots: [live], selection };
+  if (!text || text.id !== containerId || text.toString() !== live.source) return null;
+  return { plan, live, text, edits: coalesceEdits(changes), hasChanges: changes.length > 0 };
+}
 
+/** @param {SubmitOptions | BatchOptions} options */
+function missingEditState({ tracked, me, anchors, anchorMemory }) {
+  if (tracked && (typeof me?.who !== "string" || typeof me?.author !== "string")) return "missing-author";
+  if (Boolean(anchors) !== Boolean(anchorMemory)) return "missing-anchor-state";
+  return null;
+}
+
+/** @param {PreparedEdit} prepared @param {SubmitOptions | BatchOptions} options @param {() => void} [markWritten] */
+function writeEdit({ live, text, edits }, { anchors, anchorMemory, tracked = false, me, origin, schedulePrune, history, onTextCommit, onCommitted }, markWritten) {
+  const { doc, fileId } = live.file;
   const snapshot = captureBoundTracking(doc, fileId);
   if (anchors && anchors.get(fileId).text !== live.source) anchors.load(fileId);
   history?.beforeLocalEdit();
@@ -183,8 +204,14 @@ export function submitEditTransaction(plan, { readSnapshot, anchors, anchorMemor
     let shift = 0;
     for (const { from, to, insert } of edits) {
       const removed = to - from;
-      if (removed) text.delete(from + shift, removed);
-      if (insert) text.insert(from + shift, insert);
+      if (removed) {
+        text.delete(from + shift, removed);
+        markWritten?.();
+      }
+      if (insert) {
+        text.insert(from + shift, insert);
+        markWritten?.();
+      }
       shift += insert.length - removed;
     }
     doc.commit(origin === undefined ? undefined : { origin });
@@ -195,8 +222,84 @@ export function submitEditTransaction(plan, { readSnapshot, anchors, anchorMemor
   const batches = [{ before: () => live.source, edits }];
   const createdFragments = commitBoundTracking({ doc, fileId, snapshot, readBatches: () => batches, tracked, me: me ?? { who: "", author: "" }, schedulePrune });
   if (anchors) commitBoundAnchors({ doc, fileId, anchors, anchorMemory, batches, createdFragments });
-  onCommitted?.(edits);
-  const result = acknowledgeEditPlan(plan, readSnapshot(fileId));
-  if (!result || text.toString() !== result.source) return { accepted: false, reason: "result-mismatch", committed: true };
+  onCommitted?.(edits, fileId);
+}
+
+/** @param {PreparedEdit} prepared @param {SubmitOptions["readSnapshot"]} readSnapshot */
+function acknowledgePrepared({ plan, text }, readSnapshot) {
+  const result = acknowledgeEditPlan(plan, readSnapshot(plan.file.fileId));
+  const current = liveText(plan.file.doc, plan.file.fileId);
+  return result && current?.id === text.id && current.toString() === result.source ? result : null;
+}
+
+/** Submit a synchronous edit. The adapter supplies live revisions and may
+ * mirror edits in onCommitted before acknowledgment reads a fresh snapshot.
+ * @param {EditPlan} plan
+ * @param {SubmitOptions} options
+ */
+export function submitEditTransaction(plan, options) {
+  const { readSnapshot, selection, onCommitted } = options;
+  const prepared = prepareEdit(plan, readSnapshot);
+  if (!prepared) return { accepted: false, reason: "stale-or-invalid-plan" };
+  if (selection != null && !validSelection(selection, plan.source)) return { accepted: false, reason: "invalid-selection" };
+  if (prepared.hasChanges) {
+    const reason = missingEditState(options);
+    if (reason) return { accepted: false, reason };
+  }
+  if (!prepared.edits.length) return { accepted: true, snapshots: [prepared.live], selection };
+  writeEdit(prepared, { ...options, onCommitted: edits => onCommitted?.(edits) });
+  const result = acknowledgePrepared(prepared, readSnapshot);
+  if (!result) return { accepted: false, reason: "result-mismatch", committed: true };
   return { accepted: true, snapshots: [result], selection };
+}
+
+/** Validate the entire batch before any write. The optional selection belongs
+ * to the first plan. All writes share one explicit Loro undo group.
+ * @param {EditPlan[]} plans
+ * @param {BatchOptions} options
+ */
+export function submitEditBatch(plans, options) {
+  const { readSnapshot, selection, history } = options;
+  if (!Array.isArray(plans)) return { accepted: false, reason: "stale-or-invalid-plan" };
+  const prepared = [];
+  const files = new Set();
+  for (const plan of plans) {
+    const edit = prepareEdit(plan, readSnapshot);
+    if (!edit || files.has(edit.live.file.fileId) ||
+        (prepared.length && prepared[0].live.file.doc !== edit.live.file.doc)) {
+      return { accepted: false, reason: "stale-or-invalid-plan" };
+    }
+    files.add(edit.live.file.fileId);
+    prepared.push(edit);
+  }
+  if (selection != null && (!prepared.length || !validSelection(selection, prepared[0].plan.source))) {
+    return { accepted: false, reason: "invalid-selection" };
+  }
+  if (prepared.some(edit => edit.hasChanges)) {
+    const reason = missingEditState(options);
+    if (reason) return { accepted: false, reason };
+  }
+  const writes = prepared.filter(edit => edit.edits.length);
+  if (!writes.length) return { accepted: true, snapshots: prepared.map(edit => edit.live), selection };
+  const manager = history?.bindingManager();
+  if (!manager) return { accepted: false, reason: "missing-history" };
+
+  let committed = false;
+  try {
+    manager.groupStart();
+    try {
+      for (const edit of writes) writeEdit(edit, options, () => { committed = true; });
+    } finally {
+      manager.groupEnd();
+    }
+    const snapshots = [];
+    for (const edit of prepared) {
+      const snapshot = acknowledgePrepared(edit, readSnapshot);
+      if (!snapshot) return { accepted: false, reason: "result-mismatch", committed };
+      snapshots.push(snapshot);
+    }
+    return { accepted: true, snapshots, selection };
+  } catch {
+    return { accepted: false, reason: "write-failed", committed };
+  }
 }

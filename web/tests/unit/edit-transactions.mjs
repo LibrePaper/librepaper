@@ -2,8 +2,9 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { LoroDoc, LoroText } from "loro-crdt";
 import { AnchorIndex, MoveMemory } from "../../src/lib/anchors.js";
-import { createEditTransactionGroups } from "../../src/lib/edit-history.js";
-import { acknowledgeEditPlan, readEditSnapshot, submitEditTransaction, validateEditPlan } from "../../src/lib/edit-transactions.js";
+import { createEditHistory, createEditTransactionGroups } from "../../src/lib/edit-history.js";
+import { acknowledgeEditPlan, planSourceEdits, readEditSnapshot, submitEditBatch, submitEditTransaction, validateEditPlan } from "../../src/lib/edit-transactions.js";
+import { listChanges } from "../../src/lib/track-changes.js";
 
 function fixture() {
   const doc = new LoroDoc();
@@ -178,4 +179,75 @@ test("a visual isolation boundary also covers the next edit and closes on a fail
   groups.isolateNext(manager);
   assert.throws(() => groups.run(manager, false, () => { throw new Error("dispatch"); }), /dispatch/);
   assert.deepEqual(events, ["start", "first", "end", "start", "second", "end", "third", "start", "end"]);
+});
+
+function batchFixture() {
+  const { doc, files, text } = fixture();
+  const other = files.setContainer("g", new LoroText());
+  other.insert(0, "second");
+  doc.commit();
+  const revisions = new Map([["f", 1], ["g", 1]]);
+  const readSnapshot = fileId => readEditSnapshot(doc, fileId, `${fileId}.md`, revisions.get(fileId));
+  const plans = [
+    planSourceEdits(readSnapshot("f"), [{ from: 1, to: 3, expected: "😀", insert: "é" }]),
+    planSourceEdits(readSnapshot("g"), [{ from: 0, to: 6, expected: "second", insert: "other" }]),
+  ];
+  assert.ok(plans.every(Boolean));
+  const history = createEditHistory(doc, { mergeInterval: 0 });
+  const options = {
+    readSnapshot, history,
+    onCommitted: (_edits, fileId) => revisions.set(fileId, revisions.get(fileId) + 1),
+  };
+  return { doc, text, other, plans, revisions, options, history };
+}
+
+test("a stale second plan or duplicate file rejects the entire batch before opening an undo group", () => {
+  const { doc, text, other, plans, revisions, options, history } = batchFixture();
+  let groups = 0;
+  options.history = {
+    ...history,
+    bindingManager: () => ({
+      groupStart: () => { groups++; },
+      groupEnd: () => {},
+    }),
+  };
+  revisions.set("g", 2);
+  const before = doc.opCount();
+  try {
+    assert.equal(submitEditBatch(plans, options).accepted, false);
+    assert.equal(submitEditBatch([plans[0], plans[0]], options).accepted, false);
+    assert.equal(groups, 0);
+    assert.equal(history.canUndo(), false);
+    assert.equal(doc.opCount(), before);
+    assert.deepEqual([text.toString(), other.toString()], ["a😀bc", "second"]);
+  } finally { history.destroy(); }
+});
+
+test("a tracked batch commits both files with one undo and redo step", async () => {
+  const { doc, text, other, plans, options, history } = batchFixture();
+  const selection = { anchor: 3, head: 1 };
+  const sources = () => [text.toString(), other.toString()];
+  const changedFiles = () => [...new Set(listChanges(doc).map(change => change.file))].sort();
+  try {
+    const result = submitEditBatch(plans, {
+      ...options, selection, tracked: true, me: { who: "test", author: "Test" },
+    });
+    assert.equal(result.accepted, true);
+    assert.deepEqual(result.snapshots, [options.readSnapshot("f"), options.readSnapshot("g")]);
+    assert.deepEqual(result.selection, selection);
+    assert.deepEqual(sources(), ["aébc", "other"]);
+    assert.deepEqual(changedFiles(), ["f", "g"]);
+
+    assert.equal(history.undo(), true);
+    await Promise.resolve();
+    assert.deepEqual(sources(), ["a😀bc", "second"]);
+    assert.deepEqual(changedFiles(), []);
+    assert.equal(history.canUndo(), false);
+
+    assert.equal(history.redo(), true);
+    await Promise.resolve();
+    assert.deepEqual(sources(), ["aébc", "other"]);
+    assert.deepEqual(changedFiles(), ["f", "g"]);
+    assert.equal(history.canRedo(), false);
+  } finally { history.destroy(); }
 });
