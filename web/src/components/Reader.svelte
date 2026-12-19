@@ -1,10 +1,9 @@
 <script>
-  import { accept, rejectRestoring } from "../lib/track-changes.js";
   // One document: the source beside it, the page itself, and everything said
   // about it.
   import { aboutWholeDocument, flatten, shownSelector } from "../lib/anchor.js";
   import { shownByStatus } from "../lib/comment-status.js";
-  import { ANCHORS_ORIGIN, attachByHand, composeEdits, deriveAttachment, restoreByFragments } from "../lib/anchors.js";
+  import { attachByHand, deriveAttachment } from "../lib/anchors.js";
   import { linkedScrollTop, surroundingHeadings } from "../lib/heading-scroll.js";
   import { barHiddenAfter, revealOnNavFocus, watchScrolls } from "../lib/bar-scroll.js";
   import * as renderers from "../lib/renderers.js";
@@ -28,7 +27,8 @@
   import { agentsAllowed, localBuildsAllowed } from "../lib/host-switches.js";
   import { backups as backupStatusStore } from "../lib/desktop/backups.svelte.js";
   import { basename } from "../lib/file-manager.js";
-  import { liveChangeRows, readerChangeRows } from "../lib/reader/review-rows.js";
+  import { createReviewDecisions } from "../lib/reader/review-decisions.js";
+  import { createReviewState } from "../lib/reader/review-state.svelte.js";
   import { createAnnotations } from "../lib/reader/annotations.svelte.js";
   import { createCommentPlacement, sourceCommentMarks } from "../lib/reader/comment-placement.js";
   import { createReaderBoot } from "../lib/reader/boot.js";
@@ -210,6 +210,7 @@
   /** @type {boolean} */
   let readerDisposed = false;
   let docsOrigin = $state(null);
+  const review = createReviewState({ session: () => session, mayEdit: () => mayEdit });
   const NO_DOCS_ORIGIN = m.reader_no_docs_origin();
   let frameSrc = $state(null);
   // Non-editors render this allowlisted current-state projection. It has the
@@ -227,8 +228,7 @@
       searchRevision += 1;
       // Readers load the project whole too, on every projection that lands.
       warmFigures();
-      changeRows = readerChangeRows(next.changes);
-      if (selectedChange && !changeRows.some((row) => row.id === selectedChange)) selectedChange = null;
+      review.publish(next.changes);
       // A reader opens on the file the project opens on, whichever that is
       // now. The target puts its format in place and paints the page this
       // browser last drew for it.
@@ -350,16 +350,11 @@
       if (up) connectedBefore = true;
     },
     onSession: (active) => {
-      changesUnsubscribe?.();
-      // The changes live beside the text in the document, so any commit
-      // can move them, an accept or reject included, and that is not a text
-      // event. Imports from other peers arrive here as well.
-      changesUnsubscribe = active?.doc.subscribe(refreshReview) || null;
+      review.attach(active);
       // The attachments of an editor are derived from the document, so they
       // are followed on every commit.
       followAnnotations?.();
       followAnnotations = active ? annotations.follow(active.doc) : null;
-      refreshReview();
       workspace.attach(active);
       refreshFiles();
       refreshPeers();
@@ -1131,7 +1126,7 @@
   function selectChangeFromSource(id) {
     const row = changeRows.find((item) => String(item.id) === String(id));
     if (!row) return;
-    selectedChange = row.id;
+    review.state.selected = row.id;
     void arrangement.showPanel("changes");
   }
 
@@ -1454,36 +1449,11 @@
     return pendingChat?.send(text) || Promise.resolve(false);
   }
 
-  // The pending changes in the document, as one row each. They are read from
-  // the shared document itself, so an edit, an accept or a reject by anyone
-  // arrives here the same way.
-  let changeRows = $state([]);
-  let selectedChange = $state(null);
+  const changeRows = $derived(review.state.rows);
+  const selectedChange = $derived(review.state.selected);
   // The change ids the Changes panel opens filtered to, when a task sent the
   // reader there.
   let changesIds = $state([]);
-
-  function recomputeChanges() {
-    if (!session) {
-      // A reader or commenter has no live document; their rows come with the
-      // current project (`readerChangeRows`), so there is nothing to clear.
-      if (mayEdit) changeRows = [];
-      return;
-    }
-    changeRows = liveChangeRows(session);
-    if (selectedChange && !changeRows.some((row) => row.id === selectedChange)) selectedChange = null;
-  }
-
-  // Recomputing reads every change, and the thing that asks for it most often
-  // is a keystroke. So typing coalesces: the rows a reviewer is reading settle
-  // once the typing stops.
-  const REVIEW_COALESCE_MS = 200;
-  let reviewTimer = null;
-  let changesUnsubscribe = null;
-  function refreshReview() {
-    clearTimeout(reviewTimer);
-    reviewTimer = setTimeout(recomputeChanges, REVIEW_COALESCE_MS);
-  }
 
   // Whether what this browser types is recorded as a pending change. The
   // switch is in the Changes panel; the recording is in the editor, which is
@@ -1507,7 +1477,7 @@
   /// starts, and mark it as the one being reviewed so the editor outlines it.
   async function revealChange(row) {
     if (!row) return;
-    selectedChange = row.id;
+    review.state.selected = row.id;
     if (!editing) return;
     if (!row.file_id || session?.textOf && !session.textOf(row.file_id)) {
       say(m.reader_change_file(),
@@ -1529,58 +1499,12 @@
     }
   }
 
-  /// Accept and reject are plain edits to the shared document, so they need no
-  /// answer from the server. They return a resolved promise so the panel can
-  /// advance the same way it would after a round trip.
-  function acceptChange(row) {
-    if (mayEdit && !suggestOnly && row?.id && accept(session.doc, row.id)) settleAnchors([row.file_id]);
-    return Promise.resolve();
-  }
-
-  // A rejection is planned like an edit. The text it put back goes through the
-  // session's planner with its move memory, so a piece that a tracked deletion
-  // cut from a passage rejoins that passage. Comments that another session
-  // detached are then put back by fragment. Each file the decision went through
-  // is read again into the session's anchor cache.
-  function settleAnchors(files, restored = [], edits = []) {
-    const touched = [...new Set([...files, ...restored.map((r) => r.file)].filter(Boolean))];
-    // A file the index never loaded has no before state to plan from. Its
-    // detached records are still put back by fragment below.
-    if (edits.length > 0 && session.anchors.has(files[0])) {
-      session.anchors.record([{ fileId: files[0], edits: composeEdits(edits.map((edit) => [edit])), fragments: [] }], session.anchorMemory);
-    }
-    for (const file of touched) restoreByFragments(session.doc, file, restored.filter((r) => r.file === file));
-    if (edits.length > 0 || restored.length > 0) session.doc.commit({ origin: ANCHORS_ORIGIN });
-    for (const file of touched) session.anchors.load(file);
-  }
-
-  // One rejection, with the comments on the text it put back settled before
-  // anything else moves that text. Returns whether it was rejected.
-  function rejectSettled(row) {
-    const { ok, restored, edits } = rejectRestoring(session.doc, row.id);
-    settleAnchors([row.file_id], restored, edits);
-    return ok;
-  }
-
-  // Whether this browser may reject a change: any change for an editor, and
-  // for a suggester only their own.
-  function mayReject(row) {
-    return mayEdit && Boolean(row?.id) && (!suggestOnly || (Boolean(ownWho) && row.who === ownWho));
-  }
-
-  function rejectChange(row) {
-    if (mayReject(row)) rejectSettled(row);
-    return Promise.resolve();
-  }
-
-  /// Rejects several changes in the order given, owners before the changes
-  /// they swallowed. Each is settled before the next, since each moves the text
-  /// the next one looks at. Resolves to the number rejected.
-  function rejectChanges(rows) {
-    let count = 0;
-    for (const row of rows) if (mayReject(row) && rejectSettled(row)) count += 1;
-    return Promise.resolve(count);
-  }
+  const { acceptChange, rejectChange, rejectChanges } = createReviewDecisions({
+    get session() { return session; },
+    get mayEdit() { return mayEdit; },
+    get suggestOnly() { return suggestOnly; },
+    get ownWho() { return ownWho; },
+  });
 
   function receive(event) {
     if (annotations.receive(event)) return;
@@ -3550,7 +3474,7 @@
     if (readerDisposed) return;
     schedule.bump();
     painted.state.empty = false;
-    refreshReview();
+    review.refresh();
     outlineChanged();
     if (sourceFormat === "quarto" && session && previewPath) {
       const main = previewPath;
@@ -5100,7 +5024,7 @@
       renderCoordinator.invalidate();
       target.bump();
       renderers.cancelPreview();
-      clearTimeout(reviewTimer);
+      review.dispose();
       clearTimeout(outlineTimer);
       schedule.dispose();
       projection.dispose();
@@ -5112,8 +5036,6 @@
       framePreview.dispose();
       stopLatex();
       pendingChat?.dispose();
-      changesUnsubscribe?.();
-      changesUnsubscribe = null;
       followAnnotations?.();
       followAnnotations = null;
       // A page teardown is best effort, but flush the session's current local

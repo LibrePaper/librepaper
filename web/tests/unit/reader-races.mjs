@@ -15,11 +15,11 @@ import { createPreviewRenderer } from "../../src/lib/reader/preview-render.js";
 import { createRenderCoordinator } from "../../src/lib/reader/render-coordinator.js";
 import { createSourceSchedule } from "../../src/lib/reader/source-schedule.js";
 import { loadRunes } from "../helpers/runes.mjs";
-import { liveChangeRows, readerChangeRows } from "../../src/lib/reader/review-rows.js";
 import { listChanges, trackedSplice } from "../../src/lib/track-changes.js";
 import { needsSourceRefresh } from "../../src/lib/reader/source-events.js";
 import { englishSource } from "../helpers/english-source.mjs";
 
+const { createReviewState } = await loadRunes(new URL("../../src/lib/reader/review-state.svelte.js", import.meta.url));
 const { createBuildSettings } = await loadRunes(new URL("../../src/lib/reader/build-settings.svelte.js", import.meta.url));
 const { createTimeline } = await loadRunes(new URL("../../src/lib/reader/timeline.svelte.js", import.meta.url));
 const { createPainted } = await loadRunes(new URL("../../src/lib/reader/painted.svelte.js", import.meta.url));
@@ -182,7 +182,7 @@ const context = (values) => {
     readerDisposed: false,
     // Recomputing the changes is part of what an edit does now; the blocks
     // that care override this to count the calls.
-    refreshReview: () => {},
+    review: { refresh: () => {} },
     // An edit also puts the readers' copy of the document back on the clock.
     // The block that cares overrides this to count the calls.
     bundle: { keepCurrent: () => {} },
@@ -783,7 +783,7 @@ for (const invalidate of [null, "navigation", "main"]) {
     outlineRevision: 0, sourceFormat: "", editing: false,
     schedule: createSourceSchedule({ editing: () => false, format: () => "", setTimer: () => 1, clearTimer: () => {} }),
     diagnosticPainter: { typed: () => {} },
-    refreshReview: () => { reviewed += 1; },
+    review: { refresh: () => { reviewed += 1; } },
     bundle: { keepCurrent: () => { rescheduled += 1; } },
   });
   vm.runInContext(body("  function sourceChanged({ remote = false } = {})", "  /* ------------------------------------------------------- keeping in step */"), ctx);
@@ -806,13 +806,32 @@ for (const invalidate of [null, "navigation", "main"]) {
   const [deletion] = trackedSplice(doc, "f2", 0, 4, "", { who: "agent:x", author: "X" }, { now: 6, run: "run-1" });
   doc.commit();
 
-  const ctx = context({
-    session: { doc, paths: new Map([["f1", "paper.md"]]), textOf: (id) => (id === "f1" ? files.get(id) : null) },
-    changeRows: [], selectedChange: "old",
-    liveChangeRows,
+  let session = { doc, paths: new Map([["f1", "paper.md"]]), textOf: (id) => (id === "f1" ? files.get(id) : null) };
+  let mayEdit = true;
+  let nextTimer = 0;
+  const timers = new Map();
+  const review = createReviewState({
+    session: () => session,
+    mayEdit: () => mayEdit,
+    setTimer: (callback, delay) => {
+      assert.equal(delay, 200);
+      timers.set(++nextTimer, callback);
+      return nextTimer;
+    },
+    clearTimer: (id) => timers.delete(id),
   });
-  vm.runInContext(body("  function recomputeChanges(", "  // Recomputing reads every change"), ctx);
-  vm.runInContext("recomputeChanges()", ctx);
+  function settle() {
+    assert.equal(timers.size, 1);
+    const [[id, callback]] = timers;
+    timers.delete(id);
+    callback();
+  }
+
+  review.state.selected = "old";
+  review.attach(session);
+  review.refresh();
+  assert.deepEqual(review.state.rows, [], "rows settle at the end of the coalescing window");
+  settle();
   const expected = {
     [replacement]: { id: replacement, file_id: "f1", path: "paper.md", author: "Ada", who: "acct-1", run: "", at: 5, position: 4, line: 2, before: "cat", after: "tabby" },
     [deletion]: { id: deletion, file_id: "f2", path: "", author: "X", who: "agent:x", run: "run-1", at: 6, position: 0, before: "gone", after: "" },
@@ -820,15 +839,48 @@ for (const invalidate of [null, "navigation", "main"]) {
   assert.deepEqual(Object.keys(expected).length, 2);
   const orderedIds = listChanges(doc).map(({ id }) => id);
   assert.equal(orderedIds.length, 2);
-  assert.deepEqual(JSON.parse(JSON.stringify(ctx.changeRows)), orderedIds.map((id) => expected[id]),
+  assert.deepEqual(JSON.parse(JSON.stringify(review.state.rows)), orderedIds.map((id) => expected[id]),
     "each pending change becomes one row in document order");
-  assert.equal(ctx.selectedChange, null, "a selected change that is gone is let go");
-  ctx.selectedChange = deletion;
-  vm.runInContext("recomputeChanges()", ctx);
-  assert.equal(ctx.selectedChange, deletion, "a selected change that is still pending stays selected");
-  ctx.session = null;
-  vm.runInContext("recomputeChanges()", ctx);
-  assert.deepEqual(JSON.parse(JSON.stringify(ctx.changeRows)), [], "no session, no rows");
+  assert.equal(review.state.selected, null, "a selected change that is gone is let go");
+  review.state.selected = deletion;
+  doc.getMap("metadata").set("test", true);
+  doc.commit();
+  await Promise.resolve();
+  settle();
+  assert.equal(review.state.selected, deletion, "a selected change that is still pending stays selected");
+
+  session = { doc: new LoroDoc(), textOf: () => null };
+  review.attach(session);
+  const replacementTimer = nextTimer;
+  doc.getMap("metadata").set("test", false);
+  doc.commit();
+  await Promise.resolve();
+  assert.equal(nextTimer, replacementTimer, "the retired document no longer schedules refreshes");
+  settle();
+  assert.deepEqual(review.state.rows, [], "the replacement document determines live rows");
+  assert.equal(review.state.selected, null);
+
+  mayEdit = false;
+  const active = session;
+  session = null;
+  review.attach(session);
+  review.publish([{ id: "published" }]);
+  settle();
+  assert.equal(review.state.rows[0].id, "published", "a sessionless reader keeps published rows");
+
+  mayEdit = true;
+  review.refresh();
+  settle();
+  assert.deepEqual(review.state.rows, [], "a sessionless editor clears rows");
+
+  session = active;
+  review.attach(session);
+  review.dispose();
+  assert.equal(timers.size, 0, "teardown cancels the pending refresh");
+  session.doc.getMap("metadata").set("test", true);
+  session.doc.commit();
+  await Promise.resolve();
+  assert.equal(timers.size, 0, "teardown retires the subscription");
 }
 
 // A published project supplies the file path and line along with each change.
@@ -837,11 +889,18 @@ for (const invalidate of [null, "navigation", "main"]) {
     { id: "b", file: "f2", path: "appendix.md", who: "agent:x", author: "X", run: "run-1", at: 6, from: 0, line: 1, deleted: "gone", inserted: "" },
     { id: "a", file: "f1", path: "paper.md", who: "acct-1", author: "Ada", run: null, at: 5, from: 4, line: 2, deleted: "cat", inserted: "tabby" },
   ];
-  assert.deepEqual(readerChangeRows(published), [
+  const review = createReviewState({ session: () => null, mayEdit: () => false });
+  review.state.selected = "old";
+  review.publish(published);
+  assert.deepEqual(review.state.rows, [
     { id: "b", file_id: "f2", path: "appendix.md", author: "X", who: "agent:x", run: "run-1", at: 6, position: 0, line: 1, before: "gone", after: "" },
     { id: "a", file_id: "f1", path: "paper.md", author: "Ada", who: "acct-1", run: "", at: 5, position: 4, line: 2, before: "cat", after: "tabby" },
   ]);
-  assert.deepEqual(readerChangeRows(undefined), []);
+  assert.equal(review.state.selected, null);
+  review.state.selected = "a";
+  review.publish(undefined);
+  assert.deepEqual(review.state.rows, []);
+  assert.equal(review.state.selected, null);
 }
 
 // Loro may notify the main-text observer from inside CodeMirror's update

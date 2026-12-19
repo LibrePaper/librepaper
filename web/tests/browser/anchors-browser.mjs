@@ -5,9 +5,8 @@
 // pasted to the end of the file, and the anchor follows the paste. Undo takes
 // the paste and then the cut back, and the anchor returns to its word. With
 // tracking on, the word is deleted as a tracked change, which leaves the anchor
-// pending; rejecting that change the way the reader does (rejectRestoring, the
-// planner's record of its edits, then restoreByFragments) brings the anchor back
-// exact.
+// pending. Rejecting that change through the reader's decision handler brings
+// the anchor back exact.
 // Two checks follow the rejection. The anchor index must match the record once
 // the editor reconciles. Two transactions sent as one update must both land,
 // and the index must match the record after them.
@@ -41,14 +40,13 @@ import { createClassComponent } from ${JSON.stringify(join(root, "web/node_modul
 import Editor from ${JSON.stringify(join(root, "web/src/components/Editor.svelte"))};
 import { join as joinSession } from ${JSON.stringify(join(root, "web/src/lib/collab.js"))};
 import {
-  ANCHORS_ORIGIN,
-  composeEdits,
   createAnchor,
   resolveAnchors,
-  restoreByFragments,
   statusOf,
 } from ${JSON.stringify(join(root, "web/src/lib/anchors.js"))};
-import { listChanges, rejectRestoring } from ${JSON.stringify(join(root, "web/src/lib/track-changes.js"))};
+import { listChanges } from ${JSON.stringify(join(root, "web/src/lib/track-changes.js"))};
+
+import { createReviewDecisions } from ${JSON.stringify(join(root, "web/src/lib/reader/review-decisions.js"))};
 
 const TEXT = "First paragraph stays put.\\n\\nThe second paragraph holds the anchored word here.\\n\\nThird paragraph ends the note.\\n";
 const WORD = "anchored";
@@ -124,22 +122,16 @@ window.anchorsBrowserCheck = async () => {
   await tick();
   const deleted = { ...place(), changes: listChanges(value.doc).filter((item) => item.file === fileId).length };
 
-  // Reject the change the way the reader does: put the text back, re-pin the
-  // anchors that were in it, and read the file's anchors again.
   const change = listChanges(value.doc).find((item) => item.file === fileId);
-  const { ok, restored, edits } = rejectRestoring(value.doc, change ? change.id : "");
-  value.anchors.record([{ fileId, edits: composeEdits(edits.map((edit) => [edit])), fragments: [] }], value.anchorMemory);
-  restoreByFragments(value.doc, fileId, restored);
-  value.doc.commit({ origin: ANCHORS_ORIGIN });
-  value.anchors.load(fileId);
+  const { rejectChange } = createReviewDecisions({ session: value, mayEdit: true, suggestOnly: false, ownWho: "me" });
+  await rejectChange({ id: change?.id, file_id: fileId });
   await tick();
   await wait(0);
   const entry = value.anchors.get(fileId);
   const indexed = entry.anchors.find((item) => item.id === COMMENT);
   const rejected = {
     ...place(),
-    ok,
-    restored: restored.length,
+    changes: listChanges(value.doc).filter((item) => item.file === fileId).length,
     indexText: entry.text,
     indexFrom: indexed ? indexed.from : null,
     indexTo: indexed ? indexed.to : null,
@@ -298,8 +290,7 @@ try {
   assert.equal(result.undone.to, result.original.indexOf(word) + word.length);
   assert.equal(result.deleted.changes, 1, "the tracked deletion did not record one change");
   assert.equal(result.deleted.status, "pending_deletion", "a tracked deletion of the passage did not leave the comment pending");
-  assert.equal(result.rejected.ok, true, "the tracked deletion was not rejected");
-  assert.equal(result.rejected.restored, 1, "the rejection did not list the text it put back");
+  assert.equal(result.rejected.changes, 0, "the tracked deletion was not rejected");
   assert.equal(result.rejected.text, result.original, "rejecting the deletion did not restore the word");
   assert.equal(result.rejected.status, "exact", "rejecting the deletion did not bring the comment back exact");
   assert.equal(result.rejected.from, result.original.indexOf(word), "the comment is not on the restored word");
