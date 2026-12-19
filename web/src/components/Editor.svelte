@@ -275,6 +275,7 @@
   import { LoroExtensions } from "../../vendor/loro-codemirror/index.ts";
   import { ephemeralStateField, getCursorEphemeralKey } from "../../vendor/loro-codemirror/ephemeral.ts";
   import { visualPeers, publishVisualSelection, localCursorUser } from "../lib/visual-presence.js";
+  import { selectionSnapshot, sameVisualSelection } from "../lib/editor-selection.js";
   import { undoManagerField, undo as undoCommand, redo as redoCommand } from "../lib/loro-undo.js";
   import { LoroText, UndoManager } from "loro-crdt";
 
@@ -1149,7 +1150,7 @@
     pmRecoveryRevision++;
   }
   const useProseMirror = $derived(visual && editable && pmTarget && supportsFormat(documentFormat(pmTarget.path)));
-  let view = null;
+  let view = $state.raw(null);
   // One editor state per file, made the first time that file is opened and
   // kept afterwards. Switching files swaps the state rather than rebuilding
   // it, so a visit to another chapter costs nothing and keeps the undo
@@ -1178,7 +1179,7 @@
   };
   // Which file the view is currently showing, so a swap can put the state it
   // is leaving back in the map before taking the next one.
-  let showing = "";
+  let showing = $state("");
 
   // What the compiler last said. `all` is every diagnostic, across every file
   // in the document, because walking them is a walk through the document and
@@ -1395,21 +1396,40 @@
 
   /// Where the caret is, as an offset into that text.
   export function caret() {
-    if (useProseMirror) return pmPane?.getSourceSelection()?.head ?? 0;
-    return view ? view.state.selection.main.head : 0;
+    return activeSelection()?.head ?? 0;
   }
 
-  /// The source selection, when it is not a caret: the file it is in and its
-  /// UTF-16 range there. Null otherwise.
-  export function selection() {
+  // Invalidate open dialogs when a surface is replaced, even on a return
+  // to the same file. Remote edits still resolve Source targets by cursor.
+  let selectionRevision = 0;
+  let selectionMount = Symbol();
+  $effect(() => {
+    if (useProseMirror) void pmPane;
+    else void view;
+    selectionMount = Symbol();
+  });
+
+  export function activeSelection() {
+    if (!view || !showing || !session) return null;
+    const textBinding = getTextFromDoc(showing)?.id ?? showing;
     if (useProseMirror) {
+      if (!pmPane || pmPane.mountedFile() !== showing) return null;
       const place = pmPane?.getSourceSelection();
-      if (!place || place.from >= place.to) return null;
-      return { file: place.file || showing, from: place.from, to: place.to };
+      if (!place) return null;
+      if (!Number.isInteger(place.anchor) || !Number.isInteger(place.head)) return null;
+      const source = getTextFromDoc(showing)?.toString();
+      if (source == null || pmPane.getSource() !== source) return null;
+      return selectionSnapshot({ file: place.file || showing, textBinding, mountToken: selectionMount,
+        revision: selectionRevision, ranges: [{ anchor: place.anchor, head: place.head }] });
     }
-    if (!view || !showing) return null;
-    const { from, to } = view.state.selection.main;
-    return from < to ? { file: showing, from, to } : null;
+    const selection = view.state.selection;
+    return selectionSnapshot({ file: showing, textBinding, mountToken: selectionMount, revision: selectionRevision,
+      ranges: selection.ranges.map(({anchor, head}) => ({anchor, head})), primary: selection.mainIndex });
+  }
+
+  export function selection() {
+    const snapshot = activeSelection();
+    return snapshot && snapshot.from < snapshot.to ? snapshot : null;
   }
 
   let flashTimer = 0;
@@ -1715,9 +1735,10 @@
     if (!loroText) return null;
     // In Visual mode the mounted CodeMirror view has a parked selection.
     if (useProseMirror && !visualInsertReady(loroText)) return null;
-    const range = useProseMirror ? pmPane.getSourceSelection() : view.state.selection.main;
-    if (!range || (useProseMirror && range.file !== showing)) return null;
-    const { from, to } = range;
+    const snapshot = activeSelection();
+    if (!snapshot || snapshot.file !== showing) return null;
+    const { from, to } = snapshot;
+    const source = loroText.toString();
     return {
       session,
       doc,
@@ -1725,10 +1746,12 @@
       // Loro's getCursor and getCursorPos both speak UTF-16 here, as CodeMirror does.
       fromCursor: cursorAt(loroText, from, 0),
       toCursor: cursorAt(loroText, to, 0),
-      capturedText: view.state.sliceDoc(from, to),
+      capturedText: source.slice(from, to),
       surface: useProseMirror ? "visual" : "source",
       from,
       to,
+      selectionIdentity: snapshot && { mountToken: snapshot.mountToken, textBinding: snapshot.textBinding, revision: snapshot.revision, anchor: snapshot.anchor, head: snapshot.head },
+      visualSource: useProseMirror ? source : null,
     };
   }
 
@@ -1793,6 +1816,11 @@
     if (!loroText) return false;
     if (target.surface === "visual" && (!useProseMirror || !visualInsertReady(loroText))) return false;
     if (target.surface === "source" && useProseMirror) return false;
+    const currentSelection = activeSelection();
+    if (!currentSelection || currentSelection.mountToken !== target.selectionIdentity?.mountToken ||
+        currentSelection.textBinding !== target.selectionIdentity?.textBinding) return false;
+    if (target.surface === "visual" && !sameVisualSelection(currentSelection, target.selectionIdentity)) return false;
+    if (target.surface === "visual" && target.visualSource !== loroText.toString()) return false;
 
     // Resolve cursors to current positions, updating them if Loro indicates staleness.
     let fromCursor = target.fromCursor;
@@ -2101,6 +2129,7 @@
         changeMarkClickExtension,
         EditorView.updateListener.of((update) => {
           if (update.docChanged) {
+            selectionRevision++;
             // The marks were mapped through the edit. Drawing them again from
             // the document picks up the change the edit just recorded, and
             // has to happen after the transaction rather than inside it. The
@@ -2423,6 +2452,7 @@
     syncTheme(view);
     reportFormat(view);
     syncSearch(view);
+    selectionMount = Symbol();
     showing = id;
     pmTarget = makePMTarget(document_, id, view, pathOfDoc(document_, id));
     syncSourceLanguage(view, id);
@@ -2474,6 +2504,8 @@
         activeDocument = session.doc;
         return { first, state: documentStates.get(first) || stateFor(first) };
       });
+      selectionMount = Symbol();
+      selectionRevision = 0;
       view = new EditorView({
         state: initial.state,
         parent: host,

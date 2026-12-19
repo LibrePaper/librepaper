@@ -20,6 +20,7 @@ writeFileSync(entry, `
 import { tick } from ${imp("node_modules/svelte/src/index-client.js")};
 import { createClassComponent } from ${imp("node_modules/svelte/src/legacy/legacy-client.js")};
 import { EditorView } from ${imp("node_modules/@codemirror/view/dist/index.js")};
+import { EditorSelection } from ${imp("node_modules/@codemirror/state/dist/index.js")};
 import { undo as loroUndo } from ${imp("vendor/loro-codemirror/undo.ts")};
 import Editor from ${imp("src/components/Editor.svelte")};
 import InsertMenu from ${imp("src/components/InsertMenu.svelte")};
@@ -58,6 +59,7 @@ window.setupInsert = async (format, source = null) => {
 const view=()=>EditorView.findFromDOM(document.querySelector('.cm-editor'));
 window.insertState=()=>({text:view().state.doc.toString(),selection:view().state.sliceDoc(view().state.selection.main.from,view().state.selection.main.to),focused:view().hasFocus});
 window.selectInsert=(from,to=from)=>{view().dispatch({selection:{anchor:from,head:to}});view().focus();};
+window.selectionSnapshotCheck=()=>{view().dispatch({selection:EditorSelection.create([EditorSelection.range(9,3),EditorSelection.range(14,12)],1)});const selected=component.activeSelection();return {direction:selected.direction,primary:selected.primary,ranges:selected.ranges.map(({anchor,head})=>[anchor,head])};};
 window.remoteInsert=async()=>{ fromAPeer(session.doc, (peer)=>peer.getMap("files").get(file).insert(0,'REMOTE ')); await tick(); };
 window.undoInsert=()=>loroUndo(view());
 window.snippetInsert=()=>component.applyInsertResult({text:"\\\\frac{#{1:a}}{#{2:b}}",snippet:true,additionalEdits:[]},component.getInsertContext());
@@ -68,10 +70,14 @@ window.targetChecks=async()=>{
   component.$set({file:another});await tick();
   const switched=component.applyInsertResult({text:'BAD'},context);
   component.$set({file});await tick();
+  const remountContext=component.getInsertContext();
+  component.$set({file:another});await tick();component.$set({file});await tick();
+  const staleRemount=component.applyInsertResult({text:'STALE'},remountContext);
+  component.$set({file:another});await tick();component.$set({file});await tick();
   component.$set({editable:false});await tick();
   const readonly=component.applyInsertResult({text:'BAD'},context);
   component.$set({editable:true});await tick();
-  return {switched,readonly};
+  return {switched,readonly,staleRemount};
 };
 window.atomicSetupCheck=async()=>{
   const main=session.addText('setup-main.tex','\\\\documentclass{article}\\n\\\\begin{document}\\n\\\\input{chapter}\\n\\\\end{document}');
@@ -303,7 +309,9 @@ try {
   await evaluate("setupInsert('markdown','alpha\\nbeta')");await evaluate("selectInsert(0,10)");
   await chooseIn("Lists","bulleted-list");
   await until("selection converted to list",async()=>/^\s*- alpha\n- beta/.test((await evaluate("insertState()")).text),5000);
-  assert.deepEqual(await evaluate("targetChecks()"),{switched:false,readonly:false});
+  assert.deepEqual(await evaluate("targetChecks()"),{switched:false,readonly:false,staleRemount:false});
+  await evaluate("setupInsert('markdown','0123456789ABCDEFGHIJ')");
+  assert.deepEqual(await evaluate("selectionSnapshotCheck()"),{direction:"backward",primary:1,ranges:[[9,3],[14,12]]},"selection snapshots retain multiple directed ranges and their primary range");
   await evaluate("setupInsert('markdown','Alpha **bold** target omega')");
   await evaluate("switchToVisual()");
   await until("Visual editor ready",()=>evaluate("Boolean(document.querySelector('.ProseMirror'))"),5000);
