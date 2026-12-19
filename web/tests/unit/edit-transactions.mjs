@@ -1,0 +1,140 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { LoroDoc, LoroText } from "loro-crdt";
+import { AnchorIndex } from "../../src/lib/anchors.js";
+import { createEditTransactionGroups, readEditSnapshot, submitEditTransaction, validateEditPlan } from "../../src/lib/edit-transactions.js";
+
+function fixture() {
+  const doc = new LoroDoc();
+  const files = doc.getMap("files");
+  const text = files.setContainer("f", new LoroText());
+  text.insert(0, "a😀bc");
+  doc.commit();
+  const path = "main.md";
+  const readSnapshot = (fileId = "f") => readEditSnapshot(doc, fileId, path, doc.opCount());
+  const base = readSnapshot();
+  const plan = {
+    file: base.file, baseSource: base.source, baseRevision: base.revision,
+    source: "aéb!", changes: [
+      { from: 4, to: 5, expected: "c", insert: "!" },
+      { from: 1, to: 3, expected: "😀", insert: "é" },
+    ],
+  };
+  return { doc, files, text, base, plan, readSnapshot };
+}
+
+test("an accepted headless edit reports the authoritative source, revision and directed selection", () => {
+  const { doc, base, plan, readSnapshot } = fixture();
+  const origins = [];
+  const unsubscribe = doc.subscribe(batch => origins.push(batch.origin));
+  const selection = { anchor: 3, head: 1 };
+  try {
+    const result = submitEditTransaction(plan, { readSnapshot, origin: "test-edit", selection });
+    assert.equal(result.accepted, true);
+    assert.equal(result.snapshots[0].source, "aéb!");
+    assert.ok(result.snapshots[0].revision > base.revision);
+    assert.deepEqual(result.snapshots, [readSnapshot()]);
+    assert.deepEqual(result.selection, selection);
+    assert.deepEqual(origins, ["test-edit"]);
+  } finally { unsubscribe(); }
+});
+
+test("stale revisions and a cached snapshot cannot write after a concurrent edit", () => {
+  const { doc, text, base, plan, readSnapshot } = fixture();
+  text.insert(0, "remote ");
+  doc.commit();
+  const current = readSnapshot();
+  assert.equal(submitEditTransaction(plan, { readSnapshot }).accepted, false);
+  assert.equal(submitEditTransaction(plan, { readSnapshot: () => base }).accepted, false);
+  assert.equal(doc.opCount(), current.revision);
+  assert.equal(text.toString(), "remote a😀bc");
+
+  // When the source comes back to the same text, the revision still differs.
+  text.delete(0, "remote ".length);
+  doc.commit();
+  assert.equal(text.toString(), base.source);
+  assert.equal(submitEditTransaction(plan, { readSnapshot }).accepted, false);
+});
+
+test("file identity includes the owning document, path and text container", () => {
+  const { doc, files, base, plan, readSnapshot } = fixture();
+  const differentDoc = fixture();
+  assert.equal(submitEditTransaction(plan, { readSnapshot: differentDoc.readSnapshot }).accepted, false);
+  assert.equal(submitEditTransaction(plan, {
+    readSnapshot: () => readEditSnapshot(doc, "f", "moved.md", base.revision),
+  }).accepted, false);
+  const replacement = files.setContainer("f", new LoroText());
+  replacement.insert(0, base.source);
+  doc.commit();
+  assert.equal(submitEditTransaction(plan, {
+    readSnapshot: () => readEditSnapshot(doc, "f", "main.md", base.revision),
+  }).accepted, false);
+  assert.equal(submitEditTransaction(plan, { readSnapshot: () => base }).accepted, false);
+  assert.equal(readSnapshot().source, base.source);
+});
+
+test("invalid ranges, expected slices, planned sources and a missing tracking author make no writes", () => {
+  const { doc, base, plan, readSnapshot } = fixture();
+  for (const invalid of [
+    { source: "wrong" },
+    { changes: undefined },
+    { changes: [{ ...plan.changes[0], expected: "wrong" }] },
+    { changes: [{ from: -1, to: 0, insert: "!", expected: "" }] },
+    { changes: [{ from: 2, to: 2, insert: "!", expected: "" }] },
+    { changes: [...plan.changes, { from: 1, to: 4, insert: "!", expected: "😀b" }] },
+  ]) {
+    assert.equal(validateEditPlan({ ...plan, ...invalid }, base), null);
+    assert.equal(submitEditTransaction({ ...plan, ...invalid }, { readSnapshot }).accepted, false);
+  }
+  assert.equal(submitEditTransaction(plan, { readSnapshot, tracked: true }).accepted, false);
+  assert.equal(doc.opCount(), base.revision);
+  assert.equal(readSnapshot().source, base.source);
+});
+
+test("an empty plan acknowledges its revision without touching tracking or anchors", () => {
+  const { doc, base, plan, readSnapshot } = fixture();
+  const result = submitEditTransaction({ ...plan, changes: [], source: base.source }, {
+    readSnapshot, tracked: true, anchors: { get: () => assert.fail("empty plan loaded anchors") },
+  });
+  assert.equal(result.accepted, true);
+  assert.deepEqual(result.snapshots, [base]);
+  assert.equal(doc.opCount(), base.revision);
+});
+
+test("an insertion with an anchor index requires its move memory before the source changes", () => {
+  const { doc, base, plan, readSnapshot } = fixture();
+  const anchors = new AnchorIndex(doc);
+  const cached = anchors.get("f");
+  const result = submitEditTransaction({ ...plan, source: `${base.source}!`, changes: [
+    { from: base.source.length, to: base.source.length, expected: "", insert: "!" },
+  ] }, { readSnapshot, anchors });
+  assert.equal(result.accepted, false);
+  assert.equal(doc.opCount(), base.revision);
+  assert.equal(readSnapshot().source, base.source);
+  assert.equal(anchors.get("f"), cached);
+  assert.equal(anchors.get("f").text, base.source);
+});
+
+test("selection endpoints must be valid UTF-16 offsets in the planned result", () => {
+  const { doc, base, plan, readSnapshot } = fixture();
+  for (const selection of [{ anchor: 1.5, head: 0 }, { anchor: 1, head: -1 }, { anchor: 5, head: 0 }]) {
+    assert.equal(submitEditTransaction(plan, { readSnapshot, selection }).accepted, false);
+  }
+  const empty = { ...plan, changes: [], source: base.source };
+  assert.equal(submitEditTransaction(empty, { readSnapshot, selection: { anchor: 2, head: 2 } }).accepted, false);
+  assert.equal(submitEditTransaction(empty, { readSnapshot, selection: { anchor: 3, head: 1 } }).accepted, true);
+  assert.equal(doc.opCount(), base.revision);
+  assert.equal(readSnapshot().source, base.source);
+});
+
+test("a visual isolation boundary also covers the next edit and closes on a failed dispatch", () => {
+  const events = [];
+  const manager = { groupStart: () => events.push("start"), groupEnd: () => events.push("end") };
+  const groups = createEditTransactionGroups();
+  groups.run(manager, true, () => events.push("first"));
+  groups.run(manager, false, () => events.push("second"));
+  groups.run(manager, false, () => events.push("third"));
+  groups.isolateNext(manager);
+  assert.throws(() => groups.run(manager, false, () => { throw new Error("dispatch"); }), /dispatch/);
+  assert.deepEqual(events, ["start", "first", "end", "start", "second", "end", "third", "start", "end"]);
+});

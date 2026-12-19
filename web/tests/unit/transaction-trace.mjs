@@ -189,3 +189,31 @@ test("the bound post-write phases ignore a host echo beside a local edit", () =>
   assert.deepEqual(shared.commits, previous.commits);
   assert.equal(shared.text.toString(), "one  three?");
 });
+
+test("adjacent replacements match CodeMirror's tracked deletion and anchor", () => {
+  const previous = fixture();
+  const shared = fixture();
+  const edits = [
+    { from: 4, to: 5, insert: "A" },
+    { from: 5, to: 7, insert: "B" },
+  ];
+  const start = EditorState.create({ doc: SOURCE });
+  legacyUpdate(previous, [start.update({ changes: edits })]);
+
+  const target = editTarget(shared, () => 0);
+  const live = target.readSnapshot();
+  const plan = {
+    file: live.file,
+    baseRevision: live.revision,
+    baseSource: live.source,
+    source: "one AB three",
+    changes: edits.map((edit) => ({ ...edit, expected: live.source.slice(edit.from, edit.to) })),
+  };
+  assert.equal(submitEditTransaction(plan, target).accepted, true);
+  assert.deepEqual(shared.commits, previous.commits);
+  const final = shared.commits.at(-1);
+  assert.equal(final.source, "one AB three");
+  assert.deepEqual(final.gaps.map(({ deleted }) => deleted), [["two"]]);
+  assert.equal(final.anchors[0].detached, true);
+  assert.equal(final.anchors[0].fragment.text, "two");
+});

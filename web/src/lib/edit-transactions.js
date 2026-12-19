@@ -35,6 +35,11 @@ function splitsPair(source, offset) {
   return before >= 0xd800 && before <= 0xdbff && after >= 0xdc00 && after <= 0xdfff;
 }
 
+function validSelection(selection, source) {
+  return [selection.anchor, selection.head].every(offset => Number.isInteger(offset) &&
+    offset >= 0 && offset <= source.length && !splitsPair(source, offset));
+}
+
 /** Validate a plan against one authoritative snapshot without writing to it or rebasing.
  * @param {EditPlan | null} plan
  * @param {EditSnapshot | null} live
@@ -145,6 +150,23 @@ export function commitBoundAnchors({ doc, fileId, anchors, anchorMemory, batches
   doc.commit({ origin: ANCHORS_ORIGIN });
 }
 
+// CodeMirror's iterChanges gives the binding one splice for contiguous ranges.
+// Tracking and anchor following must see the same replacement in a headless edit.
+function coalesceEdits(changes) {
+  const edits = [];
+  for (const { from, to, insert } of changes) {
+    if (from === to && !insert) continue;
+    const previous = edits.at(-1);
+    if (previous?.to === from) {
+      previous.to = to;
+      previous.insert += insert;
+    } else {
+      edits.push({ from, to, insert });
+    }
+  }
+  return edits;
+}
+
 /** Submit a synchronous edit to a Loro document without a mounted editor. The
  * adapter owns the live file lookup, source revision and capability gate.
  * @param {EditPlan} plan
@@ -154,23 +176,27 @@ export function submitEditTransaction(plan, { readSnapshot, anchors, anchorMemor
   const live = plan?.file && readSnapshot(plan.file.fileId);
   const changes = validateEditPlan(plan, live);
   if (!changes) return { accepted: false, reason: "stale-or-invalid-plan" };
+  if (selection != null && !validSelection(selection, plan.source)) return { accepted: false, reason: "invalid-selection" };
   const { doc, fileId, containerId } = live.file;
   const text = liveText(doc, fileId);
   if (!text || text.id !== containerId || text.toString() !== live.source) return { accepted: false, reason: "stale-or-invalid-plan" };
   if (!changes.length) return { accepted: true, snapshots: [live], selection };
   if (tracked && (typeof me?.who !== "string" || typeof me?.author !== "string")) return { accepted: false, reason: "missing-author" };
+  if (Boolean(anchors) !== Boolean(anchorMemory)) return { accepted: false, reason: "missing-anchor-state" };
+  const edits = coalesceEdits(changes);
+  if (!edits.length) return { accepted: true, snapshots: [live], selection };
 
   const snapshot = captureBoundTracking(doc, fileId);
   anchors?.get(fileId);
   let shift = 0;
-  for (const { from, to, insert } of changes) {
+  for (const { from, to, insert } of edits) {
     const removed = to - from;
     if (removed) text.delete(from + shift, removed);
     if (insert) text.insert(from + shift, insert);
     shift += insert.length - removed;
   }
   doc.commit(origin === undefined ? undefined : { origin });
-  const batches = [{ before: () => live.source, edits: changes }];
+  const batches = [{ before: () => live.source, edits }];
   const createdFragments = commitBoundTracking({ doc, fileId, snapshot, readBatches: () => batches, tracked, me: me ?? { who: "", author: "" }, schedulePrune });
   if (anchors) commitBoundAnchors({ doc, fileId, anchors, anchorMemory, batches, createdFragments });
   const result = acknowledgeEditPlan(plan, readSnapshot(fileId));

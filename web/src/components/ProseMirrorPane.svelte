@@ -195,7 +195,11 @@
   }
 
   async function openCitationPicker() {
-    citationTarget = { source: editor?.getSource(), selection: editor?.getSourceSelection() };
+    citationTarget = {
+      source: editor?.getSource(),
+      selection: editor?.getSourceSelection(),
+      revision: projectedRevision,
+    };
     citationQuery = "";
     citationFailed = false;
     citationOpen = true;
@@ -212,7 +216,7 @@
   }
 
   function chooseCitation(key) {
-    if (editor?.insertCitation?.(key, citationTarget)) {
+    if (citationTarget && citationTarget.revision === projectedRevision && editor?.insertCitation?.(key, citationTarget)) {
       citationFailed = false;
       closeCitationPicker();
     } else citationFailed = true;

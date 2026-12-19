@@ -40,6 +40,10 @@ export async function checkWriting(page, deployment, format, snapshot) {
       await surface.waitFor();
       await surface.locator(".pmv2-figure > img").evaluate(async img => { await img.decode(); });
       if (variant === "duplicate") {
+        await until("original Typst source persisted", async () => {
+          assert.equal((await snapshot(published.slug))["main.typ"], published.source);
+          return true;
+        }, 5000);
         await surface.locator(".pmv2-opaque").filter({ hasText: "#assumption[Independence]" }).first().click();
         const dialog = page.locator(".pmv2-source-overlay[open]");
         assert.match(await dialog.locator("textarea").inputValue(), /^#assumption\[Independence\]/);
