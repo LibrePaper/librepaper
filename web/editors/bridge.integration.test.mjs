@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
-import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm, symlink, unlink, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { isAbsolute, join, resolve } from "node:path";
@@ -186,7 +186,17 @@ test("real bridge, Neovim-facing RPC, and browser edits converge on a deployment
   const binary = process.env.LIBREPAPER_TEST_BINARY || deploymentBinary();
   if (!existsSync(binary)) return t.skip("set LIBREPAPER_TEST_BINARY to run the deployment acceptance test");
 
-  const deployment = await startDeployment({ label: "nvim_bridge", binary });
+  const previousBridgeCli = process.env.LIBREPAPER_PREVIOUS_BRIDGE_CLI;
+  let deploymentExecutable = binary;
+  if (previousBridgeCli) {
+    assert.ok(isAbsolute(previousBridgeCli), "LIBREPAPER_PREVIOUS_BRIDGE_CLI must be an absolute path");
+    assert.ok(existsSync(previousBridgeCli), "LIBREPAPER_PREVIOUS_BRIDGE_CLI does not exist");
+    const executableDirectory = await mkdtemp(join(tmpdir(), "librepaper-bridge-rollback-"));
+    t.after(() => rm(executableDirectory, { recursive: true, force: true }));
+    deploymentExecutable = join(executableDirectory, "librepaper");
+    await symlink(resolve(binary), deploymentExecutable);
+  }
+  const deployment = await startDeployment({ label: "nvim_bridge", binary: deploymentExecutable });
   if (!deployment || deployment.unavailable) return t.skip(deployment?.unavailable || "deployment unavailable");
   const profile = await mkdtemp(join(tmpdir(), "librepaper-nvim-bridge-browser-"));
   const bridgeCache = await mkdtemp(join(tmpdir(), "librepaper-nvim-bridge-cache-"));
@@ -512,13 +522,14 @@ test("real bridge, Neovim-facing RPC, and browser edits converge on a deployment
       return current.text === utf8.text && current;
     });
     const start = Buffer.byteLength(peerBase.text.slice(0, peerBase.text.indexOf("ê字🚀")));
-    await writeFile(phaseFile, "overlap\n");
     const peerEdit = await transport.call("edit", {
       file: file.id, rev: peerBase.rev, start, end: start + Buffer.byteLength("ê字🚀"), text: "ø文文🦊",
     });
     assert.equal(peerEdit.text, utf8.text.replace("ê字🚀", "ø文文🦊"));
     await transport.close();
     transport = null;
+    // Finish the peer acknowledgement before the recovered draft can reach it.
+    await writeFile(phaseFile, "overlap\n");
     await waitMarker("Neovim recovers overlapping draft", (marker) => marker.startsWith("recovered\n"));
     const recovered = JSON.parse((await readMarker()).split("\n")[1]);
     const expectedSource = utf8.text.replace("ê字🚀", "ø文文🦊local draft");
@@ -605,7 +616,17 @@ test("real bridge, Neovim-facing RPC, and browser edits converge on a deployment
     const savedMarker = await readMarker();
     const converged = `["headless Neovim", "Browser peer edit", "Visual peer insertion"].every(text => document.querySelector(".pm-paper .ProseMirror")?.textContent.includes(text))`;
     await until("Visual peer sees all three edits after redo", () => visualPage.evaluate(converged));
-    // Leave Neovim as the only remote cursor for the disconnect assertion.
+    // Neovim also publishes presence on BufEnter. Distinguish its caret
+    // from Visual before testing the two clients' departures separately.
+    const cursorNames = `[...document.querySelectorAll(".cm-editor .loro-cursor")]
+      .map(node => node.style.getPropertyValue("--name"))`;
+    const onlyNeovim = `${cursorNames}.length === 1 && ${cursorNames}.includes('"Neovim trace"')`;
+    await visualPage.evaluate("document.querySelector('.pm-paper .ProseMirror').focus()");
+    await until("Visual and Neovim carets visible", () => page.evaluate(
+      `${cursorNames}.length === 2 && ${cursorNames}.includes('"Neovim trace"')`
+    ), 3000);
+    await visualPage.evaluate("document.querySelector('.pm-paper .ProseMirror').blur()");
+    await until("only Neovim remains after Visual blur", () => page.evaluate(onlyNeovim), 3000);
     await visualPage.close();
     visualPage = null;
     assert.match(savedMarker, /synced/);
@@ -628,16 +649,17 @@ test("real bridge, Neovim-facing RPC, and browser edits converge on a deployment
     });
     await waitMarker("headless Neovim final caret", (marker) => marker.startsWith("caret-ready\n"));
     await until("headless Neovim caret in browser", () => page.evaluate(
-      "!!document.querySelector('.cm-editor .loro-cursor')"
+      `${cursorNames}.length === 1 && ${cursorNames}.includes('"Neovim final"')`
     ), 3000);
     await writeFile(phaseFile, "quit\n");
     const exit = await exited;
     assert.equal(exit.code, 0, `headless Neovim failed (${exit.signal}): ${nvimOutput}`);
     assert.match(nvimOutput, /headless Neovim bridge acceptance passed/);
     await until("headless Neovim edit in browser", () => page.evaluate("document.querySelector('.cm-content')?.textContent.includes('headless Neovim')"));
-    await until("headless Neovim caret cleared after quit", () => page.evaluate(
-      "!document.querySelector('.cm-editor .loro-cursor')"
-    ), 3000);
+    await until("headless Neovim caret cleared after quit", async () => {
+      assert.deepEqual(await page.evaluate(cursorNames), []);
+      return true;
+    }, 3000);
     await page.close();
     page = null;
     await deployment.restart();
@@ -654,8 +676,17 @@ test("real bridge, Neovim-facing RPC, and browser edits converge on a deployment
       () => readReview(restartCache, live)), initialReview);
     await transport.close();
     transport = null;
-    const previousBridgeCli = process.env.LIBREPAPER_PREVIOUS_BRIDGE_CLI;
     if (previousBridgeCli) {
+      await unlink(deploymentExecutable);
+      await symlink(previousBridgeCli, deploymentExecutable);
+      await deployment.restart();
+      page = await browser("chromium", join(profile, "browser"), 31000 + Math.floor(Math.random() * 10000));
+      await page.setCookie("librepaper_session", cookie.slice(cookie.indexOf("=") + 1), deployment.browserBase);
+      await page.navigate(new URL(`/docs/${slug}?edit=1`, deployment.browserBase).href);
+      await until("previous browser build shows the exact persisted Source text", () => page.evaluate(`
+        Array.from(document.querySelectorAll(".cm-content .cm-line"), line => line.textContent).join("\\n")
+          === ${JSON.stringify(live)}
+      `));
       transport = rpcProcess(bridgeEnv, [previousBridgeCli, "bridge"]);
       const previousProject = await transport.call("open", { slug, server: deployment.base, token });
       assert.equal(previousProject.slug, slug);

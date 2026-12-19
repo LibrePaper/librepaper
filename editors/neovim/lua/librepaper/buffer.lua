@@ -259,12 +259,26 @@ local function on_lines(_, buf)
   if not state or state.applying or not vim.api.nvim_buf_is_valid(buf) then return end
   local current_eol = state.eol
   pcall(function() current_eol = vim.bo[buf].eol end)
-  local new_text = text_of(buf, current_eol)
+  local raw_text = text_of(buf, current_eol)
+  local new_text = raw_text:gsub("\r\n", "\n"):gsub("\r", "\n")
   if state.edit_error and not state.binding_changed and new_text ~= state.queued then
     state.edit_error = nil
     state.queued = nil
   end
-  if new_text == state.text and not state.sending and not state.reading and not state.edit_error then return end
+  if new_text == state.text and not state.sending and not state.reading and not state.edit_error then
+    if raw_text ~= new_text then
+      -- on_lines runs under textlock, so normalize the display once it returns.
+      local tick = vim.api.nvim_buf_get_changedtick(buf)
+      vim.schedule(function()
+        if buffers[buf] == state and state.text == new_text and not state.sending and not state.reading
+          and not state.queued and not state.edit_error and vim.api.nvim_buf_get_changedtick(buf) == tick
+          and text_of(buf, vim.bo[buf].eol) == raw_text then
+          apply_text(state, new_text, state.rev)
+        end
+      end)
+    end
+    return
+  end
   state.eol = current_eol
   state.queued = new_text
   state.rebased = false
@@ -374,11 +388,14 @@ function M.flush(buf, callback)
     if callback then callback("buffer is not a LibrePaper file") end
     return
   end
+  -- An explicit save can retry once after a transient error. Never replay
+  -- a draft against a replacement file or retry from the polling loop.
+  if not state.binding_changed then state.edit_error = nil end
   local done = callback or function() end
   local function wait_for_idle()
     if not buffers[buf] then return done("buffer was closed") end
     if state.edit_error then return done(state.edit_error) end
-    if not state.sending and not state.queued then return done(nil) end
+    if not state.sending and not state.reading and not state.queued then return done(nil) end
     send_next(state)
     vim.defer_fn(wait_for_idle, 10)
   end
@@ -489,17 +506,19 @@ end
 local function history(method, file, callback)
   local state = M.state(file)
   if not state or not request then return end
-  if state.edit_error then
-    if callback then callback(nil, state.edit_error) end
-    return
-  end
-  request(method, { file = file }, function(result, err)
-    if state.edit_error then
-      if callback then callback(nil, state.edit_error) end
+  M.flush(state.buf, function(flush_err)
+    if flush_err then
+      if callback then callback(nil, flush_err) elseif status then status("error", flush_err) end
       return
     end
-    if not err and result then apply_text(state, result.text or "", result.rev) end
-    if callback then callback(result, err) end
+    request(method, { file = file }, function(result, err)
+      if state.edit_error then
+        if callback then callback(nil, state.edit_error) end
+        return
+      end
+      if not err and result then apply_text(state, result.text or "", result.rev) end
+      if callback then callback(result, err) end
+    end)
   end)
 end
 

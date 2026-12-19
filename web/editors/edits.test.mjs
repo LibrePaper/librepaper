@@ -64,6 +64,8 @@ test("edits exposes text files, preserves LF text, and uses UTF-8 byte offsets",
       file: f.file, rev: normalized.rev, start: 0, end: 0, text: "\ud800",
     }), /valid Unicode/);
     assert.deepEqual(await f.edits.read({ file: f.file }), normalized);
+    const retainedLf = await f.edits.edit({ file: f.file, rev: normalized.rev, start: 0, end: 1, text: "new\r" });
+    assert.equal(retainedLf.text, "new\nb\nccafé 🌍\n");
   } finally {
     await f.close();
   }

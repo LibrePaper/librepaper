@@ -238,13 +238,15 @@ export function createEdits({ session, notify = () => {}, root, request, slug = 
     const start = asInteger(params.start, "start");
     const end = asInteger(params.end, "end");
     if (end < start || end > bytes(base)) throw new Error("edit range is outside the file");
-    const inserted = toLf(String(params.text ?? ""));
-    if (/[\ud800-\udfff]/u.test(inserted)) throw new Error("edit text must be valid Unicode with LF line endings");
     const [fromByte, toByte] = transformRange(state, revision, start, end);
     const current = state.text;
     const from = byteToUnits(current, fromByte, false);
     const to = byteToUnits(current, toByte, true);
     const endUnit = Math.max(from, to);
+    const raw = String(params.text ?? "");
+    // A minimal byte diff can leave the LF of a CRLF in the unchanged suffix.
+    const inserted = toLf(raw.endsWith("\r") && current[endUnit] === "\n" ? raw.slice(0, -1) : raw);
+    if (/[\ud800-\udfff]/u.test(inserted)) throw new Error("edit text must be valid Unicode");
     const deleted = current.slice(from, endUnit);
     const expected = current.slice(0, from) + inserted + current.slice(endUnit);
     const plan = {

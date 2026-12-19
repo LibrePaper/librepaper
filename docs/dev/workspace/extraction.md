@@ -30,13 +30,21 @@ File export runs through `web/src/lib/reader/exports.js`. It captures the curren
 
 Rollback follows the same-profile rule in `work-order.md` and the baseline at `1c4fb683e`. Retain the browser profile, IndexedDB, cached shell, service worker, pending submissions, and existing file IDs. The previous compatible build must reopen the project and deliver pending edits once. Do not clear local data to make a rollback work.
 
-Two existing concurrent anchor cases are marked TODO in `anchors-loro.mjs` (seeds 3247 and 3437). Before Stage 7, compare the Stage 6c–6e changes with the Stage 2 baseline and record the three-client trace. Compare exact source, origins, event order, grouping, selections, review records, and anchor placement, including persisted effects after reopen.
+Two existing concurrent anchor cases are marked TODO in `anchors-loro.mjs` (seeds 3247 and 3437).
 
-## Stage 6 comparison procedure
+## Stage 6 comparison with the Stage 2 baseline
 
-- Run the expanded `web/editors/bridge.integration.test.mjs` against an isolated deployment using the real bundled `librepaper bridge` and the headless Neovim plugin. Compare its acknowledgments and durable effects to the [Stage 2 bridge baseline](reader-baseline.md). Sign in separately with a read-only account for the capability check.
-- Edit from the browser and Neovim, including multibyte UTF-8 text. Check that Neovim undo and redo preserve the peer's insertion. Simulate a delayed notification by holding the managed buffer at its older revision and text, then exercise the real stale RPC rejection and authoritative buffer recovery. Compare exact browser source and persisted source after reopen.
-- Record native Anthy composition in Typst, Markdown, LaTeX, and Quarto, including a browser peer's edits and the source and history effects of committing or canceling composition. Run on a graphical session with Anthy and the browser's input method integration enabled. Enable the trial Visual formats where required. The native X11 IBus Anthy run passed in all four formats, including repeated commits, cancellation and remote insertion and deletion recovery.
+The transaction trace compares the bound writer and headless path for source, origins, event order, review rows and comment anchors. The history tests compare grouping and directed selection restoration. The old binding tried to apply a long file’s selection to a shorter file. The new binding keeps the shorter file’s caret and repairs the other file’s review spans on redo.
+
+The [baseline](reader-baseline.md) used two browser profiles and headless Neovim in one room. Run `web/editors/bridge.integration.test.mjs` with `LIBREPAPER_TEST_BINARY` and `LIBREPAPER_TEST_BRIDGE_CLI` pointing to a build with the embedded bridge. Set `LIBREPAPER_PREVIOUS_BRIDGE_CLI` to the previous bundled executable for rollback. The bridge takes each managed buffer edit through `createEdits`, `history.runRpc` and `submitEditTransaction`. Its history commands share the same document manager.
+
+- Source, Visual and Neovim each undid and redid a local edit while retaining peer text. The signed-in reader could not open a writable bridge. The offline edit survived reconnect.
+- The multibyte replacement checked the authoritative text and revision. To reproduce delayed notification deterministically, the harness retained the older buffer revision and text for one outgoing edit. The real bridge rejected the overlap. The plugin recovered the local draft alongside the peer’s longer UTF-8 replacement. A changed text container blocks replay and keeps the draft available to copy.
+- Source inserted a tracked passage. A second CLI placed a comment inside it. Neovim deleted the passage, undid, redid and undid again. The pre-adapter CLI left the deleted comment collapsed at the old position. The candidate detached it. Each saved snapshot had the expected review rows, comment ID, status and range, and exact source without suggestions. A fresh cache after server restart reproduced the restored records.
+- The prior bundled executable reopened the candidate project using the same database, browser profile and Neovim cache. The browser and CLI recovered the expected source and the CLI retained the file ID and path. Separate offline tests covered role downgrade, restoration and revocation.
+- Native X11 IBus Anthy passed repeated commits, cancellation and peer insertion and deletion recovery in Typst, Markdown, LaTeX and Quarto. The earlier Typst peer undo timeout did not recur in the isolated probes. Its cause remains unconfirmed.
+
+Astra and Claude Fable reviewed each step independently before integration. Visual still writes through CodeMirror. Stage 7 has not started.
 
 ## Verification at 89db5d742
 

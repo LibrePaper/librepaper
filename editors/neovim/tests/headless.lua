@@ -213,6 +213,12 @@ tracked_phase("tracked-restore", function() vim.cmd("normal u") end, with_tracke
 wait_for(function() return phase() == "save" end, "save phase was not requested")
 vim.cmd("write")
 wait_for(function() return lp.status() == "synced" end, "Neovim save did not become synced")
+local named = false
+lp.rpc("presence", { name = "Neovim trace", file = entry.id, offset = 0 }, function(_, err)
+  assert(not err, err)
+  named = true
+end)
+wait_for(function() return named end, "Neovim did not identify its caret")
 mark({ "saved", lp.status(), marker_text(buffer_text()) })
 wait_for(function() return phase() == "continue" end, "continue phase was not requested")
 
@@ -258,7 +264,7 @@ wait_for(function() return moved end, "LPFile move did not update the project pa
 vim.api.nvim_set_current_buf(buffer)
 vim.api.nvim_win_set_cursor(0, { 1, 0 })
 local caret_published = false
-lp.rpc("presence", { file = entry.id, offset = 0, selection_end = 0 }, function(_, err)
+lp.rpc("presence", { name = "Neovim final", file = entry.id, offset = 0, selection_end = 0 }, function(_, err)
   assert(not err, err)
   caret_published = true
 end)
