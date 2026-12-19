@@ -2,7 +2,30 @@
 // `createSourceSchedule` directly. Timers and frames are fakes fired by hand,
 // so each assertion says exactly which wait is pending and what fires it.
 import assert from "node:assert/strict";
-import { createSourceSchedule } from "../../src/lib/reader/source-schedule.js";
+import { createSourceSchedule, latexTypingInterval } from "../../src/lib/reader/source-schedule.js";
+
+// Compile timing policy keeps unknown and fast runs on the existing cap,
+// gives medium runs 100 ms breathing room, and falls back to quiet debounce.
+assert.equal(latexTypingInterval(false, 0.2), null);
+assert.equal(latexTypingInterval(true, null), 150);
+assert.equal(latexTypingInterval(true, 0.149), 150);
+assert.equal(latexTypingInterval(true, 0.15), 250);
+assert.equal(latexTypingInterval(true, 0.5), 600);
+assert.equal(latexTypingInterval(true, 0.501), null);
+
+// Medium LaTeX uses its adaptive interval on the existing cap timer.
+{
+  const clock = fakeClock();
+  const schedule = createSourceSchedule({
+    ...clock, editing: () => true, format: () => "latex", continuousInterval: () => 250,
+    latexDebounce: () => 2000, hidden: () => false,
+  });
+  schedule.changed();
+  clock.fireFrames();
+  clock.advance(80);
+  schedule.changed();
+  assert.equal([...clock.timers.values()][0].ms, 170, "medium LaTeX waits out its adaptive cap");
+}
 
 function fakeClock() {
   let nextId = 1;

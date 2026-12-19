@@ -126,7 +126,7 @@
   import { createFrameOverlays } from "../lib/reader/frame-overlays.js";
   import { createRenderDiagnostics } from "../lib/reader/render-diagnostics.js";
   import { createRenderCoordinator } from "../lib/reader/render-coordinator.js";
-  import { createSourceSchedule } from "../lib/reader/source-schedule.js";
+  import { createSourceSchedule, latexTypingInterval } from "../lib/reader/source-schedule.js";
   import { createVisualTrial } from "../lib/reader/visual-trial.js";
   import { createRenderStatus } from "../lib/reader/render-status.svelte.js";
   import { provide } from "../lib/support/providers.js";
@@ -2461,7 +2461,8 @@
       if (sourceFormat !== "latex" || latexOutput !== "html") return latex.debounce();
       return latex.debounce((renderers.latexHtmlLastSeconds() ?? 0) * 1000);
     },
-    continuous: () => latexContinuous() || (sourceFormat === "latex" && previewPreferences.engine === "texyon" && latexOutput === "pdf" && !localExecution),
+    continuous: () => (sourceFormat === "latex" && previewPreferences.engine === "texyon" && latexOutput === "pdf" && !localExecution),
+    continuousInterval: latexHtmlInterval,
     paint: () => paintPreview(),
     retarget: () => target.update(),
   });
@@ -2858,13 +2859,11 @@
   }
   const latexOutput = $derived(buildSettings.state.latexOutput);
   const typstOutput = $derived(buildSettings.state.typstOutput);
-  // Compile the LaTeX HTML preview while typing: opted in, and only while the
-  // last compile was quick enough to keep up. A source change can arrive while
-  // the page is still being set up, before there is a session; that is never
-  // a reason to compile continuously.
-  function latexContinuous() {
-    return !readerDisposed && Boolean(session) && sourceFormat === "latex" && latexOutput === "html"
-      && readLiveCompile(buildScope(), "latex") && (renderers.latexHtmlLastSeconds() ?? 0) <= 3;
+  // The scheduler and the render coordinator must agree on whether a
+  // preview may land while the source is still changing.
+  function latexHtmlInterval() {
+    if (readerDisposed || !session || sourceFormat !== "latex" || latexOutput !== "html") return null;
+    return latexTypingInterval(readLiveCompile(buildScope(), "latex"), renderers.latexHtmlLastSeconds());
   }
   const markdownOutput = $derived(quartoPdfOffered && buildPreferences.output === "pdf" ? "pdf" : "html");
   // What the preview renders with. A stored PDF choice for Quarto previews as
@@ -3643,7 +3642,7 @@
       runDirectory,
       runResults,
       runDirectoryHas,
-      latexContinuous: latexContinuous(),
+      latexContinuous: latexHtmlInterval() !== null,
       projectDigest: mayEdit ? "" : projection.state.project?.project_digest || "",
       viewerPage: viewerView?.page ?? 1,
     }),

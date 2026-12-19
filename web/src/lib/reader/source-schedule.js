@@ -7,12 +7,22 @@
 // debounce, and the paint and retarget actions, so that the cadence can be
 // tested without mounting Reader.svelte.
 
+/** @param {boolean} optedIn @param {number | null | undefined} seconds */
+export function latexTypingInterval(optedIn, seconds) {
+  if (!optedIn) return null;
+  const ms = seconds == null ? null : seconds * 1000;
+  if (ms === null || ms < 150) return 150;
+  if (ms <= 500) return ms + 100;
+  return null;
+}
+
 /**
  * @param {{
  *   editing?: () => boolean,
  *   format?: () => string,
  *   latexDebounce?: () => number,
  *   continuous?: () => boolean,
+ *   continuousInterval?: () => number | null,
  *   paint?: () => unknown,
  *   retarget?: () => unknown,
  *   hidden?: () => boolean,
@@ -37,6 +47,7 @@ export function createSourceSchedule({
   // True when LaTeX should compile while typing, on the fast formats' cadence,
   // instead of waiting for a quiet source.
   continuous = () => false,
+  continuousInterval = null,
   // Paints the preview.
   paint = () => {},
   // Works out the preview target again.
@@ -81,6 +92,13 @@ export function createSourceSchedule({
   // draws it once the tab is shown again.
   let stale = false;
 
+  // A null interval means continuous compilation is too slow and should use
+  // the normal quiet-source debounce. Otherwise the cap timer uses this
+  // interval, keeping the preview cadence bounded while typing.
+  function activeTypingInterval() {
+    return continuousInterval?.() ?? (continuous() ? typingInterval : null);
+  }
+
   // Every paint goes through here, so a hidden page never paints and records
   // that it skipped one. The paint time is recorded only when it does paint,
   // so a skipped render does not count as the last one.
@@ -124,7 +142,8 @@ export function createSourceSchedule({
     // types, the cadence is capped to one paint per `typingInterval`: a
     // keystroke inside the interval waits out the rest of it on `capTimer`,
     // and a keystroke after a quiet spell still paints on the next frame.
-    if (editing() && (format() !== "latex" || continuous())) {
+    const interval = format() === "latex" ? activeTypingInterval() : typingInterval;
+    if (editing() && interval !== null) {
       if (remote) {
         // A render is already coming. Leaving the timer alone, rather than
         // pushing it back, lets a collaborator typing without a pause still
@@ -151,8 +170,8 @@ export function createSourceSchedule({
       // The gap since the last paint decides whether this keystroke may paint
       // now. A burst within `typingInterval` of a paint is held back, so the
       // preview moves about seven times a second rather than per keystroke.
-      const since = lastPaint === null ? typingInterval : now() - lastPaint;
-      if (since >= typingInterval) {
+      const since = lastPaint === null ? interval : now() - lastPaint;
+      if (since >= interval) {
         previewFrame = requestPreviewFrame(paintFrame);
         return;
       }
@@ -162,7 +181,7 @@ export function createSourceSchedule({
       capTimer = setTimer(() => {
         capTimer = null;
         previewFrame = requestPreviewFrame(paintFrame);
-      }, typingInterval - since);
+      }, interval - since);
       return;
     }
     if (previewFrame !== null) {
