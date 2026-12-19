@@ -96,22 +96,43 @@ async function checkRenameAcrossVisualFormats(page) {
   const source = page.locator(".editorhost .cm-content");
   await page.evaluate(text => window.mountCustomPaper("markdown", text), initial);
   await visual.getByText(initial, { exact: true }).waitFor();
-  const stale = await page.evaluate(() => {
-    const editor = window.editorComponent();
-    editor.selectIn(window.activeFile(), 0, 8);
-    window.renameCurrentFile("paper.html");
-    return editor.activeSelection();
+  const select = () => {
+    window.editorComponent().selectIn(window.activeFile(), 8, 0);
+  };
+  const assertSelection = () => page.waitForFunction(() => {
+    const selection = window.editorComponent().activeSelection();
+    return selection?.anchor === 8 && selection.head === 0;
   });
-  assert.equal(stale, null);
+  const rename = path => page.evaluate(path => {
+    window.renameCurrentFile(path);
+    return window.editorComponent().activeSelection();
+  }, path);
+
+  await page.evaluate(select);
+  await page.waitForFunction(() => window.currentEditorCursor());
+  assert.equal(await rename("moved.md"), null);
+  await assertSelection();
+  assert.equal(await page.evaluate(() => window.currentEditorCursor()), null);
+
+  assert.equal(await rename("paper.html"), null);
+  await source.getByText(initial, { exact: true }).waitFor();
+  await assertSelection();
+
+  assert.equal(await rename("moved.html"), null);
+  await assertSelection();
+  assert.match(await source.getAttribute("aria-label"), /moved\.html/);
+
+  assert.equal(await rename("renamed.md"), null);
+  await visual.getByText(initial, { exact: true }).waitFor();
+  await source.waitFor({ state: "hidden" });
+  await assertSelection();
+
+  assert.equal(await rename("edited.html"), null);
   await source.getByText(initial, { exact: true }).waitFor();
   await source.focus();
   await page.keyboard.press("End");
   await page.keyboard.press("x");
   assert.equal(await page.evaluate(() => window.currentText()), initial + "x");
-
-  await page.evaluate(() => window.renameCurrentFile("renamed.md"));
-  await visual.getByText(initial + "x", { exact: true }).waitFor();
-  await source.waitFor({ state: "hidden" });
 }
 
 async function checkSourceAfterTextReplacement(page) {
@@ -495,6 +516,10 @@ const pageSource = [
   `window.addTestFile = (path,text) => current.session.addText(path,text);
   window.showTestFile = async (id,format) => { current.file=id; current.format=format; current.component.$set({file:id,format}); await tick(); };`,
   `window.currentText = () => current.session.textOf(current.file).toString();
+  window.currentEditorCursor = () => {
+    const { doc, ephemeral } = current.session;
+    return ephemeral.getAllStates()[doc.peerIdStr + "-cm-cursor"] ?? null;
+  };
   window.renameCurrentFile = path => {
     current.session.doc.getMap("paths").set(current.file, path);
     current.session.doc.commit();

@@ -924,13 +924,20 @@
     const getEditSnapshot = () => edits?.readSnapshot(id) ?? null;
     const getVisualHistory = () => isCurrent() ? editHistory : null;
     const previousPaneToken = pmPane?.mountToken();
-    const ownsPane = pane => Boolean(pane && pane.mountToken() !== previousPaneToken && isCurrent());
-    const target = { owner, id, path, isCurrent, ownsPane,
+    const matchesPane = pane => Boolean(pane && pane.mountToken() !== previousPaneToken &&
+      pane.mountedFile() === id && pane.mountedContainer() === textId);
+    const ownsPane = pane => matchesPane(pane) && isCurrent();
+    const target = { owner, id, path, isCurrent, ownsPane, matchesPane,
       editFile: { doc: owner, fileId: id, path, containerId: textId },
       getEditSnapshot,
       getVisualHistory,
       readSourceSelection(source) {
         if (!isCurrent()) return undefined;
+        if (sourceSelection?.target === target) {
+          const handoff = sourceSelection;
+          sourceSelection = null;
+          if (handoff.source === source) return handoff.selection;
+        }
         const state = states.get(owner)?.get(textId);
         if (!state) return undefined;
         if (state.doc.toString() === source) {
@@ -2083,7 +2090,8 @@
       doc: text.toString(),
       extensions: [
         EditorView.editable.of(Boolean(editable)),
-        EditorView.contentAttributes.of({ "aria-label": path ? m.editor_aria_label_of({ path }) : m.common_editor(), "aria-readonly": Boolean(editable) ? "false" : "true" }),
+        EditorView.contentAttributes.of({ "aria-readonly": Boolean(editable) ? "false" : "true" }),
+        sourceLabelCompartment.of(sourceLabel(path)),
         spellcheckCompartment.of(proofingOn(untrack(() => proofing), untrack(() => dialect), proseFormat(id), () => text.toString())),
         // Vim, when the setting says so, and always first: an earlier
         // extension has precedence, and Vim has to see a key before the
@@ -2286,12 +2294,19 @@
   /// reads the props without tracking, so the effect at the end of the script
   /// is the one that follows them.
   const languageCompartment = new Compartment();
+  const sourceLabelCompartment = new Compartment();
+
+  function sourceLabel(path) {
+    return EditorView.contentAttributes.of({ "aria-label": path ? m.editor_aria_label_of({ path }) : m.common_editor() });
+  }
 
   function syncFeatures(target, id = showing) {
     if (!target) return;
+    const path = directoryPath(session.doc, id);
     target.dispatch({
       effects: [
-        languageCompartment.reconfigure(sourceLanguage(directoryPath(session.doc, id), format)),
+        sourceLabelCompartment.reconfigure(sourceLabel(path)),
+        languageCompartment.reconfigure(sourceLanguage(path, format)),
         completionCompartment.reconfigure(completionOn(untrack(() => completion), completionProject)),
         bracketsCompartment.reconfigure(bracketsOn(untrack(() => brackets))),
         latexAssistCompartment.reconfigure(latexAssistOn(untrack(() => latexAssist), sourceFormat(pathOfDoc(session.doc, id), format) === "latex")),
@@ -2345,19 +2360,40 @@
     const path = directoryPath(doc, showing);
     if (text ? oldTarget?.editFile.containerId === text.id && oldTarget.path === path : !oldTarget) return false;
 
+    const sameText = Boolean(text && oldTarget?.owner === doc && oldTarget.id === showing &&
+      oldTarget.editFile.containerId === text.id);
+    // The old path has expired, but its pane can still describe the live text.
+    const pane = useProseMirror && oldTarget?.matchesPane(pmPane) ? pmPane : null;
+    const source = sameText ? pane?.getSource() : null;
+    const selection = sameText ? pane?.getSourceSelection() : null;
+    const handoff = selection && text && source === text.toString() &&
+      editorController.isCurrentVisualSelection(showing, text.id, selection)
+      ? { source, selection } : null;
+    if (pane) publishVisualSelection(doc, text, session.ephemeral, null, null);
+
     sourceSelection = null;
     visualSnippet = null;
     viewEdited = false;
     indexDirty = true;
+    if (!sameText && oldTarget) topMap(doc).delete(showing);
     const draft = recovery?.get(showing);
     if (draft && oldTarget) oldTarget.onRecovery(showing, { ...draft, stale: true, reason: "source-changed" });
     if (text) {
       bindEditorFile(showing, text.id, path);
+      if (handoff) sourceSelection = { target: fileTarget, ...handoff };
+      if (pane && !useProseMirror) focusSource = pane.isFocused();
       if (view && !useProseMirror) {
-        view.setState(sourceState(showing));
-        prepareSource(false);
+        if (sameText) {
+          reconcileShown();
+          syncFeatures(view);
+          setDiagnostics(all);
+        } else {
+          view.setState(sourceState(showing));
+          prepareSource(false);
+        }
       } else if (view) {
         focusSource = view.hasFocus;
+        if (sameText) cacheSource();
         unmountSource();
       }
     } else {

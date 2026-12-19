@@ -125,7 +125,7 @@ export const mutations = [
   {
     name: "report a read-only error for suggest-only file creation",
     file, suites,
-    before: "      if (suggestOnly) throw new Error(m.common_project_suggest_only());\n      body = toLf(body);",
-    after: "      if (suggestOnly) throw new Error(m.common_project_read_only());\n      body = toLf(body);",
+    before: "    if (suggestOnly) throw new Error(m.common_project_suggest_only());\n  }\n\n  return {",
+    after: "    if (suggestOnly) throw new Error(m.common_project_read_only());\n  }\n\n  return {",
   },
 ];

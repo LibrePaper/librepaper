@@ -59,8 +59,8 @@ export const mutations = [
     name: "suppress the failure notification when idle compaction aborts",
     file: persistence,
     suites: [persistenceSuite],
-    before: "          } catch (error) {\n            events.failed(error);\n          }\n          writing = false;",
-    after: "          } catch {\n          }\n          writing = false;",
+    before: "            compactionFailed = true;\n            events.failed(error);",
+    after: "            compactionFailed = true;",
   },
   {
     name: "leave the snapshot on disk when discarding an offline copy",

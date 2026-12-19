@@ -46,8 +46,8 @@ export const pilot = [
     name: "drop boundary after isolated edit",
     file: "src/lib/edit-history.js",
     suites: [transactions, "tests/unit/edit-history.mjs"],
-    before: "isolateUndo || currentManager === isolatedManager ? currentManager : null",
-    after: "isolateUndo ? currentManager : null",
+    before: "      isolateNext = isolateUndo;",
+    after: "      isolateNext = false;",
   },
   {
     name: "acknowledge a changed source at the old revision",
