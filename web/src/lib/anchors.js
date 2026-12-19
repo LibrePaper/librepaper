@@ -23,8 +23,9 @@
 // writer sets the commit origin first and does all its reads before its first
 // write.
 //
-// AnchorIndex keeps each file's resolved offsets for the session, so an edit
-// resolves no cursor. Only the anchors an edit touched get cursors written.
+// AnchorIndex keeps each file's resolved offsets for the session. A local
+// edit checks stored cursors only when it changes an endpoint or inserts at
+// an anchor edge. An edit that preserves the stored span keeps its place.
 //
 // Offsets are UTF-16 everywhere, the same as CodeMirror and loro-crdt in JS.
 
@@ -46,9 +47,11 @@ export const CONTEXT_UNITS = 32;
  *   is gone.
  *   collapsed: attached, but its cursors resolve to to <= from.
  *   unresolved: a cursor cannot be resolved at all.
- * @typedef {Anchor & { state: "kept" | "set", touched: boolean, movedFrom?: string }} PlannedAnchor
+ * @typedef {Anchor & { state: "kept" | "set", touched: boolean, checkCursors?: boolean, repinned?: boolean, movedFrom?: string }} PlannedAnchor
  *   touched: its text was cut, overlapped by a deletion, or re-pinned in this
  *   operation. False for an anchor that only shifted or grew.
+ *   checkCursors: an insertion landed at an edge that may have a stale cursor.
+ *   repinned: the move planner found the anchor's deleted text in an insertion.
  * @typedef {{ id: string, edit: number, start: number, end: number }} FragmentRange
  *   edit is the index of the deleting edit in the file's edits. start and end
  *   are offsets within that edit's deleted text.
@@ -265,6 +268,7 @@ export function planOperation(files, memory, { context = CONTEXT_UNITS, foreign 
       if (n > 0) {
         for (const a of w.anchors) {
           if (!attached(a)) continue;
+          if (!foreign && (ef === a.from || ef === a.to)) a.checkCursors = true;
           // An anchor the deletion overlapped takes the new text inside it.
           // Otherwise the start side is Left: an insertion at the start moves the
           // anchor. The end side is Right: an insertion at the end stays outside.
@@ -286,8 +290,8 @@ export function planOperation(files, memory, { context = CONTEXT_UNITS, foreign 
       adj += n - (et - ef);
     }
     w.after = cur;
-    // A moved anchor is written again so that its cursors are checked. Its quote
-    // keys stay as they are: a change inside the passage must show as modified.
+    // The plan carries the new offsets. The writer keeps the same quote so
+    // that a change inside the passage shows as modified.
     for (const a of moved) if (attached(a)) a.state = "set";
   }
 
@@ -330,6 +334,7 @@ export function planOperation(files, memory, { context = CONTEXT_UNITS, foreign 
             else anchor.to = to;
             anchor.state = "set";
             anchor.touched = true;
+            anchor.repinned = true;
             applied = true;
             continue;
           }
@@ -351,6 +356,7 @@ export function planOperation(files, memory, { context = CONTEXT_UNITS, foreign 
             unresolved: false,
             state: "set",
             touched: true,
+            repinned: true,
           };
           if (owner !== w) pinned.movedFrom = owner.fileId;
           w.anchors.push(pinned);
@@ -477,14 +483,14 @@ function detachedPlace(fileId, old, { length, fragment, offset }) {
 }
 
 // The span the stored cursors resolve to now, or null without a span.
-function resolvedSpan(doc, text, place) {
+function resolvedSpan(doc, text, place, body) {
   const startBytes = place?.start;
   const endBytes = place?.end;
   if (!(startBytes instanceof Uint8Array) || !(endBytes instanceof Uint8Array)) return null;
   const s = cursorPos(doc, text, startBytes);
   const e = cursorPos(doc, text, endBytes);
   if (!s || !e) return null;
-  const to = e.stale ? e.offset : e.offset + charWidth(text.toString(), e.offset);
+  const to = e.stale ? e.offset : e.offset + charWidth(body, e.offset);
   return { from: s.offset, to: Math.max(to, s.offset) };
 }
 
@@ -618,12 +624,12 @@ function isLowSurrogate(body, at) {
 }
 
 /**
- * Writes the anchors marked "set" in a plan. A detached record keeps its
- * cursors. An attached anchor that was touched gets both cursors, fresh. One
- * that only shifted (touched false) is skipped: its cursors follow its text.
- * A plan built by hand has no touched flag: there a cursor is written only
- * when the stored one resolves to another offset, and a record coming back
- * from detached, or from another file, always gets both. Does not commit.
+ * Writes the anchors marked "set" in a plan that were touched, and checks
+ * anchors with an insertion at either edge. An edit can keep the stored place
+ * when it already resolves to the desired span. This lets a concurrent move
+ * keep its destination when the edit only trimmed its source. A move or a
+ * rejoined piece takes fresh cursors. A detached record keeps its cursors.
+ * Does not commit.
  *
  * @param {import("loro-crdt").LoroDoc} doc
  * @param {{ files: { fileId: string, after: string, anchors: PlannedAnchor[] }[] }} planned
@@ -637,9 +643,10 @@ export function writeAnchors(doc, planned) {
   const pending = [];
   for (const file of planned.files) {
     const text = fileText(doc, file.fileId);
+    let body;
     for (const a of file.anchors) {
-      if (a.state !== "set") continue;
-      if (!a.detached && a.touched === false) continue;
+      if (a.state !== "set" && !a.checkCursors) continue;
+      if (!a.detached && a.touched === false && !a.checkCursors) continue;
       const record = map.get(a.id);
       if (!(record instanceof loroClasses.LoroMap)) continue;
       const old = placeOf(record);
@@ -649,18 +656,28 @@ export function writeAnchors(doc, planned) {
         continue;
       }
       if (!text || !(a.to > a.from)) continue;
-      const body = text.toString();
+      body ??= text.toString();
       const start = cursorAt(text, a.from, -1, body);
       const end = cursorAt(text, lastCharStart(body, a.to), 1, body);
       if (!start || !end) continue;
-      const reattach = !old || old.detached || old.file !== file.fileId;
-      const have = a.touched === true || reattach ? null : resolvedSpan(doc, text, old);
-      const next = {
-        file: file.fileId,
-        start: have && have.from === a.from && old?.start ? old.start : start.encode(),
-        end: have && have.to === a.to && old?.end ? old.end : end.encode(),
-      };
-      pending.push({ id: a.id, record, place: samePlace(record, next) ? null : next });
+      const next = { file: file.fileId, start: start.encode(), end: end.encode() };
+      if (samePlace(record, next)) {
+        pending.push({ id: a.id, record, place: null });
+        continue;
+      }
+      const have = !a.repinned && old && !old.detached && old.file === file.fileId
+        ? resolvedSpan(doc, text, old, body)
+        : null;
+      if (have?.from === a.from && have.to === a.to) {
+        pending.push({ id: a.id, record, place: null });
+        continue;
+      }
+      // A plan built by hand can keep an individual endpoint that agrees.
+      if (a.touched === undefined && have) {
+        if (have.from === a.from && old?.start) next.start = old.start;
+        if (have.to === a.to && old?.end) next.end = old.end;
+      }
+      pending.push({ id: a.id, record, place: next });
     }
   }
   // Pass 2 writes. The commit origin is set before the first write, so the
@@ -1085,8 +1102,8 @@ function toAnchor(a) {
 
 /**
  * The resolved anchors of each file, kept current in this session. Local
- * operations go through record() and shift the cache with the planner, so an
- * edit resolves no cursor. Remote text changes shift the cache in foreign mode,
+ * operations go through record() and shift the cache with the planner. Remote
+ * text changes shift the cache in foreign mode,
  * and the records another session changed are resolved again on import.
  *
  * An undo or redo in a file that is not on screen produces no editor
@@ -1181,8 +1198,8 @@ export class AnchorIndex {
 
   /**
    * Records an operation whose text is already in the document. The cached
-   * text and anchors are the before state, so no cursor is resolved. The cache
-   * takes the planned text and anchors of every file in the plan. Files must be
+   * text and anchors are the before state. The cache takes the planned text
+   * and anchors of every file in the plan. Files must be
    * cached before their text is edited. Does not commit.
    *
    * The detached anchors of the other cached files are the only ones a paste
@@ -1234,7 +1251,7 @@ export class AnchorIndex {
   /**
    * Applies the edits to each file's text, commits, records them with
    * record(), and commits the anchor work under ANCHORS_ORIGIN. Like
-   * applyOperation, but with no cursor resolution. Returns the plan.
+   * applyOperation, but uses the cache for the before state. Returns the plan.
    *
    * @param {{ fileId: string, edits: Edit[], fragments?: FragmentRange[] }[]} files
    * @param {MoveMemory} memory
@@ -1512,7 +1529,7 @@ export class AnchorIndex {
       // replacement delta also cannot tell which side of the inserted text
       // a deleted endpoint belongs on.
       if (!before.detached && !before.unresolved &&
-          (planned.touched || touchesEndpoint(before.from) || touchesEndpoint(before.to))) {
+          (before.collapsed || touchesEndpoint(before.from) || touchesEndpoint(before.to))) {
         const value = records.get(planned.id);
         if (value instanceof loroClasses.LoroMap && placeOf(value)?.file === fileId) {
           return toAnchor(recordAnchor(this.#doc, planned.id, value, fileId, file.after));

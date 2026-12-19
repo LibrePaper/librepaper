@@ -796,35 +796,38 @@ test("redo of a tracked deletion detaches the comment with its fragment", () => 
   assertIndexMatches(index, doc, "f1");
 });
 
-// Two backspaces, each cutting one character from the head of the anchor on
-// "two". The anchor commit after each cut is excluded from undo, and it sits
-// between the two text commits. So each cut is its own undo step, even inside
-// the merge interval, and each undo puts one piece back.
-test("two backspaces undone one after the other bring the passage back exact", () => {
-  const text = "one two three";
-  const doc = makeDoc(1, { f1: text });
-  createAnchor(doc, "f1", "a1", 4, 7, ctx(text, 4, 7));
-  doc.commit();
-  const manager = new UndoManager(doc, { mergeInterval: 1000, excludeOriginPrefixes: [ANCHORS_ORIGIN] });
-  const memory = new MoveMemory();
-  const index = new AnchorIndex(doc);
-  index.load("f1");
-  index.attach(memory);
-  index.apply([{ fileId: "f1", edits: [{ from: 4, to: 5, insert: "" }] }], memory, {});
-  index.apply([{ fileId: "f1", edits: [{ from: 4, to: 5, insert: "" }] }], memory, {});
-  assert.equal(textOf(doc), "one o three");
-  assertIndexMatches(index, doc, "f1");
+// Each backspace cuts one character from the head of the anchor on "two".
+// With the editor's merge interval both remembered pieces must rejoin on the
+// same undo. Without merging, each undo puts one piece back.
+const backspaceUndoCases = [
+  { steps: "separate", mergeInterval: 0, restored: ["one wo three", "one two three"] },
+  { steps: "grouped", mergeInterval: 1000, restored: ["one two three"] },
+];
+for (const { steps, mergeInterval, restored } of backspaceUndoCases) {
+  test(`two backspaces undone in ${steps} steps bring the passage back exact`, () => {
+    const text = "one two three";
+    const doc = makeDoc(1, { f1: text });
+    createAnchor(doc, "f1", "a1", 4, 7, ctx(text, 4, 7));
+    doc.commit();
+    const manager = new UndoManager(doc, { mergeInterval, excludeOriginPrefixes: [ANCHORS_ORIGIN] });
+    const memory = new MoveMemory();
+    const index = new AnchorIndex(doc);
+    index.load("f1");
+    index.attach(memory);
+    index.apply([{ fileId: "f1", edits: [{ from: 4, to: 5, insert: "" }] }], memory, {});
+    index.apply([{ fileId: "f1", edits: [{ from: 4, to: 5, insert: "" }] }], memory, {});
+    assert.equal(textOf(doc), "one o three");
+    assertIndexMatches(index, doc, "f1");
 
-  assert.equal(manager.undo(), true, "the second cut is undone");
-  assert.equal(textOf(doc), "one wo three");
-  assertIndexMatches(index, doc, "f1");
-
-  assert.equal(manager.undo(), true, "the first cut is undone");
-  assert.equal(textOf(doc), text);
-  assertAttached(doc, "a1", 4, 7, "two");
-  assertIndexMatches(index, doc, "f1");
-  assert.equal(manager.canUndo(), false, "nothing is left to undo");
-});
+    for (const expected of restored) {
+      assert.equal(manager.undo(), true);
+      assert.equal(textOf(doc), expected);
+      assertIndexMatches(index, doc, "f1");
+    }
+    assertAttached(doc, "a1", 4, 7, "two");
+    assert.equal(manager.canUndo(), false, "nothing is left to undo");
+  });
+}
 
 // The cut takes "tw" from the head of the anchor on "two", and the piece is
 // remembered. The paste puts "tw" back at 0, where it does not rejoin, so the
@@ -1227,7 +1230,7 @@ function undoCase(seed) {
 // Without strict, only the record checks run: one listing per anchor, ranges in
 // bounds that never cross a word gap, and anchor writes under ANCHORS_ORIGIN.
 // Strict adds the index check and the surviving-text check, which still fail
-// on known limits (see the todo test below).
+// on some histories with ambiguous text identity.
 function overlappingPeers(seed, { strict = true } = {}) {
   const rng = random(seed);
   const log = [];
@@ -1519,50 +1522,153 @@ test("fuzz: three peers editing the same passages leave every record whole", () 
   for (let seed = 3001; seed <= 3100; seed++) overlappingPeers(seed, { strict: false });
 });
 
-// A move that meets a concurrent edit of the same text keeps one peer's place,
-// which can point at what the other peer left behind (seed 3247).
-test("a concurrent trim and move leaves the anchor on the surviving quote", async (t) => {
-  const text = "AB IJK LMN OPQR";
-  const A = makeDoc(1, { f1: text, f2: "" });
-  createAnchor(A, "f1", "a1", 3, 6, ctx(text, 3, 6));
-  A.commit();
-  const B = new LoroDoc();
-  B.setPeerId(2);
-  B.import(A.export({ mode: "snapshot" }));
-  const C = new LoroDoc();
-  C.setPeerId(3);
-  C.import(A.export({ mode: "snapshot" }));
-  const apply = (doc, edits) => applyOperation(doc, [{ fileId: "f1", edits }], new MoveMemory(), {});
+// The original and duplicated passages have identical quotes. Only the move
+// records the destination. The trim should keep its original place value.
+for (const suffix of ["", " IJK"]) {
+  test(`a concurrent trim and move follows the moved quote${suffix ? " with duplicates" : ""}`, () => {
+    const text = "AB IJK LMN OPQR" + suffix;
+    const A = makeDoc(1, { f1: text, f2: "" });
+    createAnchor(A, "f1", "a1", 3, 6, ctx(text, 3, 6));
+    A.commit();
+    const { B } = twoIndexedPeers(A);
+    const C = new LoroDoc();
+    C.setPeerId(3);
+    C.import(A.export({ mode: "snapshot" }));
+    const apply = (doc, edits) => applyOperation(doc, [{ fileId: "f1", edits }], new MoveMemory());
 
-  // A adds to the source between J and K. C moves the original three letters.
-  apply(A, [{ from: 5, to: 5, insert: "g" }]);
-  apply(C, [{ from: 3, to: 6, insert: "" }, { from: 10, to: 10, insert: "IJK" }]);
-  assertAttached(C, "a1", 7, 10, "IJK");
+    // A adds to the source between J and K. C moves the original three letters.
+    apply(A, [{ from: 5, to: 5, insert: "g" }]);
+    apply(C, [{ from: 3, to: 6, insert: "" }, { from: 10, to: 10, insert: "IJK" }]);
+    assertAttached(C, "a1", 7, 10, "IJK");
 
-  // Give B's concurrent trim the later placement timestamp without importing
-  // C's move. Its new endpoints are J and K in the original occurrence.
-  B.getMap("files").get("f2").insert(0, "other document text");
-  B.commit();
-  apply(B, [{ from: 3, to: 4, insert: "" }]);
-  sync(A, B);
-  sync(A, C);
-  sync(A, B);
+    // Raise B's clock without importing C's move. A fresh placement written
+    // for the trim would take precedence over the move.
+    B.getMap("files").get("f2").insert(0, "other document text");
+    B.commit();
+    const originalPlace = B.getMap(ANCHORS).get("a1").get("place");
+    apply(B, [{ from: 3, to: 4, insert: "" }]);
+    assert.deepEqual(B.getMap(ANCHORS).get("a1").get("place"), originalPlace);
+    const trimmed = anchorsById(B).get("a1");
+    assert.deepEqual([trimmed.from, trimmed.to, statusOf(B, trimmed)], [3, 5, "modified"]);
+    sync(A, B);
+    sync(A, C);
+    sync(A, B);
 
-  assert.equal(textOf(A), "AB g LMNIJK OPQR");
-  const anchor = anchorsById(A).get("a1");
-  const knownSource = anchor?.from === 3 && anchor.to === 4 && statusOf(A, anchor) === "modified";
-  await t.test("the anchor follows IJK to its destination", (subtest) => {
-    if (knownSource) subtest.todo("one peer's place wins, reduced from seed 3247");
-    assertAttached(A, "a1", 8, 11, "IJK");
+    for (const doc of [A, B, C]) {
+      assert.equal(textOf(doc), "AB g LMNIJK OPQR" + suffix);
+      assertAttached(doc, "a1", 8, 11, "IJK");
+    }
   });
+}
+
+test("a concurrent trim and deletion leave a matching quote elsewhere unclaimed", () => {
+  const text = "one two three two";
+  const A = makeDoc(1, { f1: text });
+  createAnchor(A, "f1", "a1", 4, 7, ctx(text, 4, 7));
+  A.commit();
+  const { B } = twoIndexedPeers(A);
+  applyOperation(A, [{ fileId: "f1", edits: [{ from: 4, to: 7, insert: "" }] }], new MoveMemory());
+  applyOperation(B, [{ fileId: "f1", edits: [{ from: 4, to: 5, insert: "" }] }], new MoveMemory());
+  sync(A, B);
+  for (const doc of [A, B]) {
+    assert.equal(textOf(doc), "one  three two");
+    const anchor = anchorsById(doc).get("a1");
+    assert.equal(anchor.detached, true);
+    assert.equal(statusOf(doc, anchor), "deleted");
+  }
 });
 
-test("fuzz: a move that meets a concurrent edit follows the surviving text", { todo: "one peer's place wins" }, () => {
+test("a concurrent trim leaves a manual placement on its selected occurrence", () => {
+  const text = "one two three two";
+  const A = makeDoc(1, { f1: text, f2: "" });
+  createAnchor(A, "f1", "a1", 4, 7, ctx(text, 4, 7));
+  A.commit();
+  const { B, indexA } = twoIndexedPeers(A);
+  assert.equal(attachByHand(A, indexA, new MoveMemory(), "a1", "f1", 14, 17), true);
+  const place = A.getMap(ANCHORS).get("a1").get("place");
+
+  B.getMap("files").get("f2").insert(0, "other document text");
+  B.commit();
+  applyOperation(B, [{ fileId: "f1", edits: [{ from: 4, to: 5, insert: "" }] }], new MoveMemory());
+  sync(A, B);
+  for (const doc of [A, B]) {
+    assert.deepEqual(doc.getMap(ANCHORS).get("a1").get("place"), place);
+    assertAttached(doc, "a1", 13, 16, "two");
+  }
+});
+
+test("insertions at both edges of a trimmed anchor stay outside it", () => {
+  const text = "one two three";
+  const doc = makeDoc(1, { f1: text });
+  createAnchor(doc, "f1", "a1", 4, 7, ctx(text, 4, 7));
+  doc.commit();
+  const index = new AnchorIndex(doc);
+  const memory = new MoveMemory();
+  const apply = (edits) => index.apply([{ fileId: "f1", edits }], memory);
+  apply([{ from: 4, to: 5, insert: "" }, { from: 6, to: 7, insert: "" }]);
+  apply([{ from: 4, to: 4, insert: "X" }, { from: 5, to: 5, insert: "Y" }]);
+  assert.equal(textOf(doc), "one XwY three");
+  const anchor = anchorsById(doc).get("a1");
+  assert.deepEqual([anchor.from, anchor.to, statusOf(doc, anchor)], [5, 6, "modified"]);
+  assertIndexMatches(index, doc);
+});
+
+test("fuzz: a move that meets a concurrent edit follows the surviving text", () => {
   overlappingPeers(3247);
 });
 
 test("fuzz: the index agrees with the cursors after an insertion at a deleted start", () => {
   overlappingPeers(3437);
+});
+
+test("the index follows a deleted end cursor after a concurrent insertion", () => {
+  const text = "one two three";
+  const A = makeDoc(1, { f1: text });
+  createAnchor(A, "f1", "a1", 4, 7, ctx(text, 4, 7));
+  A.commit();
+  const { B, indexA, indexB } = twoIndexedPeers(A);
+  A.getMap("files").get("f1").delete(6, 1);
+  A.commit();
+  B.getMap("files").get("f1").insert(7, "X");
+  B.commit();
+  for (const index of [indexA, indexB]) {
+    index.load("f1");
+    index.attach(new MoveMemory());
+  }
+
+  sync(A, B);
+
+  assert.equal(textOf(A), "one twX three");
+  assert.equal(textOf(B), "one twX three");
+  assertIndexMatches(indexA, A);
+  assertIndexMatches(indexB, B);
+});
+
+test("a later remote insertion shifts the cached position of a collapsed anchor", () => {
+  const text = "one two three";
+  const A = makeDoc(1, { f1: text });
+  createAnchor(A, "f1", "a1", 4, 7, ctx(text, 4, 7));
+  A.commit();
+  const { B, indexA } = twoIndexedPeers(A);
+  indexA.load("f1");
+  indexA.attach(new MoveMemory());
+  const body = B.getMap("files").get("f1");
+
+  body.delete(4, 3);
+  B.commit();
+  A.import(B.export({ mode: "update", from: A.oplogVersion() }));
+  assert.equal(textOf(A), "one  three");
+  const [collapsed] = indexA.anchors("f1");
+  assert.deepEqual([collapsed.from, collapsed.to, collapsed.collapsed], [4, 4, true]);
+  assertIndexMatches(indexA, A);
+
+  body.insert(0, "before ");
+  B.commit();
+  A.import(B.export({ mode: "update", from: A.oplogVersion() }));
+  assert.equal(textOf(A), "before one  three");
+  const [shifted] = indexA.anchors("f1");
+  assert.deepEqual([shifted.from, shifted.to, shifted.collapsed], [11, 11, true]);
+  assertIndexMatches(indexA, A);
 });
 
 // ---------------------------------------------------------------------------
