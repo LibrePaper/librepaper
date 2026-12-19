@@ -444,8 +444,10 @@ async function openProject(params = {}) {
     closed = true;
     if (reconnectTimer !== null) clearTimeout(reconnectTimer);
     reconnectTimer = null;
-    try { await session.persist?.(); } catch { /* best effort on close */ }
+    // Send the departure while the socket is open and before disk I/O can
+    // exhaust the editor's shutdown wait.
     try { await modules.api?.close?.(); } catch { /* close the transport below */ }
+    try { await session.persist?.(); } catch { /* best effort on close */ }
     try { await modules.edits?.close?.(); } catch { /* close the transport below */ }
     for (const resolve of durableWaiters) resolve();
     durableWaiters.clear();

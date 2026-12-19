@@ -21,8 +21,9 @@ const port = 31000 + Math.floor(Math.random() * 20000);
 let owner;
 let comparisonOwner;
 let reader;
-const original = "# History acceptance\n\nThe red fox watches the quiet river.\n\nA paragraph to remove.\n";
-const revised = "# History acceptance\n\nThe blue fox watches the quiet river.\n\nA newly added paragraph.\n";
+const passage = "The quiet river bends south.";
+const original = `# History acceptance\n\nThe red fox watches.\n\n🌿 ${passage}\n\nA paragraph to remove.\n`;
+const revised = original.replace("red fox", "blue fox").replace("A paragraph to remove.", "A newly added paragraph.");
 const cookie = deployment.cookie;
 const browserBase = deployment.browserBase;
 
@@ -47,6 +48,36 @@ async function discussionSnapshot(path, session) {
     assert.equal(page.complete, true);
     return { id, body, creator, created, edited, mine, resolved, resolvedAt: resolved_at, replies: page.replies };
   }));
+}
+
+async function replaceSourceText(tab, before, after) {
+  await tab.evaluate(`(() => {
+    const before = ${JSON.stringify(before)};
+    const editor = document.querySelector(".cm-content");
+    const walker = document.createTreeWalker(editor, NodeFilter.SHOW_TEXT);
+    for (let node; (node = walker.nextNode());) {
+      const start = node.data.indexOf(before);
+      if (start < 0) continue;
+      const range = document.createRange();
+      range.setStart(node, start);
+      range.setEnd(node, start + before.length);
+      editor.focus();
+      const selection = getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+      return;
+    }
+    throw new Error("Could not find source text to replace: " + before);
+  })()`);
+  await tab.command("Input.insertText", { text: after });
+}
+
+function assertPassage(comment, source, fileId) {
+  const start = source.indexOf(passage);
+  const end = start + passage.length;
+  assert.equal(comment.attachment.status, "exact");
+  assert.equal(comment.attachment.resolved_file_id, fileId);
+  assert.deepEqual(comment.attachment.resolved_range_utf16, [start, end]);
 }
 
 async function main() {
@@ -77,6 +108,24 @@ async function main() {
     type: "reply", comment_id: firstThread.id, body: "First reply before the checkpoint.",
   }, authorCookie);
   assert.ok(firstThread.id && firstReply.id);
+  const { comment: anchoredThread } = await submit({
+    type: "comment", exact: passage, body: "Keep this description with the passage.",
+  });
+  const anchor = anchoredThread.original_anchor;
+  assert.equal(anchor.kind, "source_text");
+  assert.equal(anchor.target.exact, passage);
+  assert.ok(anchor.target.file_id && anchor.frontier);
+  assert.equal(anchor.target.start_utf16, original.indexOf(passage));
+  assert.equal(anchor.target.end_utf16, original.indexOf(passage) + passage.length);
+  const readAnchor = async () => {
+    const { comments } = await request(commentsPath);
+    const comment = comments.find(({ id }) => id === anchoredThread.id);
+    assert.ok(comment, "the passage discussion remains in the collection");
+    assert.deepEqual(comment.original_anchor, anchor, "the original passage identity is immutable");
+    return comment;
+  };
+  const originalPassage = await readAnchor();
+  assertPassage(originalPassage, original, anchor.target.file_id);
   const first = await request(`${historyPath}/current`, "PATCH", {
     label: "Original draft", request_id: randomUUID(),
   });
@@ -85,7 +134,8 @@ async function main() {
   await owner.navigate(new URL(`/docs/${slug}`, browserBase).href);
   await until("editor", () => owner.evaluate('!!document.querySelector(".cm-content")'));
   await until("initial source", () => owner.evaluate('document.querySelector(".cm-content")?.textContent.includes("red fox")'));
-  await owner.insert(revised, true);
+  await replaceSourceText(owner, "red fox", "blue fox");
+  await replaceSourceText(owner, "A paragraph to remove.", "A newly added paragraph.");
   try {
     await until("revised preview", async () => (await owner.text()).includes("blue fox"));
   } catch (error) {
@@ -123,8 +173,8 @@ async function main() {
   await submit({ type: "edit", comment_id: firstThread.id, reply_id: firstReply.id, body: replyBody }, authorCookie);
   await submit({ type: "resolve", comment_id: firstThread.id, resolved: true });
   const discussion = await discussionSnapshot(commentsPath);
-  assert.deepEqual(discussion.map(thread => thread.id), [firstThread.id, laterThread.id]);
-  const [earlier, later] = discussion;
+  assert.deepEqual(discussion.map(thread => thread.id), [firstThread.id, anchoredThread.id, laterThread.id]);
+  const [earlier, , later] = discussion;
   assert.equal(earlier.body, threadBody);
   assert.equal(earlier.creator, firstThread.creator);
   assert.equal(earlier.mine, true);
@@ -141,7 +191,7 @@ async function main() {
   ]);
   assert.ok(earlier.replies[0].edited);
   const coauthorDiscussion = await discussionSnapshot(commentsPath, authorCookie);
-  assert.deepEqual(coauthorDiscussion.map(thread => thread.mine), [false, true]);
+  assert.deepEqual(coauthorDiscussion.map(thread => thread.mine), [false, false, true]);
   assert.deepEqual(coauthorDiscussion[0].replies.map(reply => reply.mine), [true, false]);
 
   // The read link still needs a registered identity. This distinct account
@@ -201,12 +251,15 @@ async function main() {
   })()`);
   assert.match(fileSummary.name, /document\.md/);
   assert.ok(fileSummary.stepper && !fileSummary.none, "the comparison reports that document.md changed");
-  await owner.insert(revised.replace("blue fox", "green fox"), true);
+  await replaceSourceText(owner, "blue fox", "green fox");
   await until("newer edit is durable", async () => {
     const snapshot = await request(`/api/documents/${slug}/snapshot`);
     return snapshot.texts?.["document.md"] === revised.replace("blue fox", "green fox");
   });
   await until("newer edit reached the comparison tab", async () => (await comparisonOwner.text()).includes("green fox"));
+  const beforeRestore = await readAnchor();
+  assertPassage(beforeRestore, revised.replace("blue fox", "green fox"), anchor.target.file_id);
+  assert.notEqual(beforeRestore.attachment.tree_digest, originalPassage.attachment.tree_digest);
   assert.ok(await comparisonOwner.evaluate(`document.querySelector('.cm-merge-b .cm-content')?.textContent.includes('blue fox')`),
     "the selected comparison keeps its captured current source until refreshed");
   // The old "Refresh" button is now the icon button "Reload the latest version".
@@ -230,6 +283,9 @@ async function main() {
   assert.deepEqual(await discussionSnapshot(commentsPath), discussion, "restoring source preserves the current discussion");
   assert.deepEqual(await discussionSnapshot(commentsPath, authorCookie), coauthorDiscussion,
     "the second author reads the same discussion and ownership after restore");
+  const afterRestore = await readAnchor();
+  assertPassage(afterRestore, original, anchor.target.file_id);
+  assert.equal(afterRestore.attachment.tree_digest, originalPassage.attachment.tree_digest);
   console.log("history e2e: reader role, owner comparison refresh, restore, durable source, and discussion passed");
 }
 
