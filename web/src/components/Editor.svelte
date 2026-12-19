@@ -929,7 +929,7 @@
   function visualEditOptions() {
     return { tracked, me, schedulePrune: scheduleIdlePrune };
   }
-  function makeFileTarget(owner, id, textId, path) {
+  function makeFileTarget(owner, id, textId, path, restoreVisualFocus) {
     const ownerSession = session;
     const drafts = recovery;
     const isCurrent = () => ownerSession === session && owner === session?.doc &&
@@ -942,7 +942,7 @@
     const matchesPane = pane => Boolean(pane && pane.mountToken() !== previousPaneToken &&
       pane.mountedFile() === id && pane.mountedContainer() === textId);
     const ownsPane = pane => matchesPane(pane) && isCurrent();
-    const target = { owner, id, path, isCurrent, ownsPane, matchesPane,
+    const target = { owner, id, path, isCurrent, ownsPane, matchesPane, restoreVisualFocus,
       editFile: { doc: owner, fileId: id, path, containerId: textId },
       getEditSnapshot,
       getVisualHistory,
@@ -2082,10 +2082,10 @@
     if (editable && healLineEndings(getTextFromDoc(id))) session.doc.commit({ origin: LINE_ENDINGS_ORIGIN });
   }
 
-  function bindEditorFile(id, textId, path = directoryPath(activeDocument, id)) {
+  function bindEditorFile(id, textId, path = directoryPath(activeDocument, id), restoreVisualFocus = false) {
     editorController.bindFile(id, textId);
     healFile(id);
-    fileTarget = makeFileTarget(activeDocument, id, textId, path);
+    fileTarget = makeFileTarget(activeDocument, id, textId, path, restoreVisualFocus);
     editHistory?.setVisualMode(Boolean(useProseMirror));
     editorController.setSurface(useProseMirror ? "visual" : "source");
   }
@@ -2390,6 +2390,7 @@
     const handoff = selection && text && source === text.toString() &&
       editorController.isCurrentVisualSelection(showing, text.id, selection)
       ? { source, selection } : null;
+    const retainFocus = Boolean(sameText && (pane?.isFocused() || view?.hasFocus));
     if (pane) publishVisualSelection(doc, text, session.ephemeral, null, null);
 
     sourceSelection = null;
@@ -2400,9 +2401,9 @@
     const draft = recovery?.get(showing);
     if (draft && oldTarget) oldTarget.onRecovery(showing, { ...draft, stale: true, reason: "source-changed" });
     if (text) {
-      bindEditorFile(showing, text.id, path);
+      bindEditorFile(showing, text.id, path, retainFocus);
       if (handoff) sourceSelection = { target: fileTarget, ...handoff };
-      if (pane && !useProseMirror) focusSource = pane.isFocused();
+      if (pane && !useProseMirror) focusSource = retainFocus;
       if (view && !useProseMirror) {
         if (sameText) {
           reconcileShown();
@@ -2986,6 +2987,7 @@
     {@const boundTarget = fileTarget}
     <ProseMirrorPane
       bind:this={pmPane}
+      restoreFocus={boundTarget.restoreVisualFocus}
       readSourceSelection={boundTarget.readSourceSelection}
       restoreSourceSelection={boundTarget.restoreSourceSelection}
       isActive={(paneToken) => pmPane?.mountToken() === paneToken

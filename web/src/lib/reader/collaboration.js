@@ -94,6 +94,7 @@ export function createReaderCollaboration({
   let session = null;
   let document_ = null;
   let disposed = false;
+  let closed = false;
   // The document was fetched moments ago by the boot that started this
   // collaboration, so the first time the socket comes up there is nothing to
   // re-check. A document restored from the offline copy gets no shortcut (it
@@ -126,6 +127,7 @@ export function createReaderCollaboration({
 
   /** @param {RoomMessage} message */
   function send(message) {
+    if (disposed) return undefined;
     // Updates made while a socket is reconnecting remain in the local
     // document. `start()` catches them up after the server identity check.
     if (message.type?.startsWith("doc-update") && !session?.joined) return undefined;
@@ -297,19 +299,15 @@ export function createReaderCollaboration({
   }
 
   function close() {
-    if (disposed) return;
+    if (closed) return;
+    // Gate callbacks immediately. Retain any resources whose cleanup threw
+    // so the next close can retry them.
     disposed = true;
     reconnects.cancel();
-    sessions.cancel();
-    clearRetry();
-    filesCleanup?.();
-    filesCleanup = null;
-    presenceCleanup?.();
-    presenceCleanup = null;
-    session?.leave();
-    session = null;
+    disposeSession();
     room?.close();
     room = null;
+    closed = true;
   }
 
   return {
@@ -331,7 +329,7 @@ export function createReaderCollaboration({
       };
     },
     sendLive(message) {
-      return room?.sendLive?.(message) || { ok: false, error: new Error("room is closed") };
+      return (!disposed && room?.sendLive?.(message)) || { ok: false, error: new Error("room is closed") };
     },
   };
 }

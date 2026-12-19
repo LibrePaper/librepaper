@@ -7,7 +7,7 @@
   import { VERBS } from "../lib/annotating.js";
   import { rankEntries, entryLabel, entryDetail } from "../lib/bibliography.js";
 
-  let { readSourceSelection, restoreSourceSelection, format, spellcheck = false, project, subscribeProject = null, sourcePath = null, fileId, activeFile, isActive = () => true, bibliography = [], keys = "default", review = null, recoveryDraft = null, quartoResults = null, onRecovery = () => {}, onCaret = () => {}, editFile, getEditSnapshot, getVisualHistory, submitVisualEdit, onEditInSource = null, canEditInSource = false, peers = [], onPresence = () => {} } = $props();
+  let { restoreFocus = false, readSourceSelection, restoreSourceSelection, format, spellcheck = false, project, subscribeProject = null, sourcePath = null, fileId, activeFile, isActive = () => true, bibliography = [], keys = "default", review = null, recoveryDraft = null, quartoResults = null, onRecovery = () => {}, onCaret = () => {}, editFile, getEditSnapshot, getVisualHistory, submitVisualEdit, onEditInSource = null, canEditInSource = false, peers = [], onPresence = () => {} } = $props();
   let host = $state(null);
   let editor;
   let activeMarks = $state(/** @type {string[]} */ ([]));
@@ -329,6 +329,12 @@
         const pending = pendingSourceSelection;
         pendingSourceSelection = null;
         selectSource(pending.anchor, pending.head, pending.focus, pending.flash);
+      }
+      const document = host.ownerDocument;
+      // A rename replaces a focused editor node. Another control may have
+      // taken focus while the new format was loading.
+      if (restoreFocus && document.activeElement === document.body && isActive(token)) {
+        editor.focus();
       }
       updateNativeCopyAvailability();
     }

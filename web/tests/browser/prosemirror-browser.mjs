@@ -112,7 +112,14 @@ async function checkRenameAcrossVisualFormats(page) {
   await page.waitForFunction(() => window.currentEditorCursor());
   assert.equal(await rename("moved.md"), null);
   await assertSelection();
-  assert.equal(await page.evaluate(() => window.currentEditorCursor()), null);
+  const waitForVisualFocus = () => page.waitForFunction(() =>
+    document.activeElement?.classList.contains("pmv2-content") && window.currentEditorCursor());
+  await waitForVisualFocus();
+  await page.keyboard.press("x");
+  assert.equal(await page.evaluate(() => window.currentText()), "x sentence.");
+  await page.keyboard.press("Control+z");
+  await page.waitForFunction(initial => window.currentText() === initial, initial);
+  await page.evaluate(select);
 
   assert.equal(await rename("paper.html"), null);
   await source.getByText(initial, { exact: true }).waitFor();
@@ -126,6 +133,11 @@ async function checkRenameAcrossVisualFormats(page) {
   await visual.getByText(initial, { exact: true }).waitFor();
   await source.waitFor({ state: "hidden" });
   await assertSelection();
+  await waitForVisualFocus();
+  await page.keyboard.press("x");
+  assert.equal(await page.evaluate(() => window.currentText()), "x sentence.");
+  await page.keyboard.press("Control+z");
+  await page.waitForFunction(initial => window.currentText() === initial, initial);
 
   assert.equal(await rename("edited.html"), null);
   await source.getByText(initial, { exact: true }).waitFor();
@@ -133,6 +145,18 @@ async function checkRenameAcrossVisualFormats(page) {
   await page.keyboard.press("End");
   await page.keyboard.press("x");
   assert.equal(await page.evaluate(() => window.currentText()), initial + "x");
+
+  await page.evaluate(() => {
+    const button = document.createElement("button");
+    button.id = "rename-focus-control";
+    button.textContent = "Outside editor";
+    document.querySelector(".editorhost").before(button);
+  });
+  await page.locator("#rename-focus-control").click();
+  assert.equal(await rename("unfocused.md"), null);
+  await visual.getByText(initial + "x", { exact: true }).waitFor();
+  assert.equal(await page.evaluate(() => document.activeElement?.id), "rename-focus-control");
+  assert.equal(await page.evaluate(() => window.currentEditorCursor()), null);
 }
 
 async function checkSourceAfterTextReplacement(page) {

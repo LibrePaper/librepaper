@@ -1261,6 +1261,46 @@ for (const status of [401, 403, 404, 429, 503]) {
     `${status} during disconnect does not send another doc-open`);
 }
 
+// A failed room close can be retried without reopening callbacks or leaving
+// the session a second time.
+{
+  const fake = fakeCollaboration();
+  const failure = new Error("room close failed");
+  let roomOptions;
+  let roomCloses = 0;
+  let sessionLeaves = 0;
+  const events = [];
+  const collaboration = createReaderCollaboration({
+    slug: "example",
+    openRoom: (_slug, options) => {
+      roomOptions = options;
+      return {
+        close() {
+          if (++roomCloses === 1) throw failure;
+        },
+      };
+    },
+    collab: fake.module,
+    getCanEdit: () => true,
+    onConnected: () => events.push("connected"),
+    onMessage: () => events.push("message"),
+    onState: () => events.push("state"),
+  });
+  collaboration.start({ created_at: "first", role: "editor" });
+  const leave = fake.session.leave.bind(fake.session);
+  fake.session.leave = () => { sessionLeaves++; leave(); };
+
+  assert.throws(() => collaboration.close(), (error) => error === failure);
+  await roomOptions.onConnected(true);
+  roomOptions.onMessage({ type: "doc-peers", count: 2 });
+  fake.session.joinOptions.onState({ pending: 1 });
+  assert.deepEqual(events, []);
+  collaboration.close();
+  collaboration.close();
+  assert.equal(sessionLeaves, 1);
+  assert.equal(roomCloses, 2);
+}
+
 // Late notifications cannot reach a disposed reader. Two halves: the session
 // used here is the real one, with a persistence adapter whose write lands
 // after teardown; and a deliberately unguarded fake, which is what makes this
