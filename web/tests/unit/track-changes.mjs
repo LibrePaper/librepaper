@@ -20,6 +20,7 @@ import {
   accept,
   adoptResolved,
   listChanges,
+  planEditBatches,
   planEdits,
   plannedWrite,
   prune,
@@ -46,6 +47,35 @@ const fixtures = JSON.parse(
 const ME = { who: "me", author: "Me" };
 const BOB = { who: "bob", author: "Bob" };
 const ALICE = { who: "alice", author: "Alice" };
+
+// Stage 6a: the CodeMirror adapter's batch planner must preserve the role and
+// tracking decisions made by the existing per-transaction planner.
+for (const me of [ME, BOB]) {
+  for (const untracked of [false, true]) {
+    let id = 0;
+    const opts = { now: 10, untracked, mintId: () => `batch-${++id}` };
+    const batches = [
+      { before: "abcdef", edits: [{ from: 2, to: 2, insert: "XY" }] },
+      { before: "abXYcdef", edits: [{ from: 2, to: 4, insert: "" }] },
+    ];
+    let expected = { changes: [], gaps: [] };
+    const touched = new Set();
+    for (const batch of batches) {
+      const next = planEdits(batch.before, expected, batch.edits, me, opts);
+      for (const item of [...next.changes, ...next.gaps]) if (item.state !== "kept") touched.add(item.id);
+      expected = {
+        changes: next.changes.filter((item) => item.state !== "removed"),
+        gaps: next.gaps.filter((item) => item.state !== "removed"),
+      };
+    }
+    id = 0;
+    const actual = planEditBatches({ changes: [], gaps: [] }, batches, me, opts);
+    assert.deepEqual(actual.state, expected, `role ${me.who}, untracked ${untracked}`);
+    assert.deepEqual([...actual.touched].sort(), [...touched].sort());
+    assert.equal(actual.batches, 2);
+    assert.equal(actual.batchEdits, null);
+  }
+}
 
 const byPlace = (a, b) => a.from - b.from || a.to - b.to || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 const byAt = (a, b) => a.at - b.at;

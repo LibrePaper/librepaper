@@ -101,6 +101,37 @@ export function planEdits(before, state, edits, me, { run = null, now, mintId, u
   };
 }
 
+/**
+ * Plan the local text-changing transactions from one CodeMirror update as a
+ * single tracked-change batch. Each batch is expressed in the coordinates of
+ * its own starting source; plans are chained and the writer persists the
+ * final state once. Keeping this orchestration here lets the existing writer
+ * remain responsible for transaction ordering and persistence without making
+ * tracking decisions depend on CodeMirror types.
+ *
+ * @param {PlannedState | FileState} initial Resolved tracking state
+ * @param {Array<{ before: string, edits: Edit[] }>} batches
+ * @param {{ who: string, author: string }} me
+ * @param {{ run?: string | null, now: number, mintId: () => string, untracked?: boolean }} opts
+ */
+export function planEditBatches(initial, batches, me, opts) {
+  let state = initial;
+  const touched = new Set();
+  let onlyBatchEdits = null;
+  for (const batch of batches) {
+    // The caller supplies each transaction's exact start text. Retaining this
+    // in the plan makes the CodeMirror adapter's ordering explicit.
+    const plan = planEdits(batch.before, state, batch.edits, me, opts);
+    for (const item of [...plan.changes, ...plan.gaps]) if (item.state !== "kept") touched.add(item.id);
+    state = {
+      changes: plan.changes.filter((change) => change.state !== "removed"),
+      gaps: plan.gaps.filter((gap) => gap.state !== "removed"),
+    };
+    onlyBatchEdits = batch.edits;
+  }
+  return { state, touched, batches: batches.length, batchEdits: batches.length === 1 ? onlyBatchEdits : null };
+}
+
 function hasSpan(c) {
   return c.to > c.from;
 }

@@ -306,7 +306,7 @@
   import { commentMarks, commentMarksField, setCommentMarks as setCommentMarksEffect } from "../lib/source-comment-marks.js";
   import { authorshipRuns, summarize, markSpans } from "../lib/authorship.js";
   import { authorshipMarks, setAuthorshipMarks } from "../lib/authorship-marks.js";
-  import { CHANGES, PRUNE_ORIGIN, planEdits, plannedWrite, writePlanned, writtenState, resolveFile, resolveFileCached, adoptResolved, shiftResolved, trackedSplices, untrackedSplices, prune } from "../lib/track-changes.js";
+  import { CHANGES, PRUNE_ORIGIN, planEditBatches, plannedWrite, writePlanned, writtenState, resolveFile, resolveFileCached, adoptResolved, shiftResolved, trackedSplices, untrackedSplices, prune } from "../lib/track-changes.js";
   import { DIRECTORY_ORIGIN } from "../lib/project-session.js";
   import { ANCHORS_ORIGIN, composeEdits, fragmentRangesFor } from "../lib/anchors.js";
   import { projectDirectory, projectPaths } from "../lib/projection.js";
@@ -630,12 +630,7 @@
           // the LoroText already. Each one is planned against the text it
           // started from, chained, and the result is written once so that no
           // cursor is made at an intermediate offset.
-          let state = snapshot;
-          const touched = new Set();
-          // The edits of the one transaction that changed the document, which
-          // is all a written state is derived for; with more it is resolved.
-          let batchEdits = null;
-          let batches = 0;
+          const batches = [];
           const now = Date.now();
           // An untracked edit that touches no span and no gap only moves what
           // lies after it, so the resolved state is shifted instead of planned,
@@ -663,31 +658,24 @@
               transaction.changes.iterChanges((fromA, toA, fromB, toB, insert) => {
                 edits.push({ from: fromA, to: toA, insert: insert.sliceString(0, insert.length, "\n") });
               });
-              batches += 1;
-              batchEdits = edits;
-              /** @type {any} */
-              const plan = planEdits(transaction.startState.doc.toString(), state, edits, me, {
-                run: null,
-                untracked: !tracked,
-                now,
-                mintId: () => crypto.randomUUID(),
-              });
-              for (const item of [...plan.changes, ...plan.gaps]) if (item.state !== "kept") touched.add(item.id);
-              state = {
-                changes: plan.changes.filter((change) => change.state !== "removed"),
-                gaps: plan.gaps.filter((gap) => gap.state !== "removed"),
-              };
+              batches.push({ before: transaction.startState.doc.toString(), edits });
             }
-            if (touched.size) {
+            const plannedBatches = planEditBatches(snapshot, batches, me, {
+              run: null,
+              untracked: !tracked,
+              now,
+              mintId: () => crypto.randomUUID(),
+            });
+            if (plannedBatches.touched.size) {
               // Everything the batch touched is written once, against the final
               // text; the rest keeps its cursors, and so does a gap that no
               // step touched.
-              const planned = plannedWrite(snapshot, state, touched);
+              const planned = plannedWrite(snapshot, plannedBatches.state, plannedBatches.touched);
               const written = writePlanned(doc, fileId, planned);
               // What was written is what the next read would resolve to, so it
               // is handed to the cache instead of being read back. A plan the
               // records do not obviously match is resolved, as before.
-              const adopted = writtenState(doc, planned, written, snapshot, batches === 1 ? batchEdits : null);
+              const adopted = writtenState(doc, planned, written, snapshot, plannedBatches.batchEdits);
               if (adopted) adoptResolved(doc, fileId, adopted);
               // The anchors plugin runs behind this one and needs the ids that
               // the deletions of this update were stored under. Gaps resolve in
