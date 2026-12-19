@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { LoroDoc, LoroText } from "loro-crdt";
-import { AnchorIndex } from "../../src/lib/anchors.js";
-import { createEditTransactionGroups, readEditSnapshot, submitEditTransaction, validateEditPlan } from "../../src/lib/edit-transactions.js";
+import { AnchorIndex, MoveMemory } from "../../src/lib/anchors.js";
+import { acknowledgeEditPlan, createEditTransactionGroups, readEditSnapshot, submitEditTransaction, validateEditPlan } from "../../src/lib/edit-transactions.js";
 
 function fixture() {
   const doc = new LoroDoc();
@@ -101,6 +101,30 @@ test("an empty plan acknowledges its revision without touching tracking or ancho
   assert.equal(doc.opCount(), base.revision);
 });
 
+test("inserts with carriage returns are rejected before the source can change", () => {
+  const { doc, base, plan, readSnapshot } = fixture();
+  for (const insert of ["\r", "\r\n"]) {
+    const intent = { ...plan, source: `${insert}${base.source}`, changes: [{ from: 0, to: 0, expected: "", insert }] };
+    assert.equal(validateEditPlan(intent, base), null);
+    assert.equal(submitEditTransaction(intent, { readSnapshot }).accepted, false);
+  }
+  assert.equal(doc.opCount(), base.revision);
+  assert.equal(readSnapshot().source, base.source);
+});
+
+test("changed source needs a newer revision and a failed acknowledgment reports a committed edit", () => {
+  const { doc, base, plan, readSnapshot } = fixture();
+  const unchanged = { ...plan, changes: [], source: base.source };
+  assert.equal(acknowledgeEditPlan(unchanged, base), base);
+
+  const result = submitEditTransaction(plan, {
+    readSnapshot: id => readEditSnapshot(doc, id, base.file.path, base.revision),
+  });
+  assert.deepEqual(result, { accepted: false, reason: "result-mismatch", committed: true });
+  assert.equal(readSnapshot().source, plan.source);
+  assert.ok(readSnapshot().revision > base.revision);
+});
+
 test("an insertion with an anchor index requires its move memory before the source changes", () => {
   const { doc, base, plan, readSnapshot } = fixture();
   const anchors = new AnchorIndex(doc);
@@ -113,6 +137,22 @@ test("an insertion with an anchor index requires its move memory before the sour
   assert.equal(readSnapshot().source, base.source);
   assert.equal(anchors.get("f"), cached);
   assert.equal(anchors.get("f").text, base.source);
+});
+
+test("headless submission refreshes a stale anchor cache before recording edits", () => {
+  const { text, base, plan, readSnapshot } = fixture();
+  const anchors = new AnchorIndex(base.file.doc);
+  anchors.load("f");
+  text.insert(0, "prefix ");
+  base.file.doc.commit();
+  const live = readSnapshot();
+  assert.equal(anchors.get("f").text, base.source);
+
+  const intent = { ...plan, baseSource: live.source, baseRevision: live.revision,
+    source: `${live.source}!`, changes: [{ from: live.source.length, to: live.source.length, expected: "", insert: "!" }] };
+  const result = submitEditTransaction(intent, { readSnapshot, anchors, anchorMemory: new MoveMemory() });
+  assert.equal(result.accepted, true);
+  assert.equal(anchors.get("f").text, intent.source);
 });
 
 test("selection endpoints must be valid UTF-16 offsets in the planned result", () => {

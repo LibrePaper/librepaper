@@ -56,7 +56,7 @@ export function validateEditPlan(plan, live) {
   let end = 0;
   for (const { from, to, insert, expected } of changes) {
     if (from < end || to < from || to > base.length ||
-        typeof insert !== "string" || /[\ud800-\udfff]/u.test(insert) || splitsPair(base, from) || splitsPair(base, to) ||
+        typeof insert !== "string" || /[\r\ud800-\udfff]/u.test(insert) || splitsPair(base, from) || splitsPair(base, to) ||
         base.slice(from, to) !== expected) return null;
     end = to;
   }
@@ -71,7 +71,8 @@ export function validateEditPlan(plan, live) {
 /** @param {EditPlan} plan @param {EditSnapshot | null} result */
 export function acknowledgeEditPlan(plan, result) {
   return result && sameFile(plan.file, result.file) && result.source === plan.source &&
-    Number.isInteger(result.revision) && result.revision >= plan.baseRevision ? result : null;
+    Number.isInteger(result.revision) && result.revision >= plan.baseRevision &&
+    (plan.source === plan.baseSource || result.revision > plan.baseRevision) ? result : null;
 }
 
 /** Keep the boundary after an isolated edit, even when the following edit is ordinary typing. */
@@ -169,6 +170,7 @@ function coalesceEdits(changes) {
 
 /** Submit a synchronous edit to a Loro document without a mounted editor. The
  * adapter owns the live file lookup, source revision and capability gate.
+ * A committed mismatch requires reconciliation before another submission.
  * @param {EditPlan} plan
  * @param {{readSnapshot: (fileId: string) => EditSnapshot | null, anchors?: import('./anchors.js').AnchorIndex, anchorMemory?: import('./anchors.js').MoveMemory, tracked?: boolean, me?: {who: string, author: string}, origin?: string, selection?: {anchor: number, head: number}, schedulePrune?: () => void}} options
  */
@@ -187,7 +189,7 @@ export function submitEditTransaction(plan, { readSnapshot, anchors, anchorMemor
   if (!edits.length) return { accepted: true, snapshots: [live], selection };
 
   const snapshot = captureBoundTracking(doc, fileId);
-  anchors?.get(fileId);
+  if (anchors && anchors.get(fileId).text !== live.source) anchors.load(fileId);
   let shift = 0;
   for (const { from, to, insert } of edits) {
     const removed = to - from;
@@ -200,6 +202,6 @@ export function submitEditTransaction(plan, { readSnapshot, anchors, anchorMemor
   const createdFragments = commitBoundTracking({ doc, fileId, snapshot, readBatches: () => batches, tracked, me: me ?? { who: "", author: "" }, schedulePrune });
   if (anchors) commitBoundAnchors({ doc, fileId, anchors, anchorMemory, batches, createdFragments });
   const result = acknowledgeEditPlan(plan, readSnapshot(fileId));
-  if (!result || text.toString() !== result.source) return { accepted: false, reason: "result-mismatch" };
+  if (!result || text.toString() !== result.source) return { accepted: false, reason: "result-mismatch", committed: true };
   return { accepted: true, snapshots: [result], selection };
 }

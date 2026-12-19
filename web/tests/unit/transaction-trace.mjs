@@ -126,12 +126,14 @@ test("shared transaction matches the CodeMirror source, tracking and anchor comm
   const start = EditorState.create({ doc: SOURCE });
   legacyUpdate(previous, [start.update({ changes: EDITS })]);
 
-  const target = editTarget(shared, () => 0);
+  const target = editTarget(shared, () => shared.doc.opCount());
   const plan = proposedEdit(target.readSnapshot());
   const selection = { anchor: 5, head: 3 };
   const result = submitEditTransaction(plan, { ...target, selection });
   assert.equal(result.accepted, true);
   assert.deepEqual(result.selection, selection);
+  assert.equal(result.snapshots[0].revision, shared.doc.opCount());
+  assert.ok(result.snapshots[0].revision > plan.baseRevision);
   assert.deepEqual(shared.commits, previous.commits);
   assert.deepEqual(shared.commits.map(({ origin }) => origin), ["", "", ANCHORS_ORIGIN]);
   assert.deepEqual(shared.commits.at(-1).anchors[0].fragment, { at: 4, text: "two" });
@@ -200,7 +202,7 @@ test("adjacent replacements match CodeMirror's tracked deletion and anchor", () 
   const start = EditorState.create({ doc: SOURCE });
   legacyUpdate(previous, [start.update({ changes: edits })]);
 
-  const target = editTarget(shared, () => 0);
+  const target = editTarget(shared, () => shared.doc.opCount());
   const live = target.readSnapshot();
   const plan = {
     file: live.file,
@@ -209,7 +211,10 @@ test("adjacent replacements match CodeMirror's tracked deletion and anchor", () 
     source: "one AB three",
     changes: edits.map((edit) => ({ ...edit, expected: live.source.slice(edit.from, edit.to) })),
   };
-  assert.equal(submitEditTransaction(plan, target).accepted, true);
+  const result = submitEditTransaction(plan, target);
+  assert.equal(result.accepted, true);
+  assert.equal(result.snapshots[0].revision, shared.doc.opCount());
+  assert.ok(result.snapshots[0].revision > plan.baseRevision);
   assert.deepEqual(shared.commits, previous.commits);
   const final = shared.commits.at(-1);
   assert.equal(final.source, "one AB three");
