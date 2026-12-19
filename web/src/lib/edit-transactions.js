@@ -40,7 +40,7 @@ function sameFile(a, b) {
   return a?.doc === b.doc && a.fileId === b.fileId && a.path === b.path && a.containerId === b.containerId;
 }
 
-function splitsPair(source, offset) {
+export function splitsPair(source, offset) {
   const before = source.charCodeAt(offset - 1), after = source.charCodeAt(offset);
   return before >= 0xd800 && before <= 0xdbff && after >= 0xdc00 && after <= 0xdfff;
 }

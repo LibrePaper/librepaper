@@ -155,6 +155,17 @@ window.splitSurrogateInsertCheck = async () => {
   component.releaseInsertContext(context);
   return { ok, editor: view().state.doc.toString(), active: session.textOf(file).toString(), auxiliary: session.textOf(auxiliary).toString() };
 };
+window.splitActiveSurrogateInsertCheck = async () => {
+  await setupInsert('markdown', 'A😀B');
+  view().dispatch({ selection: { anchor: 4 } });
+  const context = component.getInsertContext();
+  const ok = component.applyInsertResult({
+    text: 'BAD',
+    additionalEdits: [{ from: 2, to: 2, insert: 'BAD' }],
+  }, context);
+  component.releaseInsertContext(context);
+  return { ok, editor: view().state.doc.toString(), active: session.textOf(file).toString() };
+};
 window.sourceBibliographyContainerCheck = async () => {
   const path = 'container-check.bib';
   const source = ${JSON.stringify('---\nbibliography: container-check.bib\n---\n\nBefore AFTER')};
@@ -702,6 +713,9 @@ try {
   assert.deepEqual(await evaluate("splitSurrogateInsertCheck()"), {
     ok: false, editor: "Before AFTER", active: "Before AFTER", auxiliary: "A😀B",
   }, "an auxiliary edit that splits a surrogate pair is rejected before changing the active file");
+  assert.deepEqual(await evaluate("splitActiveSurrogateInsertCheck()"), {
+    ok: false, editor: "A😀B", active: "A😀B",
+  }, "an additional edit that splits a surrogate pair in the active file is rejected before dispatch");
   assert.deepEqual(await evaluate("sourceBibliographyContainerCheck()"), {
     refused: true, untouched: true, insertedWhileStale: false, rebound: true, focused: false, insertedAfterRebind: false,
   }, "Source rejects stale writes, then rebinds without taking focus or reviving an old Insert target");
