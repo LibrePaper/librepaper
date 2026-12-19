@@ -50,6 +50,33 @@ import { requireChromiumExecutable } from "../helpers/browser-executable.mjs";
 const here = dirname(fileURLToPath(import.meta.url));
 const root = dirname(dirname(dirname(here)));
 
+async function checkBackwardSelectionAcrossModes(page) {
+  const source = "Alpha🙂é beta.\n\nFollowing paragraph.";
+  const expected = { anchor: 13, head: 5 };
+  const visual = page.locator(".pmv2-content");
+  const sourcePane = page.locator(".editorhost .cm-content");
+  const assertSelection = async () => {
+    const selection = await page.evaluate(() => {
+      const { anchor, head } = window.editorComponent().activeSelection();
+      return { anchor, head };
+    });
+    assert.deepEqual(selection, expected);
+    assert.equal(await page.evaluate(() => window.currentText()), source);
+  };
+
+  await page.evaluate(source => window.mountCustomPaper("markdown", source), source);
+  await visual.waitFor({ state: "visible" });
+  await page.evaluate(({ anchor, head }) => window.editorComponent().selectIn(window.activeFile(), anchor, head), expected);
+  await assertSelection();
+  await page.evaluate(() => window.switchSource(false));
+  await sourcePane.waitFor({ state: "visible" });
+  await assertSelection();
+  assert.equal(await page.evaluate(() => window.editorComponent().text(window.activeFile())), source);
+  await page.evaluate(() => window.switchSource(true));
+  await visual.waitFor({ state: "visible" });
+  await assertSelection();
+}
+
 async function checkVisualWriter(page) {
   const source = "Alpha beta.\n\nFollowing paragraph.";
   const inserted = source.replace("Alpha", "Alpha🙂é");
@@ -447,6 +474,7 @@ try {
       const stalePane = await page.evaluate("staleVisualPaneCheck()");
       assert.equal(stalePane.after, stalePane.before, "a detached Visual pane cannot commit an edit to the active file");
       assert.equal(stalePane.detached, true, "switching to Source detaches the old Visual pane");
+      await checkBackwardSelectionAcrossModes(page);
       await checkVisualWriter(page);
       await checkV2TableNavigation(page);
       await checkV2Org(page);

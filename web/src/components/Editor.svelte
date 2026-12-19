@@ -1016,11 +1016,23 @@
       ? readEditSnapshot(owner, id, pathOfDoc(owner, id), selectionRevision) : null;
     const isCurrent = () => owner === session?.doc && id === showing && targetView === view;
     const getVisualHistory = () => isCurrent() ? editHistory : null;
-    return { owner, id, view: targetView, path,
+    const mirrorMatches = (source) => isCurrent() && targetView.state.doc.toString() === source;
+    return { owner, id, path,
       editFile: { doc: owner, fileId: id, containerId: getTextFromDoc(id)?.id },
       getEditSnapshot,
       getVisualHistory,
-      mirrorMatches: (source) => isCurrent() && targetView.state.doc.toString() === source,
+      mirrorMatches,
+      canEditSource: () => Boolean(targetView && !targetView.state.readOnly),
+      readSourceSelection(source) {
+        if (!mirrorMatches(source)) return undefined;
+        const { anchor, head } = targetView.state.selection.main;
+        return { anchor, head };
+      },
+      restoreSourceSelection(source, selection) {
+        if (mirrorMatches(source)) {
+          targetView.dispatch({ selection: EditorSelection.range(selection.anchor, selection.head) });
+        }
+      },
       submitVisualEdit(plan) {
         if (targetView !== view || targetView.state.readOnly) return null;
         const history = getVisualHistory();
@@ -2877,7 +2889,7 @@
 
 {#if useProseMirror && pmTarget}
   {#key pmTarget}
-    <ProseMirrorPane bind:this={pmPane} target={pmTarget.view} isActive={(paneToken) => pmPane?.mountToken() === paneToken && pmTarget?.id === showing && pmTarget?.owner === session?.doc} format={documentFormat(pmTarget.path)} spellcheck={proofing !== "off" && !usesHarper(proofing, documentFormat(pmTarget.path), () => pmTarget.getEditSnapshot()?.source ?? "")} project={() => paperProject(pmTarget.path)} subscribeProject={(refresh) => watchIncludeFiles(refresh, pmTarget.id)} sourcePath={pmTarget.path} fileId={pmTarget.id} bibliography={bibliographyEntries()} keys={keys} review={pmReview} quartoResults={(path) => quartoResults?.(path) ?? null} {resultsRevision} recoveryDraft={pmRecoveryByFile[pmTarget.id] ?? null} onRecovery={pmTarget.onRecovery} onCaret={() => oncaret?.()} getVisualHistory={pmTarget.getVisualHistory} mirrorMatches={pmTarget.mirrorMatches} editFile={pmTarget.editFile} getEditSnapshot={pmTarget.getEditSnapshot} submitVisualEdit={pmTarget.submitVisualEdit} activeFile={() => pmTarget?.id} onEditInSource={onEditInSource} canEditInSource={Boolean(onEditInSource) && !tracked && !suggestOnly} peers={remoteVisualPeers} onPresence={visualSelectionChanged} />
+    <ProseMirrorPane bind:this={pmPane} canEditSource={pmTarget.canEditSource} readSourceSelection={pmTarget.readSourceSelection} restoreSourceSelection={pmTarget.restoreSourceSelection} isActive={(paneToken) => pmPane?.mountToken() === paneToken && pmTarget?.id === showing && pmTarget?.owner === session?.doc} format={documentFormat(pmTarget.path)} spellcheck={proofing !== "off" && !usesHarper(proofing, documentFormat(pmTarget.path), () => pmTarget.getEditSnapshot()?.source ?? "")} project={() => paperProject(pmTarget.path)} subscribeProject={(refresh) => watchIncludeFiles(refresh, pmTarget.id)} sourcePath={pmTarget.path} fileId={pmTarget.id} bibliography={bibliographyEntries()} keys={keys} review={pmReview} quartoResults={(path) => quartoResults?.(path) ?? null} {resultsRevision} recoveryDraft={pmRecoveryByFile[pmTarget.id] ?? null} onRecovery={pmTarget.onRecovery} onCaret={() => oncaret?.()} getVisualHistory={pmTarget.getVisualHistory} mirrorMatches={pmTarget.mirrorMatches} editFile={pmTarget.editFile} getEditSnapshot={pmTarget.getEditSnapshot} submitVisualEdit={pmTarget.submitVisualEdit} activeFile={() => pmTarget?.id} onEditInSource={onEditInSource} canEditInSource={Boolean(onEditInSource) && !tracked && !suggestOnly} peers={remoteVisualPeers} onPresence={visualSelectionChanged} />
   {/key}
 {/if}
 <div class="editorhost" bind:this={host} style:display={useProseMirror ? "none" : undefined}></div>

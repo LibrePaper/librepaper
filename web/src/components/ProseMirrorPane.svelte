@@ -1,7 +1,6 @@
 <script>
   import { onMount, tick, untrack } from "svelte";
   import { LANDING_FLASH_MS } from "../lib/landing-flash.js";
-  import { EditorSelection } from "@codemirror/state";
   import { m } from "../lib/paraglide/messages.js";
   import Icon from "./Icon.svelte";
   import { draftComparison } from "../lib/prosemirror-shared/draft-comparison.js";
@@ -9,7 +8,7 @@
   import { VERBS } from "../lib/annotating.js";
   import { rankEntries, entryLabel, entryDetail } from "../lib/bibliography.js";
 
-  let { target, format, spellcheck = false, project, subscribeProject = null, sourcePath = null, fileId, activeFile, isActive = () => true, bibliography = [], keys = "default", review = null, recoveryDraft = null, quartoResults = null, resultsRevision = "", onRecovery = () => {}, onCaret = () => {}, editFile, getEditSnapshot, mirrorMatches, getVisualHistory, submitVisualEdit, onEditInSource = null, canEditInSource = false, peers = [], onPresence = () => {} } = $props();
+  let { canEditSource, readSourceSelection, restoreSourceSelection, format, spellcheck = false, project, subscribeProject = null, sourcePath = null, fileId, activeFile, isActive = () => true, bibliography = [], keys = "default", review = null, recoveryDraft = null, quartoResults = null, resultsRevision = "", onRecovery = () => {}, onCaret = () => {}, editFile, getEditSnapshot, mirrorMatches, getVisualHistory, submitVisualEdit, onEditInSource = null, canEditInSource = false, peers = [], onPresence = () => {} } = $props();
   let host = $state(null);
   let editor;
   let activeMarks = $state(/** @type {string[]} */ ([]));
@@ -257,7 +256,7 @@
   function fromVisual(plan) {
     if (applying || !plan || !isActive(token)) return false;
     const live = readMountedSnapshot();
-    if (!live || !target || target.state.readOnly || (editor && editor.getSource() !== live.source)) return false;
+    if (!live || !canEditSource() || (editor && editor.getSource() !== live.source)) return false;
     // The pane stays attached to the same text through a directory rename.
     // Resolve its path for the proposal while retaining the mounted binding.
     const intent = { ...plan, file: { ...mountedFileRef, path: live?.file.path }, baseRevision: projectedRevision };
@@ -284,13 +283,13 @@
     let disposed = false;
     async function start() {
       const { createAppEditor, prepareAppEditor } = await import("../lib/prosemirror-v2/host.js");
-      if (disposed || !host || !isActive(token) || !target) return;
+      if (disposed || !host || !isActive(token)) return;
       let live = readMountedSnapshot();
       if (!live) return;
       // Org projects unparsed source as an opaque block if its parser is unavailable.
       if (format === "org") {
         await prepareAppEditor(format, live.source);
-        if (disposed || !host || !isActive(token) || !target) return;
+        if (disposed || !host || !isActive(token)) return;
         live = readMountedSnapshot();
         if (!live) return;
       }
@@ -300,14 +299,14 @@
       if (recoveryDraft?.kind && !recoveryDraft.stale && recoveryDraft.baseSource !== currentSource) {
         onRecovery(fileId, { ...recoveryDraft, stale: true, reason: "source-changed" });
       }
-      const selection = mirrorMatches(currentSource) ? target.state.selection.main : null;
+      const selection = readSourceSelection(currentSource);
       annotationDismissedFor = null;
       searchOpen = false;
       editor = createAppEditor(host, {
         source: currentSource, format, project, subscribeProject, vim: keys === "vim",
         quartoResults: currentQuartoResults(),
         review, recoveryDraft,
-        initialSourceSelection: selection ? { anchor: selection.anchor, head: selection.head } : undefined,
+        initialSourceSelection: selection,
         labels, onChange: plan => {
           if (disposed) return false;
           const accepted = fromVisual(plan);
@@ -359,8 +358,8 @@
       disposed = true;
       const selection = editor?.getSourceSelection();
       const live = readMountedSnapshot();
-      if (selection && live && target && editor?.getSource() === live.source && mirrorMatches(live.source)) {
-        target.dispatch({ selection: EditorSelection.range(selection.anchor, selection.head) });
+      if (selection && live && editor?.getSource() === live.source) {
+        restoreSourceSelection(live.source, selection);
       }
       if (isActive(token)) onPresence(null, token);
       editor?.destroy();
