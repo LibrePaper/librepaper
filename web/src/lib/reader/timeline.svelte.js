@@ -21,7 +21,7 @@
 import * as defaultHistory from "../history.js";
 import { labelOrder } from "../history.js";
 import { authHeaders, keyHeaders } from "../api.js";
-import { createGeneration } from "./generation.js";
+import { createGeneration } from "../generation.js";
 import { m } from "../paraglide/messages.js";
 import { locale } from "../locale.js";
 

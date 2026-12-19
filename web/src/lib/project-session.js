@@ -26,7 +26,7 @@ import { Cursor, LoroDoc, LoroMap, LoroText, EphemeralStore, VersionVector } fro
 import { setLoroClasses } from "./loro-classes.js";
 import { checkPlacement, folderPaths, inside, parentPath, relocation, topEntries } from "./file-manager.js";
 import { projectDirectory, projectPaths } from "./projection.js";
-import { createGeneration } from "./reader/generation.js";
+import { createGeneration } from "./generation.js";
 import { AnchorIndex, MoveMemory } from "./anchors.js";
 import { createReviewEdits } from "./review-edits.js";
 import { toLf } from "./line-endings.js";

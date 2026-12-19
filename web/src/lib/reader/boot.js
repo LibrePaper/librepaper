@@ -2,7 +2,7 @@
 // invalidates their callbacks when the reader is torn down or restarted.
 import { keyHeaders, me as defaultWhoami } from "../api.js";
 import { localProject } from "../offline-projects.js";
-import { createGeneration } from "./generation.js";
+import { createGeneration } from "../generation.js";
 
 /** @typedef {{ name?: string, handle?: string, provider?: string, [key: string]: unknown }} ReaderIdentity */
 /** @typedef {{ title?: string, docs_origin?: string, document_id?: string, created_at?: string, role?: string, can_edit?: boolean, can_moderate?: boolean, can_see_sharing?: boolean, [key: string]: unknown }} ReaderDocument */

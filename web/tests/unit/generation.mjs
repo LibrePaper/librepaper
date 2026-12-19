@@ -8,7 +8,7 @@
 // notice an abandonment that happened while it was awaiting, but must not
 // invalidate the run it is itself performing.
 import assert from "node:assert/strict";
-import { createGeneration } from "../../src/lib/reader/generation.js";
+import { createGeneration } from "../../src/lib/generation.js";
 
 const runs = createGeneration();
 

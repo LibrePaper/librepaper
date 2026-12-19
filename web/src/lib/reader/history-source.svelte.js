@@ -19,7 +19,7 @@
 // The live project is captured when a comparison begins, before any network
 // await, and again on `reload()`. It deliberately has no dependency on preview
 // rendering or the live editor.
-import { createGeneration } from "./generation.js";
+import { createGeneration } from "../generation.js";
 import { isMoment } from "../moment.js";
 import { openingFile } from "../opening.js";
 import { m } from "../paraglide/messages.js";

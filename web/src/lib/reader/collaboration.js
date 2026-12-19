@@ -32,7 +32,7 @@
 import { openRoom as defaultOpenRoom } from "../room.js";
 import { keyHeaders } from "../api.js";
 import { assertSameProject, projectIdentity } from "../project-identity.js";
-import { createGeneration } from "./generation.js";
+import { createGeneration } from "../generation.js";
 
 /** @typedef {{ document_id?: string, created_at?: string, commenting_as?: string, role?: string, can_edit?: boolean, can_moderate?: boolean, can_see_sharing?: boolean, [key: string]: unknown }} CollaborationDocument */
 /** @typedef {{ type?: string, [key: string]: unknown }} RoomMessage */
