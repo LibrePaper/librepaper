@@ -26,7 +26,7 @@ import { isLegacy, outcome, rangeOf, sinceMet } from "./negotiate.js";
 /** @typedef {{ path: string, sha256: string, size: number }} ManifestFile */
 /** @typedef {{ update: (change: { detail?: string }) => void, end: (status?: string, options?: { log?: string | null, logName?: string | null, reason?: string }) => void }} StepHandle */
 /** @typedef {{ begin: (step: { kind: string, label: string, detail?: string, reason?: string }) => StepHandle }} StepRecorder */
-/** @typedef {{ signal?: AbortSignal, onProgress?: (progress: { done: number, total: number, scope?: string }) => void, steps?: StepRecorder | null }} BuildCallbacks */
+/** @typedef {{ signal?: AbortSignal, onProgress?: (progress: { done: number, total: number, scope?: string }) => void, steps?: StepRecorder | null, canExecute?: () => boolean }} BuildCallbacks */
 /** @typedef {{ status: string, exit?: number, outputs?: Record<string, { size: number, sha256: string }>, error?: string }} DesktopJobStatus */
 
 /** Where to get the desktop app. Every place that asks for it links here. */
@@ -279,8 +279,8 @@ async function throwOnFailure(response) {
 /// failure or a 502 without a `reason` is `Unreachable`, any other non-2xx is
 /// `Refused` with the service's own message when it gave one. Before sending,
 /// `since` is the oldest app version the call needs; see `gate`.
-/** @param {string} method @param {string} path @param {{ jsonBody?: unknown, formBody?: FormData, signal?: AbortSignal, since?: string }} [options] */
-export async function send(method, path, { jsonBody, formBody, signal, since } = {}) {
+/** @param {string} method @param {string} path @param {{ jsonBody?: unknown, formBody?: FormData, signal?: AbortSignal, since?: string, beforeFetch?: () => void }} [options] */
+export async function send(method, path, { jsonBody, formBody, signal, since, beforeFetch } = {}) {
   const shell = requireDesktop();
   gate(shell, since);
   const headers = { Accept: "application/json" };
@@ -296,6 +296,8 @@ export async function send(method, path, { jsonBody, formBody, signal, since } =
     headers["Content-Type"] = "application/json";
     body = JSON.stringify(jsonBody);
   }
+  if (signal?.aborted) throw named("Canceled", "Canceled");
+  beforeFetch?.();
   let response;
   try {
     response = await deps.fetch(shell.base + LOCAL_BASE + path, { method, mode: "cors", credentials: "omit", headers, body, signal });
@@ -475,10 +477,16 @@ async function pollJob(id, signal, onStatus) {
   }
 }
 
-async function submitAndAwait(form, signal, since, onStatus) {
-  // A Stop that landed while the form was being made must not start a job.
-  if (signal?.aborted) throw named("Canceled", "Canceled");
-  const submitted = await send("POST", "jobs", { formBody: form, since }).then((r) => r.json());
+async function submitAndAwait(form, signal, since, onStatus, canExecute) {
+  const submitted = await send("POST", "jobs", {
+    formBody: form,
+    since,
+    beforeFetch: () => {
+      if (signal?.aborted || (canExecute && !canExecute())) throw named("Canceled", "Canceled");
+    },
+    // Keep receiving the job ID if Stop is pressed after dispatch, so polling
+    // can cancel the job that the desktop app received.
+  }).then((r) => r.json());
   let status;
   try {
     status = await pollJob(submitted.id, signal, onStatus);
@@ -569,11 +577,9 @@ function stemOf(path) {
  * Calepin run stored when there are any, and the log.
  * @param {{ job?: DesktopJob, tree: DesktopTree, format: string, output: string, entrypoint?: string }} input
  * @param {BuildCallbacks} [callbacks] */
-export async function runRender({ job = {}, tree, format, output, entrypoint = "" }, { signal, onProgress, steps } = {}) {
+export async function runRender({ job = {}, tree, format, output, entrypoint = "" }, { signal, onProgress, steps, canExecute } = {}) {
   const files = collectTreeFiles(tree);
   const manifest = await manifestOf(files);
-  // Stop pressed while the files were hashed: nothing has been sent yet.
-  if (signal?.aborted) throw named("Canceled", "Canceled");
   const request = {
     protocol: 3,
     project: current.project,
@@ -622,7 +628,7 @@ export async function runRender({ job = {}, tree, format, output, entrypoint = "
   let log = null;
   let artifact, synctex, results;
   try {
-    finished = await submitAndAwait(formOf(request, files), signal, format === "typst" ? CALEPIN_SINCE : job.refreshCache ? REFRESH_CACHE_SINCE : undefined, onStatus);
+    finished = await submitAndAwait(formOf(request, files), signal, format === "typst" ? CALEPIN_SINCE : job.refreshCache ? REFRESH_CACHE_SINCE : undefined, onStatus, canExecute);
     const { id, status } = finished;
     artifact = await fetchVerifiedOutput(id, "artifact", status);
     synctex = await fetchVerifiedOutput(id, "synctex", status);

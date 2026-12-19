@@ -29,7 +29,7 @@ import { captureRenderInput } from "./render-identity.js";
 // arguments now, and the guards are gone with them.
 
 /** @typedef {ReturnType<ReturnType<typeof import("../project-session.js").createProjectSession>["tree"]> & { main?: string, assets?: Record<string, Uint8Array>, urls?: Record<string, string>, quartoResults?: { cells: unknown[], inlines?: unknown[], note?: string } | null, calepinResults?: { files: any[] } | null }} PreviewTree */
-/** @typedef {{ disposed: boolean, navigation: number, source: number, everPainted: boolean, format: string, hasSession: boolean, paintsTheFrame: boolean, latexOutput: string, typstOutput: string, buildPreferences: { selection?: string, backend?: string, tool?: string, output?: string, [key: string]: unknown }, localExecution: boolean, runDirectory?: string, runResults?: { path?: string, updatedAt?: string, note?: string, cells?: unknown[], inlines?: unknown[], files?: any[] } | null, runDirectoryHas?: Set<string> | null, latexContinuous?: boolean, projectDigest?: string, viewerPage?: number }} PreviewFacts */
+/** @typedef {{ disposed: boolean, navigation: number, source: number, everPainted: boolean, format: string, hasSession: boolean, paintsTheFrame: boolean, latexOutput: string, typstOutput: string, buildPreferences: { selection?: string, backend?: string, tool?: string, output?: string, [key: string]: unknown }, localExecution: boolean, buildsHere?: boolean, mayEdit?: boolean, suggestOnly?: boolean, desktop?: boolean, runDirectory?: string, runResults?: { path?: string, updatedAt?: string, note?: string, cells?: unknown[], inlines?: unknown[], files?: any[] } | null, runDirectoryHas?: Set<string> | null, latexContinuous?: boolean, projectDigest?: string, viewerPage?: number }} PreviewFacts */
 /** @typedef {Awaited<ReturnType<typeof import("../renderers.js").render>>} PreviewResult */
 /** @typedef {ReturnType<typeof import("./render-status.svelte.js").createRenderStatus>} PreviewStatus */
 /** @typedef {ReturnType<typeof import("./render-coordinator.js").createRenderCoordinator>} PreviewCoordinator */
@@ -377,8 +377,16 @@ export function createPreviewRenderer({
         },
       } : undefined;
       rendered = await renderers.render(source, title, { ...options, ...(texyonPreview ? { texyonPreview } : {}), buildPreferences: build, project: slug,
-        canExecute: () => { const at = facts(); return at.localExecution && at.buildPreferences.backend === "local" && !at.disposed
-          && capturedNavigation === at.navigation && capturedMain === tree().main && (!manual || manualViewCurrent(at)); } });
+        canExecute: () => {
+          const at = facts();
+          const live = tree();
+          return at.localExecution && at.buildPreferences.backend === "local" && !at.disposed
+            && Boolean(at.buildsHere && at.mayEdit && !at.suggestOnly && at.desktop)
+            && capturedNavigation === at.navigation && capturedMain === live.main
+            && Boolean(source.main && source.main in live.texts)
+            && (!manual || manualViewCurrent(at));
+        },
+      });
       debug("preview: result", Boolean(rendered?.pdf), rendered?.ok, rendered?.failure?.message || "");
       if (manual ? (staleManual() || abandoned()) : facts().disposed) return;
       // The compile queue merges jobs: this render may have been replaced by

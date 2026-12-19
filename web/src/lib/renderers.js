@@ -253,7 +253,7 @@ async function renderBuild(tree, title, { manual = false, exact = false, format:
     activeLocalJobs.add(localJob);
     let result;
     try {
-      result = await localBridge.runRender({ job, tree, format, output, entrypoint: tree.main }, { signal: abort.signal, steps });
+      result = await localBridge.runRender({ job, tree, format, output, entrypoint: tree.main }, { signal: abort.signal, steps, canExecute });
     } finally { activeLocalJobs.delete(localJob); }
     // A Quarto run that could not find a file is told where its code looks.
     const missesAFile = format === "quarto" && !result.ok && logMissesAFile(result.log);
