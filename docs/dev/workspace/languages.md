@@ -18,35 +18,35 @@ Organize each format around explicit capabilities that can be consumed by the li
 
 A capability result should carry source ranges and enough ownership information to map edits and selections without regenerating unrelated text. Parsers remain format-aware. Shared ProseMirror nodes and decorations may express common concepts such as heading, paragraph, inline emphasis, math, image, table, figure, reference, code cell and metadata. Adapters own the syntax distinctions and serialization rules needed to preserve each format.
 
-An illustrative typed contract is:
+A format can expose a typed subset of these capabilities.
 
 ```ts
-type SourceRange = { from: number; to: number };
+type SyntaxSpan = { from: number; to: number };
 type PlannedEdit = {
-  range: SourceRange;
+  range: SyntaxSpan;
   expected: string;
   replacement: string;
 };
 type EditPlan = {
   edits: PlannedEdit[];
-  selection?: SourceRange;
+  selection?: SyntaxSpan;
 };
 type LanguageAdapter<Model, Intent> = {
   id: string;
   parse(source: string): Model;
-  project(model: Model): ProseMirrorNode[];
-  plan(source: string, intent: Intent): EditPlan | null;
-  sourceRange(model: Model, node: ProseMirrorNode): SourceRange | null;
+  project?(model: Model): ProseMirrorNode[];
+  plan?(source: string, intent: Intent): EditPlan | null;
+  sourceRange?(model: Model, node: ProseMirrorNode): SyntaxSpan | null;
 };
 ```
 
-This sketch describes a boundary, not a demand to replace existing types or parser APIs immediately. The concrete plan should retain the current syntax trees, source maps and model types where they already work. Edit plans are applied by the shared transaction layer only when their expected source still matches. A rejected or stale plan leaves the source unchanged.
+The [editing controller](editing.md) wraps each file-local plan in an `EditIntent`. It uses the file and revision captured before planning, translates each half-open UTF-16 span and replacement to `from`, `to` and `insert`, and preserves the expected text. The surface maps any proposed selection to directed endpoints. Keep ProseMirror types in the visual adapter so source-only commands need no view. The concrete plan should retain the current syntax trees, source maps and model types where they already work. Edit plans are applied by the shared transaction layer only when their expected source still matches. A rejected or stale plan leaves the source unchanged.
 
 Shared code should own transaction application, selection mapping, common node behavior and presentation where semantics agree. Format adapters should own parsing choices, command spelling, whitespace and comments, syntax-specific attributes, and source serialization. A shared renderer must not flatten distinctions that a format adapter needs to preserve.
 
 ## Mapping commands to planned edits
 
-Suppose a toolbar command asks to make the selected text a heading at level two. The UI sends a semantic intent such as `{ type: "setHeading", level: 2, selection }` to the active adapter. For a Markdown or Quarto paragraph, the planner can propose inserting or adjusting `## ` at the appropriate line prefix while preserving any existing explicit identifier. A LaTeX adapter may choose `\\subsection{...}` only when the selected source corresponds to a complete eligible paragraph and the document's heading conventions permit it. A Typst adapter can propose the appropriate `==` prefix while respecting its markup context.
+Suppose a toolbar command asks to make the selected text a heading at level two. The UI sends a semantic intent such as `{ type: "setHeading", level: 2, selection }` to the active adapter. For a Markdown or Quarto paragraph, the planner can propose inserting or adjusting `## ` at the appropriate line prefix while preserving any existing explicit identifier. A LaTeX adapter may choose `\subsection{...}` only when the selected source corresponds to a complete eligible paragraph and the document's heading conventions permit it. A Typst adapter can propose the appropriate `==` prefix while respecting its markup context.
 
 The planner returns a range, expected source and replacement. The shared transaction layer verifies the precondition, applies the patch and maps the selection back into the resulting ProseMirror document. If the selection crosses unsupported syntax, the planner returns `null` and the command remains unavailable or reports that it cannot apply. It does not serialize the entire document just to perform a local command.
 
@@ -58,7 +58,7 @@ Typst mixes markup, math, function calls and scripting. Headings use equals mark
 
 Quarto combines YAML front matter, Markdown, executable cells, directives and project conventions. Markdown behavior can be reused where syntax and source offsets agree. Cell options and engines need Quarto-aware ownership. A heading edit must retain attributes and identifiers, while a code-cell edit must distinguish code from its options. Existing Quarto support in the legacy visual-markup path should inform the inventory, without being mistaken for a live pipeline adapter.
 
-Rnw and MyST are design exercises, not implementation commitments. For Rnw, distinguish LaTeX prose, Sweave chunks, labels and chunk options. Consider whether LaTeX projection can be reused outside chunks and keep executable code as source until its ranges are reliable. For MyST, consider directives, roles, fenced code, cross references and front matter. Markdown paragraphs and emphasis may share capabilities, while directive bodies and role targets need MyST-aware parsing and ownership. Begin with source-preserving parse and projection before offering edit commands.
+Rnw and MyST are design exercises outside the implementation scope. For Rnw, distinguish LaTeX prose, Sweave chunks, labels and chunk options. Consider whether LaTeX projection can be reused outside chunks and keep executable code as source until its ranges are reliable. For MyST, consider directives, roles, fenced code, cross references and front matter. Markdown paragraphs and emphasis may share capabilities, while directive bodies and role targets need MyST-aware parsing and ownership. Begin with source-preserving parse and projection before offering edit commands.
 
 ## Migration and proof
 
@@ -66,6 +66,6 @@ Start by inventorying the actual `prosemirror-v2` parse, model, projection and v
 
 Evidence should target the live path. For each migrated behavior, preserve fixtures with comments, whitespace, uncommon valid syntax, malformed input and unknown constructs. Assert local edits preserve unrelated source byte-for-byte, stale plans are rejected, selections map correctly, and unsupported content remains editable as source. Exercise undo, collaboration transactions, rendering and keyboard commands. Keep current visual appearance by comparing the same representative live editor cases before and after the migration, including narrow and wide layouts. Existing format fixtures, ProseMirror tests and browser cases are starting points. Add focused cases at changed boundaries rather than replacing parser suites.
 
-Retire `paperVisual` and legacy fold plumbing only as cleanup of an unshipped implementation, not as a porting project. Confirm the shipped caller graph before deletion. The search at the time of this proposal finds no shipped caller of `paperVisual`, while `Editor.svelte` still calls fold-layer helpers for the legacy CodeMirror view and the visual-markup and paper modules still reference refresh effects. Remove those callers and imports with the legacy path, then delete now-unreachable fold code. Preserve any shared command behavior that remains reachable by the live editor. Keep `paper/typst-renderer.js`, metadata handling and task dependencies until their live consumers have been moved or deliberately retained.
+Retire `paperVisual` and legacy fold plumbing only as cleanup of an unshipped implementation. Confirm the shipped caller graph before deletion. The search at the time of this proposal finds no shipped caller of `paperVisual`, while `Editor.svelte` still calls fold-layer helpers for the legacy CodeMirror view and the visual-markup and paper modules still reference refresh effects. Remove those callers and imports with the legacy path, then delete now-unreachable fold code. Preserve any shared command behavior that remains reachable by the live editor. Keep `paper/typst-renderer.js`, metadata handling and task dependencies until their live consumers have been moved or deliberately retained.
 
 The rollback boundary is per behavior. If a capability changes rendering or source edits incorrectly, route that capability back to its prior implementation while retaining the adapter scaffold. No storage migration is needed. Remove legacy code only after its shipped callers are gone and its live responsibilities have a clear owner. The desired result is a small, explicit language contract for the ProseMirror pipeline, with source-preserving behavior and no accidental dependency on the test-harness editor.
