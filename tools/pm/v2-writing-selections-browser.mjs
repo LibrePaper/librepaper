@@ -159,6 +159,9 @@ export async function checkWritingSelections(page) {
   assert.equal(await page.evaluate(() => window.currentText()), wrapped);
 
   assert.ok(margin, "the first row has a point past its rendered text inside the editor");
+  await page.evaluate(() => window.editorComponent().selectIn(window.activeFile(), 0, 0));
+  const beforeClick = await page.evaluate(() => window.editorComponent().activeSelection());
+  assert.deepEqual([beforeClick.anchor, beforeClick.head], [0, 0], "the caret starts away from the wrap boundary");
   await page.mouse.click(margin.x, margin.y);
   const { anchor, head } = await page.evaluate(() => window.editorComponent().activeSelection());
   assert.equal(anchor, head, "clicking past the row collapses the selection");

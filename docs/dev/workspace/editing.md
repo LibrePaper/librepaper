@@ -11,6 +11,10 @@ Source uses CodeMirror, Visual uses ProseMirror, and Neovim connects over the CL
 
 File paths resolve names for display and commands. Writes identify the text by file ID and Loro container ID within the owning document. Reusing a path or replacing the text container invalidates old targets.
 
+The editing core runs in the browser and the packaged CLI bridge. It uses Loro and reviewed headless document modules. DOM APIs, Svelte, CodeMirror, ProseMirror, UI messages, browser persistence, transport, and filesystem access belong to the clients and adapters. The [editing import guard](../../../web/tests/unit/editing-imports.mjs) follows transitive imports from the document session, controller, selection, history, and transaction modules. Review any new shared dependency before adding it to the guard.
+
+[Work-order Stages 5–8](work-order.md#stage-5-make-selection-authoritative-across-both-editors) define the selection, shared core, Visual writer, and hidden-view retirement goals and their release evidence. The hidden CodeMirror view has already been removed from Visual. Source still handles active-file transactions and snippet expansion through its CodeMirror binding. Browser adapters still coordinate surface focus, mode handoff, format-specific commands, and presence. Further ownership changes should preserve those surface behaviors and demonstrate equivalent document effects across Source, Visual, and Neovim.
+
 ## Source coordinates and visual mapping
 
 Source offsets use UTF-16. A selection's `anchor` and `head` preserve direction. Source can publish several ranges and a primary range. Visual maps its single selection to source offsets using its current parse. It needs both a current mount and a current projection revision to publish that range. Visual presence validates file, container, pane, revision and bounds before publishing through `web/src/lib/visual-presence.js`. A blur clears presence for the current pane.
