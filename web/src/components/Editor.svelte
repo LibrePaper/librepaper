@@ -1085,7 +1085,12 @@
       return;
     }
     const refresh = () => {
-      remoteVisualPeers = visualPeers(activeSession, target.id);
+      const next = visualPeers(activeSession, target.id);
+      const last = untrack(() => remoteVisualPeers);
+      if (next.length === last.length && next.every((peer, i) =>
+        peer.peer === last[i].peer && peer.anchor === last[i].anchor && peer.head === last[i].head &&
+        peer.name === last[i].name && peer.colorClassName === last[i].colorClassName)) return;
+      remoteVisualPeers = next;
     };
     const stopPresence = activeSession.ephemeral.subscribe((event) => {
       if (event.by !== "local") refresh();
