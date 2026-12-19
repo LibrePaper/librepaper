@@ -10,6 +10,8 @@ export const styleMarks = ["strong", "em", "superscript", "subscript", "underlin
 export const styleExtents = item => (item.extents || []).filter(extent => extent.mark);
 export const scriptMark = mark => mark === "superscript" || mark === "subscript";
 export const styleDelimiter = (format, mark) => definitions[format === "quarto" ? "markdown" : format]?.[mark] ?? null;
+// Keep opening delimiters distinct across marks within a format. LaTeX
+// accepts authored \textit here, while planners generate \emph.
 const alternativeDelimiters = {
   latex: { em: ["\\textit{", "}"] },
   typst: { strong: ["#strong[", "]"], em: ["#emph[", "]"] },

@@ -514,8 +514,6 @@
   // runs the preview is the browser's draft with the last run's output under
   // each cell (or, for Typst, the files Calepin stored).
   let runPhase = $state("idle");
-  // The page the last successful run made, kept so "View last run's output"
-  // can show it on demand. `path` is the run's main file.
   // When the running Run began, for the preview corner's elapsed time.
   let runStartedAt = $state(0);
   let ownResults = $state.raw(null);
@@ -5504,8 +5502,7 @@
     {#if lazy.agent.component}
     {@const Agent = lazy.agent.component}
     <Agent open={panel === "agent" && shown.comments} slug={SLUG} link={linkFor(SLUG)} canShare={doc.role === "owner"}
-      path={session?.paths?.get(openFile) || ""} selection={agentSelection}
-      revision={agentSelection?.revision || ""} request={assistantRequest}
+      path={session?.paths?.get(openFile) || ""} selection={agentSelection} request={assistantRequest}
       {comments} changes={changeRows} {diagnostics} onreview={reviewAssistantResults} onpreview={previewAssistant}
       onsettings={() => openSettings("agents")} userName={identity || doc.commenting_as || m.common_you()}
       bind:waiting={agentWaiting} />

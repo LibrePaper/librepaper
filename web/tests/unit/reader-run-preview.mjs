@@ -57,3 +57,19 @@ test("automatic publication respects source and navigation and PDF replay owns i
   controller.show(path);
   assert.deepEqual(effects.at(-1), [{ kind: "html", html: "<p>Newer output</p>" }, 2]);
 });
+
+test("clearing the frame republishes the held run once and updates staleness", () => {
+  const { effects, schedule, controller } = setup();
+  const path = "paper.qmd";
+  controller.record(path, 1, { html: "<p>Run output</p>" }, { quarto: true });
+  assert.equal(controller.hold(true, path), true);
+  assert.equal(controller.stale, false);
+
+  controller.frameCleared();
+  schedule.generation++;
+  assert.equal(controller.hold(true, path), true);
+  assert.equal(controller.stale, true);
+  assert.deepEqual(effects.slice(4), ["cancel", "claim", "bump", [{ kind: "html", html: "<p>Run output</p>" }, 1]]);
+  assert.equal(controller.hold(true, path), true);
+  assert.equal(effects.length, 8);
+});

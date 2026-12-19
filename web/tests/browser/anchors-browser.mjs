@@ -120,7 +120,7 @@ window.anchorsBrowserCheck = async () => {
   const word = record();
   view.dispatch({ changes: { from: word.from, to: word.to }, selection: { anchor: word.from }, userEvent: "delete.selection" });
   await tick();
-  const deleted = { ...place(), changes: listChanges(value.doc).filter((item) => item.file === fileId).length };
+  const deleted = { ...place(), indexLoaded: value.anchors.has(fileId), changes: listChanges(value.doc).filter((item) => item.file === fileId).length };
 
   const change = listChanges(value.doc).find((item) => item.file === fileId);
   const { rejectChange } = createReviewDecisions({ session: value, mayEdit: true, suggestOnly: false, ownWho: "me" });
@@ -288,6 +288,7 @@ try {
   assert.equal(result.undone.status, "exact", "undo did not bring the comment back exact");
   assert.equal(result.undone.from, result.original.indexOf(word), "undo did not return the comment to its word");
   assert.equal(result.undone.to, result.original.indexOf(word) + word.length);
+  assert.equal(result.deleted.indexLoaded, true, "the rejection must exercise the loaded anchor index");
   assert.equal(result.deleted.changes, 1, "the tracked deletion did not record one change");
   assert.equal(result.deleted.status, "pending_deletion", "a tracked deletion of the passage did not leave the comment pending");
   assert.equal(result.rejected.changes, 0, "the tracked deletion was not rejected");

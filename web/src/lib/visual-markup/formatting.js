@@ -9,10 +9,7 @@ import "./languages/typst/index.ts";
 import "./languages/markdown/index.ts";
 import "./languages/org/index.ts";
 
-// The formatting toolbar's tools, and how each one edits the source. The
-// formats are the ones the toolbar writes: LaTeX and Typst have visual layers
-// and language definitions, Markdown has neither and uses MARKDOWN below.
-
+// The toolbar uses MARKDOWN when a language has no commands of its own.
 const FORMATS = new Set(["latex", "typst", "markdown", "org"]);
 const MARKS = ["bold", "italic", "underline", "mono", "inlineMath"];
 const PLACEHOLDER = "Heading";
