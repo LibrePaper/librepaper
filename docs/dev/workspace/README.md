@@ -1,16 +1,8 @@
 # A headless workspace for the reader
 
-This is a proposal for moving project behavior out of `Reader.svelte` while keeping the current page, server protocol, project data, and storage model. [The work order](work-order.md) is the sole authoritative implementation sequence. The neighboring chapters define contracts for [sessions](session.md), [editing](editing.md), [rendering](rendering.md), and [compatibility](compatibility.md). [Languages](languages.md) and [Git](git.md) are independent optional proposals. If a chapter disagrees with observed code, amend the proposal before code moves.
+The workspace effort moves project behavior out of `Reader.svelte` while preserving the current page, server protocol, project data, and storage model. [The work order](work-order.md) governs sequencing and phase gates. The neighboring chapters cover [sessions](session.md), [editing](editing.md), [rendering](rendering.md), and [compatibility](compatibility.md). [Languages](languages.md) and [Git](git.md) describe independent work. [The extraction note](extraction.md) records earlier behavior and evidence.
 
-For historical implementation notes and evidence from the extractions, see [the extraction note](extraction.md). [Editing](editing.md) describes the current editing boundaries.
-
-## The problem and the intended gain
-
-`web/src/components/Reader.svelte` is the page that opens a project and draws it. It also coordinates permission changes, collaboration, file selection, editor commands, preview builds, annotations, history, Git panels, exports, mobile layout, and several asynchronous lifetimes. Some of that work has already moved to `web/src/lib/reader/`. In particular, `opening.svelte.js` sequences the source session, `collaboration.js` owns the room and rejoin, `workspace.svelte.js` manages the directory, and `preview-render.js` carries the render sequence. The component still supplies a large web of callbacks and mutable facts to those modules. A change in one feature can require understanding timing and state owned elsewhere in the page.
-
-The proposed workspace is a thin lifecycle composition for one project opening in the current page. It coordinates the existing opening, collaboration, session, directory, and disposal modules. Svelte rune state can stay with the reader and existing modules where it already works. Svelte components remain responsible for drawing, focus, gestures, dialogs, and browser layout. The intended gain is clear ownership of session lifetime and document safety while Source, Visual, and Neovim through the CLI editor bridge become independent clients of shared document behavior. Those benefits need evidence from each extraction.
-
-The cost is real. An extra boundary can add forwarding layers and duplicate mutable state. Each extraction must remove the old owner after the new one is proven. The plan preserves the server API, CRDT format, local database keys, sync policy, and rendered output.
+Reader composes existing project services and owns the browser page. Source, Visual, and Neovim through the CLI bridge share document behavior. Each extraction should retire the former owner once the new path has equivalent behavior and keep state with the module that updates it.
 
 ## Shape and ownership
 
@@ -31,41 +23,19 @@ flowchart TD
     Render --> Session
 ```
 
-`openWorkspace` names the small composition point for one project opening. The current reader opens once per page load and reloads when identity or capability replacement requires it. The lifecycle owner reports opening status, document metadata, capabilities, source access, subscriptions, and disposal. It can delegate to the current `createOpening`, `createReaderCollaboration`, `createWorkspace`, and `project-session.js` modules. It does not require a universal snapshot, event bus, or ports framework. The CLI editor bridge keeps its own opening and disposal lifecycle.
+For one page opening, Reader composes `createOpening`, `createReaderCollaboration`, `createWorkspace`, and the project session directly. `createOpening` provides opening state, document metadata, capabilities, source access, session subscriptions, and controlled close. The bridge opens and disposes its own project session. [Sessions](session.md) covers identity, explicit server refusal, cached records, and recovery.
 
-Opening keeps the existing slug, account context, and access key behavior. `project-identity.js` and the current collaboration checks remain authoritative. The extraction must preserve the present rule that an explicit server refusal does not fall back to a cached copy. It must keep existing offline records discoverable under their current keys. Capabilities come from the document response and are enforced again by the server. Local command guards improve feedback. [Sessions](session.md) specifies identity, availability, and recovery in detail.
-
-An illustrative composition API follows. Its shape follows the current modules and remains subject to the implementation PR.
-
-```ts
-type WorkspaceOpening = {
-  readonly state: OpeningState
-  readonly document: DocumentMetadata | null
-  readonly session: DocumentSession | null
-  subscribe(listener: () => void): () => void
-  close(): Promise<void>
-}
-
-function openWorkspace(input: {
-  slug: string
-  key?: string
-  arrivedFile?: string
-  opening: ReturnType<typeof createOpening>
-  directory: ReturnType<typeof createWorkspace>
-}): WorkspaceOpening
-```
-
-The owner reports the state the reader needs for availability and shutdown. Existing rune state remains readable through the Svelte layer. Commands keep their current return values until a specific migration needs a typed result. `close()` is idempotent. It invalidates callbacks, stops new writes, and flushes or reports the latest local persistence target before retiring resources. Browser shutdown remains best effort. Deferred operations and failed replay bytes remain recoverable until an explicit recovery decision.
+Controlled close blocks new writes and invalidates callbacks before awaiting local persistence. Reader uses the reported coverage to decide whether reload can proceed. The opening retains access to durability receipts when additional coverage is needed. Browser shutdown remains best effort. Deferred operations and failed replay bytes remain recoverable until an explicit recovery decision.
 
 The project session still owns the live project tree, durability, presence, and collaboration. The shipped `DocumentSession` owns editing snapshots, writes, revisions, and history for the live Loro document. Source keeps its CodeMirror binding. Visual and Neovim submit guarded plans through the session. Visual runs with the CodeMirror view unmounted. The browser controller owns active selection authority, while the browser adapters still coordinate focus, mode handoff, format-specific commands, and presence. [Editing](editing.md) describes the shipped behavior and the ownership and evidence goals in [work-order Stages 5–8](work-order.md#stage-5-make-selection-authoritative-across-both-editors).
 
-Rendering first captures exact request inputs for preview, compile, Run, export, and agent operations. A small coordinator follows only after request identity and cancellation are proven. Cached pages, asset gathering, PDF diagnostics, SyncTeX, and local execution retain their current policies unless a dedicated change proves an adjustment. See [rendering](rendering.md). Language capabilities and Git presentation are independent optional work described in [languages](languages.md) and [Git](git.md).
+Preview input capture and scheduling live in the reader render modules. Compile Now, export, Run, and agent operations retain their own captured inputs and publication rules. [Rendering](rendering.md) describes those paths and the remaining evidence.
 
 ## Dependency and state rules
 
-The lifecycle owner may depend on the existing opening, collaboration, and session modules. The Source and Visual adapters and the CLI editor bridge depend on the shared editing core. That core depends on Loro and reviewed headless document modules. Svelte, editor frameworks, DOM APIs, UI messages, transport, filesystem access, and persistence stay at the adapter boundary. The [editing import guard](../../../web/tests/unit/editing-imports.mjs) checks transitive imports. Rendering takes explicit source and project inputs. The Svelte reader and existing modules can retain rune state where it serves them.
+The Source and Visual adapters and the CLI editor bridge depend on the shared editing core. That core depends on Loro and reviewed headless document modules. Svelte, editor frameworks, DOM APIs, UI messages, transport, filesystem access, and persistence stay at the adapter boundary. The [editing import guard](../../../web/tests/unit/editing-imports.mjs) checks transitive imports. Rendering takes explicit source and project inputs. The Svelte reader and existing modules can retain rune state where it serves them.
 
-The reader supplies its current callbacks and reads existing reactive state while the lifecycle owner is extracted. It should avoid a competing copy of the project tree. UI preferences such as pane width, active dialog, scroll position, and mobile navigation remain in the shell or existing preference modules. User facing text stays in Paraglide catalogues and is chosen at the view boundary. Worker code remains free of message imports.
+Reader reads existing reactive state and uses the project session as the authority for the live tree. UI preferences such as pane width, active dialog, scroll position, and mobile navigation remain in the shell or existing preference modules. User facing text stays in Paraglide catalogues and is chosen at the view boundary. Worker code remains free of message imports.
 
 Long running operations use the existing generation and cancellation mechanisms and recheck the active document after each await. Callbacks from a closed opening cannot publish new UI state. Local persistence already in flight may finish according to its current durability contract after UI delivery stops. The exact teardown order belongs beside each resource owner.
 
@@ -75,21 +45,33 @@ The page must retain its current markup and observable interaction while code mo
 
 The [Reader ownership audit](reader-ownership.md) maps the remaining responsibilities and their dependencies. Decompose `Reader.svelte` after ownership is stable. Extract view components when their inputs and outputs are explicit and the resulting DOM remains equivalent. The already extracted `components/reader/` views can continue to receive props. Keep IDs, focus targets, ARIA relationships, element order, classes that CSS or tests depend on, and frame messaging behavior. A visual extraction must document any intended DOM change and use the relevant browser test. Preserve the existing preview window branch. A detached preview can continue opening without a project session.
 
-During transition, the thin lifecycle owner delegates to `createOpening`, `createReaderCollaboration`, `createWorkspace`, and the current project session. A later extraction removes the obsolete callback path once ownership moves. The [compatibility chapter](compatibility.md) defines observations and fixtures to retain.
+The [compatibility chapter](compatibility.md) defines observations and fixtures to retain.
 
-## Proposed paths and TypeScript plan
-
-Place a small lifecycle owner near `web/src/lib/reader/`, where the current opening modules live. Place shared editing behavior under `web/src/lib/` with a name that reflects document editing rather than the reader shell. Keep the existing modules in place until a responsibility moves. There is no planned `workspace/browser/` port tree. The proposal does not require a generic adapter solely to connect the reader to its current rune state.
-
-Use TypeScript or JSDoc at the specific new boundary. Type the file identity, source revision, selection, edit intent, acknowledgment, and render request where they cross owners. Existing JavaScript modules can keep their current types until moved. Type checks belong to the relevant web PR. Broad conversion of unrelated utilities adds no value to this plan.
+Use TypeScript or JSDoc at boundaries where file identity, source revision, selection, edit plans and acknowledgments, or render inputs cross owners. Keep existing module types until a change needs them.
 
 Desktop continues to use the browser reader in its web view and its existing local build and Git bridge. Neovim uses the shared session and edit operations through the CLI editor bridge. The packaged bridge keeps its command and sync protocol and has its own lifecycle. VS Code is a possible future consumer. Agents continue through the existing MCP tool and token contract. Lazy loading remains important. `opening.svelte.js` delays the collaboration import for readers who need only a published projection. Preserve that loading boundary. Renderer engines and language tooling load when selected or needed.
 
-## Work order and rollback
+## Implementation status and review sequence
 
-[The work order](work-order.md) is the sole authoritative sequence and set of phase gates. It starts by probing suspected safety defects and fixing confirmed failures, then establishes a reader-level executable baseline. Lifecycle composition, rendering request identity, selection, shared editing semantics with Neovim bridge parity, the Visual writer, and retirement of the hidden CodeMirror view follow in that order. [Stage 9](work-order.md#stage-9-improve-test-coverage-reliability-and-speed) improves test coverage, reliability and speed across the project. Language work and Git presentation can proceed independently. Each implementation PR identifies the behavior it changes, the owner that moved, the old path removed, the evidence collected, and the recovery path.
+Stages 0–9 established the safety probes and reader baseline, then moved lifecycle, render capture, selection, and shared editing responsibilities into their current owners. Visual uses the shared writer with Source's CodeMirror view unmounted. The original release gates remain in the [work order](work-order.md).
 
-Resume testing with the [post-Stage 10 proposals](test-next.md).
+| Stage | Work in the current source and evidence |
+| --- | --- |
+| 10 | Anchor regressions became required assertions and long cold histories use batched replay. Release-runner timing remains open. [Operator notes](test-stage-10.md) · [Replay follow-up](test-next.md) |
+| 11 | Reader extraction gave placement, review, navigation and preview responsibilities narrower owners. [Reader audit](reader-ownership.md) |
+| 12 | The shipped Visual caller inventory guided pruning and selective language sharing. [Language inventory](language-inventory.md) |
+| 13 | The old CodeMirror paper editor and its harness were retired. A live ProseMirror fixture covers Visual typing. [Retirement evidence](legacy-visual.md) |
+| 14–15 | The editing import guard, shared document session and browser controller landed. Source binding batches, guarded offscreen writes, Visual plans and bridge edits use the shared document core. [Editing contract](editing.md) |
+| 16 | Local qualification and the seeded collaboration campaign ran. Remaining evidence includes released-version rollback, discussion and history interactions, anchor intent and cross-runtime cases, and isolated replay. [Qualification and open work](test-next.md) |
+
+Review the next targets in order. These targets describe areas to review and qualify, with changes driven by findings.
+
+1. Stage 17 covers editing session lifetime and ownership.
+2. Stage 18 covers shared mutation semantics and multi-file operations.
+3. Stage 19 covers revisions, selection authority, and undo policy.
+4. Stage 20 covers Visual editing simplification and large-project performance.
+5. Stage 21 covers dead code and tooling simplification.
+6. Stage 22 covers documentation and qualification.
 
 Use one rollback rule throughout. Revert the last change and release the prior compatible build. Test the return in the same browser profile with its IndexedDB, service worker, cached offline shell, and pending work intact. The prior build must open and deliver pending edits once. Preserve recoverable local bytes and reconcile later confirmed server edits. A server backup is for a demonstrated server data incident, with document-scoped repair where possible.
 

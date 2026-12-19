@@ -2,7 +2,7 @@
 
 The starting point is `1c4fb683e` on `workspace/refactor`, including the offline availability correction. The [Stage 2 baseline](reader-baseline.md) records the comparison procedure.
 
-## Ownership and boundaries
+## Early extraction and retained boundaries
 
 The Reader shell uses `createOpening` in `web/src/lib/reader/opening.svelte.js` for document metadata, role, source and directory permissions, room subscriptions and the current project session. Directory and timeline writes follow the same permission callback. Controlled close blocks edits and late callbacks before awaiting local persistence, returns the flush outcome and retires the room. Browser shutdown remains best effort. The existing unload guard still covers pending work and local failures.
 
@@ -10,7 +10,7 @@ The Reader shell uses `createOpening` in `web/src/lib/reader/opening.svelte.js` 
 
 The Source plugin order remains significant. The tracking plugin snapshots the resolved records before the Loro binding writes. The following plugin passes local batches to `planEditBatches` in `track-changes.js` and writes records once against final text. The anchor plugin then invokes `planCommentAnchorFollowing` in `comment-anchor-following.js`, reading the old source and created fragments only for deletions. The existing writer commits the results.
 
-Stage 6c extracts transaction coordination. The core checks the file and text binding, base revision, and exact source before applying a plan. It owns commit ordering and origin handling so an accepted local write does not echo back to its host. Source keeps its CodeMirror binding and plugin ordering. Visual keeps its established writer and hidden CodeMirror view through Stage 6e.
+Stage 6c extracted transaction coordination. The core checks the file and text binding, base revision, and exact source before applying a plan. It owns commit ordering and origin handling so an accepted local write does not echo back to its host. Source keeps its CodeMirror binding and plugin ordering. Visual kept its established writer and hidden CodeMirror view through Stage 6e.
 
 Stage 6d extracts history coordination around Loro's existing `UndoManager`. Grouping remains synchronous with the edit or history command. The binding restores a selection only for the active text container when Source owns the caret. Review cursor repair runs in a microtask after history changes, even when a code file is active. Tests compare Vim grouping, mode boundaries, origin exclusions and peer edits through undo and redo.
 
@@ -24,13 +24,13 @@ The agent `preview_request` is handled by `web/src/lib/agent-client.svelte.js` a
 
 The agent `compile_request` follows `compileForAgent` in `Reader.svelte`. It compiles the requested file from the live project tree. A requested Run goes through the local Run path and checks desktop availability, the Run directory, file identity, current permission, and the owner's current consent. A browser compile requests exact output and rejects a renderer result whose compiled tree differs from the requested tree.
 
-File export runs through `web/src/lib/reader/exports.js`. It captures the current tree and export policy, gathers figures, and may reuse a matching preview. Otherwise it requests exact render output and checks the compiled tree before downloading. Local exports use the desktop renderer where allowed. Run is a separate explicit execution in `Reader.svelte`. It has its own generation and cancellation state, local execution guard, Run directory inputs, and output handling. It must not be collapsed into draft preview or treated as an ordinary compile.
+File export runs through `web/src/lib/reader/exports.js`. It captures the current tree and export policy, gathers figures, and may reuse a matching preview. Otherwise it requests exact render output and checks the compiled tree before downloading. Local exports use the desktop renderer where allowed. Run is an explicit execution coordinated by `Reader.svelte`, with generation and cancellation in `run-lifecycle.js` and saved preview state in `run-preview.svelte.js`. It keeps its own local execution guard, Run-directory inputs, and output handling.
 
 ## Rollback and readiness
 
 Rollback follows the same-profile rule in `work-order.md` and the baseline at `1c4fb683e`. Retain the browser profile, IndexedDB, cached shell, service worker, pending submissions, and existing file IDs. The previous compatible build must reopen the project and deliver pending edits once. Do not clear local data to make a rollback work.
 
-Two existing concurrent anchor cases are marked TODO in `anchors-loro.mjs` (seeds 3247 and 3437).
+The concurrent anchor cases for seeds 3247 and 3437 were TODOs in the runs below and became required assertions in Stage 10. [Follow-up evidence](test-next.md)
 
 ## Stage 6 comparison with the Stage 2 baseline
 
@@ -58,7 +58,7 @@ In the Stage 7g browser run, Visual Zotero import preserved the selection, track
 
 The staged checks exercised tracked formatting, cross-file Insert and snippet undo, peer edits and presence, review and preview in four formats, and offline reload and convergence. Native X11 IBus Anthy covered repeated commits, follow-up input, undo, cancellation and peer insertion and deletion in Typst, Markdown, LaTeX and Quarto. Two waits timed out during parallel deployments. The Markdown test waited for provisional IME text. In the LaTeX test, Undo removed only the last character of the typed word. Both passed on rerun with the same assertions and timeouts. The cause remains unknown.
 
-The hidden CodeMirror view remains mounted for mirror and snippet state, matching guards, and existing view-dependent selection, presence and lifecycle behavior. Stage 8 still requires removing those dependencies and running the full Stage 2 reader matrix, DOM and screenshot comparisons, the shared-core three-client trace and same-profile rollback with the existing Neovim cache.
+Stage 7 still mounted the hidden CodeMirror view for mirror and snippet state, matching guards, and view-dependent selection, presence and lifecycle behavior. The current Visual path runs with that view unmounted. Stage 8 release evidence still calls for the full Stage 2 reader matrix, DOM and screenshot comparisons, the shared-core three-client trace and same-profile rollback with the existing Neovim cache.
 
 ## Verification at 89db5d742
 
