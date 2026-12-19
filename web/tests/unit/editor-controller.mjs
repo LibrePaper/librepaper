@@ -19,7 +19,7 @@ test("Insert uses the visible directed selection when switching to Visual", () =
   assert.equal(controller.canApplyInsert(parked, target, source), false);
   assert.equal(controller.canApplyInsert(active, target, source), true);
   assert.equal(source.slice(0, active.from) + "INSERT" + source.slice(active.to), "Alpha **bold** INSERT omega.");
-  assert.equal(controller.visualSelection({ ...surface, mountedFile: "elsewhere" }), null);
+  assert.ok(controller.visualSelection({ ...surface, mountedFile: "elsewhere" }) === null);
   assert.ok(controller.visualSelection({ ...surface, displayedSource: "" }) === null,
     "a Visual selection against outdated displayed source is rejected");
   assert.equal(controller.canApplyInsert(controller.visualSelection({ ...surface, surfaceToken: Symbol() }), target, source), false);
@@ -27,7 +27,7 @@ test("Insert uses the visible directed selection when switching to Visual", () =
   assert.equal(controller.isCurrentVisualSelection("file", "text", surface.selection), true);
   controller.sourceChanged();
   assert.equal(controller.isCurrentVisualSelection("file", "text", surface.selection), false);
-  assert.equal(controller.visualSelection(surface), null);
+  assert.ok(controller.visualSelection(surface) === null);
   assert.equal(controller.canApplyInsert(active, target, source), false);
   assert.equal(controller.rememberInsertTarget(target), null);
 });
@@ -48,9 +48,9 @@ test("Source keeps all directed ranges and validates cursor targets by binding a
   assert.equal(controller.canApplyInsert(read("replaced"), target), false);
   controller.bindFile("file", "text");
   assert.equal(controller.canApplyInsert(read("text"), target), false);
-  assert.equal(controller.sourceSelection("other", "text", selection.ranges, 0), null);
+  assert.ok(controller.sourceSelection("other", "text", selection.ranges, 0) === null);
   controller.unbindFile();
-  assert.equal(read("text"), null);
+  assert.ok(read("text") === null);
 });
 
 test("Common Edit commands apply the same rules to a mapped Source or Visual range", () => {
@@ -98,15 +98,15 @@ test("The active surface owns Insert targets until release or detach", () => {
   const id = controller.rememberInsertTarget(target);
   const releasedId = controller.rememberInsertTarget(capture());
   controller.releaseInsertTarget(releasedId);
-  assert.equal(controller.insertTarget(releasedId), undefined);
+  assert.ok(controller.insertTarget(releasedId) === undefined);
   controller.sourceChanged();
   controller.setSurface("source");
-  assert.equal(controller.insertTarget(id), target);
+  assert.ok(controller.insertTarget(id) === target);
   assert.equal(controller.canApplyInsert(read(), target), true);
 
   const oldMount = controller.mountToken;
   controller.setSurface("visual");
-  assert.equal(read(), null);
+  assert.ok(read() === null);
   assert.equal(controller.isActiveSurface("source", oldMount), false);
   assert.ok(controller.insertTarget(id) === undefined, "detaching the surface clears its Insert target");
   controller.setSurface("source");
@@ -115,6 +115,6 @@ test("The active surface owns Insert targets until release or detach", () => {
 
   const nextId = controller.rememberInsertTarget(capture());
   controller.unbindFile();
-  assert.equal(controller.insertTarget(nextId), undefined);
+  assert.ok(controller.insertTarget(nextId) === undefined);
   assert.equal(controller.isActiveSurface("source"), false);
 });
