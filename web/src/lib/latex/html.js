@@ -178,7 +178,7 @@ export function createHtmlCompiler({
     if (cancelsActive) epoch++;
     // A view switch can reuse an idle runtime and its loaded TeX resources.
     // Active jobs still need termination: their worker may be mutating state.
-    if (!previewOnly && (!keepWarm || running) || previewOnly && running && !activeProtected) retire();
+    if (cancelsActive && (!keepWarm || running)) retire();
     if (cancelsActive) cancelActive?.(superseded());
     const retained = [];
     for (const job of queued.splice(0)) {
@@ -398,7 +398,8 @@ export function createHtmlCompiler({
 
   function compile(tree, options = {}) {
     if (options.signal?.aborted) return Promise.reject(new DOMException("The operation was aborted", "AbortError"));
-    const protectedRequest = Boolean(options.manual || options.exact || options.protected);
+    const protectedRequest = Boolean(options.exact || options.protected);
+    const coalesces = !options.manual && !protectedRequest;
     // Snapshot before waiting: a later edit must never mutate a queued job.
     const capturedConfiguration = options.configuration == null
       ? null : structuredClone(options.configuration);
@@ -411,6 +412,7 @@ export function createHtmlCompiler({
       const job = {
         tree: snapshot,
         steps: trackSteps(options.steps),
+        coalesces,
         options: {
           ...options,
           protected: protectedRequest,
@@ -426,9 +428,9 @@ export function createHtmlCompiler({
         job.reject(new DOMException("The operation was aborted", "AbortError"));
       };
       options.signal?.addEventListener("abort", abort, { once: true });
-      if (protectedRequest) queued.push(job);
+      if (!coalesces) queued.push(job);
       else {
-        const replaceable = queued.findLastIndex((candidate) => !candidate.options.protected);
+        const replaceable = queued.findLastIndex((candidate) => candidate.coalesces);
         if (replaceable >= 0) {
           queued[replaceable].reject(superseded());
           queued[replaceable] = job;

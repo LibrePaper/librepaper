@@ -241,20 +241,22 @@ async function renderBuild(tree, title, { manual = false, exact = false, format:
   const output = localOutput(format, buildPreferences, requestedFormat);
   if (output && buildPreferences?.backend === "local" && localBuildsAllowed()) {
     localBridge.configure({ project, origin: globalThis.location?.origin || "" });
-    const digest = await snapshotDigest(tree);
-    // Stop pressed while the snapshot was being hashed: nothing has started,
-    // so the job in flight (if any) is not another render's to cancel.
-    if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
-    if (canExecute && !canExecute()) throw new DOMException("Execution is no longer permitted", "AbortError");
-    const job = { snapshot: digest, generation: Date.now(), wanted, ...(refreshCache ? { refreshCache: true } : {}) };
     const abort = new AbortController();
-    signal?.addEventListener("abort", () => abort.abort(), { once: true });
-    const localJob = { controller: abort, protected: manual || exact };
+    const forwardAbort = () => abort.abort();
+    signal?.addEventListener("abort", forwardAbort, { once: true });
+    const localJob = { controller: abort, protected: exact };
     activeLocalJobs.add(localJob);
     let result;
     try {
+      const digest = await snapshotDigest(tree);
+      if (signal?.aborted || abort.signal.aborted) throw new DOMException("Aborted", "AbortError");
+      if (canExecute && !canExecute()) throw new DOMException("Execution is no longer permitted", "AbortError");
+      const job = { snapshot: digest, generation: Date.now(), wanted, ...(refreshCache ? { refreshCache: true } : {}) };
       result = await localBridge.runRender({ job, tree, format, output, entrypoint: tree.main }, { signal: abort.signal, steps, canExecute });
-    } finally { activeLocalJobs.delete(localJob); }
+    } finally {
+      activeLocalJobs.delete(localJob);
+      signal?.removeEventListener("abort", forwardAbort);
+    }
     // A Quarto run that could not find a file is told where its code looks.
     const missesAFile = format === "quarto" && !result.ok && logMissesAFile(result.log);
     const runDirectoryPath = missesAFile
@@ -314,7 +316,8 @@ async function renderBuild(tree, title, { manual = false, exact = false, format:
           settings,
           configuration: configuration?.latex,
           signal,
-          protected: manual || exact,
+          manual,
+          exact,
           ...(warmLatexml ? { warm: true } : {}),
           steps,
         }),
@@ -323,7 +326,7 @@ async function renderBuild(tree, title, { manual = false, exact = false, format:
       return result?.html ? { ...result, html: latexmlWithHouseStyle(result.html, css) } : result;
     }
     latex.ensureProject(project);
-    const { pdf, synctex, diagnostics, seconds, log, attempts, provenance, failure, job, ok, compiledTree, texyonPages } = await latex.compile(tree, { manual, exact: exact || manual, steps, texyonPreview, signal });
+    const { pdf, synctex, diagnostics, seconds, log, attempts, provenance, failure, job, ok, compiledTree, texyonPages } = await latex.compile(tree, { manual, exact, steps, texyonPreview, signal });
     // Keep the output channels explicit. In particular, a failed LaTeX
     // compile has no HTML page; `undefined` would look like a page to callers
     // that use a null check and could replace a previously good preview.

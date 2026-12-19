@@ -78,6 +78,39 @@ await assert.rejects(renderers.render(typst, "Test", {
 assert.equal(checkedAtDispatch, true);
 assert.equal(submitted, null);
 
+for (const exact of [false, true]) {
+  const { promise: polling, resolve: started } = Promise.withResolvers();
+  const { promise: finish, resolve: release } = Promise.withResolvers();
+  const canceled = [];
+  client._testing.inject({ fetch: async (url, init) => {
+    if (url.endsWith("/jobs")) return response(202, { id: "active" });
+    if (url.endsWith("/jobs/active/cancel")) {
+      canceled.push(url);
+      return response(200, {});
+    }
+    if (url.endsWith("/jobs/active")) {
+      started();
+      await finish;
+      if (init.signal.aborted) throw new DOMException("Aborted", "AbortError");
+      return response(200, { status: "done", exit: 0, outputs: { artifact: await descriptor(pdf) } });
+    }
+    if (url.endsWith("/files/artifact")) return response(200, {}, pdf);
+    throw new Error(`unexpected request ${url}`);
+  } });
+  const active = renderers.render(typst, "Test", {
+    project: "paper",
+    buildPreferences: { backend: "local", output: "pdf" },
+    ...(exact ? { exact: true } : { manual: true }),
+  });
+  const finished = exact ? active : assert.rejects(active, { name: "Canceled" });
+  await polling;
+  renderers.cancelPreview({ keepWarm: true });
+  release();
+  const result = await finished;
+  if (exact) assert.equal(result.ok, true);
+  assert.equal(canceled.length, exact ? 0 : 1, "only the manual preview cancels its desktop job");
+}
+
 // A failed Typst run is read into one diagnostic. A location counts only when
 // it names a file of the project.
 answer({ status: "failed", exit: 1, error: "typst failed", files: { log: text("error: unknown function\n  \u250c\u2500 main.typ:4:7\n") } });
