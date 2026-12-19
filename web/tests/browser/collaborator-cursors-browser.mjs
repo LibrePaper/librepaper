@@ -38,6 +38,7 @@ writeFileSync(entry, [
     file = peers.left.session.addText("paper.md", "Alpha target omega.\\n\\nSecond paragraph.");
     peers.right = { session: joinSession({ send: message => forward("right", message), mayEdit: true, name: "Right", accountId: "right", presenceId: () => "right-tab" }) };
     peers.right.session.doc.import(peers.left.session.doc.export({ mode: "snapshot" }));
+    for (const side of ["left", "right"]) await peers[side].session.start({ protocol: "librepaper.room.v3", vector: "", durableVector: "", updates: [] });
     for (const side of ["left", "right"]) {
       const host = document.createElement("main"); host.dataset.peer = side; host.style.cssText = "width:48vw;display:inline-block;vertical-align:top;"; document.body.append(host);
       peers[side].host = host;
@@ -47,7 +48,6 @@ writeFileSync(entry, [
   };`,
   `window.setMode = async (side, visual) => { peers[side].component.$set({ visual }); await tick(); };`,
   `window.selectPeer = (side, from, to) => peers[side].component.selectIn(file, from, to);`,
-  `window.insertPeer = (side, at, value) => { const text = peers[side].session.textOf(file); text.insert(at, value); peers[side].session.doc.commit(); };`,
   `window.peerPlace = side => { const other = peers[side === "left" ? "right" : "left"]; return peers[side].session.caretOf(other.session.doc.peerIdStr); };`,
   `window.peerText = side => peers[side].session.textOf(file).toString();`,
 ].join("\n"));
@@ -85,35 +85,53 @@ try {
 
   const source = "Alpha target omega.\n\nSecond paragraph.";
   const start = source.indexOf("target");
+  const ready = async (side, visual) => page.waitForFunction(({ side, visual }) => {
+    const host = document.querySelector(`[data-peer="${side}"]`);
+    return visual ? Boolean(host?.querySelector(".pm-paper")?.pmV2?.view) : Boolean(host?.querySelector(".cm-content"));
+  }, { side, visual });
   const marker = (side, visual, selection) => `[data-peer="${side}"] ${visual ? `.pm-peer-${selection ? "selection" : "caret"}` : selection ? ".loro-selection" : ".loro-cursor"}`;
   for (const senderVisual of [false, true]) for (const receiverVisual of [false, true]) {
     await page.evaluate(async ({ senderVisual, receiverVisual }) => {
       await window.setMode("left", senderVisual);
       await window.setMode("right", receiverVisual);
     }, { senderVisual, receiverVisual });
+    await ready("left", senderVisual);
+    await ready("right", receiverVisual);
     for (const [from, to] of [[start, start], [start, start + "target".length]]) {
       await page.evaluate(({ from, to }) => window.selectPeer("left", from, to), { from, to });
       await page.waitForFunction(({ from, to }) => {
         const place = window.peerPlace("right");
         return place?.anchor === from && place?.head === to;
       }, { from, to });
-      await page.locator(marker("right", receiverVisual, from !== to)).first().waitFor({ state: "visible" });
+      const rendered = page.locator(marker("right", receiverVisual, from !== to)).first();
+      await rendered.waitFor({ state: "visible" });
+      if (receiverVisual) {
+        assert.equal(await rendered.getAttribute("data-peer-name"), "Left");
+        if (from !== to) assert.equal(await rendered.textContent(), "target");
+      } else if (from === to) assert.match(await rendered.textContent(), /Left/);
     }
   }
 
-  // A remote insertion before the selection moves both anchors while the
-  // receiver is Visual. The same selection must survive its switch to Source.
-  await page.evaluate(() => window.setMode("right", true));
-  await page.evaluate(() => window.selectPeer("left", start, start + 6));
-  await page.evaluate(() => window.insertPeer("right", 0, "New "));
-  await page.waitForFunction(() => window.peerText("left").startsWith("New "));
+  // Type before the other peer's selection in a focused Visual editor.
+  // Its Loro anchors must move, then paint in both receiver modes.
+  await page.evaluate(async () => { await window.setMode("left", true); await window.setMode("right", true); });
+  await ready("left", true);
+  await ready("right", true);
+  await page.evaluate(({ start }) => window.selectPeer("right", start, start + 6), { start });
+  await page.evaluate(() => window.selectPeer("left", 0, 0));
+  await page.keyboard.type("New ");
+  await page.waitForFunction(() => window.peerText("right").startsWith("New "));
   await page.waitForFunction(({ start }) => {
-    const place = window.peerPlace("right");
+    const place = window.peerPlace("left");
     return place?.anchor === start + 4 && place?.head === start + 10;
   }, { start });
-  await page.locator(marker("right", true, true)).first().waitFor({ state: "visible" });
-  await page.evaluate(() => window.setMode("right", false));
-  await page.locator(marker("right", false, true)).first().waitFor({ state: "visible" });
+  const visualSelection = page.locator(marker("left", true, true)).first();
+  await visualSelection.waitFor({ state: "visible" });
+  assert.equal(await visualSelection.textContent(), "target");
+  assert.equal(await visualSelection.getAttribute("data-peer-name"), "Right");
+  await page.evaluate(() => window.setMode("left", false));
+  await ready("left", false);
+  await page.locator(marker("left", false, true)).first().waitFor({ state: "visible" });
   assert.deepEqual(errors, []);
 } finally {
   await browser?.close();
