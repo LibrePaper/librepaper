@@ -38,6 +38,19 @@ for (const newline of ["\n", "\r\n"]) {
     });
   }
 }
+test("latex: changing a starred heading level keeps the star, body and suffix", () => {
+  const source = "\\subsubsection*{Starred title}  \\label{sec:star}% retained\r\n\r\nNext paragraph.";
+  const snapshot = parseDocument(source, "latex");
+  const title = snapshot.fields.find(field => field.text === "Starred title");
+  assert.ok(title);
+  const selection = { anchor: title.to, head: title.from };
+  assert.deepEqual(headingState(snapshot, selection), { level: 3, maxHeading: 3 });
+  const plan = planHeading(snapshot, selection, 1);
+  assert.equal(plan?.source, source.replace("\\subsubsection*", "\\section*"));
+  assert.deepEqual(plan?.changes, [{ from: 0, to: title.from, expected: "\\subsubsection*{", insert: "\\section*{" }]);
+  assert.deepEqual(headingState(parseDocument(plan.source, "latex"), plan.caret), { level: 1, maxHeading: 3 });
+});
+
 test("latex: unsafe heading suffixes and redefined labels remain protected", () => {
   for (const source of ["\\section{Title}\\label{unsafe{nested}}", "\\section{Title}\\unknown{suffix}",
     "\\renewcommand{\\label}[1]{Hidden}\n\\section{Title}\\label{id}"]) {

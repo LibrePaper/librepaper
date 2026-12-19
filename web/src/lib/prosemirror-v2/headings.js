@@ -2,9 +2,10 @@ import { supportsFormat } from "./formats.js";
 import { parseDocument } from "./parse.js";
 import { styleExtents } from "./styles.js";
 import { nativeField } from "./field-spelling.js";
+import { latexHeadingPrefix, latexHeadingStart, maxLatexHeadingLevel } from "./latex.js";
 import { projectComments } from "../prosemirror-shared/comments.js";
 
-export const maxHeadingLevel = format => format === "latex" ? 3 : 6;
+export const maxHeadingLevel = format => format === "latex" ? maxLatexHeadingLevel : 6;
 const headingMarker = format => format === "typst" ? "=" : format === "org" ? "*" : "#";
 function ownerAt(blocks, selection) {
   for (let index = 0; index < (blocks || []).length; index++) {
@@ -39,12 +40,12 @@ export function planHeading(snapshot, selection, level) {
   let bodyFrom = lead, bodyTo = end, prefix = "", close = "";
   if (block.kind === "heading") {
     if (format === "latex") {
-      const heading = /^\\(section|subsection|subsubsection)(\*?)\{/.exec(raw.slice(lead));
+      const heading = latexHeadingStart(raw.slice(lead));
       const call = block.extents?.[0];
       if (call) end = call.bodyTo + 1 - block.from;
-      if (!heading || raw[end - 1] !== "}" || call && call.bodyFrom !== block.from + lead + heading[0].length) return null;
-      bodyFrom += heading[0].length; bodyTo = end - 1;
-      if (level) prefix = `\\${["section", "subsection", "subsubsection"][level - 1]}${heading[2]}{`, close = "}";
+      if (!heading || raw[end - 1] !== "}" || call && call.bodyFrom !== block.from + lead + heading.length) return null;
+      bodyFrom += heading.length; bodyTo = end - 1;
+      if (level) prefix = latexHeadingPrefix(level, heading.star), close = "}";
     } else {
       const heading = /^(=+|#+|\*+)([ \t]+)/.exec(raw.slice(lead));
       if (!heading) return null;
@@ -52,7 +53,7 @@ export function planHeading(snapshot, selection, level) {
       if (level) prefix = headingMarker(format).repeat(level) + heading[2];
     }
   } else if (level) {
-    prefix = format === "latex" ? `\\${["section", "subsection", "subsubsection"][level - 1]}{`
+    prefix = format === "latex" ? latexHeadingPrefix(level)
       : headingMarker(format).repeat(level) + " ";
     close = format === "latex" ? "}" : "";
   }

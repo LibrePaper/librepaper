@@ -195,6 +195,15 @@ const frontRoles = new Map([
   ["title", "title"], ["subtitle", "subtitle"], ["author", "author"], ["date", "date"],
   ["affiliation", "affiliation"], ["affil", "affiliation"], ["institute", "affiliation"],
 ]);
+const editableHeadings = ["section", "subsection", "subsubsection"];
+const editableHeadingStart = new RegExp(`^\\\\(${editableHeadings.join("|")})(\\*?)\\{`);
+export const maxLatexHeadingLevel = editableHeadings.length;
+export const latexHeadingPrefix = (level, star = "") => `\\${editableHeadings[level - 1]}${star}{`;
+export function latexHeadingStart(text) {
+  const match = editableHeadingStart.exec(text);
+  return match && { length: match[0].length, level: editableHeadings.indexOf(match[1]) + 1, star: match[2] };
+}
+
 const frontHeadings = new Set(["part", "chapter", "section", "subsection", "subsubsection", "paragraph", "subparagraph", "addsec", "addchap"]);
 /** A known text-bearing call, bounded by the parser's comment-aware group scanner. */
 export function latexFrontBlock(source, at, limit, macros, closeGroup) {
@@ -202,7 +211,7 @@ export function latexFrontBlock(source, at, limit, macros, closeGroup) {
   const shape = command && !macros.has("\\" + command[1]) && frontArguments.get(command[1]);
   if (!shape) return null;
   // Preserve the established ordinary heading block path.
-  if (["section", "subsection", "subsubsection"].includes(command[1]) && source[at + command[0].length] === "{") return null;
+  if (editableHeadings.includes(command[1]) && source[at + command[0].length] === "{") return null;
   let cursor = at + command[0].length;
   const parts = [];
   const next = () => {

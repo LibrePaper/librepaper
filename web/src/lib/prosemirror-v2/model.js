@@ -274,6 +274,21 @@ function splitsBrackets(source, plan) {
   for (const bracket of source.slice(plan.changes[0].from, plan.changes.at(-1).to).replace(/\\./gs, "").replace(/[^[\]]/g, "")) if ((depth += bracket === "[" ? 1 : -1) < 0) return true;
   return depth !== 0;
 }
+// Structural list edits accept the classic delimiters at the parsed owner's
+// edges. Each command separately checks which items and whitespace it owns.
+function classicLatexList(source, ancestors) {
+  const list = ancestors.at(-1);
+  const opening = list && /^\\begin\{(itemize|enumerate)\}/.exec(source.slice(list.from));
+  if (!opening) return null;
+  const close = `\\end{${opening[1]}}`;
+  const closeFrom = list.to - close.length;
+  return source.startsWith(close, closeFrom) ? { list, open: opening[0], close, closeFrom } : null;
+}
+
+function documentLevelList(ancestors) {
+  return ancestors.length < 2 || ancestors.length === 2 && ancestors[0].documentBody === true;
+}
+
 function leaveEmptyItem(snapshot, context, field, marker = field.marker) {
   const { source, format } = snapshot, { block, ancestors, siblings, index } = context;
   if (field.text !== "" || field.extents.length || index === 0 || siblings[index - 1].kind !== "item") return null;
@@ -289,13 +304,12 @@ function leaveEmptyItem(snapshot, context, field, marker = field.marker) {
     /^#block\b/.test(source.slice(parent.from)) && siblings.at(-1) === block &&
     /^\r?\n[ \t]*\]$/.test(source.slice(field.from, parent.to));
   if (format === "latex") {
-    const list = ancestors.at(-1), name = list && /^\\begin\{(itemize|enumerate)\}/.exec(source.slice(list.from));
-    if (!name || siblings.at(-1) !== block || !nestedLatex && (ancestors.length > 2 ||
-        ancestors.length === 2 && ancestors[0].documentBody !== true)) return null;
-    const close = `\\end{${name[1]}}`, end = list.to - close.length;
-    if (!source.startsWith(close, end) || source.slice(field.from, end).trim()) return null;
-    removeTo = end - /[ \t]*$/.exec(source.slice(field.from, end))[0].length;
-    at = list.to;
+    const bounds = classicLatexList(source, ancestors);
+    if (!bounds || siblings.at(-1) !== block || !nestedLatex && !documentLevelList(ancestors)) return null;
+    const tail = source.slice(field.from, bounds.closeFrom);
+    if (tail.trim()) return null;
+    removeTo = bounds.closeFrom - /[ \t]*$/.exec(tail)[0].length;
+    at = bounds.list.to;
   } else if (!nestedTypst && (ancestors.length || indentation(source, block)) ||
       !block.task && !/^(?:[-+*]|[1-9]\d*[.)])[ \t]+$/.test(marker) || siblings[index + 1]?.kind === "item" ||
       siblings[index + 1]?.role === "item-continuation" || source.slice(field.from, block.to).trim()) return null;
@@ -343,13 +357,11 @@ function unlistItem(snapshot, context, field) {
   const change = (from, to, insert) => changes.push({ from, to, expected: source.slice(from, to), insert });
   let newBody;
   if (format === "latex") {
-    const list = ancestors.at(-1);
-    const name = list && /^\\begin\{(itemize|enumerate)\}/.exec(source.slice(list.from));
-    if (!name || ancestors.length > 2 || ancestors.length === 2 && !ancestors[0].documentBody ||
+    const bounds = classicLatexList(source, ancestors);
+    if (!bounds || !documentLevelList(ancestors) ||
         !/^\\item[ \t]*(?:\{\}[ \t]+\[[ xX/\-]\][ \t]*)?$/.test(marker) || siblings.some(item => item.kind !== "item")) return null;
-    const close = `\\end{${name[1]}}`;
-    const closeFrom = list.to - close.length;
-    if (!source.startsWith(close, closeFrom) || source.slice(list.from + name[0].length, siblings[0].from).trim() ||
+    const { list, open, close, closeFrom } = bounds;
+    if (source.slice(list.from + open.length, siblings[0].from).trim() ||
         index === siblings.length - 1 && source.slice(contentTo, closeFrom).trim()) return null;
     const preceding = source.slice(0, list.from);
     const before = index ? close + newline.repeat(2)
@@ -357,7 +369,7 @@ function unlistItem(snapshot, context, field) {
     change(index ? lineFrom : list.from, contentFrom, before);
     newBody = changes[0].from + before.length;
     const following = source.slice(list.to);
-    const after = nextBlock ? newline.repeat(2) + name[0] + newline
+    const after = nextBlock ? newline.repeat(2) + open + newline
       : spacing(/^[ \t\r\n]*/.exec(following)[0], Boolean(following.trim()));
     const tail = nextBlock ? source.lastIndexOf("\n", nextBlock.from - 1) + 1 : list.to;
     if (tail < contentTo || nextBlock && source.slice(contentTo, nextBlock.from).trim()) return null;

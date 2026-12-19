@@ -1,15 +1,16 @@
 import { escapeNativeText } from "../prosemirror-shared/native.js";
+import { isMarkdownFamily } from "./formats.js";
 
 export function escapeLiteralText(text, format, before) {
   const escaped = escapeNativeText(text, format, before);
-  return format === "markdown" || format === "quarto" ? escaped.replaceAll("$", () => "\\$") : escaped;
+  return isMarkdownFamily(format) ? escaped.replaceAll("$", () => "\\$") : escaped;
 }
 
 /** Encode literal prose for a planner that may rebuild inline style delimiters. */
 export function escapeInlineText(text, format) {
   if (format === "org") return text;
   const escaped = escapeLiteralText(text, format);
-  if (format === "markdown" || format === "quarto") return escaped.replace(/[\^~]/g, "\\$&");
+  if (isMarkdownFamily(format)) return escaped.replace(/[\^~]/g, "\\$&");
   if (format === "typst") return escaped.replace(/[/`]/g, "\\$&");
   return escaped;
 }
@@ -36,6 +37,6 @@ export function escapeAt(source, at, format) {
     const literal = String.fromCodePoint(point);
     return typstCharacters.has(literal) || /^[\p{L}\p{N}]$/u.test(literal) ? { to: at + 1 + literal.length, value: literal } : null;
   }
-  if (format === "markdown" || format === "quarto") return value != null && markdownPunctuation.test(value) ? { to: at + 2, value } : null;
+  if (isMarkdownFamily(format)) return value != null && markdownPunctuation.test(value) ? { to: at + 2, value } : null;
   return null;
 }

@@ -1,3 +1,5 @@
+import { isMarkdownFamily } from "./formats.js";
+
 // Native spellings shared by parsing and guarded mark insertion.
 const definitions = {
   latex: { strong: ["\\textbf{", "}"], em: ["\\emph{", "}"], superscript: ["\\textsuperscript{", "}"], subscript: ["\\textsubscript{", "}"] },
@@ -9,7 +11,7 @@ export const styleMarks = ["strong", "em", "superscript", "subscript", "underlin
 /** The styles around a field or object, outermost first. Its other extents, which have no mark, are links and calls. */
 export const styleExtents = item => (item.extents || []).filter(extent => extent.mark);
 export const scriptMark = mark => mark === "superscript" || mark === "subscript";
-export const styleDelimiter = (format, mark) => definitions[format === "quarto" ? "markdown" : format]?.[mark] ?? null;
+export const styleDelimiter = (format, mark) => definitions[isMarkdownFamily(format) ? "markdown" : format]?.[mark] ?? null;
 // Keep opening delimiters distinct across marks within a format. LaTeX
 // accepts authored \textit here, while planners generate \emph.
 const alternativeDelimiters = {
@@ -19,7 +21,7 @@ const alternativeDelimiters = {
 };
 
 export const alternativeStyleDelimiter = (format, mark) =>
-  alternativeDelimiters[format === "quarto" ? "markdown" : format]?.[mark] ?? null;
+  alternativeDelimiters[isMarkdownFamily(format) ? "markdown" : format]?.[mark] ?? null;
 
 export function styleMark(format, open) {
   return styleMarks.find(mark => styleDelimiter(format, mark)?.[0] === open) ??

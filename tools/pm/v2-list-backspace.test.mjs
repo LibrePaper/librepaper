@@ -123,3 +123,36 @@ for (const format of ["markdown", "quarto", "typst", "latex"]) {
     assert.deepEqual(fresh.fields.map(f => [f.kind, f.text, f.from]), [["prose", "", plan.caret]]);
   });
 }
+
+test("LaTeX enumerate inside the document body reuses its delimiters when lifting a middle item", () => {
+  const newline = "\r\n";
+  const source = [
+    "\\begin{document}",
+    "\\begin{enumerate}",
+    "\\item First item",
+    "\\item Middle item",
+    "\\item Last item",
+    "\\end{enumerate}",
+    "\\end{document}",
+  ].join(newline);
+  const snapshot = parseDocument(source, "latex");
+  const item = snapshot.fields.find(field => field.kind === "item" && field.text === "Middle item");
+  assert.ok(item);
+  const plan = planEdit(snapshot, { kind: "join", id: item.id, from: 0, to: 0 });
+  assert.ok(plan);
+  checkChanges(source, plan, newline);
+  assert.equal(plan.source, [
+    "\\begin{document}",
+    "\\begin{enumerate}",
+    "\\item First item",
+    "\\end{enumerate}",
+    "",
+    "Middle item",
+    "",
+    "\\begin{enumerate}",
+    "\\item Last item",
+    "\\end{enumerate}",
+    "\\end{document}",
+  ].join(newline));
+  assert.equal(plan.caret, plan.source.indexOf("Middle item"));
+});

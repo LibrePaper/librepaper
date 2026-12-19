@@ -1,4 +1,5 @@
 import { escapeInlineText } from "./escapes.js";
+import { isMarkdownFamily } from "./formats.js";
 import { edge } from "./graphemes.js";
 import { nativeField } from "./field-spelling.js";
 import { planEdit } from "./model.js";
@@ -33,11 +34,9 @@ function signature(fields, from, to) {
   return runs;
 }
 
-const markdownFormat = format => format === "markdown" || format === "quarto";
-
 function spellInsertion(format, text, desired) {
   let escaped = escapeInlineText(text, format);
-  if (markdownFormat(format)) {
+  if (isMarkdownFamily(format)) {
     escaped = escaped.replaceAll("&", "\\&");
     if (desired.some(scriptMark)) escaped = escaped.replaceAll(" ", "\\ ");
   }
@@ -46,7 +45,7 @@ function spellInsertion(format, text, desired) {
 
 function styleSpellings(format, marks) {
   const primary = marks.map(mark => styleDelimiter(format, mark));
-  if (markdownFormat(format)) {
+  if (isMarkdownFamily(format)) {
     const emphasis = primary.map((pair, index) => marks[index] === "em" ? alternativeStyleDelimiter(format, "em") : pair);
     return !marks.includes("em") ? [primary] : marks.includes("strong") ? [emphasis, primary] : [primary, emphasis];
   }
