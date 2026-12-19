@@ -422,7 +422,17 @@ const pageSource = [
   `globalThis.LIBREPAPER_MODULES = ${JSON.stringify(Object.fromEntries(Object.entries(wasm).map(([name, value]) => [name, `/wasm/${value.digest}/${name}.wasm`])))};`,
   `document.documentElement.dataset.theme = "librepaper"; document.documentElement.dataset.palette = "librepaper"; document.documentElement.dataset.mode = "light";`,
   `let current; let peerCurrent;`,
-  ...(profileV2 ? [`const readText = LoroText.prototype.toString;
+  ...(profileV2 ? [
+    `import { projectDirectory } from ${JSON.stringify(projectionFile)};`,
+    `const projectionSample = { directoryProjections: 0 };
+    globalThis.__v2WorkSample = projectionSample;
+    try {
+      projectDirectory(new LoroDoc(), null);
+    } finally {
+      delete globalThis.__v2WorkSample;
+    }
+    if (projectionSample.directoryProjections !== 1) throw new Error("Visual benchmark directory projection probe is inactive");
+    const readText = LoroText.prototype.toString;
     LoroText.prototype.toString = function (...args) {
       const sample = globalThis.__v2WorkSample;
       if (sample) {
