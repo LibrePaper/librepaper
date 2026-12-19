@@ -32,11 +32,17 @@ export async function checkV2Outputs(page) {
     assert.equal(await page.evaluate(() => window.v2OutputActivated), 0);
   };
   try {
-    await page.evaluate(({ source, results }) => window.mountCustomPaper("quarto", source, "default", {
-      visual: true, quartoResults: () => results, resultsRevision: "saved-old-run",
-    }), { source, results });
-    await page.locator(".pmv2-content").waitFor({ state: "visible" });
+    await page.evaluate(source => window.mountCustomPaper("quarto", source, "default", {
+      visual: true, quartoResults: window.readQuartoResults,
+    }), source);
+    const content = page.locator(".pmv2-content");
+    await content.waitFor({ state: "visible" });
+    assert.equal(await outputs.count(), 0);
+    await content.evaluate(element => { window.v2OutputPane = element; });
+    await page.evaluate(results => { window.saveQuartoResults("paper.qmd", results); }, results);
     await checkOutputs(); await exact(source);
+    assert.equal(await content.evaluate(element => element === window.v2OutputPane), true,
+      "saved results appear in the existing Visual pane");
     const stdout = outputs.nth(1).locator("pre").first();
     const stderr = outputs.nth(1).locator("pre").nth(1);
     const stdoutStyle = await stdout.evaluate(el => ({
@@ -167,6 +173,7 @@ export async function checkV2Outputs(page) {
       assert.equal(await pencil.count(), 1, `${label}: undo restores whole-cell source access`);
     }
   } finally {
+    await page.evaluate(() => { window.saveQuartoResults("paper.qmd", null); delete window.v2OutputPane; });
     await page.evaluate(() => { document.querySelector(".pmv2-content")?.removeEventListener("keyup", window.v2OutputKeyCheck); document.querySelector('iframe[data-stdout-probe="true"]')?.remove(); delete window.v2OutputKeyCheck; delete window.v2OutputKeyChecks; delete window.v2OutputActivated; delete window.v2OutputPrevious; });
   }
 }

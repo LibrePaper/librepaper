@@ -231,7 +231,8 @@
     return typeof quartoResults === "function" ? quartoResults(main) : quartoResults;
   }
   $effect(() => {
-    editor?.setQuartoResults?.(currentQuartoResults());
+    const results = currentQuartoResults();
+    editor?.setQuartoResults?.(results);
   });
 
   export function syncDocument(changes = null) {
