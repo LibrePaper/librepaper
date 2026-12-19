@@ -149,14 +149,11 @@ export async function checkReaderPeer(page, peer, format) {
   // the remote source text or accepting/rejecting its review record.
   await clean.click();
   await page.locator(".change-row .insertion").filter({ hasText: "Peer" }).first().waitFor({ state: "visible" });
-  assert.ok(await paragraph(page).textContent().then(text => text.includes(" Peer")));
-  assert.ok(await paragraph(peer).textContent().then(text => text.includes(" Peer")));
+  const restoredText = beforeText + " Owner Peer Remote";
+  assert.equal(await paragraph(page).textContent(), restoredText, `${format}: owner text after clean-view restore`);
+  assert.equal(await paragraph(peer).textContent(), restoredText, `${format}: peer text after clean-view restore`);
   await assertAnchors(page, "after clean-view restore");
   await assertAnchors(peer, "after clean-view restore");
-
-  const restoredText = beforeText + " Owner Peer Remote";
-  assert.equal(await paragraph(page).textContent(), restoredText);
-  assert.equal(await paragraph(peer).textContent(), restoredText);
   const remoteRow = client => client.locator(".change-row")
     .filter({ has: client.locator(".insertion").filter({ hasText: "Remote" }) }).first();
   const assertRemoteRecord = async phase => {

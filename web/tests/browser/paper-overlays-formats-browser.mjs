@@ -18,6 +18,7 @@
 // to the latex release directory of the mirror (`<asset-mirror>latex/<id>/`).
 // Without it the LaTeX column is skipped with a printed line.
 
+import { waitForChromiumPage } from "../helpers/chromium-page.mjs";
 import assert from "node:assert/strict";
 import { build } from "vite";
 import { svelte } from "@sveltejs/vite-plugin-svelte";
@@ -366,18 +367,7 @@ try {
     "about:blank",
   ], { stdio: "ignore", detached: true });
   const wait = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
-  let page;
-  for (let attempt = 0; attempt < 100; attempt++) {
-    try {
-      const browserInfo = await fetch(`http://127.0.0.1:${port}/json`).then((answer) => answer.json());
-      page = browserInfo.find((target) => target.type === "page" && target.webSocketDebuggerUrl);
-    } catch {
-      // Chromium may not be ready to serve the target list yet.
-    }
-    if (page) break;
-    await wait(100);
-  }
-  if (!page) throw new Error("Chromium did not expose a page target");
+  const page = await waitForChromiumPage(port);
   socket = new WebSocket(page.webSocketDebuggerUrl);
   await new Promise((resolve, reject) => {
     socket.addEventListener("open", resolve, { once: true });

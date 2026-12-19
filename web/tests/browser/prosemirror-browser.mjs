@@ -71,42 +71,50 @@ async function checkVisualWriter(page) {
   const type = insert => page.evaluate(insert => window.typeVisualText(insert), insert);
   const caret = () => page.evaluate(() => window.caretAt("Alpha", 5));
   const selectBeta = () => page.evaluate(() => window.editorComponent().selectIn(window.activeFile(), 6, 10));
-  const assertWrite = (result, expected) => {
+  const assertTransition = (result, expected) => {
     assertSource(result, expected);
+    assert.equal(result.textBatches, 1, "one committed Loro text batch");
+  };
+  const assertWrite = (result, expected) => {
+    assertTransition(result, expected);
     assert.deepEqual(result.writes, [{ annotation: "undo", source: expected }]);
+  };
+  const assertSwitch = (result, expected) => {
+    assertSource(result, expected);
+    assert.equal(result.textBatches, 0, "switching editor modes emits no Loro text batches");
   };
 
   await mount();
   assert.equal(await caret(), true);
   await type("🙂é");
   const insertion = await read();
-  assertSource(insertion, inserted);
+  assertTransition(insertion, inserted);
   assert.deepEqual(insertion.writes, [{ annotation: "undo", source: inserted }], "Visual insertion mirrors one committed write");
   await page.keyboard.press("Control+z");
-  assertSource(await read(), source);
+  assertTransition(await read(), source);
   await page.keyboard.press("Control+Shift+z");
-  assertSource(await read(), inserted);
+  assertTransition(await read(), inserted);
   await page.evaluate(() => window.switchSource(false));
   await page.locator(".editorhost .cm-content").waitFor({ state: "visible" });
-  assertSource(await read(), inserted);
+  assertSwitch(await read(), inserted);
   await page.evaluate(() => window.switchSource(true));
   await visual.getByText("Alpha🙂é beta.", { exact: true }).waitFor({ state: "visible" });
-  assertSource(await read(), inserted);
+  assertSwitch(await read(), inserted);
 
   await mount(true);
   assert.equal(await caret(), true);
   await type("X");
   const trackedSource = source.replace("Alpha", "AlphaX");
   const tracked = await read();
-  assertSource(tracked, trackedSource);
+  assertTransition(tracked, trackedSource);
   assert.deepEqual(tracked.writes, [{ annotation: "undo", source: trackedSource }], "tracked insertion also mirrors one committed write");
   const tracking = () => page.evaluate(() => window.changes().map(({ who, inserted, deleted }) => ({ who, inserted, deleted })));
   assert.deepEqual(await tracking(), [{ who: "writer", inserted: "X", deleted: "" }]);
   await page.keyboard.press("Control+z");
-  assertSource(await read(), source);
+  assertTransition(await read(), source);
   assert.deepEqual(await tracking(), []);
   await page.keyboard.press("Control+Shift+z");
-  assertSource(await read(), trackedSource);
+  assertTransition(await read(), trackedSource);
   assert.deepEqual(await tracking(), [{ who: "writer", inserted: "X", deleted: "" }]);
 
   for (const tracked of [false, true]) {
@@ -138,6 +146,7 @@ async function checkVisualWriter(page) {
   const typedTwice = source.replace("Alpha", "AlphaXY");
   const typed = await read();
   assertSource(typed, typedTwice);
+  assert.equal(typed.textBatches, 2, "consecutive typing commits two Loro text batches");
   assert.deepEqual(typed.writes, [
     { annotation: "undo", source: typedOnce },
     { annotation: "undo", source: typedTwice },
@@ -164,12 +173,12 @@ async function checkVisualWriter(page) {
   await mount(true, true);
   assert.equal(await caret(), true);
   await type("X");
-  assertSource(await read(), typedOnce);
+  assertTransition(await read(), typedOnce);
   await page.evaluate(() => window.editorComponent().selectIn(window.activeFile(), 7, 11));
   await page.keyboard.press("Control+b");
   const bold = typedOnce.replace("beta", "**beta**");
   const formatted = await read();
-  assertSource(formatted, bold);
+  assertTransition(formatted, bold);
   assert.deepEqual(formatted.writes, [{
     annotation: "undo", source: bold,
     ranges: [{ from: 7, to: 7, insert: "**" }, { from: 11, to: 11, insert: "**" }],
@@ -178,15 +187,15 @@ async function checkVisualWriter(page) {
   const delimiter = { who: "writer", inserted: "**", deleted: "" };
   assert.deepEqual(await tracking(), [typedChange, delimiter, delimiter]);
   await page.keyboard.press("Control+z");
-  assertSource(await read(), typedOnce);
+  assertTransition(await read(), typedOnce);
   assert.deepEqual(await tracking(), [typedChange]);
   await page.keyboard.press("Control+z");
-  assertSource(await read(), source);
+  assertTransition(await read(), source);
   assert.deepEqual(await tracking(), []);
   await page.keyboard.press("Control+Shift+z");
-  assertSource(await read(), typedOnce);
+  assertTransition(await read(), typedOnce);
   await page.keyboard.press("Control+Shift+z");
-  assertSource(await read(), bold);
+  assertTransition(await read(), bold);
   assert.deepEqual(await tracking(), [typedChange, delimiter, delimiter]);
 
   await mount(true);
@@ -195,6 +204,7 @@ async function checkVisualWriter(page) {
   await page.keyboard.press("Backspace");
   const deleted = source.replace("paragraph", "");
   const deletion = await read();
+  assert.equal(deletion.textBatches, 1, "detaching the anchor commits one Loro text batch");
   assert.equal(deletion.source, deleted);
   assert.equal(deletion.mirror, deleted);
   assert.deepEqual(deletion.writes, [{ annotation: "undo", source: deleted }]);
@@ -236,7 +246,7 @@ const pageSource = [
   `document.documentElement.dataset.theme = "librepaper"; document.documentElement.dataset.palette = "librepaper"; document.documentElement.dataset.mode = "light";`,
   `let current; let peerCurrent;`,
   `window.fixtureBibliography = request => ({entries:request.texts["refs.bib"]?[{key:"smith2020",type:"article",authors:["Jane Smith"],title:"Relevant study",year:"2020",container:"Journal"}]:[],diagnostics:[]});`,
-  `window.pmCaretNotices=0; window.mountCustomPaper = async (format, source, keys="default", extraProps={}) => { window.disposePeerPapers?.(); if (current) { current.component.$destroy(); current.session.leave(); current.host.remove(); current = null; } const ext = ({latex:"tex",typst:"typ",markdown:"md",quarto:"qmd"})[format] ?? format; const host=document.createElement("main"); document.body.append(host); const session=joinSession({send:()=>{},mayEdit:true}); const file=session.addText("paper."+ext,source); const props={...extraProps}; if(props.assetFixture){for (const [path,sha] of Object.entries(props.assetFixture)) session.putAsset(path,sha);delete props.assetFixture;}if(props.citationFixture){const bib=props.citationFixture;delete props.citationFixture;session.addText("refs.bib",bib);props.analyze=window.fixtureBibliography;} const component=createClassComponent({component:Editor,target:host,props:{session,format,file,keys,visual:true,imageUrl:async () => "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='50'/%3E",editable:true,oncaret:()=>window.pmCaretNotices++,...props}}); await tick(); current={host,session,file,component,format}; return session.textOf(file).toString(); };`,
+  `window.pmCaretNotices=0; window.mountCustomPaper = async (format, source, keys="default", extraProps={}) => { window.disposePeerPapers?.(); if (current) { current.stopObservingText?.(); current.component.$destroy(); current.session.leave(); current.host.remove(); current = null; } const ext = ({latex:"tex",typst:"typ",markdown:"md",quarto:"qmd"})[format] ?? format; const host=document.createElement("main"); document.body.append(host); const session=joinSession({send:()=>{},mayEdit:true}); const file=session.addText("paper."+ext,source); const props={...extraProps}; if(props.assetFixture){for (const [path,sha] of Object.entries(props.assetFixture)) session.putAsset(path,sha);delete props.assetFixture;}if(props.citationFixture){const bib=props.citationFixture;delete props.citationFixture;session.addText("refs.bib",bib);props.analyze=window.fixtureBibliography;} const component=createClassComponent({component:Editor,target:host,props:{session,format,file,keys,visual:true,imageUrl:async () => "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='50'/%3E",editable:true,oncaret:()=>window.pmCaretNotices++,...props}}); await tick(); current={host,session,file,component,format}; return session.textOf(file).toString(); };`,
   `window.editorComponent = () => current.component;`,
   `window.activePeer = () => current.session.doc.peerIdStr; window.activeFile = () => current.file; window.changes = () => listChanges(current.session.doc); window.decide = (id,yes) => (yes ? accept : reject)(current.session.doc,id);`,
   `window.addTestFile = (path,text) => current.session.addText(path,text);
@@ -253,6 +263,12 @@ const pageSource = [
     });
     doc.commit();
     current.session.anchors.load(file);
+    const activeTextId = current.session.textOf(file).id;
+    let textBatches = 0;
+    current.stopObservingText?.();
+    current.stopObservingText = doc.subscribe(({ events }) => {
+      if (events.some(({ target, diff }) => target === activeTextId && diff.type === "text")) textBatches++;
+    });
     const writes = [];
     const mirror = EditorView.findFromDOM(current.host.querySelector(".cm-editor"));
     mirror.dispatch({ effects: StateEffect.appendConfig.of(EditorView.updateListener.of(update => {
@@ -270,8 +286,11 @@ const pageSource = [
     window.readVisualWrites = () => {
       const { text, anchors } = current.session.anchors.get(file);
       const anchor = anchors.find(item => item.id === "visual-writer-anchor");
+      const batches = textBatches;
+      textBatches = 0;
       return {
-        writes: writes.splice(0), source: currentText(), mirror: mirror.state.doc.toString(),
+        writes: writes.splice(0), textBatches: batches,
+        source: currentText(), mirror: mirror.state.doc.toString(),
         anchor: anchor && (anchor.detached
           ? { detached: true, length: anchor.length, offset: anchor.offset, fragment: anchor.fragment }
           : { from: anchor.from, to: anchor.to, exact: text.slice(anchor.from, anchor.to) }),
@@ -312,7 +331,7 @@ const pageSource = [
     return {notices:window.pmCaretNotices,reviewDispatches};
   };`,
   `window.mountPeerPapers = async spec => {
-    if (current) { current.component.$destroy(); current.session.leave(); current.host.remove(); current = null; }
+    if (current) { current.stopObservingText?.(); current.component.$destroy(); current.session.leave(); current.host.remove(); current = null; }
     window.disposePeerPapers();
     const pair = { file: "", left: null, right: null, events: {left: [], right: []}, delayed: false, queued: [] };
     const forward = (side, message) => {
