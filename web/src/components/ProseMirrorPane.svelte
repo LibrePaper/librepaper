@@ -101,7 +101,8 @@
   }
 
   $effect(() => {
-    editor?.setPresence(peers);
+    const currentPeers = peers;
+    editor?.setPresence(currentPeers);
   });
 
   function annotateSelection(which) {
@@ -296,7 +297,7 @@
           }
           updateNativeCopyAvailability();
           onCaret();
-          publishPresence();
+          if (isFocused()) onPresence(getSourceSelection());
         },
         onRejectedDraft: (source, reason) => {
           if (source == null && recoveryDraft?.kind) return;
