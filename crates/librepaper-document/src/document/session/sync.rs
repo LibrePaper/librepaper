@@ -126,6 +126,29 @@ mod tests {
     }
 
     #[test]
+    fn diff_exports_only_operations_after_the_requested_vector() {
+        let doc = new_doc();
+        assert!(put_text_with_id(&doc, "stable", "draft.tex", "baseline"));
+        let baseline = encode_vector(&doc);
+        let empty = encode_diff(&doc, &baseline).unwrap();
+        assert_eq!(
+            LoroDoc::decode_import_blob_meta(&empty, true)
+                .unwrap()
+                .change_num,
+            0
+        );
+
+        assert!(rename_path(&doc, "draft.tex", "main.tex"));
+        let diff = encode_diff(&doc, &baseline).unwrap();
+        let metadata = LoroDoc::decode_import_blob_meta(&diff, true).unwrap();
+        assert_eq!(
+            metadata.partial_start_vv,
+            VersionVector::decode(&baseline).unwrap()
+        );
+        assert_eq!(metadata.partial_end_vv, doc.oplog_vv());
+    }
+
+    #[test]
     fn incremental_updates_merge_a_rename_and_a_concurrent_edit() {
         let left = new_doc();
         let right = new_doc();

@@ -203,14 +203,27 @@ function storedCopy(snapshot, initialUpdates = [], legacyIdentity = null) {
           };
           assert.equal(store, "updates");
           return {
-            index: () => ({
-              getAll: () => request(rows.slice()),
-              count: () => request(rows.length),
-            }),
-            add: (row) => changes.push(() => { rows = [...rows, row]; }),
-            delete: ([, id]) => changes.push(() => {
-              rows = rows.filter((row) => row.id !== id);
-            }),
+            index: (name) => {
+              assert.equal(name, "project");
+              return {
+                getAll(project) {
+                  assert.equal(project, key);
+                  return request(rows.slice());
+                },
+                count(project) {
+                  assert.equal(project, key);
+                  return request(rows.length);
+                },
+              };
+            },
+            add(row) {
+              assert.equal(row.project, key);
+              changes.push(() => { rows = [...rows, row]; });
+            },
+            delete([project, id]) {
+              assert.equal(project, key);
+              changes.push(() => { rows = rows.filter((row) => row.id !== id); });
+            },
           };
         },
       };
@@ -329,10 +342,10 @@ test("hydration joins deltas stored out of causal order and appends from their c
     append(doc, " third");
     await handle.flush();
 
-    const isolated = new LoroDoc();
-    isolated.import(seed.export({ mode: "snapshot" }));
-    isolated.import(store.rows.at(-1).update);
-    assert.equal(isolated.oplogVersion().compare(doc.oplogVersion()), 0);
+    assert.deepEqual(store.rows.at(-1).update, doc.export({
+      mode: "update",
+      from: seed.oplogVersion(),
+    }));
     await assertReopened(store.persistence, doc);
   } finally {
     handle.close();

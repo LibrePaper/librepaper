@@ -1627,6 +1627,7 @@ test("render trees reflect pending text and isolate caller-owned maps", async ()
     first.texts["paper.md"] = "tampered";
     delete first.files["paper.md"];
     assert.equal(directory.tree().texts["paper.md"], "before");
+    assert.deepEqual(directory.tree().files["paper.md"], { kind: "text", id });
     directory.textOf(id).insert(6, " after");
     assert.equal(directory.tree().texts["paper.md"], "before after");
     directory.doc.commit();
@@ -1642,7 +1643,7 @@ for (const [permissions, message] of [
   [{ mayEdit: false }, "This project is read-only."],
   [{ suggestOnly: true }, "You can only suggest changes to the text."],
 ]) {
-  test(permissions.mayEdit === false ? "read-only directory mutations are rejected" : "suggest-only directory mutations are rejected", () => {
+  test(permissions.mayEdit === false ? "read-only sessions reject text and file-manager mutations" : "suggest-only directory mutations are rejected", () => {
     const restricted = createProjectSession({ send() {}, ...permissions });
     try {
       const entry = { id: "missing", path: "paper.md", kind: "text" };
@@ -1932,5 +1933,48 @@ test("presence throttles by key, answers new peers once and cancels delivery on 
   } finally {
     if (!left) editor.leave();
     remote.leave();
+  }
+});
+
+test("read-only asset calls cannot change the server document", async () => {
+  const server = new LoroDoc();
+  const assets = server.getMap("assets");
+  const sha = "a".repeat(64);
+  assets.set("existing.png", sha);
+  server.commit();
+  const serverVersion = server.oplogVersion();
+  const updates = [];
+  const reader = createProjectSession({
+    mayEdit: false,
+    send(message) {
+      if (!message.type.startsWith("doc-update")) return;
+      updates.push(message.type);
+      if (message.type === "doc-update") server.import(decode(message.update));
+    },
+  });
+  try {
+    await reader.start({
+      protocol: "librepaper.room.v3",
+      vector: encode(serverVersion.encode()),
+      base: Buffer.from(server.export({ mode: "snapshot" })).toString("base64"),
+    });
+    assert.equal(reader.joined, true);
+    assert.deepEqual(reader.list(), [{ id: "existing.png", path: "existing.png", kind: "asset", sha }]);
+
+    for (const mutate of [
+      () => reader.putAsset("new.png", sha),
+      () => reader.removeAsset("existing.png"),
+    ]) {
+      try {
+        mutate();
+      } catch (error) {
+        assert.match(error.message, /read-only/);
+      }
+      assert.deepEqual(updates, []);
+      assert.equal(server.oplogVersion().compare(serverVersion), 0);
+      assert.deepEqual(assets.toJSON(), { "existing.png": sha });
+    }
+  } finally {
+    reader.leave();
   }
 });
