@@ -321,6 +321,17 @@ async fn aborted_compaction_commit_preserves_writes_across_engine_restart() {
         .unwrap_err()
         .contains("injected compaction commit failure"));
 
+    let (_, live_snapshot, _, _, _) = room
+        .log()
+        .snapshot_at_log_vector(SnapshotMode::Full)
+        .await
+        .unwrap()
+        .unwrap();
+    let live = LoroDoc::new();
+    live.import(&live_snapshot).unwrap();
+    assert_eq!(live.get_text("t").to_string(), "original + first + second");
+    assert_eq!(live.oplog_vv(), outbox.at);
+
     drop(room);
     drop(rooms);
     drop(handle);

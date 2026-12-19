@@ -86,6 +86,10 @@ async function runDowngradeRound(mode, accountId, peerCookie) {
     await prose.getByText("Original text.", { exact: true }).waitFor({ state: "visible" });
   }
   countUpdates = true;
+  // A disconnected editor polls metadata. Keep those polls from changing
+  // the page before the room is allowed to reconnect.
+  const metadata = `**/api/documents/${slug}`;
+  await page.route(metadata, route => route.fulfill({ status: 503 }));
   await disconnectRoom(page);
   await page.locator(".presence-offline").waitFor({ state: "visible", timeout: 60000 });
   const offlineEdit = originalText.replace("Original text.", "Original text. Pending offline edit.");
@@ -105,6 +109,7 @@ async function runDowngradeRound(mode, accountId, peerCookie) {
   deployment.postgres.setDocumentGrant({ slug, accountId, role: "commenter" });
   await assertPeerRole(slug, peerCookie, "commenter", false);
   await restoreRoom(page);
+  await page.unroute(metadata);
   await until("automatic downgrade navigation", async () =>
     (await page.evaluate(() => performance.timeOrigin)) !== initialTimeOrigin, 60000);
   const reader = page.locator("main.reader");

@@ -2144,6 +2144,124 @@ mod tests {
         (doc, file)
     }
 
+    #[test]
+    fn an_empty_selection_does_not_create_a_comment_anchor() {
+        let (doc, file) = setup("alpha beta");
+        assert!(!create_anchor(
+            &doc, &file, "empty", 6, 6, "", "alpha ", "beta"
+        ));
+        assert!(resolve_anchor(&doc, "empty").is_none());
+    }
+
+    #[test]
+    fn a_detached_comment_retains_its_quote_without_a_repin_length() {
+        let (doc, file) = setup("alpha gamma");
+        assert!(create_detached_anchor(
+            &doc, &file, "comment", "beta", "alpha ", " gamma"
+        ));
+        let anchor = resolve_anchor(&doc, "comment").unwrap();
+        assert!(anchor.detached);
+        assert_eq!(anchor.length, None);
+        assert_eq!(anchor.exact, "beta");
+        assert_eq!(anchor.prefix, "alpha ");
+        assert_eq!(anchor.suffix, " gamma");
+        assert_eq!(status_of(&doc, &anchor), Status::Deleted);
+    }
+
+    #[test]
+    fn cursors_from_another_file_do_not_locate_a_comment() {
+        let (doc, source) = setup("alpha beta");
+        let target = put_text(&doc, "other.md", "alpha beta");
+        let (start, end) = capture_cursors(&doc, &source, 6, 10).unwrap();
+        assert!(create_anchor_with_cursors(
+            &doc, &target, "comment", &start, &end, "beta", "alpha ", ""
+        ));
+        let anchor = resolve_anchor(&doc, "comment").unwrap();
+        assert!(anchor.unresolved);
+        assert_eq!(status_of(&doc, &anchor), Status::Unresolved);
+        assert!(heal_stale(&doc, &target).is_empty());
+    }
+
+    #[test]
+    fn resolving_comments_skips_a_scalar_record() {
+        let (doc, file) = setup("alpha beta");
+        assert!(create_anchor(
+            &doc, &file, "comment", 6, 10, "beta", "alpha ", ""
+        ));
+        doc.get_map(ANCHORS)
+            .insert("invalid", LoroValue::Bool(false))
+            .unwrap();
+
+        let anchors = resolve_anchors(&doc, &file);
+        assert_eq!(anchors.len(), 1);
+        assert_eq!(anchors[0].id, "comment");
+    }
+
+    #[test]
+    fn healing_a_missing_file_keeps_its_comment_record() {
+        let doc = new_doc();
+        assert!(create_detached_anchor(
+            &doc, "missing", "comment", "beta", "", ""
+        ));
+        assert!(heal_stale(&doc, "missing").is_empty());
+        assert!(resolve_anchor(&doc, "comment").unwrap().detached);
+    }
+
+    #[test]
+    fn fragment_restoration_leaves_attached_comments_at_their_cursors() {
+        let (doc, file) = setup("alpha beta");
+        assert!(create_anchor(
+            &doc, &file, "comment", 6, 10, "beta", "alpha ", ""
+        ));
+        assert!(restore_by_fragments(
+            &doc,
+            &file,
+            &[Restored {
+                fragment: "other-fragment".to_string(),
+                at: 0,
+                text: "alpha".to_string(),
+            }],
+        )
+        .is_empty());
+        let anchor = resolve_anchor(&doc, "comment").unwrap();
+        assert_eq!((anchor.from, anchor.to), (6, 10));
+        assert_eq!(status_of(&doc, &anchor), Status::Exact);
+    }
+
+    #[test]
+    fn fragment_restoration_skips_a_comment_past_the_restored_text() {
+        let (doc, file) = setup("short remainder");
+        let record = write_legacy(&doc, "comment", vec![]);
+        let mut place = Place::detached(&file);
+        place.fragment = Some("fragment".to_string());
+        place.offset = Some(5);
+        place.length = Some(4);
+        put_place(&record, &place);
+
+        assert!(restore_by_fragments(
+            &doc,
+            &file,
+            &[Restored {
+                fragment: "fragment".to_string(),
+                at: 0,
+                text: "short".to_string(),
+            }],
+        )
+        .is_empty());
+        assert_eq!(Place::read(&record), Some(place));
+    }
+
+    #[test]
+    fn marking_collapsed_preserves_a_live_comment() {
+        let (doc, file) = setup("alpha beta");
+        assert!(create_anchor(
+            &doc, &file, "comment", 6, 10, "beta", "alpha ", ""
+        ));
+        assert!(mark_collapsed(&doc, &file).is_empty());
+        let anchor = resolve_anchor(&doc, "comment").unwrap();
+        assert_eq!(status_of(&doc, &anchor), Status::Exact);
+    }
+
     fn body(doc: &LoroDoc, file: &str) -> String {
         Roots::new(doc).text_by_id(file).unwrap().to_string()
     }

@@ -1654,6 +1654,78 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn retry_without_pending_work_leaves_local_edits_unsent() {
+        let server = Fake::start().await;
+        let Some((dir, _git, store)) = on_main(server.link(), Some("main")) else {
+            return;
+        };
+        write(dir.path(), "a.tex", b"unsent\n");
+
+        assert!(retry_pending(&server.client(), &store)
+            .await
+            .unwrap()
+            .is_none());
+        assert!(server.posted().is_empty());
+        assert!(store.load().unwrap().unwrap().files.is_empty());
+        assert_eq!(
+            std::fs::read(dir.path().join("a.tex")).unwrap(),
+            b"unsent\n"
+        );
+    }
+
+    #[tokio::test]
+    async fn retry_by_another_account_preserves_the_saved_request() {
+        let server = Fake::start().await;
+        server.script(vec![Answer::Reply(500, json!({"error": "boom"}))]);
+        let Some((dir, _git, store)) = on_main(server.link(), Some("main")) else {
+            return;
+        };
+        let client = server.client_as("acct:person:old");
+        assert!(matches!(
+            push(&client, dir.path(), &store, &options(None)).await,
+            Err(Error::Http { status: 500, .. })
+        ));
+        let pending = store.load().unwrap().unwrap().pending.unwrap();
+
+        assert!(matches!(
+            retry_pending(&server.client_as("acct:other:token"), &store).await,
+            Err(Error::PendingActor)
+        ));
+        assert_eq!(server.posted().len(), 1);
+        let held = store.load().unwrap().unwrap().pending.unwrap();
+        assert_eq!(held.request_key, pending.request_key);
+        assert_eq!(held.request, pending.request);
+    }
+
+    #[tokio::test]
+    async fn a_push_with_a_stale_text_base_leaves_both_sides_unchanged() {
+        let server = Fake::start().await;
+        let Some((dir, _git, store)) = on_main(server.link(), Some("main")) else {
+            return;
+        };
+        let mut state = store.load().unwrap().unwrap();
+        state
+            .files
+            .insert("a.tex".into(), record(Kind::Text, b"one\n"));
+        store.save(&state).unwrap();
+        write(dir.path(), "a.tex", b"local edit\n");
+        server.set_current(fake::files(&[("a.tex", "web edit\n")]));
+
+        let outcome = push(&server.client(), dir.path(), &store, &options(None))
+            .await
+            .unwrap();
+        assert!(matches!(outcome, PushOutcome::Refused { paths } if paths == ["a.tex"]));
+        assert!(server.posted().is_empty());
+        let held = store.load().unwrap().unwrap();
+        assert!(held.pending.is_none());
+        assert_eq!(held.files, state.files);
+        assert_eq!(
+            std::fs::read(dir.path().join("a.tex")).unwrap(),
+            b"local edit\n"
+        );
+    }
+
+    #[tokio::test]
     async fn retry_pending_settles_only_the_saved_request() {
         let server = Fake::start().await;
         server.script(vec![

@@ -79,9 +79,10 @@ export function parseWeb(summary, tracked, normalize = path => sourcePath(path, 
   for (const entry of summary.files) {
     const path = normalize(entry.path);
     if (!tracked.has(path) || entry.totalLineCount === 0) continue;
-    if (!Array.isArray(entry.lines) || entry.lines.length !== entry.totalLineCount ||
-        new Set(entry.lines.map(line => line.line)).size !== entry.totalLineCount ||
-        entry.lines.some(({ line, count }) => !Number.isSafeInteger(line) || line < 1 ||
+    const mappedTypeScript = /\.(?:[cm]?ts|tsx)$/.test(path);
+    if (!Array.isArray(entry.lines) || (!mappedTypeScript && entry.lines.length !== entry.totalLineCount) ||
+        new Set(entry.lines.map(line => line.line)).size !== entry.lines.length ||
+        entry.lines.some(({ line, count }) => !Number.isSafeInteger(line) || line < 1 || line > entry.totalLineCount ||
           !Number.isFinite(count) || count < 0)) {
       throw new Error(`Node line coverage is invalid for ${path}`);
     }
@@ -90,21 +91,25 @@ export function parseWeb(summary, tracked, normalize = path => sourcePath(path, 
     const previous = records.get(path);
     if (!previous) {
       records.set(path, {
+        totalLineCount: entry.totalLineCount,
         lines: new Set(entry.lines.map(line => line.line)),
         uncovered: new Set(uncovered),
       });
       continue;
     }
-    if (previous.lines.size !== entry.totalLineCount || entry.lines.some(line => !previous.lines.has(line.line))) {
+    if (previous.totalLineCount !== entry.totalLineCount || previous.lines.size !== entry.lines.length ||
+        entry.lines.some(line => !previous.lines.has(line.line))) {
       throw new Error(`Incompatible Node line ranges for ${path}`);
     }
     for (const line of entry.lines) {
       if (line.count > 0) previous.uncovered.delete(line.line);
     }
   }
-  return Object.fromEntries([...records].map(([path, { lines, uncovered }]) => [
-    path, lineCounts(lines.size - uncovered.size, lines.size, [...uncovered].sort((a, b) => a - b)),
-  ]));
+  // Node treats omitted source-map lines as covered in its file totals.
+  return Object.fromEntries([...records].filter(([, { lines }]) => lines.size > 0)
+    .map(([path, { lines, uncovered }]) => [
+      path, lineCounts(lines.size - uncovered.size, lines.size, [...uncovered].sort((a, b) => a - b)),
+    ]));
 }
 
 // Node test reporter. Capture structured coverage while retaining the test log.
@@ -262,6 +267,7 @@ function formatCounts({ covered, total }) {
 
 function summary(report) {
   const lines = [`Revision ${report.revision}`];
+  if (report.baselineWarning) lines.push(report.baselineWarning);
   for (const language of languages) {
     const { totals, files, unmeasured, tests, targets } = report[language];
     lines.push('', `${language} — ${formatCounts(totals)} measured lines`, report.scope[language]);
@@ -316,8 +322,13 @@ function main(args) {
     rust: addInventory(rustCoverage(output, new Set(rust), llvm), rust),
   };
   if (baseline) {
-    report.baselineRevision = baseline.revision;
-    report.comparison = compareReports(baseline, report);
+    if (baseline.version !== report.version || languages.some(key => baseline.scope?.[key] !== scope[key])) {
+      report.baselineWarning = 'Baseline version or scope differs. Reporting absolute coverage only.';
+      console.warn(report.baselineWarning);
+    } else {
+      report.comparison = compareReports(baseline, report);
+      report.baselineRevision = baseline.revision;
+    }
   }
   writeFileSync(join(output, 'summary.txt'), summary(report));
   writeFileSync(join(output, 'coverage.json'), JSON.stringify(report, null, 2) + '\n');

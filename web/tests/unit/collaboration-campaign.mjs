@@ -11,6 +11,7 @@ const vectorOf = session => encode(session.doc.oplogVersion().encode());
 const sort = text => [...text].sort().join("");
 const marker = round => String.fromCharCode(0xe000 + round);
 const tag = (round, peer, edit) => String.fromCharCode(0xe010 + round * 32 + peer * 3 + edit);
+const quoteTag = round => String.fromCharCode(0xe100 + round);
 
 function random(seed) {
   let state = seed >>> 0;
@@ -34,6 +35,8 @@ function plan(seed) {
   const pick = random(seed);
   const peers = 3 + pick(8);
   const rounds = 2 + pick(4);
+  const pickQuote = random(seed ^ 0x9e3779b9);
+  const quoteRound = 1 + pickQuote(rounds - 1);
   const operations = [];
   const network = [];
   for (let round = 0; round < rounds; round++) {
@@ -48,6 +51,12 @@ function plan(seed) {
     }
     operations.push({ round, peer: order[0], kind: "rename" });
     operations.push({ round, peer: order[1], kind: "anchor" });
+    if (round === quoteRound) {
+      operations.push({
+        round, peer: order[pickQuote(peers)], kind: "quote-insert",
+        offset: 1 + pickQuote(quote.length - 1),
+      });
+    }
   }
   return { peers, network, operations };
 }
@@ -83,12 +92,12 @@ function endpoint(index) {
 async function campaign({ peers, network, operations }) {
   const room = endpoint(peers);
   const clients = Array.from({ length: peers }, (_, index) => endpoint(index));
-  const suffix = ` [${quote}]`;
-  const initial = network.map((_, round) => marker(round)).join("") + suffix;
+  const initial = network.map((_, round) => marker(round)).join("") + ` [${quote}]`;
   const removed = new Set();
   const inserted = [];
   const anchors = new Set();
   let path = "paper.md";
+  let expectedQuote = quote;
 
   try {
     await room.join("");
@@ -102,10 +111,11 @@ async function campaign({ peers, network, operations }) {
       const priorBody = room.session.textOf(id).toString();
       const replacements = new Set();
       const prefixes = new Set();
+      let insideQuote;
       const authors = new Set();
       for (const peer of offline) clients[peer].disconnect();
 
-      for (const { peer, kind } of operations.filter(operation => operation.round === round)) {
+      for (const { peer, kind, offset } of operations.filter(operation => operation.round === round)) {
         authors.add(peer);
         const { session } = clients[peer];
         const text = session.textOf(id);
@@ -137,14 +147,23 @@ async function campaign({ peers, network, operations }) {
           session.renameFile(id, path, "text");
         } else if (kind === "anchor") {
           const body = text.toString();
-          const from = body.indexOf(quote);
-          const to = from + quote.length;
+          const from = body.indexOf(expectedQuote);
+          assert.ok(from >= 0, "comment author sees the expected passage");
+          const to = from + expectedQuote.length;
           const anchor = `comment-${round}`;
           assert.equal(createAnchor(session.doc, id, anchor, from, to, {
-            exact: quote, prefix: body.slice(0, from), suffix: body.slice(to),
+            exact: expectedQuote, prefix: body.slice(0, from), suffix: body.slice(to),
           }), true, "comment can attach to the existing passage");
           session.doc.commit();
           anchors.add(anchor);
+        } else if (kind === "quote-insert") {
+          const from = text.toString().indexOf(expectedQuote);
+          assert.ok(from >= 0, "insertion author sees the expected passage");
+          insideQuote = quoteTag(round);
+          text.insert(from + offset, insideQuote);
+          session.doc.commit();
+          inserted.push(insideQuote);
+          expectedQuote = expectedQuote.slice(0, offset) + insideQuote + expectedQuote.slice(offset);
         }
       }
 
@@ -175,10 +194,10 @@ async function campaign({ peers, network, operations }) {
       const newCharacters = new Set(inserted);
       assert.equal([...body].filter(char => !newCharacters.has(char)).join(""), surviving.join(""),
         "unmodified characters retain their baseline order");
-      assert.ok(body.endsWith(suffix), "all edit tags precede the literal suffix");
+      assert.ok(body.endsWith(` [${expectedQuote}]`), "the suffix preserves the passage with the planned insertion");
       const target = marker(round);
       const priorSurvivors = replacements.size ? priorBody.replace(target, "") : priorBody;
-      assert.equal([...body].filter(char => !replacements.has(char) && !prefixes.has(char)).join(""),
+      assert.equal([...body].filter(char => !replacements.has(char) && !prefixes.has(char) && char !== insideQuote).join(""),
         priorSurvivors, "new edits preserve the order of all surviving prior content");
       if (replacements.size) {
         const at = priorBody.indexOf(target);
@@ -208,7 +227,7 @@ async function campaign({ peers, network, operations }) {
         assert.deepEqual(resolved.map(anchor => anchor.id).sort(), [...anchors].sort(), "comment anchors converge");
         for (const anchor of resolved) {
           assert.equal(anchor.detached, false, "comment remains attached");
-          assert.equal(body.slice(anchor.from, anchor.to), quote, "comment follows surviving passage");
+          assert.equal(body.slice(anchor.from, anchor.to), expectedQuote, "comment follows the edited passage");
         }
         session.durable(durable);
         session.durable(previous);

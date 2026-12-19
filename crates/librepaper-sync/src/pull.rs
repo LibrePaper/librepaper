@@ -1976,6 +1976,117 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_dirty_repository_can_retry_the_pull_after_committing() {
+        let Some((fake, _dir, git, store)) = linked().await else {
+            return;
+        };
+        identify(&git);
+        write(&git, "local.tex", "before\n");
+        commit_all(&git, "Local");
+        write(&git, "local.tex", "edited\n");
+        fake.set_current(fake::files(&[("a.tex", "from web\n")]));
+        fake.set_head(Some("h1"));
+
+        let client = fake.client();
+        let options = PullOptions::default();
+        let blocked = pull(&client, git.dir(), &store, &options).await.unwrap();
+        assert!(matches!(
+            blocked,
+            PullOutcome::Repository {
+                versions,
+                merge: MergeOutcome::DirtyTree(paths),
+                ..
+            } if versions.is_empty() && paths == ["local.tex"]
+        ));
+        assert_eq!(fake.count("/project"), 0);
+        assert!(store.load().unwrap().unwrap().fetched.is_none());
+
+        commit_all(&git, "Keep local edit");
+        pull(&client, git.dir(), &store, &options).await.unwrap();
+        assert_eq!(
+            std::fs::read(git.dir().join("local.tex")).unwrap(),
+            b"edited\n"
+        );
+        assert_eq!(
+            std::fs::read(git.dir().join("a.tex")).unwrap(),
+            b"from web\n"
+        );
+    }
+
+    #[test]
+    fn merging_a_version_twice_keeps_the_same_commit() {
+        let Some((_dir, git)) = repository() else {
+            return;
+        };
+        identify(&git);
+        write(&git, "local.tex", "local\n");
+        commit_all(&git, "Local");
+        project_versions(&git, &[vec![("a.tex", "web\n")]]);
+        merge_fetched(&git).unwrap();
+        let merged = git.rev("HEAD");
+
+        assert_eq!(merge_fetched(&git).unwrap(), MergeOutcome::AlreadyMerged);
+        assert_eq!(git.rev("HEAD"), merged);
+    }
+
+    #[tokio::test]
+    async fn a_folder_pull_applies_an_unnamed_web_deletion() {
+        let dir = tempfile::tempdir().unwrap();
+        let home = tempfile::tempdir().unwrap();
+        let store = FileStore::for_dir(home.path(), dir.path());
+        let fake = Fake::start().await;
+        let mut state = State::new(fake.link());
+        state.files = files(&[("a.tex", &Digest::of(b"old\n").to_hex())]);
+        store.save(&state).unwrap();
+        std::fs::write(dir.path().join("a.tex"), "old\n").unwrap();
+        fake.set_head(Some("h1"));
+
+        let outcome = pull(&fake.client(), dir.path(), &store, &PullOptions::default())
+            .await
+            .unwrap();
+        assert!(matches!(outcome, PullOutcome::Folder { trashed, .. } if trashed == ["a.tex"]));
+        assert!(!dir.path().join("a.tex").exists());
+        let state = store.load().unwrap().unwrap();
+        assert!(state.files.is_empty());
+        assert_eq!(state.pulled, None);
+        assert_eq!(state.web_head.as_deref(), Some("h1"));
+    }
+
+    #[tokio::test]
+    async fn a_folder_pull_preserves_existing_crlf_endings() {
+        let dir = tempfile::tempdir().unwrap();
+        let home = tempfile::tempdir().unwrap();
+        let store = FileStore::for_dir(home.path(), dir.path());
+        let fake = Fake::start().await;
+        let mut state = State::new(fake.link());
+        state.files = files(&[("a.tex", &Digest::of(b"old\n").to_hex())]);
+        store.save(&state).unwrap();
+        std::fs::write(dir.path().join("a.tex"), "old\r\n").unwrap();
+        fake.set_current(fake::files(&[("a.tex", "new\nline\n")]));
+
+        let outcome = pull(&fake.client(), dir.path(), &store, &PullOptions::default())
+            .await
+            .unwrap();
+        assert!(matches!(outcome, PullOutcome::Folder { written, .. } if written == ["a.tex"]));
+        assert_eq!(
+            std::fs::read(dir.path().join("a.tex")).unwrap(),
+            b"new\r\nline\r\n"
+        );
+    }
+
+    #[test]
+    fn a_failed_file_replacement_preserves_the_directory_and_removes_its_temporary_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let target = dir.path().join("a.tex");
+        std::fs::create_dir(&target).unwrap();
+        std::fs::write(target.join("notes.txt"), "keep\n").unwrap();
+
+        assert!(write_file(dir.path(), "a.tex", b"web\n").is_err());
+        assert_eq!(std::fs::read(target.join("notes.txt")).unwrap(), b"keep\n");
+        assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1);
+    }
+
+    #[tokio::test]
     async fn a_folder_takes_the_current_project_after_the_named_versions() {
         let dir = tempfile::tempdir().unwrap();
         let home = tempfile::tempdir().unwrap();

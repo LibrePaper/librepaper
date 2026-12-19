@@ -28,11 +28,11 @@ test('Node coverage requires a structured summary and consistent line counters',
   const path = 'web/src/demo.ts';
   const covered = {
     path, coveredLineCount: 1, totalLineCount: 2,
-    lines: [{ line: 6, count: 2 }, { line: 7, count: 0 }],
+    lines: [{ line: 1, count: 2 }, { line: 2, count: 0 }],
   };
   const tracked = new Set([path]);
   assert.deepEqual(parseWeb({ files: [covered] }, tracked, identity), {
-    [path]: { covered: 1, total: 2, uncovered: [7] },
+    [path]: { covered: 1, total: 2, uncovered: [2] },
   });
   assert.throws(() => parseWeb({}, tracked, identity), /No Node coverage summary/);
   assert.throws(() => parseWeb({ files: [{ ...covered, lines: [] }] }, tracked, identity), /invalid/);
@@ -41,7 +41,7 @@ test('Node coverage requires a structured summary and consistent line counters',
 test('Repeated Node coverage records combine hits for the same mapped lines', () => {
   const path = 'web/src/demo.ts';
   const first = {
-    path, coveredLineCount: 1, totalLineCount: 3,
+    path, coveredLineCount: 7, totalLineCount: 9,
     lines: [{ line: 6, count: 2 }, { line: 7, count: 0 }, { line: 8, count: 0 }],
   };
   const second = {
@@ -53,6 +53,21 @@ test('Repeated Node coverage records combine hits for the same mapped lines', ()
   });
   const differentRange = { ...second, lines: [{ line: 9, count: 0 }, ...second.lines.slice(1)] };
   assert.throws(() => parseWeb({ files: [first, differentRange] }, tracked, identity), /Incompatible Node line ranges/);
+});
+
+test('Sparse TypeScript coverage counts only lines mapped back to source', () => {
+  const path = 'web/src/config.ts';
+  const entry = {
+    path, coveredLineCount: 3, totalLineCount: 4,
+    lines: [{ line: 2, count: 4 }, { line: 4, count: 0 }],
+  };
+  const tracked = new Set([path]);
+  assert.deepEqual(parseWeb({ files: [entry] }, tracked, identity), {
+    [path]: { covered: 1, total: 2, uncovered: [4] },
+  });
+  assert.throws(() => parseWeb({ files: [{ ...entry, coveredLineCount: 2 }] }, tracked, identity), /invalid/);
+  const outOfRange = { ...entry, lines: [{ line: 5, count: 4 }, entry.lines[1]] };
+  assert.throws(() => parseWeb({ files: [outOfRange] }, tracked, identity), /invalid/);
 });
 
 test('Baseline comparison lists changed, newly measured and no longer measured files', () => {

@@ -2719,6 +2719,109 @@ mod tests {
     }
 
     #[test]
+    fn overlapping_tracked_edits_leave_pending_changes_intact() {
+        let (doc, id) = setup("a😀bcd");
+        let pending = apply_tracked_edits(&doc, &id, &[edit(5, 1, "D")], &ME, None, 1)
+            .unwrap()
+            .remove(0);
+        doc.commit();
+
+        let edits = [edit(1, 3, "x"), edit(3, 1, "y")];
+        assert!(apply_tracked_edits(&doc, &id, &edits, &BOB, None, 2).is_err());
+        assert_eq!(body(&doc, &id), "a😀bcD");
+        assert_eq!(resolve_changes(&doc, &id).len(), 1);
+        assert!(reject(&doc, &pending));
+        assert_eq!(body(&doc, &id), "a😀bcd");
+    }
+
+    #[test]
+    fn stale_tracked_batch_does_not_apply_a_valid_prefix() {
+        let (doc, id) = setup("a😀b");
+        untracked_edits(&doc, &id, &[edit(3, 1, "")]).unwrap();
+        doc.commit();
+
+        let stale = [edit(0, 1, "A"), edit(3, 1, "B")];
+        assert!(apply_tracked_edits(&doc, &id, &stale, &ME, None, 1).is_err());
+        assert_eq!(body(&doc, &id), "a😀");
+        assert!(resolve_changes(&doc, &id).is_empty());
+    }
+
+    #[test]
+    fn empty_edit_inside_a_batch_has_no_suggestion() {
+        let (doc, id) = setup("a😀b");
+        let edits = [edit(0, 1, "AA"), edit(1, 0, ""), edit(3, 1, "B")];
+        let ids = apply_tracked_edits(&doc, &id, &edits, &ME, None, 1).unwrap();
+        assert_eq!(body(&doc, &id), "AA😀B");
+        assert_eq!(ids.len(), 2);
+        assert_eq!(reject_many(&doc, &ids), 2);
+        assert_eq!(body(&doc, &id), "a😀b");
+    }
+
+    #[test]
+    fn selected_deletion_fragments_are_returned_in_document_order() {
+        let (doc, id) = setup("a😀bcde");
+        let first = apply_tracked_edits(&doc, &id, &[edit(1, 2, "")], &ME, None, 1)
+            .unwrap()
+            .remove(0);
+        doc.commit();
+        let second = apply_tracked_edits(&doc, &id, &[edit(2, 1, "")], &BOB, None, 2)
+            .unwrap()
+            .remove(0);
+        doc.commit();
+        let third = apply_tracked_edits(&doc, &id, &[edit(3, 1, "")], &ME, None, 3)
+            .unwrap()
+            .remove(0);
+
+        let fragments = fragments_of_changes(&doc, &id, &[third.clone(), first.clone()]);
+        let actual: Vec<_> = fragments
+            .iter()
+            .map(|f| (f.change.as_str(), f.text.as_str(), f.at))
+            .collect();
+        assert_eq!(
+            actual,
+            [(first.as_str(), "😀", 1), (third.as_str(), "e", 3)]
+        );
+        assert_eq!(reject_many(&doc, &[first, second, third]), 3);
+        assert_eq!(body(&doc, &id), "a😀bcde");
+    }
+
+    #[test]
+    fn rejection_counts_duplicate_and_stale_ids_once() {
+        let (doc, id) = setup("abc");
+        let change = apply_tracked_edits(&doc, &id, &[edit(1, 1, "X")], &ME, None, 1)
+            .unwrap()
+            .remove(0);
+        let requests = [change.as_str(), change.as_str(), "missing"];
+        assert_eq!(reject_many(&doc, &requests), 1);
+        assert_eq!(reject_many(&doc, &requests), 0);
+        assert_eq!(body(&doc, &id), "abc");
+        assert!(resolve_changes(&doc, &id).is_empty());
+    }
+
+    #[test]
+    fn rejection_of_a_child_fragment_keeps_the_parent_decidable() {
+        let (doc, id) = setup("abc");
+        let ids = apply_tracked_edits(&doc, &id, &[edit(1, 1, "X")], &ME, None, 1).unwrap();
+        let fragments = fragments_of_changes(&doc, &id, &ids);
+        assert_eq!(fragments.len(), 1);
+        assert!(!reject(&doc, &fragments[0].id));
+        assert_eq!(body(&doc, &id), "aXc");
+        assert_eq!(reject_many(&doc, &ids), 1);
+        assert_eq!(body(&doc, &id), "abc");
+    }
+
+    #[test]
+    fn missing_file_has_no_changes_or_fragments() {
+        let (doc, id) = setup("abc");
+        let ids = apply_tracked_edits(&doc, &id, &[edit(1, 1, "")], &ME, None, 1).unwrap();
+        assert!(resolve_changes(&doc, "missing").is_empty());
+        assert!(fragments_of_changes(&doc, "missing", &ids).is_empty());
+        assert!(apply_tracked_edits(&doc, "missing", &[edit(0, 0, "X")], &BOB, None, 2).is_err());
+        assert_eq!(body(&doc, &id), "ac");
+        assert_eq!(resolve_changes(&doc, &id).len(), 1);
+    }
+
+    #[test]
     fn records_a_replacement() {
         let (doc, id) = setup("the quick fox");
         let set =
