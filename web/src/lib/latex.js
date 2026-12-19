@@ -90,28 +90,29 @@ const pendingCalls = new Map(); // id -> {resolve, reject, timer, orphan}
 // Resolvers of callers waiting for every orphaned call to be answered.
 let orphanWaiters = [];
 
-// One job runs at a time. Previews merge into the newest queued tree, exact
-// callers keep their own queue entries, and TeXyoN full builds keep their
+// One job runs at a time. Previews merge into the newest queued tree, manual
+// and exact callers keep their own queue entries, and TeXyoN full builds keep their
 // captured trees in order. `jobGeneration`
 // is the "monotonically increasing local generation" section "Project
 // configuration and identity" asks every Job to carry; it advances exactly
 // once per job that actually starts, which is also the only thing compared
 // to decide whether a result may become `status().lastResult`.
 let running = false;
-const queued = []; // { tree, manual, exact, steps, waiting: [], failing: [] }[]
+const queued = []; // { tree, engine, artifacts, manual, exact, steps, waiting: [], failing: [] }[]
 let activeToken = null; // { cancelled: boolean } for the job currently running
-let activeCallbacks = null; // { waiting, failing } for that same job
+let activeCallbacks = null; // { waiting, failing, engine, exact } for that same job
 let jobGeneration = 0;
 let newestResolvedGeneration = -1;
 // Wall time of the most recent compile pass that resolved, or null before one has.
 let lastPassMs = null;
 
-// Bibliography state persists for the whole session; `bibCache` is keyed by
-// `bibliography.identity()`'s hash,
-// so a citation, database or style change simply misses it rather than
-// needing an explicit invalidation path.
-const bibCache = new Map(); // identity -> BiberResult
-let lastStaged = null; // { project, main, inputs, bibIdentity, generated }
+// Exact jobs keep their original artifacts when preferences change, so their
+// remaining passes can't repopulate the new configuration's caches.
+function freshArtifacts() {
+  return { bibCache: new Map(), texyonHelpers: new Map(), lastStaged: null };
+}
+
+let currentArtifacts = freshArtifacts();
 
 /// Routing decisions, on the console, when `localStorage["librepaper-latex-debug"]`
 /// is set: the one way to see why a compile went where it went without a
@@ -296,23 +297,18 @@ async function makeJobWithinDeadline({ tree, generation, engine, release, deadli
 /// changes; a settings-only reconfigure of the same project is `setSettings`.
 /** @param {{project?: string|null, settings?: object}} [options] */
 export function configure({ project, settings: nextSettings } = {}) {
-  const changedProject = project !== currentProject;
   const next = normalizeSettings(nextSettings);
-  const changedEngine = next.engine !== currentSettings.engine;
-  if (changedProject || changedEngine) {
-    cancel();
-    if (next.engine === "texyon") retireWorker();
+  if (project === currentProject) {
+    if (JSON.stringify(next) !== JSON.stringify(currentSettings)) setSettings(next);
+    return;
   }
+  cancel();
+  if (next.engine === "texyon") retireWorker();
   currentProject = project;
   currentSettings = next;
-  delete currentSettings.release;
-  if (changedProject) {
-    jobGeneration = 0;
-    newestResolvedGeneration = -1;
-    bibCache.clear();
-    texyonHelpers.clear();
-    lastStaged = null;
-  }
+  currentArtifacts = freshArtifacts();
+  jobGeneration = 0;
+  newestResolvedGeneration = -1;
   statusStore.set({
     phase: "idle",
     engine: currentSettings.engine === "auto" ? null : currentSettings.engine,
@@ -346,15 +342,16 @@ export function setPreviewOutput(output) {
   currentSettings = { ...currentSettings, output };
 }
 
-/// An engine change clears the bibliography cache and starts a fresh routing
-/// session rather than trying to reconcile artifacts across toolchains.
+/// New preview preferences start with fresh build artifacts. Exact jobs keep
+/// the engine and artifacts they captured when they entered the queue.
 export function setSettings(next) {
-  currentSettings = normalizeSettings({ ...currentSettings, ...next });
-  delete currentSettings.release;
-  bibCache.clear();
-  texyonHelpers.clear();
-  lastStaged = null;
-  cancel();
+  const settings = normalizeSettings({ ...currentSettings, ...next });
+  const enteringTexyon = settings.engine === "texyon" && currentSettings.engine !== "texyon";
+  currentSettings = settings;
+  currentArtifacts = freshArtifacts();
+  cancelPreview();
+  if (activeCallbacks?.exact) return;
+  if (enteringTexyon) retireWorker();
   statusStore.set({
     route: "browser",
     engine: currentSettings.engine === "auto" ? null : currentSettings.engine,
@@ -741,12 +738,12 @@ function createRecorder(steps) {
   };
 }
 
-/** @param {{ tree: any, jobGeneration: number, token: any, startedAt: number, steps?: any, signal?: AbortSignal | null, texyonPreview?: import("./latex/texyon.js").TexyonPreview }} job */
+/** @param {{ tree: any, engine: string, artifacts: ReturnType<typeof freshArtifacts>, jobGeneration: number, token: any, startedAt: number, steps?: any, texyonPreview?: import("./latex/texyon.js").TexyonPreview }} job */
 async function runCompile({ steps, texyonPreview = undefined, ...args }) {
   const rec = createRecorder(steps);
   activeRecorder = rec;
   try {
-    const result = currentSettings.engine === "texyon"
+    const result = args.engine === "texyon"
       ? await runTexyon({ ...args, rec, texyonPreview })
       : await runCompileSteps({ ...args, rec });
     rec.sweep(result.ok ? "done" : result.failure?.kind === "timeout" ? "timeout" : "failed");
@@ -762,7 +759,6 @@ async function runCompile({ steps, texyonPreview = undefined, ...args }) {
 // Load the experimental compiler only when explicitly selected. This keeps
 // its npm/WASM dependencies out of sessions using the established engine.
 let texyonModulePromise = null;
-const texyonHelpers = new Map();
 
 // Only helper-relevant inputs invalidate live-edit results. Full compiles
 // always refresh so macros and indirect dependencies are resolved by TeX.
@@ -795,7 +791,7 @@ export function texyonHelperInputs(tree) {
     identity: JSON.stringify([commands, Object.entries(texts).filter(([path]) => /\.(bib|bst)$/i.test(path))]),
   };
 }
-async function runTexyon({ tree, jobGeneration: generation, token, startedAt, rec, texyonPreview }) {
+async function runTexyon({ tree, artifacts, jobGeneration: generation, token, startedAt, rec, texyonPreview }) {
   const deadlineAt = startedAt + deadlineMs;
   const checkpoint = () => { if (token.cancelled) throw supersededError(); };
   checkpoint();
@@ -818,11 +814,11 @@ async function runTexyon({ tree, jobGeneration: generation, token, startedAt, re
     let compileTree = tree;
     if (needed.length) {
       const key = JSON.stringify([currentProject, tree.main, needed, authored]);
-      let cached = texyonHelpers.get(key);
+      let cached = artifacts.texyonHelpers.get(key);
       if (!texyonPreview || cached?.identity !== inputs.identity) {
         let generated = {};
-        helper = await runCompileSteps({ tree, jobGeneration: generation, token, startedAt, rec,
-          engineOverride: "xelatex", freshGenerated: true, onOutputs: outputs => { generated = outputs; } });
+        helper = await runCompileSteps({ tree, engine: "xelatex", artifacts, jobGeneration: generation, token, startedAt, rec,
+          freshGenerated: true, onOutputs: outputs => { generated = outputs; } });
         checkpoint();
         if (!helper.ok) return { ...helper, pdf: null, synctex: null };
         const texts = {};
@@ -833,7 +829,7 @@ async function runTexyon({ tree, jobGeneration: generation, token, startedAt, re
           if (bytes != null) texts[`${stem}.${ext}`] = typeof bytes === "string" ? bytes : new TextDecoder().decode(bytes);
         }
         cached = { identity: inputs.identity, texts, provenance: helper.provenance };
-        texyonHelpers.set(key, cached);
+        artifacts.texyonHelpers.set(key, cached);
       }
       compileTree = { ...tree, texts: { ...tree.texts, ...cached.texts } };
       helper ||= { provenance: cached.provenance };
@@ -862,13 +858,12 @@ async function runTexyon({ tree, jobGeneration: generation, token, startedAt, re
   }
 }
 
-async function runCompileSteps({ tree, jobGeneration: generationAtStart, token, startedAt, rec, engineOverride = undefined, onOutputs = undefined, freshGenerated = false }) {
+async function runCompileSteps({ tree, engine, artifacts, jobGeneration: generationAtStart, token, startedAt, rec, onOutputs = undefined, freshGenerated = false }) {
   const deadlineAt = startedAt + deadlineMs;
   const checkpoint = () => {
     if (token.cancelled) throw supersededError();
   };
 
-  const engine = engineOverride || resolveEngine(tree, currentSettings);
   const timedOutBeforeJob = (releaseId) => buildResult({
     job: {
       id: `${currentProject}:${generationAtStart}`,
@@ -981,6 +976,7 @@ async function runCompileSteps({ tree, jobGeneration: generationAtStart, token, 
 
   statusStore.set({ phase: "compiling", message: m.latex_compiling(), backend: "browser", release: releaseId, engine });
 
+  const { bibCache, lastStaged } = artifacts;
   const generated = !freshGenerated && lastStaged && lastStaged.project === currentProject && lastStaged.main === tree.main ? lastStaged.generated : {};
   const stageStep = rec.begin({ kind: "stage", label: m.latex_step_stage() });
   try {
@@ -1282,7 +1278,7 @@ async function runCompileSteps({ tree, jobGeneration: generationAtStart, token, 
       }
     }
 
-    lastStaged = { project: currentProject, main: tree.main, inputs, bibIdentity: bibliographyProvenance ? job.snapshot : lastStaged?.bibIdentity, generated: pickGenerated(outputs) };
+    artifacts.lastStaged = { project: currentProject, main: tree.main, inputs, bibIdentity: bibliographyProvenance ? job.snapshot : artifacts.lastStaged?.bibIdentity, generated: pickGenerated(outputs) };
 
     const afterGenerated = pickGenerated(outputs);
     const generatedChanged = Object.keys({ ...beforeGenerated, ...afterGenerated }).some((path) => {
@@ -1355,16 +1351,16 @@ export function acceptTexyonTail(generation, result) {
 
 function pump() {
   if (running || !queued.length) return;
-  const { tree, waiting, failing, steps, texyonPreview, protected: jobProtected } = queued.shift();
+  const { tree, engine, artifacts, exact, waiting, failing, steps, texyonPreview } = queued.shift();
   running = true;
   jobGeneration += 1;
   const mine = jobGeneration;
   const token = { cancelled: false, abort: new AbortController() };
   activeToken = token;
-  activeCallbacks = { waiting, failing, protected: jobProtected };
+  activeCallbacks = { waiting, failing, engine, exact };
   const startedAt = nowImpl();
 
-  runCompile({ tree, jobGeneration: mine, token, startedAt, steps, texyonPreview })
+  runCompile({ tree, engine, artifacts, jobGeneration: mine, token, startedAt, steps, texyonPreview })
     .then((result) => {
       if (token.cancelled) return;
       lastPassMs = Math.max(0, nowImpl() - startedAt);
@@ -1401,13 +1397,10 @@ export function debounce(passMs = lastPassMs ?? DEBOUNCE_MAX) {
   return Math.min(DEBOUNCE_MAX, Math.max(DEBOUNCE_MIN, passMs));
 }
 
-/// Compiles a tree. `manual` marks a request the reader is starting
-/// immediately rather than after its debounce; the queue behaves the same
-/// either way; the reader is the one that decides when to call this.
-/// `exact` keeps a caller's snapshot as its own queue entry instead of
-/// coalescing it with preview requests. `steps` is an optional build-steps
-/// recorder. When a newer preview replaces a queued one, the job runs once
-/// and records into the newest call's recorder.
+/// Compiles a tree. Manual and exact requests keep their own queue entries.
+/// Only exact requests continue through preview cancellation. `steps` is an
+/// optional build-steps recorder. When a newer preview replaces a queued one,
+/// the job runs once and records into the newest call's recorder.
 /// TeXyoN full builds keep their captured trees across later requests.
 /** @param {any} tree @param {{ manual?: boolean, exact?: boolean, steps?: any, signal?: AbortSignal | null, texyonPreview?: import("./latex/texyon.js").TexyonPreview }} [options] */
 export function compile(tree, { manual = false, exact = false, steps = null, texyonPreview = undefined, signal = null } = {}) {
@@ -1438,22 +1431,19 @@ export function compile(tree, { manual = false, exact = false, steps = null, tex
       onReject(error);
     };
     signal?.addEventListener("abort", abort, { once: true });
-    const protectedRequest = manual || exact;
-    if (queued.length) {
-      const stale = queued.at(-1);
-      // Exports must keep the exact snapshot they requested. Preview renders
-      // still coalesce with one another, but may not replace an export (or be
-      // absorbed into one) while it waits behind the active compile.
-      const full = manual || !texyonPreview;
-      const staleFull = stale.manual || !stale.texyonPreview;
-      if (protectedRequest || stale.protected || (currentSettings.engine === "texyon" && stale.tree !== tree && (full || staleFull))) {
-        queued.push({ tree, manual, exact, protected: protectedRequest, steps, texyonPreview: manual || exact ? undefined : texyonPreview, waiting: [onResolve], failing: [onReject] });
-      } else {
-        queued[queued.length - 1] = { tree, manual: manual || stale.manual, protected: false, steps: steps || stale.steps, texyonPreview: manual || stale.manual || !stale.texyonPreview ? undefined : texyonPreview, waiting: [...stale.waiting, onResolve], failing: [...stale.failing, onReject] };
-      }
-    } else {
-      queued.push({ tree, manual, exact, protected: protectedRequest, steps, texyonPreview: manual || exact ? undefined : texyonPreview, waiting: [onResolve], failing: [onReject] });
+    const engine = resolveEngine(tree, currentSettings);
+    const entry = { tree, engine, artifacts: currentArtifacts, manual, exact, steps,
+      texyonPreview: manual || exact ? undefined : texyonPreview, waiting: [onResolve], failing: [onReject] };
+    const stale = queued.at(-1);
+    const distinctFullBuild = engine === "texyon" && stale && stale.tree !== tree && (!entry.texyonPreview || !stale.texyonPreview);
+    if (stale && !manual && !exact && !stale.manual && !stale.exact && !distinctFullBuild) {
+      entry.steps ||= stale.steps;
+      if (!stale.texyonPreview) entry.texyonPreview = undefined;
+      entry.waiting.unshift(...stale.waiting);
+      entry.failing.unshift(...stale.failing);
+      queued.pop();
     }
+    queued.push(entry);
     pump();
   });
 }
@@ -1467,17 +1457,21 @@ export function compile(tree, { manual = false, exact = false, steps = null, tex
 /// answers, and the next job waits for the orphans before it reuses the worker
 /// (see `ensureWorker`). An orphan whose timer fires retires the worker.
 export function cancel({ previewOnly = false } = {}) {
-  // A completed viewport compile can still have a tail running.
-  if (currentSettings.engine === "texyon" && (!previewOnly || (activeCallbacks && !activeCallbacks.protected))) texyonModulePromise?.then(module => module.cancel()).catch(() => {});
+  // A completed viewport compile can still have a tail running. An exact
+  // TeXyoN build shares its worker and may already be waiting for that tail.
+  if (!previewOnly || !(activeCallbacks?.exact && activeCallbacks.engine === "texyon")) {
+    texyonModulePromise?.then(module => module.cancel()).catch(() => {});
+  }
   const error = supersededError();
-  const discarded = previewOnly ? queued.some(job => !job.protected) || Boolean(activeCallbacks && !activeCallbacks.protected) : queued.length > 0 || Boolean(activeToken && !activeToken.cancelled);
+  const cancelActive = activeToken && !activeToken.cancelled && (!previewOnly || !activeCallbacks?.exact);
+  const discarded = cancelActive || queued.some(job => !previewOnly || !job.exact);
   const remaining = [];
   for (const job of queued) {
-    if (previewOnly && job.protected) remaining.push(job);
+    if (previewOnly && job.exact) remaining.push(job);
     else for (const reject of job.failing) reject(error);
   }
   queued.splice(0, queued.length, ...remaining);
-  if (activeToken && !activeToken.cancelled && (!previewOnly || (activeCallbacks && !activeCallbacks.protected))) {
+  if (cancelActive) {
     activeToken.cancelled = true;
     activeToken.abort.abort();
     if (activeCallbacks) for (const reject of activeCallbacks.failing) reject(error);
@@ -1495,7 +1489,7 @@ export function cancel({ previewOnly = false } = {}) {
   // Leaving it there is what made that indicator outlive every compile in the
   // session. The status goes back to what the last finished compile said, or
   // to idle when there has not been one.
-  if (discarded && !(previewOnly && activeCallbacks?.protected)) {
+  if (discarded && !(previewOnly && activeCallbacks?.exact)) {
     const last = statusStore.get().lastResult;
     statusStore.set({ ...settled(last), progress: null });
   }
