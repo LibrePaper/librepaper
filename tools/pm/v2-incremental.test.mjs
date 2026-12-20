@@ -1,0 +1,75 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { incrementalSnapshot } from "../../web/src/lib/prosemirror-v2/incremental.js";
+import { parseDocument } from "../../web/src/lib/prosemirror-v2/parse.js";
+import { incrementalProjection, projection } from "../../web/src/lib/prosemirror-v2/projection.js";
+import { buildDocument } from "./v2-workload.mjs";
+
+const plainSource = buildDocument("markdown", 512).source;
+const plainAt = plainSource.indexOf("Plain 1 stays here as ordinary text.");
+
+function apply(source, from, to, insert) {
+  return {
+    from, to, insert, expected: source.slice(from, to),
+    source: source.slice(0, from) + insert + source.slice(to),
+  };
+}
+
+function assertEquivalent(snapshot, projected, source) {
+  const fresh = parseDocument(source, "markdown");
+  const full = projection(fresh);
+  assert.equal(snapshot.source, source);
+  assert.deepEqual(snapshot.fields, fresh.fields);
+  assert.deepEqual(snapshot.blocks, fresh.blocks);
+  assert.deepEqual(snapshot.commentSpans, fresh.commentSpans);
+  assert.deepEqual(projected.objects, full.objects);
+  assert.deepEqual(projected.nativeFields, full.nativeFields);
+  assert.deepEqual(projected.visualFields, full.visualFields);
+  for (const entry of projected.nativeFields) {
+    assert.equal(entry.field.source, source);
+    assert.equal(snapshot.fields.find(field => field.id === entry.field.id), entry.field);
+    assert.equal(source.slice(entry.field.from, entry.field.to), entry.field.text);
+  }
+  assert.deepEqual(projected.tasks, full.tasks);
+  assert.equal(projected.context, full.context);
+  assert.ok(projected.doc.eq(full.doc));
+}
+
+test("ordinary letter insertion and deletion incrementally match full Markdown parses", () => {
+  let source = plainSource;
+  let snapshot = parseDocument(source, "markdown");
+  let projected = projection(snapshot);
+  const at = plainAt + "Plain 1 s".length;
+  for (const insert of ["x", ""]) {
+    const change = apply(source, at, at + (insert ? 0 : 1), insert);
+    const oldSource = source;
+    const oldSnapshot = snapshot;
+    const oldProjection = projected;
+    const result = incrementalSnapshot(snapshot, change.source, change);
+    assert.ok(result, "ordinary single-letter edit should use the incremental path");
+    const nextProjection = incrementalProjection(projected, result.snapshot, result.index, change);
+    assert.ok(nextProjection, "ordinary single-letter edit should project incrementally");
+    assertEquivalent(oldSnapshot, oldProjection, oldSource);
+    source = change.source;
+    snapshot = result.snapshot;
+    projected = nextProjection;
+    assertEquivalent(snapshot, projected, source);
+  }
+});
+
+test("structural edits, other formats, and table cell edits fall back", () => {
+  const markdown = parseDocument(plainSource, "markdown");
+  const paragraphEnd = plainSource.indexOf("\n\n", plainAt);
+  const structural = apply(plainSource, paragraphEnd, paragraphEnd, "\n");
+  assert.equal(incrementalSnapshot(markdown, structural.source, structural), null);
+
+  const typstSource = buildDocument("typst", 512).source;
+  const typst = parseDocument(typstSource, "typst");
+  const typstEdit = apply(typstSource, typstSource.indexOf("Plain 1") + 7, typstSource.indexOf("Plain 1") + 7, "x");
+  assert.equal(incrementalSnapshot(typst, typstEdit.source, typstEdit), null);
+
+  const cellAt = plainSource.indexOf("A1 | 1.0 |");
+  assert.ok(cellAt >= 0);
+  const cellEdit = apply(plainSource, cellAt + 1, cellAt + 1, "x");
+  assert.equal(incrementalSnapshot(markdown, cellEdit.source, cellEdit), null);
+});
