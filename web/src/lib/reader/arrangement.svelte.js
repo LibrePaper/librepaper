@@ -43,7 +43,7 @@ import { ACTIVITY_WIDTH, DOCUMENT_MIN, GRIP, PANES, measure, px, showing } from 
 export function createArrangement({
   // Whether the reader is editing, which is what opens the source.
   editing = () => false,
-  // The kind of comparison showing in place of the source, or "".
+  // Whether history replaces the source pane.
   comparing = () => false,
   // Which side the source is on.
   sourceSide = () => "left",

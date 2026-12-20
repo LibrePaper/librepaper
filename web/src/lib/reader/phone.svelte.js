@@ -68,9 +68,8 @@ const PANEL_ICONS = { files: "folder", outline: "list-tree", history: "history",
 export function createPhone({
   // The `createArrangement` instance: the overlays and the phone's view.
   arrangement,
-  // The kind of comparison showing in place of the source, or "".
+  // Whether history replaces the source pane.
   comparing = () => false,
-  // What the header calls the comparison.
   // Whether the settings dialog is open, and closing it.
   settingsOpen = () => false,
   closeSettings = () => {},
