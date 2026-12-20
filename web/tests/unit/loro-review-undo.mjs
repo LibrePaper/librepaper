@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { EditorState } from "@codemirror/state";
 import { LoroDoc, LoroText, UndoManager } from "loro-crdt";
+import { cursorPos } from "../../src/lib/loro-cursor.js";
 import { createEditHistory } from "../../src/lib/edit-history.js";
 import { reviewUndoManager } from "../../src/lib/loro-review-undo.js";
 import { UndoPluginValue } from "../../vendor/loro-codemirror/undo.ts";
@@ -166,6 +167,47 @@ test("review history captures only cursors in the active file text container", (
   doc.commit();
 
   assert.deepEqual(capture().map(({ id }) => id), [liveId, liveId]);
+});
+
+test("review history repairs stale cursors only with cursors from the active file text", async () => {
+  const file = "main.md";
+  const doc = new LoroDoc();
+  const files = doc.getMap("files");
+  const text = files.setContainer(file, new LoroText());
+  const otherText = files.setContainer("other.md", new LoroText());
+  text.insert(0, "abc");
+  otherText.insert(0, "ABC");
+  doc.commit();
+
+  const [id] = trackedSplice(doc, file, 1, 1, "XY", me);
+  doc.commit();
+  const record = doc.getMap(CHANGES).get(id);
+  const start = record.get("start");
+  const end = record.get("end");
+  text.delete(1, 2);
+  doc.commit();
+  assert.equal(cursorPos(doc, text, start)?.stale, true);
+  assert.equal(cursorPos(doc, text, end)?.stale, true);
+
+  const foreign = otherText.getCursor(1, -1);
+  const live = text.getCursor(1, 1);
+  let onPop;
+  const adapter = reviewUndoManager(doc, { setOnPop: callback => { onPop = callback; } });
+  adapter.setOnPop();
+  onPop(true, {
+    value: {
+      count: 0,
+      review: [
+        { id, key: "start", bytes: Array.from(start), index: 0 },
+        { id, key: "end", bytes: Array.from(end), index: 1 },
+      ],
+    },
+    cursors: [foreign, live],
+  });
+  await Promise.resolve();
+
+  assert.deepEqual(record.get("start"), start);
+  assert.deepEqual(record.get("end"), live.encode());
 });
 
 test("cached file views share one facade for their document manager", () => {
