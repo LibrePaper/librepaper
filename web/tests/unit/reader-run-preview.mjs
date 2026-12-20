@@ -143,3 +143,26 @@ test("another run finished after an edit does not replace the displayed run on r
   assert.deepEqual(effects.at(-1), [current.page, current.sourceGeneration]);
   assert.equal(controller.stale, false);
 });
+
+test("returning to the matching path and output replays only the accepted run", () => {
+  const { effects, schedule, controller } = setup();
+  const context = { format: "quarto", allowed: true, path: "paper.qmd", output: "html" };
+  const hold = (view) => controller.hold(controller.active(view), view.path, view.output);
+  const accepted = controller.record(context.path, 1, { html: "<p>Accepted run</p>" }, { quarto: true });
+  assert.equal(controller.showFresh(accepted, context.path, 1), true);
+  schedule.generation++;
+  const delayed = controller.record(context.path, 1, { html: "<p>Delayed run</p>" }, { quarto: true });
+  assert.equal(controller.showFresh(delayed, context.path, 1), false);
+
+  for (const other of [{ ...context, path: "appendix.qmd" }, { ...context, output: "pdf" }]) {
+    const before = effects.length;
+    assert.equal(hold(other), false);
+    assert.equal(controller.stale, false);
+    assert.equal(effects.length, before, "an unrelated preview gets no run output");
+    assert.equal(hold(context), true);
+    assert.equal(controller.stale, true);
+    assert.deepEqual(effects.slice(before), ["cancel", "claim", "bump", [accepted.page, 1]]);
+    assert.equal(hold(context), true);
+    assert.equal(effects.length, before + 4, "the matching run is replayed only once");
+  }
+});

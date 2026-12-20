@@ -3,6 +3,7 @@
 export function createRunPreview({ preference: initialPreference, schedule, coordinator, target, publish }) {
   let preference = $state(initialPreference);
   let last = $state.raw(null);
+  // The accepted output can be shown again when its path and mode return.
   let displayed = $state.raw(null);
   let stale = $state(false);
   let shown = false;
@@ -28,7 +29,6 @@ export function createRunPreview({ preference: initialPreference, schedule, coor
   }
 
   function resetDraft() {
-    displayed = null;
     shown = false;
     stale = false;
   }
