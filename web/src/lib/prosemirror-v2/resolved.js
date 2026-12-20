@@ -1,7 +1,8 @@
 /**
  * Display text for one whole reference or citation object, from the preview's resolution table.
  * Returns null unless every key the object names is resolved, so the caller keeps the native source.
- * @typedef {{ refs: Map<string,string>, cites: Map<string,string> }} Resolved
+ * `commands` (LaTeX only) maps a whole trimmed command source to its displayed text; it wins over the keys.
+ * @typedef {{ refs: Map<string,string>, cites: Map<string,string>, commands?: Map<string,string> }} Resolved
  */
 
 const key = "[\\p{L}\\p{N}_:][\\p{L}\\p{N}_:.+-]*";
@@ -39,8 +40,11 @@ export function resolvedText(source, format, table) {
   if (!table || typeof source !== "string") return null;
   const raw = source.trim();
   if (format === "latex") {
+    if (table.commands?.has(raw)) return table.commands.get(raw);
     const ref = latexRef.exec(raw);
     if (ref) {
+      // Words such as "Figure 1" come only from the preview's own command text, never from joined numbers.
+      if (ref[1] !== "ref" && ref[1] !== "eqref") return null;
       const names = ref[2].split(",").map(name => name.trim());
       if (names.some(name => !name)) return null;
       const texts = resolveAll(names, table, (value, name) => value.refs.get(name) ?? null);

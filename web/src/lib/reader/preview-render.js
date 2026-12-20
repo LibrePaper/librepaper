@@ -5,7 +5,7 @@ import { figureSyntaxReady, referencedFigures } from "../figure-references.js";
 import { fillFigures, referenceFigures } from "../missing-figures.js";
 import { attachRenderFigures, captureRenderMaps } from "../render-tree.js";
 import { captureRenderInput } from "./render-identity.js";
-import { refsFromAux, refsFromQuartoHtml, refsFromTypstHtml } from "./preview-refs.js";
+import { refsFromAux, refsFromLatexmlHtml, refsFromQuartoHtml, refsFromTypstHtml } from "./preview-refs.js";
 
 // One render of the document, from the source in this tab.
 //
@@ -44,7 +44,7 @@ import { refsFromAux, refsFromQuartoHtml, refsFromTypstHtml } from "./preview-re
 const tablesByPage = new WeakMap();
 
 /// The reference table a page's own output carries, or null when the page
-/// has none to read (LaTeXML, TeXyoN, Org and PDF Typst pages).
+/// has none to read (TeXyoN, Org and PDF Typst pages).
 /** @param {any} page @param {{ format: string, texts?: Record<string, string> }} refs */
 function tableOf(page, { format, texts }) {
   if (!page) return null;
@@ -53,6 +53,7 @@ function tableOf(page, { format, texts }) {
   try {
     if ((format === "markdown" || format === "quarto") && page.kind === "html") table = refsFromQuartoHtml(page.html);
     else if (format === "typst" && page.kind === "html") table = refsFromTypstHtml(page.html, texts ?? {}, page.sources ?? null);
+    else if (format === "latex" && page.kind === "html") table = refsFromLatexmlHtml(page.html, texts ?? {}, page.sources ?? null);
     else if (format === "latex" && Array.isArray(page.aux)) table = refsFromAux(page.aux);
   } catch {
     // A page whose output cannot be read simply has no table.
