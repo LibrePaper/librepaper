@@ -24,6 +24,8 @@ import {
   ephemeralStateField,
   getCursorEffect,
 } from "../../vendor/loro-codemirror/ephemeral.ts";
+import { createDocumentSession } from "../../src/lib/document-session.js";
+import { SourceSyncPluginValue } from "../../src/lib/source-binding.js";
 // `undo` and `redo` are ours, not the binding's -- see lib/loro-undo.js.
 import { redo, undo, undoManagerField } from "../../src/lib/loro-undo.js";
 
@@ -89,7 +91,7 @@ const getText = (doc) => doc.getMap("files").get("main.md");
 // joins a session. Loro delivers events synchronously, so nothing here waits
 // on them; the one await is the binding's own initial check, which it defers
 // to a microtask.
-const setup = async ({ initial } = {}) => {
+const setup = async ({ initial, sourceBinding = false } = {}) => {
   const peer = new LoroDoc();
   peer.setPeerId(1);
   const peerText = peer.getMap("files").setContainer("main.md", new LoroText());
@@ -102,13 +104,18 @@ const setup = async ({ initial } = {}) => {
   const batches = [];
   doc.subscribe((batch) => batches.push(batch));
 
-  const manager = new UndoManager(doc, { excludeOriginPrefixes: ["directory"] });
+  const documentSession = sourceBinding ? createDocumentSession(doc) : null;
+  const manager = documentSession?.history.bindingManager() ?? new UndoManager(doc, { excludeOriginPrefixes: ["directory"] });
+  const bound = getText(doc);
+  const bindingText = sourceBinding ? () => bound : getText;
   const view = new View(EditorState.create({
     doc: initial ?? getText(doc).toString(),
     extensions: [undoManagerField.init(() => manager)],
   }));
-  const sync = view.attach(new LoroSyncPluginValue(view, doc, getText));
-  view.attach(new UndoPluginValue(view, doc, manager, getText));
+  const sync = view.attach(sourceBinding
+    ? new SourceSyncPluginValue(view, doc, bindingText, documentSession.forSource("main.md", bound.id).write)
+    : new LoroSyncPluginValue(view, doc, bindingText));
+  view.attach(new UndoPluginValue(view, doc, manager, bindingText));
   await Promise.resolve();
 
   const push = () => doc.import(peer.export({ mode: "update", from: doc.oplogVersion() }));
@@ -206,6 +213,42 @@ test("a sync write and a user edit in one update: the edit is written once", asy
   assert.equal(view.text, "RhelloU");
   assert.equal(getText(doc).toString(), "RhelloU");
   inStep();
+});
+
+test("Source commits local edits once per mixed update, and undo does not echo", async () => {
+  const { peer, peerText, view, batches, push, inStep } = await setup({ sourceBinding: true });
+  view.together(() => {
+    peerText.insert(0, "R");
+    peer.commit();
+    push();
+    view.dispatch({ changes: [{ from: 1, to: 2, insert: "H" }, { from: 6, insert: "!" }] });
+    view.dispatch({ changes: { from: 6, insert: "?" } });
+  });
+
+  assert.equal(view.text, "RHello?!");
+  assert.equal(batches.filter(batch => batch.by === "local").length, 1);
+  inStep();
+
+  assert.equal(undo(view), true);
+  assert.equal(view.text, "Rhello");
+  assert.equal(batches.filter(batch => batch.by === "local" && batch.origin !== "undo").length, 1);
+  inStep();
+});
+
+test("Source rejects edits from a binding whose text container was replaced", async () => {
+  const { doc, view, batches } = await setup({ sourceBinding: true });
+  const old = getText(doc);
+  const replacement = doc.getMap("files").setContainer("main.md", new LoroText());
+  replacement.insert(0, "replacement");
+  doc.commit();
+  const oldSource = old.toString();
+  const committed = batches.length;
+
+  view.dispatch({ changes: { from: 0, insert: "!" } });
+
+  assert.equal(replacement.toString(), "replacement");
+  assert.equal(old.toString(), oldSource);
+  assert.equal(batches.length, committed);
 });
 
 test("the initial check: equal texts dispatch nothing, and the first edit still lands", async () => {

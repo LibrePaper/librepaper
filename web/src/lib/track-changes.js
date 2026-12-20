@@ -17,9 +17,15 @@
 // Offsets are UTF-16 everywhere, the same as CodeMirror and loro-crdt in JS.
 
 import { loroClasses } from "./loro-classes.js";
-import { cursorAt } from "./loro-cursor.js";
+import { charWidth, cursorAt, cursorPos, fileText, lastCharStart } from "./loro-cursor.js";
 
 export const CHANGES = "changes";
+
+function firstGapOffsets(gaps) {
+  const first = new Map();
+  for (const g of gaps) for (const f of g.fragments) if (!first.has(f.change)) first.set(f.change, g.at);
+  return first;
+}
 
 // The origin an idle prune commits under. Its writes tidy records nobody typed,
 // so the editor's undo manager leaves them out, and the view does not take the
@@ -99,6 +105,37 @@ export function planEdits(before, state, edits, me, { run = null, now, mintId, u
     changes: [...changes, ...removedChanges.values()],
     gaps: [...gaps, ...removedGaps.values()],
   };
+}
+
+/**
+ * Plan the local text-changing transactions from one CodeMirror update as a
+ * single tracked-change batch. Each batch is expressed in the coordinates of
+ * its own starting source; plans are chained and the writer persists the
+ * final state once. Keeping this orchestration here lets the existing writer
+ * remain responsible for transaction ordering and persistence without making
+ * tracking decisions depend on CodeMirror types.
+ *
+ * @param {PlannedState | FileState} initial Resolved tracking state
+ * @param {Array<{ before: string, edits: Edit[] }>} batches
+ * @param {{ who: string, author: string }} me
+ * @param {{ run?: string | null, now: number, mintId: () => string, untracked?: boolean }} opts
+ */
+export function planEditBatches(initial, batches, me, opts) {
+  let state = initial;
+  const touched = new Set();
+  let onlyBatchEdits = null;
+  for (const batch of batches) {
+    // The caller supplies each transaction's exact start text. Retaining this
+    // in the plan makes the CodeMirror adapter's ordering explicit.
+    const plan = planEdits(batch.before, state, batch.edits, me, opts);
+    for (const item of [...plan.changes, ...plan.gaps]) if (item.state !== "kept") touched.add(item.id);
+    state = {
+      changes: plan.changes.filter((change) => change.state !== "removed"),
+      gaps: plan.gaps.filter((gap) => gap.state !== "removed"),
+    };
+    onlyBatchEdits = batch.edits;
+  }
+  return { state, touched, batches: batches.length, batchEdits: batches.length === 1 ? onlyBatchEdits : null };
 }
 
 function hasSpan(c) {
@@ -341,21 +378,6 @@ function planOne(cur, changes, gaps, ef, et, insert, me, run, now, mintId, untra
 // values with no `kind`) are read as the change and fragments they stand for
 // (`expandLegacy`).
 
-function fileText(doc, fileId) {
-  const text = /** @type {any} */ (doc.getMap("files").get(fileId));
-  return text && typeof text.toString === "function" && typeof text.getCursor === "function" ? text : null;
-}
-
-function cursorPos(doc, bytes) {
-  try {
-    const result = doc.getCursorPos(loroClasses.Cursor.decode(bytes));
-    if (!result || typeof result.offset !== "number") return null;
-    return { offset: result.offset, stale: Boolean(result.update) };
-  } catch {
-    return null;
-  }
-}
-
 // Whether two encoded cursors sit on the same character (or both at the end)
 // on the same side. Encodings differ with the offset they were made at, so
 // they are compared by what they are attached to.
@@ -368,18 +390,6 @@ function sameCursor(a, b) {
   } catch {
     return false;
   }
-}
-
-function charWidth(body, pos) {
-  const hi = body.charCodeAt(pos);
-  const lo = body.charCodeAt(pos + 1);
-  return hi >= 0xd800 && hi <= 0xdbff && lo >= 0xdc00 && lo <= 0xdfff ? 2 : 1;
-}
-
-function lastCharStart(body, to) {
-  const lo = body.charCodeAt(to - 1);
-  const hi = to >= 2 ? body.charCodeAt(to - 2) : 0;
-  return lo >= 0xdc00 && lo <= 0xdfff && hi >= 0xd800 && hi <= 0xdbff ? to - 2 : to - 1;
 }
 
 // Order at one point: by rank, then by id. Ranks are kept in document order
@@ -398,9 +408,10 @@ const byRank = (a, b) => a.rank - b.rank || (a.id < b.id ? -1 : a.id > b.id ? 1 
  *
  * @param {import("loro-crdt").LoroDoc} doc
  * @param {string} fileId
+ * @param {Array<[string, any]> | null} [entries] Records already grouped for this file.
  * @returns {{ changes: ResolvedChange[], gaps: ResolvedGap[], orphans: OrphanFragment[] }}
  */
-export function resolveFile(doc, fileId) {
+export function resolveFile(doc, fileId, entries = null) {
   const text = fileText(doc, fileId);
   if (!text) return { changes: [], gaps: [], orphans: [] };
   const body = text.toString();
@@ -409,10 +420,10 @@ export function resolveFile(doc, fileId) {
   // Records of the earlier model are plain values; they are read as the
   // change and fragments they stand for, and rewritten in the new form only
   // when something has to be written to them (`convertLegacy`).
-  const legacy = legacyRecords(doc, fileId);
+  const legacy = legacyRecords(doc, fileId, entries);
   for (const { change: c, fragments: fs } of expandLegacy(legacy)) {
     for (const f of fs) {
-      const pos = cursorPos(doc, f.start);
+      const pos = cursorPos(doc, text, f.start);
       if (!pos) continue;
       fragments.push({ ...f, at: pos.offset, stale: pos.stale });
     }
@@ -422,8 +433,8 @@ export function resolveFile(doc, fileId) {
     let staleStart = false;
     let staleEnd = false;
     if (c.end instanceof Uint8Array) {
-      const s0 = cursorPos(doc, c.start);
-      const e0 = cursorPos(doc, c.end);
+      const s0 = cursorPos(doc, text, c.start);
+      const e0 = cursorPos(doc, text, c.end);
       if (!s0 || !e0) continue;
       from = s0.offset;
       staleStart = s0.stale;
@@ -433,7 +444,8 @@ export function resolveFile(doc, fileId) {
     }
     changes.push({ id: c.id, who: c.who, author: c.author, run: c.run ?? null, at: c.at, from, to, stale, staleStart, staleEnd, hasCursor: true, legacy: true });
   }
-  for (const [id, entry] of doc.getMap(CHANGES).entries()) {
+  const records = entries ?? doc.getMap(CHANGES).entries();
+  for (const [id, entry] of records) {
     if (!(entry instanceof loroClasses.LoroMap)) continue;
     const value = /** @type {any} */ (entry);
     if (value.get("file") !== fileId) continue;
@@ -447,7 +459,7 @@ export function resolveFile(doc, fileId) {
       const deleted = value.get("text");
       const rank = value.get("rank");
       if (!(start instanceof Uint8Array) || typeof change !== "string" || typeof deleted !== "string" || deleted === "") continue;
-      const pos = cursorPos(doc, start);
+      const pos = cursorPos(doc, text, start);
       if (!pos) continue;
       fragments.push({ id, change, text: deleted, rank: typeof rank === "number" ? rank : 0, at: pos.offset, stale: pos.stale, who: value.get("who"), author: value.get("author"), run: value.get("run") ?? null, when: value.get("at") });
     } else {
@@ -460,14 +472,14 @@ export function resolveFile(doc, fileId) {
       let staleStart = false;
       let staleEnd = false;
       if (startBytes instanceof Uint8Array) {
-        const s = cursorPos(doc, startBytes);
+        const s = cursorPos(doc, text, startBytes);
         if (!s) continue;
         from = s.offset;
         to = from;
         staleStart = s.stale;
         stale = s.stale;
         if (endBytes instanceof Uint8Array) {
-          const e = cursorPos(doc, endBytes);
+          const e = cursorPos(doc, text, endBytes);
           if (!e) continue;
           staleEnd = e.stale;
           if (e.stale) stale = true;
@@ -495,8 +507,24 @@ export function resolveFile(doc, fileId) {
   // fragment on its first character leaves one there after they sync. The
   // deleted text preceded the span's then first character, so it belongs
   // before the span.
+  // Search sorted non-overlapping spans in logarithmic time. Overlapping
+  // spans retain the old first-in-changes behavior through the fallback.
+  const spans = live.length === 0 ? [] : changes.filter((c) => c.to > c.from).sort((a, b) => a.from - b.from);
+  let nonOverlapping = true;
+  for (let i = 1; i < spans.length; i++) if (spans[i].from < spans[i - 1].to) { nonOverlapping = false; break; }
   for (const f of live) {
-    const inside = changes.find((c) => c.to > c.from && c.from < f.at && f.at < c.to);
+    let inside;
+    if (nonOverlapping) {
+      let lo = 0;
+      let hi = spans.length;
+      while (lo < hi) {
+        const mid = (lo + hi) >>> 1;
+        if (spans[mid].from < f.at) lo = mid + 1;
+        else hi = mid;
+      }
+      const candidate = spans[lo - 1];
+      if (candidate && f.at < candidate.to) inside = candidate;
+    } else inside = changes.find((c) => c.to > c.from && c.from < f.at && f.at < c.to);
     if (inside) {
       f.at = inside.from;
       f.relocated = true;
@@ -512,12 +540,13 @@ export function resolveFile(doc, fileId) {
     } else gaps.push({ id: `gap@${f.at}`, at: f.at, fragments: [{ id: f.id, change: f.change, text: f.text, rank: f.rank, stale: f.stale }], stale: f.stale, ...(f.relocated ? { relocated: true } : {}) });
   }
   const out = [];
+  const offsets = firstGapOffsets(gaps);
   for (const c of changes) {
-    const g = gaps.find((x) => x.fragments.some((f) => f.change === c.id));
     if (c.to === c.from) {
-      if (!g) continue;
-      c.from = g.at;
-      c.to = g.at;
+      const offset = offsets.get(c.id);
+      if (offset === undefined) continue;
+      c.from = offset;
+      c.to = offset;
     }
     out.push(c);
   }
@@ -541,13 +570,14 @@ const resolvedCache = new WeakMap();
  *
  * @param {import("loro-crdt").LoroDoc} doc
  * @param {string} fileId
+ * @param {Array<[string, any]> | null} [entries] Records already grouped for this file.
  * @returns {{ changes: ResolvedChange[], gaps: ResolvedGap[], orphans: OrphanFragment[] }}
  */
-export function resolveFileCached(doc, fileId) {
+export function resolveFileCached(doc, fileId, entries = null) {
   const clock = doc.opCount();
   const entry = resolvedCache.get(doc)?.get(fileId);
   if (entry && entry.clock === clock) return entry.state;
-  const state = resolveFile(doc, fileId);
+  const state = resolveFile(doc, fileId, entries);
   adoptAt(doc, fileId, clock, state);
   return state;
 }
@@ -605,10 +635,10 @@ export function shiftResolved(state, edits) {
 }
 
 // The plain-value records of the earlier model in one file, by id.
-function legacyRecords(doc, fileId) {
+function legacyRecords(doc, fileId, entries = null) {
   /** @type {Map<string, any>} */
   const out = new Map();
-  for (const [id, entry] of doc.getMap(CHANGES).entries()) {
+  for (const [id, entry] of entries ?? doc.getMap(CHANGES).entries()) {
     const value = /** @type {any} */ (entry);
     if (!value || value instanceof loroClasses.LoroMap || value.file !== fileId) continue;
     if (typeof value.deleted !== "string" || !(value.start instanceof Uint8Array)) continue;
@@ -713,10 +743,12 @@ function materialize(doc, fileId, id) {
   convertLegacy(doc, fileId, legacyId);
 }
 
-function deletedOf(gaps, id) {
-  let out = "";
-  for (const g of gaps) for (const f of g.fragments) if (f.change === id) out += f.text;
-  return out;
+function deletedByChange(gaps) {
+  const deleted = new Map();
+  for (const g of gaps) for (const f of g.fragments) {
+    deleted.set(f.change, (deleted.get(f.change) ?? "") + f.text);
+  }
+  return deleted;
 }
 
 /**
@@ -726,11 +758,13 @@ function deletedOf(gaps, id) {
  *
  * @param {import("loro-crdt").LoroDoc} doc
  * @param {string} fileId
+ * @param {Array<[string, any]> | null} [entries] Records already grouped for this file.
  * @returns {Row[]}
  */
-export function resolveChanges(doc, fileId) {
-  const { changes, gaps } = resolveFileCached(doc, fileId);
-  return changes.map(({ stale, staleStart, staleEnd, hasCursor, legacy, ...c }) => ({ ...c, deleted: deletedOf(gaps, c.id) }));
+export function resolveChanges(doc, fileId, entries = null) {
+  const { changes, gaps } = resolveFileCached(doc, fileId, entries);
+  const deleted = gaps.length ? deletedByChange(gaps) : null;
+  return changes.map(({ stale, staleStart, staleEnd, hasCursor, legacy, ...c }) => ({ ...c, deleted: deleted?.get(c.id) ?? "" }));
 }
 
 /**
@@ -740,16 +774,21 @@ export function resolveChanges(doc, fileId) {
  */
 export function listChanges(doc) {
   const out = [];
-  const seen = new Set();
-  for (const [, value] of doc.getMap(CHANGES).entries()) {
-    // Legacy records are plain values and name their file too.
+  const grouped = new Map();
+  // Bucket both record formats once. A per-file resolve then sees just this
+  // file's records, while preserving the map's insertion order within it.
+  for (const [id, value] of doc.getMap(CHANGES).entries()) {
     const file = value instanceof loroClasses.LoroMap ? value.get("file") : /** @type {any} */ (value)?.file;
-    if (typeof file !== "string" || seen.has(file)) continue;
-    seen.add(file);
+    if (typeof file !== "string") continue;
+    let bucket = grouped.get(file);
+    if (!bucket) grouped.set(file, (bucket = []));
+    bucket.push([id, value]);
+  }
+  for (const [file, records] of grouped) {
     const text = fileText(doc, file);
     if (!text) continue;
     const body = text.toString();
-    for (const c of resolveChanges(doc, file)) out.push({ ...c, file, inserted: body.slice(c.from, c.to) });
+    for (const c of resolveChanges(doc, file, records)) out.push({ ...c, file, inserted: body.slice(c.from, c.to) });
   }
   return out;
 }
@@ -801,8 +840,8 @@ function writeChange(doc, text, fileId, c, heal = false) {
       if (!has || c.staleEnd) record.set("end", end.encode());
     } else {
       const have = resolvedSpan(doc, text, record);
-      const staleStart = heal && cursorPos(doc, record.get("start"))?.stale;
-      const staleEnd = heal && cursorPos(doc, record.get("end"))?.stale;
+      const staleStart = heal && cursorPos(doc, text, record.get("start"))?.stale;
+      const staleEnd = heal && cursorPos(doc, text, record.get("end"))?.stale;
       if (!have || have.from !== c.from || staleStart) record.set("start", start.encode());
       if (!have || have.to !== c.to || staleEnd) record.set("end", end.encode());
     }
@@ -818,19 +857,19 @@ function resolvedSpan(doc, text, record) {
   const startBytes = record.get("start");
   const endBytes = record.get("end");
   if (!(startBytes instanceof Uint8Array) || !(endBytes instanceof Uint8Array)) return null;
-  const s = cursorPos(doc, startBytes);
-  const e = cursorPos(doc, endBytes);
+  const s = cursorPos(doc, text, startBytes);
+  const e = cursorPos(doc, text, endBytes);
   if (!s || !e) return null;
   const to = e.stale ? e.offset : e.offset + charWidth(text.toString(), e.offset);
   return { from: s.offset, to: Math.max(to, s.offset) };
 }
 
 // Sets `key` to `bytes` unless the stored cursor already resolves to `offset`.
-function moveCursor(doc, record, key, bytes, offset) {
+function moveCursor(doc, text, record, key, bytes, offset) {
   const stored = record.get(key);
   if (stored instanceof Uint8Array) {
     if (sameCursor(stored, bytes)) return;
-    const pos = cursorPos(doc, stored);
+    const pos = cursorPos(doc, text, stored);
     if (pos && pos.offset === offset) return;
   }
   record.set(key, bytes);
@@ -875,7 +914,7 @@ function rankGap(fragments) {
 // its change goes.
 // A fragment of a legacy record is converted together with that record, and
 // only when something about it changes.
-function writeFragment(doc, id, fileId, f, startBytes, at, rank, owner, heal = false) {
+function writeFragment(doc, text, id, fileId, f, startBytes, at, rank, owner, heal = false) {
   const map = doc.getMap(CHANGES);
   let record = map.get(id);
   if (!(record instanceof loroClasses.LoroMap)) {
@@ -888,7 +927,7 @@ function writeFragment(doc, id, fileId, f, startBytes, at, rank, owner, heal = f
       const index = Number(id.slice(colon + 1));
       const was = expandLegacy(legacyRecords(doc, fileId)).find((e) => e.change.id === legacyId)?.fragments[index];
       const same = !heal && was && was.change === f.change && was.text === f.text && was.rank === rank
-        && (!startBytes || sameCursor(legacy.start, startBytes) || cursorPos(doc, legacy.start)?.offset === at);
+        && (!startBytes || sameCursor(legacy.start, startBytes) || cursorPos(doc, text, legacy.start)?.offset === at);
       if (same) return;
       convertLegacy(doc, fileId, legacyId);
       record = map.get(id);
@@ -912,8 +951,8 @@ function writeFragment(doc, id, fileId, f, startBytes, at, rank, owner, heal = f
     if (heal && typeof f.stale === "boolean") {
       // Staleness was read by `resolveFile`; a live cursor already resolves to `at`.
       if (f.stale || !(record.get("start") instanceof Uint8Array)) record.set("start", startBytes);
-    } else if (heal && cursorPos(doc, record.get("start"))?.stale) record.set("start", startBytes);
-    else moveCursor(doc, record, "start", startBytes, at);
+    } else if (heal && cursorPos(doc, text, record.get("start"))?.stale) record.set("start", startBytes);
+    else moveCursor(doc, text, record, "start", startBytes, at);
   }
   if (record.get("rank") !== rank) record.set("rank", rank);
 }
@@ -929,7 +968,7 @@ function writeGap(doc, text, fileId, at, fragments, owners = new Map(), heal = f
   const bytes = start.encode();
   fragments.forEach((f, i) => {
     if (!f.id) f.id = crypto.randomUUID();
-    writeFragment(doc, f.id, fileId, f, bytes, at, ranks[i], owners.get(f.change), heal);
+    writeFragment(doc, text, f.id, fileId, f, bytes, at, ranks[i], owners.get(f.change), heal);
   });
   return true;
 }
@@ -1103,8 +1142,7 @@ export function writtenState(doc, plan, written, before, edits) {
     fragments.sort(byRank);
     gaps.push({ id: `gap@${at}`, at, fragments, stale: fragments.some((f) => f.stale) });
   }
-  const first = new Map();
-  for (const g of gaps) for (const f of g.fragments) if (!first.has(f.change)) first.set(f.change, g.at);
+  const first = firstGapOffsets(gaps);
   const changes = [];
   for (const { state: _state, emptied: _emptied, ...c } of plan.changes.filter((x) => x.state !== "removed")) {
     const out = { ...c, stale: c.stale ?? false, staleStart: c.staleStart ?? false, staleEnd: c.staleEnd ?? false, hasCursor: c.hasCursor === true || c.to > c.from };
@@ -1291,6 +1329,27 @@ function decidable(map, value) {
   return !(parent instanceof loroClasses.LoroMap && parent.get("kind") === "change");
 }
 
+/** Read the current file and author of a live review target, including a legacy row.
+ * @param {import("loro-crdt").LoroDoc} doc
+ * @param {string} id
+ */
+export function reviewTarget(doc, id) {
+  const map = doc.getMap(CHANGES);
+  const value = map.get(id);
+  let file;
+  if (value instanceof loroClasses.LoroMap) {
+    if (!decidable(map, value)) return null;
+    file = value.get("file");
+  } else {
+    const record = /** @type {any} */ (value);
+    if (typeof record?.deleted !== "string" || !(record.start instanceof Uint8Array)) return null;
+    file = record.file;
+  }
+  if (typeof file !== "string") return null;
+  const change = resolveFileCached(doc, file).changes.find((candidate) => candidate.id === id);
+  return change ? { file, who: change.who } : null;
+}
+
 // Rejects one change without committing. See `reject`. With `restored`, each
 // fragment whose text goes back into the document is pushed onto it as
 // { file, fragment, at, text }, at being where the text now starts. With
@@ -1305,7 +1364,7 @@ function rejectOne(doc, id, restored = null, edits = null) {
   const file = /** @type {string} */ (value.get("file"));
   const text = fileText(doc, file);
   if (text) {
-    const { changes, gaps } = resolveFile(doc, file);
+    const { changes, gaps } = resolveFileCached(doc, file);
     const target = changes.find((c) => c.id === id);
     const span = target && target.to > target.from ? { from: target.from, to: target.to } : null;
     const groups = new Map();
@@ -1339,7 +1398,7 @@ function rejectOne(doc, id, restored = null, edits = null) {
       const flush = (anchor) => {
         if (pending.length === 0) return;
         const start = cursorAt(text, anchor, -1);
-        if (start) for (const f of pending) writeFragment(doc, f.id, file, f, start.encode(), anchor, f.rank);
+        if (start) for (const f of pending) writeFragment(doc, text, f.id, file, f, start.encode(), anchor, f.rank);
         pending = [];
       };
       for (const f of fragments) {

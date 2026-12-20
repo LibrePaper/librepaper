@@ -76,6 +76,26 @@ test("a LaTeX setup line with trailing source stays visible", () => {
   assert.equal(block.presentation, undefined);
 });
 
+test("LaTeX ordinary and front-block headings keep their own levels", () => {
+  const source = String.raw`\section{Section}
+\subsection*{Subsection}
+\subsubsection{Detail}
+\paragraph{Paragraph}
+\addsec[Short]{Class-specific section}
+\addchap{Class-specific chapter}`;
+  const { blocks } = parseDocument(source, "latex");
+  assert.deepEqual(blocks.map(block => block.kind === "container"
+    ? [block.kind, block.children[0].kind, block.children[0].level]
+    : [block.kind, block.level]), [
+    ["heading", 1],
+    ["heading", 2],
+    ["heading", 3],
+    ["container", "heading", 1],
+    ["container", "heading", 1],
+    ["container", "heading", 1],
+  ]);
+});
+
 test("bibliography-only Markdown front matter keeps its exact source owner", () => {
   const settings = "---\r\nbibliography: references.bib\r\nbibliography-style: plain\r\n---";
   const [block] = parseDocument(settings + "\r\n\r\nText.", "markdown").blocks;

@@ -20,12 +20,13 @@ writeFileSync(entry, `
 import { tick } from ${imp("node_modules/svelte/src/index-client.js")};
 import { createClassComponent } from ${imp("node_modules/svelte/src/legacy/legacy-client.js")};
 import { EditorView } from ${imp("node_modules/@codemirror/view/dist/index.js")};
+import { Compartment, EditorSelection, EditorState, StateEffect } from ${imp("node_modules/@codemirror/state/dist/index.js")};
 import { undo as loroUndo } from ${imp("vendor/loro-codemirror/undo.ts")};
 import Editor from ${imp("src/components/Editor.svelte")};
 import InsertMenu from ${imp("src/components/InsertMenu.svelte")};
 import { join as joinSession } from ${imp("src/lib/collab.js")};
 import { projectDirectory } from ${imp("src/lib/projection.js")};
-import { LoroDoc } from "loro-crdt";
+import { LoroDoc, LoroText } from "loro-crdt";
 // A change from somebody else, arriving the way one actually does: made on
 // another document and imported. Editing this browser's own document is a
 // local change, which the binding rightly ignores -- the old library let a
@@ -56,8 +57,10 @@ window.setupInsert = async (format, source = null) => {
   await tick();
 };
 const view=()=>EditorView.findFromDOM(document.querySelector('.cm-editor'));
+window.visualSource=()=>document.querySelector('.pm-paper').pmV2.getSnapshot().source;
 window.insertState=()=>({text:view().state.doc.toString(),selection:view().state.sliceDoc(view().state.selection.main.from,view().state.selection.main.to),focused:view().hasFocus});
 window.selectInsert=(from,to=from)=>{view().dispatch({selection:{anchor:from,head:to}});view().focus();};
+window.selectionSnapshotCheck=()=>{view().dispatch({selection:EditorSelection.create([EditorSelection.range(9,3),EditorSelection.range(14,12)],1)});const selected=component.activeSelection();return {direction:selected.direction,primary:selected.primary,ranges:selected.ranges.map(({anchor,head})=>[anchor,head])};};
 window.remoteInsert=async()=>{ fromAPeer(session.doc, (peer)=>peer.getMap("files").get(file).insert(0,'REMOTE ')); await tick(); };
 window.undoInsert=()=>loroUndo(view());
 window.snippetInsert=()=>component.applyInsertResult({text:"\\\\frac{#{1:a}}{#{2:b}}",snippet:true,additionalEdits:[]},component.getInsertContext());
@@ -68,10 +71,14 @@ window.targetChecks=async()=>{
   component.$set({file:another});await tick();
   const switched=component.applyInsertResult({text:'BAD'},context);
   component.$set({file});await tick();
+  const remountContext=component.getInsertContext();
+  component.$set({file:another});await tick();component.$set({file});await tick();
+  const staleRemount=component.applyInsertResult({text:'STALE'},remountContext);
+  component.$set({file:another});await tick();component.$set({file});await tick();
   component.$set({editable:false});await tick();
   const readonly=component.applyInsertResult({text:'BAD'},context);
   component.$set({editable:true});await tick();
-  return {switched,readonly};
+  return {switched,readonly,staleRemount};
 };
 window.atomicSetupCheck=async()=>{
   const main=session.addText('setup-main.tex','\\\\documentclass{article}\\n\\\\begin{document}\\n\\\\input{chapter}\\n\\\\end{document}');
@@ -88,6 +95,84 @@ window.atomicSetupCheck=async()=>{
   fromAPeer(session.doc, (peer)=>peer.getMap("files").get(chapter).insert(3,'PEER')); await tick();
   const conflict=component.applyInsertResult({text:'BAD'},selectionContext);
   return {applied,undone,conflict,text:session.textOf(chapter).toString()};
+};
+window.refusedSourceInsertCheck=async(useSnippet)=>{
+  await setupInsert('latex','Before AFTER');
+  const notesPath=useSnippet ? 'refused-snippet-insert.tex' : 'refused-source-insert.tex';
+  const notes=session.addText(notesPath,'Notes OLD end');
+  window.selectInsert(7);
+  const filter=new Compartment();
+  view().dispatch({effects:StateEffect.appendConfig.of(filter.of(EditorState.changeFilter.of(() => false)))});
+  const context=component.getInsertContext();
+  const result={text:useSnippet ? '#{1:INSERTED} ' : 'INSERTED ',snippet:useSnippet,additionalEdits:[{path:notesPath,from:6,to:9,insert:'NEW'}]};
+  const sources=()=>[view().state.doc.toString(),session.textOf(file).toString(),session.textOf(notes).toString()];
+  const refused=component.applyInsertResult(result,context);
+  await tick();
+  const afterRefusal=sources();
+  view().dispatch({effects:filter.reconfigure([])});
+  const retried=component.applyInsertResult(result,context);
+  await tick();
+  const afterRetry=sources();
+  window.undoInsert();
+  await tick();
+  return {refused,afterRefusal,retried,afterRetry,afterUndo:sources()};
+};
+window.partiallyWrittenInsertCheck = async () => {
+  await setupInsert('markdown', 'Before AFTER');
+  const path = 'partial-insert-notes.md';
+  const notes = session.addText(path, 'Notes OLD end');
+  const sources = () => [view().state.doc.toString(), session.textOf(file).toString(), session.textOf(notes).toString()];
+  window.selectInsert(7);
+  const context = component.getInsertContext();
+  const result = {
+    text: 'INSERTED ',
+    additionalEdits: [{ path, from: 6, to: 9, insert: 'NEW' }],
+  };
+  const originalPathOf = session.pathOf;
+  let secondaryRefused = false;
+  // Let the secondary plan pass preflight, then withdraw its path as soon as
+  // the native Source transaction has written to Loro.
+  session.pathOf = function (id) {
+    if (id === notes && session.textOf(file).toString() === 'Before INSERTED AFTER') {
+      secondaryRefused = true;
+      return '';
+    }
+    return originalPathOf.call(this, id);
+  };
+  let failure;
+  try {
+    component.applyInsertResult(result, context);
+  } catch (error) {
+    failure = error.message;
+  } finally {
+    session.pathOf = originalPathOf;
+  }
+  await tick();
+  const afterFailure = sources();
+  window.undoInsert();
+  await tick();
+  const afterUndo = sources();
+  window.selectInsert(7);
+  const retry = component.applyInsertResult(result, context);
+  const afterRetry = sources();
+  const fresh = !retry && component.applyInsertResult(result, component.getInsertContext());
+  return { failure, secondaryRefused, afterFailure, afterUndo, retry, afterRetry, fresh, afterFresh: sources() };
+};
+window.filteredSourceReplaceCheck = async () => {
+  await setupInsert('markdown', 'Before AFTER');
+  const filter = new Compartment();
+  view().dispatch({ effects: StateEffect.appendConfig.of(filter.of(EditorState.changeFilter.of(() => false))) });
+  const edits = [{ from: 0, to: 6, insert: 'Earlier' }];
+  const refused = component.replaceOutcome(file, edits);
+  const afterRefusal = session.textOf(file).toString();
+  view().dispatch({ effects: filter.reconfigure([]) });
+  const applied = component.replaceOutcome(file, edits);
+  const afterRetry = session.textOf(file).toString();
+  view().dispatch({ effects: filter.reconfigure(EditorState.changeFilter.of(() => [0, 7])) });
+  const partial = component.replaceOutcome(file, [
+    { from: 0, to: 7, insert: 'Before' }, { from: 8, to: 13, insert: 'LATER' },
+  ]);
+  return { refused, afterRefusal, applied, afterRetry, partial, afterPartial: session.textOf(file).toString() };
 };
 window.trackedMultiFileInsertCheck=async()=>{
   await setupInsert('latex','\\\\documentclass{article}\\n\\\\begin{document}\\nMain source\\n\\\\end{document}');
@@ -130,10 +215,428 @@ window.fileIdentityCheck=async()=>{
   view().dispatch({selection:{anchor:7}});
   const context=component.getInsertContext();
   // While the dialog is open, the path moves to a new file with the same text, so the captured snapshot still matches and only the file's identity tells them apart.
-  session.renameFile(notes,'moved.md');
+  session.relocate([{id:notes,kind:'text',path:'notes.md'}],'moved.md',{text_extensions:['.md']},true);
   const replaced=session.addText('notes.md','NOTES');
   const ok=component.applyInsertResult({text:'TRACKED ',additionalEdits:[{path:'notes.md',from:0,to:0,insert:'SETUP '}]},context);
   return {ok,active:session.textOf(file).toString(),old:session.textOf(notes).toString(),replaced:session.textOf(replaced).toString()};
+};
+window.splitSurrogateInsertCheck = async () => {
+  await setupInsert('markdown', 'Before AFTER');
+  const path = 'insert-surrogate.md';
+  const auxiliary = session.addText(path, 'A😀B');
+  view().dispatch({ selection: { anchor: 7 } });
+  const context = component.getInsertContext();
+  const ok = component.applyInsertResult({
+    text: 'BAD ',
+    additionalEdits: [{ path, from: 2, to: 2, insert: 'BAD' }],
+  }, context);
+  component.releaseInsertContext(context);
+  return { ok, editor: view().state.doc.toString(), active: session.textOf(file).toString(), auxiliary: session.textOf(auxiliary).toString() };
+};
+window.splitActiveSurrogateInsertCheck = async () => {
+  await setupInsert('markdown', 'A😀B');
+  view().dispatch({ selection: { anchor: 4 } });
+  const context = component.getInsertContext();
+  const ok = component.applyInsertResult({
+    text: 'BAD',
+    additionalEdits: [{ from: 2, to: 2, insert: 'BAD' }],
+  }, context);
+  component.releaseInsertContext(context);
+  return { ok, editor: view().state.doc.toString(), active: session.textOf(file).toString() };
+};
+window.sourceBibliographyContainerCheck = async () => {
+  const path = 'container-check.bib';
+  const source = ${JSON.stringify('---\nbibliography: container-check.bib\n---\n\nBefore AFTER')};
+  await setupInsert('markdown', source);
+  const bibliography = session.addText(path, '@article{existing,title={Existing}}');
+  const original = session.textOf(bibliography).toString();
+  const position = source.indexOf('AFTER');
+  selectInsert(position);
+  const stale = component.getInsertContext();
+  if (!stale?.targetId) throw new Error("Expected an active Source Insert target before replacement");
+  view().contentDOM.blur();
+  const replacement = source.replace('AFTER', 'REPLACED');
+  fromAPeer(session.doc, peer => {
+    const text = peer.getMap('files').setContainer(file, new LoroText());
+    text.insert(0, replacement);
+  });
+  const insertedWhileStale = component.applyInsertResult({ text: 'BAD' }, stale);
+  // Invoke import before the editor can rebind to the replacement container.
+  let refused = false;
+  try {
+    await component.importDoiEntries([{ doi: '10.1234/example', key: 'example', bibtex: '@article{example,title={Example}}' }], path);
+  } catch (error) {
+    refused = error.message === 'This file changed or was removed. Select it again.';
+  }
+  await tick();
+  const rebound = view().state.doc.toString() === replacement;
+  const focused = view().hasFocus;
+  selectInsert(position);
+  const insertedAfterRebind = component.applyInsertResult({ text: 'BAD' }, stale);
+  return { refused, untouched: session.textOf(bibliography).toString() === original,
+    insertedWhileStale, rebound, focused, insertedAfterRebind };
+};
+window.sourceContainerText = () => session.textOf(file).toString();
+let sourceTarget;
+window.switchToVisual=async()=>{
+  selectInsert(0,5);
+  sourceTarget=component.getInsertContext();
+  if (!sourceTarget?.targetId) throw new Error("Expected a Source Insert target before switching surfaces");
+  component.$set({visual:true});
+  await tick();
+};
+window.visualInsertCheck=async()=>{
+  const stale=component.applyInsertResult({text:'WRONG'},sourceTarget);
+  const from=visualSource().indexOf('target');
+  component.selectIn(file,from,from+6);
+  await tick();
+  const context=component.getInsertContext();
+  const captured=context?.selection;
+  const ok=Boolean(context)&&component.applyInsertResult({text:'INSERT'},context);
+  await tick();
+  return {captured,ok,stale,text:session.textOf(file).toString()};
+};
+window.sourceBatchAfterVisualCheck = async (keys) => {
+  await setupInsert('markdown', 'Before AFTER');
+  const path = 'source-batch-after-visual-' + keys + '.md';
+  const notes = session.addText(path, 'Notes OLD end');
+  const sources = () => [session.textOf(file).toString(), session.textOf(notes).toString()];
+  view().dispatch({ changes: { from: view().state.doc.length, insert: ' prior' } });
+
+  component.$set({ visual: true });
+  await tick();
+  const deadline = performance.now() + 5000;
+  while (!document.querySelector('.ProseMirror') && performance.now() < deadline) await new Promise(requestAnimationFrame);
+  if (!document.querySelector('.ProseMirror')) throw new Error('Visual mode did not mount');
+  component.$set({ visual: false, keys });
+  await tick();
+  if (keys === 'vim') {
+    const vimDeadline = performance.now() + 5000;
+    const vimReady = () => document.querySelector('.cm-editor') && view().cm?.state.vim;
+    while (!vimReady() && performance.now() < vimDeadline) await new Promise(requestAnimationFrame);
+    if (!vimReady()) throw new Error('Source Vim mode did not mount');
+  }
+
+  const end = view().state.doc.length;
+  view().dispatch({ selection: { anchor: end } });
+  const context = component.getInsertContext();
+  const applied = component.applyInsertResult({
+    text: 'X\\r\\n',
+    additionalEdits: [
+      { path: context.path, from: 0, to: 0, insert: 'Header\\r\\n' },
+      { path, from: 6, to: 9, insert: 'NEW' },
+      { path, from: 6, to: 6, insert: 'Also ' },
+    ],
+  }, context, { focus: false });
+  const afterInsert = sources();
+  const caret = view().state.selection.main.head;
+  view().dispatch({ changes: { from: caret, insert: '!' }, userEvent: 'input.type' });
+  const afterTyping = sources();
+  await component.editCommand('undo');
+  await tick();
+  const afterTypingUndo = sources();
+  await component.editCommand('undo');
+  await tick();
+  return { applied, afterInsert, caret, afterTyping, afterTypingUndo, afterUndo: sources() };
+};
+window.insertSetupOverlapCheck = async (surface) => {
+  const path = surface + '-insert-overlap.md';
+  const notes = session.addText(path, 'Notes OLD end');
+  const sources = () => [session.textOf(file).toString(), session.textOf(notes).toString()];
+  component.selectIn(file, 6, 12);
+  await tick();
+  const context = component.getInsertContext();
+  const result = {
+    text: 'INSERT',
+    selection: { anchor: 1, head: 4 },
+    additionalEdits: [
+      { path, from: 6, to: 9, insert: 'NEW\\r\\n' },
+      { path: context.path, from: 6, to: 6, insert: 'before ' },
+      { path: context.path, from: 0, to: 5, insert: 'Start' },
+    ],
+  };
+  const refused = component.applyInsertResult({
+    ...result,
+    additionalEdits: [...result.additionalEdits, { path, from: 7, to: 10, insert: 'BAD' }],
+  }, context);
+  const afterRefusal = sources();
+  const applied = component.applyInsertResult(result, context);
+  await tick();
+  const { from, to } = component.activeSelection();
+  const selected = sources()[0].slice(from, to);
+  const reused = component.applyInsertResult(result, context);
+  return { refused, afterRefusal, applied, selected, reused, afterInsert: sources() };
+};
+window.visualMultiFileInsertCheck=async()=>{
+  const notesPath = 'visual-insert-notes.md';
+  const notes = session.addText(notesPath,'Notes OLD end');
+  const sources = () => [session.textOf(file).toString(),session.textOf(notes).toString()];
+  const select = word => {
+    const from = sources()[0].indexOf(word);
+    component.selectIn(file,from,from+word.length);
+  };
+  select('target');
+  await tick();
+  const context = component.getInsertContext();
+  const result = {
+    text:'INSERT',
+    selection:{anchor:0,head:6},
+    additionalEdits:[
+      {path:context.path,from:0,to:5,insert:'Beginning'},
+      {path:notesPath,from:6,to:9,insert:'NEW'},
+    ],
+  };
+  const applied = component.applyInsertResult(result,context);
+  await tick();
+  const afterInsert = sources();
+  const mapped = component.activeSelection();
+  const selection = mapped && {
+    source:afterInsert[0].slice(mapped.from,mapped.to),
+    visible:window.getSelection()?.toString(),
+  };
+  const caret = mapped.to;
+  component.selectIn(file,caret,caret);
+  const proseMirror = document.querySelector('.pm-paper').pmV2.view;
+  const { from, to } = proseMirror.state.selection;
+  const typed = proseMirror.props.handleTextInput(proseMirror,from,to,'Z');
+  const afterTyping = sources();
+  await component.editCommand('undo');
+  await tick();
+  const afterTypingUndo = sources();
+  await component.editCommand('undo');
+  await tick();
+  const afterUndo = sources();
+  await component.editCommand('redo');
+  await tick();
+  const afterRedo = sources();
+
+  select('INSERT');
+  await tick();
+  const stale = component.getInsertContext();
+  if (!stale?.targetId) throw new Error("Expected an active Visual Insert target before replacement");
+  fromAPeer(session.doc, peer => {
+    const text = peer.getMap('files').get(notes);
+    text.delete(7,1);
+    text.insert(7,'X');
+  });
+  await tick();
+  const snippetRefused = component.applyInsertResult({...result,text:'#{1:BAD}',snippet:true},stale);
+  await tick();
+  const afterSnippetRefusal = sources();
+  const refused = component.applyInsertResult({...result,text:'BAD'},stale);
+  await tick();
+  const afterRefusal = sources();
+  select('INSERT');
+  await tick();
+  const beforeRoundTrip = component.getInsertContext();
+  if (!beforeRoundTrip?.targetId) throw new Error("Expected a fresh Visual Insert target before the peer round trip");
+  for (const replacement of ['Y','X']) {
+    fromAPeer(session.doc, peer => {
+      const text = peer.getMap('files').get(notes);
+      text.delete(7,1);
+      text.insert(7,replacement);
+    });
+    await tick();
+  }
+  const beforeRoundTripRefusal = sources();
+  const roundTripRefused = component.applyInsertResult({...result,text:'BAD'},beforeRoundTrip);
+  await tick();
+  return {applied,afterInsert,selection,typed,afterTyping,afterTypingUndo,afterUndo,afterRedo,
+    snippetRefused,afterSnippetRefusal,refused,afterRefusal,
+    beforeRoundTripRefusal,roundTripRefused,afterRoundTripRefusal:sources()};
+};
+window.replaceWhileVisualLoads=async()=>{
+  component.$set({visual:true});
+  await tick();
+  return component.replaceOutcome(file,[{from:0,to:5,insert:'Start'}]).accepted;
+};
+window.replaceUndoCheck = async (surface) => {
+  const notes = session.addText('replace-undo-' + surface + '.md', 'Notes OLD end');
+  const snapshots = () => [
+    session.textOf(file).toString(),
+    session.textOf(notes).toString(),
+  ];
+  const typeAt = (at, insert) => {
+    component.selectIn(file, at, at);
+    if (surface === 'visual') {
+      const pane = document.querySelector('.pm-paper').pmV2.view;
+      const { from, to } = pane.state.selection;
+      pane.props.handleTextInput(pane, from, to, insert);
+    } else {
+      view().dispatch({ changes: { from: at, insert }, userEvent: 'input.type' });
+    }
+  };
+  typeAt(7, ' typed');
+  await tick();
+  const typed = snapshots();
+  const active = component.replaceOutcome(file, [{ from: 0, to: 3, insert: 'NEW' }]);
+  const offscreen = component.replaceOutcome(notes, [{ from: 6, to: 9, insert: 'NEW' }]);
+  await tick();
+  const replaced = snapshots();
+  typeAt(replaced[0].length, '!');
+  await tick();
+  const typedAfterReplace = snapshots();
+  const undone = [];
+  for (let step = 0; step < 4; step++) {
+    await component.editCommand('undo');
+    await tick();
+    undone.push(snapshots());
+  }
+  return { typed, active, offscreen, replaced, typedAfterReplace, undone };
+};
+window.visualReplaceInCheck=async()=>{
+  const notes = session.addText('visual-replace-notes.md','Notes OLD end');
+  const snapshot = () => [
+    session.textOf(file).toString(),
+    session.textOf(notes).toString(),
+    document.querySelector('.ProseMirror').textContent,
+  ];
+  const active = component.replaceOutcome(file,[
+    {from:15,to:21,insert:'NEW'},
+    {from:0,to:5,insert:'Start'},
+  ]).accepted;
+  await tick();
+  const afterActive = snapshot();
+  const offscreen = component.replaceOutcome(notes,[{from:6,to:9,insert:'NEW'}]).accepted;
+  await tick();
+  const afterOffscreen = snapshot();
+  const badActive = component.replaceOutcome(file,[
+    {from:0,to:5,insert:'BAD'},
+    {from:4,to:7,insert:'BAD'},
+  ]).accepted;
+  const badOffscreen = component.replaceOutcome(notes,[
+    {from:0,to:5,insert:'BAD'},
+    {from:10,to:99,insert:'BAD'},
+  ]).accepted;
+  await tick();
+  const afterRefusal = snapshot();
+  await component.editCommand('undo');
+  await tick();
+  const afterOffscreenUndo = snapshot();
+  await component.editCommand('undo');
+  await tick();
+  const afterActiveUndo = snapshot();
+  await component.editCommand('redo');
+  await tick();
+  const afterActiveRedo = snapshot();
+  await component.editCommand('redo');
+  await tick();
+  const afterOffscreenRedo = snapshot();
+  const previousPane = document.querySelector('.ProseMirror');
+  fromAPeer(session.doc, peer => {
+    const text = peer.getMap('files').setContainer(file,new LoroText());
+    text.insert(0,afterOffscreenRedo[0]);
+  });
+  const replacedContainer = component.replaceOutcome(file,[{from:0,to:5,insert:'BAD'}]).accepted;
+  await tick();
+  const replacementReady = () => {
+    const paper = document.querySelector('.pm-paper');
+    const pane = paper?.querySelector('.ProseMirror');
+    return pane && pane !== previousPane && paper.pmV2?.view?.dom === pane;
+  };
+  const deadline = performance.now() + 5000;
+  while (!replacementReady() && performance.now() < deadline) await new Promise(requestAnimationFrame);
+  if (!replacementReady()) throw new Error("Expected the replacement Visual pane to be ready");
+  return {active,offscreen,badActive,badOffscreen,afterActive,afterOffscreen,afterRefusal,
+    afterOffscreenUndo,afterActiveUndo,afterActiveRedo,afterOffscreenRedo,
+    replacedContainer,afterContainerRefusal:snapshot()};
+};
+window.visualSnippetInsertCheck=async()=>{
+  const notesPath = 'visual-snippet-notes.md';
+  const notes = session.addText(notesPath,'Notes OLD end');
+  const sources = () => [session.textOf(file).toString(),session.textOf(notes).toString()];
+  const target = sources()[0].indexOf('target');
+  component.selectIn(file,target,target+6);
+  await tick();
+  const context = component.getInsertContext();
+  const applied = component.applyInsertResult({
+    text:'before #{1:first} then #{2:second}',
+    snippet:true,
+    additionalEdits:[
+      {path:context.path,from:0,to:5,insert:'Beginning'},
+      {path:notesPath,from:6,to:9,insert:'NEW'},
+    ],
+  },context);
+  await tick();
+  const afterInsert = sources();
+  const { from, to } = component.activeSelection();
+  const selection = {from,to,visible:window.getSelection()?.toString()};
+  component.selectIn(file,from+1,from+1);
+  await tick();
+  component.$set({visual:false});
+  await tick();
+  const { anchor, head } = view().state.selection.main;
+  const sourceCaret = [anchor,head];
+  window.dispatchTab();
+  const nextField = window.insertState().selection;
+  component.$set({visual:true});
+  await tick();
+  const deadline = performance.now() + 5000;
+  while (!component.activeSelection() && performance.now() < deadline) await new Promise(requestAnimationFrame);
+  await component.editCommand('undo');
+  await tick();
+  const afterUndo = sources();
+  await component.editCommand('redo');
+  await tick();
+  return {applied,afterInsert,selection,sourceCaret,nextField,afterUndo,afterRedo:sources()};
+};
+window.visualEditMenuCheck=async()=>{
+  const annotations = [];
+  component.$set({annotating:true,onannotate:(verb,selection)=>annotations.push({verb,...selection})});
+  await tick();
+  const descriptor = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+  let copied;
+  const clipboard = {
+    writeText: async text => { copied = text; },
+    readText: async () => 'PASTE',
+    read: async () => [{types:['text/plain','text/html'], getType: async type => new Blob([type === 'text/html' ? '<strong>PASTE</strong>' : 'PASTE'])}],
+  };
+  Object.defineProperty(navigator, 'clipboard', {configurable:true,value:clipboard});
+  const text = () => session.textOf(file).toString();
+  const select = word => {
+    const from = text().indexOf(word);
+    component.selectIn(file,from,from+word.length);
+  };
+  try {
+    component.selectIn(file,6,6);
+    const atCaret = component.editAvailability();
+    select('target');
+    const onSelection = component.editAvailability();
+    await component.editCommand('copy');
+    const copy = copied;
+    await component.editCommand('comment');
+    await component.editCommand('bold');
+    const bold = text();
+    await component.editCommand('undo');
+    const undo = text();
+    select('target');
+    await component.editCommand('cut');
+    const cut = text(), cutCopy = copied;
+    await component.editCommand('paste');
+    const paste = text();
+    await component.editCommand('select-all');
+    const all = component.activeSelection();
+    const parked = document.querySelector('.cm-editor') ? insertState().selection : null;
+    const focused = document.activeElement?.matches('.ProseMirror');
+
+    let finishRead;
+    clipboard.readText = () => new Promise(resolve => { finishRead = resolve; });
+    const pending = component.editCommand('paste-plain').then(() => false, () => true);
+    select('omega');
+    finishRead?.('STALE');
+    const stale = await pending;
+    let finishWrite;
+    clipboard.writeText = () => new Promise(resolve => { finishWrite = resolve; });
+    const pendingCut = component.editCommand('cut').then(() => false, () => true);
+    select('Alpha');
+    finishWrite?.();
+    const staleCut = await pendingCut;
+    return {atCaret,onSelection,copy,annotations,bold,undo,cut,cutCopy,paste,
+      all:[all?.from,all?.to],parked,focused,stale,staleCut,afterStale:text()};
+  } finally {
+    if (descriptor) Object.defineProperty(navigator, 'clipboard', descriptor);
+    else delete navigator.clipboard;
+  }
 };
 window.insertReady=true;
 `);
@@ -285,9 +788,178 @@ try {
   await evaluate("setupInsert('markdown','alpha\\nbeta')");await evaluate("selectInsert(0,10)");
   await chooseIn("Lists","bulleted-list");
   await until("selection converted to list",async()=>/^\s*- alpha\n- beta/.test((await evaluate("insertState()")).text),5000);
-  assert.deepEqual(await evaluate("targetChecks()"),{switched:false,readonly:false});
+  assert.deepEqual(await evaluate("targetChecks()"),{switched:false,readonly:false,staleRemount:false});
+  await evaluate("setupInsert('markdown','0123456789ABCDEFGHIJ')");
+  assert.deepEqual(await evaluate("selectionSnapshotCheck()"),{direction:"backward",primary:1,ranges:[[9,3],[14,12]]},"selection snapshots retain multiple directed ranges and their primary range");
+  await evaluate("setupInsert('markdown','Alpha **bold** target omega')");
+  await evaluate("switchToVisual()");
+  await until("Visual editor ready",()=>evaluate("Boolean(document.querySelector('.ProseMirror'))"),5000);
+  const visualInsert=await evaluate("visualInsertCheck()");
+  assert.equal(visualInsert.stale,false,"a Source dialog cannot apply after switching to Visual");
+  assert.equal(visualInsert.captured?.text,"target","Visual Insert captures the mapped Visual selection");
+  assert.equal(visualInsert.ok,true,"Visual Insert accepts a current mapped selection");
+  assert.equal(visualInsert.text,"Alpha **bold** INSERT omega","Visual Insert replaces the selected source range");
+  await evaluate("setupInsert('markdown','Alpha **bold** target omega')");
+  await evaluate("switchToVisual()");
+  await until("Visual multi-file Insert ready",()=>evaluate("Boolean(document.querySelector('.ProseMirror'))"),5000);
+  assert.deepEqual(await evaluate("visualMultiFileInsertCheck()"),{
+    applied:true,
+    afterInsert:["Beginning **bold** INSERT omega","Notes NEW end"],
+    selection:{source:"INSERT",visible:"INSERT"},
+    typed:true,
+    afterTyping:["Beginning **bold** INSERTZ omega","Notes NEW end"],
+    afterTypingUndo:["Beginning **bold** INSERT omega","Notes NEW end"],
+    afterUndo:["Alpha **bold** target omega","Notes OLD end"],
+    afterRedo:["Beginning **bold** INSERT omega","Notes NEW end"],
+    snippetRefused:false,
+    afterSnippetRefusal:["Beginning **bold** INSERT omega","Notes NXW end"],
+    refused:false,
+    afterRefusal:["Beginning **bold** INSERT omega","Notes NXW end"],
+    beforeRoundTripRefusal:["Beginning **bold** INSERT omega","Notes NXW end"],
+    roundTripRefused:false,
+    afterRoundTripRefusal:["Beginning **bold** INSERT omega","Notes NXW end"],
+  },"Visual Insert maps selection across setup edits, undoes and redoes both files together, and refuses a stale auxiliary edit");
+  await evaluate("setupInsert('markdown','Alpha **bold** target omega')");
+  await evaluate("switchToVisual()");
+  await until("Visual Replace ready",()=>evaluate("Boolean(document.querySelector('.ProseMirror'))"),5000);
+  const activeReplaced = ["Start **bold** NEW omega","Notes OLD end","Start bold NEW omega"];
+  const bothReplaced = ["Start **bold** NEW omega","Notes NEW end","Start bold NEW omega"];
+  assert.deepEqual(await evaluate("visualReplaceInCheck()"),{
+    active:true,
+    offscreen:true,
+    badActive:false,
+    badOffscreen:false,
+    afterActive:activeReplaced,
+    afterOffscreen:bothReplaced,
+    afterRefusal:bothReplaced,
+    afterOffscreenUndo:activeReplaced,
+    afterActiveUndo:["Alpha **bold** target omega","Notes OLD end","Alpha bold target omega"],
+    afterActiveRedo:activeReplaced,
+    afterOffscreenRedo:bothReplaced,
+    replacedContainer:false,
+    afterContainerRefusal:bothReplaced,
+  },"Visual Replace renders the active edit, gives each call its own undo step, and refuses invalid batches atomically");
+  for (const surface of ["source", "visual"]) {
+    await evaluate("setupInsert('markdown','OLD end')");
+    if (surface === "visual") {
+      await evaluate("switchToVisual()");
+      await until("Visual undo test ready", () => evaluate(
+        "Boolean(document.querySelector('.pm-paper')?.pmV2?.view)"
+      ), 5000);
+    }
+    assert.deepEqual(await evaluate(`replaceUndoCheck(${JSON.stringify(surface)})`), {
+      typed: ["OLD end typed", "Notes OLD end"],
+      active: { accepted: true, committed: true },
+      offscreen: { accepted: true, committed: true },
+      replaced: ["NEW end typed", "Notes NEW end"],
+      typedAfterReplace: ["NEW end typed!", "Notes NEW end"],
+      undone: [
+        ["NEW end typed", "Notes NEW end"],
+        ["NEW end typed", "Notes OLD end"],
+        ["OLD end typed", "Notes OLD end"],
+        ["OLD end", "Notes OLD end"],
+      ],
+    }, `${surface} undoes each Replace write and typing before and after them in separate steps`);
+  }
+  await evaluate("setupInsert('markdown','Alpha **bold** target omega')");
+  assert.equal(await evaluate("replaceWhileVisualLoads()"),true,"Visual Replace accepts an edit while Visual loads");
+  await until("Visual editor renders the replacement",()=>evaluate(
+    "document.querySelector('.ProseMirror')?.textContent === 'Start bold target omega'"
+  ),5000);
+  assert.equal(await evaluate("visualSource()"),"Start **bold** target omega");
+  await evaluate("setupInsert('markdown','Alpha target omega')");
+  await evaluate("switchToVisual()");
+  await until("Visual snippet Insert ready",()=>evaluate("Boolean(document.querySelector('.ProseMirror'))"),5000);
+  const withSnippet = ["Beginning before first then second omega","Notes NEW end"];
+  assert.deepEqual(await evaluate("visualSnippetInsertCheck()"),{
+    applied:true,
+    afterInsert:withSnippet,
+    selection:{from:17,to:22,visible:"first"},
+    sourceCaret:[18,18],
+    nextField:"second",
+    afterUndo:["Alpha target omega","Notes OLD end"],
+    afterRedo:withSnippet,
+  },"Visual snippet Insert carries its fields into Source and undoes and redoes both files together");
+  await evaluate("setupInsert('markdown','Alpha target omega')");
+  await evaluate("switchToVisual()");
+  await until("Visual edit menu ready",()=>evaluate("Boolean(document.querySelector('.ProseMirror'))"),5000);
+  const visualEdit = await evaluate("visualEditMenuCheck()");
+  assert.equal(visualEdit.atCaret.copy,false,"the parked Source selection cannot enable Visual Copy");
+  assert.equal(visualEdit.atCaret.cut,false,"the parked Source selection cannot enable Visual Cut");
+  assert.equal(visualEdit.onSelection.copy,true);
+  assert.equal(visualEdit.onSelection.comment,true);
+  assert.equal(Boolean(visualEdit.onSelection.replace),false,"Source Replace is unavailable in Visual");
+  assert.equal(visualEdit.copy,"target");
+  assert.deepEqual(visualEdit.annotations.map(({verb,from,to})=>[verb,from,to]),[["comment",6,12]]);
+  assert.equal(visualEdit.bold,"Alpha **target** omega");
+  assert.equal(visualEdit.undo,"Alpha target omega");
+  assert.equal(visualEdit.cutCopy,"target");
+  assert.equal(visualEdit.cut,"Alpha  omega");
+  assert.equal(visualEdit.paste,"Alpha **PASTE** omega");
+  assert.deepEqual(visualEdit.all,[0,visualEdit.paste.length]);
+  if (visualEdit.parked !== null) {
+    assert.equal(visualEdit.parked,"Alpha","Visual Select All leaves the Source selection parked");
+  }
+  assert.equal(visualEdit.focused,true);
+  assert.equal(visualEdit.stale,true,"a Visual selection change invalidates an outstanding clipboard read");
+  assert.equal(visualEdit.staleCut,true,"a Visual selection change invalidates an outstanding clipboard write for Cut");
+  assert.equal(visualEdit.afterStale,visualEdit.paste);
   await evaluate("setupInsert('markdown','Before')");await evaluate("selectInsert(6)");await choose("footnote");await until("footnote inserted",()=>evaluate("insertState().text.includes('[^note-1]')"),5000);assert.match((await evaluate("insertState()")).text,/^Before\[\^note-1\]\n\n\[\^note-1\]: Note\./);
   assert.deepEqual(await evaluate("atomicSetupCheck()"),{applied:true,undone:true,conflict:false,text:"BEFPEERORE AFTER"});
+  for (const useSnippet of [false, true]) {
+    assert.deepEqual(await evaluate(`refusedSourceInsertCheck(${useSnippet})`), {
+      refused: false,
+      afterRefusal: ["Before AFTER", "Before AFTER", "Notes OLD end"],
+      retried: true,
+      afterRetry: ["Before INSERTED AFTER", "Before INSERTED AFTER", "Notes NEW end"],
+      afterUndo: ["Before AFTER", "Before AFTER", "Notes OLD end"],
+    }, `Source Insert preflights the active transaction before writing either file (snippet: ${useSnippet})`);
+  }
+  for (const surface of ["source", "visual"]) {
+    await evaluate("setupInsert('markdown','Alpha target omega')");
+    if (surface === "visual") {
+      await evaluate("switchToVisual()");
+      await until("Visual Insert ready for setup edits", () => evaluate("Boolean(document.querySelector('.ProseMirror'))"), 5000);
+    }
+    assert.deepEqual(await evaluate(`insertSetupOverlapCheck(${JSON.stringify(surface)})`), {
+      refused: false,
+      afterRefusal: ["Alpha target omega", "Notes OLD end"],
+      applied: true,
+      selected: "NSE",
+      reused: false,
+      afterInsert: ["Start before INSERT omega", "Notes NEW\n end"],
+    }, `${surface} Insert preflights auxiliary overlaps and maps selection past setup at the insertion boundary`);
+  }
+  const insertedSource = "Header\nBefore AFTER priorX\n";
+  for (const keys of ["default", "vim"]) {
+    const sourceBatch = await evaluate(`sourceBatchAfterVisualCheck(${JSON.stringify(keys)})`);
+    assert.deepEqual(sourceBatch, {
+      applied: true,
+      afterInsert: [insertedSource, "Notes Also NEW end"],
+      caret: insertedSource.length,
+      afterTyping: [insertedSource + "!", "Notes Also NEW end"],
+      afterTypingUndo: [insertedSource, "Notes Also NEW end"],
+      afterUndo: ["Before AFTER prior", "Notes OLD end"],
+    }, `After switching from Visual to Source with ${keys} keys, Insert normalizes CRLF and undo reverses typing and the two-file Insert in separate steps`);
+  }
+  assert.deepEqual(await evaluate("partiallyWrittenInsertCheck()"), {
+    failure: "The insertion stopped before finishing. Changes already made are preserved.",
+    secondaryRefused: true,
+    afterFailure: ["Before INSERTED AFTER", "Before INSERTED AFTER", "Notes OLD end"],
+    afterUndo: ["Before AFTER", "Before AFTER", "Notes OLD end"],
+    retry: false,
+    afterRetry: ["Before AFTER", "Before AFTER", "Notes OLD end"],
+    fresh: true,
+    afterFresh: ["Before INSERTED AFTER", "Before INSERTED AFTER", "Notes NEW end"],
+  }, "A partial Source Insert reports the saved changes and consumes the captured target even after undo");
+  assert.deepEqual(await evaluate("filteredSourceReplaceCheck()"), {
+    refused: { accepted: false, committed: false },
+    afterRefusal: "Before AFTER",
+    applied: { accepted: true, committed: true },
+    afterRetry: "Earlier AFTER",
+    partial: { accepted: false, committed: true },
+    afterPartial: "Earlier LATER",
+  }, "Source Replace distinguishes filtered edits that committed text from clean refusals");
   const trackedInsert=await evaluate("trackedMultiFileInsertCheck()");
   assert.equal(trackedInsert.ok,false,"a missing cross-file target is rejected before either edit is applied");
   assert.equal(trackedInsert.retry,true,"the tracked editor accepts a valid multi-file insertion");
@@ -297,6 +969,18 @@ try {
   assert.deepEqual(trackedInsert.changeFiles,trackedInsert.expectedFiles,"the tracked Insert and its cross-file edit are each recorded as a change in their own file");
   assert.match(trackedInsert.shown,/Before TRACKED AFTER/);
   assert.deepEqual(await evaluate("fileIdentityCheck()"),{ok:false,active:"Before AFTER",old:"NOTES",replaced:"NOTES"},"an edit to a path that now names another file is refused before anything is written");
+  assert.deepEqual(await evaluate("splitSurrogateInsertCheck()"), {
+    ok: false, editor: "Before AFTER", active: "Before AFTER", auxiliary: "A😀B",
+  }, "an auxiliary edit that splits a surrogate pair is rejected before changing the active file");
+  assert.deepEqual(await evaluate("splitActiveSurrogateInsertCheck()"), {
+    ok: false, editor: "A😀B", active: "A😀B",
+  }, "an additional edit that splits a surrogate pair in the active file is rejected before dispatch");
+  assert.deepEqual(await evaluate("sourceBibliographyContainerCheck()"), {
+    refused: true, untouched: true, insertedWhileStale: false, rebound: true, focused: false, insertedAfterRebind: false,
+  }, "Source rejects stale writes, then rebinds without taking focus or reviving an old Insert target");
+  await page.command("Input.insertText", { text: "TYPED " });
+  await until("Source typing commits to the replacement container", () => evaluate("sourceContainerText().endsWith('Before TYPED REPLACED')"), 5000);
+  assert.match((await evaluate("insertState()")).text, /Before TYPED REPLACED$/);
   await evaluate("setupInsert('quarto')");await evaluate("selectInsert(7)");await chooseIn("Document","toc");await until("Quarto TOC",()=>evaluate(`Boolean(document.querySelector('[role="dialog"][data-state="open"]'))`),5000);await confirm();assert.match((await evaluate("insertState()")).text,/toc: true/);
   // A snippet inserts its placeholders as CodeMirror fields: the first is selected, and Tab moves to the next.
   await evaluate("setupInsert('markdown','Before AFTER')");await evaluate("selectInsert(7)");
@@ -324,4 +1008,4 @@ try {
   await chooseIn("Layout","horizontal-rule");
   await until("horizontal rule from a sub-menu inserted",()=>evaluate("/\\*\\*\\*/.test(insertState().text)"),5000);
   console.log("insert-browser: Skeleton table dialogs in all four formats, selection wrapping, remote anchors, undo, file switch and readonly guards passed");
-} catch(error) {console.error(await page?.evaluate("({errors:window.testErrors,dialogs:[...document.querySelectorAll('[role=dialog]')].map(x=>({title:x.textContent,state:x.dataset.state})),documentText:document.querySelector('.cm-content')?.textContent})"));throw error;} finally {await page?.close();server?.close();removeTemporary(temporary);}
+} catch(error) {console.error(await page?.evaluate("({errors:window.testErrors,dialogs:[...document.querySelectorAll('[role=dialog]')].map(x=>({title:x.textContent,state:x.dataset.state})),documentText:document.querySelector('.pm-paper')?.pmV2?.getSnapshot().source ?? document.querySelector('.cm-content')?.textContent})"));throw error;} finally {await page?.close();server?.close();removeTemporary(temporary);}

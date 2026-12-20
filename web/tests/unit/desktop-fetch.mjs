@@ -119,6 +119,32 @@ function setup(fetch, { inDesktop = true } = {}) {
   assert.equal(posts, 0, "a stopped run posts no job");
 }
 
+// Consent withdrawn during multipart encoding prevents the POST.
+{
+  let posts = 0;
+  let consent = true;
+  setup(async (url, init = {}) => {
+    if (init.method === "POST") posts += 1;
+    throw new Error(`Unexpected request: ${url}`);
+  });
+  const arrayBuffer = Response.prototype.arrayBuffer;
+  Response.prototype.arrayBuffer = async function () {
+    const body = await arrayBuffer.call(this);
+    consent = false;
+    return body;
+  };
+  try {
+    await assert.rejects(
+      local.runRender({ tree: { main: "paper.qmd", texts: { "paper.qmd": "# Paper" } }, format: "quarto", output: "html" }, { canExecute: () => consent }),
+      (error) => error.name === "Canceled",
+    );
+    assert.equal(consent, false);
+    assert.equal(posts, 0, "withdrawing consent during encoding posts no job");
+  } finally {
+    Response.prototype.arrayBuffer = arrayBuffer;
+  }
+}
+
 // A 403 from a management route says it is not available for this site.
 {
   setup(async () => response({ error: "forbidden" }, 403));

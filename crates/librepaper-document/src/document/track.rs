@@ -24,7 +24,7 @@ use loro::{
     ContainerTrait, LoroDoc, LoroMap, LoroText, LoroValue, ValueOrContainer,
 };
 
-use crate::document::anchors::bytes_of;
+use crate::document::anchors::{bytes_of, restore_by_fragments, Restored};
 use crate::document::projection::Projected;
 use crate::document::roots::Roots;
 use crate::document::session::{apply_text_edits, Edit};
@@ -1859,6 +1859,7 @@ fn restore_group(
     id: &str,
     at: usize,
     mut list: Vec<Gap>,
+    settle_anchors: bool,
 ) {
     list.sort_by_key(|g| g.at);
     let mut floor = f64::NEG_INFINITY;
@@ -1885,6 +1886,7 @@ fn restore_group(
     }
     let mut pos = at;
     let mut pending: Vec<Fragment> = Vec::new();
+    let mut restored = Vec::new();
     for f in fragments {
         if f.change != id {
             pending.push(f);
@@ -1899,7 +1901,19 @@ fn restore_group(
             .into_iter()
             .filter(|c| c.id != id && c.to > c.from && (c.to == pos || c.from == pos))
             .collect();
-        text.insert(pos, &f.text).ok();
+        let inserted = text.insert(pos, &f.text).is_ok();
+        if settle_anchors && inserted {
+            if let (Some(fragment), Some(at)) = (
+                &f.id,
+                text.convert_pos(pos, PosType::Unicode, PosType::Utf16),
+            ) {
+                restored.push(Restored {
+                    fragment: fragment.clone(),
+                    at,
+                    text: f.text.clone(),
+                });
+            }
+        }
         for c in edges {
             if c.to == pos {
                 write_change(doc, text, file, &c, false);
@@ -1919,12 +1933,17 @@ fn restore_group(
         }
     }
     flush(doc, text, file, pos, &mut pending);
+    // Reattach against this group's text. Later groups shift these cursors
+    // along with the restored characters.
+    if !restored.is_empty() {
+        restore_by_fragments(doc, file, &restored);
+    }
 }
 
 /// Puts back the text of change `id` and the gaps it sat in. The gaps beyond its
 /// span come back first, while its text still holds their offsets; then the
 /// span goes, and the gaps at and before it come back.
-fn restore_change(doc: &LoroDoc, text: &LoroText, file: &str, id: &str) {
+fn restore_change(doc: &LoroDoc, text: &LoroText, file: &str, id: &str, settle_anchors: bool) {
     let state = resolve_file(doc, file).state;
     let span = state
         .changes
@@ -1955,7 +1974,7 @@ fn restore_change(doc: &LoroDoc, text: &LoroText, file: &str, id: &str) {
         };
         if beyond {
             if let Some(list) = groups.remove(at) {
-                restore_group(doc, text, file, id, *at, list);
+                restore_group(doc, text, file, id, *at, list, settle_anchors);
             }
         }
     }
@@ -1964,7 +1983,7 @@ fn restore_change(doc: &LoroDoc, text: &LoroText, file: &str, id: &str) {
     }
     for at in &positions {
         if let Some(list) = groups.remove(at) {
-            restore_group(doc, text, file, id, *at, list);
+            restore_group(doc, text, file, id, *at, list, settle_anchors);
         }
     }
 }
@@ -2009,6 +2028,10 @@ pub fn accept(doc: &LoroDoc, id: &str) -> bool {
 /// same way. Returns false when `id` is neither a change record nor a fragment
 /// read as one. Does not commit.
 pub fn reject(doc: &LoroDoc, id: &str) -> bool {
+    reject_one(doc, id, false)
+}
+
+fn reject_one(doc: &LoroDoc, id: &str, settle_anchors: bool) -> bool {
     convert_plain(doc, id);
     let root = Roots::new(doc).changes();
     if !decidable(&root, id) {
@@ -2017,7 +2040,7 @@ pub fn reject(doc: &LoroDoc, id: &str) -> bool {
     let file = Roots::record_in(&root, id).and_then(|m| Roots::string_at(&m, "file"));
     if let Some(file) = file {
         if let Some(text) = Roots::new(doc).text_by_id(&file) {
-            restore_change(doc, &text, &file, id);
+            restore_change(doc, &text, &file, id, settle_anchors);
         }
     }
     for (fid, m) in records(doc) {
@@ -2031,14 +2054,15 @@ pub fn reject(doc: &LoroDoc, id: &str) -> bool {
     true
 }
 
-/// Rejects each distinct id in turn and returns how many were rejected. Does
-/// not commit.
+/// Rejects each distinct id in order and returns how many were rejected.
+/// Reattaches fragment-backed comments before the next rejection moves text.
+/// Does not commit.
 pub fn reject_many<S: AsRef<str>>(doc: &LoroDoc, ids: &[S]) -> usize {
     let mut seen: HashSet<String> = HashSet::new();
     let mut count = 0;
     for id in ids {
         let id = id.as_ref();
-        if seen.insert(id.to_string()) && reject(doc, id) {
+        if seen.insert(id.to_string()) && reject_one(doc, id, true) {
             count += 1;
         }
     }
@@ -2716,6 +2740,109 @@ mod tests {
         );
         doc.commit();
         (doc, id, a, b)
+    }
+
+    #[test]
+    fn overlapping_tracked_edits_leave_pending_changes_intact() {
+        let (doc, id) = setup("a😀bcd");
+        let pending = apply_tracked_edits(&doc, &id, &[edit(5, 1, "D")], &ME, None, 1)
+            .unwrap()
+            .remove(0);
+        doc.commit();
+
+        let edits = [edit(1, 3, "x"), edit(3, 1, "y")];
+        assert!(apply_tracked_edits(&doc, &id, &edits, &BOB, None, 2).is_err());
+        assert_eq!(body(&doc, &id), "a😀bcD");
+        assert_eq!(resolve_changes(&doc, &id).len(), 1);
+        assert!(reject(&doc, &pending));
+        assert_eq!(body(&doc, &id), "a😀bcd");
+    }
+
+    #[test]
+    fn stale_tracked_batch_does_not_apply_a_valid_prefix() {
+        let (doc, id) = setup("a😀b");
+        untracked_edits(&doc, &id, &[edit(3, 1, "")]).unwrap();
+        doc.commit();
+
+        let stale = [edit(0, 1, "A"), edit(3, 1, "B")];
+        assert!(apply_tracked_edits(&doc, &id, &stale, &ME, None, 1).is_err());
+        assert_eq!(body(&doc, &id), "a😀");
+        assert!(resolve_changes(&doc, &id).is_empty());
+    }
+
+    #[test]
+    fn empty_edit_inside_a_batch_has_no_suggestion() {
+        let (doc, id) = setup("a😀b");
+        let edits = [edit(0, 1, "AA"), edit(1, 0, ""), edit(3, 1, "B")];
+        let ids = apply_tracked_edits(&doc, &id, &edits, &ME, None, 1).unwrap();
+        assert_eq!(body(&doc, &id), "AA😀B");
+        assert_eq!(ids.len(), 2);
+        assert_eq!(reject_many(&doc, &ids), 2);
+        assert_eq!(body(&doc, &id), "a😀b");
+    }
+
+    #[test]
+    fn selected_deletion_fragments_are_returned_in_document_order() {
+        let (doc, id) = setup("a😀bcde");
+        let first = apply_tracked_edits(&doc, &id, &[edit(1, 2, "")], &ME, None, 1)
+            .unwrap()
+            .remove(0);
+        doc.commit();
+        let second = apply_tracked_edits(&doc, &id, &[edit(2, 1, "")], &BOB, None, 2)
+            .unwrap()
+            .remove(0);
+        doc.commit();
+        let third = apply_tracked_edits(&doc, &id, &[edit(3, 1, "")], &ME, None, 3)
+            .unwrap()
+            .remove(0);
+
+        let fragments = fragments_of_changes(&doc, &id, &[third.clone(), first.clone()]);
+        let actual: Vec<_> = fragments
+            .iter()
+            .map(|f| (f.change.as_str(), f.text.as_str(), f.at))
+            .collect();
+        assert_eq!(
+            actual,
+            [(first.as_str(), "😀", 1), (third.as_str(), "e", 3)]
+        );
+        assert_eq!(reject_many(&doc, &[first, second, third]), 3);
+        assert_eq!(body(&doc, &id), "a😀bcde");
+    }
+
+    #[test]
+    fn rejection_counts_duplicate_and_stale_ids_once() {
+        let (doc, id) = setup("abc");
+        let change = apply_tracked_edits(&doc, &id, &[edit(1, 1, "X")], &ME, None, 1)
+            .unwrap()
+            .remove(0);
+        let requests = [change.as_str(), change.as_str(), "missing"];
+        assert_eq!(reject_many(&doc, &requests), 1);
+        assert_eq!(reject_many(&doc, &requests), 0);
+        assert_eq!(body(&doc, &id), "abc");
+        assert!(resolve_changes(&doc, &id).is_empty());
+    }
+
+    #[test]
+    fn rejection_of_a_child_fragment_keeps_the_parent_decidable() {
+        let (doc, id) = setup("abc");
+        let ids = apply_tracked_edits(&doc, &id, &[edit(1, 1, "X")], &ME, None, 1).unwrap();
+        let fragments = fragments_of_changes(&doc, &id, &ids);
+        assert_eq!(fragments.len(), 1);
+        assert!(!reject(&doc, &fragments[0].id));
+        assert_eq!(body(&doc, &id), "aXc");
+        assert_eq!(reject_many(&doc, &ids), 1);
+        assert_eq!(body(&doc, &id), "abc");
+    }
+
+    #[test]
+    fn missing_file_has_no_changes_or_fragments() {
+        let (doc, id) = setup("abc");
+        let ids = apply_tracked_edits(&doc, &id, &[edit(1, 1, "")], &ME, None, 1).unwrap();
+        assert!(resolve_changes(&doc, "missing").is_empty());
+        assert!(fragments_of_changes(&doc, "missing", &ids).is_empty());
+        assert!(apply_tracked_edits(&doc, "missing", &[edit(0, 0, "X")], &BOB, None, 2).is_err());
+        assert_eq!(body(&doc, &id), "ac");
+        assert_eq!(resolve_changes(&doc, &id).len(), 1);
     }
 
     #[test]

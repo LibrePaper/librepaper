@@ -1,4 +1,4 @@
-// Snapshot updater for the golden token files of the visual-markup corpus. It
+// Snapshot updater for the Markdown task-parser goldens of the visual-markup corpus. It
 // writes the tokens tokenizeSource() gives today. Run it after an intended change
 // to the visual tokens, then review the golden diff (git diff of
 // web/tests/fixtures/visual-tokens/golden): a change you did not mean to make
@@ -8,13 +8,10 @@
 import { mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tokenizeSource } from "../src/lib/visual-markup/core/tokenize.ts";
-import { loadTypstSyntaxForTests } from "../tests/helpers/typst-syntax.mjs";
-import { GOLDEN_DIR, LANGUAGES, goldenPath, loadCorpus, readCorpusSource, serializeTokens } from "../tests/helpers/visual-tokens.mjs";
+import { markdown } from "../src/lib/visual-markup/languages/markdown/index.ts";
+import { GOLDEN_DIR, goldenPath, loadCorpus, readCorpusSource, serializeTokens } from "../tests/helpers/visual-tokens.mjs";
 
-// The Typst tokens are read from its syntax tree, so the module must be loaded first.
-await loadTypstSyntaxForTests();
-
-const corpus = loadCorpus();
+const corpus = loadCorpus().filter(entry => entry.language === "markdown");
 mkdirSync(GOLDEN_DIR, { recursive: true });
 
 // Goldens of files that left the corpus go too, so the directory matches it.
@@ -25,8 +22,8 @@ for (const file of readdirSync(GOLDEN_DIR)) {
 
 for (const entry of corpus) {
   const source = readCorpusSource(entry);
-  const tokens = tokenizeSource(LANGUAGES[entry.language], source);
-  if (!tokens) throw new Error(`${entry.name}: no tokens; the syntax tree is not ready`);
+  const tokens = tokenizeSource(markdown, source);
+  if (!tokens) throw new Error(`${entry.name}: no Markdown tokens`);
   writeFileSync(goldenPath(entry), serializeTokens(tokens));
   console.log(`${entry.name}: ${tokens.length} top-level tokens`);
 }

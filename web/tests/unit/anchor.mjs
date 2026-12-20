@@ -29,7 +29,7 @@ const source = (path, exact, extra = {}) => ({ path, exact, prefix: "", suffix: 
 
 {
   const paths = new Map([["file-1", "chapter.typ"]]);
-  const session = { paths };
+  const session = { pathOf: (id) => paths.get(id) };
   const sourceText = (status, range) => ({
     original_anchor: { kind: "source_text", checkpoint_id: "abc", target: { file_id: "file-1", exact: "the passage" } },
     attachment: { status, resolved_range_utf16: range },
@@ -59,8 +59,24 @@ const source = (path, exact, extra = {}) => ({ path, exact, prefix: "", suffix: 
     original_anchor: { kind: "source_text", checkpoint_id: "abc", target: { file_id: "file-gone", exact: "x" } },
     attachment: { status: "exact", resolved_range_utf16: [0, 1] },
   }];
-  placeSources({ paths: new Map() }, comments);
+  placeSources({ pathOf: () => "" }, comments);
   check("an unknown file id places nothing", comments[0].sourcePath === null);
+  placeSources(null, comments);
+  check("a sessionless reader has no live source placement", comments[0].sourcePath === null && comments[0].sourceStart === null);
+}
+
+{
+  const session = {
+    paths: new Map([["first", "one.md"], ["second", "one.md"]]),
+    pathOf: (id) => id === "second" ? "one (2).md" : "one.md",
+  };
+  const comments = [{
+    original_anchor: { kind: "source_text", target: { file_id: "first", exact: "x" } },
+    attachment: { status: "exact", resolved_file_id: "second", resolved_range_utf16: [4, 5] },
+  }];
+  const { anchored } = placeSources(session, comments);
+  check("a moved passage follows the projected path of its current file",
+    anchored === 1 && comments[0].sourcePath === "one (2).md" && comments[0].sourceStart === 4 && comments[0].sourceEnd === 5);
 }
 
 /* ------------------------------------------------------------ shownSelector */

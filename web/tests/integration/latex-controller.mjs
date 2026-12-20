@@ -121,7 +121,7 @@ const fakeFetch = async (url) => {
   return jsonResponse(RELEASE);
 };
 
-const latex = await import("../../src/lib/latex.js?latex-controller-check");
+const latex = await import("../../src/lib/latex.js");
 // Live helper identities ignore prose edits but track citations and databases.
 {
   const tree = { main: "paper.tex", texts: { "paper.tex": "\\bibliography{refs}\n\\cite{one} prose", "refs.bib": "entry" } };
@@ -136,6 +136,8 @@ const latex = await import("../../src/lib/latex.js?latex-controller-check");
 }
 const bibliography = await import("../../src/lib/latex/bibliography.js");
 const projectionDigest = await import("../../src/lib/projection-digest.js");
+const { exportFile } = await import("../../src/lib/reader/exports.js");
+const { render } = await import("../../src/lib/renderers.js");
 
 function tick(times = 1) {
   let p = Promise.resolve();
@@ -235,6 +237,112 @@ function nextProject() {
   assert.equal(resultFirst.job.main, "main.tex");
   assert.match(resultFirst.job.snapshot, /^[0-9a-f]{64}$/, "snapshot is a sha256 hex digest");
   assert.ok(resultThird.job.generation > resultFirst.job.generation, "generation increases per job that actually runs");
+}
+
+// Preview cancellation and caller abort leave protected LaTeX builds intact.
+{
+  const project = nextProject();
+  let releaseFirst;
+  const gate = new Promise((resolve) => { releaseFirst = resolve; });
+  let passes = 0;
+  latex._testing.inject({ worker: FakeWorker, fetch: fakeFetch });
+  latex.configure({ project, settings: { engine: "pdflatex", release: "r1" } });
+  latex._testing.retireWorker();
+  FakeWorker.nextTexReplies = [async () => {
+    if (++passes === 1) await gate;
+    return { status: 0, pdf: PDF, synctex: null, log: `pass:${passes}`, outputs: {} };
+  }];
+  const previous = worker();
+  const first = latex.compile(tree("main.tex", "protected active"), { exact: true });
+  const w = await untilWorker(previous);
+  await untilMessage(w, (m) => m.cmd === "tex");
+  const controller = new AbortController();
+  const aborted = latex.compile(tree("main.tex", "aborted preview"), { signal: controller.signal });
+  const protectedQueued = latex.compile(tree("main.tex", "protected queued"), { exact: true });
+  controller.abort();
+  await assert.rejects(aborted, { name: "AbortError" });
+  latex.setPreviewOutput("pdf");
+  latex.cancelPreview();
+  assert.equal(latex.settings().output, "pdf");
+  releaseFirst();
+  await first;
+  const protectedResult = await protectedQueued;
+  assert.equal(protectedResult.compiledTree.texts["main.tex"], "protected queued");
+  assert.deepEqual(worker().staged.map((message) => message.tree.texts["main.tex"]), ["protected active", "protected queued"], "aborted preview work is never staged and preview cancellation preserves protected work");
+}
+
+// Manual previews run in FIFO order and can still be canceled with other previews.
+{
+  const project = nextProject();
+  let releaseFirst;
+  const gate = new Promise((resolve) => { releaseFirst = resolve; });
+  const reply = { status: 0, pdf: PDF, log: "", outputs: {} };
+  latex._testing.inject({ worker: FakeWorker, fetch: fakeFetch });
+  latex.configure({ project, settings: { engine: "pdflatex" } });
+  latex._testing.retireWorker();
+  FakeWorker.nextTexReplies = [async () => { await gate; return reply; }];
+  const previous = worker();
+  const first = latex.compile(tree("main.tex", "first preview"));
+  const w = await untilWorker(previous);
+  await untilMessage(w, (message) => message.cmd === "tex");
+  const a = latex.compile(tree("main.tex", "first manual preview"), { manual: true });
+  const b = latex.compile(tree("main.tex", "second manual preview"), { manual: true });
+  const last = latex.compile(tree("main.tex", "last preview"));
+  const ordered = Promise.all([first, a, b, last]);
+  latex.configure({ project, settings: { engine: "pdflatex" } });
+  releaseFirst();
+  await ordered;
+  await tick();
+  const staged = () => w.staged.map((message) => message.tree.texts["main.tex"]);
+  assert.deepEqual(staged(), ["first preview", "first manual preview", "second manual preview", "last preview"]);
+
+  let releaseManual;
+  w.texReplies = [async () => new Promise((resolve) => { releaseManual = () => resolve(reply); })];
+  const active = latex.compile(tree("main.tex", "canceled active manual"), { manual: true });
+  assert.ok(await until(() => releaseManual));
+  w.texReplies = [reply];
+  const queued = latex.compile(tree("main.tex", "canceled queued manual"), { manual: true });
+  const exact = latex.compile(tree("main.tex", "retained exact"), { manual: true, exact: true });
+  const canceled = Promise.all([assert.rejects(active, { name: "Superseded" }), assert.rejects(queued, { name: "Superseded" })]);
+  latex.cancelPreview();
+  releaseManual();
+  await canceled;
+  assert.equal((await exact).ok, true);
+  assert.deepEqual(staged().slice(-2), ["canceled active manual", "retained exact"]);
+}
+
+// Same-project preferences preserve exact jobs' engines, including jobs that
+// are still queued when the preview switches to TeXyoN.
+{
+  const project = nextProject();
+  const received = [];
+  let releaseFirst;
+  const gate = new Promise((resolve) => { releaseFirst = resolve; });
+  latex._testing.inject({ worker: FakeWorker, fetch: fakeFetch, texyon: {
+    compile: async (input) => { received.push(input); return { ok: true, pdf: PDF }; }, cancel() {},
+  } });
+  latex.configure({ project, settings: { engine: "pdflatex" } });
+  latex._testing.retireWorker();
+  FakeWorker.nextTexReplies = [async () => { await gate; return { status: 0, pdf: PDF, log: "", outputs: {} }; }];
+  const previous = worker();
+  const active = latex.compile(tree("main.tex", "active export"), { exact: true });
+  const w = await untilWorker(previous);
+  await untilMessage(w, (message) => message.cmd === "tex");
+  const queued = latex.compile(tree("main.tex", "queued export"), { exact: true });
+  const stale = latex.compile(tree("main.tex", "stale preview"));
+  const superseded = assert.rejects(stale, { name: "Superseded" });
+  latex.configure({ project, settings: { engine: "texyon" } });
+  const preview = tree("main.tex", "new preview");
+  const rendered = latex.compile(preview);
+  releaseFirst();
+  await superseded;
+  const [first, second, current] = await Promise.all([active, queued, rendered]);
+  assert.equal(w.dead, false);
+  assert.equal(first.job.engine, "pdflatex");
+  assert.equal(second.job.engine, "pdflatex");
+  assert.equal(first.ok && second.ok && current.ok, true);
+  assert.deepEqual(w.staged.map((message) => message.tree.texts["main.tex"]), ["active export", "queued export"]);
+  assert.deepEqual(received, [preview]);
 }
 
 // ============================================================================
@@ -1501,6 +1609,45 @@ console.log("latex controller: queue, bibliography reuse, routing and lifecycle 
   latex._testing.inject({ stepMs: latex.STEP_MS, deadlineMs: latex.DEADLINE_MS });
 }
 
+// Preview cancellation retires an orphaned TeXyoN viewport tail. A running
+// exact TeXyoN export keeps the same worker during preference changes.
+{
+  latex._testing.reset();
+  let tailPending = false;
+  let cancellations = 0;
+  let releaseExport;
+  const reply = { ok: true, pdf: PDF };
+  latex._testing.inject({ texyon: {
+    async compile(_input, { texyonPreview }) {
+      if (texyonPreview) {
+        tailPending = true;
+        return reply;
+      }
+      return new Promise((resolve) => { releaseExport = () => resolve(reply); });
+    },
+    cancel() { cancellations += 1; tailPending = false; },
+  } });
+  latex.configure({ project: nextProject(), settings: { engine: "texyon" } });
+  const input = tree("main.tex", "document");
+  await latex.compile(input, { texyonPreview: { viewport: [0, 1], onTail() {} } });
+  await tick();
+  assert.equal(tailPending, true);
+  latex.cancelPreview();
+  await tick();
+  assert.equal(tailPending, false);
+
+  const exported = latex.compile(input, { exact: true }).catch((error) => error);
+  assert.ok(await until(() => releaseExport));
+  const before = cancellations;
+  latex.setSettings({ engine: "pdflatex" });
+  latex.cancelPreview();
+  await tick();
+  releaseExport();
+  assert.equal((await exported).ok, true);
+  assert.equal(cancellations, before);
+  latex._testing.reset();
+}
+
 // TeXyoN receives helpers from XeLaTeX once, then reuses them while typing.
 {
   latex._testing.reset();
@@ -1525,6 +1672,46 @@ console.log("latex controller: queue, bibliography reuse, routing and lifecycle 
   assert.equal(helperWorker.messages.filter(message => message.cmd === "tex").length, passes);
   assert.equal(received[1].texts["main.bbl"], "generated bibliography");
   assert.equal(second.compiledTree, edited);
+  latex._testing.reset();
+}
+
+// A browser PDF export keeps its requested tree when a preview queues behind
+// it. Exercise exportFile -> renderers.render -> latex.compile as one path.
+{
+  latex._testing.reset();
+  let release;
+  const gate = new Promise((resolve) => { release = resolve; });
+  let calls = 0;
+  latex._testing.inject({ worker: FakeWorker, fetch: fakeFetch });
+  const project = nextProject();
+  latex.configure({ project, settings: { engine: "pdflatex", release: "r1" } });
+  FakeWorker.nextTexReplies = [async (message) => {
+    calls += 1;
+    const staged = worker().staged.at(-1).tree.texts[message.main];
+    if (calls === 1) await gate;
+    return { status: 0, pdf: enc.encode(`%PDF:${staged}`), synctex: null, log: `ok:${staged}`, outputs: {} };
+  }];
+  const a = tree("main.tex", "A");
+  const b = tree("main.tex", "B");
+  const c = tree("main.tex", "C");
+  const previous = worker();
+  const first = latex.compile(a);
+  const active = await untilWorker(previous);
+  await untilMessage(active, (message) => message.cmd === "tex");
+  let exportRenderStarted = false;
+  const renderExport = (...args) => {
+    exportRenderStarted = true;
+    return render(...args);
+  };
+  const exported = exportFile({ target: "pdf", format: "latex", tree: b, title: "Paper", slug: "paper", project, render: renderExport, compiler: () => true });
+  assert.ok(await until(() => exportRenderStarted), "the export reached the renderer");
+  const preview = render(c, "Paper", { format: "pdf", project });
+  release();
+  await first;
+  const file = await exported;
+  await preview;
+  assert.deepEqual(new Uint8Array(await file.blob.arrayBuffer()), enc.encode("%PDF:B"), "the exported PDF contains the exact requested tree");
+  assert.deepEqual(worker().staged.map((message) => message.tree.texts["main.tex"]), ["A", "B", "C"], "export and preview each compile their own queued snapshot");
   latex._testing.reset();
 }
 

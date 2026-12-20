@@ -8,10 +8,16 @@ function boundedChange(before, after, bounds) {
   return expected === insert ? [] : [{ from, to, expected, insert }];
 }
 
+function acknowledges(result, source) {
+  return result === true || (result != null && typeof result === "object" &&
+    result.source === source && Number.isInteger(result.revision));
+}
+
 /** Keep provisional visual text private until the browser finishes composition. */
 export function createImeHost({ source, format, editor, accept, reject, mapSelection }) {
   const buffer = createCompositionBuffer();
   let authoritative = source, timer = null, stopped = false, pendingReview, origin = null, bounds = null, provisional = [];
+  let initialSelection = null, acceptingSelection;
   const reconcile = (next, selection, preserveMarks = false) => {
     editor().setSource(next, format, selection ?? 0, null, preserveMarks);
     if (pendingReview !== undefined) {
@@ -24,13 +30,22 @@ export function createImeHost({ source, format, editor, accept, reject, mapSelec
     const session = buffer.finish();
     if (!session) return;
     const changes = provisional, selection = editor().getSourceSelection();
-    provisional = []; bounds = null; origin = null;
+    const beforeSelection = initialSelection;
+    provisional = []; bounds = null; origin = null; initialSelection = null;
     let rebased = rebaseCompositionChanges(changes, session.mappings, session.latestSource, session.source);
     const styled = rebased && changes.length === 1 ? session.state?.(changes[0], session.latestSource, session.mappings) : null;
     if (styled) rebased = styled;
     let accepted = changes.length === 0;
     if (changes.length && rebased && publish) {
-      try { accepted = accept({ ...rebased, baseSource: session.latestSource, isolateUndo: true }) === true; } catch { accepted = false; }
+      try {
+        acceptingSelection = beforeSelection;
+        for (const mapping of session.mappings) {
+          acceptingSelection = mapSelection(session.source, session.latestSource, acceptingSelection, mapping);
+        }
+        const result = accept({ ...rebased, baseSource: session.latestSource, isolateUndo: true });
+        accepted = acknowledges(result, rebased.source);
+      } catch { accepted = false; }
+      finally { acceptingSelection = undefined; }
     }
     if (accepted) {
       authoritative = changes.length ? rebased.source : session.latestSource;
@@ -56,6 +71,7 @@ export function createImeHost({ source, format, editor, accept, reject, mapSelec
   const begin = () => {
     if (buffer.active) finish();
     origin = authoritative;
+    initialSelection = editor().getSourceSelection();
     bounds = null;
     provisional = [];
     buffer.begin(authoritative, editor().captureTypingStyle());
@@ -64,6 +80,7 @@ export function createImeHost({ source, format, editor, accept, reject, mapSelec
   return {
     get active() { return buffer.active; },
     getSource: () => authoritative,
+    getSourceSelection: () => acceptingSelection !== undefined ? acceptingSelection : buffer.active ? null : editor().getSourceSelection(),
     change(plan) {
       if (buffer.active) {
         if (plan.baseSource !== editor().getSource()) return false;
@@ -74,9 +91,11 @@ export function createImeHost({ source, format, editor, accept, reject, mapSelec
         provisional = boundedChange(origin, plan.source, bounds);
         return true;
       }
-      if (plan.baseSource !== authoritative || accept(plan) !== true) return false;
+      if (plan.baseSource !== authoritative) return false;
+      const result = accept(plan);
+      if (!acknowledges(result, plan.source)) return false;
       authoritative = plan.source;
-      return true;
+      return result;
     },
     sync(next, changes) {
       authoritative = next;

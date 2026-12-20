@@ -16,6 +16,7 @@ import { includersOf, openingFile, previewTarget, rendersAlone } from "../openin
 /**
  * @typedef {{
  *   path: string,
+ *   sourceEntry: string,
  *   format: string,
  *   reason: string,
  *   choices: string[],
@@ -90,9 +91,10 @@ export function createPreviewTarget({
   // `lockedFile` is the file the preview is locked on, by identity so a rename
   // keeps the lock. It lasts for this visit: nothing stores it and nobody else
   // sees it.
+  // `sourceEntry` is the render entry for the open text without the lock.
   // `alone` is the paths that render on their own, which is what the eye in
   // Files offers to lock. It is always replaced with a new Set, never mutated.
-  const state = $state({ path: "", format: "", reason: "none", choices: [], lockedFile: "", alone: new Set() });
+  const state = $state({ path: "", sourceEntry: "", format: "", reason: "none", choices: [], lockedFile: "", alone: new Set() });
 
   // Counts the changes of target. A render compares against it to know that
   // what it started for has since been replaced.
@@ -130,9 +132,12 @@ export function createPreviewTarget({
     // With a figure open there is no open text, so the preview stays on the
     // file it has. Nothing open at all means the file the project opens on.
     const opened = open();
-    const openPath = opened.textPath || (opened.hasFile ? state.path : "") || openingFile(all) || "";
-    const target = previewTarget({ open: openPath, locked: lockedPath(), texts: all });
     const includers = includersOf(all);
+    const openPath = opened.textPath || (opened.hasFile ? state.path : "") || openingFile(all, includers) || "";
+    const following = previewTarget({ open: openPath, locked: null, texts: all, includers });
+    const locked = lockedPath();
+    const target = locked ? previewTarget({ open: openPath, locked, texts: all, includers }) : following;
+    state.sourceEntry = opened.textPath ? following.path || "" : "";
     const alone = Object.keys(all).filter((path) => rendersAlone(path, all, includers)).sort();
     if (alone.length !== state.alone.size || alone.some((path) => !state.alone.has(path))) state.alone = new Set(alone);
     if (target.reason !== state.reason) state.reason = target.reason;

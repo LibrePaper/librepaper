@@ -1,6 +1,5 @@
 import { edge, segments } from "./graphemes.js";
-import { escapeNativeText } from "../prosemirror-shared/native.js";
-import { escapeAt } from "./escapes.js";
+import { escapeAt, escapeLiteralText } from "./escapes.js";
 import { styleDelimiter } from "./styles.js";
 import { planReplaceRange } from "./replace-range.js";
 import { parseDocument } from "./parse.js";
@@ -308,8 +307,7 @@ export function planStyleExit(snapshot, field, text) {
   if (!snapshot.fields.includes(field) || !typingStyleField(field) || field.marks.length !== 1 ||
       source.slice(field.from, field.to) !== field.text || typeof text !== "string" || !text || /[\r\n]/.test(text)) return null;
   const at = extent.to;
-  let insert = escapeNativeText(text, format);
-  if (format === "markdown" || format === "quarto") insert = insert.replaceAll("$", "\\$");
+  const insert = escapeLiteralText(text, format);
   const next = source.slice(0, at) + insert + source.slice(at), fresh = parseDocument(next, format);
   const belongs = item => item.extents.some(part => part.from === extent.from && part.to === extent.to);
   const retained = fields => fields.filter(belongs).map(({ id, ...item }) => item);

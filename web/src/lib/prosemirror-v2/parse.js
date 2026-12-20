@@ -8,7 +8,7 @@ import { TooDeep, typstTableAt } from "./typsttable.js";
 import { typstStringRuns } from "./typst-string.js";
 import { captionEscape, cellCaptions } from "./cells.js";
 import { yamlFrontMatter } from "./yaml.js";
-import { commentedGroupEnd, latexDeclaration, latexOpaqueEnd, latexTextArgument, latexInlineStart, latexFrontBlock, latexLiteralBody, shadowed } from "./latex.js";
+import { commentedGroupEnd, latexDeclaration, latexOpaqueEnd, latexTextArgument, latexInlineStart, latexFrontBlock, latexHeadingStart, latexLiteralBody, shadowed } from "./latex.js";
 import { bracketEnd, markdownCodeEnd, quartoInlineExpression, markdownMathEnd, markdownInlineAt, markdownBlockAt, markdownTableDivider, markdownWordBeforeAt } from "./markdown-native.js";
 import { groupEnd as typstGroupEnd, typstTokenAt, typstTextBlockAt } from "./typst.js";
 import { escapeAt } from "./escapes.js";
@@ -781,15 +781,16 @@ export function parseDocument(source, format, { caret = -1 } = {}) {
         }
         at = nativeBlock.to; continue;
       }
-      const heading = format === "latex" ? /^\\(section|subsection|subsubsection)\*?\{/.exec(line)
+      const latexHeading = format === "latex" ? latexHeadingStart(line) : null;
+      const lineHeading = format === "latex" ? null
         : new RegExp(format === "typst" ? "^(={1,6}) +" : "^(#{1,6}) +").exec(source.slice(start, lineEnd));
-      if (heading) {
-        const body = start + heading[0].length;
+      if (latexHeading || lineHeading) {
+        const body = start + (latexHeading?.length ?? lineHeading[0].length);
         const finish = format === "latex" ? textGroupEnd(body - 1) : end;
         const suffix = finish == null ? "" : source.slice(finish, end);
         const safeSuffix = /^(?:[ \t]*\\label\{[^{}\\%\r\n]+\})*[ \t]*(?:%[^\r\n]*)?$/.test(suffix);
         if (finish != null && (format !== "latex" || safeSuffix && (!suffix.includes("\\label") || !macros.has("\\label")))) {
-          const level = format === "latex" ? ["section", "subsection", "subsubsection"].indexOf(heading[1]) + 1 : heading[1].length;
+          const level = latexHeading?.level ?? lineHeading[1].length;
           const extents = format === "latex" ? { extents: [{ from: start, to: end, bodyFrom: body, bodyTo: finish - 1 }] } : {};
           result.push({ ...prose(body, format === "latex" ? finish - 1 : lineEnd, "heading", { level }), from: at, to: lineEnd, ...extents }); at = lineEnd; continue;
         }

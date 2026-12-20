@@ -144,9 +144,9 @@ const mdTree = { main: "doc/main.md", texts: { "doc/main.md": "x" }, assets: { "
 {
   const render = makeRender({ pdf: pdfBytes, diagnostics: [] });
   await exportFile({ ...base, target: "pdf", format: "latex", tree: mdTree, render, run: makeRun() });
-  assert.deepEqual(render.calls[0].options, { format: "pdf", project: "" });
+  assert.deepEqual(render.calls[0].options, { format: "pdf", project: "", exact: true });
   await exportFile({ ...base, target: "pdf", format: "quarto", tree: mdTree, render, run: makeRun() });
-  assert.deepEqual(render.calls[1].options, { format: "pdf", project: "", buildPreferences: { backend: "browser", output: "pdf" } });
+  assert.deepEqual(render.calls[1].options, { format: "pdf", project: "", buildPreferences: { backend: "browser", output: "pdf" }, exact: true });
   // Authored HTML goes through Pandoc to Typst, and the Typst tree is rendered.
   const run = makeRun();
   const htmlTree = { main: "site/index.html", texts: { "site/index.html": "<p>x</p>" }, assets: {} };
@@ -177,10 +177,11 @@ const mdTree = { main: "doc/main.md", texts: { "doc/main.md": "x" }, assets: { "
 {
   const render = makeRender({ html: "<p>made</p>", diagnostics: [] });
   const typst = await exportFile({ ...base, target: "html", format: "typst", tree: mdTree, render, run: makeRun() });
-  assert.deepEqual(render.calls[0].options, { format: "html", project: "" });
+  assert.deepEqual(render.calls[0].options, { format: "html", project: "", exact: true });
   assert.equal(await typst.blob.text(), "<p>made</p>");
   await exportFile({ ...base, target: "html", format: "markdown", tree: mdTree, render, run: makeRun() });
   assert.equal(render.calls[1].options.buildPreferences.output, "html");
+  assert.equal(render.calls[1].options.exact, true);
   // Authored HTML is exported verbatim, with nothing rendered.
   const untouched = makeRender({});
   const authored = await exportFile({
@@ -233,6 +234,18 @@ const mdTree = { main: "doc/main.md", texts: { "doc/main.md": "x" }, assets: { "
   );
 }
 
+// A PDF built from another captured tree cannot cross the export boundary.
+{
+  const render = makeRender((source) => ({
+    pdf: pdfBytes,
+    compiledTree: { ...source, texts: { ...source.texts, [source.main]: "different input" } },
+  }));
+  await assert.rejects(
+    exportFile({ ...base, target: "pdf", format: "latex", tree: mdTree, render, run: makeRun() }),
+    { message: "The PDF could not be made." },
+  );
+}
+
 // An export with the desktop build on takes each file the format has a command for from that command.
 {
   const qmdTree = { main: "a.qmd", texts: { "a.qmd": "# t" }, assets: {} };
@@ -244,7 +257,7 @@ const mdTree = { main: "doc/main.md", texts: { "doc/main.md": "x" }, assets: { "
     assert.deepEqual(render.calls[0].options, {
       format: target,
       project: "slug-x",
-     
+      exact: true,
       buildPreferences: { backend: "local", output: target },
     });
     return file;
@@ -268,7 +281,7 @@ const mdTree = { main: "doc/main.md", texts: { "doc/main.md": "x" }, assets: { "
   assert.deepEqual(render.calls[0].options, {
     format: "pdf",
     project: "",
-   
+    exact: true,
     buildPreferences: { backend: "browser", output: "pdf" },
   });
 }
@@ -280,9 +293,9 @@ const mdTree = { main: "doc/main.md", texts: { "doc/main.md": "x" }, assets: { "
   const run = makeRun();
   const pdf = await exportFile({ ...base, slug: "t", target: "pdf", format: "latex", tree: texTree, project: "slug-x", render, run, local: true });
   assert.equal(pdf.name, "t.pdf");
-  assert.deepEqual(render.calls[0].options, { format: "pdf", project: "slug-x", buildPreferences: { backend: "local", output: "pdf" } });
+  assert.deepEqual(render.calls[0].options, { format: "pdf", project: "slug-x", exact: true, buildPreferences: { backend: "local", output: "pdf" } });
   await exportFile({ ...base, slug: "t", target: "html", format: "latex", tree: texTree, project: "slug-x", render, run, local: true });
-  assert.deepEqual(render.calls[1].options, { format: "html", project: "slug-x" });
+  assert.deepEqual(render.calls[1].options, { format: "html", project: "slug-x", exact: true });
   assert.equal(run.calls.length, 0);
 }
 

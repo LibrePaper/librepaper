@@ -40,17 +40,16 @@ The default configs are `tools/dev/demo/config.toml` and `tools/dev/demo/config-
 ```sh
 cargo check -p librepaper-engine           # inner loop: one crate
 cargo nextest run -p librepaper-engine     # its tests
-make test                                  # everything, before handing work back
+make test                                  # default web and Rust checks
 ```
 
 ## Test suites
 
-`make test` runs the web checks and the Rust checks in parallel: svelte-check, unit and integration tests, tool tests, rustfmt, clippy and nextest. It leaves out browser component tests, PostgreSQL-gated cases and deployment scenarios. Run them with:
+`make test` runs the default web, Rust and tool checks. `make check` adds Chromium component tests, deployment browser scenarios and deployment integration tests. The deployment suites use the checkout binary and disposable PostgreSQL through Docker.
 
-- `make check`: `make test`, plus `tools/test/suite browser`, `e2e` and `integration`. Those need Chromium and Docker.
-- `tools/dev/db test`: the PostgreSQL-gated cases, in a throwaway Docker container. CI runs the same command.
-- `tools/test/suite external`: Quarto, R, Python and local-service integrations.
-- `tools/test/suite backup`: the backup and restore drill.
+Use the [workspace test tiers](../dev/workspace/test-tiers.md) for focused Node tests, the PR and full plans, and the extended nightly and release plans. The tier guide also covers browser reports and retries, workspace and Neovim prerequisites, and the coverage and mutation pilots.
+
+`tools/dev/db test` runs the PostgreSQL-gated Rust tests in disposable databases. CI runs it separately from the browser job and the SQLx cache check.
 
 For one PostgreSQL-gated case, point `LIBREPAPER_TEST_POSTGRES_URL` at a dedicated, disposable database and select the test by name:
 

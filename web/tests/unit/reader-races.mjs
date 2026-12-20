@@ -2,8 +2,10 @@
 // harness loads function bodies from Reader.svelte and supplies only their
 // browser/server collaborators, so these checks exercise the shipped guards.
 import assert from "node:assert/strict";
+import { test } from "node:test";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
+import { LoroDoc, LoroText } from "loro-crdt";
 import { m } from "../../src/lib/paraglide/messages.js";
 import { diagnosticContext } from "../../src/lib/assistant-review.js";
 import { createReaderBoot } from "../../src/lib/reader/boot.js";
@@ -14,9 +16,10 @@ import { createPreviewRenderer } from "../../src/lib/reader/preview-render.js";
 import { createRenderCoordinator } from "../../src/lib/reader/render-coordinator.js";
 import { createSourceSchedule } from "../../src/lib/reader/source-schedule.js";
 import { loadRunes } from "../helpers/runes.mjs";
-import { needsSourceRefresh } from "../../src/lib/reader/source-events.js";
+import { listChanges, trackedSplice } from "../../src/lib/track-changes.js";
 import { englishSource } from "../helpers/english-source.mjs";
 
+const { createReviewState } = await loadRunes(new URL("../../src/lib/reader/review-state.svelte.js", import.meta.url));
 const { createBuildSettings } = await loadRunes(new URL("../../src/lib/reader/build-settings.svelte.js", import.meta.url));
 const { createTimeline } = await loadRunes(new URL("../../src/lib/reader/timeline.svelte.js", import.meta.url));
 const { createPainted } = await loadRunes(new URL("../../src/lib/reader/painted.svelte.js", import.meta.url));
@@ -179,7 +182,7 @@ const context = (values) => {
     readerDisposed: false,
     // Recomputing the changes is part of what an edit does now; the blocks
     // that care override this to count the calls.
-    refreshReview: () => {},
+    review: { refresh: () => {} },
     // An edit also puts the readers' copy of the document back on the clock.
     // The block that cares overrides this to count the calls.
     bundle: { keepCurrent: () => {} },
@@ -289,8 +292,12 @@ const preview = (values = {}) => {
     slug: "doc",
     coordinator: harness.coordinator,
     status,
-    // A delivered page is a painted pane, as Reader's onDelivered records it.
-    framePreview: { publish: (payload, sourceGeneration = null) => { facts.everPainted = true; harness.published.push(payload); harness.publishedSources.push(sourceGeneration); } },
+    // A committed page may be queued until the frame becomes ready.
+    framePreview: { publish(payload, sourceGeneration = null) {
+      if (values.frameReady !== false) facts.everPainted = true;
+      harness.published.push(payload);
+      harness.publishedSources.push(sourceGeneration);
+    } },
     diagnostics: { rendered: (value) => harness.diagnostics.push(value) },
     renderers: values.renderers,
     snapshotDigest: values.snapshotDigest || (async (tree) => `test-render-digest:${JSON.stringify([tree?.main, tree?.texts])}`),
@@ -302,8 +309,6 @@ const preview = (values = {}) => {
     tree: () => harness.tree(),
     gather: values.gather || (async () => ({ held: { assets: {}, urls: {} }, missing: [] })),
     heading: values.heading || (async () => "Title"),
-    takeManual: values.takeManual,
-    manualPending: values.manualPending,
     lastPage: values.lastPage,
     rememberPreview: (path, page, identity) => harness.remembered.push({ path, page, identity }),
     onsynctex: (parsed) => harness.synctex.push(parsed),
@@ -312,8 +317,38 @@ const preview = (values = {}) => {
     repaint: () => { harness.repaints = (harness.repaints || 0) + 1; },
   });
   harness.paint = () => harness.coordinator.request();
+  harness.compileNow = () => harness.render.requestManual();
   return harness;
 };
+
+// The finished preview retains the project digest captured before the
+// asynchronous render, even if the live project metadata changes meanwhile.
+{
+  const rendered = deferred();
+  let finished;
+  const harness = preview({
+    onRendered: (identity, projectDigest) => { finished = { identity, projectDigest }; },
+    facts: { format: "markdown", everPainted: true, projectDigest: "project-at-start",
+      buildPreferences: { backend: "local", output: "html" }, localExecution: false },
+    tree: () => ({ main: "main.md", texts: { "main.md": "x" }, digests: {} }),
+    snapshotDigest: async () => "digest-captured",
+    renderers: {
+      formatOf: () => "markdown", previewFormatOf: () => "markdown",
+      render: (_tree, _title, options) => {
+        assert.equal(options.buildPreferences.backend, "browser");
+        return rendered.promise;
+      }, producesPdf: () => false,
+      failurePage: async () => "<p>failure</p>",
+    },
+  });
+  const pending = harness.paint();
+  harness.facts.projectDigest = "project-after-edit";
+  rendered.resolve({ html: "<p>done</p>", diagnostics: [] });
+  await pending;
+  assert.deepEqual(finished, {
+    identity: "digest-captured", projectDigest: "project-at-start",
+  });
+}
 
 // A compiler result with neither html nor pdf leaves the existing preview up.
 {
@@ -519,7 +554,7 @@ console.log("reader-races: all checks passed");
     directoryChanged: (events) => !Array.isArray(events) || events.some((event) => directory.has(event.target)) };
   let targets = 0;
   const origins = [];
-  const ctx = context({ session: active, searchRevision: 0, needsSourceRefresh, refreshFiles: () => refreshes++, sourceChanged: (options) => { changes++; origins.push(Boolean(options?.remote)); }, schedule: { scheduleTarget: () => targets++ } });
+  const ctx = context({ session: active, searchRevision: 0, refreshFiles: () => refreshes++, sourceChanged: (options) => { changes++; origins.push(Boolean(options?.remote)); }, schedule: { scheduleTarget: () => targets++ } });
   vm.runInContext(body("  function filesChanged(events, active = session, by = \"local\")", "  function refreshPeers()"), ctx);
   ctx.events = [{ target: "cid:2@1:Text" }];
   vm.runInContext("filesChanged(events)", ctx);
@@ -565,6 +600,8 @@ console.log("reader-races: all checks passed");
 {
   const releases = [];
   const configurations = [];
+  const cancellations = [];
+  const outputs = [];
   let paints = 0;
   const makeSession = () => {
     const observers = new Set();
@@ -587,7 +624,11 @@ console.log("reader-races: all checks passed");
     read: () => ({ selection: "automatic", backend: "browser", engine: "auto" }),
     paint: () => paints++,
     latex: {
-      configure: (value) => configurations.push(value), cancel: () => {}, setSettings: () => {},
+      configure: (value) => configurations.push(value),
+      cancel: () => cancellations.push("all"),
+      cancelPreview: () => cancellations.push("preview"),
+      setPreviewOutput: (value) => outputs.push(value),
+      setSettings: () => assert.fail("a view change must keep the installed compiler settings"),
       // Compiler releases are mirror-global. Reader setup must not fetch a
       // release list or write an automatic project pin.
       releases: () => { throw new Error("reader must not load compiler releases"); },
@@ -599,18 +640,26 @@ console.log("reader-races: all checks passed");
   assert.equal(configurations[0].project, "project");
   assert.equal(first.observers.size, 0);
   assert.equal(paints, 0);
+  settings.choose({ selection: "automatic", backend: "browser", engine: "auto", format: "latex", output: "pdf" }, "latex");
+  assert.deepEqual(outputs, ["pdf"]);
   settings.configureLatex("markdown", first, "anonymous");
+  settings.follow({ format: "markdown", user: "anonymous" });
   settings.configureLatex("latex", first, "anonymous");
+  settings.follow({ format: "latex", user: "anonymous" });
+  assert.equal(configurations.length, 1, "returning to LaTeX keeps its compiler configuration");
+  assert.deepEqual(cancellations, ["preview"]);
   assert.equal(first.observers.size, 0);
   assert.equal(first.writes.length, 0);
   const second = makeSession();
   settings.configureLatex("latex", second, "anonymous");
+  assert.deepEqual(cancellations, ["preview", "all"], "session replacement retires protected work");
   assert.equal(first.observers.size, 0);
   assert.equal(second.observers.size, 0);
   assert.equal(first.writes.length, 0);
   assert.equal(second.writes.length, 0);
   assert.equal(releases.length, 0, "readers must not load or pin a compiler release");
   settings.stopLatex();
+  assert.deepEqual(cancellations, ["preview", "all", "all"]);
   assert.equal(second.observers.size, 0);
   // A cold reader has no edit permission and still compiles from source.
   settings.configureLatex("latex", makeSession(), "anonymous");
@@ -730,7 +779,6 @@ for (const invalidate of [null, "navigation", "main"]) {
 // A peer's edit advances the source generation and refreshes the rows of the
 // Changes panel, because an edit can move or remove the change it lands in.
 {
-  let reviewed = 0;
   let rescheduled = 0;
   const ctx = context({
     painted: createPainted(),
@@ -738,13 +786,11 @@ for (const invalidate of [null, "navigation", "main"]) {
     outlineRevision: 0, sourceFormat: "", editing: false,
     schedule: createSourceSchedule({ editing: () => false, format: () => "", setTimer: () => 1, clearTimer: () => {} }),
     diagnosticPainter: { typed: () => {} },
-    refreshReview: () => { reviewed += 1; },
     bundle: { keepCurrent: () => { rescheduled += 1; } },
   });
   vm.runInContext(body("  function sourceChanged({ remote = false } = {})", "  /* ------------------------------------------------------- keeping in step */"), ctx);
   vm.runInContext("sourceChanged()", ctx);
   assert.equal(ctx.schedule.generation, 1);
-  assert.equal(reviewed, 1, "an edit refreshes the rows of the Changes panel");
   assert.equal(rescheduled, 0, "an edit never schedules a stored reader rendition");
 }
 
@@ -752,28 +798,112 @@ for (const invalidate of [null, "navigation", "main"]) {
 // file path and the starting line from the session, and a selection that no
 // longer exists is let go.
 {
-  const listed = [
-    { id: "a", file: "f1", who: "acct-1", author: "Ada", run: null, at: 5, from: 4, to: 9, deleted: "cat", inserted: "tabby" },
-    { id: "b", file: "f2", who: "agent:x", author: "X", run: "run-1", at: 6, from: 0, to: 0, deleted: "gone", inserted: "" },
-  ];
-  const ctx = context({
-    session: { doc: {}, paths: new Map([["f1", "paper.md"]]), textOf: (id) => (id === "f1" ? "the\ncat sat" : null) },
-    changeRows: [], selectedChange: "old",
-    listChanges: () => listed,
+  const doc = new LoroDoc();
+  const files = doc.getMap("files");
+  files.setContainer("f1", new LoroText()).insert(0, "the\ncat sat");
+  files.setContainer("f2", new LoroText()).insert(0, "gone");
+  doc.commit();
+  const [replacement] = trackedSplice(doc, "f1", 4, 7, "tabby", { who: "acct-1", author: "Ada" }, { now: 5 });
+  const [deletion] = trackedSplice(doc, "f2", 0, 4, "", { who: "agent:x", author: "X" }, { now: 6, run: "run-1" });
+  doc.commit();
+
+  let session = { doc, pathOf: (id) => id === "f1" ? "one.md" : "one (2).md", textOf: (id) => (id === "f1" ? files.get(id) : null) };
+  let mayEdit = true;
+  let nextTimer = 0;
+  const timers = new Map();
+  const review = createReviewState({
+    session: () => session,
+    mayEdit: () => mayEdit,
+    setTimer: (callback, delay) => {
+      assert.equal(delay, 200);
+      timers.set(++nextTimer, callback);
+      return nextTimer;
+    },
+    clearTimer: (id) => timers.delete(id),
   });
-  vm.runInContext(body("  function lineAt(", "  // Recomputing reads every change"), ctx);
-  vm.runInContext("recomputeChanges()", ctx);
-  assert.deepEqual(JSON.parse(JSON.stringify(ctx.changeRows)), [
+  function settle() {
+    assert.equal(timers.size, 1);
+    const [[id, callback]] = timers;
+    timers.delete(id);
+    callback();
+  }
+
+  review.state.selected = "old";
+  review.attach(session);
+  review.refresh();
+  assert.deepEqual(review.state.rows, [], "rows settle at the end of the coalescing window");
+  settle();
+  const expected = {
+    [replacement]: { id: replacement, file_id: "f1", path: "one.md", author: "Ada", who: "acct-1", run: "", at: 5, position: 4, line: 2, before: "cat", after: "tabby" },
+    [deletion]: { id: deletion, file_id: "f2", path: "one (2).md", author: "X", who: "agent:x", run: "run-1", at: 6, position: 0, before: "gone", after: "" },
+  };
+  assert.deepEqual(Object.keys(expected).length, 2);
+  const orderedIds = listChanges(doc).map(({ id }) => id);
+  assert.equal(orderedIds.length, 2);
+  assert.deepEqual(JSON.parse(JSON.stringify(review.state.rows)), orderedIds.map((id) => expected[id]),
+    "each pending change becomes one row in document order");
+  assert.equal(review.state.selected, null, "a selected change that is gone is let go");
+  review.state.selected = deletion;
+  session.pathOf = (id) => id === "f1" ? "one.md" : "renamed.md";
+  doc.getMap("paths").set("f2", "renamed.md");
+  doc.commit();
+  await Promise.resolve();
+  settle();
+  assert.equal(review.state.rows.find((row) => row.id === deletion).path, "renamed.md");
+  assert.equal(review.state.selected, deletion, "a selected change that is still pending stays selected");
+
+  session = { doc: new LoroDoc(), pathOf: () => "", textOf: () => null };
+  review.attach(session);
+  const replacementTimer = nextTimer;
+  doc.getMap("metadata").set("test", false);
+  doc.commit();
+  await Promise.resolve();
+  assert.equal(nextTimer, replacementTimer, "the retired document no longer schedules refreshes");
+  settle();
+  assert.deepEqual(review.state.rows, [], "the replacement document determines live rows");
+  assert.equal(review.state.selected, null);
+
+  mayEdit = false;
+  const active = session;
+  session = null;
+  review.attach(session);
+  review.publish([{ id: "published" }]);
+  settle();
+  assert.equal(review.state.rows[0].id, "published", "a sessionless reader keeps published rows");
+
+  mayEdit = true;
+  review.refresh();
+  settle();
+  assert.deepEqual(review.state.rows, [], "a sessionless editor clears rows");
+
+  session = active;
+  review.attach(session);
+  review.dispose();
+  assert.equal(timers.size, 0, "teardown cancels the pending refresh");
+  session.doc.getMap("metadata").set("test", true);
+  session.doc.commit();
+  await Promise.resolve();
+  assert.equal(timers.size, 0, "teardown retires the subscription");
+}
+
+// A published project supplies the file path and line along with each change.
+{
+  const published = [
+    { id: "b", file: "f2", path: "appendix.md", who: "agent:x", author: "X", run: "run-1", at: 6, from: 0, line: 1, deleted: "gone", inserted: "" },
+    { id: "a", file: "f1", path: "paper.md", who: "acct-1", author: "Ada", run: null, at: 5, from: 4, line: 2, deleted: "cat", inserted: "tabby" },
+  ];
+  const review = createReviewState({ session: () => null, mayEdit: () => false });
+  review.state.selected = "old";
+  review.publish(published);
+  assert.deepEqual(review.state.rows, [
+    { id: "b", file_id: "f2", path: "appendix.md", author: "X", who: "agent:x", run: "run-1", at: 6, position: 0, line: 1, before: "gone", after: "" },
     { id: "a", file_id: "f1", path: "paper.md", author: "Ada", who: "acct-1", run: "", at: 5, position: 4, line: 2, before: "cat", after: "tabby" },
-    { id: "b", file_id: "f2", path: "", author: "X", who: "agent:x", run: "run-1", at: 6, position: 0, before: "gone", after: "" },
-  ], "each pending change becomes one row");
-  assert.equal(ctx.selectedChange, null, "a selected change that is gone is let go");
-  ctx.selectedChange = "b";
-  vm.runInContext("recomputeChanges()", ctx);
-  assert.equal(ctx.selectedChange, "b", "a selected change that is still pending stays selected");
-  ctx.session = null;
-  vm.runInContext("recomputeChanges()", ctx);
-  assert.deepEqual(JSON.parse(JSON.stringify(ctx.changeRows)), [], "no session, no rows");
+  ]);
+  assert.equal(review.state.selected, null);
+  review.state.selected = "a";
+  review.publish(undefined);
+  assert.deepEqual(review.state.rows, []);
+  assert.equal(review.state.selected, null);
 }
 
 // Loro may notify the main-text observer from inside CodeMirror's update
@@ -984,8 +1114,7 @@ console.log("reader-races: continuous preview, render coalescing and navigation 
   assert.equal(sent.length, 1, "the initial y-open is sent when the socket opens");
   assert.equal(collaboration.syncStatus().opensSent, 1, "a normal open reports one open sent");
   assert.equal(fetches, 0, "the first open trusts the document the boot just fetched");
-  rooms[0].onConnected(false);
-  const stale = rooms[0].onConnected(true);
+  const stale = rooms[0].onConnected(false);
   const current = rooms[0].onConnected(true);
   second.resolve({ ok: true, json: async () => ({ created_at: "first", role: "editor" }) });
   await current;
@@ -1077,6 +1206,41 @@ console.log("reader-races: continuous preview, render coalescing and navigation 
   assert.equal(sent.filter((message) => message.type === "doc-open").length, 0);
 }
 
+// Only the UUID-confirmed capability change supplies metadata for updating
+// the offline project. Neither old session may reopen while close is pending.
+for (const documentId of ["original", "replacement"]) {
+  const sent = [];
+  const reports = [];
+  const fake = fakeCollaboration();
+  let roomOptions;
+  let fetches = 0;
+  const latest = { document_id: documentId, role: "suggester", can_edit: false };
+  const collaboration = createReaderCollaboration({
+    slug: "example",
+    fetcher: async () => {
+      fetches++;
+      return { ok: true, json: async () => latest };
+    },
+    openRoom: (_slug, options) => {
+      roomOptions = options;
+      return { send: (message) => sent.push(message), sendLive: () => ({ ok: true }), close: () => {} };
+    },
+    collab: fake.module,
+    getCanEdit: () => true,
+    onDocumentChanged: (reason, metadata) => reports.push({ reason, metadata }),
+  });
+  collaboration.start({ document_id: "original", role: "editor", can_edit: true });
+  await roomOptions.onConnected(true);
+  await roomOptions.onConnected(false);
+  await roomOptions.onConnected(true);
+  collaboration.close();
+  assert.equal(fetches, 1, "invalidated room never rechecks or rejoins");
+  assert.equal(sent.filter(message => message.type === "doc-open").length, 1);
+  assert.deepEqual(reports, documentId === "original"
+    ? [{ reason: "capability", metadata: latest }]
+    : [{ reason: "document", metadata: undefined }]);
+}
+
 // A recreated document or changed capability invalidates the old session and
 // never sends its state vector back to the new server.
 for (const latest of [
@@ -1085,10 +1249,13 @@ for (const latest of [
 ]) {
   const sent = [];
   let changed = 0;
+  let fetches = 0;
   const fake = fakeCollaboration();
   let roomOptions;
   const collaboration = createReaderCollaboration({
-    slug: "example", fetcher: async () => ({ ok: true, json: async () => latest }),
+    slug: "example", fetcher: async () => ({ ok: true, json: async () => (++fetches === 1
+      ? { created_at: "first", role: "editor" }
+      : latest) }),
     openRoom: (_slug, options) => {
       roomOptions = options;
       return { send: (message) => sent.push(message), sendLive: () => ({ ok: true }), close: () => {} };
@@ -1098,11 +1265,122 @@ for (const latest of [
     onDocumentChanged: () => changed++,
   });
   collaboration.start({ created_at: "first", role: "editor" });
-  roomOptions.onConnected(false);
+  await roomOptions.onConnected(false);
   await roomOptions.onConnected(true);
   collaboration.close();
   assert.equal(changed, 1, "changed metadata invalidates the old session");
   assert.equal(sent.filter((message) => message.type === "doc-open").length, 0, "the invalidated session never opens");
+}
+
+test("an editor downgrade during reconnect blocks pending draft traffic", async () => {
+  const sent = [];
+  const changes = [];
+  let roomOptions;
+  let state;
+  let finishMetadata;
+  const document = { document_id: "a1477782-b5b9-4b1a-93d7-d90092c58828", role: "editor" };
+  const downgraded = { ...document, role: "reader" };
+  const metadata = new Promise(resolve => { finishMetadata = resolve; });
+  const collaboration = createReaderCollaboration({
+    slug: "example",
+    fetcher: () => metadata,
+    openRoom: (_slug, options) => {
+      roomOptions = options;
+      return { send: message => { sent.push(message); return { ok: true }; }, close() {} };
+    },
+    collab: { join: createProjectSession },
+    getCanEdit: () => true,
+    onState: next => { state = next; },
+    onDocumentChanged: (reason, latest) => changes.push({ reason, latest }),
+  });
+  try {
+    const active = collaboration.start(document);
+    await roomOptions.onConnected(true);
+    await active.start({ protocol: "librepaper.room.v3", vector: "", updates: [] });
+    sent.length = 0;
+
+    const disconnect = roomOptions.onConnected(false);
+    const id = active.addText("draft.md", "offline draft");
+    assert.equal(state.pending, 1);
+    const reconnect = roomOptions.onConnected(true);
+    finishMetadata({ ok: true, json: async () => downgraded });
+    await Promise.all([disconnect, reconnect]);
+
+    assert.deepEqual(changes, [{ reason: "capability", latest: downgraded }]);
+    assert.deepEqual(sent, [], "the downgraded room receives neither a vector nor an update");
+    assert.equal(active.textOf(id).toString(), "offline draft");
+    assert.equal(state.pending, 1, "the downgrade does not settle the server save");
+    assert.equal(state.serverDurable, false);
+  } finally {
+    collaboration.close();
+  }
+});
+
+// Revocation and deletion can be reported before the room protocol handshake.
+for (const status of [401, 403, 404, 429, 503]) {
+  const sent = [];
+  const changes = [];
+  let roomOptions;
+  const fake = fakeCollaboration();
+  const collaboration = createReaderCollaboration({
+    slug: "example",
+    fetcher: async () => ({ ok: false, status }),
+    openRoom: (_slug, options) => {
+      roomOptions = options;
+      return { send: (message) => sent.push(message), sendLive: () => ({ ok: true }), close: () => {} };
+    },
+    collab: fake.module,
+    getCanEdit: () => true,
+    onDocumentChanged: (reason) => changes.push(reason),
+  });
+  collaboration.start({ created_at: "first", role: "editor" });
+  await roomOptions.onConnected(true);
+  await roomOptions.onConnected(false);
+  collaboration.close();
+  assert.deepEqual(changes, status === 429 || status >= 500 ? [] : ["document"],
+    `${status} distinguishes an outage from lost authority`);
+  assert.equal(sent.filter((message) => message.type === "doc-open").length, 1,
+    `${status} during disconnect does not send another doc-open`);
+}
+
+// A failed room close can be retried without reopening callbacks or leaving
+// the session a second time.
+{
+  const fake = fakeCollaboration();
+  const failure = new Error("room close failed");
+  let roomOptions;
+  let roomCloses = 0;
+  let sessionLeaves = 0;
+  const events = [];
+  const collaboration = createReaderCollaboration({
+    slug: "example",
+    openRoom: (_slug, options) => {
+      roomOptions = options;
+      return {
+        close() {
+          if (++roomCloses === 1) throw failure;
+        },
+      };
+    },
+    collab: fake.module,
+    getCanEdit: () => true,
+    onConnected: () => events.push("connected"),
+    onMessage: () => events.push("message"),
+    onState: () => events.push("state"),
+  });
+  collaboration.start({ created_at: "first", role: "editor" });
+  const leave = fake.session.leave.bind(fake.session);
+  fake.session.leave = () => { sessionLeaves++; leave(); };
+
+  assert.throws(() => collaboration.close(), (error) => error === failure);
+  await roomOptions.onConnected(true);
+  roomOptions.onMessage({ type: "doc-peers", count: 2 });
+  fake.session.joinOptions.onState({ pending: 1 });
+  assert.deepEqual(events, []);
+  collaboration.close();
+  collaboration.close();
+  assert.equal(sessionLeaves, 1);
+  assert.equal(roomCloses, 2);
 }
 
 // Late notifications cannot reach a disposed reader. Two halves: the session
@@ -1171,13 +1449,15 @@ for (const latest of [
   assert.deepEqual(events, ["state", "peers"], "a session that outlives its owner updates nothing");
 }
 
-// A metadata retry and a pending chat timeout are both cancelled by teardown.
+// Metadata is checked after disconnect, but a failed check while down is an
+// outage: it does not claim the session is connected or schedule retries.
 {
   const timers = [];
   const fake = fakeCollaboration();
   let roomOptions;
   const collaboration = createReaderCollaboration({
     slug: "example", fetcher: async () => { throw new Error("offline"); },
+    getCanEdit: () => true,
     openRoom: (_slug, options) => {
       roomOptions = options;
       return { send: () => {}, sendLive: () => ({ ok: true }), close: () => {} };
@@ -1188,8 +1468,11 @@ for (const latest of [
     clearTimer: (id) => { const timer = timers.find((item) => item.id === id); if (timer) timer.cleared = true; },
   });
   collaboration.start({ created_at: "first", role: "editor" });
-  roomOptions.onConnected(false);
+  await roomOptions.onConnected(false);
+  assert.equal(timers.length, 0, "metadata outage while down schedules no reconnect retry");
+  assert.equal(collaboration.syncStatus().opensSent, 0, "metadata check while down sends no doc-open");
   await roomOptions.onConnected(true);
+  assert.equal(timers.length, 1, "a live connection metadata failure keeps its retry");
   collaboration.close();
   assert.equal(timers.length, 1, "metadata failure schedules one retry");
   assert.equal(timers[0].cleared, true, "teardown clears metadata retry");
@@ -1223,58 +1506,36 @@ for (const latest of [
   };
   const files = Object.keys(texts).map(path => ({ id: path, path, kind: 'text' }));
   files.push({ id: 'logo.png', path: 'logo.png', kind: 'asset' });
+  let openFile = "refs.bib";
   const painted = createPainted();
-  const ctx = context({
-    session: { paths: new Map(files.map(f => [f.id, f.path])) },
-    files, openFile: 'refs.bib',
-    compact: false, arrangement: { state: { layout: 'source' }, showMobileView: () => {} },
-    viewing: null, editing: true,
-    liveTreeNow: () => ({ texts, digests: {} }),
-    SLUG: 'thesis',
-  });
-  ctx.target = createPreviewTarget({
+  const target = createPreviewTarget({
     texts: () => texts,
-    formatOf: (path) => (path.endsWith('.tex') ? 'latex' : ''),
+    formatOf: (path) => (path.endsWith(".tex") ? "latex" : ""),
     open: () => ({
-      textPath: files.find((f) => f.id === ctx.openFile && f.kind === 'text')?.path || '',
-      hasFile: Boolean(ctx.openFile),
+      textPath: files.find((file) => file.id === openFile && file.kind === "text")?.path || "",
+      hasFile: Boolean(openFile),
     }),
-    lockedPath: () => files.find((f) => f.id === ctx.target.state.lockedFile)?.path || '',
+    lockedPath: () => files.find((file) => file.id === target.state.lockedFile)?.path || "",
     painted: () => painted,
   });
-  vm.runInContext(`
-    Object.defineProperty(globalThis, 'layout', { get() { return arrangement.state.layout; } });
-    Object.defineProperty(globalThis, 'previewPath', { get() { return target.state.path; } });
-    Object.defineProperty(globalThis, 'aloneSet', { get() { return target.state.alone; } });
-  `, ctx);
-  vm.runInContext(`${body('  function lockPreviewOn(id)', '  function lockPreview(id)')}\n${body('  function lockPreview(id)', '  function unlockPreview()')}\n${body('  function unlockPreview()', '  // A file added, renamed or removed')}\n${body('  function treeNow()', '  // Painting the preview')}`, ctx);
-  const treeMain = () => vm.runInContext('treeNow().main', ctx);
 
-  // The eye locks without moving the source, and the source-only layout makes
-  // room for the preview.
-  ctx.target.update();
-  vm.runInContext('lockPreview("appendix.tex")', ctx);
-  assert.equal(ctx.openFile, 'refs.bib', 'locking does not open the file');
-  assert.equal(ctx.target.state.lockedFile, 'appendix.tex');
-  assert.equal(ctx.arrangement.state.layout, 'split', 'a source-only layout makes room for the preview');
-  assert.equal(treeMain(), 'appendix.tex', 'treeNow names the file the target draws');
+  target.update();
+  assert.equal(target.state.alone.has("appendix.tex"), true);
+  assert.equal(target.state.alone.has("chapters/intro.tex"), false);
+  assert.equal(target.state.alone.has("logo.png"), false);
 
-  // The eye offers only the files that render alone, so neither an included
-  // file nor an asset can take the lock.
-  vm.runInContext('lockPreview("chapters/intro.tex")', ctx);
-  assert.equal(ctx.target.state.lockedFile, 'appendix.tex', 'a file that cannot render alone cannot be locked');
-  vm.runInContext('lockPreview("logo.png")', ctx);
-  assert.equal(ctx.target.state.lockedFile, 'appendix.tex', 'an asset cannot be locked');
+  target.lock("appendix.tex");
+  assert.equal(target.state.lockedFile, "appendix.tex");
+  assert.equal(target.state.path, "appendix.tex");
 
-  // The lock holds while the source moves, and unlocking follows the source again.
-  ctx.openFile = 'chapters/intro.tex';
-  ctx.target.update();
-  assert.equal(treeMain(), 'appendix.tex', 'the lock holds while the source moves');
-  vm.runInContext('unlockPreview()', ctx);
-  assert.equal(ctx.target.state.lockedFile, '');
-  assert.equal(treeMain(), 'thesis.tex', 'unlocking returns to following the open file');
+  openFile = "chapters/intro.tex";
+  target.update();
+  assert.equal(target.state.path, "appendix.tex", "the lock holds while the source moves");
+  target.unlock();
+  assert.equal(target.state.lockedFile, "");
+  assert.equal(target.state.path, "thesis.tex", "unlocking returns to following the open file");
 }
-console.log("reader-races: the eye offers only the files that render alone, and treeNow names the file the target draws");
+console.log("reader-races: preview eligibility, locking and following the source passed");
 
 // Main and secondary previews never expose the retired rendering store.
 assert.doesNotMatch(reader, /createRenderingStore|holdRendering|\/renderings\//);
@@ -1328,9 +1589,11 @@ console.log('reader-races: View menu exposes explicit preview controls at every 
   // timeline the same way: what a confirmation is worth depends on the
   // project it was given, not on what a session says a moment later.
   const posted = [];
+  let allowed = true;
   const timeline = createTimeline({
     slug: "doc",
     key: "",
+    canEdit: () => allowed,
     history: { loadPage: async () => ({ labels: [], next: null }) },
     fetcher: async (url, options) => {
       posted.push({ url, body: options.body });
@@ -1338,7 +1601,6 @@ console.log('reader-races: View menu exposes explicit preview controls at every 
     },
     problem: (message) => assert.fail(message),
   });
-  timeline.state.canEdit = true;
   const asShown = JSON.stringify({ main: "main.md", texts: { "main.md": "as confirmed" }, files: {} });
   const moved = JSON.stringify({ main: "main.md", texts: { "main.md": "somebody else typed" }, files: {} });
 
@@ -1351,6 +1613,10 @@ console.log('reader-races: View menu exposes explicit preview controls at every 
   assert.equal(timeline.state.restoreMoved, true, "and the dialog says so");
   assert.equal(timeline.state.restoring, true, "and stays open");
 
+  allowed = false;
+  await timeline.confirm(moved, "frontier-moved");
+  assert.equal(posted.length, 0, "a permission change while the dialog is open prevents sending the restore");
+  allowed = true;
   await timeline.confirm(moved, "frontier-moved");
   assert.equal(posted.length, 1, "confirming against what is now on the screen restores");
   const body = JSON.parse(posted[0].body);
@@ -1378,15 +1644,12 @@ console.log('reader-races: a restore is confirmed against the project it will re
 // switch to another entry each behave as the design says.
 {
   let compiles = 0;
-  let manual = false;
   const texts = { "a.typ": "alpha", "b.typ": "beta" };
   const trees = { current: "a.typ" };
   const harness = preview({
     facts: { format: "typst", everPainted: true },
     tree: () => ({ main: trees.current, texts: { ...texts }, digests: {} }),
     snapshotDigest: async (tree) => `digest:${tree.main}:${tree.texts[tree.main]}`,
-    takeManual: () => { const was = manual; manual = false; return was; },
-    manualPending: () => manual,
     renderers: {
       formatOf: () => "typst", previewFormatOf: () => "typst",
       producesPdf: () => true,
@@ -1411,8 +1674,7 @@ console.log('reader-races: a restore is confirmed against the project it will re
   await run();
   assert.equal(compiles, 2, "a changed source compiles again");
 
-  manual = true;
-  await run();
+  await harness.compileNow();
   assert.equal(compiles, 3, "a manual render always compiles");
 
   // A, B, A: the second visit to A is served from memory.
@@ -1425,6 +1687,176 @@ console.log('reader-races: a restore is confirmed against the project it will re
 }
 console.log("reader-races: an unchanged file is painted from memory");
 
+// A queued manual compile keeps the text and figures from the click, even
+// when another manual compile or a fresh automatic preview arrives first.
+for (const manualInputs of [["B"], ["B", "C"]]) {
+  const main = "paper.tex";
+  const texts = { [main]: "A" };
+  const digests = { "figure.png": "figure-A" };
+  const latest = manualInputs.length === 1 ? "C" : "D";
+  const expected = ["A", ...manualInputs, latest];
+  const calls = [];
+  const gates = new Map(expected.map((text) => [text, deferred()]));
+  const harness = preview({
+    facts: { format: "latex", everPainted: true, latexOutput: "html", latexContinuous: true },
+    tree: () => ({ main, texts, digests }),
+    renderers: {
+      previewFormatOf: () => "latex", producesPdf: () => true,
+      render: async (tree, _title, options) => {
+        const text = tree.texts[main];
+        calls.push({ text, figure: tree.digests["figure.png"], manual: !!options.manual });
+        await gates.get(text).promise;
+        return { html: `<p>${text}</p>`, compiledTree: tree, diagnostics: [] };
+      },
+    },
+  });
+  const editTo = (text) => {
+    texts[main] = text;
+    digests["figure.png"] = `figure-${text}`;
+    harness.facts.source++;
+  };
+  const running = harness.paint();
+  await new Promise(setImmediate);
+  assert.deepEqual(calls.map(({ text }) => text), ["A"]);
+  const manuals = manualInputs.map((text) => {
+    editTo(text);
+    return harness.compileNow();
+  });
+  editTo(latest);
+  await harness.paint();
+  assert.deepEqual(calls.map(({ text }) => text), ["A"], "the active preview still owns the renderer");
+
+  gates.get("A").resolve();
+  await running;
+  for (const [index, text] of manualInputs.entries()) {
+    await new Promise(setImmediate);
+    assert.deepEqual(calls[index + 1], { text, figure: `figure-${text}`, manual: true });
+    gates.get(text).resolve();
+    await manuals[index];
+    assert.deepEqual(harness.published.map(({ html }) => html), ["<p>A</p>"], "obsolete manual results cannot paint");
+    assert.deepEqual(harness.remembered.map(({ page }) => page.html), ["<p>A</p>"], "obsolete manual results cannot replace the retained page");
+  }
+  await new Promise(setImmediate);
+  assert.deepEqual(calls.map(({ text }) => text), expected);
+  assert.deepEqual(calls.at(-1), { text: latest, figure: `figure-${latest}`, manual: false });
+  gates.get(latest).resolve();
+  await new Promise(setImmediate);
+  assert.deepEqual(harness.published.map(({ html }) => html), ["<p>A</p>", `<p>${latest}</p>`]);
+}
+
+// Automatic LaTeX output can survive a bookkeeping generation change only
+// while the verified generation and frame still belong to the render.
+for (const [change, advance] of [
+  ["bookkeeping only", () => {}],
+  ["navigation", ({ facts }) => { facts.navigation++; }],
+  ["disposal", ({ facts }) => { facts.disposed = true; }],
+  ["new source", (harness) => {
+    harness.facts.source++;
+    harness.tree = () => ({ main: "paper.tex", texts: { "paper.tex": "edited while hashing" }, digests: {} });
+  }],
+  ["new frame claim", ({ coordinator }) => { coordinator.claim(); }],
+]) {
+  const compiling = deferred();
+  const result = deferred();
+  const comparing = deferred();
+  const digest = deferred();
+  let reads = 0;
+  const harness = preview({
+    facts: { format: "latex", everPainted: true },
+    tree: () => ({ main: "paper.tex", texts: { "paper.tex": "same canonical source" }, digests: {} }),
+    snapshotDigest: async (tree) => {
+      if (++reads === 2) {
+        comparing.resolve();
+        await digest.promise;
+      }
+      return tree.texts["paper.tex"];
+    },
+    renderers: {
+      previewFormatOf: () => "latex", producesPdf: () => true,
+      render() {
+        compiling.resolve();
+        return result.promise;
+      },
+    },
+  });
+  const pending = harness.paint();
+  await compiling.promise;
+  harness.facts.source++;
+  result.resolve({ pdf: new Uint8Array([1]), diagnostics: [] });
+  await comparing.promise;
+  assert.equal(harness.state.compiling, true, change);
+  advance(harness);
+  digest.resolve();
+  await pending;
+  assert.equal(harness.state.compiling, false, change);
+
+  const accepted = change === "bookkeeping only";
+  assert.equal(harness.published.length, Number(accepted), change);
+  assert.equal(harness.remembered.length, Number(accepted), change);
+  if (!accepted) {
+    assert.deepEqual(harness.diagnostics, [], change);
+    assert.equal(harness.state.lastLatexResult, null, change);
+    assert.equal(harness.coordinator.committed, change === "new frame claim" ? 2 : 0, change);
+  } else {
+    assert.deepEqual(harness.published[0].bytes, new Uint8Array([1]));
+    assert.deepEqual(harness.publishedSources, [harness.facts.source]);
+    assert.equal(harness.coordinator.committed, 1);
+  }
+}
+
+// The local renderer checks permission again after asynchronous preparation.
+for (const change of ["source", "bookkeeping", "digest-race", "engine", "consent"]) {
+  const finished = deferred();
+  const comparing = deferred();
+  const liveDigest = deferred();
+  let digests = 0;
+  let text = "LaTeX";
+  let canExecute;
+  const harness = preview({
+    facts: { format: "latex", everPainted: true, localExecution: true, buildsHere: true, mayEdit: true, suggestOnly: false, desktop: true,
+      buildPreferences: { engine: "pdflatex", backend: "local", output: "pdf" } },
+    tree: () => ({ main: "paper.tex", texts: { "paper.tex": text }, digests: {} }),
+    snapshotDigest: async (tree) => {
+      if (++digests === 2 && change === "digest-race") {
+        comparing.resolve();
+        await liveDigest.promise;
+      }
+      return tree.texts["paper.tex"];
+    },
+    renderers: {
+      previewFormatOf: () => "latex", producesPdf: () => true,
+      render: (_tree, _title, options) => {
+        canExecute = options.canExecute;
+        return finished.promise;
+      },
+    },
+  });
+  const compile = harness.compileNow();
+  await new Promise(setImmediate);
+  assert.equal(canExecute(), true);
+  if (change === "source") text = "Edited LaTeX";
+  const moved = ["source", "bookkeeping", "digest-race"].includes(change);
+  if (moved) harness.facts.source++;
+  if (change === "engine") harness.facts.buildPreferences.engine = "xelatex";
+  if (change === "consent") harness.facts.localExecution = false;
+  assert.equal(canExecute(), moved, `${change} rechecked before local execution`);
+  finished.resolve({ pdf: new Uint8Array([1]), diagnostics: [] });
+  if (change === "digest-race") {
+    await comparing.promise;
+    text = "Edited during hashing";
+    harness.facts.source++;
+    liveDigest.resolve();
+  }
+  await compile;
+  if (change === "bookkeeping") {
+    assert.deepEqual(harness.publishedSources, [harness.facts.source]);
+    assert.deepEqual(harness.state.lastLatexResult.pdf, new Uint8Array([1]));
+  } else {
+    assert.deepEqual(harness.published, [], `${change} rejects the manual output`);
+    assert.equal(harness.state.lastLatexResult, null);
+  }
+}
+
 // An empty frame is given the stored page for the file, unless the frame is
 // already painted or the compile paints first.
 {
@@ -1435,6 +1867,7 @@ console.log("reader-races: an unchanged file is painted from memory");
       facts: { format: "typst", ...extra },
       tree: () => ({ main: "a.typ", texts: { "a.typ": "alpha" }, digests: {} }),
       lastPage: () => stand.promise,
+      frameReady: values.frameReady,
       renderers: {
         formatOf: () => "typst", previewFormatOf: () => "typst",
         producesPdf: () => false,
@@ -1477,18 +1910,26 @@ console.log("reader-races: an unchanged file is painted from memory");
     await new Promise((r) => setTimeout(r, 0));
     assert.deepEqual(harness.published.map((p) => p.html), ["<p>new</p>"], "a late stand-in is dropped");
   }
+  // Before the frame is ready, a real render can already own its queued page.
+  for (const request of ["paint", "compileNow"]) {
+    const { harness, stand } = make({}, { frameReady: false });
+    await harness[request]();
+    assert.equal(harness.facts.everPainted, false);
+    assert.deepEqual(harness.published.map((page) => page.html), ["<p>new</p>"]);
+    stand.resolve(stored);
+    await stand.promise;
+    assert.deepEqual(harness.published.map((page) => page.html), ["<p>new</p>"],
+      `${request} keeps its committed page queued while the frame is unready`);
+  }
 }
 console.log("reader-races: an empty frame gets the stored page as a stand-in");
 
 // Only ordinary automatic LaTeX HTML previews request a warmed preamble.
 {
   const requests = [];
-  let manual = false;
   const harness = preview({
     facts: { format: "latex", latexOutput: "html", buildPreferences: { engine: "pdflatex", backend: "browser", output: "html" } },
     tree: () => ({ main: "paper.tex", texts: { "paper.tex": "x" }, digests: {} }),
-    takeManual: () => manual,
-    manualPending: () => manual,
     renderers: {
       previewFormatOf: () => "latex", producesPdf: () => true,
       render: async (_source, _title, options) => { requests.push(options); return options.format === "html" ? { ok: true, html: "<p>ok</p>" } : { ok: true, pdf: new Uint8Array([1]) }; },
@@ -1505,8 +1946,7 @@ console.log("reader-races: an empty frame gets the stored page as a stand-in");
   await harness.paint();
   assert.equal(harness.published.at(-1).kind, "html");
   assert.equal(requests.length, 2, "switching back to HTML reuses the warmed page");
-  manual = true;
-  await harness.paint();
+  await harness.compileNow();
   assert.equal(requests.length, 3, "manual preview forces a new compile");
   assert.equal(requests.at(-1).warmLatexml, undefined, "manual render bypasses preamble warming");
 }
@@ -1515,18 +1955,16 @@ console.log("reader-races: an empty frame gets the stored page as a stand-in");
 {
   let tail;
   let requested;
-  let manual = false;
   const pages = [{ width: 100, height: 200 }];
   const harness = preview({
     facts: { format: "latex", viewerPage: 3, buildPreferences: { engine: "texyon", backend: "browser", output: "pdf" } },
     tree: () => ({ main: "paper.tex", texts: { "paper.tex": "x" }, digests: {} }),
-    takeManual: () => manual,
     renderers: {
       previewFormatOf: () => "latex", producesPdf: () => true,
       render: async (_source, _title, options) => {
         requested = options;
         tail = options.texyonPreview?.onTail;
-        return manual ? { ok: true, pdf: new Uint8Array([1]), diagnostics: [] }
+        return options.manual ? { ok: true, pdf: new Uint8Array([1]), diagnostics: [] }
           : { ok: true, texyonPages: pages, diagnostics: [] };
       },
       failurePage: async () => "",
@@ -1548,8 +1986,7 @@ console.log("reader-races: an empty frame gets the stored page as a stand-in");
   tail(pages, { ok: true, diagnostics: [], log: "" });
   assert.equal(harness.state.failure, true, "stale tail cannot clear failure");
   assert.equal(harness.published.length, 2, "edit rejects the old tail");
-  manual = true;
-  await harness.paint();
+  await harness.compileNow();
   assert.equal(requested.texyonPreview, undefined, "manual compile requests a PDF");
   assert.equal(harness.published.at(-1).kind, "pdf");
 }

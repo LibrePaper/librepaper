@@ -1,6 +1,6 @@
 # Language capabilities in the live visual editor
 
-This chapter describes language support in the live visual editor and a gradual way to organize its format-specific behavior. The target is the ProseMirror editor selected in `web/src/components/Editor.svelte` through `useProseMirror`, hosted by `ProseMirrorPane.svelte` and implemented under `web/src/lib/prosemirror-v2`. The CodeMirror `paperVisual` extension is not the shipped visual editor. It is a legacy implementation and test harness. Its projection and fold behavior are not a design target for the live path.
+This independent, optional chapter describes language support in the live visual editor and a gradual way to organize its format-specific behavior. The target is the ProseMirror editor selected in `web/src/components/Editor.svelte` through `useProseMirror`, hosted by `ProseMirrorPane.svelte` and implemented under `web/src/lib/prosemirror-v2`. The former CodeMirror `paperVisual` extension and its fold layer have been removed. [The work order](work-order.md) governs any shared editor extraction.
 
 The migration should keep document storage, collaboration messages and wire protocols unchanged. It should not rewrite existing parsers. It should make the live parse, view, model and projection responsibilities easier to extend while preserving current behavior.
 
@@ -10,37 +10,23 @@ The active editor pipeline is in `web/src/lib/prosemirror-v2`. The parse layer r
 
 Existing syntax and domain code remains in use. In particular, `paper/typst-renderer.js` is imported by `prosemirror-shared/engines.js`. Metadata and task handling also have dependencies that must be preserved during any reorganization. Quarto shares Markdown behavior in the legacy visual-markup path. That is useful context for reuse, but it does not establish that the live ProseMirror path already shares all Quarto and Markdown parsing.
 
-The old fold utilities in `web/src/lib/visual/folds.js` are not wholly dead. The live `Editor.svelte` imports `hasFoldLayer` and `toggleAllFolds`, and `visual-markup/view/visual-editor.ts` and `paper/index.js` use fold refresh effects. However, searches of shipped `web/src` show that `paperVisual` and its CodeMirror `foldLayer` composition are only defined in the legacy paper path, not called by the live editor. The live editor has no shipped caller that constructs that legacy fold layer. Its legacy fold plumbing can therefore be removed as a unit only after separating the small UI command semantics that are still called by `Editor.svelte`, or after moving those semantics to the live editor. Do not remove `visual/folds.js` wholesale while these references remain.
-
 ## Capability contract
 
 Organize each format around explicit capabilities that can be consumed by the live pipeline. A capability may recognize source, provide a semantic model, render a node, plan an edit, or map a selection. These are separate promises. An unsupported construct remains intact and available as source. The editor must not infer editability from the fact that a parser can recognize syntax.
 
 A capability result should carry source ranges and enough ownership information to map edits and selections without regenerating unrelated text. Parsers remain format-aware. Shared ProseMirror nodes and decorations may express common concepts such as heading, paragraph, inline emphasis, math, image, table, figure, reference, code cell and metadata. Adapters own the syntax distinctions and serialization rules needed to preserve each format.
 
-A format can expose a typed subset of these capabilities.
+A planner can reuse the [editing contract](editing.md) directly. This sketch describes the output of an existing format-specific planner. It leaves projection and node mapping inside the Visual surface.
 
 ```ts
-type SyntaxSpan = { from: number; to: number };
-type PlannedEdit = {
-  range: SyntaxSpan;
-  expected: string;
-  replacement: string;
-};
-type EditPlan = {
-  edits: PlannedEdit[];
-  selection?: SyntaxSpan;
-};
-type LanguageAdapter<Model, Intent> = {
-  id: string;
-  parse(source: string): Model;
-  project?(model: Model): ProseMirrorNode[];
-  plan?(source: string, intent: Intent): EditPlan | null;
-  sourceRange?(model: Model, node: ProseMirrorNode): SyntaxSpan | null;
-};
+type FilePlan = Pick<EditIntent["files"][number], "baseSource" | "source" | "changes">
+  & Pick<EditIntent, "isolateUndo">
+
+type PlanCommand<Snapshot, Intent> =
+  (snapshot: Snapshot, intent: Intent) => FilePlan | null
 ```
 
-The [editing controller](editing.md) wraps each file-local plan in an `EditIntent`. It uses the file and revision captured before planning, translates each half-open UTF-16 span and replacement to `from`, `to` and `insert`, and preserves the expected text. The surface maps any proposed selection to directed endpoints. Keep ProseMirror types in the visual adapter so source-only commands need no view. The concrete plan should retain the current syntax trees, source maps and model types where they already work. Edit plans are applied by the shared transaction layer only when their expected source still matches. A rejected or stale plan leaves the source unchanged.
+The shared editing core wraps the plan in an `EditIntent` using the file binding and revision captured before planning. Changes use half-open UTF-16 ranges with `from`, `to`, `insert` and `expected`. Preserve both the exact input and planned result. The Visual surface maps any proposed selection to directed endpoints. Keep ProseMirror types in the Visual adapter so Source commands need no ProseMirror view. The concrete plan should retain the current syntax trees, source maps and model types where they already work. Edit plans are applied through the established Loro writer semantics only when their expected source still matches. A rejected or stale plan leaves the source unchanged. Source and Visual remain independent permanent editors, and Loro's existing `UndoManager` remains the history engine.
 
 Shared code should own transaction application, selection mapping, common node behavior and presentation where semantics agree. Format adapters should own parsing choices, command spelling, whitespace and comments, syntax-specific attributes, and source serialization. A shared renderer must not flatten distinctions that a format adapter needs to preserve.
 
@@ -62,10 +48,12 @@ Rnw and MyST are design exercises outside the implementation scope. For Rnw, dis
 
 ## Migration and proof
 
-Start by inventorying the actual `prosemirror-v2` parse, model, projection and view modules by responsibility. Record which formats and constructs are supported on the live path, which use shared code, and which depend on existing parsers or metadata and task services. Add capability declarations around existing behavior first. Move one behavior at a time, keeping call sites and output stable. Do not reorganize files or invent a universal parser before the boundaries are clear.
+The [live language inventory](language-inventory.md) maps the `prosemirror-v2` parse, model, projection and view modules by responsibility. The [legacy dependency audit](legacy-visual.md) records the retired harnesses and the live engine dependencies. Record which formats and constructs are supported on the live path, which use shared code, and which depend on existing parsers or metadata and task services. Add capability declarations around existing behavior only where that inventory finds a shared need. Move one behavior at a time, keeping call sites and output stable. Format-specific parsers and syntax stay in their current owners.
+
+The standard LaTeX section hierarchy is shared by tokenization, outline, folding and live Visual parsing. Visual’s ordinary editable headings have levels one through three for section through subsubsection. Its front-block parser also recognizes class-specific heading commands and uses its own level. The live parser and projection corpus covers LaTeX, Org and Typst examples after retirement of the legacy tokenizers. The task scanner retains its own golden fixtures.
 
 Evidence should target the live path. For each migrated behavior, preserve fixtures with comments, whitespace, uncommon valid syntax, malformed input and unknown constructs. Assert local edits preserve unrelated source byte-for-byte, stale plans are rejected, selections map correctly, and unsupported content remains editable as source. Exercise undo, collaboration transactions, rendering and keyboard commands. Keep current visual appearance by comparing the same representative live editor cases before and after the migration, including narrow and wide layouts. Existing format fixtures, ProseMirror tests and browser cases are starting points. Add focused cases at changed boundaries rather than replacing parser suites.
 
-Retire `paperVisual` and legacy fold plumbing only as cleanup of an unshipped implementation. Confirm the shipped caller graph before deletion. The search at the time of this proposal finds no shipped caller of `paperVisual`, while `Editor.svelte` still calls fold-layer helpers for the legacy CodeMirror view and the visual-markup and paper modules still reference refresh effects. Remove those callers and imports with the legacy path, then delete now-unreachable fold code. Preserve any shared command behavior that remains reachable by the live editor. Keep `paper/typst-renderer.js`, metadata handling and task dependencies until their live consumers have been moved or deliberately retained.
+Keep `paper/typst-renderer.js`, metadata handling and task dependencies while live consumers use them.
 
-The rollback boundary is per behavior. If a capability changes rendering or source edits incorrectly, route that capability back to its prior implementation while retaining the adapter scaffold. No storage migration is needed. Remove legacy code only after its shipped callers are gone and its live responsibilities have a clear owner. The desired result is a small, explicit language contract for the ProseMirror pipeline, with source-preserving behavior and no accidental dependency on the test-harness editor.
+The rollback rule is in [the work order](work-order.md). Revert the last change and release the prior compatible build, then exercise the same browser profile and pending work. Remove legacy code only after its shipped callers are gone and its live responsibilities have a clear owner. The desired result is a small language contract for the ProseMirror pipeline with source-preserving behavior.

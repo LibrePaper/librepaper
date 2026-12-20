@@ -20,6 +20,7 @@ import {
   accept,
   adoptResolved,
   listChanges,
+  planEditBatches,
   planEdits,
   plannedWrite,
   prune,
@@ -46,6 +47,50 @@ const fixtures = JSON.parse(
 const ME = { who: "me", author: "Me" };
 const BOB = { who: "bob", author: "Bob" };
 const ALICE = { who: "alice", author: "Alice" };
+
+// Stage 6a: CodeMirror's extracted transactions must preserve the established
+// per-transaction decisions. Exercise every shared fixture as a sequence of
+// transactions, including its seeded roles, tracked/untracked mode, and the
+// fixture's insertion, deletion, or replacement (suggestion) behavior.
+for (const f of fixtures) {
+  const source = {
+    changes: f.state.changes.map((c) => ({ ...c, author: c.who, run: null, at: 1 })),
+    gaps: f.state.gaps.map((g, i) => ({ ...g, id: `gap-${i}` })),
+  };
+  const batches = [];
+  let before = f.before;
+  for (const edit of [...f.edits].reverse()) {
+    batches.push({ before, edits: [edit] });
+    before = applyEdits(before, [edit]);
+  }
+  assert.equal(before, f.after, `${f.name}: transaction text`);
+
+  // Use both the fixture author and a different author to catch role-sensitive
+  // decisions (for example, absorbing one's own insertion versus suggesting a
+  // change to somebody else's insertion).
+  for (const me of [f.me, f.me.who === ME.who ? BOB : ME]) {
+    for (const untracked of [Boolean(f.untracked), !Boolean(f.untracked)]) {
+      let id = 0;
+      const opts = { now: 10, untracked, mintId: () => `fixture-${++id}` };
+      let expected = source;
+      const touched = new Set();
+      for (const batch of batches) {
+        const next = planEdits(batch.before, expected, batch.edits, me, opts);
+        for (const item of [...next.changes, ...next.gaps]) if (item.state !== "kept") touched.add(item.id);
+        expected = {
+          changes: next.changes.filter((item) => item.state !== "removed"),
+          gaps: next.gaps.filter((item) => item.state !== "removed"),
+        };
+      }
+      id = 0;
+      const actual = planEditBatches(source, batches, me, opts);
+      assert.deepEqual(actual.state, expected, `${f.name}: role ${me.who}, untracked ${untracked}`);
+      assert.deepEqual([...actual.touched].sort(), [...touched].sort(), `${f.name}: touched records`);
+      assert.equal(actual.batches, batches.length, `${f.name}: transaction count`);
+      assert.equal(actual.batchEdits, batches.length === 1 ? batches[0].edits : null, `${f.name}: single-batch edits`);
+    }
+  }
+}
 
 const byPlace = (a, b) => a.from - b.from || a.to - b.to || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 const byAt = (a, b) => a.at - b.at;
@@ -184,6 +229,23 @@ function track(doc, from, to, insert, me = ME, opts) {
   return ids;
 }
 
+// A tracked replacement must not follow a replaced text container.
+{
+  const doc = makeDoc("abcde");
+  const [id] = track(doc, 1, 3, "X");
+  const original = resolveFile(doc, "f1");
+  assert.equal(original.changes.length, 1);
+  assert.equal(original.gaps.length, 1);
+
+  const replacement = doc.getMap("files").setContainer("f1", new LoroText());
+  replacement.insert(0, "ABCDE");
+  doc.commit();
+
+  assert.deepEqual(resolveFile(doc, "f1"), { changes: [], gaps: [], orphans: [] });
+  reject(doc, id);
+  assert.equal(replacement.toString(), "ABCDE");
+}
+
 // Writes a record as a map container with the given fields, one key at a time,
 // the way a peer writes it.
 function putRecord(doc, id, fields) {
@@ -229,23 +291,48 @@ const fixtureDeleted = (f, id) =>
 
 for (const f of fixtures.filter((x) => x.state.changes.length === 0 && x.state.gaps.length === 0)) {
   const doc = makeDoc(f.before);
-  const text = doc.getMap("files").get("f1");
-  let adj = 0;
-  for (const e of f.edits) {
-    if (e.to > e.from) text.delete(e.from + adj, e.to - e.from);
-    if (e.insert) text.insert(e.from + adj, e.insert);
-    adj += e.insert.length - (e.to - e.from);
+  const batchDoc = makeDoc(f.before);
+  const snapshot = resolveFileCached(batchDoc, "f1");
+  const texts = [doc, batchDoc].map((source) => source.getMap("files").get("f1"));
+  for (const text of texts) {
+    let adj = 0;
+    for (const e of f.edits) {
+      if (e.to > e.from) text.delete(e.from + adj, e.to - e.from);
+      if (e.insert) text.insert(e.from + adj, e.insert);
+      adj += e.insert.length - (e.to - e.from);
+    }
+    assert.equal(text.toString(), f.after, f.name);
   }
-  assert.equal(text.toString(), f.after, f.name);
   recordEdits(doc, "f1", f.before, { changes: [], gaps: [] }, f.edits, f.me, { now: 3 });
   doc.commit();
-  const rows = resolveChanges(doc, "f1")
-    .map(({ who, from, to, deleted }) => ({ who, from, to, deleted }))
-    .sort(byJson);
+
+  const batches = [{ before: f.before, edits: f.edits }];
+  const plannedBatches = planEditBatches(snapshot, batches, f.me, {
+    run: null,
+    untracked: false,
+    now: 3,
+    mintId: () => crypto.randomUUID(),
+  });
+  if (plannedBatches.touched.size) {
+    const planned = plannedWrite(snapshot, plannedBatches.state, plannedBatches.touched);
+    const written = writePlanned(batchDoc, "f1", planned);
+    const adopted = writtenState(batchDoc, planned, written, snapshot, plannedBatches.batchEdits);
+    if (adopted) adoptResolved(batchDoc, "f1", adopted);
+  }
+  batchDoc.commit();
+  const imported = new LoroDoc();
+  imported.import(batchDoc.export({ mode: "snapshot" }));
+  assert.equal(textOf(imported), f.after, f.name);
+
   const expected = f.expect.changes
     .map((c) => ({ who: c.who, from: c.from, to: c.to, deleted: fixtureDeleted(f, c.id) }))
     .sort(byJson);
-  assert.deepEqual(rows, expected, `round trip: ${f.name}`);
+  for (const [label, source] of [["recordEdits", doc], ["imported batch", imported]]) {
+    const rows = resolveChanges(source, "f1")
+      .map(({ who, from, to, deleted }) => ({ who, from, to, deleted }))
+      .sort(byJson);
+    assert.deepEqual(rows, expected, `round trip (${label}): ${f.name}`);
+  }
 }
 
 // Typing character by character stays one change.
@@ -1438,6 +1525,49 @@ twoPeers("touching");
   assert.equal([...doc.getMap(CHANGES).values()].every((v) => !(v instanceof LoroMap)), true);
 }
 
+// Listing many files groups the global records once and keeps normal per-file
+// ordering, including legacy rows. A second listing reuses cached resolutions.
+{
+  const doc = makeDoc("abc");
+  const files = doc.getMap("files");
+  for (const id of ["f2", "f3", "f4"]) {
+    const body = files.setContainer(id, new LoroText());
+    body.insert(0, "abc");
+  }
+  for (const id of ["f2", "f3", "f4"]) trackedSplice(doc, id, 1, 1, id, ME);
+  const legacyText = files.get("f3");
+  doc.getMap(CHANGES).set("legacy-f3", { file: "f3", who: "legacy", author: "Legacy", at: 1, run: null, start: legacyText.getCursor(1, -1).encode(), end: null, deleted: "z" });
+  doc.commit();
+  const originalEntries = LoroMap.prototype.entries;
+  const originalGetCursorPos = doc.getCursorPos;
+  let globalScans = 0;
+  let cursorResolutions = 0;
+  LoroMap.prototype.entries = function (...args) {
+    if (this.id === doc.getMap(CHANGES).id) globalScans += 1;
+    return originalEntries.apply(this, args);
+  };
+  doc.getCursorPos = function (...args) {
+    cursorResolutions += 1;
+    return originalGetCursorPos.apply(this, args);
+  };
+  let rows;
+  try {
+    rows = listChanges(doc);
+    assert.equal(globalScans, 1, "one global changes-map scan per list refresh");
+    assert.ok(cursorResolutions > 0, "the first listing resolves file cursors");
+    globalScans = 0;
+    cursorResolutions = 0;
+    assert.deepEqual(listChanges(doc), rows, "same-version listing reuses resolved file states");
+    assert.equal(globalScans, 1, "cached resolution still needs only the grouping scan");
+    assert.equal(cursorResolutions, 0, "the second listing uses cached file resolutions");
+  } finally {
+    LoroMap.prototype.entries = originalEntries;
+    doc.getCursorPos = originalGetCursorPos;
+  }
+  assert.deepEqual(rows.map((r) => [r.file, r.inserted, r.deleted]).sort(([a], [b]) => a.localeCompare(b)),
+    [["f2", "f2", ""], ["f3", "", "z"], ["f3", "f3", ""], ["f4", "f4", ""]]);
+}
+
 // ---------------------------------------------------------------------------
 // The resolved state is cached per document version
 
@@ -1817,6 +1947,27 @@ function trackedKeystroke(doc, edits) {
   const result = trackedKeystroke(doc, [{ from: 2, to: 3, insert: "Q" }]);
   assert.equal(result.adopted, false, "a relocated gap is not adopted");
   assert.equal(shape(resolveFileCached(doc, "f1")), shape(resolveFile(doc, "f1")));
+}
+
+// Overlapping spans retain the first containing span in the supplied record
+// order when resolving a fragment's location.
+{
+  const doc = makeDoc("abcdefghijklmnop", 1);
+  const text = doc.getMap("files").get("f1");
+  const span = (id, from, end) => putRecord(doc, id, {
+    kind: "change", file: "f1", who: id, author: id,
+    start: text.getCursor(from, -1).encode(), end: text.getCursor(end, 1).encode(),
+  });
+  const first = span("first", 2, 8);
+  const second = span("second", 0, 10);
+  const fragment = putRecord(doc, "fragment", {
+    kind: "fragment", file: "f1", who: "carol", author: "Carol",
+    start: text.getCursor(4, -1).encode(), change: "first", text: "x", rank: 0,
+  });
+  doc.commit();
+  const gapAt = (entries) => resolveFile(doc, "f1", entries).gaps.find((g) => g.fragments.some((f) => f.id === "fragment"))?.at;
+  assert.equal(gapAt([["first", first], ["second", second], ["fragment", fragment]]), 2);
+  assert.equal(gapAt([["second", second], ["first", first], ["fragment", fragment]]), 0);
 }
 
 // A tracked batch of two replacements in one file gives the same text and the

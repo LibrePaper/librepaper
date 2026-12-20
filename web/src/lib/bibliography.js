@@ -2,6 +2,7 @@
 // in the engine WASM module; these helpers are also usable by check scripts.
 import { m } from "./paraglide/messages.js";
 import { normaliseDoi } from "./doi.js";
+import { inMarkdownCode } from "./markdown-code.js";
 
 const WORD = /[-\p{L}\p{N}_:.+]/u;
 const KEY = /^[-\p{L}\p{N}_:.+]*$/u;
@@ -49,28 +50,8 @@ export function rankEntries(entries, query = "") {
     .map((item) => ({ ...item, score: score(item.entry, query) })).filter((item) => item.score)
     .sort((a, b) => a.score[0] - b.score[0] || a.score[1] - b.score[1] || a.index - b.index).map((item) => item.entry);
 }
-function markdownCode(text, position) {
-  const before = text.slice(0, position);
-  let fence = null;
-  for (const line of before.split("\n")) {
-    const match = line.match(/^ {0,3}(`{3,}|~{3,})(.*)$/);
-    if (!match) continue;
-    if (!fence) fence = { marker: match[1][0], length: match[1].length };
-    else if (match[1][0] === fence.marker && match[1].length >= fence.length && !match[2].trim()) fence = null;
-  }
-  if (fence) return true;
-  const line = before.slice(before.lastIndexOf("\n") + 1);
-  let ticks = 0;
-  for (const match of line.matchAll(/`+/g)) {
-    const prefix = line.slice(0, match.index);
-    if ((prefix.match(/\\+$/)?.[0].length || 0) % 2) continue;
-    if (!ticks) ticks = match[0].length;
-    else if (ticks === match[0].length) ticks = 0;
-  }
-  return ticks > 0;
-}
 function markupContext(text, position, format) {
-  if (format === "markdown" || format === "quarto") { if (markdownCode(text, position)) return null; }
+  if (format === "markdown" || format === "quarto") { if (inMarkdownCode(text, position)) return null; }
   else if (format !== "typst") return null;
   let from = position;
   while (from > 0 && WORD.test(text[from - 1])) from--;

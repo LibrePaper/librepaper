@@ -300,7 +300,15 @@ try {
   if (b) await b.close();
   if (app && app.exitCode === null) {
     app.kill();
-    await Promise.race([appDone, new Promise((done) => setTimeout(done, 2000))]);
+    let timer;
+    try {
+      await Promise.race([
+        appDone,
+        new Promise((done) => { timer = setTimeout(done, 2000); }),
+      ]);
+    } finally {
+      clearTimeout(timer);
+    }
   }
   if (server) server.close();
   removeTemporary(temporary);

@@ -376,16 +376,8 @@ async function openProject(params = {}) {
     try {
       switch (frame.type) {
         case "doc-state":
-          await session.start(frame);
-          if (session.joined) {
-            await modules.api?.refresh?.();
-            await modules.edits?.refresh?.();
-            joinedResolve?.();
-          }
-          return;
         case "doc-rows":
-          await session.rows(frame);
-          if (session.joined) {
+          if (await session.receiveJoin(frame.type, frame) && session.joined) {
             await modules.api?.refresh?.();
             await modules.edits?.refresh?.();
             joinedResolve?.();
@@ -444,8 +436,10 @@ async function openProject(params = {}) {
     closed = true;
     if (reconnectTimer !== null) clearTimeout(reconnectTimer);
     reconnectTimer = null;
-    try { await session.persist?.(); } catch { /* best effort on close */ }
+    // Send the departure while the socket is open and before disk I/O can
+    // exhaust the editor's shutdown wait.
     try { await modules.api?.close?.(); } catch { /* close the transport below */ }
+    try { await session.persist?.(); } catch { /* best effort on close */ }
     try { await modules.edits?.close?.(); } catch { /* close the transport below */ }
     for (const resolve of durableWaiters) resolve();
     durableWaiters.clear();

@@ -158,9 +158,10 @@ export function createHtmlCompiler({
   let pinnedBase = null;
   /** @type {{base: string, pending: Promise<LatexRelease>}|null} */
   let pinnedRequest = null;
-  let queued = null;
+  let queued = [];
   let running = false;
   let cancelActive = null;
+  let activeProtected = false;
   let epoch = 0;
   // Engines whose start-up timings an earlier result already carried.
   const reported = new WeakSet();
@@ -172,14 +173,19 @@ export function createHtmlCompiler({
     warmSeconds = null;
   }
 
-  function cancel({ keepWarm = false } = {}) {
-    epoch++;
+  function cancel({ keepWarm = false, previewOnly = false } = {}) {
+    const cancelsActive = !previewOnly || !activeProtected;
+    if (cancelsActive) epoch++;
     // A view switch can reuse an idle runtime and its loaded TeX resources.
     // Active jobs still need termination: their worker may be mutating state.
-    if (!keepWarm || running) retire();
-    cancelActive?.(superseded());
-    if (queued) queued.reject(superseded());
-    queued = null;
+    if (cancelsActive && (!keepWarm || running)) retire();
+    if (cancelsActive) cancelActive?.(superseded());
+    const retained = [];
+    for (const job of queued.splice(0)) {
+      if (previewOnly && job.options.protected) retained.push(job);
+      else job.reject(superseded());
+    }
+    queued = retained;
   }
 
   /** @param {string} base @param {Record<string, unknown>} [settings] */
@@ -357,9 +363,9 @@ export function createHtmlCompiler({
   async function drain() {
     if (running) return;
     running = true;
-    while (queued) {
-      const job = queued;
-      queued = null;
+    while (queued.length) {
+      const job = queued.shift();
+      activeProtected = Boolean(job.options.protected);
       const current = epoch;
       let timer;
       let timedOut = false;
@@ -384,12 +390,16 @@ export function createHtmlCompiler({
       } finally {
         clearTimeout(timer);
         cancelActive = null;
+        activeProtected = false;
       }
     }
     running = false;
   }
 
   function compile(tree, options = {}) {
+    if (options.signal?.aborted) return Promise.reject(new DOMException("The operation was aborted", "AbortError"));
+    const protectedRequest = Boolean(options.exact || options.protected);
+    const coalesces = !options.manual && !protectedRequest;
     // Snapshot before waiting: a later edit must never mutate a queued job.
     const capturedConfiguration = options.configuration == null
       ? null : structuredClone(options.configuration);
@@ -399,18 +409,33 @@ export function createHtmlCompiler({
       assets: Object.fromEntries(Object.entries(tree.assets || {}).map(([path, bytes]) => [path, bytes.slice()])),
     };
     return new Promise((resolve, reject) => {
-      if (queued) queued.reject(superseded());
-      queued = {
+      const job = {
         tree: snapshot,
         steps: trackSteps(options.steps),
+        coalesces,
         options: {
           ...options,
+          protected: protectedRequest,
           settings: { ...options.settings },
           configuration: capturedConfiguration,
         },
-        resolve,
-        reject,
+        resolve: (value) => { options.signal?.removeEventListener("abort", abort); resolve(value); },
+        reject: (error) => { options.signal?.removeEventListener("abort", abort); reject(error); },
       };
+      const abort = () => {
+        const index = queued.indexOf(job);
+        if (index >= 0) queued.splice(index, 1);
+        job.reject(new DOMException("The operation was aborted", "AbortError"));
+      };
+      options.signal?.addEventListener("abort", abort, { once: true });
+      if (!coalesces) queued.push(job);
+      else {
+        const replaceable = queued.findLastIndex((candidate) => candidate.coalesces);
+        if (replaceable >= 0) {
+          queued[replaceable].reject(superseded());
+          queued[replaceable] = job;
+        } else queued.push(job);
+      }
       void drain();
     });
   }

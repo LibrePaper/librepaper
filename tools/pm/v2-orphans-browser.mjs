@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 export async function checkV2Orphans(page) {
   const surface = page.locator(".pm-paper .pmv2-content");
   await surface.waitFor({ state: "visible" });
-  const source = () => page.locator(".cm-content").evaluate(node => node.textContent);
+  const source = () => page.locator(".pm-paper").evaluate(node => node.pmV2.getSnapshot().source);
   const original = await source();
   const active = async () => assert.equal(await surface.count(), 1, "orphan review must retain V2");
   const first = "The first paragraph.", second = "A second paragraph.";

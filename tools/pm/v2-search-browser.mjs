@@ -175,4 +175,61 @@ export async function checkV2Search(page) {
     assert.equal(await page.evaluate(() => document.querySelector(".pm-paper").pmV2.view.state.selection.empty), true, `${format}: Vim is still in normal mode`);
     await sourceIs(long);
   }
+
+  for (const [format, [open, close]] of Object.entries({
+    ...Object.fromEntries(Object.entries(spellings).map(([name, spec]) => [name, spec.bold])),
+    org: ["*", "*"],
+  })) {
+    const source = `Lead text.\n\nA ${open}marked${close} word and old text.`;
+    const word = source.indexOf("marked"), old = source.indexOf("old");
+    await page.evaluate(({ format, source }) => {
+      window.v2AnnotationEvents = [];
+      return window.mountCustomPaper(format, source, "default", {
+        annotating: true, tracking: true, me: { who: "writer", author: "Writer" },
+        oncomment: id => window.v2AnnotationEvents.push(id),
+      });
+    }, { format, source });
+    await page.locator(".pmv2-content").waitFor({ state: "visible" });
+    const select = (from, to) => page.evaluate(({ from, to }) =>
+      window.editorComponent().selectIn(window.activeFile(), from, to), { from, to });
+    await select(old, old + 3);
+    await page.keyboard.insertText("new");
+    const edited = source.replace("old", "new");
+    await sourceIs(edited);
+    const changes = () => page.evaluate(() => window.changes().map(({ inserted, deleted }) => ({ inserted, deleted })));
+    assert.deepEqual(await changes(), [{ inserted: "new", deleted: "old" }], format);
+
+    await page.evaluate(({ from, to }) => window.editorComponent().setCommentMarks([{
+      id: "search-comment", file: window.activeFile(), from, to, highlight: false, color: null, selected: false,
+    }]), { from: word, to: word + 6 });
+    const comment = page.locator('.pmv2-content [data-review-comment="search-comment"]');
+    const added = page.locator(".pmv2-content .pm-review-added");
+    const removed = page.locator(".pmv2-content .pm-review-removed");
+    const overlays = async () => {
+      await counted(1, 1);
+      assert.equal(await comment.textContent(), "marked", format);
+      assert.equal(await highlight.textContent(), "marked", format);
+      assert.equal(await highlight.evaluate(node => Boolean(
+        node.closest('[data-review-comment="search-comment"]') || node.querySelector('[data-review-comment="search-comment"]'),
+      )), true, `${format}: the search and comment decorations overlap`);
+      assert.equal(await added.textContent(), "new", format);
+      assert.equal(await removed.textContent(), "old", format);
+    };
+    await page.keyboard.press("Control+f");
+    await input.fill("marked");
+    await overlays();
+    await selected(word, word + 6, `${format}: search selects the native word range`);
+
+    await page.evaluate(() => window.remoteInsert("Remote ", 0));
+    const moved = "Remote " + edited;
+    await sourceIs(moved);
+    await input.press("Enter");
+    await overlays();
+    await selected(word + 7, word + 13, `${format}: search range moves with the comment`);
+    await comment.click();
+    assert.deepEqual(await page.evaluate(() => window.v2AnnotationEvents.splice(0)), ["search-comment"], format);
+    await sourceIs(moved);
+    assert.deepEqual(await changes(), [{ inserted: "new", deleted: "old" }], format);
+    await page.evaluate(() => { delete window.v2AnnotationEvents; });
+  }
 }

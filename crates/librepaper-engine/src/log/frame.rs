@@ -4,8 +4,7 @@
 //! `[peer_key_len u16][peer_key][client_seq u64][bytes_len u32][bytes]`
 //! The frame carries attribution -- which peer
 //! wrote which batch, under which of its own sequence numbers -- and lets
-//! replay hand each batch to `LoroDoc::import_batch` rather than concatenating
-//! them into one blob whose parts can no longer be told apart.
+//! replay pass each payload to Loro as a separate update.
 //!
 //! A row is written once and never updated, so this is a read-only format
 //! after the flush that produced it.

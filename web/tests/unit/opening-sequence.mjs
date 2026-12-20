@@ -3,6 +3,7 @@
 // recording callback, so the order of the sequence can be asserted from inside
 // the callbacks themselves.
 import assert from "node:assert/strict";
+import { test } from "node:test";
 import { loadRunes } from "../helpers/runes.mjs";
 
 const { createOpening } = await loadRunes(new URL("../../src/lib/reader/opening.svelte.js", import.meta.url));
@@ -15,8 +16,10 @@ function fakeSession() {
   const calls = [];
   const session = {
     calls,
-    start: async (event) => { calls.push(["start", event]); if (session.failWith) throw session.failWith; },
-    rows: async (event) => { calls.push(["rows", event]); if (session.failWith) throw session.failWith; },
+    receiveJoin: async (kind, event) => {
+      calls.push([kind, event]);
+      if (session.failWith) throw session.failWith;
+    },
     gap: (vector) => calls.push(["gap", vector]),
     apply: (update) => calls.push(["apply", update]),
     applyPresence: (update) => calls.push(["presence", update]),
@@ -39,7 +42,14 @@ function harness(overrides = {}) {
         options,
         closed: 0,
         close() { this.closed++; },
-        start(document_) { log.push(["collaboration.start", document_.role]); const session = fakeSession(); sessions.push(session); return session; },
+        start(document_) {
+          log.push(["collaboration.start", document_.role]);
+          if (!options.sourceSync) return null;
+          const session = fakeSession();
+          sessions.push(session);
+          options.onSession(session);
+          return session;
+        },
       };
       made.push(collaboration);
       return collaboration;
@@ -130,9 +140,201 @@ function harness(overrides = {}) {
   await lifecycle.start({ role: "editor" });
   await lifecycle.start({ role: "editor" });
   assert.equal(made[0].closed, 1);
-  lifecycle.close();
+  await lifecycle.close();
   assert.equal(made[1].closed, 1);
 }
+
+// A controlled close flushes before retiring the collaboration.
+{
+  const { lifecycle, made } = harness();
+  await lifecycle.start({ role: "editor" });
+  let resolveFlush;
+  const order = [];
+  lifecycle.session.persist = () => { order.push("flush"); return new Promise((resolve) => { resolveFlush = resolve; }); };
+  made[0].close = () => order.push("close");
+  const closing = lifecycle.close();
+  assert.equal(lifecycle.state.mayEdit, false, "writes are gated before the flush");
+  assert.equal(lifecycle.receive({ type: "doc-update", update: "late" }), false, "late room frames are ignored");
+  assert.equal(made[0].closed, 0, "resources stay available until the flush settles");
+  resolveFlush();
+  assert.deepEqual(await closing, { persisted: true, error: null });
+  assert.deepEqual(order, ["flush", "close"]);
+}
+
+// Closing during the lazy CRDT load invalidates the pending open.
+{
+  let resolveLoad;
+  const { lifecycle, made } = harness({ loadCollab: () => new Promise((resolve) => { resolveLoad = resolve; }) });
+  const starting = lifecycle.start({ role: "editor" });
+  await lifecycle.close();
+  resolveLoad({ fake: true });
+  await starting;
+  assert.equal(made.length, 0);
+  assert.equal(lifecycle.session, null);
+}
+
+// Repeated close calls share the same flush and result, including when a
+// writable session has persistence work outstanding.
+{
+  const { lifecycle, made } = harness();
+  await lifecycle.prepare({ role: "editor", source_format: "latex" });
+  assert.equal(lifecycle.state.mayEdit, true);
+  let resolveFlush;
+  let flushes = 0;
+  lifecycle.session.persist = () => { flushes++; return new Promise((resolve) => { resolveFlush = resolve; }); };
+  lifecycle.state.persistence = { pending: 1, local: false, localPending: 1, localError: "", joined: true };
+  const first = lifecycle.close();
+  const second = lifecycle.close();
+  assert.equal(first, second);
+  assert.equal(lifecycle.atRisk, true, "a failed/uncovered local target remains guarded while closing");
+  assert.equal(flushes, 1);
+  lifecycle.state.persistence = { pending: 1, local: true, localPending: 0, localError: "", joined: true };
+  resolveFlush();
+  assert.deepEqual(await first, { persisted: true, error: null });
+  assert.equal(made[0].closed, 1);
+}
+{
+  const { lifecycle, made } = harness();
+  await lifecycle.prepare({ role: "editor", source_format: "latex" });
+  lifecycle.state.persistence = { pending: 1, local: false, localPending: 0, localError: "", joined: true };
+  lifecycle.session.persist = async () => {};
+  assert.deepEqual(await lifecycle.close(), { persisted: false, error: null });
+  assert.equal(made[0].closed, 0);
+  assert.equal(lifecycle.capabilities.source, false);
+  made[0].options.onMessage({ type: "doc-ack", upTo: 2 });
+  assert.deepEqual(lifecycle.session.calls, [["ack", 2]]);
+  assert.equal(lifecycle.atRisk, true, "transport acknowledgement is not durability");
+  lifecycle.session.durable = () => {
+    made[0].options.onState({ pending: 0, local: false, localPending: 0, localError: "", joined: true });
+  };
+  made[0].options.onMessage({ type: "doc-durable" });
+  assert.equal(lifecycle.atRisk, false);
+  assert.deepEqual(await lifecycle.close(), { persisted: true, error: null });
+  assert.equal(made[0].closed, 1);
+}
+{
+  const { lifecycle, made } = harness();
+  await lifecycle.start({ role: "editor" });
+  const failure = new Error("quota exceeded");
+  lifecycle.session.persist = async () => { throw failure; };
+  const result = await lifecycle.close();
+  assert.equal(result.persisted, false);
+  assert.equal(result.error, failure);
+  assert.equal(made[0].closed, 0);
+  assert.deepEqual(await lifecycle.close({ teardown: true }), result);
+  assert.equal(made[0].closed, 1);
+}
+
+// An exception while retiring the room leaves the close operation retryable.
+{
+  const { lifecycle, made } = harness();
+  await lifecycle.prepare({ role: "editor", source_format: "typst" });
+  const failure = new Error("room close failed");
+  let closeAttempts = 0;
+  made[0].close = () => {
+    if (++closeAttempts === 1) throw failure;
+  };
+
+  await assert.rejects(lifecycle.close(), (error) => error === failure);
+  assert.deepEqual(await lifecycle.close(), { persisted: true, error: null });
+  assert.equal(closeAttempts, 2);
+}
+
+// After a persistence error the same session can be flushed again while
+// commands and delayed session callbacks remain gated.
+{
+  const { lifecycle, made } = harness();
+  await lifecycle.prepare({ role: "suggester" });
+  const active = lifecycle.session;
+  let attempts = 0;
+  active.persist = async () => {
+    attempts++;
+    if (attempts === 1) throw new Error("storage unavailable");
+    made[0].options.onState({ pending: 1, local: true, localPending: 0, localError: "", joined: true });
+  };
+  made[0].options.onState({ pending: 1, local: false, localPending: 0, localError: "storage unavailable", joined: true });
+  assert.equal((await lifecycle.close()).persisted, false);
+  assert.equal(lifecycle.atRisk, true);
+  assert.equal(made[0].closed, 0);
+
+  made[0].options.onSession(fakeSession());
+  await lifecycle.prepare({ role: "owner" });
+  assert.equal(lifecycle.session, active);
+  assert.deepEqual(lifecycle.capabilities, { source: false, directory: false, suggestOnly: false });
+  assert.deepEqual(await lifecycle.close(), { persisted: true, error: null });
+  assert.equal(attempts, 2);
+  assert.equal(lifecycle.atRisk, false);
+  assert.equal(made[0].closed, 1);
+}
+
+// A permanent local write failure blocks closing until the session positively
+// confirms server durability. In particular, pending: 0 does not suffice.
+test("controlled close requires durable coverage after permanent storage failure", async () => {
+  const { lifecycle, made } = harness();
+  await lifecycle.prepare({ role: "editor" });
+  const error = new Error("quota full");
+  const failed = { pending: 0, local: false, localPending: 0, localError: error.message, joined: true };
+  lifecycle.session.persist = async () => { throw error; };
+  made[0].options.onState(failed);
+  assert.equal(lifecycle.atRisk, true);
+  assert.deepEqual(await lifecycle.close(), { persisted: false, error });
+  assert.equal(made[0].closed, 0);
+
+  made[0].options.onState({ ...failed, serverDurable: true });
+  assert.equal(lifecycle.atRisk, false);
+  assert.deepEqual(await lifecycle.close(), { persisted: true, error: null });
+  assert.equal(made[0].closed, 1);
+});
+
+// Failed hydration can leave the local copy intact while the server covers
+// all live edits. The close should succeed even though flush still rejects.
+test("controlled close can retire a preserved unread cache after live work is covered", async () => {
+  const { lifecycle, made } = harness();
+  await lifecycle.prepare({ role: "editor" });
+  const error = new Error("could not read saved edits");
+  const failed = {
+    pending: 0, local: false, localPending: 0, localError: error.message, joined: true,
+    serverDurable: false, canCloseAfterHydrationFailure: false,
+  };
+  lifecycle.session.persist = async () => { throw error; };
+  made[0].options.onState(failed);
+  assert.deepEqual(await lifecycle.close(), { persisted: false, error });
+  assert.equal(lifecycle.atRisk, true);
+  assert.equal(made[0].closed, 0);
+
+  made[0].options.onState({ ...failed, canCloseAfterHydrationFailure: true });
+  assert.equal(lifecycle.state.persistence.serverDurable, false);
+  assert.equal(lifecycle.atRisk, false);
+  assert.deepEqual(await lifecycle.close(), { persisted: true, error: null });
+  assert.equal(made[0].closed, 1);
+});
+
+// A secondary read error is reported once. A healthy primary can still
+// save live work when closing, but Ctrl-S cannot reassure about the copy.
+test("an unread suggestion cache blocks save reassurance", async () => {
+  const errors = [];
+  const { lifecycle, made } = harness({
+    localStorageFailed: () => assert.fail("the primary cache is healthy"),
+    suggestionsUnavailable: (error) => errors.push(error),
+  });
+  await lifecycle.prepare({ role: "editor" });
+  const secondaryError = "could not read stored suggestions";
+  const primary = {
+    pending: 1, local: true, localPending: 0, localError: "", joined: true,
+    secondaryError, unresolvedCache: true, serverDurable: false,
+  };
+  lifecycle.session.persist = async () => {};
+  made[0].options.onState(primary);
+  made[0].options.onState({ ...primary, pending: 0 });
+  assert.deepEqual(errors, [secondaryError]);
+  assert.equal(lifecycle.atRisk, false);
+  lifecycle.state.connected = true;
+  assert.equal(lifecycle.report(), "", "the online notice must account for unread suggestions");
+  lifecycle.state.connected = false;
+  assert.equal(lifecycle.report(), "", "the offline notice must account for unread suggestions");
+  assert.deepEqual(await lifecycle.close(), { persisted: true, error: null });
+  assert.equal(made[0].closed, 1);
+});
 
 // A standalone session is seeded with the session that was just made.
 {
@@ -154,7 +356,7 @@ function harness(overrides = {}) {
   const { options } = made[0];
   options.onConnected(true);
   options.onConnected(false);
-  assert.deepEqual(heard.slice(0, 2), [["connected", true, true], ["connected", false, false]]);
+  assert.deepEqual(heard, [["session", true], ["connected", true, true], ["connected", false, false]]);
   options.onPeers(3);
   options.onPeers(2);
   assert.equal(lifecycle.state.peers, 3, "the count only grows through the callback");
@@ -191,10 +393,12 @@ function harness(overrides = {}) {
   await lifecycle.start({ role: "editor" });
   const session = sessions[0];
   assert.equal(lifecycle.receive({ type: "doc-state", count: 4 }), true);
+  assert.deepEqual(session.calls.at(-1), ["doc-state", { type: "doc-state", count: 4 }]);
   assert.equal(lifecycle.state.peers, 4);
   await tick();
   assert.equal(painted.length, 1);
   assert.equal(lifecycle.receive({ type: "doc-rows" }), true);
+  assert.deepEqual(session.calls.at(-1), ["doc-rows", { type: "doc-rows" }]);
   await tick();
   assert.equal(painted.length, 2);
   for (const [event, expected] of [
@@ -220,7 +424,7 @@ function harness(overrides = {}) {
   const slow = harness({ paint: () => painted.push("late") });
   await slow.lifecycle.start({ role: "editor" });
   let release;
-  slow.sessions[0].start = () => new Promise((resolve) => { release = resolve; });
+  slow.sessions[0].receiveJoin = () => new Promise((resolve) => { release = resolve; });
   slow.lifecycle.receive({ type: "doc-state" });
   slow.made[0].options.onSession(fakeSession());
   release();
@@ -238,7 +442,7 @@ function harness(overrides = {}) {
 // Ctrl-S names where the work is, and reserves "saved" for the server. This
 // browser's own storage is evictable and is one device, so an offline Ctrl-S
 // says what will happen to the typing rather than calling it saved.
-{
+test("save status rejects a zero pending count with an explicit negative durable receipt", async () => {
   const { lifecycle } = harness();
   lifecycle.state.connected = true;
   lifecycle.state.persistence = { pending: 1, local: true, localPending: 0, localError: "", joined: true };
@@ -246,6 +450,10 @@ function harness(overrides = {}) {
   lifecycle.state.persistence = { pending: 0, local: true, localPending: 0, localError: "", joined: false };
   assert.equal(lifecycle.report(), "", "a connected socket is not a completed join");
   lifecycle.state.persistence.joined = true;
+  assert.equal(lifecycle.report(), "Saved on the server.", "the legacy adapter can omit the durable flag");
+  lifecycle.state.persistence.serverDurable = false;
+  assert.equal(lifecycle.report(), "", "a zero pending count does not override an explicit lack of durability");
+  lifecycle.state.persistence.serverDurable = true;
   assert.equal(lifecycle.report(), "Saved on the server.");
   lifecycle.state.connected = false;
   const offline = lifecycle.report();
@@ -261,7 +469,7 @@ function harness(overrides = {}) {
   assert.equal(lifecycle.report(), "");
   lifecycle.state.persistence = { pending: 0, local: true, localPending: 1, localError: "", joined: true };
   assert.equal(lifecycle.report(), "");
-}
+});
 
 // Closing the page is held only while work has reached neither the server nor
 // this browser, and only for someone who can have such work.
@@ -274,6 +482,9 @@ function harness(overrides = {}) {
   assert.equal(lifecycle.atRisk, true);
   lifecycle.state.persistence.local = true;
   assert.equal(lifecycle.atRisk, false, "this browser has it");
+  lifecycle.state.persistence.localPending = 1;
+  assert.equal(lifecycle.atRisk, true, "the previous local copy does not cover a debounced edit");
+  lifecycle.state.persistence.localPending = 0;
   lifecycle.state.persistence.localError = "quota";
   assert.equal(lifecycle.atRisk, true, "a failed local write leaves it nowhere");
 }
@@ -287,3 +498,39 @@ function harness(overrides = {}) {
 }
 
 console.log("opening-sequence: role order, room events, session frames, reports and risk passed");
+
+test("a newer opening installs its session once even when an older module load finishes late", async () => {
+  let resolveFirst;
+  let loads = 0;
+  const installed = [];
+  const { lifecycle, made } = harness({
+    loadCollab: () => ++loads === 1
+      ? new Promise(resolve => { resolveFirst = resolve; })
+      : Promise.resolve({ fake: true }),
+    onSession: session => installed.push(session),
+  });
+  const old = lifecycle.start({ role: "editor" });
+  await lifecycle.start({ role: "owner" });
+  resolveFirst({ fake: true });
+  await old;
+  assert.equal(made.length, 1);
+  assert.deepEqual(installed, [lifecycle.session]);
+  await lifecycle.close();
+});
+
+test("a superseded prepare does not announce the old editor format", async () => {
+  let resumeFirst;
+  const firstLoad = new Promise(resolve => { resumeFirst = resolve; });
+  let loads = 0;
+  const { lifecycle, log, made } = harness({
+    loadCollab: () => ++loads === 1 ? firstLoad : Promise.resolve({ fake: true }),
+  });
+  const first = lifecycle.prepare({ role: "editor", source_format: "typst" });
+  await lifecycle.prepare({ role: "editor", source_format: "latex" });
+  resumeFirst({ fake: true });
+  await first;
+
+  assert.equal(made.length, 1);
+  assert.equal(lifecycle.collaboration, made[0]);
+  assert.deepEqual(log.filter(entry => entry[0] === "editorReady"), [["editorReady", true, true, "latex"]]);
+});

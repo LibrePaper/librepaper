@@ -4,6 +4,7 @@ import { planList } from "./lists.js";
 import { planCitation } from "./citations.js";
 import { figureAsset } from "./figure.js";
 import { planHeading, headingState, maxHeadingLevel } from "./headings.js";
+import { richClipboardType } from "./clipboard.js";
 import { createEditor, createNativeMathRenderer } from "./view.js";
 
 // Map positions by explicit remote changes, or one guarded textual delta.
@@ -40,6 +41,7 @@ export function createAppEditor(host, { source, format, onChange, onUndo, onRedo
   const ime = createImeHost({ source, format, editor: () => editor, accept: onChange, reject: (record, reason) => editor.retainDraft(record, reason), mapSelection: mapHostSelection });
   editor = createEditor(host, { source, format, onChange: ime.change, onUndo, onRedo, onRejectedDraft, recoveryDraft, review, vim, onMode, onUnsupported, onSearch, renderTypst: nativeMath?.render, resolveImage: path => figureAsset(project, path, format), includeProject: project, cellOutputOptions: format === "quarto" ? { results: quartoResults, project, labels } : null,
     onSelection(selection) { if (!ime.active) onSelect?.({ ...selection, ...headingState(host.pmV2?.getSnapshot(), selection), maxHeading: maxHeadingLevel(format) }); } });
+  host.pmV2.getSource = ime.getSource;
   const detachProject = subscribeProject?.(editor.refreshProject);
   const detachIme = ime.attach(editor.view.dom);
   if (initialSourceSelection) editor.selectSource(initialSourceSelection.anchor, initialSourceSelection.head, false);
@@ -48,7 +50,8 @@ export function createAppEditor(host, { source, format, onChange, onUndo, onRedo
   return {
     resumeDraft: editor.resumeDraft, discardDraft: editor.discardDraft,
     view: editor.view, focus: editor.focus, setQuartoResults: editor.setQuartoResults, setReview: ime.setReview, setPresence: editor.setPresence, setVim: editor.setVim, destroy() { detachProject?.(); detachIme(); editor.destroy(); nativeMath?.destroy(); }, getSource: ime.getSource,
-    getSourceSelection: () => ime.active ? null : editor.getSourceSelection(), selectSource: editor.selectSource, setSource: ime.sync,
+    refreshGeneratedFigures: editor.refreshGeneratedFigures,
+    getSourceSelection: ime.getSourceSelection, selectSource: editor.selectSource, setSource: ime.sync,
     insertCitation(key, target = { source: editor.getSource(), selection: editor.getSourceSelection() }) {
       if (ime.active || editor.view.composing || !target) return false;
       const accepted = editor.applyPlan(planCitation(editor.getSnapshot(), target.selection, key, target.source));
@@ -57,8 +60,14 @@ export function createAppEditor(host, { source, format, onChange, onUndo, onRedo
     },
     find: editor.find,
     getSelectedSource: editor.getSelectedSource,
+    canRunCommands: () => !ime.active && !editor.view.composing,
+    clipboardType: `web ${richClipboardType}`,
+    clipboardSelection: editor.clipboardSelection,
+    prepareCut: editor.prepareCut,
+    pasteClipboard: editor.pasteClipboard,
     command(name) {
       if (ime.active) return false;
+      if (name === "select-all") return editor.selectAll();
       if (name === "displayMath") return editor.insertDisplayMath();
       if (name === "undo") return onUndo() === true;
       if (name === "redo") return onRedo() === true;

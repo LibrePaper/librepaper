@@ -3,38 +3,19 @@
 
 import { StateEffect, StateField } from "@codemirror/state";
 import { keymap, showPanel } from "@codemirror/view";
-import { itemAt, rename as renameEdits, renameProblem } from "../document-index/queries.js";
+import { planRename, renameTargetAt } from "../document-index/queries.js";
 import { m } from "../paraglide/messages.js";
 
 /** @typedef {import("./context.js").IndexContext} IndexContext */
-/** @typedef {import("../document-index/schema.js").IndexItem} IndexItem */
-/** @typedef {import("@codemirror/state").EditorState} EditorState */
+/** @typedef {import("../document-index/queries.js").RenameIdentity} RenameIdentity */
 /** @typedef {import("@codemirror/state").Extension} Extension */
 /** @typedef {import("@codemirror/view").EditorView} EditorView */
 /** @typedef {import("@codemirror/view").Panel} Panel */
 
 /**
- * What the panel renames: the caret position at open time, and the current name.
- * @typedef {{ head: number, name: string }} RenameTarget
+ * The mapped caret position and the identity captured when the panel opened.
+ * @typedef {RenameIdentity & { head: number }} RenameTarget
  */
-
-/**
- * The item the caret is on, when it is a label, or a ref that resolves to a
- * label. Cites, and either-refs that resolve to a citation, are not renamed.
- * @param {EditorState} state
- * @param {IndexContext} context
- * @returns {IndexItem | null}
- */
-export function renameTarget(state, context) {
-  const project = context.project();
-  const item = itemAt(project, context.path(), state.selection.main.head);
-  if (!item || item.name === undefined) return null;
-  if (item.kind === "label") return item;
-  // Label and footnote refs are renamed with their definitions; a ref that is a citation is not.
-  const namespace = item.kind === "ref" ? project.namespaceOf(item, context.path()) : null;
-  if (namespace === "label" || namespace === "footnote") return item;
-  return null;
-}
 
 /** Opens the panel for this target, or closes it with null. */
 /** @type {import("@codemirror/state").StateEffectType<RenameTarget | null>} */
@@ -94,9 +75,7 @@ function createPanel(view, context, getTarget) {
 
   form.addEventListener("submit", (event) => {
     event.preventDefault();
-    const { head } = getTarget();
-    const problem = renameProblem(context.project(), context.path(), head, input.value);
-    const edits = problem === null ? renameEdits(context.project(), context.path(), head, input.value) : null;
+    const { problem, edits } = planRename(context.project(), context.path(), getTarget().head, input.value, target);
     if (edits === null) {
       status.textContent =
         problem === "chars" ? m.rename_invalid_chars() : problem === "exists" ? m.rename_exists() : m.rename_invalid();
@@ -128,9 +107,10 @@ function createPanel(view, context, getTarget) {
  */
 export function renameCommand(context) {
   return (view) => {
-    const item = renameTarget(view.state, context);
-    if (!item || item.name === undefined) return false;
-    view.dispatch({ effects: showRename.of({ head: view.state.selection.main.head, name: item.name }) });
+    const head = view.state.selection.main.head;
+    const target = renameTargetAt(context.project(), context.path(), head);
+    if (!target) return false;
+    view.dispatch({ effects: showRename.of({ head, name: target.name, namespace: target.namespace }) });
     return true;
   };
 }

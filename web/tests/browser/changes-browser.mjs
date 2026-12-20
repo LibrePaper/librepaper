@@ -44,17 +44,30 @@ const rows = [
 ];
 const files = [{ id: 'f1', path: 'paper.md' }, { id: 'f2', path: 'notes.md' }];
 
+let staleIds = new Set();
 const handlers = {
-  onaccept: (row) => { window.accepted.push(row.id); return Promise.resolve(); },
-  onreject: (row) => { window.rejected.push(row.id); return Promise.resolve(); },
-  onrejectmany: (rows) => { window.rejectManyCalls.push(rows.map((row) => row.id)); window.rejected.push(...rows.map((row) => row.id)); return Promise.resolve(rows.length); },
+  onaccept: (row) => {
+    if (staleIds.has(row.id)) return false;
+    window.accepted.push(row.id);
+    return true;
+  },
+  onreject: (row) => {
+    if (staleIds.has(row.id)) return false;
+    window.rejected.push(row.id);
+    return true;
+  },
+  onrejectmany: (rows) => {
+    window.rejectManyCalls.push(rows.map((row) => row.id));
+    return rows.filter(handlers.onreject).length;
+  },
   onreveal: (row) => window.revealed.push(row.id),
   ontracking: (on) => window.tracked.push(on),
 };
 
 let component = null;
-window.show = async (props = {}) => {
+window.show = async ({ stale = [], ...props } = {}) => {
   if (component) await unmount(component);
+  staleIds = new Set(stale);
   window.accepted = []; window.rejected = []; window.rejectManyCalls = []; window.revealed = []; window.tracked = [];
   component = mount(Changes, { target: document.body, props: {
     changes: rows, files, canReview: true, canTrack: true, identity: 'Grace', ...handlers, ...props,
@@ -226,6 +239,22 @@ try {
   await ev('window.filter("All changes")');
   await waitFor("scope cleared", "window.rows().length === 3");
 
+  // Directory paths update independently of the rows. In a collision the
+  // two raw paths are identical, but the displayed filter still picks one ID.
+  await ev(`window.show({
+    changes: window.rowsData.map((row) => ({ ...row, path: "one.md" })),
+    files: [{ id: "f1", path: "one.md" }, { id: "f2", path: "one (2).md" }],
+  })`);
+  await ev('window.filter("one (2).md")');
+  await waitFor("collision path scoped", "window.rows().length === 1");
+  assert.deepEqual((await ev("window.rows()")).map((row) => [row.id, row.location]), [["c2", "one (2).md:1"]]);
+  await ev('window.filter("one.md")');
+  await waitFor("other collision path scoped", "window.rows().length === 2");
+  assert.deepEqual((await ev("window.rows()")).map((row) => row.id), ["c1", "c3"]);
+  await ev('window.filter("All changes")');
+  await waitFor("collision scope cleared", "window.rows().length === 3");
+  await ev("window.show()");
+
   // Without any run there is no run scope.
   await ev("window.show({ changes: window.rowsData.map((row) => ({ ...row, run: '' })) })");
   assert.deepEqual(await ev("window.filterItems()"), ["All changes", "Ada", "Grace (you)", "paper.md", "notes.md"],
@@ -261,6 +290,14 @@ try {
   await waitFor("accepted", "window.accepted.length > 0");
   assert.deepEqual(await ev("window.accepted"), ["c1"]);
   await waitFor("advanced", 'window.rows().some((row) => row.id === "c3" && row.active)');
+
+  // A row can still be visible when its record is already gone.
+  await ev('window.show({ stale: ["c1"] })');
+  await ev('window.act("c1", "accept")');
+  await waitFor("stale acceptance shown", 'window.feedback().includes("Could not accept this change.")');
+  assert.deepEqual(await ev("window.accepted"), []);
+  assert.deepEqual(await ev("window.revealed"), []);
+  assert.equal(await ev('window.rows().find((row) => row.id === "c1").active'), true);
 
   // The keyboard walks the same queue.
   await ev("window.show()");
@@ -371,6 +408,19 @@ try {
   await waitFor("all rejected", "window.rejected.length === 3");
   assert.deepEqual((await ev("window.rejectManyCalls")).map((ids) => [...ids].sort()), [["c1", "c2", "c3"]], "reject all is one call with every id");
 
+  // The confirmation can outlive a row's record. Each bulk action reports
+  // the number of changes actually made and counts the stale row as failed.
+  for (const [action, result] of [["Accept", "accepted"], ["Reject", "rejected"]]) {
+    await ev('window.show({ stale: ["c2"] })');
+    await ev('window.shiftClick("c1")');
+    await ev('window.shiftClick("c2")');
+    await waitFor("two selected for partial decision", 'window.selectedCount() === "2 selected"');
+    await ev("window.barButton(" + JSON.stringify(action) + ").click()");
+    await ev("window.confirmButton().click()");
+    await waitFor("partial decision feedback", "window.feedback().includes(" + JSON.stringify("1 " + result + "; 1 failed.") + ")");
+    assert.deepEqual(await ev("window." + result), ["c1"]);
+  }
+
   // Escape closes the confirmation without answering anything, and a second
   // Escape clears the ticks, which takes the selection bar with them.
   await ev("window.show()");
@@ -389,7 +439,7 @@ try {
   assert.deepEqual(await ev("window.rejected"), [], "and still nothing is rejected");
 
   // A refused decision is reported and leaves the row where it was.
-  await ev("window.show({ onreject: () => Promise.reject(new Error('The document is read-only.')) })");
+  await ev("window.show({ onreject: () => { throw new Error('The document is read-only.'); } })");
   await ev('window.act("c1", "reject")');
   await waitFor("refusal shown", "/read-only/.test(window.feedback())");
   assert.equal(await ev("window.rows().length"), 3);

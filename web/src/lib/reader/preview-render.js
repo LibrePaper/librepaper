@@ -3,6 +3,8 @@ import { acceptTexyonTail } from "../latex.js";
 import { m } from "../paraglide/messages.js";
 import { figureSyntaxReady, referencedFigures } from "../figure-references.js";
 import { fillFigures, referenceFigures } from "../missing-figures.js";
+import { attachRenderFigures, captureRenderMaps } from "../render-tree.js";
+import { captureRenderInput } from "./render-identity.js";
 
 // One render of the document, from the source in this tab.
 //
@@ -28,7 +30,7 @@ import { fillFigures, referenceFigures } from "../missing-figures.js";
 // arguments now, and the guards are gone with them.
 
 /** @typedef {ReturnType<ReturnType<typeof import("../project-session.js").createProjectSession>["tree"]> & { main?: string, assets?: Record<string, Uint8Array>, urls?: Record<string, string>, quartoResults?: { cells: unknown[], inlines?: unknown[], note?: string } | null, calepinResults?: { files: any[] } | null }} PreviewTree */
-/** @typedef {{ disposed: boolean, navigation: number, source: number, everPainted: boolean, format: string, hasSession: boolean, paintsTheFrame: boolean, latexOutput: string, typstOutput: string, buildPreferences: { selection?: string, backend?: string, tool?: string, output?: string, [key: string]: unknown }, localExecution: boolean, runDirectory?: string, runResults?: { path?: string, updatedAt?: string, note?: string, cells?: unknown[], inlines?: unknown[], files?: any[] } | null, runDirectoryHas?: Set<string> | null, latexContinuous?: boolean, projectDigest?: string, viewerPage?: number }} PreviewFacts */
+/** @typedef {{ disposed: boolean, navigation: number, source: number, everPainted: boolean, format: string, hasSession: boolean, paintsTheFrame: boolean, latexOutput: string, typstOutput: string, buildPreferences: { selection?: string, backend?: string, tool?: string, output?: string, [key: string]: unknown }, localExecution: boolean, buildsHere?: boolean, mayEdit?: boolean, suggestOnly?: boolean, desktop?: boolean, runDirectory?: string, runResults?: { path?: string, updatedAt?: string, note?: string, cells?: unknown[], inlines?: unknown[], files?: any[] } | null, runDirectoryHas?: Set<string> | null, latexContinuous?: boolean, projectDigest?: string, viewerPage?: number }} PreviewFacts */
 /** @typedef {Awaited<ReturnType<typeof import("../renderers.js").render>>} PreviewResult */
 /** @typedef {ReturnType<typeof import("./render-status.svelte.js").createRenderStatus>} PreviewStatus */
 /** @typedef {ReturnType<typeof import("./render-coordinator.js").createRenderCoordinator>} PreviewCoordinator */
@@ -48,7 +50,7 @@ import { fillFigures, referenceFigures } from "../missing-figures.js";
  * onRendered?: (identity: string, projectDigest: string) => void, onEmpty?: () => void,
  * facts: () => PreviewFacts, tree: () => PreviewTree,
  * gather: (digests: Record<string, string>, options?: { urls?: boolean | "reference" }) => Promise<{ held: { assets: Record<string, Uint8Array>, urls: Record<string, string>, references: Array<{ sha: string, type: string, bytes: Uint8Array }> }, missing: string[] }>,
- * heading: (tree: PreviewTree) => Promise<string>, takeManual?: () => boolean, manualPending?: () => boolean,
+ * heading: (tree: PreviewTree) => Promise<string>,
  * onsynctex?: (map: unknown | null) => void, repaint?: () => void, send?: (message: { type: string, html?: string }) => void,
  * clearDebounce?: () => void, refreshFrame?: () => void, debug?: (message: string, ...details: unknown[]) => void,
  * }} options
@@ -85,13 +87,6 @@ export function createPreviewRenderer({
   gather,
   /// The document's title, for a renderer that wants one.
   heading,
-  /// Whether this render was asked for by hand, and clearing that if so. Read
-  /// at the one call site that reaches the compiler and cleared immediately,
-  /// so it cannot linger onto an edit's ordinary debounced compile.
-  takeManual = () => false,
-  /// Whether a manual compile is waiting, without taking it: a render that is
-  /// superseded before it compiles must leave the request for the next one.
-  manualPending = () => false,
   /// The parsed SyncTeX map for the PDF just published, or null to drop the
   /// one being held.
   onsynctex = () => {},
@@ -114,7 +109,7 @@ export function createPreviewRenderer({
   let prose = null;
   let patchedSource = -1;
   const proseKey = (at) => JSON.stringify([at.navigation, at.format, at.latexOutput, at.buildPreferences, at.localExecution, at.runDirectory, at.runResults?.updatedAt]);
-  const proseTree = (value) => ({ main: value.main, texts: { ...value.texts }, digests: { ...value.digests } });
+  const proseTree = (value) => ({ main: value.main, ...captureRenderMaps(value) });
   const most = 8;
   /** @type {Map<string, { key: string, page: any, diagnostics: any[], latex: any, log: string, steps?: any[], synctex: unknown }>} */
   const finished = new Map();
@@ -138,42 +133,70 @@ export function createPreviewRenderer({
     status.succeeded();
     if (done.page.kind === "pdf") {
       onsynctex(done.synctex);
-      framePreview.publish(fresh(done.page), capturedSource);
-    } else framePreview.publish(done.page, capturedSource);
+      framePreview.publish(fresh(done.page), capturedSource, identity);
+    } else framePreview.publish(done.page, capturedSource, identity);
     onRendered(identity, capturedProjectDigest);
     if (capturedSource === facts().source) {
       diagnostics.rendered({ page: done.page.kind === "pdf" ? false : Boolean(done.page.html), diagnostics: done.diagnostics });
     }
   };
 
-  /// Render once. `ticket` is the coordinator's; every guard below is against
-  /// it and against the navigation and source captured at the start.
-  /** @param {number} ticket */
-  async function render(ticket) {
+  /** @param {PreviewFacts} at */
+  function capture(at) {
+    const liveTree = tree();
+    const format = renderers.previewFormatOf(liveTree.main);
+    const htmlPreview = (format === "typst" && at.typstOutput === "html")
+      || (format === "latex" && at.latexOutput === "html");
+    const markdownPdf = ["markdown", "quarto"].includes(format) && at.buildPreferences.output === "pdf";
+    return captureRenderInput({ facts: at, tree: liveTree, format, htmlPreview, markdownPdf });
+  }
+
+  /// A manual request already owns a snapshot. An automatic preview reads
+  /// the live source when it starts, so typing bursts can share one render.
+  /** @param {number} ticket @param {ReturnType<typeof capture> | null} manualInput */
+  async function render(ticket, manualInput = null) {
     const start = facts();
+    const manual = manualInput !== null;
     debug("preview: paint requested", start.format, start.hasSession);
     if (start.disposed) return;
-    // A render is happening, so a render that was merely scheduled is not.
-    clearDebounce();
+    // A manual request already cleared the debounce when it captured its input.
+    if (!manual) clearDebounce();
     // Every preview is compiled from the source in this tab. Results remain
     // in the frame only for the active view or an explicit user export.
     if (!start.paintsTheFrame) {
-      refreshFrame();
+      if (!manual) refreshFrame();
       return;
     }
-    const source = tree();
-    const capturedNavigation = start.navigation;
-    const capturedSource = start.source;
-    const capturedProjectDigest = start.projectDigest || "";
+    const captured = manualInput ?? capture(start);
+    const source = captured.tree;
+    const { format, htmlPreview, markdownPdf, main: capturedMain,
+      navigation: capturedNavigation, source: capturedSource, projectDigest: capturedProjectDigest } = captured;
+    const guard = { ticket, capturedNavigation, capturedSource, capturedMain,
+      strictSource: !manual && captured.strictSource };
+    const viewGuard = { ...guard, strictSource: false };
+    const preferences = manual ? JSON.stringify(captured.buildPreferences) : "";
+    /** @param {PreviewFacts} at */
+    const manualViewCurrent = (at) => !at.disposed && at.paintsTheFrame
+      && capturedNavigation === at.navigation && at.localExecution === captured.localExecution
+      && JSON.stringify(at.buildPreferences) === preferences
+      && (format !== "latex" || htmlPreview === (at.latexOutput === "html"))
+      && (format !== "typst" || htmlPreview === (at.typstOutput === "html"));
+    const abandoned = () => (manual && !manualViewCurrent(facts())) || coordinator.superseded(guard);
+    /** @param {PreviewFacts} at */
+    const viewCurrent = (at) => !at.disposed && at.paintsTheFrame
+      && (!manual || manualViewCurrent(at))
+      && (format !== "latex" || at.buildPreferences.engine === captured.buildPreferences.engine);
+    /** @param {PreviewFacts} at */
+    const viewCanPublish = (at) => viewCurrent(at) && !coordinator.superseded(viewGuard);
+    // An edit may overtake a manual build while its snapshot still compiles.
+    /** @param {PreviewFacts} [at] */
+    const staleManual = (at) => {
+      if (!manual) return false;
+      at ??= facts();
+      return capturedSource !== at.source || !manualViewCurrent(at);
+    };
+    if (manual && abandoned()) return;
     let identity = "";
-    const format = renderers.previewFormatOf(source.main);
-    // The saved output of a collaborator's run, for the draft to show under
-    // its code cells. A Typst draft gets the files Calepin stored. Set on
-    // every render so a stale one never lingers. Only the file the results
-    // were made from gets them.
-    const saved = start.runResults && start.runResults.path === source.main ? start.runResults : null;
-    source.quartoResults = format === "quarto" && saved?.cells ? { cells: saved.cells, inlines: saved.inlines ?? null, note: saved.note } : null;
-    source.calepinResults = format === "typst" && saved?.files ? { files: saved.files } : null;
     debug("preview: tree", source.main, format, Object.keys(source.texts || {}).length);
     // The collaboration session exists before its first document state arrives.
     // Rendering that placeholder used to call the renderer registry with an
@@ -183,8 +206,7 @@ export function createPreviewRenderer({
     // the pre-hydration placeholder above. Never leave the previous document
     // or its downloadable artifact on screen after select-all/delete.
     if (!String(source.texts?.[source.main] ?? "").trim()) {
-      if (patchedSource > capturedSource) return;
-      coordinator.commit(ticket);
+      if (!viewCanPublish(facts()) || staleManual() || patchedSource > capturedSource || !coordinator.commit(ticket)) return;
       status.clearDocx();
       framePreview.clear?.();
       onRendered("", capturedProjectDigest);
@@ -196,9 +218,6 @@ export function createPreviewRenderer({
     // The paged formats produce a flow page unless this browser has asked for
     // pages. Whether the source pane is open does not come into it: HTML is
     // the default output, and a reader is shown what an author is shown.
-    const htmlPreview = (format === "typst" && start.typstOutput === "html")
-      || (format === "latex" && start.latexOutput === "html");
-    const markdownPdf = ["markdown", "quarto"].includes(format) && start.buildPreferences.output === "pdf";
     const paged = (renderers.producesPdf(format) && !htmlPreview) || markdownPdf;
     const slow = format === "latex";
     // A render on this computer runs the document's code, which can take a
@@ -207,50 +226,38 @@ export function createPreviewRenderer({
     // there from here: their code runs only on an explicit Run.
     const explicitRun = format === "quarto" || format === "typst";
     const announced = paged || htmlPreview
-      || (!explicitRun && start.localExecution && start.buildPreferences?.backend === "local");
+      || (!explicitRun && captured.localExecution && captured.buildPreferences?.backend === "local");
     // Compiling while typing: a result for older text is still worth showing.
-    const continuousHtml = htmlPreview && format === "latex" && Boolean(start.latexContinuous);
-    // Shared by both guard points so asset fetching and compilation reject
-    // against the same captured navigation, source policy, and main path.
-    const capturedMain = source.main;
-    const guard = {
-      ticket,
-      capturedNavigation,
-      capturedSource,
-      strictSource: (slow && !continuousHtml) || format === "quarto",
-      capturedMain: source.main,
-    };
+    const continuousHtml = htmlPreview && format === "latex" && Boolean(captured.latexContinuous);
+    let beganStatus = false;
     const restoreProse = () => {
       const at = facts();
       if (!prose || patchedSource < 0 || at.disposed || !at.paintsTheFrame
           || capturedNavigation !== at.navigation || capturedSource !== at.source
           || capturedMain !== prose.tree.main || capturedMain !== tree().main || prose.key !== proseKey(at)) return false;
-      framePreview.publish(prose.page);
+      framePreview.publish(prose.page, null, prose.identity);
       patchedSource = -1;
       onRendered(prose.identity, prose.projectDigest);
       return true;
     };
     try {
-      // A manual render is the reader forcing a recompile, so it never takes
-      // the shortcut below. It is only looked at here; the compile takes it.
-      const manualWaiting = manualPending();
+      // Compiling by hand forces a new build, including when a page is cached.
       /** @param {string} id */
-      const keyOf = (id) => JSON.stringify([id, format, htmlPreview, markdownPdf, start.buildPreferences, start.localExecution, start.runDirectory ?? "", start.runResults?.updatedAt ?? "", [...(start.runDirectoryHas ?? [])].sort().join("\0")]);
+      const keyOf = captured.keyOf;
       // Keep the two LaTeX views independently so a PDF build cannot evict the HTML preview.
-      const slot = format === "latex" && htmlPreview ? `html\0${source.main}` : source.main;
+      const slot = captured.slot;
       const held = finished.get(slot);
       /** @type {string | undefined} */
       let early;
-      if (held && !manualWaiting) {
+      if (held && !manual) {
         // The identity depends on the texts, their digests and the main path,
         // not on the bytes of any figure, so taking it before the figures are
         // gathered gives the value the compile would have taken.
         early = await snapshotDigest(source);
-        if (coordinator.superseded(guard) || facts().disposed) return;
+        if (abandoned() || facts().disposed) return;
         if (keyOf(early) === held.key) {
           // Unchanged since it was drawn: no spinner, no compile, no fetch.
-          if (patchedSource > capturedSource) return;
-          coordinator.commit(ticket);
+          if (!viewCanPublish(facts()) || patchedSource > capturedSource || !coordinator.commit(ticket)) return;
           if (format === "latex" && htmlPreview && held.page.kind === "html") {
             prose = { key: proseKey(start), tree: proseTree(source), page: held.page, identity: early, projectDigest: capturedProjectDigest };
             patchedSource = -1;
@@ -266,12 +273,12 @@ export function createPreviewRenderer({
       // An empty pane gets the last page this file drew rather than nothing
       // while the new one compiles. The stored page is not awaited here, so a
       // fast render is never delayed by it.
-      if (!facts().everPainted && !(format === "latex" && !htmlPreview && start.buildPreferences.engine === "texyon")) {
+      if (!facts().everPainted && !staleManual() && !(format === "latex" && !htmlPreview && captured.buildPreferences.engine === "texyon")) {
         if (held) framePreview.publish(fresh(held.page));
         else {
           void lastPage(source.main).then((record) => {
             const at = facts();
-            if (!record || at.disposed || capturedNavigation !== at.navigation || at.everPainted || !at.paintsTheFrame) return;
+            if (!record || at.everPainted || !viewCanPublish(at) || staleManual(at)) return;
             framePreview.publish(record.kind === "pdf"
               ? { kind: "pdf", sha: record.identity, bytes: new Uint8Array(record.bytes).slice() }
               : { kind: "html", html: record.html, ...(Array.isArray(record.sources) ? { sources: record.sources } : {}) });
@@ -284,7 +291,10 @@ export function createPreviewRenderer({
       // difference between this and a pane that blanks for four seconds.
       // The spinner starts before the figures are fetched, because fetching
       // them is part of the wait.
-      if (announced) status.begin({ clearFailure: !facts().everPainted });
+      if (announced) {
+        status.begin({ clearFailure: !facts().everPainted });
+        beganStatus = true;
+      }
       // The figures, if this document has any. A figure not yet here is
       // awaited before the first compile that needs it, and the page that is
       // already up stays up meanwhile: rendering without them would produce a
@@ -303,14 +313,13 @@ export function createPreviewRenderer({
         const needsUrls = !paged && format !== "typst" && format !== "latex";
         const { held, missing } = await gather(source.digests, { urls: needsUrls ? "reference" : false });
         debug("preview: assets", Object.keys(held.assets || {}).length, missing);
-        if (coordinator.superseded(guard)) return;
+        if (abandoned()) return;
         // A figure whose blob is unavailable draws as a placeholder below,
         // for every format: no render is blocked on a missing figure.
-        source.assets = held.assets;
         // Authored figure URLs and cached Quarto output assets are both part
         // of this render. Keep both inventories when the figure collector
         // returns its authenticated blob URLs.
-        source.urls = { ...(source.urls || {}), ...held.urls };
+        attachRenderFigures(source, held);
         figures = held.references ?? [];
       }
       // Every figure the document names resolves to something: a project
@@ -318,16 +327,16 @@ export function createPreviewRenderer({
       const parsers = figureSyntaxReady(source);
       if (parsers) {
         await parsers;
-        if (coordinator.superseded(guard)) return;
+        if (abandoned()) return;
       }
       const { missing: missingFigures } = fillFigures(source, {
         references: referencedFigures(source),
-        resultsFiles: saved?.files ?? null,
+        resultsFiles: captured.runResults?.files ?? null,
       });
       // The live flow page names run figures by reference, as project
       // figures, so its HTML does not carry their bytes on every keystroke.
       if (!paged && format !== "typst" && format !== "latex") figures = [...figures, ...await referenceFigures(source)];
-      if (coordinator.superseded(guard)) return;
+      if (abandoned()) return;
       // Keep a transient source identity for diagnostics and race checks. It
       // is never sent to the server as a rendering name; shared results are a
       // separate upload of a local run's output, which this person can turn off.
@@ -335,23 +344,21 @@ export function createPreviewRenderer({
       // read, so a digest taken above is still this tree's identity.
       identity = early ?? await snapshotDigest(source);
       debug("preview: rendering", format, identity);
-      if (facts().disposed) return;
-      const manual = takeManual();
+      if (manual ? abandoned() : facts().disposed) return;
       let rendered;
       const title = await heading(source);
-      if (facts().disposed) return;
+      if (manual ? abandoned() : facts().disposed) return;
       /** @type {{ manual?: boolean, format?: string, warmLatexml?: boolean }} */
       const options = { ...(manual ? { manual: true } : {}) };
       if (htmlPreview) options.format = "html";
       if (htmlPreview && format === "latex" && !manual) options.warmLatexml = true;
-      const current = facts();
       // Run code is a switch that is off whenever a document opens and is
       // never stored. While it is off, a format set to this computer is
       // drawn by this browser's own renderer, and a document never runs on
       // this computer without consent. Quarto and Typst have no switch: they
       // are always drawn here as a draft, and their code runs only when Run
       // is pressed.
-      const build = !explicitRun && current.localExecution ? current.buildPreferences : { ...current.buildPreferences, backend: "browser" };
+      const build = !explicitRun && captured.localExecution ? captured.buildPreferences : { ...captured.buildPreferences, backend: "browser" };
       const liveTexyon = !manual && !htmlPreview && format === "latex"
         && build.engine === "texyon" && build.backend === "browser";
       const liveCurrent = () => {
@@ -360,11 +367,11 @@ export function createPreviewRenderer({
           && capturedSource === at.source && capturedMain === tree().main
           && at.paintsTheFrame && at.latexOutput !== "html"
           && at.buildPreferences.engine === "texyon"
-          && at.localExecution === start.localExecution;
+          && at.localExecution === captured.localExecution;
       };
       /** @type {import("../latex/texyon.js").TexyonPreview | undefined} */
       const texyonPreview = liveTexyon ? {
-        viewport: [Math.max(0, (start.viewerPage || 1) - 1), Math.max(0, start.viewerPage || 1)],
+        viewport: [Math.max(0, (captured.viewerPage || 1) - 1), Math.max(0, captured.viewerPage || 1)],
         onTail: (pages, result) => {
           if (!coordinator.isCommitted(ticket) || !liveCurrent()) return;
           if (result) {
@@ -377,30 +384,40 @@ export function createPreviewRenderer({
           if (pages.length) framePreview.publish({ kind: "texyon", pages, sha: identity }, capturedSource);
         },
       } : undefined;
-      rendered = await renderers.render(source, title, { ...options, ...(texyonPreview ? { texyonPreview } : {}), buildPreferences: build, project: slug });
+      rendered = await renderers.render(source, title, { ...options, ...(texyonPreview ? { texyonPreview } : {}), buildPreferences: build, project: slug,
+        canExecute: () => {
+          const at = facts();
+          const live = tree();
+          return at.localExecution && at.buildPreferences.backend === "local" && !at.disposed
+            && Boolean(at.buildsHere && at.mayEdit && !at.suggestOnly && at.desktop)
+            && capturedNavigation === at.navigation && capturedMain === live.main
+            && Boolean(source.main && source.main in live.texts)
+            && (!manual || manualViewCurrent(at));
+        },
+      });
       debug("preview: result", Boolean(rendered?.pdf), rendered?.ok, rendered?.failure?.message || "");
-      if (facts().disposed) return;
+      if (manual ? abandoned() : facts().disposed) return;
       // The compile queue merges jobs: this render may have been replaced by
       // another caller's (an agent's compile), and the result then describes
       // that tree. It is neither shown nor kept; the preview asks again.
       if (rendered?.compiledTree && rendered.compiledTree !== source) {
+        if (staleManual()) return;
         debug("preview: result is for another tree, rendering again");
         repaint();
         return;
       }
-      if (format === "latex" && !htmlPreview) status.recordLatex(rendered);
-      // Every other format keeps its tool's output too, so a failed Quarto
-      // or Typst run on this computer can show its whole log. Each render replaces the last one,
-      // including with "" when this one produced none.
-      else status.recordLog(rendered?.log || "");
-      status.recordSteps?.(rendered?.steps);
+      const recordOutput = () => {
+        if (format === "latex" && !htmlPreview) status.recordLatex(rendered);
+        else status.recordLog(rendered?.log || "");
+        status.recordSteps?.(rendered?.steps);
+      };
       const { html, pdf, artifact, artifactKind, synctex, diagnostics: said, log, sources } = rendered;
       // Quarto and Typst figures can come from the author's Run directory, so
       // the editor's file warning is replaced by one that says which it is.
       const figureWarnings = (format === "quarto" || format === "typst")
         ? missingFigures.map((figure) => ({
           severity: "warning",
-          message: start.runDirectoryHas?.has(figure.path)
+          message: captured.runDirectoryHas.includes(figure.path)
             ? m.preview_render_figure_in_run_directory({ name: figure.name })
             : m.preview_render_figure_not_found({ name: figure.name }),
           file: figure.file, line: figure.line, column: 1, end_line: figure.line, end_column: 1,
@@ -415,24 +432,27 @@ export function createPreviewRenderer({
       // Typst may show that intermediate progress while the queued render
       // catches up. Navigation and main-file changes still invalidate it;
       // LaTeX keeps its strict source guard.
-      if (format === "latex" && facts().buildPreferences.engine !== start.buildPreferences.engine) return;
-      if (coordinator.superseded(guard)) {
-        // Collaboration can emit a bookkeeping-only commit while a
-        // slow compile is running. Accept the result when the canonical tree
-        // is still byte-for-byte the one that produced it.
-        const unchanged = format === "latex" && coordinator.isNewer(ticket)
-          && capturedNavigation === facts().navigation
-          && identity === await snapshotDigest(tree());
-        if (!unchanged) return;
+      let publicationSource = capturedSource;
+      const at = facts();
+      if (!viewCanPublish(at)) return;
+      if ((manual || guard.strictSource) && capturedSource !== at.source) {
+        // A bookkeeping commit can advance the generation without changing
+        // LaTeX input. The digest verifies only the generation it read.
+        if (format !== "latex") return;
+        const liveSource = at.source;
+        const verified = await snapshotDigest(tree());
+        const current = facts();
+        if (identity !== verified || liveSource !== current.source || !viewCanPublish(current)) return;
+        publicationSource = liveSource;
       }
       if (liveTexyon && !liveCurrent()) return;
-      if (patchedSource > capturedSource) return;
-      coordinator.commit(ticket);
+      if (patchedSource > publicationSource || !coordinator.commit(ticket)) return;
+      recordOutput();
       if (rendered.ok !== false && rendered.texyonPages?.length) {
         onsynctex(null);
         status.clearDocx();
         status.succeeded();
-        framePreview.publish({ kind: "texyon", pages: rendered.texyonPages, sha: identity }, capturedSource);
+        framePreview.publish({ kind: "texyon", pages: rendered.texyonPages, sha: identity }, publicationSource);
         onRendered(identity, capturedProjectDigest);
         diagnostics.rendered({ page: false, diagnostics: contextual });
         return;
@@ -444,7 +464,7 @@ export function createPreviewRenderer({
         status.recordDocx({
           bytes: new Uint8Array(buffer.slice(0)),
           snapshot: identity,
-          source: capturedSource,
+          source: publicationSource,
           navigation: capturedNavigation,
         });
       } else if (artifactKind !== "docx") status.clearDocx();
@@ -471,7 +491,7 @@ export function createPreviewRenderer({
           prose = { key: proseKey(start), tree: proseTree(source), page: done.page, identity, projectDigest: capturedProjectDigest };
           patchedSource = -1;
         }
-        show(done, { identity, capturedProjectDigest, capturedSource });
+        show(done, { identity, capturedProjectDigest, capturedSource: publicationSource });
         if (rendered.ok !== false) keep(slot, source.main, done, identity);
         // SyncTeX is navigation metadata, not part of the rendered page.
         // Large maps can take long enough to decompress and index that
@@ -482,8 +502,8 @@ export function createPreviewRenderer({
             // one kept for the file.
             if (finished.get(slot) === done) done.synctex = parsed;
             const at = facts();
-            if (!at.disposed && coordinator.isCommitted(ticket)
-                && capturedNavigation === at.navigation && capturedSource === at.source) {
+            if (!at.disposed && (!manual || (manualViewCurrent(at) && capturedMain === tree().main)) && coordinator.isCommitted(ticket)
+                && capturedNavigation === at.navigation && publicationSource === at.source) {
               onsynctex(parsed);
             }
           }).catch(() => {
@@ -500,7 +520,7 @@ export function createPreviewRenderer({
       restoreProse();
       // No new page: an already painted page stays up transiently while the
       // diagnostics for the current source settle.
-      if (capturedSource !== facts().source) return;
+      if (publicationSource !== facts().source) return;
       // A log the parser found nothing in is still the only account there
       // is of what happened, and its last lines are where an engine says
       // why it stopped.
@@ -521,17 +541,18 @@ export function createPreviewRenderer({
       if (!facts().everPainted) {
         const page = await renderers.failurePage(await heading(source), format).catch(() => null);
         const at = facts();
-        if (!at.disposed && page && coordinator.atLeastCommitted(ticket) && capturedNavigation === at.navigation) {
+        if (page && coordinator.isCommitted(ticket) && viewCurrent(at) && capturedNavigation === at.navigation
+            && capturedMain === tree().main && publicationSource === at.source) {
           send({ type: "preview", html: page });
         }
       }
     } catch (error) {
+      if (error?.name === "AbortError" || error?.name === "Canceled") return;
       // Not a document that did not compile: a renderer that could not be
       // fetched, which is this page's problem rather than the author's.
       const at = facts();
-      const stillCurrent = capturedNavigation === at.navigation
-        && (!(paged || slow) || continuousHtml || capturedSource === at.source);
-      if (coordinator.isNewer(ticket) && stillCurrent && error.name !== "Superseded") {
+      const sourceCurrent = !(paged || slow) || continuousHtml || capturedSource === at.source;
+      if (viewCanPublish(at) && sourceCurrent && !staleManual(at) && error.name !== "Superseded") {
         // The same string the status is set to, said once: what the reader is
         // told and what the diagnostics record must not be able to differ.
         const reason = String(error.message || m.preview_render_could_not_render());
@@ -544,16 +565,21 @@ export function createPreviewRenderer({
         });
       }
     } finally {
-      // Only the newest render owns the spinner. An older one finishing
-      // afterwards must not turn it off under a newer one. This render may
-      // have committed its own ticket by now, so the test is "nothing newer
-      // committed", not "not yet committed".
-      if (announced && coordinator.atLeastCommitted(ticket)) status.finish();
+      // A frame claim may supersede this render, but the coordinator waits
+      // for its cleanup before starting another render.
+      if (beganStatus) status.finish();
     }
   }
+  render.requestManual = () => {
+    const at = facts();
+    if (at.disposed || !at.paintsTheFrame) return;
+    const captured = capture(at);
+    clearDebounce();
+    return coordinator.requestManual((ticket) => render(ticket, captured));
+  };
   render.patchProse = () => {
     const at = facts();
-    if (!prose || at.disposed || !at.paintsTheFrame || at.format !== "latex" || at.latexOutput !== "html" || manualPending() || prose.key !== proseKey(at)) return false;
+    if (!prose || at.disposed || !at.paintsTheFrame || at.format !== "latex" || at.latexOutput !== "html" || coordinator.manualQueued || prose.key !== proseKey(at)) return false;
     const html = patchLatexProse(prose.tree, proseTree(tree()), prose.page.html, prose.page.sources);
     if (html === null) return false;
     onRendered("", "");

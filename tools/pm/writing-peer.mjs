@@ -37,7 +37,7 @@ export async function checkWritingPeer(page, peer, source, format, savedSource) 
   await peer.keyboard.press("End");
   await Promise.all([page.keyboard.type("Carefully "), peer.keyboard.type(" It frames the question.")]);
   const concurrent = visualEdited.replace(priorLineText, `${priorLineText} It frames the question.`);
-  await page.waitForFunction(text => document.querySelector(".cm-content")?.textContent.includes(text), "It frames the question.");
+  await page.waitForFunction(expected => document.querySelector(".pm-paper")?.pmV2?.getSnapshot().source === expected, concurrent);
 
   await peer.waitForFunction(() => document.querySelector(".cm-content")?.textContent.includes("Carefully Suppose that"));
   assert.equal(await sourceText(peer), concurrent, `${format}: combined source`);
@@ -50,14 +50,14 @@ export async function checkWritingPeer(page, peer, source, format, savedSource) 
     if (await originalPassage.evaluate(el => el.textContent.trimStart().startsWith("Suppose"))) break;
   }
   const afterOwnerUndo = source.replace(priorLineText, `${priorLineText} It frames the question.`);
-  await page.waitForFunction(text => document.querySelector(".cm-content")?.textContent.includes(text), "It frames the question.");
+  await page.waitForFunction(expected => document.querySelector(".pm-paper")?.pmV2?.getSnapshot().source === expected, afterOwnerUndo);
   await peer.waitForFunction(expected => [...document.querySelectorAll(".cm-content .cm-line")].map(n => n.textContent).join("\n") === expected, afterOwnerUndo);
   assert.equal(await sourceText(peer), afterOwnerUndo, `${format}: owner undo preserves peer source edit`);
   for (let i = 0; i < " It frames the question.".length; i++) {
     await peer.keyboard.press("Control+z");
     if (await peerLine.textContent() === priorLineText) break;
   }
-  await page.waitForFunction(line => [...document.querySelectorAll(".cm-line")].some(el => el.textContent === line), priorLineText);
+  await page.waitForFunction(expected => document.querySelector(".pm-paper")?.pmV2?.getSnapshot().source === expected, source);
   assert.equal(await sourceText(peer), source, `${format}: peer undo restores exact full source`);
   await peerMode.click();
   await peerEditor.waitFor({ state: "visible" });

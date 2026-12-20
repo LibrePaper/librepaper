@@ -23,13 +23,14 @@
 // writer sets the commit origin first and does all its reads before its first
 // write.
 //
-// AnchorIndex keeps each file's resolved offsets for the session, so an edit
-// resolves no cursor. Only the anchors an edit touched get cursors written.
+// AnchorIndex keeps each file's resolved offsets for the session. A local
+// edit checks stored cursors only when it changes an endpoint or inserts at
+// an anchor edge. An edit that preserves the stored span keeps its place.
 //
 // Offsets are UTF-16 everywhere, the same as CodeMirror and loro-crdt in JS.
 
 import { loroClasses } from "./loro-classes.js";
-import { cursorAt } from "./loro-cursor.js";
+import { charWidth, cursorAt, cursorPos, fileText, lastCharStart } from "./loro-cursor.js";
 import { CHANGES, resolveFile } from "./track-changes.js";
 
 export const ANCHORS = "anchors";
@@ -46,9 +47,11 @@ export const CONTEXT_UNITS = 32;
  *   is gone.
  *   collapsed: attached, but its cursors resolve to to <= from.
  *   unresolved: a cursor cannot be resolved at all.
- * @typedef {Anchor & { state: "kept" | "set", touched: boolean, movedFrom?: string }} PlannedAnchor
+ * @typedef {Anchor & { state: "kept" | "set", touched: boolean, checkCursors?: boolean, repinned?: boolean, movedFrom?: string }} PlannedAnchor
  *   touched: its text was cut, overlapped by a deletion, or re-pinned in this
  *   operation. False for an anchor that only shifted or grew.
+ *   checkCursors: an insertion landed at an edge that may have a stale cursor.
+ *   repinned: the move planner found the anchor's deleted text in an insertion.
  * @typedef {{ id: string, edit: number, start: number, end: number }} FragmentRange
  *   edit is the index of the deleting edit in the file's edits. start and end
  *   are offsets within that edit's deleted text.
@@ -59,6 +62,10 @@ export const CONTEXT_UNITS = 32;
  *   attached anchor holds just the piece it took, with side "head" or "tail".
  *   Such an entry rejoins the anchor when the piece comes back at the edge it
  *   was cut from, and the anchor must still be attached in the same file.
+ * @typedef {{ fileId: string, at: number }} EditSite
+ * @typedef {{ site: EditSite, text: string, offset: number }} RestoreCut
+ * @typedef {{ text: string, held: Held[], cut?: EditSite, restore?: RestoreCut }} RememberedDeletion
+ * @typedef {{ paste: EditSite, text: string, held: Held[], restore: RestoreCut }} PaddedMove
  * @typedef {{ id: string, text: string, at: number }} CreatedFragment
  *   A fragment that the deletions of one list created. at is the gap it sits
  *   in, as an offset into the text after every edit of the list.
@@ -87,11 +94,14 @@ function movedNewline(hay, text) {
 // What the session deleted, oldest first. Each entry keeps the pieces that the
 // deletion took: anchors taken whole, and the head or tail of an anchor cut at
 // one end, with their offsets in the deleted text. An entry leaves the memory
-// when an insertion applies it (see planOperation), or when forget removes its
-// last piece. An entry whose pieces applied nothing stays for a later insertion.
+// when an insertion applies it, or when forget removes its last piece. A
+// cut followed by a padded paste can also remain as an undo-only entry.
 export class MoveMemory {
   #limit;
+  /** @type {RememberedDeletion[]} */
   #entries = [];
+  /** @type {PaddedMove[]} */
+  #moves = [];
 
   /** @param {number} [limit] how many deletions are remembered */
   constructor(limit = 32) {
@@ -101,10 +111,21 @@ export class MoveMemory {
   /**
    * @param {string} text deleted text
    * @param {Held[]} held anchors the deletion took whole or cut at one end, with offsets relative to text
+   * @param {EditSite} [cut]
+   * @param {boolean} [fromHistory]
    */
-  remember(text, held) {
+  remember(text, held, cut, fromHistory) {
     if (!text || !held || held.length === 0) return;
-    this.#entries.push({ text, held: held.map((h) => ({ ...h })) });
+    /** @type {RememberedDeletion} */
+    const entry = { text, cut, held: held.map(h => ({ ...h })) };
+    // A manual deletion of the moved word can itself be undone. Leave
+    // pending moves alone until history removes the actual padded paste.
+    const moveIndex = fromHistory && cut ? this.#moves.findLastIndex(move =>
+      move.text === text && move.paste.fileId === cut.fileId && move.paste.at === cut.at &&
+      move.held.length === held.length && move.held.every(piece => held.some(h =>
+        h.id === piece.id && !h.side && h.offset === move.restore.offset && h.text === piece.text))) : -1;
+    if (moveIndex >= 0) entry.restore = this.#moves.splice(moveIndex, 1)[0].restore;
+    this.#entries.push(entry);
     while (this.#entries.length > this.#limit) this.#entries.shift();
   }
 
@@ -120,24 +141,75 @@ export class MoveMemory {
    * @param {number} [below] only entries below this index are scanned, so a
    *   caller passes the last hit's index to pass over an entry whose pieces did
    *   not apply. By default every entry is scanned.
-   * @returns {{ entry: { text: string, held: Held[] }, index: number, at: number, shift: number } | null}
+   * @param {Map<RememberedDeletion, number> | null} [historyGroup] gives the
+   *   occurrences proven by a group of consecutive cuts.
+   * @param {EditSite} [historySite] location of a local undo or redo insertion
+   * @returns {{ entry: RememberedDeletion, index: number, at: number, shift: number, length: number } | null}
    *   at is where the text starts in `inserted`, as it was or with its newline
    *   moved (see movedNewline); a held offset lands at `at + shift + offset`.
    */
-  find(inserted, free = () => true, below = this.#entries.length) {
+  find(inserted, free = () => true, below = Infinity, historyGroup, historySite) {
     for (let i = Math.min(below, this.#entries.length) - 1; i >= 0; i--) {
       const entry = this.#entries[i];
-      const hit = once(inserted, entry.text, 0) ?? movedNewline(inserted, entry.text);
-      if (!hit || !free(hit.at, hit.at + entry.text.length)) continue;
-      return { entry, index: i, at: hit.at, shift: hit.shift };
+      const at = historyGroup?.get(entry);
+      const hit = at === undefined
+        ? once(inserted, entry.text, 0) ?? movedNewline(inserted, entry.text)
+        : { at, shift: 0 };
+      if (hit && free(hit.at, hit.at + entry.text.length)) {
+        return { entry, index: i, ...hit, length: entry.text.length };
+      }
+      const restore = entry.restore;
+      if (restore && historySite && historySite.fileId === restore.site.fileId && historySite.at === restore.site.at &&
+          inserted === restore.text && free(0, inserted.length)) {
+        return { entry, index: i, at: 0, shift: -restore.offset, length: inserted.length };
+      }
     }
     return null;
   }
 
   /**
+   * A local history insertion can restore several cuts of the same edge at
+   * once. Require consecutive entries that cover the entire insertion so one
+   * remembered trim cannot interpret a redone paste as a grouped restoration.
+   * @param {{ at: number, text: string }} insertion
+   * @param {Anchor[]} anchors
+   * @returns {Map<RememberedDeletion, number> | null}
+   */
+  historyGroup(insertion, anchors) {
+    const newest = this.#entries.at(-1);
+    const side = newest?.held[0]?.side;
+    if (!newest || !side || this.#entries.length < 2) return null;
+    const edge = insertion.at + (side === "head" ? insertion.text.length : 0);
+    const ids = new Set(newest.held.map((h) => h.id));
+    for (const id of ids) {
+      const anchor = anchors.find((a) => a.id === id);
+      if (!anchor || !attached(anchor) || (side === "head" ? anchor.from : anchor.to) !== edge) return null;
+    }
+    const group = new Map();
+    let used = 0;
+    for (let i = this.#entries.length - 1; i >= 0; i--) {
+      const entry = this.#entries[i];
+      if (entry.held.length !== ids.size || entry.held.some((h) =>
+        !ids.has(h.id) || h.side !== side || h.offset !== 0 || h.text !== entry.text)) return null;
+      const at = side === "head" ? insertion.text.length - used - entry.text.length : used;
+      if (at < 0 || !insertion.text.startsWith(entry.text, at)) return null;
+      group.set(entry, at);
+      used += entry.text.length;
+      if (used === insertion.text.length) return group.size > 1 ? group : null;
+    }
+    return null;
+  }
+
+  /** @param {PaddedMove} move */
+  rememberPaddedPaste(move) {
+    this.#moves.push(move);
+    if (this.#moves.length > this.#limit) this.#moves.shift();
+  }
+
+  /**
    * Removes an entry that find returned. Entries match by identity, so an
    * entry that is already gone is left alone.
-   * @param {{ text: string, held: Held[] }} entry
+   * @param {RememberedDeletion} entry
    */
   drop(entry) {
     const i = this.#entries.indexOf(entry);
@@ -153,11 +225,11 @@ export class MoveMemory {
    * @param {string} id
    */
   forget(id) {
-    for (let i = this.#entries.length - 1; i >= 0; i--) {
-      const entry = this.#entries[i];
-      entry.held = entry.held.filter((h) => h.id !== id);
-      if (entry.held.length === 0) this.#entries.splice(i, 1);
+    for (const entry of [...this.#entries, ...this.#moves]) {
+      entry.held = entry.held.filter(h => h.id !== id);
     }
+    this.#entries = this.#entries.filter(entry => entry.held.length);
+    this.#moves = this.#moves.filter(move => move.held.length);
   }
 
   get size() {
@@ -184,11 +256,12 @@ export class MoveMemory {
  *
  * @param {{ fileId: string, before: string, anchors: Anchor[], edits: Edit[], fragments?: FragmentRange[] }[]} files
  * @param {MoveMemory} memory
- * @param {{ context?: number, foreign?: boolean }} [opts] foreign: a remote text
- *   change (see AnchorIndex). Phase 2 is skipped and nothing is remembered.
+ * @param {{ context?: number, foreign?: boolean, fromHistory?: boolean }} [opts]
+ *   foreign: a remote text change. Phase 2 is skipped and nothing is remembered.
+ *   fromHistory: a local undo or redo can restore several cuts in one insertion.
  * @returns {{ files: { fileId: string, after: string, anchors: PlannedAnchor[] }[] }}
  */
-export function planOperation(files, memory, { context = CONTEXT_UNITS, foreign = false } = {}) {
+export function planOperation(files, memory, { context = CONTEXT_UNITS, foreign = false, fromHistory = false } = {}) {
   const work = files.map((file) => ({
     fileId: file.fileId,
     before: file.before,
@@ -258,13 +331,15 @@ export function planOperation(files, memory, { context = CONTEXT_UNITS, foreign 
             if (a.from !== from || a.to !== to) moved.add(a);
           }
         }
-        if (held.length > 0) memory.remember(deleted, held);
+        // A grouped history delta addresses the text before any of its edits.
+        if (held.length > 0) memory.remember(deleted, held, { fileId: w.fileId, at: edit.from }, fromHistory);
       }
       // Earlier insertions of this batch follow this edit, in running coordinates.
       followInserts(w.inserts, ef, et, n);
       if (n > 0) {
         for (const a of w.anchors) {
           if (!attached(a)) continue;
+          if (!foreign && (ef === a.from || ef === a.to)) a.checkCursors = true;
           // An anchor the deletion overlapped takes the new text inside it.
           // Otherwise the start side is Left: an insertion at the start moves the
           // anchor. The end side is Right: an insertion at the end stays outside.
@@ -286,8 +361,8 @@ export function planOperation(files, memory, { context = CONTEXT_UNITS, foreign 
       adj += n - (et - ef);
     }
     w.after = cur;
-    // A moved anchor is written again so that its cursors are checked. Its quote
-    // keys stay as they are: a change inside the passage must show as modified.
+    // The plan carries the new offsets. The writer keeps the same quote so
+    // that a change inside the passage shows as modified.
     for (const a of moved) if (attached(a)) a.state = "set";
   }
 
@@ -306,14 +381,16 @@ export function planOperation(files, memory, { context = CONTEXT_UNITS, foreign 
       /** @type {{ from: number, to: number }[]} */
       const claimed = [];
       const free = (from, to) => !claimed.some((c) => from < c.to && to > c.from);
+      const historyGroup = fromHistory ? memory.historyGroup(ins, w.anchors) : null;
+      const historySite = fromHistory ? { fileId: w.fileId, at: ins.at } : undefined;
       // Each find looks below the last hit, so an entry whose pieces did not
       // apply is passed over, and does not shadow an older entry with the same
       // text.
       let below = memory.size;
-      for (let hit = memory.find(ins.text, free, below); hit; hit = memory.find(ins.text, free, below)) {
+      for (let hit = memory.find(ins.text, free, below, historyGroup, historySite); hit; hit = memory.find(ins.text, free, below, historyGroup, historySite)) {
         const { entry } = hit;
         below = hit.index;
-        let applied = false;
+        let applied = 0;
         for (const h of entry.held) {
           if (!h.text) continue;
           const owner = work.find((o) => o.anchors.some((a) => a.id === h.id));
@@ -330,7 +407,8 @@ export function planOperation(files, memory, { context = CONTEXT_UNITS, foreign 
             else anchor.to = to;
             anchor.state = "set";
             anchor.touched = true;
-            applied = true;
+            anchor.repinned = true;
+            applied++;
             continue;
           }
           // A record with no length has no span to bring back.
@@ -351,13 +429,27 @@ export function planOperation(files, memory, { context = CONTEXT_UNITS, foreign 
             unresolved: false,
             state: "set",
             touched: true,
+            repinned: true,
           };
           if (owner !== w) pinned.movedFrom = owner.fileId;
           w.anchors.push(pinned);
-          applied = true;
+          applied++;
         }
         if (applied) {
-          claimed.push({ from: hit.at, to: hit.at + entry.text.length });
+          claimed.push({ from: hit.at, to: hit.at + hit.length });
+          // A complete padded paste can be undone back to its original cut.
+          // Pasting that exact text again reestablishes the same provenance.
+          const paste = { fileId: w.fileId, at: ins.at };
+          if (applied === entry.held.length && hit.shift === 0) {
+            if (entry.restore && ins.text === entry.text) {
+              memory.rememberPaddedPaste({ paste, text: ins.text, held: entry.held, restore: entry.restore });
+            } else if (entry.cut && ins.text.length > entry.text.length &&
+                entry.held.every(h => !h.side && h.offset === 0 && h.text === entry.text) &&
+                !(ins.text.slice(0, hit.at) + ins.text.slice(hit.at + entry.text.length)).trim()) {
+              const restore = { site: entry.cut, text: entry.text, offset: hit.at };
+              memory.rememberPaddedPaste({ paste, text: ins.text, held: entry.held, restore });
+            }
+          }
           memory.drop(entry);
         }
       }
@@ -398,37 +490,6 @@ function attached(a) {
 
 // ---------------------------------------------------------------------------
 // Loro layer
-
-function fileText(doc, fileId) {
-  const text = /** @type {any} */ (doc.getMap("files").get(fileId));
-  return text && typeof text.toString === "function" && typeof text.getCursor === "function" ? text : null;
-}
-
-// The offset, and whether the cursor is stale, that a stored cursor resolves to
-// in text, or null. A cursor made for another text does not resolve here.
-function cursorPos(doc, text, bytes) {
-  try {
-    const cursor = loroClasses.Cursor.decode(bytes);
-    if (!text || String(cursor.containerId()) !== String(text.id)) return null;
-    const result = doc.getCursorPos(cursor);
-    if (!result || typeof result.offset !== "number") return null;
-    return { offset: result.offset, stale: Boolean(result.update) };
-  } catch {
-    return null;
-  }
-}
-
-function charWidth(body, pos) {
-  const hi = body.charCodeAt(pos);
-  const lo = body.charCodeAt(pos + 1);
-  return hi >= 0xd800 && hi <= 0xdbff && lo >= 0xdc00 && lo <= 0xdfff ? 2 : 1;
-}
-
-function lastCharStart(body, to) {
-  const lo = body.charCodeAt(to - 1);
-  const hi = to >= 2 ? body.charCodeAt(to - 2) : 0;
-  return lo >= 0xdc00 && lo <= 0xdfff && hi >= 0xd800 && hi <= 0xdbff ? to - 2 : to - 1;
-}
 
 const isBytes = (v) => v instanceof Uint8Array;
 const isNum = (v) => typeof v === "number" && Number.isFinite(v);
@@ -477,14 +538,14 @@ function detachedPlace(fileId, old, { length, fragment, offset }) {
 }
 
 // The span the stored cursors resolve to now, or null without a span.
-function resolvedSpan(doc, text, place) {
+function resolvedSpan(doc, text, place, body) {
   const startBytes = place?.start;
   const endBytes = place?.end;
   if (!(startBytes instanceof Uint8Array) || !(endBytes instanceof Uint8Array)) return null;
   const s = cursorPos(doc, text, startBytes);
   const e = cursorPos(doc, text, endBytes);
   if (!s || !e) return null;
-  const to = e.stale ? e.offset : e.offset + charWidth(text.toString(), e.offset);
+  const to = e.stale ? e.offset : e.offset + charWidth(body, e.offset);
   return { from: s.offset, to: Math.max(to, s.offset) };
 }
 
@@ -618,12 +679,12 @@ function isLowSurrogate(body, at) {
 }
 
 /**
- * Writes the anchors marked "set" in a plan. A detached record keeps its
- * cursors. An attached anchor that was touched gets both cursors, fresh. One
- * that only shifted (touched false) is skipped: its cursors follow its text.
- * A plan built by hand has no touched flag: there a cursor is written only
- * when the stored one resolves to another offset, and a record coming back
- * from detached, or from another file, always gets both. Does not commit.
+ * Writes the anchors marked "set" in a plan that were touched, and checks
+ * anchors with an insertion at either edge. An edit can keep the stored place
+ * when it already resolves to the desired span. This lets a concurrent move
+ * keep its destination when the edit only trimmed its source. A move or a
+ * rejoined piece takes fresh cursors. A detached record keeps its cursors.
+ * Does not commit.
  *
  * @param {import("loro-crdt").LoroDoc} doc
  * @param {{ files: { fileId: string, after: string, anchors: PlannedAnchor[] }[] }} planned
@@ -637,9 +698,10 @@ export function writeAnchors(doc, planned) {
   const pending = [];
   for (const file of planned.files) {
     const text = fileText(doc, file.fileId);
+    let body;
     for (const a of file.anchors) {
-      if (a.state !== "set") continue;
-      if (!a.detached && a.touched === false) continue;
+      if (a.state !== "set" && !a.checkCursors) continue;
+      if (!a.detached && a.touched === false && !a.checkCursors) continue;
       const record = map.get(a.id);
       if (!(record instanceof loroClasses.LoroMap)) continue;
       const old = placeOf(record);
@@ -649,18 +711,28 @@ export function writeAnchors(doc, planned) {
         continue;
       }
       if (!text || !(a.to > a.from)) continue;
-      const body = text.toString();
+      body ??= text.toString();
       const start = cursorAt(text, a.from, -1, body);
       const end = cursorAt(text, lastCharStart(body, a.to), 1, body);
       if (!start || !end) continue;
-      const reattach = !old || old.detached || old.file !== file.fileId;
-      const have = a.touched === true || reattach ? null : resolvedSpan(doc, text, old);
-      const next = {
-        file: file.fileId,
-        start: have && have.from === a.from && old?.start ? old.start : start.encode(),
-        end: have && have.to === a.to && old?.end ? old.end : end.encode(),
-      };
-      pending.push({ id: a.id, record, place: samePlace(record, next) ? null : next });
+      const next = { file: file.fileId, start: start.encode(), end: end.encode() };
+      if (samePlace(record, next)) {
+        pending.push({ id: a.id, record, place: null });
+        continue;
+      }
+      const have = !a.repinned && old && !old.detached && old.file === file.fileId
+        ? resolvedSpan(doc, text, old, body)
+        : null;
+      if (have?.from === a.from && have.to === a.to) {
+        pending.push({ id: a.id, record, place: null });
+        continue;
+      }
+      // A plan built by hand can keep an individual endpoint that agrees.
+      if (a.touched === undefined && have) {
+        if (have.from === a.from && old?.start) next.start = old.start;
+        if (have.to === a.to && old?.end) next.end = old.end;
+      }
+      pending.push({ id: a.id, record, place: next });
     }
   }
   // Pass 2 writes. The commit origin is set before the first write, so the
@@ -703,7 +775,7 @@ export function markCollapsed(doc, fileId) {
  * @param {import("loro-crdt").LoroDoc} doc
  * @param {{ fileId: string, before: string, anchors: Anchor[], edits: Edit[], fragments?: FragmentRange[] }[]} files
  * @param {MoveMemory} memory
- * @param {{ context?: number, others?: { fileId: string, before: string, anchors: Anchor[], edits: Edit[] }[] }} [opts]
+ * @param {{ context?: number, fromHistory?: boolean, others?: { fileId: string, before: string, anchors: Anchor[], edits: Edit[] }[] }} [opts]
  *   others: the pseudo-files for files this operation does not name, each with
  *   its detached anchors. When given, the document is not scanned.
  * @returns {{ files: { fileId: string, after: string, anchors: PlannedAnchor[] }[] }}
@@ -873,6 +945,22 @@ export function composeEdits(lists) {
     delta += listDelta;
   }
   return out;
+}
+
+/** Prepare one anchor-index operation from local edit batches in transaction order.
+ * Read the old source and created fragments only when an edit deletes text.
+ * @param {{edits: Edit[]}[]} steps
+ * @param {() => string} beforeSource
+ * @param {() => CreatedFragment[]} createdFragments
+ */
+export function planCommentAnchorFollowing(steps, beforeSource, createdFragments) {
+  if (!steps.length) return null;
+  const edits = composeEdits(steps.map(({ edits }) => edits));
+  const deletes = edits.some((edit) => edit.to > edit.from);
+  const fragments = deletes
+    ? fragmentRangesFor(beforeSource(), edits, createdFragments())
+    : [];
+  return { edits, fragments };
 }
 
 /**
@@ -1085,8 +1173,8 @@ function toAnchor(a) {
 
 /**
  * The resolved anchors of each file, kept current in this session. Local
- * operations go through record() and shift the cache with the planner, so an
- * edit resolves no cursor. Remote text changes shift the cache in foreign mode,
+ * operations go through record() and shift the cache with the planner. Remote
+ * text changes shift the cache in foreign mode,
  * and the records another session changed are resolved again on import.
  *
  * An undo or redo in a file that is not on screen produces no editor
@@ -1181,8 +1269,8 @@ export class AnchorIndex {
 
   /**
    * Records an operation whose text is already in the document. The cached
-   * text and anchors are the before state, so no cursor is resolved. The cache
-   * takes the planned text and anchors of every file in the plan. Files must be
+   * text and anchors are the before state. The cache takes the planned text
+   * and anchors of every file in the plan. Files must be
    * cached before their text is edited. Does not commit.
    *
    * The detached anchors of the other cached files are the only ones a paste
@@ -1192,7 +1280,7 @@ export class AnchorIndex {
    *
    * @param {{ fileId: string, edits: Edit[], fragments?: FragmentRange[] }[]} files
    * @param {MoveMemory} memory
-   * @param {{ context?: number }} [opts]
+   * @param {{ context?: number, fromHistory?: boolean }} [opts]
    * @returns {{ files: { fileId: string, after: string, anchors: PlannedAnchor[] }[] }}
    */
   record(files, memory, opts) {
@@ -1234,7 +1322,7 @@ export class AnchorIndex {
   /**
    * Applies the edits to each file's text, commits, records them with
    * record(), and commits the anchor work under ANCHORS_ORIGIN. Like
-   * applyOperation, but with no cursor resolution. Returns the plan.
+   * applyOperation, but uses the cache for the before state. Returns the plan.
    *
    * @param {{ fileId: string, edits: Edit[], fragments?: FragmentRange[] }[]} files
    * @param {MoveMemory} memory
@@ -1273,8 +1361,8 @@ export class AnchorIndex {
    * For each import batch: a cached file whose entry in the files root changed
    * is loaded again first, since a restored file keeps its id with a new text
    * container; then the cached files' text deltas shift their anchors in
-   * foreign mode, and the records that the batch changed are resolved again by
-   * refresh(). Imports are the only remote change, so no other batch is read.
+   * foreign mode and resolve endpoints near an edit. Records that the batch
+   * changed are resolved again by refresh().
    *
    * @param {MoveMemory} memory the session's memory, the one its edits are recorded with
    * @returns {() => void} the unsubscribe function
@@ -1317,7 +1405,7 @@ export class AnchorIndex {
             const fragments = fragmentRangesFor(this.get(fileId).text, composed, created);
             return { fileId, edits: composed, fragments };
           });
-          this.record(files, memory);
+          this.record(files, memory, { fromHistory: true });
           this.#doc.commit({ origin: ANCHORS_ORIGIN });
         }
         return;
@@ -1504,6 +1592,22 @@ export class AnchorIndex {
       this.#scratch,
       { foreign: true },
     ).files;
-    this.#files.set(fileId, { text: file.after, anchors: file.anchors.map(toAnchor) });
+    const records = this.#doc.getMap(ANCHORS);
+    const touchesEndpoint = (offset) => edits.some(({ from, to }) => from <= offset && offset <= to);
+    const anchors = file.anchors.map((planned, index) => {
+      const before = entry.anchors[index];
+      // An edit at an endpoint can change where a stale cursor resolves. A
+      // replacement delta also cannot tell which side of the inserted text
+      // a deleted endpoint belongs on.
+      if (!before.detached && !before.unresolved &&
+          (before.collapsed || touchesEndpoint(before.from) || touchesEndpoint(before.to))) {
+        const value = records.get(planned.id);
+        if (value instanceof loroClasses.LoroMap && placeOf(value)?.file === fileId) {
+          return toAnchor(recordAnchor(this.#doc, planned.id, value, fileId, file.after));
+        }
+      }
+      return toAnchor(planned);
+    });
+    this.#files.set(fileId, { text: file.after, anchors });
   }
 }

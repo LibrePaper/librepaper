@@ -144,3 +144,30 @@ console.log("frame-preview: figures reach the frame once per frame, ahead of the
   preview.replay();
   assert.equal(sent.at(-1).changed.length, 1, "a new frame gets the full document");
 }
+
+// Only the last delivered, identified render can supply an export.
+{
+  const { preview } = harness();
+  const draft = { kind: "html", html: "<p>draft B</p>" };
+  const lastRun = { kind: "html", html: "<p>run A</p>" };
+
+  preview.publish(draft, 2, "source-b");
+  assert.equal(preview.exportPreview()?.identity, "source-b");
+
+  preview.publish(lastRun, 1);
+  assert.equal(preview.preview()?.html, lastRun.html);
+  assert.equal(preview.exportPreview(), null, "Last Run does not inherit the draft's identity");
+
+  preview.publish(draft, 2, "source-b");
+  preview.publish({ kind: "pdf", bytes: Uint8Array.of(1) }, 2, "source-b");
+  assert.equal(preview.exportPreview(), null, "the HTML frame did not receive the PDF");
+
+  preview.publish(draft, 2, "source-b");
+  preview.navigate(true);
+  assert.equal(preview.exportPreview(), null, "the new frame has not received a page");
+  preview.markReady();
+  preview.replay();
+  assert.equal(preview.exportPreview()?.identity, "source-b");
+  preview.invalidateExport();
+  assert.equal(preview.exportPreview(), null, "a renderer change invalidates export reuse");
+}

@@ -1,4 +1,5 @@
-import { escapeNativeText, paragraphStartEscape } from "../prosemirror-shared/native.js";
+import { escapeInlineText } from "./escapes.js";
+import { paragraphStartEscape } from "../prosemirror-shared/native.js";
 import { nativeField } from "./field-spelling.js";
 import { changedMiddle, edge } from "./graphemes.js";
 import { inlineChanges } from "./mark-range.js";
@@ -82,14 +83,6 @@ function render(format, source, preferred, before, added, after, attempt) {
   return { raw, caret };
 }
 
-function escapeReplacement(text, format) {
-  if (format === "org") return text;
-  const raw = escapeNativeText(text, format);
-  if (format === "markdown" || format === "quarto") return raw.replace(/[$^~]/g, "\\$&");
-  if (format === "typst") return raw.replace(/[/`]/g, "\\$&");
-  return raw;
-}
-
 /**
  * Rewrite the native runs touching a text selection, merging sibling prose
  * paragraphs when the selection includes their separator.
@@ -166,7 +159,7 @@ export function planReplaceRange(snapshot, { pieces, from, to, text, runs = unde
       input.map(run => run.text).join("") !== text) return null;
   const kind = window[0].kind;
   const added = input.flatMap(run => run.text.split(/(\s+)/u).filter(Boolean)
-    .map(value => ({ raw: escapeReplacement(value, format), value, marks: run.marks, kind, space: /^\s+$/u.test(value) })));
+    .map(value => ({ raw: escapeInlineText(value, format), value, marks: run.marks, kind, space: /^\s+$/u.test(value) })));
   const expectedInline = [...inline.slice(0, start), ...before, ...added, ...after, ...inline.slice(end + 1)];
   const wanted = JSON.stringify(signature(snapshot.blocks, source, target, expectedInline));
   const comments = snapshot.commentSpans.map(span => source.slice(span.from, span.to));

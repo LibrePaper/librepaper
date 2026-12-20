@@ -62,6 +62,19 @@ export async function checkV2Citation(page) {
     await dialog.waitFor({ state: "hidden" });
     await caret("Body", 2);
     await action.click();
+    // Restoring the opening source still invalidates the picker snapshot.
+    const remoteOffset = remote.indexOf("Following");
+    await page.evaluate(at => window.remoteInsert("Peer ", at), remoteOffset);
+    await sourceIs(remote.replace("Following", "Peer Following"));
+    await page.evaluate(at => window.remoteDelete(at, at + "Peer ".length), remoteOffset);
+    await sourceIs(remote);
+    await choose();
+    await dialog.getByRole("alert").waitFor({ state: "visible" });
+    await sourceIs(remote);
+    await page.keyboard.press("Escape");
+    await dialog.waitFor({ state: "hidden" });
+    await caret("Body", 2);
+    await action.click();
     await choose();
     await dialog.waitFor({ state: "hidden" });
     await sourceIs(remote.replace("Body", `Bo${syntax}dy`));

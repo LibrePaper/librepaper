@@ -12,8 +12,7 @@ import {
   numbering,
   proseRanges,
   references,
-  rename,
-  renameProblem,
+  planRename,
   symbols,
   targetKind,
 } from "../../src/lib/document-index/queries.js";
@@ -236,15 +235,15 @@ test("itemAt picks the smallest item containing the position", () => {
 
 test("rename edits every definition and reference of a label", () => {
   const project = buildProject();
-  assert.deepEqual(rename(project, "main.tex", nameA[0], "fig:new"), [
+  assert.deepEqual(planRename(project, "main.tex", nameA[0], "fig:new").edits, [
     { path: "main.tex", from: nameA[0], to: nameA[1], insert: "fig:new" },
     { path: "main.tex", from: refAName[0], to: refAName[1], insert: "fig:new" },
   ]);
-  assert.deepEqual(rename(project, "main.tex", refBName[0], "fig:c"), [
+  assert.deepEqual(planRename(project, "main.tex", refBName[0], "fig:c").edits, [
     { path: "intro.tex", from: nameB[0], to: nameB[1], insert: "fig:c" },
     { path: "main.tex", from: refBName[0], to: refBName[1], insert: "fig:c" },
   ]);
-  assert.deepEqual(rename(project, "typ.typ", nameRefX[0], "eq:y"), [
+  assert.deepEqual(planRename(project, "typ.typ", nameRefX[0], "eq:y").edits, [
     { path: "typ.typ", from: nameX[0], to: nameX[1], insert: "eq:y" },
     { path: "typ.typ", from: nameRefX[0], to: nameRefX[1], insert: "eq:y" },
   ]);
@@ -252,13 +251,23 @@ test("rename edits every definition and reference of a label", () => {
 
 test("rename returns null when it cannot apply", () => {
   const project = buildProject();
-  assert.equal(rename(project, "main.tex", nameA[0], ""), null);
-  assert.equal(rename(project, "main.tex", nameA[0], "fig x"), null);
-  assert.equal(rename(project, "main.tex", nameA[0], "fig:a"), null);
-  assert.equal(rename(project, "main.tex", smithName[0], "other"), null);
-  assert.equal(rename(project, "main.tex", introName[0], "other"), null);
-  assert.equal(rename(project, "typ.typ", nameSmithTyp[0], "other"), null);
-  assert.equal(rename(project, "main.tex", 0, "other"), null);
+  assert.equal(planRename(project, "main.tex", nameA[0], "").edits, null);
+  assert.equal(planRename(project, "main.tex", nameA[0], "fig x").edits, null);
+  assert.equal(planRename(project, "main.tex", nameA[0], "fig:a").edits, null);
+  assert.equal(planRename(project, "main.tex", smithName[0], "other").edits, null);
+  assert.equal(planRename(project, "main.tex", introName[0], "other").edits, null);
+  assert.equal(planRename(project, "typ.typ", nameSmithTyp[0], "other").edits, null);
+  assert.equal(planRename(project, "main.tex", 0, "other").edits, null);
+});
+
+test("rename refuses stale target identities", () => {
+  const project = buildProject();
+  assert.deepEqual(planRename(project, "main.tex", nameA[0], "fig:new", { name: "fig:b", namespace: "label" }), {
+    problem: "invalid", edits: null,
+  });
+  assert.deepEqual(planRename(project, "main.tex", nameA[0], "fig:new", { name: "fig:a", namespace: "footnote" }), {
+    problem: "invalid", edits: null,
+  });
 });
 
 test("hover shows label titles and citation targets", () => {
@@ -458,7 +467,7 @@ test("labels scope to their format family, and HTML fragments to their page", ()
   assert.deepEqual(project.names("label", "d.tex"), ["x"]);
   assert.deepEqual(project.names("label", "c.typ"), []);
   // Renaming the id on a.html leaves b.html's fragment alone.
-  assert.deepEqual(rename(project, "a.html", 0, "y"), [{ path: "a.html", from: 0, to: 1, insert: "y" }]);
+  assert.deepEqual(planRename(project, "a.html", 0, "y").edits, [{ path: "a.html", from: 0, to: 1, insert: "y" }]);
 });
 
 test("rename validates the new name per format and refuses a name that exists", () => {
@@ -474,22 +483,22 @@ test("rename validates the new name per format and refuses a name that exists", 
   add("a.typ", "typst", ["eq:a"]);
   add("a.qmd", "quarto", ["fig-a", "intro"]);
   add("a.html", "html", ["top"]);
-  assert.equal(renameProblem(project, "a.tex", 0, "fig:b"), null);
-  for (const bad of ["a{b", "a}b", "a%b", "a,b", "a\\b", "a#b"]) assert.equal(renameProblem(project, "a.tex", 0, bad), "chars", bad);
-  assert.equal(renameProblem(project, "a.tex", 0, "fig:taken"), "exists");
-  assert.equal(rename(project, "a.tex", 0, "fig:taken"), null);
-  assert.equal(renameProblem(project, "a.tex", 0, "fig a"), "invalid");
-  assert.equal(renameProblem(project, "a.typ", 0, "eq:b"), null);
-  assert.equal(renameProblem(project, "a.typ", 0, "eq b!"), "invalid");
-  assert.equal(renameProblem(project, "a.typ", 0, "eq$b"), "chars");
-  assert.equal(renameProblem(project, "a.qmd", 0, "fig-b"), null);
-  assert.equal(renameProblem(project, "a.qmd", 0, "tbl-b"), "chars", "fig- keeps its prefix");
-  assert.equal(renameProblem(project, "a.qmd", 0, "fig-"), "chars");
-  assert.equal(renameProblem(project, "a.qmd", 10, "tbl-b"), null, "a plain id may change");
-  assert.equal(renameProblem(project, "a.html", 0, 'a"b'), "chars");
-  assert.equal(renameProblem(project, "a.html", 0, "bottom"), null);
+  assert.equal(planRename(project, "a.tex", 0, "fig:b").problem, null);
+  for (const bad of ["a{b", "a}b", "a%b", "a,b", "a\\b", "a#b"]) assert.equal(planRename(project, "a.tex", 0, bad).problem, "chars", bad);
+  assert.equal(planRename(project, "a.tex", 0, "fig:taken").problem, "exists");
+  assert.equal(planRename(project, "a.tex", 0, "fig:taken").edits, null);
+  assert.equal(planRename(project, "a.tex", 0, "fig a").problem, "invalid");
+  assert.equal(planRename(project, "a.typ", 0, "eq:b").problem, null);
+  assert.equal(planRename(project, "a.typ", 0, "eq b!").problem, "invalid");
+  assert.equal(planRename(project, "a.typ", 0, "eq$b").problem, "chars");
+  assert.equal(planRename(project, "a.qmd", 0, "fig-b").problem, null);
+  assert.equal(planRename(project, "a.qmd", 0, "tbl-b").problem, "chars", "fig- keeps its prefix");
+  assert.equal(planRename(project, "a.qmd", 0, "fig-").problem, "chars");
+  assert.equal(planRename(project, "a.qmd", 10, "tbl-b").problem, null, "a plain id may change");
+  assert.equal(planRename(project, "a.html", 0, 'a"b').problem, "chars");
+  assert.equal(planRename(project, "a.html", 0, "bottom").problem, null);
   // A name taken in another format family is not a collision.
-  assert.equal(renameProblem(project, "a.typ", 0, "top"), null);
+  assert.equal(planRename(project, "a.typ", 0, "top").problem, null);
 });
 
 test("label lookups follow updates and removals", () => {
@@ -582,15 +591,15 @@ test("footnotes resolve only within their own file", () => {
 
 test("rename of a footnote rewrites only the bare name at each site", () => {
   const project = notesProject();
-  assert.equal(renameProblem(project, "notes.md", fnRefName[0], "note"), null);
-  assert.equal(renameProblem(project, "notes.md", fnDefName[0], "note"), null);
-  assert.equal(renameProblem(project, "notes.md", fnRefName[0], "a b"), "invalid");
-  assert.deepEqual(rename(project, "notes.md", fnRefName[0], "note"), [
+  assert.equal(planRename(project, "notes.md", fnRefName[0], "note").problem, null);
+  assert.equal(planRename(project, "notes.md", fnDefName[0], "note").problem, null);
+  assert.equal(planRename(project, "notes.md", fnRefName[0], "a b").problem, "invalid");
+  assert.deepEqual(planRename(project, "notes.md", fnRefName[0], "note").edits, [
     { path: "notes.md", from: fnRefName[0], to: fnRefName[1], insert: "note" },
     { path: "notes.md", from: fnDefName[0], to: fnDefName[1], insert: "note" },
   ]);
   // Renaming the label leaves the footnote's name alone.
-  assert.deepEqual(rename(project, "notes.md", fnLabelRefName[0], "y"), [
+  assert.deepEqual(planRename(project, "notes.md", fnLabelRefName[0], "y").edits, [
     { path: "notes.md", from: fnLabelName[0], to: fnLabelName[1], insert: "y" },
     { path: "notes.md", from: fnLabelRefName[0], to: fnLabelRefName[1], insert: "y" },
   ]);
@@ -608,8 +617,8 @@ test("an Org headline label cannot be renamed, but a footnote labelled form foot
       { kind: "label", range: [8, 14], nameRange: [10, 11], name: "a", namespace: "footnote", attrs: { target: "footnote", form: "footnote" } },
     ],
   });
-  assert.equal(renameProblem(project, "org.org", 3, "Other"), "invalid");
-  assert.equal(renameProblem(project, "org.org", 10, "b"), null);
+  assert.equal(planRename(project, "org.org", 3, "Other").problem, "invalid");
+  assert.equal(planRename(project, "org.org", 10, "b").problem, null);
 });
 
 test("hover gives the target kind, and the footnote a ref points to", () => {

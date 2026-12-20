@@ -157,7 +157,7 @@ test-nextest:
 # deployment. The other Postgres cases stay out: they take long.
 # Run `tools/dev/db test`.
 check: test $(BIN)  ## Run the test suite, the browser components and the deployment scenarios
-	@LIBREPAPER_TEST_BINARY="$(CURDIR)/$(BIN)" tools/test/suite browser
+	@LIBREPAPER_BROWSER_REQUIRE_DB=1 LIBREPAPER_TEST_BINARY="$(CURDIR)/$(BIN)" tools/test/suite browser
 	@LIBREPAPER_TEST_BINARY="$(CURDIR)/$(BIN)" tools/test/suite e2e
 	@LIBREPAPER_TEST_BINARY="$(CURDIR)/$(BIN)" tools/test/suite integration
 

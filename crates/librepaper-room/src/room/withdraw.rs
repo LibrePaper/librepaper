@@ -287,4 +287,129 @@ mod tests {
         let error = check_ownership(&pending(&doc), &[id], "agent:Bot").unwrap_err();
         assert!(error.contains("is not pending"), "{error}");
     }
+
+    #[test]
+    fn withdrawal_restores_a_comment_at_its_exact_utf16_range() {
+        use librepaper_document::document::anchors::{
+            self, FragmentRange, MoveMemory, OperationFile,
+        };
+
+        #[derive(serde::Deserialize)]
+        struct Example {
+            name: String,
+            source: String,
+            from: usize,
+            to: usize,
+            insert: String,
+            pending_text: String,
+            anchor_from: usize,
+            anchor_to: usize,
+            exact: String,
+            prefix: String,
+            suffix: String,
+        }
+
+        let examples: Vec<Example> = serde_json::from_str(include_str!(
+            "../../../../web/tests/fixtures/review-restoration.json"
+        ))
+        .unwrap();
+
+        for example in examples {
+            let Example {
+                name,
+                source,
+                from,
+                to,
+                insert,
+                pending_text,
+                anchor_from: start,
+                anchor_to: end,
+                exact,
+                prefix,
+                suffix,
+            } = example;
+            let doc = session::new_doc();
+            assert!(session::put_text_with_id(&doc, "a.md", "a.md", &source));
+            assert!(anchors::create_anchor(
+                &doc, "a.md", "c1", start, end, &exact, &prefix, &suffix
+            ));
+            doc.commit();
+
+            let before = anchors::resolve_anchors(&doc, "a.md");
+            let edits = vec![session::Edit {
+                at: from,
+                delete: to - from,
+                insert,
+            }];
+            let who = suggestion_owner(Uuid::new_v4(), "token:agent");
+            let ids = track::apply_tracked_edits(
+                &doc,
+                "a.md",
+                &edits,
+                &track::Author {
+                    who: &who,
+                    author: "Agent",
+                },
+                Some("run"),
+                1_000,
+            )
+            .unwrap();
+            assert_eq!(ids.len(), 1);
+            let fragments = track::fragments_of_changes(&doc, "a.md", &ids);
+            assert_eq!(fragments.len(), 1);
+            let source_units: Vec<u16> = source.encode_utf16().collect();
+            assert_eq!(
+                fragments[0].text,
+                String::from_utf16(&source_units[from..to]).unwrap(),
+                "{name}"
+            );
+            assert_eq!(
+                fragments[0].at,
+                char::decode_utf16(source_units[..from].iter().copied()).count(),
+                "{name}"
+            );
+            assert_eq!(session::texts_of(&doc)["a.md"], pending_text, "{name}");
+            anchors::record_operation(
+                &doc,
+                &[OperationFile {
+                    file_id: "a.md".into(),
+                    before: source.clone(),
+                    anchors: before,
+                    fragments: vec![FragmentRange {
+                        id: fragments[0].id.clone(),
+                        edit: 0,
+                        start: 0,
+                        end: edits[0].delete,
+                    }],
+                    edits,
+                }],
+                &mut MoveMemory::new(32),
+                None,
+            );
+            doc.commit();
+
+            let pending_anchor = anchors::resolve_anchors(&doc, "a.md").pop().unwrap();
+            assert_eq!(pending_anchor.id, "c1");
+            assert!(pending_anchor.detached);
+            assert_eq!(
+                pending_anchor.fragment.as_deref(),
+                Some(fragments[0].id.as_str())
+            );
+            assert_eq!(
+                anchors::status_of(&doc, &pending_anchor),
+                anchors::Status::PendingDeletion
+            );
+            assert_eq!(check_ownership(&pending(&doc), &ids, &who), Ok(()));
+
+            assert_eq!(track::reject_many(&doc, &ids), 1);
+            doc.commit();
+            assert_eq!(session::texts_of(&doc)["a.md"], source);
+            assert!(pending(&doc).is_empty());
+            let restored = anchors::resolve_anchors(&doc, "a.md").pop().unwrap();
+            assert_eq!(restored.id, "c1");
+            assert!(!restored.detached);
+            assert_eq!((restored.from, restored.to), (start, end), "{name}");
+            assert_eq!(anchors::status_of(&doc, &restored), anchors::Status::Exact);
+        }
+    }
 }

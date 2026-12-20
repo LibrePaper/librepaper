@@ -1,6 +1,7 @@
 // Completion for Markdown and Quarto sources: image paths, link targets and
 // anchors, reference link ids and footnote ids. Quarto files are Markdown, so
 // both formats share these sources.
+import { inMarkdownCode } from "../markdown-code.js";
 import { dirname, normalizePath, pathOptions, resolvePath } from "./paths.js";
 
 const MARKDOWN_PATH = /\.(?:md|markdown|qmd)$/i;
@@ -132,29 +133,6 @@ function definitionIds(text, pattern) {
   return [...ids].map((id) => ({ label: id, type: "variable", detail: "" }));
 }
 
-// Same idea as markdownCode in bibliography.js: inside a fence or an unclosed
-// inline code span before the cursor.
-function markdownCode(text, position) {
-  const before = text.slice(0, position);
-  let fence = null;
-  for (const line of before.split("\n")) {
-    const match = line.match(/^ {0,3}(`{3,}|~{3,})(.*)$/);
-    if (!match) continue;
-    if (!fence) fence = { marker: match[1][0], length: match[1].length };
-    else if (match[1][0] === fence.marker && match[1].length >= fence.length && !match[2].trim()) fence = null;
-  }
-  if (fence) return true;
-  const line = before.slice(before.lastIndexOf("\n") + 1);
-  let ticks = 0;
-  for (const match of line.matchAll(/`+/g)) {
-    const prefix = line.slice(0, match.index);
-    if ((prefix.match(/\\+$/)?.[0].length || 0) % 2) continue;
-    if (!ticks) ticks = match[0].length;
-    else if (ticks === match[0].length) ticks = 0;
-  }
-  return ticks > 0;
-}
-
 function result(from, validFor, options) {
   return options.length ? { from, validFor, options } : null;
 }
@@ -237,7 +215,7 @@ export function markdownCompletion(project) {
     if (kind === "footnote" && FOOTNOTE_START.test(before)) return null;
 
     const text = context.state.doc.toString();
-    if (markdownCode(text, context.pos)) return null;
+    if (inMarkdownCode(text, context.pos)) return null;
     const partial = match[1] ?? "";
     const from = context.pos - partial.length;
     const directory = dirname(current.path);

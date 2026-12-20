@@ -4,7 +4,7 @@ import { EditorState } from "@codemirror/state";
 import { createProjectIndex } from "../../src/lib/document-index/project.js";
 import { findReferencesCommand, referenceRows, references } from "../../src/lib/document-index-extensions/references.js";
 import { indexChanged } from "../../src/lib/document-index-extensions/context.js";
-import { renameTarget } from "../../src/lib/document-index-extensions/rename.js";
+import { renameTargetAt } from "../../src/lib/document-index/queries.js";
 import { m } from "../../src/lib/paraglide/messages.js";
 
 // Two files. main.tex defines sec:a, cites smith2020, and uses both names
@@ -90,35 +90,35 @@ test("reference rows fall back to the path when the offset is past the end of th
   assert.deepEqual(rows, [{ path: "main.tex", from: MAIN.length + 10, text: "main.tex" }]);
 });
 
-test("renameTarget accepts a label and a ref that resolves to a label", () => {
-  const { context } = fixture();
-  const label = renameTarget(stateAt(MAIN, MAIN.indexOf("sec:a")), context);
-  assert.equal(label?.kind, "label");
+test("renameTargetAt accepts a label and a ref that resolves to a label", () => {
+  const { project } = fixture();
+  const label = renameTargetAt(project, "main.tex", MAIN.indexOf("sec:a"));
+  assert.equal(label?.item.kind, "label");
   assert.equal(label?.name, "sec:a");
 
-  const ref = renameTarget(stateAt(MAIN, MAIN.indexOf("\\ref{sec:a}") + 6), context);
-  assert.equal(ref?.kind, "ref");
+  const ref = renameTargetAt(project, "main.tex", MAIN.indexOf("\\ref{sec:a}") + 6);
+  assert.equal(ref?.item.kind, "ref");
   assert.equal(ref?.name, "sec:a");
 });
 
-test("renameTarget rejects cites, either-refs resolving to cites, and plain text", () => {
-  const { context } = fixture();
-  assert.equal(renameTarget(stateAt(MAIN, MAIN.indexOf("smith2020")), context), null, "cite");
-  assert.equal(renameTarget(stateAt(MAIN, MAIN.indexOf("\\ref{smith2020}") + 6), context), null, "either-ref to a cite");
-  assert.equal(renameTarget(stateAt(MAIN, MAIN.indexOf("See") + 1), context), null, "plain text");
+test("renameTargetAt rejects cites, either-refs resolving to cites, and plain text", () => {
+  const { project } = fixture();
+  assert.equal(renameTargetAt(project, "main.tex", MAIN.indexOf("smith2020")), null, "cite");
+  assert.equal(renameTargetAt(project, "main.tex", MAIN.indexOf("\\ref{smith2020}") + 6), null, "either-ref to a cite");
+  assert.equal(renameTargetAt(project, "main.tex", MAIN.indexOf("See") + 1), null, "plain text");
 });
 
-test("renameTarget accepts an either-ref once a label of that name exists", () => {
-  const { project, context } = fixture();
+test("renameTargetAt accepts an either-ref once a label of that name exists", () => {
+  const { project } = fixture();
   const head = MAIN.indexOf("\\ref{smith2020}") + 6;
-  assert.equal(renameTarget(stateAt(MAIN, head), context), null, "no label named smith2020 yet");
+  assert.equal(renameTargetAt(project, "main.tex", head), null, "no label named smith2020 yet");
   project.update({
     path: "defs.tex",
     format: "latex",
     length: 20,
     items: [{ kind: "label", name: "smith2020", range: [0, 20], nameRange: [7, 17] }],
   });
-  assert.equal(renameTarget(stateAt(MAIN, head), context)?.name, "smith2020", "now a label");
+  assert.equal(renameTargetAt(project, "main.tex", head)?.name, "smith2020", "now a label");
 });
 
 test("the references panel follows the index: it recomputes on a refresh and closes when nothing is left", () => {

@@ -5,9 +5,8 @@
 // pasted to the end of the file, and the anchor follows the paste. Undo takes
 // the paste and then the cut back, and the anchor returns to its word. With
 // tracking on, the word is deleted as a tracked change, which leaves the anchor
-// pending; rejecting that change the way the reader does (rejectRestoring, the
-// planner's record of its edits, then restoreByFragments) brings the anchor back
-// exact.
+// pending. Rejecting that change through the reader's decision handler brings
+// the anchor back exact.
 // Two checks follow the rejection. The anchor index must match the record once
 // the editor reconciles. Two transactions sent as one update must both land,
 // and the index must match the record after them.
@@ -17,14 +16,13 @@ import assert from "node:assert/strict";
 import { build } from "vite";
 import { svelte } from "@sveltejs/vite-plugin-svelte";
 import { createServer } from "node:http";
-import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { contentType, loroAlias } from "../helpers/loro.mjs";
-import { requireChromiumExecutable } from "../helpers/browser-executable.mjs";
-import { stopBrowserProcess, removeTemporary } from "../helpers/browser-driver.mjs";
+import { connectChromiumPage } from "../helpers/chromium-page.mjs";
+import { pause, spawnChromium, stopBrowserProcess, removeTemporary } from "../helpers/browser-driver.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = dirname(dirname(dirname(here)));
@@ -43,14 +41,13 @@ import { createClassComponent } from ${JSON.stringify(join(root, "web/node_modul
 import Editor from ${JSON.stringify(join(root, "web/src/components/Editor.svelte"))};
 import { join as joinSession } from ${JSON.stringify(join(root, "web/src/lib/collab.js"))};
 import {
-  ANCHORS_ORIGIN,
-  composeEdits,
   createAnchor,
   resolveAnchors,
-  restoreByFragments,
   statusOf,
 } from ${JSON.stringify(join(root, "web/src/lib/anchors.js"))};
-import { listChanges, rejectRestoring } from ${JSON.stringify(join(root, "web/src/lib/track-changes.js"))};
+import { listChanges } from ${JSON.stringify(join(root, "web/src/lib/track-changes.js"))};
+
+import { createReviewDecisions } from ${JSON.stringify(join(root, "web/src/lib/reader/review-decisions.js"))};
 
 const TEXT = "First paragraph stays put.\\n\\nThe second paragraph holds the anchored word here.\\n\\nThird paragraph ends the note.\\n";
 const WORD = "anchored";
@@ -60,7 +57,7 @@ const REMARK = "remark";
 const COMMENT_NOTES = "comment-remark";
 const wait = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
 
-window.anchorsBrowserCheck = async () => {
+window.anchorsBrowserCheck = async (paddedPaste = false) => {
   const value = joinSession({ send: () => {}, mayEdit: true });
   const fileId = value.addText("paper.md", TEXT);
   const notesId = value.addText("notes.md", NOTES);
@@ -96,19 +93,21 @@ window.anchorsBrowserCheck = async () => {
     return { text: body(), from: found.from, to: found.to, status: statusOf(value.doc, found) };
   };
 
-  // Cut the paragraph that holds the word: select it, then delete it as Cut does.
-  const cutFrom = TEXT.indexOf("The second");
-  const cutTo = TEXT.indexOf("Third");
+  // The padded paste variant cuts exactly the anchored text.
+  const cutFrom = paddedPaste ? from : TEXT.indexOf("The second");
+  const cutTo = paddedPaste ? to : TEXT.indexOf("Third");
   const moved = TEXT.slice(cutFrom, cutTo);
   view.dispatch({ selection: { anchor: cutFrom, head: cutTo } });
   view.dispatch({ changes: { from: cutFrom, to: cutTo }, selection: { anchor: cutFrom }, userEvent: "delete.cut" });
   await tick();
   const cut = place();
 
-  // Paste it at the end. A second apart from the cut, so undo takes the paste alone.
+  // Separate the undo entries. The padded paste inserts the text before the
+  // next paragraph and adds a space that was not part of the cut.
   await wait(1100);
-  const end = view.state.doc.length;
-  view.dispatch({ changes: { from: end, insert: moved }, selection: { anchor: end + moved.length }, userEvent: "input.paste" });
+  const pasteAt = paddedPaste ? cut.text.indexOf("Third") : view.state.doc.length;
+  const insert = paddedPaste ? moved + " " : moved;
+  view.dispatch({ changes: { from: pasteAt, insert }, selection: { anchor: pasteAt + insert.length }, userEvent: "input.paste" });
   await tick();
   const pasted = place();
 
@@ -118,30 +117,30 @@ window.anchorsBrowserCheck = async () => {
   await component.editCommand("undo");
   await tick();
   const undone = place();
+  if (paddedPaste) {
+    component.$destroy();
+    value.leave();
+    host.remove();
+    return { original: TEXT, cut, pasteAt, pasted, pasteUndone, undone };
+  }
 
   // Delete the passage with tracking on: the change is pending, and so is the comment.
   component.startTracking();
   const word = record();
   view.dispatch({ changes: { from: word.from, to: word.to }, selection: { anchor: word.from }, userEvent: "delete.selection" });
   await tick();
-  const deleted = { ...place(), changes: listChanges(value.doc).filter((item) => item.file === fileId).length };
+  const deleted = { ...place(), indexLoaded: value.anchors.has(fileId), changes: listChanges(value.doc).filter((item) => item.file === fileId).length };
 
-  // Reject the change the way the reader does: put the text back, re-pin the
-  // anchors that were in it, and read the file's anchors again.
   const change = listChanges(value.doc).find((item) => item.file === fileId);
-  const { ok, restored, edits } = rejectRestoring(value.doc, change ? change.id : "");
-  value.anchors.record([{ fileId, edits: composeEdits(edits.map((edit) => [edit])), fragments: [] }], value.anchorMemory);
-  restoreByFragments(value.doc, fileId, restored);
-  value.doc.commit({ origin: ANCHORS_ORIGIN });
-  value.anchors.load(fileId);
+  const { rejectChange } = createReviewDecisions({ session: value, mayEdit: true, suggestOnly: false, ownWho: "me" });
+  await rejectChange({ id: change?.id, file_id: fileId });
   await tick();
   await wait(0);
   const entry = value.anchors.get(fileId);
   const indexed = entry.anchors.find((item) => item.id === COMMENT);
   const rejected = {
     ...place(),
-    ok,
-    restored: restored.length,
+    changes: listChanges(value.doc).filter((item) => item.file === fileId).length,
     indexText: entry.text,
     indexFrom: indexed ? indexed.from : null,
     indexTo: indexed ? indexed.to : null,
@@ -166,7 +165,6 @@ window.anchorsBrowserCheck = async () => {
   // screen. The index loads notes.md first, so a stale cache would show here.
   value.anchors.get(notesId);
   view.dispatch({ selection: { anchor: 0 } });
-  component.captureInsertTarget();
   const context = component.getInsertContext();
   const applied = component.applyInsertResult({ text: "", additionalEdits: [{ path: "notes.md", from: 0, to: 0, insert: "Lead-in. " }] }, context);
   await tick();
@@ -227,63 +225,20 @@ try {
   const httpPort = typeof address === "object" && address ? address.port : 0;
   if (!httpPort) throw new Error("local anchors server did not start");
 
-  browser = spawn(requireChromiumExecutable(), [
+  browser = spawnChromium(profile, port, [
     "--headless=new",
     "--no-sandbox",
     "--disable-gpu",
-    `--user-data-dir=${profile}`,
-    `--remote-debugging-port=${port}`,
-    "about:blank",
-  ], { stdio: "ignore", detached: true });
-  const wait = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
-  let browserInfo;
-  for (let attempt = 0; attempt < 100; attempt++) {
-    try {
-      browserInfo = await fetch(`http://127.0.0.1:${port}/json`).then((answer) => answer.json());
-      break;
-    } catch {
-      await wait(100);
-    }
-  }
-  const page = browserInfo?.find((target) => target.type === "page");
-  if (!page) throw new Error("Chromium did not expose a page target");
-  socket = new WebSocket(page.webSocketDebuggerUrl);
-  await new Promise((resolve, reject) => {
-    socket.addEventListener("open", resolve, { once: true });
-    socket.addEventListener("error", reject, { once: true });
-  });
-
-  let sequence = 0;
-  const pending = new Map();
-  socket.addEventListener("message", (event) => {
-    const message = JSON.parse(event.data);
-    const resolve = pending.get(message.id);
-    if (resolve) {
-      pending.delete(message.id);
-      resolve(message);
-    }
-  });
-  const send = (method, params = {}) => new Promise((resolve) => {
-    const id = ++sequence;
-    pending.set(id, resolve);
-    socket.send(JSON.stringify({ id, method, params }));
-  });
-  const evaluate = async (expression) => {
-    const message = await send("Runtime.evaluate", {
-      expression,
-      awaitPromise: true,
-      returnByValue: true,
-    });
-    if (message.result?.exceptionDetails) throw new Error(JSON.stringify(message.result.exceptionDetails));
-    return message.result.result.value;
-  };
-
+  ]);
+  const page = await connectChromiumPage(profile, port);
+  socket = page.socket;
+  const { send, evaluate } = page;
   await send("Page.navigate", { url: `http://127.0.0.1:${httpPort}/` });
   let ready = false;
   for (let attempt = 0; attempt < 100; attempt++) {
     ready = await evaluate("Boolean(window.anchorsCheckReady)");
     if (ready) break;
-    await wait(100);
+    await pause(100);
   }
   assert.equal(ready, true, "the anchors check page did not load in Chromium");
 
@@ -301,10 +256,26 @@ try {
   assert.equal(result.undone.status, "exact", "undo did not bring the comment back exact");
   assert.equal(result.undone.from, result.original.indexOf(word), "undo did not return the comment to its word");
   assert.equal(result.undone.to, result.original.indexOf(word) + word.length);
+
+  const padded = await evaluate("anchorsBrowserCheck(true)");
+  const cutWithPadding = padded.original.replace(word, "");
+  assert.equal(padded.cut.text, cutWithPadding);
+  assert.equal(padded.cut.status, "deleted");
+  const expectedPaste = cutWithPadding.slice(0, padded.pasteAt) + word + " " + cutWithPadding.slice(padded.pasteAt);
+  assert.deepEqual(padded.pasted, {
+    text: expectedPaste, from: padded.pasteAt, to: padded.pasteAt + word.length, status: "exact",
+  });
+  assert.equal(padded.pasteUndone.text, cutWithPadding);
+  assert.equal(padded.pasteUndone.status, "deleted");
+  const originalFrom = padded.original.indexOf(word);
+  assert.deepEqual(padded.undone, {
+    text: padded.original, from: originalFrom, to: originalFrom + word.length, status: "exact",
+  });
+
+  assert.equal(result.deleted.indexLoaded, true, "the rejection must exercise the loaded anchor index");
   assert.equal(result.deleted.changes, 1, "the tracked deletion did not record one change");
   assert.equal(result.deleted.status, "pending_deletion", "a tracked deletion of the passage did not leave the comment pending");
-  assert.equal(result.rejected.ok, true, "the tracked deletion was not rejected");
-  assert.equal(result.rejected.restored, 1, "the rejection did not list the text it put back");
+  assert.equal(result.rejected.changes, 0, "the tracked deletion was not rejected");
   assert.equal(result.rejected.text, result.original, "rejecting the deletion did not restore the word");
   assert.equal(result.rejected.status, "exact", "rejecting the deletion did not bring the comment back exact");
   assert.equal(result.rejected.from, result.original.indexOf(word), "the comment is not on the restored word");

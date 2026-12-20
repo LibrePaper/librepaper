@@ -12,7 +12,7 @@ registerHooks({
     try {
       return next(specifier, context);
     } catch (error) {
-      // A directory import (`./languages/latex`) means its index.ts, as Vite reads it.
+      // A directory import (`./languages/markdown`) means its index.ts, as Vite reads it.
       if (error?.code === "ERR_UNSUPPORTED_DIR_IMPORT" && /^\.{1,2}\//.test(specifier)) return next(`${specifier}/index.ts`, context);
       if (error?.code !== "ERR_MODULE_NOT_FOUND" || !/^\.{1,2}\//.test(specifier) || /\.[a-z]+$/i.test(specifier)) throw error;
       return next(`${specifier}.ts`, context);
@@ -28,7 +28,11 @@ registerHooks({
     const source = readFileSync(fileURLToPath(url), "utf8");
     const { outputText } = ts.transpileModule(source, {
       fileName: fileURLToPath(url),
-      compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+      compilerOptions: {
+        module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022,
+        inlineSourceMap: Boolean(process.env.LIBREPAPER_WEB_COVERAGE),
+        inlineSources: Boolean(process.env.LIBREPAPER_WEB_COVERAGE),
+      },
     });
     return { format: "module", source: outputText, shortCircuit: true };
   },

@@ -5,7 +5,7 @@
   import { m } from "../../lib/paraglide/messages.js";
   import { locale } from "../../lib/locale.js";
   import Icon from "../Icon.svelte";
-  import { searchProject, replacementsFor } from "../../lib/project-search.js";
+  import { searchProject, snapshotSearchReplacements } from "../../lib/project-search.js";
   import { lineRows, splitPath } from "../../lib/search-rows.js";
 
   // Search across every text file in the project. The engine does the matching
@@ -21,12 +21,11 @@
     // { text, n }: each new n asks the panel to focus its input and select it.
     // A non-empty text also becomes the query. An empty text leaves the query as it is.
     seed = null,
-    // ({ id, path, from, to, focus }) => void. focus is false while stepping with Enter,
+    // ({ id, text, from, to, focus }) => void. focus is false while stepping with Enter,
     // so the editor does not take the keyboard from the search box.
     onopen,
-    // (id, plan) => void | Promise<void>. plan(text) returns the edits for that file's
-    // text as it is when the write happens, so the caller plans after any wait.
-    onreplace,
+    // (targets, options, replacement) => Promise<void>. Reader validates the captured matches.
+    onreplaceall,
     // (options | null) => void: the options of the search the list shows, for the editor to mark;
     // null when there is nothing to mark.
     onquery,
@@ -66,7 +65,9 @@
   function run(opts, snapshot) {
     const texts = textsFor();
     const inputs = snapshot.map((file) => ({ id: file.id, path: file.path, text: texts[file.id] ?? "" }));
-    return { ...searchProject(inputs, opts, { limit: 1000 }), options: opts, revision };
+    const result = searchProject(inputs, opts, { limit: 1000 });
+    const matched = Object.fromEntries(result.groups.map(({ id }) => [id, texts[id]]));
+    return { ...result, options: opts, revision, texts: matched };
   }
 
   function recompute() {
@@ -281,8 +282,9 @@
   }
 
   function open(group, match, focus) {
+    const select = ({ from, to }) => onopen?.({ id: group.id, text: results.texts[group.id] ?? "", from, to, focus });
     if (fresh) {
-      onopen?.({ id: group.id, path: group.path, from: match.from, to: match.to, focus });
+      select(match);
       return;
     }
     // The shown matches are stale (the debounce after an edit), so their offsets
@@ -295,7 +297,7 @@
     for (const candidate of matches) {
       if (Math.abs(candidate.from - match.from) < Math.abs(best.from - match.from)) best = candidate;
     }
-    onopen?.({ id: group.id, path: group.path, from: best.from, to: best.to, focus });
+    select(best);
   }
 
   async function replaceLine(group, row) {
@@ -304,16 +306,17 @@
     const replacementText = replacement;
     busy = true;
     try {
-      await onreplace?.(group.id, (text) => replacementsFor(text, group.matches.filter((match) => match.line === row.line), replacementText, opts));
+      const { id, path } = group;
+      const matches = group.matches.filter((match) => match.line === row.line);
+      await onreplaceall?.([{ id, path, text: results.texts[id] ?? "", matches }], opts, replacementText);
     } finally {
       busy = false;
       recompute();
     }
   }
 
-  // Replaces every match in the project, not only the 1,000 the list shows, so
-  // it searches again uncapped at click time. Each file's edits are planned by
-  // the caller against that file's text at write time.
+  // Capture every match from one click-time snapshot, including results
+  // beyond the display limit.
   async function replaceAll() {
     if (!fresh || busy) return;
     const opts = results.options;
@@ -321,11 +324,8 @@
     busy = true;
     try {
       const texts = textsFor();
-      const inputs = files.map((file) => ({ id: file.id, path: file.path, text: texts[file.id] ?? "" }));
-      const all = searchProject(inputs, opts, { limit: Infinity });
-      for (const group of all.groups) {
-        await onreplace?.(group.id, (text) => replacementsFor(text, group.matches, replacementText, opts));
-      }
+      const inputs = files.map(({ id, path }) => ({ id, path, text: texts[id] ?? "" }));
+      await onreplaceall?.(snapshotSearchReplacements(inputs, opts), opts, replacementText);
     } finally {
       busy = false;
       recompute();

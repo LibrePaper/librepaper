@@ -161,14 +161,14 @@ local function rebase(base, desired, authoritative)
   if base == authoritative then return desired end
   local start, finish, replacement = diff(base, desired)
   if start == finish and replacement == "" then return authoritative end
-  local remote_start, remote_finish = diff(base, authoritative)
+  local remote_start, remote_finish, remote_replacement = diff(base, authoritative)
   if remote_finish <= start then
     local shift = #authoritative - #base
     start, finish = start + shift, finish + shift
   elseif remote_start < finish and remote_finish > start then
     -- Keep overlapping changes side by side instead of silently discarding
     -- the collaborator's bytes.
-    local insert_at = math.max(remote_start, math.min(#authoritative, remote_finish))
+    local insert_at = remote_start + #remote_replacement
     return authoritative:sub(1, insert_at) .. replacement .. authoritative:sub(insert_at + 1)
   end
   start = math.max(0, math.min(#authoritative, start))
@@ -177,7 +177,7 @@ local function rebase(base, desired, authoritative)
 end
 
 local function send_next(state)
-  if state.sending or state.reading or not state.queued then return end
+  if state.edit_error or state.sending or state.reading or not state.queued then return end
   if not request then return end
   local desired = state.queued
   state.queued = nil
@@ -198,12 +198,16 @@ local function send_next(state)
     state.inflight, state.inflight_base = nil, nil
     if err then
       state.queued = state.queued or desired
-      if status then status("error", err) end
       -- An edit can race an edit from another client. Read the authoritative
       -- snapshot before retrying so byte offsets and revision agree again.
       local stale = tostring(err):lower():find("stale", 1, true)
         or tostring(err):lower():find("revision", 1, true)
         or tostring(err):lower():find("conflict", 1, true)
+      if not stale then
+        state.edit_error = err
+        state.binding_changed = tostring(err):find("file binding changed", 1, true) ~= nil
+      end
+      if status then status("error", err) end
       if not stale then return end
       if state.rebased then return end
       state.rebased = true
@@ -255,12 +259,30 @@ local function on_lines(_, buf)
   if not state or state.applying or not vim.api.nvim_buf_is_valid(buf) then return end
   local current_eol = state.eol
   pcall(function() current_eol = vim.bo[buf].eol end)
-  local new_text = text_of(buf, current_eol)
-  if new_text == state.text and not state.sending and not state.reading then return end
+  local raw_text = text_of(buf, current_eol)
+  local new_text = raw_text:gsub("\r\n", "\n"):gsub("\r", "\n")
+  if state.edit_error and not state.binding_changed and new_text ~= state.queued then
+    state.edit_error = nil
+    state.queued = nil
+  end
+  if new_text == state.text and not state.sending and not state.reading and not state.edit_error then
+    if raw_text ~= new_text then
+      -- on_lines runs under textlock, so normalize the display once it returns.
+      local tick = vim.api.nvim_buf_get_changedtick(buf)
+      vim.schedule(function()
+        if buffers[buf] == state and state.text == new_text and not state.sending and not state.reading
+          and not state.queued and not state.edit_error and vim.api.nvim_buf_get_changedtick(buf) == tick
+          and text_of(buf, vim.bo[buf].eol) == raw_text then
+          apply_text(state, new_text, state.rev)
+        end
+      end)
+    end
+    return
+  end
   state.eol = current_eol
   state.queued = new_text
   state.rebased = false
-  if status then status("pending") end
+  if status and not state.edit_error then status("pending") end
   send_next(state)
 end
 
@@ -366,14 +388,17 @@ function M.flush(buf, callback)
     if callback then callback("buffer is not a LibrePaper file") end
     return
   end
+  -- An explicit save can retry once after a transient error. Never replay
+  -- a draft against a replacement file or retry from the polling loop.
+  if not state.binding_changed then state.edit_error = nil end
   local done = callback or function() end
   local function wait_for_idle()
     if not buffers[buf] then return done("buffer was closed") end
-    if not state.sending and not state.queued then return done(nil) end
+    if state.edit_error then return done(state.edit_error) end
+    if not state.sending and not state.reading and not state.queued then return done(nil) end
     send_next(state)
     vim.defer_fn(wait_for_idle, 10)
   end
-  send_next(state)
   wait_for_idle()
 end
 
@@ -478,22 +503,31 @@ function M.remote(file, text, revision)
   apply_text(state, text or "", revision)
 end
 
-function M.undo(file, callback)
+local function history(method, file, callback)
   local state = M.state(file)
   if not state or not request then return end
-  request("undo", { file = file }, function(result, err)
-    if not err and result then apply_text(state, result.text or "", result.rev) end
-    if callback then callback(result, err) end
+  M.flush(state.buf, function(flush_err)
+    if flush_err then
+      if callback then callback(nil, flush_err) elseif status then status("error", flush_err) end
+      return
+    end
+    request(method, { file = file }, function(result, err)
+      if state.edit_error then
+        if callback then callback(nil, state.edit_error) end
+        return
+      end
+      if not err and result then apply_text(state, result.text or "", result.rev) end
+      if callback then callback(result, err) end
+    end)
   end)
 end
 
+function M.undo(file, callback)
+  history("undo", file, callback)
+end
+
 function M.redo(file, callback)
-  local state = M.state(file)
-  if not state or not request then return end
-  request("redo", { file = file }, function(result, err)
-    if not err and result then apply_text(state, result.text or "", result.rev) end
-    if callback then callback(result, err) end
-  end)
+  history("redo", file, callback)
 end
 
 return M

@@ -12,7 +12,7 @@
 //
 // It needs a PDF, which needs a TeX Live. Without one it skips with a message
 // rather than failing, the way the mirror checks do:
-// `node tools/test/latex/texlive.mjs --pdf` is what makes it run.
+// `node tools/test/latex/texlive.mjs --viewer-pdfs` is what makes it run.
 //
 // Headless Chromium over the DevTools protocol, the same way
 // `browser-smoke.mjs` and `latex-browser.mjs` do it.
@@ -66,7 +66,7 @@ if (!existsSync(join(SHELL, "viewer.html"))) {
 }
 assertFreshDist("viewer");
 if (!existsSync(ARTICLE) || !existsSync(PAPER)) {
-  console.log("viewer: no corpus PDFs; skipping (run `node tools/test/latex/texlive.mjs --pdf`)");
+  console.log("viewer: no corpus PDFs; skipping (run `node tools/test/latex/texlive.mjs --viewer-pdfs`)");
   process.exit(0);
 }
 
@@ -122,14 +122,30 @@ window.sendPdf = async (path, frameGeneration = 0) => {
 };
 // How many canvases hold pixels. A canvas nothing was drawn into is
 // transparent; pdf.js paints a page on white.
-window.inked = () => [...frame.contentDocument.querySelectorAll(".page canvas")]
-  .filter((canvas) => canvas.getContext("2d").getImageData(0, 0, 1, 1).data[3] > 0).length;
+window.hasInk = (canvas) => Boolean(
+  canvas && canvas.getContext("2d").getImageData(0, 0, 1, 1).data[3] > 0,
+);
+window.pageState = () => {
+  const doc = frame.contentDocument;
+  const pages = [...doc.querySelectorAll(".page")];
+  const painted = pages.filter((page) => window.hasInk(page.querySelector("canvas")));
+  const view = frame.contentWindow;
+  const margin = Math.max(view.innerHeight, view.innerWidth);
+  return {
+    total: pages.length,
+    inked: painted.length,
+    first: painted.includes(pages[0]),
+    distant: painted.filter((page) => {
+      const rect = page.getBoundingClientRect();
+      return rect.bottom < -margin || rect.top > view.innerHeight + margin;
+    }).length,
+  };
+};
 // The count taken in the same task as the viewer's drawn message.
 window.atDrawn = null;
 addEventListener("message", (event) => {
   if (event.data?.librepaper === true && event.data.type === "viewer-drawn") {
-    window.atDrawn = { total: frame.contentDocument.querySelectorAll(".page canvas").length, inked: window.inked(),
-      first: frame.contentDocument.querySelector(".page canvas").getContext("2d").getImageData(0, 0, 1, 1).data[3] > 0 };
+    window.atDrawn = { generation: event.data.frameGeneration, ...window.pageState() };
   }
 });
 window.text = () => window.seen.ready.at(-1) || "";
@@ -254,7 +270,7 @@ async function run() {
   await tab.send("Page.enable");
   await tab.send("Page.navigate", { url: `${BASE}/harness.html` });
   for (let tries = 0; tries < 200; tries++) {
-    if (await tab.eval("return Boolean(window.ready && window.doc && window.doc())")) break;
+    if (await tab.eval("return Boolean(window.ready && window.doc()?.body?.textContent.trim())")) break;
     await wait(100);
   }
 
@@ -271,7 +287,8 @@ async function run() {
 
   /* --- the article, drawn ------------------------------------------------ */
 
-  await tab.eval(`await window.sendPdf("/pdf/article");`);
+  await tab.eval(`await window.sendPdf("/pdf/article", 1);`);
+  const articlePages = await visitPages(tab, 1);
   await settle(tab);
 
   // `VIEWER_DUMP=<path>` writes the joined text out. Not part of any check:
@@ -282,20 +299,20 @@ async function run() {
   }
 
   const drawn = await tab.eval(`
-    const doc = window.doc();
-    const pages = [...doc.querySelectorAll(".page")];
     return {
-      canvases: doc.querySelectorAll(".page canvas").length,
-      spans: pages.map((page) => page.querySelectorAll(".textLayer span:not(.gap)").length),
       published: window.text().length,
       viewerPages: frame.contentWindow.librepaperViewer?.pages ?? 0,
     };
   `);
-  check("the article draws 3 pages", drawn.canvases === 3, JSON.stringify(drawn));
+  check(
+    "the article draws 3 pages",
+    articlePages.length === 3 && articlePages.every((page) => page.inked),
+    JSON.stringify(articlePages),
+  );
   check(
     "every page has a text layer with spans in it",
-    drawn.spans.length === 3 && drawn.spans.every((n) => n > 0),
-    JSON.stringify(drawn.spans),
+    articlePages.length === 3 && articlePages.every((page) => page.spans > 0),
+    JSON.stringify(articlePages),
   );
   check(
     "the agent republished the pages as one text",
@@ -446,22 +463,26 @@ async function run() {
 
   /* --- a second PDF replaces the pages and the table ---------------------- */
 
-  await tab.eval(`await window.sendPdf("/pdf/paper");`);
+  await tab.eval(`await window.sendPdf("/pdf/paper", 2);`);
+  const paperPages = await visitPages(tab, 2);
   await settle(tab);
   const second = await tab.eval(`
-    const doc = window.doc();
     const text = window.text();
     return {
-      canvases: doc.querySelectorAll(".page canvas").length,
       viewerPages: frame.contentWindow.librepaperViewer?.pages ?? 0,
+      hasPaperTitle: /An\\s+Ordinary\\s+Paper/.test(text),
       stillArticle: text.includes("incomprehensibility"),
       anchors: Boolean(window.anchor({ exact: "incomprehensibility", prefix: "", suffix: "" })),
     };
   `);
-  check("a second preview replaces the pages", second.canvases === 4, JSON.stringify(second));
+  check(
+    "a second preview replaces the pages",
+    paperPages.length === 4 && paperPages.every((page) => page.inked && page.spans > 0),
+    JSON.stringify(paperPages),
+  );
   check(
     "and replaces the table: the first document's words are gone",
-    !second.stillArticle && !second.anchors,
+    second.hasPaperTitle && !second.stillArticle && !second.anchors,
     JSON.stringify(second),
   );
   check(
@@ -473,21 +494,17 @@ async function run() {
   /* --- a long document: the pages in view first --------------------------- */
 
   await tab.eval(`await window.sendPdf("/pdf/long", 7);`);
-  let atDrawn = null;
-  for (let tries = 0; tries < 200 && !atDrawn; tries++) {
-    await wait(100);
-    atDrawn = await tab.eval("return window.atDrawn");
-  }
+  const atDrawn = await waitForDrawn(tab, 7);
   check(
     "the viewer reports drawn with the first page inked and later pages still blank",
-    atDrawn && atDrawn.total === 150 && atDrawn.first && atDrawn.inked < atDrawn.total,
+    atDrawn.total === 150 && atDrawn.first && atDrawn.distant === 0 && atDrawn.inked < atDrawn.total,
     JSON.stringify(atDrawn),
   );
   const rastered = await tab.eval(`
     await frame.contentWindow.librepaperViewer.rastered;
-    return { total: frame.contentDocument.querySelectorAll(".page canvas").length, inked: window.inked() };
+    return window.pageState();
   `);
-  check("and only the pages near the viewport are drawn once the lazy build settles", rastered.total === 150 && rastered.inked > 0 && rastered.inked < 150, JSON.stringify(rastered));
+  check("and only the pages near the viewport are drawn once the lazy build settles", rastered.total === 150 && rastered.first && rastered.distant === 0 && rastered.inked < 150, JSON.stringify(rastered));
 
   /* --- a resize while a paint runs still reports the delivery drawn ------- */
 
@@ -505,6 +522,45 @@ async function run() {
     return window.lastDrawn;
   `);
   check("a resize during the paint still reports the delivery drawn", drawnAfterResize === 8, String(drawnAfterResize));
+}
+
+async function waitForDrawn(tab, generation) {
+  for (let tries = 0; tries < 200; tries++) {
+    const state = await tab.eval("return window.atDrawn");
+    if (state?.generation === generation) return state;
+    await wait(100);
+  }
+  throw new Error(`The viewer did not report delivery ${generation} drawn`);
+}
+
+// Bring every page into view so its lazy canvas and text layer can mount.
+async function visitPages(tab, generation) {
+  const { total } = await waitForDrawn(tab, generation);
+  const pages = [];
+  try {
+    for (let index = 0; index < total; index++) {
+      const selector = JSON.stringify(`.page[data-page='${index + 1}']`);
+      await tab.eval(`window.doc().querySelector(${selector}).scrollIntoView({ block: "start" });`);
+      let state;
+      for (let tries = 0; tries < 100; tries++) {
+        state = await tab.eval(`
+          const page = window.doc().querySelector(${selector});
+          const rect = page.getBoundingClientRect();
+          const visible = rect.bottom > 0 && rect.top < frame.contentWindow.innerHeight;
+          return {
+            inked: visible && window.hasInk(page.querySelector("canvas")),
+            spans: visible ? page.querySelectorAll(".textLayer span:not(.gap)").length : 0,
+          };
+        `);
+        if (state.inked && state.spans > 0) break;
+        await wait(100);
+      }
+      pages.push(state);
+    }
+  } finally {
+    await tab.eval("frame.contentWindow.scrollTo(0, 0);");
+  }
+  return pages;
 }
 
 /// Wait for the agent's republish. It debounces its observer by 250 ms, and a

@@ -22,6 +22,7 @@ cargo-fuzz = true
 libfuzzer-sys = "0.4"
 arbitrary = { version = "1", features = ["derive"] }
 librepaper = { path = "../../../crates/librepaper" }
+librepaper-document = { path = "../../../crates/librepaper-document" }
 # Pinned to what the binary uses, so a peer's raw write into the shared
 # document is made with the same encoder the room decodes.
 loro = "1.16"
@@ -75,6 +76,14 @@ bench = false
 [[bin]]
 name = "protocol"
 path = "fuzz_targets/protocol.rs"
+test = false
+doc = false
+bench = false
+
+# Valid editor transactions, incremental sync, and historical checkout.
+[[bin]]
+name = "history"
+path = "fuzz_targets/history.rs"
 test = false
 doc = false
 bench = false

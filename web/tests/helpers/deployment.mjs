@@ -155,6 +155,15 @@ export async function startDeployment({
     }
   }
 
+  async function crash() {
+    if (!server) throw new Error("cannot crash a stopped deployment");
+    const dying = server;
+    server = null;
+    if (!dying.kill("SIGKILL")) throw new Error("failed to kill deployment");
+    await serverClosed;
+    if (dying.signalCode !== "SIGKILL") throw new Error(`deployment did not exit through SIGKILL: ${dying.signalCode}`);
+  }
+
   async function ready() {
     await until("the deployment to answer", async () => {
       if (launchError) {
@@ -211,6 +220,11 @@ export async function startDeployment({
     postgres,
     get log() { return log; },
     stop,
+    /// Stop the process without dropping the test database or data directory.
+    /// A later `restart()` reuses the same port and deployment state.
+    halt,
+    /// Abruptly kill the disposable server, preserving its storage for restart.
+    crash,
     /// Stop the process and start it again on the same database, object
     /// store and port. What survives this is what PostgreSQL holds, not what
     /// the previous process happened to have in memory.
@@ -218,6 +232,15 @@ export async function startDeployment({
       await halt();
       launch();
       await ready();
+    },
+    async snapshot(slug, signal) {
+      const response = await fetch(new URL(`/api/documents/${slug}/snapshot`, base), {
+        headers: { cookie, "x-librepaper-client": "1" },
+        signal,
+      });
+      if (response.ok) return response.json();
+      const body = await response.text();
+      throw new Error(`snapshot ${slug}: HTTP ${response.status} ${body}`);
     },
     async publish(body) {
       const response = await fetch(`${base}/api/documents`, {

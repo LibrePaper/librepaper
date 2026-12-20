@@ -206,6 +206,218 @@ fn decode_or_default(bytes: &[u8]) -> VersionVector {
     }
 }
 
+// The engine has already replaced the base, deleted covered updates and reset
+// the backlog by the time PostgreSQL invokes this deferred trigger at COMMIT.
+#[tokio::test]
+#[ignore = "requires LIBREPAPER_TEST_POSTGRES_URL; run with --test-threads=1"]
+async fn aborted_compaction_commit_preserves_writes_across_engine_restart() {
+    use librepaper::log::sequencer::SnapshotMode;
+    use librepaper_engine::storage::worker::compact_document;
+
+    let url = test_database_url();
+    let directory = tempfile::tempdir().unwrap();
+    let blobs: Arc<dyn BlobStore> = Arc::new(FsStore::new(directory.path().to_path_buf(), false));
+    let config = Arc::new(Configuration::default());
+    let slug = "aborted-compaction";
+    let mut outbox = Outbox::new();
+
+    let catalog = Arc::new(connected(&url).await);
+    truncate(&catalog).await;
+    sqlx::query("DROP TRIGGER IF EXISTS test_abort_compaction_commit ON document_updates")
+        .execute(catalog.pool())
+        .await
+        .unwrap();
+    let writer = catalog.claim_writer().await.unwrap();
+    let owner = seed_account(&catalog, slug).await;
+    seed_document(&catalog, owner, slug).await;
+    let registry = Registry::new(catalog.clone(), blobs.clone(), config.clone(), slug.into());
+    let rooms = Rooms::new(
+        catalog.clone(),
+        blobs.clone(),
+        config.clone(),
+        registry.clone(),
+    );
+    let (worker, handle) = Worker::new(
+        catalog.clone(),
+        blobs.clone(),
+        registry.clone(),
+        config.clone(),
+    );
+    let room = rooms.get(slug).await.unwrap();
+    let id = room.document_id;
+
+    for (sequence, text) in [(1, "original"), (2, " + first"), (3, " + second")] {
+        assert!(matches!(
+            room.ingest(
+                1,
+                "account:editor",
+                "account:editor",
+                sequence,
+                outbox.edit(text)
+            )
+            .await,
+            Ingested::Accepted
+        ));
+        room.log().flush(FlushReason::Barrier).await.unwrap();
+        if sequence == 1 {
+            assert!(
+                compact_document(&catalog, &blobs, &registry, &handle, &config, id, None)
+                    .await
+                    .unwrap()
+                    .is_some()
+            );
+        }
+    }
+
+    let old_base = catalog.log_base(id).await.unwrap().unwrap();
+    let old_head = catalog.log_head(id).await.unwrap();
+    let read_updates = |catalog: Arc<PostgresCatalog>| async move {
+        sqlx::query_as::<_, (i64, Vec<u8>)>(
+            "SELECT update_sequence, update_bytes FROM document_updates
+             WHERE document_id = $1 ORDER BY update_sequence",
+        )
+        .bind(id)
+        .fetch_all(catalog.pool())
+        .await
+        .unwrap()
+    };
+    let old_rows = read_updates(catalog.clone()).await;
+    assert_eq!(old_base.through_update_sequence, 1);
+    assert_eq!(old_head.update_sequence, 3);
+    assert_eq!(old_head.uncompacted_count, 2);
+    assert_eq!(old_rows.len(), 2);
+
+    // Restrict the fault to this document and remove it before inspecting the
+    // result, including when the worker returns an unexpected result.
+    sqlx::raw_sql(
+        "CREATE OR REPLACE FUNCTION test_abort_compaction_commit() RETURNS trigger
+         LANGUAGE plpgsql AS $$
+         BEGIN
+             IF EXISTS (
+                 SELECT 1 FROM documents
+                 WHERE id = OLD.document_id AND slug = 'aborted-compaction'
+             ) THEN
+                 RAISE EXCEPTION 'injected compaction commit failure';
+             END IF;
+             RETURN OLD;
+         END;
+         $$;
+         CREATE CONSTRAINT TRIGGER test_abort_compaction_commit
+         AFTER DELETE ON document_updates DEFERRABLE INITIALLY DEFERRED
+         FOR EACH ROW EXECUTE FUNCTION test_abort_compaction_commit();",
+    )
+    .execute(catalog.pool())
+    .await
+    .unwrap();
+    let failed = compact_document(&catalog, &blobs, &registry, &handle, &config, id, None).await;
+    sqlx::raw_sql(
+        "DROP TRIGGER test_abort_compaction_commit ON document_updates;
+         DROP FUNCTION test_abort_compaction_commit();",
+    )
+    .execute(catalog.pool())
+    .await
+    .unwrap();
+    assert!(failed
+        .unwrap_err()
+        .contains("injected compaction commit failure"));
+
+    let (_, live_snapshot, _, _, _) = room
+        .log()
+        .snapshot_at_log_vector(SnapshotMode::Full)
+        .await
+        .unwrap()
+        .unwrap();
+    let live = LoroDoc::new();
+    live.import(&live_snapshot).unwrap();
+    assert_eq!(live.get_text("t").to_string(), "original + first + second");
+    assert_eq!(live.oplog_vv(), outbox.at);
+
+    drop(room);
+    drop(rooms);
+    drop(handle);
+    drop(worker);
+    drop(registry);
+    drop(writer);
+    drop(catalog);
+
+    let catalog = Arc::new(connected(&url).await);
+    let _writer = catalog.claim_writer().await.unwrap();
+    let registry = Registry::new(catalog.clone(), blobs.clone(), config.clone(), slug.into());
+    let rooms = Rooms::new(
+        catalog.clone(),
+        blobs.clone(),
+        config.clone(),
+        registry.clone(),
+    );
+    let (_worker, handle) = Worker::new(
+        catalog.clone(),
+        blobs.clone(),
+        registry.clone(),
+        config.clone(),
+    );
+    let base = catalog.log_base(id).await.unwrap().unwrap();
+    let head = catalog.log_head(id).await.unwrap();
+    assert_eq!(base.snapshot_key, old_base.snapshot_key);
+    assert_eq!(head.base_through, old_head.base_through);
+    assert_eq!(head.update_sequence, old_head.update_sequence);
+    assert_eq!(head.vector, old_head.vector);
+    assert_eq!(head.uncompacted_count, old_head.uncompacted_count);
+    assert_eq!(head.uncompacted_bytes, old_head.uncompacted_bytes);
+    assert_eq!(read_updates(catalog.clone()).await, old_rows);
+
+    let room = rooms.get(slug).await.unwrap();
+    let (_, snapshot, _, _, _) = room
+        .log()
+        .snapshot_at_log_vector(SnapshotMode::Full)
+        .await
+        .unwrap()
+        .unwrap();
+    let recovered = LoroDoc::new();
+    recovered.import(&snapshot).unwrap();
+    assert_eq!(
+        recovered.get_text("t").to_string(),
+        "original + first + second"
+    );
+    assert_eq!(recovered.oplog_vv(), outbox.at);
+
+    assert!(matches!(
+        room.ingest(
+            1,
+            "account:editor",
+            "account:editor",
+            4,
+            outbox.edit(" + after restart")
+        )
+        .await,
+        Ingested::Accepted
+    ));
+    room.log().flush(FlushReason::Barrier).await.unwrap();
+    assert!(
+        compact_document(&catalog, &blobs, &registry, &handle, &config, id, None)
+            .await
+            .unwrap()
+            .is_some()
+    );
+    let head = catalog.log_head(id).await.unwrap();
+    assert_eq!(head.update_sequence, 4);
+    assert_eq!(head.base_through, 4);
+    assert_eq!(head.uncompacted_count, 0);
+    assert_eq!(head.uncompacted_bytes, 0);
+    assert!(read_updates(catalog.clone()).await.is_empty());
+
+    let snapshot = librepaper::collaboration::CollaborationStorage::new(catalog, blobs)
+        .read_document_base(id, u64::try_from(config.log_quota_bytes).unwrap())
+        .await
+        .unwrap();
+    let compacted = LoroDoc::new();
+    compacted.import(&snapshot).unwrap();
+    assert_eq!(
+        compacted.get_text("t").to_string(),
+        "original + first + second + after restart"
+    );
+    assert_eq!(compacted.oplog_vv(), outbox.at);
+}
+
 // -- 1. lease loss during buffered typing (§10, §12, §14.2) ---------------
 
 /// The writer lease and epoch are kept from the old design (ROOM.md's brief,
@@ -1442,6 +1654,18 @@ mod revocation {
     #[tokio::test]
     #[ignore = "requires LIBREPAPER_TEST_POSTGRES_URL; run with --test-threads=1"]
     async fn inbound_revocation_closes_and_departs_after_flush_failure_then_retries_buffer() {
+        revocation_closes_and_departs_after_flush_failure_then_retries_buffer(true).await;
+    }
+
+    #[tokio::test]
+    #[ignore = "requires LIBREPAPER_TEST_POSTGRES_URL; run with --test-threads=1"]
+    async fn periodic_revocation_closes_and_departs_after_flush_failure_then_retries_buffer() {
+        revocation_closes_and_departs_after_flush_failure_then_retries_buffer(false).await;
+    }
+
+    async fn revocation_closes_and_departs_after_flush_failure_then_retries_buffer(
+        prompt_editor_recheck: bool,
+    ) {
         let url = test_database_url();
         let slug = "authority-revoked-flush-retry";
         let Deployed {
@@ -1454,6 +1678,11 @@ mod revocation {
             document_id,
             ..
         } = deploy(&url, slug, "deployment-revoke-retry").await;
+
+        // Install the failure before buffering any update. The socket's
+        // periodic authorization check can notice revocation as soon as the
+        // link changes, before the explicit ping gets to the server.
+        inject_update_insert_failure(&catalog, document_id).await;
 
         let (mut owner_ws, _) = join(addr, &format!("/ws/{slug}"), &owner_bearer).await;
         let (mut editor_ws, _) = join(
@@ -1475,20 +1704,25 @@ mod revocation {
         wait_for_type(&mut owner_ws, "doc-update", Duration::from_secs(5)).await;
         assert_eq!(document_update_rows(&catalog, document_id).await, 0);
 
+        assert_eq!(failed_flush_attempts(&catalog).await, 0);
+
+        if prompt_editor_recheck {
+            // Let the handshake authorization age out before revoking
+            // the link and prompting a recheck.
+            tokio::time::sleep(Duration::from_millis(1100)).await;
+        }
         sqlx::query("UPDATE share_links SET revoked_at=now() WHERE document_id=$1")
             .bind(document_id)
             .execute(catalog.pool())
             .await
             .expect("revoke the edit link without running the all-socket sweep");
-        tokio::time::sleep(Duration::from_millis(1100)).await;
 
-        inject_update_insert_failure(&catalog, document_id).await;
-        // The ping reaches the real per-frame authorization check. The close
-        // and room departure must proceed even while its flush transaction is
-        // failing in the trigger.
-        let _ = editor_ws
-            .send(WsMessage::Text(json!({"type": "ping"}).to_string().into()))
-            .await;
+        if prompt_editor_recheck {
+            // The periodic check can win the race with this ping.
+            let _ = editor_ws
+                .send(WsMessage::Text(json!({"type": "ping"}).to_string().into()))
+                .await;
+        }
         let editor_closed = wait_for_close(&mut editor_ws, Duration::from_secs(5)).await;
 
         let sequencer = registry

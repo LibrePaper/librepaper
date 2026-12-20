@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { BibliographyCache, bibliographyCacheKey, declaredBibliography, bibliographyCompletion, bibliographyNeedsAnalysis, bibliographyTargets, bibliographyRegistration, citationContext, entryLabel, insertCitation, planDoiImport, planZoteroImport, rankEntries, selectedBibliographyFiles, zoteroCitationKey } from "../../src/lib/bibliography.js";
 import { Text } from "@codemirror/state";
+import { bibliographyImportTargets, planBibliographyImports } from "../../src/lib/bibliography-import.js";
 
 const entries = [
   { key: "smith2020", authors: ["Jane Smith"], year: 2020, title: "A Study of Rivers", container: "Nature" },
@@ -54,6 +55,11 @@ const commentedResource = { main: "paper.typ", format: "typst", texts: { "a.bib"
 assert.notEqual(bibliographyCacheKey(commentedResource), bibliographyCacheKey({ ...commentedResource, source: '/*\n#bibliography("a.bib")\n*/' }), "comment state changes invalidate resource selection");
 
 for (const code of ["``code @Smith", "````\n```\n@Smith"]) assert.equal(citationContext(code, code.length, "markdown"), null);
+
+for (const prose of ["````\n````\n@Smith", "See \\` @Smith"]) {
+  assert.equal(citationContext(prose)?.query, "Smith");
+}
+
 
 const zoteroBib = "@article{Smi2023,\n  title = {Old},\n  x-librepaper-zotero-item = {OLD123}\n}\n";
 assert.equal(zoteroCitationKey(zoteroBib, "OLD123", "Smi2023"), "Smi2023", "an imported Zotero item reuses its key");
@@ -240,4 +246,70 @@ assert.deepEqual(selectedBibliographyFiles("---\nbibliography: refs.bib\n...\nBo
   const zotero = planZoteroImport({ source: two, targetPath: "main.qmd", texts: { ...bibs, "other.bib": "@book{Smi2023,\n  title = {X}\n}\n" }, item: { zotero_item: "ZZ", citation_key: "Smi2023", bibtex: "@article{Smi2023,\n title={T}}\n" }, bibPath: "a.bib" });
   assert.equal(zotero.path, "a.bib");
   assert.equal(zotero.key, "Smi2023a");
+}
+
+// The batch planner uses the project projection while checking live text
+// before appending to an existing bibliography.
+function importProject(texts, { live = texts, folders = [], assertCanAddText = () => {} } = {}) {
+  return {
+    tree: () => ({ texts }),
+    idOf: path => Object.hasOwn(texts, path) ? path : "",
+    textOf: id => Object.hasOwn(live, id) ? { toString: () => live[id] } : null,
+    assertCanAddText,
+    list: () => Object.keys(texts).map(path => ({ kind: "text", path, id: path })),
+    folders: () => folders,
+  };
+}
+
+{
+  const texts = { "chapters/chapter.md": "A chapter.", "main.qmd": "# Introduction\n" };
+  const project = importProject(texts);
+  const request = {
+    activeFile: "chapters/chapter.md", activePath: "chapters/chapter.md", entryPath: "main.qmd",
+    kind: "doi", records: [
+      { doi: "10.1000/first", key: "same", bibtex: "@article{same,\r\ndoi = {10.1000/first}}" },
+      { doi: "10.1000/second", key: "same", bibtex: "@article{same, doi = {10.1000/second}}\n" },
+    ],
+  };
+  const plan = planBibliographyImports(project, request);
+  assert.equal(plan.keys[0], "same");
+  assert.notEqual(plan.keys[1], "same");
+  assert.deepEqual([...plan.edits.keys()], ["main.qmd"]);
+  assert.match(plan.edits.get("main.qmd")[0].insert, /bibliography: references\.bib/);
+  assert.equal(plan.bias, null);
+  const body = plan.creations.get("references.bib");
+  assert.ok(body.includes("10.1000/first") && body.includes("10.1000/second"));
+  assert.ok(!body.includes("\r"));
+  assert.deepEqual(Object.keys(texts), ["chapters/chapter.md", "main.qmd"]);
+
+  const denied = new Error("directory writes denied");
+  assert.throws(() => planBibliographyImports(importProject(texts, {
+    assertCanAddText: () => { throw denied; },
+  }), request), error => error === denied);
+  assert.throws(() => planBibliographyImports(importProject(texts, { folders: ["references.bib"] }), request));
+}
+
+{
+  const original = "@article{existing, title = {Existing}}\n\n  ";
+  const texts = {
+    "paper.md": "---\nbibliography: refs.bib\n---\n\nCitations.",
+    "refs.bib": original,
+  };
+  const project = importProject(texts, {
+    assertCanAddText: () => { throw new Error("appending needs no directory writes"); },
+  });
+  const request = {
+    activeFile: "paper.md", activePath: "paper.md", entryPath: "", kind: "zotero", bibPath: "refs.bib",
+    records: [{ zotero_item: "item", citation_key: "incoming", bibtex: "@article{incoming, title = {Incoming}}\r\n" }],
+  };
+  assert.deepEqual(bibliographyImportTargets(project, "paper.md", "paper.md", ""), { files: ["refs.bib"], declared: true });
+  const plan = planBibliographyImports(project, request);
+  assert.equal(plan.creations.size, 0);
+  assert.equal(plan.bias, null);
+  assert.deepEqual(plan.edits.get("refs.bib"), [{
+    from: original.length, to: original.length, insert: "\n@article{incoming, title = {Incoming}}\n",
+  }]);
+  assert.throws(() => planBibliographyImports(importProject(texts, {
+    live: { ...texts, "refs.bib": original + "% newer text" },
+  }), request));
 }

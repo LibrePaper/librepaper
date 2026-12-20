@@ -1,3 +1,4 @@
+import { latexSectionDepth } from "./latex-language/sections.js";
 import { latexTree, markdownTree, orgTree, typstTree } from "./source-trees.js";
 
 /*
@@ -5,16 +6,6 @@ import { latexTree, markdownTree, orgTree, typstTree } from "./source-trees.js";
  * document.  All offsets deliberately use JavaScript string indices: these
  * are UTF-16 offsets, which is also what CodeMirror uses for documents.
  */
-
-const LATEX_LEVELS = new Map([
-  ["part", 1],
-  ["chapter", 2],
-  ["section", 3],
-  ["subsection", 4],
-  ["subsubsection", 5],
-  ["paragraph", 6],
-  ["subparagraph", 7],
-]);
 
 function lineStarts(source) {
   const starts = [0];
@@ -341,7 +332,7 @@ function extractLatex(source, starts) {
       // Normally the first child of a Command; inside unclosed math it is a bare item.
       const name = ref.node;
       const node = name.parent?.name === "Command" ? name.parent : name;
-      const level = LATEX_LEVELS.get(source.slice(name.from + 1, name.to).replace(/\*$/u, "").toLowerCase());
+      const level = latexSectionDepth(source.slice(name.from + 1, name.to).replace(/\*$/u, "").toLowerCase());
       if (!level) return false;
       // Preamble headings (before \begin{document}) are not in the document.
       if (body && (ref.from < body.from || ref.from >= body.to)) return;

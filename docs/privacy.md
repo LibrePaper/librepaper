@@ -97,7 +97,7 @@ The browser also keeps data of its own on your device.
 - **Accounts** that have not signed in for 365 days are erased, unless they are blocked. Every sign-in resets the clock. See [erasing an account](#erasing-an-account).
 - **Documents** stay until their owner deletes them or the owner's account is erased.
 - **Deleted projects** stay in the trash for seven days. Then the project is purged with its files, comments, replies, chat, history and share links. Emptying the trash purges it at once.
-- **Edit history and named versions** stay as long as the document exists. An owner can trim history, which permanently removes older history and named versions. When the owner trims, it also removes project chat. An editor's trim leaves chat. See [storage and history](./architecture/document.html#storage-and-history).
+- **Edit history and named versions** stay as long as the document exists. An owner can trim history, which permanently removes older history and named versions. When the owner trims, it also removes project chat. An editor's trim leaves chat. See [storage and history](./architecture/index.html#project-data-model).
 - **Project chat** stays until the owner clears it, the owner trims the project's history, or the owner deletes the project. Chat counts toward the owner's storage. Clearing chat deletes it at once.
 - **Published results** stay until someone deletes them in the storage settings, or the project is purged. Each new publish replaces the record.
 - **Share links** expire after seven days unless the owner picks another time or no expiry. The record of an expired or revoked link is removed when the project is purged.

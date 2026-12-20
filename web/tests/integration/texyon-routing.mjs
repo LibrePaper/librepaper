@@ -39,20 +39,29 @@ assert.equal(calls[1].options.texyonPreview, undefined);
 assert.ok(fullResult.pdf);
 assert.equal(fullResult, mergedResult);
 
-// Manual requests likewise dominate a queued preview.
+// A queued manual build runs in full before a subsequent preview of the same tree.
 let unblock;
 latex._testing.inject({ texyon: { cancel() { cancelled += 1; }, async compile(input, options) {
   calls.push({ input, options });
   if (calls.length === 3) await new Promise(resolve => { unblock = resolve; });
-  return { ok: true, pdf: new Uint8Array([37]), diagnostics: [] };
+  return { ok: true, pdf: options.texyonPreview ? null : new Uint8Array([37]), texyonPages: pages, diagnostics: [] };
 } } });
 const blocker = latex.compile(tree);
 await tick();
 const manual = latex.compile(tree, { manual: true, texyonPreview: preview });
 const tail = latex.compile(tree, { texyonPreview: preview });
 unblock();
-await Promise.all([blocker, manual, tail]);
-assert.equal(calls.at(-1).options.texyonPreview, undefined);
+const [, manualResult, tailResult] = await Promise.all([blocker, manual, tail]);
+assert.equal(calls.length, 5);
+assert.equal(calls[3].options.texyonPreview, undefined);
+assert.equal(calls[4].options.texyonPreview, preview);
+assert.deepEqual(manualResult.pdf, new Uint8Array([37]));
+assert.equal(manualResult.compiledTree, tree);
+assert.equal(tailResult.pdf, null);
+assert.equal(tailResult.texyonPages, pages);
+assert.equal(tailResult.compiledTree, tree);
+assert.ok(tailResult.job.generation > manualResult.job.generation);
+assert.equal(latex.status().lastResult.job.generation, tailResult.job.generation);
 latex.configure({ project: "routing", settings: { engine: "pdflatex" } });
 await Promise.resolve();
 assert.ok(cancelled > 0);

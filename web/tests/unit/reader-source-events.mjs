@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { LoroText } from "loro-crdt";
 import { join } from "../../src/lib/collab.js";
-import { needsSourceRefresh } from "../../src/lib/reader/source-events.js";
 
 const session = join({ send: () => {}, mayEdit: true });
 const document = session.doc;
@@ -15,9 +14,7 @@ first = session.textOf("first");
 let included = new LoroText();
 included.insert(0, "included\n");
 let sourceChanges = 0;
-session.onFiles((events) => {
-  if (needsSourceRefresh(events)) sourceChanges++;
-});
+session.onFiles(() => { sourceChanges++; });
 
 // Ignore setup notifications; every assertion below is one logical Loro change.
 sourceChanges = 0;

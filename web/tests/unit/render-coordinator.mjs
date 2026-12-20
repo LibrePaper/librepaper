@@ -33,7 +33,6 @@ assert.equal(coordinator.running, false);
 assert.equal(coordinator.commit(1), true);
 assert.equal(coordinator.commit(1), false);
 assert.equal(coordinator.isCommitted(1), true);
-assert.equal(coordinator.isNewer(2), true);
 assert.equal(coordinator.superseded({
   ticket: 2, capturedNavigation: 1, capturedSource: 1,
   strictSource: false, capturedMain: "main.md",

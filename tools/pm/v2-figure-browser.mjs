@@ -109,4 +109,71 @@ export async function checkV2Figure(page) {
     await page.keyboard.type("X");
     await sourceIs("![Still editableX](../outside.svg){width=240px}\n\nAfter.");
   }
+
+  const included = "![An included chart](images/chart.svg)";
+  await page.evaluate(async source => {
+    const requested = [];
+    window.figureAssetRequests = requested;
+    await window.mountCustomPaper("quarto", "{{< include parts/charts.qmd >}}", "default", {
+      figureEntry: "paper.qmd",
+      imageUrl: async path => {
+        requested.push(path);
+        return path === "images/chart.svg"
+          ? "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='80'%3E%3Crect width='160' height='80' fill='teal'/%3E%3C/svg%3E"
+          : null;
+      },
+    });
+    await window.showTestFile(window.addTestFile("parts/charts.qmd", source), "quarto");
+  }, included);
+  await page.locator(".pmv2-figure img").waitFor({ state: "visible" });
+  assert.deepEqual(await page.evaluate(() => window.figureAssetRequests), ["images/chart.svg"]);
+  await sourceIs(included);
+
+  const source = "![A run figure](../images/run-chart.svg)";
+  try {
+    await page.evaluate(source => window.mountCustomPaper("quarto", source, "default", {
+      figureEntry: "chapters/paper.qmd",
+      resultsFiles: entry => window.readQuartoResults(entry)?.files ?? null,
+      imageUrl: (path, entry) => {
+        const file = window.readQuartoResults(entry)?.files.find(file => file.path === path);
+        return file ? "data:image/svg+xml;base64," + file.base64 : null;
+      },
+    }), source);
+    const figure = page.locator(".pmv2-figure");
+    const image = figure.locator("img");
+    await figure.locator(".pmv2-figure-missing").waitFor({ state: "visible" });
+    await image.evaluate(element => { window.originalFigureImage = element; });
+    await page.evaluate(() => window.saveQuartoResults("paper.qmd", {
+      path: "paper.qmd",
+      cells: [],
+      files: [{
+        path: "images/run-chart.svg",
+        base64: btoa('<svg xmlns="http://www.w3.org/2000/svg" width="160" height="80"><rect width="160" height="80" fill="teal"/></svg>'),
+      }],
+    }));
+    await image.waitFor({ state: "visible" });
+    assert.equal(await image.evaluate(element => element === window.originalFigureImage && element.naturalWidth > 0), true);
+    await sourceIs(source);
+    const previousUrl = await image.getAttribute("src");
+    await page.evaluate(() => window.saveQuartoResults("paper.qmd", {
+      path: "paper.qmd", cells: [], files: [{
+        path: "images/run-chart.svg",
+        base64: btoa('<svg xmlns="http://www.w3.org/2000/svg" width="240" height="80"><rect width="240" height="80" fill="orange"/></svg>'),
+      }],
+    }));
+    await page.waitForFunction(previous => {
+      const image = document.querySelector(".pmv2-figure img");
+      return image.getAttribute("src") !== previous && !image.hidden && image.naturalWidth === 240;
+    }, previousUrl);
+    assert.equal(await image.evaluate(element => element === window.originalFigureImage), true);
+    await sourceIs(source);
+    await page.evaluate(() => window.saveQuartoResults("paper.qmd", {
+      path: "paper.qmd", cells: [], files: [],
+    }));
+    await figure.locator(".pmv2-figure-missing").waitFor({ state: "visible" });
+    assert.equal(await image.isVisible(), false);
+    await sourceIs(source);
+  } finally {
+    await page.evaluate(() => window.saveQuartoResults("paper.qmd", null));
+  }
 }

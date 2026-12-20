@@ -142,6 +142,18 @@ try {
     `the author thanks marker is not inline and superscripted beside the name: ${JSON.stringify(authorFlow)}`);
   console.log("preview-paper-browser: LaTeX author thanks marker stays inline in the shared house style");
 
+  // A wide image shrinks to fit the flow while preserving its aspect ratio.
+  const wideImage = encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="800"><rect width="1600" height="800"/></svg>');
+  await preview(`<html><body><p id="image-flow"><img src="data:image/svg+xml,${wideImage}" width="1600" height="800" alt="Wide figure"></p></body></html>`);
+  await until("wide image loaded", () => page.evaluate('document.querySelector("#image-flow img")?.naturalWidth === 1600'), 5000);
+  const imageSize = await page.evaluate(`(() => {
+    const flow = document.querySelector("#image-flow");
+    const { width, height } = flow.querySelector("img").getBoundingClientRect();
+    return { width, height, available: flow.getBoundingClientRect().width };
+  })()`);
+  assert.ok(imageSize.width > 0 && imageSize.width <= imageSize.available);
+  assert.ok(imageSize.width < 1600 && Math.abs(imageSize.width / 2 - imageSize.height) < 1);
+
   // Only Quarto interprets the width following this standalone image.
   const imageHtml = '<!doctype html><html><head></head><body><p data-sourcepos="1:1-1:30"><img data-sourcepos="1:1-1:19" alt="alt &lt;&amp;">{width=78%}</p></body></html>';
   await preview(imageHtml, undefined, ["example.qmd"]);

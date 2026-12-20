@@ -1,6 +1,6 @@
 // This module is imported by the landing page, so it must stay free of loro-crdt.
 // Loro-backed persistence lives in offline-persistence.js.
-import { projectIdentity, projectIdentityKey } from "./project-identity.js";
+import { projectIdentity, projectIdentityKey, SUGGESTER_ACCESS } from "./project-identity.js";
 import { OFFLINE_DATABASE as DATABASE, localDataForgotten } from "./local-data.js";
 import { m } from "./paraglide/messages.js";
 
@@ -101,7 +101,9 @@ export async function rememberProject(metadata, indexedDB_ = globalThis.indexedD
     createdAt: metadata.created_at || metadata.createdAt,
   });
   const key = projectIdentityKey(identity);
-  const state = await readStore(STATES, key, indexedDB_);
+  if (metadata.role === "suggester" && identity.version !== 2) throw new Error(m.offline_projects_wait_saving());
+  const stateIdentity = metadata.role === "suggester" ? { ...identity, access: SUGGESTER_ACCESS } : identity;
+  const state = await readStore(STATES, projectIdentityKey(stateIdentity), indexedDB_);
   if (!state) throw new Error(m.offline_projects_wait_saving());
   const record = {
     key,
@@ -142,6 +144,24 @@ export async function rememberProject(metadata, indexedDB_ = globalThis.indexedD
     await done;
   });
   return record;
+}
+
+// A confirmed downgrade must also reach the prepared metadata before a
+// later offline open. Its role-scoped state may not have been saved yet.
+export async function rememberSuggesterRole(document, indexedDB_ = globalThis.indexedDB) {
+  if (document.role !== "suggester" || !document.document_id) return;
+  const key = projectIdentityKey(projectIdentity({ documentId: document.document_id }));
+  await withDatabase(indexedDB_, async database => {
+    const transaction = database.transaction(PROJECTS, "readwrite");
+    const done = transactionDone(transaction);
+    const store = transaction.objectStore(PROJECTS);
+    const record = await requestResult(store.get(key));
+    if (record) {
+      store.put({ ...record, document: { ...record.document, role: "suggester",
+        can_edit: false, can_moderate: Boolean(document.can_moderate), can_see_sharing: Boolean(document.can_see_sharing) } });
+    }
+    await done;
+  });
 }
 
 // Records that the app shell is cached for this project, so the next

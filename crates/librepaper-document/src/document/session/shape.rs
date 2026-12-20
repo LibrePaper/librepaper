@@ -151,3 +151,72 @@ pub fn text_of(doc: &LoroDoc, path: &str) -> Option<String> {
 pub fn opening_path(doc: &LoroDoc) -> Option<String> {
     crate::document::opening::opening_file(&texts_of(doc))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::document::session::{put_asset, put_text_with_id};
+    use loro::LoroText;
+
+    #[test]
+    fn text_projections_skip_missing_or_malformed_halves() {
+        let doc = new_doc();
+        let roots = Roots::new(&doc);
+        assert!(put_text_with_id(&doc, "complete", "main.tex", "body"));
+        roots.files().insert("plain", "not a container").unwrap();
+        roots.paths().insert("plain", "plain.tex").unwrap();
+        let _ = roots
+            .files()
+            .insert_container("orphan", LoroText::new())
+            .unwrap();
+        let _ = roots
+            .files()
+            .insert_container("bad-path", LoroText::new())
+            .unwrap();
+        roots.paths().insert("bad-path", 7).unwrap();
+        roots.paths().insert("missing", "missing.tex").unwrap();
+
+        assert_eq!(
+            texts_of(&doc),
+            BTreeMap::from([("main.tex".into(), "body".into())])
+        );
+        assert_eq!(
+            text_ids_of(&doc),
+            BTreeMap::from([("main.tex".into(), "complete".into())])
+        );
+        assert_eq!(
+            paths_of(&doc),
+            HashMap::from([
+                ("complete".into(), "main.tex".into()),
+                ("plain".into(), "plain.tex".into()),
+                ("missing".into(), "missing.tex".into()),
+            ])
+        );
+        assert_eq!(text_of(&doc, "missing.tex"), None);
+        assert_eq!(opening_path(&doc).as_deref(), Some("main.tex"));
+    }
+
+    #[test]
+    fn lookup_reads_the_larger_id_when_paths_collide() {
+        let doc = new_doc();
+        assert!(put_text_with_id(&doc, "z", "draft.tex", "larger"));
+        assert!(put_text_with_id(&doc, "a", "main.tex", "smaller"));
+        Roots::new(&doc).paths().insert("z", "main.tex").unwrap();
+
+        assert_eq!(text_of(&doc, "main.tex").as_deref(), Some("larger"));
+        assert_eq!(text_of(&doc, "draft.tex"), None);
+    }
+
+    #[test]
+    fn asset_projection_skips_non_string_digests() {
+        let doc = new_doc();
+        put_asset(&doc, "fig.png", "digest");
+        Roots::new(&doc).assets().insert("bad.png", true).unwrap();
+
+        assert_eq!(
+            assets_of(&doc),
+            BTreeMap::from([("fig.png".into(), "digest".into())])
+        );
+        assert_eq!(opening_path(&doc), None);
+    }
+}

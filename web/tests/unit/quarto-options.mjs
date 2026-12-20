@@ -11,8 +11,9 @@ function ranges(doc) {
     doc,
     extensions: markdown({ base: markdownLanguage, extensions: pandocExtensions }),
   });
-  ensureSyntaxTree(state, state.doc.length, 1000);
-  return optionRanges(state).map((r) => [doc.slice(r.from, r.to), doc.slice(r.from, r.keyTo)]);
+  assert.ok(ensureSyntaxTree(state, state.doc.length, 1000));
+  // An empty transaction publishes the completed tree to the editor state.
+  return optionRanges(state.update({}).state).map((r) => [doc.slice(r.from, r.to), doc.slice(r.from, r.keyTo)]);
 }
 
 test("#| lines at the top of a Quarto cell are options", () => {

@@ -3,7 +3,7 @@ import test from "node:test";
 import { citedKeys } from "../../src/lib/citation-keys.js";
 import { typstAdapter } from "../../src/lib/document-index/adapters/typst.js";
 import { createProjectIndex } from "../../src/lib/document-index/project.js";
-import { definition, diagnostics, rename } from "../../src/lib/document-index/queries.js";
+import { definition, diagnostics, planRename } from "../../src/lib/document-index/queries.js";
 import { extractOutline } from "../../src/lib/outline.js";
 import { skipRanges } from "../../src/lib/spellcheck/index.js";
 import { loadTypstSyntaxForTests } from "../helpers/typst-syntax.mjs";
@@ -319,7 +319,7 @@ test("a label passed to any call is a reference, so rename and references find i
   assert.equal(refs.length, 3, "link, query and ref each give one ref");
   const project = createProjectIndex();
   project.update({ path: "a.typ", format: "typst", items, length: text.length });
-  const edits = rename(project, "a.typ", text.indexOf("<top>") + 1, "start");
+  const edits = planRename(project, "a.typ", text.indexOf("<top>") + 1, "start").edits;
   assert.equal(edits.length, 4);
   for (const edit of edits) assert.equal(text.slice(edit.from, edit.to), "top");
 });

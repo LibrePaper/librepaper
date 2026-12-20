@@ -8,8 +8,8 @@
 // and word boundaries know about letters beyond ASCII. A pattern that is only
 // valid without `u` falls back to a non-`u` RegExp.
 //
-// This module is pure. It imports nothing, so the Node unit tests can run it
-// without a browser or the message catalogue.
+// The search and planning code can run without a browser or message catalogue.
+import { toLf } from "./line-endings.js";
 
 const BEFORE_MAX = 40;
 const AFTER_MAX = 80;
@@ -237,6 +237,95 @@ export function replacementsFor(text, matches, replacement, options) {
     floor = match.from;
   }
   return edits;
+}
+
+/**
+ * @param {{ pathOf(id: string): string, textOf(id: string): { id: string, toString(): string } | null }} session
+ * @param {string} id
+ * @param {string | undefined} containerId
+ */
+export function readSearchReplacementText(session, id, containerId) {
+  if (!containerId || !session.pathOf(id)) return undefined;
+  const text = session.textOf(id);
+  return text?.id === containerId ? text.toString() : undefined;
+}
+
+/** @typedef {{ from: number, to: number, insert: string }} SearchEdit */
+/** @typedef {{ id: string, path: string, text: string, matches: Match[] }} SearchReplacementTarget */
+
+/**
+ * @param {Parameters<typeof searchProject>[0]} inputs
+ * @param {Parameters<typeof searchProject>[1]} options
+ * @returns {SearchReplacementTarget[]}
+ */
+export function snapshotSearchReplacements(inputs, options) {
+  const texts = new Map(inputs.map(({ id, text }) => [id, text]));
+  const { groups } = searchProject(inputs, options, { limit: Infinity });
+  return groups.map((group) => ({ ...group, text: texts.get(group.id) ?? "" }));
+}
+
+/**
+ * Keep captured ranges only when the file is unchanged or has been normalized
+ * to LF. The ranges must be ordered and non-overlapping.
+ * @template {{ from: number, to: number }} Range
+ * @param {string} original
+ * @param {string | undefined} text
+ * @param {Range[]} ranges
+ * @returns {Range[] | null}
+ */
+export function searchRangesInCurrentText(original, text, ranges) {
+  if (text === original) return ranges;
+  if (text === undefined || text !== toLf(original)) return null;
+
+  let sourceOffset = 0;
+  let currentOffset = 0;
+  function mapOffset(end) {
+    while (sourceOffset < end) {
+      // In CRLF, CR accounts for the normalized newline and LF adds no unit.
+      if (original[sourceOffset] !== "\n" || original[sourceOffset - 1] !== "\r") currentOffset++;
+      sourceOffset++;
+    }
+    return currentOffset;
+  }
+  return ranges.map((range) => ({ ...range, from: mapOffset(range.from), to: mapOffset(range.to) }));
+}
+
+/**
+ * Validate the click-time matches after editor setup. Literal searches can
+ * tolerate exact line-ending normalization. Report whether changes committed.
+ * @param {SearchReplacementTarget[]} targets
+ * @param {Parameters<typeof searchProject>[1]} options
+ * @param {string} replacement
+ * @param {(id: string) => string | undefined} read
+ * @param {(id: string, edits: SearchEdit[]) => { accepted: boolean, committed: boolean }} write
+ */
+export function applySearchReplacements(targets, options, replacement, read, write) {
+  const batch = [];
+  for (const target of targets) {
+    const { id, text: original } = target;
+    const text = read(id);
+    // Normalization can change regex matches and captures without changing their count.
+    if (text === undefined || (options.regex && text !== original)) return "refused";
+    const matches = searchRangesInCurrentText(original, text, target.matches);
+    if (!matches) return "refused";
+    const edits = replacementsFor(text, matches, replacement, options);
+    if (edits.length !== matches.length) return "refused";
+    batch.push({ id, text, edits });
+  }
+  let applied = false;
+  for (const { id, text, edits } of batch) {
+    try {
+      // A write can synchronously notify listeners that change another file.
+      if (read(id) !== text) return applied ? "partial" : "refused";
+      const { accepted, committed } = write(id, edits);
+      applied ||= committed;
+      if (!accepted) return applied ? "partial" : "refused";
+    } catch (error) {
+      console.error(error);
+      return applied ? "partial" : "refused";
+    }
+  }
+  return "applied";
 }
 
 // JavaScript's own substitution rules, applied to this match's groups. The

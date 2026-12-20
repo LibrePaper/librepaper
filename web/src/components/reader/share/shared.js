@@ -78,7 +78,6 @@ export const budgetOf = (value) => (value == null || value === "" ? null : Numbe
 
 export const roleLabel = (role) => ROLES.find((entry) => entry.id === role)?.label || role;
 export const dateOf = (iso) => new Date(iso).toLocaleDateString(locale(), { month: "short", day: "numeric" });
-export const fullDateOf = (iso) => new Date(iso).toLocaleDateString(locale(), { month: "short", day: "numeric", year: "numeric" });
 
 const linkNames = { reader: m.shared_link_reader(), commenter: m.shared_link_commenter(), editor: m.shared_link_editor() };
 

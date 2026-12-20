@@ -17,7 +17,7 @@ const TABS = [
 
 function page(overrides = {}) {
   const world = reactive({
-    editing: true, comparing: "", comparisonSays: "Version history", settingsOpen: false, barHidden: false,
+    editing: true, comparing: false, settingsOpen: false, barHidden: false,
     tabs: TABS, badges: {}, participants: [], me: { id: "u1", name: "Ann" }, mayEdit: true, mayChat: false,
     title: "Paper", toolbarPath: "", editorReady: true, figureShown: false, format: "latex", width: 400,
     ...overrides,
@@ -40,10 +40,9 @@ function page(overrides = {}) {
   const phone = createPhone({
     arrangement,
     comparing: () => world.comparing,
-    comparisonSays: () => world.comparisonSays,
     settingsOpen: () => world.settingsOpen,
     closeSettings: () => { world.settingsOpen = false; },
-    endComparison: () => { calls.push(["end"]); world.comparing = ""; },
+    endComparison: () => { calls.push(["end"]); world.comparing = false; },
     barHidden: () => world.barHidden,
     tabs: () => world.tabs,
     badges: () => world.badges,
@@ -95,7 +94,7 @@ function page(overrides = {}) {
   assert.equal(phone.overlayDepth, 2);
   state.moreOpen = false;
   state.mobileCommand = "";
-  world.comparing = "history";
+  world.comparing = true;
   state.mobileView = "source";
   assert.equal(phone.overlayDepth, 2);
   state.moreOpen = true;
@@ -129,7 +128,7 @@ function page(overrides = {}) {
 {
   // A comparison's source goes back to the sidebar.
   const { phone, state, world } = page();
-  world.comparing = "history";
+  world.comparing = true;
   state.panel = "history";
   state.mobileView = "source";
   phone.popped(1);
@@ -139,7 +138,7 @@ function page(overrides = {}) {
   assert.equal(state.mobileView, "sidebar");
   // Closing from the history panel while comparing ends the comparison.
   phone.back();
-  assert.equal(world.comparing, "");
+  assert.equal(world.comparing, false);
   assert.notEqual(state.mobileView, "sidebar");
 }
 {
@@ -179,8 +178,8 @@ function page(overrides = {}) {
   state.panel = "collaboration";
   assert.equal(phone.mobileTitle, m.common_comments());
   state.mobileView = "document";
-  world.comparing = "history";
-  assert.equal(phone.mobileTitle, "Version history");
+  world.comparing = true;
+  assert.equal(phone.mobileTitle, m.readerb_version_history());
 }
 
 // The mode switch and the keyboard bar.
@@ -382,7 +381,7 @@ function page(overrides = {}) {
   state.mobileCommand = "file";
   assert.equal(phone.tabsShown, false);
   state.mobileCommand = "";
-  world.comparing = "history";
+  world.comparing = true;
   assert.equal(phone.tabsShown, false);
   assert.equal(page({ width: 1280 }).phone.tabsShown, false);
 }

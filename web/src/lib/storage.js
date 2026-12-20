@@ -28,6 +28,10 @@ export function write(key, value) {
 // Every agent chat transcript is kept under this prefix, one key per document.
 export const AGENT_SESSION_PREFIX = "librepaper.agent.session.";
 export const VIEWED = "librepaper-viewed";
+// A one-shot join retry per tab, scoped to the document's slug.
+export const SERVER_FIRST_REJOIN = "server-first";
+/** @param {string} slug */
+export const rejoinKey = slug => `librepaper:rejoin:${slug}`;
 // Names the list older versions wrote for the share-link note. Kept so sign-out still clears it.
 export const SHARE_INTRO = "librepaper-share-intro";
 export const LINKED = "librepaper-linked";

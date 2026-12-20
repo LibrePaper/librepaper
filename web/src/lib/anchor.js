@@ -223,7 +223,7 @@ export function placeSources(session, comments) {
     const fileId = anchor?.kind === "source_text"
       ? comment.attachment?.resolved_file_id || anchor.target?.file_id
       : null;
-    const path = fileId ? session?.paths?.get(fileId) : null;
+    const path = fileId ? session?.pathOf(fileId) : null;
     if (!path || !placed || !Array.isArray(range)) {
       if (fileId) orphaned++;
       comment.sourcePath = null;

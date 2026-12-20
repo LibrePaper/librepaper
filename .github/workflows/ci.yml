@@ -10,7 +10,7 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # The editor size check reads baseline commit 071bc9b85.
           fetch-depth: 0
@@ -21,6 +21,9 @@ jobs:
       # The pages are Svelte and Skeleton, bundled by vite; the binary embeds
       # what that build produces, so the tests need it before they can read a
       # page. The build also checks the pages against the design system.
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24'
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
       # The sync check reads the typst example the way a PDF reader does, by
       # extracting its text with Poppler's pdftotext; check:typst-pdf needs
@@ -33,9 +36,26 @@ jobs:
       - run: >-
           sudo apt-get update -q && sudo apt-get install -y --no-install-recommends
           poppler-utils mold
-          texlive-latex-base texlive-latex-recommended texlive-fonts-recommended
+          texlive-latex-base texlive-latex-recommended texlive-fonts-recommended cm-super
           texlive-bibtex-extra texlive-xetex biber
+      - run: node tools/test/inventory.mjs --json > "$RUNNER_TEMP/test-inventory.json"
+      # make test includes the fast, fixed-seed web collaboration campaign.
       - run: make test
+      - name: Rust and JavaScript Loro differential test
+        run: cargo test --locked -p librepaper-document --test loro -- --ignored
+      - name: LaTeX PDF viewer in Chrome
+        run: |
+          node tools/test/latex/texlive.mjs --viewer-pdfs
+          export LIBREPAPER_BROWSER_REPORT="$RUNNER_TEMP/viewer-report.json"
+          tools/test/suite browser viewer.mjs
+          jq -e '.results | length == 1 and .[0].name == "viewer.mjs" and .[0].status == "passed"' "$LIBREPAPER_BROWSER_REPORT"
+      - name: Upload viewer report
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: librepaper-viewer-report
+          path: ${{ runner.temp }}/viewer-report.json
+          if-no-files-found: ignore
 
   # The local service runs on every desktop platform, so how it starts, picks
   # its port and is found runs on Windows and macOS too. Linux is covered by
@@ -48,7 +68,7 @@ jobs:
         os: [windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
       - run: cargo test --locked -p librepaper-companion -- local::lifecycle local::cli local::service::control
@@ -62,7 +82,7 @@ jobs:
   sqlx:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
       # The crate links through mold (.cargo/config.toml) and embeds web/dist
@@ -87,7 +107,7 @@ jobs:
   postgres:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
@@ -103,7 +123,7 @@ jobs:
     env:
       BACKUP_TEST_BACKENDS: "0"
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
@@ -117,7 +137,7 @@ jobs:
   deploy-install:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
@@ -128,7 +148,7 @@ jobs:
   quarto-toolchains:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
@@ -161,26 +181,52 @@ jobs:
           real_quarto_render_reports_success_and_retains_a_failure_log
           -- --ignored --test-threads=1
 
-  # The components, in a real browser. Its own job because it is minutes rather
-  # than seconds, and because nothing else covers this: a substrate change once
-  # left three of these importing a library that had been uninstalled, and they
-  # stayed broken for as long as nobody looked, since every other check passed.
-  #
-  # The editor not mounting at all was invisible the same way. A suite that
-  # stays green while the editor cannot come up is measuring the wrong thing,
-  # which is the whole reason this job exists.
+  # Run browser components and deployment scenarios against the same checkout's
+  # embedded web app. Deployment tests use disposable loopback PostgreSQL.
   browser:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    env:
+      LIBREPAPER_TEST_BINARY: ${{ github.workspace }}/dist/librepaper
+      LIBREPAPER_BIN: ${{ github.workspace }}/dist/librepaper
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
-      # Each test bundles its own page with vite and drives it through the
-      # Chrome DevTools Protocol, so a browser is the whole of what it needs:
-      # no binary, no database. The runner image ships Google Chrome, which the
-      # tests find on PATH. Ubuntu's chromium-browser package is a snap whose
-      # store downloads failed on the runner twice in a row for v0.0.60.
-      - run: cd web && bun install --frozen-lockfile
-      # Several of the tests read the built pages in web/dist, which the job
-      # did not build.
-      - run: make pins web/dist/index.html
-      - run: tools/test/suite browser
+      - uses: quarto-dev/quarto-actions/setup@8a96df13519ee81fd526f2dfca5962811136661b # v2
+      - uses: r-lib/actions/setup-r@1e03434f9fdf4224c0fdecbfa86c12cc9505979a # v2
+      - uses: r-lib/actions/setup-r-dependencies@1e03434f9fdf4224c0fdecbfa86c12cc9505979a # v2
+        with:
+          extra-packages: |
+            any::knitr
+            any::rmarkdown
+      - run: sudo apt-get update -q && sudo apt-get install -y --no-install-recommends mold neovim
+      # The runner image already ships Google Chrome and Docker.
+      - name: Build the test binary
+        id: test-binary
+        run: make pins dist/librepaper
+      - name: Browser components
+        env:
+          LIBREPAPER_BROWSER_REQUIRE_DB: "1"
+          # Limit startup contention from Chromium and Vite on hosted runners.
+          LIBREPAPER_BROWSER_WORKERS: '2'
+        run: |
+          export LIBREPAPER_BROWSER_REPORT="$RUNNER_TEMP/librepaper-browser-report.json"
+          tools/test/suite browser
+      - run: tools/test/suite e2e
+        if: ${{ !cancelled() && steps.test-binary.outcome == 'success' }}
+        env:
+          LIBREPAPER_REQUIRE_QUARTO: "1"
+      - run: tools/test/suite integration
+        if: ${{ !cancelled() && steps.test-binary.outcome == 'success' }}
+      - run: tools/test/suite workspace
+        if: ${{ !cancelled() && steps.test-binary.outcome == 'success' }}
+        env:
+          LIBREPAPER_WORKSPACE_CORE_ONLY: "1"
+      - name: Upload browser report
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: librepaper-browser-report
+          path: ${{ runner.temp }}/librepaper-browser-report.json
+          if-no-files-found: ignore

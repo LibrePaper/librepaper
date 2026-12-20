@@ -189,7 +189,7 @@
       {#if fileNote}<p class="history-note panel-meta">{fileNote}</p>{/if}
       {#if MergeEditor}
         <MergeEditor bind:this={mergeEditor} {path} oldText={oldText ?? ""} newText={newText ?? ""}
-          diff={result.diff} editable={false} header={false} unifiedBelow={720}
+          diff={result.diff} header={false} unifiedBelow={720}
           onchanges={(count) => {
             changeCount = count;
             activeChange = 0;

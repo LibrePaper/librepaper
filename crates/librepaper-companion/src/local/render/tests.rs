@@ -641,13 +641,12 @@ fn listing(dir: &Path) -> Vec<String> {
 async fn real_quarto_runs_code_in_the_run_directory() {
     let packages =
         r#"quit(status = !all(sapply(c("knitr","rmarkdown"), requireNamespace, quietly = TRUE)))"#;
-    if !tool_works("quarto", &["--version"])
-        || !tool_works("Rscript", &["--version"])
-        || !tool_works("Rscript", &["-e", packages])
-    {
-        eprintln!("skipped: needs quarto, Rscript, knitr and rmarkdown");
-        return;
-    }
+    assert!(
+        tool_works("quarto", &["--version"])
+            && tool_works("Rscript", &["--version"])
+            && tool_works("Rscript", &["-e", packages]),
+        "requires working quarto and Rscript with the knitr and rmarkdown packages"
+    );
     let _turn = records::TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     // A 1x1 PNG.
     const DOT: &[u8] = &[

@@ -92,3 +92,103 @@ pub fn encode_diff(doc: &LoroDoc, vector: &[u8]) -> Result<Vec<u8>, String> {
 pub fn encode_vector(doc: &LoroDoc) -> Vec<u8> {
     doc.oplog_vv().encode()
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::document::session::{
+        apply_edits_at, assets_of, paths_of, put_asset, put_text_with_id, rename_path, text_of,
+        Edit,
+    };
+
+    #[test]
+    fn malformed_updates_leave_the_live_document_unchanged() {
+        let doc = new_doc();
+        put_text_with_id(&doc, "id", "main.tex", "original");
+        let before = encode_vector(&doc);
+        let invalid = b"too short";
+        assert!(decode_update(invalid)
+            .unwrap_err()
+            .starts_with("not a valid update:"));
+        assert!(apply_update(&doc, invalid).is_err());
+        assert!(apply_decoded_update(&doc, invalid.to_vec())
+            .unwrap_err()
+            .starts_with("failed to apply update:"));
+        assert_eq!(encode_vector(&doc), before);
+        assert_eq!(text_of(&doc, "main.tex").as_deref(), Some("original"));
+    }
+
+    #[test]
+    fn malformed_version_vector_is_rejected() {
+        assert!(encode_diff(&new_doc(), &[0xff; 16])
+            .unwrap_err()
+            .starts_with("invalid version vector:"));
+    }
+
+    #[test]
+    fn diff_exports_only_operations_after_the_requested_vector() {
+        let doc = new_doc();
+        assert!(put_text_with_id(&doc, "stable", "draft.tex", "baseline"));
+        let baseline = encode_vector(&doc);
+        let empty = encode_diff(&doc, &baseline).unwrap();
+        assert_eq!(
+            LoroDoc::decode_import_blob_meta(&empty, true)
+                .unwrap()
+                .change_num,
+            0
+        );
+
+        assert!(rename_path(&doc, "draft.tex", "main.tex"));
+        let diff = encode_diff(&doc, &baseline).unwrap();
+        let metadata = LoroDoc::decode_import_blob_meta(&diff, true).unwrap();
+        assert_eq!(
+            metadata.partial_start_vv,
+            VersionVector::decode(&baseline).unwrap()
+        );
+        assert_eq!(metadata.partial_end_vv, doc.oplog_vv());
+    }
+
+    #[test]
+    fn incremental_updates_merge_a_rename_and_a_concurrent_edit() {
+        let left = new_doc();
+        let right = new_doc();
+        assert!(put_text_with_id(&left, "stable", "draft.tex", "😀 cat"));
+        put_asset(&left, "fig.png", "digest");
+        let state = encode_state(&left);
+        let decoded = decode_update(&state).unwrap();
+        assert_eq!(decoded, state);
+        apply_decoded_update(&right, decoded).unwrap();
+        assert_eq!(
+            assets_of(&right),
+            std::collections::BTreeMap::from([("fig.png".into(), "digest".into())])
+        );
+        assert_eq!(left.oplog_vv(), right.oplog_vv());
+
+        assert!(rename_path(&left, "draft.tex", "main.tex"));
+        assert!(apply_edits_at(
+            &right,
+            "draft.tex",
+            &[Edit {
+                at: 3,
+                delete: 3,
+                insert: "dog".into(),
+            }]
+        ));
+
+        let rename = encode_diff(&left, &encode_vector(&right)).unwrap();
+        let edit = encode_diff(&right, &encode_vector(&left)).unwrap();
+        apply_update(&right, &rename).unwrap();
+        apply_update(&left, &edit).unwrap();
+        apply_update(&left, &edit).unwrap();
+
+        for doc in [&left, &right] {
+            assert_eq!(text_of(doc, "draft.tex"), None);
+            assert_eq!(text_of(doc, "main.tex").as_deref(), Some("😀 dog"));
+            assert_eq!(
+                paths_of(doc),
+                std::collections::HashMap::from([("stable".into(), "main.tex".into())])
+            );
+        }
+        assert_eq!(left.oplog_vv(), right.oplog_vv());
+    }
+}

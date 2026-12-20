@@ -502,7 +502,7 @@ export function createAnnotations({ slug, key = "", anchor, repaint, send, rende
 
   return {
     state, publish, seed, loadMore, refresh, loadReplies,
-    outbox, submit, comment, reply, receive, removePending, deriveNow,
+    outbox, comment, reply, receive, removePending, deriveNow,
     /// Re-derives the attachments after every commit to the document. Returns
     /// the unsubscribe.
     follow(doc) {

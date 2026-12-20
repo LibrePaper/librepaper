@@ -21,13 +21,14 @@
 import * as defaultHistory from "../history.js";
 import { labelOrder } from "../history.js";
 import { authHeaders, keyHeaders } from "../api.js";
-import { createGeneration } from "./generation.js";
+import { createGeneration } from "../generation.js";
 import { m } from "../paraglide/messages.js";
 import { locale } from "../locale.js";
 
 export function createTimeline({
   slug,
   key = "",
+  canEdit = () => false,
   history = defaultHistory,
   fetcher = globalThis.fetch,
   // The restore succeeded, so whatever was being compared against is stale.
@@ -57,7 +58,6 @@ export function createTimeline({
     // Set when the project moved under an open dialog, so the question can be
     // asked again against what it now says.
     restoreMoved: false,
-    canEdit: false,
   });
 
   const reads = createGeneration();
@@ -207,7 +207,7 @@ export function createTimeline({
   /// now stands. `frontier` is that same moment's base64 Loro frontier, read
   /// by the caller from its own session (§7.1's `expected_frontier`).
   function ask(sha, signature, frontier = "") {
-    if (!state.canEdit || !sha) return;
+    if (!canEdit() || !sha) return;
     state.restoreSha = sha;
     baseline = signature;
     restoreFrontier = frontier;
@@ -223,7 +223,7 @@ export function createTimeline({
   /// the project as it now stands.
   async function confirm(signature, frontier = restoreFrontier) {
     const sha = state.restoreSha;
-    if (!state.canEdit || !sha) return;
+    if (!canEdit() || !sha) return;
     if (signature !== baseline) {
       baseline = signature;
       restoreFrontier = frontier;

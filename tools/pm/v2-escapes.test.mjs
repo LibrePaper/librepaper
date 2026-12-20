@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { escapeAt } from "../../web/src/lib/prosemirror-v2/escapes.js";
+import { escapeAt, escapeLiteralText } from "../../web/src/lib/prosemirror-v2/escapes.js";
 import { escapeNativeText, escapeParagraphStart, paragraphStartEscape } from "../../web/src/lib/prosemirror-shared/native.js";
 
 const decode = (source, format) => {
@@ -64,4 +64,23 @@ test("Typst escaped letters and numbers consume exactly one Unicode scalar", () 
   assert.deepEqual(escapeAt(String.raw`\alpha`, 0, "typst"), { to: 2, value: "a" });
   for (const source of [String.raw`\u{41}`, String.raw`\u{1f600}`, String.raw`\u{`, String.raw`\u{no}`])
     assert.equal(escapeAt(source, 0, "typst"), null, "Unicode escape syntax stays protected");
+});
+
+test("Markdown and Quarto encode literal dollar signs without double-escaping native punctuation", () => {
+  for (const format of ["markdown", "quarto"]) {
+    const text = "$5 and $10 *";
+    const encoded = escapeLiteralText(text, format);
+    assert.equal(encoded, "\\$5 and \\$10 \\*");
+    assert.equal(decode(encoded, format), text);
+  }
+});
+
+test("LaTeX literal encoding retains native dollar and tilde spelling", () => {
+  assert.equal(escapeLiteralText("$~", "latex"), "\\$\\textasciitilde{}");
+});
+
+test("Typst literal encoding preserves punctuation inside a preceding URL", () => {
+  const text = "#part";
+  assert.equal(escapeLiteralText(text, "typst"), "\\#part");
+  assert.equal(escapeLiteralText(text, "typst", "https://example.org/page"), text);
 });

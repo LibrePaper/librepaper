@@ -6,7 +6,7 @@ import {
   definition,
   diagnostics,
   references,
-  rename,
+  planRename,
 } from "../../src/lib/document-index/queries.js";
 import { citedKeys } from "../../src/lib/citation-keys.js";
 import { quartoLabels } from "../../src/lib/completion/quarto.js";
@@ -379,7 +379,8 @@ test("a 300 KB document indexes in under two seconds", () => {
   const items = markdownAdapter(text, "big.qmd");
   const elapsed = performance.now() - start;
   assert.ok(items.length > 1000);
-  assert.ok(elapsed < 2000, `took ${elapsed} ms`);
+  // Coverage-wide runs these timing budgets separately without instrumentation.
+  if (!process.env.LIBREPAPER_WEB_COVERAGE) assert.ok(elapsed < 2000, `took ${elapsed} ms`);
 });
 
 test("a dotted id is one label, and renaming it replaces all of it", () => {
@@ -390,7 +391,7 @@ test("a dotted id is one label, and renaming it replaces all of it", () => {
   const project = createProjectIndex();
   project.setFiles(["a.md"]);
   project.update({ path: "a.md", format: "markdown", items: markdownAdapter(text, "a.md"), length: text.length });
-  const edits = rename(project, "a.md", label.nameRange[0], "intro.v3");
+  const edits = planRename(project, "a.md", label.nameRange[0], "intro.v3").edits;
   assert.ok(edits && edits.length >= 1);
   for (const edit of edits) assert.equal(text.slice(edit.from, edit.to), "intro.v2");
 });

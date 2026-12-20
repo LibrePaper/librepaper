@@ -2,14 +2,12 @@ import assert from "node:assert/strict";
 import { build } from "vite";
 import { svelte } from "@sveltejs/vite-plugin-svelte";
 import { createServer } from "node:http";
-import { spawn } from "node:child_process";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createHash } from "node:crypto";
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { requireChromiumExecutable } from "../helpers/browser-executable.mjs";
-import { removeTemporary, stopBrowserProcess } from "../helpers/browser-driver.mjs";
+import { chromiumTargets, spawnChromium, removeTemporary, stopBrowserProcess } from "../helpers/browser-driver.mjs";
 
 const root = dirname(dirname(dirname(dirname(fileURLToPath(import.meta.url)))));
 const temporary = mkdtempSync(join(tmpdir(), "librepaper-completion-check-"));
@@ -170,12 +168,12 @@ try {
   });
   await new Promise((resolve, reject) => { server.once("error", reject); server.listen(0, "127.0.0.1", resolve); });
   const httpPort = server.address().port;
-  browser = spawn(requireChromiumExecutable(), ["--headless=new", "--no-sandbox", "--disable-gpu", "--user-data-dir=" + profile, "--remote-debugging-port=" + port, "about:blank"], { stdio: "ignore", detached: true });
+  browser = spawnChromium(profile, port, ["--headless=new", "--no-sandbox", "--disable-gpu"]);
   const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   let page;
   for (let attempt = 0; attempt < 100 && !page; attempt++) {
     try {
-      const info = await fetch("http://127.0.0.1:" + port + "/json").then((r) => r.json());
+      const info = await chromiumTargets(profile, port);
       page = info.find((target) => target.type === "page" && target.webSocketDebuggerUrl);
     } catch {}
     if (!page) await wait(50);

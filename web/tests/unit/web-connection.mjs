@@ -317,7 +317,7 @@ for (const [merged, line] of [["up-to-date", "The repository is up to date."], [
   const web = createWebConnection({ api, project });
   await web.pullRepository();
   assert.deepEqual(calls[0], ["toProjectConnection", project, ""]);
-  assert.equal(web.state.result, "Pulled from repository: nothing new to send.");
+  assert.equal(web.state.result, "The project is already up to date with the repository.");
   assert.equal(web.state.last.nothing, true);
 }
 

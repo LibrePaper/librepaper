@@ -202,12 +202,8 @@ async function checkFormat(page, format, native, scenario) {
       await page.waitForFunction(() => document.querySelector('[data-peer="left"] .pmv2-content').textContent.includes("Gammaかな"));
       await nativeBoth(base);
       assert.equal(await page.locator('[data-peer="right"] .pmv2-content').textContent().then(text => text.includes("かな")), false, "tentative IME is not sent to the peer");
-      // Dispatch through the peer's real CodeMirror/Loro host without stealing
-      // OS focus, which would itself finish the owner's native composition.
-      await page.evaluate(at => {
-        const view = document.querySelector('[data-peer="right"] .cm-content').cmTile.root.view;
-        view.dispatch({ changes: { from: at, insert: "R" } });
-      }, base.indexOf("Alpha") + 5);
+      // Apply the peer edit without moving OS focus and ending native composition.
+      assert.equal(await page.evaluate(at => window.peerInsert("right", at, "R"), base.indexOf("Alpha") + 5), true);
       await nativeBoth(remote);
       assert.equal(await page.evaluate(() => document.querySelector('[data-peer="left"] .pm-paper').pmV2.view.hasFocus()), true);
       await compose("漢字", true);
@@ -237,9 +233,7 @@ async function checkFormat(page, format, native, scenario) {
         await compose("かな");
         await page.waitForFunction(() => document.querySelector('[data-peer="left"] .pmv2-content').textContent.includes("Gamma かな"));
         await nativeBoth(pending);
-        await page.evaluate(at => {
-          document.querySelector('[data-peer="right"] .cm-content').cmTile.root.view.dispatch({ changes: { from: at, insert: "S" } });
-        }, pending.indexOf("Beta") + 4);
+        assert.equal(await page.evaluate(at => window.peerInsert("right", at, "S"), pending.indexOf("Beta") + 4), true);
         const pendingRemote = build({ alpha: "AlphaR target.", beta: "BetaS", gamma: "Gamma  target." });
         await nativeBoth(pendingRemote);
         assert.equal(await button.getAttribute("aria-pressed"), "true", "pending Bold survives peer edit during IME");

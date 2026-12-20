@@ -2,13 +2,11 @@ import assert from "node:assert/strict";
 import { build } from "vite";
 import { svelte } from "@sveltejs/vite-plugin-svelte";
 import { createServer } from "node:http";
-import { spawn } from "node:child_process";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { requireChromiumExecutable } from "../helpers/browser-executable.mjs";
-import { removeTemporary, stopBrowserProcess } from "../helpers/browser-driver.mjs";
+import { chromiumTargets, spawnChromium, removeTemporary, stopBrowserProcess } from "../helpers/browser-driver.mjs";
 
 const root = dirname(dirname(dirname(dirname(fileURLToPath(import.meta.url)))));
 const temporary = mkdtempSync(join(tmpdir(), "librepaper-document-index-check-"));
@@ -93,6 +91,27 @@ const scenarios = {
     await pause(300);
     return { opened, main: view.state.doc.toString(), intro: readText(session, ids["intro.tex"]) };
   },
+  "filtered-rename": async ({ view, session, ids }) => {
+    placeCaret(view, "\\ref{fig:a}", "fig:a");
+    press(view, { key: "F12", code: "F12" });
+    await pause(200);
+    let filtered = false;
+    view.dispatch({ effects: StateEffect.appendConfig.of(EditorState.changeFilter.of((transaction) => {
+      if (!transaction.isUserEvent("input.rename")) return true;
+      filtered = true;
+      return false;
+    })) });
+    placeCaret(view, "\\label{fig:a}", "fig:a");
+    const opened = await renameThrough(view, "fig:plot");
+    await pause(300);
+    return {
+      opened,
+      filtered,
+      visible: view.state.doc.toString(),
+      main: readText(session, ids["main.tex"]),
+      intro: readText(session, ids["intro.tex"]),
+    };
+  },
   "rename-after-typing": async ({ view, session, ids }) => {
     const at = view.state.doc.toString().indexOf("\nSee ") + 1;
     view.dispatch({ changes: { from: at, insert: "Hello. " }, annotations: Transaction.userEvent.of("input.type") });
@@ -100,6 +119,41 @@ const scenarios = {
     const opened = await renameThrough(view, "fig:z");
     await pause(300);
     return { opened, main: view.state.doc.toString(), intro: readText(session, ids["intro.tex"]) };
+  },
+  "rename-after-peer-edit": async ({ view, session, ids }) => {
+    placeCaret(view, "\\ref{fig:a}", "fig:a");
+    press(view, { key: "F12", code: "F12" });
+    await pause(200);
+    view.dispatch({ changes: { from: 0, insert: "Hello.\n" }, annotations: Transaction.userEvent.of("input.type") });
+    placeCaret(view, "\\label{fig:a}", "fig:a");
+    press(view, { key: "F2", code: "F2" });
+    const input = document.querySelector(".cm-index-rename input");
+    if (!input || input.value !== "fig:a") throw new Error("rename panel did not open for fig:a");
+
+    const baseline = session.doc.oplogVersion();
+    const peer = session.doc.fork();
+    const text = peer.getMap("files").get(ids["intro.tex"]);
+    const at = text.toString().indexOf("\\label{fig:a}") + "\\label{fig:".length;
+    text.delete(at, 1);
+    text.insert(at, "b");
+    peer.commit();
+    session.doc.import(peer.export({ mode: "update", from: baseline }));
+
+    for (let attempt = 0; attempt < 60 && !view.state.doc.toString().includes("\\label{fig:b}"); attempt++) {
+      await pause(50);
+    }
+    const beforeSubmit = view.state.doc.toString();
+    input.value = "fig:z";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    input.form.requestSubmit();
+    await pause(300);
+    return {
+      beforeSubmit,
+      visible: view.state.doc.toString(),
+      intro: readText(session, ids["intro.tex"]),
+      main: readText(session, ids["main.tex"]),
+      invalid: document.querySelector(".cm-index-rename input")?.getAttribute("aria-invalid"),
+    };
   },
 };
 
@@ -135,7 +189,7 @@ window.indexRun = async (name) => {
 writeFileSync(entry, [
   "import { tick } from " + imports("web/node_modules/svelte/src/index-client.js") + ";",
   "import { EditorView } from " + imports("web/node_modules/@codemirror/view/dist/index.js") + ";",
-  "import { Transaction } from " + imports("web/node_modules/@codemirror/state/dist/index.js") + ";",
+  "import { EditorState, StateEffect, Transaction } from " + imports("web/node_modules/@codemirror/state/dist/index.js") + ";",
   "import { forEachDiagnostic } from " + imports("web/node_modules/@codemirror/lint/dist/index.js") + ";",
   "import { createClassComponent } from " + imports("web/node_modules/svelte/src/legacy/legacy-client.js") + ";",
   "import { join as joinSession } from " + imports("web/src/lib/collab.js") + ";",
@@ -168,9 +222,24 @@ const checks = {
     assert.ok(!result.main.includes("\\ref{fig:a}"), "rename: main.tex should no longer reference fig:a");
     assert.ok(result.intro.includes("\\label{fig:plot}"), "rename: intro.tex should define fig:plot");
   },
+  "filtered-rename"(result) {
+    assert.equal(result.opened, true, "filtered-rename: the rename panel should open");
+    assert.equal(result.filtered, true, "filtered-rename: the filter should refuse the active edit");
+    assert.equal(result.visible, project["intro.tex"], "filtered-rename: the active editor should keep the label");
+    assert.equal(result.intro, project["intro.tex"], "filtered-rename: the shared definition should stay intact");
+    assert.equal(result.main, project["main.tex"], "filtered-rename: the offscreen reference should stay intact");
+  },
   "rename-after-typing"(result) {
     assert.equal(result.opened, true, "rename-after-typing: the rename panel did not open");
     assert.ok(result.main.includes("Hello. See \\ref{fig:z}"), "rename-after-typing: expected a rename with fresh offsets, got " + JSON.stringify(result.main));
+  },
+  "rename-after-peer-edit"(result) {
+    const intro = "Hello.\n" + project["intro.tex"].replace("\\label{fig:a}", "\\label{fig:b}");
+    assert.equal(result.beforeSubmit, intro, "rename-after-peer-edit: the peer's label edit should be visible");
+    assert.equal(result.invalid, "true", "rename-after-peer-edit: the panel should flag the stale target");
+    assert.equal(result.visible, intro, "rename-after-peer-edit: keep the preceding typing and the peer's new label");
+    assert.equal(result.intro, intro, "rename-after-peer-edit: keep the shared label text");
+    assert.equal(result.main, project["main.tex"], "rename-after-peer-edit: keep the shared reference text");
   },
 };
 
@@ -184,10 +253,10 @@ try {
   });
   await new Promise((resolve, reject) => { server.once("error", reject); server.listen(0, "127.0.0.1", resolve); });
   const httpPort = server.address().port;
-  browser = spawn(requireChromiumExecutable(), ["--headless=new", "--no-sandbox", "--disable-gpu", "--user-data-dir=" + profile, "--remote-debugging-port=" + port, "about:blank"], { stdio: "ignore", detached: true });
+  browser = spawnChromium(profile, port, ["--headless=new", "--no-sandbox", "--disable-gpu"]);
   const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   let info;
-  for (let attempt = 0; attempt < 100; attempt++) { try { info = await fetch("http://127.0.0.1:" + port + "/json").then((r) => r.json()); break; } catch { await wait(50); } }
+  for (let attempt = 0; attempt < 100; attempt++) { try { info = await chromiumTargets(profile, port); break; } catch { await wait(50); } }
   const page = info?.find((target) => target.type === "page");
   if (!page) throw new Error("Chromium did not expose a page target");
   socket = new WebSocket(page.webSocketDebuggerUrl);

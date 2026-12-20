@@ -29,9 +29,6 @@
     session = "", active = true, switcher = undefined, sessionActions = undefined,
     onstate = undefined,
   } = $props();
-  // Several panels can be mounted at once, one per session, so element ids
-  // carry the session. The first session keeps the bare ids.
-  const idSuffix = $derived(session ? `-${session}` : "");
   let client = $state.raw(null);
   const EMPTY_CONNECTION = { id: "", token: "", messages: [], tasks: {}, connected: false,
     runnerConnected: false, status: "idle", error: "", capabilities: null,

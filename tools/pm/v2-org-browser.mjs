@@ -226,6 +226,12 @@ export async function checkV2Org(page) {
     await figure.locator(".pmv2-figure-missing").waitFor({ state: "visible" });
     assert.equal(await figure.locator("img").getAttribute("src"), null);
 
+    const titleOnly = "#+TITLE: Title without a preamble\n\nBody paragraph.";
+    await page.evaluate(source => window.mountCustomPaper("org", source), titleOnly);
+    await heading.filter({ hasText: "Title without a preamble" }).waitFor({ state: "visible" });
+    assert.equal(await preamble.count(), 0, "title-only Org metadata has no preamble pill");
+    assert.equal(await page.evaluate(() => window.currentText()), titleOnly);
+
     const tutorial = await readTaskTutorial("org", "org");
     await page.evaluate(source => window.mountCustomPaper("org", source), tutorial);
     const { box, withState } = await tutorialTaskBox(paper, tutorial, "org");

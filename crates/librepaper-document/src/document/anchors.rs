@@ -34,7 +34,7 @@
 //! conversion to a Loro code point position happens only where a cursor is made
 //! or read.
 //!
-//! No function here commits; the caller owns the transaction. Each writer calls
+//! The caller commits anchor writes. Each writer calls
 //! `doc.set_next_commit_origin("anchors")` before its first write, and does
 //! every read before its first write, because resolving a stale cursor makes
 //! Loro commit pending operations implicitly.
@@ -101,6 +101,10 @@ pub struct PlannedAnchor {
     pub touched: bool,
     /// The file a re-pinned anchor came from.
     pub moved_from: Option<String>,
+    /// A cut passage or edge was rejoined to text inserted by this operation.
+    pub repinned: bool,
+    /// Insertion at an edge can move a stale cursor differently from a live one.
+    pub check_cursors: bool,
 }
 
 /// A fragment of the deleted text. `edit` is the index of the deleting edit,
@@ -363,6 +367,7 @@ pub fn plan_operation(files: &[OperationFile], memory: &mut MoveMemory) -> Vec<P
                     pinned.anchor.unresolved = false;
                     pinned.state = PlanState::Set;
                     pinned.touched = true;
+                    pinned.repinned = true;
                     if oi != wi {
                         pinned.moved_from = Some(work[oi].file_id.clone());
                     }
@@ -416,6 +421,7 @@ fn rejoin_piece(w: &mut Work, index: usize, side: Side, from: usize, text: &str)
     }
     planned.state = PlanState::Set;
     planned.touched = true;
+    planned.repinned = true;
     true
 }
 
@@ -445,6 +451,8 @@ impl Work {
                     state: PlanState::Kept,
                     touched: false,
                     moved_from: None,
+                    repinned: false,
+                    check_cursors: false,
                 })
                 .collect(),
             after: file.before.clone(),
@@ -559,6 +567,9 @@ fn plan_file(w: &mut Work, memory: &mut MoveMemory) {
                     continue;
                 }
                 let a = &mut pa.anchor;
+                if ef == a.from || ef == a.to {
+                    pa.check_cursors = true;
+                }
                 // An anchor the deletion overlapped takes the new text inside it.
                 // Otherwise the start side is Left: an insertion at the start
                 // moves the anchor. The end side is Right: an insertion at the
@@ -581,7 +592,7 @@ fn plan_file(w: &mut Work, memory: &mut MoveMemory) {
         adj += n as isize - (et - ef) as isize;
     }
     w.after = cur;
-    // A moved anchor is written again so that its cursors are checked. Its quote
+    // Check a moved anchor’s cursors before deciding whether to write. Its quote
     // keys stay as they are: a change inside the passage must show as modified.
     for i in moved {
         let pa = &mut w.anchors[i];
@@ -1067,18 +1078,19 @@ pub fn create_detached_anchor(
 }
 
 /// A pending record write, read in pass 1 of `write_anchors`. `place` is None
-/// when the record already holds the value to write.
+/// when the stored place already satisfies the plan.
 struct Pending {
     id: String,
     record: LoroMap,
     place: Option<LoroValue>,
 }
 
-/// Writes the anchors marked set in a plan. Each writes its whole place in one
-/// insert, and not at all when the record already holds it. A detached record
-/// keeps the cursors it had. An attached anchor that was touched gets both
-/// cursors, fresh. One that only shifted (touched false) is skipped: its
-/// cursors follow its text. Does not commit. Returns the ids written.
+/// Writes a place whole when the plan needs a change. A detached record keeps
+/// the cursors it had. A re-pinned anchor gets fresh cursors. A trim keeps its
+/// stored cursors when they already resolve to the planned span, so it cannot
+/// overwrite a concurrent move with a place at the old occurrence. Insertions
+/// at an edge are checked because stale cursors can move differently there.
+/// The caller commits the anchor writes. Returns the ids processed.
 pub fn write_anchors(doc: &LoroDoc, planned: &[PlannedFile]) -> Vec<String> {
     let map = doc.get_map(ANCHORS);
     // Pass 1 reads everything and works out the writes. Resolving a stale
@@ -1089,14 +1101,14 @@ pub fn write_anchors(doc: &LoroDoc, planned: &[PlannedFile]) -> Vec<String> {
         let live = live_of(doc, &file.file_id);
         for pa in &file.anchors {
             let a = &pa.anchor;
-            if pa.state != PlanState::Set || (!a.detached && !pa.touched) {
+            if !pa.check_cursors && (pa.state != PlanState::Set || (!a.detached && !pa.touched)) {
                 continue;
             }
             let Some(record) = Roots::record_in(&map, &a.id) else {
                 continue;
             };
+            let stored = Place::read(&record);
             let place = if a.detached {
-                let stored = Place::read(&record);
                 Place {
                     file: file.file_id.clone(),
                     start: stored.as_ref().and_then(|p| p.start.clone()),
@@ -1126,7 +1138,18 @@ pub fn write_anchors(doc: &LoroDoc, planned: &[PlannedFile]) -> Vec<String> {
                 Place::attached(&file.file_id, start.encode(), end.encode())
             };
             let value = place.to_value();
-            let place = (!holds_place(&record, &value)).then_some(value);
+            let already_placed = holds_place(&record, &value)
+                || (!a.detached
+                    && !pa.repinned
+                    && live
+                        .as_ref()
+                        .zip(stored.as_ref())
+                        .is_some_and(|(live, stored)| {
+                            !stored.detached
+                                && stored.file == file.file_id
+                                && span_of(doc, live, stored) == Some((a.from, a.to))
+                        }));
+            let place = (!already_placed).then_some(value);
             pending.push(Pending {
                 id: a.id.clone(),
                 record,
@@ -1302,7 +1325,7 @@ fn detached_elsewhere(doc: &LoroDoc, named: &[OperationFile]) -> Vec<OperationFi
 /// collapsed is treated as detached and written detached. Detached anchors of
 /// files this operation does not name join the plan with no edits, so that an
 /// insertion here can re-pin them. Those come from `others` when it is given,
-/// and otherwise from a scan of the document. Does not commit.
+/// and otherwise from a scan of the document. The caller commits anchor writes.
 pub fn record_operation(
     doc: &LoroDoc,
     files: &[OperationFile],
@@ -2144,6 +2167,124 @@ mod tests {
         (doc, file)
     }
 
+    #[test]
+    fn an_empty_selection_does_not_create_a_comment_anchor() {
+        let (doc, file) = setup("alpha beta");
+        assert!(!create_anchor(
+            &doc, &file, "empty", 6, 6, "", "alpha ", "beta"
+        ));
+        assert!(resolve_anchor(&doc, "empty").is_none());
+    }
+
+    #[test]
+    fn a_detached_comment_retains_its_quote_without_a_repin_length() {
+        let (doc, file) = setup("alpha gamma");
+        assert!(create_detached_anchor(
+            &doc, &file, "comment", "beta", "alpha ", " gamma"
+        ));
+        let anchor = resolve_anchor(&doc, "comment").unwrap();
+        assert!(anchor.detached);
+        assert_eq!(anchor.length, None);
+        assert_eq!(anchor.exact, "beta");
+        assert_eq!(anchor.prefix, "alpha ");
+        assert_eq!(anchor.suffix, " gamma");
+        assert_eq!(status_of(&doc, &anchor), Status::Deleted);
+    }
+
+    #[test]
+    fn cursors_from_another_file_do_not_locate_a_comment() {
+        let (doc, source) = setup("alpha beta");
+        let target = put_text(&doc, "other.md", "alpha beta");
+        let (start, end) = capture_cursors(&doc, &source, 6, 10).unwrap();
+        assert!(create_anchor_with_cursors(
+            &doc, &target, "comment", &start, &end, "beta", "alpha ", ""
+        ));
+        let anchor = resolve_anchor(&doc, "comment").unwrap();
+        assert!(anchor.unresolved);
+        assert_eq!(status_of(&doc, &anchor), Status::Unresolved);
+        assert!(heal_stale(&doc, &target).is_empty());
+    }
+
+    #[test]
+    fn resolving_comments_skips_a_scalar_record() {
+        let (doc, file) = setup("alpha beta");
+        assert!(create_anchor(
+            &doc, &file, "comment", 6, 10, "beta", "alpha ", ""
+        ));
+        doc.get_map(ANCHORS)
+            .insert("invalid", LoroValue::Bool(false))
+            .unwrap();
+
+        let anchors = resolve_anchors(&doc, &file);
+        assert_eq!(anchors.len(), 1);
+        assert_eq!(anchors[0].id, "comment");
+    }
+
+    #[test]
+    fn healing_a_missing_file_keeps_its_comment_record() {
+        let doc = new_doc();
+        assert!(create_detached_anchor(
+            &doc, "missing", "comment", "beta", "", ""
+        ));
+        assert!(heal_stale(&doc, "missing").is_empty());
+        assert!(resolve_anchor(&doc, "comment").unwrap().detached);
+    }
+
+    #[test]
+    fn fragment_restoration_leaves_attached_comments_at_their_cursors() {
+        let (doc, file) = setup("alpha beta");
+        assert!(create_anchor(
+            &doc, &file, "comment", 6, 10, "beta", "alpha ", ""
+        ));
+        assert!(restore_by_fragments(
+            &doc,
+            &file,
+            &[Restored {
+                fragment: "other-fragment".to_string(),
+                at: 0,
+                text: "alpha".to_string(),
+            }],
+        )
+        .is_empty());
+        let anchor = resolve_anchor(&doc, "comment").unwrap();
+        assert_eq!((anchor.from, anchor.to), (6, 10));
+        assert_eq!(status_of(&doc, &anchor), Status::Exact);
+    }
+
+    #[test]
+    fn fragment_restoration_skips_a_comment_past_the_restored_text() {
+        let (doc, file) = setup("short remainder");
+        let record = write_legacy(&doc, "comment", vec![]);
+        let mut place = Place::detached(&file);
+        place.fragment = Some("fragment".to_string());
+        place.offset = Some(5);
+        place.length = Some(4);
+        put_place(&record, &place);
+
+        assert!(restore_by_fragments(
+            &doc,
+            &file,
+            &[Restored {
+                fragment: "fragment".to_string(),
+                at: 0,
+                text: "short".to_string(),
+            }],
+        )
+        .is_empty());
+        assert_eq!(Place::read(&record), Some(place));
+    }
+
+    #[test]
+    fn marking_collapsed_preserves_a_live_comment() {
+        let (doc, file) = setup("alpha beta");
+        assert!(create_anchor(
+            &doc, &file, "comment", 6, 10, "beta", "alpha ", ""
+        ));
+        assert!(mark_collapsed(&doc, &file).is_empty());
+        let anchor = resolve_anchor(&doc, "comment").unwrap();
+        assert_eq!(status_of(&doc, &anchor), Status::Exact);
+    }
+
     fn body(doc: &LoroDoc, file: &str) -> String {
         Roots::new(doc).text_by_id(file).unwrap().to_string()
     }
@@ -2197,30 +2338,37 @@ mod tests {
         at: usize,
         delete: usize,
         insert: &str,
-    ) -> Vec<PlannedFile> {
+    ) {
+        edit_batch_and_record(
+            doc,
+            file,
+            memory,
+            vec![Edit {
+                at,
+                delete,
+                insert: insert.to_string(),
+            }],
+        );
+    }
+
+    fn edit_batch_and_record(doc: &LoroDoc, file: &str, memory: &mut MoveMemory, edits: Vec<Edit>) {
         let before = body(doc, file);
         let anchors = resolve_anchors(doc, file);
-        let edit = Edit {
-            at,
-            delete,
-            insert: insert.to_string(),
-        };
         let text = Roots::new(doc).text_by_id(file).unwrap();
-        assert!(apply_text_edits(&text, std::slice::from_ref(&edit)));
-        let plan = record_operation(
+        assert!(apply_text_edits(&text, &edits));
+        record_operation(
             doc,
             &[OperationFile {
                 file_id: file.to_string(),
                 before,
                 anchors,
-                edits: vec![edit],
+                edits,
                 fragments: Vec::new(),
             }],
             memory,
             None,
         );
         doc.commit();
-        plan
     }
 
     /// A record in the old format, as a document written before the place
@@ -2315,12 +2463,38 @@ mod tests {
         b.import(&a.export(loro::ExportMode::snapshot()).unwrap())
             .unwrap();
 
-        // Each peer cuts one end of the passage, which re-places the anchor: "b"
-        // on one peer and "a" on the other.
-        let mut memory_a = MoveMemory::new(32);
-        let mut memory_b = MoveMemory::new(32);
-        edit_and_record(&a, &file, &mut memory_a, 6, 1, "");
-        edit_and_record(&b, &file, &mut memory_b, 9, 1, "");
+        // Each peer moves the passage to a different destination.
+        let cut = Edit {
+            at: 6,
+            delete: 4,
+            insert: String::new(),
+        };
+        edit_batch_and_record(
+            &a,
+            &file,
+            &mut MoveMemory::new(32),
+            vec![
+                Edit {
+                    at: 0,
+                    delete: 0,
+                    insert: "beta ".to_string(),
+                },
+                cut.clone(),
+            ],
+        );
+        edit_batch_and_record(
+            &b,
+            &file,
+            &mut MoveMemory::new(32),
+            vec![
+                cut,
+                Edit {
+                    at: 16,
+                    delete: 0,
+                    insert: " beta".to_string(),
+                },
+            ],
+        );
         let place_a = Place::read(&Roots::record_in(&a.get_map(ANCHORS), "c1").unwrap()).unwrap();
         let place_b = Place::read(&Roots::record_in(&b.get_map(ANCHORS), "c1").unwrap()).unwrap();
         assert_ne!(place_a, place_b);
@@ -2331,17 +2505,106 @@ mod tests {
         assert_eq!(merged_a, merged_b);
         assert!(merged_a == place_a || merged_a == place_b);
 
-        // Either place resolves to the passage that is left of "beta".
+        // Either place resolves to one of the two surviving copies of "beta".
         let on_a = resolve_anchors(&a, &file);
-        assert_eq!(body(&a, &file), "alpha et gamma");
-        assert_eq!(
-            TextIndex::new(&body(&a, &file)).slice16_widened(Span {
-                start: Utf16(on_a[0].from),
-                end: Utf16(on_a[0].to)
-            }),
-            "et"
-        );
+        assert_eq!(body(&a, &file), "beta alpha  gamma beta");
+        assert_eq!(status_of(&a, &on_a[0]), Status::Exact);
         assert_eq!(resolve_anchors(&b, &file), on_a);
+    }
+
+    #[test]
+    fn a_concurrent_trim_keeps_the_anchor_at_the_move_destination() {
+        let a = new_doc();
+        a.set_peer_id(1).unwrap();
+        let file = put_text(&a, "main.md", "AB IJK LMN OPQR");
+        let other_file = put_text(&a, "other.md", "");
+        a.commit();
+        assert!(create_anchor(
+            &a,
+            &file,
+            "c1",
+            3,
+            6,
+            "IJK",
+            "AB ",
+            " LMN OPQR"
+        ));
+        a.commit();
+
+        let b = new_doc();
+        let c = new_doc();
+        let snapshot = a.export(loro::ExportMode::snapshot()).unwrap();
+        for (peer, doc) in [(2, &b), (3, &c)] {
+            doc.set_peer_id(peer).unwrap();
+            doc.import(&snapshot).unwrap();
+        }
+        edit_and_record(&a, &file, &mut MoveMemory::new(32), 5, 0, "g");
+        edit_batch_and_record(
+            &c,
+            &file,
+            &mut MoveMemory::new(32),
+            vec![
+                Edit {
+                    at: 3,
+                    delete: 3,
+                    insert: String::new(),
+                },
+                Edit {
+                    at: 10,
+                    delete: 0,
+                    insert: "IJK".to_string(),
+                },
+            ],
+        );
+        let moved = resolve_anchor(&c, "c1").unwrap();
+        assert_eq!((moved.from, moved.to), (7, 10));
+        assert_eq!(status_of(&c, &moved), Status::Exact);
+
+        // The unrelated insertion gives B a later placement timestamp if it
+        // writes a place for its trim.
+        Roots::new(&b)
+            .text_by_id(&other_file)
+            .unwrap()
+            .insert_utf16(0, "other document text")
+            .unwrap();
+        b.commit();
+        let record = Roots::record_in(&b.get_map(ANCHORS), "c1").unwrap();
+        let original_place = Place::read(&record).unwrap();
+        edit_and_record(&b, &file, &mut MoveMemory::new(32), 3, 1, "");
+        let trimmed = resolve_anchor(&b, "c1").unwrap();
+        assert_eq!((trimmed.from, trimmed.to), (3, 5));
+        assert_eq!(Place::read(&record).unwrap(), original_place);
+
+        sync(&a, &b);
+        sync(&a, &c);
+        sync(&a, &b);
+        for doc in [&a, &b, &c] {
+            assert_eq!(body(doc, &file), "AB g LMNIJK OPQR");
+            let anchor = resolve_anchor(doc, "c1").unwrap();
+            assert_eq!((anchor.from, anchor.to), (8, 11));
+            assert_eq!(status_of(doc, &anchor), Status::Exact);
+        }
+    }
+
+    #[test]
+    fn insertions_at_trimmed_edges_stay_outside_the_anchor() {
+        let (doc, file) = setup("alpha beta gamma");
+        assert!(create_anchor(
+            &doc, &file, "c1", 6, 10, "beta", "alpha ", " gamma"
+        ));
+        doc.commit();
+        let record = Roots::record_in(&doc.get_map(ANCHORS), "c1").unwrap();
+        let original_place = Place::read(&record).unwrap();
+        let mut memory = MoveMemory::new(32);
+        edit_and_record(&doc, &file, &mut memory, 6, 1, "");
+        edit_and_record(&doc, &file, &mut memory, 8, 1, "");
+        assert_eq!(Place::read(&record).unwrap(), original_place);
+
+        edit_and_record(&doc, &file, &mut memory, 6, 0, "X");
+        edit_and_record(&doc, &file, &mut memory, 9, 0, "Y");
+        assert_eq!(body(&doc, &file), "alpha XetY gamma");
+        let anchor = resolve_anchor(&doc, "c1").unwrap();
+        assert_eq!((anchor.from, anchor.to), (7, 9));
     }
 
     #[test]

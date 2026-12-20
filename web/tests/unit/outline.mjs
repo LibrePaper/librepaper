@@ -58,6 +58,17 @@ const headings = (source, format) => extractOutline(source, format).map(({ title
   ]);
 }
 
+{
+  const source = String.raw`\subsubsection{Detail}
+\paragraph{Paragraph}
+\subparagraph*{Small detail}
+\addsec{Class-specific heading}
+\addchap{Class-specific chapter}`;
+  assert.deepEqual(extractOutline(source, "latex").map(({ title, level }) => [title, level]), [
+    ["Detail", 5], ["Paragraph", 6], ["Small detail", 7],
+  ]);
+}
+
 const unicode = "😀\r\n# Heading";
 assert.equal(extractOutline(unicode, "markdown")[0].from, unicode.indexOf("#"));
 assert.equal(extractOutline(unicode, "markdown")[0].line, 2);

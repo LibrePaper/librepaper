@@ -1,15 +1,17 @@
+import { compileSourceEdits } from "../source-edits.js";
 import { planTaskCycle, taskDecorations } from "./tasks.js";
 import { installEditorDocumentCss } from "../editor-document-css.js";
 import { snap, changedMiddle } from "./graphemes.js";
 import { planVimBlock } from "./vim-block.js";
 import { planDisplayMath } from "./display.js";
-import { addSourceHighlight, createReviewPlugin, updateReview } from "./review.js";
+import { addSourceHighlight, createReviewPlugin, isReviewUpdate, updateReview } from "./review.js";
 import { reviewMap, fitReview, shiftAuthors } from "./review-map.js";
 import { visualVim } from "../prosemirror-shared/vim.js";
 import { includedSource } from "./includes.js";
 import { DOMSerializer } from "prosemirror-model";
-import { schema, projection, visibleText } from "./projection.js";
-import { EditorState, Plugin, NodeSelection, TextSelection } from "prosemirror-state";
+import { schema, projection, visibleText, incrementalProjection } from "./projection.js";
+import { incrementalSnapshot } from "./incremental.js";
+import { AllSelection, EditorState, Plugin, NodeSelection, Selection, TextSelection } from "prosemirror-state";
 import { Decoration, DecorationSet, EditorView } from "prosemirror-view";
 import { keymap } from "prosemirror-keymap";
 import { ReplaceStep } from "prosemirror-transform";
@@ -82,7 +84,7 @@ export function createNativeMathRenderer(project = null, getSource = () => "") {
  * @typedef {Object} EditorOptions
  * @property {string} [source]
  * @property {"latex" | "typst" | "markdown" | "quarto"} [format]
- * @property {(plan: NonNullable<ReturnType<typeof planEdit>> & {baseSource: string, isolateUndo?: boolean}) => boolean} [onChange]
+ * @property {(plan: NonNullable<ReturnType<typeof planEdit>> & {baseSource: string, isolateUndo?: boolean}) => boolean | {source: string, revision: number}} [onChange]
  * @property {() => boolean} [onUndo]
  * @property {() => boolean} [onRedo]
  * @property {(record: any, reason: string) => void} [onRejectedDraft]
@@ -106,7 +108,7 @@ export function createNativeMathRenderer(project = null, getSource = () => "") {
  */
 export function createEditor(host, { source = "", format = "markdown", onChange = () => false,
   onUndo = () => false, onRedo = () => false, onRejectedDraft = null, recoveryDraft = null, review = null, vim = false, onMode = () => {}, onUnsupported = () => {}, onSearch = () => {}, onSelection = () => {}, renderTypst, resolveImage, includeProject, cellOutputOptions = null } = {}) {
-  let snapshot, objects, view, overlay, renderContext = "";
+  let snapshot, previousProjection, objects, view, overlay, renderContext = "";
   let inputScrollFrame = 0;
   let landing = null, landingTimer = null;
   const clearLanding = () => { if (landingTimer != null) clearTimeout(landingTimer); landingTimer = null; landing = null; };
@@ -156,6 +158,7 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
         "data-review-comment": String(comment.id), style: /^#[0-9a-f]{6}$/i.test(comment.color) ? `--pm-review-color: ${comment.color}` : undefined })))]) } });
   /** @type {Set<() => void>} */
   const objectRefreshers = new Set(), includeRefreshers = new Set();
+  const figureRefreshers = new Set();
   const nativeMath = format === "typst" && !renderTypst ? createNativeMathRenderer(null, () => source) : null;
   const renderNative = renderTypst ?? nativeMath?.render;
   let nativeFields = [], visualFields = [], tasks = [];
@@ -222,6 +225,10 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
   };
   const getSourceSelection = () => {
     const { anchor, head, from, to, empty } = view.state.selection;
+    if (view.state.selection instanceof AllSelection) {
+      const range = sourceRange(snapshot, selectedPieces(from, to));
+      return range && { anchor: range.from, head: range.to };
+    }
     if (visualFields !== nativeFields && !view.state.selection.$from.sameParent(view.state.selection.$to)) {
       let unrepresentable = false;
       view.state.doc.nodesBetween(from, to, (node, pos) => {
@@ -263,7 +270,7 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     }
     return TextSelection.between(doc.resolve(transaction.selection.anchor), doc.resolve(transaction.selection.head));
   };
-  function setSource(next, nextFormat = format, caret = null, transaction = null, preserveMarks = false) {
+  function setSource(next, nextFormat = format, caret = null, transaction = null, preserveMarks = false, changes = null) {
     const sameFormat = nextFormat === format;
     const pending = preserveMarks && caret && typeof caret === "object" && nextFormat === format && view && !view.composing && view.state.storedMarks &&
       view.state.selection instanceof TextSelection && view.state.selection.empty &&
@@ -283,8 +290,21 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     const nativeSelection = caret ?? previous;
     const nativeCaret = Number.isInteger(nativeSelection) ? nativeSelection
       : nativeSelection?.anchor === nativeSelection?.head ? nativeSelection?.head : undefined;
-    snapshot = parseDocument(source, format, { caret: nativeCaret });
-    const projected = projection(snapshot, view && sameFormat ? view.state.doc : null);
+    const oldSnapshot = snapshot;
+    let nextSnapshot = null, projected = null;
+    // Keep the full parse as the fallback whenever the guarded incremental path cannot prove the update.
+    if (globalThis.__LP_INCREMENTAL_VISUAL__ !== false && sameFormat && changes?.length === 1 && view &&
+        !view.composing && !view.state.storedMarks && !previousProjection?.tasks.length && view.state.doc === previousProjection?.doc) {
+      const result = incrementalSnapshot(oldSnapshot, source, changes[0]);
+      if (result) {
+        const incremental = incrementalProjection(previousProjection, result.snapshot, result.index, changes[0]);
+        if (incremental) { nextSnapshot = result.snapshot; projected = incremental; }
+      }
+    }
+    nextSnapshot ??= parseDocument(source, format, { caret: nativeCaret });
+    projected ??= projection(nextSnapshot, view && sameFormat ? view.state.doc : null);
+    snapshot = nextSnapshot;
+    previousProjection = projected;
     nativeFields = projected.nativeFields;
     visualFields = projected.visualFields;
     tasks = projected.tasks;
@@ -312,24 +332,21 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     if (cellOutputOptions && outputResults) refreshOutputs(view ? 150 : 0);
     return state;
   }
-  const guarded = plan => {
-    if (!plan || typeof plan.source !== "string" || !Array.isArray(plan.changes)) return false;
-    let written = source;
-    let end = source.length;
-    for (const change of [...plan.changes].sort((a, b) => b.from - a.from)) {
-      if (!Number.isInteger(change.from) || !Number.isInteger(change.to) || change.from < 0 || change.to < change.from ||
-          change.to > end || source.slice(change.from, change.to) !== change.expected || typeof change.insert !== "string") return false;
-      written = written.slice(0, change.from) + change.insert + written.slice(change.to);
-      end = change.from;
-    }
-    return written === plan.source;
-  };
   const commit = (plan, isolateUndo = false, transaction = null, selection = plan?.caret) => {
-    if (!guarded(plan)) return false;
+    if (typeof plan?.source !== "string" || compileSourceEdits(source, plan.changes)?.source !== plan.source) return false;
     const baseSource = source;
-    try { if (onChange({ ...plan, baseSource, isolateUndo }) !== true) return false; }
+    let acknowledgment;
+    try {
+      const accepted = onChange({ ...plan, baseSource, isolateUndo });
+      if (accepted === true) acknowledgment = null;
+      else if (accepted && typeof accepted === "object") acknowledgment = accepted;
+      else return false;
+    }
     catch { return false; }
-    setSource(plan.source, format, selection, transaction);
+    if (acknowledgment && (acknowledgment.source !== plan.source || !Number.isInteger(acknowledgment.revision))) return false;
+    const acknowledgedSource = acknowledgment?.source ?? plan.source;
+    setSource(acknowledgedSource, format, selection, transaction, false,
+      baseSource === source && snapshot.source === baseSource ? plan.changes : null);
     clearEditStatus();
     return true;
   };
@@ -362,12 +379,12 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
       reason: "transaction-crosses-hidden-comment" }, "transaction-crosses-hidden-comment");
     return true;
   };
-  const replace = (from, to, text, transaction = null, isolateUndo = text === "" && !view.state.selection.empty) => {
+  const planReplacement = (from, to, text) => {
     if (from < to && !text) {
       const paragraphs = deleteParagraphs(from, to);
-      if (paragraphs) return commit(paragraphs, isolateUndo);
+      if (paragraphs) return paragraphs;
     }
-    if (crossesHiddenComment(from, to, text)) return false;
+    if (crossesHiddenComment(from, to, text)) return null;
     const { field, range } = visualOwner(from, to) || {};
     const target = from < to ? replacementTarget(from, to) : null;
     const localFrom = field && nativeLocal(field, from - range.from);
@@ -380,8 +397,8 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
       styledEdge = !text || whitespaceSeam;
       if (styledEdge) {
         const replacement = planReplaceRange(snapshot, { ...target, text });
-        if (replacement) return commit(replacement, isolateUndo, transaction);
-        if (whitespaceSeam) return false;
+        if (replacement) return replacement;
+        if (whitespaceSeam) return null;
       }
     }
     const sameParent = view.state.doc.resolve(from).sameParent(view.state.doc.resolve(to));
@@ -390,9 +407,10 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
       : sameParent
         ? target && planSpan(snapshot, { pieces: target.pieces, text })
         : planParagraphSpan(snapshot, { from: nativeAt(from, 1), to: nativeAt(to, -1), text });
-    return commit(plan ?? (!styledEdge && target && planReplaceRange(snapshot, { ...target, text })),
-      isolateUndo, transaction);
+    return plan ?? (!styledEdge && target && planReplaceRange(snapshot, { ...target, text }));
   };
+  const replace = (from, to, text, transaction = null, isolateUndo = text === "" && !view.state.selection.empty) =>
+    commit(planReplacement(from, to, text), isolateUndo, transaction);
   const sameMarks = (left, right) => left.length === right.length && left.every(mark => right.includes(mark));
   const captureTypingStyle = () => {
     const { selection, storedMarks } = view.state, field = fieldFor(selection.from, selection.to);
@@ -461,19 +479,54 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
   // A handled event never reaches ProseMirror's HTML serializer. A refused one
   // sets no data, which leaves both the source and the system clipboard alone.
   let richClipboard = createRichClipboard();
-  const writeClipboard = (event, cut) => {
+  const clipboardSelection = () => {
     const { from, to } = view.state.selection;
-    if (from === to) return false;
-    event.preventDefault();
-    const data = event.clipboardData, pieces = data && selectedPieces(from, to), selected = data && selectedSource(pieces);
-    const text = data && (selectedClipboardText(snapshot, pieces, selected?.range) ?? selected?.text);
+    if (from === to) return null;
+    const pieces = selectedPieces(from, to), selected = selectedSource(pieces);
+    const text = selectedClipboardText(snapshot, pieces, selected?.range) ?? selected?.text;
+    if (!text) return null;
     const candidate = createRichClipboard();
-    const token = text && candidate.copy(snapshot, pieces, text, selected?.range);
-    if (text && (!cut || !crossesHiddenComment(from, to, "") && replace(from, to, "", null, true))) {
-      richClipboard = candidate;
-      data.setData("text/plain", text);
-      if (token) data.setData(richClipboardType, token);
+    const token = candidate.copy(snapshot, pieces, text, selected?.range);
+    return { text, token, remember: () => { richClipboard = candidate; } };
+  };
+  const prepareCut = () => {
+    const { from, to } = view.state.selection;
+    const plan = from < to && !crossesHiddenComment(from, to, "") && planReplacement(from, to, "");
+    if (plan) return () => {
+      const accepted = commit(plan, true);
+      if (!accepted && statusTimer == null) refusedEdit();
+      return accepted;
+    };
+    if (statusTimer == null) refusedEdit();
+    return null;
+  };
+  const writeClipboard = (event, cut) => {
+    if (view.state.selection.empty) return false;
+    event.preventDefault();
+    const data = event.clipboardData, content = data && clipboardSelection();
+    const apply = content && cut && prepareCut();
+    if (content && (!cut || (apply && apply()))) {
+      content.remember();
+      data.setData("text/plain", content.text);
+      if (content.token) data.setData(richClipboardType, content.token);
     } else if (cut && statusTimer == null) refusedEdit();
+    return true;
+  };
+  const pasteClipboard = ({ html, text, token }) => {
+    if (!text) return false;
+    const data = new DataTransfer();
+    data.setData("text/plain", text);
+    if (html) data.setData("text/html", html);
+    if (token) data.setData(richClipboardType, token);
+    const event = new ClipboardEvent("paste", { clipboardData: data });
+    return html ? view.pasteHTML(html, event) : view.pasteText(text, event);
+  };
+  const selectAll = () => {
+    const { state } = view, { doc } = state;
+    const first = Selection.atStart(doc), last = Selection.atEnd(doc);
+    const selection = first instanceof TextSelection && last instanceof TextSelection
+      ? TextSelection.create(doc, first.from, last.to) : new AllSelection(doc);
+    view.dispatch(state.tr.setSelection(selection));
     return true;
   };
   const command = (kind, side) => {
@@ -632,14 +685,20 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     return true;
   };
   let outputResults = cellOutputOptions?.results, outputDoc = null, outputSet = DecorationSet.empty, outputTimer, outputVersion = 0, outputSaved = null, outputPlace;
+  const clearOutputs = () => {
+    outputSaved = outputDoc = null;
+    outputSet = DecorationSet.empty;
+    view.updateState(view.state);
+  };
   const refreshOutputs = (delay = 150) => {
     clearTimeout(outputTimer);
     const version = ++outputVersion;
     if (format !== "quarto" || !outputResults) return;
     outputTimer = setTimeout(() => {
       const doc = view.state.doc, text = source, owners = objects;
+      const isCurrent = () => version === outputVersion && view.state.doc === doc && source === text;
       import("./outputs.js").then(({ cellOutputs, placeOutputs }) => {
-        if (version !== outputVersion || view.state.doc !== doc || source !== text) return;
+        if (!isCurrent()) return;
         const result = cellOutputs({ source: text, results: outputResults, project: typeof cellOutputOptions.project === "function" ? cellOutputOptions.project() : cellOutputOptions.project,
           labels: cellOutputOptions.labels, doc, objects: owners });
         outputSet = result.decorations;
@@ -647,7 +706,9 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
         outputPlace = placeOutputs;
         outputDoc = doc;
         view.updateState(view.state);
-      }).catch(() => { /* Unavailable results leave native cells usable. */ });
+      }).catch(() => {
+        if (isCurrent()) clearOutputs();
+      });
     }, delay);
   };
   const outputPlugin = cellOutputOptions && new Plugin({
@@ -685,7 +746,14 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     state: initial,
     markViews: { source_link: linkView },
     nodeViews: { opaque: opaqueView, inline_opaque: opaqueView, container: sourceView, table: sourceView,
-      figure: node => figureNodeView(node, { resolveImage, openSource: openObject, isMarkdown: () => format === "markdown" }) },
+      figure(node) {
+        const figure = figureNodeView(node, { resolveImage, openSource: openObject, isMarkdown: () => format === "markdown" });
+        figureRefreshers.add(figure);
+        return { ...figure, destroy() {
+          figureRefreshers.delete(figure);
+          figure.destroy();
+        } };
+      } },
     attributes: { class: "pm-content pmv2-content", role: "textbox", "aria-multiline": "true", "aria-label": m.pm_document() },
     handleTextInput(_view, from, to, text, defaultTr) {
       // IME updates may replace the entire DOM text node; its native default
@@ -805,7 +873,11 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
         view.updateState(view.state.apply(transaction));
         // Clicking the same caret after using the toolbar can leave Chromium without a DOM selection.
         if (transaction.getMeta("pointer") && view.hasFocus() && !view.dom.ownerDocument.getSelection()?.anchorNode) view.focus();
-        notify(); return;
+        // Review refreshes only change decorations. Notifying the selection
+        // republishes Visual presence, which refreshes review props and would
+        // dispatch another review transaction indefinitely.
+        if (!isReviewUpdate(transaction)) notify();
+        return;
       }
       // Native browser deletion and composition produce ReplaceSteps. Refuse
       // anything that does not prove one literal-field replacement.
@@ -831,7 +903,7 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
   });
   host.pmV2 = { view, getSnapshot: () => snapshot };
   return { view, retainDraft, resumeDraft(record) { const resumed = overlay.resume(record); if (resumed) { retainedDraft = null; clearEditStatus(); } return resumed; }, discardDraft() { retainedDraft = null; clearEditStatus(); }, getSnapshot: () => snapshot, applyPlan: plan => commit(plan, true), formatPlan: plan => formatAction(commit(plan, true)), getSource: () => source, getSourceSelection, getActiveMarks: () => selectionMarks().activeMarks, getMixedMarks: () => selectionMarks().mixedMarks, captureTypingStyle, setSource, toggleMark, focus: () => view.focus(),
-    getSelectedSource,
+    getSelectedSource, clipboardSelection, prepareCut, pasteClipboard, selectAll,
     insertDisplayMath() {
       if (pendingSourceDraft()) return formatAction(false);
       const plan = planDisplayMath(snapshot, getSourceSelection());
@@ -849,12 +921,18 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
       const project = includeProject?.() ?? null;
       for (const refresh of includeRefreshers) refresh(project);
     },
+    refreshGeneratedFigures(paths) {
+      if (!figureRefreshers.size) return;
+      const project = includeProject?.();
+      for (const figure of figureRefreshers) figure.refreshGenerated(paths, project);
+    },
     setQuartoResults(next) {
       if (!cellOutputOptions) return;
       outputResults = next;
-      outputSaved = outputDoc = null; outputSet = DecorationSet.empty;
+      // Until the pending run is rendered, the old widgets belong only to the current document.
+      outputSaved = null;
       refreshOutputs(0);
-      view.updateState(view.state);
+      if (!next) clearOutputs();
     },
     setReview(next = {}) {
       // The same authors object still holds offsets from before the latest edits.

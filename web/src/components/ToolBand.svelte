@@ -1,7 +1,5 @@
 <script>
-  // The slim band of controls across the top of a pane: the preview's page
-  // controls, and the formatting tools above the source. Both are this, so the
-  // two sides stand at the same height with the same rule under them.
+  // The slim band of page controls across the top of the preview.
   //
   // Nothing is decided up front about what is in a menu. Every item is a
   // button while the band is wide enough; when it is not, items move into a
@@ -27,14 +25,10 @@
   import { fitBand } from "../lib/band-fit.js";
   import { m } from "../lib/paraglide/messages.js";
 
-  // `hidden` reports the ids that have moved into the menu, for a caller that
-  // keeps a roving tabindex. `toolbar` makes the band a toolbar with arrow-key
-  // movement over its visible buttons. `onmenuselect` runs after a menu entry
-  // has run, so a caller can hand the focus back.
   // `collapsed` slides the band out of view while nobody is using it, so the
   // content below takes its height back, the same as the phone's mode switch.
   // It comes back the moment focus lands in the band.
-  let { items = [], item, end = undefined, label = "", toolbar = false, hidden = $bindable([]), onmenuselect = undefined, collapsed = false } = $props();
+  let { items = [], item, end = undefined, label = "", collapsed = false } = $props();
 
   let row = $state(null);
   let measure = $state(null);
@@ -67,8 +61,7 @@
     return () => observer.disconnect();
   });
   // A re-measure is queued only when something the band draws or fits by has
-  // changed. The caller hands a new `items` array on every caret move, so the
-  // effect reads a string key instead: a derived string compares by value, and
+  // changed. The effect reads a string key that compares by value, and
   // the effect re-runs only when the key does. An item's width is seen by the
   // observer on the hidden copy, so the key only has to cover what changes
   // without changing size: the id and group (dividers and order), the label
@@ -95,26 +88,9 @@
     });
   });
   const overflow = $derived(items.filter((_, index) => !fit.visible[index]));
-  $effect(() => {
-    const ids = overflow.map((it) => it.id);
-    if (ids.join("\n") !== hidden.join("\n")) hidden = ids;
-  });
-
-  function onkeydown(event) {
-    if (!toolbar) return;
-    const buttons = [...row.querySelectorAll(".band-items button:not(:disabled), .band-more-slot button")];
-    const here = buttons.indexOf(document.activeElement);
-    if (here === -1) return;
-    const step = { ArrowRight: here + 1, ArrowLeft: here - 1, Home: 0, End: buttons.length - 1 }[event.key];
-    if (step === undefined) return;
-    event.preventDefault();
-    buttons[(step + buttons.length) % buttons.length].focus();
-  }
-
   function selected(choice) {
     const entry = items.find((it) => it.id === choice.value);
     if (entry && !entry.disabled) entry.onselect?.();
-    onmenuselect?.(entry);
   }
 </script>
 
@@ -125,8 +101,7 @@
      back. -->
 <div class="tool-band-slot" class:collapsed>
 <div class="tool-band-clip">
-<!-- svelte-ignore a11y_no_noninteractive_element_interactions, a11y_no_noninteractive_tabindex -->
-<div class="tool-band" role={toolbar ? "toolbar" : "group"} tabindex={toolbar ? -1 : undefined} aria-label={label} bind:this={row} {onkeydown}>
+<div class="tool-band" role="group" aria-label={label} bind:this={row}>
   <div class="band-items">
     {#each items as it, index (it.id)}
       {#if fit.visible[index]}
@@ -138,7 +113,7 @@
   {#if overflow.length}
     <span class="band-more-slot">
       <Menu onSelect={selected} positioning={{ placement: "bottom-end" }}>
-        <MenuIconButton icon="more-horizontal" label={m.previewcontrols_more()} size="1rem" tabindex={toolbar ? -1 : undefined}
+        <MenuIconButton icon="more-horizontal" label={m.previewcontrols_more()} size="1rem"
                         onmousedown={(event) => event.preventDefault()} />
         <ExplorerMenu>
           {#each overflow as it (it.id)}
@@ -202,7 +177,7 @@
     align-items: center;
     gap: calc(var(--spacing) * 1);
     box-sizing: border-box;
-    min-height: var(--librepaper-format-bar);
+    min-height: 2.5rem;
     min-width: 0;
     padding-inline: calc(var(--spacing) * 2);
     border-bottom: 1px solid var(--color-divider);

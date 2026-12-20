@@ -491,6 +491,31 @@ window.gitPanelCheck = async () => {
   base().querySelector("#git-pane-history .git-entry summary").click(); await flush();
   check(text().includes("Pushed to the repository: the review branch was pushed."), "a to-repository transfer to a review branch says so: " + text());
 
+  // A conflict stop from a successful route keeps its warning and stopped detail.
+  const transfers = [
+    { action: "to-project", ok: true, at: minutesAgo(1), summary: { stopped: "conflicts" }, steps: [] },
+    { action: "pull-project", ok: true, at: minutesAgo(2), summary: { merged: "merged" }, steps: [] },
+    { action: "push-project", ok: true, at: minutesAgo(3), summary: { pushed: { nothing: true } }, steps: [] },
+    { action: "to-repository", ok: true, at: minutesAgo(4), summary: { merged: "fast-forward", pushed: "up-to-date", target: "review" }, steps: [] },
+  ];
+  await mountWeb({ connection: connectedStatus, afterConnect: connectedStatus, checkAnswer: { status: connectedStatus, ...waiting.check }, activity: transfers }, { desktop: true });
+  await flush();
+  await openTab("history");
+  const [stoppedRow, pushedRow, unchangedRow, mergedRow] = panel().querySelectorAll("#git-pane-history .git-entry");
+  check(stoppedRow.querySelector(".git-flag.lp-text-warning"), "a stopped transfer has a warning");
+  check(stoppedRow.querySelector("summary .sr-only").textContent === "Needs resolution", "a stopped transfer announces resolution");
+  stoppedRow.querySelector("summary").click(); await flush();
+  check(stoppedRow.querySelector(".git-entry-body p").textContent === "Stopped on files changed on both sides.", "the expanded detail explains the stop");
+  const arrow = (row) => row.querySelector(".git-direction path:last-child").getAttribute("d");
+  check(arrow(stoppedRow) === "m19 12-7 7-7-7", "a repository-to-project transfer points down");
+  check(arrow(pushedRow) === "m5 12 7-7 7 7", "a historical project-to-repository transfer points up");
+  unchangedRow.querySelector("summary").click(); await flush();
+  check(unchangedRow.querySelector(".git-entry-body p").textContent === "The project is already up to date with the repository.", "a pull no-op describes the project's state");
+
+  check(mergedRow.querySelector(".git-entry-name").textContent === "Pushed to repository", "a local branch update does not claim the review branch was pushed");
+  mergedRow.querySelector("summary").click(); await flush();
+  check(mergedRow.querySelector(".git-entry-body p").textContent.includes("the branch moved forward"), "the detail describes the recorded fast-forward");
+
   // History lists every transfer, with no Show all and no Expand all, and each one is shown in full.
   const older = (index) => ({ action: "pull-project", ok: true, at: minutesAgo(10 + index * 5), summary: { merged: "up-to-date" }, steps: [] });
   await mountWeb({ connection: connectedStatus, afterConnect: connectedStatus, checkAnswer: { status: connectedStatus, ...waiting.check }, activity: [0, 1, 2, 3, 4].map(older) }, { desktop: true });

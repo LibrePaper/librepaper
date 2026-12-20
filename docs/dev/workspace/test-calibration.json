@@ -1,0 +1,156 @@
+{
+  "revision": "414623647f120e8b6ffa0ab63e010fa0a79179a3",
+  "cpu": "AMD Ryzen AI 7 PRO 450 w/ Radeon 860M",
+  "memoryBytes": 58608865280,
+  "os": {
+    "platform": "linux",
+    "release": "6.18.63",
+    "arch": "x64"
+  },
+  "runs": [
+    {
+      "run": "4a",
+      "workers": 4,
+      "wallMs": 257698,
+      "browserMs": 257414,
+      "sampledPeakRssBytes": 10777161728,
+      "passed": 79,
+      "skipped": [
+        "agent-compile-browser.mjs",
+        "latex-html-browser.mjs",
+        "live-preview-browser.mjs",
+        "paper-latex-browser.mjs",
+        "paper-space-browser.mjs",
+        "transport-browser.mjs",
+        "viewer.mjs"
+      ],
+      "failed": 0
+    },
+    {
+      "run": "2a",
+      "workers": 2,
+      "wallMs": 475555,
+      "browserMs": 475320,
+      "sampledPeakRssBytes": 6699274240,
+      "passed": 79,
+      "skipped": [
+        "agent-compile-browser.mjs",
+        "latex-html-browser.mjs",
+        "live-preview-browser.mjs",
+        "paper-latex-browser.mjs",
+        "paper-space-browser.mjs",
+        "transport-browser.mjs",
+        "viewer.mjs"
+      ],
+      "failed": 0
+    },
+    {
+      "run": "6a",
+      "workers": 6,
+      "wallMs": 196678,
+      "browserMs": 196408,
+      "sampledPeakRssBytes": 15097552896,
+      "passed": 79,
+      "skipped": [
+        "agent-compile-browser.mjs",
+        "latex-html-browser.mjs",
+        "live-preview-browser.mjs",
+        "paper-latex-browser.mjs",
+        "paper-space-browser.mjs",
+        "transport-browser.mjs",
+        "viewer.mjs"
+      ],
+      "failed": 0
+    },
+    {
+      "run": "1a",
+      "workers": 1,
+      "wallMs": 842694,
+      "browserMs": 842420,
+      "sampledPeakRssBytes": 5848444928,
+      "passed": 79,
+      "skipped": [
+        "agent-compile-browser.mjs",
+        "latex-html-browser.mjs",
+        "live-preview-browser.mjs",
+        "paper-latex-browser.mjs",
+        "paper-space-browser.mjs",
+        "transport-browser.mjs",
+        "viewer.mjs"
+      ],
+      "failed": 0
+    },
+    {
+      "run": "6b",
+      "workers": 6,
+      "wallMs": 192798,
+      "browserMs": 192500,
+      "sampledPeakRssBytes": 14788640768,
+      "passed": 79,
+      "skipped": [
+        "agent-compile-browser.mjs",
+        "latex-html-browser.mjs",
+        "live-preview-browser.mjs",
+        "paper-latex-browser.mjs",
+        "paper-space-browser.mjs",
+        "transport-browser.mjs",
+        "viewer.mjs"
+      ],
+      "failed": 0
+    },
+    {
+      "run": "4b",
+      "workers": 4,
+      "wallMs": 249054,
+      "browserMs": 248774,
+      "sampledPeakRssBytes": 10710130688,
+      "passed": 79,
+      "skipped": [
+        "agent-compile-browser.mjs",
+        "latex-html-browser.mjs",
+        "live-preview-browser.mjs",
+        "paper-latex-browser.mjs",
+        "paper-space-browser.mjs",
+        "transport-browser.mjs",
+        "viewer.mjs"
+      ],
+      "failed": 0
+    },
+    {
+      "run": "2b",
+      "workers": 2,
+      "wallMs": 441659,
+      "browserMs": 441382,
+      "sampledPeakRssBytes": 6643773440,
+      "passed": 79,
+      "skipped": [
+        "agent-compile-browser.mjs",
+        "latex-html-browser.mjs",
+        "live-preview-browser.mjs",
+        "paper-latex-browser.mjs",
+        "paper-space-browser.mjs",
+        "transport-browser.mjs",
+        "viewer.mjs"
+      ],
+      "failed": 0
+    },
+    {
+      "run": "1b",
+      "workers": 1,
+      "wallMs": 826783,
+      "browserMs": 826501,
+      "sampledPeakRssBytes": 5769134080,
+      "passed": 79,
+      "skipped": [
+        "agent-compile-browser.mjs",
+        "latex-html-browser.mjs",
+        "live-preview-browser.mjs",
+        "paper-latex-browser.mjs",
+        "paper-space-browser.mjs",
+        "transport-browser.mjs",
+        "viewer.mjs"
+      ],
+      "failed": 0
+    }
+  ]
+}

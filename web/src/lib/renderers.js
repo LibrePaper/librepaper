@@ -131,9 +131,9 @@ export function latexHtmlLastSeconds() {
 }
 
 export function cancelPreview(options) {
-  latexHtml.cancel(options);
-  activeLocalAbort?.abort();
-  activeLocalAbort = null;
+  latexHtml.cancel({ ...options, previewOnly: true });
+  latex.cancelPreview();
+  for (const job of activeLocalJobs) if (!job.protected) job.controller.abort();
 }
 
 // Whether this browser can compile a source document. Readers without a
@@ -149,7 +149,7 @@ function request(format, operation, args = {}, moduleUrls = urls()) {
   return rendererRequest(new URL(url, globalThis.location.href).href, operation, args);
 }
 
-let activeLocalAbort = null;
+const activeLocalJobs = new Set();
 
 /// The word-level diff used for source projections. It does not depend on
 /// the source format, but runs through the same engine module as the document
@@ -231,7 +231,7 @@ export async function render(tree, title, options = {}) {
   }
 }
 
-async function renderBuild(tree, title, { manual = false, format: requestedFormat = "pdf", configuration = null, buildPreferences = null, project = "", signal = null, wanted = [], refreshCache = false, texyonPreview = undefined, warmLatexml = false } = {}, steps = null) {
+async function renderBuild(tree, title, { manual = false, exact = false, format: requestedFormat = "pdf", configuration = null, buildPreferences = null, project = "", signal = null, canExecute = null, wanted = [], refreshCache = false, texyonPreview = undefined, warmLatexml = false } = {}, steps = null) {
   const source = tree.texts?.[tree.main] ?? "";
   const format = previewFormatOf(tree.main);
   // A format set to this computer renders there, through the command Settings
@@ -241,16 +241,22 @@ async function renderBuild(tree, title, { manual = false, format: requestedForma
   const output = localOutput(format, buildPreferences, requestedFormat);
   if (output && buildPreferences?.backend === "local" && localBuildsAllowed()) {
     localBridge.configure({ project, origin: globalThis.location?.origin || "" });
-    const digest = await snapshotDigest(tree);
-    // Stop pressed while the snapshot was being hashed: nothing has started,
-    // so the job in flight (if any) is not another render's to cancel.
-    if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
-    const job = { snapshot: digest, generation: Date.now(), wanted, ...(refreshCache ? { refreshCache: true } : {}) };
-    activeLocalAbort?.abort();
     const abort = new AbortController();
-    signal?.addEventListener("abort", () => abort.abort(), { once: true });
-    activeLocalAbort = abort;
-    const result = await localBridge.runRender({ job, tree, format, output, entrypoint: tree.main }, { signal: abort.signal, steps });
+    const forwardAbort = () => abort.abort();
+    signal?.addEventListener("abort", forwardAbort, { once: true });
+    const localJob = { controller: abort, protected: exact };
+    activeLocalJobs.add(localJob);
+    let result;
+    try {
+      const digest = await snapshotDigest(tree);
+      if (signal?.aborted || abort.signal.aborted) throw new DOMException("Aborted", "AbortError");
+      if (canExecute && !canExecute()) throw new DOMException("Execution is no longer permitted", "AbortError");
+      const job = { snapshot: digest, generation: Date.now(), wanted, ...(refreshCache ? { refreshCache: true } : {}) };
+      result = await localBridge.runRender({ job, tree, format, output, entrypoint: tree.main }, { signal: abort.signal, steps, canExecute });
+    } finally {
+      activeLocalJobs.delete(localJob);
+      signal?.removeEventListener("abort", forwardAbort);
+    }
     // A Quarto run that could not find a file is told where its code looks.
     const missesAFile = format === "quarto" && !result.ok && logMissesAFile(result.log);
     const runDirectoryPath = missesAFile
@@ -309,6 +315,9 @@ async function renderBuild(tree, title, { manual = false, format: requestedForma
           base: configuration?.latex?.base || latex.at(),
           settings,
           configuration: configuration?.latex,
+          signal,
+          manual,
+          exact,
           ...(warmLatexml ? { warm: true } : {}),
           steps,
         }),
@@ -317,7 +326,7 @@ async function renderBuild(tree, title, { manual = false, format: requestedForma
       return result?.html ? { ...result, html: latexmlWithHouseStyle(result.html, css) } : result;
     }
     latex.ensureProject(project);
-    const { pdf, synctex, diagnostics, seconds, log, attempts, provenance, failure, job, ok, compiledTree, texyonPages } = await latex.compile(tree, { manual, steps, texyonPreview });
+    const { pdf, synctex, diagnostics, seconds, log, attempts, provenance, failure, job, ok, compiledTree, texyonPages } = await latex.compile(tree, { manual, exact, steps, texyonPreview, signal });
     // Keep the output channels explicit. In particular, a failed LaTeX
     // compile has no HTML page; `undefined` would look like a page to callers
     // that use a null check and could replace a previously good preview.

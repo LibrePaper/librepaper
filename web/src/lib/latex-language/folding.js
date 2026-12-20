@@ -10,19 +10,13 @@
 
 import { foldService, syntaxTree } from "@codemirror/language";
 
-const SECTION_DEPTH = {
-  part: 1,
-  chapter: 2,
-  section: 3,
-  subsection: 4,
-  subsubsection: 5,
-  paragraph: 6,
-  subparagraph: 7,
-};
+import { latexSectionCommands, latexSectionDepth } from "./sections.js";
+
+const sectionCommand = new RegExp(`\\\\(?:${latexSectionCommands.join("|")})`);
 
 /** The sectioning depth of a SectionName node, read from its text (\section or \section*). */
 function sectionDepth(state, node) {
-  return SECTION_DEPTH[state.sliceDoc(node.from + 1, node.to).replace(/\*$/, "")];
+  return latexSectionDepth(state.sliceDoc(node.from + 1, node.to).replace(/\*$/, ""));
 }
 
 /** Whether only whitespace comes before pos on its line. */
@@ -62,7 +56,7 @@ function sectionStop(state, heading) {
 const sectionFolding = foldService.of((state, lineStart) => {
   const line = state.doc.lineAt(lineStart);
   // The gutter asks about every visible line; only lines with a heading need a tree walk.
-  if (!/\\(part|chapter|section|subsection|subsubsection|paragraph|subparagraph)/.test(line.text)) return null;
+  if (!sectionCommand.test(line.text)) return null;
   const heading = headingOn(state, line);
   if (!heading) return null;
 

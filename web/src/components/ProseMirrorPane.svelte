@@ -1,15 +1,23 @@
 <script>
   import { onMount, tick, untrack } from "svelte";
+  import { runFigures } from "../lib/missing-figures.js";
   import { LANDING_FLASH_MS } from "../lib/landing-flash.js";
-  import { EditorSelection } from "@codemirror/state";
   import { m } from "../lib/paraglide/messages.js";
   import Icon from "./Icon.svelte";
   import { draftComparison } from "../lib/prosemirror-shared/draft-comparison.js";
-  import { undo, redo, undoManagerField } from "../lib/loro-undo.js";
   import { VERBS } from "../lib/annotating.js";
   import { rankEntries, entryLabel, entryDetail } from "../lib/bibliography.js";
 
-  let { target, format, spellcheck = false, project, subscribeProject = null, sourcePath = null, fileId, activeFile, bibliography = [], keys = "default", review = null, recoveryDraft = null, quartoResults = null, resultsRevision = "", onRecovery = () => {}, onCaret = () => {}, onEditInSource = null, canEditInSource = false, peers = [], onPresence = () => {} } = $props();
+  let { binding, format, spellcheck = false, project, subscribeProject = null, isActive = () => true, bibliography = [], keys = "default", review = null, recoveryDraft = null, quartoResults = null, resultsFiles = null, onCaret = () => {}, onEditInSource = null, canEditInSource = false, peers = [], onPresence = () => {} } = $props();
+  // Capture the handle at mount. An outgoing keyed pane keeps its identity
+  // even if Svelte updates its props before teardown.
+  const mountedBinding = untrack(() => binding);
+  const { id: fileId, path: sourcePath, editFile, restoreVisualFocus, readSourceSelection,
+    restoreSourceSelection, getEditSnapshot, getVisualHistory, submitVisualEdit, onRecovery } = mountedBinding;
+  const token = Symbol();
+  export function mountToken() { return token; }
+  export function mountedBindingHandle() { return mountedBinding; }
+
   let host = $state(null);
   let editor;
   let activeMarks = $state(/** @type {string[]} */ ([]));
@@ -17,17 +25,7 @@
   const commandMarks = /** @type {Record<string, string>} */ ({ bold: "strong", italic: "em", superscript: "superscript", subscript: "subscript" });
   let pendingSourceSelection = null;
   let applying = false;
-  // CodeMirror Text is immutable. Keep only the currently observed document,
-  // so synchronous host echo and post-dispatch validation share one flatten.
-  let sourceDocument = null;
-  let sourceText = "";
-  function sourceString(document) {
-    if (sourceDocument !== document) {
-      sourceText = document.toString();
-      sourceDocument = document;
-    }
-    return sourceText;
-  }
+  let projectedRevision = null;
 
   let searchOpen = $state(false);
   let searchQuery = $state("");
@@ -70,7 +68,7 @@
   }
   const comparison = $derived(draftComparison(recoveryDraft, comparisonSource));
   const recoveryMessage = $derived(recoveryDraft?.reason === "source-changed" ? m.pm_source_outdated() : recoveryDraft?.reason === "transaction-crosses-hidden-comment" && canEditInSource ? m.pm_hidden_comment_conflict() : m.pm_source_invalid());
-  const compositionCanOpenSource = $derived(recoveryDraft?.kind === "composition" && !recoveryDraft.stale && canEditInSource && Number.isInteger(recoveryDraft.from) && (target ? sourceString(target.state.doc) : undefined) === recoveryDraft.baseSource);
+  const compositionCanOpenSource = $derived(recoveryDraft?.kind === "composition" && !recoveryDraft.stale && canEditInSource && Number.isInteger(recoveryDraft.from) && comparisonSource === recoveryDraft.baseSource);
   let labels = {
     document: m.pm_document(), editMath: m.pm_edit_math(),
     apply: m.pm_apply(), cancel: m.pm_cancel(), discard: m.pm_discard(), delete: m.common_delete(), editCitation: m.pm_edit_citation(),
@@ -89,15 +87,34 @@
   export function focus() { editor?.focus(); }
   export function isReady() { return Boolean(editor); }
   export function isFocused() { return Boolean(editor?.view?.hasFocus()); }
+  export function getSource() { return editor?.getSource() ?? null; }
+  export function canRunCommands() { return editor?.canRunCommands() ?? false; }
+  export function maxMenuHeading() { return maxHeading; }
+
+  export function runCommand(name) { return editor?.command(name) ?? false; }
+
+  export function captureClipboardTarget() {
+    const current = editor;
+    if (!current?.canRunCommands()) return null;
+    const { doc, selection, storedMarks } = current.view.state;
+    return {
+      type: current.clipboardType,
+      content: current.clipboardSelection,
+      prepareCut: current.prepareCut,
+      paste: current.pasteClipboard,
+      isCurrent: () => editor === current && current.canRunCommands() && current.view.state.doc === doc &&
+        current.view.state.selection === selection && current.view.state.storedMarks === storedMarks,
+    };
+  }
 
   export function getSourceSelection() {
     const range = editor?.getSourceSelection();
     if (!range) return null;
-    return { file: fileId, from: Math.min(range.anchor, range.head), to: Math.max(range.anchor, range.head), ...range };
+    return { file: fileId, revision: projectedRevision, from: Math.min(range.anchor, range.head), to: Math.max(range.anchor, range.head), ...range };
   }
 
   function publishPresence() {
-    onPresence(isFocused() ? getSourceSelection() : null);
+    if (ownsPane()) onPresence(isFocused() ? getSourceSelection() : null, token);
   }
 
   $effect(() => {
@@ -111,9 +128,9 @@
     review.onAnnotate?.(which, selection);
   }
 
-  // The keyed pane can still be bound while its reactive props point at the next file.
-  const mountedId = untrack(() => fileId);
-  export function mountedFile() { return mountedId; }
+  function ownsPane() {
+    return isActive(token) && (!editor || editor.getSource() === comparisonSource);
+  }
 
   export function selectSource(anchor, head = anchor, focus = true, flash = false) {
     if (!editor) { pendingSourceSelection = { anchor, head, focus, flash }; return true; }
@@ -166,7 +183,11 @@
   }
 
   async function openCitationPicker() {
-    citationTarget = { source: editor?.getSource(), selection: editor?.getSourceSelection() };
+    citationTarget = {
+      source: editor?.getSource(),
+      selection: editor?.getSourceSelection(),
+      revision: projectedRevision,
+    };
     citationQuery = "";
     citationFailed = false;
     citationOpen = true;
@@ -183,7 +204,7 @@
   }
 
   function chooseCitation(key) {
-    if (editor?.insertCitation?.(key, citationTarget)) {
+    if (citationTarget && citationTarget.revision === projectedRevision && editor?.insertCitation?.(key, citationTarget)) {
       citationFailed = false;
       closeCitationPicker();
     } else citationFailed = true;
@@ -204,88 +225,90 @@
     return typeof quartoResults === "function" ? quartoResults(main) : quartoResults;
   }
   $effect(() => {
-    void quartoResults;
-    void resultsRevision;
-    editor?.setQuartoResults?.(currentQuartoResults(), resultsRevision);
+    const results = currentQuartoResults();
+    editor?.setQuartoResults?.(results);
+  });
+  // Track paths even before the asynchronous editor mount. A later Run may
+  // replace a chart at the same path or remove it entirely.
+  let generatedPaths = new Set();
+  $effect(() => {
+    const next = new Set(runFigures(resultsFiles?.(sourcePath)).keys());
+    const changed = new Set([...generatedPaths, ...next]);
+    generatedPaths = next;
+    if (changed.size) untrack(() => editor?.refreshGeneratedFigures(changed));
   });
 
-  export function formatSelection(id) {
-    const command = ({ bullets: "bullet", numbers: "ordered", inlineMath: "math" })[id] ?? id;
-    return editor?.command(command) ?? false;
-  }
+  export function isApplyingEdit() { return applying; }
 
-  export function syncDocument(document, changes = null) {
-    const next = sourceString(document);
-    comparisonSource = next;
-    if (applying || !editor || !target || next === editor.getSource()) return;
+  export function syncDocument(changes = null) {
+    if (applying || !isActive(token)) return;
+    const live = getEditSnapshot();
+    if (!live) return;
+    comparisonSource = live.source;
+    if (!editor) return;
+    projectedRevision = live.revision;
+    if (live.source === editor.getSource()) return;
     applying = true;
-    try { editor.setSource(next, changes); } finally { applying = false; }
+    try { editor.setSource(live.source, changes); } finally { applying = false; }
   }
-
-
-  // Loro starts a new undo item on the first change in a group. Closing
-  // the group alone still lets subsequent typing merge into that item.
-  let isolatedManager = null;
 
   function fromVisual(plan) {
-    if (applying || !target || target.state.readOnly || !plan || typeof plan.baseSource !== "string") return false;
-    const view = target;
-    const old = sourceString(view.state.doc);
-    if (old !== plan.baseSource) return false;
-    const changes = [...plan.changes].sort((a, b) => a.from - b.from);
-    let end = -1;
-    for (const change of changes) {
-      if (!Number.isInteger(change.from) || !Number.isInteger(change.to) || change.from < end || change.to < change.from ||
-          change.to > old.length || old.slice(change.from, change.to) !== change.expected || typeof change.insert !== "string") return false;
-      end = change.to;
-    }
-    const result = [...changes].sort((a, b) => b.from - a.from).reduce((text, change) =>
-      text.slice(0, change.from) + change.insert + text.slice(change.to), old);
-    if (result !== plan.source) return false;
-    if (!changes.length) return result === old;
-    const currentManager = view.state.field(undoManagerField, false);
-    const manager = plan.isolateUndo || currentManager === isolatedManager ? currentManager : null;
-    manager?.groupStart();
+    if (applying || !plan || !isActive(token)) return false;
+    // The transaction validates its mounted file, source and revision against
+    // the live document before writing.
+    const intent = { ...plan, file: editFile, baseRevision: projectedRevision };
     applying = true;
+    let result;
     try {
-      view.dispatch({ changes: changes.map(({from, to, insert}) => ({from, to, insert})) });
-    } finally { applying = false; manager?.groupEnd(); }
-    isolatedManager = plan.isolateUndo ? currentManager : null;
-    return sourceString(view.state.doc) === plan.source;
+      result = submitVisualEdit(intent);
+    } finally {
+      applying = false;
+    }
+    if (!result) return false;
+    comparisonSource = result.source;
+    projectedRevision = result.revision;
+    return { source: result.source, revision: result.revision };
   }
 
   onMount(() => {
     let disposed = false;
     async function start() {
       const { createAppEditor, prepareAppEditor } = await import("../lib/prosemirror-v2/host.js");
-      if (disposed || !host || !target) return;
+      if (disposed || !host || !isActive(token)) return;
+      let live = getEditSnapshot();
+      if (!live) return;
       // Org projects unparsed source as an opaque block if its parser is unavailable.
       if (format === "org") {
-        await prepareAppEditor(format, sourceString(target.state.doc));
-        if (disposed || !host || !target) return;
+        await prepareAppEditor(format, live.source);
+        if (disposed || !host || !isActive(token)) return;
+        live = getEditSnapshot();
+        if (!live) return;
       }
-      const currentSource = sourceString(target.state.doc);
+      const currentSource = live.source;
+      projectedRevision = live.revision;
       comparisonSource = currentSource;
       if (recoveryDraft?.kind && !recoveryDraft.stale && recoveryDraft.baseSource !== currentSource) {
         onRecovery(fileId, { ...recoveryDraft, stale: true, reason: "source-changed" });
       }
-      const selection = target.state.selection.main;
+      const selection = readSourceSelection(currentSource);
       annotationDismissedFor = null;
       searchOpen = false;
       editor = createAppEditor(host, {
         source: currentSource, format, project, subscribeProject, vim: keys === "vim",
         quartoResults: currentQuartoResults(),
         review, recoveryDraft,
-        initialSourceSelection: { anchor: selection.anchor, head: selection.head },
+        initialSourceSelection: selection,
         labels, onChange: plan => {
+          if (disposed) return false;
           const accepted = fromVisual(plan);
-          if (!accepted) queueMicrotask(() => { if (!disposed && target) syncDocument(target.state.doc); });
+          if (!accepted) queueMicrotask(() => { if (!disposed) syncDocument(); });
           return accepted;
         },
         onSearch: () => { void openSearch(); },
         onMode: mode => { vimMode = mode; unsupportedKeys = ""; },
         onUnsupported: keys => { unsupportedKeys = keys; },
         onSelect: selection => {
+          if (disposed || !ownsPane()) return;
           activeMarks = selection.activeMarks ?? [];
           mixedMarks = selection.mixedMarks ?? [];
           maxHeading = selection.maxHeading;
@@ -297,17 +320,14 @@
           }
           updateNativeCopyAvailability();
           onCaret();
-          if (isFocused()) onPresence(getSourceSelection());
+          if (isFocused()) onPresence(getSourceSelection(), token);
         },
         onRejectedDraft: (source, reason) => {
           if (source == null && recoveryDraft?.kind) return;
           onRecovery(fileId, source == null ? null : typeof source === "object" ? source : {source, reason});
         },
-        onUndo: () => undo(target), onRedo: () => {
-          const accepted = redo(target);
-          if (accepted) isolatedManager = target.state.field(undoManagerField, false);
-          return accepted;
-        },
+        onUndo: () => isActive(token) && Boolean(getEditSnapshot()) && (getVisualHistory()?.undo() ?? false),
+        onRedo: () => isActive(token) && Boolean(getEditSnapshot()) && (getVisualHistory()?.redoVisual() ?? false),
       });
       editor.setPresence(peers);
       if (pendingSourceSelection) {
@@ -315,18 +335,25 @@
         pendingSourceSelection = null;
         selectSource(pending.anchor, pending.head, pending.focus, pending.flash);
       }
+      const document = host.ownerDocument;
+      // A rename replaces a focused editor node. Another control may have
+      // taken focus while the new format was loading.
+      if (restoreVisualFocus && document.activeElement === document.body && isActive(token)) {
+        editor.focus();
+      }
       updateNativeCopyAvailability();
     }
     void start();
     return () => {
       disposed = true;
       const selection = editor?.getSourceSelection();
-      if (selection && target && activeFile() === fileId && sourceString(target.state.doc) === editor.getSource()) target.dispatch({ selection: EditorSelection.range(selection.anchor, selection.head) });
+      const live = getEditSnapshot();
+      if (selection && live && editor?.getSource() === live.source) {
+        restoreSourceSelection(live.source, selection);
+      }
+      if (isActive(token)) onPresence(null, token);
       editor?.destroy();
-      onPresence(null);
       editor = null;
-      sourceDocument = null;
-      sourceText = "";
     };
   });
 </script>

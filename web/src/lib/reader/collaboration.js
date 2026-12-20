@@ -32,7 +32,7 @@
 import { openRoom as defaultOpenRoom } from "../room.js";
 import { keyHeaders } from "../api.js";
 import { assertSameProject, projectIdentity } from "../project-identity.js";
-import { createGeneration } from "./generation.js";
+import { createGeneration } from "../generation.js";
 
 /** @typedef {{ document_id?: string, created_at?: string, commenting_as?: string, role?: string, can_edit?: boolean, can_moderate?: boolean, can_see_sharing?: boolean, [key: string]: unknown }} CollaborationDocument */
 /** @typedef {{ type?: string, [key: string]: unknown }} RoomMessage */
@@ -57,8 +57,8 @@ const capabilityChanged = (saved, latest) => CAPABILITY_FIELDS.some((field) => s
  * onMessage?: (message: RoomMessage) => void, onConnected?: (up: boolean) => void,
  * onPeers?: (count: number) => void, onState?: (state: CollaborationState) => void,
  * onSession?: (session: ReaderSession) => void,
- * onDocumentChanged?: (reason: string) => void,
- * onUnjoinable?: (info: { empty: boolean }) => void,
+ * onDocumentChanged?: (reason: string, latest?: CollaborationDocument) => void,
+ * onUnjoinable?: (info: { empty: boolean, serverFirst?: true }) => void,
  * onFiles?: (events: DirectoryEvents, session: ReaderSession, by?: string) => void,
  * onAwareness?: (session: ReaderSession) => void,
  * sourceSync?: boolean, standalone?: boolean, retryMs?: number, setTimer?: typeof setTimeout, clearTimer?: typeof clearTimeout,
@@ -94,6 +94,8 @@ export function createReaderCollaboration({
   let session = null;
   let document_ = null;
   let disposed = false;
+  let closed = false;
+  let invalidated = false;
   // The document was fetched moments ago by the boot that started this
   // collaboration, so the first time the socket comes up there is nothing to
   // re-check. A document restored from the offline copy gets no shortcut (it
@@ -126,8 +128,9 @@ export function createReaderCollaboration({
 
   /** @param {RoomMessage} message */
   function send(message) {
+    if (disposed || invalidated) return undefined;
     // Updates made while a socket is reconnecting remain in the local
-    // document. `start()` catches them up after the server identity check.
+    // document. The join catches them up after the server identity check.
     if (message.type?.startsWith("doc-update") && !session?.joined) return undefined;
     return room?.send(message);
   }
@@ -167,6 +170,7 @@ export function createReaderCollaboration({
       slug,
       documentId: nextDocument.document_id,
       createdAt: nextDocument.created_at,
+      openedLocally: Boolean(nextDocument.local_copy),
       key,
       mayEdit: canEdit,
       // A suggester's session takes the text as tracked changes only.
@@ -178,13 +182,6 @@ export function createReaderCollaboration({
     filesCleanup = active.onFiles((events, by) => { if (live()) onFiles(events, active, by); });
     presenceCleanup = active.ephemeral.subscribe(() => { if (live()) onAwareness(active); });
     onSession(active);
-    // Reader/commenter sessions use this socket only for rendered
-    // annotations. They receive the initial comment hello, but never send a
-    // document open request or receive source state.
-    if (sourceSync) {
-      // Counted only when the socket took the open; with no room yet, nothing was sent.
-      if (room?.send(active.open())?.ok) opensSent += 1;
-    }
     return active;
   }
 
@@ -194,27 +191,30 @@ export function createReaderCollaboration({
     documentCheckAt = Date.now();
   }
 
-  /** @param {string} reason */
-  function changed(reason) {
+  /** @param {string} reason @param {CollaborationDocument} [latest] */
+  function changed(reason, latest) {
+    invalidated = true;
     clearRetry();
     setDocumentCheck(`changed:${reason}`);
-    onDocumentChanged(reason);
+    onDocumentChanged(reason, latest);
   }
 
   /** @param {boolean} up */
   async function reconnect(up) {
-    if (disposed) return;
+    if (disposed || invalidated) return;
     const stale = reconnects.begin();
     clearRetry();
     if (!up) {
       firstOpen = false;
       session?.disconnected();
       onConnected(false);
-      return;
+      // A revoked editor link may be rejected before the room handshake. Check
+      // metadata while down, but do not open or retry until the room reconnects.
+      if (!sourceSync || !session || !getCanEdit()) return;
     }
     const active = session;
     if ((sourceSync && !active) || disposed) return;
-    active?.disconnected();
+    if (up) active?.disconnected();
     if (firstOpen) {
       firstOpen = false;
       setDocumentCheck("skipped");
@@ -226,7 +226,11 @@ export function createReaderCollaboration({
       setDocumentCheck("pending");
       const response = await fetcher(`/api/documents/${slug}`, { headers: keyHeaders(key) });
       if (disposed || stale() || session !== active) return;
-      if (!response.ok) return changed("document");
+      if (!response.ok) {
+        // A transient metadata outage cannot establish a loss of access.
+        if (response.status >= 500 || response.status === 429) throw new Error("metadata unavailable");
+        return changed("document");
+      }
       const latest = await response.json();
       if (disposed || stale() || session !== active) return;
       if (document_.document_id || latest.document_id) {
@@ -242,14 +246,16 @@ export function createReaderCollaboration({
           && document_.created_at !== latest.created_at) {
         return changed("document");
       }
-      if (capabilityChanged(document_, latest)) return changed("capability");
+      if (capabilityChanged(document_, latest)) return changed("capability", latest.document_id ? latest : undefined);
       setDocumentCheck("ok");
+      if (!up) return;
       if (sourceSync && room?.send(active.open())?.ok) opensSent += 1;
       onConnected(true);
-    } catch (error) {
+    } catch {
       if (disposed || stale() || session !== active) return;
       documentCheckFailures += 1;
       setDocumentCheck("failed");
+      if (!up) return;
       clearRetry();
       retryTimer = setTimer(() => {
         retryTimer = null;
@@ -289,19 +295,15 @@ export function createReaderCollaboration({
   }
 
   function close() {
-    if (disposed) return;
+    if (closed) return;
+    // Gate callbacks immediately. Retain any resources whose cleanup threw
+    // so the next close can retry them.
     disposed = true;
     reconnects.cancel();
-    sessions.cancel();
-    clearRetry();
-    filesCleanup?.();
-    filesCleanup = null;
-    presenceCleanup?.();
-    presenceCleanup = null;
-    session?.leave();
-    session = null;
+    disposeSession();
     room?.close();
     room = null;
+    closed = true;
   }
 
   return {
@@ -323,7 +325,7 @@ export function createReaderCollaboration({
       };
     },
     sendLive(message) {
-      return room?.sendLive?.(message) || { ok: false, error: new Error("room is closed") };
+      return (!disposed && room?.sendLive?.(message)) || { ok: false, error: new Error("room is closed") };
     },
   };
 }

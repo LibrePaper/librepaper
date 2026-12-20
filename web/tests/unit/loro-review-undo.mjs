@@ -2,22 +2,37 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { EditorState } from "@codemirror/state";
 import { LoroDoc, LoroText, UndoManager } from "loro-crdt";
+import { cursorPos } from "../../src/lib/loro-cursor.js";
+import { createEditHistory } from "../../src/lib/edit-history.js";
 import { reviewUndoManager } from "../../src/lib/loro-review-undo.js";
 import { UndoPluginValue } from "../../vendor/loro-codemirror/undo.ts";
 import { CHANGES, PRUNE_ORIGIN, listChanges, trackedSplice } from "../../src/lib/track-changes.js";
 
 const me = { who: "writer", author: "Writer" };
-function setup(files = { "main.md": "Alpha old phrase.\n\nFollowing." }, ownsVisualCaret = () => false) {
+function setup(files = { "main.md": "Alpha old phrase.\n\nFollowing." }, ownsVisualCaret = () => false, legacy = false) {
   const doc = new LoroDoc();
   doc.setPeerId(1);
   for (const [file, source] of Object.entries(files)) doc.getMap("files").setContainer(file, new LoroText()).insert(0, source);
   doc.commit();
-  const manager = reviewUndoManager(doc, new UndoManager(doc, { mergeInterval: 100000, excludeOriginPrefixes: [PRUNE_ORIGIN] }), ownsVisualCaret);
   let active = Object.keys(files)[0];
   const text = () => doc.getMap("files").get(active);
+  const history = legacy ? null : createEditHistory(doc, {
+    mergeInterval: 100000,
+    ownsVisualCaret,
+    activeTextId: () => text().id,
+  });
+  const manager = history?.bindingManager() ?? reviewUndoManager(
+    doc, new UndoManager(doc, { mergeInterval: 100000, excludeOriginPrefixes: [PRUNE_ORIGIN] }), ownsVisualCaret,
+  );
+  const invalidSelections = [];
   const view = {
     state: EditorState.create({ doc: text().toString() }),
     dispatch(spec) {
+      const selection = spec.selection?.main ?? spec.selection;
+      if (selection && Math.max(selection.anchor, selection.head ?? selection.anchor) > this.state.doc.length) {
+        invalidSelections.push({ file: active, anchor: selection.anchor, head: selection.head });
+        return;
+      }
       const transaction = this.state.update(spec);
       this.state = transaction.state;
       plugin.update({ state: this.state, selectionSet: transaction.selection !== undefined });
@@ -30,7 +45,7 @@ function setup(files = { "main.md": "Alpha old phrase.\n\nFollowing." }, ownsVis
     doc.commit();
   };
   const switchFile = file => { active = file; view.state = EditorState.create({ doc: text().toString() }); };
-  return { doc, manager, plugin, view, text, local, switchFile };
+  return { doc, history, manager, plugin, view, text, local, switchFile, invalidSelections };
 }
 const rows = doc => listChanges(doc).map(({ id, file, from, to, inserted, deleted, who }) => ({ id, file, from, to, inserted, deleted, who })).sort((a, b) => a.id.localeCompare(b.id));
 const settle = () => new Promise(resolve => setTimeout(resolve, 10));
@@ -132,10 +147,122 @@ test("redo leaves an unaffected peer's insertion cursors and deletion fragments 
   } finally { plugin.destroy(); manager.free(); }
 });
 
+test("review history captures only cursors in the active file text container", () => {
+  const file = "main.md";
+  const doc = new LoroDoc();
+  doc.getMap("files").setContainer(file, new LoroText()).insert(0, "abc");
+  doc.commit();
+
+  let onPush;
+  const adapter = reviewUndoManager(doc, { setOnPush: callback => { onPush = callback; } });
+  adapter.setOnPush();
+  const capture = () => adapter.captureRpc(() => onPush(true).value.review, file);
+  const [oldId] = trackedSplice(doc, file, 1, 1, "X", me);
+  doc.commit();
+  assert.deepEqual(capture().map(({ id }) => id), [oldId, oldId]);
+
+  doc.getMap("files").setContainer(file, new LoroText()).insert(0, "ABC");
+  doc.commit();
+  const [liveId] = trackedSplice(doc, file, 1, 1, "Y", me);
+  doc.commit();
+
+  assert.deepEqual(capture().map(({ id }) => id), [liveId, liveId]);
+});
+
+test("review history repairs stale cursors only with cursors from the active file text", async () => {
+  const file = "main.md";
+  const doc = new LoroDoc();
+  const files = doc.getMap("files");
+  const text = files.setContainer(file, new LoroText());
+  const otherText = files.setContainer("other.md", new LoroText());
+  text.insert(0, "abc");
+  otherText.insert(0, "ABC");
+  doc.commit();
+
+  const [id] = trackedSplice(doc, file, 1, 1, "XY", me);
+  doc.commit();
+  const record = doc.getMap(CHANGES).get(id);
+  const start = record.get("start");
+  const end = record.get("end");
+  text.delete(1, 2);
+  doc.commit();
+  assert.equal(cursorPos(doc, text, start)?.stale, true);
+  assert.equal(cursorPos(doc, text, end)?.stale, true);
+
+  const foreign = otherText.getCursor(1, -1);
+  const live = text.getCursor(1, 1);
+  let onPop;
+  const adapter = reviewUndoManager(doc, { setOnPop: callback => { onPop = callback; } });
+  adapter.setOnPop();
+  onPop(true, {
+    value: {
+      count: 0,
+      review: [
+        { id, key: "start", bytes: Array.from(start), index: 0 },
+        { id, key: "end", bytes: Array.from(end), index: 1 },
+      ],
+    },
+    cursors: [foreign, live],
+  });
+  await Promise.resolve();
+
+  assert.deepEqual(record.get("start"), start);
+  assert.deepEqual(record.get("end"), live.encode());
+});
+
 test("cached file views share one facade for their document manager", () => {
   const doc = new LoroDoc(), manager = new UndoManager(doc, {});
   try { assert.equal(reviewUndoManager(doc, manager), reviewUndoManager(doc, manager)); }
   finally { manager.free(); }
+});
+
+for (const [binding, legacy] of [["shared history", false], ["direct review facade", true]]) {
+  test(`Source undo restores the direction of a reverse selection with the ${binding}`, async () => {
+    const { manager, plugin, local, view, invalidSelections } = setup(undefined, undefined, legacy);
+    try {
+      view.dispatch({ selection: { anchor: 14, head: 6 } });
+      manager.groupStart();
+      local("main.md", 20, 20, "new");
+      manager.groupEnd();
+      view.dispatch({ selection: { anchor: 23 } });
+
+      manager.undo();
+      await settle();
+
+      assert.equal(view.state.doc.toString(), "Alpha old phrase.\n\nFollowing.");
+      assert.equal(view.state.selection.main.anchor, 14);
+      assert.equal(view.state.selection.main.head, 6);
+      assert.deepEqual(invalidSelections, []);
+    } finally { plugin.destroy(); manager.free(); }
+  });
+}
+
+test("Source undo keeps the caret in a shorter file when history restores another file", async () => {
+  const { doc, history, manager, plugin, local, switchFile, view, invalidSelections } = setup({
+    "main.md": "Alpha old phrase.\n\nFollowing.",
+    "other.js": "Short.",
+  });
+  try {
+    view.dispatch({ selection: { anchor: 24, head: 14 } });
+    manager.groupStart();
+    local("main.md", 6, 9, "new");
+    const before = rows(doc);
+    manager.groupEnd();
+    switchFile("other.js");
+    view.dispatch({ selection: { anchor: 3 } });
+
+    assert.equal(manager.undo(), true);
+    await settle();
+
+    assert.equal(doc.getMap("files").get("main.md").toString(), "Alpha old phrase.\n\nFollowing.");
+    assert.equal(view.state.doc.toString(), "Short.");
+    assert.equal(view.state.selection.main.anchor, 3);
+    assert.equal(view.state.selection.main.head, 3);
+    assert.deepEqual(invalidSelections, []);
+    assert.equal(manager.redo(), true);
+    await settle();
+    assert.deepEqual(rows(doc), before);
+  } finally { plugin.destroy(); history.destroy(); }
 });
 
 test("V2 history does not schedule an old CM caret over an immediate Source selection", async t => {

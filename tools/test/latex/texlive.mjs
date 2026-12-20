@@ -4,7 +4,7 @@
 // intentional negative fixture and must fail with the diagnostics it contains.
 // All results are collected before any checked-in log/page fixture is replaced.
 //
-//     node tools/test/latex/texlive.mjs [--pdf]
+//     node tools/test/latex/texlive.mjs [--pdf|--viewer-pdfs]
 
 import { execFileSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
@@ -99,12 +99,14 @@ function replaceAtomically(target, bytes) {
 // Compilation and outcome validation finish before the first replacement.
 // Each corpus file is renamed atomically; the set of renames is not a
 // cross-file filesystem transaction if the disk fails during publication.
-export function compileCorpus({ corpus = CORPUS, keepPdf = KEEP_PDF, env = process.env } = {}) {
+export function compileCorpus({ corpus = CORPUS, keepPdf = KEEP_PDF, viewerPdfs = false, env = process.env } = {}) {
+  const examples = viewerPdfs ? EXAMPLES.filter(({ name }) => name === "article" || name === "paper") : EXAMPLES;
+  const publishPdf = viewerPdfs || keepPdf;
   const stage = mkdtempSync(join(tmpdir(), "librepaper-texlive-"));
   const record = {};
   const outputs = [];
   try {
-    for (const example of EXAMPLES) {
+    for (const example of examples) {
       const source = join(corpus, example.name);
       const work = join(stage, example.name);
       mkdirSync(work, { recursive: true });
@@ -121,10 +123,11 @@ export function compileCorpus({ corpus = CORPUS, keepPdf = KEEP_PDF, env = proce
           return true;
         },
       });
-      const result = compile(example, work, keepPdf, env);
-      const log = join(work, "main.log");
-      outputs.push({ target: join(source, "logs", "texlive.log"), bytes: readFileSync(log) });
-      if (keepPdf && !example.negative) outputs.push({ target: join(source, "main.pdf"), bytes: readFileSync(join(work, "main.pdf")) });
+      const result = compile(example, work, publishPdf, env);
+      if (!viewerPdfs) {
+        outputs.push({ target: join(source, "logs", "texlive.log"), bytes: readFileSync(join(work, "main.log")) });
+      }
+      if (publishPdf && !example.negative) outputs.push({ target: join(source, "main.pdf"), bytes: readFileSync(join(work, "main.pdf")) });
       record[example.name] = {
         engine: example.engine,
         pages: result.pages,
@@ -133,7 +136,9 @@ export function compileCorpus({ corpus = CORPUS, keepPdf = KEEP_PDF, env = proce
       console.log(`texlive: ${example.name.padEnd(13)} ${result.pages} page(s) with ${example.engine}`);
     }
 
-    outputs.push({ target: join(corpus, "pages.json"), bytes: Buffer.from(`${JSON.stringify(record, null, 2)}\n`) });
+    if (!viewerPdfs) {
+      outputs.push({ target: join(corpus, "pages.json"), bytes: Buffer.from(`${JSON.stringify(record, null, 2)}\n`) });
+    }
     for (const output of outputs) {
       mkdirSync(dirname(output.target), { recursive: true });
       replaceAtomically(output.target, output.bytes);
@@ -141,14 +146,14 @@ export function compileCorpus({ corpus = CORPUS, keepPdf = KEEP_PDF, env = proce
   } finally {
     rmSync(stage, { recursive: true, force: true });
   }
-  console.log(`texlive: page counts written to ${join(corpus, "pages.json")}`);
+  if (!viewerPdfs) console.log(`texlive: page counts written to ${join(corpus, "pages.json")}`);
   return record;
 }
 
 const invoked = process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1]);
 if (invoked) {
   try {
-    compileCorpus();
+    compileCorpus({ viewerPdfs: process.argv.includes("--viewer-pdfs") });
   } catch (error) {
     console.error(`texlive: ${error.message}`);
     process.exitCode = 1;

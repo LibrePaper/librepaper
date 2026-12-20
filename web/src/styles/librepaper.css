@@ -1668,8 +1668,6 @@ main.reader .cm-scroller, main.reader .panel { overscroll-behavior: contain; }
 .cm-editor .cm-tooltip-hover .cm-tooltip-section:not(:first-child) { border-top-color: var(--color-border); }
 .cm-editor :is(.cm-citation-card, .cm-harper-card, .cm-index-hover) { font-size: var(--text-xs); line-height: var(--text-xs--line-height); }
 .cm-editor .cm-index-hover { padding: calc(var(--spacing) * 1) calc(var(--spacing) * 2); }
-/* The formula's own frame would be a box inside the card. */
-.cm-editor .cm-lv-math-tooltip { border: 0; background: none; }
 
 /* Shared control and status classes used by application components. */
 .lp-control-brand { background: var(--color-brand); color: var(--color-on-brand); border-color: var(--color-brand); }

@@ -18,6 +18,9 @@ const entry = join(temp, "entry.js"), room = join(temp, "room.js"), out = join(t
 const sources = ["<p>first red draft</p>", "<p>second blue draft</p>", "<p>third green draft</p>",
   "<p>routine fourth</p>", "<p>routine fifth</p>", "<p>routine sixth</p>"];
 const current = "<p>current purple draft</p>";
+const crlfSource = "<p>keep this line</p>\r\n<p>needle and needle</p>\r\n<p>keep this too</p>";
+const rowSource = crlfSource.replace("keep this too", "keep this needle too");
+const otherSource = "<p>another needle</p>";
 const points = sources.map((text, i) => ({
   sha: `00000000-0000-4000-8000-${String(i + 1).padStart(12, "0")}`,
   at: `2026-09-10T09:0${i}:00Z`, seq: i + 1, by: "Editor", why: i > 2 ? "quiet" : "label",
@@ -31,15 +34,25 @@ import { LoroDoc, LoroText } from "loro-crdt";
 const encode = bytes => btoa(String.fromCharCode(...bytes));
 const decode = value => Uint8Array.from(atob(value), char => char.charCodeAt(0));
 const server = new LoroDoc();
-const saved = localStorage.getItem('history-test-source');
+const replaceFixture = new URLSearchParams(location.search).has('search-replace-crlf');
+const rowFixture = new URLSearchParams(location.search).has('search-replace-row');
+const sourceKey = rowFixture ? 'history-test-row-source' :
+  replaceFixture ? 'history-test-replace-source' : 'history-test-source';
+const saved = localStorage.getItem(sourceKey);
 if (saved) server.import(decode(saved));
 let text = server.getMap('files').get('main');
 if (!text) {
-  text = new LoroText(); text.insert(0, ${JSON.stringify(current)});
-  server.getMap('files').setContainer('main', text); server.getMap('paths').set('main', 'main.html');
+  text = server.getMap('files').setContainer('main', new LoroText());
+  text.insert(0, rowFixture ? ${JSON.stringify(rowSource)} : replaceFixture ? ${JSON.stringify(crlfSource)} : ${JSON.stringify(current)});
+  server.getMap('paths').set('main', 'main.html');
+  if (rowFixture) {
+    const other = server.getMap('files').setContainer('other', new LoroText());
+    other.insert(0, ${JSON.stringify(otherSource)});
+    server.getMap('paths').set('other', 'notes.html');
+  }
   server.commit();
 }
-const persist = () => localStorage.setItem('history-test-source', encode(server.export({ mode: "update" })));
+const persist = () => localStorage.setItem(sourceKey, encode(server.export({ mode: "update" })));
 persist();
 let updateSub = server.subscribeLocalUpdates(() => persist());
 export function openRoom(_slug, {onMessage, onConnected}) {
@@ -50,18 +63,57 @@ export function openRoom(_slug, {onMessage, onConnected}) {
   queueMicrotask(() => onConnected(true));
   return { send(message) {
     if (message.type === 'doc-open') setTimeout(() => onMessage({type:'doc-state',protocol:'librepaper.room.v3',vector:encode(server.oplogVersion().encode()),durableVector:encode(server.oplogVersion().encode()),updates:[encode(server.export({ mode: "update" }))]}), location.search.includes('slowjoin') ? 350 : 0);
-    if (message.type === 'doc-update') server.import(decode(message.update));
+    if (message.type === 'doc-update') {
+      server.import(decode(message.update));
+      persist();
+      const vector = encode(server.oplogVersion().encode());
+      queueMicrotask(() => {
+        onMessage({type:'doc-ack', upTo:message.seq});
+        onMessage({type:'doc-durable', vector});
+      });
+    }
     return {ok:true};
   }, sendLive() { return {ok:true}; }, close() { updateSub2?.(); } };
 }`);
 writeFileSync(entry, `
 import ${JSON.stringify(join(root, "web/src/styles/app.css"))};
+import { EditorView } from ${JSON.stringify(join(root, "web/node_modules/@codemirror/view/dist/index.js"))};
+window.readHistoryTestEditor = () => {
+  const element = document.querySelector(".cm-editor");
+  return element ? EditorView.findFromDOM(element) : null;
+};
 window.testErrors=[];
 addEventListener('error', event => window.testErrors.push(event.error?.stack || event.message));
 addEventListener('unhandledrejection', event => window.testErrors.push(String(event.reason)));
-const {default: Reader}=await import(${JSON.stringify(join(root, "web/src/components/Reader.svelte"))});
 const {mount}=await import(${JSON.stringify(join(root, "web/node_modules/svelte/src/index-client.js"))});
-mount(Reader,{target:document.body});
+if (location.search.includes('search-replace-failure')) {
+  const {default: Search}=await import(${JSON.stringify(join(root, "web/src/components/reader/Search.svelte"))});
+  const {applySearchReplacements}=await import(${JSON.stringify(join(root, "web/src/lib/project-search.js"))});
+  const texts = {one:'head\\r\\nneedle', two:'needle', other:'unmatched'};
+  window.replaceAttempts = [];
+  mount(Search, {target:document.body, props:{
+    files:[{id:'one',path:'a.md'}, {id:'two',path:'b.md'}, {id:'other',path:'c.md'}],
+    textsFor:() => texts,
+    canReplace:true,
+    seed:{text:'needle',n:1},
+    onreplaceall:async (targets, options, replacement) => {
+      // Model Source normalizing the first file while replacement awaits setup.
+      await Promise.resolve();
+      texts.one = 'head\\nneedle';
+      texts.other = 'needle';
+      if (location.search.includes('peer-change')) texts.two += ' plus a peer edit';
+      window.replaceScope = targets.map(({id}) => id);
+      window.replaceOutcome = applySearchReplacements(targets, options, replacement, (id) => texts[id], (id, edits) => {
+        window.replaceOffsets = edits.map(({from}) => from);
+        window.replaceAttempts.push(id);
+        return {accepted: id !== 'one', committed: id !== 'one'};
+      });
+    },
+  }});
+} else {
+  const {default: Reader}=await import(${JSON.stringify(join(root, "web/src/components/Reader.svelte"))});
+  mount(Reader,{target:document.body});
+}
 `);
 let http, tab;
 let delayedSha = "";
@@ -76,12 +128,13 @@ try {
       if (id === "../lib/room.js" || id === "../room.js" || id.endsWith("/src/lib/room.js")) return room;
     },
   }], build:{outDir:out,emptyOutDir:true,minify:false,lib:{entry,formats:["es"],fileName:()=>"check.js",cssFileName:"check"}}, logLevel:"error" });
+  let createdAt = "history-test";
   http = createServer((request, response) => {
     if (serveKatex(request, response)) return;
     const url = new URL(request.url, "http://127.0.0.1");
     if (url.pathname === "/api/me") return json(response, {name:"Editor",providers:[]});
     if (url.pathname === "/api/documents/paper") return json(response, {
-      title:"History test", created_at:"history-test", role:"owner", source_format:"html",
+      title:"History test", created_at:createdAt, role:"owner", source_format:"html",
       docs_origin:`http://${request.headers.host}`, can_see_sharing:true, can_moderate:true,
     });
     if (url.pathname === "/api/documents/paper/share") return json(response, {links:[],tokens:[]});
@@ -260,6 +313,26 @@ try {
   assert.equal(await tab.evaluate(`document.querySelector('.comparison-says')?.textContent || ""`), "Version history");
   await tab.evaluate(`[...document.querySelectorAll('.comparison-bar button')].find(b => b.textContent.trim() === 'Close').click()`);
   await until('closing a comparison restores the live source', () => tab.evaluate(`!document.querySelector('.history-workspace') && !document.querySelector('.comparison-bar') && document.querySelectorAll('.cm-content').length === 1 && document.querySelector('.cm-content').textContent === ${JSON.stringify(current)}`), 4000);
+  const pendingEdit = current.replace("purple", "orange");
+  await tab.evaluate(`(() => {
+    const view = window.liveEditorBeforeHistory = window.readHistoryTestEditor();
+    const from = view.state.doc.toString().indexOf("purple");
+    view.dispatch({ changes: { from, to: from + 6, insert: "orange" } });
+  })()`);
+  await until('live text edit', () => tab.evaluate(`window.readHistoryTestEditor().state.doc.toString() === ${JSON.stringify(pendingEdit)} && window.historyLive.source() === ${JSON.stringify(pendingEdit)}`), 3000);
+  await select(1);
+  await until('history replaces the edited view', () => tab.evaluate(`Boolean(document.querySelector('.history-workspace')) && !window.liveEditorBeforeHistory.dom.isConnected`), 3000);
+  await tab.evaluate(`[...document.querySelectorAll('.comparison-bar button')].find(b => b.textContent.trim() === 'Close').click()`);
+  await until('live editor remounts with the committed edit', () => tab.evaluate(`!document.querySelector('.history-workspace') && window.readHistoryTestEditor()?.state.doc.toString() === ${JSON.stringify(pendingEdit)}`), 3000);
+  assert.equal(await tab.evaluate(`window.readHistoryTestEditor() === window.liveEditorBeforeHistory`), false);
+  await tab.evaluate(`(() => {
+    const view = window.readHistoryTestEditor();
+    const mac = /Mac/.test(navigator.platform);
+    view.focus();
+    view.contentDOM.dispatchEvent(new KeyboardEvent('keydown', {key:'z', code:'KeyZ', ctrlKey:!mac, metaKey:mac, bubbles:true, cancelable:true}));
+    delete window.liveEditorBeforeHistory;
+  })()`);
+  await until('undo restores the edit made before history', () => tab.evaluate(`window.readHistoryTestEditor()?.state.doc.toString() === ${JSON.stringify(current)} && window.historyLive.source() === ${JSON.stringify(current)}`), 3000);
   // After a pencil pick or a pair the setting is not Latest, so switch back if a comparison is open.
   await select(1);
   await useLatest();
@@ -345,6 +418,114 @@ try {
   await until('the authors tab still lists its rows after returning to history', () => tab.evaluate(authorsRows), 10000);
   console.log('history reader: the authors tab keeps its content after visiting another panel');
   console.log('history reader: paged history and preview isolation passed');
+  assert.deepEqual(await tab.evaluate("window.testErrors"), []);
+
+  const replaceToggle = `document.querySelector('button[aria-controls="search-replace-row"]')`;
+  const replaceAll = `document.querySelector('#search-replace-row button')`;
+
+  createdAt = "history-test-replace";
+  await tab.navigate(`${origin}/docs/paper?search-replace-crlf`);
+  const healed = crlfSource.replaceAll("\r\n", "\n");
+  const replaced = healed.replaceAll("needle", "thread");
+  await until("Reader heals the CRLF source", () => tab.evaluate(
+    `window.readHistoryTestEditor()?.state.doc.toString() === ${JSON.stringify(healed)}`), 10000);
+  await tab.evaluate(`document.querySelector('.sidebar-activity [aria-controls="sidebar-panel-search"]').click()`);
+  await until("Reader Search can show Replace", () => tab.evaluate(`Boolean(${replaceToggle})`), 3000);
+  await tab.evaluate(`${replaceToggle}.click()`);
+  await tab.evaluate(`(() => {
+    for (const [selector, value] of [
+      ['#sidebar-panel-search [aria-label="Search all files"]', 'needle'],
+      ['#search-replace-row input', 'thread'],
+    ]) {
+      const input = document.querySelector(selector);
+      input.value = value;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+  })()`);
+  await until("Reader Replace All has matches", () => tab.evaluate(`${replaceAll}?.disabled === false`), 3000);
+  await tab.evaluate(`${replaceAll}.click()`);
+  await until("Reader Replace All commits both replacements in LF source", () => tab.evaluate(
+    `window.historyLive.source() === ${JSON.stringify(replaced)} &&
+      window.readHistoryTestEditor()?.state.doc.toString() === ${JSON.stringify(replaced)}`), 10000);
+  assert.deepEqual(await tab.evaluate("window.testErrors"), []);
+
+  createdAt = "history-test-row";
+  await tab.navigate(`${origin}/docs/paper?search-replace-row`);
+  const healedRows = rowSource.replaceAll("\r\n", "\n");
+  const replacedRow = healedRows.replace("needle and needle", "thread and thread");
+  await until("Reader opens the main file", () => tab.evaluate(
+    `window.readHistoryTestEditor()?.state.doc.toString() === ${JSON.stringify(healedRows)}`), 10000);
+  await tab.evaluate(`(() => {
+    const view = window.readHistoryTestEditor();
+    view.focus();
+    view.dispatch({ selection: { anchor: 6 } });
+    document.querySelector('.sidebar-activity [aria-controls="sidebar-panel-search"]').click();
+  })()`);
+  await until("Reader Search is ready", () => tab.evaluate(`Boolean(${replaceToggle})`), 3000);
+  await tab.evaluate(`(() => {
+    const input = document.querySelector('#sidebar-panel-search [aria-label="Search all files"]');
+    input.value = 'needle';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  })()`);
+  const searchMatch = (file, line) => `Array.from(document.querySelectorAll('#sidebar-panel-search .search-group'))
+    .find(group => group.querySelector('.search-name')?.textContent === ${JSON.stringify(file)})
+    ?.querySelectorAll('.search-match')[${line}]`;
+  const otherMatch = searchMatch("notes.html", 0);
+  await until("Search finds a match in notes.html", () => tab.evaluate(`Boolean(${otherMatch})`), 3000);
+  await tab.evaluate(`(${otherMatch}).click()`);
+  await until("Reader selects the match in notes.html", () => tab.evaluate(`(() => {
+    const state = window.readHistoryTestEditor()?.state;
+    if (state?.doc.toString() !== ${JSON.stringify(otherSource)}) return false;
+    const { from, to } = state.selection.main;
+    return from === ${otherSource.indexOf("needle")} && state.sliceDoc(from, to) === 'needle';
+  })()`), 3000);
+  await tab.evaluate(`(() => {
+    const mac = /Mac|iPhone|iPad|iPod/.test(navigator.platform);
+    window.readHistoryTestEditor().contentDOM.dispatchEvent(new KeyboardEvent('keydown', {
+      key: mac ? '-' : 'ArrowLeft', ctrlKey: mac, altKey: !mac, bubbles: true, cancelable: true,
+    }));
+  })()`);
+  await until("Back restores the original file and caret", () => tab.evaluate(`(() => {
+    const state = window.readHistoryTestEditor()?.state;
+    return state?.doc.toString() === ${JSON.stringify(healedRows)} &&
+      state.selection.main.anchor === 6 && state.selection.main.empty;
+  })()`), 3000);
+
+  await tab.evaluate(`${replaceToggle}.click()`);
+  await tab.evaluate(`(() => {
+    const input = document.querySelector('#search-replace-row input');
+    input.value = 'thread';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  })()`);
+  const replaceRow = `(${searchMatch("main.html", 0)})?.closest('.search-match-row')
+    ?.querySelector('.search-row-replace button')`;
+  await until("The first matching line can be replaced", () => tab.evaluate(`(${replaceRow})?.disabled === false`), 3000);
+  await tab.evaluate(`(${replaceRow}).click()`);
+  await until("Only the selected line's matches are replaced", () => tab.evaluate(
+    `window.historyLive.source() === ${JSON.stringify(replacedRow)} &&
+      window.readHistoryTestEditor()?.state.doc.toString() === ${JSON.stringify(replacedRow)}`), 10000);
+  assert.deepEqual(await tab.evaluate("window.testErrors"), []);
+
+  // Simulate the editor refusing the first write. Replace All must leave
+  // later files alone and release the button after the failure.
+  await tab.navigate(`${origin}/docs/paper?search-replace-failure`);
+  await until("search replacement controls", () => tab.evaluate(`Boolean(${replaceToggle})`), 3000);
+  await tab.evaluate(`${replaceToggle}.click()`);
+  await until("both files can be replaced", () => tab.evaluate(`${replaceAll}?.disabled === false`), 3000);
+  await tab.evaluate(`${replaceAll}.click()`);
+  await until("failed replacement released the button", () => tab.evaluate(`window.replaceAttempts.length > 0 && ${replaceAll}?.disabled === false`), 3000);
+  assert.deepEqual(await tab.evaluate("window.replaceAttempts"), ["one"], "a failed replacement stops before the next file");
+  assert.deepEqual(await tab.evaluate("window.replaceOffsets"), [5], "search uses the healed file text");
+  assert.deepEqual(await tab.evaluate("window.replaceScope"), ["one", "two"], "an existing file that gains its first match stays out of scope");
+  assert.deepEqual(await tab.evaluate("window.testErrors"), []);
+
+  await tab.navigate(`${origin}/docs/paper?search-replace-failure&peer-change`);
+  await until("search replacement controls after navigation", () => tab.evaluate(`Boolean(${replaceToggle})`), 3000);
+  await tab.evaluate(`${replaceToggle}.click()`);
+  await until("initial matches are available", () => tab.evaluate(`${replaceAll}?.disabled === false`), 3000);
+  await tab.evaluate(`${replaceAll}.click()`);
+  await until("changed matched file refuses the batch", () => tab.evaluate("window.replaceOutcome === 'refused'"), 3000);
+  assert.deepEqual(await tab.evaluate("window.replaceAttempts"), [], "a peer edit to a matched file prevents all writes");
   assert.deepEqual(await tab.evaluate("window.testErrors"), []);
 } catch (error) {
   if (tab) console.error(await tab.evaluate(`JSON.stringify({errors:window.testErrors,selected:[...document.querySelectorAll('.timeline-here')].map(node=>node.textContent),source:[...document.querySelectorAll('.cm-content')].map(node=>node.textContent)})`));

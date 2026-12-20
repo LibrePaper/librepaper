@@ -72,6 +72,24 @@ test("TeX Live records only positive examples and the intentional broken fixture
   }
 });
 
+test("viewer PDF mode publishes only article and paper PDFs", async (t) => {
+  const temp = await fixture({ omitXeTeX: true, staleOutputs: true });
+  t.after(() => rm(temp.root, { recursive: true, force: true }));
+
+  const record = compileCorpus({ corpus: temp.corpus, viewerPdfs: true, env: temp.env });
+  assert.deepEqual(Object.keys(record), ["article", "paper"]);
+  for (const name of fixtureNames) {
+    const pdf = join(temp.corpus, name, "main.pdf");
+    if (name === "article" || name === "paper") {
+      assert.equal(await readFile(pdf, "utf8"), "pdf");
+    } else {
+      await assert.rejects(readFile(pdf), { code: "ENOENT" });
+    }
+    assert.equal(await readFile(join(temp.corpus, name, "logs", "texlive.log"), "utf8"), `old ${name} log\n`);
+  }
+  assert.equal(await readFile(join(temp.corpus, "pages.json"), "utf8"), "old pages\n");
+});
+
 test("a missing engine, failed positive compile, or missing Unicode glyph preserves prior fixtures", async () => {
   for (const [options, env, expected] of [
     [{ omitXeTeX: true }, {}, /required TeX Live command not found: xelatex/],

@@ -1,8 +1,12 @@
 import assert from "node:assert/strict";
-import { LoroDoc, VersionVector } from "loro-crdt";
-import { forgetProject, markShellReady, rememberProject } from "../../src/lib/offline-projects.js";
+import { test } from "node:test";
+import { LoroDoc, LoroText, VersionVector } from "loro-crdt";
+import { forgetProject, localProject, localProjects, markShellReady, openOfflineDatabase, rememberProject, rememberSuggesterRole } from "../../src/lib/offline-projects.js";
 import { durableProjectPersistence } from "../../src/lib/offline-persistence.js";
-import { projectIdentity, projectIdentityKey } from "../../src/lib/project-identity.js";
+import { createProjectSession } from "../../src/lib/project-session.js";
+import { projectIdentity, projectIdentityKey, SUGGESTER_ACCESS } from "../../src/lib/project-identity.js";
+import { archivePreviousSource, readPreviousSource } from "../../src/lib/reader/offline-recovery.js";
+import { unzip } from "../../src/lib/zip.js";
 
 const blockedIndexedDB = {
   open() {
@@ -22,6 +26,19 @@ const opened = persistence.open({}, {
 await opened.hydration;
 assert.match(failure?.message || "", /blocked by another tab/);
 opened.close();
+
+// A blocked request can still succeed after another tab releases the
+// database. That late connection must be closed, never handed to a caller.
+{
+  let request;
+  let closes = 0;
+  const opening = openOfflineDatabase({ open: () => (request = {}) });
+  request.onblocked();
+  await assert.rejects(opening, /blocked by another tab/);
+  request.result = { close: () => { closes++; } };
+  request.onsuccess();
+  assert.equal(closes, 1);
+}
 
 // A small stand-in for the IndexedDB calls forgetProject makes. Requests finish
 // on a later turn of the event loop, and a transaction completes once nothing
@@ -136,6 +153,139 @@ function readStore(database, store, method, ...args) {
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
   });
+}
+
+// A confirmed downgrade updates only the existing canonical record and
+// keeps both its offline shell and the previous role's source intact.
+{
+  const indexedDB_ = fakeIndexedDB();
+  const database = await openFake(indexedDB_);
+  const documentId = "1f3ee111-1111-4111-8111-111111111111";
+  const missingId = "1f3ee222-2222-4222-8222-222222222222";
+  const identity = projectIdentity({ documentId });
+  const scopedKey = projectIdentityKey({ ...identity, access: SUGGESTER_ACCESS });
+  const otherOrigin = { ...identity, origin: "https://elsewhere.example" };
+  const legacy = projectIdentity({ server: identity.origin, slug: "older", createdAt: "2024-01-01" });
+  const editorRecord = {
+    key: projectIdentityKey(identity), identity, prepared: true,
+    preparedAt: "2025-02-01", shellReady: true, shellBuild: "cached-build",
+    document: { slug: "paper", document_id: documentId, title: "Paper", role: "editor", can_edit: true,
+      can_moderate: true, can_see_sharing: true, docs_origin: "https://preview.example" },
+  };
+  const otherRecord = { ...editorRecord, key: projectIdentityKey(otherOrigin), identity: otherOrigin, preparedAt: "2025-02-02" };
+  const legacyRecord = { key: projectIdentityKey(legacy), identity: legacy, prepared: true, preparedAt: "2025-01-01" };
+  const unprepared = { key: "unprepared", identity, prepared: false, preparedAt: "2025-04-01", document: { slug: "draft" } };
+  const snapshot = { version: 3, snapshot: new Uint8Array([1]) };
+  const oldRow = { project: editorRecord.key, id: "local:1", update: new Uint8Array([2]) };
+
+  const transaction = database.transaction(["projects", "states", "updates"], "readwrite");
+  const seeded = new Promise(resolve => { transaction.oncomplete = resolve; });
+  for (const record of [legacyRecord, editorRecord, otherRecord, unprepared]) {
+    transaction.objectStore("projects").put(record);
+  }
+  transaction.objectStore("states").put(snapshot, editorRecord.key);
+  transaction.objectStore("updates").put(oldRow);
+  await seeded;
+
+  await rememberSuggesterRole({ document_id: documentId, role: "editor" }, indexedDB_);
+  await rememberSuggesterRole({ role: "suggester" }, indexedDB_);
+  await rememberSuggesterRole({ document_id: missingId, role: "suggester" }, indexedDB_);
+  assert.deepEqual(await readStore(database, "projects", "getAll"), [legacyRecord, editorRecord, otherRecord, unprepared]);
+
+  await rememberSuggesterRole({ document_id: documentId, role: "suggester" }, indexedDB_);
+  const downgraded = { ...editorRecord, document: { ...editorRecord.document, role: "suggester",
+    can_edit: false, can_moderate: false, can_see_sharing: false } };
+  assert.deepEqual(await localProjects(indexedDB_), [otherRecord, downgraded, legacyRecord],
+    "offline projects are prepared copies sorted newest first");
+  assert.deepEqual(await localProject({ server: identity.origin, slug: "paper" }, indexedDB_), downgraded);
+  assert.deepEqual(await localProject({ server: otherOrigin.origin, slug: "paper" }, indexedDB_), otherRecord,
+    "a matching UUID at another origin remains an editor copy");
+  assert.deepEqual(await localProject({ server: identity.origin, slug: "older" }, indexedDB_), legacyRecord);
+  assert.equal(await localProject({ server: "https://wrong.example", slug: "paper" }, indexedDB_), null);
+  assert.equal(await localProject({ server: identity.origin, slug: "draft" }, indexedDB_), null);
+  await assert.rejects(localProject({ server: "invalid-origin", slug: "paper" }, indexedDB_), TypeError);
+
+  assert.equal(await readStore(database, "projects", "get", scopedKey), undefined);
+  assert.equal(await readStore(database, "states", "get", scopedKey), undefined);
+  assert.deepEqual(await readStore(database, "states", "get", editorRecord.key), snapshot);
+  assert.deepEqual(await readStore(database, "updates", "getAll"), [oldRow]);
+}
+
+// Recovery reads the previous UUID copy and its pending updates without
+// disclosing the current role's cache or modifying either store.
+{
+  const indexedDB_ = fakeIndexedDB();
+  const database = await openFake(indexedDB_);
+  const documentId = "c4c1c4c1-1111-4444-8111-111111111111";
+  const scopedOnlyId = "c4c1c4c1-2222-4444-8222-222222222222";
+  const keyFor = (id, access = "", server = undefined) =>
+    projectIdentityKey(projectIdentity({ documentId: id, access, server }));
+  const key = keyFor(documentId);
+  function addText(doc, id, path, source) {
+    const text = doc.getMap("files").setContainer(id, new LoroText());
+    text.insert(0, source);
+    doc.getMap("paths").set(id, path);
+    return text;
+  }
+
+  const previous = new LoroDoc();
+  const main = addText(previous, "main", "paper.md", "Saved");
+  const longPath = `chapters/${"x".repeat(205)}.md`;
+  addText(previous, "long", longPath, "Long but recoverable");
+  addText(previous, "traversal", "../outside.md", "Traversal");
+  addText(previous, "absolute", "/outside.md", "Absolute");
+  addText(previous, "too-long", `${"é".repeat(32768)}.md`, "Exceeds the ZIP name limit");
+  previous.commit();
+  const snapshot = previous.export({ mode: "snapshot" });
+  const baseline = previous.oplogVersion();
+  main.insert(main.length, " with embedded edits");
+  previous.commit();
+  const embedded = previous.export({ mode: "update", from: baseline });
+  const afterEmbedded = previous.oplogVersion();
+  main.insert(main.length, " and pending edits");
+  previous.commit();
+
+  const scoped = new LoroDoc();
+  const scopedText = addText(scoped, "main", "paper.md", "Scoped snapshot");
+  scoped.commit();
+  const scopedSnapshot = scoped.export({ mode: "snapshot" });
+  const scopedBaseline = scoped.oplogVersion();
+  scopedText.insert(scopedText.length, " with scoped pending edits");
+  scoped.commit();
+
+  const transaction = database.transaction(["states", "updates"], "readwrite");
+  const seeded = new Promise(resolve => { transaction.oncomplete = resolve; });
+  const states = transaction.objectStore("states");
+  const updates = transaction.objectStore("updates");
+  states.put({ version: 2, snapshot, updates: [embedded] }, key);
+  updates.put({ project: key, id: "previous:1", update: previous.export({ mode: "update", from: afterEmbedded }) });
+  for (const scopedKey of [keyFor(documentId, SUGGESTER_ACCESS), keyFor(scopedOnlyId, SUGGESTER_ACCESS),
+    keyFor(scopedOnlyId, "", "https://other.example")]) {
+    states.put({ version: 3, snapshot: scopedSnapshot }, scopedKey);
+    updates.put({ project: scopedKey, id: "scoped:1", update: scoped.export({ mode: "update", from: scopedBaseline }) });
+  }
+  await seeded;
+
+  const readCache = () => Promise.all(["projects", "states", "updates"].map(store => readStore(database, store, "getAll")));
+  const before = structuredClone(await readCache());
+  const originalIndexedDB = Object.getOwnPropertyDescriptor(globalThis, "indexedDB");
+  Object.defineProperty(globalThis, "indexedDB", { configurable: true, value: indexedDB_ });
+  try {
+    const recovered = await readPreviousSource(documentId);
+    assert.equal(recovered.version.compare(previous.oplogVersion()), 0, "the recovery vector includes the pending changes");
+    const expected = { "paper.md": "Saved with embedded edits and pending edits", [longPath]: "Long but recoverable" };
+    assert.deepEqual(recovered.files, expected, "only safe paths from the previous copy are exported");
+    const entries = await unzip(archivePreviousSource(recovered.files));
+    const decoder = new TextDecoder();
+    assert.deepEqual(Object.fromEntries(entries.map(({ path, bytes }) => [path, decoder.decode(bytes)])), expected);
+    assert.equal(await readPreviousSource(scopedOnlyId), null, "neither a scoped copy nor another origin is a recovery fallback");
+    assert.equal(await readPreviousSource("missing"), null);
+    assert.equal(await readPreviousSource(""), null);
+    assert.deepEqual(await readCache(), before, "recovery leaves metadata, snapshots and pending rows intact");
+  } finally {
+    if (originalIndexedDB) Object.defineProperty(globalThis, "indexedDB", originalIndexedDB);
+    else delete globalThis.indexedDB;
+  }
 }
 
 // forgetProject removes only one project's record, so it no longer opens offline.
@@ -322,31 +472,49 @@ function readStore(database, store, method, ...args) {
   assert.equal(facts.discarded, true);
   assert.ok(facts.pendingPeers > 0);
   assert.ok(facts.deferredPieces > 0);
-  // A save before the session takes the rows for replay must not replace the copy.
+  // Empty flushes during hydration cannot discard or replace deferred bytes.
   await opened.flush();
   const peek = durableProjectPersistence(identity, indexedDB_).open(new LoroDoc(), quiet);
   await peek.hydration;
   assert.equal(peek.hydrationFacts().deferredPieces, facts.deferredPieces, "the rows survive until replay");
   peek.close();
-  const deferred = opened.takeDeferred();
-  assert.equal(deferred.length, facts.deferredPieces);
-  assert.ok(deferred.every((bytes) => bytes instanceof Uint8Array));
-  assert.deepEqual(opened.takeDeferred(), []);
-  reader.import(base);
-  const compare = reader.oplogVersion().compare(serverDoc.oplogVersion());
-  assert.ok(compare === 0 || compare === 1, `server base did not join: ${compare}`);
-  reader.import(helloOnServer);
-  reader.importBatch(deferred);
-  assert.ok(reader.getText("t").toString().startsWith("!hello"), reader.getText("t").toString());
-  await opened.flush();
   opened.close();
+  const encode = (bytes) => btoa(String.fromCharCode(...bytes));
+  let unjoinable;
+  const makeSession = () => createProjectSession({
+    send() {}, onState() {}, presenceId: () => "deferred-recovery",
+    onUnjoinable: (info) => { unjoinable = info; },
+    persistence: { open: (doc, events) => durableProjectPersistence(identity, indexedDB_).open(doc, events) },
+  });
+  const terminal = makeSession();
+  await terminal.rows({ protocol: "librepaper.room.v3", vector: encode(serverDoc.oplogVersion().encode()), updates: [] });
+  assert.deepEqual(unjoinable, { empty: false }, "a terminal short join retains the unresolved stored copy");
+  terminal.leave();
+  const afterShort = durableProjectPersistence(identity, indexedDB_).open(new LoroDoc(), quiet);
+  await afterShort.hydration;
+  assert.ok(afterShort.hydrationFacts().deferredPieces > 0);
+  afterShort.close();
 
-  const reopened = new LoroDoc();
-  reopened.setPeerId(4n);
-  const again = durableProjectPersistence(identity, indexedDB_).open(reopened, quiet);
+  const editing = makeSession();
+  await editing.start({ protocol: "librepaper.room.v3", vector: encode(serverDoc.oplogVersion().encode()), base: encode(base), updates: [] });
+  assert.equal(editing.joinTrace().deferredReplayed, "pending");
+  const unrelated = editing.addText("unrelated.md", "survives recovery");
+  await editing.persist();
+  editing.leave();
+
+  const recovered = makeSession();
+  await recovered.start({ protocol: "librepaper.room.v3", vector: encode(serverDoc.oplogVersion().encode()), base: encode(base), updates: [encode(helloOnServer)] });
+  assert.ok(recovered.doc.getText("t").toString().startsWith("!hello"), recovered.doc.getText("t").toString());
+  assert.equal(recovered.doc.getMap("files").get(unrelated)?.toString(), "survives recovery");
+  await recovered.persist();
+  recovered.leave();
+
+  const finalDoc = new LoroDoc();
+  const again = durableProjectPersistence(identity, indexedDB_).open(finalDoc, quiet);
   await again.hydration;
   assert.equal(again.hydrationFacts().discarded, false);
-  assert.equal(reopened.getText("t").toString(), reader.getText("t").toString());
+  assert.ok(finalDoc.getText("t").toString().startsWith("!hello"));
+  assert.equal(finalDoc.getMap("files").get(unrelated)?.toString(), "survives recovery");
   again.close();
 }
 
@@ -460,4 +628,113 @@ function readStore(database, store, method, ...args) {
   assert.equal(opened.hydrationFacts().pendingPeers, 0);
   assert.equal(reader.getText("t").toString(), writer.getText("t").toString());
   opened.close();
+}
+
+for (const unreadableScope of [null, "primary", "suggester"]) {
+  test(`promotion retains independent offline scopes when ${unreadableScope ?? "neither"} is unreadable`, async () => {
+    const corruptPrimary = unreadableScope === "primary";
+    const corruptSuggestion = unreadableScope === "suggester";
+    const indexedDB_ = fakeIndexedDB();
+    const server = "https://example.test";
+    const documentId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+    const primary = projectIdentity({ server, documentId });
+    const suggester = projectIdentity({ server, documentId, access: "suggester" });
+    const base = new LoroDoc();
+    base.setPeerId(1n);
+    base.getText("t").insert(0, "server");
+    base.commit();
+
+    const proposal = base.fork();
+    proposal.setPeerId(2n);
+    proposal.getText("t").insert(6, " + suggestion");
+    proposal.commit();
+    const proposalSnapshot = corruptSuggestion ? Uint8Array.of(1, 2, 3) : proposal.export({ mode: "snapshot" });
+
+    const local = base.fork();
+    local.setPeerId(3n);
+    local.getText("t").insert(6, " missing");
+    local.commit();
+    const missing = local.oplogVersion();
+    local.getText("t").insert(14, " editor work");
+    local.commit();
+    const editorDelta = local.export({ mode: "update", from: missing });
+    const editorSnapshot = corruptPrimary ? Uint8Array.of(1, 2, 3)
+      : corruptSuggestion ? base.export({ mode: "snapshot" }) : editorDelta;
+
+    const database = await openFake(indexedDB_);
+    const seed = database.transaction(["states"], "readwrite");
+    const seeded = new Promise(resolve => { seed.oncomplete = resolve; });
+    seed.objectStore("states").put({ version: 3, snapshot: editorSnapshot }, projectIdentityKey(primary));
+    seed.objectStore("states").put({ version: 3, snapshot: proposalSnapshot }, projectIdentityKey(suggester));
+    await seeded;
+
+    const encode = bytes => btoa(String.fromCharCode(...bytes));
+    const reports = [];
+    let handle;
+    const session = createProjectSession({
+      send() {},
+      onState: state => reports.push(state),
+      presenceId: () => "promoted-offline-scope",
+      persistence: {
+        open(doc, events) {
+          handle = durableProjectPersistence(primary, indexedDB_, null, suggester).open(doc, events);
+          return handle;
+        },
+      },
+    });
+    try {
+      const vector = encode(base.oplogVersion().encode());
+      await session.start({
+        protocol: "librepaper.room.v3", base: encode(base.export({ mode: "snapshot" })),
+        vector, durableVector: vector, updates: [],
+      });
+      assert.equal(session.joined, true);
+      assert.equal(handle.hydrationFacts().failed, corruptPrimary);
+      const hydration = handle.hydrationFacts();
+      assert.equal(Boolean(hydration.secondaryError), corruptSuggestion);
+      assert.equal(reports.at(-1).secondaryError, hydration.secondaryError);
+      assert.equal(reports.at(-1).unresolvedCache, true);
+      if (corruptSuggestion) {
+        assert.equal(session.doc.getText("t").toString(), "server");
+        assert.equal(reports.at(-1).pending, 0);
+        assert.equal(reports.at(-1).serverDurable, false);
+        session.doc.getText("t").insert(6, " + fresh editor work");
+        session.doc.commit();
+      } else {
+        assert.equal(session.doc.getText("t").toString(), "server + suggestion");
+        if (corruptPrimary) {
+          assert.equal(handle.hydrationFacts().deferredPieces, 0);
+          assert.equal(session.joinTrace().deferredReplayed, "applied");
+          assert.equal(reports.at(-1).pending, 1, "the server has not durably covered the recovered suggestion");
+        } else {
+          assert.equal(handle.hydrationFacts().deferredPieces, 1);
+          assert.deepEqual(handle.deferredScopes()[0].pieces, [editorDelta]);
+          assert.equal(session.joinTrace().deferredReplayed, "pending");
+        }
+      }
+      if (corruptPrimary) await assert.rejects(session.persist());
+      else await session.persist();
+      session.durable(encode(session.doc.oplogVersion().encode()));
+      assert.equal(reports.at(-1).pending, 0);
+      assert.equal(reports.at(-1).serverDurable, false);
+      if (!corruptPrimary) {
+        assert.equal(reports.at(-1).local, true, "the primary cache still saves live work");
+        assert.equal(reports.at(-1).localError, "");
+      }
+      assert.equal(reports.at(-1).secondaryError, hydration.secondaryError);
+      assert.equal(reports.at(-1).unresolvedCache, true);
+
+      const stored = database.transaction(["states", "updates"], "readonly");
+      const editor = stored.objectStore("states").get(projectIdentityKey(primary));
+      const savedProposal = stored.objectStore("states").get(projectIdentityKey(suggester));
+      const rows = stored.objectStore("updates").index("project").getAll(projectIdentityKey(primary));
+      await new Promise(resolve => { stored.oncomplete = resolve; });
+      assert.deepEqual(editor.result.snapshot, editorSnapshot);
+      assert.deepEqual(savedProposal.result.snapshot, proposalSnapshot);
+      if (corruptPrimary) assert.equal(rows.result.length, 0, "the unreadable primary stays read-only");
+      else assert.ok(rows.result.length > 0, "primary writes still persist");
+    } finally {
+      session.leave();
+    }
+  });
 }

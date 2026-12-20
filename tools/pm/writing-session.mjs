@@ -23,8 +23,8 @@ export async function checkWriting(page, deployment, format, snapshot) {
         await visual.waitFor();
         if (await visual.getAttribute("aria-checked") !== "true") await visual.click();
         await surface.waitFor({ state: "visible" });
-        await page.waitForFunction(expected => document.querySelector(".cm-content")?.cmTile?.root?.view.state.doc.toString() === expected, expected);
-        assert.equal(await page.locator(".cm-content").evaluate(node => node.cmTile.root.view.state.doc.toString()), expected, `${format}/${variant}: reopened source bytes`);
+        await page.waitForFunction(expected => document.querySelector(".pm-paper")?.pmV2?.getSnapshot().source === expected, expected);
+        assert.equal(await page.locator(".pm-paper").evaluate(node => node.pmV2.getSnapshot().source), expected, `${format}/${variant}: reopened source bytes`);
       };
       await visual.waitFor();
       if (startingMode === "source") {
@@ -40,6 +40,10 @@ export async function checkWriting(page, deployment, format, snapshot) {
       await surface.waitFor();
       await surface.locator(".pmv2-figure > img").evaluate(async img => { await img.decode(); });
       if (variant === "duplicate") {
+        await until("original Typst source persisted", async () => {
+          assert.equal((await snapshot(published.slug))["main.typ"], published.source);
+          return true;
+        }, 5000);
         await surface.locator(".pmv2-opaque").filter({ hasText: "#assumption[Independence]" }).first().click();
         const dialog = page.locator(".pmv2-source-overlay[open]");
         assert.match(await dialog.locator("textarea").inputValue(), /^#assumption\[Independence\]/);

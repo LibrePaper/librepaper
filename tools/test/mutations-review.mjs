@@ -1,0 +1,156 @@
+const status = ["tests/unit/comment-status.mjs"];
+const marks = ["tests/unit/source-comment-marks.mjs"];
+const identity = ["tests/unit/render-identity.mjs"];
+const diagnostics = ["tests/unit/render-diagnostics.mjs"];
+const notes = ["tests/unit/preview-notes.mjs"];
+const cache = ["tests/unit/preview-cache.mjs"];
+
+export const mutations = [
+  {
+    name: "compare comment selection IDs without normalizing their type",
+    file: "src/lib/comment-status.js",
+    suites: status,
+    before: "String(comment.id) === String(selected)",
+    after: "comment.id === selected",
+  },
+  {
+    name: "hide resolved comments when all statuses are selected",
+    file: "src/lib/comment-status.js",
+    suites: status,
+    before: '  if (status === "all") return true;\n',
+    after: "",
+  },
+  {
+    name: "show every comment in the resolved filter",
+    file: "src/lib/comment-status.js",
+    suites: status,
+    before: 'if (status === "resolved") return Boolean(comment.resolved);',
+    after: 'if (status === "resolved") return true;',
+  },
+  {
+    name: "leave source comment marks at their old offsets after edits",
+    file: "src/lib/source-comment-marks.js",
+    suites: marks,
+    before: "    if (transaction.docChanged) value = value.map(transaction.changes);\n",
+    after: "",
+  },
+  {
+    name: "drop the selected class from source comment marks",
+    file: "src/lib/source-comment-marks.js",
+    suites: marks,
+    before: '    if (entry.selected) classes.push("cm-comment-mark-selected");\n',
+    after: "",
+  },
+  {
+    name: "apply a highlight color to plain source comments",
+    file: "src/lib/source-comment-marks.js",
+    suites: marks,
+    before: "...(color && highlight ?",
+    after: "...(color ?",
+  },
+  {
+    name: "keep old source comment marks when the replacement list is empty",
+    file: "src/lib/source-comment-marks.js",
+    suites: marks,
+    before: "if (!effect.is(setCommentMarks)) continue;",
+    after: "if (!effect.is(setCommentMarks) || !effect.value.length) continue;",
+  },
+  {
+    name: "let pending render inputs see source text edits after capture",
+    file: "src/lib/render-tree.js",
+    suites: identity,
+    before: "texts: { ...tree.texts }",
+    after: "texts: tree.texts",
+  },
+  {
+    name: "let pending Quarto renders see cell output changes after capture",
+    file: "src/lib/reader/render-identity.js",
+    suites: identity,
+    before: 'cells: saved.cells.map((x) => x && typeof x === "object" ? { ...x } : x)',
+    after: "cells: saved.cells",
+  },
+  {
+    name: "reuse the same render key across different source identities",
+    file: "src/lib/reader/render-identity.js",
+    suites: identity,
+    before: "JSON.stringify([identity, format,",
+    after: "JSON.stringify([format,",
+  },
+  {
+    name: "pick up saved run results for a different main file",
+    file: "src/lib/reader/render-identity.js",
+    suites: identity,
+    before: "facts.runResults?.path === tree.main ? { ...facts.runResults } : null",
+    after: "facts.runResults ? { ...facts.runResults } : null",
+  },
+  {
+    name: "repeat a diagnostic reported by two render streams",
+    file: "src/lib/reader/render-diagnostics.js",
+    suites: diagnostics,
+    before: "      if (seen.has(key)) return false;\n",
+    after: "",
+  },
+  {
+    name: "omit local tool diagnostics from the render diagnostic list",
+    file: "src/lib/reader/render-diagnostics.js",
+    suites: diagnostics,
+    before: "[...rendered, ...bibliography, ...local()]",
+    after: "[...rendered, ...bibliography]",
+  },
+  {
+    name: "add a generic failure alongside a specific build diagnostic",
+    file: "src/lib/reader/render-diagnostics.js",
+    suites: diagnostics,
+    before: 'failureMessage && !combined.some((item) => !item.accessibility && item.severity !== "warning" && item.severity !== "info")',
+    after: "failureMessage",
+  },
+  {
+    name: "report a missing standalone preview as a warning",
+    file: "src/lib/reader/preview-notes.js",
+    suites: notes,
+    before: 'severity: "info", message: m.common_no_own_preview',
+    after: 'severity: "warning", message: m.common_no_own_preview',
+  },
+  {
+    name: "display the full open path in the preview note",
+    file: "src/lib/reader/preview-notes.js",
+    suites: notes,
+    before: 'const name = openPath.split("/").pop();',
+    after: "const name = openPath;",
+  },
+  {
+    name: "show a missing-preview note on binary attachments",
+    file: "src/lib/reader/preview-notes.js",
+    suites: notes,
+    before: "if (!openPath || !openIsText) return [];",
+    after: "if (!openPath) return [];",
+  },
+  {
+    name: "evict the newest cached previews first",
+    file: "src/lib/reader/preview-cache.js",
+    suites: cache,
+    before: "(b.savedAt || 0) - (a.savedAt || 0)",
+    after: "(a.savedAt || 0) - (b.savedAt || 0)",
+  },
+  {
+    name: "ignore the cache byte ceiling when evicting previews",
+    file: "src/lib/reader/preview-cache.js",
+    suites: cache,
+    before: "at >= kept || (at > 0 && held > ceiling)",
+    after: "at >= kept",
+  },
+  {
+    name: "evict the newest preview when it alone exceeds the cache ceiling",
+    file: "src/lib/reader/preview-cache.js",
+    suites: cache,
+    before: "at > 0 && held > ceiling",
+    after: "held > ceiling",
+  },
+  {
+    name: "store a PDF preview through the caller's byte buffer",
+    file: "src/lib/reader/preview-cache.js",
+    suites: cache,
+    before: "bytes: new Uint8Array(payload.bytes || []).slice()",
+    after: "bytes: payload.bytes || new Uint8Array()",
+  },
+];

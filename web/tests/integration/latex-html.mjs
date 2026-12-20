@@ -97,13 +97,13 @@ assert.equal(warm.instances[0].runs[1].files["fig.png"], undefined, "deleted fil
 await warm.compile(tree("new release"), { base, settings: { release: "r2" } });
 assert.equal(warm.instances.length, 1, "legacy release settings do not pin HTML previews");
 assert.equal(warm.instances[0].dead, false);
-warm.cancel({ keepWarm: true });
-warm.cancel({ keepWarm: true });
+warm.cancel({ previewOnly: true, keepWarm: true });
+warm.cancel({ previewOnly: true, keepWarm: true });
 assert.equal(warm.instances[0].dead, false, "switching to PDF and back keeps the idle HTML engine warm");
 assert.equal((await warm.compile(tree("after switching"), { base })).html, "<p>after switching</p>");
 assert.equal(warm.instances.length, 1, "returning to HTML does not initialize another engine");
 assert.equal(warm.verified.length, 1, "returning to HTML does not reload the bundle index");
-warm.cancel();
+warm.cancel({ previewOnly: true });
 assert.equal(warm.instances[0].dead, true, "normal teardown still releases the warm engine");
 
 const legacyRelease = { format: 2, id: "legacy", engines: { pdftex: {} } };
@@ -139,6 +139,43 @@ assert.equal(queue.instances[0].runs.length, 2);
 assert.deepEqual(queue.instances[0].runs[1].files["fig.png"], Uint8Array.of(7, 8));
 queue.cancel();
 
+const fifoStarted = deferred(), fifoFinish = deferred();
+const fifo = harness({ run: async (engine, files) => {
+  if (engine.runs.length === 1) { fifoStarted.resolve(); await fifoFinish.promise; }
+  return { ok: true, html: files[engine.main] };
+} });
+const fifoActive = fifo.compile(tree("active"), { base });
+await fifoStarted.promise;
+const manualFirst = fifo.compile(tree("manual first"), { base, manual: true });
+const manualSecond = fifo.compile(tree("manual second"), { base, manual: true });
+const fifoPreview = fifo.compile(tree("new preview"), { base });
+fifoFinish.resolve();
+assert.deepEqual(
+  (await Promise.all([fifoActive, manualFirst, manualSecond, fifoPreview])).map((result) => result.html),
+  ["active", "manual first", "manual second", "new preview"],
+);
+assert.deepEqual(fifo.instances[0].runs.map(({ files }) => files["paper/main.tex"]),
+  ["active", "manual first", "manual second", "new preview"]);
+fifo.cancel();
+
+const protectedStart = deferred(), protectedFinish = deferred();
+const protectedQueue = harness({ run: async (engine, files) => {
+  if (engine.runs.length === 1) { protectedStart.resolve(); await protectedFinish.promise; }
+  return { ok: true, html: files[engine.main], diagnostics: [] };
+} });
+const protectedFirst = protectedQueue.compile(tree("protected active"), { base, exact: true });
+await protectedStart.promise;
+const protectedQueued = protectedQueue.compile(tree("protected queued"), { base, exact: true });
+const previewQueued = protectedQueue.compile(tree("manual preview"), { base, manual: true });
+const previewCheck = assert.rejects(previewQueued, { name: "Superseded" });
+protectedQueue.cancel({ previewOnly: true, keepWarm: true });
+protectedFinish.resolve();
+assert.equal((await protectedFirst).html, "protected active");
+assert.equal((await protectedQueued).html, "protected queued", "preview cancellation preserves queued protected work");
+await previewCheck;
+assert.equal(protectedQueue.instances[0].runs.length, 2);
+protectedQueue.cancel();
+
 const initializing = deferred(), initialized = deferred();
 let starts = 0;
 const cancelled = harness({ init: async () => {
@@ -164,12 +201,12 @@ const active = harness({ run: (engine) => {
   }
   return { ok: true, html: "fresh preview" };
 } });
-const interrupted = active.compile(tree("running"), { base });
+const interrupted = active.compile(tree("running"), { base, manual: true });
 const interruptedCheck = assert.rejects(interrupted, { name: "Superseded" });
 await compiling.promise;
-const pending = active.compile(tree("queued"), { base });
+const pending = active.compile(tree("queued"), { base, manual: true });
 const pendingCheck = assert.rejects(pending, { name: "Superseded" });
-active.cancel({ keepWarm: true });
+active.cancel({ previewOnly: true, keepWarm: true });
 await Promise.all([interruptedCheck, pendingCheck]);
 assert.equal(active.instances[0].dead, true, "a view switch terminates an active compile");
 assert.equal((await active.compile(tree("returned"), { base })).html, "fresh preview");

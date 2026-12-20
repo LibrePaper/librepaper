@@ -1,41 +1,46 @@
 <script>
-  import { listChanges, accept, rejectRestoring } from "../lib/track-changes.js";
   // One document: the source beside it, the page itself, and everything said
   // about it.
-  import { aboutWholeDocument, anchorAll, flatten, placeSources, shownSelector } from "../lib/anchor.js";
+  import { aboutWholeDocument, flatten, shownSelector } from "../lib/anchor.js";
   import { shownByStatus } from "../lib/comment-status.js";
-  import { ANCHORS_ORIGIN, attachByHand, composeEdits, deriveAttachment, restoreByFragments } from "../lib/anchors.js";
+  import { attachByHand, deriveAttachment } from "../lib/anchors.js";
   import { linkedScrollTop, surroundingHeadings } from "../lib/heading-scroll.js";
   import { barHiddenAfter, revealOnNavFocus, watchScrolls } from "../lib/bar-scroll.js";
   import * as renderers from "../lib/renderers.js";
-  import * as sync from "../lib/sync.js";
+  import { applySearchReplacements, readSearchReplacementText, searchRangesInCurrentText } from "../lib/project-search.js";
+  import { createRunPreview, savedRunResultsFor } from "../lib/reader/run-preview.svelte.js";
   import * as quarto from "../lib/engines/quarto.js";
   import * as figures from "../lib/figures.js";
   import * as history from "../lib/history.js";
   import { createHistorySource } from "../lib/reader/history-source.svelte.js";
   import { CURRENT, NOTHING } from "../lib/history-endpoints.js";
   import ComparisonBar from "./reader/ComparisonBar.svelte";
-  import { createComparison } from "../lib/reader/comparison.svelte.js";
+  import { createComparison, createGitWorkspace } from "../lib/reader/comparison.svelte.js";
   import { createWebGit } from "../lib/reader/web-git.svelte.js";
   import { createWebConnection } from "../lib/reader/web-connection.svelte.js";
   import { diagnosticContext } from "../lib/assistant-review.js";
   import { createCompileResponder, errorReply, compileReply, parseCompileRequest } from "../lib/agent-compile.js";
-  import { passageContext, sourcePassage } from "../lib/assistant.js";
-  import { candidateTree, capturePreviewTree, previewCandidate } from "../lib/assistant-preview.js";
-  import { orphanState } from "../lib/orphan.js";
+  import { sourcePassage } from "../lib/assistant.js";
+  import { previewCandidate } from "../lib/assistant-preview.js";
+  import { attachRenderFigures, capturePreviewTree } from "../lib/render-tree.js";
   import * as latex from "../lib/latex.js";
-  import { parse as parseSynctex, lineAt as synctexLineAt, offsetOfLine as synctexOffsetOfLine } from "../lib/synctex.js";
+  import { parse as parseSynctex, lineAt as synctexLineAt } from "../lib/synctex.js";
   import * as localQuarto from "../lib/desktop/client.js";
-  import { newWindowId, openEditorLink, windowUrl } from "../lib/reader/preview-window.js";
+  import { openPreviewSession } from "../lib/reader/preview-window.js";
   import { agentsAllowed, localBuildsAllowed } from "../lib/host-switches.js";
   import { backups as backupStatusStore } from "../lib/desktop/backups.svelte.js";
   import { basename } from "../lib/file-manager.js";
+  import { createReviewDecisions } from "../lib/reader/review-decisions.js";
+  import { createReviewState } from "../lib/reader/review-state.svelte.js";
+  import { createAnnotationDraft } from "../lib/reader/annotation-draft.svelte.js";
   import { createAnnotations } from "../lib/reader/annotations.svelte.js";
+  import { createCommentPlacement, sourceCommentMarks } from "../lib/reader/comment-placement.js";
   import { createReaderBoot } from "../lib/reader/boot.js";
   import { createPendingChat } from "../lib/reader/chat.js";
   import { createLiveChat } from "../lib/reader/live-chat.svelte.js";
   import { createOpening } from "../lib/reader/opening.svelte.js";
   import { createWorkspace } from "../lib/reader/workspace.svelte.js";
+  import { previewForReader, previewOnFileTap } from "../lib/reader/file-navigation.js";
   import { createProjectionSource } from "../lib/reader/projection-source.svelte.js";
   import { createPainted } from "../lib/reader/painted.svelte.js";
   import { createPreviewTarget } from "../lib/reader/preview-target.svelte.js";
@@ -44,11 +49,11 @@
   import { createJumps, isBackChord } from "../lib/reader/jumps.svelte.js";
   import { createBuildSettings } from "../lib/reader/build-settings.svelte.js";
   import { createTimeline } from "../lib/reader/timeline.svelte.js";
+  import { previewLocationForSource, sourceLineForPdf, sourceOffsetForPreview, sourceTextTarget } from "../lib/reader/preview-navigation.js";
   import { createPreviewRenderer } from "../lib/reader/preview-render.js";
   import { createPreferences } from "../lib/reader/preferences.svelte.js";
-  import { forgetProject, markShellReady, rememberProject } from "../lib/offline-projects.js";
+  import { forgetProject, markShellReady, rememberProject, rememberSuggesterRole } from "../lib/offline-projects.js";
   import { cacheCurrentShell } from "../lib/offline-shell.js";
-  import { needsSourceRefresh } from "../lib/reader/source-events.js";
   import {
     authHeaders,
     configOrRemembered,
@@ -61,9 +66,11 @@
   import {
     LINKED,
     PDF_INVERT,
+    SERVER_FIRST_REJOIN,
     linkFor,
     markViewed,
     read,
+    rejoinKey,
     takeLinkKey,
     write,
   } from "../lib/storage.js";
@@ -82,7 +89,7 @@
   import Icon from "./Icon.svelte";
   import IconButton from "./IconButton.svelte";
   import { DOCUMENTATION_URL } from "../lib/site-links.js";
-  import { VISUAL_FORMATS } from "../lib/visual-markup/formats.js";
+  import { supportsFormat } from "../lib/prosemirror-v2/formats.js";
   import Modal from "./Modal.svelte";
   import Toasts from "./Toasts.svelte";
   import { say, toaster } from "../lib/toast.svelte.js";
@@ -103,15 +110,17 @@
     import RunDirectoryPrompt from "./reader/RunDirectoryPrompt.svelte";
   import { leaf } from "../lib/reader/run-directory.js";
   import { createRunDirectory } from "../lib/reader/run-directory-state.svelte.js";
-  import { buildPreferenceUser, readAccessibilityCheck, readDefaultPreview, readQuartoPreviewSource, readLiveCompile, readShareResults, writeShareResults, readAgentRun, writeAgentRun, update as updateBuildPreferences } from "../lib/build-preferences.js";
+  import { read as readBuildPreferences, buildPreferenceUser, readAccessibilityCheck, readDefaultPreview, readQuartoPreviewSource, readLiveCompile, readShareResults, writeShareResults, readAgentRun, writeAgentRun, update as updateBuildPreferences } from "../lib/build-preferences.js";
   import { checkPdf } from "../lib/pdfcheck/client.js";
   import { locale } from "../lib/locale.js";
+  import { createExplicitRun } from "../lib/reader/explicit-run.js";
+  import { createRunLifecycle, initialRunState, runStateForEntry } from "../lib/reader/run-lifecycle.js";
   import { createSharedResults, publishProblem } from "../lib/reader/shared-results.svelte.js";
-  import { splitResults, staleCells, tagCells } from "../lib/quarto-results.js";
-  import { isCalepinRecord, recordOf as calepinRecordOf, staleChunks, usesCalepin } from "../lib/calepin-results.js";
+  import { staleCells } from "../lib/quarto-results.js";
+  import { isCalepinRecord, staleChunks, usesCalepin } from "../lib/calepin-results.js";
   import { figureSyntaxReady, referencedFigures } from "../lib/figure-references.js";
   import { resultsFigureUrl } from "../lib/missing-figures.js";
-  import { pdfRunRecord, runFiguresOf, wantedPaths, withRunFigures } from "../lib/run-figures.js";
+  import { wantedPaths } from "../lib/run-figures.js";
   import RunButton from "./reader/RunButton.svelte";
   import RunStatus from "./reader/RunStatus.svelte";
   import Avatar from "./Avatar.svelte";
@@ -132,12 +141,13 @@
   import { provide } from "../lib/support/providers.js";
   import { createSteadyBusy } from "../lib/reader/steady-busy.js";
   import { waitStageOf } from "../lib/reader/wait-stage.js";
+  import FigureView from "./reader/FigureView.svelte";
   import PreviewWaiting from "./reader/PreviewWaiting.svelte";
   import { previewNotes } from "../lib/reader/preview-notes.js";
   import { readPlace, savePlace } from "../lib/reader/place.js";
   import { HIGHLIGHT_COLORS, colorName } from "../lib/annotation-colors.js";
   import { recenteredLeft, placeBar as placeSelectionBar } from "../lib/annotation-bar.js";
-  import { VERBS, motivationFor } from "../lib/annotating.js";
+  import { VERBS } from "../lib/annotating.js";
   import InsertMenu from "./InsertMenu.svelte";
   import Menus from "./reader/Menus.svelte";
   import Sidebar from "./layout/Sidebar.svelte";
@@ -172,14 +182,13 @@
   // when the demo starts so that no other reader loads the template sources.
   const DEMO = location.pathname === "/try";
   const SLUG = DEMO ? "try-librepaper" : location.pathname.split("/")[2];
-  // Set when a join ends terminally short with nothing local to lose, so the
-  // page reloads once for a fresh start. Per tab (sessionStorage), cleared once
-  // a join completes, so a second failure is shown rather than looping.
-  const REJOIN_KEY = `librepaper:rejoin:${SLUG}`;
-  function rejoinReload() {
+  // Retry a terminally short join once per tab. The browser adapter consumes
+  // the server-first marker when it opens the retained copy on that retry.
+  const REJOIN_KEY = rejoinKey(SLUG);
+  function rejoinReload(serverFirst = false) {
     try {
       if (sessionStorage.getItem(REJOIN_KEY)) return false;
-      sessionStorage.setItem(REJOIN_KEY, "1");
+      sessionStorage.setItem(REJOIN_KEY, serverFirst ? SERVER_FIRST_REJOIN : "1");
     } catch {
       return false;
     }
@@ -203,12 +212,11 @@
 
   /** @typedef {{title?: string; docs_origin?: string; document_id?: string; created_at?: string; role?: string; can_edit?: boolean; can_moderate?: boolean; can_see_sharing?: boolean; commenting_as?: string; granted_role?: string}} ReaderDocument */
   /** @typedef {{id?: string; name?: string; handle?: string; provider?: string; providers?: {id: string, kind: string, label: string}[]; comments_need_login?: boolean}} ReaderUser */
-  /** @type {ReaderDocument} */
-  let doc = $state({});
   let documentNeedsSignIn = $state(false);
   /** @type {boolean} */
   let readerDisposed = false;
   let docsOrigin = $state(null);
+  const review = createReviewState({ session: () => session, mayEdit: () => mayEdit });
   const NO_DOCS_ORIGIN = m.reader_no_docs_origin();
   let frameSrc = $state(null);
   // Non-editors render this allowlisted current-state projection. It has the
@@ -226,8 +234,7 @@
       searchRevision += 1;
       // Readers load the project whole too, on every projection that lands.
       warmFigures();
-      changeRows = readerChangeRows(next.changes);
-      if (selectedChange && !changeRows.some((row) => row.id === selectedChange)) selectedChange = null;
+      review.publish(next.changes);
       // A reader opens on the file the project opens on, whichever that is
       // now. The target puts its format in place and paints the page this
       // browser last drew for it.
@@ -276,16 +283,14 @@
     roleKnown: (document_) => {
       const offeredRenderers = Array.isArray(document_.renderers) ? document_.renderers : ["markdown"];
       renderers.offerLatex(offeredRenderers.includes("latex"));
-      // The workspace guards its own writes, so it is told once, here, where
-      // the permission is settled.
-      ws.canEdit = mayEdit && !suggestOnly;
-      timeline.state.canEdit = mayEdit && !suggestOnly;
       // Access was reduced, so this browser should stop offering an editable copy
       // of a project it may no longer edit. A copy opened from this browser has no
       // server answer behind its role, so it is kept as it is.
       if (!mayEdit && !openedLocally) {
         forgetProject({ server: location.origin, documentId: document_.document_id, slug: SLUG, createdAt: document_.created_at })
           .catch(() => {});
+      } else if (!openedLocally && document_.role === "suggester") {
+        rememberSuggesterRole(document_).catch(() => {});
       }
       // A panel this visit has already moved to may not be one this role is
       // offered. A phone keeps the view it opened on.
@@ -338,7 +343,7 @@
       if (up && !mayEdit) void projection.refresh();
       // Shared results changed or deleted while the socket was down were
       // announced to nobody either.
-      if (up && runsExplicitly) void refreshResults();
+      if (up && usesSharedResults) void refreshResults();
       // A server that came back may have new rules, the host's switches among
       // them, so they are read again. The first connection is not one,
       // loadRules has already run for it, unless the rules in hand are the
@@ -347,16 +352,11 @@
       if (up) connectedBefore = true;
     },
     onSession: (active) => {
-      changesUnsubscribe?.();
-      // The changes live beside the text in the document, so any commit
-      // can move them, an accept or reject included, and that is not a text
-      // event. Imports from other peers arrive here as well.
-      changesUnsubscribe = active?.doc.subscribe(refreshReview) || null;
+      review.attach(active);
       // The attachments of an editor are derived from the document, so they
       // are followed on every commit.
       followAnnotations?.();
       followAnnotations = active ? annotations.follow(active.doc) : null;
-      refreshReview();
       workspace.attach(active);
       refreshFiles();
       refreshPeers();
@@ -370,25 +370,72 @@
     },
     onFiles: (events, active, by) => filesChanged(events, active, by),
     onAwareness: () => { if (!readerDisposed) refreshPeers(); },
-    onDocumentChanged: () => {
-      location.reload();
+    onDocumentChanged: (_reason, latest) => {
+      if (latest?.document_id && latest.document_id === doc.document_id) confirmedOfflineRole = latest;
+      void reloadAfterClose();
     },
-    onUnjoinable: ({ empty }) => {
+    onUnjoinable: ({ empty, serverFirst }) => {
+      joinFailed = true;
       // Diagnostic record only: what the reader sees below is unchanged.
       warn(empty ? "document is empty" : "document cannot be joined", "reader:unjoinable");
-      if (empty && rejoinReload()) return;
+      if ((empty || serverFirst) && rejoinReload(serverFirst)) return;
       say(m.reader_unjoinable(), { kind: "problem", id: "reader:unjoinable" });
     },
     localStorageFailed: (error) => {
       warn(String(error), "reader:local-storage-failed");
       say(m.readerc_local_storage_failed({ error }), { kind: "problem", id: "reader:local-storage-failed" });
     },
+    suggestionsUnavailable: (error) => {
+      warn(error, "reader:previous-suggestions-unavailable");
+      say(m.reader_previous_suggestions_unavailable(), { kind: "problem", id: "reader:previous-suggestions-unavailable" });
+    },
     paint: () => { paintPreview(); },
     openFailed: (error) => {
+      joinFailed = true;
       warn(error?.message || String(error), "reader:open-failed");
       say(error.message || m.reader_open_failed(), { kind: "problem", id: "reader:open-failed" });
     },
   });
+  /** @type {ReaderDocument} */
+  let doc = $state({});
+  let closeFailed = $state(false);
+  let closeInProgress = $state(false);
+  let confirmedOfflineRole;
+  let preparingOfflineRecord;
+
+  async function persistConfirmedOfflineRole() {
+    const latest = confirmedOfflineRole;
+    if (!latest || DEMO || localDataForgotten() || !globalThis.indexedDB) return;
+    // An offline record already in flight may still carry the previous role.
+    await preparingOfflineRecord?.catch(() => {});
+    if (latest.role === "suggester") await rememberSuggesterRole(latest);
+    else if (latest.role === "reader" || latest.role === "commenter") {
+      await forgetProject({ server: location.origin, documentId: latest.document_id, slug: SLUG, createdAt: latest.created_at });
+    }
+  }
+
+  async function reloadAfterClose() {
+    if (readerDisposed || closeInProgress) return;
+    closeInProgress = true;
+    try {
+      const closing = lifecycle.close();
+      const roleUpdate = persistConfirmedOfflineRole().catch(error => {
+        warn(String(error), "reader:offline-role-update-failed");
+      });
+      const [{ persisted }] = await Promise.all([closing, roleUpdate]);
+      if (readerDisposed) return;
+      if (persisted) {
+        location.reload();
+        return;
+      }
+    } catch (error) {
+      if (readerDisposed) return;
+      warn(String(error), "reader:close-failed");
+    }
+    closeFailed = true;
+    closeInProgress = false;
+  }
+
   const mayEdit = $derived(lifecycle.state.mayEdit);
   const connected = $derived(lifecycle.state.connected);
   const persistence = $derived(lifecycle.state.persistence);
@@ -462,7 +509,6 @@
   const comments = $derived(annotations.state.comments);
   const unconfirmed = $derived(annotations.state.unconfirmed);
   const outbox = annotations.outbox;
-  const sendAnnotation = annotations.submit;
   const discardAnnotation = annotations.discard;
   let commentsReady = false;
   let frameReady = false;
@@ -508,32 +554,17 @@
   // A Quarto or Typst document's code runs only when Run is pressed. Between
   // runs the preview is the browser's draft with the last run's output under
   // each cell (or, for Typst, the files Calepin stored).
-  let runPhase = $state("idle");
-  // The page the last successful run made, kept so "View last run's output"
-  // can show it on demand. `path` is the run's main file.
-  let lastRunPage = $state.raw(null);
-  // When the running Run began, for the preview corner's elapsed time.
-  let runStartedAt = $state(0);
+  let runState = $state.raw(initialRunState());
+  const runLifecycle = createRunLifecycle((patch) => { runState = { ...runState, ...patch }; });
   let ownResults = $state.raw(null);
   let staleCount = $state(0);
-  // Each Run takes a number; Stop moves the counter on, so a call that was
-  // stopped can tell, after any await, that it no longer owns the state.
-  let runGeneration = 0;
-  // The log of the last completed Run. The next draft render replaces the
-  // render status's log with its own, so Diagnostics reads this one instead.
-  let runLog = $state("");
-  // What the last completed Run said about the document, such as a file its
-  // code reads from the Run directory that is missing. Kept here for the same
-  // reason as the log: the next draft render would otherwise erase it.
-  let runDiagnostics = $state.raw([]);
   // A Run to PDF keeps no per-cell results, so its time is kept on its own.
-  let lastPdfRunAt = $state("");
-  const lastRunAt = $derived(
-    (ownResults?.updatedAt ?? "") > lastPdfRunAt ? ownResults?.updatedAt ?? "" : lastPdfRunAt,
-  );
-  // The running Run's controller, so Stop can end the job before it starts as
-  // well as while it runs. Not reactive: nothing renders from it.
-  let runAbort = null;
+  let lastPdfRun = $state.raw(null);
+  const lastRunAt = $derived.by(() => {
+    const saved = runResults?.own ? runResults.updatedAt : "";
+    const pdf = lastPdfRun?.path === previewPath ? lastPdfRun?.time ?? "" : "";
+    return saved > pdf ? saved : pdf;
+  });
   // A Quarto or Typst document needs a folder to run its code in. Its code
   // never runs on this computer until Run is pressed and a folder is set.
   let runDirectory = $state("");
@@ -560,10 +591,9 @@
     if (latexOutput === next) return;
     buildSettings.state.latexOutput = next;
     setBuildPreferences(updateBuildPreferences(buildScope(), "latex", { output: next }));
-    renderedIdentity = "";
+    framePreview?.invalidateExport();
     target.bump();
     renderers.cancelPreview({ keepWarm: true });
-    latex.cancel();
     framePreview?.clear();
     painted.reset({ keepSynctex: true });
     renderStatus.resetFailure();
@@ -586,10 +616,9 @@
   // Everything in flight stops: a render that finishes after the renderer, or
   // the reader, has changed must not reach the pane.
   function stopRendering() {
-    renderedIdentity = "";
+    framePreview?.invalidateExport();
     target.bump();
     renderers.cancelPreview({ keepWarm: true });
-    latex.cancel();
   }
 
   async function setTypstOutput(format) {
@@ -612,7 +641,7 @@
     setBuildPreferences(updateBuildPreferences(buildScope(), sourceFormat, { output: next }));
     target.bump();
     renderers.cancelPreview({ keepWarm: true });
-    runPageShown = false;
+    runPreview.frameCleared();
     framePreview?.clear();
     painted.reset({ keepSynctex: true });
     renderStatus.resetFailure();
@@ -621,12 +650,10 @@
     if (!readerDisposed) void paintPreview();
   }
 
-  // The preview in its own window, while there is one: `{ id, link, win }`.
+  // The detached preview session, while there is one.
   // The frame's messages then come through the link and the in-pane frame is
   // left alone, so the page stays where it was when the window closes.
   let popout = $state.raw(null);
-  // The layout to come back to when the preview window closes.
-  let popoutLayout = "split";
   // The system viewer's file, once the reader has opened one this session.
   let systemViewer = null;
   // System-viewer rewrites run one at a time; a newer PDF replaces a queued one.
@@ -634,7 +661,7 @@
   let systemViewerNext = null;
   const tell = (message, transfer) => {
     if (popout) {
-      popout.link.tell(message);
+      popout.tell(message);
       return true;
     }
     return preview?.tell(message, transfer);
@@ -674,24 +701,7 @@
   // what is settled leaves the text along with the list.
   function pushCommentMarks() {
     if (!editor || !session) return;
-    const list = [];
-    const ids = new Map();
-    for (const comment of comments) {
-      if (!shownByStatus(comment, commentStatus, selectedAnnotation)) continue;
-      if (comment.sourceStart == null || comment.sourceEnd == null || !comment.sourcePath) continue;
-      if (!ids.has(comment.sourcePath)) ids.set(comment.sourcePath, session.idOf(comment.sourcePath));
-      const file = ids.get(comment.sourcePath);
-      if (!file) continue;
-      list.push({
-        id: String(comment.id),
-        file,
-        from: comment.sourceStart,
-        to: comment.sourceEnd,
-        highlight: comment.motivation === "highlighting",
-        color: comment.color || null,
-        selected: String(comment.id) === String(selectedAnnotation),
-      });
-    }
+    const list = sourceCommentMarks(comments, session, commentStatus, selectedAnnotation);
     // This runs on every keystroke and dispatches into CodeMirror, and it
     // sits in the Reader itself, past every panel boundary. A throw is caught
     // here and the marks are left as they were.
@@ -719,92 +729,9 @@
     applyHighlights();
   });
 
-  // Source resolution determines whether the passage survived. Rendered
-  // matching only locates its display mark; for readers, whose source state
-  // is private, the published page is the only available display answer.
-  function applyAnchorFlags(comment) {
-    const { orphaned, inSourceOnly } = orphanState({
-      renderedFound: comment.start != null,
-      sourceFound: comment.sourceStart != null,
-      sourceKnown: comment.original_anchor?.kind === "source_text",
-      wholeDocument: aboutWholeDocument(comment),
-    });
-    comment.orphaned = orphaned;
-    comment.inSourceOnly = inSourceOnly;
-  }
-
-  // Where to draw each comment, and where its passage is in the source.
-  //
-  // The two are different questions with different answers. Where to draw it
-  // is a question about the page in front of this browser, and the rendered
-  // quotation is what answers it. That is display evidence, matched against
-  // display text, and nothing follows from it being wrong beyond a mark in the
-  // wrong place. Where the passage is in the source is not this browser's
-  // question at all. An editor's answer is read from the document's anchor
-  // records (`deriveAttachment`), and `placeSources` only translates that
-  // answer's file id into a path.
-  //
-  // When the rendered quotation no longer matches because the passage was
-  // edited, the passage's current words at the server's source range are
-  // looked for on the page instead, so an edited passage keeps its mark. A
-  // comment that the quotation could not place is given this fallback as well.
-  //
-  // A comment attached by hand is painted from its source range and from
-  // nothing else, since its rendered quotation names the passage it used to be
-  // about. Its page match is dropped before the fallback runs.
-  // `rendered: false` skips the search of the rendered text, for a pass where
-  // that text has not changed since the last full pass (the attachments were
-  // derived again, which is all that moved).
-  // Comments whose current placement is the source-passage fallback below, so a
-  // `rendered: false` pass can place again the ones whose hand attachment went.
-  const fallbackPlaced = new WeakSet();
+  const placeComments = createCommentPlacement();
   function anchorComments(list, { rendered = true } = {}) {
-    if (rendered) {
-      for (const comment of list) fallbackPlaced.delete(comment);
-      const t = perfStart();
-      anchorAll(docText || "", list, docText === null ? null : docView);
-      perfEnd("lp:reader:anchorAll", t);
-    } else {
-      const released = list.filter((comment) => fallbackPlaced.has(comment) && !comment.attachment?.attached_by_hand);
-      for (const comment of released) fallbackPlaced.delete(comment);
-      const t = perfStart();
-      if (released.length) anchorAll(docText || "", released, docText === null ? null : docView);
-      perfEnd("lp:reader:anchorAll", t);
-    }
-    if (mayEdit) {
-      const t = perfStart();
-      placeSources(session, list);
-      perfEnd("lp:reader:placeSources", t);
-      for (const comment of list) {
-        if (!comment.attachment?.attached_by_hand) continue;
-        comment.start = comment.end = null;
-        comment.orphaned = true;
-        // Its quotation placement is suppressed now, whether or not the source
-        // fallback below finds the passage, so it is placed by the quotation
-        // again once the attachment goes.
-        fallbackPlaced.add(comment);
-      }
-    }
-    if (mayEdit && docText !== null) {
-      const t = perfStart();
-      let tree = null;
-      for (const comment of list) {
-        if (comment.start != null || comment.sourceStart == null || !comment.sourcePath) continue;
-        tree ??= treeNow();
-        const text = tree.texts[comment.sourcePath];
-        if (typeof text !== "string") continue;
-        const format = renderers.formatOf(comment.sourcePath) || "";
-        const range = sync.documentRangeFor(text, comment.sourceStart, comment.sourceEnd, docText, format);
-        if (range) {
-          comment.start = range.start;
-          comment.end = range.end;
-          comment.orphaned = false;
-          fallbackPlaced.add(comment);
-        }
-      }
-      perfEnd("lp:reader:sourceFallback", t);
-    }
-    for (const comment of list) applyAnchorFlags(comment);
+    placeComments(list, { rendered, docText, docView, mayEdit, session, treeNow });
   }
 
   function reanchor() {
@@ -913,7 +840,7 @@
         if (!popout) showSelection(message.selector, message.rect);
         break;
       case "annotate":
-        if (!popout && pending) annotate("comment");
+        if (!popout && annotationDraft.pending) annotate("comment");
         break;
       case "caret":
         followDocumentClick(Number(message.offset) || 0, message.pdf);
@@ -944,7 +871,7 @@
         selectedAnnotation = "";
         break;
       case "scroll":
-        if (Number.isFinite(message.progress) && linked && editing && !compact && comparing === "" && layout === "split") {
+        if (Number.isFinite(message.progress) && linked && editing && !compact && !comparing && layout === "split") {
           const scroller = document.querySelector("#reader-source .pm-app-pane .pm-app-scroll");
           if (scroller) {
             editorScrollUntil = 0;
@@ -968,7 +895,7 @@
     const onScroll = (event) => {
       const target = event.target;
       if (performance.now() >= editorScrollUntil || !(target instanceof Element) || !target.matches(".pm-app-pane .pm-app-scroll")) return;
-      if (!linked || !editing || compact || comparing !== "" || layout !== "split") return;
+      if (!linked || !editing || compact || comparing || layout !== "split") return;
       clearTimeout(stepTimer);
       const max = target.scrollHeight - target.clientHeight;
       const progress = max > 0 ? Math.max(0, Math.min(1, target.scrollTop / max)) : 0;
@@ -995,15 +922,18 @@
   //
   // What the bar offers over what is selected. Nothing is offered when
   // nothing is.
-  const renderedProjectCurrent = $derived.by(() =>
-    mayEdit || Boolean(renderedProjectDigest && renderedProjectDigest === projection.state.project?.project_digest),
-  );
-  const shownVerbs = $derived.by(() => pending && renderedProjectCurrent ? VERBS : []);
+  const annotationDraft = createAnnotationDraft({
+    mayEdit: () => mayEdit,
+    mayChat: () => mayChat,
+    renderedDigest: () => renderedProjectDigest,
+    projectDigest: () => projection.state.project?.project_digest,
+    comment: (selection, annotation) =>
+      annotations.comment(selection, annotation, identity || doc.commenting_as || "Anonymous"),
+  });
+  const shownVerbs = $derived.by(() => annotationDraft.pending && annotationDraft.renderCurrent ? VERBS : []);
   let highlightColor = $state(HIGHLIGHT_COLORS[0]);
   let palette = $state(false);
-  let pending = $state(null);
   let assistantRequest = $state(null);
-  let selectionRevision = Promise.resolve("");
   let bar = $state({ shown: false, left: 0, top: 0, center: 0 });
 
   // Mobile bar slide behaviour: on phones (compact, under 768px), the Source
@@ -1011,26 +941,9 @@
   // when scrolling up. The bottom tab bar stays put.
   let barHidden = $state(false);
 
-  // What was selected, as the page had it. That is all this browser sends and
-  // all it can honestly send: which passage of which source file those words
-  // came from is the server's answer, worked out against the checkpoint it
-  // holds -- a reader of a published document has no source here to answer it
-  // from, and an editor's answer would still have to be checked.
   function showSelection(selector, rect) {
-    if (!selector?.exact) {
-      bar = { ...bar, shown: false };
-      pending = null;
-      return;
-    }
-    pending = {
-      exact: String(selector.exact),
-      prefix: String(selector.prefix || ""),
-      suffix: String(selector.suffix || ""),
-      position: Number.isInteger(selector.position) && selector.position >= 0 ? selector.position : null,
-      ...(selector.hint ? { hint: selector.hint } : {}),
-    };
-    pending.render_digest = mayEdit ? "" : renderedProjectDigest;
-    placeBar(rect);
+    if (annotationDraft.selectPreview(selector)) placeBar(rect);
+    else bar = { ...bar, shown: false };
   }
 
   // The agent runs only in the desktop app. A browser says so, with a way to get it.
@@ -1058,7 +971,7 @@
     const target = comment.original_anchor?.kind === "source_text"
       ? comment.original_anchor.target : null;
     const source = target ? {
-      path: comment.sourcePath || session?.paths?.get(target.file_id) || "",
+      path: comment.sourcePath || session?.pathOf(target.file_id) || "",
       exact: target.exact,
       prefix: target.prefix || "",
       suffix: target.suffix || "",
@@ -1089,18 +1002,14 @@
   // Candidate previews are rendered from the runner's immutable file snapshot
   // in this browser. Nothing is written to the shared document; only the
   // diagnostics and output kind go back over the private assistant channel.
-  async function previewAssistant(request) {
-    // Capture before the first await. Asset fetching and compilation may take
-    // seconds, and a candidate must be checked against the exact base tree
-    // that the runner used when it proposed its revision.
-    const tree = capturePreviewTree(request?.candidate ? candidateTree(request.candidate) : treeNow());
-    if (Object.keys(tree.digests || {}).length) {
-      const held = await figures.gather(SLUG, tree.digests, authHeaders(KEY));
-      tree.assets = held.assets;
-      tree.urls = held.urls;
-    }
-    return previewCandidate({ request, tree, render: renderers.render,
-      title: headingOf, digest: renderers.snapshotDigest });
+  function previewAssistant(request) {
+    return previewCandidate({
+      request,
+      gather: (digests) => figures.gather(SLUG, digests, authHeaders(KEY)),
+      render: renderers.render,
+      title: headingOf,
+      digest: renderers.snapshotDigest,
+    });
   }
 
   // An agent asked this tab, the owner's, to compile a file. The reply is
@@ -1130,15 +1039,16 @@
       if (!readAgentRun(buildScope(), SLUG)) return errorReply("run_disabled", "The owner has not enabled \"Let agents run code\" for this project.");
       // A run is of the file the preview shows.
       if (request.path !== previewPath) return errorReply("run_unavailable", "Open this file in the editor before running it.");
-      if (runPhase === "running") return errorReply("busy", "A run is already in progress.");
+      if (runState.phase === "running") return errorReply("busy", "A run is already in progress.");
       // No await between the check, the capture and the start, so the run and
       // the reply describe the same file.
       const tree = capturePreviewTree(treeNow());
-      const started = runCode({ output, tree, allowed: () => readAgentRun(buildScope(), SLUG) });
+      const started = runCode({ output, tree, agentPath: request.path });
       const digest = renderers.snapshotDigest({ ...tree, main: "" });
       const outcome = await started;
       const revision = await digest;
       if (outcome.reason === "run_disabled") return errorReply("run_disabled", "The owner has not enabled \"Let agents run code\" for this project.");
+      if (outcome.reason === "run_unavailable") return errorReply("run_unavailable", "The desktop app, Run directory or requested file is no longer available.");
       if (outcome.cancelled) return errorReply("failed", "The run was stopped.");
       const diagnostics = [...outcome.diagnostics, ...missingFigureWarnings(outcome.missing)].map((item) => diagnosticContext(item, tree, revision));
       return compileReply({
@@ -1151,14 +1061,13 @@
     if (Object.keys(tree.digests || {}).length) {
       const { held, missing } = await gatherFigures(tree.digests);
       missingFigures = missing;
-      tree.assets = held.assets;
-      tree.urls = { ...(tree.urls || {}), ...held.urls };
+      attachRenderFigures(tree, held);
     }
     const heading = await headingOf(tree);
     const options = format === "markdown" || format === "quarto"
       ? { buildPreferences: { ...buildPreferences, backend: "browser", output } }
       : { buildPreferences: { ...buildPreferences, backend: "browser" }, format: output };
-    const rendered = await renderers.render(tree, heading, { ...options, project: SLUG });
+    const rendered = await renderers.render(tree, heading, { ...options, exact: true, project: SLUG });
     // The preview queue may have merged this job with a newer one, so the
     // result can describe another tree than the one asked for.
     if (rendered?.compiledTree && rendered.compiledTree !== tree) return errorReply("busy", "A newer preview replaced this compile. Try again.");
@@ -1224,7 +1133,7 @@
   function selectChangeFromSource(id) {
     const row = changeRows.find((item) => String(item.id) === String(id));
     if (!row) return;
-    selectedChange = row.id;
+    review.state.selected = row.id;
     void arrangement.showPanel("changes");
   }
 
@@ -1343,10 +1252,6 @@
 
   /* -------------------------------------------------------------- annotating */
 
-  // The draft being written, or null. It holds the anchor it was started
-  // from rather than reading `pending`, so a stray selection elsewhere in
-  // the document cannot move a note that is half written onto other words.
-  let composing = $state(null);
   let identityDialog = $state(null);
   let deleteCommentsDialog = $state(null);
 
@@ -1356,19 +1261,13 @@
   // in: a composer in a panel nobody is looking at is a dialog that failed to
   // open.
   function openDraft() {
-    if (!pending) return;
-    composing = {
-      // A fresh id per draft: the composer keeps the words being typed in its
-      // own state, so starting a second draft has to be a second component
-      // rather than the first one handed new props.
-      id: crypto.randomUUID(),
-      pending,
-    };
+    const draft = annotationDraft.open();
+    if (!draft) return;
     collaborationTab = "comments";
     // A draft started in the source keeps the source on screen when the
     // column opens beside it on a tight split; one started in the preview
     // keeps the preview.
-    arrangement.focusPane(pending.source ? "source" : "document");
+    arrangement.focusPane(draft.pending.source ? "source" : "document");
     if (panel !== "collaboration") void arrangement.showPanel("collaboration");
     if (compact) arrangement.showMobileView("sidebar");
   }
@@ -1386,15 +1285,11 @@
   // never opens a draft: the passage is the whole annotation, so the click
   // that names the verb is also the one that makes it.
   function annotate(which) {
-    if (!pending || !mayChat) return;
-    if (!renderedProjectCurrent) {
-      say(m.reader_source_rendering(), { kind: "problem", id: "reader:source-rendering" });
-      return;
-    }
+    if (!canAnnotate()) return;
     bar = { ...bar, shown: false };
     palette = false;
     if (which === "highlight") {
-      submitAnnotation({ motivation: "highlighting", body: "" });
+      annotationSubmitted(annotationDraft.submit({ motivation: "highlighting", body: "", color: highlightColor }));
       return;
     }
     if (!identity && me.providers?.length) {
@@ -1413,15 +1308,7 @@
     const sel = editor.selection();
     if (!sel) return;
     const text = editor.text(sel.file) ?? editor.text();
-    const { prefix, suffix } = passageContext(text, sel.from, sel.to);
-    pending = {
-      exact: text.slice(sel.from, sel.to),
-      prefix,
-      suffix,
-      position: null,
-      render_digest: "",
-      source: { file_id: sel.file, start: sel.from, end: sel.to },
-    };
+    annotationDraft.selectSource(text, sel);
     annotate(which);
   }
 
@@ -1429,20 +1316,17 @@
   // It names no passage, so there is no selection to make: the draft is opened
   // as a comment on the document, with nothing to quote.
   function commentOnDocument() {
-    if (!mayChat) return;
-    if (!renderedProjectCurrent) {
-      say(m.reader_source_rendering(), { kind: "problem", id: "reader:source-rendering" });
-      return;
-    }
-    pending = {
-      exact: "",
-      prefix: "",
-      suffix: "",
-      position: null,
-      whole: true,
-      render_digest: mayEdit ? "" : renderedProjectDigest,
-    };
+    if (!canAnnotate({ whole: true })) return;
+    annotationDraft.selectDocument();
     annotate("comment");
+  }
+
+  function canAnnotate(options = {}) {
+    const status = annotationDraft.availability(options);
+    if (status === "rendering") {
+      say(m.reader_source_rendering(), { kind: "problem", id: "reader:source-rendering" });
+    }
+    return status === "ready";
   }
 
   // Picking a colour highlights with it, rather than arming a colour for a
@@ -1453,46 +1337,19 @@
     annotate("highlight");
   }
 
-  function submitAnnotation({ motivation, body }) {
-    if (!pending || !mayChat) return false;
-    if (!mayEdit && pending.render_digest !== projection.state.project?.project_digest) {
+  /** @param {ReturnType<typeof annotationDraft.submit>} status */
+  function annotationSubmitted(status) {
+    if (status === "moved") {
       say(m.reader_source_moved(), { kind: "problem", id: "reader:source-moved" });
-      return false;
     }
-    // The server determines the author when it acknowledges the submission.
-    annotations.comment(pending, { motivation, body, color: motivation === "highlighting" ? highlightColor : undefined }, identity || doc.commenting_as || "Anonymous");
-    pending = null;
-    // A new annotation is unresolved, so under the Resolved filter it would
-    // be made and then hidden, in the list and in the text alike.
+    if (status !== "sent") return false;
+    // A new annotation is unresolved, so the Resolved filter would hide it.
     if (commentStatus === "resolved") commentStatus = "open";
     return true;
   }
 
-  // What the composer sends. The passage comes from the draft rather than
-  // from `pending`, so a stray selection made while someone is typing cannot
-  // retarget what they are writing about, and a refusal leaves the card open
-  // with the words still in it.
-  //
-  // One exception, and it is the recovery this reader asks for by name: when
-  // the document has been published to since the draft was started, it says
-  // "refresh, select it again, and submit". Selecting it again has to mean
-  // something, so a fresh selection made against the projection now on
-  // screen replaces the one the draft was holding -- which is stale by then
-  // and would only be refused.
   function sendDraft({ body }) {
-    if (!composing) return false;
-    const held = composing.pending;
-    const moved = !mayEdit && held.render_digest !== projection.state.project?.project_digest;
-    const reselected = moved && pending && pending.render_digest === renderedProjectDigest;
-    pending = reselected ? { ...pending } : held;
-    if (!submitAnnotation({ motivation: motivationFor("comment"), body })) return false;
-    composing = null;
-    return true;
-  }
-
-  function cancelDraft() {
-    composing = null;
-    pending = null;
+    return annotationSubmitted(annotationDraft.send(body));
   }
 
   const resolve = annotations.resolve;
@@ -1547,85 +1404,11 @@
     return pendingChat?.send(text) || Promise.resolve(false);
   }
 
-  // The pending changes in the document, as one row each. They are read from
-  // the shared document itself, so an edit, an accept or a reject by anyone
-  // arrives here the same way.
-  let changeRows = $state([]);
-  let selectedChange = $state(null);
+  const changeRows = $derived(review.state.rows);
+  const selectedChange = $derived(review.state.selected);
   // The change ids the Changes panel opens filtered to, when a task sent the
   // reader there.
   let changesIds = $state([]);
-
-  // The 1-based line a character offset falls on. Counting newlines with
-  // indexOf avoids building an array of lines for every change.
-  function lineAt(text, offset) {
-    let line = 1;
-    let at = text.indexOf("\n");
-    while (at !== -1 && at < offset) {
-      line += 1;
-      at = text.indexOf("\n", at + 1);
-    }
-    return line;
-  }
-
-  function recomputeChanges() {
-    if (!session) {
-      // A reader or commenter has no live document; their rows come with the
-      // current project (`readerChangeRows`), so there is nothing to clear.
-      if (mayEdit) changeRows = [];
-      return;
-    }
-    // Several changes can sit in one file, so each file's text is read once.
-    const texts = new Map();
-    changeRows = listChanges(session.doc).map((change) => {
-      if (!texts.has(change.file)) texts.set(change.file, session.textOf(change.file)?.toString() ?? null);
-      const text = texts.get(change.file);
-      const line = text !== null && Number.isFinite(change.from) ? lineAt(text, change.from) : undefined;
-      return {
-        id: change.id,
-        file_id: change.file,
-        path: session.paths?.get(change.file) || "",
-        author: change.author,
-        who: change.who,
-        run: change.run || "",
-        at: change.at,
-        position: change.from,
-        line,
-        before: change.deleted,
-        after: change.inserted,
-      };
-    });
-    if (selectedChange && !changeRows.some((row) => row.id === selectedChange)) selectedChange = null;
-  }
-
-  // The pending changes a reader or commenter is sent with the current
-  // project, in the row shape the live document gives an editor.
-  function readerChangeRows(list) {
-    return (list || []).map((change) => ({
-      id: change.id,
-      file_id: change.file,
-      path: change.path,
-      author: change.author,
-      who: change.who,
-      run: change.run || "",
-      at: change.at,
-      position: change.from,
-      line: change.line,
-      before: change.deleted,
-      after: change.inserted,
-    }));
-  }
-
-  // Recomputing reads every change, and the thing that asks for it most often
-  // is a keystroke. So typing coalesces: the rows a reviewer is reading settle
-  // once the typing stops.
-  const REVIEW_COALESCE_MS = 200;
-  let reviewTimer = null;
-  let changesUnsubscribe = null;
-  function refreshReview() {
-    clearTimeout(reviewTimer);
-    reviewTimer = setTimeout(recomputeChanges, REVIEW_COALESCE_MS);
-  }
 
   // Whether what this browser types is recorded as a pending change. The
   // switch is in the Changes panel; the recording is in the editor, which is
@@ -1649,7 +1432,7 @@
   /// starts, and mark it as the one being reviewed so the editor outlines it.
   async function revealChange(row) {
     if (!row) return;
-    selectedChange = row.id;
+    review.state.selected = row.id;
     if (!editing) return;
     if (!row.file_id || session?.textOf && !session.textOf(row.file_id)) {
       say(m.reader_change_file(),
@@ -1671,58 +1454,13 @@
     }
   }
 
-  /// Accept and reject are plain edits to the shared document, so they need no
-  /// answer from the server. They return a resolved promise so the panel can
-  /// advance the same way it would after a round trip.
-  function acceptChange(row) {
-    if (mayEdit && !suggestOnly && row?.id && accept(session.doc, row.id)) settleAnchors([row.file_id]);
-    return Promise.resolve();
-  }
-
-  // A rejection is planned like an edit. The text it put back goes through the
-  // session's planner with its move memory, so a piece that a tracked deletion
-  // cut from a passage rejoins that passage. Comments that another session
-  // detached are then put back by fragment. Each file the decision went through
-  // is read again into the session's anchor cache.
-  function settleAnchors(files, restored = [], edits = []) {
-    const touched = [...new Set([...files, ...restored.map((r) => r.file)].filter(Boolean))];
-    // A file the index never loaded has no before state to plan from. Its
-    // detached records are still put back by fragment below.
-    if (edits.length > 0 && session.anchors.has(files[0])) {
-      session.anchors.record([{ fileId: files[0], edits: composeEdits(edits.map((edit) => [edit])), fragments: [] }], session.anchorMemory);
-    }
-    for (const file of touched) restoreByFragments(session.doc, file, restored.filter((r) => r.file === file));
-    if (edits.length > 0 || restored.length > 0) session.doc.commit({ origin: ANCHORS_ORIGIN });
-    for (const file of touched) session.anchors.load(file);
-  }
-
-  // One rejection, with the comments on the text it put back settled before
-  // anything else moves that text. Returns whether it was rejected.
-  function rejectSettled(row) {
-    const { ok, restored, edits } = rejectRestoring(session.doc, row.id);
-    settleAnchors([row.file_id], restored, edits);
-    return ok;
-  }
-
-  // Whether this browser may reject a change: any change for an editor, and
-  // for a suggester only their own.
-  function mayReject(row) {
-    return mayEdit && Boolean(row?.id) && (!suggestOnly || (Boolean(ownWho) && row.who === ownWho));
-  }
-
-  function rejectChange(row) {
-    if (mayReject(row)) rejectSettled(row);
-    return Promise.resolve();
-  }
-
-  /// Rejects several changes in the order given, owners before the changes
-  /// they swallowed. Each is settled before the next, since each moves the text
-  /// the next one looks at. Resolves to the number rejected.
-  function rejectChanges(rows) {
-    let count = 0;
-    for (const row of rows) if (mayReject(row) && rejectSettled(row)) count += 1;
-    return Promise.resolve(count);
-  }
+  const { acceptChange, rejectChange, rejectChanges } = createReviewDecisions({
+    get session() { return session; },
+    get mayEdit() { return mayEdit; },
+    get suggestOnly() { return suggestOnly; },
+    get ownWho() { return ownWho; },
+    onDecided: review.remove,
+  });
 
   function receive(event) {
     if (annotations.receive(event)) return;
@@ -1818,7 +1556,7 @@
       return;
     }
     if (event.type === "results-changed") {
-      if (runsExplicitly) void refreshResults();
+      if (usesSharedResults) void refreshResults();
       return;
     }
     if (event.type === "source-changed") {
@@ -1869,7 +1607,7 @@
     symbols: lazyComponent(() => import("./SymbolPalette.svelte")),
     math: lazyComponent(() => import("./MathPalette.svelte")),
   };
-  // Loads every lazy panel and the authorship module, so their code is fetched
+  // Loads the lazy panels and offline helpers, so their code is fetched
   // and cached. Loading does not show anything: each panel is still gated on
   // its own open or mounted state. Resolves true only when every chunk loaded,
   // so the offline copy is not called ready with a panel missing.
@@ -1877,6 +1615,7 @@
     const results = await Promise.allSettled([
       ...Object.values(lazy).map((entry) => entry.load()),
       import("../lib/authorship.js"),
+      import("../lib/reader/offline-recovery.js"),
     ]);
     return results.every((result) => result.status === "fulfilled");
   }
@@ -1911,7 +1650,7 @@
     configure: (format) => configureLatex(format, format ? (session || readerProjectOwner) : undefined),
     warm: (format, text) => warmEngine(format, text),
     invalidate: () => renderCoordinator.invalidate(),
-    clearFrame: () => { runPageShown = false; framePreview.clear(); },
+    clearFrame: () => { runPreview.frameCleared(); framePreview.clear(); },
     navigateFrame: () => { if (docsOrigin) navigateFrame(); },
     cancelDebounce: () => schedule.cancel(),
     resetStatus: () => renderStatus.resetFailure(),
@@ -1930,6 +1669,7 @@
   // Quarto and Typst run their code only on an explicit Run. Typst runs it
   // with Calepin.
   const runsExplicitly = $derived(sourceFormat === "quarto" || sourceFormat === "typst");
+  const entryRun = $derived(runStateForEntry(runState, runsExplicitly ? previewPath : ""));
   const previewReason = $derived(target.state.reason);
   const previewChoices = $derived(target.state.choices);
   const lockedFile = $derived(target.state.lockedFile);
@@ -1941,13 +1681,53 @@
   // Keep in step is on unless the reader turned it off, on desktop and phone alike.
   let linked = $state(read(LINKED, true) !== false);
 
+  let joinFailed = $state(false);
+  let previousCopy = $state.raw(null);
+  let recoveryBusy = $state(false);
+  $effect(() => {
+    previousCopy = null;
+    const documentId = doc.document_id;
+    if (DEMO || !suggestOnly || !mayEdit || !documentId || !session) return;
+    let current = true;
+    void import("../lib/reader/offline-recovery.js")
+      .then(({ readPreviousSource }) => readPreviousSource(documentId))
+      .then(copy => { if (current) previousCopy = copy; })
+      .catch(() => {});
+    return () => { current = false; };
+  });
+
+  const previousSource = $derived.by(() => {
+    const live = session?.doc;
+    // Wait for the scoped cache to finish loading. On subsequent disconnects
+    // the session keeps its graph, so it can still cover the previous copy.
+    if (!live || !previousCopy || !(persistence.joined || persistence.local || persistence.localError)) return null;
+    if (connected && !persistence.joined && !joinFailed) return null;
+    const coverage = live.oplogVersion().compare(previousCopy.version);
+    return coverage === 0 || coverage === 1 ? null : previousCopy.files;
+  });
+
+  async function downloadPreviousSource() {
+    const source = previousSource;
+    if (!source || !mayEdit || !suggestOnly || recoveryBusy) return;
+    recoveryBusy = true;
+    try {
+      const { archivePreviousSource } = await import("../lib/reader/offline-recovery.js");
+      const zip = archivePreviousSource(source);
+      if (source === previousSource && mayEdit && suggestOnly) saveBlob(zip, `${SLUG}-local-source.zip`);
+    } catch {
+      say(m.readerc_download_project_failed(), { kind: "problem", id: "reader:download-local-source" });
+    } finally {
+      recoveryBusy = false;
+    }
+  }
+
   // Routine saving stays quiet; losing the connection still needs a warning,
   // and the warning has to say what is happening to the typing meanwhile.
   const connectionNote = $derived.by(() => {
     if (connected) return "";
     if (openedLocally) return m.reader_offline_local_copy();
     if (!mayEdit || !session) return m.common_reconnecting();
-    return persistence.local
+    return persistence.local && !persistence.localPending && !persistence.localError
       ? m.reader_offline_kept_locally()
       : m.reader_offline_reconnecting();
   });
@@ -1962,20 +1742,12 @@
 
   /* --------------------------------------------------------- the timeline */
 
-  // What this document used to say, and when. The manifest is fetched when the
-  // panel is opened and not before: a reader who never asks for the history
-  // costs no request for it.
-  // The comparison state and its async lifetimes live in the controller. The
-  // aliases keep the existing panel and redline code readable while making
-  // every value a focused controller getter rather than a Reader-owned bag.
-  // The label being shown in the document pane, whole -- its tree and its
-  // texts -- or null for the document as it stands.
-
-  // The manifest, and whether the last read of it succeeded, belong to the
-  // timeline; the comparison below owns everything about a selected version.
+  // The timeline reads the manifest when History opens. The comparison
+  // owns the selected version and its reads.
   const timeline = createTimeline({
     slug: SLUG,
     key: KEY,
+    canEdit: () => lifecycle.capabilities.directory,
     // Open on what the restore replaced: the version just before the
     // restore's own row. The compare-with setting moves to Latest, since that
     // is what is shown: against now, that is the change the restore made, and
@@ -2036,7 +1808,7 @@
       const index = at();
       return index > 0 ? timeline.state.labels[index - 1].sha : index === 0 ? NOTHING : CURRENT;
     },
-    preferredPath: () => session?.paths?.get(openFile) || "",
+    preferredPath: () => session?.pathOf(openFile) || "",
     currentTree: () => {
       if (session && session.joined !== false) return session.tree();
       // A label URL can arrive before the initial collaborative state.
@@ -2122,18 +1894,16 @@
   // version shows it beside the other end the compare-with setting picks. The
   // document pane still shows the document as it stands.
   function viewPoint(sha) {
-    beginComparison("history");
+    comparison.begin();
     const pending = historySource.view(sha);
     if (compact) arrangement.showMobileView("source");
     return pending;
   }
 
-  // A comparison is the editor area showing a version or a changed file in
-  // place of the source. Choosing one starts it and saves the editor area as it
-  // is; leaving its panel, or Close, ends it and puts that back. Opening a panel
-  // shows only its list.
-  const comparison = createComparison();
-  const comparing = $derived(comparison.kind);
+  // A history comparison replaces the source pane and saves the editor view
+  // to restore when the comparison closes.
+  const comparison = createComparison(editorAreaView);
+  const comparing = $derived(comparison.active);
   function editorAreaView() {
     return {
       editing,
@@ -2146,65 +1916,24 @@
       caret: editor && !ws.figure ? { file: ws.openFile, at: editor.caret() } : null,
     };
   }
-  function beginComparison(kind) {
-    comparison.begin(kind, editorAreaView);
-  }
-  // A conflicted file from the Git panel, resolved in the editor area in place
-  // of the source. Choosing another file replaces it; closing clears it.
-  let gitConflictPath = $state("");
-  // The layout a document-only view had before the workspace needed the source pane.
-  let gitConflictLayout = "";
-  async function openGitConflict(path) {
-    // A conflict replaces a file view that is open.
-    if (gitFile) leaveGitFile();
-    if (comparison.kind) endComparison();
-    gitConflictPath = path;
-    lazy.gitConflictWorkspace.load().catch(() => {});
-    // The workspace is drawn in the source pane, which a document-only view or
-    // a phone has not opened.
-    if (!compact && layout === "document") {
-      gitConflictLayout = layout;
-      arrangement.state.layout = "split";
-    }
+  const gitWorkspace = createGitWorkspace();
+  const gitConflictPath = $derived(gitWorkspace.current?.kind === "conflict" ? gitWorkspace.current.path : "");
+  const gitFile = $derived(gitWorkspace.current?.kind === "file" ? gitWorkspace.current : null);
+
+  async function openGitWorkspace(next) {
+    if (!gitWorkspace.open(next, arrangement.state, compact, endComparison)) return;
+    const component = next.kind === "conflict" ? lazy.gitConflictWorkspace : lazy.gitFileWorkspace;
+    component.load().catch(() => {});
     await startEditing();
-    if (gitConflictPath !== path) return;
-    arrangement.showMobileView("source");
+    if (gitWorkspace.current === next) arrangement.showMobileView("source");
   }
-  function closeGitConflict() {
-    gitConflictPath = "";
-    if (gitConflictLayout && !compact && layout === "split") arrangement.state.layout = gitConflictLayout;
-    gitConflictLayout = "";
-    if (compact) arrangement.showMobileView("sidebar");
+  const openGitConflict = (path) => openGitWorkspace({ kind: "conflict", path });
+  const openGitFile = (path, side) => openGitWorkspace({ kind: "file", path, side });
+  function closeGitWorkspace(kind) {
+    if (gitWorkspace.close(kind, arrangement.state, compact) && compact) arrangement.showMobileView("sidebar");
   }
-  // A file from the Git panel's Incoming or Outgoing list, shown read-only in
-  // the editor area in place of the source. Opening another file replaces it;
-  // closing clears it. Ignored while a conflict is open.
-  let gitFile = $state(null);
-  let gitFileLayout = "";
-  async function openGitFile(path, side) {
-    if (gitConflictPath) return;
-    if (comparison.kind) endComparison();
-    gitFile = { path, side };
-    lazy.gitFileWorkspace.load().catch(() => {});
-    if (!compact && layout === "document") {
-      gitFileLayout = layout;
-      arrangement.state.layout = "split";
-    }
-    await startEditing();
-    if (gitFile?.path !== path || gitFile?.side !== side) return;
-    arrangement.showMobileView("source");
-  }
-  // Clears the file view and gives back the layout it took, without moving the
-  // phone's view: a conflict that replaces it sets its own.
-  function leaveGitFile() {
-    gitFile = null;
-    if (gitFileLayout && !compact && layout === "split") arrangement.state.layout = gitFileLayout;
-    gitFileLayout = "";
-  }
-  function closeGitFile() {
-    leaveGitFile();
-    if (compact) arrangement.showMobileView("sidebar");
-  }
+  const closeGitConflict = () => closeGitWorkspace("conflict");
+  const closeGitFile = () => closeGitWorkspace("file");
   // The file view ends when there is no connection status any more, and when a
   // merge opens: the conflict workspace takes over then.
   $effect(() => {
@@ -2272,9 +2001,10 @@
     };
   });
   function endComparison() {
-    if (comparison.kind === "history") historySource.close();
     const view = comparison.end();
-    if (view) void restoreEditorArea(view);
+    if (!view) return;
+    historySource.close();
+    void restoreEditorArea(view);
   }
   async function restoreEditorArea(view) {
     // Editing does not end once it has begun, so a source pane that was closed
@@ -2483,10 +2213,7 @@
   /** @param {Record<string, string>} digests @param {{ urls?: boolean | "reference" }} [options] */
   async function gatherFigures(digests, { urls = true } = {}) {
     const held = await figures.gather(SLUG, digests, authHeaders(KEY), { urls });
-    const missing = Object.keys(digests).filter(
-      (path) => !Object.prototype.hasOwnProperty.call(held.assets, path),
-    );
-    return { held, missing };
+    return { held, missing: held.missing };
   }
 
   /// The figures of the last run, only when that run was of `main`: another
@@ -2497,19 +2224,26 @@
   }
 
   /// The saved Quarto results of the last run, only when that run was of `path`:
-  /// the cells' outputs the paper layer draws under their code cards. The run's
-  /// own object is returned, not a copy, so the layer can tell an unchanged run
-  /// by identity; it reads only `cells`, `inlines` and `note`.
+  /// the cells' outputs the paper layer draws under their code cards. The
+  /// editor can open a different file while the preview is locked.
   function quartoResultsFor(path) {
-    const results = runResults;
-    return results && path && results.path === path && results.cells ? results : null;
+    const result = savedRunResultsFor(path, false, savedOwnResults, savedSharedResults);
+    return result?.cells ? result : null;
   }
 
   /// A loadable URL for a figure in the open project, for the editor's visual markup.
-  async function figureUrlFor(path) {
-    const digest = treeNow().digests?.[path];
+  function visualResultsFiles(path) {
+    if (path !== openTextPath) return null;
+    const entry = target.state.sourceEntry || path;
+    return visualRunFormat === "quarto" || visualRunFormat === "typst"
+      ? savedRunResultsFor(entry, visualRunFormat === "typst", savedOwnResults, savedSharedResults)?.files ?? null
+      : null;
+  }
+
+  async function figureUrlFor(path, sourcePath) {
+    const digest = liveTreeNow().digests?.[path];
     // Not a project file: a figure the last run took from the Run directory.
-    if (!digest) return resultsFigureUrl(resultsFilesFor(previewPath), path);
+    if (!digest) return resultsFigureUrl(visualResultsFiles(sourcePath), path);
     const held = await figures.gather(SLUG, { [path]: digest }, authHeaders(KEY));
     return held.urls[path] ?? null;
   }
@@ -2523,8 +2257,6 @@
       say(error.message || m.readerb_quit_failed(), { kind: "problem", id: "reader:quit" });
     }
   }
-  // What the comparison bar says is compared.
-  const comparisonSays = $derived(comparing === "history" ? m.readerb_version_history() : "");
   // A web project's Git panel: the last push.
   const webGit = createWebGit();
   $effect(() => () => webGit?.dispose());
@@ -2760,7 +2492,6 @@
       ? "pdf"
       : renderers.outputKind(previewFormat),
   );
-  const typstHtmlPreview = $derived.by(() => displayedFormat === "typst" && typstOutput === "html");
   const latexHtmlPreview = $derived.by(() => displayedFormat === "latex" && latexOutput === "html");
   const paintsTheFrame = $derived(true);
 
@@ -2809,7 +2540,7 @@
           },
         };
       }),
-      provide("buildLog", () => (runsExplicitly && runLog ? runLog : renderStatus.state.lastLog) || renderStatus.state.lastLatexResult?.log || ""),
+      provide("buildLog", () => (entryRun.log || renderStatus.state.lastLog) || renderStatus.state.lastLatexResult?.log || ""),
     ];
     return () => undo.forEach((unregister) => unregister());
   });
@@ -2876,35 +2607,29 @@
       : buildPreferences,
   );
   const buildScope = () => buildSettings.scopeFor(buildUserId);
-  // Quarto output mode: the preview is the page Quarto made on the last Run,
-  // not the browser's draft, which cannot show a custom format's layout. It
-  // holds only once a Run has made a page for this file in the output now
-  // chosen, so the pane is never blank. Typst is left out: its draft is real
-  // Typst.
-  let quartoPreviewSource = $state(readQuartoPreviewSource(buildScope()));
-  // An edit has come since the page the pane shows was made. `schedule.generation`
-  // is not reactive, so the flag carries it.
-  let quartoOutputStale = $state(false);
-  // The frame shows the run's page now, so edits need not publish it again.
-  let runPageShown = false;
-  const quartoOutputMode = $derived(
-    sourceFormat === "quarto" && quartoPreviewSource === "run" && runCodeOffered && Boolean(lastRunPage)
-      && lastRunPage.path === previewPath
-      && lastRunPage.page.kind === (buildPreferences.output === "pdf" ? "pdf" : "html"),
-  );
+  const runPreview = createRunPreview({
+    preference: readQuartoPreviewSource(buildScope()),
+    schedule,
+    coordinator: renderCoordinator,
+    target,
+    publish: (page, source) => framePreview?.publish(page, source),
+  });
+  const runPreviewOutput = $derived(sourceFormat === "typst" ? typstOutput : markdownOutput);
+  const runOutputRequested = $derived(sourceFormat === "quarto" && runCodeOffered && runPreview.prefersOutput);
+  const quartoOutputMode = $derived(runPreview.active({
+    format: sourceFormat,
+    allowed: runCodeOffered,
+    path: previewPath,
+    output: runPreviewOutput,
+  }));
   function setQuartoPreviewSource(value) {
-    quartoPreviewSource = value;
-    if (value === "run" && quartoOutputMode) showLastRun();
-    else {
-      quartoOutputStale = false;
-      runPageShown = false;
-      void paintPreview();
-    }
+    runPreview.select(value);
+    if (!runOutputRequested || !showLastRun()) void paintPreview();
   }
   $effect(() => {
     const format = sourceFormat;
     const user = buildUserId;
-    if (format) untrack(() => buildSettings.follow({ format, user }));
+    untrack(() => buildSettings.follow({ format, user }));
   });
   const setBuildPreferences = (next) => buildSettings.choose(next, sourceFormat);
   // Shared results: the output of the last local run of a Quarto or Typst
@@ -2935,7 +2660,7 @@
     shareResults = writeShareResults(buildScope(), SLUG, on);
   }
   async function refreshResults() {
-    const before = sharedResults.state.record?.updatedAt;
+    const before = savedSharedResults;
     const next = await sharedResults.refresh();
     // Deleted (from Settings or by a collaborator): the next run uploads again
     // even when its output is identical to the last one this tab sent.
@@ -2943,24 +2668,20 @@
     // A run on this computer draws its own output, so it never re-runs
     // because its own upload came back. A run in progress is never cut short
     // by a collaborator's results arriving.
-    if (readerDisposed || ownResults || runPhase === "running" || (next?.updatedAt ?? "") === (before ?? "")) return;
+    if (readerDisposed || !runsExplicitly || runResults?.own || runState.phase === "running") return;
+    const previous = savedRunResultsFor(previewPath, sourceFormat === "typst", null, before);
+    if ((runResults?.updatedAt ?? "") === (previous?.updatedAt ?? "")) return;
     stopRendering();
     void paintPreview();
   }
   $effect(() => {
-    if (runsExplicitly) untrack(() => { void refreshResults(); });
+    if (usesSharedResults) untrack(() => { void refreshResults(); });
   });
   // The saved output as the draft shows it, with the line that says whose
   // run it is and when: this person's last run here, else a collaborator's.
-  const runResults = $derived.by(() => {
-    if (!runsExplicitly) return null;
-    const record = ownResults ?? sharedResults.state.record;
+  function describeRunResults(record, own) {
     if (!record) return null;
-    // A Typst document's results are the files Calepin stored; a Quarto
-    // document's are its cells. A record of the other kind is not this
-    // document's.
     const calepin = isCalepinRecord(record);
-    if (calepin !== (sourceFormat === "typst")) return null;
     // Run figures ride on both kinds of record; null when there are none.
     const files = Array.isArray(record.files) && record.files.length ? record.files : null;
     const when = new Date(record.updatedAt);
@@ -2970,13 +2691,18 @@
       inlines: calepin ? null : record.inlines ?? null,
       files,
       calepin,
-      own: Boolean(ownResults),
-      uploaderName: ownResults ? "" : String(record.uploaderName || ""),
+      own,
+      uploaderName: own ? "" : String(record.uploaderName || ""),
       path: String(record.path || ""),
       updatedAt: String(record.updatedAt || ""),
-      note: ownResults ? m.readerd_results_note_own({ date }) : m.readerd_results_note({ name: record.uploaderName || "", date }),
+      note: own ? m.readerd_results_note_own({ date }) : m.readerd_results_note({ name: record.uploaderName || "", date }),
     };
-  });
+  }
+  const savedOwnResults = $derived(describeRunResults(ownResults, true));
+  const savedSharedResults = $derived(describeRunResults(sharedResults.state.record, false));
+  const runResults = $derived(runsExplicitly
+    ? savedRunResultsFor(previewPath, sourceFormat === "typst", savedOwnResults, savedSharedResults)
+    : null);
   // Which referenced figures that are not project files the Run directory
   // holds, so the draft can say "Run code to include it" for those and a plain
   // "not in the project" for the rest. Null until the app has answered, and
@@ -3021,7 +2747,7 @@
       runDirectoryHas = next;
       // The draft's wording for a missing figure depends on the answer.
       const changed = !before || before.size !== next.size || present.some((path) => !before.has(path));
-      if (changed && runPhase !== "running") {
+      if (changed && runState.phase !== "running") {
         stopRendering();
         void paintPreview();
       }
@@ -3031,257 +2757,78 @@
       clearTimeout(timer);
     };
   });
-  // Run the document's code once on this computer. For Quarto the page it
-  // makes is not the preview: its cell outputs are split out and spliced under
-  // the draft's cells. For Typst, Calepin's stored files are kept instead, and
-  // the browser's draft reads them back, so the preview stays the draft.
-  async function runCode({ refreshCache = false, output = "", tree: given = null, allowed = null } = {}) {
-    const none = (reason, cancelled = false, log = "") => ({ ok: false, cancelled, output: "none", diagnostics: [], log, reason, missing: [] });
-    if (runPhase === "running" || readerDisposed) return none("busy");
-    if (!runDir.usable) {
-      pendingRun = { refreshCache };
-      runDirPageOpen = true;
-      return none("no_run_directory");
-    }
-    runPhase = "running";
-    runStartedAt = Date.now();
-    // The document's format as the run starts: the reader may move to another
-    // file while figures are gathered, and the run is still this one's.
-    const format = sourceFormat;
-    const mine = ++runGeneration;
-    // What the run was started against: the unmatched fallback page is only
-    // shown if the reader is still looking at the same document.
-    const navigation = target.navigation;
-    const source = schedule.generation;
-    const gone = () => mine !== runGeneration || readerDisposed;
-    let done = (ok) => none(ok ? "" : "failed");
-    let missingFigures = [];
-    const controller = new AbortController();
-    runAbort = controller;
-    // The run's own page replaces the draft, unless the reader moved to
-    // another file or edited since. Bumping the target keeps a draft that is
-    // still in flight from painting over it.
-    const showRunPage = (tree, page) => {
-      if (navigation === target.navigation && source === schedule.generation && tree.main === previewPath) {
-        // The frame now shows something newer than any draft that is
-        // scheduled, running or queued, so they must not paint over it.
-        schedule.cancel();
-        renderCoordinator.claim();
-        target.bump();
-        runPageShown = true;
-        framePreview?.publish(page, source);
-      }
-    };
-    try {
-      const tree = given || capturePreviewTree(treeNow());
-      if (Object.keys(tree.digests || {}).length) {
-        const { held, missing } = await gatherFigures(tree.digests);
-        if (gone()) return none("stopped", true);
-        missingFigures = missing;
-        tree.assets = held.assets;
-        tree.urls = { ...(tree.urls || {}), ...held.urls };
-      }
-      const heading = await headingOf(tree);
-      if (gone()) return none("stopped", true);
-      const typst = format === "typst";
-      // Typst keeps its own output choice; Markdown and Quarto share theirs.
-      const toPdf = output ? output === "pdf" : typst ? typstOutput !== "html" : buildPreferences.output === "pdf";
-      // Quarto HTML runs carry cell tags, so each output finds its cell even
-      // when Quarto wrote no div for it. The tags are not in the stored record.
-      const runTree = format === "quarto" && !toPdf ? tagCells(tree) : tree;
-      // Figures the document shows that are not project files: the app reads
-      // them from the Run directory after the run.
-      await figureSyntaxReady(tree);
-      const wanted = wantedPaths(referencedFigures(tree), tree);
-      // Consent is read again just before the job goes out: it may have been
-      // withdrawn while the figures and heading were gathered.
-      if (allowed && !allowed()) {
-        runPhase = "idle";
-        return none("run_disabled");
-      }
-      const rendered = await renderers.render(runTree, heading, {
-        buildPreferences: { ...buildPreferences, backend: "local", output: toPdf ? "pdf" : "html" },
-        project: SLUG,
-        wanted,
-        ...(typst ? { format: toPdf ? "pdf" : "html" } : {}),
-        ...(format === "quarto" && refreshCache ? { refreshCache: true } : {}),
-        signal: controller.signal,
-      });
-      if (gone()) return none("stopped", true);
-      done = (ok) => ({
-        ok,
-        cancelled: false,
-        output: toPdf ? (rendered?.pdf?.byteLength ? "pdf" : "none") : (typeof rendered?.html === "string" ? "html" : "none"),
-        diagnostics: rendered?.diagnostics || [],
-        log: rendered?.log || rendered?.failure?.message || "",
-        reason: ok ? "" : "failed",
-        missing: missingFigures,
-      });
-      // The run's log is what Diagnostics shows, whether it worked or not.
-      runLog = rendered?.log || rendered?.failure?.message || "";
-      runDiagnostics = rendered?.diagnostics || [];
-      if (typst) {
-        const page = toPdf ? rendered?.pdf : rendered?.html;
-        if (rendered?.ok === false || !page) {
-          runPhase = "failed";
-          return done(false);
-        }
-        const record = calepinRecordOf(rendered.results, tree.main);
-        if (record) {
-          // The run's own page is kept whether or not the draft shows it.
-          const recordDigest = toPdf ? await renderers.snapshotDigest(tree) : "";
-          if (gone()) return none("stopped", true);
-          lastRunPage = { path: tree.main, sourceGeneration: source, page: toPdf ? { kind: "pdf", sha: recordDigest, bytes: new Uint8Array(rendered.pdf).slice() } : { kind: "html", html: rendered.html } };
-          // The files Calepin stored go into the browser's own draft, PDF or
-          // HTML, so the preview stays the draft between runs.
-          ownResults = { engine: "calepin", files: record.files, path: tree.main, updatedAt: new Date().toISOString() };
-          runPhase = "idle";
-          stopRendering();
-          void paintPreview();
-          if (shareResults && mayEdit) {
-            void sharedResults.upload(record, () => !readerDisposed && shareResults && mayEdit).catch(() => sharedResults.skip("unmatched"));
-          }
-          return done(true);
-        }
-        // The command stored no results (an edited command, say), so there
-        // is nothing for the draft to read: show the run's own page until the
-        // next edit.
-        sharedResults.skip("none");
-        const digest = toPdf ? await renderers.snapshotDigest(tree) : "";
-        if (gone()) return none("stopped", true);
-        lastRunPage = { path: tree.main, sourceGeneration: source, page: toPdf ? { kind: "pdf", sha: digest, bytes: new Uint8Array(rendered.pdf).slice() } : { kind: "html", html: rendered.html } };
-        runPhase = "idle";
-        lastPdfRunAt = new Date().toISOString();
-        showRunPage(tree, toPdf ? { kind: "pdf", sha: digest, bytes: new Uint8Array(rendered.pdf).slice() } : { kind: "html", html: rendered.html });
-        return done(true);
-      }
-      if (toPdf) {
-        if (rendered?.ok === false || !rendered?.pdf) {
-          runPhase = "failed";
-          return done(false);
-        }
-        // The PDF is the run's page as it came, with the code's output in it;
-        // there is nothing to split. The next edit repaints the browser PDF
-        // draft as usual, which is intended: the draft cannot show outputs.
-        const digest = await renderers.snapshotDigest(tree);
-        if (gone()) return none("stopped", true);
-        lastRunPage = { path: tree.main, sourceGeneration: source, page: { kind: "pdf", sha: digest, bytes: new Uint8Array(rendered.pdf).slice() } };
-        quartoOutputStale = source !== schedule.generation;
-        // The run's figures are published with the cell outputs of the last
-        // HTML run of this file, which a PDF run cannot split out.
-        const record = pdfRunRecord({ path: tree.main, own: ownResults, shared: sharedResults.state.record, files: runFiguresOf(rendered.results) });
-        ownResults = { cells: record.cells, inlines: record.inlines, files: record.files, path: tree.main, updatedAt: new Date().toISOString() };
-        runPhase = "idle";
-        lastPdfRunAt = new Date().toISOString();
-        showRunPage(tree, { kind: "pdf", sha: digest, bytes: new Uint8Array(rendered.pdf).slice() });
-        if (shareResults && mayEdit) {
-          void sharedResults.upload(record, () => !readerDisposed && shareResults && mayEdit).catch(() => sharedResults.skip("unmatched"));
-        }
-        return done(true);
-      }
-      if (rendered?.ok === false || typeof rendered?.html !== "string") {
-        runPhase = "failed";
-        return done(false);
-      }
-      // Inline values sit in the prose, which the draft can only show when
-      // every one of them came back from the run. Otherwise the run's own page
-      // is shown until the next edit.
-      const inlineCount = quarto.expandedInlines(tree.texts[tree.main] ?? "", { path: tree.main, files: tree.texts }).length;
-      // Split Quarto's page as it came: the preview copy carries the house
-      // caption labels, which the draft would then add a second time.
-      const split = await splitResults(rendered.exportHtml ?? rendered.html, tree.texts[tree.main] ?? "", { path: tree.main, files: tree.texts });
-      if (gone()) return none("stopped", true);
-      lastRunPage = { path: tree.main, sourceGeneration: source, page: { kind: "html", html: rendered.html } };
-      quartoOutputStale = source !== schedule.generation;
-      if (split.ok) {
-        const held = split.record.inlines ?? [];
-        const inlinesHeld = held.length === inlineCount && held.every((entry) => entry.html);
-        const record = withRunFigures(split.record, runFiguresOf(rendered.results));
-        ownResults = { cells: record.cells, inlines: record.inlines, files: record.files, path: tree.main, updatedAt: new Date().toISOString() };
-        runPhase = "idle";
-        // The next edit's draft carries the outputs either way (ownResults);
-        // a repaint now would replace the page that shows the inline results.
-        // In Quarto output mode the run's page is the preview, whatever came back.
-        if ((inlineCount > 0 && !inlinesHeld) || (quartoOutputMode && !quartoOutputStale)) showRunPage(tree, { kind: "html", html: rendered.html });
-        else {
-          stopRendering();
-          void paintPreview();
-        }
-        // Sharing may have been turned off, or edit access lost, while the
-        // run was being split: the choice at upload time is the one that counts.
-        if (shareResults && mayEdit) {
-          void sharedResults.upload(record, () => !readerDisposed && shareResults && mayEdit).catch(() => sharedResults.skip("unmatched"));
-        }
-        return done(true);
-      }
-      runPhase = "idle";
-      if (split.reason === "no-cells") {
-        // Nothing to share. The cells may live in included files, whose
-        // outputs cannot be paired with the main file, so the run's own page
-        // is kept until the next edit rather than thrown away; a document
-        // with no code at all loses nothing by showing it. Figures the run
-        // made (an include: false producer cell) are still kept and shared.
-        const files = runFiguresOf(rendered.results);
-        if (files.length) {
-          ownResults = { cells: [], inlines: [], files, path: tree.main, updatedAt: new Date().toISOString() };
-          if (shareResults && mayEdit) {
-            const record = { version: 1, path: tree.main, cells: [], inlines: [], files };
-            void sharedResults.upload(record, () => !readerDisposed && shareResults && mayEdit).catch(() => sharedResults.skip("unmatched"));
-          }
-        } else {
-          // A run that made no figures still replaces what an earlier run
-          // left for this document, so stale figures do not outlive it.
-          const sharedHeld = sharedResults.state.record;
-          const hadPrevious = ownResults?.path === tree.main || (sharedHeld && sharedHeld.path === tree.main);
-          if (hadPrevious) {
-            ownResults = { cells: [], inlines: [], files: [], path: tree.main, updatedAt: new Date().toISOString() };
-            if (shareResults && mayEdit) {
-              const record = { version: 1, path: tree.main, cells: [], inlines: [] };
-              void sharedResults.upload(record, () => !readerDisposed && shareResults && mayEdit).catch(() => sharedResults.skip("unmatched"));
-            } else sharedResults.skip("none");
-          } else sharedResults.skip("none");
-        }
-        showRunPage(tree, { kind: "html", html: rendered.html });
-        return done(true);
-      }
-      // The output could not be matched to the cells, so it cannot be spliced
-      // into the draft: show the run's own page instead.
-      sharedResults.skip("unmatched");
-      showRunPage(tree, { kind: "html", html: rendered.html });
-      say(m.readerb_run_unmatched());
-      return done(true);
-    } catch (error) {
-      // A run that threw (the desktop app went away, say) leaves its reason
-      // where the failure message sends the reader, in place of an older log.
-      if (gone()) return none("stopped", true);
-      runPhase = "failed";
-      runLog = error?.message || String(error);
-      runDiagnostics = [];
-      return none("failed", false, runLog);
-    } finally {
-      if (runAbort === controller) runAbort = null;
-    }
+  function keepRunResults(record, files = record.files) {
+    const result = isCalepinRecord(record)
+      ? { engine: "calepin", files }
+      : { cells: record.cells, inlines: record.inlines, files };
+    ownResults = { ...result, path: record.path, updatedAt: new Date().toISOString() };
   }
-  // Shows the page the last run made, on demand. The next edit repaints the
-  // draft as after any run. The published copy of the bytes is its own, since
-  // publishing may transfer the buffer.
+  function shareRunResults(record) {
+    // Use the current sharing choice and access, including at upload time.
+    if (!shareResults || !mayEdit) return false;
+    void sharedResults.upload(record, () => !readerDisposed && shareResults && mayEdit).catch(() => sharedResults.skip("unmatched"));
+    return true;
+  }
+  const runCode = createExplicitRun({
+    project: SLUG,
+    lifecycle: runLifecycle,
+    disposed: () => readerDisposed,
+    directoryUsable: () => runDir.usable,
+    requestDirectory: (options) => {
+      pendingRun = options;
+      runDirPageOpen = true;
+    },
+    previewFacts: () => ({
+      directory: runDirectory,
+      format: sourceFormat,
+      navigation: target.navigation,
+      path: previewPath,
+      showOutput: runOutputRequested,
+      paintsTheFrame,
+      output: runPreviewOutput,
+      source: schedule.generation,
+      typstOutput,
+      buildPreferences,
+    }),
+    previewTree: treeNow,
+    executionFacts: (main, agentPath) => ({
+      desktop: Boolean(localQuarto.desktop()),
+      permitted: runCodeOffered,
+      available: runDir.usable,
+      fileExists: Boolean(main && main in (liveTreeNow().texts || {})),
+      currentDirectory: runDirectory,
+      currentPath: previewPath,
+      consent: agentPath === undefined || readAgentRun(buildScope(), SLUG),
+    }),
+    gatherFigures,
+    headingOf,
+    renderers,
+    runPreview,
+    repaint: () => {
+      stopRendering();
+      void paintPreview();
+    },
+    results: {
+      get own() { return ownResults; },
+      get shared() { return sharedResults.state.record; },
+      keep: keepRunResults,
+      share: shareRunResults,
+      skip: (reason) => sharedResults.skip(reason),
+      recordPageTime: (time, path) => { lastPdfRun = { time, path }; },
+    },
+    notice: (kind) => {
+      if (kind === "denied") say(m.common_desktop_app_failed(), { kind: "problem" });
+      else say(m.readerb_run_unmatched());
+    },
+  });
   function showLastRun() {
-    const last = lastRunPage;
-    if (!last || last.path !== previewPath) return;
-    const page = last.page.kind === "pdf" ? { ...last.page, bytes: last.page.bytes.slice() } : last.page;
-    schedule.cancel();
-    renderCoordinator.claim();
-    target.bump();
-    runPageShown = true;
-    framePreview?.publish(page, last.sourceGeneration ?? null);
+    return paintsTheFrame && runPreview.show(previewPath, runPreviewOutput);
   }
   function stopRun() {
-    runGeneration++;
     // The signal also stops a run that has not started its job yet, which
     // cancelPreview alone cannot reach.
-    runAbort?.abort();
+    runLifecycle.stop();
     renderers.cancelPreview({ keepWarm: true });
-    runPhase = "idle";
   }
   // How many cells have changed since the last run, counted a moment after
   // typing stops so that the parse does not follow every keystroke.
@@ -3289,7 +2836,7 @@
     void outlineRevision;
     const results = runResults;
     const main = previewPath;
-    if (!runsExplicitly || !results || !main || results.path !== main) {
+    if (!results || !main) {
       staleCount = 0;
       return;
     }
@@ -3316,19 +2863,8 @@
 
   const configureLatex = (format, owner = session) => buildSettings.configureLatex(format, owner, buildUserId);
 
-  // The most recent LaTeX compile result -- success or failure -- kept whole
-  // for Diagnostics' "Compiled with" block and "Earlier attempts" list
-  // (preserve both attempts' logs when a browser failure
-  // led to a local attempt). Null for every other format.
-  // Set by the "Compile now" button and read once, at the next
-  // `renderers.render` call: the plainest way to ask for
-  // `latex.compile(tree, {manual: true})` semantics without `renderers.js`
-  // growing a LaTeX-specific parameter of its own. Cleared as soon as it is
-  // read, so it applies to exactly the one compile it was meant for.
-  let manualCompile = false;
   function compileNow() {
-    manualCompile = true;
-    paintPreview();
+    return paintPreview(true);
   }
 
   // Whether this browser is the one producing the pages. There is no chooser
@@ -3375,11 +2911,11 @@
     publishWarning ? { severity: "warning", message: publishWarning } : null,
     // A Typst draft has no place for the line that says whose run its
     // results are, so a collaborator's results are named here.
-    sourceFormat === "typst" && runResults?.calepin && !ownResults ? { severity: "info", message: runResults.note } : null,
-    runPhase === "failed" ? { severity: "error", message: m.readerb_run_failed() } : null,
+    sourceFormat === "typst" && runResults?.calepin && !runResults.own ? { severity: "info", message: runResults.note } : null,
+    entryRun.phase === "failed" ? { severity: "error", message: m.readerb_run_failed() } : null,
   // An item with no message is dropped. An empty error would show as a blank
   // entry and would hide the failed render's own message.
-  ].filter((item) => item?.message).map((item) => ({ ...item, source: "local-app" })).concat(runsExplicitly ? runDiagnostics : []));
+  ].filter((item) => item?.message).map((item) => ({ ...item, source: "local-app" })).concat(entryRun.diagnostics));
   // Backups that are off say nothing. Only a failing backup is reported.
   const backupDiagnostics = $derived.by(() => {
     const data = backupStatus.active ? backupStatus.data : null;
@@ -3488,43 +3024,36 @@
   // the source pane takes the place of the preview until it is closed again.
   function openPreviewWindow() {
     if (popout) {
-      popout.link.focus();
-      popout.win?.focus?.();
+      popout.focus();
       return;
     }
-    const id = newWindowId();
-    const link = openEditorLink({
-      id,
-      onHello: () => link.source({ src: frameSrc, docsOrigin, title: document.title }),
-      onLoad: () => frameLoaded(),
-      onFrameMessage: (message) => fromFrame(message),
-      onBye: () => endPreviewWindow(true),
+    const session = openPreviewSession({
+      host: window,
+      desktop: hasDesktop,
+      layout,
+      source: previewWindowSource,
+      onLoad: frameLoaded,
+      onFrameMessage: fromFrame,
+      onReturn: restorePreview,
     });
-    // The desktop app opens its own window and returns null; in a browser null
-    // means the pop-up was blocked.
-    const win = window.open(windowUrl(location, id), "_blank", "popup,width=900,height=1000");
-    if (!hasDesktop && !win) {
-      link.dispose();
+    if (!session) {
       say(m.reader_popup_blocked(), { kind: "problem", id: "reader:popup-blocked" });
       return;
     }
-    popoutLayout = layout;
-    // The new frame starts with its pages as they are, like any fresh frame:
-    // the remembered inversion and zoom are sent again once it has drawn.
+    // A fresh frame needs the remembered inversion and zoom after it draws.
     invertSent = false;
     densitySent = false;
-    popout = { id, link, win };
+    popout = session;
     arrangement.state.layout = "source";
   }
 
-  // Closes the preview window, from here or from the window itself. The
-  // in-pane frame is handed the latest PDF again, as on any other reload.
-  function endPreviewWindow(fromWindow = false) {
-    if (!popout) return;
-    if (!fromWindow) popout.link.close();
-    popout.link.dispose();
+  function previewWindowSource() {
+    return { src: frameSrc, docsOrigin, title: document.title };
+  }
+
+  function restorePreview(previousLayout) {
     popout = null;
-    if (layout === "source") arrangement.state.layout = popoutLayout;
+    if (layout === "source") arrangement.state.layout = previousLayout;
     frameLoaded();
     // The window may have changed the inversion and zoom while the in-pane
     // frame was not listening, so send them again.
@@ -3535,14 +3064,13 @@
   // The reader brought the preview back with the layout switch: the window
   // is no longer needed for it.
   $effect(() => {
-    if (popout && layout !== "source") untrack(() => endPreviewWindow());
+    if (popout && layout !== "source") untrack(() => popout.returnToReader());
   });
 
   // The window's frame follows the in-pane frame's address and origin.
   $effect(() => {
-    const src = frameSrc;
-    const origin = docsOrigin;
-    if (untrack(() => popout)) untrack(() => popout.link.source({ src, docsOrigin: origin, title: document.title }));
+    const source = previewWindowSource();
+    untrack(() => popout?.source(source));
   });
 
   // The kind of frame follows the tree being displayed, including a
@@ -3580,23 +3108,12 @@
   $effect(() => () => steadyBusy.stop());
 
 
-  let previousConnected = null;
-  $effect(() => {
-    previousConnected = connected;
-  });
-
   // In Quarto output mode an edit does not redraw the pane: the draft would
   // replace the real layout. The run's page is put back only if something else
   // is on screen, and the note says it is out of date.
-  async function paintPreview() {
-    if (quartoOutputMode) {
-      if (lastRunPage.sourceGeneration !== schedule.generation) quartoOutputStale = true;
-      if (!runPageShown) showLastRun();
-      return;
-    }
-    runPageShown = false;
-    quartoOutputStale = false;
-    return renderCoordinator.request();
+  async function paintPreview(manual = false) {
+    if (paintsTheFrame && runPreview.hold(quartoOutputMode, previewPath, runPreviewOutput)) return;
+    return manual ? renderPreview.requestManual() : renderCoordinator.request();
   }
 
   // The render itself is `reader/preview-render.js`. What stays here is the
@@ -3607,7 +3124,7 @@
     coordinator: renderCoordinator,
     status: renderStatus,
     framePreview: {
-      publish: (payload, sourceGeneration = null) => framePreview.publish(payload, sourceGeneration),
+      publish: (payload, sourceGeneration = null, identity = "") => framePreview.publish(payload, sourceGeneration, identity),
       clear: () => framePreview.clear(),
     },
     diagnostics: diagnosticPainter,
@@ -3621,8 +3138,7 @@
     // render replaces it.
     lastPage: lastCachedPage,
     rememberPreview: cachePage,
-    onRendered: (identity, projectDigest) => {
-      renderedIdentity = identity;
+    onRendered: (_identity, projectDigest) => {
       if (!mayEdit) renderedProjectDigest = projectDigest || "";
     },
     onEmpty: () => {
@@ -3641,6 +3157,10 @@
       typstOutput,
       buildPreferences: previewPreferences,
       localExecution,
+      buildsHere,
+      mayEdit,
+      suggestOnly,
+      desktop: Boolean(localQuarto.desktop()),
       runDirectory,
       runResults,
       runDirectoryHas,
@@ -3649,14 +3169,8 @@
       viewerPage: viewerView?.page ?? 1,
     }),
     tree: () => treeNow(),
-    gather: (digests, options) => gatherFigures(digests, options),
+    gather: gatherFigures,
     heading: (tree) => headingOf(tree),
-    takeManual: () => {
-      const manual = manualCompile;
-      manualCompile = false;
-      return manual;
-    },
-    manualPending: () => manualCompile,
     onsynctex: (parsed) => { painted.synctex = parsed; },
     send: (message) => tell(message),
     clearDebounce: () => {
@@ -3675,7 +3189,6 @@
     if (readerDisposed) return;
     schedule.bump();
     painted.state.empty = false;
-    refreshReview();
     outlineChanged();
     if (sourceFormat === "quarto" && session && previewPath) {
       const main = previewPath;
@@ -3748,14 +3261,16 @@
   function noteSourceSelection() {
     const range = editor?.selection?.();
     sourceSelected = Boolean(range);
-    sourcePassageNow = range ? sourcePassage(editor.text(), range.from, range.to, session?.paths?.get(range.file) || "") : null;
+    sourcePassageNow = range ? sourcePassage(editor.text(), range.from, range.to, session?.pathOf(range.file) || "") : null;
   }
   // Tasks on a passage take it from the source, where selecting is precise and
   // the text is what the server finds. The rendered selection serves only
   // readers without the source.
   const agentSelection = $derived.by(() => {
     if (sourcePassageNow) return { source: sourcePassageNow, exact: sourcePassageNow.exact };
-    return !mayEdit && pending && !pending.whole ? pending : null;
+    if (mayEdit) return null;
+    const pending = annotationDraft.pending;
+    return pending && !pending.whole ? pending : null;
   });
   function outlineCaretChanged() {
     outlineTextChanged();
@@ -3783,7 +3298,7 @@
     // The format of the file being edited, which is not always the
     // document's: a .bib beside a .tex has comments of its own kind, and
     // stripping .tex comments out of it would blank the wrong runs.
-    const openPath = session?.paths?.get(sourceFile) || "";
+    const openPath = session?.pathOf(sourceFile) || "";
     const format = openPath ? renderers.formatOf(openPath) : sourceFormat;
     const searchTicket = ++sourceSearchGeneration;
     if (format === "latex" && framePreview.preview()?.kind === "texyon") {
@@ -3800,18 +3315,10 @@
       } catch { /* A retired engine cannot locate its preview. */ }
       return;
     }
-    if (format === "latex" && painted.synctex) {
-      const precise = painted.synctex.forward(openPath, synctexLineAt(sourceText, sourceOffset));
-      if (precise) {
-        tell({ type: "synctex-locate", page: precise.page, x: precise.x, y: precise.y });
-        return;
-      }
-    }
-    const place = sync.documentPlaceFor(sourceText, sourceOffset, docText, format);
-    if (place) {
-      tell({ type: "locate", start: place.at, length: place.length, flash });
-      return;
-    }
+    const location = previewLocationForSource({
+      sourceText, sourceOffset, docText, format, openPath, synctex: painted.synctex, flash,
+    });
+    if (location) tell(location);
   }
 
   // Set just before a phone is switched to the source by a jump from the
@@ -3840,7 +3347,7 @@
     if ((offset === null || offset === undefined) && !pdfPoint) return;
     const preview = framePreview.preview();
     const ticket = ++sourceSearchGeneration;
-    let synctex = pdfTarget(pdfPoint);
+    let synctex = sourceLineForPdf(pdfPoint, sourceFormat, painted.synctex, session);
     if (pdfPoint && preview?.kind === "texyon") {
       try {
         const api = await import("../lib/latex/texyon.js");
@@ -3850,14 +3357,9 @@
         synctex = id ? { id, line: precise.line } : null;
       } catch { return; }
     }
-    let text = null;
-    if (!synctex && offset !== null && offset !== undefined) {
-      const found = sync.sourcePlaceInTree(docText, offset, treeNow(), {
-        open: session?.paths?.get(openFile) || "",
-        formatOf: renderers.previewFormatOf,
-      });
-      if (found) text = { id: session.idOf(found.path), at: found.at };
-    }
+    const text = !synctex && offset !== null && offset !== undefined
+      ? sourceTextTarget(docText, offset, treeNow(), session, openFile)
+      : null;
     if (!synctex && !text) return;
     const focus = !compact;
     if (compact) {
@@ -3897,41 +3399,6 @@
     }
   }
 
-  // Where a PDF point lands in the source, as { id, line }, or null when
-  // SyncTeX cannot place it in a file the reader has open to edit. It only
-  // reads state, so jumpToSource can ask before it moves anything.
-  function pdfTarget(pdfPoint) {
-    if (!editing || !editor || sourceFormat !== "latex" ||
-        !painted.synctex || !pdfPoint) return null;
-    const precise = painted.synctex.inverse(Number(pdfPoint.page), Number(pdfPoint.x), Number(pdfPoint.y));
-    const id = precise && session.idOf(precise.path);
-    if (!id) return null;
-    return { id, line: precise.line };
-  }
-
-  // The source offset that matches a place in the preview, or null when there
-  // is none in the open file. SyncTeX is tried first for a PDF point, then the
-  // text the place carried. With `exact` false the words need not match
-  // word-for-word, so a place that landed on a nearby line still counts.
-  function sourceOffsetForPreview(offset, pdfPoint, { exact = true } = {}) {
-    if (!editor || docText === null || !openFile) return null;
-    const text = editor.text();
-    if (typeof text !== "string") return null;
-    // SyncTeX is only for LaTeX. Any other format, or a SyncTeX point that does
-    // not resolve to the open file, falls back to the text the click carried.
-    const precise = pdfPoint && sourceFormat === "latex" && painted.synctex
-      ? painted.synctex.inverse(Number(pdfPoint.page), Number(pdfPoint.x), Number(pdfPoint.y))
-      : null;
-    if (precise && session.idOf(precise.path) === openFile) {
-      // SyncTeX gives a line and no column, so the start of that line is the place.
-      return synctexOffsetOfLine(text, precise.line);
-    }
-    if (offset === null || offset === undefined) return null;
-    const openPath = session?.paths?.get(openFile) || "";
-    const format = openPath ? renderers.formatOf(openPath) : sourceFormat;
-    return sync.sourcePlaceFor(docText, Number(offset) || 0, text, format, { exact });
-  }
-
   // A plain click in the preview puts the source caret where the words clicked
   // are in the source, and scrolls the source to show it. The keyboard stays
   // with the document: the source is moved, not focused. Only the open file is
@@ -3939,11 +3406,14 @@
   // the source is beside the document. On a phone the source instead catches up
   // when the reader switches to it (see followReadingPosition).
   function followPreviewClick(offset, pdfPoint = null) {
-    if (!linked || compact || !editing || comparing !== "" || !editor || docText === null || !openFile) return;
+    if (!linked || compact || !editing || comparing || !editor || docText === null || !openFile) return;
     if (effectiveLayout !== "split" && effectiveLayout !== "source") return;
     // Exact words only: the widening search a double-click allows would, on
     // every single click, now and then land somewhere nearby instead.
-    const at = sourceOffsetForPreview(offset, pdfPoint, { exact: true });
+    const at = sourceOffsetForPreview({
+      offset, pdfPoint, docText, openFile, sourceFormat, session,
+      text: editor.text(), synctex: painted.synctex, exact: true,
+    });
     if (at === null || at === undefined) return;
     clearTimeout(stepTimer);
     previewPlacing = true;
@@ -3980,9 +3450,12 @@
   function followReadingPosition(start, pdfPoint) {
     if (!positionAsked) return;
     positionAsked = false;
-    if (!linked || !compact || !editing || comparing !== "" || !editor || docText === null || !openFile) return;
+    if (!linked || !compact || !editing || comparing || !editor || docText === null || !openFile) return;
     if (activeMobileView !== "source") return;
-    const at = sourceOffsetForPreview(start, pdfPoint, { exact: false });
+    const at = sourceOffsetForPreview({
+      offset: start, pdfPoint, docText, openFile, sourceFormat, session,
+      text: editor.text(), synctex: painted.synctex, exact: false,
+    });
     if (at === null || at === undefined) return;
     clearTimeout(stepTimer);
     // The source pane has only just been shown, so it is laid out next frame.
@@ -4075,7 +3548,7 @@
     sizes: () => prefs.sizes,
     home: () => home,
     blocked: (name) => DEMO && DEMO_OFF.includes(name),
-    leaving: (name) => { if (comparison.kind && comparison.kind !== name) endComparison(); },
+    leaving: (name) => { if (comparing && name !== "history") endComparison(); },
     loadHistory: () => loadHistory(),
   });
   const layout = $derived(arrangement.state.layout);
@@ -4212,7 +3685,7 @@
     }
   });
   $effect(() => {
-    if (comparing === "history") lazy.historyWorkspace.load().catch(() => {});
+    if (comparing) lazy.historyWorkspace.load().catch(() => {});
   });
   // The tabs this browser is offered. Which reader may see which panel is
   // written with the panels, in lib/panels.js; this only says who is asking.
@@ -4234,7 +3707,7 @@
     : "",
   );
   // The height of the demo banner, taken off the workspace so the page does not scroll.
-  let demoBannerHeight = $state(0);
+  let readerBannerHeight = $state(0);
   // Kept current for the background work that consults it.
   $effect(() => {
     const track = () => {
@@ -4279,13 +3752,14 @@
 
   /* --------------------------------------------------------- the phone shell */
 
+  const menuOutputs = $derived({ displayedFormat, latexOutput, typstOutput, markdownOutput, pdfOffered: quartoPdfOffered });
+
   // The layers the phone opens over the document, its header and its bars.
   // `reader/phone.svelte.js` owns what they add up to and what each row does;
   // the effects that tie them to the browser stay here.
   const phone = createPhone({
     arrangement,
     comparing: () => comparing,
-    comparisonSays: () => comparisonSays,
     settingsOpen: () => settingsOpen,
     closeSettings: () => { settingsOpen = false; },
     endComparison: () => endComparison(),
@@ -4295,15 +3769,15 @@
     participants: () => participants,
     role: () => ({ mayEdit, suggestOnly, mayChat, me }),
     title: () => doc.title,
-    source: () => ({ format: sourceFormat, compilesHere, toolbarPath, editing, editorReady: Boolean(editor), figureShown: Boolean(shownFigure) }),
+    source: () => menuSource,
     demo: () => ({ on: DEMO, hint: DEMO_HINT }),
     hasDesktop: () => hasDesktop,
     exportable: () => exportable,
     canExportComments: () => canExportComments,
     can: () => can,
     editGroups: () => editGroups,
-    outputs: () => ({ displayedFormat, latexOutput, typstOutput, markdownOutput, pdfOffered: quartoPdfOffered }),
-    view: () => ({ linked, visual, runCodeOffered, localExecution, explicitRun: runsExplicitly, running: runPhase === "running" }),
+    outputs: () => menuOutputs,
+    view: () => ({ linked, visual, runCodeOffered, localExecution, explicitRun: runsExplicitly, running: runState.phase === "running" }),
     insertMenu: () => insertMenu,
     refreshEditAvailability: () => refreshEditAvailability(),
     chooseFileCommand: (id) => chooseFileCommand(id),
@@ -4536,9 +4010,6 @@
 
   const docxDownload = $derived(renderState.docxArtifact && renderState.docxArtifact.source === schedule.generation && renderState.docxArtifact.navigation === target.navigation ? renderState.docxArtifact : null);
 
-  // The identity of the source the frame was last drawn from, so an export
-  // can tell whether the page on screen is the current document.
-  let renderedIdentity = "";
   let exporting = false;
   // Zag closes a sub-menu only through its own trigger, so the Download list
   // is shut by hand whenever the bar stops showing File.
@@ -4564,9 +4035,9 @@
       // another format.
       const tree = capturePreviewTree(treeNow());
       const format = displayedFormat;
-      const preview = framePreview.preview();
-      const previewIdentity = renderedIdentity;
+      const reusablePreview = framePreview.exportPreview();
       const local = exportsLocally;
+      const exportRunDirectory = runDirectory;
       const resultsFiles = resultsFilesFor(tree.main);
       // A figure that could not be fetched, or that is in neither the project
       // nor the last run, becomes a placeholder: the export is never refused.
@@ -4574,8 +4045,7 @@
       if (Object.keys(tree.digests || {}).length) {
         const { held, missing } = await gatherFigures(tree.digests);
         unfetched = missing.length;
-        tree.assets = held.assets;
-        tree.urls = { ...(tree.urls || {}), ...held.urls };
+        attachRenderFigures(tree, held);
       }
       const file = await exportFile({
         target,
@@ -4584,10 +4054,19 @@
         title: await headingOf(tree),
         slug: SLUG,
         project: SLUG,
-        preview,
-        previewCurrent: Boolean(previewIdentity) && previewIdentity === await renderers.snapshotDigest(tree),
+        preview: reusablePreview?.preview,
+        previewCurrent: Boolean(reusablePreview && reusablePreview.identity === await renderers.snapshotDigest(tree)),
         resultsFiles,
-        render: renderers.render,
+        render: (source, title, options = {}) => renderers.render(source, title, {
+          ...options,
+          canExecute: () => (
+            local && !readerDisposed && buildsHere && mayEdit && !suggestOnly
+            && readBuildPreferences(buildScope(), format).backend === "local"
+            && Boolean(localQuarto.desktop())
+            && Boolean(source.main && source.main in (liveTreeNow().texts || {}))
+            && (["quarto", "typst"].includes(format) ? runDirectory === exportRunDirectory && runDir.usable : localExecution)
+          ),
+        }),
         run: pandoc,
         local,
       });
@@ -4600,7 +4079,8 @@
         toaster.dismiss(id);
       }
     } catch (error) {
-      say(error.message || m.readerc_export_failed({ target: target.toUpperCase() }), { kind: "problem", id });
+      const message = error?.name === "AbortError" || error?.name === "Canceled" ? null : error?.message;
+      say(message || m.readerc_export_failed({ target: target.toUpperCase() }), { kind: "problem", id });
     } finally {
       exporting = false;
     }
@@ -4693,6 +4173,7 @@
   const workspace = createWorkspace({
     slug: SLUG,
     key: KEY,
+    canEdit: () => lifecycle.capabilities.directory,
     arrivedFile: ARRIVED_FILE,
     say: (message) => say(message, { id: "reader:files-moved" }),
     paint: () => paintPreview(),
@@ -4705,10 +4186,11 @@
   // page, so the places last as long as this one. A session that is replaced
   // on a reconnect keeps its file ids, and a place whose file is gone is skipped.
   const jumps = createJumps();
-  const fileExists = (id) => Boolean(session?.paths?.get(id));
-  // Whether there is a text to edit yet. The directory arrives after the
-  // session joins, and the editor has nothing to bind to before then.
-  const sourceBound = $derived(Boolean(session && persistence.joined && files.some((file) => file.kind === "text")));
+  const fileExists = (id) => files.some((file) => file.id === id);
+  // The directory can arrive from the room or a usable local graph. A socket
+  // loss keeps authorized text available; a capability change closes editing.
+  const sourceBound = $derived(Boolean(lifecycle.capabilities.source && (persistence.joined || session.usable)
+    && files.some((file) => file.kind === "text")));
   const folders = $derived(ws.folders);
   const openFile = $derived(ws.openFile);
   const rules = $derived(ws.rules);
@@ -4744,8 +4226,6 @@
     return () => clearTimeout(timer);
   });
   const figureUrl = $derived(ws.figureUrl);
-  // Test whether a file path can be displayed as an image in the figure view.
-  const isDisplayableImage = (path) => /\.(?:png|jpg|jpeg|gif|svg|webp)$/i.test(path);
   let outlineActiveFrom = $state(null);
   let outlineRevision = $state(0);
   // Bumped on every change to the project's files, so the Search panel
@@ -4779,18 +4259,26 @@
   // The path of the file the preview is locked on. The lock itself is held by
   // the target, by identity, so a rename keeps it.
   const lockedPath = $derived(files.find((file) => file.id === lockedFile)?.path || "");
-  const toolbarPath = $derived(files.find((file) => file.id === openFile)?.path || "");
-  const openTextPath = $derived(files.find((file) => file.id === openFile && file.kind === "text")?.path || "");
+  const openFileEntry = $derived(files.find((file) => file.id === openFile) ?? null);
+  const toolbarPath = $derived(openFileEntry?.path || "");
+  const menuSource = $derived({
+    format: sourceFormat, compilesHere, toolbarPath, editing,
+    editorReady: Boolean(editor), figureShown: Boolean(shownFigure),
+  });
+  const openTextPath = $derived(openFileEntry?.kind === "text" ? toolbarPath : "");
   const previewNoteItems = $derived(previewNotes({
     openPath: toolbarPath,
-    openIsText: files.find((file) => file.id === openFile)?.kind === "text",
+    openIsText: openFileEntry?.kind === "text",
     target: { path: previewPath, reason: previewReason },
   }));
   const editorFormat = $derived(toolbarPath ? renderers.formatOf(toolbarPath) : sourceFormat);
   const visual = $derived(visualTrial.configured ? visualTrial.visualFor(editorFormat) : visualPreference);
-  // The visual layer draws only the formats in VISUAL_FORMATS, so the toggle is offered for those alone.
-  // The visual layer reads Quarto as Markdown.
-  const visualAvailable = $derived(VISUAL_FORMATS.has(editorFormat === "quarto" ? "markdown" : editorFormat));
+  const visualAvailable = $derived(supportsFormat(editorFormat));
+  const visualRunFormat = $derived(target.state.sourceEntry
+    ? renderers.formatOf(target.state.sourceEntry)
+    : editorFormat);
+  const usesSharedResults = $derived(runsExplicitly || (sourceOpen && visual && Boolean(openTextPath)
+    && (visualRunFormat === "quarto" || visualRunFormat === "typst")));
   // Says which file the pane shows when the open file is drawn inside the
   // file that includes it. A locked preview has no chip: the solid eye in
   // Files says it.
@@ -4897,10 +4385,8 @@
     // events are the directory's is the session's to say: the list moves with
     // four maps, not one.
     if (active.directoryChanged(events)) refreshFiles();
-    if (needsSourceRefresh(events)) {
-      sourceChanged({ remote: by === "import" });
-      schedule.scheduleTarget();
-    }
+    sourceChanged({ remote: by === "import" });
+    schedule.scheduleTarget();
   }
 
   function refreshPeers() {
@@ -4918,7 +4404,7 @@
   // preview. Only somebody with no source pane ever does: for them a file
   // that cannot be previewed has nowhere else to be shown.
   let viewing = $state(false);
-  const heldFile = $derived(!mayEdit && viewing ? files.find((file) => file.id === openFile) || null : null);
+  const heldFile = $derived(!mayEdit && viewing ? openFileEntry : null);
 
   // A failure is reported once the render has settled as failed. One that a
   // retry is already superseding is not.
@@ -4964,15 +4450,12 @@
   // nothing on it yet, which would show the viewer's own empty page.
   const waitingUp = $derived(waitingShown || (waitingNeeded && !frameHasPage));
 
-  // Somebody who cannot edit has no source pane. Choosing a file opens it as
-  // it does for an editor, and the preview follows it there or into the file
-  // that includes it. A figure, or a text with no preview anywhere, is shown
-  // read only in place of the preview until the reader goes back to it.
+  // A figure or text without a preview is shown read only in the document pane.
   function viewTheFile(file) {
     if (openFile !== file.id) outlineActiveFrom = null;
     workspace.show(file);
     const texts = projection.state.project?.texts || {};
-    viewing = file.kind !== "text" || previewTarget({ open: file.path, locked: lockedPath, texts }).reason === "none";
+    viewing = file.kind !== "text" || !previewForReader(file.path, lockedPath, texts);
     if (compact) arrangement.showMobileView("document");
   }
 
@@ -4981,15 +4464,6 @@
     ws.figure = null;
     const previewed = files.find((file) => file.kind === "text" && file.path === previewPath);
     if (previewed) ws.openFile = previewed.id;
-  }
-
-  // On a phone, a tap in Files shows the preview when the preview would show
-  // that file. A figure, a file with no preview of its own, or a preview
-  // locked on another file opens the source instead.
-  function previewsOnTap(file) {
-    if (file.kind !== "text") return false;
-    const target = previewTarget({ open: file.path, locked: lockedPath, texts: liveTreeNow().texts });
-    return Boolean(target.path) && (!lockedPath || lockedPath === file.path);
   }
 
   function openTheFile(file, { fromList = false } = {}) {
@@ -5002,12 +4476,25 @@
     // Choosing a file is asking to see it, so an arrangement with no source
     // pane makes room for one.
     if (mayEdit && !compact && layout === "document") arrangement.state.layout = "split";
-    if (mayEdit) arrangement.showMobileView(fromList && compact && previewsOnTap(file) ? "document" : "source");
+    if (mayEdit) {
+      const showPreview = fromList && compact && file.kind === "text"
+        && previewOnFileTap(file.path, lockedPath, liveTreeNow().texts);
+      arrangement.showMobileView(showPreview ? "document" : "source");
+    }
   }
 
-  // An outline entry is a source navigation command. It may be the first
-  // source command in a document-only or compact view, so mount the lazy
-  // editor before asking it to move the caret.
+  // Outline and search can be the first source commands in a document-only
+  // or compact view. Open the file even for readers without an editor.
+  async function openSourceEditor(file, { requireCurrentFile = false } = {}) {
+    openTheFile(file);
+    if (!mayEdit) return false;
+    if (!editing) await startEditing();
+    if (readerDisposed || (requireCurrentFile && file.id !== openFile)) return false;
+    arrangement.showMobileView("source");
+    await tick();
+    return true;
+  }
+
   async function openOutlineHeading(heading) {
     if (!mayEdit || !session || !heading) return;
     const id = openFile;
@@ -5016,11 +4503,7 @@
     rememberPlace(id, heading.from);
     outlineActiveFrom = heading.from;
     const revision = outlineRevision;
-    openTheFile(file);
-    if (!editing) await startEditing();
-    if (readerDisposed || id !== openFile) return;
-    arrangement.showMobileView("source");
-    await tick();
+    if (!await openSourceEditor(file, { requireCurrentFile: true })) return;
     if (readerDisposed || id !== openFile || revision !== outlineRevision || !editor
         || !outlineHeadings.some((item) => item.from === heading.from)) return;
     if (editor.goToIn) editor.goToIn(id, heading.from);
@@ -5042,7 +4525,8 @@
     const format = outlineFormat;
     const count = outlineHeadings.length;
     let moved = null;
-    await replaceInFile(id, (text) => {
+    const applied = await replaceInFile(id, (text) => {
+      if (id !== openFile) return [];
       const headings = extractOutline(text, format);
       if (headings.length !== count || headings[index]?.from !== heading.from
           || headings[index]?.title !== heading.title) return [];
@@ -5053,36 +4537,78 @@
       moved = plan.from;
       return plan.edits;
     });
-    return moved;
+    return applied ? moved : null;
   }
 
-  // A search result is a place in the source. Like an outline entry, it may be
-  // the first source command in a document-only or compact view, so the lazy
-  // editor is mounted before it is asked to select anything. Someone who may
-  // only read has no source pane: the file is opened and that is all. `focus`
-  // false leaves the cursor in the search box, for stepping with Enter.
-  async function openSearchResult({ id, from, to, focus = true }) {
+  // `focus` false leaves the cursor in the search box for stepping with Enter.
+  async function openSearchResult({ id, text, from, to, focus = true }) {
     const file = files.find((entry) => (entry.id || entry.path) === id && entry.kind === "text");
     if (!file) return;
+    const active = session;
+    const containerId = active?.textOf(id)?.id;
     rememberPlace(file.id, from);
-    openTheFile(file);
-    if (!mayEdit) return;
-    if (!editing) await startEditing();
-    if (readerDisposed) return;
-    arrangement.showMobileView("source");
-    await tick();
-    editor?.selectIn?.(id, from, to, { focus });
+    if (!await openSourceEditor(file, { requireCurrentFile: true })) return;
+    if (readerDisposed || !active || session !== active || openFile !== id) return;
+    const current = readSearchReplacementText(active, id, containerId);
+    const range = searchRangesInCurrentText(text, current, [{ from, to }])?.[0];
+    if (!range) return;
+    editor?.selectIn?.(id, range.from, range.to, { focus });
   }
 
-  // The edits are planned here, after the editor is ready, from the file's text
-  // as it is now: a collaborator's edit made while the editor was mounting
-  // cannot leave the offsets pointing at the wrong place.
-  async function replaceInFile(id, plan) {
-    if (!mayEdit || !session) return;
+  function replacementReady(active) {
+    return !!active && !readerDisposed && mayEdit && session === active && !!editor?.replaceOutcome;
+  }
+
+  async function prepareReplacement() {
     if (!editing) await startEditing();
     await tick();
-    const edits = plan(searchTextOf(id));
-    if (edits.length) editor?.replaceIn?.(id, edits);
+  }
+
+  function reportReplacementFailure(partial = false) {
+    if (readerDisposed) return;
+    say(partial ? m.reader_replace_partial() : m.reader_replace_unavailable(),
+      { kind: "problem", id: "reader:replace-unavailable" });
+  }
+
+  // Plan after the editor is ready so mounting cannot invalidate the offsets.
+  async function replaceInFile(id, plan) {
+    const active = session;
+    const containerId = active?.textOf(id)?.id;
+    if (mayEdit && containerId) {
+      await prepareReplacement();
+      if (replacementReady(active)) {
+        const text = readSearchReplacementText(active, id, containerId);
+        if (text !== undefined) {
+          const edits = plan(text);
+          if (!edits.length) return true;
+          const { accepted, committed } = editor.replaceOutcome(id, edits);
+          if (accepted) return true;
+          reportReplacementFailure(committed);
+          return false;
+        }
+      }
+    }
+    reportReplacementFailure();
+    return false;
+  }
+
+  async function replaceInFiles(targets, options, replacement) {
+    if (!targets.length) return;
+    const active = session;
+    if (!mayEdit || !active || shownFigure) {
+      reportReplacementFailure();
+      return;
+    }
+    const containers = new Map(targets.map(({ id }) => [id, active.textOf(id)?.id]));
+    await prepareReplacement();
+    const result = applySearchReplacements(
+      targets, options, replacement,
+      (id) => replacementReady(active) && !shownFigure
+        ? readSearchReplacementText(active, id, containers.get(id))
+        : undefined,
+      (id, edits) => editor.replaceOutcome(id, edits),
+    );
+    if (result !== "applied") reportReplacementFailure(result === "partial");
   }
 
   // The bytes of the figure being looked at are fetched by the workspace;
@@ -5262,6 +4788,7 @@
       // disconnects, which the socket closing does on its own; this is only
       // this browser letting go of its half.
       readerDisposed = true;
+      runLifecycle.stop();
       // A page compiled in the last few seconds is still waiting out its
       // settling pause. Leaving is the moment it is worth most: it is the
       // page this document will open with next time.
@@ -5269,23 +4796,23 @@
       renderCoordinator.invalidate();
       target.bump();
       renderers.cancelPreview();
-      clearTimeout(reviewTimer);
+      review.dispose();
       clearTimeout(outlineTimer);
       schedule.dispose();
       projection.dispose();
       boot.dispose();
-      if (popout) {
-        popout.link.close();
-        popout.link.dispose();
-      }
+      popout?.dispose();
       framePreview.dispose();
       stopLatex();
       pendingChat?.dispose();
-      changesUnsubscribe?.();
-      changesUnsubscribe = null;
       followAnnotations?.();
       followAnnotations = null;
-      lifecycle.close();
+      // A page teardown is best effort, but flush the session's current local
+      // persistence target before its resources are retired. The lifecycle
+      // owner reports failure internally and still invalidates callbacks.
+      void lifecycle.close({ teardown: true }).catch((error) => {
+        warn(String(error), "reader:close-failed");
+      });
     };
   });
 
@@ -5309,8 +4836,10 @@
     localCopyRunning = true;
     const server = location.origin;
     const identity = { server, documentId: doc.document_id, slug: SLUG, createdAt: doc.created_at };
+    const recordTask = rememberProject({ ...doc, slug: SLUG, server });
+    preparingOfflineRecord = recordTask;
     (async () => {
-      const record = await rememberProject({ ...doc, slug: SLUG, server });
+      const record = await recordTask;
       // The page shell is cached with the local copy, so the landing page can
       // list local projects when the server cannot be reached. Until it is
       // cached the record has no shellReady, and the next attempt tries again.
@@ -5340,6 +4869,14 @@
   // browser. The one case left is work that has reached neither.
   function beforeUnload(event) {
     if (atRisk) event.preventDefault();
+  }
+
+  /** @param {PageTransitionEvent} event */
+  function pageHidden(event) {
+    keepPlace();
+    popout?.requestClose();
+    // A cached page resumes with the same editor and session.
+    if (!event.persisted) session?.leave();
   }
 
   // The arrangement is changed often enough to be worth a key. Ctrl-\ is what
@@ -5485,7 +5022,6 @@
   const EDIT_COMMANDS = [
     "undo", "redo", "cut", "copy", "paste", "paste-plain", "select-all", "find", "replace", "bold", "italic",
     "link", "comment", "numbered-list", "bulleted-list", "heading-1", "heading-2", "heading-3", "heading-4", "heading-5", "heading-6",
-    "visual-show-source",
   ];
   const LAYOUT_COMMANDS = ["linked", "show-in-preview", "show-in-source", "layout-source", "layout-document", "layout-split", "side-left", "side-right"];
   const TEXT_SIZE_COMMANDS = ["text-bigger", "text-smaller", "text-reset"];
@@ -5640,7 +5176,7 @@
       return;
     }
     untrack(() => {
-      if (linked && editing && comparing === "") askReadingPosition();
+      if (linked && editing && !comparing) askReadingPosition();
     });
   });
 
@@ -5653,7 +5189,7 @@
   }, "body > nav, .mobile-mode-switch, .tool-band-slot"));
 </script>
 
-<svelte:window bind:innerWidth={arrangement.state.width} onresize={() => (arrangement.state.unit = measure())} onkeydown={shortcut} onbeforeunload={beforeUnload} onpagehide={() => { keepPlace(); popout?.link.close(); session?.leave(); }} />
+<svelte:window bind:innerWidth={arrangement.state.width} onresize={() => (arrangement.state.unit = measure())} onkeydown={shortcut} onbeforeunload={beforeUnload} onpagehide={pageHidden} />
 
 {#snippet faceSwitch()}
   <div class="face-switch" role="group" aria-label={m.readerd_workspace_view()}>
@@ -5676,19 +5212,19 @@
   {/if}
 {/snippet}
 {#snippet runStatus()}
-  {#if runPhase === "running"}<RunStatus since={runStartedAt} onstop={stopRun} tool={sourceFormat === "typst" ? "calepin" : "quarto"} />
-  {:else if quartoOutputMode && quartoOutputStale}<p class="quarto-output-stale">{m.readerd_quarto_output_stale()}</p>{/if}
+  {#if entryRun.phase === "running"}<RunStatus since={entryRun.startedAt} onstop={stopRun} tool={sourceFormat === "typst" ? "calepin" : "quarto"} />
+  {:else if quartoOutputMode && runPreview.stale}<p class="quarto-output-stale">{m.readerd_quarto_output_stale()}</p>{/if}
 {/snippet}
 {#snippet localExecutionControl()}
   {#if runCodeOffered && runsExplicitly}
-    <RunButton phase={runPhase} stale={staleCount} {lastRunAt} onrun={runCode} onstop={stopRun} emphasis={quartoOutputMode && quartoOutputStale}
+    <RunButton phase={runState.phase === "running" ? "running" : entryRun.phase} stale={staleCount} {lastRunAt} onrun={runCode} onstop={stopRun} emphasis={quartoOutputMode && runPreview.stale}
       canRefresh={sourceFormat === "quarto"} onrefresh={() => runCode({ refreshCache: true })}
       share={shareResults} onshare={setShareResults}
       directoryName={runDir.status?.path ? leaf(runDir.status.path) : ""}
       directoryPath={runDir.status?.path ? runDir.shorten(runDir.status.path) : ""}
       directoryMissing={Boolean(runDir.status?.path) && !runDir.usable}
       ondirectory={chooseRunDirectory}
-      canViewLast={Boolean(lastRunPage && lastRunPage.path === previewPath) && runPhase !== "running"}
+      canViewLast={paintsTheFrame && runPreview.hasPage(previewPath, runPreviewOutput) && runState.phase !== "running"}
       onviewlast={showLastRun} />
   {:else if runCodeOffered}
     <label class="bar-toggle" data-tip={m.readerd_run_code_hint()}>
@@ -5700,8 +5236,18 @@
   {/if}
 {/snippet}
 
-{#if DEMO}
-  <div class="demo-banner" role="status" bind:clientHeight={demoBannerHeight}>
+{#if closeFailed}
+  <div class="reader-banner" bind:clientHeight={readerBannerHeight}>
+    <span role="status">{m.readerb_edits_unsaved()}</span>
+    <button type="button" class="btn btn-sm lp-control-neutral" disabled={closeInProgress} onclick={reloadAfterClose}>{m.common_retry()}</button>
+  </div>
+{:else if previousSource && mayEdit && suggestOnly}
+  <div class="reader-banner" bind:clientHeight={readerBannerHeight}>
+    <span role="status">{m.reader_offline_previous_source()}</span>
+    <button type="button" class="btn btn-sm lp-control-neutral" disabled={recoveryBusy} onclick={downloadPreviousSource}>{m.reader_offline_download_previous_source()}</button>
+  </div>
+{:else if DEMO}
+  <div class="reader-banner" role="status" bind:clientHeight={readerBannerHeight}>
     <span>{m.readerd_demo_banner()}</span>
     <span class="demo-banner-actions">
       <a class="btn btn-sm lp-control-brand" href="/signin">{m.common_sign_in()}</a>
@@ -5753,10 +5299,10 @@
   {/snippet}
   {#snippet menus()}
     <Menus role={{ mayEdit, suggestOnly, me, canSeeSharing, canPublish, canExportComments }} demo={DEMO} demoHint={DEMO_HINT} {tabs} {hasDesktop}
-      source={{ format: sourceFormat, compilesHere, toolbarPath, editing, editorReady: Boolean(editor), figureShown: Boolean(shownFigure) }}
+      source={menuSource}
       {exportable}
       view={{ compact, activeMobileView, layout, sourceSide, editorShare: sizes[PANES.editor.key], linked, visual }}
-      outputs={{ displayedFormat, latexOutput, typstOutput, markdownOutput, pdfOffered: quartoPdfOffered }}
+      outputs={menuOutputs}
       {can} keys={MENU_KEYS} {editGroups} bind:downloadOpen
       onfile={(command) => void chooseFileCommand(command)}
       onedit={chooseEditCommand}
@@ -5764,7 +5310,7 @@
       onview={chooseViewCommand}
       onhelp={(id) => void runCommand(id)}>
       {#snippet insert()}
-        <InsertMenu bind:this={insertMenu} getContext={insertContext} oninsert={applyInsertion} onupload={uploadInsertAsset} onpreview={previewInsertAsset} onpalette={(id) => void openPalette(id)} keys={{ symbols: MENU_KEYS.symbols, math: MENU_KEYS.math }} oncancel={(context) => editor?.releaseInsertContext?.(context)} onfocus={() => editor?.focus?.()} onzoterosearch={localQuarto.desktop() && !suggestOnly ? (query) => editor?.zoteroSearch?.(query) : null} onzoteroimport={suggestOnly ? undefined : (items, bibPath) => editor?.importZoteroItems?.(items, bibPath)} ontargets={() => editor?.bibliographyImportTargets?.() ?? { files: [], declared: false }} ondoilookup={suggestOnly ? null : (text) => editor?.lookupDoi?.(text)} ondoiimport={suggestOnly ? undefined : (entries, bibPath) => editor?.importDoiEntries?.(entries, bibPath)} disabled={!mayEdit || !editor} demo={DEMO} />
+        <InsertMenu bind:this={insertMenu} getContext={insertContext} oninsert={applyInsertion} onupload={uploadInsertAsset} onpreview={previewInsertAsset} onpalette={(id) => void openPalette(id)} keys={{ symbols: MENU_KEYS.symbols, math: MENU_KEYS.math }} oncancel={(context) => editor?.releaseInsertContext?.(context)} onfocus={() => editor?.focus?.()} onzoterosearch={localQuarto.desktop() && !suggestOnly ? (query) => editor?.zoteroSearch?.(query) : null} onzoteroimport={suggestOnly ? undefined : (items, bibPath, context) => editor?.importZoteroItems?.(items, bibPath, context)} ontargets={() => editor?.bibliographyImportTargets?.() ?? { files: [], declared: false }} ondoilookup={suggestOnly ? null : (text) => editor?.lookupDoi?.(text)} ondoiimport={suggestOnly ? undefined : (entries, bibPath, context) => editor?.importDoiEntries?.(entries, bibPath, context)} disabled={!mayEdit || !editor} demo={DEMO} />
       {/snippet}
     </Menus>
   {/snippet}
@@ -5806,7 +5352,7 @@
       class:no-comments={!shown.comments} class:source-right={sourceSide === "right"}
       class:mobile-document={activeMobileView === "document"} class:mobile-source={activeMobileView === "source"}
       class:mobile-sidebar={activeMobileView === "sidebar"} class:adapted={compact} class:phone-tabs={tabsShown} class:bar-hidden={barHidden && !compact}
-      style="height: calc(100dvh - var(--librepaper-bar-visible, var(--librepaper-bar)) - {demoBannerHeight}px - var(--librepaper-phone-chrome, 0px));{compact ? ` --librepaper-phone-chrome: calc(${phoneChrome});` : ''} --librepaper-activity: {px(ACTIVITY_WIDTH, unit)}px; --librepaper-editor: {pixels(PANES.editor, panes)}px; --librepaper-sidebar: {pixels(PANES.sidebar, panes)}px">
+      style="height: calc(100dvh - var(--librepaper-bar-visible, var(--librepaper-bar)) - {readerBannerHeight}px - var(--librepaper-phone-chrome, 0px));{compact ? ` --librepaper-phone-chrome: calc(${phoneChrome});` : ''} --librepaper-activity: {px(ACTIVITY_WIDTH, unit)}px; --librepaper-editor: {pixels(PANES.editor, panes)}px; --librepaper-sidebar: {pixels(PANES.sidebar, panes)}px">
   <!-- What this page is. The title is in the bar, where it is a span beside
        the menus rather than a heading, so the one heading a screen reader
        looks for first is here instead: said once, seen by nobody. -->
@@ -5826,25 +5372,6 @@
     </PanelBoundary>
   {/snippet}
 
-  <!-- The figure being looked at: wherever it is shown, it is shown this way. -->
-  {#snippet figureBody()}
-    <div class="figureview">
-      {#if !isDisplayableImage(shownFigure.path) && !shownFigure.path.toLowerCase().endsWith(".pdf")}
-        <div class="notyet">
-          <p class="lp-text-secondary text-sm">{m.readerd_figure_not_displayable({ name: basename(shownFigure.path) })}</p>
-        </div>
-      {:else if !figureUrl}
-        <p>{m.readerd_figure_fetching({ path: shownFigure.path })}</p>
-      {:else if shownFigure.path.toLowerCase().endsWith(".pdf")}
-        <object data={figureUrl} type="application/pdf" title={shownFigure.path}>
-          <p>{shownFigure.path}</p>
-        </object>
-      {:else}
-        <img src={figureUrl} alt={shownFigure.path} />
-      {/if}
-    </div>
-  {/snippet}
-
   {#snippet outlinePanel()}
     <PanelBoundary name="the outline">
     {#key toolbarPath}
@@ -5855,10 +5382,10 @@
 
   {#snippet searchPanel()}
     <PanelBoundary name="the search panel">
-    <!-- No replace beside a figure: the editor is not mounted then, so replaceInFile would do nothing. -->
+    <!-- A figure takes the place of the source editor. -->
     <Search files={searchFiles} textsFor={searchTexts}
       revision={searchRevision} active={panel === "search" && shown.comments} canReplace={mayEdit && !shownFigure} seed={searchSeed}
-      onopen={openSearchResult} onreplace={replaceInFile}
+      onopen={openSearchResult} onreplaceall={replaceInFiles}
       onquery={(options) => (searchMarksQuery = options)} />
     </PanelBoundary>
   {/snippet}
@@ -5868,8 +5395,7 @@
     {#if lazy.agent.component}
     {@const Agent = lazy.agent.component}
     <Agent open={panel === "agent" && shown.comments} slug={SLUG} link={linkFor(SLUG)} canShare={doc.role === "owner"}
-      path={session?.paths?.get(openFile) || ""} selection={agentSelection}
-      revision={agentSelection?.revision || ""} request={assistantRequest}
+      path={files.find((file) => file.id === openFile)?.path || ""} selection={agentSelection} request={assistantRequest}
       {comments} changes={changeRows} {diagnostics} onreview={reviewAssistantResults} onpreview={previewAssistant}
       onsettings={() => openSettings("agents")} userName={identity || doc.commenting_as || m.common_you()}
       bind:waiting={agentWaiting} />
@@ -5890,11 +5416,11 @@
       ondelete={askDelete} ondeletemany={askDeleteMany} onreply={reply} onedit={edit}
       onagent={agentOffered ? askCommentAssistant : undefined}
       onattach={mayEdit ? attachComment : undefined} attachable={sourceSelected}
-      {composing} {needsLogin} signInHref={signInHref()}
+      composing={annotationDraft.composing} {needsLogin} signInHref={signInHref()}
       page={annotations.state.page}
       onloadmore={() => void annotations.loadMore()}
       onloadreplies={(comment) => void annotations.loadReplies(comment)}
-      oncommentsend={sendDraft} oncommentcancel={cancelDraft} oncommentdocument={commentOnDocument} />
+      oncommentsend={sendDraft} oncommentcancel={annotationDraft.cancel} oncommentdocument={commentOnDocument} />
     {@render pendingRecovery("collaboration")}
     </PanelBoundary>
   {/snippet}
@@ -5939,7 +5465,7 @@
       provenance={renderState.lastLatexResult?.provenance || null}
       attempts={renderState.lastLatexResult?.attempts || []}
       onagent={agentOffered ? askDiagnostic : undefined}
-      log={runsExplicitly && runLog ? runLog : renderState.lastLatexResult?.log || renderState.lastLog || ""}
+      log={entryRun.log || renderState.lastLatexResult?.log || renderState.lastLog || ""}
       logOpen={renderState.lastLatexResult ? undefined : false} />
     </PanelBoundary>
   {/snippet}
@@ -6015,14 +5541,14 @@
 
   {#if sourceOpen}
     <!-- svelte-ignore a11y_no_static_element_interactions -->
-    <section id="reader-source" use:linkedEditorScroll class="editorpane" class:away={!shown.source} class:comparing={comparing !== ""}
+    <section id="reader-source" use:linkedEditorScroll class="editorpane" class:away={!shown.source} class:comparing={comparing}
              role={compact && modeSwitchShown ? "tabpanel" : undefined} aria-labelledby={compact && modeSwitchShown ? "mode-tab-source" : undefined}
              ondragover={(event) => event.preventDefault()} ondrop={dropped}>
       <!-- A figure has no editor. Choosing one shows it: an image as itself,
            a PDF through the browser's own viewer, which shows the first page
            without this application carrying a PDF renderer of its own. -->
       {#if comparing && !gitConflictPath && !gitFile}
-        <ComparisonBar says={comparisonSays} onclose={() => { endComparison(); if (compact) arrangement.showMobileView("sidebar"); }} />
+        <ComparisonBar says={m.readerb_version_history()} onclose={() => { endComparison(); if (compact) arrangement.showMobileView("sidebar"); }} />
       {/if}
       {#if gitConflictPath}
         {#if lazy.gitConflictWorkspace.component}
@@ -6034,7 +5560,7 @@
           {@const GitFileWorkspace = lazy.gitFileWorkspace.component}
           <GitFileWorkspace connection={webConnection} path={gitFile.path} side={gitFile.side} onclose={closeGitFile} />
         {/if}
-      {:else if comparing === "history"}
+      {:else if comparing}
         {#if lazy.historyWorkspace.component}
           {@const HistoryWorkspace = lazy.historyWorkspace.component}
           <HistoryWorkspace source={historySource} versions={labels} canEdit={mayEdit && !suggestOnly} onrestore={restoreLabel}
@@ -6042,15 +5568,15 @@
             downloading={downloadingSha} downloadProblem={downloadProblem} />
         {/if}
       {:else if shownFigure}
-        {@render figureBody()}
+        <FigureView path={shownFigure.path} url={figureUrl} />
       {:else if Editor && sourceBound}
         <PanelBoundary name="the source editor">
-        <Editor bind:this={editor} searchQuery={searchMarksQuery} {session} format={editorFormat} file={openFile} entry={previewPath} {keys} {completion} {brackets} {latexAssist} {proofing} {dialect} {check} {visual} {cleanView} oncleanview={(value) => cleanView = Boolean(value)} imageUrl={figureUrlFor} figureBytes={(digests) => figures.gather(SLUG, digests, authHeaders(KEY), { urls: false }).then((held) => held.assets)} resultsFiles={() => resultsFilesFor(previewPath)} resultsRevision={runResults && runResults.path === previewPath ? `${runResults.path}|${runResults.updatedAt}` : ""} quartoResults={(path) => quartoResultsFor(path)} {rules} tracking={tracking || suggestOnly} {suggestOnly} me={trackingMe} {selectedChange} editable={mayEdit}
+        <Editor bind:this={editor} searchQuery={searchMarksQuery} {session} format={editorFormat} file={openFile} entry={previewPath} {keys} {completion} {brackets} {latexAssist} {proofing} {dialect} {check} {visual} {cleanView} oncleanview={(value) => cleanView = Boolean(value)} imageUrl={figureUrlFor}
+                figureEntry={visualRunFormat === "quarto" ? target.state.sourceEntry : ""} resultsFiles={visualResultsFiles} quartoResults={quartoResultsFor} {rules} tracking={tracking || suggestOnly} {suggestOnly} me={trackingMe} {selectedChange} editable={mayEdit}
                   annotating={mayEdit && mayChat} onannotate={annotateSource}
                   onbibliography={bibliographyAnalyzed} onchange={outlineTextChanged} oncaret={outlineCaretChanged} onsave={reportPersistence} onquit={showDocumentAlone}
                   oncomment={(id) => focusAnnotation(comments.find((item) => String(item.id) === String(id))?.id, { focus: false })}
                   onchangeselect={selectChangeFromSource} onEditInSource={editRejectedVisualInSource}
-                  onformatstate={refreshEditAvailability}
                   authorship={authorsActive && authorsMap ? { authors: authorsMap, only: authorsOnly } : null}
                   onauthorship={(summary) => (authorsSummary = summary)}
                   onfilechange={(id) => { ws.openFile = id; outlineActiveFrom = null; ws.figure = null; noteSourceSelection(); }} />
@@ -6100,7 +5626,7 @@
         <button class="btn btn-sm lp-control-tonal-brand" onclick={backToPreview}>{m.readerd_back_to_preview()}</button>
       </div>
       {#if heldFile.kind === "asset" && shownFigure}
-        {@render figureBody()}
+        <FigureView path={shownFigure.path} url={figureUrl} />
       {:else}
         <pre class="fileview-text">{projection.state.project?.texts?.[heldFile.path] ?? ""}</pre>
       {/if}
@@ -6262,7 +5788,7 @@
            notice={previewChip ? previewNotice : undefined}
            cover={painted.state.empty ? emptyCover : waitingUp ? waitingCover : undefined}
            status={runStatus}
-           dimmed={runsExplicitly && (runPhase === "running" || runPhase === "failed")}
+           dimmed={entryRun.phase === "running" || entryRun.phase === "failed"}
            busy={previewBusy && !waitingUp}
            progress={!waitingUp ? waitProgress : null}
            away={documentNeedsSignIn || Boolean(heldFile) || !shown.document || (noCompiler || failedBeforeRender) || Boolean(projection.state.unreadable) || Boolean(previewCard)} />
@@ -6451,7 +5977,7 @@
     font-size: var(--text-xs);
     pointer-events: none;
   }
-  .demo-banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--spacing) calc(var(--spacing) * 3); padding: calc(var(--spacing) * 1.5) var(--panel-padding, calc(var(--spacing) * 4)); border-bottom: 1px solid var(--color-border-strong); background: var(--color-subtle); color: var(--color-text); font-size: var(--text-sm); }
+  .reader-banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--spacing) calc(var(--spacing) * 3); padding: calc(var(--spacing) * 1.5) var(--panel-padding, calc(var(--spacing) * 4)); border-bottom: 1px solid var(--color-border-strong); background: var(--color-subtle); color: var(--color-text); font-size: var(--text-sm); }
   .demo-banner-actions { display: inline-flex; align-items: center; gap: calc(var(--spacing) * 2); }
   .editorpane.comparing { grid-template-rows: auto minmax(0, 1fr); }
   .bar-toggle { display: inline-flex; align-items: center; gap: calc(var(--spacing) * 1.5); cursor: pointer; font-size: var(--text-sm); white-space: nowrap; }

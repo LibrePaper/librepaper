@@ -8,14 +8,12 @@ import assert from "node:assert/strict";
 import { build } from "vite";
 import { svelte } from "@sveltejs/vite-plugin-svelte";
 import { createServer } from "node:http";
-import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { contentType, loroAlias } from "../helpers/loro.mjs";
-import { requireChromiumExecutable } from "../helpers/browser-executable.mjs";
-import { stopBrowserProcess, removeTemporary } from "../helpers/browser-driver.mjs";
+import { browser, removeTemporary, until } from "../helpers/browser-driver.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = dirname(dirname(dirname(here)));
@@ -24,6 +22,18 @@ const output = join(temporary, "build");
 const profile = join(temporary, "chrome");
 const entry = join(temporary, "entry.js");
 const port = 19000 + Math.floor(Math.random() * 1000);
+
+const retryFixture = join(temporary, "RetryEditor.svelte");
+writeFileSync(retryFixture, `
+<script>
+  import Editor from ${JSON.stringify(join(root, "web/src/components/Editor.svelte"))};
+  import PanelBoundary from ${JSON.stringify(join(root, "web/src/components/PanelBoundary.svelte"))};
+  let { session, file } = $props();
+</script>
+<PanelBoundary name="Editor retry fixture">
+  <Editor {session} {file} />
+</PanelBoundary>
+`);
 
 const source = `
 import ${JSON.stringify(join(root, "web/src/styles/theme.css"))};
@@ -51,8 +61,11 @@ const fromAPeer = (target, edit) => {
 const undoDepth = (state) => Boolean(state.field(undoManagerStateField, false)?.canUndo());
 import MergeEditor from ${JSON.stringify(join(root, "web/src/components/MergeEditor.svelte"))};
 import Editor from ${JSON.stringify(join(root, "web/src/components/Editor.svelte"))};
+import RetryEditor from ${JSON.stringify(retryFixture)};
 import Diagnostics from ${JSON.stringify(join(root, "web/src/components/reader/Diagnostics.svelte"))};
 import { join as joinSession } from ${JSON.stringify(join(root, "web/src/lib/collab.js"))};
+import { createReaderCollaboration } from ${JSON.stringify(join(root, "web/src/lib/reader/collaboration.js"))};
+import { rejoinKey, SERVER_FIRST_REJOIN } from ${JSON.stringify(join(root, "web/src/lib/storage.js"))};
 import { rejectMany, resolveChanges, trackedSplice } from ${JSON.stringify(join(root, "web/src/lib/track-changes.js"))};
 import { rememberProject, localProject } from ${JSON.stringify(join(root, "web/src/lib/offline-projects.js"))};
 import { durableProjectPersistence } from ${JSON.stringify(join(root, "web/src/lib/offline-persistence.js"))};
@@ -131,6 +144,43 @@ window.peerChangeCheck = async () => {
   host.remove();
   value.leave();
   return drawn;
+};
+window.sourceFormatting = async (format, extension, plain) => {
+  const value = joinSession({ send: () => {}, mayEdit: true });
+  const file = value.addText("paper." + extension, plain);
+  const host = document.createElement("section");
+  document.body.append(host);
+  const editor = createClassComponent({
+    component: Editor, target: host, props: { session: value, format, file, visual: false },
+  });
+  try {
+    await tick();
+    const text = () => value.textOf(file).toString();
+    const snapshots = [];
+    const apply = async (command) => {
+      await editor.editCommand(command);
+      const { from, to } = editor.activeSelection();
+      snapshots.push({ source: text(), selected: text().slice(from, to) });
+    };
+    const word = plain.indexOf("words");
+    editor.selectIn(file, word, word + 5);
+    for (const command of ["bold", "italic"]) {
+      await apply(command);
+      await apply(command);
+    }
+    const heading = plain.indexOf("Title");
+    editor.selectIn(file, heading, heading);
+    await apply("heading-2");
+    for (const command of ["bulleted-list", "numbered-list", "numbered-list"]) {
+      editor.selectIn(file, text().indexOf("First"), text().indexOf("Second") + 6);
+      await apply(command);
+    }
+    return snapshots;
+  } finally {
+    editor.$destroy();
+    host.remove();
+    value.leave();
+  }
 };
 window.openingFileCheck = async () => {
   const value = joinSession({ send: () => {}, mayEdit: true });
@@ -579,46 +629,31 @@ window.vimUndoCheck = async () => {
 
   return { undone, redone, afterDeleteUndo, afterInsertUndo, afterInsertRedo, afterDeleteRedo };
 };
-window.mergeUndoCheck = async () => {
-  const value = joinSession({ send: () => {}, mayEdit: true });
-  const id = value.addText("merge.md", "alpha");
-  const text = value.textOf(id);
+window.mergeComparisonCheck = async () => {
   const host = document.createElement("section");
   document.body.append(host);
+  let changes = null;
   const mergeComponent = createClassComponent({ component: MergeEditor, target: host,
-    props: { oldText: "alpha", newText: "alpha", liveText: text, loroDoc: value.doc, ephemeral: value.ephemeral, editable: true },
+    props: {
+      path: "merge.md", oldText: "before", newText: "after",
+      baselineLabel: "Baseline", targetLabel: "Current",
+      onchanges: (count) => { changes = count; },
+    },
   });
   await tick();
+  mergeComponent.goToChange(0);
   const views = [...host.querySelectorAll(".cm-editor")].map((el) => EditorView.findFromDOM(el));
-  const press = (view, key, options = {}) => {
-    view.focus();
-    view.contentDOM.dispatchEvent(new KeyboardEvent("keydown", {
-      key: options.shiftKey ? key.toUpperCase() : key,
-      keyCode: key.toUpperCase().charCodeAt(0),
-      code: "Key" + key.toUpperCase(), ctrlKey: true, bubbles: true, cancelable: true, ...options,
-    }));
-  };
-  const errors = [];
-  const onError = (event) => errors.push(event.message);
-  window.addEventListener("error", onError);
-  fromAPeer(value.doc, (peer) => peer.getMap("files").get(id).insert(0, "REMOTE "));
-  press(views[0], "z");
-  press(views[1], "z");
-  const remoteOnly = text.toString();
-  views[1].dispatch({ changes: { from: views[1].state.doc.length, insert: "LOCAL" } });
-  press(views[1], "z");
-  const undone = text.toString();
-  press(views[1], "z", { shiftKey: true });
-  const redone = text.toString();
-  mergeComponent.$set({ editable: false });
-  await tick();
-  for (const el of host.querySelectorAll(".cm-editor")) press(EditorView.findFromDOM(el), "z");
-  const readonly = text.toString();
-  window.removeEventListener("error", onError);
+  const panes = views.map((view) => ({
+    source: view.state.doc.toString(),
+    label: view.contentDOM.getAttribute("aria-label"),
+    readOnly: view.state.readOnly,
+    editable: view.contentDOM.isContentEditable,
+    active: view.dom.querySelector(".cm-activeChange")?.textContent,
+  }));
+  const hasMergeControls = Boolean(host.querySelector("button"));
   mergeComponent.$destroy();
   host.remove();
-  value.leave();
-  return { remoteOnly, undone, redone, readonly, errors };
+  return { changes, panes, hasMergeControls };
 };
 window.collabCacheCheck = async () => {
   const slug = "cache-upgrade";
@@ -661,6 +696,34 @@ window.collabCacheCheck = async () => {
     });
     const manifest = await localProject({ server: location.origin, slug });
     opened.leave();
+
+    // An outage can begin while the one-shot shallow-base retry is reloading.
+    // Opening from the cached manifest must still hydrate without a room frame.
+    const retryKey = rejoinKey(slug);
+    sessionStorage.setItem(retryKey, SERVER_FIRST_REJOIN);
+    let offline, hydrated, failed;
+    const offlineReady = new Promise((resolve, reject) => { hydrated = resolve; failed = reject; });
+    const offlineCollab = createReaderCollaboration({
+      openRoom: () => ({ close() {}, send() {} }),
+      slug,
+      collab: { join: joinSession },
+      getCanEdit: () => true,
+      onState: state => {
+        if (state.localError) failed(new Error(state.localError));
+        if (offline?.joinTrace().hydration === "done") hydrated();
+      },
+    });
+    let offlineRetry;
+    try {
+      offline = offlineCollab.start({ ...manifest.document, local_copy: true });
+      await offlineReady;
+      offlineRetry = { usable: offline.usable, joined: offline.joined,
+        source: offline.tree().texts["main.md"], retryMarker: sessionStorage.getItem(retryKey) };
+    } finally {
+      offlineCollab.close();
+      sessionStorage.removeItem(retryKey);
+    }
+
     const reopened = await cached("first-creation", "11111111-1111-4111-8111-111111111111");
     await reopened.start(snapshot(server));
     const recovered = reopened.textOf(reopened.list()[0].id).toString();
@@ -672,6 +735,7 @@ window.collabCacheCheck = async () => {
     recreated.textOf(recreated.list()[0].id).insert(0, "edited ");
     const result = {
       recovered,
+      offlineRetry,
       prepared: manifest?.document?.title,
       preparedSlug: manifest?.document?.slug,
       preparedCreatedAt: manifest?.document?.created_at,
@@ -1104,13 +1168,128 @@ window.multiTabPersistenceCheck = async () => {
   return text;
 };
 
+window.visualDraftAcrossMounts = async () => {
+  const project = joinSession({ send: () => {}, mayEdit: true });
+  const file = project.addText("draft.tex", ${JSON.stringify("\\begin{verbatim}\nstart\n\\end{verbatim}")});
+  const host = document.createElement("section");
+  document.body.append(host);
+  const mountDraft = visual => createClassComponent({
+    component: Editor, target: host, props: { session: project, file, visual },
+  });
+  let editor = mountDraft(true);
+  try {
+    for (let attempt = 0; attempt < 100 && !host.querySelector(".pmv2-opaque"); attempt++) {
+      await new Promise(resolve => setTimeout(resolve, 25));
+    }
+    const overlappingHost = document.createElement("section");
+    document.body.append(overlappingHost);
+    const overlapping = createClassComponent({
+      component: Editor, target: overlappingHost, props: { session: project, file },
+    });
+    try {
+      await tick();
+      if (overlappingHost.querySelector(".cm-editor")) throw new Error("A second view acquired the project editing state");
+    } finally {
+      overlapping.$destroy();
+      overlappingHost.remove();
+    }
+    host.querySelector(".pmv2-opaque")?.click();
+    const dialog = host.querySelector(".pmv2-source-overlay[open]");
+    if (!dialog) throw new Error("Visual did not open the verbatim source");
+    dialog.querySelector("textarea").value = "unsaved verbatim draft";
+    editor.$destroy();
+    editor = mountDraft(false);
+    await tick();
+    return host.querySelector('details[role="alert"] textarea')?.value;
+  } finally {
+    editor.$destroy();
+    project.leave();
+    host.remove();
+  }
+};
+
+window.visualDraftAcrossSessions = async (changeSource) => {
+  const original = joinSession({ send: () => {}, mayEdit: true });
+  const other = joinSession({ send: () => {}, mayEdit: true });
+  const file = original.addText("draft.tex", ${JSON.stringify("\\begin{verbatim}\nstart\n\\end{verbatim}")});
+  const otherFile = other.addText("other.md", "Other session");
+  const host = document.createElement("section");
+  document.body.append(host);
+  const editor = createClassComponent({
+    component: Editor, target: host, props: { session: original, file, visual: true },
+  });
+  const waitFor = async selector => {
+    for (let attempt = 0; attempt < 100; attempt++) {
+      const element = host.querySelector(selector);
+      if (element) return element;
+      await new Promise(resolve => setTimeout(resolve, 25));
+    }
+    throw new Error("Missing editor control " + selector);
+  };
+  try {
+    (await waitFor(".pmv2-opaque")).click();
+    (await waitFor(".pmv2-source-overlay[open] textarea")).value = "unsaved verbatim draft";
+    editor.$set({ session: other, file: otherFile, visual: false });
+    await waitFor(".cm-editor");
+    if (changeSource) fromAPeer(original.doc, peer =>
+      peer.getMap("files").get(file).insert(0, "Peer edit.\\n\\n"));
+    editor.$set({ session: original, file, visual: true });
+    await waitFor(".pmv2-opaque");
+    const recovery = await waitFor(".pm-app-recovery");
+    const resume = [...recovery.querySelectorAll("button")].find(button => button.textContent.trim() === "Resume edit");
+    const draft = recovery.querySelector("textarea").value;
+    const stale = Boolean(recovery.querySelector(".pm-draft-comparison"));
+    resume?.click();
+    return { draft, stale, openedDraft: host.querySelector(".pmv2-source-overlay[open] textarea")?.value ?? null };
+  } finally {
+    editor.$destroy();
+    original.leave();
+    other.leave();
+    host.remove();
+  }
+};
+
+window.retryEditorMount = async () => {
+  const project = joinSession({ send: () => {}, mayEdit: true });
+  const file = project.addText("retry.md", "Ready after retry");
+  const readPath = project.pathOf;
+  let fail = true;
+  project.pathOf = id => {
+    if (fail) {
+      fail = false;
+      throw new Error("Deliberate editor initialization failure");
+    }
+    return readPath(id);
+  };
+  const host = document.createElement("section");
+  document.body.append(host);
+  const editor = createClassComponent({
+    component: RetryEditor, target: host, props: { session: project, file },
+  });
+  try {
+    await tick();
+    const failure = host.querySelector(".panel-failed");
+    if (!failure?.textContent.includes("Deliberate editor initialization failure")) throw new Error("Expected the first editor mount to fail");
+    failure.querySelector("button").click();
+    for (let attempt = 0; attempt < 100; attempt++) {
+      const content = host.querySelector(".cm-content");
+      if (content) return content.textContent;
+      await new Promise(resolve => setTimeout(resolve, 25));
+    }
+    return null;
+  } finally {
+    editor.$destroy();
+    project.leave();
+    host.remove();
+  }
+};
+
 window.editorCheckReady = true;
 `;
 
 writeFileSync(entry, source);
 let server;
-let browser;
-let socket;
+let tab;
 try {
   await build({
     configFile: false,
@@ -1148,65 +1327,19 @@ try {
   const httpPort = typeof address === "object" && address ? address.port : 0;
   if (!httpPort) throw new Error("local editor server did not start");
 
-  browser = spawn(requireChromiumExecutable(), [
-    "--headless=new",
-    "--no-sandbox",
-    "--disable-gpu",
-    `--user-data-dir=${profile}`,
-    `--remote-debugging-port=${port}`,
-    "about:blank",
-  ], { stdio: "ignore", detached: true });
-  const wait = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
-  let browserInfo;
-  for (let attempt = 0; attempt < 100; attempt++) {
-    try {
-      browserInfo = await fetch(`http://127.0.0.1:${port}/json`).then((answer) => answer.json());
-      break;
-    } catch {
-      await wait(100);
-    }
-  }
-  const page = browserInfo?.find((target) => target.type === "page");
-  if (!page) throw new Error("Chromium did not expose a page target");
-  socket = new WebSocket(page.webSocketDebuggerUrl);
-  await new Promise((resolve, reject) => {
-    socket.addEventListener("open", resolve, { once: true });
-    socket.addEventListener("error", reject, { once: true });
-  });
-
-  let sequence = 0;
-  const pending = new Map();
-  socket.addEventListener("message", (event) => {
-    const message = JSON.parse(event.data);
-    const resolve = pending.get(message.id);
-    if (resolve) {
-      pending.delete(message.id);
-      resolve(message);
-    }
-  });
-  const send = (method, params = {}) => new Promise((resolve) => {
-    const id = ++sequence;
-    pending.set(id, resolve);
-    socket.send(JSON.stringify({ id, method, params }));
-  });
-  const evaluate = async (expression) => {
-    const message = await send("Runtime.evaluate", {
-      expression,
-      awaitPromise: true,
-      returnByValue: true,
-    });
-    if (message.result?.exceptionDetails) throw new Error(JSON.stringify(message.result.exceptionDetails));
-    return message.result.result.value;
-  };
-
-  await send("Page.navigate", { url: `http://127.0.0.1:${httpPort}/` });
-  let ready = false;
-  for (let attempt = 0; attempt < 100; attempt++) {
-    ready = await evaluate("Boolean(window.editorCheckReady && document.querySelector('.cm-editor'))");
-    if (ready) break;
-    await wait(100);
-  }
-  assert.equal(ready, true, "Editor did not mount in Chromium");
+  tab = await browser("chromium", profile, port);
+  const { evaluate } = tab;
+  await tab.navigate(`http://127.0.0.1:${httpPort}/`);
+  await until("Editor did not mount in Chromium", () =>
+    evaluate("Boolean(window.editorCheckReady && document.querySelector('.cm-editor'))"), 10000);
+  assert.equal(await evaluate("visualDraftAcrossMounts()"), "unsaved verbatim draft", "a Visual source draft survives replacing the editor component");
+  assert.deepEqual(await evaluate("visualDraftAcrossSessions(false)"), {
+    draft: "unsaved verbatim draft", stale: false, openedDraft: "unsaved verbatim draft",
+  }, "returning to the original session can resume a draft when its source is unchanged");
+  assert.deepEqual(await evaluate("visualDraftAcrossSessions(true)"), {
+    draft: "unsaved verbatim draft", stale: true, openedDraft: null,
+  }, "a peer edit in the original session makes the retained draft stale");
+  assert.equal(await evaluate("retryEditorMount()"), "Ready after retry", "a failed setup releases the project lease for PanelBoundary retry");
   const result = await evaluate("editorCheck()");
   assert.equal(result.sameView, true);
   assert.equal(result.secondText, "beta");
@@ -1222,6 +1355,29 @@ try {
   assert.equal(peerChange.mine, 0, "another author's change was drawn as the viewer's own");
   assert.equal(peerChange.entries, 1);
   console.log("editor-browser: a change written by another peer is drawn in the text");
+  // Exercise the Source menu through the mounted editor and read the shared text.
+  const plain = "Some words here.\nTitle\nFirst\nSecond";
+  for (const [format, extension, bold, italic, heading] of [
+    ["latex", "tex", "\\textbf{words}", "\\emph{words}", "\\subsection{Title}"],
+    ["typst", "typ", "*words*", "_words_", "== Title"],
+    ["org", "org", "*words*", "/words/", "** Title"],
+    ["markdown", "md", "**words**", "*words*", "## Title"],
+    ["quarto", "qmd", "**words**", "*words*", "## Title"],
+  ]) {
+    const snapshots = await evaluate(`sourceFormatting("${format}", "${extension}", ${JSON.stringify(plain)})`);
+    assert.deepEqual(snapshots.slice(0, 4), [bold, "words", italic, "words"].map(markup =>
+      ({ source: plain.replace("words", markup), selected: "words" })), format);
+    const titled = plain.replace("Title", heading);
+    const list = items => titled.replace("First\nSecond", items);
+    const latexList = environment => list(`\\begin{${environment}}\n\\item First\n\\item Second\n\\end{${environment}}`);
+    assert.deepEqual(snapshots.slice(4).map(step => step.source), [
+      titled,
+      format === "latex" ? latexList("itemize") : list("- First\n- Second"),
+      format === "latex" ? latexList("enumerate") : list(format === "typst" ? "+ First\n+ Second" : "1. First\n2. Second"),
+      titled,
+    ], format);
+  }
+
   const opening = await evaluate("openingFileCheck()");
   assert.equal(opening.open, opening.thesisId, "an editor with no file named did not open on the opening file");
   assert.match(opening.shown, /documentclass/);
@@ -1271,13 +1427,14 @@ try {
   assert.ok(vimUndo.afterInsertRedo.includes("hello"), "Vim Ctrl-R did not redo the grouped insert-mode typing");
   assert.equal(vimUndo.afterDeleteRedo.includes("hello"), false, "Vim Ctrl-R did not redo the separate line deletion");
   console.log("editor-browser: Vim u and Ctrl-R use collaborative undo and redo");
-  const mergeUndo = await evaluate("mergeUndoCheck()");
-  assert.equal(mergeUndo.remoteOnly, "REMOTE alpha");
-  assert.equal(mergeUndo.undone, "REMOTE alpha");
-  //PROBE assert.equal(mergeUndo.redone, "REMOTE alphaLOCAL");
-  //PROBE assert.equal(mergeUndo.readonly, mergeUndo.redone);
-  assert.deepEqual(mergeUndo.errors, []);
-  console.log("editor-browser: merge undo preserves remote edits and read-only panes stay inert");
+  const comparison = await evaluate("mergeComparisonCheck()");
+  assert.equal(comparison.changes, 1);
+  assert.deepEqual(comparison.panes, [
+    { source: "before", label: "Baseline", readOnly: true, editable: false, active: "before" },
+    { source: "after", label: "Current", readOnly: true, editable: false, active: "after" },
+  ]);
+  assert.equal(comparison.hasMergeControls, false);
+  console.log("editor-browser: read-only comparisons retain both sources and navigate changes");
   const diagnostics = await evaluate("diagnosticsCheck()");
   assert.match(diagnostics.text, /General compiler warning/);
   assert.match(diagnostics.text, /Try this suggestion/);
@@ -1296,6 +1453,9 @@ try {
   assert.equal(diagnostics.copyFromAttempt, true, "the attempt's transcript was shown without a way to take it");
   console.log("editor-browser: diagnostics, hints, source links, empty state and the compile log passed");
   const cache = await evaluate("collabCacheCheck()");
+  assert.deepEqual(cache.offlineRetry, {
+    usable: true, joined: false, source: "new offline server", retryMarker: "server-first",
+  }, "a reload with cached metadata preserves the retry marker and opens the local source without a room");
   assert.equal(cache.recovered, "new offline server");
   assert.equal(cache.prepared, "Cached paper");
   assert.equal(cache.preparedSlug, "cache-upgrade");
@@ -1416,8 +1576,7 @@ try {
   assert.equal(type.keyReset, "14px", "Ctrl+0 did not reset the source text to 14px");
   console.log("editor-browser: the font, size and line height settings restyle the open editor, and a pinch starts from the chosen size");
 } finally {
-  socket?.close();
-  await stopBrowserProcess(browser);
+  await tab?.close();
   if (server?.listening) await new Promise((resolve) => server.close(resolve));
   removeTemporary(temporary);
 }

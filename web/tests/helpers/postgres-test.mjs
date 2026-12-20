@@ -59,6 +59,13 @@ export function postgresTestDatabase(label) {
           ${sqlLiteral(handle)}, ${sqlLiteral(displayName)}, 'active', 1)`);
       return id;
     },
+    setDocumentGrant({ slug, accountId, role }) {
+      run(clientUrl.toString(), `INSERT INTO grants (document_id, account_id, role)
+        VALUES ((SELECT id FROM documents WHERE slug = ${sqlLiteral(slug)}),
+          ${sqlLiteral(accountId)}, ${sqlLiteral(role)})
+        ON CONFLICT (document_id, account_id)
+        DO UPDATE SET role = excluded.role, source_link_hash = NULL`);
+    },
     drop() {
       run(clientAdministrativeUrl, `DROP DATABASE IF EXISTS ${database} WITH (FORCE)`);
     },

@@ -1,35 +1,7 @@
-import { registerLanguage, Language, LanguageCommands, TokenStyle } from '../../core/language';
+import type { Language, TokenStyle } from '../../core/language';
 import { Token } from '../../core/tokens';
 import { tokenizeMarkdown } from './tree';
 import { table } from './table';
-
-const commands: LanguageCommands = {
-  wrap: {
-    bold: ['**', '**'],
-    italic: ['*', '*'],
-    underline: ['[', ']{.underline}'],
-    mono: ['`', '`'],
-    smallcaps: ['[', ']{.smallcaps}'],
-    inlineMath: ['$', '$'],
-    displayMath: ['$$\n', '\n$$'],
-    quote: ['> ', '']
-  },
-  heading(level, text) {
-    return `${'#'.repeat(Math.min(Math.max(level, 1), 6))} ${text}`;
-  },
-  list(kind, items) {
-    return items.map((entry, index) => (kind === 'number' ? `${index + 1}. ${entry}` : `- ${entry}`)).join('\n');
-  },
-  table(rows, cols) {
-    const header = `| ${Array.from({ length: cols }, (_, index) => `Cell ${index + 1}`).join(' | ')} |`;
-    const separator = `|${Array.from({ length: cols }, () => ' --- ').join('|')}|`;
-    const body = Array.from({ length: Math.max(rows - 1, 0) }, () => `| ${Array.from({ length: cols }, () => '   ').join(' | ')} |`);
-    return [header, separator, ...body].join('\n');
-  },
-  color(kind, color, text) {
-    return `<span style="${kind === 'text' ? 'color' : 'background-color'}: ${color}">${text}</span>`;
-  }
-};
 
 const CALLOUT = /^callout-(note|tip|warning|important|caution)$/;
 const THEOREM = /^(thm|lem|cor|prp|cnj|def|exm|exr|sol|rem)-/;
@@ -163,11 +135,8 @@ function hiddenSummary(text: string): string | null {
 }
 
 export const markdown: Language = {
-  id: 'markdown',
-  name: 'Markdown',
   tokenize: tokenizeMarkdown,
   style,
-  commands,
   table,
   // A widget reads the source through the image resolver, which takes the path from meta.
   imageSrc(_source: string, token: Token) {
@@ -175,5 +144,3 @@ export const markdown: Language = {
   },
   hiddenSummary
 };
-
-registerLanguage(markdown);

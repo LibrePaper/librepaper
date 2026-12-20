@@ -29,11 +29,13 @@ writeFileSync(entry, [
   `import { tick } from ${JSON.stringify(join(root, "web/node_modules/svelte/src/index-client.js"))};`,
   `import { join as joinSession } from ${JSON.stringify(join(root, "web/src/lib/collab.js"))};`,
   `import Editor from ${JSON.stringify(join(root, "web/src/components/Editor.svelte"))};`,
+  `import { EditorView } from ${JSON.stringify(join(root, "web/node_modules/@codemirror/view/dist/index.js"))};`,
+  `import { ephemeralStateField } from ${JSON.stringify(join(root, "web/vendor/loro-codemirror/ephemeral.ts"))};`,
   `import { createClassComponent } from ${JSON.stringify(join(root, "web/node_modules/svelte/src/legacy/legacy-client.js"))};`,
   `globalThis.LIBREPAPER_MODULES = ${JSON.stringify(Object.fromEntries(Object.entries(wasm).map(([name, value]) => [name, `/wasm/${value.digest}/${name}.wasm`])))};`,
   `document.documentElement.dataset.theme = "librepaper"; document.documentElement.dataset.palette = "librepaper"; document.documentElement.dataset.mode = "light";`,
-  `const peers = {}; let file;`,
-  `const forward = (side, message) => { const other = peers[side === "left" ? "right" : "left"]; if (!other) return; if (message.type === "doc-update") other.session.apply(message.update); else if (message.type === "doc-presence") other.session.applyPresence(message.update); };`,
+  `const peers = {}; let file, pauseLeftPresence = false;`,
+  `const forward = (side, message) => { const other = peers[side === "left" ? "right" : "left"]; if (!other) return; if (message.type === "doc-update") other.session.apply(message.update); else if (message.type === "doc-presence" && !(side === "left" && pauseLeftPresence)) other.session.applyPresence(message.update); };`,
   `window.mountPeers = async () => {
     peers.left = { session: joinSession({ send: message => forward("left", message), mayEdit: true, name: "Left", accountId: "left", presenceId: () => "left-tab" }) };
     file = peers.left.session.addText("paper.md", ${JSON.stringify(source)});
@@ -54,6 +56,12 @@ writeFileSync(entry, [
     peers.right.session.ephemeral.subscribe(event => {
       if (event.removed.includes(peers.left.session.doc.peerIdStr + "-cm-cursor")) window.withdrawals++;
     });
+  };`,
+  `window.pauseLeftPresence = paused => { pauseLeftPresence = paused; };`,
+  `window.sourcePeerRange = () => {
+    const editor = document.querySelector('[data-peer="right"] .cm-editor');
+    const view = editor && EditorView.findFromDOM(editor);
+    return view?.state.field(ephemeralStateField, false)?.remoteCursors.get(peers.left.session.doc.peerIdStr);
   };`,
   `window.peerText = side => peers[side].session.textOf(file).toString();`,
 ].join("\n"));
@@ -134,6 +142,32 @@ try {
   await page.waitForFunction(start => window.peerPlace("right")?.anchor === start + 10 && window.peerPlace("right")?.head === start + 4, start);
   await page.evaluate(() => window.setMode("right", false));
   await page.locator(marker("right", false, true)).first().waitFor({ state: "visible" });
+  await page.waitForFunction(start => {
+    const range = window.sourcePeerRange();
+    return range?.anchor === start + 10 && range?.head === start + 4;
+  }, start);
+
+  // Change the range while the receiver is in Visual and withhold any later
+  // messages from the sender so that returning to Source must use that update.
+  await page.evaluate(() => window.setMode("right", true));
+  await ready("right", true);
+  await page.evaluate(() => window.selectPeer("left", 4, 9));
+  await page.waitForFunction(() => {
+    const place = window.peerPlace("right");
+    return place?.anchor === 4 && place?.head === 9
+      && document.querySelector('[data-peer="right"] .pm-peer-selection')?.textContent === "Alpha";
+  });
+  await page.evaluate(async () => {
+    window.pauseLeftPresence(true);
+    await window.setMode("right", false);
+  });
+  await ready("right", false);
+  await page.waitForFunction(() => {
+    const range = window.sourcePeerRange();
+    return range?.anchor === 4 && range?.head === 9;
+  });
+  await page.locator(marker("right", false, true)).first().waitFor({ state: "visible" });
+  await page.evaluate(() => window.pauseLeftPresence(false));
   await page.evaluate(() => window.selectPeer("right", 0, 0));
   await page.waitForFunction(() => !window.peerPlace("right"));
   assert.deepEqual(errors, []);

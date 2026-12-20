@@ -14,23 +14,43 @@ export async function checkReaderPeer(page, peer, format) {
   await paragraph(page).waitFor({ state: "visible" });
   await paragraph(peer).waitFor({ state: "visible" });
 
+  const passageId = async (client, passage, highlight) => {
+    const groups = await client.locator('.ProseMirror [data-review-comment]').evaluateAll((nodes, isHighlight) => {
+      const byId = new Map();
+      for (const node of nodes) {
+        if (node.classList.contains("pm-review-highlight") !== isHighlight) continue;
+        const id = node.getAttribute("data-review-comment");
+        byId.set(id, (byId.get(id) || "") + node.textContent);
+      }
+      return [...byId].map(([id, text]) => ({ id, text }));
+    }, highlight);
+    const match = groups.find(group => group.text === passage);
+    assert.ok(match?.id, `${format}: review passage is present: ${passage}`);
+    return match.id;
+  };
+  let commentId, highlightId;
+  const reviewPassage = async (client, passage, id, highlight, phase) => {
+    const selector = `.ProseMirror [data-review-comment="${id}"]${highlight ? ".pm-review-highlight" : ":not(.pm-review-highlight)"}`;
+    const marks = client.locator(selector);
+    await marks.first().waitFor({ state: "visible" });
+    assert.equal((await marks.allTextContents()).join(""), passage, `${format}: ${phase} review passage remains exact`);
+    assert.ok(await marks.evaluateAll(nodes => nodes.every(node => node.getClientRects().length > 0 && getComputedStyle(node).visibility !== "hidden")),
+      `${format}: ${phase} review passage remains visible`);
+    if (highlight) assert.equal(await marks.first().evaluate(node => node.style.getPropertyValue("--pm-review-color").trim()), "#80cfb9",
+      `${format}: highlight preserves its chosen color`);
+  };
   const assertAnchors = async (client, phase) => {
-    const comment = client.locator('.ProseMirror [data-review-comment]:not(.pm-review-highlight)').filter({ hasText: "The first paragraph." }).first();
-    const highlight = client.locator('.ProseMirror [data-review-comment].pm-review-highlight').filter({ hasText: "A second paragraph." }).first();
-    await comment.waitFor({ state: "visible" });
-    await highlight.waitFor({ state: "visible" });
-    assert.equal(await highlight.evaluate(node => node.style.getPropertyValue("--pm-review-color").trim()), "#80cfb9",
-      `${format}: ${phase} preserves the chosen highlight color`);
-    assert.match(await comment.textContent(), /The first paragraph\./, `${format}: ${phase} comment passage`);
-    assert.match(await highlight.textContent(), /A second paragraph\./, `${format}: ${phase} highlight passage`);
+    if (!commentId) commentId = await passageId(client, "The first paragraph.", false);
+    if (!highlightId) highlightId = await passageId(client, "A second paragraph.", true);
+    await reviewPassage(client, "The first paragraph.", commentId, false, phase);
+    await reviewPassage(client, "A second paragraph.", highlightId, true, phase);
   };
   await assertAnchors(page, "initial");
   await assertAnchors(peer, "initial");
   const peerVisual = peer.getByRole("switch", { name: "Visual mode" });
   const thread = client => client.locator(".comments-panel article.comment-card")
     .filter({ hasText: `Visual review thread: ${format}` }).first();
-  const commentMark = client => client.locator('.pm-paper .ProseMirror [data-review-comment]:not(.pm-review-highlight)')
-    .filter({ hasText: "The first paragraph." }).first();
+  const commentMark = client => client.locator(`.pm-paper .ProseMirror [data-review-comment="${commentId}"]:not(.pm-review-highlight)`).first();
   const openPeerThread = async () => {
     await commentMark(peer).click();
     await peerThread.waitFor({ state: "visible" });
@@ -79,10 +99,12 @@ export async function checkReaderPeer(page, peer, format) {
   await peer.waitForFunction(() => document.querySelector(".pm-paper .ProseMirror p")?.textContent?.includes(" Owner"));
   await assertAnchors(page, "after owner edit");
   await assertAnchors(peer, "after remote owner edit");
-  await peer.locator(".ProseMirror [data-review-comment]").filter({ hasText: "The first paragraph." }).first().click();
+  await peer.locator(`.ProseMirror [data-review-comment="${commentId}"]`).first().click();
   const comment = peer.locator(".comments-panel article.comment-card").filter({ hasText: `Visual review thread: ${format}` }).first();
   await comment.getByRole("button", { name: "Show in document" }).click();
-  await peer.locator('.ProseMirror [data-review-comment].pm-review-selected').filter({ hasText: "The first paragraph." }).waitFor({ state: "visible" });
+  const selectedComment = peer.locator(`.ProseMirror [data-review-comment="${commentId}"].pm-review-selected:not(.pm-review-highlight)`);
+  await selectedComment.first().waitFor({ state: "visible" });
+  assert.equal((await selectedComment.allTextContents()).join(""), "The first paragraph.", `${format}: selected comment passage remains exact`);
   const peerChanges = peer.locator("button[aria-label='Changes'],button[data-tip='Changes']").first();
   if (await peerChanges.getAttribute("aria-expanded") !== "true") await peerChanges.click();
   await peer.locator(".change-row .insertion").filter({ hasText: "Owner" }).first().waitFor({ state: "visible" });
@@ -127,14 +149,11 @@ export async function checkReaderPeer(page, peer, format) {
   // the remote source text or accepting/rejecting its review record.
   await clean.click();
   await page.locator(".change-row .insertion").filter({ hasText: "Peer" }).first().waitFor({ state: "visible" });
-  assert.ok(await paragraph(page).textContent().then(text => text.includes(" Peer")));
-  assert.ok(await paragraph(peer).textContent().then(text => text.includes(" Peer")));
+  const restoredText = beforeText + " Owner Peer Remote";
+  assert.equal(await paragraph(page).textContent(), restoredText, `${format}: owner text after clean-view restore`);
+  assert.equal(await paragraph(peer).textContent(), restoredText, `${format}: peer text after clean-view restore`);
   await assertAnchors(page, "after clean-view restore");
   await assertAnchors(peer, "after clean-view restore");
-
-  const restoredText = beforeText + " Owner Peer Remote";
-  assert.equal(await paragraph(page).textContent(), restoredText);
-  assert.equal(await paragraph(peer).textContent(), restoredText);
   const remoteRow = client => client.locator(".change-row")
     .filter({ has: client.locator(".insertion").filter({ hasText: "Remote" }) }).first();
   const assertRemoteRecord = async phase => {
@@ -146,24 +165,58 @@ export async function checkReaderPeer(page, peer, format) {
   };
   await assertRemoteRecord("clean-view restore");
   await paragraph(page).click();
+  const ownerEditor = page.locator(".pm-paper .ProseMirror[contenteditable='true']").first();
+  await ownerEditor.focus();
   await page.keyboard.press("End");
-  await page.keyboard.press("Control+z");
-  await page.waitForFunction(before => {
-    const text = document.querySelector(".pm-paper .ProseMirror p")?.textContent;
-    return text === before + " Owner Remote" || text === before + " Remote";
-  }, beforeText);
-  // Owner and Peer may be one Loro typing group. Neither outcome may consume
-  // the other client's Remote insertion or earlier accepted manuscript text.
-  const undoneText = await paragraph(page).textContent();
-  await peer.waitForFunction(expected => document.querySelector(".pm-paper .ProseMirror p")?.textContent === expected, undoneText);
-  await assertRemoteRecord("owner undo");
+  const undoState = client => client.evaluate(() => {
+    const paragraph = document.querySelector(".pm-paper .ProseMirror p");
+    const active = document.activeElement;
+    const selection = window.getSelection();
+    return {
+      text: paragraph?.textContent,
+      activeElement: active?.tagName,
+      activeClass: active?.className,
+      editorFocused: paragraph?.closest(".ProseMirror") === active,
+      selectionInParagraph: paragraph?.contains(selection?.anchorNode ?? null),
+      selectionOffset: selection?.anchorOffset,
+      reviewRows: [...document.querySelectorAll(".change-row")].map(row => row.textContent),
+    };
+  });
+  const beforeUndo = await undoState(page);
+  // Loro can split the local typing at any character. Stop when undo reaches
+  // the full Owner insertion or removes all local typing.
+  const ownerInsertionLength = " Owner".length;
+  const localTyping = " Owner Peer";
+  const undoTargets = Array.from({ length: localTyping.length + 1 }, (_, length) =>
+    beforeText + localTyping.slice(0, length) + " Remote");
+  const undoHistory = [restoredText];
+  let targetIndex = undoTargets.length - 1;
+  try {
+    while (targetIndex > 0 && targetIndex !== ownerInsertionLength) {
+      const allowed = undoTargets.slice(0, targetIndex);
+      await ownerEditor.press("Control+z");
+      await page.waitForFunction(expected =>
+        expected.includes(document.querySelector(".pm-paper .ProseMirror p")?.textContent), allowed);
+      const undoneText = await paragraph(page).textContent();
+      targetIndex = allowed.indexOf(undoneText);
+      assert.ok(targetIndex >= 0, `${format}: undo must reach a shorter allowed state`);
+      await peer.waitForFunction(expected => document.querySelector(".pm-paper .ProseMirror p")?.textContent === expected, undoneText);
+      await assertRemoteRecord("owner undo");
+      undoHistory.push(undoneText);
+    }
+  } catch (cause) {
+    const [owner, remote] = await Promise.allSettled([undoState(page), undoState(peer)]);
+    throw new Error(`${format}: clean-view owner undo failed; ${JSON.stringify({ beforeUndo, owner, peer: remote })}`, { cause });
+  }
   await assertAnchors(page, "owner undo after clean-view restore");
   await assertAnchors(peer, "owner undo after clean-view restore");
-  await page.keyboard.press("Control+Shift+z");
-  for (const client of [page, peer]) {
-    await client.waitForFunction(expected => document.querySelector(".pm-paper .ProseMirror p")?.textContent === expected, restoredText);
+  for (const expectedText of undoHistory.slice(0, -1).reverse()) {
+    await page.keyboard.press("Control+Shift+z");
+    for (const client of [page, peer]) {
+      await client.waitForFunction(expected => document.querySelector(".pm-paper .ProseMirror p")?.textContent === expected, expectedText);
+    }
+    await assertRemoteRecord("owner redo");
   }
-  await assertRemoteRecord("owner redo");
   await assertAnchors(page, "owner redo after clean-view restore");
   await assertAnchors(peer, "owner redo after clean-view restore");
 

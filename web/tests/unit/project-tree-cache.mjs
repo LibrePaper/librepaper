@@ -50,7 +50,7 @@ function uncached(source) {
     assert.deepStrictEqual(a.tree(), uncached(a), "after an edit to the other text");
 
     // A rename moves the path and keeps the body.
-    a.renameFile(alpha, "gamma.md");
+    a.relocate([{ id: alpha, kind: "text", path: "alpha.md" }], "gamma.md", rules, true);
     assert.deepStrictEqual(Object.keys(a.tree().texts).sort(), ["beta.md", "gamma.md"]);
     assert.equal(a.tree().texts["gamma.md"], "one edited");
     assert.deepStrictEqual(a.tree(), uncached(a), "after a rename");

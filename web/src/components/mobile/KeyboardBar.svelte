@@ -9,7 +9,7 @@
 
   // A tap on these buttons must not take the focus from the editor, or the
   // keyboard closes under the finger. The mousedown and pointerdown are both
-  // cancelled, as FormatToolbar does.
+  // cancelled to keep focus in the editor.
   const keepFocus = (event) => event.preventDefault();
 </script>
 

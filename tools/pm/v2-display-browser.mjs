@@ -25,6 +25,69 @@ async function checkSoloPageLayout(page) {
   assert.ok(solo.fontSize < withPreview.fontSize, "the solo editor has smaller body type");
 }
 
+async function checkTypstTemplate(page) {
+  const source = [
+    "#let article(title: none, body) = {",
+    "  align(center, title)",
+    "  context [Heading count: #query(heading).len()]",
+    "  body",
+    "}",
+    "#show: article.with(title: [A Typst Paper])",
+    "",
+    "First paragraph.",
+    "",
+    "= A section",
+    "",
+    "#align(center)[Centred words.]",
+    "",
+    "Inline $p+q$ stays with prose.",
+    "",
+    "$ x + y $",
+    "",
+    "$",
+    "a &= b " + "\\",
+    "c &= d",
+    "$",
+    "",
+    "= Another section",
+  ].join("\n");
+  await page.evaluate(source => window.mountCustomPaper("typst", source), source);
+  const paper = page.locator(".pmv2-content");
+  await paper.waitFor({ state: "visible" });
+
+  const output = () => page.evaluate(async () => {
+    const html = await window.renderTypstDocument();
+    const { body } = new DOMParser().parseFromString(html, "text/html");
+    return {
+      text: body.textContent,
+      centered: [...body.querySelectorAll("div[style]")]
+        .some(element => element.style.textAlign === "center" && element.textContent.trim() === "Centred words."),
+    };
+  });
+  const checkOutput = async paragraph => {
+    assert.deepEqual(await paper.locator(".pmv2-document-title").allTextContents(), ["A Typst Paper"]);
+    assert.deepEqual(await paper.locator("p").filter({ hasText: "Centred words." }).allTextContents(), ["Centred words."]);
+    const { text, centered } = await output();
+    assert.match(text, /Heading count:\s*2(?!\d)/);
+    assert.equal(text.match(/A Typst Paper/g)?.length, 1, "the template writes one title");
+    assert.ok(centered, "Typst renders the aligned paragraph centered");
+    assert.ok(text.includes(paragraph), "Typst compiles the current editor text");
+  };
+  await checkOutput("First paragraph.");
+
+  const displayMath = paper.locator(".pmv2-rendered-display");
+  await page.waitForFunction(() => document.querySelectorAll(".pmv2-content .pmv2-rendered-math math").length === 3);
+  assert.equal(await displayMath.count(), 2);
+  assert.equal(await displayMath.last().locator("mtable mtr").count(), 2, "aligned display math has two rows");
+  assert.equal(await paper.locator("p").filter({ hasText: "stays with prose." }).locator("math").count(), 1);
+
+  const start = source.indexOf("First paragraph.");
+  await page.evaluate(start => window.editorComponent().selectIn(window.activeFile(), start, start), start);
+  await page.keyboard.type("Edited ");
+  await page.waitForFunction(expected => window.currentText() === expected, source.replace("First paragraph.", "Edited First paragraph."));
+  await checkOutput("Edited First paragraph.");
+}
+
 /** Real app toolbar, V2 source overlay and host undo for inserted equations. */
 export async function checkV2Display(page) {
   const originalUrl = await page.evaluate(() => location.href);
@@ -67,5 +130,6 @@ export async function checkV2Display(page) {
       await page.keyboard.type("X");
       await sourceIs(revised.replace("Following", "FollowingX"));
     }
+    await checkTypstTemplate(page);
   } finally { await page.evaluate(url => history.replaceState(null, "", url), originalUrl); }
 }

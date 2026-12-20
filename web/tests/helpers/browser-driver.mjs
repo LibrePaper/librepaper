@@ -1,7 +1,8 @@
 // Headless Firefox (BiDi) and Chromium (CDP) for local browser checks.
 import { spawn } from "node:child_process";
 import { createServer } from "node:net";
-import { mkdirSync, rmSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync } from "node:fs";
+import { join } from "node:path";
 import { requireChromiumExecutable } from "./browser-executable.mjs";
 
 export const pause = (ms) => new Promise((done) => setTimeout(done, ms));
@@ -26,10 +27,16 @@ function waitForExit(child, timeout) {
   });
 }
 
-// browser() spawns Chromium detached, so it leads its own process group and
-// its helpers (zygote, renderer, GPU, crashpad) share that group.
-function signalGroup(child, signal) {
+// Managed Chromium inherits the worker's group so the runner can stop it.
+const managedChildren = new WeakSet();
+
+function signalBrowser(child, signal) {
   if (!child.pid) return;
+  if (managedChildren.has(child)) {
+    if (!hasExited(child)) child.kill(signal);
+    return;
+  }
+  // Existing detached browsers lead their own process groups.
   try { process.kill(-child.pid, signal); }
   catch (error) {
     if (error.code !== "ESRCH") throw error;
@@ -41,19 +48,21 @@ export async function stopBrowserProcess(child) {
   if (!child) return;
   if (!hasExited(child)) {
     const graceful = waitForExit(child, 5000);
-    signalGroup(child, "SIGTERM");
+    signalBrowser(child, "SIGTERM");
     if (!(await graceful || hasExited(child))) {
       const forced = waitForExit(child, 2000);
-      signalGroup(child, "SIGKILL");
+      signalBrowser(child, "SIGKILL");
       if (!(await forced || hasExited(child))) throw new Error("Chromium did not exit after SIGTERM and SIGKILL");
     }
   }
   // Helpers can outlive the main process and keep writing into the profile.
-  signalGroup(child, "SIGKILL");
+  signalBrowser(child, "SIGKILL");
 }
 
 // Chromium may still be flushing its profile just after exit; retry the removal.
 export function removeTemporary(path) {
+  // The managed runner removes TMPDIR after killing the worker group; helpers may still write until then.
+  if (managedChromium) return;
   rmSync(path, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
 }
 
@@ -123,14 +132,40 @@ export async function browser(name, directory, port) {
   }
 }
 
+const managedChromium = process.env.LIBREPAPER_BROWSER_MANAGED === "1";
+
+export function spawnChromium(directory, port, args) {
+  const activePortFile = join(directory, "DevToolsActivePort");
+  if (managedChromium) rmSync(activePortFile, { force: true });
+  const child = spawn(requireChromiumExecutable(), [
+    ...args,
+    `--user-data-dir=${directory}`,
+    `--remote-debugging-port=${managedChromium ? 0 : port}`,
+    "about:blank",
+  ], { stdio: "ignore", detached: !managedChromium });
+  if (managedChromium) managedChildren.add(child);
+  return child;
+}
+
+async function chromiumDebugInfo(directory, port, endpoint) {
+  if (managedChromium) {
+    const [activePort] = readFileSync(join(directory, "DevToolsActivePort"), "utf8").split("\n");
+    if (!/^\d+$/.test(activePort)) throw new Error("Chromium has not published a debugging port");
+    port = Number(activePort);
+  }
+  return (await fetch(`http://127.0.0.1:${port}/${endpoint}`)).json();
+}
+
+export function chromiumTargets(directory, port) {
+  return chromiumDebugInfo(directory, port, "json");
+}
+
 async function launch(name, directory, port) {
-  const executable = name === "firefox" ? name : requireChromiumExecutable();
   mkdirSync(directory, { recursive: true });
-  const browserArgs = name === "firefox"
-    ? ["--headless", "--no-remote", "--profile", directory, "--remote-debugging-port", String(port)]
-    : ["--headless=new", "--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage", "--disable-features=BackForwardCache", "--lang=en-US", ...(process.env.LIBREPAPER_BROWSER_IGNORE_CERT_ERRORS === "1" ? ["--ignore-certificate-errors"] : []), `--user-data-dir=${directory}`, `--remote-debugging-port=${port}`, "about:blank"];
-  const child = spawn(executable, browserArgs,
-  { stdio: "ignore", detached: true });
+  const child = name === "firefox"
+    ? spawn(name, ["--headless", "--no-remote", "--profile", directory, "--remote-debugging-port", String(port)],
+      { stdio: "ignore", detached: true })
+    : spawnChromium(directory, port, ["--headless=new", "--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage", "--disable-features=BackForwardCache", "--lang=en-US", ...(process.env.LIBREPAPER_BROWSER_IGNORE_CERT_ERRORS === "1" ? ["--ignore-certificate-errors"] : [])]);
   let spawnError;
   child.on("error", (error) => { spawnError = error; });
   let socket;
@@ -138,7 +173,7 @@ async function launch(name, directory, port) {
     await until(`${name} startup`, async () => {
       if (spawnError) throw spawnError;
       const endpoint = name === "firefox" ? `ws://127.0.0.1:${port}/session`
-        : (await (await fetch(`http://127.0.0.1:${port}/json/version`)).json()).webSocketDebuggerUrl;
+        : (await chromiumDebugInfo(directory, port, "json/version")).webSocketDebuggerUrl;
       socket = new WebSocket(endpoint);
       await new Promise((done, fail) => { socket.onopen = done; socket.onerror = fail; });
       return true;
@@ -308,5 +343,5 @@ async function launch(name, directory, port) {
         }
       },
     };
-  } catch (error) { socket?.close(); signalGroup(child, "SIGKILL"); throw error; }
+  } catch (error) { socket?.close(); signalBrowser(child, "SIGKILL"); throw error; }
 }

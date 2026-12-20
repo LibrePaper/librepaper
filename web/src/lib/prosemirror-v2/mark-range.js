@@ -1,12 +1,12 @@
+import { isMarkdownFamily } from "./formats.js";
 import { nativeField } from "./field-spelling.js";
 import { edge } from "./graphemes.js";
 import { planEdit } from "./model.js";
 import { parseDocument } from "./parse.js";
-import { scriptMark, styleDelimiter, styleExtents, styleMarks } from "./styles.js";
+import { alternativeStyleDelimiter, scriptMark, styleDelimiter, styleExtents, styleMarks } from "./styles.js";
 
 const eligible = field => nativeField(field) && ["prose", "heading", "cell", "item"].includes(field.kind);
 const whitespace = text => /^\s*$/u.test(text);
-const markdown = format => format === "markdown" || format === "quarto";
 
 function selection(snapshot, pieces, allowEmbedded = false) {
   const selected = new Map();
@@ -62,7 +62,7 @@ function changeMarks(atoms, mark, remove, format) {
   for (const atom of atoms) {
     if (!atom.selected) continue;
     if (remove) atom.marks = atom.marks.filter(value => value !== mark);
-    else if (atom.space && markdown(format) && scriptMark(mark)) continue;
+    else if (atom.space && isMarkdownFamily(format) && scriptMark(mark)) continue;
     else atom.marks = [...new Set([...atom.marks.filter(value => !scriptMark(mark) || !scriptMark(value)), mark])];
   }
 }
@@ -104,13 +104,9 @@ function affectedRuns(atoms, mark, remove) {
 const extentKey = extent => `${extent.from}:${extent.to}:${extent.mark}`;
 
 function delimiters(source, format, mark, known, attempt) {
-  if (attempt && format === "typst") {
-    if (mark === "strong") return ["#strong[", "]"];
-    if (mark === "em") return ["#emph[", "]"];
-  }
-  if (attempt && markdown(format)) {
-    if (mark === "em") return ["_", "_"];
-    if (attempt === 2 && mark === "strong") return ["__", "__"];
+  if (attempt && (format === "typst" || isMarkdownFamily(format) && (mark === "em" || attempt === 2))) {
+    const alternative = alternativeStyleDelimiter(format, mark);
+    if (alternative) return alternative;
   }
   return known ? [source.slice(known.from, known.bodyFrom), source.slice(known.bodyTo, known.to)] : styleDelimiter(format, mark);
 }

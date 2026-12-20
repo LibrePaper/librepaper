@@ -25,7 +25,7 @@ export function createBuildSettings({
   origin,
   read = readPreferences,
   latex = defaultLatex,
-  // Everything in flight stops when the preference or the reader changes.
+  // A preference or reader change invalidates the current preview.
   interrupt = () => {},
   paint = () => {},
 }) {
@@ -33,7 +33,7 @@ export function createBuildSettings({
     preferences: { selection: "automatic", backend: "browser", format: "" },
     // What the project says about its LaTeX engine. Redrawn when a change
     // arrives from another collaborator, not only when this browser writes.
-    latex: { engine: "auto" },
+    latex: /** @type {ReturnType<typeof engineSettings>} */ ({ engine: "auto", selection: "automatic", backend: "browser", format: "", output: "html" }),
     // What each format is currently producing. These follow from the
     // preference and are kept beside it: they used to live in the page, which
     // meant this module had to hand them back through a callback to set
@@ -59,9 +59,11 @@ export function createBuildSettings({
   // configuration is installed. Neither is state: nothing draws them.
   let previousUser = "";
   let observedSession = null;
+  let latexConfigured = false;
 
   const scope = (user) => ({ origin, user });
 
+  /** @param {BuildPreference} preference @returns {BuildPreference} */
   const engineSettings = (preference) => ({
     ...preference,
     engine: preference.engine || "auto",
@@ -69,18 +71,33 @@ export function createBuildSettings({
     output: preference.output || "html",
   });
 
-  /// The format or the reader changed, so the preference for that pair is
-  /// loaded. A reader signing in or out is a different person with different
-  /// preferences, and whatever the last one had running is interrupted;
-  /// loading an identical preference for the same reader is not, because
-  /// source hydration and later source changes own the rendering.
+  function installLatex(preference) {
+    state.latex = engineSettings(preference);
+    latex.configure({ project: slug, settings: state.latex });
+    latexConfigured = true;
+  }
+
+  /** @param {BuildPreference} preference */
+  function setLatexPreviewOutput(preference) {
+    const output = outputOf(preference);
+    state.latex = { ...state.latex, output };
+    latex.setPreviewOutput(output);
+  }
+
+  /// Load the preferences for the current reader and format.
   /** @param {{ format: string, user: string }} identity */
   function follow({ format, user }) {
-    if (!format) return;
-    if (previousUser && previousUser !== user) interrupt();
+    if (previousUser && previousUser !== user) {
+      interrupt();
+      stopLatex();
+    }
     previousUser = user;
+    if (!format) return;
     state.preferences = read(scope(user), format);
-    if (format === "latex") latex.configure({ project: slug, settings: state.preferences });
+    if (format === "latex") {
+      if (!latexConfigured) installLatex(state.preferences);
+      else setLatexPreviewOutput(state.preferences);
+    }
     apply(state.preferences, format);
   }
 
@@ -91,9 +108,17 @@ export function createBuildSettings({
     interrupt();
     apply(next, format);
     if (format === "latex") {
-      state.latex = engineSettings(next);
-      latex.configure({ project: slug, settings: state.latex });
-      latex.setSettings(state.latex);
+      const settings = engineSettings(next);
+      const outputOnly = latexConfigured
+        && state.latex.engine === settings.engine
+        && state.latex.backend === settings.backend
+        && state.latex.tool === next.tool
+        && JSON.stringify(state.latex.options) === JSON.stringify(next.options);
+      if (outputOnly) {
+        setLatexPreviewOutput(next);
+      } else {
+        installLatex(next);
+      }
     }
     paint();
   }
@@ -105,32 +130,28 @@ export function createBuildSettings({
     return scope(user);
   }
 
-  /// Stop watching LaTeX for the session that was being watched.
+  /// Retire LaTeX work owned by the reader, including exports.
   function stopLatex() {
-    if (observedSession) latex.cancel();
+    latex.cancel();
     observedSession = null;
+    latexConfigured = false;
   }
 
-  /// Install this project's LaTeX configuration, once per session. The
-  /// session is passed rather than read: the caller has the one it means, and
-  /// a configuration installed against a session that has since been replaced
-  /// is the bug this guards against.
+  /// Associate the installed configuration with its session. Moving the
+  /// preview away from LaTeX keeps that configuration and its exports alive.
   /** @param {string} format @param {BuildSession | null} session @param {string} user */
   function configureLatex(format, session, user) {
+    if (session && observedSession && session !== observedSession) stopLatex();
     if (format !== "latex" || !session) {
-      stopLatex();
+      if (latexConfigured) latex.cancelPreview();
       return null;
     }
     if (observedSession === session) return null;
-    stopLatex();
-    state.preferences = read(scope(user), format);
-    state.latexOutput = outputOf(state.preferences);
-    state.latex = engineSettings(state.preferences);
-    latex.configure({
-      project: slug,
-      settings: state.latex,
-    });
     observedSession = session;
+    if (latexConfigured) return null;
+    state.preferences = read(scope(user), format);
+    apply(state.preferences, format);
+    installLatex(state.preferences);
     return state.preferences;
   }
 

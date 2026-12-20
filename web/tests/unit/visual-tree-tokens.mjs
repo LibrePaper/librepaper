@@ -1,15 +1,14 @@
-// Golden test for the visual layer's tokens: tokenizeSource() on every corpus
-// file must match its golden, the reviewed snapshot of the tree-based tokens.
+// Golden test for the Markdown task parser: each Markdown corpus file must
+// match its reviewed snapshot of the tree-based tokens.
 // After an intended change to the tokens, regenerate the goldens with
-// tools/visual-golden.mjs and review the diff. VISUAL_TOKENS_ONLY=latex|typst|markdown
-// limits the run.
+// tools/visual-golden.mjs and review the diff. VISUAL_TOKENS_ONLY can select a corpus language.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { loadTypstSyntaxForTests } from "../helpers/typst-syntax.mjs";
-import { LANGUAGES, canonicalTokens, loadCorpus, readCorpusSource, readGolden, selectedEntries, serializeTokens } from "../helpers/visual-tokens.mjs";
+import { markdown } from "../../src/lib/visual-markup/languages/markdown/index.ts";
+import { canonicalTokens, loadCorpus, readCorpusSource, readGolden, selectedEntries, serializeTokens } from "../helpers/visual-tokens.mjs";
 import { tokenizeSource } from "../../src/lib/visual-markup/core/tokenize.ts";
 
-const entries = selectedEntries(loadCorpus());
+const entries = selectedEntries(loadCorpus()).filter(entry => entry.language === "markdown");
 
 // Where two token lists first differ, as a path such as "3.children.1" plus
 // the differing token without its children. Null when they are equal.
@@ -42,16 +41,12 @@ function withoutChildren(token) {
   return rest;
 }
 
-if (entries.some(entry => entry.language === "typst")) {
-  await loadTypstSyntaxForTests();
-}
-
 for (const entry of entries) {
   test(`visual tokens: ${entry.path}`, () => {
     const golden = readGolden(entry);
     assert.notEqual(golden, null, `no golden for ${entry.name}; run tools/visual-golden.mjs`);
     const source = readCorpusSource(entry);
-    const actual = tokenizeSource(LANGUAGES[entry.language], source);
+    const actual = tokenizeSource(markdown, source);
     assert.notEqual(actual, null, `${entry.path}: tokenizeSource returned null (tree not loaded)`);
     if (serializeTokens(actual) === golden) return;
 

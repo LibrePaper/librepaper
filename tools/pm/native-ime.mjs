@@ -33,13 +33,15 @@ export async function checkNativeIme(page) {
       }
     }, selector);
   };
-  const begin = async () => {
+  const begin = async (unchangedSource = source) => {
+    const eventOffset = await page.evaluate(() => window.nativeImeEvents.length);
     await engine("anthy");
     await page.waitForTimeout(500);
     await typeReading();
-    await page.waitForFunction(() => window.nativeImeEvents.some(event => event.type === "input" && event.isComposing && event.trusted && event.focused && event.data === "かな"));
+    await page.waitForFunction(offset => window.nativeImeEvents.slice(offset).some(event => event.type === "input" && event.isComposing && event.trusted && event.focused && event.data === "かな"), eventOffset);
     await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-    assert.equal(await page.evaluate(() => window.currentText()), source, "native preedit stays local");
+    assert.equal(await page.evaluate(() => window.currentText()), unchangedSource, "native preedit stays local");
+    return eventOffset;
   };
   try {
     for (const format of ["latex", "typst", "markdown", "quarto"]) {
@@ -63,6 +65,23 @@ export async function checkNativeIme(page) {
       await page.waitForFunction(({ original, committed }) => [original, committed].includes(window.currentText()), { original: source, committed: expected });
       if (await page.evaluate(() => window.currentText()) === expected) await nativeKeys("ctrl+z");
       await waitSource(page, source);
+
+      // Keep the same Visual pane and let each native commit set the next caret position.
+      await mount(format);
+      await begin();
+      await nativeKeys("Return");
+      await waitSource(page, expected);
+      await begin(expected);
+      await nativeKeys("Return");
+      const repeated = expected.replace("かな", "かなかな");
+      await waitSource(page, repeated);
+      const cancelledOffset = await begin(repeated);
+      await nativeKeys("Escape");
+      await page.waitForFunction(offset => window.nativeImeEvents.slice(offset).some(event => event.type === "compositionend"), cancelledOffset);
+      assert.equal(await page.evaluate(() => window.currentText()), repeated, `${format}: cancelling a later composition preserves both prior commits`);
+      await engine("xkb:us::eng");
+      await nativeKeys("exclam");
+      await waitSource(page, repeated.replace("かなかな", "かなかな!"));
 
       await mount(format);
       await begin();
@@ -108,7 +127,7 @@ export async function checkNativeIme(page) {
       assert.equal(await page.locator(".pm-app-recovery textarea").inputValue(), "かな", `${format}: native input whose target was removed remains in recovery`);
       assert.equal(await page.evaluate(() => window.nativeImeEvents.some(event => event.type === "compositionend" && event.data === "かな")), true, `${format}: target deletion completes a real native composition`);
       await engine("xkb:us::eng");
-      console.log(`${format}: native X11 IBus Anthy commit, follow-up, undo, cancellation, remote insertion and deletion recovery`);
+      console.log(`${format}: native X11 IBus Anthy repeated commits, follow-up, undo, cancellation, remote insertion and deletion recovery`);
     }
   } catch (error) {
     console.error((await execute("xdotool",["getwindowfocus","getwindowname"])).stdout);

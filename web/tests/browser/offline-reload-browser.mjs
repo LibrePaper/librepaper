@@ -69,7 +69,7 @@ window.mainText = () => {
 window.type = (words) => {
   session.addText("main.md", words);
   session.doc.commit();
-  return session.persist();
+  return window.latestState?.localPending;
 };
 `);
 
@@ -110,11 +110,13 @@ try {
   await tab.navigate(url);
   await until("first load", () => tab.evaluate("window.ready"), 30000);
 
-  await tab.evaluate(`window.type(${JSON.stringify(TYPED)})`);
+  const localPending = await tab.evaluate(`window.type(${JSON.stringify(TYPED)})`);
   check(await tab.evaluate("window.mainText()") === TYPED, "the words are there before the reload");
+  check(localPending > 0, "a new edit is marked locally pending during the debounce");
   // `persist` resolves when the local store has taken it, so there is no sleep
   // here to be flaky about.
   await tab.evaluate("window.session.persist()");
+  check((await tab.evaluate("window.state()?.localPending")) === 0, "the local pending status clears after persistence");
 
   await tab.navigate(url);
   await until("second load", () => tab.evaluate("window.ready"), 30000);

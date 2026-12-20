@@ -8,6 +8,14 @@ import { boundedDiagnostics } from "./diagnostic-bounds.js";
 export const LOG_LIMIT = 16 * 1024;
 const ID = /^compile_[0-9a-f]{32}$/;
 
+/** Availability checks for a local Run, evaluated at the execution boundary. */
+export function runExecutionGuard({ desktop, permitted, available, fileExists, directory, currentDirectory, path, currentPath, consent }) {
+  if (!desktop || !available || !permitted || !fileExists || !directory || directory !== currentDirectory) return "run_unavailable";
+  if (path !== undefined && (!path || path !== currentPath)) return "run_unavailable";
+  if (consent === false) return "run_disabled";
+  return "";
+}
+
 /** @param {unknown} frame @param {number} [now] seconds since the epoch */
 export function parseCompileRequest(frame, now = Date.now() / 1000) {
   if (!frame || typeof frame !== "object") return null;

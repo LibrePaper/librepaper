@@ -1,10 +1,11 @@
-import { escapeNativeText } from "../prosemirror-shared/native.js";
+import { escapeInlineText } from "./escapes.js";
+import { isMarkdownFamily } from "./formats.js";
 import { edge } from "./graphemes.js";
 import { nativeField } from "./field-spelling.js";
 import { planEdit } from "./model.js";
 import { parseDocument } from "./parse.js";
 import { planReplaceRange } from "./replace-range.js";
-import { scriptMark, styleDelimiter, styleMarks } from "./styles.js";
+import { alternativeStyleDelimiter, scriptMark, styleDelimiter, styleMarks } from "./styles.js";
 
 export const typingStyleField = field => nativeField(field) && field.kind === "prose" &&
   field.extents.length === field.marks.length && field.extents.every(extent => extent.mark) &&
@@ -33,29 +34,23 @@ function signature(fields, from, to) {
   return runs;
 }
 
-const markdownFormat = format => format === "markdown" || format === "quarto";
-
 function spellInsertion(format, text, desired) {
-  if (format === "org") return text;
-  let escaped = escapeNativeText(text, format);
-  if (markdownFormat(format)) {
-    escaped = escaped.replace(/[$^~&]/g, char => "\\" + char);
+  let escaped = escapeInlineText(text, format);
+  if (isMarkdownFamily(format)) {
+    escaped = escaped.replaceAll("&", "\\&");
     if (desired.some(scriptMark)) escaped = escaped.replaceAll(" ", "\\ ");
-  } else if (format === "typst") {
-    escaped = escaped.replace(/[/`]/g, char => "\\" + char);
   }
   return escaped;
 }
 
 function styleSpellings(format, marks) {
   const primary = marks.map(mark => styleDelimiter(format, mark));
-  if (markdownFormat(format)) {
-    const emphasis = primary.map((pair, index) => marks[index] === "em" ? ["_", "_"] : pair);
+  if (isMarkdownFamily(format)) {
+    const emphasis = primary.map((pair, index) => marks[index] === "em" ? alternativeStyleDelimiter(format, "em") : pair);
     return !marks.includes("em") ? [primary] : marks.includes("strong") ? [emphasis, primary] : [primary, emphasis];
   }
   if (format === "typst") {
-    const calls = primary.map((pair, index) => marks[index] === "em" ? ["#emph[", "]"]
-      : marks[index] === "strong" ? ["#strong[", "]"] : pair);
+    const calls = primary.map((pair, index) => alternativeStyleDelimiter(format, marks[index]) ?? pair);
     return [primary, calls];
   }
   return [primary];

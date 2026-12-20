@@ -76,6 +76,9 @@ async function requiredUntil(what, predicate, timeout = 15000) {
 }
 
 async function reloadPage(tab, what) {
+  await requiredUntil(`${what} is safe to reload`, () =>
+    tab.eval(`return window.dispatchEvent(new Event("beforeunload", { cancelable: true }));`),
+  );
   const previousOrigin = await tab.eval(`return performance.timeOrigin`);
   await tab.send("Page.reload");
   await requiredUntil(`${what} reload`, () =>

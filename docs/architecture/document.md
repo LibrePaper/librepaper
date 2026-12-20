@@ -43,3 +43,9 @@ Owners can set softer history budgets and retention, under `[retention]`, but ca
 `librepaper admin backup` writes a snapshot-consistent Postgres dump, the referenced objects and a manifest, and verifies them. It does not encrypt the backup or schedule copies. `librepaper admin restore` restores into a new directory and an empty PostgreSQL database.
 
 Maintenance (compaction, archiving, deletion) runs on a bounded in-process queue. Reclaimed storage is released only after physical deletion. Superseded objects become eligible after a grace period.
+
+## Browser persistence
+
+The project session tracks two things separately. Has the browser saved the latest edits locally? Has the server confirmed that it has stored them? Before a controlled reload, the reader stops accepting edits and tries to save outstanding work. If the edits still depend on a local save and that save fails, the reader offers a retry. Closing the browser can interrupt a save.
+
+The browser stores pending suggestions separately from ordinary edits. A suggester can reload and send only the suggestions saved under the project's unique identifier. This prevents a browser that previously had editor access from replaying ordinary edits as suggestions. After promotion to editor, the session can recover both sets of changes.

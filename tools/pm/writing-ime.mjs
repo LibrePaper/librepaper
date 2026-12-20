@@ -33,12 +33,15 @@ export async function checkWritingIme(page, peer, source, format, savedSource) {
     await cdp.send("Input.imeSetComposition", { text: "かな", selectionStart: 2, selectionEnd: 2 });
     await page.waitForFunction(selector => document.querySelector(selector)?.textContent?.includes("obseかなrved"), visualSelector);
     await peer.keyboard.press("Backspace");
-    await until("owner receives peer deletion while composing", async () => (await sourceText(page))?.includes("is ."));
     await until("peer deletion delivered while composing", async () => (await sourceText(peer)).includes("is ."));
     await until("persisted peer deletion", async () => await savedSource() === deleted, 15000);
+    // The owner receives the remote source while deferring its display during composition.
+    await page.waitForFunction(expected => document.querySelector(".pm-paper")?.pmV2?.getSource?.() === expected, deleted);
+    await page.waitForFunction(selector => document.querySelector(selector)?.textContent?.includes("obseかなrved"), visualSelector);
     await cdp.send("Input.insertText", { text: "仮名" });
     const recovery = page.locator(".pm-app-recovery textarea");
     await recovery.waitFor({ state: "visible" });
+    await page.waitForFunction(expected => document.querySelector(".pm-paper")?.pmV2?.getSnapshot().source === expected, deleted);
     assert.equal(await recovery.inputValue(), "仮名", `${format}: recovery contains only committed Japanese text`);
     assert.equal(await ownerEditor.isVisible(), true, `${format}: conflict retains requested visual engine`);
     await page.locator(".pm-app-recovery").getByRole("button", { name: "Edit in Source" }).click();

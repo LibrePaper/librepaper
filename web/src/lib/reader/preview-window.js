@@ -102,6 +102,67 @@ export function openEditorLink({ id, onHello, onLoad, onFrameMessage, onBye, Cha
   };
 }
 
+// Owns the editor's link, window handle and layout for one detached preview.
+export function openPreviewSession({
+  host, desktop, layout, source, onLoad, onFrameMessage, onReturn, Channel = globalThis.BroadcastChannel,
+}) {
+  const id = newWindowId();
+  let disposed = false;
+  let closeRequested = false;
+  const link = openEditorLink({
+    id,
+    Channel,
+    onHello: () => link.source(source()),
+    onLoad,
+    onFrameMessage,
+    onBye: restoreLayout,
+  });
+
+  function requestClose() {
+    if (disposed || closeRequested) return;
+    closeRequested = true;
+    link.close();
+  }
+
+  function disposeLink() {
+    if (disposed) return;
+    disposed = true;
+    link.dispose();
+  }
+
+  function restoreLayout() {
+    if (disposed) return;
+    disposeLink();
+    onReturn(layout);
+  }
+
+  // The desktop host handles the popup itself and returns null.
+  const win = host.open(windowUrl(host.location, id), "_blank", "popup,width=900,height=1000");
+  if (!desktop && !win) {
+    disposeLink();
+    return null;
+  }
+
+  return {
+    tell: link.tell,
+    source: link.source,
+    focus() {
+      if (disposed) return;
+      link.focus();
+      win?.focus?.();
+    },
+    requestClose,
+    returnToReader() {
+      requestClose();
+      restoreLayout();
+    },
+    dispose() {
+      requestClose();
+      disposeLink();
+    },
+  };
+}
+
 // The window side: it hears from the editor and reports the frame's messages
 // back to it.
 export function openWindowLink({ id, onSource, onTell, onClose, onFocus, Channel = globalThis.BroadcastChannel }) {

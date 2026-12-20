@@ -1,12 +1,15 @@
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm, symlink, unlink, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { isAbsolute, join, resolve } from "node:path";
 import test from "node:test";
+import { LoroDoc } from "loro-crdt";
+import { resolveAnchors, statusOf } from "../src/lib/anchors.js";
+import { resolveChanges, unsuggestedText } from "../src/lib/track-changes.js";
 import { browser, pause, removeTemporary, until } from "../tests/helpers/browser-driver.mjs";
-import { deploymentBinary, startDeployment } from "../tests/helpers/deployment.mjs";
+import { deploymentBinary, sessionCookie, startDeployment } from "../tests/helpers/deployment.mjs";
 
 const repository = resolve(import.meta.dirname, "../..");
 const bridge = join(repository, "web/editors/bridge.mjs");
@@ -16,8 +19,8 @@ function bridgeCommand() {
   return testBridgeCli ? [testBridgeCli, "bridge"] : [process.env.BUN || "bun", bridge];
 }
 
-function rpcProcess(env = process.env) {
-  const [command, ...args] = bridgeCommand();
+function rpcProcess(env = process.env, invocation = bridgeCommand()) {
+  const [command, ...args] = invocation;
   const child = spawn(command, args, { cwd: repository, env, stdio: ["pipe", "pipe", "pipe"] });
   let buffer = "";
   let stderr = "";
@@ -97,7 +100,7 @@ function rpcProcess(env = process.env) {
   };
 }
 
-async function mintDeviceToken(deployment) {
+async function mintDeviceToken(deployment, cookie = deployment.cookie) {
   const json = { "content-type": "application/json", "x-librepaper-client": "1" };
   const askedResponse = await fetch(new URL("/api/auth/device", deployment.base), {
     method: "POST", headers: json, body: "{}",
@@ -106,7 +109,7 @@ async function mintDeviceToken(deployment) {
   assert.equal(askedResponse.status, 200, JSON.stringify(asked));
   const approved = await fetch(new URL("/api/auth/device/approve", deployment.base), {
     method: "POST",
-    headers: { ...json, cookie: deployment.cookie },
+    headers: { ...json, cookie },
     body: JSON.stringify({ user_code: asked.user_code }),
   });
   assert.equal(approved.status, 200, await approved.text());
@@ -183,7 +186,17 @@ test("real bridge, Neovim-facing RPC, and browser edits converge on a deployment
   const binary = process.env.LIBREPAPER_TEST_BINARY || deploymentBinary();
   if (!existsSync(binary)) return t.skip("set LIBREPAPER_TEST_BINARY to run the deployment acceptance test");
 
-  const deployment = await startDeployment({ label: "nvim_bridge", binary });
+  const previousBridgeCli = process.env.LIBREPAPER_PREVIOUS_BRIDGE_CLI;
+  let deploymentExecutable = binary;
+  if (previousBridgeCli) {
+    assert.ok(isAbsolute(previousBridgeCli), "LIBREPAPER_PREVIOUS_BRIDGE_CLI must be an absolute path");
+    assert.ok(existsSync(previousBridgeCli), "LIBREPAPER_PREVIOUS_BRIDGE_CLI does not exist");
+    const executableDirectory = await mkdtemp(join(tmpdir(), "librepaper-bridge-rollback-"));
+    t.after(() => rm(executableDirectory, { recursive: true, force: true }));
+    deploymentExecutable = join(executableDirectory, "librepaper");
+    await symlink(resolve(binary), deploymentExecutable);
+  }
+  const deployment = await startDeployment({ label: "nvim_bridge", binary: deploymentExecutable });
   if (!deployment || deployment.unavailable) return t.skip(deployment?.unavailable || "deployment unavailable");
   const profile = await mkdtemp(join(tmpdir(), "librepaper-nvim-bridge-browser-"));
   const bridgeCache = await mkdtemp(join(tmpdir(), "librepaper-nvim-bridge-cache-"));
@@ -191,11 +204,13 @@ test("real bridge, Neovim-facing RPC, and browser edits converge on a deployment
   const markerFile = join(bridgeCache, "nvim-marker");
   const cookie = deployment.cookie;
   let page;
+  let visualPage;
   let transport;
   let nvimProcess;
   const bridgeEnv = {
     ...process.env,
     LIBREPAPER_NEOVIM_CACHE: bridgeCache,
+    LIBREPAPER_BRIDGE_TOKENS: join(bridgeCache, "tokens.json"),
     XDG_STATE_HOME: join(bridgeCache, "state"),
     XDG_CONFIG_HOME: join(bridgeCache, "config"),
   };
@@ -217,6 +232,17 @@ test("real bridge, Neovim-facing RPC, and browser edits converge on a deployment
     transport = rpcProcess(bridgeEnv);
     const projects = await transport.call("list", { server: deployment.base, token });
     assert.ok(projects.some(item => item.slug === slug));
+    const reader = { handle: "nvim-bridge-reader", name: "Neovim Bridge Reader" };
+    const readerId = deployment.postgres.seedRegisteredAccount({
+      provider: "github", subject: `github:${reader.handle}`, handle: reader.handle, displayName: reader.name,
+    });
+    const readerCookie = sessionCookie({ dataDirectory: deployment.data, accountId: readerId, ...reader });
+    const readerToken = await mintDeviceToken(deployment, readerCookie);
+    const readOnlyLink = new URL(paper.share_url, deployment.base);
+    await assert.rejects(
+      () => transport.call("open", { slug: readOnlyLink.href, server: deployment.base, token: readerToken }),
+      /project is not editable/,
+    );
     const project = await transport.call("open", { slug, server: deployment.base, token });
     assert.equal(project.slug, slug);
     const files = await transport.call("files");
@@ -365,6 +391,17 @@ test("real bridge, Neovim-facing RPC, and browser edits converge on a deployment
     // changes that buffer; the browser remains the observable peer.
     await transport.close();
     transport = null;
+    // Start the second isolated peer after the deployment restart, so it
+    // joins the recovered session in Visual mode alongside the Source peer.
+    visualPage = await browser("chromium", join(profile, "visual-browser"), 41000 + Math.floor(Math.random() * 10000));
+    await visualPage.setCookie("librepaper_session", cookie.slice(cookie.indexOf("=") + 1), deployment.browserBase);
+    await visualPage.navigate(new URL(`/docs/${slug}?edit=1`, deployment.browserBase).href);
+    await until("second browser editor", () => visualPage.evaluate("document.querySelector('.cm-content')?.textContent.includes('Recovered text')"));
+    await until("Visual switch", () => visualPage.evaluate("Boolean([...document.querySelectorAll('[role=switch]')].find(el => el.getAttribute('aria-label') === 'Visual mode'))"));
+    assert.equal(await visualPage.evaluate("[...document.querySelectorAll('[role=switch]')].find(el => el.getAttribute('aria-label') === 'Visual mode').getAttribute('aria-checked')"), "false");
+    await visualPage.evaluate(`([...document.querySelectorAll('[role=switch]')].find(el => el.getAttribute('aria-label') === 'Visual mode')).click()`);
+    await until("Visual surface ready", () => visualPage.evaluate("Boolean(document.querySelector('.pm-paper .ProseMirror'))"));
+    const tracked = " TRACKED BRIDGE WORDS";
     const headless = join(repository, "editors/neovim/tests/headless.lua");
     nvimProcess = spawn(nvim, ["--headless", "-u", "NONE", "-l", headless], {
       cwd: repository,
@@ -380,6 +417,7 @@ test("real bridge, Neovim-facing RPC, and browser edits converge on a deployment
         LIBREPAPER_NEOVIM_CACHE: bridgeCache,
         LIBREPAPER_NVIM_PHASE: phaseFile,
         LIBREPAPER_NVIM_MARKER: markerFile,
+        LIBREPAPER_NVIM_TRACKED: tracked,
       },
       stdio: ["ignore", "pipe", "pipe"],
     });
@@ -394,29 +432,233 @@ test("real bridge, Neovim-facing RPC, and browser edits converge on a deployment
     await waitMarker("headless Neovim ready", (marker) => marker.startsWith("ready\n"));
     await until("browser shows initial headless edit", () => page.evaluate("document.querySelector('.cm-content')?.textContent.includes('headless Neovim')"));
     await writeFile(phaseFile, "browser\n");
-    await typeAtEnd(" Browser peer edit");
+    const sourceEdit = " Browser peer edit";
+    const visualEdit = " Visual peer insertion";
+    await typeAtEnd(sourceEdit);
     await waitMarker("headless Neovim sees browser edit", (marker) => marker.startsWith("seen\n"));
     const seenMarker = await readMarker();
     assert.match(seenMarker, /Browser peer edit/);
 
+    // Make an actual edit in the second browser's Visual surface. Wait until
+    // the source peer and Neovim both observe it before
+    // asking Neovim to undo its local edit.
+    await writeFile(phaseFile, "visual\n");
+    await until("Visual source paragraph", () => visualPage.evaluate(`Boolean([...document.querySelectorAll('.pm-paper .ProseMirror p')].find(p => p.textContent.includes('headless Neovim') && p.textContent.includes('Browser peer edit'))) `));
+    await visualPage.evaluate(`(() => {
+      const paragraph = [...document.querySelectorAll('.pm-paper .ProseMirror p')].find(p => p.textContent.includes('headless Neovim'));
+      paragraph.closest('.ProseMirror').focus();
+      const range = document.createRange(); range.selectNodeContents(paragraph); range.collapse(false);
+      getSelection().removeAllRanges(); getSelection().addRange(range);
+    })()`);
+    await until("Visual paragraph selection focused", () => visualPage.evaluate(`(() => {
+      const editor = document.querySelector('.pm-paper .ProseMirror');
+      const selection = getSelection();
+      return Boolean(editor && editor.contains(selection?.focusNode) && document.activeElement === editor);
+    })()`));
+    await visualPage.command("Input.insertText", { text: visualEdit });
+    await until("Visual peer insertion in Visual surface", () => visualPage.evaluate("document.querySelector('.pm-paper .ProseMirror')?.textContent.includes('Visual peer insertion')"));
+    await until("Visual peer insertion in Source surface", () => page.evaluate("document.querySelector('.cm-content')?.textContent.includes('Visual peer insertion')"));
+    await waitMarker("Neovim sees Visual insertion", (marker) => marker.startsWith("visual-seen\n"));
+    await visualPage.evaluate("document.querySelector('.pm-paper .ProseMirror').blur()");
+    const markerSource = async (name) => {
+      await waitMarker(name, marker => marker.startsWith(name + "\n") && marker.endsWith("\n") && marker.split("\n")[1]);
+      return JSON.parse((await readMarker()).split("\n")[1]);
+    };
+    const combined = await markerSource("visual-seen");
+    assert.match(combined, /headless Neovim/);
+    assert.match(combined, /Browser peer edit/);
+    assert.match(combined, /Visual peer insertion/);
+
+    const sourceSurface = ".cm-content";
+    const visualSurface = ".pm-paper .ProseMirror";
+    const pressHistoryKey = async (peer, surface, redo) => {
+      await peer.evaluate(`document.querySelector(${JSON.stringify(surface)}).focus()`);
+      const key = {
+        key: redo ? "Z" : "z", code: "KeyZ", modifiers: redo ? 10 : 2,
+        windowsVirtualKeyCode: 90, nativeVirtualKeyCode: 90,
+      };
+      await peer.command("Input.dispatchKeyEvent", { type: "rawKeyDown", ...key });
+      await peer.command("Input.dispatchKeyEvent", { type: "keyUp", ...key });
+      await peer.evaluate(`document.querySelector(${JSON.stringify(surface)}).blur()`);
+    };
+    const expectBrowserSource = (label, expected) => until(label, async () => {
+      const source = await page.evaluate('Array.from(document.querySelectorAll(".cm-content .cm-line"), line => line.textContent).join("\\n")');
+      const visual = await visualPage.evaluate("document.querySelector('.pm-paper')?.pmV2?.getSnapshot()?.source");
+      const rendered = await visualPage.evaluate("document.querySelector('.pm-paper .ProseMirror')?.textContent");
+      return source === expected && visual === expected && typeof rendered === "string"
+        && ["headless Neovim", sourceEdit.trim(), visualEdit.trim()].every(edit => rendered.includes(edit) === expected.includes(edit));
+    });
+    const browserHistoryCheckpoint = async (name, peer, surface, redo, expected) => {
+      await pressHistoryKey(peer, surface, redo);
+      await writeFile(phaseFile, name + "\n" + JSON.stringify(expected) + "\n");
+      assert.equal(await markerSource(name), expected);
+      await expectBrowserSource(name + " exact source in both browsers", expected);
+    };
+    await expectBrowserSource("all three peers share the edited source", combined);
+    await browserHistoryCheckpoint("source-undo", page, sourceSurface, false, combined.replace(sourceEdit, ""));
+    await browserHistoryCheckpoint("source-redo", page, sourceSurface, true, combined);
+    // Keep the Visual peer's history live while Neovim renames the active
+    // source. Its next undo and redo must still target the same file.
+    await writeFile(phaseFile, "rename-source\n");
+    await waitMarker("Neovim follows active source rename", (marker) => marker === "rename-source\n");
+    const browserShowsPath = (peer, path) => peer.evaluate(
+      `document.querySelector("#docTitle")?.getAttribute("data-tip") === ${JSON.stringify(path)}`
+    );
+    await until("both browser peers follow the rename", async () =>
+      await browserShowsPath(page, "renamed-acceptance.md")
+        && await browserShowsPath(visualPage, "renamed-acceptance.md"));
+    await browserHistoryCheckpoint("visual-undo", visualPage, visualSurface, false, combined.replace(visualEdit, ""));
+    await browserHistoryCheckpoint("visual-redo", visualPage, visualSurface, true, combined);
+
+    await writeFile(phaseFile, "restore-source-path\n");
+    await waitMarker("Neovim follows restored source path", (marker) => marker === "restore-source-path\n");
+
+    await until("both browser peers follow the restored path", async () =>
+      await browserShowsPath(page, file.path) && await browserShowsPath(visualPage, file.path));
+
     await writeFile(phaseFile, "undo\n");
-    await waitMarker("headless Neovim undo", (marker) => marker.startsWith("undo\n"));
-    const undoMarker = await readMarker();
-    assert.doesNotMatch(undoMarker, /headless Neovim/);
-    assert.match(undoMarker, /Browser peer edit/, "Neovim undo must preserve peer text");
+    const undoSource = await markerSource("undo");
+    assert.doesNotMatch(undoSource, /headless Neovim/);
+    assert.match(undoSource, /Browser peer edit/);
+    assert.match(undoSource, /Visual peer insertion/);
+    const expectedUndo = reopenedText.text.replace(/\n?$/, eol => sourceEdit + visualEdit + eol);
+    assert.equal(undoSource, expectedUndo);
+    await expectBrowserSource("Neovim undo exact source in both browsers", expectedUndo);
 
     await writeFile(phaseFile, "redo\n");
-    await waitMarker("headless Neovim redo", (marker) => marker.startsWith("redo\n"));
-    const redoMarker = await readMarker();
-    assert.match(redoMarker, /headless Neovim/);
-    assert.match(redoMarker, /Browser peer edit/, "Neovim redo must preserve peer text");
+    const redoSource = await markerSource("redo");
+    assert.equal(redoSource, combined);
+    await expectBrowserSource("Neovim redo exact source in both browsers", combined);
+
+    await writeFile(phaseFile, "utf8\n");
+    await waitMarker("Neovim UTF-8 edit and history", (marker) => marker.startsWith("utf8\n"));
+    const utf8 = JSON.parse((await readMarker()).split("\n")[1]);
+    assert.match(utf8.text, /ê字🚀/);
+    assert.doesNotMatch(utf8.text, /é漢😀/);
+    assert.ok(utf8.rev > 0);
+
+    // Send the overlapping replacement from an independent CLI peer. Its
+    // cache must stay separate from the managed buffer's bridge cache.
+    transport = rpcProcess({ ...bridgeEnv, LIBREPAPER_NEOVIM_CACHE: join(bridgeCache, "overlap-peer") });
+    await transport.call("open", { slug, server: deployment.base, token });
+    const peerBase = await until("peer reads Neovim's UTF-8 edit", async () => {
+      const current = await transport.call("read", { file: file.id });
+      return current.text === utf8.text && current;
+    });
+    const start = Buffer.byteLength(peerBase.text.slice(0, peerBase.text.indexOf("ê字🚀")));
+    const peerEdit = await transport.call("edit", {
+      file: file.id, rev: peerBase.rev, start, end: start + Buffer.byteLength("ê字🚀"), text: "ø文文🦊",
+    });
+    assert.equal(peerEdit.text, utf8.text.replace("ê字🚀", "ø文文🦊"));
+    await transport.close();
+    transport = null;
+    // Finish the peer acknowledgement before the recovered draft can reach it.
+    await writeFile(phaseFile, "overlap\n");
+    await waitMarker("Neovim recovers overlapping draft", (marker) => marker.startsWith("recovered\n"));
+    const recovered = JSON.parse((await readMarker()).split("\n")[1]);
+    const expectedSource = utf8.text.replace("ê字🚀", "ø文文🦊local draft");
+    assert.equal(recovered.text, expectedSource);
+    assert.ok(recovered.rev > utf8.rev);
+
+    const changesTab = `([...document.querySelectorAll('button, a')].find(button =>
+      [button.getAttribute('aria-label'), button.getAttribute('data-tip'), button.textContent.trim()].includes('Changes')))`;
+    await until("Changes tab", () => page.evaluate(`Boolean(${changesTab})`));
+    await page.evaluate(`${changesTab}.click()`);
+    const tracking = "document.querySelector('.tracking-toggle input')";
+    await until("tracking switch", () => page.evaluate(`Boolean(${tracking} && !${tracking}.disabled)`));
+    await page.evaluate(`if (!${tracking}.checked) ${tracking}.click()`);
+    await until("tracking on", () => page.evaluate(`${tracking}.checked`));
+    await typeAtEnd(tracked);
+    await until("browser shows the tracked insertion", () => page.evaluate(`
+      [...document.querySelectorAll('.change-row .insertion')]
+        .some(node => node.textContent.includes(${JSON.stringify(tracked.trim())}))
+    `));
+    await page.evaluate(`${tracking}.click()`);
+    await until("tracking off", () => page.evaluate(`!${tracking}.checked`));
+
+    const reviewCache = join(bridgeCache, "review-peer");
+    transport = rpcProcess({ ...bridgeEnv, LIBREPAPER_NEOVIM_CACHE: reviewCache });
+    await transport.call("open", { slug, server: deployment.base, token });
+    const live = await until("CLI sees tracked insertion", async () => {
+      const { text } = await transport.call("read", { file: file.id });
+      return text.includes(tracked) && text;
+    });
+    const from = live.indexOf(tracked);
+    const to = from + tracked.length;
+    assert.equal(live.slice(0, from) + live.slice(to), expectedSource);
+    // Anchor the words inside the suggestion, leaving its leading space outside the anchor.
+    const anchorFrom = from + 1;
+    await transport.call("comment", {
+      file: file.id,
+      start: Buffer.byteLength(live.slice(0, anchorFrom)),
+      end: Buffer.byteLength(live.slice(0, to)),
+      exact: tracked.trim(),
+      motivation: "review",
+      body: "Comment on the tracked insertion.",
+    });
+    await transport.close();
+    transport = null;
+
+    const readReview = async (cache, source) => {
+      const directory = join(cache, "sessions");
+      const names = (await readdir(directory)).filter(name => name.endsWith(".loro"));
+      assert.equal(names.length, 1);
+      const doc = new LoroDoc();
+      doc.import(await readFile(join(directory, names[0])));
+      if (doc.getMap("files").get(file.id)?.toString() !== source) return false;
+      const anchor = resolveAnchors(doc, file.id).find(item => item.exact === tracked.trim());
+      if (!anchor) return false;
+      return {
+        anchor: [anchor.id, statusOf(doc, anchor), anchor.detached, anchor.from, anchor.to],
+        changes: resolveChanges(doc, file.id),
+        unsuggested: unsuggestedText(doc, file.id),
+      };
+    };
+    const initialReview = await until("Neovim cache has the tracked insertion and anchor", () => readReview(bridgeCache, live));
+    assert.deepEqual(initialReview.anchor.slice(1), ["exact", false, anchorFrom, to]);
+    assert.equal(initialReview.changes.length, 1);
+    assert.deepEqual([initialReview.changes[0].from, initialReview.changes[0].to], [from, to]);
+    assert.equal(initialReview.unsuggested, expectedSource);
+    const deletedReview = {
+      anchor: [initialReview.anchor[0], "deleted", true, 0, 0],
+      changes: [],
+      unsuggested: expectedSource,
+    };
+    for (const [phase, source, review] of [
+      ["tracked-delete", expectedSource, deletedReview],
+      ["tracked-undo", live, initialReview],
+      ["tracked-redo", expectedSource, deletedReview],
+      ["tracked-restore", live, initialReview],
+    ]) {
+      await writeFile(phaseFile, phase + "\n");
+      await waitMarker(phase, marker => marker === phase + "\n");
+      assert.deepEqual(await readReview(bridgeCache, source), review, phase);
+    }
 
     await writeFile(phaseFile, "save\n");
     await waitMarker("headless Neovim save", (marker) => marker.startsWith("saved\n"));
     const savedMarker = await readMarker();
+    const converged = `["headless Neovim", "Browser peer edit", "Visual peer insertion"].every(text => document.querySelector(".pm-paper .ProseMirror")?.textContent.includes(text))`;
+    await until("Visual peer sees all three edits after redo", () => visualPage.evaluate(converged));
+    // Neovim also publishes presence on BufEnter. Distinguish its caret
+    // from Visual before testing the two clients' departures separately.
+    const cursorNames = `[...document.querySelectorAll(".cm-editor .loro-cursor")]
+      .map(node => node.style.getPropertyValue("--name"))`;
+    const onlyNeovim = `${cursorNames}.length === 1 && ${cursorNames}.includes('"Neovim trace"')`;
+    await visualPage.evaluate("document.querySelector('.pm-paper .ProseMirror').focus()");
+    await until("Visual and Neovim carets visible", () => page.evaluate(
+      `${cursorNames}.length === 2 && ${cursorNames}.includes('"Neovim trace"')`
+    ), 3000);
+    await visualPage.evaluate("document.querySelector('.pm-paper .ProseMirror').blur()");
+    await until("only Neovim remains after Visual blur", () => page.evaluate(onlyNeovim), 3000);
+    await visualPage.close();
+    visualPage = null;
     assert.match(savedMarker, /synced/);
     await writeFile(phaseFile, "continue\n");
-    await until("saved Neovim text in browser", () => page.evaluate("document.querySelector('.cm-content')?.textContent.includes('Browser peer edit')"));
+    await until("browser source matches the recovered Neovim buffer", () => page.evaluate(`
+      Array.from(document.querySelectorAll(".cm-content .cm-line"), line => line.textContent).join("\\n")
+        === ${JSON.stringify(live)}
+    `));
 
     const exited = new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
@@ -431,16 +673,54 @@ test("real bridge, Neovim-facing RPC, and browser edits converge on a deployment
     });
     await waitMarker("headless Neovim final caret", (marker) => marker.startsWith("caret-ready\n"));
     await until("headless Neovim caret in browser", () => page.evaluate(
-      "!!document.querySelector('.cm-editor .loro-cursor')"
+      `${cursorNames}.length === 1 && ${cursorNames}.includes('"Neovim final"')`
     ), 3000);
     await writeFile(phaseFile, "quit\n");
     const exit = await exited;
     assert.equal(exit.code, 0, `headless Neovim failed (${exit.signal}): ${nvimOutput}`);
     assert.match(nvimOutput, /headless Neovim bridge acceptance passed/);
     await until("headless Neovim edit in browser", () => page.evaluate("document.querySelector('.cm-content')?.textContent.includes('headless Neovim')"));
-    await until("headless Neovim caret cleared after quit", () => page.evaluate(
-      "!document.querySelector('.cm-editor .loro-cursor')"
-    ), 3000);
+    await until("headless Neovim caret cleared after quit", async () => {
+      assert.deepEqual(await page.evaluate(cursorNames), []);
+      return true;
+    }, 3000);
+    await page.close();
+    page = null;
+    await deployment.restart();
+    const persisted = await fetch(new URL(`/api/documents/${slug}/source`, deployment.base), {
+      headers: { cookie, "x-librepaper-client": "1" },
+    });
+    assert.equal(persisted.status, 200);
+    assert.equal((await persisted.json()).source, live);
+    const restartCache = join(bridgeCache, "restart-peer");
+    transport = rpcProcess({ ...bridgeEnv, LIBREPAPER_NEOVIM_CACHE: restartCache });
+    await transport.call("open", { slug, server: deployment.base, token });
+    await transport.call("save");
+    assert.deepEqual(await until("fresh bridge loads persisted review state",
+      () => readReview(restartCache, live)), initialReview);
+    await transport.close();
+    transport = null;
+    if (previousBridgeCli) {
+      await unlink(deploymentExecutable);
+      await symlink(previousBridgeCli, deploymentExecutable);
+      await deployment.restart();
+      page = await browser("chromium", join(profile, "browser"), 31000 + Math.floor(Math.random() * 10000));
+      await page.setCookie("librepaper_session", cookie.slice(cookie.indexOf("=") + 1), deployment.browserBase);
+      await page.navigate(new URL(`/docs/${slug}?edit=1`, deployment.browserBase).href);
+      await until("previous browser build shows the exact persisted Source text", () => page.evaluate(`
+        Array.from(document.querySelectorAll(".cm-content .cm-line"), line => line.textContent).join("\\n")
+          === ${JSON.stringify(live)}
+      `));
+      transport = rpcProcess(bridgeEnv, [previousBridgeCli, "bridge"]);
+      const previousProject = await transport.call("open", { slug, server: deployment.base, token });
+      assert.equal(previousProject.slug, slug);
+      const previousFiles = await transport.call("files");
+      assert.equal(previousFiles.find((entry) => entry.id === file.id)?.path, file.path);
+      const previousSource = await transport.call("read", { file: file.id });
+      assert.equal(previousSource.text, live);
+      await transport.close();
+      transport = null;
+    }
   } finally {
     if (nvimProcess && nvimProcess.exitCode === null && nvimProcess.signalCode === null) {
       nvimProcess.kill("SIGKILL");
@@ -448,6 +728,7 @@ test("real bridge, Neovim-facing RPC, and browser edits converge on a deployment
     }
     await transport?.close().catch(() => {});
     await page?.close().catch(() => {});
+    await visualPage?.close().catch(() => {});
     await deployment.stop();
     await rm(bridgeCache, { recursive: true, force: true });
     removeTemporary(profile);

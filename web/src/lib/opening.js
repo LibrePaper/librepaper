@@ -270,8 +270,7 @@ function compareCaseInsensitive(left, right) {
 /// wins: a top-level file that renders on its own, is not included and is not
 /// a README or LICENSE; the same over the whole tree; any file that renders on
 /// its own, top level first; any text file, top level first.
-export function openingFile(texts) {
-  const includers = includersOf(texts);
+export function openingFile(texts, includers = includersOf(texts)) {
   const paths = Object.keys(texts).sort(compareCaseInsensitive);
   const top = paths.filter((path) => !path.includes("/"));
   const alone = (path) => rendersAlone(path, texts, includers);
@@ -301,8 +300,7 @@ export function openingFile(texts) {
 ///   that each have exactly one includer reaches one that does. `path` is that
 ///   file.
 /// - `none`: no preview. `path` is null.
-export function previewTarget({ open, locked, texts }) {
-  const includers = includersOf(texts);
+export function previewTarget({ open, locked, texts, includers = includersOf(texts) }) {
   const direct = (path) => includers.get(path) || [];
   const alone = (path) => rendersAlone(path, texts, includers);
   const listed = open ? direct(open) : [];
