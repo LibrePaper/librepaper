@@ -57,6 +57,8 @@ export function durableProjectPersistence(identity, indexedDB_ = globalThis.inde
       // The stored pieces of a copy that could not be loaded on its own, kept
       // so the session can replay them once it has joined the server's base.
       let deferred = [];
+      let deferredProject = key;
+      const localRetryUpdates = [];
       let deferredSuggestions = [];
       let hydrationError;
       const facts = { failed: false, failedCopyPreserved: false, secondaryError: "", found: false, snapshotBytes: 0, rows: 0, pendingPeers: 0, discarded: false, deferredPieces: 0 };
@@ -66,6 +68,7 @@ export function durableProjectPersistence(identity, indexedDB_ = globalThis.inde
       let writeTimer = null;
       let pendingFlush = Promise.resolve();
       let unsubscribe;
+      let unsubscribeLocal;
       let hydrating = true;
       const tab = globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random()}`;
       let batch = 0;
@@ -79,6 +82,7 @@ export function durableProjectPersistence(identity, indexedDB_ = globalThis.inde
       async function putState() {
         if (facts.failed || (closed && !finishing) || writing || !dirty) return pendingFlush;
         if ((deferUntilJoin || (replaceStored && deferred.length)) && doc.oplogVersion().length() === 0) return pendingFlush;
+        if (deferUntilJoin && deferred.length && !localRetryUpdates.length) return pendingFlush;
         dirty = false;
         writing = true;
         events.writing(1);
@@ -86,6 +90,23 @@ export function durableProjectPersistence(identity, indexedDB_ = globalThis.inde
           try {
             database ||= await openOfflineDatabase(indexedDB_);
             const version = doc.oplogVersion().encode();
+            if (deferUntilJoin && deferred.length) {
+              // A partial room import can sit on a newer shallow base. Keep
+              // the original copy intact and persist only this tab's edits.
+              const count = localRetryUpdates.length;
+              const transaction = database.transaction(UPDATES, "readwrite");
+              const done = transactionDone(transaction);
+              const updates = transaction.objectStore(UPDATES);
+              for (const update of localRetryUpdates.slice(0, count)) {
+                updates.add({ project: deferredProject, id: updateId(), update, vector: version, bytes: update.byteLength });
+              }
+              await done;
+              localRetryUpdates.splice(0, count);
+              writing = false;
+              if (dirty) return putState();
+              events.persisted();
+              return;
+            }
             // Keep the original bytes and append live edits until replay succeeds.
             const recovering = deferred.length > 0;
             // A delta row is exported from persistedVector, so that vector must
@@ -140,8 +161,16 @@ export function durableProjectPersistence(identity, indexedDB_ = globalThis.inde
                 // Another tab may have changed this scope since hydration.
                 // Replace only the exact disk work that the live graph covers.
                 const storedCopy = loadStoredCopy(current, pending);
-                const coverage = doc.oplogVersion().compare(storedCopy.scratch.oplogVersion());
-                if (storedCopy.unresolved || (coverage !== 0 && coverage !== 1)) {
+                let diskVersion = storedCopy.scratch.oplogVersion();
+                if (storedCopy.unresolved) {
+                  // Rows written during a prior partial join may need the new
+                  // base. Probe them without changing the live document.
+                  const probe = doc.fork();
+                  if (probe.importBatch(storedCopy.pieces)?.pending?.size) throw new Error(m.project_session_local_persistence_failed());
+                  diskVersion = probe.oplogVersion();
+                }
+                const coverage = doc.oplogVersion().compare(diskVersion);
+                if (coverage !== 0 && coverage !== 1) {
                   throw new Error(m.project_session_local_persistence_failed());
                 }
               }
@@ -176,6 +205,7 @@ export function durableProjectPersistence(identity, indexedDB_ = globalThis.inde
             states.put(next, key);
             await done;
             replaceStored = false;
+            localRetryUpdates.length = 0;
             record = next;
             pendingBytes = compacted ? 0 : bytes;
             persistedVector = version;
@@ -253,7 +283,11 @@ export function durableProjectPersistence(identity, indexedDB_ = globalThis.inde
       // state itself is imported before this subscription is installed, which
       // is the sole update that must not dirty the record again.
       function changed() {
-        if (closed || hydrating) return;
+        if (closed || hydrating || (deferUntilJoin && deferred.length)) return;
+        scheduleWrite();
+      }
+
+      function scheduleWrite() {
         // The previous local copy no longer covers this edit during the debounce.
         if (!dirty) events.writing(1);
         dirty = true;
@@ -305,6 +339,7 @@ export function durableProjectPersistence(identity, indexedDB_ = globalThis.inde
           if (!saved && !pending?.length && legacyKey && legacyKey !== key) {
             if (deferUntilJoin) {
               [saved, pending] = await readCopy(legacyKey);
+              deferredProject = legacyKey;
             } else {
               saved = await requestResult(database.transaction(STATES, "readonly").objectStore(STATES).get(legacyKey));
               if (saved) {
@@ -400,8 +435,16 @@ export function durableProjectPersistence(identity, indexedDB_ = globalThis.inde
           return;
         }
         unsubscribe = doc.subscribe(changed);
+        if (deferUntilJoin && deferred.length) {
+          unsubscribeLocal = doc.subscribeLocalUpdates(update => {
+            if (closed || !deferred.length) return;
+            localRetryUpdates.push(update);
+            scheduleWrite();
+          });
+        }
         if (closed) {
           unsubscribe();
+          unsubscribeLocal?.();
           unsubscribe = undefined;
           return;
         }
@@ -424,6 +467,7 @@ export function durableProjectPersistence(identity, indexedDB_ = globalThis.inde
             applied() {
               facts.deferredPieces -= deferred.length;
               deferred = [];
+              if (deferUntilJoin) changed();
             },
           });
           if (deferredSuggestions.length) scopes.push({
@@ -431,6 +475,7 @@ export function durableProjectPersistence(identity, indexedDB_ = globalThis.inde
             applied() {
               facts.deferredPieces -= deferredSuggestions.length;
               deferredSuggestions = [];
+              if (deferUntilJoin) changed();
             },
           });
           return scopes;
@@ -489,6 +534,7 @@ export function durableProjectPersistence(identity, indexedDB_ = globalThis.inde
           if (dirty && !hydrating) void putState();
           closed = true;
           unsubscribe?.();
+          unsubscribeLocal?.();
           if (typeof globalThis.removeEventListener === "function") globalThis.removeEventListener("pagehide", pageHidden);
           void pendingFlush.catch(() => {}).finally(() => database?.close());
         },

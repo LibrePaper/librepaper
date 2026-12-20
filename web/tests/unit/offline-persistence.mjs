@@ -493,6 +493,21 @@ test("a rebase retry loads the fresh shallow base before replaying the disk scop
 
     doc.import(newer);
     assert.equal(doc.getText("t").toString(), "original previously saved new root");
+    const previousBase = new LoroDoc();
+    previousBase.import(older.snapshot);
+    previousBase.importBatch(pending.map(row => row.update));
+    assert.equal(doc.shallowSinceVV().compare(previousBase.oplogVersion()), 1, "the new root exceeds the entire old copy");
+    await handle.flush();
+    assert.equal(store.state, older);
+    assert.deepEqual(store.rows, pending, "a partial shallow join writes no imported server operations to the previous cache");
+    append(doc, " local during join");
+    await handle.flush();
+    assert.equal(store.state, older);
+    assert.equal(store.rows.length, pending.length + 1, "genuine local work is still written");
+    const received = new LoroDoc();
+    received.import(newer);
+    received.import(store.rows.at(-1).update);
+    assert.equal(received.getText("t").toString(), "original previously saved new root local during join");
     for (const scope of handle.deferredScopes()) {
       const status = doc.fork().importBatch(scope.pieces);
       assert.equal(status.pending?.size ?? 0, 0);
@@ -503,7 +518,9 @@ test("a rebase retry loads the fresh shallow base before replaying the disk scop
     await handle.flush();
     const saved = new LoroDoc();
     saved.import(store.state.snapshot);
-    assert.equal(saved.getText("t").toString(), "original previously saved new root recovered suggestion");
+    assert.ok(saved.getText("t").toString().startsWith("original previously saved new root"));
+    assert.ok(saved.getText("t").toString().includes("recovered suggestion"));
+    assert.ok(saved.getText("t").toString().includes("local during join"));
     assert.deepEqual(store.rows, []);
     assert.equal(store.suggesterState, suggester.state, "secondary scope remains intact");
   } finally {
