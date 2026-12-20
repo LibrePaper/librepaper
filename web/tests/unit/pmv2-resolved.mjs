@@ -1,0 +1,81 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { resolvedText } from "../../src/lib/prosemirror-v2/resolved.js";
+
+const table = {
+  refs: new Map([["fig:a", "3"], ["fig-a", "Figure 3"], ["eq:1", "1"], ["sec-b", "2.1"]]),
+  cites: new Map([["smith2020", "Smith 2020"], ["jones", "Jones 2019"], ["doe", "1"]]),
+};
+
+test("LaTeX references resolve when every label is present", () => {
+  assert.equal(resolvedText(String.raw`\ref{fig:a}`, "latex", table), "3");
+  assert.equal(resolvedText(String.raw`\autoref{fig:a}`, "latex", table), "3");
+  assert.equal(resolvedText(String.raw`\Cref{fig:a}`, "latex", table), "3");
+  assert.equal(resolvedText(String.raw`\cref{fig:a,sec-b}`, "latex", table), "3, 2.1");
+  assert.equal(resolvedText(String.raw`\cref{fig:a, sec-b}`, "latex", table), "3, 2.1");
+});
+
+test("LaTeX eqref wraps the resolved number in parentheses", () => {
+  assert.equal(resolvedText(String.raw`\eqref{eq:1}`, "latex", table), "(1)");
+});
+
+test("LaTeX pageref is never resolved", () => {
+  assert.equal(resolvedText(String.raw`\pageref{fig:a}`, "latex", table), null);
+});
+
+test("one missing key makes the whole object unresolved", () => {
+  assert.equal(resolvedText(String.raw`\cref{fig:a,missing}`, "latex", table), null);
+  assert.equal(resolvedText(String.raw`\cite{smith2020,missing}`, "latex", table), null);
+  assert.equal(resolvedText(String.raw`\ref{}`, "latex", table), null);
+});
+
+test("LaTeX citations use citation text, dropping optional notes", () => {
+  assert.equal(resolvedText(String.raw`\cite{smith2020}`, "latex", table), "[Smith 2020]");
+  assert.equal(resolvedText(String.raw`\citep[see][p. 3]{smith2020}`, "latex", table), "[Smith 2020]");
+  assert.equal(resolvedText(String.raw`\textcite[p. 3]{jones}`, "latex", table), "[Jones 2019]");
+  assert.equal(resolvedText(String.raw`\citet{smith2020,jones}`, "latex", table), "[Smith 2020; Jones 2019]");
+  assert.equal(resolvedText(String.raw`\parencite{smith2020, jones}`, "latex", table), "[Smith 2020; Jones 2019]");
+  assert.equal(resolvedText(String.raw`\autocite{smith2020}`, "latex", table), "[Smith 2020]");
+});
+
+test("Markdown and Quarto bare citations stay bare", () => {
+  for (const format of ["markdown", "quarto"]) {
+    assert.equal(resolvedText("@smith2020", format, table), "Smith 2020");
+    assert.equal(resolvedText("-@smith2020", format, table), "Smith 2020");
+    assert.equal(resolvedText("@missing", format, table), null);
+  }
+});
+
+test("Markdown bracketed citations join keys inside parentheses", () => {
+  assert.equal(resolvedText("[@smith2020; @jones]", "markdown", table), "(Smith 2020; Jones 2019)");
+  assert.equal(resolvedText("[-@smith2020; @jones]", "markdown", table), "(Smith 2020; Jones 2019)");
+  assert.equal(resolvedText("[@smith2020; @missing]", "markdown", table), null);
+  assert.equal(resolvedText("[see @smith2020, p. 3]", "markdown", table), null);
+});
+
+test("Quarto crossrefs resolve through refs, other keys through cites", () => {
+  assert.equal(resolvedText("@fig-a", "quarto", table), "Figure 3");
+  assert.equal(resolvedText("@sec-b", "quarto", table), "2.1");
+  assert.equal(resolvedText("[@fig-a; @smith2020]", "quarto", table), "(Figure 3; Smith 2020)");
+  assert.equal(resolvedText("@fig-missing", "quarto", table), null);
+});
+
+test("Typst labels resolve through refs first, then cites", () => {
+  assert.equal(resolvedText("@fig-a", "typst", table), "Figure 3");
+  assert.equal(resolvedText("@smith2020", "typst", table), "Smith 2020");
+  assert.equal(resolvedText("@missing", "typst", table), null);
+  assert.equal(resolvedText("@fig-a[see]", "typst", table), null);
+});
+
+test("Org cite objects join keys inside parentheses", () => {
+  assert.equal(resolvedText("[cite:@smith2020]", "org", table), "(Smith 2020)");
+  assert.equal(resolvedText("[cite/t:@smith2020;@jones]", "org", table), "(Smith 2020; Jones 2019)");
+  assert.equal(resolvedText("[cite:@smith2020;@missing]", "org", table), null);
+  assert.equal(resolvedText("[cite:see @smith2020]", "org", table), null);
+});
+
+test("unknown formats, empty tables and non-object sources stay unresolved", () => {
+  assert.equal(resolvedText("@smith2020", "markdown", null), null);
+  assert.equal(resolvedText("@smith2020", "html", table), null);
+  assert.equal(resolvedText(undefined, "latex", table), null);
+});
