@@ -265,8 +265,8 @@ export function snapshotSearchReplacements(inputs, options) {
 }
 
 /**
- * Validate the click-time matches after editor setup, allowing only exact
- * line-ending normalization. Report whether any changes were committed.
+ * Validate the click-time matches after editor setup. Literal searches can
+ * tolerate exact line-ending normalization. Report whether changes committed.
  * @param {SearchReplacementTarget[]} targets
  * @param {Parameters<typeof searchProject>[1]} options
  * @param {string} replacement
@@ -278,7 +278,9 @@ export function applySearchReplacements(targets, options, replacement, read, wri
   for (const target of targets) {
     const { id, path, text: original } = target;
     const text = read(id);
-    if (text === undefined || (text !== original && text !== toLf(original))) return "refused";
+    if (text === undefined) return "refused";
+    // Normalization can change regex matches and captures without changing their count.
+    if (text !== original && (options.regex || text !== toLf(original))) return "refused";
     const matches = text === original
       ? target.matches
       : searchProject([{ id, path, text }], options, { limit: Infinity }).groups[0]?.matches ?? [];

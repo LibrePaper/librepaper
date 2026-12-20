@@ -372,3 +372,13 @@ const replacementScope = (...ids) => snapshotSearchReplacements(
     () => assert.fail("Normalization changed the number of matches"),
   ), "refused");
 }
+
+// CRLF normalization can move a regexp match while keeping the same count.
+{
+  const options = { query: "a(?=\r)|(?<=a\n)b", regex: true };
+  const targets = snapshotSearchReplacements([file("file", "file.tex", "a\r\nb")], options);
+  assert.equal(applySearchReplacements(
+    targets, options, "X", () => "a\nb",
+    () => assert.fail("Normalization changed which text matched"),
+  ), "refused");
+}
