@@ -6,6 +6,7 @@ import { planSourceEdits, readEditBinding, submitEditTransaction } from "../../s
 import { createProjectSession } from "../../src/lib/project-session.js";
 
 const protocol = "librepaper.room.v3";
+const rules = { text_extensions: [".md"] };
 const encode = bytes => Buffer.from(bytes).toString("base64");
 const decode = encoded => Buffer.from(encoded, "base64");
 const head = doc => encode(doc.oplogVersion().encode());
@@ -154,7 +155,7 @@ async function trace(operations) {
           }
           break;
         case "rename":
-          local.session.renameFile(fileId, operation.path);
+          local.session.relocate([{ id: fileId, kind: "text", path }], operation.path, rules, true);
           path = operation.path;
           dirty = true;
           break;
@@ -210,7 +211,7 @@ async function trace(operations) {
           try {
             await reader.session.start(room);
             assert.equal(reader.session.joined, true, "reader joined the room");
-            assert.throws(() => reader.session.renameFile(fileId, "denied.md"), /read-only/);
+            assert.throws(() => reader.session.relocate([{ id: fileId, kind: "text", path: seenPath }], "denied.md", rules, true), /read-only/);
             check(reader, `L${seenLeft}|R${right}`, seenPath);
             assert.equal(reader.session.doc.oplogVersion().compare(server.oplogVersion()), 0, "reader contains only room history");
             assert.equal(reader.sent.length, 0, "reader sends no document updates");

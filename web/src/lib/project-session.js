@@ -1180,6 +1180,7 @@ export function createProjectSession({
       for (const file of plan.files) if (file.kind === "asset") assets.delete(file.id);
       for (const file of plan.files) {
         if (file.kind === "asset") assets.set(file.path, file.sha);
+        // Text stays in the same container, so concurrent typing follows the file.
         else paths.set(file.id, file.path);
       }
       for (const path of plan.oldFolders) meta.delete(`folder:${path}`);
@@ -1313,29 +1314,6 @@ export function createProjectSession({
       paths.set(id, path);
       doc.commit({ origin: DIRECTORY_ORIGIN });
       return id;
-    },
-
-    /// Renames a file, which moves a string and leaves the words where they
-    /// are. This is why the texts are keyed by an id: somebody typing into
-    /// this file at this moment keeps what they typed.
-    /** @param {string} id @param {string} path @param {"text" | "asset"} [kind] */
-    renameFile(id, path, kind) {
-      if (!mayEdit) throw new Error(m.common_project_read_only());
-      if (suggestOnly) throw new Error(m.common_project_suggest_only());
-      const asset = assets.get(id);
-      if (kind === "asset" || (kind === undefined && asset !== undefined)) {
-        if (asset === undefined) return;
-        assets.delete(id);
-        assets.set(path, asset);
-        doc.commit({ origin: DIRECTORY_ORIGIN });
-        return;
-      }
-      const currentPath = paths.get(id);
-      if ((kind === "text" || (kind === undefined && currentPath !== undefined))
-          && currentPath !== undefined && files.get(id) instanceof LoroText) {
-        paths.set(id, path);
-        doc.commit({ origin: DIRECTORY_ORIGIN });
-      }
     },
 
     /// Removes a file, its name with it. Empty projects are valid.

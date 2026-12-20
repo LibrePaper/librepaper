@@ -31,8 +31,8 @@ export const pilot = [
     name: "allow read-only rename",
     file: "src/lib/project-session.js",
     suites: [session],
-    before: "renameFile(id, path, kind) {\n      if (!mayEdit) throw new Error(m.common_project_read_only());",
-    after: "renameFile(id, path, kind) {",
+    before: "relocate(entries, destination, rules, rename = false) {\n      if (!mayEdit) throw new Error(m.common_project_read_only());",
+    after: "relocate(entries, destination, rules, rename = false) {",
   },
   {
     name: "treat transport acknowledgement as durable",

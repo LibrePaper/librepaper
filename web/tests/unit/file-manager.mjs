@@ -58,7 +58,7 @@ try {
   session.textOf(copy).insert(0, "COPY ");
   assert.equal(session.textOf(chapter).toString(), "REMOTE original", "duplicate has independent text");
   const stale = session.list().find((file) => file.id === copy);
-  session.renameFile(copy, "new-copy.tex", "text");
+  session.relocate([session.list().find((file) => file.id === copy)], "new-copy.tex", rules, true);
   assert.throws(() => session.removeEntries([stale]), /changed or was removed/);
   session.removeEntries([{ kind: "folder", id: "archive/chapters", path: "archive/chapters" }]);
   assert.equal(session.textOf(chapter), null);

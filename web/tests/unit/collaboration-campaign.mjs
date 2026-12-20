@@ -6,6 +6,7 @@ import { ANCHORS_ORIGIN, createAnchor, resolveAnchors } from "../../src/lib/anch
 import { createProjectSession } from "../../src/lib/project-session.js";
 
 const protocol = "librepaper.room.v3";
+const rules = { text_extensions: [".md"] };
 const quote = "quoted passage";
 const notes = `Other ${quote}.`;
 const notesQuoteFrom = "Other ".length;
@@ -206,7 +207,8 @@ async function campaign({ peers, network, operations }) {
           }
         } else if (kind === "rename") {
           const renamedPath = competing ? `competing-${round}.md` : `paper-${round}.md`;
-          session.renameFile(id, renamedPath, "text");
+          const entry = session.list().find(file => file.id === id);
+          session.relocate([entry], renamedPath, rules, true);
           assert.equal(session.list().find(file => file.id === id)?.path, renamedPath, "each author sees its own rename before delivery");
           authoredPaths.add(renamedPath);
         } else if (kind === "anchor") {

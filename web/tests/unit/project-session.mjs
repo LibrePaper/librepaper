@@ -1562,7 +1562,7 @@ test("directory commands reject stale paths and duplicate files independently", 
   try {
     const original = directory.addText("draft.md", "first\r\nsecond");
     const stale = directory.list()[0];
-    directory.renameFile(original, "paper.md", "text");
+    directory.relocate([stale], "paper.md", rules, true);
     assert.equal(directory.idOf("draft.md"), "");
     assert.equal(directory.idOf("paper.md"), original);
     assert.throws(() => directory.duplicateEntry(stale, "copy.md", rules), {
@@ -1626,7 +1626,7 @@ test("render trees reflect pending text and isolate caller-owned maps", async ()
     assert.equal(directory.tree().texts["paper.md"], "before after");
     directory.doc.commit();
     assert.equal(directory.tree().texts["paper.md"], "before after");
-    directory.renameFile(id, "renamed.md");
+    directory.relocate([{ id, kind: "text", path: "paper.md" }], "renamed.md", { text_extensions: [".md"] }, true);
     assert.deepEqual(Object.keys(directory.tree().texts), ["renamed.md"]);
   } finally {
     directory.leave();
@@ -1652,7 +1652,6 @@ for (const [permissions, message] of [
         assert.throws(mutate, { message });
       }
       if (permissions.suggestOnly) {
-        assert.throws(() => restricted.renameFile(entry.id, "rename.md"), { message });
         assert.throws(() => restricted.removeAsset("figure.png"), { message });
         assert.throws(() => restricted.putAsset("figure.png", "e".repeat(64)), { message });
       }
@@ -2037,27 +2036,27 @@ test("failed hydration permits close only with a protected copy and durable live
   }
 });
 
-// renameFile accepts the old asset id or text id and must not infer
-// existence from a LoroMap API that does not exist. Missing entries stay
-// absent, and a reader cannot use the legacy mutator to change the directory.
-test("renameFile renames existing entries and rejects read-only sessions", () => {
+test("checked rename moves text and assets and rejects missing entries and read-only sessions", () => {
+  const rules = { text_extensions: [".md"], asset_extensions: [".png"] };
   const directory = createProjectSession({ send: () => {}, onState: () => {} });
   const reader = createProjectSession({ send: () => {}, onState: () => {}, mayEdit: false });
   try {
     const textId = directory.addText("before.md", "body");
-    directory.renameFile(textId, "after.md");
+    directory.relocate([{ id: textId, kind: "text", path: "before.md" }], "after.md", rules, true);
     assert.equal(directory.list().find((file) => file.id === textId)?.path, "after.md");
 
     const sha = "a".repeat(64);
     directory.putAsset("figure.png", sha);
-    directory.renameFile("figure.png", "renamed.png", "asset");
+    directory.relocate([{ id: "figure.png", kind: "asset", path: "figure.png" }], "renamed.png", rules, true);
     assert.equal(directory.list().some((file) => file.path === "figure.png"), false);
     assert.equal(directory.list().find((file) => file.path === "renamed.png")?.sha, sha);
 
-    directory.renameFile("missing-id", "ghost.md");
-    directory.renameFile("missing-asset", "ghost.png", "asset");
+    const missingText = { id: "missing-id", kind: "text", path: "missing.md" };
+    const missingAsset = { id: "missing.png", kind: "asset", path: "missing.png" };
+    assert.throws(() => directory.relocate([missingText], "ghost.md", rules, true), /changed or was removed/);
+    assert.throws(() => directory.relocate([missingAsset], "ghost.png", rules, true), /changed or was removed/);
     assert.equal(directory.list().some((file) => file.path.startsWith("ghost")), false);
-    assert.throws(() => reader.renameFile("anything", "ghost.md", "text"), /read-only/);
+    assert.throws(() => reader.relocate([missingText], "ghost.md", rules, true), /read-only/);
   } finally {
     directory.leave();
     reader.leave();
