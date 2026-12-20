@@ -645,7 +645,7 @@ function planOne(before, anchors, edits, memory) {
   return file;
 }
 
-function paddedPasteHistory({ undoPaste = true, prefix = "", suffix = " " } = {}) {
+function paddedPasteHistory({ undoPaste = true, prefix = "", suffix = " ", manualDelete = false } = {}) {
   const memory = new MoveMemory();
   const start = {
     after: "one two three", anchors: [anchorOn("a1", 4, 7, "two")],
@@ -659,7 +659,10 @@ function paddedPasteHistory({ undoPaste = true, prefix = "", suffix = " " } = {}
   const pasted = change(cut, 0, 0, insert);
   assert.deepEqual([pasted.anchors[0].from, pasted.anchors[0].to, pasted.anchors[0].detached],
     [prefix.length, prefix.length + 3, false]);
-  const unpasted = change(pasted, 0, insert.length, "", undoPaste);
+  const removed = manualDelete ? change(pasted, prefix.length, prefix.length + 3, "") : null;
+  const beforeUndoPaste = removed ? change(removed, prefix.length, prefix.length, "two", true) : pasted;
+  assert.equal(beforeUndoPaste.anchors[0].detached, false);
+  const unpasted = change(beforeUndoPaste, 0, insert.length, "", undoPaste);
   assert.equal(unpasted.anchors[0].detached, true);
   return { change, insert, unpasted };
 }
@@ -675,6 +678,56 @@ test("undo restores an exact cut after undoing its padded paste", () => {
   const unpastedAgain = change(pastedAgain, 0, insert.length, "", true);
   const restoredAgain = change(unpastedAgain, 4, 4, "two", true);
   assert.deepEqual([restoredAgain.anchors[0].from, restoredAgain.anchors[0].to, restoredAgain.anchors[0].detached], [4, 7, false]);
+});
+
+test("undoing a redone padded paste still restores the original cut", () => {
+  const { change, insert, unpasted } = paddedPasteHistory();
+  const redone = change(unpasted, 0, 0, insert, true);
+  const undoneAgain = change(redone, 0, insert.length, "", true);
+  const restored = change(undoneAgain, 4, 4, "two", true);
+  assert.deepEqual([restored.anchors[0].from, restored.anchors[0].to, restored.anchors[0].detached], [4, 7, false]);
+});
+
+test("undo of a padded move consumes both matches for the same deletion", () => {
+  const { change, unpasted } = paddedPasteHistory();
+  const original = change(unpasted, 4, 4, "two", true);
+  const removed = change(original, 0, original.after.length, "");
+  const unrelated = change(removed, 0, 0, "two ");
+  assert.equal(unrelated.anchors[0].detached, true);
+});
+
+test("undo of a manual deletion keeps the earlier padded paste reversible", () => {
+  const { change, unpasted } = paddedPasteHistory({ manualDelete: true });
+  const original = change(unpasted, 4, 4, "two", true);
+  assert.equal(original.after, "one two three");
+  assert.deepEqual([original.anchors[0].from, original.anchors[0].to, original.anchors[0].detached], [4, 7, false]);
+});
+
+test("undo restores the matching padded move before an older identical cut", () => {
+  const memory = new MoveMemory();
+  const before = "one two and two end";
+  const first = before.indexOf("two");
+  const second = before.lastIndexOf("two");
+  const original = { after: before, anchors: [
+    anchorOn("first", first, first + 3, "two"),
+    anchorOn("second", second, second + 3, "two"),
+  ] };
+  const change = (file, from, to, insert, fromHistory = false) => planOperation(
+    [{ fileId: "f1", before: file.after, anchors: file.anchors, edits: [{ from, to, insert }] }],
+    memory, { fromHistory },
+  ).files[0];
+  const cutSecond = change(original, second, second + 3, "");
+  const cutFirst = change(cutSecond, first, first + 3, "");
+  const pasted = change(cutFirst, 0, 0, "two ");
+  const unpasted = change(pasted, 0, 4, "", true);
+  const restoredFirst = change(unpasted, first, first, "two", true);
+  const a = restoredFirst.anchors.find(anchor => anchor.id === "first");
+  const b = restoredFirst.anchors.find(anchor => anchor.id === "second");
+  assert.deepEqual([a.from, a.to, a.detached], [first, first + 3, false]);
+  assert.equal(b.detached, true);
+  const restoredBoth = change(restoredFirst, second, second, "two", true);
+  const restoredSecond = restoredBoth.anchors.find(anchor => anchor.id === "second");
+  assert.deepEqual([restoredSecond.from, restoredSecond.to, restoredSecond.detached], [second, second + 3, false]);
 });
 
 test("padded paste provenance applies only to undo at the original cut site", () => {

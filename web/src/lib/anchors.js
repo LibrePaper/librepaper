@@ -63,7 +63,9 @@ export const CONTEXT_UNITS = 32;
  *   Such an entry rejoins the anchor when the piece comes back at the edge it
  *   was cut from, and the anchor must still be attached in the same file.
  * @typedef {{ fileId: string, at: number }} EditSite
- * @typedef {{ text: string, held: Held[], cut?: EditSite, paste?: EditSite & { text: string, offset: number }, pasteUndone?: boolean }} RememberedDeletion
+ * @typedef {{ site: EditSite, text: string, offset: number }} RestoreCut
+ * @typedef {{ text: string, held: Held[], cut?: EditSite, restore?: RestoreCut }} RememberedDeletion
+ * @typedef {{ paste: EditSite, text: string, held: Held[], restore: RestoreCut }} PaddedMove
  * @typedef {{ id: string, text: string, at: number }} CreatedFragment
  *   A fragment that the deletions of one list created. at is the gap it sits
  *   in, as an offset into the text after every edit of the list.
@@ -98,7 +100,7 @@ export class MoveMemory {
   #limit;
   /** @type {RememberedDeletion[]} */
   #entries = [];
-  /** @type {RememberedDeletion[]} */
+  /** @type {PaddedMove[]} */
   #moves = [];
 
   /** @param {number} [limit] how many deletions are remembered */
@@ -114,17 +116,16 @@ export class MoveMemory {
    */
   remember(text, held, cut, fromHistory) {
     if (!text || !held || held.length === 0) return;
-    this.#moves = this.#moves.filter(entry => {
-      if (!entry.held.some(piece => held.some(h => h.id === piece.id))) return true;
-      const paste = entry.paste;
-      if (!fromHistory || entry.pasteUndone || !paste || cut?.fileId !== paste.fileId ||
-          cut.at !== paste.at || text !== paste.text ||
-          !entry.held.every(piece => held.some(h =>
-            h.id === piece.id && !h.side && h.offset === paste.offset && h.text === piece.text))) return false;
-      entry.pasteUndone = true;
-      return true;
-    });
-    this.#entries.push({ text, cut, held: held.map((h) => ({ ...h })) });
+    /** @type {RememberedDeletion} */
+    const entry = { text, cut, held: held.map(h => ({ ...h })) };
+    // A manual deletion of the moved word can itself be undone. Leave
+    // pending moves alone until history removes the actual padded paste.
+    const moveIndex = fromHistory && cut ? this.#moves.findLastIndex(move =>
+      move.text === text && move.paste.fileId === cut.fileId && move.paste.at === cut.at &&
+      move.held.length === held.length && move.held.every(piece => held.some(h =>
+        h.id === piece.id && !h.side && h.offset === move.restore.offset && h.text === piece.text))) : -1;
+    if (moveIndex >= 0) entry.restore = this.#moves.splice(moveIndex, 1)[0].restore;
+    this.#entries.push(entry);
     while (this.#entries.length > this.#limit) this.#entries.shift();
   }
 
@@ -143,22 +144,25 @@ export class MoveMemory {
    * @param {Map<RememberedDeletion, number> | null} [historyGroup] gives the
    *   occurrences proven by a group of consecutive cuts.
    * @param {EditSite} [historySite] location of a local undo or redo insertion
-   * @returns {{ entry: RememberedDeletion, index: number, at: number, shift: number } | null}
+   * @returns {{ entry: RememberedDeletion, index: number, at: number, shift: number, length: number } | null}
    *   at is where the text starts in `inserted`, as it was or with its newline
    *   moved (see movedNewline); a held offset lands at `at + shift + offset`.
    */
   find(inserted, free = () => true, below = Infinity, historyGroup, historySite) {
-    const entries = historySite ? [...this.#moves, ...this.#entries] : this.#entries;
-    for (let i = Math.min(below, entries.length) - 1; i >= 0; i--) {
-      const entry = entries[i];
-      if (entry.paste && (!entry.pasteUndone || !historySite || !entry.cut || historySite.fileId !== entry.cut.fileId ||
-          historySite.at !== entry.cut.at || inserted !== entry.text)) continue;
+    for (let i = Math.min(below, this.#entries.length) - 1; i >= 0; i--) {
+      const entry = this.#entries[i];
       const at = historyGroup?.get(entry);
       const hit = at === undefined
         ? once(inserted, entry.text, 0) ?? movedNewline(inserted, entry.text)
         : { at, shift: 0 };
-      if (!hit || !free(hit.at, hit.at + entry.text.length)) continue;
-      return { entry, index: i, at: hit.at, shift: hit.shift };
+      if (hit && free(hit.at, hit.at + entry.text.length)) {
+        return { entry, index: i, ...hit, length: entry.text.length };
+      }
+      const restore = entry.restore;
+      if (restore && historySite && historySite.fileId === restore.site.fileId && historySite.at === restore.site.at &&
+          inserted === restore.text && free(0, inserted.length)) {
+        return { entry, index: i, at: 0, shift: -restore.offset, length: inserted.length };
+      }
     }
     return null;
   }
@@ -196,9 +200,9 @@ export class MoveMemory {
     return null;
   }
 
-  /** @param {RememberedDeletion} entry @param {EditSite & {text: string, offset: number}} paste */
-  rememberPaddedPaste(entry, paste) {
-    this.#moves.push({ ...entry, paste });
+  /** @param {PaddedMove} move */
+  rememberPaddedPaste(move) {
+    this.#moves.push(move);
     if (this.#moves.length > this.#limit) this.#moves.shift();
   }
 
@@ -208,9 +212,8 @@ export class MoveMemory {
    * @param {RememberedDeletion} entry
    */
   drop(entry) {
-    const entries = entry.paste ? this.#moves : this.#entries;
-    const i = entries.indexOf(entry);
-    if (i >= 0) entries.splice(i, 1);
+    const i = this.#entries.indexOf(entry);
+    if (i >= 0) this.#entries.splice(i, 1);
   }
 
   /**
@@ -222,10 +225,9 @@ export class MoveMemory {
    * @param {string} id
    */
   forget(id) {
-    for (const entry of [...this.#entries, ...this.#moves]) {
-      entry.held = entry.held.filter((h) => h.id !== id);
-      if (entry.held.length === 0) this.drop(entry);
-    }
+    for (const entry of this.#entries) entry.held = entry.held.filter(h => h.id !== id);
+    this.#entries = this.#entries.filter(entry => entry.held.length);
+    this.#moves = this.#moves.filter(move => !move.held.some(h => h.id === id));
   }
 
   get size() {
@@ -381,7 +383,7 @@ export function planOperation(files, memory, { context = CONTEXT_UNITS, foreign 
       // Each find looks below the last hit, so an entry whose pieces did not
       // apply is passed over, and does not shadow an older entry with the same
       // text.
-      let below = Infinity;
+      let below = memory.size;
       for (let hit = memory.find(ins.text, free, below, historyGroup, historySite); hit; hit = memory.find(ins.text, free, below, historyGroup, historySite)) {
         const { entry } = hit;
         below = hit.index;
@@ -431,15 +433,20 @@ export function planOperation(files, memory, { context = CONTEXT_UNITS, foreign 
           applied++;
         }
         if (applied) {
-          claimed.push({ from: hit.at, to: hit.at + entry.text.length });
-          // Keep the original cut for history if this paste only padded the
-          // whole anchored text with whitespace. Undo must remove that exact
-          // paste at its recorded site before the original cut can be restored.
-          if (!entry.paste && entry.cut && hit.shift === 0 && ins.text.length > entry.text.length &&
-              applied === entry.held.length &&
-              entry.held.every(h => !h.side && h.offset === 0 && h.text === entry.text) &&
-              !(ins.text.slice(0, hit.at) + ins.text.slice(hit.at + entry.text.length)).trim()) {
-            memory.rememberPaddedPaste(entry, { fileId: w.fileId, at: ins.at, text: ins.text, offset: hit.at });
+          claimed.push({ from: hit.at, to: hit.at + hit.length });
+          // A complete padded paste can be undone back to its original cut.
+          // Redoing that exact paste reestablishes the same provenance.
+          const paste = { fileId: w.fileId, at: ins.at };
+          if (applied === entry.held.length && hit.shift === 0) {
+            if (entry.restore && fromHistory && entry.cut?.fileId === paste.fileId &&
+                entry.cut.at === paste.at && ins.text === entry.text) {
+              memory.rememberPaddedPaste({ paste, text: ins.text, held: entry.held, restore: entry.restore });
+            } else if (entry.cut && ins.text.length > entry.text.length &&
+                entry.held.every(h => !h.side && h.offset === 0 && h.text === entry.text) &&
+                !(ins.text.slice(0, hit.at) + ins.text.slice(hit.at + entry.text.length)).trim()) {
+              const restore = { site: entry.cut, text: entry.text, offset: hit.at };
+              memory.rememberPaddedPaste({ paste, text: ins.text, held: entry.held, restore });
+            }
           }
           memory.drop(entry);
         }
