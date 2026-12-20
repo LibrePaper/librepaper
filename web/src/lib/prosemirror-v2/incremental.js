@@ -25,6 +25,8 @@ const scalars = (item, keys) => keys.every(key => item[key] == null || ["string"
 function supported(snapshot) {
   if (known.has(snapshot)) return true;
   const { source, blocks, fields, commentSpans } = snapshot;
+  // Editing a word in a multiline LaTeX environment name can change surrounding Markdown blocks.
+  if (/\\(?:begin|end)\{[^}\r\n]*[\r\n]/.test(source)) return false;
   if (!recognized(snapshot, snapshotKeys) || !Array.isArray(blocks) || !Array.isArray(fields) || !Array.isArray(commentSpans)) return false;
   let fieldIndex = 0;
   function extentsOf(item, owner) {

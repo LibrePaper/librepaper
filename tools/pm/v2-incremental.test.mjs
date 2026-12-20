@@ -128,3 +128,24 @@ test("edits before a hidden comment preserve Markdown link ownership and shifted
     assert.equal([...projected.objects.keys()].filter(id => id === linkMarks[0].attrs.owner).length, 1);
   }
 });
+
+test("a multiline LaTeX environment name can change the surrounding Markdown blocks", () => {
+  const source = "\\begin{\n\nWord\n\n}\n\\end{\n\nWorld\n\n}";
+  const snapshot = parseDocument(source, "markdown");
+  const change = apply(source, source.indexOf("Wor") + 3, source.indexOf("Wor") + 3, "l");
+  assert.equal(incrementalSnapshot(snapshot, change.source, change), null);
+  const fresh = parseDocument(change.source, "markdown");
+  assert.deepEqual(fresh.blocks.map(block => block.kind), ["opaque"]);
+});
+
+test("plain edits after padded Markdown table cells fall back and hide exposed padding", () => {
+  const source = "| left | right   |\n| --- | --- |\n| a | b   |\n\nPlain paragraph.\n\nTail.";
+  const snapshot = parseDocument(source, "markdown", { caret: source.indexOf("b   |") + 3 });
+  assert.ok(projection(snapshot).nativeFields.some(({ field }) => field.text === "b  "));
+  const at = source.indexOf("paragraph") + 3;
+  const change = apply(source, at, at, "x");
+  assert.equal(incrementalSnapshot(snapshot, change.source, change), null);
+  const fresh = projection(parseDocument(change.source, "markdown"));
+  assert.ok(fresh.nativeFields.some(({ field }) => field.text === "b"));
+  assert.ok(!fresh.nativeFields.some(({ field }) => field.text === "b  "));
+});
