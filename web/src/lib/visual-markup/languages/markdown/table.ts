@@ -1,3 +1,1 @@
-import { pipeTableAdapter } from '../../core/pipe-table';
-
-export const table = pipeTableAdapter('markdown');
+export { markdownPipeTable as table } from '../../core/pipe-table';
