@@ -13,6 +13,10 @@ verifier=$(realpath -- "$4")
 for executable in "$previous" "$baseline" "$current" "$verifier"; do
   [[ -f "$executable" && -x "$executable" ]] || { echo 'expected four local executables' >&2; exit 2; }
 done
+if cmp -s -- "$previous" "$current"; then
+  echo 'expected distinct previous and current applications' >&2
+  exit 2
+fi
 if cmp -s -- "$baseline" "$verifier"; then
   echo 'expected distinct previous and current verifiers' >&2
   exit 2

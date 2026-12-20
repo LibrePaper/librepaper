@@ -43,7 +43,7 @@ The Stage 60 workspace run skipped 455 tests by design. The new concurrent histo
 | Backup and migration | 3 | `tools/test/suite backup` requires encrypted recovery. Run the other two with the [synthetic migration rehearsal](../../../tools/test/backup/historical.md#synthetic-rehearsal) after building both versions. |
 | Rust and JavaScript history | 1 | `tools/test/suite loro-differential` now runs two named tests. It requires Node and installed web dependencies. |
 
-The concurrent test applies overlapping peer edits in different delivery orders and compares file contents and anchor state at the merged head and a sampled historical cut. To replay a reported seed, run `LIBREPAPER_LORO_SEED=42 tools/test/suite loro-differential` with that decimal seed.
+The concurrent test applies overlapping peer edits in different delivery orders and compares file contents and anchor state at the merged head and a sampled historical cut. Each file starts with a live anchor. JavaScript also imports each final Rust snapshot and checks the file and anchor state again. To replay a reported seed, run `LIBREPAPER_LORO_SEED=42 tools/test/suite loro-differential` with that decimal seed. Release qualification clears the override and runs all four default seeds.
 
 ## Browser reports and retries
 

@@ -311,6 +311,24 @@ fn concurrent_history(seed: u32) -> serde_json::Value {
         assert!(put_text_with_id(&doc, id, path, text));
     }
     doc.commit();
+    for (id, _, text) in FILES {
+        assert!(create_anchor(
+            &doc,
+            id,
+            &format!("initial-{id}"),
+            0,
+            text.encode_utf16().count(),
+            text,
+            "",
+            "",
+        ));
+    }
+    doc.commit();
+    for (id, _, _) in FILES {
+        let anchors = resolve_anchors(&doc, id);
+        assert_eq!(anchors.len(), 1, "initial anchor for {id}");
+        assert_eq!(status_of(&doc, &anchors[0]), Status::Exact);
+    }
     let initial = observe(&doc);
     let mut random = seed;
     let mut pick = |limit: usize| {
@@ -396,7 +414,10 @@ fn concurrent_history(seed: u32) -> serde_json::Value {
             "expected": observe(&doc), "historical": observe(&historical),
         }));
     }
-    serde_json::json!({ "seed": seed, "initial": initial, "rounds": rounds })
+    serde_json::json!({
+        "seed": seed, "initial": initial, "rounds": rounds,
+        "snapshot": doc.export(ExportMode::Snapshot).unwrap(),
+    })
 }
 
 #[test]

@@ -167,6 +167,7 @@ function main(args) {
 
   if (tier === "release") {
     delete env.LIBREPAPER_BENCHMARK_SECONDS;
+    delete env.LIBREPAPER_LORO_SEED;
     env.LIBREPAPER_REQUIRE_ROLLBACK = "1";
     env.LIBREPAPER_BROWSER_REQUIRE_LATEX = "1";
     env.LIBREPAPER_WORKSPACE_CORE_ONLY = "0";

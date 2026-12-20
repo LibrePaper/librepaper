@@ -42,7 +42,7 @@ Build the same test against both engines in separate worktrees. Copy `crates/lib
 
 ### Synthetic rehearsal
 
-Build `librepaper` as well as the verifier in each worktree. With those four executables already built, run the full local rehearsal from the current worktree.
+Build `librepaper` as well as the verifier in each worktree. The rehearsal rejects identical application binaries and identical verifier binaries. With those four executables already built, run the full local rehearsal from the current worktree.
 
 ```sh
 bash tools/test/backup/migration-rehearsal.sh \

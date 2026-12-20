@@ -62,11 +62,17 @@ function observe(doc) {
   return { files: current, anchors };
 }
 
-function concurrent({ seed, initial, rounds }) {
+function concurrent({ seed, initial, rounds, snapshot }) {
   const doc = new LoroDoc();
   doc.setPeerId(1);
   for (const [id, file] of Object.entries(initial.files)) {
     apply(doc, { kind: "create", id, ...file });
+  }
+  doc.commit();
+  for (const [id, { text }] of Object.entries(initial.files)) {
+    assert.ok(createAnchor(doc, id, `initial-${id}`, 0, text.length, {
+      exact: text, prefix: "", suffix: "",
+    }), `initial anchor for seed ${seed}, file ${id}`);
   }
   doc.commit();
   assert.deepEqual(observe(doc), initial, `initial state for seed ${seed}`);
@@ -97,6 +103,11 @@ function concurrent({ seed, initial, rounds }) {
       cuts.push(doc.oplogFrontiers());
       assert.deepEqual(observe(doc), expected, "merged state");
       assert.deepEqual(observe(doc.forkAt(cuts[cut])), historical, "historical state");
+      if (step === rounds.length - 1) {
+        const restored = new LoroDoc();
+        restored.import(Uint8Array.from(snapshot));
+        assert.deepEqual(observe(restored), expected, "Rust snapshot state");
+      }
     } catch (error) {
       throw new Error(context, { cause: error });
     }
