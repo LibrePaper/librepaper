@@ -481,7 +481,9 @@ function readStore(database, store, method, ...args) {
   opened.close();
 }
 
-for (const corruptSuggestion of [false, true]) {
+for (const unreadableScope of [null, "primary", "suggester"]) {
+  const corruptPrimary = unreadableScope === "primary";
+  const corruptSuggestion = unreadableScope === "suggester";
   const indexedDB_ = fakeIndexedDB();
   const server = "https://example.test";
   const documentId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
@@ -506,7 +508,8 @@ for (const corruptSuggestion of [false, true]) {
   local.getText("t").insert(14, " editor work");
   local.commit();
   const editorDelta = local.export({ mode: "update", from: missing });
-  const editorSnapshot = corruptSuggestion ? base.export({ mode: "snapshot" }) : editorDelta;
+  const editorSnapshot = corruptPrimary ? Uint8Array.of(1, 2, 3)
+    : corruptSuggestion ? base.export({ mode: "snapshot" }) : editorDelta;
 
   const database = await openFake(indexedDB_);
   const seed = database.transaction(["states"], "readwrite");
@@ -536,7 +539,7 @@ for (const corruptSuggestion of [false, true]) {
       vector, durableVector: vector, updates: [],
     });
     assert.equal(session.joined, true);
-    assert.equal(handle.hydrationFacts().failed, false);
+    assert.equal(handle.hydrationFacts().failed, corruptPrimary);
     assert.equal(Boolean(handle.hydrationFacts().secondaryError), corruptSuggestion);
     if (corruptSuggestion) {
       assert.equal(session.doc.getText("t").toString(), "server");
@@ -546,11 +549,18 @@ for (const corruptSuggestion of [false, true]) {
       session.doc.commit();
     } else {
       assert.equal(session.doc.getText("t").toString(), "server + suggestion");
-      assert.equal(handle.hydrationFacts().deferredPieces, 1);
-      assert.deepEqual(handle.deferredScopes()[0].pieces, [editorDelta]);
-      assert.equal(session.joinTrace().deferredReplayed, "pending");
+      if (corruptPrimary) {
+        assert.equal(handle.hydrationFacts().deferredPieces, 0);
+        assert.equal(session.joinTrace().deferredReplayed, "applied");
+        assert.equal(reports.at(-1).pending, 1, "the server has not durably covered the recovered suggestion");
+      } else {
+        assert.equal(handle.hydrationFacts().deferredPieces, 1);
+        assert.deepEqual(handle.deferredScopes()[0].pieces, [editorDelta]);
+        assert.equal(session.joinTrace().deferredReplayed, "pending");
+      }
     }
-    await session.persist();
+    if (corruptPrimary) await assert.rejects(session.persist());
+    else await session.persist();
     session.durable(encode(session.doc.oplogVersion().encode()));
     assert.equal(reports.at(-1).pending, 0);
     assert.equal(reports.at(-1).serverDurable, false);
@@ -562,7 +572,8 @@ for (const corruptSuggestion of [false, true]) {
     await new Promise(resolve => { stored.oncomplete = resolve; });
     assert.deepEqual(editor.result.snapshot, editorSnapshot);
     assert.deepEqual(savedProposal.result.snapshot, proposalSnapshot);
-    assert.ok(rows.result.length > 0, "primary writes still persist");
+    if (corruptPrimary) assert.equal(rows.result.length, 0, "the unreadable primary stays read-only");
+    else assert.ok(rows.result.length > 0, "primary writes still persist");
   } finally {
     session.leave();
   }

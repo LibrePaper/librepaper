@@ -339,11 +339,23 @@ export function durableProjectPersistence(identity, indexedDB_ = globalThis.inde
               if (pending.length) persistedVector = doc.oplogVersion().encode();
             }
           }
-          let mergedSuggestions = false;
+        } catch (error) {
+          // The cache may still hold edits we could not inspect. Keep this
+          // handle read-only until a fresh session can hydrate the copy.
+          facts.failed = true;
+          // Before a migration write, hydration only reads the stored copy.
+          facts.failedCopyPreserved = !attemptedMigration;
+          hydrationError = error;
+        }
+
+        let mergedSuggestions = false;
+        if (database && !closed) {
           try {
             deferredSuggestions = await readSuggestions();
             if (closed) return;
-            if (deferredSuggestions.length && doc.oplogVersion().length() > 0
+            // A failed primary read must still make the separate suggester
+            // copy available for replay against the joined server base.
+            if (!facts.failed && deferredSuggestions.length && doc.oplogVersion().length() > 0
                 && !doc.fork().importBatch(deferredSuggestions)?.pending?.size) {
               doc.importBatch(deferredSuggestions);
               deferredSuggestions = [];
@@ -354,27 +366,23 @@ export function durableProjectPersistence(identity, indexedDB_ = globalThis.inde
             facts.secondaryError = error?.message || String(error);
           }
           facts.deferredPieces += deferredSuggestions.length;
-          hydrating = false;
-          unsubscribe = doc.subscribe(changed);
-          if (closed) {
-            unsubscribe();
-            unsubscribe = undefined;
-            return;
-          }
-          if (typeof globalThis.addEventListener === "function") globalThis.addEventListener("pagehide", pageHidden);
-          events.hydrated();
-          if (mergedSuggestions) changed();
-        } catch (error) {
-          // The cache may still hold edits we could not inspect. Keep this
-          // handle read-only until a fresh session can hydrate the copy.
-          facts.failed = true;
-          // Before a migration write, hydration only reads the stored copy.
-          facts.failedCopyPreserved = !attemptedMigration;
-          hydrationError = error;
-          hydrating = false;
-          if (closed) return;
-          events.failed(error);
         }
+
+        hydrating = false;
+        if (closed) return;
+        if (facts.failed) {
+          events.failed(hydrationError);
+          return;
+        }
+        unsubscribe = doc.subscribe(changed);
+        if (closed) {
+          unsubscribe();
+          unsubscribe = undefined;
+          return;
+        }
+        if (typeof globalThis.addEventListener === "function") globalThis.addEventListener("pagehide", pageHidden);
+        events.hydrated();
+        if (mergedSuggestions) changed();
       })();
 
       return {
