@@ -1,0 +1,29 @@
+/* adapter: LaTeXML */
+.ltx_keywords{margin-bottom:1rem}
+.ltx_page_main{margin:0;padding:0}.ltx_page_logo,.ltx_page_footer,.ltx_nodisplay,.ltx_rdf{display:none}
+.ltx_authors{text-align:left}.ltx_creator{display:block}
+.ltx_personname{display:block;font:500 1rem var(--lp-sans)}.ltx_annotated_personname>.ltx_personname{display:inline}.ltx_role_affiliation,.ltx_contact,.ltx_dates,.ltx_date{display:block;font:.85rem var(--lp-sans);color:var(--lp-muted);margin:.2rem 0}
+.ltx_title .ltx_tag_section,.ltx_title .ltx_tag_subsection,.ltx_title .ltx_tag_subsubsection,.ltx_title .ltx_tag_appendix{margin-right:.5em}
+.ltx_font_italic{font-style:italic}.ltx_font_bold{font-weight:650}.ltx_font_typewriter{font-family:var(--lp-mono)}.ltx_font_sansserif{font-family:var(--lp-sans)}.ltx_font_slanted{font-style:oblique}.ltx_font_upright{font-style:normal}
+.ltx_figure,.ltx_table,.ltx_float{display:block}.ltx_table{text-align:left;overflow-x:auto}
+.ltx_flex_figure{display:flex;flex-wrap:wrap;gap:1rem;justify-content:center}.ltx_flex_cell{flex:1}
+.ltx_caption{display:block}
+.ltx_tabular{line-height:var(--lp-table-leading);font-family:var(--lp-sans);margin:0 auto}.ltx_th{font-weight:600}
+.ltx_border_t,.ltx_border_tt{border-top:1px solid color-mix(in srgb,var(--lp-ink) 60%,var(--lp-paper))}.ltx_border_b,.ltx_border_bb{border-bottom:1px solid color-mix(in srgb,var(--lp-ink) 60%,var(--lp-paper))}
+.ltx_border_l,.ltx_border_r,.ltx_border_ll,.ltx_border_rr{border-left:0;border-right:0}
+.ltx_align_left{text-align:left}.ltx_align_center{text-align:center}.ltx_align_right{text-align:right}
+/* LaTeXML uses layout tables for display math. Keep the surrounding text size. */
+table.ltx_equation,table.ltx_equationgroup,.ltx_eqn_table{width:100%;border:0;margin:var(--lp-equation-margin) 0;border-collapse:collapse;font-size:inherit}
+.ltx_equation td,.ltx_eqn_cell{border:0;padding:.2rem 0;vertical-align:middle}.ltx_eqn_eqno,.ltx_tag_equation{text-align:right;margin:0;color:var(--lp-muted);white-space:nowrap;font-variant-numeric:lining-nums tabular-nums}
+.ltx_theorem .ltx_title_theorem{display:inline;font:inherit;font-family:var(--lp-serif);letter-spacing:normal;font-weight:650;border:0;margin:0 .5em 0 0}.ltx_theorem .ltx_tag_theorem{color:var(--lp-ink);margin:0;font-weight:inherit}
+.ltx_theorem .ltx_font_italic,.ltx_theorem .ltx_para{font-style:italic}.ltx_theorem .ltx_title_theorem *{font-style:normal}
+.ltx_proof .ltx_title{display:inline;font:inherit;font-family:var(--lp-serif);letter-spacing:normal;font-style:italic;border:0;margin:0 .5em 0 0}
+.ltx_note_type,.ltx_note_content>.ltx_note_mark{display:none}.ltx_note_outer{display:inline}.ltx_note_mark{vertical-align:super}
+.ltx_biblist{list-style:none;padding:0}.ltx_bibtag{margin-right:.5em}
+.ltx_listingline{white-space:pre}
+.ltx_toclist{list-style:none;padding:0}.ltx_toclist .ltx_toclist{padding-left:1.1rem}.ltx_tocentry{margin:.15rem 0}
+.ltx_itemize,.ltx_enumerate,.ltx_description{padding-left:var(--lp-list-indent)}.ltx_item{margin:var(--lp-list-gap) 0}
+/* LaTeXML writes each item as a tag span followed by a block paragraph; its own stylesheet, which the house style replaces, is what put the tag beside the text. Hang the tag in the margin like a list marker. */
+li.ltx_item{position:relative}li.ltx_item>.ltx_tag_item{position:absolute;right:100%;margin-right:.45em;color:var(--lp-muted);font-weight:inherit;white-space:nowrap}li.ltx_item>.ltx_para{margin:0}li.ltx_item>.ltx_para>.ltx_p{margin:0 0 .4rem}li.ltx_item>.ltx_para:last-child>.ltx_p:last-child{margin-bottom:0}.ltx_description .ltx_tag_item{margin:0;color:inherit;font-weight:inherit}dd.ltx_item>.ltx_para{margin:0}li.ltx_item>.ltx_para>:is(.ltx_itemize,.ltx_enumerate){margin:.25rem 0}
+.ltx_ref{text-decoration:none}.ltx_ERROR{color:var(--lp-caution)}
+.ltx_marginpar_left,.ltx_marginpar{font:.8rem/1.45 var(--lp-sans);color:var(--lp-muted)}

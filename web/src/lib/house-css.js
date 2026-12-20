@@ -4,6 +4,7 @@
 import headings from "../styles/document-headings.css?raw";
 import content from "../styles/document-content.css?raw";
 import css from "../styles/document.css?raw";
+import latexml from "../styles/document-latexml.css?raw";
 import typography from "../styles/document-typography.css?raw";
 import surface from "./document-surface-css.js";
 
@@ -15,5 +16,6 @@ export default `
 ${headings}
 ${content}
 ${css}
+${latexml}
 ${typography}
 `;
