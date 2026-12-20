@@ -645,6 +645,51 @@ function planOne(before, anchors, edits, memory) {
   return file;
 }
 
+function paddedPasteHistory({ undoPaste = true, prefix = "", suffix = " " } = {}) {
+  const memory = new MoveMemory();
+  const start = {
+    after: "one two three", anchors: [anchorOn("a1", 4, 7, "two")],
+  };
+  const change = (file, from, to, insert, fromHistory = false) => planOperation(
+    [{ fileId: "f1", before: file.after, anchors: file.anchors, edits: [{ from, to, insert }] }],
+    memory, { fromHistory },
+  ).files[0];
+  const cut = change(start, 4, 7, "");
+  const insert = prefix + "two" + suffix;
+  const pasted = change(cut, 0, 0, insert);
+  assert.deepEqual([pasted.anchors[0].from, pasted.anchors[0].to, pasted.anchors[0].detached],
+    [prefix.length, prefix.length + 3, false]);
+  const unpasted = change(pasted, 0, insert.length, "", undoPaste);
+  assert.equal(unpasted.anchors[0].detached, true);
+  return { change, insert, unpasted };
+}
+
+test("undo restores an exact cut after undoing its padded paste", () => {
+  const { change, insert, unpasted } = paddedPasteHistory({ prefix: "  ", suffix: "\t " });
+  const original = change(unpasted, 4, 4, "two", true);
+  assert.equal(original.after, "one two three");
+  assert.deepEqual([original.anchors[0].from, original.anchors[0].to, original.anchors[0].detached], [4, 7, false]);
+
+  const cutAgain = change(original, 4, 7, "", true);
+  const pastedAgain = change(cutAgain, 0, 0, insert, true);
+  const unpastedAgain = change(pastedAgain, 0, insert.length, "", true);
+  const restoredAgain = change(unpastedAgain, 4, 4, "two", true);
+  assert.deepEqual([restoredAgain.anchors[0].from, restoredAgain.anchors[0].to, restoredAgain.anchors[0].detached], [4, 7, false]);
+});
+
+test("padded paste provenance applies only to undo at the original cut site", () => {
+  for (const { undoPaste, at, undoCut, suffix } of [
+    { undoPaste: true, at: 4, undoCut: false },
+    { undoPaste: true, at: 0, undoCut: true },
+    { undoPaste: false, at: 4, undoCut: true },
+    { undoPaste: true, at: 4, undoCut: true, suffix: " new text" },
+  ]) {
+    const { change, unpasted } = paddedPasteHistory({ undoPaste, suffix });
+    const unrelated = change(unpasted, at, at, "two", undoCut);
+    assert.equal(unrelated.anchors[0].detached, true);
+  }
+});
+
 test("the head of a passage cut and put back rejoins it", () => {
   const memory = new MoveMemory();
   const cut = planOne("one two three", [anchorOn("a1", 4, 7, "two")], [{ from: 4, to: 6, insert: "" }], memory);
