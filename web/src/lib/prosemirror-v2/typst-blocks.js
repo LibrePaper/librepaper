@@ -34,8 +34,10 @@ export function typstSetupPrefix(source, snapshot = null) {
   const parsed = snapshot && snapshot.source === source ? snapshot : parseDocument(source, "typst");
   let prefix = "";
   for (const block of parsed.blocks) {
-    if (block.kind !== "opaque") continue;
-    const text = block.text ?? source.slice(block.from, block.to);
+    // A template's show rule arrives as a container whose arguments are edited in place.
+    const template = block.kind === "container" && block.role === "template";
+    if (block.kind !== "opaque" && !template) continue;
+    const text = template ? source.slice(block.from, block.to) : block.text ?? source.slice(block.from, block.to);
     if (SETUP.test(text)) prefix += text.trim() + "\n";
   }
   last = { source, prefix };

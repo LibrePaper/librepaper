@@ -64,6 +64,8 @@ const visualLocal = (field, offset) => field.value == null ? offset
 /** Lazily own the same native Typst compiler used by V1 previews. */
 export function createNativeMathRenderer(project = null, getSource = () => "") {
   let pending, owned, destroyed = false;
+  // Math and blocks share one prepared preamble: a different one per call would re-prepare every time.
+  let preamble = "";
   const load = () => {
     pending ??= loadTypst(project).then(renderer => {
       if (destroyed) { renderer.destroy(); return null; }
@@ -77,7 +79,7 @@ export function createNativeMathRenderer(project = null, getSource = () => "") {
     async render(source, { signal }) {
       const renderer = await load();
       if (!renderer || destroyed || signal.aborted) return null;
-      await renderer.prepare(files(), "", () => {});
+      await renderer.prepare(files(), preamble, () => {});
       if (destroyed || signal.aborted) return null;
       return renderer.render(source);
     },
@@ -86,6 +88,7 @@ export function createNativeMathRenderer(project = null, getSource = () => "") {
     async renderBlock(source, { prefix = "", signal }) {
       const renderer = await load();
       if (!renderer || destroyed || signal.aborted) return null;
+      preamble = prefix;
       await renderer.prepare(files(), prefix, () => {});
       if (destroyed || signal.aborted) return null;
       const setup = prefix.trim() !== "";
