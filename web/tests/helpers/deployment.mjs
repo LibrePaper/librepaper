@@ -155,6 +155,15 @@ export async function startDeployment({
     }
   }
 
+  async function crash() {
+    if (!server) throw new Error("cannot crash a stopped deployment");
+    const dying = server;
+    server = null;
+    if (!dying.kill("SIGKILL")) throw new Error("failed to kill deployment");
+    await serverClosed;
+    if (dying.signalCode !== "SIGKILL") throw new Error(`deployment did not exit through SIGKILL: ${dying.signalCode}`);
+  }
+
   async function ready() {
     await until("the deployment to answer", async () => {
       if (launchError) {
@@ -214,6 +223,8 @@ export async function startDeployment({
     /// Stop the process without dropping the test database or data directory.
     /// A later `restart()` reuses the same port and deployment state.
     halt,
+    /// Abruptly kill the disposable server, preserving its storage for restart.
+    crash,
     /// Stop the process and start it again on the same database, object
     /// store and port. What survives this is what PostgreSQL holds, not what
     /// the previous process happened to have in memory.

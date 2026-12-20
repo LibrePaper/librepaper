@@ -732,9 +732,9 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     nodeViews: { opaque: opaqueView, inline_opaque: opaqueView, container: sourceView, table: sourceView,
       figure(node) {
         const figure = figureNodeView(node, { resolveImage, openSource: openObject, isMarkdown: () => format === "markdown" });
-        figureRefreshers.add(figure.refreshMissing);
+        figureRefreshers.add(figure);
         return { ...figure, destroy() {
-          figureRefreshers.delete(figure.refreshMissing);
+          figureRefreshers.delete(figure);
           figure.destroy();
         } };
       } },
@@ -905,8 +905,10 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
       const project = includeProject?.() ?? null;
       for (const refresh of includeRefreshers) refresh(project);
     },
-    refreshMissingFigures() {
-      for (const refresh of figureRefreshers) refresh();
+    refreshGeneratedFigures(paths) {
+      if (!figureRefreshers.size) return;
+      const project = includeProject?.();
+      for (const figure of figureRefreshers) figure.refreshGenerated(paths, project);
     },
     setQuartoResults(next) {
       if (!cellOutputOptions) return;

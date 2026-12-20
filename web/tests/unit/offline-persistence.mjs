@@ -180,6 +180,56 @@ test("a session recovers a quota-aborted edit locally while it still awaits serv
   }
 });
 
+test("a quota-aborted edit with a lost acknowledgement recovers and replays without duplication", async () => {
+  const seed = new LoroDoc();
+  seed.getText("t").insert(0, "saved");
+  seed.commit();
+  const { persistence, freeSpace, updates } = quotaLimitedPersistence(seed);
+  const vector = btoa(String.fromCharCode(...seed.oplogVersion().encode()));
+  const join = { protocol: "librepaper.room.v3", vector, durableVector: vector };
+  const sent = [];
+  const session = createProjectSession({ persistence, send: message => sent.push(message), onState() {}, presenceId: () => "lost-ack" });
+  const server = seed.fork();
+  const apply = message => server.import(Uint8Array.from(atob(message.update), character => character.charCodeAt(0)));
+  let reopened;
+  try {
+    await session.start(join);
+    sent.length = 0;
+    session.doc.getText("t").insert(5, " once");
+    session.doc.commit();
+    const edit = sent.find(message => message.type === "doc-update");
+    assert.ok(edit);
+    apply(edit); // The server accepted the bytes, but its acknowledgement was lost.
+    await assert.rejects(session.persist(), { name: "QuotaExceededError" });
+    assert.equal(updates.length, 0);
+    assert.equal(session.doc.getText("t").toString(), "saved once");
+
+    freeSpace();
+    await session.persist();
+    await session.persist();
+    assert.equal(updates.length, 1, "retry journals the original edit exactly once");
+    session.leave();
+
+    const replay = [];
+    const states = [];
+    reopened = createProjectSession({ persistence, send: message => replay.push(message), onState: state => states.push(state), presenceId: () => "lost-ack-reopened" });
+    await reopened.start(join);
+    assert.equal(reopened.doc.getText("t").toString(), "saved once");
+    assert.equal(reopened.doc.oplogVersion().compare(server.oplogVersion()), 0);
+    const catchup = replay.filter(message => message.type === "doc-update");
+    assert.ok(catchup.length > 0);
+    for (const message of catchup) apply(message);
+    assert.equal(server.getText("t").toString(), "saved once", "replaying accepted bytes does not duplicate text");
+    reopened.durable(btoa(String.fromCharCode(...server.oplogVersion().encode())));
+    assert.equal(states.at(-1).pending, 0);
+    await reopened.persist();
+    assert.equal(updates.length, 1, "server confirmation adds no duplicate local row");
+  } finally {
+    reopened?.leave();
+    session.leave();
+  }
+});
+
 const identity = projectIdentity({
   server: "https://example.test",
   documentId: "22222222-2222-4222-8222-222222222222",

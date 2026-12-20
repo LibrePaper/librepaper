@@ -116,7 +116,7 @@ export function placeholderUrl(path) {
  * @param {ResultsFile[] | null | undefined} resultsFiles
  * @returns {Map<string, string>} normalised path to base64
  */
-function runFigures(resultsFiles) {
+export function runFigures(resultsFiles) {
   /** @type {Map<string, string>} */
   const out = new Map();
   for (const file of resultsFiles ?? []) {

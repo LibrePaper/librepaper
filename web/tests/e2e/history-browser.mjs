@@ -499,6 +499,14 @@ async function main() {
   await owner.evaluate(`document.querySelector('[role="switch"][aria-label="Visual mode"]')?.click()`);
   await assertMarkedPassage("Visual", `.ProseMirror [data-review-comment="${anchoredThread.id}"]`);
   assert.equal(await selectText(owner, ".pmv2-content", passage), passage, "Visual selects the exact restored passage");
+  await owner.evaluate(`document.querySelector('[role="switch"][aria-label="Visual mode"]')?.click()`);
+  await until("Source remounted after Visual", () => owner.evaluate('!!document.querySelector(".cm-content")'));
+  await assertMarkedPassage("Source after mode switch", `.cm-content [data-comment-id="${anchoredThread.id}"]`);
+  assert.equal(await selectText(owner, ".cm-content", passage), passage, "Source selects the exact restored passage after remount");
+  await owner.navigate(editorUrl);
+  await until("Source after reload", () => owner.evaluate('!!document.querySelector(".cm-content")'));
+  await assertMarkedPassage("Source after reload", `.cm-content [data-comment-id="${anchoredThread.id}"]`);
+  assert.equal(await selectText(owner, ".cm-content", passage), passage, "Source selects the exact anchored text after reload");
   console.log("history e2e: reader role, owner comparison refresh, restore, durable source, and discussion passed");
 }
 

@@ -187,9 +187,12 @@ async function main() {
   // Close the client so it cannot resend updates after restart.
   await context.close();
   context = undefined;
+  await deployment.crash();
   await deployment.restart();
-  assert.equal(textIn(await deployment.snapshot(slug)), expectedAfterCrash, "exact recovered text survives a second server restart");
-  console.log("workspace offline e2e: disconnected edits survived reload, renderer crash and browser restart, then converged across server restarts");
+  assert.equal(textIn(await deployment.snapshot(slug)), expectedAfterCrash, "exact recovered text survives SIGKILL with every client closed");
+  await deployment.restart();
+  assert.equal(textIn(await deployment.snapshot(slug)), expectedAfterCrash, "exact recovered text also survives a graceful restart");
+  console.log("workspace offline e2e: disconnected edits survived reload, renderer crash and browser restart, then converged across abrupt and graceful server restarts");
 }
 
 try {
