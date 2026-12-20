@@ -23,4 +23,21 @@ The changes remove specific duplicate write paths, permission copies, and unused
 
 The current work leaves the [release matrix](compatibility.md) and rollback requirements in force. In particular, a prior build cannot replay pending suggestions from a role-scoped cache introduced after that build. Preserve the profile so a compatible client can recover them.
 
+## What the independent reviews changed
+
+Astra and Fable both identified the first-open persistence gap and the loss of accepted Quarto output on a temporary file switch. The browser now schedules a save for nonempty live work on an empty first read. A previously accepted Run can return with its file, while a delayed result that missed publication remains available only by user choice. On a clean flush the adapter compares version vectors by operation coverage. An independent probe with ten peers imported in opposite orders produced different bytes for 47 of 50 equal vector pairs.
+
+Bulk withdrawal now uses the existing Rust fragment restoration helper to reattach comments before later changes move the text. The regression checks a passage after a non-BMP character, including the transition from pending deletion to an exact UTF-16 range. The low-level single rejection still lets callers manage anchors separately. Browser file moves already use the checked relocation planner. The raw rename helper used by fixtures does not establish a user-facing overwrite defect.
+
+An unresolved cache remains a recovery condition. Idle compaction keeps the original bytes and reports failure so a caller can distinguish incomplete replay from a fully usable snapshot. Source Insert checks the active transaction and auxiliary targets before writing. The undo group provides no rollback guarantee if an unexpected failure occurs after dispatch. No such failure was reproduced with the synchronous writers.
+
 ## Qualification
+
+The final application build used `280f652b6`. The change from Stage 24 removes 4,164 net lines from `web/src`. This includes retired implementations and says little about the complexity of the remaining coordination code.
+
+- `make test-rust` passed formatting, Clippy and 1,782 tests. The default nextest profile skipped 453. The room regression verifies the tracked-edit, ownership, bulk rejection and anchor operations. The deployment integration case separately verifies agent withdrawal, repeat attempts and author restrictions.
+- The web integration run passed 37 tests against the local test environment, including the PostgreSQL scenarios. The tooling run passed 3,102. Svelte reported no errors or warnings. The application and embedded bridge built successfully.
+- The mounted Changes, Editor, Insert, Anchors, Files, Palettes, ProseMirror, Run and Citations browser cases passed. The history deployment exercised restore, durable source, discussion, offline delivery and two trim cycles.
+- `tools/test/suite workspace` passed all ten cases with the previous v0.0.105 binary, rollback required and the full Visual review enabled. This includes the Neovim bridge, offline role changes and revocation, and collaborative review in LaTeX, Typst, Org, Markdown and Quarto.
+- The Stage 24 reference screenshot limitations still apply. This stage did not rerun the release matrix or establish a new performance baseline.
+- The final Node web unit run passed 1,601 tests with zero skips. The coverage runner measured 86.53% lines, 83.95% branches and 84.51% functions for instrumented web source, excluding generated Paraglide modules. The extended campaign killed all 117 curated mutations, with no runner errors or survivors.
