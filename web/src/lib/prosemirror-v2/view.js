@@ -905,11 +905,11 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
       const project = includeProject?.() ?? null;
       for (const refresh of includeRefreshers) refresh(project);
     },
+    refreshMissingFigures() {
+      for (const refresh of figureRefreshers) refresh();
+    },
     setQuartoResults(next) {
       if (!cellOutputOptions) return;
-      if (next?.files?.length && next.files !== outputResults?.files) {
-        for (const refresh of figureRefreshers) refresh();
-      }
       outputResults = next;
       // Until the pending run is rendered, the old widgets belong only to the current document.
       outputSaved = null;

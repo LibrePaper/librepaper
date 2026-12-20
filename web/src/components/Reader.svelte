@@ -2233,9 +2233,10 @@
 
   /// A loadable URL for a figure in the open project, for the editor's visual markup.
   function visualResultsFiles(path) {
-    const format = renderers.formatOf(path);
-    return format === "quarto" || format === "typst"
-      ? savedRunResultsFor(path, format === "typst", savedOwnResults, savedSharedResults)?.files ?? null
+    if (path !== openTextPath) return null;
+    const entry = target.state.sourceEntry || path;
+    return visualRunFormat === "quarto" || visualRunFormat === "typst"
+      ? savedRunResultsFor(entry, visualRunFormat === "typst", savedOwnResults, savedSharedResults)?.files ?? null
       : null;
   }
 
@@ -4273,8 +4274,11 @@
   const editorFormat = $derived(toolbarPath ? renderers.formatOf(toolbarPath) : sourceFormat);
   const visual = $derived(visualTrial.configured ? visualTrial.visualFor(editorFormat) : visualPreference);
   const visualAvailable = $derived(supportsFormat(editorFormat));
+  const visualRunFormat = $derived(target.state.sourceEntry
+    ? renderers.formatOf(target.state.sourceEntry)
+    : editorFormat);
   const usesSharedResults = $derived(runsExplicitly || (sourceOpen && visual && Boolean(openTextPath)
-    && (editorFormat === "quarto" || editorFormat === "typst")));
+    && (visualRunFormat === "quarto" || visualRunFormat === "typst")));
   // Says which file the pane shows when the open file is drawn inside the
   // file that includes it. A locked preview has no chip: the solid eye in
   // Files says it.

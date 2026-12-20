@@ -113,7 +113,7 @@ export async function checkV2Figure(page) {
   const source = "![A run figure](images/run-chart.svg)";
   try {
     await page.evaluate(source => window.mountCustomPaper("quarto", source, "default", {
-      quartoResults: window.readQuartoResults,
+      resultsFiles: entry => window.readQuartoResults(entry)?.files ?? null,
       imageUrl: (path, entry) => {
         const file = window.readQuartoResults(entry)?.files.find(file => file.path === path);
         return file ? "data:image/svg+xml;base64," + file.base64 : null;

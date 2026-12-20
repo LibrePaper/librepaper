@@ -7,7 +7,7 @@
   import { VERBS } from "../lib/annotating.js";
   import { rankEntries, entryLabel, entryDetail } from "../lib/bibliography.js";
 
-  let { binding, format, spellcheck = false, project, subscribeProject = null, isActive = () => true, bibliography = [], keys = "default", review = null, recoveryDraft = null, quartoResults = null, onCaret = () => {}, onEditInSource = null, canEditInSource = false, peers = [], onPresence = () => {} } = $props();
+  let { binding, format, spellcheck = false, project, subscribeProject = null, isActive = () => true, bibliography = [], keys = "default", review = null, recoveryDraft = null, quartoResults = null, resultsFiles = null, onCaret = () => {}, onEditInSource = null, canEditInSource = false, peers = [], onPresence = () => {} } = $props();
   // Capture the handle at mount. An outgoing keyed pane keeps its identity
   // even if Svelte updates its props before teardown.
   const mountedBinding = untrack(() => binding);
@@ -226,6 +226,9 @@
   $effect(() => {
     const results = currentQuartoResults();
     editor?.setQuartoResults?.(results);
+  });
+  $effect(() => {
+    if (resultsFiles?.(sourcePath)?.length) editor?.refreshMissingFigures();
   });
 
   export function isApplyingEdit() { return applying; }

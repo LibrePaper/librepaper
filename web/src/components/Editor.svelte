@@ -2972,6 +2972,7 @@
       {keys}
       review={pmReview}
       {quartoResults}
+      {resultsFiles}
       recoveryDraft={pmRecovery ?? null}
       onCaret={() => oncaret?.()}
       binding={boundTarget}

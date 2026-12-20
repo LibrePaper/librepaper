@@ -4,12 +4,12 @@
 // lib/opening.js, the frame's facts are a real createPainted(), and every effect
 // is a counter.
 import assert from "node:assert/strict";
+import { formatOf } from "../../src/lib/formats.js";
 import { loadRunes } from "../helpers/runes.mjs";
 
 const { createPainted } = await loadRunes(new URL("../../src/lib/reader/painted.svelte.js", import.meta.url));
 const { createPreviewTarget } = await loadRunes(new URL("../../src/lib/reader/preview-target.svelte.js", import.meta.url));
 
-const formatOf = (path) => (path.endsWith(".tex") ? "latex" : path.endsWith(".md") ? "markdown" : "");
 const nextTurn = () => new Promise((resolve) => setImmediate(resolve));
 
 // A page: the project's files and texts, the open file, the session and the
@@ -195,3 +195,29 @@ function page({ files = [], texts = {} } = {}) {
 }
 
 console.log("preview-target: the preview follows the open file, shows includes inside, honours the lock, and skips a page it may not move");
+
+{
+  const texts = {
+    "main.qmd": "{{< include _results.qmd >}}\n{{< include notes.md >}}",
+    "_results.qmd": "![Result](plot.png)",
+    "notes.md": "![Notes](plot.png)",
+    "main.typ": '#include "part.typ"',
+    "part.typ": '#image("plot.png")',
+    "unrelated.tex": "\\documentclass{article}",
+  };
+  const files = Object.keys(texts).map(path => ({ id: path, path, kind: "text" }));
+  const { target, open } = page({ files, texts });
+  for (const [child, parent] of [
+    ["_results.qmd", "main.qmd"], ["notes.md", "main.qmd"], ["part.typ", "main.typ"],
+  ]) {
+    target.unlock();
+    open(child);
+    assert.equal(target.state.path, parent);
+    assert.equal(target.state.sourceEntry, parent);
+    target.lock("unrelated.tex");
+    assert.equal(target.state.path, "unrelated.tex");
+    assert.equal(target.state.sourceEntry, parent);
+  }
+  open("unrelated.tex");
+  assert.equal(target.state.sourceEntry, "unrelated.tex");
+}
