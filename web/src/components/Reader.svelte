@@ -298,12 +298,6 @@
         arrangement.state.mobileView = view;
       }
     },
-    permissionsChanged: ({ directory }) => {
-      // These are the workspace's own mutation gates, driven by the lifecycle
-      // owner's resolved role and session state.
-      ws.canEdit = directory;
-      timeline.state.canEdit = directory;
-    },
     formatKnown: (format) => {
       target.state.format = format;
       scopeLocalApp();
@@ -1761,6 +1755,7 @@
   const timeline = createTimeline({
     slug: SLUG,
     key: KEY,
+    canEdit: () => lifecycle.capabilities.directory,
     // Open on what the restore replaced: the version just before the
     // restore's own row. The compare-with setting moves to Latest, since that
     // is what is shown: against now, that is the change the restore made, and
@@ -4186,6 +4181,7 @@
   const workspace = createWorkspace({
     slug: SLUG,
     key: KEY,
+    canEdit: () => lifecycle.capabilities.directory,
     arrivedFile: ARRIVED_FILE,
     say: (message) => say(message, { id: "reader:files-moved" }),
     paint: () => paintPreview(),

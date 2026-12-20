@@ -49,7 +49,6 @@ import { createReaderCollaboration } from "./collaboration.js";
  *   seed?: ((session: any) => Promise<unknown>) | null,
  *   onMessage?: (message: any) => void,
  *   roleKnown?: (document_: any) => void,
- *   permissionsChanged?: (capabilities: { source: boolean, directory: boolean, suggestOnly: boolean }) => void,
  *   formatKnown?: (format: string) => void,
  *   canRender?: (format: string) => boolean,
  *   noRenderer?: (format: string) => void,
@@ -89,7 +88,6 @@ export function createOpening({
   // The role is known: offer renderers, tell the workspace, forget a project
   // this browser may no longer edit, move off a panel the role is not offered.
   roleKnown = (_document) => {},
-  permissionsChanged = (_capabilities) => {},
   // The source format is known (empty for an empty project).
   formatKnown = (_format) => {},
   // Whether this browser can draw a format.
@@ -146,10 +144,6 @@ export function createOpening({
   let tearingDown = false;
   let roomRetired = false;
 
-  function notifyPermissions() {
-    permissionsChanged(opening.capabilities);
-  }
-
   /// What the page hears from a session joined to a room.
   function sessionEvents() {
     return {
@@ -167,7 +161,6 @@ export function createOpening({
       onSession: (active) => {
         if (state.closing) return;
         session = active;
-        notifyPermissions();
         onSession(active);
       },
       onFiles: (events, active, by) => { if (!state.closing) onFiles(events, active, by); },
@@ -211,7 +204,6 @@ export function createOpening({
         state.closing = true;
         state.mayEdit = false;
         state.suggestOnly = false;
-        notifyPermissions();
       }
       closePromise = (async () => {
         let persisted = true;
@@ -275,7 +267,6 @@ export function createOpening({
         onUnjoinable: (info) => { if (!state.closing) onUnjoinable(info); },
       });
       session = collaboration.start(document_);
-      notifyPermissions();
       if (seed) await seed(session);
     },
 
@@ -292,7 +283,6 @@ export function createOpening({
       // desktop app inactive and the pane stuck on its Markdown fallback.
       state.mayEdit = Boolean(allowed);
       state.suggestOnly = document_.role === "suggester";
-      notifyPermissions();
       state.openedLocally = Boolean(document_.local_copy);
       roleKnown(document_);
       // Reader and commenter links receive an allowlisted projection of the

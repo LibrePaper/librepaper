@@ -1541,9 +1541,11 @@ console.log('reader-races: View menu exposes explicit preview controls at every 
   // timeline the same way: what a confirmation is worth depends on the
   // project it was given, not on what a session says a moment later.
   const posted = [];
+  let allowed = true;
   const timeline = createTimeline({
     slug: "doc",
     key: "",
+    canEdit: () => allowed,
     history: { loadPage: async () => ({ labels: [], next: null }) },
     fetcher: async (url, options) => {
       posted.push({ url, body: options.body });
@@ -1551,7 +1553,6 @@ console.log('reader-races: View menu exposes explicit preview controls at every 
     },
     problem: (message) => assert.fail(message),
   });
-  timeline.state.canEdit = true;
   const asShown = JSON.stringify({ main: "main.md", texts: { "main.md": "as confirmed" }, files: {} });
   const moved = JSON.stringify({ main: "main.md", texts: { "main.md": "somebody else typed" }, files: {} });
 
@@ -1564,6 +1565,10 @@ console.log('reader-races: View menu exposes explicit preview controls at every 
   assert.equal(timeline.state.restoreMoved, true, "and the dialog says so");
   assert.equal(timeline.state.restoring, true, "and stays open");
 
+  allowed = false;
+  await timeline.confirm(moved, "frontier-moved");
+  assert.equal(posted.length, 0, "a permission change while the dialog is open prevents sending the restore");
+  allowed = true;
   await timeline.confirm(moved, "frontier-moved");
   assert.equal(posted.length, 1, "confirming against what is now on the screen restores");
   const body = JSON.parse(posted[0].body);

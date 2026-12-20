@@ -23,10 +23,11 @@ import { m } from "../paraglide/messages.js";
 /** @typedef {ReturnType<WorkspaceSession["list"]>[number]} WorkspaceFile */
 /** @typedef {Parameters<WorkspaceSession["setRules"]>[0]} WorkspaceRules */
 
-/** @param {{ slug: string, key?: string, arrivedFile?: string, say?: (message: string) => void, paint?: () => void, retarget?: () => void, onarrived?: (file: WorkspaceFile) => void, upload?: typeof uploadAsset, gather?: typeof figures.gather }} options */
+/** @param {{ slug: string, key?: string, canEdit?: () => boolean, arrivedFile?: string, say?: (message: string) => void, paint?: () => void, retarget?: () => void, onarrived?: (file: WorkspaceFile) => void, upload?: typeof uploadAsset, gather?: typeof figures.gather }} options */
 export function createWorkspace({
   slug,
   key = "",
+  canEdit = () => false,
   // The file named by the link this reader arrived on, if any. Opened once,
   // the first time the directory is read. An editor's source pane opens on it;
   // a link holder's document pane shows it in place of the preview.
@@ -43,7 +44,7 @@ export function createWorkspace({
   upload = uploadAsset,
   gather = figures.gather,
 }) {
-  /** @type {{ files: WorkspaceFile[], folders: string[], openFile: string, peersByFile: Map<string, string[]>, participants: Array<{ key: string, name: string, colour: string }>, rules: WorkspaceRules, figure: WorkspaceFile | null, figureUrl: string, canEdit: boolean }} */
+  /** @type {{ files: WorkspaceFile[], folders: string[], openFile: string, peersByFile: Map<string, string[]>, participants: Array<{ key: string, name: string, colour: string }>, rules: WorkspaceRules, figure: WorkspaceFile | null, figureUrl: string }} */
   const state = $state({
     files: [],
     folders: [],
@@ -59,10 +60,6 @@ export function createWorkspace({
     // it needs are fetched.
     figure: null,
     figureUrl: "",
-    // Pushed by Reader when the document's permissions are known. A guard
-    // rather than a source of truth: the server checks every one of these
-    // again.
-    canEdit: false,
   });
 
   let session = null;
@@ -171,7 +168,7 @@ export function createWorkspace({
   }
 
   function editable() {
-    if (!state.canEdit) throw new Error(m.common_project_read_only());
+    if (!canEdit()) throw new Error(m.common_project_read_only());
   }
 
   /** @param {string} path */
@@ -189,7 +186,7 @@ export function createWorkspace({
     editable();
     const active = session;
     const text = await file.text();
-    if (session !== active || !state.canEdit) throw new Error(m.workspace_session_changed());
+    if (session !== active || !canEdit()) throw new Error(m.workspace_session_changed());
     const placed = checkPlacement(state.rules, { kind: "text", path }, session.list(), session.folders());
     state.openFile = session.addText(placed, text);
     paint();
@@ -209,7 +206,7 @@ export function createWorkspace({
     const placed = checkPlacement(state.rules, { kind: "asset", path }, active.list(), active.folders());
     const { sha } = await upload(slug, file, key);
     // An upload yields to other editors; recheck before installing its name.
-    if (session !== active || !state.canEdit) throw new Error(m.workspace_session_changed());
+    if (session !== active || !canEdit()) throw new Error(m.workspace_session_changed());
     checkPlacement(state.rules, { kind: "asset", path: placed }, session.list(), session.folders());
     session.putAsset(placed, sha);
     paint();
