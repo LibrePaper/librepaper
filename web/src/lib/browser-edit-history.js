@@ -32,7 +32,7 @@ export function createBrowserEditHistory(doc, options = {}) {
 
   /** @type {boolean | null} */
   let visualMode = null;
-  let pendingModeBoundary = false, isolatingModeEdit = false;
+  let pendingLocalBoundary = false, isolatingLocalEdit = false;
   let inserting = false, pendingVimBoundary = false;
 
   function applyMergeInterval() {
@@ -44,7 +44,7 @@ export function createBrowserEditHistory(doc, options = {}) {
     /** @param {Parameters<typeof history.attachView>[0]} hooks */
     attachView(hooks) {
       // The next mount starts a new step even if it chooses the same surface.
-      if (visualMode !== null) pendingModeBoundary = true;
+      if (visualMode !== null) pendingLocalBoundary = true;
       return history.attachView(hooks);
     },
     runVisualEdit: visualGroups.run,
@@ -58,20 +58,21 @@ export function createBrowserEditHistory(doc, options = {}) {
     /** @param {boolean} visual */
     setVisualMode(visual) {
       const changed = visualMode !== null && visualMode !== visual;
-      if (changed) pendingModeBoundary = true;
+      if (changed) pendingLocalBoundary = true;
       visualMode = visual;
       return changed;
     },
+    isolateNextLocalEdit() { pendingLocalBoundary = true; },
     beforeLocalEdit() {
-      if (!pendingModeBoundary) return;
+      if (!pendingLocalBoundary) return;
       manager.setMergeInterval(0);
-      pendingModeBoundary = false;
-      isolatingModeEdit = true;
+      pendingLocalBoundary = false;
+      isolatingLocalEdit = true;
     },
     afterLocalEdit() {
-      if (!isolatingModeEdit) return;
+      if (!isolatingLocalEdit) return;
       // Restore grouping before the review records join the binding's step.
-      isolatingModeEdit = false;
+      isolatingLocalEdit = false;
       applyMergeInterval();
     },
 
