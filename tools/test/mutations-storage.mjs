@@ -7,6 +7,13 @@ const identitySuite = "tests/unit/project-session.mjs";
 
 export const mutations = [
   {
+    name: "lose edits made during the first offline disk read",
+    file: persistence,
+    suites: [persistenceSuite],
+    before: "        else if (!facts.found && doc.oplogVersion().length()) changed();\n        else if (persistedVector && doc.oplogVersion().compare(VersionVector.decode(persistedVector)) !== 0) changed();",
+    after: "",
+  },
+  {
     name: "store editor and suggestion UUID caches under one key",
     file: identity,
     suites: [projectsSuite],

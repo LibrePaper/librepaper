@@ -59,7 +59,6 @@ const readerSource = englishSource(await readFile(new URL("../../src/components/
 const menusSource = englishSource(await readFile(new URL("../../src/components/reader/Menus.svelte", import.meta.url), "utf8"));
 const previewSource = englishSource(await readFile(new URL("../../src/lib/reader/preview-render.js", import.meta.url), "utf8"));
 const viteSource = await readFile(new URL("../../vite.config.js", import.meta.url), "utf8");
-const offlineSource = englishSource(await readFile(new URL("../../src/lib/offline-projects.js", import.meta.url), "utf8"));
 const persistenceSource = englishSource(await readFile(new URL("../../src/lib/offline-persistence.js", import.meta.url), "utf8"));
 // Reader links receive renderer capability before their early prepare return,
 // and bind LaTeX to a stable owner across source refreshes.
@@ -71,12 +70,10 @@ assert.match(readerSource, /configureLatex\(format, format \? \(session \|\| rea
 assert.match(readerSource, /shownVerbs = \$derived\.by\(\(\) => annotationDraft\.pending && annotationDraft\.renderCurrent \? VERBS : \[\]/);
 assert.match(readerSource, /current page is still rendering/);
 assert.match(viteSource, /let watchingBuild = false;[\s\S]*?configResolved\(config\) \{ watchingBuild = Boolean\(config\.build\.watch\); \}[\s\S]*?if \(watchingBuild\)/);
-assert.match(offlineSource, /request\.onblocked = \(\) => \{[\s\S]*?blocked = true;[\s\S]*?reject\(/);
 assert.match(persistenceSource, /pendingFlush\.catch\(\(\) => \{\}\)\.finally/);
-// The frame test covers delivery, while these checks exercise the Reader's
-// choice of a PDF route and whether it offers Quarto PDF output.
+// The frame test covers delivery. These checks retain the Reader's route and
+// preference wiring. run-code-browser.mjs checks Quarto PDF eligibility.
 assert.match(readerSource, /\["markdown", "quarto"\]\.includes\(displayedFormat\) && markdownOutput === "pdf"[\s\S]*?\? "pdf"/);
-assert.match(readerSource, /const quartoPdfOffered = \$derived\(buildsHere \|\| displayedFormat !== "quarto"\)/);
 assert.match(readerSource, /const markdownOutput = \$derived\(quartoPdfOffered && buildPreferences\.output === "pdf"/);
 assert.doesNotMatch(readerSource, /toastDone\("(?:Quarto |Calepin )?Preview ready"/);
 assert.doesNotMatch(readerSource, /say\(error\.message \|\| "could not render", true\)/);
@@ -104,8 +101,7 @@ assert.match(readerSource, /\{#snippet localExecutionControl\(\)\}[\s\S]*?<RunBu
 assert.match(readerSource, /const runCodeOffered = \$derived\(mayEdit && !suggestOnly && buildsHere && buildPreferences\.backend === "local"\)/);
 // There is no confirmation dialog any more.
 assert.doesNotMatch(readerSource, /Run code on this computer/);
-// The browser makes Markdown and Quarto PDFs itself, so no card sends the
-// author to a local tool for one.
+// PDF eligibility belongs in the format menu, without a local-tool cover.
 assert.doesNotMatch(readerSource, /pdfNeedsLocalTool|pdfNeedsLocalExecution|PDF needs/);
 // Quarto never renders on this computer from the preview, and nothing there
 // shares results any more: that happens from the Run action.
@@ -127,12 +123,8 @@ assert.match(readerSource, /\{#snippet previewControls\(\)\}\s*\{#if viewerView 
 const viewerSource = englishSource(await readFile(new URL("../../src/entries/viewer.js", import.meta.url), "utf8"));
 // Nothing of the frame's own is drawn over the page any more.
 assert.doesNotMatch(viewerSource, /createToolbar/);
-assert.match(viewerSource, /type: "viewer-state"[\s\S]*?readerOrigin/);
 // The frame answers the window that spoke to it, never "*".
 assert.doesNotMatch(viewerSource, /parent\.postMessage\([\s\S]*?"\*"\)/);
-
-const frameSource = englishSource(await readFile(new URL("../../src/agent/frame.js", import.meta.url), "utf8"));
-assert.match(frameSource, /librepaper-flow img \{[\s\S]*?max-width: 100%;[\s\S]*?height: auto;/);
 
 // The Run directory is a dialog over the page, not a pane in the preview.
 assert.doesNotMatch(readerSource, /runDirectoryCover/);

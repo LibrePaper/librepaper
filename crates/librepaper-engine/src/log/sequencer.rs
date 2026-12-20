@@ -31,7 +31,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use futures_util::future::BoxFuture;
-use loro::{ExportMode, Frontiers, LoroDoc, VersionVector};
+use loro::{ContainerTrait, ExportMode, Frontiers, LoroDoc, LoroError, VersionVector};
 use serde_json::json;
 use sha2::{Digest, Sha256};
 use uuid::Uuid;
@@ -45,6 +45,7 @@ pub use librepaper_base::config::budget::{
     max_pending_charge, max_row_bytes, max_update_bytes, BUFFER_CEILING_BYTES, FLUSH_TRIGGER_BYTES,
 };
 use librepaper_base::config::Configuration;
+use librepaper_document::document::roots::Roots;
 
 /// A buffer non-empty for this long flushes even while somebody is still
 /// typing, so the log is never further behind the screen than this.
@@ -94,17 +95,138 @@ pub enum SnapshotMode {
     Shallow,
 }
 
-/// Reconstructs a historical document version, including versions in the
-/// retained portion of a shallow document. Loro's `fork_at` exports a full
-/// historical snapshot and rejects every shallow document; checking out an
-/// independent fork preserves the shallow root and the post-trim history.
+#[cfg(test)]
 pub(super) fn historical_fork_at(doc: &LoroDoc, frontier: &Frontiers) -> loro::LoroResult<LoroDoc> {
-    if doc.is_shallow() && !doc.is_detached() {
-        let fork = doc.fork();
-        fork.checkout(frontier)?;
-        Ok(fork)
-    } else {
-        doc.fork_at(frontier)
+    match try_historical_fork_at(doc, frontier)? {
+        Some(fork) => Ok(fork),
+        None => replay_historical_fork(doc, frontier),
+    }
+}
+
+/// Tries to reconstruct a historical version. `None` asks the caller to
+/// replay the full operation prefix. For shallow history, checkout on an
+/// independent fork preserves the shallow root and retained operations.
+fn try_historical_fork_at(
+    doc: &LoroDoc,
+    frontier: &Frontiers,
+) -> loro::LoroResult<Option<LoroDoc>> {
+    let was_detached = doc.is_detached();
+    if doc.is_shallow() {
+        return if was_detached {
+            doc.fork_at(frontier).map(Some)
+        } else {
+            let fork = doc.fork();
+            fork.checkout(frontier)?;
+            Ok(Some(fork))
+        };
+    }
+    if was_detached {
+        return Ok(None);
+    }
+
+    let before = doc.state_frontiers();
+    let result = doc.fork_at(frontier);
+    // Loro switches to detached mode before validating the checkout diff.
+    // Restore the source attachment even when the error is unrelated to
+    // missing container state.
+    if result.is_err() {
+        if doc.state_frontiers() != doc.oplog_frontiers() {
+            doc.detach();
+        }
+        if doc.is_detached() {
+            doc.try_checkout_to_latest()?;
+        }
+    }
+
+    match result {
+        Ok(fork) if !restores_file_text(doc, &fork) => Ok(Some(fork)),
+        Ok(_) => Ok(None),
+        Err(error) if doc.state_frontiers() == before && omitted_text_state(&error) => Ok(None),
+        Err(error) => Err(error),
+    }
+}
+
+// Older full snapshots can omit deleted text state while retaining its
+// operations. A reverse diff can silently revive an empty container when
+// the text had no edits between the requested version and its removal.
+fn restores_file_text(source: &LoroDoc, historical: &LoroDoc) -> bool {
+    let source = Roots::new(source);
+    let historical = Roots::new(historical);
+    historical.files().keys().any(|key| {
+        historical.text_by_id(key.as_str()).is_some_and(|text| {
+            source
+                .text_by_id(key.as_str())
+                .is_none_or(|current| current.id() != text.id())
+        })
+    })
+}
+
+fn omitted_text_state(error: &LoroError) -> bool {
+    let LoroError::DecodeError(message) = error else {
+        return false;
+    };
+    (message.starts_with("text diff retains ") || message.starts_with("text diff deletes "))
+        && message.contains(" but state only has ")
+}
+
+fn replay_historical_fork(doc: &LoroDoc, frontier: &Frontiers) -> loro::LoroResult<LoroDoc> {
+    let vv = doc
+        .try_frontiers_to_vv(frontier)?
+        .ok_or_else(|| LoroError::NotFoundError(format!("frontier {frontier:?}").into()))?;
+    let updates = doc.export(ExportMode::updates_till(&vv))?;
+    let fork = librepaper_document::document::session::new_doc();
+    fork.try_set_memory_budget(doc.memory_budget())?;
+    fork.set_decoded_value_cache_limit(doc.decoded_value_cache_limit());
+    fork.import(&updates)?;
+    if fork.oplog_vv() != vv || fork.state_frontiers() != *frontier {
+        return Err(LoroError::DecodeError(
+            "forward replay did not reach the requested historical version".into(),
+        ));
+    }
+    Ok(fork)
+}
+
+#[cfg(test)]
+mod historical_fork_tests {
+    use super::*;
+    use loro::{LoroText, ValueOrContainer};
+
+    #[test]
+    fn historical_fork_recovers_removed_and_replaced_file_text() {
+        let doc = LoroDoc::new();
+        let files = doc.get_map("files");
+        let text = files.insert_container("removed", LoroText::new()).unwrap();
+        text.insert(0, "début 🌱").unwrap();
+        let text = files.insert_container("replaced", LoroText::new()).unwrap();
+        text.insert(0, "original").unwrap();
+        doc.commit();
+        let frontier = doc.state_frontiers();
+        let vv = doc.oplog_vv();
+
+        files.delete("removed").unwrap();
+        let text = files.insert_container("replaced", LoroText::new()).unwrap();
+        text.insert(0, "replacement").unwrap();
+        doc.commit();
+        let head = doc.state_frontiers();
+
+        let fork = historical_fork_at(&doc, &frontier).unwrap();
+        assert_eq!(fork.state_frontiers(), frontier);
+        assert_eq!(fork.oplog_vv(), vv);
+        let Some(ValueOrContainer::Container(container)) = fork.get_map("files").get("removed")
+        else {
+            panic!("historical text container is missing");
+        };
+        assert_eq!(container.into_text().unwrap().to_string(), "début 🌱");
+        assert_eq!(
+            Roots::new(&fork)
+                .text_by_id("replaced")
+                .unwrap()
+                .to_string(),
+            "original"
+        );
+        assert_eq!(doc.state_frontiers(), head);
+        assert!(!doc.is_detached());
+        assert!(files.get("removed").is_none());
     }
 }
 
@@ -1039,7 +1161,7 @@ impl Inner {
 pub struct Sequencer {
     pub document_id: Uuid,
     pub slug: String,
-    inner: tokio::sync::Mutex<Inner>,
+    inner: Arc<tokio::sync::Mutex<Inner>>,
     catalog: Arc<dyn LogCatalog>,
     blobs: Arc<dyn BlobStore>,
     config: Arc<Configuration>,
@@ -1177,7 +1299,7 @@ impl Sequencer {
         Self {
             document_id,
             slug,
-            inner: tokio::sync::Mutex::new(Inner {
+            inner: Arc::new(tokio::sync::Mutex::new(Inner {
                 next_sequence,
                 head_vector: log_vector.clone(),
                 log_vector,
@@ -1202,7 +1324,7 @@ impl Sequencer {
                 uncompacted_count,
                 base_vector,
                 has_base,
-            }),
+            })),
             catalog,
             blobs,
             config,
@@ -2437,28 +2559,59 @@ impl Sequencer {
         frontier: &Frontiers,
         read: impl FnOnce(&LoroDoc) -> T,
     ) -> Result<T> {
-        let mut inner = self.inner.lock().await;
+        let mut inner = self.inner.clone().lock_owned().await;
         inner.readable()?;
         if inner.cache.is_none() {
             let cache = self.build(&mut inner).await?;
             inner.cache = Some(cache);
         }
-        let estimate = inner.resident_estimate(self.budget.expansion());
-        let _fork = self
+        let fork_estimate = inner.resident_estimate(self.budget.expansion());
+        let reservation = self
             .budget
-            .reserve(estimate, RESERVE_PATIENCE)
+            .reserve(fork_estimate, RESERVE_PATIENCE)
             .await
             .map_err(|Busy| SequencerError::Busy)?;
         let cache = inner.cache.as_ref().expect("a cache was just built");
-        let fork = historical_fork_at(&cache.doc, frontier).map_err(|error| {
-            // A shallow document has no history before its root, so a frontier
-            // before the root is one the trim removed.
-            if cache.doc.is_shallow() {
-                SequencerError::Trimmed
-            } else {
-                SequencerError::Loro(error.to_string())
+        match try_historical_fork_at(&cache.doc, frontier) {
+            Ok(Some(fork)) => return Ok(read(&fork)),
+            Ok(None) => {}
+            Err(error) => {
+                // A shallow document has no history before its root.
+                if cache.doc.is_shallow() {
+                    return Err(SequencerError::Trimmed);
+                }
+                // A failed checkout and failed reattach can leave the head
+                // unable to apply later imports to its visible state.
+                if cache.doc.is_detached()
+                    || cache.doc.state_frontiers() != cache.doc.oplog_frontiers()
+                {
+                    inner.cache = None;
+                    inner.projection = None;
+                }
+                return Err(SequencerError::Loro(error.to_string()));
             }
-        })?;
+        }
+
+        let transient_estimate = inner.resident_estimate(super::budget::BUILD_TRANSIENT_EXPANSION);
+        let transient = self
+            .budget
+            .reserve(transient_estimate, RESERVE_PATIENCE)
+            .await
+            .map_err(|Busy| SequencerError::Busy)?;
+        let turn = super::admission::heavy().await;
+        let frontier = frontier.clone();
+        // Keep the source cache locked and both reservations live even if
+        // the waiting request is cancelled during the blocking replay.
+        let (fork, _inner, _reservation) = tokio::task::spawn_blocking(move || {
+            let _turn = turn;
+            let _transient = transient;
+            let cache = inner.cache.as_ref().expect("a cache was just built");
+            let fork = replay_historical_fork(&cache.doc, &frontier)?;
+            Ok::<_, LoroError>((fork, inner, reservation))
+        })
+        .await
+        .map_err(|error| SequencerError::Loro(error.to_string()))?
+        .map_err(|error| SequencerError::Loro(error.to_string()))?;
         Ok(read(&fork))
     }
 

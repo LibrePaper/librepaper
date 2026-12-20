@@ -1,6 +1,6 @@
 // The projection corpus, from the JavaScript side.
 //
-// `crates/librepaper-document-core/tests/projection_fixtures.rs` reads the
+// `crates/librepaper/tests/projection_fixtures.rs` reads the
 // same file and asserts the same expectations. Two implementations of
 // the projection held equal by trees and digests: a reader's etag,
 // a rendered comment's staleness check and an export all name a document by
@@ -9,7 +9,7 @@
 // Expectations are generated from the Rust side. To move them, change the
 // algorithm on both sides and regenerate:
 //
-//     LIBREPAPER_REGENERATE_FIXTURES=1 cargo test -p librepaper-document-core
+//     LIBREPAPER_REGENERATE_FIXTURES=1 cargo test -p librepaper --test projection_fixtures
 
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -240,4 +240,59 @@ for (const testCase of corpus.cases) {
   assert.deepEqual(normalise(actualOf(first, "")), normalise(actualOf(second, "")), "300 files project deterministically");
   assert.equal(first.files.size, 300);
   assert.deepEqual(first.diagnostics, []);
+}
+
+// Replay edits on one live document. The trace records source and requested
+// paths separately from the paths assigned by projection.
+{
+  const trace = JSON.parse(readFileSync(new URL("../fixtures/projection-trace.json", import.meta.url)));
+  const doc = build({});
+  const files = doc.getMap("files");
+  const paths = doc.getMap("paths");
+  for (const [index, { op, files: expected, digest }] of trace.steps.entries()) {
+    const { kind, id } = op;
+    const context = `seed ${trace.seed}, step ${index} (${kind} ${id})`;
+    switch (kind) {
+      case "create":
+        files.setContainer(id, new LoroText()).insert(0, op.body);
+        paths.set(id, op.path);
+        break;
+      case "edit": {
+        const { at, count, insert } = op;
+        files.get(id).delete(at, count);
+        files.get(id).insert(at, insert);
+        break;
+      }
+      case "rename":
+        paths.set(id, op.path);
+        break;
+      case "delete":
+        files.delete(id);
+        paths.delete(id);
+        break;
+      default:
+        assert.fail(`Unknown operation ${kind}`);
+    }
+
+    assert.deepEqual(files.toJSON(), Object.fromEntries(expected.map(([id, , , body]) => [id, body])), context);
+    assert.deepEqual(paths.toJSON(), Object.fromEntries(expected.map(([id, requested]) => [id, requested])), context);
+    const projection = await project(doc, rules);
+    assert.equal(projection.files.size, expected.length, context);
+    assert.equal(projection.texts.size, expected.length, context);
+    for (const [id, , placed, body] of expected) {
+      assert.deepEqual(projection.files.get(placed), {
+        kind: "text",
+        id,
+        bytes: Buffer.byteLength(body),
+        digest: await sha256Hex(Buffer.from(body)),
+      }, context);
+      assert.equal(projection.texts.get(placed), body, context);
+    }
+    const diagnostics = expected
+      .filter(([, requested, placed]) => requested !== placed)
+      .map(([id, from, to]) => ({ kind: "moved", id, from, to }));
+    assert.deepEqual(actualOf(projection, digest).diagnostics, diagnostics, context);
+    assert.deepEqual(projection.retained, {}, context);
+    assert.equal(await sha256Hex(canonicalBytes(projection)), digest, context);
+  }
 }

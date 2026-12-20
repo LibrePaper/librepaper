@@ -48,6 +48,7 @@ function client(name, persistence, mayEdit = true, peerId) {
 function disk() {
   let saved;
   return {
+    snapshotBytes: () => saved?.byteLength ?? 0,
     open(doc, events) {
       return {
         hydration: Promise.resolve().then(() => {
@@ -542,3 +543,141 @@ for (const seed of seeds) {
     test(`${variant} overlapping workspace edits seed ${seed}`, () => overlappingTrace(seed, variant));
   }
 }
+
+const extendedProjectTrace = process.env.WORKSPACE_LONG_TRACE === "1";
+
+test("long-lived project retains historical files across concurrent edits and reloads", async t => {
+  const rounds = extendedProjectTrace ? 24 : 4;
+  const editsPerWriter = extendedProjectTrace ? 128 : 8;
+  const path = "paper.md";
+  const server = new LoroDoc();
+  const persistence = disk();
+  let nextPeerId = 81;
+  let editor = client("long-editor", persistence, true, nextPeerId++);
+  const peer = client("long-peer", undefined, true, nextPeerId++);
+  const checkpoints = [];
+  const metrics = { edits: 0, snapshotBytes: 0, maxSnapshotBytes: 0, reloadMs: 0, historicalReadMs: 0 };
+  const started = performance.now();
+  const initialMemory = process.memoryUsage();
+  let fileId;
+  let left = "";
+  let right = "";
+
+  function synchronize() {
+    const localRows = sendToServer(editor, server);
+    const peerRows = sendToServer(peer, server);
+    for (const update of localRows) peer.session.apply(update);
+    for (const update of peerRows) editor.session.apply(update);
+    for (const replica of [editor, peer]) {
+      assert.equal(replica.session.doc.oplogVersion().compare(server.oplogVersion()), 0);
+      replica.session.durable(head(server));
+      assert.equal(replica.state().pending, 0);
+    }
+  }
+
+  function append(replica, offset, insert) {
+    const { session, history } = replica;
+    const readBinding = () => readEditBinding(session.doc, fileId, path, session.doc.opCount());
+    const plan = planSourceEdits(readBinding().snapshot, [{ from: offset, to: offset, expected: "", insert }]);
+    assert.ok(plan);
+    const result = history.runRpc(() => submitEditTransaction(plan, {
+      readBinding, history, anchors: session.anchors, anchorMemory: session.anchorMemory,
+    }), fileId);
+    assert.equal(result.accepted, true);
+    metrics.edits++;
+  }
+
+  function checkLive(replica) {
+    assert.deepEqual(replica.session.list().map(({ id, path }) => ({ id, path })),
+      fileId ? [{ id: fileId, path }] : []);
+    if (fileId) assert.equal(replica.session.textOf(fileId).toString(), `${left}|${right}`);
+  }
+
+  function retainCheckpoint(round) {
+    checkpoints.push({
+      round, frontiers: server.oplogFrontiers(), fileId,
+      source: fileId ? `${left}|${right}` : undefined,
+    });
+  }
+
+  try {
+    fileId = editor.session.addText(path, "|");
+    sendToServer(editor, server);
+    const baseline = head(server);
+    await editor.session.start({ protocol, vector: baseline, updates: [] });
+    await peer.session.start({ protocol, vector: baseline, updates: [encode(server.export({ mode: "update" }))] });
+
+    for (let round = 0; round < rounds; round++) {
+      // The writers append at opposite ends of an immutable delimiter. Each
+      // sees its own operations immediately and the other writer's in a batch.
+      const leftLengthAtStart = left.length;
+      for (let edit = 0; edit < editsPerWriter; edit++) {
+        const a = String.fromCharCode(97 + (round + edit) % 26);
+        const b = String.fromCharCode(65 + (round * 3 + edit) % 26);
+        append(editor, left.length, a);
+        append(peer, leftLengthAtStart + 1 + right.length, b);
+        left += a;
+        right += b;
+      }
+      synchronize();
+      checkLive(editor);
+      checkLive(peer);
+      if (round === 0 || round === Math.floor(rounds / 2)) retainCheckpoint(round);
+
+      if (round % 3 === 1) {
+        const deletedId = fileId;
+        editor.session.removeFile(deletedId);
+        fileId = undefined;
+        synchronize();
+        checkLive(editor);
+        checkLive(peer);
+        if (round === 1) retainCheckpoint(round);
+        fileId = editor.session.addText(path, "|");
+        assert.notEqual(fileId, deletedId, "recreated path has a new file identity");
+        left = "";
+        right = "";
+        synchronize();
+      }
+
+      const reloadStarted = performance.now();
+      await editor.session.persist();
+      metrics.snapshotBytes = persistence.snapshotBytes();
+      metrics.maxSnapshotBytes = Math.max(metrics.maxSnapshotBytes, metrics.snapshotBytes);
+      editor.close();
+      editor = client("long-editor", persistence, true, nextPeerId++);
+      // Send no room updates so successful hydration requires the saved bytes.
+      const vector = head(server);
+      await editor.session.start({ protocol, vector, durableVector: vector, updates: [] });
+      metrics.reloadMs += performance.now() - reloadStarted;
+      assert.equal(editor.session.joined, true, `joined after reload ${round}`);
+      assert.equal(editor.session.doc.oplogVersion().compare(server.oplogVersion()), 0,
+        `reloaded room version at round ${round}`);
+      checkLive(editor);
+    }
+
+    const historicalReadStarted = performance.now();
+    for (const checkpoint of checkpoints) {
+      const historical = editor.session.doc.forkAt(checkpoint.frontiers);
+      const paths = historical.getMap("paths");
+      assert.deepEqual(paths.toJSON(), checkpoint.fileId ? { [checkpoint.fileId]: path } : {},
+        `historical file identities and paths at round ${checkpoint.round}`);
+      if (checkpoint.fileId) {
+        assert.equal(historical.getMap("files").get(checkpoint.fileId)?.toString(), checkpoint.source,
+          `historical source at round ${checkpoint.round}`);
+      }
+    }
+    metrics.historicalReadMs = performance.now() - historicalReadStarted;
+    checkLive(editor);
+    checkLive(peer);
+    assert.equal(metrics.edits, rounds * editsPerWriter * 2);
+  } finally {
+    const memory = process.memoryUsage();
+    t.diagnostic(JSON.stringify({
+      ...metrics, elapsedMs: performance.now() - started,
+      heapDeltaBytes: memory.heapUsed - initialMemory.heapUsed,
+      rssDeltaBytes: memory.rss - initialMemory.rss,
+    }));
+    editor.close();
+    peer.close();
+  }
+});

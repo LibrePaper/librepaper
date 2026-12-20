@@ -355,14 +355,24 @@ async function minimize(schedule, failure) {
   return { ...schedule, operations };
 }
 
-test("seeded collaboration survives concurrent editing and delayed room delivery", async () => {
+function* campaignSeeds(defaultCount, defaultSeeds) {
   const first = Number(process.env.CAMPAIGN_SEED ?? 1);
-  const count = Number(process.env.CAMPAIGN_COUNT ?? (process.env.CAMPAIGN_SEED ? 1 : 8));
+  const count = Number(process.env.CAMPAIGN_COUNT ?? (process.env.CAMPAIGN_SEED === undefined ? defaultCount : 1));
   assert.ok(Number.isInteger(first) && first >= 0 && first < 2 ** 32, "CAMPAIGN_SEED is a uint32");
   assert.ok(Number.isSafeInteger(count) && count > 0, "CAMPAIGN_COUNT is a positive integer");
+  if (defaultSeeds && process.env.CAMPAIGN_SEED === undefined && process.env.CAMPAIGN_COUNT === undefined) {
+    for (const [index, seed] of defaultSeeds.entries()) yield { seed, index, count };
+    return;
+  }
 
   for (let index = 0; index < count; index++) {
     const seed = (first + Math.imul(index, 0x9e3779b9)) >>> 0;
+    yield { seed, index, count };
+  }
+}
+
+test("seeded collaboration survives concurrent editing and delayed room delivery", async () => {
+  for (const { seed, index, count } of campaignSeeds(8)) {
     const replay = process.env.CAMPAIGN_SCHEDULE;
     const schedule = replay ? JSON.parse(replay) : plan(seed);
     try {
@@ -393,4 +403,136 @@ test("seeded concurrent renames converge on one authored path for the same file"
   const peer = (author + 1) % schedule.peers;
   schedule.operations.splice(renameIndex + 1, 0, { round, peer, kind: "rename", competing: true });
   await campaign(schedule);
+});
+
+async function projectIntent(seed) {
+  const room = endpoint(3);
+  const clients = [endpoint(0), endpoint(1), endpoint(2)];
+  const fresh = endpoint(4);
+  const pick = random(seed);
+  const salt = () => pick(2 ** 32);
+  const [directory, offline, online] = shuffle(clients, salt());
+  const suffix = ` [${seed.toString(16)}]`;
+  const renamedPath = `draft-${seed.toString(16)}.md`;
+  const expected = new Map();
+
+  function add(path, body) {
+    const id = room.session.addText(path, body);
+    expected.set(id, { path, body, container: room.session.textOf(id).id });
+    return id;
+  }
+
+  function assertProject(session, checkpoint) {
+    assert.deepEqual(
+      new Map(session.list().map(file => [file.id, file.path])),
+      new Map([...expected].map(([id, file]) => [id, file.path])),
+      `${checkpoint}: visible file identities and paths`,
+    );
+    for (const [id, { path, body, container }] of expected) {
+      const text = session.textOf(id);
+      assert.equal(text.id, container, `${checkpoint}: ${path} keeps its text container`);
+      assert.equal(text.toString(), body, `${checkpoint}: exact text for ${path}`);
+    }
+  }
+
+  function deliver(checkpoint) {
+    const authored = clients.map(({ session }) => session.doc.oplogVersion());
+    const frames = clients.flatMap(client => client.frames.splice(0).map(frame => ({ client, frame })));
+    const deliveries = [...frames, ...frames.filter((_, index) => index % 3 === 0)];
+    for (const { client, frame } of shuffle(deliveries, salt())) {
+      room.session.apply(frame.update);
+      client.session.acknowledge(frame.seq);
+    }
+    const head = room.session.doc.oplogVersion();
+    for (const version of authored) {
+      assert.ok([0, 1].includes(head.compare(version)), `${checkpoint}: room covers local work`);
+    }
+    assertProject(room.session, `${checkpoint}, room`);
+    for (const [index, client] of clients.entries()) {
+      for (const { frame } of shuffle(deliveries, salt())) client.session.apply(frame.update);
+      assert.equal(client.session.doc.oplogVersion().compare(head), 0, `${checkpoint}: equal operation vectors`);
+      assertProject(client.session, `${checkpoint}, peer ${index}`);
+      client.session.durable(encode(head.encode()));
+      assert.equal(client.pending(), 0, `${checkpoint}: durable work clears pending edits`);
+    }
+  }
+
+  try {
+    await room.join("");
+    const paper = add("paper.md", "Draft");
+    const notesId = add("notes.md", "Notes");
+    const obsolete = add("obsolete.md", "Old");
+    const base = encode(room.session.doc.export({ mode: "snapshot" }));
+    const initialVector = vectorOf(room.session);
+    await Promise.all(clients.map(client => client.join(initialVector, base)));
+
+    offline.disconnect();
+    const actions = [
+      () => {
+        const entry = directory.session.list().find(file => file.id === paper);
+        directory.session.relocate([entry], renamedPath, rules, true);
+        directory.session.removeFile(obsolete);
+      },
+      () => {
+        editText(offline.session, paper, 5, 5, suffix);
+        editText(offline.session, obsolete, 3, 3, suffix);
+      },
+      () => editText(online.session, paper, 0, 0, "Online "),
+    ];
+    for (const act of shuffle(actions, salt())) act();
+    expected.get(paper).path = renamedPath;
+    expected.get(paper).body = `Online Draft${suffix}`;
+    expected.delete(obsolete);
+
+    // Rejoin at the baseline and recover the dropped outbound work through catch-up.
+    await offline.join(initialVector);
+    deliver("rename, deletion and offline edits");
+    for (const { session } of [...clients, room]) {
+      assert.equal(session.textOf(obsolete), null, "offline editing does not restore the deleted file");
+    }
+
+    const undo = new UndoManager(directory.session.doc, {
+      mergeInterval: 0,
+      excludeOriginPrefixes: [ANCHORS_ORIGIN],
+    });
+    try {
+      directory.session.anchors.apply([
+        { fileId: paper, edits: [{ from: 0, to: 0, insert: "Local " }] },
+        { fileId: notesId, edits: [{ from: 0, to: 0, insert: "Local " }] },
+      ], directory.session.anchorMemory);
+      editText(online.session, notesId, 5, 5, suffix);
+      expected.get(paper).body = `Local Online Draft${suffix}`;
+      expected.get(notesId).body = `Local Notes${suffix}`;
+      deliver("local multi-file edit and remote edit");
+
+      assert.equal(undo.undo(), true, "one undo reverses the local edit across both files");
+      directory.session.doc.commit();
+      expected.get(paper).body = `Online Draft${suffix}`;
+      expected.get(notesId).body = `Notes${suffix}`;
+      deliver("multi-file undo preserves remote work");
+    } finally {
+      undo.free();
+    }
+
+    const durable = vectorOf(room.session);
+    await fresh.join(durable, encode(room.session.doc.export({ mode: "snapshot" })));
+    assert.equal(fresh.session.doc.oplogVersion().compare(room.session.doc.oplogVersion()), 0,
+      "fresh replica reaches the persisted vector");
+    assertProject(fresh.session, "fresh replica from persisted snapshot");
+  } finally {
+    for (const { session } of [...clients, room, fresh]) session.leave();
+  }
+}
+
+test("seeded project intents survive reconnect, concurrent directory edits, and undo", async () => {
+  const defaults = [1, 24, 0x9e3779b9, 0xffffffff];
+  for (const { seed, index, count } of campaignSeeds(defaults.length, defaults)) {
+    try {
+      await projectIntent(seed);
+    } catch (error) {
+      const command = "node --experimental-transform-types --import ./tests/helpers/ts-resolve.mjs --test --test-name-pattern='seeded project intents' tests/unit/collaboration-campaign.mjs";
+      throw new Error(`${error.message}\nSeed replay from web/: CAMPAIGN_SEED=${seed} ${command}`, { cause: error });
+    }
+    if ((index + 1) % 10 === 0 && index + 1 < count) await setImmediate();
+  }
 });

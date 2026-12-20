@@ -834,16 +834,20 @@ function captureIdleCallbacks(t) {
   return idle;
 }
 
-function compactionFixture() {
+function compactionFixture(shallow = false) {
   const seed = new LoroDoc();
+  seed.setPeerId(1n);
   append(seed, "base ");
   const record = snapshotRecord(seed);
+  if (shallow) record.snapshot = seed.export({ mode: "shallow-snapshot", frontiers: seed.oplogFrontiers() });
+  let historicalCut;
   const rows = Array.from({ length: 255 }, (_, index) => {
     const from = seed.oplogVersion();
     append(seed, String(index % 10));
+    if (index === 9) historicalCut = { frontiers: seed.oplogFrontiers(), vector: seed.oplogVersion() };
     return { id: String(index).padStart(3, "0"), update: seed.export({ mode: "update", from }) };
   });
-  return { seed, record, store: storedCopy(record, rows) };
+  return { seed, record, rows, historicalCut, store: storedCopy(record, rows) };
 }
 
 test("idle compaction folds a full delta log into a snapshot and preserves subsequent edits", async (t) => {
@@ -874,6 +878,72 @@ test("idle compaction folds a full delta log into a snapshot and preserves subse
     assert.deepEqual(store.rows, []);
   } finally {
     handle.close();
+  }
+});
+
+test("compaction preserves concurrent edits and historical cuts across journal layouts", async (t) => {
+  const idle = captureIdleCallbacks(t);
+  const journalText = "base " + "0123456789".repeat(25) + "01234";
+
+  for (const shallow of [false, true]) {
+    const { seed, record, rows, historicalCut } = compactionFixture(shallow);
+    const base = new LoroDoc();
+    base.import(record.snapshot);
+    const otherTab = seed.fork();
+    otherTab.setPeerId(2n);
+    otherTab.getText("notes").insert(0, "concurrent note");
+    otherTab.commit();
+    const remote = otherTab.export({ mode: "update", from: seed.oplogVersion() });
+    const expected = otherTab.fork();
+    expected.setPeerId(3n);
+    append(expected, " local");
+
+    for (const journal of [[...rows], [{ ...rows[0], id: "duplicate" }, ...rows.toReversed()]]) {
+      const store = storedCopy(record, journal);
+      const writer = openCopy(store.persistence);
+      try {
+        await writer.handle.hydration;
+        assert.deepEqual(writer.failures, []);
+        assert.equal(writer.doc.getText("t").toString(), journalText);
+        assert.equal(writer.doc.oplogVersion().compare(seed.oplogVersion()), 0);
+        writer.doc.setPeerId(3n);
+        append(writer.doc, " local");
+        await writer.handle.flush();
+        assert.equal(idle.length, 1);
+        store.appendFromOtherTab({ id: "concurrent", update: remote });
+
+        const assertReload = async () => {
+          const reader = openCopy(store.persistence);
+          try {
+            await reader.handle.hydration;
+            assert.deepEqual(reader.failures, []);
+            assert.equal(reader.doc.getText("t").toString(), journalText + " local");
+            assert.equal(reader.doc.getText("notes").toString(), "concurrent note");
+            assert.equal(reader.doc.oplogVersion().compare(expected.oplogVersion()), 0);
+            assert.equal(reader.doc.isShallow(), shallow);
+            if (shallow) assert.equal(reader.doc.shallowSinceVV().compare(base.shallowSinceVV()), 0);
+
+            const historical = reader.doc.fork();
+            historical.checkout(historicalCut.frontiers);
+            assert.equal(historical.getText("t").toString(), "base 0123456789");
+            assert.equal(historical.getText("notes").toString(), "");
+            assert.equal(historical.version().compare(historicalCut.vector), 0);
+          } finally {
+            reader.handle.close();
+          }
+        };
+
+        await assertReload();
+        idle.shift()();
+        await writer.handle.flush();
+        assert.deepEqual(writer.failures, []);
+        assert.deepEqual(store.rows, []);
+        assert.equal(VersionVector.decode(store.state.vector).compare(expected.oplogVersion()), 0);
+        await assertReload();
+      } finally {
+        writer.handle.close();
+      }
+    }
   }
 });
 
