@@ -158,7 +158,7 @@ window.fileIdentityCheck=async()=>{
   view().dispatch({selection:{anchor:7}});
   const context=component.getInsertContext();
   // While the dialog is open, the path moves to a new file with the same text, so the captured snapshot still matches and only the file's identity tells them apart.
-  session.renameFile(notes,'moved.md');
+  session.relocate([{id:notes,kind:'text',path:'notes.md'}],'moved.md',{text_extensions:['.md']},true);
   const replaced=session.addText('notes.md','NOTES');
   const ok=component.applyInsertResult({text:'TRACKED ',additionalEdits:[{path:'notes.md',from:0,to:0,insert:'SETUP '}]},context);
   return {ok,active:session.textOf(file).toString(),old:session.textOf(notes).toString(),replaced:session.textOf(replaced).toString()};
