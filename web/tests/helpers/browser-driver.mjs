@@ -61,6 +61,8 @@ export async function stopBrowserProcess(child) {
 
 // Chromium may still be flushing its profile just after exit; retry the removal.
 export function removeTemporary(path) {
+  // The managed runner removes TMPDIR after killing the worker group; helpers may still write until then.
+  if (managedChromium) return;
   rmSync(path, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
 }
 

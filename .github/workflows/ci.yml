@@ -208,6 +208,8 @@ jobs:
       - name: Browser components
         env:
           LIBREPAPER_BROWSER_REQUIRE_DB: "1"
+          # Limit startup contention from Chromium and Vite on hosted runners.
+          LIBREPAPER_BROWSER_WORKERS: '2'
         run: |
           export LIBREPAPER_BROWSER_REPORT="$RUNNER_TEMP/librepaper-browser-report.json"
           tools/test/suite browser

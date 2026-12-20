@@ -95,6 +95,55 @@ test("retains failure logs and reports optional skips and missing pinned assets"
   assert.deepEqual(originalFailure, failure);
 });
 
+test("publishes CI diagnostics for failed fixtures without their sensitive output", async (t) => {
+  const secret = "sensitive fixture payload";
+  const { options, report } = fixture(t, {
+    "fixture.mjs": `const secret = ${JSON.stringify(secret)};\nthrow Object.assign(new Error("ENOTEMPTY: ${secret}"), { code: "ENOTEMPTY" });`,
+    "startup.mjs": `throw new Error("chromium startup timed out: ENOENT");`,
+  });
+  options.env.CI = "true";
+  assert.equal(await runBrowserSuite(options), 1);
+  const results = report().results;
+  const result = results[0];
+  assert.equal(result.status, "failed");
+  assert.match(result.diagnostic, /ENOTEMPTY/);
+  assert.match(result.diagnostic, /fixture\.mjs:2:\d+/);
+  assert.match(results[1].diagnostic, /^Chromium startup/);
+  assert.doesNotMatch(JSON.stringify(report()), new RegExp(secret));
+});
+
+test("managed fixtures leave cleanup to the runner while standalone cleanup works", async (t) => {
+  const driver = new URL("../../web/tests/helpers/browser-driver.mjs", import.meta.url).href;
+  const source = (outcome) => `
+    import { mkdirSync, writeFileSync, existsSync } from "node:fs";
+    import { join } from "node:path";
+    import { removeTemporary } from ${JSON.stringify(driver)};
+    const owned = join(process.env.TMPDIR, "owned");
+    mkdirSync(owned);
+    writeFileSync(join(owned, "marker"), "kept");
+    removeTemporary(owned);
+    console.log(owned);
+    if (${JSON.stringify(outcome)} === "fail") process.exit(7);
+    if (!existsSync(join(owned, "marker"))) process.exit(9);
+  `;
+  const { options, report } = fixture(t, {
+    "managed-failure.mjs": source("fail"),
+    "managed-success.mjs": source("pass"),
+  });
+  assert.equal(await runBrowserSuite(options), 1);
+  const [failure, success] = report().results;
+  assert.equal(failure.status, "failed");
+  assert.equal(success.status, "passed");
+  assert.ok(failure.temporary);
+  const retained = join(failure.temporary, "owned");
+  assert.equal(readFileSync(join(retained, "marker"), "utf8"), "kept");
+  assert.throws(() => readdirSync(readFileSync(success.log, "utf8").trim()), { code: "ENOENT" });
+  const { removeTemporary } = await import(driver);
+  removeTemporary(retained);
+  assert.throws(() => readdirSync(retained), { code: "ENOENT" });
+  assert.equal(success.temporary, null);
+});
+
 test("required deployments fail on missing binaries and PostgreSQL while optional fixtures can skip", async (t) => {
   const { options, report } = fixture(t, {
     "binary.mjs": "console.log('no librepaper binary at /tmp/app; skipping (set LIBREPAPER_BIN)');",

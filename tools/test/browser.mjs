@@ -38,6 +38,28 @@ function ciSkipReason(line) {
   return /MinIO|S3|PostgreSQL|LIBREPAPER_TEST_POSTGRES_URL|LIBREPAPER_BIN|binary|OpenSSL|LATEXML_MIRROR_URL|wasm-latex|corpus PDFs|web\/dist|wasm|Typst|LaTeX/i.exec(line)?.[0] ?? "other skip";
 }
 
+// Keep retained CI reports useful without copying arbitrary fixture output.
+function ciDiagnostic(lines, name) {
+  const text = lines.join("\n");
+  const categories = [
+    [/Chromium (?:startup timed out|did not expose a page target)/i, "Chromium startup"],
+    [/\bENOTEMPTY\b/, "ENOTEMPTY"], [/\bEBUSY\b/, "EBUSY"],
+    [/\bEACCES\b/, "EACCES"], [/\bEPERM\b/, "EPERM"],
+    [/\bENOENT\b/, "ENOENT"], [/AssertionError/, "AssertionError"],
+    [/(?:timed out|timeout)/i, "timeout"],
+  ];
+  const category = categories.find(([pattern]) => pattern.test(text))?.[1] ?? "other failure";
+  const locations = [];
+  const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const locationPattern = new RegExp(`(?:${escaped}|browser-driver\\.mjs):(\\d+):(\\d+)`, "g");
+  for (const match of text.matchAll(locationPattern)) {
+    const location = match[0];
+    if (!locations.includes(location)) locations.push(location);
+    if (locations.length === 3) break;
+  }
+  return `${category}${locations.length ? ` at ${locations.join(", ")}` : ""}`;
+}
+
 function killGroup(pid, signal) {
   if (pid === undefined) return;
   try {
@@ -101,26 +123,33 @@ function runCase({ name, web, scratch, env, timeoutMs, active, replay }) {
         else status = "passed";
       }
       let retained = status !== "passed" && status !== "skipped";
+      let cleanupDiagnostic;
       if (!retained) {
         try {
           rmSync(temporary, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
         } catch (error) {
           retained = true;
-          console.warn(`Could not remove ${temporary}: ${error.message}`);
+          const known = ["ENOTEMPTY", "EBUSY", "EACCES", "EPERM", "ENOENT"].includes(error.code);
+          cleanupDiagnostic = known ? `runner cleanup: ${error.code}` : "runner cleanup";
+          if (env.CI === "true") console.warn(`Could not remove fixture temporary directory (${cleanupDiagnostic})`);
+          else console.warn(`Could not remove ${temporary}: ${error.message}`);
         }
       }
       const durationMs = Math.round(performance.now() - start);
+      const diagnostic = retained && env.CI === "true"
+        ? cleanupDiagnostic ?? ciDiagnostic(lines, name)
+        : undefined;
       console.log(`${name}: ${status} (${(durationMs / 1000).toFixed(1)}s)`);
       if (status === "skipped" && env.CI !== "true") console.log(`  ${skips[0]}`);
       if (status === "passed" && skips.length) {
         console.log(`  Partial skips (${skips.length} messages). See ${log}`);
       }
       if (retained && env.CI === "true") {
-        console.error(`  Exit: ${signal ?? code ?? "unknown"}\n  Replay: ${replay}`);
+        console.error(`  Exit: ${signal ?? code ?? "unknown"}\n  Diagnostic: ${diagnostic}\n  Replay: ${replay}`);
       } else if (retained) {
         console.error(`  Log: ${log}\n  Replay: ${replay}\n${lines.slice(-40).map((line) => "    " + line).join("\n")}`);
       }
-      done({ name, status, durationMs, code, signal, log, replay, skips: env.CI === "true" ? skips.map(ciSkipReason) : skips, temporary: retained ? temporary : null });
+      done({ name, status, durationMs, code, signal, log, replay, diagnostic, skips: env.CI === "true" ? skips.map(ciSkipReason) : skips, temporary: retained ? temporary : null });
     });
   });
 }
