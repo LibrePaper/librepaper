@@ -48,10 +48,10 @@ export function mathObject({ source, format, inline }) {
  * Render only presentation, never native source or owner identity.
  * @param {HTMLElement} dom Dedicated object-content element; its listeners stay with the caller.
  * @param {{source: string, format: string, inline: boolean, presentation?: string | null, displayText?: string | null, count?: number | null}} object
- * @param {{renderTypst?: (source: string, options: {inline: boolean, signal: AbortSignal}) => string | null | Promise<string | null>}} options
+ * @param {{renderTypst?: (source: string, options: {inline: boolean, signal: AbortSignal}) => string | null | Promise<string | null>, macros?: Record<string, string>}} options
  * @returns {() => void} Invalidate pending work without clearing a newer render.
  */
-export function renderObject(dom, object, { renderTypst } = {}) {
+export function renderObject(dom, object, { renderTypst, macros } = {}) {
   renders.get(dom)?.();
   const controller = new AbortController();
   let active = true;
@@ -128,7 +128,7 @@ export function renderObject(dom, object, { renderTypst } = {}) {
   if (object.format !== "typst") {
     try {
       install(katex.renderToString(math.expression, { displayMode: !math.inline, throwOnError: true,
-        strict: "ignore", trust: false, output: "htmlAndMathml" }));
+        strict: "ignore", trust: false, output: "htmlAndMathml", macros: { ...macros } }));
     } catch { fallback(); }
     return cleanup;
   }

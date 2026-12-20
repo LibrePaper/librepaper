@@ -8,6 +8,7 @@ import { addSourceHighlight, createReviewPlugin, isReviewUpdate, updateReview } 
 import { reviewMap, fitReview, shiftAuthors } from "./review-map.js";
 import { visualVim } from "../prosemirror-shared/vim.js";
 import { includedSource } from "./includes.js";
+import { createKatexMacros } from "./katex-macros.js";
 import { DOMSerializer } from "prosemirror-model";
 import { schema, projection, visibleText, incrementalProjection } from "./projection.js";
 import { incrementalSnapshot } from "./incremental.js";
@@ -158,6 +159,9 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
         "data-review-comment": String(comment.id), style: /^#[0-9a-f]{6}$/i.test(comment.color) ? `--pm-review-color: ${comment.color}` : undefined })))]) } });
   /** @type {Set<() => void>} */
   const objectRefreshers = new Set(), includeRefreshers = new Set();
+  // KaTeX gets the macros of the edited source and, in LaTeX, of its project files.
+  const katexMacroSet = createKatexMacros();
+  let macroSet = katexMacroSet.resolve(source, format, includeProject);
   const figureRefreshers = new Set();
   const nativeMath = format === "typst" && !renderTypst ? createNativeMathRenderer(null, () => source) : null;
   const renderNative = renderTypst ?? nativeMath?.render;
@@ -287,6 +291,8 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     if (next !== source && reviewData?.authors) reviewData = { ...reviewData, authors: shiftAuthors(reviewData.authors, source, next) };
     source = next;
     format = nextFormat;
+    const previousMacroKey = macroSet.key;
+    macroSet = katexMacroSet.resolve(source, format, includeProject);
     const nativeSelection = caret ?? previous;
     const nativeCaret = Number.isInteger(nativeSelection) ? nativeSelection
       : nativeSelection?.anchor === nativeSelection?.head ? nativeSelection?.head : undefined;
@@ -326,7 +332,7 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     const state = EditorState.create({ schema, doc: projected.doc, plugins: plugins(), selection, storedMarks });
     if (view) {
       view.updateState(state);
-      if (contextChanged) for (const refresh of objectRefreshers) refresh();
+      if (contextChanged || macroSet.key !== previousMacroKey) for (const refresh of objectRefreshers) refresh();
       notify();
     }
     if (cellOutputOptions && outputResults) refreshOutputs(view ? 150 : 0);
@@ -591,13 +597,13 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     });
     // Presentation uses the parser's comment-filtered spelling. The overlay
     // still owns the complete, untouched native from/to range.
-    let renderedAttrs = node.attrs, renderedFormat = format, renderedContext = renderContext;
+    let renderedAttrs = node.attrs, renderedFormat = format, renderedContext = renderContext, renderedMacros = macroSet.key;
     const readInclude = project => node.attrs.include
       ? includedSource(project === undefined ? includeProject?.() : project, node.attrs.include, format) : null;
     let included = readInclude(undefined);
     const render = () => {
       if (!node.attrs.include) return renderObject(dom, { source: node.attrs.text, format,
-        inline: node.type === schema.nodes.inline_opaque, presentation: node.attrs.presentation, displayText: node.attrs.displayText, count: node.attrs.count }, { renderTypst: renderNative });
+        inline: node.type === schema.nodes.inline_opaque, presentation: node.attrs.presentation, displayText: node.attrs.displayText, count: node.attrs.count }, { renderTypst: renderNative, macros: macroSet.macros });
       dom.title = node.attrs.text;
       dom.classList.toggle("pmv2-include-preview", included !== null);
       const serializer = DOMSerializer.fromSchema(schema);
@@ -612,12 +618,13 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
       const nextIncluded = readInclude(project);
       const { text, displayText, presentation, count } = node.attrs;
       if (text === renderedAttrs.text && displayText === renderedAttrs.displayText && presentation === renderedAttrs.presentation &&
-          count === renderedAttrs.count && format === renderedFormat && renderContext === renderedContext && nextIncluded === included) return;
+          count === renderedAttrs.count && format === renderedFormat && renderContext === renderedContext && macroSet.key === renderedMacros && nextIncluded === included) return;
       included = nextIncluded;
       cleanup();
       renderedAttrs = node.attrs;
       renderedFormat = format;
       renderedContext = renderContext;
+      renderedMacros = macroSet.key;
       cleanup = render();
     };
     objectRefreshers.add(refresh);
@@ -917,8 +924,11 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     },
     find: createSearch(view),
     refreshProject() {
-      if (!includeRefreshers.size) return;
       const project = includeProject?.() ?? null;
+      const previousMacroKey = macroSet.key;
+      macroSet = katexMacroSet.resolve(source, format, () => project);
+      if (macroSet.key !== previousMacroKey && view) for (const refresh of objectRefreshers) refresh();
+      if (!includeRefreshers.size) return;
       for (const refresh of includeRefreshers) refresh(project);
     },
     refreshGeneratedFigures(paths) {
