@@ -21,12 +21,6 @@ tutorial-derived documents. The synthetic workload and timing metrics in the
 Visual app fixture establish a separate baseline. The legacy `BUDGET_P50`
 and `BUDGET_P95` overrides do not apply.
 
-The retained `paper/` modules include the Typst renderer used by
-`prosemirror-shared/engines.js`, and adapters, blocks and renderers exercised
-by unit tests, `web/tools/paper-golden.mjs` and the Typst block benchmark.
-The pure fold finders remain in use by the paper format adapters. The task
-model uses the Markdown tokenizer, the LaTeX document index uses the metadata
-helpers, and the visual token golden tool imports the shared tokenizer.
 
 The standalone CodeMirror formatting helper and its browser harness were
 retired together. `editor-browser.mjs` exercises the Source menu through
@@ -34,3 +28,28 @@ retired together. `editor-browser.mjs` exercises the Source menu through
 selection through bold and italic toggles and the shared text after heading
 and list edits. The old helper's underline, code, inline math and heading
 removal commands have no equivalent in that menu.
+
+## Remaining adapter and renderer inventory
+
+The remaining CodeMirror paper adapters formed a separate dependency graph.
+The repository inventory covered static and dynamic imports, exported symbols,
+test and benchmark entry points, and build references outside `web/`.
+
+| Retired modules | Former consumers |
+| --- | --- |
+| `paper/formats.js` and `paper/renderer.js` | Paper unit tests and the paper golden generator |
+| `paper/blocks.js`, `paper/code-cells.js`, `paper/org-blocks.js`, `paper/latex-blocks.js` and `paper/latex-renderer.js` | Paper adapters, splitters and their unit tests |
+| `paper/typst-blocks.js` | Paper format adapter, fold finders, legacy Typst framing tests, paper goldens and Typst block benchmark |
+| `visual/fold-finders.js` | Paper format adapters and direct fold finder tests |
+
+The paper golden generator, its five snapshots and the Typst block benchmark
+were retired with their adapters. The examples remain available to the visual
+token goldens and live editor fixtures. The LaTeXML fragment benchmark calls
+the live `latex/html.js` adapter directly and remains available.
+
+`paper/typst-renderer.js` remains in the live graph. The loader in
+`prosemirror-shared/engines.js` supplies it to the native Typst renderer in
+`prosemirror-v2/view.js`. The Typst renderer tests retain coverage of layout,
+MathML, missing packages and assets, and asynchronous preparation.
+The Markdown tokenizer used by tasks and visual token goldens, the LaTeX
+metadata helpers used by the document index and the live Typst engine remain.
