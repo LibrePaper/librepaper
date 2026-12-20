@@ -4,6 +4,7 @@
 // LIBREPAPER_TEST_POSTGRES_URL, and an artifact directory as the first argument.
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
+import { createReadStream } from "node:fs";
 import { mkdir, realpath, writeFile } from "node:fs/promises";
 import { isAbsolute, join, resolve } from "node:path";
 import { chromium } from "playwright-core";
@@ -17,9 +18,7 @@ if (!directory || !previous || !candidate || !isAbsolute(previous) || !isAbsolut
   throw new Error("Pass an artifact directory and set LIBREPAPER_PREVIOUS_BINARY and LIBREPAPER_TEST_BINARY to absolute executable paths.");
 }
 const output = resolve(directory);
-const [referenceBinary, candidateBinary] = await Promise.all([realpath(previous), realpath(candidate)]);
-assert.notEqual(referenceBinary, candidateBinary, "Use separate reference and candidate executables.");
-
+const path = "document.md";
 const title = "Reader parity fixture";
 const sourceParagraph = "The first paragraph.";
 const visualParagraph = "A second paragraph.";
@@ -38,7 +37,16 @@ const describeSnapshot = (body, path) => ({
   digest: createHash("sha256").update(body.texts[path]).digest("hex"),
   treeDigest: body.sha ?? body.tree_sha ?? body.tree_digest ?? null,
 });
-const report = { context: contextSettings, runs: {}, comparisons: [] };
+const narrowViewport = { width: 390, height: 844 };
+const captureNames = ["source", "visual", "file-menu", "history-named", "narrow"];
+const report = { context: contextSettings, narrowViewport, runs: {}, comparisons: [] };
+
+async function describeBinary(input) {
+  const path = await realpath(input);
+  const hash = createHash("sha256");
+  for await (const chunk of createReadStream(path)) hash.update(chunk);
+  return { path, sha256: hash.digest("hex") };
+}
 
 async function snapshot(deployment, slug) {
   const response = await fetch(new URL(`/api/documents/${slug}/snapshot`, deployment.base), {
@@ -79,9 +87,13 @@ async function geometry(page, surface) {
       preview: previewSelector,
       visualSwitch: 'button[role="switch"][aria-label="Visual mode"]',
       fileMenu: '[data-menubar="file"]',
+      historyPanel: "#sidebar-panel-history",
+      narrowTabs: ".mobile-mode-switch",
     };
-    return Object.fromEntries(Object.entries(selectors).map(([name, selector]) => {
-      const node = document.querySelector(selector);
+    const nodes = Object.entries(selectors).map(([name, selector]) => [name, document.querySelector(selector)]);
+    const menuId = document.querySelector(selectors.fileMenu)?.getAttribute("aria-controls");
+    nodes.push(["fileMenuPopup", menuId ? document.getElementById(menuId) : null]);
+    return Object.fromEntries(nodes.map(([name, node]) => {
       if (!node || !node.getClientRects().length) return [name, null];
       const { x, y, width, height } = node.getBoundingClientRect();
       return [name, { x, y, width, height, role: node.getAttribute("role"),
@@ -90,17 +102,19 @@ async function geometry(page, surface) {
   }, { surface, previewSelector });
 }
 
-async function captureFrame(page, runName, mode, surface) {
+async function captureFrame(page, runName, mode, surface, { preserveFocus = false } = {}) {
   const options = {
     animations: "disabled",
     caret: "hide",
     scale: "css",
     style: "*, *::before, *::after { transition: none !important; animation: none !important; }",
   };
-  await page.evaluate(() => {
-    document.activeElement?.blur();
-    getSelection()?.removeAllRanges();
-  });
+  if (!preserveFocus) {
+    await page.evaluate(() => {
+      document.activeElement?.blur();
+      getSelection()?.removeAllRanges();
+    });
+  }
   await page.mouse.move(0, 0);
   await frameBoundary(page);
   const boxes = await geometry(page, surface);
@@ -122,18 +136,15 @@ async function captureRun(browser, runName, binary) {
   try {
     deployment = await startDeployment({
       label: `stage24_${runName.replaceAll("-", "_")}`,
-      binary,
+      binary: binary.path,
       handle: "parity-reader",
       name: "Parity Reader",
     });
-    if (!deployment || deployment.unavailable) throw new Error(deployment?.unavailable || `No executable at ${binary}`);
+    if (!deployment || deployment.unavailable) throw new Error(deployment?.unavailable || `No executable at ${binary.path}`);
     const { slug } = await deployment.publish({ title, source_format: "markdown", source });
     run.trace.push("Published the fixture");
     const initial = await snapshot(deployment, slug);
-    const entries = Object.entries(initial.texts || {});
-    assert.equal(entries.length, 1, "one seeded text");
-    const [[path, seeded]] = entries;
-    assert.equal(seeded, source, "exact seeded source");
+    assert.deepEqual(initial.texts, { [path]: source }, "exact seeded source and path");
     const id = initial.files?.[path]?.id;
     assert.ok(id, "the seeded text has a stable file ID");
     run.source = { path, id, seeded: describeSnapshot(initial, path) };
@@ -152,6 +163,15 @@ async function captureRun(browser, runName, binary) {
       if (message.type() === "error") run.consoleErrors.push(message.text());
     });
     await page.goto(new URL(`/docs/${slug}`, deployment.browserBase).href);
+    async function recordFrame(mode, surface, expectedVisible, options) {
+      const frame = await captureFrame(page, runName, mode, surface, options);
+      frames[mode] = frame;
+      run.frames[mode] = { geometry: frame.geometry, screenshot: frame.screenshot, repeat: `${runName}-${mode}-repeat.png` };
+      for (const element of expectedVisible) {
+        assert.ok(frame.geometry[element]?.width > 0 && frame.geometry[element]?.height > 0, `${mode}: ${element} is visible`);
+      }
+    }
+
     const toggle = page.getByRole("switch", { name: "Visual mode" });
     await toggle.waitFor();
     const edits = [
@@ -174,13 +194,44 @@ async function captureRun(browser, runName, binary) {
       run.source[mode] = describeSnapshot(edited, path);
       run.trace.push(`Edited in ${mode} and matched exact native source on the server`);
       await readyFrame(page, before + suffix);
-      const frame = await captureFrame(page, runName, mode, surface);
-      frames[mode] = frame;
-      run.frames[mode] = { geometry: frame.geometry, screenshot: frame.screenshot, repeat: `${runName}-${mode}-repeat.png` };
-      for (const element of ["reader", "editorPane", "surface", "previewPane", "preview", "visualSwitch", "fileMenu"]) {
-        assert.ok(frame.geometry[element]?.width > 0 && frame.geometry[element]?.height > 0, `${mode}: ${element} is visible`);
-      }
+      await recordFrame(mode, surface, ["reader", "editorPane", "surface", "previewPane", "preview", "visualSwitch", "fileMenu"]);
     }
+
+    const fileMenu = page.locator('[data-menubar="file"]');
+    await fileMenu.click();
+    const menuId = await fileMenu.getAttribute("aria-controls");
+    assert.ok(menuId, "File menu identifies its popup");
+    await page.waitForFunction(id => {
+      const menu = document.getElementById(id);
+      return menu?.getAttribute("role") === "menu" && menu.getClientRects().length > 0;
+    }, menuId);
+    await recordFrame("file-menu", ".pmv2-content", ["reader", "fileMenu", "fileMenuPopup"], { preserveFocus: true });
+    await page.keyboard.press("Escape");
+    await page.waitForFunction(() => document.querySelector('[data-menubar="file"]')?.getAttribute("aria-expanded") !== "true");
+    run.trace.push("Opened and closed the File menu");
+
+    const activity = page.locator(".sidebar-activity");
+    const panel = page.locator("#sidebar-panel-history");
+    await activity.locator('[aria-label="History"]').click();
+    await panel.getByRole("tab", { name: "Named", exact: true }).click();
+    // Named has no wall-clock labels for this fixture. Wait for the server
+    // response to display the empty state rather than snapshotting a spinner.
+    await panel.getByText("No named versions yet. Name a version to find it here later.", { exact: true }).waitFor();
+    await recordFrame("history-named", ".pmv2-content", ["reader", "historyPanel"]);
+    await activity.locator('[aria-label="Files"]').click();
+    await panel.waitFor({ state: "hidden" });
+    run.trace.push("Opened History and waited for the Named versions response");
+
+    await page.setViewportSize(narrowViewport);
+    const narrowSource = page.locator(".mobile-mode-switch").getByRole("tab", { name: "Source" });
+    await narrowSource.click();
+    await page.waitForFunction(() => {
+      const tab = document.querySelector('.mobile-mode-switch [data-mode="source"][aria-selected="true"]');
+      return document.documentElement.clientWidth === 390 && Boolean(tab);
+    });
+    await page.locator(".pmv2-content").getByText(visualParagraph + " Visual edit.", { exact: true }).waitFor();
+    await recordFrame("narrow", ".pmv2-content", ["reader", "editorPane", "surface", "narrowTabs"], { preserveFocus: true });
+    run.trace.push("Opened the edited document in the narrow Source pane");
 
     await context.close();
     context = null;
@@ -244,6 +295,10 @@ async function comparePixels(page, a, b) {
 let browser;
 await mkdir(output, { recursive: true });
 try {
+  const [referenceBinary, candidateBinary] = await Promise.all([describeBinary(previous), describeBinary(candidate)]);
+  report.binaries = { reference: referenceBinary, candidate: candidateBinary };
+  assert.notEqual(referenceBinary.sha256, candidateBinary.sha256, "Reference and candidate executables must have different bytes.");
+
   const executablePath = requireChromiumExecutable();
   browser = await chromium.launch({ executablePath, headless: true });
   report.chromium = { executablePath, version: browser.version() };
@@ -251,10 +306,10 @@ try {
   const frames = {};
   for (const name of names) {
     frames[name] = await captureRun(browser, name, name === "candidate" ? candidateBinary : referenceBinary);
-    console.log(`Stage 24 ${name} recorded Source and Visual frames and durable source.`);
+    console.log(`Stage 24 ${name} recorded five parity frames and durable source.`);
   }
   const comparisonPage = await browser.newPage();
-  for (const mode of ["source", "visual"]) {
+  for (const mode of captureNames) {
     for (const name of names) {
       const frame = frames[name][mode];
       report.comparisons.push({ mode, left: frame.screenshot, right: `${name}-${mode}-repeat.png`,
@@ -273,7 +328,7 @@ try {
   }
   const failures = report.comparisons.filter(item => item.changedPixels !== 0 || item.geometryEqual === false);
   assert.deepEqual(failures, [], "Exact screenshot and geometry parity");
-  console.log(`Stage 24 Source and Visual parity passed. Report: ${join(output, "report.json")}`);
+  console.log(`Stage 24 Reader parity passed. Report: ${join(output, "report.json")}`);
 } catch (error) {
   report.failure = String(error);
   throw error;

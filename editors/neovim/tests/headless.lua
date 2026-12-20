@@ -68,10 +68,12 @@ wait_for(function() return #vim.fn.getqflist() > 0 end, "no source comment in qu
 assert(vim.fn.getqflist()[1].bufnr == buffer)
 vim.cmd("cclose")
 vim.api.nvim_set_current_buf(buffer)
-vim.api.nvim_buf_set_lines(buffer, 0, -1, false, {
-  "# Bridge acceptance",
-  "",
-  "The source was changed from headless Neovim. é漢😀",
+-- Keep the original source in place so undo has an independent, exact
+-- expectation even after the two browser peers type beside this insertion.
+local last_row = vim.api.nvim_buf_line_count(buffer) - 1
+local last_line = vim.api.nvim_buf_get_lines(buffer, last_row, last_row + 1, false)[1]
+vim.api.nvim_buf_set_text(buffer, last_row, #last_line, last_row, #last_line, {
+  " The source was changed from headless Neovim. é漢😀",
 })
 
 local observed = false

@@ -432,7 +432,9 @@ test("real bridge, Neovim-facing RPC, and browser edits converge on a deployment
     await waitMarker("headless Neovim ready", (marker) => marker.startsWith("ready\n"));
     await until("browser shows initial headless edit", () => page.evaluate("document.querySelector('.cm-content')?.textContent.includes('headless Neovim')"));
     await writeFile(phaseFile, "browser\n");
-    await typeAtEnd(" Browser peer edit");
+    const sourceEdit = " Browser peer edit";
+    const visualEdit = " Visual peer insertion";
+    await typeAtEnd(sourceEdit);
     await waitMarker("headless Neovim sees browser edit", (marker) => marker.startsWith("seen\n"));
     const seenMarker = await readMarker();
     assert.match(seenMarker, /Browser peer edit/);
@@ -441,7 +443,7 @@ test("real bridge, Neovim-facing RPC, and browser edits converge on a deployment
     // the source peer and Neovim both observe it before
     // asking Neovim to undo its local edit.
     await writeFile(phaseFile, "visual\n");
-    await until("Visual source paragraph", () => visualPage.evaluate(`Boolean([...document.querySelectorAll('.pm-paper .ProseMirror p')].find(p => p.textContent.includes('headless Neovim'))) `));
+    await until("Visual source paragraph", () => visualPage.evaluate(`Boolean([...document.querySelectorAll('.pm-paper .ProseMirror p')].find(p => p.textContent.includes('headless Neovim') && p.textContent.includes('Browser peer edit'))) `));
     await visualPage.evaluate(`(() => {
       const paragraph = [...document.querySelectorAll('.pm-paper .ProseMirror p')].find(p => p.textContent.includes('headless Neovim'));
       paragraph.closest('.ProseMirror').focus();
@@ -453,7 +455,7 @@ test("real bridge, Neovim-facing RPC, and browser edits converge on a deployment
       const selection = getSelection();
       return Boolean(editor && editor.contains(selection?.focusNode) && document.activeElement === editor);
     })()`));
-    await visualPage.command("Input.insertText", {text:" Visual peer insertion"});
+    await visualPage.command("Input.insertText", { text: visualEdit });
     await until("Visual peer insertion in Visual surface", () => visualPage.evaluate("document.querySelector('.pm-paper .ProseMirror')?.textContent.includes('Visual peer insertion')"));
     await until("Visual peer insertion in Source surface", () => page.evaluate("document.querySelector('.cm-content')?.textContent.includes('Visual peer insertion')"));
     await waitMarker("Neovim sees Visual insertion", (marker) => marker.startsWith("visual-seen\n"));
@@ -491,7 +493,7 @@ test("real bridge, Neovim-facing RPC, and browser edits converge on a deployment
       await expectBrowserSource(name + " exact source in both browsers", expected);
     };
     await expectBrowserSource("all three peers share the edited source", combined);
-    await browserHistoryCheckpoint("source-undo", page, sourceSurface, false, combined.replace(" Browser peer edit", ""));
+    await browserHistoryCheckpoint("source-undo", page, sourceSurface, false, combined.replace(sourceEdit, ""));
     await browserHistoryCheckpoint("source-redo", page, sourceSurface, true, combined);
     // Keep the Visual peer's history live while Neovim renames the active
     // source. Its next undo and redo must still target the same file.
@@ -503,7 +505,7 @@ test("real bridge, Neovim-facing RPC, and browser edits converge on a deployment
     await until("both browser peers follow the rename", async () =>
       await browserShowsPath(page, "renamed-acceptance.md")
         && await browserShowsPath(visualPage, "renamed-acceptance.md"));
-    await browserHistoryCheckpoint("visual-undo", visualPage, visualSurface, false, combined.replace(" Visual peer insertion", ""));
+    await browserHistoryCheckpoint("visual-undo", visualPage, visualSurface, false, combined.replace(visualEdit, ""));
     await browserHistoryCheckpoint("visual-redo", visualPage, visualSurface, true, combined);
 
     await writeFile(phaseFile, "restore-source-path\n");
@@ -517,7 +519,9 @@ test("real bridge, Neovim-facing RPC, and browser edits converge on a deployment
     assert.doesNotMatch(undoSource, /headless Neovim/);
     assert.match(undoSource, /Browser peer edit/);
     assert.match(undoSource, /Visual peer insertion/);
-    await expectBrowserSource("Neovim undo exact source in both browsers", undoSource);
+    const expectedUndo = reopenedText.text.replace(/\n?$/, eol => sourceEdit + visualEdit + eol);
+    assert.equal(undoSource, expectedUndo);
+    await expectBrowserSource("Neovim undo exact source in both browsers", expectedUndo);
 
     await writeFile(phaseFile, "redo\n");
     const redoSource = await markerSource("redo");
