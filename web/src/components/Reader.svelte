@@ -403,7 +403,7 @@
 
   async function persistConfirmedOfflineRole() {
     const latest = confirmedOfflineRole;
-    if (!latest) return;
+    if (!latest || DEMO || localDataForgotten() || !globalThis.indexedDB) return;
     // An offline record already in flight may still carry the previous role.
     await preparingOfflineRecord?.catch(() => {});
     if (latest.role === "suggester") await rememberSuggesterRole(latest);
@@ -416,7 +416,11 @@
     if (readerDisposed || closeInProgress) return;
     closeInProgress = true;
     try {
-      const [{ persisted }] = await Promise.all([lifecycle.close(), persistConfirmedOfflineRole()]);
+      const closing = lifecycle.close();
+      const roleUpdate = persistConfirmedOfflineRole().catch(error => {
+        warn(String(error), "reader:offline-role-update-failed");
+      });
+      const [{ persisted }] = await Promise.all([closing, roleUpdate]);
       if (readerDisposed) return;
       if (persisted) {
         location.reload();
