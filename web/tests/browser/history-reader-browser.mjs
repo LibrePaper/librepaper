@@ -18,6 +18,7 @@ const entry = join(temp, "entry.js"), room = join(temp, "room.js"), out = join(t
 const sources = ["<p>first red draft</p>", "<p>second blue draft</p>", "<p>third green draft</p>",
   "<p>routine fourth</p>", "<p>routine fifth</p>", "<p>routine sixth</p>"];
 const current = "<p>current purple draft</p>";
+const crlfSource = "<p>keep this line</p>\r\n<p>needle and needle</p>\r\n<p>keep this too</p>";
 const points = sources.map((text, i) => ({
   sha: `00000000-0000-4000-8000-${String(i + 1).padStart(12, "0")}`,
   at: `2026-09-10T09:0${i}:00Z`, seq: i + 1, by: "Editor", why: i > 2 ? "quiet" : "label",
@@ -31,16 +32,18 @@ import { LoroDoc, LoroText } from "loro-crdt";
 const encode = bytes => btoa(String.fromCharCode(...bytes));
 const decode = value => Uint8Array.from(atob(value), char => char.charCodeAt(0));
 const server = new LoroDoc();
-const saved = localStorage.getItem('history-test-source');
+const replaceFixture = new URLSearchParams(location.search).has('search-replace-crlf');
+const sourceKey = replaceFixture ? 'history-test-replace-source' : 'history-test-source';
+const saved = localStorage.getItem(sourceKey);
 if (saved) server.import(decode(saved));
 let text = server.getMap('files').get('main');
 if (!text) {
   text = server.getMap('files').setContainer('main', new LoroText());
-  text.insert(0, ${JSON.stringify(current)});
+  text.insert(0, replaceFixture ? ${JSON.stringify(crlfSource)} : ${JSON.stringify(current)});
   server.getMap('paths').set('main', 'main.html');
   server.commit();
 }
-const persist = () => localStorage.setItem('history-test-source', encode(server.export({ mode: "update" })));
+const persist = () => localStorage.setItem(sourceKey, encode(server.export({ mode: "update" })));
 persist();
 let updateSub = server.subscribeLocalUpdates(() => persist());
 export function openRoom(_slug, {onMessage, onConnected}) {
@@ -407,11 +410,37 @@ try {
   console.log('history reader: paged history and preview isolation passed');
   assert.deepEqual(await tab.evaluate("window.testErrors"), []);
 
+  const replaceToggle = `document.querySelector('button[aria-controls="search-replace-row"]')`;
+  const replaceAll = `document.querySelector('#search-replace-row button')`;
+
+  await tab.navigate(`${origin}/docs/paper?search-replace-crlf`);
+  const healed = crlfSource.replaceAll("\r\n", "\n");
+  const replaced = healed.replaceAll("needle", "thread");
+  await until("Reader heals the CRLF source", () => tab.evaluate(
+    `window.readHistoryTestEditor()?.state.doc.toString() === ${JSON.stringify(healed)}`), 10000);
+  await tab.evaluate(`document.querySelector('.sidebar-activity [aria-controls="sidebar-panel-search"]').click()`);
+  await until("Reader Search can show Replace", () => tab.evaluate(`Boolean(${replaceToggle})`), 3000);
+  await tab.evaluate(`${replaceToggle}.click()`);
+  await tab.evaluate(`(() => {
+    for (const [selector, value] of [
+      ['#sidebar-panel-search [aria-label="Search all files"]', 'needle'],
+      ['#search-replace-row input', 'thread'],
+    ]) {
+      const input = document.querySelector(selector);
+      input.value = value;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+  })()`);
+  await until("Reader Replace All has matches", () => tab.evaluate(`${replaceAll}?.disabled === false`), 3000);
+  await tab.evaluate(`${replaceAll}.click()`);
+  await until("Reader Replace All commits both replacements in LF source", () => tab.evaluate(
+    `window.historyLive.source() === ${JSON.stringify(replaced)} &&
+      window.readHistoryTestEditor()?.state.doc.toString() === ${JSON.stringify(replaced)}`), 10000);
+  assert.deepEqual(await tab.evaluate("window.testErrors"), []);
+
   // Simulate the editor refusing the first write. Replace All must leave
   // later files alone and release the button after the failure.
   await tab.navigate(`${origin}/docs/paper?search-replace-failure`);
-  const replaceToggle = `document.querySelector('button[aria-controls="search-replace-row"]')`;
-  const replaceAll = `document.querySelector('#search-replace-row button')`;
   await until("search replacement controls", () => tab.evaluate(`Boolean(${replaceToggle})`), 3000);
   await tab.evaluate(`${replaceToggle}.click()`);
   await until("both files can be replaced", () => tab.evaluate(`${replaceAll}?.disabled === false`), 3000);
