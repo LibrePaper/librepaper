@@ -233,61 +233,58 @@ export function references(project, path, pos, { includeDeclaration = true } = {
   return target ? referencesTo(project, target, { includeDeclaration }) : [];
 }
 
+/** @typedef {{ name: string, namespace: "label" | "footnote" }} RenameIdentity */
+
 /**
- * Why a rename cannot apply: "invalid" for a position that is not a label or a
- * name that is empty, spaced or unchanged, "chars" for a name the file's format
- * cannot hold, "exists" when another label already has the name. Null when it can.
+ * The label or footnote at pos, including references that resolve to one.
  * @param {ProjectIndex} project
  * @param {string} path
  * @param {number} pos
- * @param {string} newName
- * @returns {"invalid" | "chars" | "exists" | null}
+ * @returns {(RenameIdentity & { item: IndexItem }) | null}
  */
-export function renameProblem(project, path, pos, newName) {
+export function renameTargetAt(project, path, pos) {
   const item = itemAt(project, path, pos);
-  if (!item || item.name === undefined) return "invalid";
-  const namespace = item.kind === "label" || item.kind === "ref" ? project.namespaceOf(item, path) : null;
-  if (namespace !== "label" && namespace !== "footnote") return "invalid";
-  if (typeof newName !== "string" || newName === "" || /\s/.test(newName) || newName === item.name) return "invalid";
-  // An Org headline is named by its title, which rename does not rewrite, so
-  // a headline's label cannot be renamed without breaking its links.
-  const fixed = (form) => form === "heading";
-  const unrenameable =
-    fixed(item.attrs?.form) ||
-    project.definitions(namespace, item.name, path).some(({ item: def }) => fixed(def.attrs?.form));
-  if (unrenameable) return "invalid";
-  const format = project.file(path)?.format ?? "";
-  if (!labelNameAllowed(format, item.name, newName)) return "chars";
-  if (project.definitions(namespace, newName, path).length > 0) return "exists";
-  return null;
+  if (!item || item.name === undefined || (item.kind !== "label" && item.kind !== "ref")) return null;
+  const namespace = project.namespaceOf(item, path);
+  return namespace === "label" || namespace === "footnote" ? { item, name: item.name, namespace } : null;
 }
 
 /**
- * Rename a label or footnote: its definitions and every reference that
- * resolves to it. Only the bare name is rewritten, so a footnote's `[^` and
- * `]` stay where they are.
+ * Plan edits to the bare name at every definition and reference. If provided,
+ * the expected identity must still match at the mapped caret position.
  * @param {ProjectIndex} project
  * @param {string} path
  * @param {number} pos
  * @param {string} newName
- * @returns {Edit[] | null} null when `renameProblem` finds one
+ * @param {RenameIdentity} [expected]
+ * @returns {{ problem: null, edits: Edit[] } | { problem: "invalid" | "chars" | "exists", edits: null }}
  */
-export function rename(project, path, pos, newName) {
-  if (renameProblem(project, path, pos, newName) !== null) return null;
-  const item = /** @type {IndexItem} */ (itemAt(project, path, pos));
-  const name = /** @type {string} */ (item.name);
-  const namespace = /** @type {Namespace} */ (project.namespaceOf(item, path));
-  const sites = [
-    ...project.definitions(namespace, name, path),
-    ...project.references(namespace, name, path),
-  ];
+export function planRename(project, path, pos, newName, expected) {
+  const target = renameTargetAt(project, path, pos);
+  if (!target || (expected && (target.name !== expected.name || target.namespace !== expected.namespace))) {
+    return { problem: "invalid", edits: null };
+  }
+  const { item, name, namespace } = target;
+  if (typeof newName !== "string" || newName === "" || /\s/.test(newName) || newName === name) {
+    return { problem: "invalid", edits: null };
+  }
+  const definitions = project.definitions(namespace, name, path);
+  // An Org headline is named by its title, which rename does not rewrite.
+  if (item.attrs?.form === "heading" || definitions.some(({ item: def }) => def.attrs?.form === "heading")) {
+    return { problem: "invalid", edits: null };
+  }
+  const format = project.file(path)?.format ?? "";
+  if (!labelNameAllowed(format, name, newName)) return { problem: "chars", edits: null };
+  if (project.definitions(namespace, newName, path).length > 0) return { problem: "exists", edits: null };
+
+  const sites = [...definitions, ...project.references(namespace, name, path)];
   /** @type {Edit[]} */
   const edits = [];
   for (const { path: sitePath, item: site } of sites) {
     if (!site.nameRange) continue;
     edits.push({ path: sitePath, from: site.nameRange[0], to: site.nameRange[1], insert: newName });
   }
-  return sortBySpan(edits);
+  return { problem: null, edits: sortBySpan(edits) };
 }
 
 /**
