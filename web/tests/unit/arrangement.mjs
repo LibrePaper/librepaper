@@ -10,7 +10,7 @@ const { showing } = await import("../../src/lib/panes.js");
 const { reactive } = await loadRunes(new URL("../helpers/reactive.svelte.js", import.meta.url));
 
 function page(overrides = {}) {
-  const world = reactive({ editing: true, comparing: "", home: "files", blocked: [], width: 1280, ...overrides });
+  const world = reactive({ editing: true, comparing: false, home: "files", blocked: [], width: 1280, ...overrides });
   const calls = { leaving: [], history: 0 };
   const arrangement = createArrangement({
     editing: () => world.editing,
@@ -66,9 +66,9 @@ function page(overrides = {}) {
 {
   const { arrangement, world } = page({ editing: false });
   assert.equal(arrangement.sourceOpen, false);
-  world.comparing = "history";
+  world.comparing = true;
   assert.equal(arrangement.sourceOpen, true);
-  world.comparing = "";
+  world.comparing = false;
   world.editing = true;
   assert.equal(arrangement.sourceOpen, true);
 }
@@ -87,7 +87,7 @@ function page(overrides = {}) {
   state.panel = "files";
   assert.equal(arrangement.activeMobileView, "sidebar");
   state.mobileView = "document";
-  world.comparing = "history";
+  world.comparing = true;
   assert.equal(arrangement.activeMobileView, "source", "comparing history on the document view");
   assert.equal(arrangement.effectiveLayout, "source");
 }

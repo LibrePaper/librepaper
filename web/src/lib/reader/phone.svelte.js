@@ -29,8 +29,7 @@ const PANEL_ICONS = { files: "folder", outline: "list-tree", history: "history",
 /**
  * @param {{
  *   arrangement: any,
- *   comparing?: () => string,
- *   comparisonSays?: () => string,
+ *   comparing?: () => boolean,
  *   settingsOpen?: () => boolean,
  *   closeSettings?: () => void,
  *   endComparison?: () => void,
@@ -70,9 +69,8 @@ export function createPhone({
   // The `createArrangement` instance: the overlays and the phone's view.
   arrangement,
   // The kind of comparison showing in place of the source, or "".
-  comparing = () => "",
+  comparing = () => false,
   // What the header calls the comparison.
-  comparisonSays = () => "",
   // Whether the settings dialog is open, and closing it.
   settingsOpen = () => false,
   closeSettings = () => {},
@@ -131,9 +129,9 @@ export function createPhone({
   // compared inside a version is a second; the More sheet is one more on top
   // of whichever of those is open. Back closes only the top layer.
   const overlayView = $derived(arrangement.compact && (Boolean(arrangement.state.mobileCommand) || settingsOpen() || arrangement.activeMobileView === "sidebar"
-    || (comparing() !== "" && arrangement.activeMobileView === "source")));
+    || (comparing() && arrangement.activeMobileView === "source")));
   const overlayDepth = $derived(!arrangement.compact ? 0
-    : (comparing() !== "" && arrangement.activeMobileView === "source" ? 2 : overlayView ? 1 : 0) + (arrangement.state.moreOpen ? 1 : 0));
+    : (comparing() && arrangement.activeMobileView === "source" ? 2 : overlayView ? 1 : 0) + (arrangement.state.moreOpen ? 1 : 0));
 
   // The history's Back button closed one layer, `depth` being what is left.
   function popped(depth) {
@@ -165,7 +163,7 @@ export function createPhone({
   const mobileTitle = $derived.by(() => (
     arrangement.state.mobileCommand ? mobileCommandTitles[arrangement.state.mobileCommand]
     : arrangement.activeMobileView === "sidebar" ? (arrangement.state.panel === "collaboration" ? m.common_comments() : tabs().find((tab) => tab.id === arrangement.state.panel)?.says || "")
-    : comparing() ? comparisonSays()
+    : comparing() ? m.readerb_version_history()
     : source().toolbarPath ? basename(source().toolbarPath) : title() || "LibrePaper"
   ));
 

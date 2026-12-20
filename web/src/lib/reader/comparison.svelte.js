@@ -7,27 +7,16 @@
 // state when a comparison starts, and puts the saved view back itself when
 // one ends.
 
-/** @typedef {"" | "history"} ComparisonKind */
-
-/** @returns {{ readonly kind: ComparisonKind, begin: (kind: ComparisonKind, save: () => object) => void, end: () => object | null }} */
-export function createComparison() {
-  /** @type {ComparisonKind} */
-  let kind = $state("");
-  let saved = null;
+/** @template {object} View @param {() => View} save */
+export function createComparison(save) {
+  /** @type {View | null} */
+  let saved = $state.raw(null);
   return {
-    get kind() { return kind; },
-    // A comparison already open keeps the view from before it started.
-    // Moving from one version to another is not a new comparison, and must
-    // not save the comparison's own view as the one to return to.
-    begin(next, save) {
-      if (!kind) saved = save();
-      kind = next;
-    },
-    // The saved view, once. Null when nothing was open.
+    get active() { return saved !== null; },
+    // Moving between versions keeps the view from before the comparison.
+    begin() { saved ??= save(); },
     end() {
-      if (!kind) return null;
       const view = saved;
-      kind = "";
       saved = null;
       return view;
     },

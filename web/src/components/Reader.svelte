@@ -869,7 +869,7 @@
         selectedAnnotation = "";
         break;
       case "scroll":
-        if (Number.isFinite(message.progress) && linked && editing && !compact && comparing === "" && layout === "split") {
+        if (Number.isFinite(message.progress) && linked && editing && !compact && !comparing && layout === "split") {
           const scroller = document.querySelector("#reader-source .pm-app-pane .pm-app-scroll");
           if (scroller) {
             editorScrollUntil = 0;
@@ -893,7 +893,7 @@
     const onScroll = (event) => {
       const target = event.target;
       if (performance.now() >= editorScrollUntil || !(target instanceof Element) || !target.matches(".pm-app-pane .pm-app-scroll")) return;
-      if (!linked || !editing || compact || comparing !== "" || layout !== "split") return;
+      if (!linked || !editing || compact || comparing || layout !== "split") return;
       clearTimeout(stepTimer);
       const max = target.scrollHeight - target.clientHeight;
       const progress = max > 0 ? Math.max(0, Math.min(1, target.scrollTop / max)) : 0;
@@ -1739,17 +1739,8 @@
 
   /* --------------------------------------------------------- the timeline */
 
-  // What this document used to say, and when. The manifest is fetched when the
-  // panel is opened and not before: a reader who never asks for the history
-  // costs no request for it.
-  // The comparison state and its async lifetimes live in the controller. The
-  // aliases keep the existing panel and redline code readable while making
-  // every value a focused controller getter rather than a Reader-owned bag.
-  // The label being shown in the document pane, whole -- its tree and its
-  // texts -- or null for the document as it stands.
-
-  // The manifest, and whether the last read of it succeeded, belong to the
-  // timeline; the comparison below owns everything about a selected version.
+  // The timeline reads the manifest when History opens. The comparison
+  // owns the selected version and its reads.
   const timeline = createTimeline({
     slug: SLUG,
     key: KEY,
@@ -1900,18 +1891,16 @@
   // version shows it beside the other end the compare-with setting picks. The
   // document pane still shows the document as it stands.
   function viewPoint(sha) {
-    beginComparison("history");
+    comparison.begin();
     const pending = historySource.view(sha);
     if (compact) arrangement.showMobileView("source");
     return pending;
   }
 
-  // A comparison is the editor area showing a version or a changed file in
-  // place of the source. Choosing one starts it and saves the editor area as it
-  // is; leaving its panel, or Close, ends it and puts that back. Opening a panel
-  // shows only its list.
-  const comparison = createComparison();
-  const comparing = $derived(comparison.kind);
+  // A history comparison replaces the source pane and saves the editor view
+  // to restore when the comparison closes.
+  const comparison = createComparison(editorAreaView);
+  const comparing = $derived(comparison.active);
   function editorAreaView() {
     return {
       editing,
@@ -1923,9 +1912,6 @@
       figure: ws.figure,
       caret: editor && !ws.figure ? { file: ws.openFile, at: editor.caret() } : null,
     };
-  }
-  function beginComparison(kind) {
-    comparison.begin(kind, editorAreaView);
   }
   const gitWorkspace = createGitWorkspace();
   const gitConflictPath = $derived(gitWorkspace.current?.kind === "conflict" ? gitWorkspace.current.path : "");
@@ -2012,9 +1998,10 @@
     };
   });
   function endComparison() {
-    if (comparison.kind === "history") historySource.close();
     const view = comparison.end();
-    if (view) void restoreEditorArea(view);
+    if (!view) return;
+    historySource.close();
+    void restoreEditorArea(view);
   }
   async function restoreEditorArea(view) {
     // Editing does not end once it has begun, so a source pane that was closed
@@ -2260,8 +2247,6 @@
       say(error.message || m.readerb_quit_failed(), { kind: "problem", id: "reader:quit" });
     }
   }
-  // What the comparison bar says is compared.
-  const comparisonSays = $derived(comparing === "history" ? m.readerb_version_history() : "");
   // A web project's Git panel: the last push.
   const webGit = createWebGit();
   $effect(() => () => webGit?.dispose());
@@ -3410,7 +3395,7 @@
   // the source is beside the document. On a phone the source instead catches up
   // when the reader switches to it (see followReadingPosition).
   function followPreviewClick(offset, pdfPoint = null) {
-    if (!linked || compact || !editing || comparing !== "" || !editor || docText === null || !openFile) return;
+    if (!linked || compact || !editing || comparing || !editor || docText === null || !openFile) return;
     if (effectiveLayout !== "split" && effectiveLayout !== "source") return;
     // Exact words only: the widening search a double-click allows would, on
     // every single click, now and then land somewhere nearby instead.
@@ -3454,7 +3439,7 @@
   function followReadingPosition(start, pdfPoint) {
     if (!positionAsked) return;
     positionAsked = false;
-    if (!linked || !compact || !editing || comparing !== "" || !editor || docText === null || !openFile) return;
+    if (!linked || !compact || !editing || comparing || !editor || docText === null || !openFile) return;
     if (activeMobileView !== "source") return;
     const at = sourceOffsetForPreview({
       offset: start, pdfPoint, docText, openFile, sourceFormat, session,
@@ -3552,7 +3537,7 @@
     sizes: () => prefs.sizes,
     home: () => home,
     blocked: (name) => DEMO && DEMO_OFF.includes(name),
-    leaving: (name) => { if (comparison.kind && comparison.kind !== name) endComparison(); },
+    leaving: (name) => { if (comparing && name !== "history") endComparison(); },
     loadHistory: () => loadHistory(),
   });
   const layout = $derived(arrangement.state.layout);
@@ -3689,7 +3674,7 @@
     }
   });
   $effect(() => {
-    if (comparing === "history") lazy.historyWorkspace.load().catch(() => {});
+    if (comparing) lazy.historyWorkspace.load().catch(() => {});
   });
   // The tabs this browser is offered. Which reader may see which panel is
   // written with the panels, in lib/panels.js; this only says who is asking.
@@ -3764,7 +3749,6 @@
   const phone = createPhone({
     arrangement,
     comparing: () => comparing,
-    comparisonSays: () => comparisonSays,
     settingsOpen: () => settingsOpen,
     closeSettings: () => { settingsOpen = false; },
     endComparison: () => endComparison(),
@@ -5160,7 +5144,7 @@
       return;
     }
     untrack(() => {
-      if (linked && editing && comparing === "") askReadingPosition();
+      if (linked && editing && !comparing) askReadingPosition();
     });
   });
 
@@ -5525,14 +5509,14 @@
 
   {#if sourceOpen}
     <!-- svelte-ignore a11y_no_static_element_interactions -->
-    <section id="reader-source" use:linkedEditorScroll class="editorpane" class:away={!shown.source} class:comparing={comparing !== ""}
+    <section id="reader-source" use:linkedEditorScroll class="editorpane" class:away={!shown.source} class:comparing={comparing}
              role={compact && modeSwitchShown ? "tabpanel" : undefined} aria-labelledby={compact && modeSwitchShown ? "mode-tab-source" : undefined}
              ondragover={(event) => event.preventDefault()} ondrop={dropped}>
       <!-- A figure has no editor. Choosing one shows it: an image as itself,
            a PDF through the browser's own viewer, which shows the first page
            without this application carrying a PDF renderer of its own. -->
       {#if comparing && !gitConflictPath && !gitFile}
-        <ComparisonBar says={comparisonSays} onclose={() => { endComparison(); if (compact) arrangement.showMobileView("sidebar"); }} />
+        <ComparisonBar says={m.readerb_version_history()} onclose={() => { endComparison(); if (compact) arrangement.showMobileView("sidebar"); }} />
       {/if}
       {#if gitConflictPath}
         {#if lazy.gitConflictWorkspace.component}
@@ -5544,7 +5528,7 @@
           {@const GitFileWorkspace = lazy.gitFileWorkspace.component}
           <GitFileWorkspace connection={webConnection} path={gitFile.path} side={gitFile.side} onclose={closeGitFile} />
         {/if}
-      {:else if comparing === "history"}
+      {:else if comparing}
         {#if lazy.historyWorkspace.component}
           {@const HistoryWorkspace = lazy.historyWorkspace.component}
           <HistoryWorkspace source={historySource} versions={labels} canEdit={mayEdit && !suggestOnly} onrestore={restoreLabel}

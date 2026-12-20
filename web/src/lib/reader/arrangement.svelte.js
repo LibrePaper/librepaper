@@ -29,7 +29,7 @@ import { ACTIVITY_WIDTH, DOCUMENT_MIN, GRIP, PANES, measure, px, showing } from 
 /**
  * @param {{
  *   editing?: () => boolean,
- *   comparing?: () => string,
+ *   comparing?: () => boolean,
  *   sourceSide?: () => string,
  *   sizes?: () => Record<string, number>,
  *   home?: () => string,
@@ -44,7 +44,7 @@ export function createArrangement({
   // Whether the reader is editing, which is what opens the source.
   editing = () => false,
   // The kind of comparison showing in place of the source, or "".
-  comparing = () => "",
+  comparing = () => false,
   // Which side the source is on.
   sourceSide = () => "left",
   // How wide the panes are.
@@ -95,8 +95,8 @@ export function createArrangement({
   const compact = $derived(state.width < 768);
   // The source pane is open when the reader is editing, or a comparison is
   // showing in its place.
-  const sourceOpen = $derived(editing() || comparing() !== "");
-  const activeMobileView = $derived(comparing() === "history" && state.mobileView === "document" ? "source"
+  const sourceOpen = $derived(editing() || comparing());
+  const activeMobileView = $derived(comparing() && state.mobileView === "document" ? "source"
     : state.mobileView === "source" && !sourceOpen ? "document"
     : state.mobileView === "sidebar" && !state.panel ? "document" : state.mobileView);
   const splitTight = $derived(state.width < px(ACTIVITY_WIDTH, state.unit) + px(PANES.editor.min, state.unit)
@@ -107,7 +107,7 @@ export function createArrangement({
   // switch between the two faces in the bar; only the phone loses the rail
   // beside the column, and reaches the panels from the Menu in the top bar.
   const adapted = $derived(compact || (splitTight && state.layout === "split"));
-  const effectiveLayout = $derived(!compact && comparing() === "history"
+  const effectiveLayout = $derived(!compact && comparing()
     ? "source"
     : compact
     ? (activeMobileView === "source" ? "source" : "document")
