@@ -119,12 +119,13 @@ try {
       if (id === "../lib/room.js" || id === "../room.js" || id.endsWith("/src/lib/room.js")) return room;
     },
   }], build:{outDir:out,emptyOutDir:true,minify:false,lib:{entry,formats:["es"],fileName:()=>"check.js",cssFileName:"check"}}, logLevel:"error" });
+  let createdAt = "history-test";
   http = createServer((request, response) => {
     if (serveKatex(request, response)) return;
     const url = new URL(request.url, "http://127.0.0.1");
     if (url.pathname === "/api/me") return json(response, {name:"Editor",providers:[]});
     if (url.pathname === "/api/documents/paper") return json(response, {
-      title:"History test", created_at:"history-test", role:"owner", source_format:"html",
+      title:"History test", created_at:createdAt, role:"owner", source_format:"html",
       docs_origin:`http://${request.headers.host}`, can_see_sharing:true, can_moderate:true,
     });
     if (url.pathname === "/api/documents/paper/share") return json(response, {links:[],tokens:[]});
@@ -413,6 +414,7 @@ try {
   const replaceToggle = `document.querySelector('button[aria-controls="search-replace-row"]')`;
   const replaceAll = `document.querySelector('#search-replace-row button')`;
 
+  createdAt = "history-test-replace";
   await tab.navigate(`${origin}/docs/paper?search-replace-crlf`);
   const healed = crlfSource.replaceAll("\r\n", "\n");
   const replaced = healed.replaceAll("needle", "thread");

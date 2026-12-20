@@ -4530,13 +4530,12 @@
     if (!file) return;
     const active = session;
     const containerId = active?.textOf(id)?.id;
-    if (!mayEdit) rememberPlace(file.id, from);
+    rememberPlace(file.id, from);
     if (!await openSourceEditor(file, { requireCurrentFile: true })) return;
     if (readerDisposed || !active || session !== active || openFile !== id) return;
     const current = readSearchReplacementText(active, id, containerId);
     const range = searchRangesInCurrentText(text, current, [{ from, to }])?.[0];
     if (!range) return;
-    rememberPlace(file.id, range.from);
     editor?.selectIn?.(id, range.from, range.to, { focus });
   }
 
