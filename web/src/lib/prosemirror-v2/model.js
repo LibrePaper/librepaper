@@ -208,7 +208,7 @@ function proseStructure(snapshot, op, field, wrappers, context) {
   // Join is only requested at the first editable position of this paragraph.
   if (context.block.inline[0] !== field) return null;
   const previous = context.siblings[context.index - 1], before = proseBounds(source, previous);
-  if (!before) return null;
+  if (!before) return joinListParagraph(snapshot, field, context);
   const gap = source.slice(before.to, bounds.from);
   const soft = continuesLine(snapshot, previous, context.block);
   if (gap.trim() || !(soft ? /^\r?\n$/.test(gap) : /\r?\n[ \t]*\r?\n/.test(gap))) return null;
@@ -398,6 +398,48 @@ function unlistItem(snapshot, context, field) {
       const old = block.inline[index];
       return item.text === old.text && item.value === old.value && item.marks.join() === old.marks.join();
     }) ? { source: next, changes, caret: found.from } : null;
+}
+
+// Backspace on the blank paragraph left by unlisting an empty item. Only
+// remove the break, leaving both items' native markers and text intact.
+function joinListParagraph(snapshot, field, context) {
+  const { source, format } = snapshot;
+  if (field.text || field.extents?.length || !rootProseContext(snapshot, context) || !context.index ||
+      !plainBlock(source, context.block, field)) return null;
+  const previousBlock = context.siblings[context.index - 1];
+  const nextBlock = context.siblings[context.index + 1];
+  const before = format === "latex" && classicLatexList(source, [previousBlock]);
+  const after = format === "latex" && nextBlock && classicLatexList(source, [nextBlock]);
+  const previous = before ? previousBlock.children?.at(-1) : previousBlock;
+  if (previous?.kind !== "item" || !previous.inline?.at(-1)?.id) return null;
+  const last = previous.inline.at(-1);
+  const contentEnd = Math.max(last.to, ...(last.extents || []).map(extent => extent.to));
+  const newline = source.includes("\r\n") ? "\r\n" : "\n";
+  const boundary = before ? previousBlock.to : contentEnd;
+  if (source.slice(boundary, field.from) !== newline.repeat(2)) return null;
+  const next = after ? nextBlock.children?.[0] : nextBlock;
+  if (next?.kind === "item") {
+    const kind = item => {
+      // Typst stores a checkbox in place of the bullet marker.
+      const value = item.marker?.trim() ?? (item.task ? "-" : "");
+      if (format === "typst" && value === "+") return "number";
+      if (/^[-+*]$/.test(value)) return "bullet";
+      if (/^\d+[.)]$/.test(value)) return value.at(-1);
+      return null;
+    };
+    if (source.slice(field.to, nextBlock.from) !== newline.repeat(2)) return null;
+    if (before && after && before.open === after.open) {
+      // The first Backspace put the two halves in separate environments.
+      const end = nextBlock.from + after.open.length;
+      if (!source.startsWith(newline, end) || source.slice(contentEnd, before.closeFrom).trim() ||
+          source.slice(end, next.from).trim()) return null;
+      return finish(source, before.closeFrom, end + newline.length, "", contentEnd);
+    }
+    if (!before && !after && kind(previous) && kind(previous) === kind(next)) {
+      return finish(source, contentEnd, next.from, newline, contentEnd);
+    }
+  }
+  return finish(source, boundary, field.from, "", contentEnd);
 }
 
 function splitItemMarker(source, format, context, field) {

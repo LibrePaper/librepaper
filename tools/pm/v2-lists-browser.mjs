@@ -135,6 +135,40 @@ export async function checkV2Lists(page) {
     assert.deepEqual(actual, { empty: true, kind, text, offset, nativeOwner: true });
   };
   const items = page.locator('.pmv2-content [data-kind="item"]');
+  const emptySelectionKindIs = async (kind, label) => {
+    const actual = await page.evaluate(() => {
+      const selection = document.querySelector(".pm-paper").pmV2.view.state.selection;
+      return { empty: selection.empty, kind: selection.$from.parent.attrs.kind, text: selection.$from.parent.textContent };
+    });
+    assert.deepEqual(actual, { empty: true, kind, text: "" }, label);
+  };
+  const splitCases = [
+    { format: "markdown", list: "- One\n- Two" },
+    { format: "markdown", list: "1. One\n2. Two" },
+    { format: "markdown", list: "- [x] One\n- [ ] Two" },
+    { format: "markdown", list: "- [ ] One\n- [x] Two" },
+    { format: "typst", list: "- One\n- Two" },
+    { format: "typst", list: "- [x] One\n- [ ] Two" },
+    { format: "quarto", list: "- One\n- Two" },
+    { format: "org", list: "- One\n- Two" },
+    { format: "latex", list: "\\begin{itemize}\n\\item One\n\\item Two\n\\end{itemize}" },
+  ];
+  for (const { format, list } of splitCases) {
+    const source = `${list}\n\nFollowing.`;
+    await page.evaluate(({ format, source }) => window.mountCustomPaper(format, source), { format, source });
+    await page.locator(".pmv2-content").waitFor({ state: "visible" });
+    await caretAt("One", 3);
+    await page.keyboard.press("Enter");
+    assert.equal(await items.count(), 3, `${format}: Enter inserts an item between the original items`);
+    await emptySelectionKindIs("item", `${format}: Enter leaves the caret in an empty item`);
+    await page.keyboard.press("Backspace");
+    assert.equal(await items.count(), 2, `${format}: first Backspace turns the inserted item into an empty paragraph`);
+    await emptySelectionKindIs("prose", `${format}: first Backspace leaves an empty paragraph`);
+    await page.keyboard.press("Backspace");
+    await sourceIs(source);
+    assert.equal(await items.count(), 2, `${format}: second Backspace restores both list items`);
+    await caretIs(list.indexOf("One") + 3, "item", "One", 3);
+  }
   for (const format of ["latex", "markdown", "quarto", "typst"]) {
     const list = format === "latex" ? "\\begin{itemize}\n\\item One\n\\end{itemize}" : "- One";
     const source = `${list}\n\nFollowing.`;
