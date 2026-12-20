@@ -109,6 +109,10 @@ async function assertRestrictedWrites(slug, peerCookie, checkpoint) {
     assert.ok(response.ok, `read history: ${response.status} ${JSON.stringify(body)}`);
     return body;
   };
+  const control = await request("/restore", deployment.cookie, {
+    method: "POST", contentType: "application/json", body: "{}",
+  });
+  assert.equal(control.status, 400, "the owner reaches restore validation on this route");
   const before = await history();
   const version = before.labels.find(label => label.sha === checkpoint);
   assert.ok(version?.frontier, "the named version has a frontier to restore");

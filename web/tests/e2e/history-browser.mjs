@@ -52,12 +52,14 @@ async function discussionSnapshot(path, session) {
 }
 
 async function press(tab, key, code, modifiers = 0) {
+  const keyCode = code === "KeyZ" ? 90 : 8;
   for (const type of ["keyDown", "keyUp"]) {
-    await tab.command("Input.dispatchKeyEvent", { type, key, code, modifiers });
+    await tab.command("Input.dispatchKeyEvent", { type, key, code, modifiers, windowsVirtualKeyCode: keyCode, nativeVirtualKeyCode: keyCode });
   }
 }
 
 async function selectText(tab, selector, text, collapseToStart = false) {
+  await until("editor text available", () => tab.evaluate(`document.querySelector(${JSON.stringify(selector)})?.textContent.includes(${JSON.stringify(text)})`));
   return tab.evaluate(`(() => {
     const editor = document.querySelector(${JSON.stringify(selector)});
     const text = ${JSON.stringify(text)};
@@ -384,12 +386,11 @@ async function main() {
     await until("restore confirmation", () => comparisonOwner.evaluate('document.body.innerText.includes("Restore this version?")'));
   }
   async function acceptRestore() {
-    const restoreCount = async () => (await request(historyPath)).labels.filter(label => label.reason === "restore").length;
-    const before = await restoreCount();
+    const before = new Set((await request(historyPath)).labels.map(label => label.sha));
     await comparisonOwner.evaluate(`([...document.querySelectorAll('button')].filter(button => ['Restore this version', 'Restore anyway'].includes(button.textContent.trim())).at(-1)?.click())`);
-    await until("new restore label", async () => await restoreCount() > before);
+    const restored = await until("new restore label", async () => (await request(historyPath)).labels
+      .find(label => label.reason === "restore" && !before.has(label.sha)));
     await waitSource("restored live source", original);
-    const restored = (await request(historyPath)).labels.find(label => label.reason === "restore");
     assert.ok(restored.sha);
     assert.notEqual(restored.sha, first.sha);
     const restoredTree = await request(`${historyPath}/${restored.sha}`);

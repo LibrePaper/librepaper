@@ -38,7 +38,7 @@ export async function runHistoryTrim(deployment) {
     assert.ok(response.ok, `${route} returned ${response.status}: ${response.ok ? "" : await response.text()}`);
     return response.json();
   }
-  const snapshot = () => read(`${api}/snapshot`);
+  const snapshot = () => deployment.snapshot(slug);
   const serverSource = async () => (await snapshot()).texts[path];
   const label = (name) => read(`${history}/current`, {
     method: "PATCH", body: { label: name, request_id: randomUUID() },
@@ -130,6 +130,7 @@ export async function runHistoryTrim(deployment) {
     await assertPassageMarks(owner);
 
     // The public trim endpoint excludes a second connected editor.
+    await owner.locator(`nav .presence-jump[data-tip="${name}"]`).waitFor();
     const refused = await trim();
     assert.equal(refused.status, 409, await refused.text());
 
