@@ -3,12 +3,18 @@
 export function createRunPreview({ preference: initialPreference, schedule, coordinator, target, publish }) {
   let preference = $state(initialPreference);
   let last = $state.raw(null);
+  let displayed = $state.raw(null);
   let stale = $state(false);
   let shown = false;
 
+  const matches = (run, path, output) => run && run.path === path
+    && (!output || run.page.kind === (output === "pdf" ? "pdf" : "html"));
+  const heldRun = (path, output) => matches(displayed, path, output) ? displayed
+    : matches(last, path, output) ? last : null;
+
   function showRun(run, path) {
-    if (!run || run.path !== path) return;
-    if (run.quarto) stale = run.sourceGeneration !== schedule.generation;
+    if (!matches(run, path)) return false;
+    stale = run.quarto && run.sourceGeneration !== schedule.generation;
     const page = run.page.kind === "pdf"
       ? { ...run.page, bytes: run.page.bytes.slice() }
       : run.page;
@@ -17,21 +23,24 @@ export function createRunPreview({ preference: initialPreference, schedule, coor
     schedule.cancel();
     coordinator.claim();
     target.bump();
+    displayed = run;
     shown = true;
     publish(page, run.sourceGeneration ?? null);
+    return true;
   }
 
   function resetDraft() {
+    displayed = null;
     shown = false;
     stale = false;
   }
 
   return {
     get stale() { return stale; },
-    hasPage(path) { return Boolean(last && last.path === path); },
+    hasPage(path, output) { return Boolean(matches(last, path, output)); },
     active({ format, allowed, path, output }) {
       return format === "quarto" && preference === "run" && allowed
-        && Boolean(last && last.path === path && last.page.kind === (output === "pdf" ? "pdf" : "html"));
+        && Boolean(heldRun(path, output));
     },
     select(value) {
       preference = value;
@@ -41,21 +50,21 @@ export function createRunPreview({ preference: initialPreference, schedule, coor
         ? { kind: "pdf", sha: digest, bytes: new Uint8Array(rendered.pdf).slice() }
         : { kind: "html", html: rendered.html };
       last = { path, sourceGeneration, page, quarto };
-      if (quarto) stale = sourceGeneration !== schedule.generation;
       return last;
     },
     frameCleared() { shown = false; },
-    show(path) { showRun(last, path); },
+    show(path, output) { return Boolean(matches(last, path, output) && showRun(last, path)); },
     showFresh(run, path, navigation) {
-      if (navigation === target.navigation && run.sourceGeneration === schedule.generation) showRun(run, path);
+      return navigation === target.navigation && run.sourceGeneration === schedule.generation && showRun(run, path);
     },
-    hold(active, path) {
-      if (!active) {
+    hold(active, path, output) {
+      const run = active ? heldRun(path, output) : null;
+      if (!run) {
         resetDraft();
         return false;
       }
-      if (last.sourceGeneration !== schedule.generation) stale = true;
-      if (!shown) showRun(last, path);
+      stale = run.sourceGeneration !== schedule.generation;
+      if (!shown || displayed !== run) showRun(run, path);
       return true;
     },
   };

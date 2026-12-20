@@ -2624,11 +2624,12 @@
     target,
     publish: (page, source) => framePreview?.publish(page, source),
   });
+  const runPreviewOutput = $derived(sourceFormat === "typst" ? typstOutput : markdownOutput);
   const quartoOutputMode = $derived(runPreview.active({
     format: sourceFormat,
     allowed: runCodeOffered,
     path: previewPath,
-    output: buildPreferences.output,
+    output: runPreviewOutput,
   }));
   function setQuartoPreviewSource(value) {
     runPreview.select(value);
@@ -2792,6 +2793,8 @@
       navigation: target.navigation,
       path: previewPath,
       showOutput: quartoOutputMode,
+      paintsTheFrame,
+      output: runPreviewOutput,
       source: schedule.generation,
       typstOutput,
       buildPreferences,
@@ -2828,7 +2831,7 @@
     },
   });
   function showLastRun() {
-    runPreview.show(previewPath);
+    if (paintsTheFrame) runPreview.show(previewPath, runPreviewOutput);
   }
   function stopRun() {
     // The signal also stops a run that has not started its job yet, which
@@ -3118,7 +3121,7 @@
   // replace the real layout. The run's page is put back only if something else
   // is on screen, and the note says it is out of date.
   async function paintPreview(manual = false) {
-    if (runPreview.hold(quartoOutputMode, previewPath)) return;
+    if (paintsTheFrame && runPreview.hold(quartoOutputMode, previewPath, runPreviewOutput)) return;
     return manual ? renderPreview.requestManual() : renderCoordinator.request();
   }
 
@@ -5185,7 +5188,7 @@
       directoryPath={runDir.status?.path ? runDir.shorten(runDir.status.path) : ""}
       directoryMissing={Boolean(runDir.status?.path) && !runDir.usable}
       ondirectory={chooseRunDirectory}
-      canViewLast={runPreview.hasPage(previewPath) && runState.phase !== "running"}
+      canViewLast={paintsTheFrame && runPreview.hasPage(previewPath, runPreviewOutput) && runState.phase !== "running"}
       onviewlast={showLastRun} />
   {:else if runCodeOffered}
     <label class="bar-toggle" data-tip={m.readerd_run_code_hint()}>

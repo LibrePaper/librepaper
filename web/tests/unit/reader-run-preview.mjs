@@ -91,3 +91,31 @@ test("switching back to stored Quarto output after editing the draft marks the o
   assert.deepEqual(effects.at(-1), [{ kind: "html", html: "<p>Run output</p>" }, 1]);
   assert.equal(controller.stale, true);
 });
+
+test("another run finished after an edit does not replace the displayed run on replay", () => {
+  const { effects, schedule, controller } = setup();
+  const path = "paper.qmd";
+  const context = { format: "quarto", allowed: true, path, output: "html" };
+  const first = controller.record(path, 1, { html: "<p>First run</p>" }, { quarto: true });
+  assert.equal(controller.showFresh(first, path, 1), true);
+  schedule.generation++;
+  const secondSource = schedule.generation;
+  assert.equal(controller.hold(controller.active(context), path, context.output), true);
+  assert.equal(controller.stale, true);
+
+  schedule.generation++;
+  const second = controller.record(path, secondSource, { html: "<p>Second run</p>" }, { quarto: true });
+  assert.equal(controller.showFresh(second, path, 1), false);
+  assert.equal(controller.hold(controller.active(context), path, context.output), true);
+  assert.equal(effects.length, 4, "recording a successful run does not publish it");
+  controller.frameCleared();
+  assert.equal(controller.hold(controller.active(context), path, context.output), true);
+  assert.deepEqual(effects.at(-1), [{ kind: "html", html: "<p>First run</p>" }, 1]);
+  assert.equal(controller.stale, true);
+
+  const current = controller.record(path, schedule.generation, { html: "<p>Current run</p>" }, { quarto: true });
+  assert.equal(controller.stale, true, "the latest success does not make the displayed run current");
+  assert.equal(controller.show(path, context.output), true);
+  assert.deepEqual(effects.at(-1), [current.page, current.sourceGeneration]);
+  assert.equal(controller.stale, false);
+});

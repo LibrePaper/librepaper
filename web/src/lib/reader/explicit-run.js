@@ -38,7 +38,11 @@ export function createExplicitRun({
     try {
       const { directory: directoryAtStart, format, navigation, source, typstOutput, buildPreferences } = previewFacts();
       const tree = given || capturePreviewTree(previewTree());
-      const showFresh = (page) => runPreview.showFresh(page, previewFacts().path, navigation);
+      const showFresh = (page) => {
+        const live = previewFacts();
+        return !disposed() && live.paintsTheFrame && live.format === format
+          && page.page.kind === live.output && runPreview.showFresh(page, live.path, navigation);
+      };
       const typst = format === "typst";
       // Typst keeps its own output choice; Markdown and Quarto share theirs.
       const toPdf = output ? output === "pdf" : typst ? typstOutput !== "html" : buildPreferences.output === "pdf";
@@ -161,10 +165,8 @@ export function createExplicitRun({
         // The next edit's draft carries the outputs either way (ownResults);
         // a repaint now would replace the page that shows the inline results.
         // In Quarto output mode the run's page is the preview, whatever came back.
-        if ((inlineCount > 0 && !inlinesHeld) || (previewFacts().showOutput && !runPreview.stale)) showFresh(runPage);
-        else {
-          repaint();
-        }
+        const useRunPage = (inlineCount > 0 && !inlinesHeld) || previewFacts().showOutput;
+        if (!useRunPage || !showFresh(runPage)) repaint();
         results.share(record);
         return done(true);
       }
