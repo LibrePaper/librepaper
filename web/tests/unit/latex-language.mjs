@@ -326,7 +326,8 @@ test("a 350 KB document parses in well under 1.5 seconds", () => {
   const tree = latexLanguage.parser.parse(text);
   const elapsed = performance.now() - start;
   assert.equal(tree.length, text.length);
-  assert.ok(elapsed < 1500, `parse took ${Math.round(elapsed)} ms`);
+  // Coverage-wide runs these timing budgets separately without instrumentation.
+  if (!process.env.LIBREPAPER_WEB_COVERAGE) assert.ok(elapsed < 1500, `parse took ${Math.round(elapsed)} ms`);
 });
 
 // ---- Constructs that open and never close where they stand -------------------

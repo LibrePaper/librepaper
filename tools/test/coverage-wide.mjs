@@ -132,6 +132,13 @@ export default async function* coverageReporter(events) {
 function webCoverage(output, tracked) {
   const cwd = join(root, 'web');
   run('bun', ['run', 'i18n'], { cwd, log: join(output, 'web-i18n.txt') });
+  run('node', [
+    '--experimental-transform-types', '--import', './tests/helpers/ts-resolve.mjs',
+    '--test-concurrency=1', '--test',
+    'tests/unit/document-index-latex.mjs',
+    'tests/unit/document-index-markdown.mjs',
+    'tests/unit/latex-language.mjs',
+  ], { cwd, log: join(output, 'web-timing.txt') });
   const coverage = join(output, 'web-coverage.json');
   const counts = join(output, 'web-counts.json');
   run('node', [
