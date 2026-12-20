@@ -94,6 +94,68 @@ fn historical_fork_checks_out_retained_versions_of_a_shallow_document() {
     assert_eq!(shallow.get_text("text").to_string(), head_text);
 }
 
+#[test]
+fn historical_fork_recovers_deleted_text_from_a_legacy_full_snapshot() {
+    use std::collections::BTreeMap;
+
+    use librepaper_document::document::session;
+    use loro::ID;
+
+    let bytes = include_bytes!("fixtures/deleted-text.loro");
+    // These counters come from the fixed sequence of map and text operations
+    // in the generator, independently of the imported snapshot.
+    let saved = Frontiers::from(ID::new(60, 12));
+    let head = Frontiers::from(ID::new(60, 19));
+    let doc = LoroDoc::from_snapshot(bytes).unwrap();
+    assert!(!doc.is_shallow());
+    assert_eq!(doc.oplog_frontiers(), head);
+    assert_eq!(doc.state_frontiers(), head);
+    assert_eq!(doc.len_changes(), 3);
+    for (counter, message) in [(0, "save"), (13, "edit A"), (18, "delete A")] {
+        assert_eq!(
+            doc.get_change(ID::new(60, counter)).unwrap().message(),
+            message
+        );
+    }
+
+    let live_texts = BTreeMap::from([("chapters/b.md".into(), "beta".into())]);
+    let live_ids = BTreeMap::from([("chapters/b.md".into(), "00000000000b".into())]);
+    assert_eq!(session::texts_of(&doc), live_texts);
+    assert_eq!(session::text_ids_of(&doc), live_ids);
+
+    let raw = LoroDoc::from_snapshot(bytes).unwrap();
+    assert!(
+        raw.fork_at(&saved).is_err(),
+        "fork_at needs the missing state to roll back the edit to A"
+    );
+
+    let restored = crate::log::sequencer::historical_fork_at(&doc, &saved)
+        .expect("the retained operations reconstruct the saved version");
+    assert_eq!(restored.state_frontiers(), saved);
+    assert_eq!(
+        session::texts_of(&restored),
+        BTreeMap::from([
+            ("chapters/a.md".into(), "alpha".into()),
+            ("chapters/b.md".into(), "beta".into()),
+        ])
+    );
+    assert_eq!(
+        session::text_ids_of(&restored),
+        BTreeMap::from([
+            ("chapters/a.md".into(), "00000000000a".into()),
+            ("chapters/b.md".into(), "00000000000b".into()),
+        ])
+    );
+    assert_eq!(
+        restored.get_change(ID::new(60, 0)).unwrap().message(),
+        "save"
+    );
+    assert_eq!(doc.oplog_frontiers(), head);
+    assert_eq!(doc.state_frontiers(), head);
+    assert_eq!(session::texts_of(&doc), live_texts);
+    assert_eq!(session::text_ids_of(&doc), live_ids);
+}
+
 // -- fixtures ------------------------------------------------------------
 
 /// A fake `LogCatalog`. Every method a test does not exercise panics if

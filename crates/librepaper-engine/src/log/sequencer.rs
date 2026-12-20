@@ -31,7 +31,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use futures_util::future::BoxFuture;
-use loro::{ExportMode, Frontiers, LoroDoc, VersionVector};
+use loro::{ExportMode, Frontiers, IdSpan, LoroDoc, LoroError, VersionVector};
 use serde_json::json;
 use sha2::{Digest, Sha256};
 use uuid::Uuid;
@@ -99,12 +99,116 @@ pub enum SnapshotMode {
 /// historical snapshot and rejects every shallow document; checking out an
 /// independent fork preserves the shallow root and the post-trim history.
 pub(super) fn historical_fork_at(doc: &LoroDoc, frontier: &Frontiers) -> loro::LoroResult<LoroDoc> {
-    if doc.is_shallow() && !doc.is_detached() {
+    let was_detached = doc.is_detached();
+    if doc.is_shallow() && !was_detached {
         let fork = doc.fork();
         fork.checkout(frontier)?;
-        Ok(fork)
-    } else {
-        doc.fork_at(frontier)
+        return Ok(fork);
+    }
+
+    let before = doc.state_frontiers();
+    match doc.fork_at(frontier) {
+        Err(error) if !doc.is_shallow() && doc.state_frontiers() == before => {
+            recover_historical_fork(doc, frontier, was_detached, error)
+        }
+        result => result,
+    }
+}
+
+fn recover_historical_fork(
+    doc: &LoroDoc,
+    frontier: &Frontiers,
+    was_detached: bool,
+    error: LoroError,
+) -> loro::LoroResult<LoroDoc> {
+    // Older full snapshots can omit a deleted text container's state while
+    // retaining its operations. Loro 1.20 reports this reverse-checkout
+    // failure as a DecodeError with the rich text validator's message.
+    let LoroError::DecodeError(message) = &error else {
+        return Err(error);
+    };
+    if !(message.starts_with("text diff retains ") || message.starts_with("text diff deletes "))
+        || !message.ends_with(" but state only has 0")
+    {
+        return Err(error);
+    }
+
+    // Failed diff validation leaves state at its previous frontier, but
+    // Loro has already switched the source to detached mode.
+    if !was_detached && doc.is_detached() {
+        doc.try_checkout_to_latest()?;
+    }
+    let vv = doc.try_frontiers_to_vv(frontier)?.ok_or(error)?;
+    let spans = vv
+        .iter()
+        .filter(|(_, end)| **end > 0)
+        .map(|(&peer, &end)| IdSpan::new(peer, 0, end))
+        .collect::<Vec<_>>();
+    let updates = doc.export(ExportMode::updates_in_range(spans))?;
+    let fork = librepaper_document::document::session::new_doc();
+    fork.try_set_memory_budget(doc.memory_budget())?;
+    fork.set_decoded_value_cache_limit(doc.decoded_value_cache_limit());
+    fork.import(&updates)?;
+    if fork.oplog_vv() != vv || fork.state_frontiers() != *frontier {
+        return Err(LoroError::DecodeError(
+            "forward replay did not reach the requested historical version".into(),
+        ));
+    }
+    Ok(fork)
+}
+
+#[cfg(test)]
+mod historical_fork_tests {
+    use super::*;
+    use loro::{LoroText, ValueOrContainer};
+
+    #[test]
+    fn historical_text_diff_recovery_replays_only_through_the_requested_version() {
+        let doc = LoroDoc::new();
+        let files = doc.get_map("files");
+        let text = files.insert_container("removed", LoroText::new()).unwrap();
+        text.insert(0, "début 🌱").unwrap();
+        doc.commit();
+        let frontier = doc.state_frontiers();
+        let vv = doc.oplog_vv();
+        text.insert(0, "later ").unwrap();
+        doc.commit();
+        files.delete("removed").unwrap();
+        doc.commit();
+        let head = doc.state_frontiers();
+
+        // Simulate Loro's error and the mode left by a failed reverse
+        // checkout of an older snapshot with omitted container state.
+        doc.detach();
+        let fork = recover_historical_fork(
+            &doc,
+            &frontier,
+            false,
+            LoroError::DecodeError("text diff deletes 6 at 0 but state only has 0".into()),
+        )
+        .unwrap();
+        assert_eq!(fork.state_frontiers(), frontier);
+        assert_eq!(fork.oplog_vv(), vv);
+        let Some(ValueOrContainer::Container(container)) = fork.get_map("files").get("removed")
+        else {
+            panic!("historical text container is missing");
+        };
+        assert_eq!(container.into_text().unwrap().to_string(), "début 🌱");
+        assert_eq!(doc.state_frontiers(), head);
+        assert!(!doc.is_detached());
+        assert!(files.get("removed").is_none());
+
+        let unrelated = LoroError::DecodeError("invalid snapshot".into());
+        assert_eq!(
+            recover_historical_fork(
+                &doc,
+                &frontier,
+                false,
+                LoroError::DecodeError("invalid snapshot".into()),
+            )
+            .err(),
+            Some(unrelated)
+        );
     }
 }
 
