@@ -51,31 +51,43 @@ const here = dirname(fileURLToPath(import.meta.url));
 const root = dirname(dirname(dirname(here)));
 
 async function checkVisualSourcePlan(page) {
-  await page.evaluate(() => window.mountCustomPaper("markdown", "a😀bc"));
-  await page.locator(".pmv2-content").waitFor({ state: "visible" });
   const result = await page.evaluate(() => {
-    const editor = document.querySelector(".pm-paper").pmV2;
-    const rejectedNewline = editor.applyPlan({
-      source: "a😀\r\nbc",
-      changes: [{ from: 3, to: 3, expected: "", insert: "\r\n" }],
+    const host = document.createElement("div");
+    document.body.append(host);
+    const accepted = [];
+    const editor = window.createNativeVisualEditor(host, {
+      source: "a😀bc",
+      onChange(plan) {
+        accepted.push(plan.source);
+        return true;
+      },
     });
-    const splitEmoji = editor.applyPlan({
-      source: "aX\ude00bc",
-      changes: [{ from: 1, to: 2, expected: "\ud83d", insert: "X" }],
-    });
-    const applied = editor.applyPlan({
-      source: "a🚀XYBc",
-      changes: [
-        { from: 1, to: 3, expected: "😀", insert: "🚀" },
-        { from: 3, to: 3, expected: "", insert: "X" },
-        { from: 3, to: 3, expected: "", insert: "Y" },
-        { from: 3, to: 4, expected: "b", insert: "B" },
-      ],
-    });
-    return { rejectedNewline, splitEmoji, applied, projected: editor.getSource(), shared: window.currentText() };
+    try {
+      const rejectedNewline = editor.applyPlan({
+        source: "a😀\r\nbc",
+        changes: [{ from: 3, to: 3, expected: "", insert: "\r\n" }],
+      });
+      const splitEmoji = editor.applyPlan({
+        source: "aX\ude00bc",
+        changes: [{ from: 1, to: 2, expected: "\ud83d", insert: "X" }],
+      });
+      const applied = editor.applyPlan({
+        source: "a🚀XYBc",
+        changes: [
+          { from: 1, to: 3, expected: "😀", insert: "🚀" },
+          { from: 3, to: 3, expected: "", insert: "X" },
+          { from: 3, to: 3, expected: "", insert: "Y" },
+          { from: 3, to: 4, expected: "b", insert: "B" },
+        ],
+      });
+      return { rejectedNewline, splitEmoji, applied, projected: editor.getSource(), accepted };
+    } finally {
+      editor.destroy();
+      host.remove();
+    }
   });
   assert.deepEqual(result, {
-    rejectedNewline: false, splitEmoji: false, applied: true, projected: "a🚀XYBc", shared: "a🚀XYBc",
+    rejectedNewline: false, splitEmoji: false, applied: true, projected: "a🚀XYBc", accepted: ["a🚀XYBc"],
   });
 }
 
@@ -520,6 +532,7 @@ const pageSource = [
   `import { documentFonts } from ${JSON.stringify(join(root, "web/src/lib/document-fonts.js"))}; window.documentFonts = documentFonts;`,
   `import houseCss from ${JSON.stringify(join(root, "web/src/lib/house-css.js"))}; window.houseCss = houseCss;`,
   `import Editor from ${JSON.stringify(join(root, "web/src/components/Editor.svelte"))};`,
+  `import { createEditor as createNativeVisualEditor } from ${JSON.stringify(join(root, "web/src/lib/prosemirror-v2/view.js"))}; window.createNativeVisualEditor = createNativeVisualEditor;`,
   `import { loadTypst } from ${JSON.stringify(join(root, "web/src/lib/prosemirror-shared/engines.js"))};`,
   `import { createClassComponent } from ${JSON.stringify(join(root, "web/node_modules/svelte/src/legacy/legacy-client.js"))};`,
   `globalThis.LIBREPAPER_MODULES = ${JSON.stringify(Object.fromEntries(Object.entries(wasm).map(([name, value]) => [name, `/wasm/${value.digest}/${name}.wasm`])))};`,
