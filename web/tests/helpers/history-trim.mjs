@@ -144,6 +144,8 @@ export async function runHistoryTrim(deployment) {
     await owner.locator(`nav .presence-jump[data-tip="${name}"]`).waitFor();
     const refused = await trim();
     assert.equal(refused.status, 409, await refused.text());
+    assert.equal((await read(`${history}/${labels[0]}`)).texts[path], original);
+    assert.equal(await serverSource(), original);
 
     const peerCard = await openComments(peer);
     await peerCard.getByText(threadBody, { exact: true }).click();
