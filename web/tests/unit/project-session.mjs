@@ -58,97 +58,6 @@ try {
 }
 assert.equal(closed, true);
 
-test("durable coverage does not account for unread or deferred cache data", async () => {
-  for (const cache of [{ failed: true }, { deferredPieces: 1 }]) {
-    const reports = [];
-    const editor = createProjectSession({
-      send: () => {},
-      onState: (state) => reports.push(state),
-      persistence: { open: () => ({
-        hydration: Promise.resolve(),
-        hydrationFacts: () => cache,
-      }) },
-    });
-    try {
-      editor.addText("paper.md", "latest edits");
-      await editor.start({ protocol: "librepaper.room.v3", vector: "", updates: [] });
-      editor.durable(encode(editor.doc.oplogVersion().encode()));
-      assert.equal(reports.at(-1).pending, 0);
-      assert.equal(reports.at(-1).serverDurable, false);
-    } finally {
-      editor.leave();
-    }
-  }
-});
-
-test("failed hydration permits close only with a protected copy and durable live edits", async () => {
-  for (const [cache, mayClose] of [
-    [{ failed: true, deferredPieces: 0 }, false],
-    [{ failed: true, failedCopyPreserved: true }, false],
-    [{ failed: true, failedCopyPreserved: true, deferredPieces: 1 }, false],
-    [{ failed: true, failedCopyPreserved: true, deferredPieces: 0 }, true],
-  ]) {
-    let state;
-    let failHydration;
-    const hydration = new Promise(resolve => { failHydration = resolve; });
-    const failure = new Error("could not read saved edits");
-    const editor = createProjectSession({
-      send() {},
-      onState: (value) => { state = value; },
-      persistence: {
-        open(_doc, events) {
-          return {
-            hydration: hydration.then(() => events.failed(failure)),
-            hydrationFacts: () => cache,
-          };
-        },
-      },
-    });
-    try {
-      const file = editor.addText("paper.md", "first edit");
-      editor.durable(encode(editor.doc.oplogVersion().encode()));
-      assert.equal(state.canCloseAfterHydrationFailure, false, "the hydration target is not known yet");
-      editor.textOf(file).insert(0, "new ");
-      editor.doc.commit();
-      failHydration();
-      await editor.start({ protocol: "librepaper.room.v3", vector: "", updates: [] });
-      assert.equal(state.canCloseAfterHydrationFailure, false, "the earlier receipt misses the latest edit");
-      editor.durable(encode(editor.doc.oplogVersion().encode()));
-      assert.equal(state.canCloseAfterHydrationFailure, mayClose);
-      assert.equal(state.serverDurable, false, "the server receipt says nothing about the unread copy");
-    } finally {
-      editor.leave();
-    }
-  }
-});
-
-// renameFile accepts the old asset id or text id and must not infer
-// existence from a LoroMap API that does not exist. Missing entries stay
-// absent, and a reader cannot use the legacy mutator to change the directory.
-{
-  const directory = createProjectSession({ send: () => {}, onState: () => {} });
-  const reader = createProjectSession({ send: () => {}, onState: () => {}, mayEdit: false });
-  try {
-    const textId = directory.addText("before.md", "body");
-    directory.renameFile(textId, "after.md");
-    assert.equal(directory.list().find((file) => file.id === textId)?.path, "after.md");
-
-    const sha = "a".repeat(64);
-    directory.putAsset("figure.png", sha);
-    directory.renameFile("figure.png", "renamed.png", "asset");
-    assert.equal(directory.list().some((file) => file.path === "figure.png"), false);
-    assert.equal(directory.list().find((file) => file.path === "renamed.png")?.sha, sha);
-
-    directory.renameFile("missing-id", "ghost.md");
-    directory.renameFile("missing-asset", "ghost.png", "asset");
-    assert.equal(directory.list().some((file) => file.path.startsWith("ghost")), false);
-    assert.throws(() => reader.renameFile("anything", "ghost.md", "text"), /read-only/);
-  } finally {
-    directory.leave();
-    reader.leave();
-  }
-}
-
 const first = projectIdentity({ server: "https://paper.example/path", slug: "paper", createdAt: "one" });
 const same = projectIdentity({ server: "https://paper.example", slug: "paper", createdAt: "one" });
 const recreated = projectIdentity({ server: "https://paper.example", slug: "paper", createdAt: "two" });
@@ -192,42 +101,6 @@ assert.throws(() => assertSameProject(first, recreated), { code: "project-identi
     directory.leave();
   }
 }
-
-test("projected text paths follow pending, imported and rules changes", () => {
-  const session = createProjectSession({ send: () => {} });
-  const main = session.addText("paper.md", "hello");
-  try {
-    assert.equal(session.pathOf(main), "paper.md");
-    assert.equal(session.idOf("paper.md"), main);
-
-    session.paths.set(main, "draft.md");
-    assert.equal(session.pathOf(main), "draft.md");
-    assert.equal(session.idOf("paper.md"), "");
-    session.paths.set(main, "paper.md");
-    session.doc.commit();
-    assert.equal(session.pathOf(main), "paper.md");
-
-    const peer = new LoroDoc();
-    const baseline = session.doc.oplogVersion();
-    peer.import(session.doc.export({ mode: "update" }));
-    peer.getMap("paths").set(main, "moved.md");
-    peer.commit();
-    session.doc.import(peer.export({ mode: "update", from: baseline }));
-    assert.equal(session.pathOf(main), "moved.md");
-    assert.equal(session.idOf("moved.md"), main);
-
-    session.setRules({ text_extensions: [".tex"], asset_extensions: [] });
-    assert.equal(session.pathOf(main), "");
-    assert.equal(session.idOf("moved.md"), "");
-    session.setRules({ text_extensions: [".md"], asset_extensions: [] });
-    assert.equal(session.pathOf(main), "moved.md");
-
-    session.removeFile(main);
-    assert.equal(session.pathOf(main), "");
-  } finally {
-    session.leave();
-  }
-});
 
 // `librepaper.room.v3`: join and gap handling (§6.2, §5 step 4, §14.2). A
 // base64 helper matching the wire encoding `project-session.js` uses
@@ -2095,5 +1968,132 @@ test("read-only asset calls cannot change the server document", async () => {
     }
   } finally {
     reader.leave();
+  }
+});
+
+test("durable coverage does not account for unread or deferred cache data", async () => {
+  for (const cache of [{ failed: true }, { deferredPieces: 1 }]) {
+    const reports = [];
+    const editor = createProjectSession({
+      send: () => {},
+      onState: (state) => reports.push(state),
+      persistence: { open: () => ({
+        hydration: Promise.resolve(),
+        hydrationFacts: () => cache,
+      }) },
+    });
+    try {
+      editor.addText("paper.md", "latest edits");
+      await editor.start({ protocol: "librepaper.room.v3", vector: "", updates: [] });
+      editor.durable(encode(editor.doc.oplogVersion().encode()));
+      assert.equal(reports.at(-1).pending, 0);
+      assert.equal(reports.at(-1).serverDurable, false);
+    } finally {
+      editor.leave();
+    }
+  }
+});
+
+test("failed hydration permits close only with a protected copy and durable live edits", async () => {
+  for (const [cache, mayClose] of [
+    [{ failed: true, deferredPieces: 0 }, false],
+    [{ failed: true, failedCopyPreserved: true }, false],
+    [{ failed: true, failedCopyPreserved: true, deferredPieces: 1 }, false],
+    [{ failed: true, failedCopyPreserved: true, deferredPieces: 0 }, true],
+  ]) {
+    let state;
+    let failHydration;
+    const hydration = new Promise(resolve => { failHydration = resolve; });
+    const failure = new Error("could not read saved edits");
+    const editor = createProjectSession({
+      send() {},
+      onState: (value) => { state = value; },
+      persistence: {
+        open(_doc, events) {
+          return {
+            hydration: hydration.then(() => events.failed(failure)),
+            hydrationFacts: () => cache,
+          };
+        },
+      },
+    });
+    try {
+      const file = editor.addText("paper.md", "first edit");
+      editor.durable(encode(editor.doc.oplogVersion().encode()));
+      assert.equal(state.canCloseAfterHydrationFailure, false, "the hydration target is not known yet");
+      editor.textOf(file).insert(0, "new ");
+      editor.doc.commit();
+      failHydration();
+      await editor.start({ protocol: "librepaper.room.v3", vector: "", updates: [] });
+      assert.equal(state.canCloseAfterHydrationFailure, false, "the earlier receipt misses the latest edit");
+      editor.durable(encode(editor.doc.oplogVersion().encode()));
+      assert.equal(state.canCloseAfterHydrationFailure, mayClose);
+      assert.equal(state.serverDurable, false, "the server receipt says nothing about the unread copy");
+    } finally {
+      editor.leave();
+    }
+  }
+});
+
+// renameFile accepts the old asset id or text id and must not infer
+// existence from a LoroMap API that does not exist. Missing entries stay
+// absent, and a reader cannot use the legacy mutator to change the directory.
+test("renameFile renames existing entries and rejects read-only sessions", () => {
+  const directory = createProjectSession({ send: () => {}, onState: () => {} });
+  const reader = createProjectSession({ send: () => {}, onState: () => {}, mayEdit: false });
+  try {
+    const textId = directory.addText("before.md", "body");
+    directory.renameFile(textId, "after.md");
+    assert.equal(directory.list().find((file) => file.id === textId)?.path, "after.md");
+
+    const sha = "a".repeat(64);
+    directory.putAsset("figure.png", sha);
+    directory.renameFile("figure.png", "renamed.png", "asset");
+    assert.equal(directory.list().some((file) => file.path === "figure.png"), false);
+    assert.equal(directory.list().find((file) => file.path === "renamed.png")?.sha, sha);
+
+    directory.renameFile("missing-id", "ghost.md");
+    directory.renameFile("missing-asset", "ghost.png", "asset");
+    assert.equal(directory.list().some((file) => file.path.startsWith("ghost")), false);
+    assert.throws(() => reader.renameFile("anything", "ghost.md", "text"), /read-only/);
+  } finally {
+    directory.leave();
+    reader.leave();
+  }
+});
+
+test("projected text paths follow pending, imported and rules changes", () => {
+  const session = createProjectSession({ send: () => {} });
+  const main = session.addText("paper.md", "hello");
+  try {
+    assert.equal(session.pathOf(main), "paper.md");
+    assert.equal(session.idOf("paper.md"), main);
+
+    session.paths.set(main, "draft.md");
+    assert.equal(session.pathOf(main), "draft.md");
+    assert.equal(session.idOf("paper.md"), "");
+    session.paths.set(main, "paper.md");
+    session.doc.commit();
+    assert.equal(session.pathOf(main), "paper.md");
+
+    const peer = new LoroDoc();
+    const baseline = session.doc.oplogVersion();
+    peer.import(session.doc.export({ mode: "update" }));
+    peer.getMap("paths").set(main, "moved.md");
+    peer.commit();
+    session.doc.import(peer.export({ mode: "update", from: baseline }));
+    assert.equal(session.pathOf(main), "moved.md");
+    assert.equal(session.idOf("moved.md"), main);
+
+    session.setRules({ text_extensions: [".tex"], asset_extensions: [] });
+    assert.equal(session.pathOf(main), "");
+    assert.equal(session.idOf("moved.md"), "");
+    session.setRules({ text_extensions: [".md"], asset_extensions: [] });
+    assert.equal(session.pathOf(main), "moved.md");
+
+    session.removeFile(main);
+    assert.equal(session.pathOf(main), "");
+  } finally {
+    session.leave();
   }
 });
