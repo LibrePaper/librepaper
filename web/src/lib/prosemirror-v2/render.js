@@ -123,7 +123,7 @@ export function renderObject(dom, object, { renderTypst, renderTypstBlock, rende
         if (typeof html !== "string" || !html) { fallback(); return; }
         try {
           // foreignObject carries the text labels of LaTeXML's TikZ pictures; the HTML inside it is still sanitized.
-          const clean = DOMPurify.sanitize(html, { USE_PROFILES: { html: true, mathMl: true, svg: true }, ADD_TAGS: ["foreignObject"], HTML_INTEGRATION_POINTS: { "annotation-xml": true, foreignobject: true } });
+          const clean = DOMPurify.sanitize(html, { USE_PROFILES: { html: true, mathMl: true, svg: true }, ADD_TAGS: ["foreignObject"], FORBID_TAGS: ["style", "link", "meta", "base"], HTML_INTEGRATION_POINTS: { "annotation-xml": true, foreignobject: true } });
           if (!clean.trim()) { fallback(); return; }
           const wrapper = dom.ownerDocument.createElement("div");
           wrapper.className = "pmv2-rendered-block";

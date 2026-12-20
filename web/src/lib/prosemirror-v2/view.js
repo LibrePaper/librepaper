@@ -27,6 +27,7 @@ import { planReplaceRange } from "./replace-range.js";
 import { planTypingStyle, typingStyleField } from "./typing-style.js";
 import { createSourceOverlay } from "./overlay.js";
 import { renderObject } from "./render.js";
+import { resolvedText } from "./resolved.js";
 import { createSearch } from "./search.js";
 import { figureNodeView, sourceNodeView } from "./figure.js";
 import { bindSourceControl } from "./source-control.js";
@@ -137,8 +138,8 @@ export function createNativeMathRenderer(project = null, getSource = () => "") {
 export function createEditor(host, { source = "", format = "markdown", onChange = () => false,
   onUndo = () => false, onRedo = () => false, onRejectedDraft = null, recoveryDraft = null, review = null, vim = false, onMode = () => {}, onUnsupported = () => {}, onSearch = () => {}, onSelection = () => {}, renderTypst, renderTypstBlock, renderLatexBlock, resolveImage, includeProject, cellOutputOptions = null, resolved = null } = {}) {
   let snapshot, previousProjection, objects, view, overlay, renderContext = "";
-  // The table is read by object views; its version tells them to re-render.
-  let resolvedTable = resolved, resolvedVersion = 0;
+  // The table is read by object views; each re-renders only when its own resolved text changes.
+  let resolvedTable = resolved;
   let inputScrollFrame = 0;
   let landing = null, landingTimer = null;
   const clearLanding = () => { if (landingTimer != null) clearTimeout(landingTimer); landingTimer = null; landing = null; };
@@ -630,7 +631,9 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     // still owns the complete, untouched native from/to range.
     const blockFrom = () => node.isInline ? undefined : objects.get(node.attrs.owner)?.from;
     let renderedFrom = blockFrom();
-    let renderedAttrs = node.attrs, renderedFormat = format, renderedContext = renderContext, renderedMacros = macroSet.key, renderedResolved = resolvedVersion;
+    // Only an inline object's text depends on the reference table; a block the compiler draws ignores it.
+    const resolvedAt = () => node.isInline ? resolvedText(node.attrs.text, format, resolvedTable) : null;
+    let renderedAttrs = node.attrs, renderedFormat = format, renderedContext = renderContext, renderedMacros = macroSet.key, renderedResolved = resolvedAt();
     const readInclude = project => node.attrs.include
       ? includedSource(project === undefined ? includeProject?.() : project, node.attrs.include, format) : null;
     let included = readInclude(undefined);
@@ -657,14 +660,14 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
       const nextIncluded = readInclude(project);
       const { text, displayText, presentation, count } = node.attrs;
       if (text === renderedAttrs.text && displayText === renderedAttrs.displayText && presentation === renderedAttrs.presentation &&
-          count === renderedAttrs.count && format === renderedFormat && renderContext === renderedContext && macroSet.key === renderedMacros && renderedResolved === resolvedVersion && nextIncluded === included && blockFrom() === renderedFrom) return;
+          count === renderedAttrs.count && format === renderedFormat && renderContext === renderedContext && macroSet.key === renderedMacros && renderedResolved === resolvedAt() && nextIncluded === included && blockFrom() === renderedFrom) return;
       included = nextIncluded;
       cleanup();
       renderedAttrs = node.attrs;
       renderedFormat = format;
       renderedContext = renderContext;
       renderedMacros = macroSet.key;
-      renderedResolved = resolvedVersion;
+      renderedResolved = resolvedAt();
       renderedFrom = blockFrom();
       cleanup = render();
     };
@@ -980,7 +983,6 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     setResolved(table) {
       if ((table ?? null) === resolvedTable) return;
       resolvedTable = table ?? null;
-      resolvedVersion++;
       for (const refresh of objectRefreshers) refresh();
     },
     setQuartoResults(next) {
