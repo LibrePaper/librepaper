@@ -16,7 +16,8 @@ import { dirname, join, resolve } from "node:path";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { contentType, loroAlias } from "../helpers/loro.mjs";
-import { chromiumTargets, spawnChromium, stopBrowserProcess, removeTemporary } from "../helpers/browser-driver.mjs";
+import { connectChromiumPage } from "../helpers/chromium-page.mjs";
+import { pause, spawnChromium, stopBrowserProcess, removeTemporary } from "../helpers/browser-driver.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = dirname(dirname(dirname(here)));
@@ -203,55 +204,15 @@ try {
     "--no-sandbox",
     "--disable-gpu",
   ]);
-  const wait = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
-  let browserInfo;
-  for (let attempt = 0; attempt < 100; attempt++) {
-    try {
-      browserInfo = await chromiumTargets(profile, port);
-      break;
-    } catch {
-      await wait(100);
-    }
-  }
-  const page = browserInfo?.find((target) => target.type === "page");
-  if (!page) throw new Error("Chromium did not expose a page target");
-  socket = new WebSocket(page.webSocketDebuggerUrl);
-  await new Promise((resolve, reject) => {
-    socket.addEventListener("open", resolve, { once: true });
-    socket.addEventListener("error", reject, { once: true });
-  });
-
-  let sequence = 0;
-  const pending = new Map();
-  socket.addEventListener("message", (event) => {
-    const message = JSON.parse(event.data);
-    const resolve = pending.get(message.id);
-    if (resolve) {
-      pending.delete(message.id);
-      resolve(message);
-    }
-  });
-  const send = (method, params = {}) => new Promise((resolve) => {
-    const id = ++sequence;
-    pending.set(id, resolve);
-    socket.send(JSON.stringify({ id, method, params }));
-  });
-  const evaluate = async (expression) => {
-    const message = await send("Runtime.evaluate", {
-      expression,
-      awaitPromise: true,
-      returnByValue: true,
-    });
-    if (message.result?.exceptionDetails) throw new Error(JSON.stringify(message.result.exceptionDetails));
-    return message.result.result.value;
-  };
-
+  const page = await connectChromiumPage(profile, port);
+  socket = page.socket;
+  const { send, evaluate } = page;
   await send("Page.navigate", { url: `http://127.0.0.1:${httpPort}/` });
   let ready = false;
   for (let attempt = 0; attempt < 100; attempt++) {
     ready = await evaluate("Boolean(window.paletteCheckReady && document.querySelector('.cm-editor'))");
     if (ready) break;
-    await wait(100);
+    await pause(100);
   }
   assert.equal(ready, true, "Editor did not mount in Chromium");
   await send("Emulation.setDeviceMetricsOverride", { width: 1000, height: 700, deviceScaleFactor: 1, mobile: false });
@@ -271,8 +232,8 @@ try {
       })()`);
       await evaluate("new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(true))))");
       const shot = await send("Page.captureScreenshot", { format: "png" });
-      assert.ok(shot.result?.data, `no screenshot for ${palette} ${mode}`);
-      writeFileSync(join(shots, `${palette}-${mode}.png`), Buffer.from(shot.result.data, "base64"));
+      assert.ok(shot?.data, `no screenshot for ${palette} ${mode}`);
+      writeFileSync(join(shots, `${palette}-${mode}.png`), Buffer.from(shot.data, "base64"));
     }
   }
   assert.equal(failures.length, 0, ["Palette contrast floors missed:", ...failures].join("\n"));

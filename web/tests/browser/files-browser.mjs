@@ -9,7 +9,8 @@ import { dirname, join } from "node:path";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { zip } from "../../src/lib/zip.js";
-import { chromiumTargets, spawnChromium, stopBrowserProcess, removeTemporary } from "../helpers/browser-driver.mjs";
+import { connectChromiumPage } from "../helpers/chromium-page.mjs";
+import { pause, spawnChromium, stopBrowserProcess, removeTemporary } from "../helpers/browser-driver.mjs";
 
 // The paper somebody arrives with. Dropped on the explorer it is the files
 // inside it: the wrapper folder gone, Quarto's rendered output left behind.
@@ -459,61 +460,21 @@ try {
     "--no-sandbox",
     "--disable-gpu",
   ]);
-  const wait = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
-  let browserInfo;
-  for (let attempt = 0; attempt < 100; attempt++) {
-    try {
-      browserInfo = await chromiumTargets(profile, port);
-      break;
-    } catch {
-      await wait(100);
-    }
-  }
-  const page = browserInfo?.find((target) => target.type === "page");
-  if (!page) throw new Error("Chromium did not expose a page target");
-  socket = new WebSocket(page.webSocketDebuggerUrl);
-  await new Promise((resolve, reject) => {
-    socket.addEventListener("open", resolve, { once: true });
-    socket.addEventListener("error", reject, { once: true });
-  });
-
-  let sequence = 0;
-  const pending = new Map();
-  socket.addEventListener("message", (event) => {
-    const message = JSON.parse(event.data);
-    const resolve = pending.get(message.id);
-    if (resolve) {
-      pending.delete(message.id);
-      resolve(message);
-    }
-  });
-  const send = (method, params = {}) => new Promise((resolve) => {
-    const id = ++sequence;
-    pending.set(id, resolve);
-    socket.send(JSON.stringify({ id, method, params }));
-  });
-  const evaluate = async (expression) => {
-    const message = await send("Runtime.evaluate", {
-      expression,
-      awaitPromise: true,
-      returnByValue: true,
-    });
-    if (message.result?.exceptionDetails) throw new Error(JSON.stringify(message.result.exceptionDetails));
-    return message.result.result.value;
-  };
-
+  const page = await connectChromiumPage(profile, port);
+  socket = page.socket;
+  const { send, evaluate } = page;
   await send("Page.navigate", { url: `http://127.0.0.1:${httpPort}/` });
   let ready = false;
   for (let attempt = 0; attempt < 100; attempt++) {
     ready = await evaluate("Boolean(window.filesCheckReady && document.querySelector('[role=tree]'))");
     if (ready) break;
-    await wait(100);
+    await pause(100);
   }
   assert.equal(ready, true, "Editor did not mount in Chromium");
   assert.equal(await evaluate("contextCheck()"), true);
   if (process.env.FILES_MENU_SCREENSHOT) {
     const menuScreenshot = await send("Page.captureScreenshot", { format: "png" });
-    writeFileSync(process.env.FILES_MENU_SCREENSHOT, Buffer.from(menuScreenshot.result.data, "base64"));
+    writeFileSync(process.env.FILES_MENU_SCREENSHOT, Buffer.from(menuScreenshot.data, "base64"));
   }
   await send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape" });
   await send("Input.dispatchKeyEvent", { type: "keyUp", key: "Escape", code: "Escape" });
@@ -522,7 +483,7 @@ try {
   await send("Input.dispatchKeyEvent", { type: "keyUp", key: "Escape", code: "Escape" });
   await evaluate("document.body.style.paddingTop = '0px'");
   const screenshot = await send("Page.captureScreenshot", { format: "png" });
-  if (process.env.FILES_SCREENSHOT) writeFileSync(process.env.FILES_SCREENSHOT, Buffer.from(screenshot.result.data, "base64"));
+  if (process.env.FILES_SCREENSHOT) writeFileSync(process.env.FILES_SCREENSHOT, Buffer.from(screenshot.data, "base64"));
   const result = await evaluate("filesCheck()");
   assert.equal(result.passed, true);
   await evaluate("sharingSetup()");
@@ -530,7 +491,7 @@ try {
     await send("Emulation.setDeviceMetricsOverride", { width: 900, height: 820, deviceScaleFactor: 1, mobile: false });
     await evaluate("new Promise(r => setTimeout(r, 100))");
     const shot = await send("Page.captureScreenshot", { format: "png" });
-    writeFileSync(process.env.SHARE_SCREENSHOT, Buffer.from(shot.result.data, "base64"));
+    writeFileSync(process.env.SHARE_SCREENSHOT, Buffer.from(shot.data, "base64"));
   }
   await send("Emulation.setDeviceMetricsOverride", { width: 780, height: 437, deviceScaleFactor: 1, mobile: false });
   assert.equal(await evaluate("sharingCheck()"), true);
@@ -540,7 +501,7 @@ try {
     await send("Emulation.setDeviceMetricsOverride", { width: 900, height: 900, deviceScaleFactor: 1, mobile: false });
     await evaluate("document.querySelector('.share-sidebar').style.cssText = 'width:384px;height:800px;background:var(--color-sidebar)' ");
     const shot = await send("Page.captureScreenshot", { format: "png" });
-    writeFileSync(process.env.SHARE_SCREENSHOT, Buffer.from(shot.result.data, "base64"));
+    writeFileSync(process.env.SHARE_SCREENSHOT, Buffer.from(shot.data, "base64"));
   }
   console.log("files-browser: creation, nesting, rename, keyboard, drag/drop, move dialog, duplication, delete, uploads, collisions, read-only, sharing and navbar passed");
 } finally {
