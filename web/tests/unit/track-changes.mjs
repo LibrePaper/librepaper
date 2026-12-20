@@ -1525,6 +1525,49 @@ twoPeers("touching");
   assert.equal([...doc.getMap(CHANGES).values()].every((v) => !(v instanceof LoroMap)), true);
 }
 
+// Listing many files groups the global records once and keeps normal per-file
+// ordering, including legacy rows. A second listing reuses cached resolutions.
+{
+  const doc = makeDoc("abc");
+  const files = doc.getMap("files");
+  for (const id of ["f2", "f3", "f4"]) {
+    const body = files.setContainer(id, new LoroText());
+    body.insert(0, "abc");
+  }
+  for (const id of ["f2", "f3", "f4"]) trackedSplice(doc, id, 1, 1, id, ME);
+  const legacyText = files.get("f3");
+  doc.getMap(CHANGES).set("legacy-f3", { file: "f3", who: "legacy", author: "Legacy", at: 1, run: null, start: legacyText.getCursor(1, -1).encode(), end: null, deleted: "z" });
+  doc.commit();
+  const originalEntries = LoroMap.prototype.entries;
+  const originalGetCursorPos = doc.getCursorPos;
+  let globalScans = 0;
+  let cursorResolutions = 0;
+  LoroMap.prototype.entries = function (...args) {
+    if (this.id === doc.getMap(CHANGES).id) globalScans += 1;
+    return originalEntries.apply(this, args);
+  };
+  doc.getCursorPos = function (...args) {
+    cursorResolutions += 1;
+    return originalGetCursorPos.apply(this, args);
+  };
+  let rows;
+  try {
+    rows = listChanges(doc);
+    assert.equal(globalScans, 1, "one global changes-map scan per list refresh");
+    assert.ok(cursorResolutions > 0, "the first listing resolves file cursors");
+    globalScans = 0;
+    cursorResolutions = 0;
+    assert.deepEqual(listChanges(doc), rows, "same-version listing reuses resolved file states");
+    assert.equal(globalScans, 1, "cached resolution still needs only the grouping scan");
+    assert.equal(cursorResolutions, 0, "the second listing uses cached file resolutions");
+  } finally {
+    LoroMap.prototype.entries = originalEntries;
+    doc.getCursorPos = originalGetCursorPos;
+  }
+  assert.deepEqual(rows.map((r) => [r.file, r.inserted, r.deleted]).sort(([a], [b]) => a.localeCompare(b)),
+    [["f2", "f2", ""], ["f3", "", "z"], ["f3", "f3", ""], ["f4", "f4", ""]]);
+}
+
 // ---------------------------------------------------------------------------
 // The resolved state is cached per document version
 

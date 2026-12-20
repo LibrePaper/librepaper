@@ -402,9 +402,10 @@ const byRank = (a, b) => a.rank - b.rank || (a.id < b.id ? -1 : a.id > b.id ? 1 
  *
  * @param {import("loro-crdt").LoroDoc} doc
  * @param {string} fileId
+ * @param {Array<[string, any]> | null} [entries] Records already grouped for this file.
  * @returns {{ changes: ResolvedChange[], gaps: ResolvedGap[], orphans: OrphanFragment[] }}
  */
-export function resolveFile(doc, fileId) {
+export function resolveFile(doc, fileId, entries = null) {
   const text = fileText(doc, fileId);
   if (!text) return { changes: [], gaps: [], orphans: [] };
   const body = text.toString();
@@ -413,7 +414,7 @@ export function resolveFile(doc, fileId) {
   // Records of the earlier model are plain values; they are read as the
   // change and fragments they stand for, and rewritten in the new form only
   // when something has to be written to them (`convertLegacy`).
-  const legacy = legacyRecords(doc, fileId);
+  const legacy = legacyRecords(doc, fileId, entries);
   for (const { change: c, fragments: fs } of expandLegacy(legacy)) {
     for (const f of fs) {
       const pos = cursorPos(doc, text, f.start);
@@ -437,7 +438,8 @@ export function resolveFile(doc, fileId) {
     }
     changes.push({ id: c.id, who: c.who, author: c.author, run: c.run ?? null, at: c.at, from, to, stale, staleStart, staleEnd, hasCursor: true, legacy: true });
   }
-  for (const [id, entry] of doc.getMap(CHANGES).entries()) {
+  const records = entries ?? doc.getMap(CHANGES).entries();
+  for (const [id, entry] of records) {
     if (!(entry instanceof loroClasses.LoroMap)) continue;
     const value = /** @type {any} */ (entry);
     if (value.get("file") !== fileId) continue;
@@ -545,13 +547,14 @@ const resolvedCache = new WeakMap();
  *
  * @param {import("loro-crdt").LoroDoc} doc
  * @param {string} fileId
+ * @param {Array<[string, any]> | null} [entries] Records already grouped for this file.
  * @returns {{ changes: ResolvedChange[], gaps: ResolvedGap[], orphans: OrphanFragment[] }}
  */
-export function resolveFileCached(doc, fileId) {
+export function resolveFileCached(doc, fileId, entries = null) {
   const clock = doc.opCount();
   const entry = resolvedCache.get(doc)?.get(fileId);
   if (entry && entry.clock === clock) return entry.state;
-  const state = resolveFile(doc, fileId);
+  const state = resolveFile(doc, fileId, entries);
   adoptAt(doc, fileId, clock, state);
   return state;
 }
@@ -609,10 +612,10 @@ export function shiftResolved(state, edits) {
 }
 
 // The plain-value records of the earlier model in one file, by id.
-function legacyRecords(doc, fileId) {
+function legacyRecords(doc, fileId, entries = null) {
   /** @type {Map<string, any>} */
   const out = new Map();
-  for (const [id, entry] of doc.getMap(CHANGES).entries()) {
+  for (const [id, entry] of entries ?? doc.getMap(CHANGES).entries()) {
     const value = /** @type {any} */ (entry);
     if (!value || value instanceof loroClasses.LoroMap || value.file !== fileId) continue;
     if (typeof value.deleted !== "string" || !(value.start instanceof Uint8Array)) continue;
@@ -730,10 +733,11 @@ function deletedOf(gaps, id) {
  *
  * @param {import("loro-crdt").LoroDoc} doc
  * @param {string} fileId
+ * @param {Array<[string, any]> | null} [entries] Records already grouped for this file.
  * @returns {Row[]}
  */
-export function resolveChanges(doc, fileId) {
-  const { changes, gaps } = resolveFileCached(doc, fileId);
+export function resolveChanges(doc, fileId, entries = null) {
+  const { changes, gaps } = resolveFileCached(doc, fileId, entries);
   return changes.map(({ stale, staleStart, staleEnd, hasCursor, legacy, ...c }) => ({ ...c, deleted: deletedOf(gaps, c.id) }));
 }
 
@@ -744,16 +748,21 @@ export function resolveChanges(doc, fileId) {
  */
 export function listChanges(doc) {
   const out = [];
-  const seen = new Set();
-  for (const [, value] of doc.getMap(CHANGES).entries()) {
-    // Legacy records are plain values and name their file too.
+  const grouped = new Map();
+  // Bucket both record formats once. A per-file resolve then sees just this
+  // file's records, while preserving the map's insertion order within it.
+  for (const [id, value] of doc.getMap(CHANGES).entries()) {
     const file = value instanceof loroClasses.LoroMap ? value.get("file") : /** @type {any} */ (value)?.file;
-    if (typeof file !== "string" || seen.has(file)) continue;
-    seen.add(file);
+    if (typeof file !== "string") continue;
+    let bucket = grouped.get(file);
+    if (!bucket) grouped.set(file, (bucket = []));
+    bucket.push([id, value]);
+  }
+  for (const [file, records] of grouped) {
     const text = fileText(doc, file);
     if (!text) continue;
     const body = text.toString();
-    for (const c of resolveChanges(doc, file)) out.push({ ...c, file, inserted: body.slice(c.from, c.to) });
+    for (const c of resolveChanges(doc, file, records)) out.push({ ...c, file, inserted: body.slice(c.from, c.to) });
   }
   return out;
 }
