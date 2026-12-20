@@ -6,6 +6,7 @@ import "katex/dist/katex.min.css";
 import katexCss from "katex/dist/katex.min.css?inline";
 import "./render.css";
 import { resolvedText } from "./resolved.js";
+import { typstRenderable } from "./typst-blocks.js";
 
 const renders = new WeakMap();
 // Keep KaTeX descendants outside the editable DOM traversal when the browser moves the caret.
@@ -49,10 +50,10 @@ export function mathObject({ source, format, inline }) {
  * Render only presentation, never native source or owner identity.
  * @param {HTMLElement} dom Dedicated object-content element; its listeners stay with the caller.
  * @param {{source: string, format: string, inline: boolean, presentation?: string | null, displayText?: string | null, count?: number | null}} object
- * @param {{renderTypst?: (source: string, options: {inline: boolean, signal: AbortSignal}) => string | null | Promise<string | null>, macros?: Record<string, string>, resolved?: import("./resolved.js").Resolved | null}} options
+ * @param {{renderTypst?: (source: string, options: {inline: boolean, signal: AbortSignal}) => string | null | Promise<string | null>, renderTypstBlock?: (source: string, options: {signal: AbortSignal}) => string | null | Promise<string | null>, macros?: Record<string, string>, resolved?: import("./resolved.js").Resolved | null}} options
  * @returns {() => void} Invalidate pending work without clearing a newer render.
  */
-export function renderObject(dom, object, { renderTypst, macros, resolved = null } = {}) {
+export function renderObject(dom, object, { renderTypst, renderTypstBlock, macros, resolved = null } = {}) {
   renders.get(dom)?.();
   const controller = new AbortController();
   let active = true;
@@ -104,7 +105,7 @@ export function renderObject(dom, object, { renderTypst, macros, resolved = null
       };
       dom.replaceChildren(...(logo === "LaTeX" ? ["L", letter("a")] : []), "T", letter("e"), "X");
     }
-    dom.classList.remove("pmv2-rendered-math", "pmv2-rendered-display");
+    dom.classList.remove("pmv2-rendered-math", "pmv2-rendered-display", "pmv2-rendered-typst-block");
     if (plain != null) {
       dom.classList.add("pmv2-resolved");
       dom.title = object.source;
@@ -112,6 +113,26 @@ export function renderObject(dom, object, { renderTypst, macros, resolved = null
     } else if (logo || makeTitle) dom.setAttribute("aria-description", logo ?? object.source);
     else dom.removeAttribute("aria-description");
   };
+  // A Typst call is drawn by the compiler as a block; the previous drawing stays until the new one lands.
+  if (renderTypstBlock && typstRenderable(object) && !orgSource && object.presentation !== "code" && !object.inline) {
+    if (!dom.classList.contains("pmv2-rendered-typst-block")) dom.textContent = object.source;
+    Promise.resolve().then(() => active ? renderTypstBlock(object.source, { signal: controller.signal }) : null)
+      .then(html => {
+        if (!active) return;
+        if (typeof html !== "string" || !html) { fallback(); return; }
+        try {
+          const clean = DOMPurify.sanitize(html, { USE_PROFILES: { html: true, mathMl: true, svg: true } });
+          if (!clean.trim()) { fallback(); return; }
+          const wrapper = dom.ownerDocument.createElement("div");
+          wrapper.className = "pmv2-rendered-block";
+          wrapper.innerHTML = clean;
+          dom.replaceChildren(wrapper);
+          dom.classList.add("pmv2-rendered-typst-block");
+          dom.setAttribute("aria-description", object.source);
+        } catch { fallback(); }
+      }, fallback);
+    return cleanup;
+  }
   const math = orgSource || object.presentation === "code" ? null : mathObject(object);
   if (!math) { fallback(); return cleanup; }
   // Retain the previous rendering while a native compiler request is pending.

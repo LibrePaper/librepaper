@@ -39,7 +39,7 @@ export function createAppEditor(host, { source, format, onChange, onUndo, onRedo
   const nativeMath = format === "typst" ? createNativeMathRenderer(project, () => editor.getSource()) : null;
   let editor;
   const ime = createImeHost({ source, format, editor: () => editor, accept: onChange, reject: (record, reason) => editor.retainDraft(record, reason), mapSelection: mapHostSelection });
-  editor = createEditor(host, { source, format, onChange: ime.change, onUndo, onRedo, onRejectedDraft, recoveryDraft, review, vim, onMode, onUnsupported, onSearch, renderTypst: nativeMath?.render, resolveImage: path => figureAsset(project, path, format), includeProject: project, cellOutputOptions: format === "quarto" ? { results: quartoResults, project, labels } : null, resolved,
+  editor = createEditor(host, { source, format, onChange: ime.change, onUndo, onRedo, onRejectedDraft, recoveryDraft, review, vim, onMode, onUnsupported, onSearch, renderTypst: nativeMath?.render, renderTypstBlock: nativeMath?.renderBlock, resolveImage: path => figureAsset(project, path, format), includeProject: project, cellOutputOptions: format === "quarto" ? { results: quartoResults, project, labels } : null, resolved,
     onSelection(selection) { if (!ime.active) onSelect?.({ ...selection, ...headingState(host.pmV2?.getSnapshot(), selection), maxHeading: maxHeadingLevel(format) }); } });
   host.pmV2.getSource = ime.getSource;
   const detachProject = subscribeProject?.(editor.refreshProject);

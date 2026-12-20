@@ -25,3 +25,9 @@
   background: var(--lp-code-bg);
   color: var(--lp-code-ink);
 }
+
+/* A Typst call drawn by the compiler: block-level, scrolls rather than overflowing the column. */
+.pmv2-rendered-typst-block > .pmv2-rendered-block {
+  display: block;
+  overflow-x: auto;
+}
