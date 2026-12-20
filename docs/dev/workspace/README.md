@@ -3,7 +3,7 @@
 Reader composes project services and owns the browser page. Source, Visual, and Neovim through the CLI bridge share document behavior over Loro. The workspace changes preserve the server protocol, project data, and storage model.
 
 - Current contracts are in [sessions](session.md), [editing](editing.md), [rendering](rendering.md), and [Reader ownership](reader-ownership.md).
-- Release requirements are in [compatibility](compatibility.md) and the [work order](work-order.md). See [Stage 25](stage-25.md) for the latest decisions and qualification and [Stage 24](stage-24.md), [Stage 23](stage-23.md), and [Stage 22](stage-22.md) for earlier results.
+- Release requirements are in [compatibility](compatibility.md) and the [work order](work-order.md). See [Stage 32](stage-32.md) for changes since [Stage 25](stage-25.md). Earlier results are in [Stage 24](stage-24.md), [Stage 23](stage-23.md), and [Stage 22](stage-22.md).
 - Earlier results are in the [extraction notes](extraction.md). [Languages](languages.md) and [Git](git.md) cover independent work.
 
 ## Shape and ownership
@@ -73,6 +73,7 @@ Stages 0–9 established the safety probes and reader baseline, then moved lifec
 | 23 | The live binding and retained editing lifetime were simplified, offline recovery gained role-scoped caches and a recovery archive, and explicit Run and comparisons gained narrower owners. [Stage 23 evidence](stage-23.md) |
 | 24 | Deployment coverage expanded for discussion, history, access changes and cross-client editing. The qualification record includes reproduction commands and limits. [Stage 24](stage-24.md) |
 | 25 | Session, editing and preview boundaries were simplified, and unused renderer and editing paths were removed. [Stage 25](stage-25.md) |
+| 26–32 | Insert, search, review, and candidate render guards were tightened. Live language coverage replaced legacy adapter coverage, and unused scanners and tokenizers were removed. [Stage 32](stage-32.md) |
 
 Use one rollback rule throughout. Revert the last change and release the prior compatible build. Test the return in the same browser profile with its IndexedDB, service worker, cached offline shell, and pending work intact. The prior build must open and deliver pending edits once. Preserve recoverable local bytes and reconcile later confirmed server edits. A server backup is for a demonstrated server data incident, with document-scoped repair where possible.
 
