@@ -238,11 +238,13 @@ function sourceLog() {
   const sentA = [];
   const joiner = createProjectSession({ send: (message) => sentA.push(message), onState: () => {}, presenceId: () => "join-empty" });
   try {
-    await joiner.start({ protocol: "librepaper.room.v3", vector: encode(head.encode()), base: encode(base), updates: [] });
+    const baseFrame = { protocol: "librepaper.room.v3", vector: encode(head.encode()), base: encode(base), updates: [] };
+    assert.equal(await joiner.receiveJoin("doc-state", baseFrame), false);
     assert.equal(joiner.joined, false, "base-only doc-state does not complete the advertised full join vector");
     assert.equal(sentA.filter((message) => message.type === "doc-update").length, 0,
       "catch-up waits until the advertised rows have arrived");
-    await joiner.rows({ protocol: "librepaper.room.v3", vector: encode(head.encode()), updates: [encode(row1), encode(row2)] });
+    const rowFrame = { protocol: "librepaper.room.v3", vector: encode(head.encode()), updates: [encode(row1), encode(row2)] };
+    assert.equal(await joiner.receiveJoin("doc-rows", rowFrame), true);
     assert.equal(bodyOf(joiner), text, "importing the base and then both rows reproduces the source's text");
     assert.equal(joiner.joined, true);
     assert.equal(sentA.filter((message) => message.type === "doc-update").length, 1,

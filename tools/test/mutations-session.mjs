@@ -126,8 +126,8 @@ export const mutations = [
   {
     name: "accept an older protocol on the join state",
     file, suites,
-    before: 'if (state.protocol !== "librepaper.room.v3") {',
-    after: 'if (!["librepaper.room.v2", "librepaper.room.v3"].includes(state.protocol)) {',
+    before: 'if (frame.protocol !== "librepaper.room.v3") {',
+    after: 'if (!["librepaper.room.v2", "librepaper.room.v3"].includes(frame.protocol)) {',
   },
   {
     name: "merge participants by browser tab instead of account",

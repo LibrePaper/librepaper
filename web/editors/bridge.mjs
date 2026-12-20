@@ -376,16 +376,8 @@ async function openProject(params = {}) {
     try {
       switch (frame.type) {
         case "doc-state":
-          await session.start(frame);
-          if (session.joined) {
-            await modules.api?.refresh?.();
-            await modules.edits?.refresh?.();
-            joinedResolve?.();
-          }
-          return;
         case "doc-rows":
-          await session.rows(frame);
-          if (session.joined) {
+          if (await session.receiveJoin(frame.type, frame) && session.joined) {
             await modules.api?.refresh?.();
             await modules.edits?.refresh?.();
             joinedResolve?.();

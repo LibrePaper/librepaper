@@ -16,8 +16,10 @@ function fakeSession() {
   const calls = [];
   const session = {
     calls,
-    start: async (event) => { calls.push(["start", event]); if (session.failWith) throw session.failWith; },
-    rows: async (event) => { calls.push(["rows", event]); if (session.failWith) throw session.failWith; },
+    receiveJoin: async (kind, event) => {
+      calls.push([kind, event]);
+      if (session.failWith) throw session.failWith;
+    },
     gap: (vector) => calls.push(["gap", vector]),
     apply: (update) => calls.push(["apply", update]),
     applyPresence: (update) => calls.push(["presence", update]),
@@ -40,7 +42,14 @@ function harness(overrides = {}) {
         options,
         closed: 0,
         close() { this.closed++; },
-        start(document_) { log.push(["collaboration.start", document_.role]); const session = fakeSession(); sessions.push(session); return session; },
+        start(document_) {
+          log.push(["collaboration.start", document_.role]);
+          if (!options.sourceSync) return null;
+          const session = fakeSession();
+          sessions.push(session);
+          options.onSession(session);
+          return session;
+        },
       };
       made.push(collaboration);
       return collaboration;
@@ -384,10 +393,12 @@ test("an unread suggestion cache blocks save reassurance", async () => {
   await lifecycle.start({ role: "editor" });
   const session = sessions[0];
   assert.equal(lifecycle.receive({ type: "doc-state", count: 4 }), true);
+  assert.deepEqual(session.calls.at(-1), ["doc-state", { type: "doc-state", count: 4 }]);
   assert.equal(lifecycle.state.peers, 4);
   await tick();
   assert.equal(painted.length, 1);
   assert.equal(lifecycle.receive({ type: "doc-rows" }), true);
+  assert.deepEqual(session.calls.at(-1), ["doc-rows", { type: "doc-rows" }]);
   await tick();
   assert.equal(painted.length, 2);
   for (const [event, expected] of [
@@ -413,7 +424,7 @@ test("an unread suggestion cache blocks save reassurance", async () => {
   const slow = harness({ paint: () => painted.push("late") });
   await slow.lifecycle.start({ role: "editor" });
   let release;
-  slow.sessions[0].start = () => new Promise((resolve) => { release = resolve; });
+  slow.sessions[0].receiveJoin = () => new Promise((resolve) => { release = resolve; });
   slow.lifecycle.receive({ type: "doc-state" });
   slow.made[0].options.onSession(fakeSession());
   release();
@@ -487,3 +498,22 @@ test("save status rejects a zero pending count with an explicit negative durable
 }
 
 console.log("opening-sequence: role order, room events, session frames, reports and risk passed");
+
+test("a newer opening installs its session once even when an older module load finishes late", async () => {
+  let resolveFirst;
+  let loads = 0;
+  const installed = [];
+  const { lifecycle, made } = harness({
+    loadCollab: () => ++loads === 1
+      ? new Promise(resolve => { resolveFirst = resolve; })
+      : Promise.resolve({ fake: true }),
+    onSession: session => installed.push(session),
+  });
+  const old = lifecycle.start({ role: "editor" });
+  await lifecycle.start({ role: "owner" });
+  resolveFirst({ fake: true });
+  await old;
+  assert.equal(made.length, 1);
+  assert.deepEqual(installed, [lifecycle.session]);
+  await lifecycle.close();
+});

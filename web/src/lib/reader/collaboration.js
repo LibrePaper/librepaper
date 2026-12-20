@@ -130,7 +130,7 @@ export function createReaderCollaboration({
   function send(message) {
     if (disposed || invalidated) return undefined;
     // Updates made while a socket is reconnecting remain in the local
-    // document. `start()` catches them up after the server identity check.
+    // document. The join catches them up after the server identity check.
     if (message.type?.startsWith("doc-update") && !session?.joined) return undefined;
     return room?.send(message);
   }
@@ -182,13 +182,6 @@ export function createReaderCollaboration({
     filesCleanup = active.onFiles((events, by) => { if (live()) onFiles(events, active, by); });
     presenceCleanup = active.ephemeral.subscribe(() => { if (live()) onAwareness(active); });
     onSession(active);
-    // Reader/commenter sessions use this socket only for rendered
-    // annotations. They receive the initial comment hello, but never send a
-    // document open request or receive source state.
-    if (sourceSync) {
-      // Counted only when the socket took the open; with no room yet, nothing was sent.
-      if (room?.send(active.open())?.ok) opensSent += 1;
-    }
     return active;
   }
 

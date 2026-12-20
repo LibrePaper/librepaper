@@ -20,6 +20,7 @@
 // identity, and a deep proxy would never be equal to it.
 
 import { m } from "../paraglide/messages.js";
+import { createGeneration } from "../generation.js";
 import { createReaderCollaboration } from "./collaboration.js";
 
 /**
@@ -143,6 +144,7 @@ export function createOpening({
   let closePromise = null;
   let tearingDown = false;
   let roomRetired = false;
+  const openings = createGeneration();
 
   /// What the page hears from a session joined to a room.
   function sessionEvents() {
@@ -238,10 +240,13 @@ export function createOpening({
     /// Join the room. The CRDT is loaded only when the role syncs the source.
     async start(document_, { sourceSync = true } = {}) {
       if (state.closing) return;
+      const stale = openings.begin();
       collaboration?.close();
+      collaboration = null;
+      session = null;
       const collab = sourceSync ? await loadCollab() : null;
-      // Awaiting the module gave the reader time to be torn down or replaced.
-      if (disposed() || state.closing) return;
+      // Awaiting the module gives a newer opening or teardown time to win.
+      if (disposed() || state.closing || stale()) return;
       collaboration = createCollaboration({
         slug,
         key,
@@ -266,7 +271,8 @@ export function createOpening({
         onDocumentChanged: (reason, latest) => { if (!state.closing) onDocumentChanged(reason, latest); },
         onUnjoinable: (info) => { if (!state.closing) onUnjoinable(info); },
       });
-      session = collaboration.start(document_);
+      // onSession installs the session before the collaboration opens its socket.
+      collaboration.start(document_);
       if (seed) await seed(session);
     },
 
@@ -323,38 +329,13 @@ export function createOpening({
     /// see the current text -- and sends none of it.
     receive(event) {
       if (roomRetired || (state.closing && event.type !== "doc-ack" && event.type !== "doc-durable")) return false;
-      if (event.type === "doc-state") {
+      if (event.type === "doc-state" || event.type === "doc-rows") {
         const active = session;
-        active
-          ?.start(event)
-          .then(() => {
-            if (state.closing || active !== session) return;
-            paint();
-          })
-          .catch((error) => {
-            if (!state.closing) openFailed(error);
-          });
-        state.peers = event.count || 1;
-        return true;
-      }
-      if (event.type === "doc-rows") {
-        // The rows this browser's vector did not cover, plus whatever is still
-        // in the server's buffer (§6.2). It is a join like `doc-state`, and it
-        // is awaited the same way: `doc-rows` can arrive as the whole join
-        // reply on its own, so `session.rows` awaits hydration itself, and it
-        // is sequenced behind any `start` that is still mid-fetch for a
-        // referenced base (project-session.js `joinGate`), so it can no longer
-        // be assumed synchronous.
-        const active = session;
-        active
-          ?.rows(event)
-          .then(() => {
-            if (state.closing || active !== session) return;
-            paint();
-          })
-          .catch((error) => {
-            if (!state.closing) openFailed(error);
-          });
+        const isCurrent = () => !disposed() && !state.closing && active === session;
+        active?.receiveJoin(event.type, event)
+          .then(() => { if (isCurrent()) paint(); })
+          .catch((error) => { if (isCurrent()) openFailed(error); });
+        if (event.type === "doc-state") state.peers = event.count || 1;
         return true;
       }
       if (event.type === "doc-gap") {

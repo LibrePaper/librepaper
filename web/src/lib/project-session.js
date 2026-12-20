@@ -403,18 +403,8 @@ export function createProjectSession({
   let announced = false;
   let left = false;
 
-  // A join can arrive as `doc-state` alone, `doc-rows` alone, or `doc-state`
-  // naming a base by reference followed by `doc-rows` (§6.2 steps 3-5). Each
-  // is its own WebSocket frame and its own turn on the event loop, so nothing
-  // about receiving them stops `doc-rows` from running while `start`'s
-  // hydration wait or referenced-base fetch is still in flight -- `start` is
-  // asynchronous and its caller does not block on it before the next message
-  // is dispatched. `sequenceJoin` gives every step that imports into `doc` on
-  // the way in a strict order: whichever one is in flight is awaited before
-  // the next one imports anything or exports a catch-up, so the exported
-  // vector never describes a document this browser has not finished
-  // assembling, and a `doc-rows` frame that turns out to be the first frame
-  // of a join still gets hydration awaited, the same as `start` gets it.
+  // A join can arrive as either frame alone, or as a base followed by rows.
+  // Serialize imports so rows cannot overtake a referenced base or hydration.
   let joinGate = Promise.resolve();
   // Ordering is owed only between steps that still speak for the same
   // connection. Leaving an obsolete step in the chain would make a fresh join
@@ -971,19 +961,14 @@ export function createProjectSession({
     })();
   }
 
-  /// What both `doc-state` and `doc-rows` do after applying their import
-  /// (§6.2 step 6): finish the join only when the local graph covers the
-  /// advertised server head, then announce and catch up any local work.
-  function finishJoin(vector, durableVector, terminal = false) {
+  /// Complete a join when its graph covers the advertised head. A short base
+  /// frame can still be completed by the rows, so only a terminal short fails.
+  function finishJoin(vector, durableVector, terminal) {
     // `vector` is the head used for catch-up. Durable coverage is a separate
     // signal and may arrive out of order with this join's asynchronous work.
     mergeDurableCoverage(durableVector);
     const advertised = vector ? VersionVector.decode(decode(vector)) : new VersionVector(undefined);
     const coverage = doc.oplogVersion().compare(advertised);
-    // A base-only `doc-state` can advertise the complete joined vector even
-    // though the `doc-rows` frame carrying operations after that base has not
-    // arrived yet. Stay unjoined until the local graph covers that advertised
-    // head; rows calls finishJoin again once those operations are imported.
     if (coverage !== 0 && coverage !== 1) {
       // Which peers the advertised head is ahead of, for the diagnostics.
       const localVersion = doc.oplogVersion().toJSON();
@@ -995,9 +980,6 @@ export function createProjectSession({
       shortCompare = String(coverage);
       shortMissingPeers = behind;
       report();
-      // Only a short that no further frame can complete is reported. A
-      // `start` with a base or reference is followed by `doc-rows`, so its
-      // short is not terminal and waits for those rows.
       if (terminal) reportUnjoinable();
       return false;
     }
@@ -1030,6 +1012,66 @@ export function createProjectSession({
     if (mayEdit) catchUp(vector);
     else report();
     return true;
+  }
+
+  /** Import one wire frame in order. Rows may arrive alone or after a base,
+   * whose import is always sequenced ahead of its rows.
+   * @param {"doc-state" | "doc-rows"} kind
+   */
+  function receiveJoin(kind, frame) {
+    const rows = kind === "doc-rows";
+    if (rows) {
+      rowsFrames += 1;
+      lastRowsShape = frame?.ref ? "ref" : "inline";
+      lastRowsUpdates = frame?.updates?.length || 0;
+    } else {
+      stateFrames += 1;
+      lastStateShape = frame?.ref ? "ref" : frame?.base ? "base" : "inline";
+      lastStateUpdates = frame?.updates?.length || 0;
+    }
+    framesSinceOpen += 1;
+    lastFrameAt = Date.now();
+    const stale = connection.mark();
+    joined = false;
+    report();
+    return sequenceJoin(trackStep(stale, async () => {
+      if (!speaksForThisJoin(stale)) return false;
+      joinStage = "hydrating";
+      await persister?.hydration;
+      if (left) return false;
+      // Capture local recovery before importing any room bytes, even if the
+      // connection that prompted this wait was replaced during hydration.
+      captureHydratedTarget();
+      if (!speaksForThisJoin(stale)) return false;
+      if (frame.protocol !== "librepaper.room.v3") {
+        throw new Error(m.project_session_newer_version());
+      }
+      if (frame.ref) {
+        joinStage = "fetching";
+        const referenced = await fetchVerified(frame, stale);
+        if (!referenced) {
+          if (speaksForThisJoin(stale)) joinStage = "abandoned";
+          return false;
+        }
+        joinStage = "importing";
+        if (rows) {
+          const batches = unpackRows(referenced);
+          if (batches.length) noteImport(doc.importBatch(batches));
+        } else {
+          noteImport(doc.import(referenced));
+        }
+      } else if (!rows && frame.base) {
+        joinStage = "importing";
+        noteImport(doc.import(decode(frame.base)));
+      }
+      if (frame.updates?.length && !(rows && frame.ref)) {
+        joinStage = "importing";
+        noteImport(doc.importBatch(frame.updates.map(decode)));
+      }
+      flushRemoteDuringHydration();
+      const terminal = rows || !(frame.base || frame.ref);
+      return finishJoin(frame.vector, frame.durableVector, terminal);
+    }));
   }
 
   function assertCanAddText() {
@@ -1465,128 +1507,11 @@ export function createProjectSession({
       return openMessage();
     },
 
-    /// The server's answer to `doc-open`: either everything (§6.2 step 3),
-    /// or the base -- inline or by reference -- for a join `doc-rows` (below)
-    /// will finish (§6.2 steps 4-5). Sequenced through `joinGate` so a
-    /// `doc-rows` frame that lands mid-fetch waits for this to finish
-    /// importing before it touches `doc` itself.
-    start(state) {
-      stateFrames += 1;
-      framesSinceOpen += 1;
-      lastStateShape = state?.ref ? "ref" : state?.base ? "base" : "inline";
-      lastStateUpdates = state?.updates?.length || 0;
-      lastFrameAt = Date.now();
-      // A reconnect starts a new source hydration window. Publish that
-      // synchronously so the Reader sees the room as not yet joined.
-      joined = false;
-      report();
-      const stale = connection.mark();
-      return sequenceJoin(trackStep(stale, async () => {
-        // The frame may have waited behind another join step long enough for
-        // its own socket to go.
-        if (!speaksForThisJoin(stale)) return;
-        joinStage = "hydrating";
-        // Disk recovery must win the race with the room handshake. Otherwise a
-        // delayed import lands after catch-up and is never offered to the
-        // server (hydration is intentionally not a local Loro update).
-        await persister?.hydration;
-        if (left) return;
-        // The local baseline is this browser's, not the socket's. Capture it
-        // even when the connection that prompted the join has since dropped,
-        // or an offline edit made during hydration would stop counting as
-        // work waiting for durable coverage.
-        captureHydratedTarget();
-        if (!speaksForThisJoin(stale)) return;
-        if (state.protocol !== "librepaper.room.v3") {
-          throw new Error(m.project_session_newer_version());
-        }
-        if (state.ref) {
-          // Same origin, immutable, digest-bound, and short-lived. Whatever arrives during the
-          // fetch is caught up by the state sent below, which is why the fetch
-          // does not have to be atomic with anything.
-          //
-          // It carries what every other call to the API carries. The opaque
-          // reference identifies bytes but does not authorize whoever holds
-          // it, so the route asks again -- and asking means the
-          // same-origin marker rule A turns on, and the link key a reader
-          // arrived with. Without them a document too large to send inline was
-          // refused, which is what the notebook examples were doing.
-          joinStage = "fetching";
-          const referenced = await fetchVerified(state, stale);
-          if (!referenced) {
-            if (speaksForThisJoin(stale)) joinStage = "abandoned";
-            return;
-          }
-          joinStage = "importing";
-          noteImport(doc.import(referenced));
-        } else if (state.base) {
-          joinStage = "importing";
-          noteImport(doc.import(decode(state.base)));
-        }
-        // Two Loro updates concatenated are not one Loro update, so each row
-        // is imported as its own entry in the batch rather than joined first.
-        if (state.updates?.length) {
-          joinStage = "importing";
-          noteImport(doc.importBatch(state.updates.map(decode)));
-        }
-        flushRemoteDuringHydration();
-        // A base or reference means `doc-rows` follows, so only a state with
-        // neither can be terminally short.
-        finishJoin(state.vector, state.durableVector, !state.base && !state.ref);
-      }));
-    },
+    receiveJoin,
 
-    /// Rows the join's `doc-open` vector did not cover, sent after (or
-    /// instead of, when the base alone was enough) `doc-state` (§6.2 steps
-    /// 4-5). Importing is the same batch operation as above; catching up is
-    /// the same operation as `start`, hence `finishJoin`. `doc-rows` can also
-    /// arrive as the WHOLE join reply (step 4), so this awaits hydration
-    /// itself rather than assuming `start` already did -- and `sequenceJoin`
-    /// still lines it up behind a `start` that is mid-fetch for a referenced
-    /// base, so the rows this frame carries are never caught up ahead of the
-    /// base they build on.
-    rows(frame) {
-      rowsFrames += 1;
-      framesSinceOpen += 1;
-      lastRowsShape = frame?.ref ? "ref" : "inline";
-      lastRowsUpdates = frame?.updates?.length || 0;
-      lastFrameAt = Date.now();
-      joined = false;
-      report();
-      const stale = connection.mark();
-      return sequenceJoin(trackStep(stale, async () => {
-        if (!speaksForThisJoin(stale)) return;
-        joinStage = "hydrating";
-        await persister?.hydration;
-        if (left) return;
-        captureHydratedTarget();
-        if (!speaksForThisJoin(stale)) return;
-        if (frame.protocol !== "librepaper.room.v3") {
-          throw new Error(m.project_session_newer_version());
-        }
-        if (frame.ref) {
-          // Same fetch, authority and checks as a referenced base, and in
-          // the same order: it is sequenced behind that base's import.
-          joinStage = "fetching";
-          const referenced = await fetchVerified(frame, stale);
-          if (!referenced) {
-            if (speaksForThisJoin(stale)) joinStage = "abandoned";
-            return;
-          }
-          const batches = unpackRows(referenced);
-          if (batches.length) {
-            joinStage = "importing";
-            noteImport(doc.importBatch(batches));
-          }
-        } else if (frame.updates?.length) {
-          joinStage = "importing";
-          noteImport(doc.importBatch(frame.updates.map(decode)));
-        }
-        flushRemoteDuringHydration();
-        // `doc-rows` is the last frame of every join that reaches it.
-        finishJoin(frame.vector, frame.durableVector, true);
-      }));
-    },
+    // Convenience methods for callers driving the two frame types separately.
+    start: (frame) => receiveJoin("doc-state", frame),
+    rows: (frame) => receiveJoin("doc-rows", frame),
 
     /// The server refused a batch because its start vector was not covered
     /// (§5 step 4): the batch was dropped, not queued, so this export from
