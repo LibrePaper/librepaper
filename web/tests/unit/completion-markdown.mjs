@@ -58,6 +58,15 @@ function complete(doc, { path = "chapters/intro.md", format = "markdown", texts 
 }
 const labels = (result) => (result ? result.options.map((option) => option.label) : null);
 
+// A shorter fence keeps completion suppressed. Escaped backticks stay in prose.
+{
+  const project = { files: ["chapters/other.md"] };
+  assert.equal(complete("````\n```\n[x](|", project).result, null);
+  assert.deepEqual(labels(complete("````\n````\n[x](|", project).result), ["other.md"]);
+  assert.deepEqual(labels(complete("See \\` [x](|", project).result), ["other.md"]);
+}
+
+
 // Image paths: only image-like files, relative to the edited file's folder.
 {
   const { result, pos } = complete("![pic](figs/|", {

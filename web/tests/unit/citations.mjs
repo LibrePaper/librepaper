@@ -56,6 +56,11 @@ assert.notEqual(bibliographyCacheKey(commentedResource), bibliographyCacheKey({ 
 
 for (const code of ["``code @Smith", "````\n```\n@Smith"]) assert.equal(citationContext(code, code.length, "markdown"), null);
 
+for (const prose of ["````\n````\n@Smith", "See \\` @Smith"]) {
+  assert.equal(citationContext(prose)?.query, "Smith");
+}
+
+
 const zoteroBib = "@article{Smi2023,\n  title = {Old},\n  x-librepaper-zotero-item = {OLD123}\n}\n";
 assert.equal(zoteroCitationKey(zoteroBib, "OLD123", "Smi2023"), "Smi2023", "an imported Zotero item reuses its key");
 assert.equal(zoteroCitationKey(zoteroBib, "NEW123", "Smi2023"), "Smi2023a", "a new collision is suffixed");
