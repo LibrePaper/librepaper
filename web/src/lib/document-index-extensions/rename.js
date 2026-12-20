@@ -14,8 +14,8 @@ import { m } from "../paraglide/messages.js";
 /** @typedef {import("@codemirror/view").Panel} Panel */
 
 /**
- * What the panel renames: the caret position at open time, and the current name.
- * @typedef {{ head: number, name: string }} RenameTarget
+ * The mapped caret position and the identity captured when the panel opened.
+ * @typedef {{ head: number, name: string, namespace: "label" | "footnote" }} RenameTarget
  */
 
 /**
@@ -95,8 +95,12 @@ function createPanel(view, context, getTarget) {
   form.addEventListener("submit", (event) => {
     event.preventDefault();
     const { head } = getTarget();
-    const problem = renameProblem(context.project(), context.path(), head, input.value);
-    const edits = problem === null ? renameEdits(context.project(), context.path(), head, input.value) : null;
+    const project = context.project();
+    const path = context.path();
+    const item = itemAt(project, path, head);
+    const matches = item && item.name === target.name && project.namespaceOf(item, path) === target.namespace;
+    const problem = matches ? renameProblem(project, path, head, input.value) : "invalid";
+    const edits = problem === null ? renameEdits(project, path, head, input.value) : null;
     if (edits === null) {
       status.textContent =
         problem === "chars" ? m.rename_invalid_chars() : problem === "exists" ? m.rename_exists() : m.rename_invalid();
@@ -130,7 +134,9 @@ export function renameCommand(context) {
   return (view) => {
     const item = renameTarget(view.state, context);
     if (!item || item.name === undefined) return false;
-    view.dispatch({ effects: showRename.of({ head: view.state.selection.main.head, name: item.name }) });
+    const namespace = context.project().namespaceOf(item, context.path());
+    if (namespace !== "label" && namespace !== "footnote") return false;
+    view.dispatch({ effects: showRename.of({ head: view.state.selection.main.head, name: item.name, namespace }) });
     return true;
   };
 }

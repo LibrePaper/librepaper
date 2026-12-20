@@ -99,6 +99,41 @@ const scenarios = {
     await pause(300);
     return { opened, main: view.state.doc.toString(), intro: readText(session, ids["intro.tex"]) };
   },
+  "rename-after-peer-edit": async ({ view, session, ids }) => {
+    placeCaret(view, "\\ref{fig:a}", "fig:a");
+    press(view, { key: "F12", code: "F12" });
+    await pause(200);
+    view.dispatch({ changes: { from: 0, insert: "Hello.\n" }, annotations: Transaction.userEvent.of("input.type") });
+    placeCaret(view, "\\label{fig:a}", "fig:a");
+    press(view, { key: "F2", code: "F2" });
+    const input = document.querySelector(".cm-index-rename input");
+    if (!input || input.value !== "fig:a") throw new Error("rename panel did not open for fig:a");
+
+    const baseline = session.doc.oplogVersion();
+    const peer = session.doc.fork();
+    const text = peer.getMap("files").get(ids["intro.tex"]);
+    const at = text.toString().indexOf("\\label{fig:a}") + "\\label{fig:".length;
+    text.delete(at, 1);
+    text.insert(at, "b");
+    peer.commit();
+    session.doc.import(peer.export({ mode: "update", from: baseline }));
+
+    for (let attempt = 0; attempt < 60 && !view.state.doc.toString().includes("\\label{fig:b}"); attempt++) {
+      await pause(50);
+    }
+    const beforeSubmit = view.state.doc.toString();
+    input.value = "fig:z";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    input.form.requestSubmit();
+    await pause(300);
+    return {
+      beforeSubmit,
+      visible: view.state.doc.toString(),
+      intro: readText(session, ids["intro.tex"]),
+      main: readText(session, ids["main.tex"]),
+      invalid: document.querySelector(".cm-index-rename input")?.getAttribute("aria-invalid"),
+    };
+  },
 };
 
 window.indexRun = async (name) => {
@@ -169,6 +204,14 @@ const checks = {
   "rename-after-typing"(result) {
     assert.equal(result.opened, true, "rename-after-typing: the rename panel did not open");
     assert.ok(result.main.includes("Hello. See \\ref{fig:z}"), "rename-after-typing: expected a rename with fresh offsets, got " + JSON.stringify(result.main));
+  },
+  "rename-after-peer-edit"(result) {
+    const intro = "Hello.\n" + project["intro.tex"].replace("\\label{fig:a}", "\\label{fig:b}");
+    assert.equal(result.beforeSubmit, intro, "rename-after-peer-edit: the peer's label edit should be visible");
+    assert.equal(result.invalid, "true", "rename-after-peer-edit: the panel should flag the stale target");
+    assert.equal(result.visible, intro, "rename-after-peer-edit: keep the preceding typing and the peer's new label");
+    assert.equal(result.intro, intro, "rename-after-peer-edit: keep the shared label text");
+    assert.equal(result.main, project["main.tex"], "rename-after-peer-edit: keep the shared reference text");
   },
 };
 

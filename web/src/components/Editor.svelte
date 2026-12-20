@@ -688,32 +688,21 @@
     },
     applyEdits: (edits) => {
       if (!canWriteOffscreen()) return;
-      const byPath = new Map();
-      for (const edit of edits) {
-        if (!byPath.has(edit.path)) byPath.set(edit.path, []);
-        byPath.get(edit.path).push(edit);
-      }
       const doc = session.doc;
-      const sourceView = view;
-      const writes = [];
-      for (const [path, list] of byPath) {
-        const id = textIdForPath(doc, path);
-        const text = id && getTextFromDoc(id);
-        if (!text) return;
-        if (id === showing && sourceView) {
-          if (!editable || sourceView.state.readOnly || sourceView.state.doc.toString() !== text.toString()) return;
-          const changes = sourceView.state.changes(list);
-          writes.push(() => {
-            sourceView.dispatch({ changes, userEvent: "input.rename", scrollIntoView: true });
-            return true;
-          });
-        } else {
-          const write = prepareOffscreen(id, text, list);
-          if (!write) return;
-          writes.push(() => write().accepted);
-        }
+      /** @type {Map<string, typeof edits>} */
+      const byFile = new Map();
+      for (const edit of edits) {
+        const id = textIdForPath(doc, edit.path);
+        if (!id) return;
+        const fileEdits = byFile.get(id);
+        if (fileEdits) fileEdits.push(edit);
+        else byFile.set(id, [edit]);
       }
-      for (const write of writes) if (!write()) return;
+      applySourceFileEdits(doc, showing, byFile, (state, changes) => {
+        if (!byFile.has(showing)) return null;
+        if (!editable) return false;
+        return state.update({ changes, userEvent: "input.rename", scrollIntoView: true });
+      });
     },
   };
   const indexChecks = indexDiagnostics(indexContext);
