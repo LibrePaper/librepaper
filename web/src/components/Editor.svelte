@@ -2018,9 +2018,8 @@
       }, null, insertionStart, insertionEnd);
       const expansion = expansions[0];
       if (!expansion) return setup;
-      return state.update({ changes: activeChanges }, {
-        sequential: true,
-        changes: expansion.changes,
+      return state.update({
+        changes: activeChanges.compose(expansion.changes),
         selection: expansion.newSelection,
         effects: [...expansion.effects, EditorView.scrollIntoView(expansion.newSelection.main.head)],
       });
