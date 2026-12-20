@@ -1,6 +1,6 @@
 # A headless workspace for the reader
 
-Reader composes project services and owns the browser page. Source, Visual, and Neovim through the CLI bridge share document behavior over Loro. The workspace changes preserve the server protocol, project data, and storage model.
+Reader composes project services and owns the browser page. Source, Visual, and Neovim through the CLI bridge share document behavior over Loro. The project format and room protocol remain compatible. Server replay now batches long update tails, and the browser stores pending suggestions separately from unrestricted edits. See [offline recovery and rollback](stage-23.md#offline-recovery-and-rollback) before switching clients.
 
 - Current contracts are in [sessions](session.md), [editing](editing.md), [rendering](rendering.md), and [Reader ownership](reader-ownership.md).
 - See [Stage 40](stage-40.md) for the current implementation follow-up, review decisions and release limits. Release requirements are in [compatibility](compatibility.md). The [work order](work-order.md) records the original stage plan and release gates. Implementation plans superseded by the current contracts are historical. Earlier stage records preserve evidence for their stated revisions.
