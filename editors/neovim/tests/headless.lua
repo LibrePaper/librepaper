@@ -95,6 +95,9 @@ end
 local function buffer_text()
   return table.concat(vim.api.nvim_buf_get_lines(buffer, 0, -1, false), "\n")
 end
+local function exact_buffer_text()
+  return buffer_text() .. (vim.bo[buffer].eol and "\n" or "")
+end
 local function marker_text(text)
   local compact = (text or ""):gsub("\n", "\\n")
   return compact
@@ -109,7 +112,27 @@ mark({ "seen", marker_text(buffer_text()) })
 wait_for(function() return phase() == "visual" end, "Visual browser phase was not requested")
 wait_for(function() return buffer_text():find("Visual peer insertion", 1, true) ~= nil end,
   "Neovim did not receive the Visual browser insertion")
-mark({ "visual-seen", marker_text(buffer_text()) })
+mark({ "visual-seen", vim.json.encode(exact_buffer_text()) })
+
+local function history_checkpoint(name)
+  local expected
+  wait_for(function()
+    local ok, lines = pcall(vim.fn.readfile, phase_file)
+    if ok and lines[1] == name and lines[2] then
+      local decoded, source = pcall(vim.json.decode, lines[2])
+      if decoded and type(source) == "string" then
+        expected = source
+        return true
+      end
+    end
+    return false
+  end, name .. " was not requested")
+  wait_for(function() return exact_buffer_text() == expected end, name .. " did not converge in Neovim")
+  mark({ name, vim.json.encode(exact_buffer_text()) })
+end
+
+history_checkpoint("source-undo")
+history_checkpoint("source-redo")
 
 local function rename_phase(name, path)
   wait_for(function() return phase() == name end, name .. " was not requested")
@@ -128,6 +151,8 @@ local function rename_phase(name, path)
 end
 
 rename_phase("rename-source", "renamed-acceptance.md")
+history_checkpoint("visual-undo")
+history_checkpoint("visual-redo")
 rename_phase("restore-source-path", entry.path)
 
 wait_for(function() return phase() == "undo" end, "undo phase was not requested")
@@ -136,14 +161,14 @@ wait_for(function() return not buffer_text():find("headless Neovim", 1, true) en
 local after_undo = buffer_text()
 assert(after_undo:find("Browser peer edit", 1, true), "undo removed the peer edit")
 assert(after_undo:find("Visual peer insertion", 1, true), "undo removed the Visual peer insertion")
-mark({ "undo", marker_text(after_undo) })
+mark({ "undo", vim.json.encode(exact_buffer_text()) })
 
 wait_for(function() return phase() == "redo" end, "redo phase was not requested")
 vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes("<C-r>", true, false, true), "mx", false)
 wait_for(function() return buffer_text():find("headless Neovim", 1, true) ~= nil end, "redo did not restore local text")
 assert(buffer_text():find("Browser peer edit", 1, true), "redo removed the browser peer edit")
 assert(buffer_text():find("Visual peer insertion", 1, true), "redo removed the Visual peer insertion")
-mark({ "redo", marker_text(buffer_text()) })
+mark({ "redo", vim.json.encode(exact_buffer_text()) })
 
 -- Use byte columns for a narrow replacement spanning an accented letter,
 -- a CJK character and a supplementary-plane emoji.

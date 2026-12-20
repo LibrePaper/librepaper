@@ -1,3 +1,4 @@
+import { runHistoryTrim } from "../helpers/history-trim.mjs";
 // Real-server acceptance for owner history comparisons and restore, plus the
 // read-link role's lack of a history workspace.
 // Run with `npm run check:e2e`; requires the built binary, Chromium, and a
@@ -7,7 +8,7 @@ import { randomUUID } from "node:crypto";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { browser, until, removeTemporary } from "../helpers/browser-driver.mjs";
+import { browser, pause, until, removeTemporary } from "../helpers/browser-driver.mjs";
 import { deploymentBinary, sessionCookie, startDeployment } from "../helpers/deployment.mjs";
 
 const binary = process.argv[2] || deploymentBinary();
@@ -50,26 +51,49 @@ async function discussionSnapshot(path, session) {
   }));
 }
 
-async function replaceSourceText(tab, before, after) {
-  await tab.evaluate(`(() => {
-    const before = ${JSON.stringify(before)};
-    const editor = document.querySelector(".cm-content");
+async function press(tab, key, code, modifiers = 0) {
+  for (const type of ["keyDown", "keyUp"]) {
+    await tab.command("Input.dispatchKeyEvent", { type, key, code, modifiers });
+  }
+}
+
+async function selectText(tab, selector, text) {
+  return tab.evaluate(`(() => {
+    const editor = document.querySelector(${JSON.stringify(selector)});
+    const text = ${JSON.stringify(text)};
     const walker = document.createTreeWalker(editor, NodeFilter.SHOW_TEXT);
-    for (let node; (node = walker.nextNode());) {
-      const start = node.data.indexOf(before);
-      if (start < 0) continue;
-      const range = document.createRange();
-      range.setStart(node, start);
-      range.setEnd(node, start + before.length);
-      editor.focus();
-      const selection = getSelection();
-      selection.removeAllRanges();
-      selection.addRange(range);
-      return;
+    const nodes = [];
+    for (let node; (node = walker.nextNode());) nodes.push(node);
+    const start = nodes.map(node => node.data).join("").indexOf(text);
+    if (start < 0) throw new Error("Could not find editor text to select: " + text);
+    const finish = start + text.length;
+    const range = document.createRange();
+    let offset = 0;
+    let started = false;
+    for (const node of nodes) {
+      const end = offset + node.length;
+      if (!started && start < end) {
+        range.setStart(node, start - offset);
+        started = true;
+      }
+      if (started && finish <= end) {
+        range.setEnd(node, finish - offset);
+        break;
+      }
+      offset = end;
     }
-    throw new Error("Could not find source text to replace: " + before);
+    editor.focus();
+    const selection = getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+    return selection.toString();
   })()`);
-  await tab.command("Input.insertText", { text: after });
+}
+
+async function replaceSourceText(tab, before, after) {
+  assert.equal(await selectText(tab, ".cm-content", before), before);
+  if (after) await tab.command("Input.insertText", { text: after });
+  else await press(tab, "Backspace", "Backspace");
 }
 
 function assertPassage(comment, source, fileId) {
@@ -89,6 +113,8 @@ async function main() {
   const document = await deployment.publish({ title: "History acceptance", source_format: "markdown", source: original });
   const slug = document.slug;
   const shareUrl = new URL(document.share_url, browserBase);
+  const editorUrl = new URL(`/docs/${slug}`, browserBase).href;
+  const sourcePath = `/api/documents/${slug}/snapshot`;
   const historyPath = `/api/documents/${slug}/history`;
   const commentsPath = `/api/documents/${slug}/comments`;
   const authorName = "History Coauthor";
@@ -111,6 +137,11 @@ async function main() {
   const { comment: anchoredThread } = await submit({
     type: "comment", exact: passage, body: "Keep this description with the passage.",
   });
+  const anchoredReplies = [];
+  for (const [session, body] of [[cookie, "Owner reply before restore."], [authorCookie, "Coauthor reply before restore."]]) {
+    const { reply } = await submit({ type: "reply", comment_id: anchoredThread.id, body }, session);
+    anchoredReplies.push(reply);
+  }
   const anchor = anchoredThread.original_anchor;
   assert.equal(anchor.kind, "source_text");
   assert.equal(anchor.target.exact, passage);
@@ -131,7 +162,7 @@ async function main() {
   });
   assert.ok(first.sha, "the original source receives a named label");
 
-  await owner.navigate(new URL(`/docs/${slug}`, browserBase).href);
+  await owner.navigate(editorUrl);
   await until("editor", () => owner.evaluate('!!document.querySelector(".cm-content")'));
   await until("initial source", () => owner.evaluate('document.querySelector(".cm-content")?.textContent.includes("red fox")'));
   await replaceSourceText(owner, "red fox", "blue fox");
@@ -172,6 +203,32 @@ async function main() {
   await submit({ type: "edit", comment_id: firstThread.id, body: threadBody });
   await submit({ type: "edit", comment_id: firstThread.id, reply_id: firstReply.id, body: replyBody }, authorCookie);
   await submit({ type: "resolve", comment_id: firstThread.id, resolved: true });
+  const readAnchoredThread = async () => (await discussionSnapshot(commentsPath)).find(thread => thread.id === anchoredThread.id);
+  const anchoredBody = "Edited description of the passage.";
+  await submit({ type: "edit", comment_id: anchoredThread.id, body: anchoredBody });
+  for (const [index, session] of [cookie, authorCookie].entries()) {
+    await submit({
+      type: "edit", comment_id: anchoredThread.id, reply_id: anchoredReplies[index].id,
+      body: `Revised reply ${index + 1} to the passage.`,
+    }, session);
+  }
+  const edited = await readAnchoredThread();
+  assert.equal(edited.body, anchoredBody);
+  assert.deepEqual(edited.replies.map(reply => reply.body), ["Revised reply 1 to the passage.", "Revised reply 2 to the passage."]);
+  await submit({
+    type: "edit", comment_id: anchoredThread.id, reply_id: anchoredReplies[0].id, body: anchoredReplies[0].body,
+  });
+  await submit({ type: "resolve", comment_id: anchoredThread.id, resolved: true });
+  assert.equal((await readAnchoredThread()).resolved, true);
+  await submit({ type: "resolve", comment_id: anchoredThread.id, resolved: false });
+  const currentAnchored = await readAnchoredThread();
+  assert.equal(currentAnchored.body, anchoredBody);
+  assert.equal(currentAnchored.resolved, false);
+  assert.deepEqual(currentAnchored.replies.map(({ id, body, creator }) => ({ id, body, creator })), [
+    { id: anchoredReplies[0].id, body: anchoredReplies[0].body, creator: firstThread.creator },
+    { id: anchoredReplies[1].id, body: "Revised reply 2 to the passage.", creator: authorName },
+  ]);
+
   const discussion = await discussionSnapshot(commentsPath);
   assert.deepEqual(discussion.map(thread => thread.id), [firstThread.id, anchoredThread.id, laterThread.id]);
   const [earlier, , later] = discussion;
@@ -216,6 +273,12 @@ async function main() {
     .some((button) => button.textContent.trim() === 'Restore this version')`), false,
     "a read-link reader has no restore control");
 
+  // Reuse the read-link browser with the registered coauthor's grant for
+  // the edit requests straddling restore.
+  await reader.setCookie("librepaper_session", authorCookie.slice(authorCookie.indexOf("=") + 1), browserBase);
+  await reader.navigate(editorUrl);
+  await until("coauthor joined", async () => (await reader.text()).includes("blue fox"));
+
   // History is an owner workspace. Keep its captured current side open in a
   // second owner tab while the first tab makes a newer edit.
   comparisonOwner = await browser("chromium", join(profileRoot, "comparison-owner"), port + 2);
@@ -257,8 +320,44 @@ async function main() {
     return snapshot.texts?.["document.md"] === revised.replace("blue fox", "green fox");
   });
   await until("newer edit reached the comparison tab", async () => (await comparisonOwner.text()).includes("green fox"));
+  const green = revised.replace("blue fox", "green fox");
+  const moved = green.replace(`🌿 ${passage}`, `${passage} 🌿`);
+  const removed = moved.replace(passage, "");
+  const waitSource = (label, expected) => until(label, async () =>
+    (await request(sourcePath)).texts?.["document.md"] === expected);
+  async function expectPassage(label, expected, status) {
+    await waitSource(label, expected);
+    await until(`${label} updates the passage attachment`, async () => {
+      const { attachment } = await readAnchor();
+      return attachment.status === status && (status === "deleted"
+        || attachment.resolved_range_utf16?.[0] === expected.indexOf(passage));
+    });
+    const anchored = await readAnchor();
+    if (status === "deleted") {
+      assert.equal(anchored.attachment.resolved_file_id, anchor.target.file_id);
+      assert.equal(anchored.attachment.resolved_range_utf16 ?? null, null);
+    } else assertPassage(anchored, expected, anchor.target.file_id);
+    assert.deepEqual(await discussionSnapshot(commentsPath), discussion, `${label} leaves discussion intact`);
+  }
+  // Separate the prior typing, move, and deletion into distinct undo steps.
+  await pause(1100);
+  await replaceSourceText(owner, `🌿 ${passage}`, `${passage} 🌿`);
+  await expectPassage("move", moved, "exact");
+  await press(owner, "z", "KeyZ", 2);
+  await expectPassage("undo move", green, "exact");
+  await press(owner, "Z", "KeyZ", 10);
+  await expectPassage("redo move", moved, "exact");
+  await pause(1100);
+  await replaceSourceText(owner, passage, "");
+  await expectPassage("delete", removed, "deleted");
+  await press(owner, "z", "KeyZ", 2);
+  await expectPassage("undo deletion", moved, "exact");
+  await press(owner, "Z", "KeyZ", 10);
+  await expectPassage("redo deletion", removed, "deleted");
+  await press(owner, "z", "KeyZ", 2);
+  await expectPassage("undo deletion before restore", moved, "exact");
   const beforeRestore = await readAnchor();
-  assertPassage(beforeRestore, revised.replace("blue fox", "green fox"), anchor.target.file_id);
+  assertPassage(beforeRestore, moved, anchor.target.file_id);
   assert.notEqual(beforeRestore.attachment.tree_digest, originalPassage.attachment.tree_digest);
   assert.ok(await comparisonOwner.evaluate(`document.querySelector('.cm-merge-b .cm-content')?.textContent.includes('blue fox')`),
     "the selected comparison keeps its captured current source until refreshed");
@@ -268,29 +367,98 @@ async function main() {
     const newText = document.querySelector('.cm-merge-b .cm-content')?.textContent || '';
     return newText.includes('green fox') && !newText.includes('blue fox');
   })()`));
-  // Restoring an earlier label creates a new event and updates the live source.
-  await comparisonOwner.evaluate(`document.querySelector('.history-workspace .history-restore')?.click()`);
-  await until("restore confirmation", () => comparisonOwner.evaluate('document.body.innerText.includes("Restore this version?")'));
-  await comparisonOwner.evaluate(`([...document.querySelectorAll('button')].filter(button => ['Restore this version', 'Restore anyway'].includes(button.textContent.trim())).at(-1)?.click())`);
-  await until("restore label", async () => (await request(historyPath)).labels?.some((label) => label.reason === "restore"));
-  const restored = (await request(historyPath)).labels.find((label) => label.reason === "restore");
-  assert.ok(restored);
-  assert.notEqual(restored.sha, first.sha);
-  const restoredTree = await request(`${historyPath}/${restored.sha}`);
-  assert.equal(restoredTree.texts["document.md"], original);
-  const live = await request(`/api/documents/${slug}/snapshot`);
-  assert.equal(live.texts["document.md"], original, "the live document holds the restored source");
-  assert.deepEqual(await discussionSnapshot(commentsPath), discussion, "restoring source preserves the current discussion");
-  assert.deepEqual(await discussionSnapshot(commentsPath, authorCookie), coauthorDiscussion,
-    "the second author reads the same discussion and ownership after restore");
-  const afterRestore = await readAnchor();
-  assertPassage(afterRestore, original, anchor.target.file_id);
-  assert.equal(afterRestore.attachment.tree_digest, originalPassage.attachment.tree_digest);
+  async function openRestore() {
+    await comparisonOwner.evaluate(`document.querySelector('.history-workspace .history-restore')?.click()`);
+    await until("restore confirmation", () => comparisonOwner.evaluate('document.body.innerText.includes("Restore this version?")'));
+  }
+  async function acceptRestore() {
+    const restoreCount = async () => (await request(historyPath)).labels.filter(label => label.reason === "restore").length;
+    const before = await restoreCount();
+    await comparisonOwner.evaluate(`([...document.querySelectorAll('button')].filter(button => ['Restore this version', 'Restore anyway'].includes(button.textContent.trim())).at(-1)?.click())`);
+    await until("new restore label", async () => await restoreCount() > before);
+    await waitSource("restored live source", original);
+    const restored = (await request(historyPath)).labels.find(label => label.reason === "restore");
+    assert.ok(restored.sha);
+    assert.notEqual(restored.sha, first.sha);
+    const restoredTree = await request(`${historyPath}/${restored.sha}`);
+    assert.equal(restoredTree.texts["document.md"], original);
+    const afterRestore = await readAnchor();
+    assertPassage(afterRestore, original, anchor.target.file_id);
+    assert.equal(afterRestore.attachment.tree_digest, originalPassage.attachment.tree_digest);
+  }
+  async function editAsCoauthor(body) {
+    const message = {
+      type: "edit", comment_id: anchoredThread.id, reply_id: anchoredReplies[1].id,
+      body, request_id: randomUUID(),
+    };
+    const ack = await reader.evaluate(`(async () => {
+      const response = await fetch(${JSON.stringify(commentsPath)}, {
+        method: "POST", headers: { "content-type": "application/json", "x-librepaper-client": "1" },
+        body: ${JSON.stringify(JSON.stringify(message))},
+      });
+      return { status: response.status, ack: await response.json() };
+    })()`);
+    assert.equal(ack.status, 200, JSON.stringify(ack));
+    assert.equal(ack.ack.type, "edit");
+    assert.equal(ack.ack.comment_id, anchoredThread.id);
+    assert.equal(ack.ack.reply_id, anchoredReplies[1].id);
+    assert.equal(ack.ack.body, body);
+    return ack.ack.edited;
+  }
+  function withAcceptedReply(snapshot, body, edited) {
+    return snapshot.map(thread => thread.id === anchoredThread.id ? {
+      ...thread,
+      replies: thread.replies.map(reply => reply.id === anchoredReplies[1].id ? { ...reply, body, edited } : reply),
+    } : thread);
+  }
+  async function assertConvergence(body, edited) {
+    for (const tab of [owner, reader]) {
+      await tab.navigate(editorUrl);
+      await until("restored preview after reconnect", async () => (await tab.text()).includes("red fox"));
+    }
+    assert.deepEqual(await discussionSnapshot(commentsPath), withAcceptedReply(discussion, body, edited));
+    assert.deepEqual(await discussionSnapshot(commentsPath, authorCookie), withAcceptedReply(coauthorDiscussion, body, edited));
+  }
+
+  // Accept the coauthor's edit while the first restore confirmation is open.
+  await openRestore();
+  const beforeBody = "Coauthor edit accepted before restore.";
+  const acceptedBefore = await editAsCoauthor(beforeBody);
+  await acceptRestore();
+  await assertConvergence(beforeBody, acceptedBefore);
+
+  // Make the same named version restorable again. This time the restore
+  // reaches the server before the coauthor submits the prepared reply edit.
+  await until("reopened owner editor", () => owner.evaluate('!!document.querySelector(".cm-content")'));
+  await replaceSourceText(owner, "red fox", "green fox");
+  await waitSource("second restore has newer source", original.replace("red fox", "green fox"));
+  await comparisonOwner.navigate(editorUrl);
+  await until("reopened comparison owner editor", () => comparisonOwner.evaluate('!!document.querySelector(".cm-content")'));
+  await comparisonOwner.evaluate('document.querySelector(".sidebar-activity [aria-label=History]")?.click()');
+  await until("named checkpoint is still available", () => comparisonOwner.evaluate('document.body.innerText.includes("Original draft")'));
+  await comparisonOwner.evaluate(`([...document.querySelectorAll('li.hx-event[data-sha]')]
+    .find((row) => row.textContent.includes('Original draft'))?.querySelector('button.hx-single')?.click())`);
+  await until("reopened compare-with controls", () => comparisonOwner.evaluate(`!!document.querySelector('.history-compare-with')`));
+  await comparisonOwner.evaluate(`([...document.querySelectorAll('.history-compare-with button')]
+    .find((button) => button.textContent.trim() === 'Latest')?.click())`);
+  await until("second restore control", () => comparisonOwner.evaluate(`!!document.querySelector('.history-workspace .history-restore')`));
+  await openRestore();
+  const afterBody = "Coauthor edit accepted after restore.";
+  await acceptRestore();
+  assert.deepEqual(await discussionSnapshot(commentsPath), withAcceptedReply(discussion, beforeBody, acceptedBefore));
+  const acceptedAfter = await editAsCoauthor(afterBody);
+  await assertConvergence(afterBody, acceptedAfter);
+  await until("restored Source editor", () => owner.evaluate('!!document.querySelector(".cm-content")'));
+  assert.equal(await selectText(owner, ".cm-content", passage), passage);
+  await owner.evaluate(`document.querySelector('[role="switch"][aria-label="Visual mode"]')?.click()`);
+  await until("restored Visual editor", () => owner.evaluate('!!document.querySelector(".pmv2-content")'));
+  assert.equal(await selectText(owner, ".pmv2-content", passage), passage, "Visual selects the exact restored passage");
   console.log("history e2e: reader role, owner comparison refresh, restore, durable source, and discussion passed");
 }
 
 try {
   await main();
+  await runHistoryTrim(deployment);
 } finally {
   await owner?.close();
   await comparisonOwner?.close();

@@ -153,6 +153,7 @@ async function campaign({ peers, network, operations }) {
       const replacements = new Set();
       const prefixes = new Set();
       let insideQuote;
+      const authoredPaths = new Set();
       const authors = new Set();
       // inFile publishes presence. Both files use document edit paths
       // throughout the campaign because there is no mounted editor.
@@ -162,7 +163,7 @@ async function campaign({ peers, network, operations }) {
       }
       for (const peer of offline) clients[peer].disconnect();
 
-      for (const { peer, kind, offset } of operations.filter(operation => operation.round === round)) {
+      for (const { peer, kind, offset, competing } of operations.filter(operation => operation.round === round)) {
         authors.add(peer);
         const { session } = clients[peer];
         const text = session.textOf(id);
@@ -204,8 +205,10 @@ async function campaign({ peers, network, operations }) {
             undo.free();
           }
         } else if (kind === "rename") {
-          path = `paper-${round}.md`;
-          session.renameFile(id, path, "text");
+          const renamedPath = competing ? `competing-${round}.md` : `paper-${round}.md`;
+          session.renameFile(id, renamedPath, "text");
+          assert.equal(session.list().find(file => file.id === id)?.path, renamedPath, "each author sees its own rename before delivery");
+          authoredPaths.add(renamedPath);
         } else if (kind === "anchor") {
           const body = text.toString();
           const from = body.indexOf(expectedQuote);
@@ -279,6 +282,15 @@ async function campaign({ peers, network, operations }) {
         assert.ok([0, 1].includes(head.compare(version)), "room covers every authored operation");
       }
 
+      const roomPaths = new Map(room.session.list().map(file => [file.id, file.path]));
+      if (authoredPaths.size === 1) {
+        [path] = authoredPaths;
+      } else if (authoredPaths.size > 1) {
+        path = roomPaths.get(id);
+        assert.ok(authoredPaths.has(path), "one of the authored paths wins for the original file");
+      }
+      assert.deepEqual(roomPaths, new Map([[id, path], [inactive, "notes.md"]]),
+        "the room keeps exactly one path for each original file");
       const liveHead = room.session.doc.version();
       const roomAnchors = files.map(fileId => anchorResults(room.session, fileId));
       assert.equal(room.session.textOf(inactive).toString(), notes, "temporary edits leave notes unchanged");
@@ -370,4 +382,13 @@ test("seeded collaboration survives concurrent editing and delayed room delivery
     // Give the runtime a turn to finalize WASM handles from closed sessions.
     if (completed % 10 === 0 && completed < count) await setImmediate();
   }
+});
+
+test("seeded concurrent renames converge on one authored path for the same file", async () => {
+  const schedule = plan(24);
+  const renameIndex = schedule.operations.findIndex(operation => operation.kind === "rename");
+  const { round } = schedule.operations[renameIndex];
+  const { peer } = schedule.operations[renameIndex + 1];
+  schedule.operations.splice(renameIndex + 1, 0, { round, peer, kind: "rename", competing: true });
+  await campaign(schedule);
 });

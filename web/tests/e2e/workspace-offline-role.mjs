@@ -1,6 +1,7 @@
 // Pending edits survive account grant changes and, with a previous binary, a same-profile rollback.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import { createHash, randomUUID } from "node:crypto";
 import { mkdtemp, readFile, rename, rm, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -76,6 +77,42 @@ async function assertPeerRole(slug, cookie, role, canEdit) {
   assert.equal(metadata.role, role);
   assert.equal(metadata.can_edit, canEdit);
   return metadata;
+}
+
+async function assertRestrictedWrites(slug, peerCookie, checkpoint) {
+  const request = (path, cookie, { method = "GET", body, contentType } = {}) =>
+    fetch(new URL(`/api/documents/${slug}${path}`, deployment.base), {
+      method, body,
+      headers: { cookie, "x-librepaper-client": "1", ...(contentType ? { "content-type": contentType } : {}) },
+    });
+  const history = async () => {
+    const response = await request("/history", deployment.cookie);
+    const body = await response.json();
+    assert.ok(response.ok, `read history: ${response.status} ${JSON.stringify(body)}`);
+    return body;
+  };
+  const before = await history();
+  const version = before.labels.find(label => label.sha === checkpoint);
+  assert.ok(version?.frontier, "the named version has a frontier to restore");
+
+  const figure = Buffer.from("Figure upload held during the permission change.");
+  const digest = createHash("sha256").update(figure).digest("hex");
+  const upload = await request("/assets", peerCookie, {
+    method: "PUT", body: figure, contentType: "application/octet-stream",
+  });
+  assert.equal(upload.status, 404, `downgraded account cannot upload an asset: ${await upload.text()}`);
+  const stored = await request(`/assets/${digest}`, deployment.cookie);
+  assert.equal(stored.status, 404, "the owner cannot retrieve the refused upload");
+
+  const restore = await request("/restore", peerCookie, {
+    method: "POST", contentType: "application/json",
+    body: JSON.stringify({ sha: version.sha, expected_frontier: version.frontier }),
+  });
+  assert.equal(restore.status, 404, `downgraded account cannot restore a version: ${await restore.text()}`);
+  const after = await history();
+  assert.equal(after.head, before.head, "refused requests did not move the history head");
+  assert.deepEqual(after.labels.map(label => label.sha), before.labels.map(label => label.sha),
+    "refused requests did not add a history version");
 }
 
 async function runDowngradeRound(mode, accountId, peerCookie) {
@@ -179,6 +216,13 @@ async function runSuggesterRound(accountId, peerCookie, rollback = null) {
     source: "# Offline role downgrade\n\nOrdinary line.\n\nTracked line.\n\nSuggestion line.\n\nDeferred line.\n",
   });
   const slug = project.slug;
+  const named = await fetch(new URL(`/api/documents/${slug}/history/current`, deployment.base), {
+    method: "PATCH",
+    headers: { cookie: deployment.cookie, "x-librepaper-client": "1", "content-type": "application/json" },
+    body: JSON.stringify({ label: "Before access downgrade", request_id: randomUUID() }),
+  });
+  const checkpoint = await named.json();
+  assert.ok(named.ok && checkpoint.sha, `name version: ${named.status} ${JSON.stringify(checkpoint)}`);
   const documentUrl = new URL(`/docs/${slug}`, deployment.browserBase).href;
   deployment.postgres.setDocumentGrant({ slug, accountId, role: "editor" });
   const { document_id: documentId } = await assertPeerRole(slug, peerCookie, "editor", true);
@@ -248,6 +292,7 @@ async function runSuggesterRound(accountId, peerCookie, rollback = null) {
 
     deployment.postgres.setDocumentGrant({ slug, accountId, role: "suggester" });
     await assertPeerRole(slug, peerCookie, "suggester", false);
+    await assertRestrictedWrites(slug, peerCookie, checkpoint.sha);
     await page.unroute(metadata);
     await restoreRoom(page);
     await page.reload();
