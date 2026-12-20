@@ -4569,7 +4569,7 @@
     return false;
   }
 
-  async function replaceInFiles(targets) {
+  async function replaceInFiles(targets, options, replacement) {
     if (!targets.length) return;
     const active = session;
     if (!mayEdit || !active || shownFigure) {
@@ -4579,7 +4579,7 @@
     const containers = new Map(targets.map(({ id }) => [id, active.textOf(id)?.id]));
     await prepareReplacement();
     const result = applySearchReplacements(
-      targets,
+      targets, options, replacement,
       (id) => replacementReady(active) && !shownFigure
         ? readSearchReplacementText(active, id, containers.get(id))
         : undefined,

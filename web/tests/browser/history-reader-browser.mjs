@@ -77,15 +77,21 @@ const {mount}=await import(${JSON.stringify(join(root, "web/node_modules/svelte/
 if (location.search.includes('search-replace-failure')) {
   const {default: Search}=await import(${JSON.stringify(join(root, "web/src/components/reader/Search.svelte"))});
   const {applySearchReplacements}=await import(${JSON.stringify(join(root, "web/src/lib/project-search.js"))});
-  const texts = {one:'needle', two:'needle'};
+  const texts = {one:'head\\r\\nneedle', two:'needle'};
   window.replaceAttempts = [];
   mount(Search, {target:document.body, props:{
     files:[{id:'one',path:'a.md'}, {id:'two',path:'b.md'}],
     textsFor:() => texts,
     canReplace:true,
     seed:{text:'needle',n:1},
-    onreplaceall:async (targets) => {
-      applySearchReplacements(targets, (id) => texts[id], (id) => {
+    onreplaceall:async (targets, options, replacement) => {
+      // Model Source normalizing the first file while replacement awaits setup.
+      await Promise.resolve();
+      texts.one = 'head\\nneedle';
+      texts.added = 'needle';
+      window.replaceScope = targets.map(({id}) => id);
+      applySearchReplacements(targets, options, replacement, (id) => texts[id], (id, edits) => {
+        window.replaceOffsets = edits.map(({from}) => from);
         window.replaceAttempts.push(id);
         return {accepted: id !== 'one', committed: id !== 'one'};
       });
@@ -411,6 +417,8 @@ try {
   await tab.evaluate(`${replaceAll}.click()`);
   await until("failed replacement released the button", () => tab.evaluate(`window.replaceAttempts.length > 0 && ${replaceAll}?.disabled === false`), 3000);
   assert.deepEqual(await tab.evaluate("window.replaceAttempts"), ["one"], "a failed replacement stops before the next file");
+  assert.deepEqual(await tab.evaluate("window.replaceOffsets"), [5], "search uses the healed file text");
+  assert.deepEqual(await tab.evaluate("window.replaceScope"), ["one", "two"], "replacement keeps the original scope");
   assert.deepEqual(await tab.evaluate("window.testErrors"), []);
 } catch (error) {
   if (tab) console.error(await tab.evaluate(`JSON.stringify({errors:window.testErrors,selected:[...document.querySelectorAll('.timeline-here')].map(node=>node.textContent),source:[...document.querySelectorAll('.cm-content')].map(node=>node.textContent)})`));

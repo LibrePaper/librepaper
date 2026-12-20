@@ -253,19 +253,29 @@ export function readSearchReplacementText(session, id, containerId) {
 /** @typedef {{ from: number, to: number, insert: string }} SearchEdit */
 
 /**
- * Validate the whole search snapshot before writing any file. Applying edits can
- * still be refused by the editor. Stop on the first failure and let the caller
- * report whether any changes were committed.
- * @param {{ id: string, text: string, plan: (text: string) => SearchEdit[] | null }[]} targets
+ * Read and search the original files after editor setup, then stop at the first
+ * invalid target or refused write. Report whether any changes were committed.
+ * @param {{ id: string, path: string }[]} targets
+ * @param {Parameters<typeof searchProject>[1]} options
+ * @param {string} replacement
  * @param {(id: string) => string | undefined} read
  * @param {(id: string, edits: SearchEdit[]) => { accepted: boolean, committed: boolean }} write
  */
-export function applySearchReplacements(targets, read, write) {
+export function applySearchReplacements(targets, options, replacement, read, write) {
+  const inputs = [];
+  const texts = new Map();
+  for (const { id, path } of targets) {
+    const text = read(id);
+    if (text === undefined) return "refused";
+    inputs.push({ id, path, text });
+    texts.set(id, text);
+  }
+  const { groups } = searchProject(inputs, options, { limit: Infinity });
   const batch = [];
-  for (const { id, text, plan } of targets) {
-    if (read(id) !== text) return "refused";
-    const edits = plan(text);
-    if (!edits?.length) return "refused";
+  for (const { id, matches } of groups) {
+    const text = texts.get(id);
+    const edits = replacementsFor(text, matches, replacement, options);
+    if (edits.length !== matches.length) return "refused";
     batch.push({ id, text, edits });
   }
   let applied = false;

@@ -282,39 +282,35 @@ assert.equal(one("😀x", { query: "(?=x)", regex: true }).length, 0);
   assert.equal(applyEdits(text, replacementsFor(text, matches, "[$<w>]", options)), "f[oo]");
 }
 
-// A stale or missing later target prevents any earlier writes.
+const replacementScope = (...ids) => ids.map((id) => ({ id, path: id + ".tex" }));
+const replaceA = { query: "a" };
+
+// A missing later target prevents any earlier writes.
 {
-  const edit = { from: 0, to: 1, insert: "b" };
-  const targets = ["first", "second", "third"].map((id) => ({
-    id, text: "a", plan: () => [edit],
-  }));
-  for (const changed of [undefined, "c"]) {
-    const result = applySearchReplacements(
-      targets,
-      (id) => id === "second" ? changed : "a",
-      () => assert.fail("Must validate every target before writing"),
-    );
-    assert.equal(result, "refused");
-  }
+  const targets = replacementScope("first", "second", "third");
+  const result = applySearchReplacements(targets, replaceA, "b",
+    (id) => id === "second" ? undefined : "a",
+    () => assert.fail("Must validate every target before writing"),
+  );
+  assert.equal(result, "refused");
 
   // An editor refusal still stops the batch and retains earlier writes.
   const attempted = [];
-  const result = applySearchReplacements(targets, () => "a", (id, edits) => {
-    assert.deepEqual(edits, [edit]);
+  const partial = applySearchReplacements(targets, replaceA, "b", () => "a", (id, edits) => {
+    assert.deepEqual(edits, [{ from: 0, to: 1, insert: "b" }]);
     attempted.push(id);
     return { accepted: id !== "second", committed: id !== "second" };
   });
-  assert.equal(result, "partial");
+  assert.equal(partial, "partial");
   assert.deepEqual(attempted, ["first", "second"]);
 }
 
 // A synchronous listener can change a later target after preflight.
 {
-  const edit = { from: 0, to: 1, insert: "b" };
-  const targets = ["first", "second"].map((id) => ({ id, text: "a", plan: () => [edit] }));
+  const targets = replacementScope("first", "second");
   const texts = { first: "a", second: "a" };
   const attempted = [];
-  const result = applySearchReplacements(targets, (id) => texts[id], (id) => {
+  const result = applySearchReplacements(targets, replaceA, "b", (id) => texts[id], (id) => {
     attempted.push(id);
     texts.second = "newer text";
     return { accepted: true, committed: true };
@@ -325,13 +321,26 @@ assert.equal(one("😀x", { query: "(?=x)", regex: true }).length, 0);
 
 // A recreated file with identical text still invalidates the replacement.
 {
-  const targets = [{ id: "file", text: "a", plan: () => [{ from: 0, to: 1, insert: "b" }] }];
+  const targets = replacementScope("file");
   const session = { pathOf: () => "file.md", textOf: () => ({ id: "new", toString: () => "a" }) };
   const read = (id) => readSearchReplacementText(session, id, "original");
-  assert.equal(applySearchReplacements(targets, read, () => assert.fail("File identity changed")), "refused");
   assert.equal(applySearchReplacements(
-    targets,
-    () => "a",
-    () => ({ accepted: false, committed: true }),
+    targets, replaceA, "b", read, () => assert.fail("File identity changed"),
+  ), "refused");
+  assert.equal(applySearchReplacements(
+    targets, replaceA, "b", () => "a", () => ({ accepted: false, committed: true }),
   ), "partial");
+}
+
+// Opening the editor may heal CRLF in the same container. Search the healed
+// text and keep the original scope even if another file now exists.
+{
+  const targets = replacementScope("file");
+  const texts = { file: "head\nneedle", added: "needle" };
+  const result = applySearchReplacements(targets, { query: "needle" }, "new", (id) => texts[id], (id, edits) => {
+    texts[id] = applyEdits(texts[id], edits);
+    return { accepted: true, committed: true };
+  });
+  assert.equal(result, "applied");
+  assert.deepEqual(texts, { file: "head\nnew", added: "needle" });
 }
