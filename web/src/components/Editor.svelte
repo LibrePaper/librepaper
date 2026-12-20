@@ -2556,13 +2556,16 @@
     stopSourceScroll = null;
     viewCallbacks.delete(view);
     drawnEmpty = null;
-    view.destroy();
-    view = null;
-    sourceMountToken = null;
-    viewEdited = false;
-    const manager = editHistory?.bindingManager();
-    manager?.setOnPush(null);
-    manager?.setOnPop(null);
+    try {
+      view.destroy();
+    } finally {
+      view = null;
+      sourceMountToken = null;
+      viewEdited = false;
+      const manager = editHistory?.bindingManager();
+      manager?.setOnPush(null);
+      manager?.setOnPop(null);
+    }
   }
 
   function prepareSource(focus) {
@@ -2670,93 +2673,25 @@
       });
       if (!mounted) return;
       const editing = mounted.state;
-      activeDocument = doc;
-      documentSession = editing.documentSession;
-      recovery = editing.recovery;
-      editHistory = editing.history;
-      const detachHistory = editHistory.attachView({
-        ownsVisualCaret: () => Boolean(useProseMirror && fileTarget?.ownsPane(pmPane) && pmPane?.isReady()),
-        activeTextId: () => fileTarget?.editFile.containerId,
-      });
+      /** @type {Array<() => unknown>} */
+      const subscriptions = [];
+      /** @type {(() => void) | undefined} */
+      let detachHistory;
       let observing = true;
-      const first = file || textIdForPath(doc, openingFile(treeForDoc(doc).texts)) || "";
-      show(first, { announce: false });
-      const unsubscribeMode = onMode(() => syncTheme(view));
-      startEditorType();
-      const unsubscribeFont = onFont(() => {
-        view?.requestMeasure();
-        globalThis.document?.fonts?.ready?.then(() => view?.requestMeasure());
-      });
-      const unsubscribeLineHeight = onLineHeight(() => view?.requestMeasure());
-      const unsubscribeBibliography = activeSession.onFiles?.(scheduleBibliography);
-      const unsubscribeChanges = documentSession.observeChanges((batch) => {
-        untrack(() => {
-          if (session !== activeSession || activeDocument !== doc || !showing) return;
-          const activeTextId = fileTarget?.editFile.containerId;
-          if (!fileTarget?.isCurrent() || !batch.events.some((event) => event.target === activeTextId && event.diff.type === "text" &&
-              event.diff.diff.some((delta) => delta.insert || delta.delete))) return;
-          indexDirty = true;
-          if (useProseMirror) {
-            const pane = fileTarget.matchesPane(pmPane) ? pmPane : null;
-            const snippet = visualSnippet;
-            visualSnippet = null;
-            const hasCommentMarks = commentList.some(entry => entry.file === showing);
-            // A pane submitting its own plan will update from the writer's
-            // acknowledgment. Map decorations here only when they need it.
-            const paneNeedsSync = pane && !(batch.by === "local" && pane.isApplyingEdit());
-            if (paneNeedsSync || snippet || hasCommentMarks) {
-              const before = pane?.getSource();
-              const text = getTextFromDoc(showing);
-              if (text && text.id === activeTextId) {
-                const after = text.toString();
-                const changes = visualChangeSet(batch.events, activeTextId, before, after);
-                if (changes && snippet?.target === fileTarget && snippet.source === before) {
-                  const revision = documentSession.textRevision(activeTextId);
-                  const revisionSteps = batch.events.filter(event => event.target === activeTextId && event.diff.type === "text").length;
-                  if (snippet.revision === revision - revisionSteps) {
-                    visualSnippet = { target: fileTarget, source: after, revision,
-                      effects: StateEffect.mapEffects(snippet.effects, changes) };
-                  }
-                }
-                if (hasCommentMarks) {
-                  const marks = changes ?? visualChangeSet(batch.events, activeTextId, null, after);
-                  if (marks) syncVisualCommentMarks(showing, marks);
-                }
-                if (paneNeedsSync) pane.syncDocument(before == null ? null : changes);
-              }
-            }
-            onchange?.();
-          }
-        });
-        queueMicrotask(() => {
-          if (!observing || session !== activeSession || activeDocument !== doc) return;
-          const rebound = activeSession.directoryChanged(batch.events) && refreshEditorBinding();
-          if (!rebound && view && batch.by === "local" && batch.origin !== ANCHORS_ORIGIN && batch.origin !== PRUNE_ORIGIN) {
-            if (viewEdited) viewEdited = false;
-            else reconcileShown();
-          }
-          scheduleDraw();
-          scheduleAuthorship();
-        });
-      });
-      refreshBibliography();
-      refreshIndex();
-      return () => {
+
+      function cleanup() {
         observing = false;
         bibliographyGeneration += 1;
         clearTimeout(bibliographyTimer);
         clearTimeout(indexTimer);
         clearTimeout(authorshipTimer);
         cancelIdlePrune();
-        if (typeof unsubscribeBibliography === "function") unsubscribeBibliography();
-        unsubscribeChanges();
-        unsubscribeMode();
-        unsubscribeFont();
-        unsubscribeLineHeight();
-        unmountSource();
-        // Release view hooks after their CodeMirror binding is destroyed.
-        detachHistory();
-        mounted.release();
+        // Finish all cleanup even if destroying a view or subscription throws.
+        const errors = [];
+        for (const dispose of [...subscriptions, unmountSource, detachHistory, mounted.release]) {
+          try { dispose?.(); }
+          catch (error) { errors.push(error); }
+        }
         documentSession = null;
         recovery = null;
         editorController.clearInsertTargets();
@@ -2771,7 +2706,91 @@
         pmPane = null;
         activeDocument = null;
         showing = "";
-      };
+        if (errors.length) throw errors[0];
+      }
+
+      function setup() {
+        activeDocument = doc;
+        documentSession = editing.documentSession;
+        recovery = editing.recovery;
+        editHistory = editing.history;
+        detachHistory = editHistory.attachView({
+          ownsVisualCaret: () => Boolean(useProseMirror && fileTarget?.ownsPane(pmPane) && pmPane?.isReady()),
+          activeTextId: () => fileTarget?.editFile.containerId,
+        });
+        subscriptions.push(onMode(() => syncTheme(view)));
+        startEditorType();
+        subscriptions.push(onFont(() => {
+          view?.requestMeasure();
+          globalThis.document?.fonts?.ready?.then(() => view?.requestMeasure());
+        }));
+        subscriptions.push(onLineHeight(() => view?.requestMeasure()));
+        const unsubscribeBibliography = activeSession.onFiles?.(scheduleBibliography);
+        if (typeof unsubscribeBibliography === "function") subscriptions.push(unsubscribeBibliography);
+        const first = file || textIdForPath(doc, openingFile(treeForDoc(doc).texts)) || "";
+        show(first, { announce: false });
+        subscriptions.push(editing.documentSession.observeChanges((batch) => {
+          untrack(() => {
+            if (!observing || session !== activeSession || activeDocument !== doc || !showing) return;
+            const activeTextId = fileTarget?.editFile.containerId;
+            if (!fileTarget?.isCurrent() || !batch.events.some((event) => event.target === activeTextId && event.diff.type === "text" &&
+                event.diff.diff.some((delta) => delta.insert || delta.delete))) return;
+            indexDirty = true;
+            if (useProseMirror) {
+              const pane = fileTarget.matchesPane(pmPane) ? pmPane : null;
+              const snippet = visualSnippet;
+              visualSnippet = null;
+              const hasCommentMarks = commentList.some(entry => entry.file === showing);
+              // A pane submitting its own plan will update from the writer's
+              // acknowledgment. Map decorations here only when they need it.
+              const paneNeedsSync = pane && !(batch.by === "local" && pane.isApplyingEdit());
+              if (paneNeedsSync || snippet || hasCommentMarks) {
+                const before = pane?.getSource();
+                const text = getTextFromDoc(showing);
+                if (text && text.id === activeTextId) {
+                  const after = text.toString();
+                  const changes = visualChangeSet(batch.events, activeTextId, before, after);
+                  if (changes && snippet?.target === fileTarget && snippet.source === before) {
+                    const revision = editing.documentSession.textRevision(activeTextId);
+                    const revisionSteps = batch.events.filter(event => event.target === activeTextId && event.diff.type === "text").length;
+                    if (snippet.revision === revision - revisionSteps) {
+                      visualSnippet = { target: fileTarget, source: after, revision,
+                        effects: StateEffect.mapEffects(snippet.effects, changes) };
+                    }
+                  }
+                  if (hasCommentMarks) {
+                    const marks = changes ?? visualChangeSet(batch.events, activeTextId, null, after);
+                    if (marks) syncVisualCommentMarks(showing, marks);
+                  }
+                  if (paneNeedsSync) pane.syncDocument(before == null ? null : changes);
+                }
+              }
+              onchange?.();
+            }
+          });
+          queueMicrotask(() => {
+            if (!observing || session !== activeSession || activeDocument !== doc) return;
+            const rebound = activeSession.directoryChanged(batch.events) && refreshEditorBinding();
+            if (!rebound && view && batch.by === "local" && batch.origin !== ANCHORS_ORIGIN && batch.origin !== PRUNE_ORIGIN) {
+              if (viewEdited) viewEdited = false;
+              else reconcileShown();
+            }
+            scheduleDraw();
+            scheduleAuthorship();
+          });
+        }));
+        refreshBibliography();
+        refreshIndex();
+      }
+
+      try {
+        setup();
+      } catch (error) {
+        try { cleanup(); }
+        catch (cleanupError) { report(cleanupError, "editor cleanup"); }
+        throw error;
+      }
+      return cleanup;
     });
   });
 

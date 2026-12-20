@@ -23,6 +23,18 @@ const profile = join(temporary, "chrome");
 const entry = join(temporary, "entry.js");
 const port = 19000 + Math.floor(Math.random() * 1000);
 
+const retryFixture = join(temporary, "RetryEditor.svelte");
+writeFileSync(retryFixture, `
+<script>
+  import Editor from ${JSON.stringify(join(root, "web/src/components/Editor.svelte"))};
+  import PanelBoundary from ${JSON.stringify(join(root, "web/src/components/PanelBoundary.svelte"))};
+  let { session, file } = $props();
+</script>
+<PanelBoundary name="Editor retry fixture">
+  <Editor {session} {file} />
+</PanelBoundary>
+`);
+
 const source = `
 import ${JSON.stringify(join(root, "web/src/styles/theme.css"))};
 import ${JSON.stringify(join(root, "web/src/styles/librepaper.css"))};
@@ -49,6 +61,7 @@ const fromAPeer = (target, edit) => {
 const undoDepth = (state) => Boolean(state.field(undoManagerStateField, false)?.canUndo());
 import MergeEditor from ${JSON.stringify(join(root, "web/src/components/MergeEditor.svelte"))};
 import Editor from ${JSON.stringify(join(root, "web/src/components/Editor.svelte"))};
+import RetryEditor from ${JSON.stringify(retryFixture)};
 import Diagnostics from ${JSON.stringify(join(root, "web/src/components/reader/Diagnostics.svelte"))};
 import { join as joinSession } from ${JSON.stringify(join(root, "web/src/lib/collab.js"))};
 import { rejectMany, resolveChanges, trackedSplice } from ${JSON.stringify(join(root, "web/src/lib/track-changes.js"))};
@@ -1168,6 +1181,41 @@ window.visualDraftAcrossSessions = async (changeSource) => {
   }
 };
 
+window.retryEditorMount = async () => {
+  const project = joinSession({ send: () => {}, mayEdit: true });
+  const file = project.addText("retry.md", "Ready after retry");
+  const readPath = project.pathOf;
+  let fail = true;
+  project.pathOf = id => {
+    if (fail) {
+      fail = false;
+      throw new Error("Deliberate editor initialization failure");
+    }
+    return readPath(id);
+  };
+  const host = document.createElement("section");
+  document.body.append(host);
+  const editor = createClassComponent({
+    component: RetryEditor, target: host, props: { session: project, file },
+  });
+  try {
+    await tick();
+    const failure = host.querySelector(".panel-failed");
+    if (!failure?.textContent.includes("Deliberate editor initialization failure")) throw new Error("Expected the first editor mount to fail");
+    failure.querySelector("button").click();
+    for (let attempt = 0; attempt < 100; attempt++) {
+      const content = host.querySelector(".cm-content");
+      if (content) return content.textContent;
+      await new Promise(resolve => setTimeout(resolve, 25));
+    }
+    return null;
+  } finally {
+    editor.$destroy();
+    project.leave();
+    host.remove();
+  }
+};
+
 window.editorCheckReady = true;
 `;
 
@@ -1275,6 +1323,7 @@ try {
   assert.deepEqual(await evaluate("visualDraftAcrossSessions(true)"), {
     draft: "unsaved verbatim draft", stale: true, openedDraft: null,
   }, "a peer edit in the original session makes the retained draft stale");
+  assert.equal(await evaluate("retryEditorMount()"), "Ready after retry", "a failed setup releases the project lease for PanelBoundary retry");
   const result = await evaluate("editorCheck()");
   assert.equal(result.sameView, true);
   assert.equal(result.secondText, "beta");
