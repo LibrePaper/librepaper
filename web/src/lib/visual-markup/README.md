@@ -1,7 +1,8 @@
 The visual markup library holds the token model and language tokenizers for
 LaTeX, Typst, Markdown and Org. The task model uses the Markdown tokenizer,
 and the LaTeX document index uses metadata.js. The golden token tool uses
-the tokenizers directly.
+the tokenizers directly. Source formatting commands live in emphasis.js
+and editing-shortcuts.js in the parent directory.
 
 facts.js, labels.js, metadata.js and typst-facts.js compute document facts such
 as reference numbers, citations and titles.

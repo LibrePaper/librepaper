@@ -1,5 +1,5 @@
 import { cssColor } from '../../core/color';
-import { registerLanguage, Language, LanguageCommands, TokenStyle } from '../../core/language';
+import type { Language, TokenStyle } from '../../core/language';
 import { Token } from '../../core/tokens';
 import type { Render } from '../latex/catalog';
 import { TYPST_FUNCTIONS } from './catalog';
@@ -7,38 +7,6 @@ import { TYPST_EMOJI, TYPST_SYMBOLS } from './symbols';
 import { tokenizeTypst } from './tree';
 import { table } from './table';
 import { figure, typstImageStyle } from './figure';
-
-const commands: LanguageCommands = {
-  wrap: {
-    bold: ['*', '*'],
-    italic: ['_', '_'],
-    underline: ['#underline[', ']'],
-    mono: ['`', '`'],
-    smallcaps: ['#smallcaps[', ']'],
-    inlineMath: ['$', '$'],
-    displayMath: ['$ ', ' $'],
-    quote: ['#quote[', ']']
-  },
-  heading(level, text) {
-    return `${'='.repeat(Math.max(1, level))} ${text}`;
-  },
-  list(kind, items) {
-    const marker = kind === 'number' ? '+' : '-';
-    return items.map(entry => `${marker} ${entry}`).join('\n');
-  },
-  table(rows, cols) {
-    const cells = Array.from({ length: rows * cols }, (_, index) => `[Cell ${index + 1}]`);
-    const lines: string[] = [];
-    for (let row = 0; row < rows; row++) {
-      lines.push(`  ${cells.slice(row * cols, row * cols + cols).join(', ')},`);
-    }
-    return `#table(\n  columns: ${cols},\n${lines.join('\n')}\n)`;
-  },
-  color(kind, color, text) {
-    const value = /^#[0-9a-f]{6}$/i.test(color) ? `rgb("${color}")` : color;
-    return kind === 'text' ? `#text(fill: ${value})[${text}]` : `#highlight(fill: ${value})[${text}]`;
-  }
-};
 
 // Typst's predefined colours, as Typst defines them (not the CSS keywords of the same name).
 const TYPST_COLORS = new Map<string, string>([
@@ -270,10 +238,7 @@ function hiddenSummary(text: string): string | null {
 }
 
 export const typst: Language = {
-  id: 'typst',
-  name: 'Typst',
   style,
-  commands,
   table,
   figure,
   imageSrc(source, token) {
@@ -287,5 +252,3 @@ export const typst: Language = {
   hiddenSummary,
   tokenize: tokenizeTypst
 };
-
-registerLanguage(typst);

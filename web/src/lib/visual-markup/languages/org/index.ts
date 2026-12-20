@@ -1,34 +1,7 @@
-import { registerLanguage, Language, LanguageCommands, TokenStyle } from '../../core/language';
+import type { Language, TokenStyle } from '../../core/language';
 import { Token } from '../../core/tokens';
 import { tokenizeOrg } from './tree';
 import { table } from './table';
-
-const commands: LanguageCommands = {
-  wrap: {
-    bold: ['*', '*'],
-    italic: ['/', '/'],
-    underline: ['_', '_'],
-    mono: ['~', '~'],
-    inlineMath: ['\\(', '\\)'],
-    displayMath: ['\\[\n', '\n\\]'],
-    quote: ['#+begin_quote\n', '\n#+end_quote']
-  },
-  heading(level, text) {
-    return `${'*'.repeat(Math.max(level, 1))} ${text}`;
-  },
-  list(kind, items) {
-    return items.map((entry, index) => (kind === 'number' ? `${index + 1}. ${entry}` : `- ${entry}`)).join('\n');
-  },
-  table(rows, cols) {
-    const header = `| ${Array.from({ length: cols }, (_, index) => `Cell ${index + 1}`).join(' | ')} |`;
-    const rule = `|${Array.from({ length: cols }, () => '---').join('+')}|`;
-    const body = Array.from({ length: Math.max(rows - 1, 0) }, () => `| ${Array.from({ length: cols }, () => '   ').join(' | ')} |`);
-    return [header, rule, ...body].join('\n');
-  },
-  color(kind, color, text) {
-    return `@@html:<span style="${kind === 'text' ? 'color' : 'background-color'}: ${color}">@@${text}@@html:</span>@@`;
-  }
-};
 
 function containerStyle(token: Token): TokenStyle | null {
   switch (token.name) {
@@ -142,16 +115,11 @@ function hiddenSummary(text: string): string | null {
 }
 
 export const org: Language = {
-  id: 'org',
-  name: 'Org',
   tokenize: tokenizeOrg,
   style,
-  commands,
   table,
   imageSrc(_source: string, token: Token) {
     return token.meta?.src ?? null;
   },
   hiddenSummary
 };
-
-registerLanguage(org);

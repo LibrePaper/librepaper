@@ -1,16 +1,5 @@
 import { Range, Token } from './tokens';
 
-type ParseMode = 'markup' | 'code';
-
-interface RuleContext {
-  source: string;
-  depth: number;
-  mode: ParseMode;
-  parse(from: number, to: number, mode?: ParseMode): Token[];
-}
-
-export type Rule = (source: string, pos: number, ctx: RuleContext) => Token | null;
-
 export type WidgetKind =
   | 'math' | 'image' | 'figure' | 'ref' | 'include' | 'title'
   | 'cite' | 'link' | 'footnote' | 'verb' | 'chip' | 'unit' | 'gloss' | 'quote'
@@ -54,14 +43,6 @@ export interface TokenStyle {
   declaration?: string;
   // Index of the mandatory argument shown in place of the last one (\replaced{new}{old} shows new).
   argument?: number;
-}
-
-export interface LanguageCommands {
-  wrap: Record<string, [string, string]>;
-  heading(level: number, text: string): string;
-  list(kind: 'bullet' | 'number', items: string[]): string;
-  table(rows: number, cols: number): string;
-  color(kind: 'text' | 'background', color: string, text: string): string;
 }
 
 interface CellPosition {
@@ -122,10 +103,7 @@ export interface FigureAdapter {
 }
 
 export interface Language {
-  id: string;
-  name: string;
   style(token: Token): TokenStyle | null;
-  commands: LanguageCommands;
   table?: TableAdapter;
   figure?: FigureAdapter;
   // Builds the tokens from the shared syntax tree. Null when the tree is not available yet
@@ -136,16 +114,4 @@ export interface Language {
   // Summarises a run of fully hidden source lines. Returns a short chip label, or null
   // to remove the run without a chip (it is then layout-only source).
   hiddenSummary?(text: string): string | null;
-}
-
-const registry = new Map<string, Language>();
-
-export function registerLanguage(language: Language): void {
-  registry.set(language.id, language);
-}
-
-export function getLanguage(id: string): Language {
-  const language = registry.get(id);
-  if (!language) throw new Error(`Unknown visual editor language: ${id}`);
-  return language;
 }

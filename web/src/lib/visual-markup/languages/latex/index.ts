@@ -1,5 +1,5 @@
 import { cssColor } from '../../core/color';
-import { registerLanguage, Language, LanguageCommands, TokenStyle } from '../../core/language';
+import type { Language, TokenStyle } from '../../core/language';
 import { Token } from '../../core/tokens';
 import { COMMANDS, ENVIRONMENTS, type EnvironmentRender, type Render } from './catalog';
 import { COMMAND_CLASSES, EDITABLE_COMMANDS, FIRST_ARGUMENT_COMMANDS, LIST_ENVIRONMENTS, REF_COMMANDS, VERBATIM_ENVIRONMENTS } from './commands';
@@ -22,39 +22,6 @@ const LAYOUT_PATTERN = new RegExp(
 );
 // Matches \begin{...} with its optional arguments, and \end{...}.
 const ENVIRONMENT_PATTERN = /\\begin\{[^}]*\}(?:\[[^\]]*\])?(?:\{[^}]*\})?|\\end\{[^}]*\}/g;
-
-const commands: LanguageCommands = {
-  wrap: {
-    bold: ['\\textbf{', '}'],
-    italic: ['\\textit{', '}'],
-    underline: ['\\underline{', '}'],
-    mono: ['\\texttt{', '}'],
-    smallcaps: ['\\textsc{', '}'],
-    inlineMath: ['$', '$'],
-    displayMath: ['$$', '$$'],
-    quote: ['\\begin{quote}\n', '\n\\end{quote}']
-  },
-  heading(level, text) {
-    const name = level <= 1 ? 'section' : level === 2 ? 'subsection' : 'subsubsection';
-    return `\\${name}{${text}}`;
-  },
-  list(kind, items) {
-    const name = kind === 'number' ? 'enumerate' : 'itemize';
-    const body = items.map(entry => `  \\item ${entry}`).join('\n');
-    return `\\begin{${name}}\n${body}\n\\end{${name}}`;
-  },
-  table(rows, cols) {
-    const alignment = 'l'.repeat(cols);
-    const line = Array.from({ length: cols }, (_, index) => `Cell ${index + 1}`).join(' & ');
-    const body = Array.from({ length: rows }, () => `  ${line} \\\\`).join('\n');
-    return `\\begin{tabular}{${alignment}}\n${body}\n\\end{tabular}`;
-  },
-  color(kind, color, text) {
-    const hex = /^#([0-9a-f]{6})$/i.exec(color);
-    const value = hex ? `[HTML]{${hex[1].toUpperCase()}}` : `{${color}}`;
-    return `\\${kind === 'text' ? 'textcolor' : 'colorbox'}${value}{${text}}`;
-  }
-};
 
 
 // Tokens store names without the star. The tables below still key starred forms
@@ -222,11 +189,8 @@ function hiddenSummary(text: string): string | null {
 }
 
 export const latex: Language = {
-  id: 'latex',
-  name: 'LaTeX',
   tokenize: tokenizeLatex,
   style,
-  commands,
   table,
   figure,
   imageSrc(source, token) {
@@ -235,5 +199,3 @@ export const latex: Language = {
   imageStyle: latexImageStyle,
   hiddenSummary
 };
-
-registerLanguage(latex);

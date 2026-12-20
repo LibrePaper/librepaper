@@ -38,10 +38,6 @@ export interface Token extends Range {
   meta?: Record<string, string>;
 }
 
-export function textOf(source: string, range: Range): string {
-  return source.slice(range.from, range.to);
-}
-
 export function walk(tokens: Token[], visit: (token: Token, depth: number) => void, depth = 0): void {
   for (const token of tokens) {
     visit(token, depth);
