@@ -35,7 +35,7 @@ export function imageInfo(source) {
 /** Resolve a local reference through the same project asset API as V1. */
 export function figureAsset(project, path, format = "") {
   const current = project?.();
-  const resolved = resolvePath(dirname(current?.main || ""), path);
+  const resolved = resolvePath(dirname(current?.figureEntry || current?.main || ""), path);
   if (resolved === ".." || resolved.startsWith("../")) return null;
   if (format === "org" && (path.startsWith("~") || current?.assets && !Object.hasOwn(current.assets, resolved))) return null;
   return current?.assetUrl?.(resolved) ?? null;

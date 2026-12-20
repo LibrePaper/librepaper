@@ -110,6 +110,25 @@ export async function checkV2Figure(page) {
     await sourceIs("![Still editableX](../outside.svg){width=240px}\n\nAfter.");
   }
 
+  const included = "![An included chart](images/chart.svg)";
+  await page.evaluate(async source => {
+    const requested = [];
+    window.figureAssetRequests = requested;
+    await window.mountCustomPaper("quarto", "{{< include parts/charts.qmd >}}", "default", {
+      figureEntry: "paper.qmd",
+      imageUrl: async path => {
+        requested.push(path);
+        return path === "images/chart.svg"
+          ? "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='80'%3E%3Crect width='160' height='80' fill='teal'/%3E%3C/svg%3E"
+          : null;
+      },
+    });
+    await window.showTestFile(window.addTestFile("parts/charts.qmd", source), "quarto");
+  }, included);
+  await page.locator(".pmv2-figure img").waitFor({ state: "visible" });
+  assert.deepEqual(await page.evaluate(() => window.figureAssetRequests), ["images/chart.svg"]);
+  await sourceIs(included);
+
   const source = "![A run figure](images/run-chart.svg)";
   try {
     await page.evaluate(source => window.mountCustomPaper("quarto", source, "default", {

@@ -298,6 +298,7 @@
     searchQuery = null,
     // A getter for the files of the last run (or null); figures that are not project files are drawn from them.
     resultsFiles = null,
+    figureEntry = "",
     // A getter from a file's path to the saved Quarto results of its last run, or null.
     quartoResults = null,
     analyze = analyzeBibliography,
@@ -2482,6 +2483,7 @@
     const tree = session.doc ? treeForDoc(session.doc) : { texts: {}, digests: {} };
     return {
       main: path,
+      figureEntry,
       texts: tree.texts,
       assets: tree.digests,
       assetUrl: (file) => untrack(() => imageUrl)?.(file, path) ?? null,
