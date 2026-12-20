@@ -34,3 +34,8 @@
   display: block;
   overflow-x: auto;
 }
+/* Drawn by a compiler, not editable text: a faint tint on hover or focus says so, beside the pencil. */
+.pmv2-content :is(.pmv2-rendered-typst-block, .pmv2-rendered-latex-block):is(:hover, :focus-visible) > .pmv2-rendered-block {
+  border-radius: 4px;
+  background: color-mix(in srgb, currentColor 5%, transparent);
+}
