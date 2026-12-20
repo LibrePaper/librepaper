@@ -1910,6 +1910,12 @@
     return [...edits.slice(0, at), { from, to, insert }, ...edits.slice(at)];
   }
 
+  function finishInsert(capturedContext, submitted) {
+    if (submitted.accepted || submitted.committed) releaseInsertContext(capturedContext);
+    if (!submitted.accepted && submitted.committed) throw new Error(m.editor_insert_partial());
+    return submitted.accepted;
+  }
+
   function applyVisualInsert(capturedContext, plans, {
     from, to, insert, snippet, insertionStart, insertionEnd, selection, focus,
   }) {
@@ -1953,9 +1959,7 @@
       editPlans.push(plan);
     }
     const submitted = submitVisualBatch(context, editPlans, selection);
-    if (submitted.accepted || submitted.committed) releaseInsertContext(capturedContext);
-    if (!submitted.accepted && submitted.committed) throw new Error(m.editor_insert_partial());
-    if (!submitted.accepted) return false;
+    if (!finishInsert(capturedContext, submitted)) return false;
     const selected = pane.selectSource(selection.anchor, selection.head, focus);
     visualSnippet = selected && snippetExpansion?.effects.length
       ? { target, source: snippetExpansion.newDoc.toString(),
@@ -2052,9 +2056,7 @@
       });
       return transaction.newDoc.eq(changes.apply(state.doc)) ? transaction : false;
     });
-    if (submitted.accepted || submitted.committed) releaseInsertContext(capturedContext);
-    if (!submitted.accepted && submitted.committed) throw new Error(m.editor_insert_partial());
-    if (!submitted.accepted) return false;
+    if (!finishInsert(capturedContext, submitted)) return false;
     // A picker that stays open keeps the keyboard.
     if (focus) view?.focus();
     return true;
