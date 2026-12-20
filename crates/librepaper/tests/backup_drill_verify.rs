@@ -437,66 +437,62 @@ async fn migration_rehearsal() {
             let Ok(frontier) = Frontiers::decode(&frontier) else {
                 panic!("migration label frontier decode failed");
             };
-            let checkout =
-                sequencer
-                    .with_fork_at(&frontier, |fork| {
-                        let projected = project(fork, &rules);
-                        let digest = *projected.projection.digest().as_bytes();
-                        let retained =
-                            retained_digest(&projected.retained).map(|digest| *digest.as_bytes());
-                        let legacy = saved.as_deref().filter(|expected| *expected != digest).map(
-                            |expected| {
-                                timeline::classify_legacy_digest(
-                                    fork,
-                                    &projected,
-                                    expected,
-                                    &legacy_config,
-                                )
-                            },
-                        );
-                        (digest, retained, legacy)
-                    })
-                    .await;
-            let (digest, retained) = match checkout {
-                Ok((digest, retained, legacy)) => {
+            let inspect = |fork: &LoroDoc| {
+                let projected = project(fork, &rules);
+                let digest = *projected.projection.digest().as_bytes();
+                let retained =
+                    retained_digest(&projected.retained).map(|digest| *digest.as_bytes());
+                let legacy =
+                    saved
+                        .as_deref()
+                        .filter(|expected| *expected != digest)
+                        .map(|expected| {
+                            timeline::classify_legacy_digest(
+                                fork,
+                                &projected,
+                                expected,
+                                &legacy_config,
+                            )
+                        });
+                (digest, retained, legacy)
+            };
+            let (digest, retained, legacy) = match sequencer.with_fork_at(&frontier, inspect).await
+            {
+                Ok(result) => {
                     labels += 1;
-                    match legacy {
-                        Some(LegacyDigest::OldMain) => legacy_main += 1,
-                        Some(LegacyDigest::OldExtensions) => legacy_extensions += 1,
-                        Some(LegacyDigest::Both) => legacy_both += 1,
-                        Some(LegacyDigest::Unknown) => digest_mismatches += 1,
-                        None => {}
-                    }
-                    (digest, retained)
+                    result
                 }
-                Err(_) => {
+                Err(librepaper::log::SequencerError::Loro(_)) => {
                     failed += 1;
                     let Ok(vector) = VersionVector::decode(&vector) else {
                         panic!("migration label vector decode failed");
                     };
-                    let Ok((digest, retained)) = sequencer
+                    let Ok(result) = sequencer
                         .with_head(|doc| {
                             let Ok(rebuilt) = timeline::rebuild(doc, &vector, &frontier) else {
                                 panic!("migration forward replay failed");
                             };
-                            let projected = project(&rebuilt, &rules);
-                            let digest = *projected.projection.digest().as_bytes();
-                            let retained = retained_digest(&projected.retained)
-                                .map(|digest| *digest.as_bytes());
-                            (digest, retained)
+                            inspect(&rebuilt)
                         })
                         .await
                     else {
                         panic!("migration source unavailable for forward replay");
                     };
-                    assert!(
-                        saved.as_deref() == Some(digest.as_slice()),
-                        "migration forward replay digest differs from saved digest"
-                    );
-                    recovered += 1;
-                    (digest, retained)
+                    assert!(saved.is_some(), "no saved digest to verify recovery");
+                    if result.2 != Some(LegacyDigest::Unknown) {
+                        recovered += 1;
+                    }
+                    result
                 }
+                Err(_) => panic!("migration history checkout unavailable"),
             };
+            match legacy {
+                Some(LegacyDigest::OldMain) => legacy_main += 1,
+                Some(LegacyDigest::OldExtensions) => legacy_extensions += 1,
+                Some(LegacyDigest::Both) => legacy_both += 1,
+                Some(LegacyDigest::Unknown) => digest_mismatches += 1,
+                None => {}
+            }
             aggregate.update(sequence.to_be_bytes());
             aggregate.update(digest);
             aggregate_retained(&mut aggregate, retained);

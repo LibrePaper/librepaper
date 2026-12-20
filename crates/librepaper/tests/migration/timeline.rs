@@ -87,15 +87,17 @@ pub fn classify_legacy_digest(
     }
 }
 
-/// Match the historical digest for a declared main that still projects as text.
+/// Before 1b50587fd a missing main fell back to the first placed text by file ID.
 fn matches_legacy_main(doc: &LoroDoc, projection: &Projection, expected: &[u8]) -> bool {
-    let Some(ValueOrContainer::Value(LoroValue::String(id))) = doc.get_map(META).get("main") else {
-        return false;
+    let declared = match doc.get_map(META).get("main") {
+        Some(ValueOrContainer::Value(LoroValue::String(id))) => id.to_string(),
+        _ => String::new(),
     };
     let Some((path, _)) = projection
         .files
         .iter()
-        .find(|(_, entry)| entry.kind == "text" && entry.id.as_str() == id.as_str())
+        .filter(|(_, entry)| entry.kind == "text")
+        .min_by_key(|(_, entry)| (entry.id != declared, &entry.id))
     else {
         return false;
     };
@@ -153,7 +155,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn matches_only_the_digest_of_the_declared_projected_text() {
+    fn recognizes_declared_and_fallback_main_digests() {
         use librepaper_document::document::projection::{Entry, Projection};
 
         let doc = LoroDoc::new();
@@ -181,7 +183,9 @@ mod tests {
         assert!(matches_legacy_main(&doc, &projection, &expected));
         assert!(!matches_legacy_main(&doc, &projection, &[0; 32]));
         doc.get_map(META).insert("main", "missing-id").unwrap();
-        assert!(!matches_legacy_main(&doc, &projection, &expected));
+        assert!(matches_legacy_main(&doc, &projection, &expected));
+        doc.get_map(META).delete("main").unwrap();
+        assert!(matches_legacy_main(&doc, &projection, &expected));
     }
 
     #[test]
