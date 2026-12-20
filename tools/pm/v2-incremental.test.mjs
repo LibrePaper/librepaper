@@ -73,3 +73,34 @@ test("structural edits, other formats, and table cell edits fall back", () => {
   const cellEdit = apply(plainSource, cellAt + 1, cellAt + 1, "x");
   assert.equal(incrementalSnapshot(markdown, cellEdit.source, cellEdit), null);
 });
+test("edits before a hidden comment preserve Markdown link ownership and shifted offsets", () => {
+  let source = "# Title\n\nA plain paragraph stays.\n\n<!-- hidden note -->\n\nRead [**bold** and *soft*](https://example.test).";
+  let snapshot = parseDocument(source, "markdown");
+  let projected = projection(snapshot);
+  const comment = snapshot.commentSpans[0];
+  assert.ok(comment);
+  const initialCommentFrom = comment.from;
+  const at = source.indexOf("plain") + 3;
+
+  for (const insert of ["x", ""]) {
+    const change = apply(source, at, at + (insert ? 0 : 1), insert);
+    const result = incrementalSnapshot(snapshot, change.source, change);
+    assert.ok(result, "ordinary edit before the comment should use the incremental path");
+    const nextProjection = incrementalProjection(projected, result.snapshot, result.index, change);
+    assert.ok(nextProjection);
+    source = change.source;
+    snapshot = result.snapshot;
+    projected = nextProjection;
+    assertEquivalent(snapshot, projected, source);
+
+    const nextComment = snapshot.commentSpans[0];
+    assert.equal(nextComment.from, initialCommentFrom + (insert ? 1 : 0));
+    const linkMarks = [];
+    projected.doc.descendants(node => node.marks.forEach(mark => {
+      if (mark.type.name === "source_link") linkMarks.push(mark);
+    }));
+    assert.ok(linkMarks.length >= 2, "link spans multiple formatted fields");
+    assert.equal(new Set(linkMarks.map(mark => mark.attrs.owner)).size, 1, "link keeps one literal owner");
+    assert.equal([...projected.objects.keys()].filter(id => id === linkMarks[0].attrs.owner).length, 1);
+  }
+});

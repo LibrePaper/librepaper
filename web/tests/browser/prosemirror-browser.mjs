@@ -500,6 +500,37 @@ async function checkVisualWriter(page) {
   assert.deepEqual(await tracking(), []);
 }
 
+async function checkIncrementalVisualEditing(page) {
+  const source = "# Heading\n\nA rich paragraph.\n\nTail.";
+  const at = source.indexOf("rich") + 2;
+  const visual = page.locator(".pmv2-content");
+  await page.evaluate(source => { window.previousIncrementalVisual = window.__LP_INCREMENTAL_VISUAL__; window.__LP_INCREMENTAL_VISUAL__ = true; return window.mountCustomPaper("markdown", source); }, source);
+  try {
+    await visual.waitFor({ state: "visible" });
+    await visual.focus();
+    await page.evaluate(at => window.editorComponent().selectIn(window.activeFile(), at, at), at);
+    const step = async (key, insert) => {
+      await page.keyboard.press(key);
+      const state = await page.evaluate(() => ({
+        source: window.currentText(),
+        text: [...document.querySelectorAll(".pmv2-content p")].map(node => node.textContent),
+        head: window.editorComponent().activeSelection().head,
+      }));
+      const expected = source.slice(0, at) + insert + source.slice(at);
+      assert.equal(state.source, expected);
+      assert.ok(state.text.includes(expected.split("\n\n")[1]));
+      assert.equal(state.head, at + insert.length);
+    };
+    await step("x", "x");
+    await step("Backspace", "");
+    await step(".", ".");
+    await step("Backspace", "");
+    await step("x", "x");
+  } finally {
+    await page.evaluate(() => { if (window.previousIncrementalVisual === undefined) delete window.__LP_INCREMENTAL_VISUAL__; else window.__LP_INCREMENTAL_VISUAL__ = window.previousIncrementalVisual; delete window.previousIncrementalVisual; });
+  }
+}
+
 const temporary = mkdtempSync(join(tmpdir(), "librepaper-prosemirror-browser-"));
 const output = join(temporary, "build");
 const entry = join(temporary, "entry.js");
@@ -799,6 +830,7 @@ try {
       await checkBackwardSelectionAcrossRemoteBatch(page);
       await checkBackwardSelectionAfterReopeningFile(page);
       await checkVisualWriter(page);
+      await checkIncrementalVisualEditing(page);
       await checkV2TableNavigation(page);
       await checkV2Org(page);
       await checkV2Outputs(page);
