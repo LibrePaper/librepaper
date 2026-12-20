@@ -6,6 +6,7 @@ import { figureAsset } from "./figure.js";
 import { planHeading, headingState, maxHeadingLevel } from "./headings.js";
 import { richClipboardType } from "./clipboard.js";
 import { createEditor, createNativeMathRenderer } from "./view.js";
+import { createLatexBlockRenderer } from "../prosemirror-shared/latex-blocks-engine.js";
 
 // Map positions by explicit remote changes, or one guarded textual delta.
 // Equal text elsewhere never establishes identity.
@@ -37,9 +38,10 @@ export async function prepareAppEditor(format, source) {
 /** Adapt only actual V2 capabilities to the app's native source/undo host. */
 export function createAppEditor(host, { source, format, onChange, onUndo, onRedo, onSelect, onRejectedDraft, recoveryDraft, initialSourceSelection, review = null, vim = false, onMode, onUnsupported, onSearch, project = null, subscribeProject = null, quartoResults = null, labels = {}, resolved = null }) {
   const nativeMath = format === "typst" ? createNativeMathRenderer(project, () => editor.getSource()) : null;
+  const latexBlocks = format === "latex" ? createLatexBlockRenderer(project) : null;
   let editor;
   const ime = createImeHost({ source, format, editor: () => editor, accept: onChange, reject: (record, reason) => editor.retainDraft(record, reason), mapSelection: mapHostSelection });
-  editor = createEditor(host, { source, format, onChange: ime.change, onUndo, onRedo, onRejectedDraft, recoveryDraft, review, vim, onMode, onUnsupported, onSearch, renderTypst: nativeMath?.render, renderTypstBlock: nativeMath?.renderBlock, resolveImage: path => figureAsset(project, path, format), includeProject: project, cellOutputOptions: format === "quarto" ? { results: quartoResults, project, labels } : null, resolved,
+  editor = createEditor(host, { source, format, onChange: ime.change, onUndo, onRedo, onRejectedDraft, recoveryDraft, review, vim, onMode, onUnsupported, onSearch, renderTypst: nativeMath?.render, renderTypstBlock: nativeMath?.renderBlock, renderLatexBlock: latexBlocks?.render, resolveImage: path => figureAsset(project, path, format), includeProject: project, cellOutputOptions: format === "quarto" ? { results: quartoResults, project, labels } : null, resolved,
     onSelection(selection) { if (!ime.active) onSelect?.({ ...selection, ...headingState(host.pmV2?.getSnapshot(), selection), maxHeading: maxHeadingLevel(format) }); } });
   host.pmV2.getSource = ime.getSource;
   const detachProject = subscribeProject?.(editor.refreshProject);
@@ -49,7 +51,7 @@ export function createAppEditor(host, { source, format, onChange, onUndo, onRedo
   onSelect?.({ ...initial, activeMarks: editor.getActiveMarks(), mixedMarks: editor.getMixedMarks(), from: initial && Math.min(initial.anchor, initial.head), to: initial && Math.max(initial.anchor, initial.head), ...headingState(editor.getSnapshot(), initial), maxHeading: maxHeadingLevel(format) });
   return {
     resumeDraft: editor.resumeDraft, discardDraft: editor.discardDraft,
-    view: editor.view, focus: editor.focus, setQuartoResults: editor.setQuartoResults, setResolved: editor.setResolved, setReview: ime.setReview, setPresence: editor.setPresence, setVim: editor.setVim, destroy() { detachProject?.(); detachIme(); editor.destroy(); nativeMath?.destroy(); }, getSource: ime.getSource,
+    view: editor.view, focus: editor.focus, setQuartoResults: editor.setQuartoResults, setResolved: editor.setResolved, setReview: ime.setReview, setPresence: editor.setPresence, setVim: editor.setVim, destroy() { detachProject?.(); detachIme(); editor.destroy(); nativeMath?.destroy(); latexBlocks?.destroy(); }, getSource: ime.getSource,
     refreshGeneratedFigures: editor.refreshGeneratedFigures,
     getSourceSelection: ime.getSourceSelection, selectSource: editor.selectSource, setSource: ime.sync,
     insertCitation(key, target = { source: editor.getSource(), selection: editor.getSourceSelection() }) {
