@@ -57,7 +57,6 @@ export function durableProjectPersistence(identity, indexedDB_ = globalThis.inde
       // The stored pieces of a copy that could not be loaded on its own, kept
       // so the session can replay them once it has joined the server's base.
       let deferred = [];
-      let deferredProject = key;
       const localRetryUpdates = [];
       let deferredSuggestions = [];
       let hydrationError;
@@ -98,7 +97,7 @@ export function durableProjectPersistence(identity, indexedDB_ = globalThis.inde
               const done = transactionDone(transaction);
               const updates = transaction.objectStore(UPDATES);
               for (const update of localRetryUpdates.slice(0, count)) {
-                updates.add({ project: deferredProject, id: updateId(), update, vector: version, bytes: update.byteLength });
+                updates.add({ project: key, id: updateId(), update, vector: version, bytes: update.byteLength });
               }
               await done;
               localRetryUpdates.splice(0, count);
@@ -336,29 +335,26 @@ export function durableProjectPersistence(identity, indexedDB_ = globalThis.inde
           } else {
             saved = await requestResult(database.transaction(STATES, "readonly").objectStore(STATES).get(key));
           }
-          if (!saved && !pending?.length && legacyKey && legacyKey !== key) {
-            if (deferUntilJoin) {
-              [saved, pending] = await readCopy(legacyKey);
-              deferredProject = legacyKey;
-            } else {
-              saved = await requestResult(database.transaction(STATES, "readonly").objectStore(STATES).get(legacyKey));
-              if (saved) {
-                // Move the snapshot and old identity's delta rows together.
-                const migration = database.transaction([STATES, UPDATES], "readwrite");
-                const done = transactionDone(migration);
-                done.catch(() => {});
-                const oldRows = await updatesFor(migration, legacyKey);
-                migrationInFlight = true;
-                const updates = migration.objectStore(UPDATES);
-                for (const item of oldRows) {
-                  updates.add({ ...item, project: key });
-                  updates.delete([legacyKey, item.id]);
-                }
-                migration.objectStore(STATES).put(saved, key);
-                migration.objectStore(STATES).delete(legacyKey);
-                await done;
-                migrationInFlight = false;
+          // A retry follows a healthy hydration, which already migrated any
+          // legacy copy. Never open the old identity a second time here.
+          if (!deferUntilJoin && !saved && legacyKey && legacyKey !== key) {
+            saved = await requestResult(database.transaction(STATES, "readonly").objectStore(STATES).get(legacyKey));
+            if (saved) {
+              // Move the snapshot and old identity's delta rows together.
+              const migration = database.transaction([STATES, UPDATES], "readwrite");
+              const done = transactionDone(migration);
+              done.catch(() => {});
+              const oldRows = await updatesFor(migration, legacyKey);
+              migrationInFlight = true;
+              const updates = migration.objectStore(UPDATES);
+              for (const item of oldRows) {
+                updates.add({ ...item, project: key });
+                updates.delete([legacyKey, item.id]);
               }
+              migration.objectStore(STATES).put(saved, key);
+              migration.objectStore(STATES).delete(legacyKey);
+              await done;
+              migrationInFlight = false;
             }
           }
           if (closed) return;
