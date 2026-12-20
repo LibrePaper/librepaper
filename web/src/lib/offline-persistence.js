@@ -478,10 +478,9 @@ export function durableProjectPersistence(identity, indexedDB_ = globalThis.inde
           writeTimer = null;
           if (deferUntilJoin && deferred.length) {
             if (localRetryUpdates.length) dirty = true;
-          } else {
-            const current = doc.oplogVersion().encode();
-            if (!stored || !persistedVector || current.byteLength !== persistedVector.byteLength
-                || current.some((byte, index) => byte !== persistedVector[index])) dirty = true;
+          } else if (!stored || !persistedVector || doc.oplogVersion().compare(VersionVector.decode(persistedVector)) !== 0) {
+            // Equal vectors can encode their peers in different orders.
+            dirty = true;
           }
           if (!closed) {
             if (dirty) await putState();

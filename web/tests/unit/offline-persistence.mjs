@@ -411,6 +411,32 @@ test("hydration joins deltas stored out of causal order and appends from their c
   }
 });
 
+test("flushing an unchanged multi-peer document adds no redundant delta rows", async () => {
+  const seed = new LoroDoc();
+  for (const peer of [1n, 2n, 3n, 4n]) {
+    seed.setPeerId(peer);
+    append(seed, String(peer));
+  }
+  const store = storedCopy(snapshotRecord(seed));
+  const { doc, handle, failures } = openCopy(store.persistence);
+  try {
+    await handle.hydration;
+    assert.deepEqual(failures, []);
+    assert.equal(doc.oplogVersion().compare(seed.oplogVersion()), 0);
+    await handle.flush();
+    assert.equal(store.rows.length, 0);
+
+    append(doc, " local edit");
+    await handle.flush();
+    assert.equal(store.rows.length, 1);
+    await handle.flush();
+    assert.equal(store.rows.length, 1);
+    await assertReopened(store.persistence, doc);
+  } finally {
+    handle.close();
+  }
+});
+
 test("closing after a first read saves early commits without writing an empty document", async () => {
   for (const timing of ["empty", "before opening", "during hydration"]) {
     const store = storedCopy(undefined);
