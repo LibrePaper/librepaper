@@ -23,7 +23,7 @@ import { m } from "../paraglide/messages.js";
 import { createReaderCollaboration } from "./collaboration.js";
 
 /**
- * @typedef {{ pending: number, local: boolean, localPending: number, localError: string, joined: boolean, serverDurable?: boolean, canCloseAfterHydrationFailure?: boolean }} PersistenceState
+ * @typedef {{ pending: number, local: boolean, localPending: number, localError: string, secondaryError?: string, unresolvedCache?: boolean, joined: boolean, serverDurable?: boolean, canCloseAfterHydrationFailure?: boolean }} PersistenceState
  * @typedef {{
  *   mayEdit: boolean,
  *   suggestOnly: boolean,
@@ -157,8 +157,10 @@ export function createOpening({
         // write landing in that window has a UI to miss.
         if (disposed()) return;
         const newlyFailed = next.localError && next.localError !== state.persistence.localError;
+        const secondaryFailed = next.secondaryError && next.secondaryError !== state.persistence.secondaryError;
         state.persistence = next;
         if (newlyFailed) localStorageFailed(next.localError);
+        if (secondaryFailed) localStorageFailed(next.secondaryError);
       },
       onSession: (active) => {
         if (state.closing) return;
@@ -407,14 +409,14 @@ export function createOpening({
       const { persistence, connected } = state;
       // A local write that failed or is still in flight is not worth
       // reassuring anybody about; the failure says so on its own.
-      if (persistence.localError || persistence.localPending) return "";
+      if (persistence.localError || persistence.localPending || persistence.unresolvedCache) return "";
       if (!connected) {
         if (!persistence.local) return "";
         return persistence.pending
           ? m.readerc_offline_pending()
           : m.readerc_offline_saved();
       }
-      if (!persistence.joined || persistence.pending) return "";
+      if (!persistence.joined || persistence.pending || persistence.serverDurable === false) return "";
       return m.readerc_saved_on_server();
     },
   };

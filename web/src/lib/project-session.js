@@ -44,7 +44,7 @@ setLoroClasses({ Cursor, LoroMap });
 
 /** @typedef {{ name?: string, color?: string, tab?: string, account?: string, file?: string, peer?: string, anchor?: Uint8Array, head?: Uint8Array }} PresenceState */
 /** @typedef {{ type: string, [key: string]: unknown }} SessionMessage */
-/** @typedef {{ local: boolean, pending: number, localPending: number, localError: string, joined: boolean, serverDurable: boolean, canCloseAfterHydrationFailure: boolean }} SessionState */
+/** @typedef {{ local: boolean, pending: number, localPending: number, localError: string, secondaryError: string, unresolvedCache: boolean, joined: boolean, serverDurable: boolean, canCloseAfterHydrationFailure: boolean }} SessionState */
 /** @typedef {{ hydrated: () => void, writing: (count?: number) => void, persisted: () => void, failed: (error: Error) => void }} PersistenceEvents */
 /** @typedef {{ id: string, path: string, kind: "text" | "asset", sha?: string }} ProjectFile */
 /** @typedef {ProjectFile | { kind: "folder", id: string, path: string }} ProjectEntry */
@@ -170,7 +170,7 @@ export function uniquePresences(states, { localClient = null, localTab = "" } = 
  * mayEdit?: boolean,
  * suggestOnly?: boolean,
  * standalone?: boolean,
- * persistence?: { open?: (doc: LoroDoc, events: PersistenceEvents) => { hydration?: unknown, flush?: () => Promise<unknown>, close?: () => void, discard?: () => Promise<unknown>, deferredScopes?: () => { pieces: Uint8Array[], applied: () => void }[], hydrationFacts?: () => { failed?: boolean, secondaryError?: string, found?: boolean, snapshotBytes?: number, rows?: number, pendingPeers?: number, discarded?: boolean, deferredPieces?: number } } | null },
+ * persistence?: { open?: (doc: LoroDoc, events: PersistenceEvents) => { hydration?: unknown, flush?: () => Promise<unknown>, close?: () => void, discard?: () => Promise<unknown>, deferredScopes?: () => { pieces: Uint8Array[], applied: () => void }[], hydrationFacts?: () => { failed?: boolean, failedCopyPreserved?: boolean, secondaryError?: string, found?: boolean, snapshotBytes?: number, rows?: number, pendingPeers?: number, discarded?: boolean, deferredPieces?: number } } | null },
  * fetchReference?: (reference: string) => Promise<Uint8Array>,
  * presenceId?: () => string,
  * presenceColour?: (seed: string, taken: string[]) => string,
@@ -572,6 +572,9 @@ export function createProjectSession({
     const cache = persister?.hydrationFacts?.();
     const liveTargetDurable = Boolean(mayEdit && !standalone && durableCoverage && covered && hydrationCaptured);
     const noReplayPending = deferredReplayed !== "pending" && deferredReplayed !== "failed";
+    const secondaryError = cache?.secondaryError || "";
+    const unresolvedCache = Boolean(hydration === "failed" || cache?.failed || secondaryError
+      || cache?.deferredPieces || !noReplayPending);
     onState?.({
       // Keep this numeric for the existing toolbar truthiness checks. It is a
       // save signal, not a count of transport batches.
@@ -579,11 +582,13 @@ export function createProjectSession({
       local,
       localPending,
       localError,
+      secondaryError,
+      unresolvedCache,
       joined,
       // A zero pending count also occurs before any server confirmation.
       // Deferred or unread cache data may contain work outside the target.
       serverDurable: liveTargetDurable && (hydration === "none" || hydration === "done")
-        && !cache?.failed && !cache?.secondaryError && !cache?.deferredPieces && noReplayPending,
+        && !unresolvedCache,
       // The room covers live work and the unread copy remains on disk for retry.
       canCloseAfterHydrationFailure: liveTargetDurable && hydration === "failed"
         && cache?.failed === true && cache.failedCopyPreserved === true

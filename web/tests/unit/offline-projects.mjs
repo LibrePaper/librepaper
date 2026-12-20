@@ -540,7 +540,10 @@ for (const unreadableScope of [null, "primary", "suggester"]) {
     });
     assert.equal(session.joined, true);
     assert.equal(handle.hydrationFacts().failed, corruptPrimary);
-    assert.equal(Boolean(handle.hydrationFacts().secondaryError), corruptSuggestion);
+    const hydration = handle.hydrationFacts();
+    assert.equal(Boolean(hydration.secondaryError), corruptSuggestion);
+    assert.equal(reports.at(-1).secondaryError, hydration.secondaryError);
+    assert.equal(reports.at(-1).unresolvedCache, true);
     if (corruptSuggestion) {
       assert.equal(session.doc.getText("t").toString(), "server");
       assert.equal(reports.at(-1).pending, 0);
@@ -564,6 +567,12 @@ for (const unreadableScope of [null, "primary", "suggester"]) {
     session.durable(encode(session.doc.oplogVersion().encode()));
     assert.equal(reports.at(-1).pending, 0);
     assert.equal(reports.at(-1).serverDurable, false);
+    if (!corruptPrimary) {
+      assert.equal(reports.at(-1).local, true, "the primary cache still saves live work");
+      assert.equal(reports.at(-1).localError, "");
+    }
+    assert.equal(reports.at(-1).secondaryError, hydration.secondaryError);
+    assert.equal(reports.at(-1).unresolvedCache, true);
 
     const stored = database.transaction(["states", "updates"], "readonly");
     const editor = stored.objectStore("states").get(projectIdentityKey(primary));

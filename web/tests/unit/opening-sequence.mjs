@@ -299,6 +299,30 @@ function harness(overrides = {}) {
   assert.equal(made[0].closed, 1);
 }
 
+// A secondary read error is reported once. A healthy primary can still
+// save live work when closing, but Ctrl-S cannot reassure about the copy.
+{
+  const errors = [];
+  const { lifecycle, made } = harness({ localStorageFailed: (error) => errors.push(error) });
+  await lifecycle.prepare({ role: "editor" });
+  const secondaryError = "could not read stored suggestions";
+  const primary = {
+    pending: 1, local: true, localPending: 0, localError: "", joined: true,
+    secondaryError, unresolvedCache: true, serverDurable: false,
+  };
+  lifecycle.session.persist = async () => {};
+  made[0].options.onState(primary);
+  made[0].options.onState({ ...primary, pending: 0 });
+  assert.deepEqual(errors, [secondaryError]);
+  assert.equal(lifecycle.atRisk, false);
+  lifecycle.state.connected = true;
+  assert.equal(lifecycle.report(), "", "the online notice must account for unread suggestions");
+  lifecycle.state.connected = false;
+  assert.equal(lifecycle.report(), "", "the offline notice must account for unread suggestions");
+  assert.deepEqual(await lifecycle.close(), { persisted: true, error: null });
+  assert.equal(made[0].closed, 1);
+}
+
 // A standalone session is seeded with the session that was just made.
 {
   const seeded = [];
@@ -411,6 +435,10 @@ function harness(overrides = {}) {
   lifecycle.state.persistence = { pending: 0, local: true, localPending: 0, localError: "", joined: false };
   assert.equal(lifecycle.report(), "", "a connected socket is not a completed join");
   lifecycle.state.persistence.joined = true;
+  assert.equal(lifecycle.report(), "Saved on the server.", "the legacy adapter can omit the durable flag");
+  lifecycle.state.persistence.serverDurable = false;
+  assert.equal(lifecycle.report(), "", "a zero pending count does not override an explicit lack of durability");
+  lifecycle.state.persistence.serverDurable = true;
   assert.equal(lifecycle.report(), "Saved on the server.");
   lifecycle.state.connected = false;
   const offline = lifecycle.report();
