@@ -30,7 +30,7 @@
 // Offsets are UTF-16 everywhere, the same as CodeMirror and loro-crdt in JS.
 
 import { loroClasses } from "./loro-classes.js";
-import { cursorAt } from "./loro-cursor.js";
+import { charWidth, cursorAt, cursorPos, fileText, lastCharStart } from "./loro-cursor.js";
 import { CHANGES, resolveFile } from "./track-changes.js";
 
 export const ANCHORS = "anchors";
@@ -490,37 +490,6 @@ function attached(a) {
 
 // ---------------------------------------------------------------------------
 // Loro layer
-
-function fileText(doc, fileId) {
-  const text = /** @type {any} */ (doc.getMap("files").get(fileId));
-  return text && typeof text.toString === "function" && typeof text.getCursor === "function" ? text : null;
-}
-
-// The offset, and whether the cursor is stale, that a stored cursor resolves to
-// in text, or null. A cursor made for another text does not resolve here.
-function cursorPos(doc, text, bytes) {
-  try {
-    const cursor = loroClasses.Cursor.decode(bytes);
-    if (!text || String(cursor.containerId()) !== String(text.id)) return null;
-    const result = doc.getCursorPos(cursor);
-    if (!result || typeof result.offset !== "number") return null;
-    return { offset: result.offset, stale: Boolean(result.update) };
-  } catch {
-    return null;
-  }
-}
-
-function charWidth(body, pos) {
-  const hi = body.charCodeAt(pos);
-  const lo = body.charCodeAt(pos + 1);
-  return hi >= 0xd800 && hi <= 0xdbff && lo >= 0xdc00 && lo <= 0xdfff ? 2 : 1;
-}
-
-function lastCharStart(body, to) {
-  const lo = body.charCodeAt(to - 1);
-  const hi = to >= 2 ? body.charCodeAt(to - 2) : 0;
-  return lo >= 0xdc00 && lo <= 0xdfff && hi >= 0xd800 && hi <= 0xdbff ? to - 2 : to - 1;
-}
 
 const isBytes = (v) => v instanceof Uint8Array;
 const isNum = (v) => typeof v === "number" && Number.isFinite(v);

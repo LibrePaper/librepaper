@@ -17,7 +17,7 @@
 // Offsets are UTF-16 everywhere, the same as CodeMirror and loro-crdt in JS.
 
 import { loroClasses } from "./loro-classes.js";
-import { cursorAt } from "./loro-cursor.js";
+import { charWidth, cursorAt, cursorPos, fileText, lastCharStart } from "./loro-cursor.js";
 
 export const CHANGES = "changes";
 
@@ -372,21 +372,6 @@ function planOne(cur, changes, gaps, ef, et, insert, me, run, now, mintId, untra
 // values with no `kind`) are read as the change and fragments they stand for
 // (`expandLegacy`).
 
-function fileText(doc, fileId) {
-  const text = /** @type {any} */ (doc.getMap("files").get(fileId));
-  return text && typeof text.toString === "function" && typeof text.getCursor === "function" ? text : null;
-}
-
-function cursorPos(doc, bytes) {
-  try {
-    const result = doc.getCursorPos(loroClasses.Cursor.decode(bytes));
-    if (!result || typeof result.offset !== "number") return null;
-    return { offset: result.offset, stale: Boolean(result.update) };
-  } catch {
-    return null;
-  }
-}
-
 // Whether two encoded cursors sit on the same character (or both at the end)
 // on the same side. Encodings differ with the offset they were made at, so
 // they are compared by what they are attached to.
@@ -399,18 +384,6 @@ function sameCursor(a, b) {
   } catch {
     return false;
   }
-}
-
-function charWidth(body, pos) {
-  const hi = body.charCodeAt(pos);
-  const lo = body.charCodeAt(pos + 1);
-  return hi >= 0xd800 && hi <= 0xdbff && lo >= 0xdc00 && lo <= 0xdfff ? 2 : 1;
-}
-
-function lastCharStart(body, to) {
-  const lo = body.charCodeAt(to - 1);
-  const hi = to >= 2 ? body.charCodeAt(to - 2) : 0;
-  return lo >= 0xdc00 && lo <= 0xdfff && hi >= 0xd800 && hi <= 0xdbff ? to - 2 : to - 1;
 }
 
 // Order at one point: by rank, then by id. Ranks are kept in document order
@@ -443,7 +416,7 @@ export function resolveFile(doc, fileId) {
   const legacy = legacyRecords(doc, fileId);
   for (const { change: c, fragments: fs } of expandLegacy(legacy)) {
     for (const f of fs) {
-      const pos = cursorPos(doc, f.start);
+      const pos = cursorPos(doc, text, f.start);
       if (!pos) continue;
       fragments.push({ ...f, at: pos.offset, stale: pos.stale });
     }
@@ -453,8 +426,8 @@ export function resolveFile(doc, fileId) {
     let staleStart = false;
     let staleEnd = false;
     if (c.end instanceof Uint8Array) {
-      const s0 = cursorPos(doc, c.start);
-      const e0 = cursorPos(doc, c.end);
+      const s0 = cursorPos(doc, text, c.start);
+      const e0 = cursorPos(doc, text, c.end);
       if (!s0 || !e0) continue;
       from = s0.offset;
       staleStart = s0.stale;
@@ -478,7 +451,7 @@ export function resolveFile(doc, fileId) {
       const deleted = value.get("text");
       const rank = value.get("rank");
       if (!(start instanceof Uint8Array) || typeof change !== "string" || typeof deleted !== "string" || deleted === "") continue;
-      const pos = cursorPos(doc, start);
+      const pos = cursorPos(doc, text, start);
       if (!pos) continue;
       fragments.push({ id, change, text: deleted, rank: typeof rank === "number" ? rank : 0, at: pos.offset, stale: pos.stale, who: value.get("who"), author: value.get("author"), run: value.get("run") ?? null, when: value.get("at") });
     } else {
@@ -491,14 +464,14 @@ export function resolveFile(doc, fileId) {
       let staleStart = false;
       let staleEnd = false;
       if (startBytes instanceof Uint8Array) {
-        const s = cursorPos(doc, startBytes);
+        const s = cursorPos(doc, text, startBytes);
         if (!s) continue;
         from = s.offset;
         to = from;
         staleStart = s.stale;
         stale = s.stale;
         if (endBytes instanceof Uint8Array) {
-          const e = cursorPos(doc, endBytes);
+          const e = cursorPos(doc, text, endBytes);
           if (!e) continue;
           staleEnd = e.stale;
           if (e.stale) stale = true;
@@ -832,8 +805,8 @@ function writeChange(doc, text, fileId, c, heal = false) {
       if (!has || c.staleEnd) record.set("end", end.encode());
     } else {
       const have = resolvedSpan(doc, text, record);
-      const staleStart = heal && cursorPos(doc, record.get("start"))?.stale;
-      const staleEnd = heal && cursorPos(doc, record.get("end"))?.stale;
+      const staleStart = heal && cursorPos(doc, text, record.get("start"))?.stale;
+      const staleEnd = heal && cursorPos(doc, text, record.get("end"))?.stale;
       if (!have || have.from !== c.from || staleStart) record.set("start", start.encode());
       if (!have || have.to !== c.to || staleEnd) record.set("end", end.encode());
     }
@@ -849,19 +822,19 @@ function resolvedSpan(doc, text, record) {
   const startBytes = record.get("start");
   const endBytes = record.get("end");
   if (!(startBytes instanceof Uint8Array) || !(endBytes instanceof Uint8Array)) return null;
-  const s = cursorPos(doc, startBytes);
-  const e = cursorPos(doc, endBytes);
+  const s = cursorPos(doc, text, startBytes);
+  const e = cursorPos(doc, text, endBytes);
   if (!s || !e) return null;
   const to = e.stale ? e.offset : e.offset + charWidth(text.toString(), e.offset);
   return { from: s.offset, to: Math.max(to, s.offset) };
 }
 
 // Sets `key` to `bytes` unless the stored cursor already resolves to `offset`.
-function moveCursor(doc, record, key, bytes, offset) {
+function moveCursor(doc, text, record, key, bytes, offset) {
   const stored = record.get(key);
   if (stored instanceof Uint8Array) {
     if (sameCursor(stored, bytes)) return;
-    const pos = cursorPos(doc, stored);
+    const pos = cursorPos(doc, text, stored);
     if (pos && pos.offset === offset) return;
   }
   record.set(key, bytes);
@@ -906,7 +879,7 @@ function rankGap(fragments) {
 // its change goes.
 // A fragment of a legacy record is converted together with that record, and
 // only when something about it changes.
-function writeFragment(doc, id, fileId, f, startBytes, at, rank, owner, heal = false) {
+function writeFragment(doc, text, id, fileId, f, startBytes, at, rank, owner, heal = false) {
   const map = doc.getMap(CHANGES);
   let record = map.get(id);
   if (!(record instanceof loroClasses.LoroMap)) {
@@ -919,7 +892,7 @@ function writeFragment(doc, id, fileId, f, startBytes, at, rank, owner, heal = f
       const index = Number(id.slice(colon + 1));
       const was = expandLegacy(legacyRecords(doc, fileId)).find((e) => e.change.id === legacyId)?.fragments[index];
       const same = !heal && was && was.change === f.change && was.text === f.text && was.rank === rank
-        && (!startBytes || sameCursor(legacy.start, startBytes) || cursorPos(doc, legacy.start)?.offset === at);
+        && (!startBytes || sameCursor(legacy.start, startBytes) || cursorPos(doc, text, legacy.start)?.offset === at);
       if (same) return;
       convertLegacy(doc, fileId, legacyId);
       record = map.get(id);
@@ -943,8 +916,8 @@ function writeFragment(doc, id, fileId, f, startBytes, at, rank, owner, heal = f
     if (heal && typeof f.stale === "boolean") {
       // Staleness was read by `resolveFile`; a live cursor already resolves to `at`.
       if (f.stale || !(record.get("start") instanceof Uint8Array)) record.set("start", startBytes);
-    } else if (heal && cursorPos(doc, record.get("start"))?.stale) record.set("start", startBytes);
-    else moveCursor(doc, record, "start", startBytes, at);
+    } else if (heal && cursorPos(doc, text, record.get("start"))?.stale) record.set("start", startBytes);
+    else moveCursor(doc, text, record, "start", startBytes, at);
   }
   if (record.get("rank") !== rank) record.set("rank", rank);
 }
@@ -960,7 +933,7 @@ function writeGap(doc, text, fileId, at, fragments, owners = new Map(), heal = f
   const bytes = start.encode();
   fragments.forEach((f, i) => {
     if (!f.id) f.id = crypto.randomUUID();
-    writeFragment(doc, f.id, fileId, f, bytes, at, ranks[i], owners.get(f.change), heal);
+    writeFragment(doc, text, f.id, fileId, f, bytes, at, ranks[i], owners.get(f.change), heal);
   });
   return true;
 }
@@ -1388,7 +1361,7 @@ function rejectOne(doc, id, restored = null, edits = null) {
       const flush = (anchor) => {
         if (pending.length === 0) return;
         const start = cursorAt(text, anchor, -1);
-        if (start) for (const f of pending) writeFragment(doc, f.id, file, f, start.encode(), anchor, f.rank);
+        if (start) for (const f of pending) writeFragment(doc, text, f.id, file, f, start.encode(), anchor, f.rank);
         pending = [];
       };
       for (const f of fragments) {
