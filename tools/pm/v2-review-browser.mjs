@@ -18,11 +18,11 @@ export async function checkV2Review(page) {
     await page.evaluate(async ({ format, source }) => {
       await window.mountCustomPaper(format, source, "default", {
         tracking: true, annotating: false, me: { who: "writer", author: "Writer" },
-        oncleanview: value => window.editorComponent().$set({ cleanView: value }),
       });
     }, { format, source });
     await page.locator(".pmv2-content").waitFor({ state: "visible" });
     await sourceIs(source);
+    assert.equal(await page.locator("[data-pm-clean-view]").count(), 0, `${format}: clean-view toggle is absent`);
     assert.deepEqual(await records(), []);
     await select(5);
     await page.keyboard.type("X");
@@ -52,16 +52,6 @@ export async function checkV2Review(page) {
     assert.deepEqual(await records(), pending);
     await decoration(".pm-review-added").first().waitFor();
     await decoration(".pm-review-removed").first().waitFor();
-
-    const clean = page.locator("[data-pm-clean-view]");
-    await clean.click();
-    await page.waitForFunction(() => !document.querySelector(".pmv2-content .pm-review-added, .pmv2-content .pm-review-removed"));
-    await sourceIs(replaced);
-    assert.deepEqual(await records(), pending);
-    await clean.click();
-    await decoration(".pm-review-removed").first().waitFor();
-    await sourceIs(replaced);
-    assert.deepEqual(await records(), pending);
     assert.equal(await decoration(".pm-review-added").allTextContents().then(parts => parts.join("")), "Xnew");
     assert.equal(await decoration(".pm-review-removed").allTextContents().then(parts => parts.join("")), "old");
   }

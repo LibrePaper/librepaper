@@ -295,7 +295,7 @@
     // A suggester's typing is always tracked: tracking starts on and cannot be stopped.
     suggestOnly = false,
     visual = false, editorToolbar = false, onvisual = undefined,
-    cleanView = false, oncleanview = undefined, imageUrl = null,
+    imageUrl = null,
     // { query, caseSensitive, wholeWord, regex } | null: the search whose matches are marked.
     searchQuery = null,
     // A getter for the files of the last run (or null); figures that are not project files are drawn from them.
@@ -321,8 +321,6 @@
     entry = "" } = $props();
 
   let tracked = $state(untrack(() => tracking || suggestOnly));
-  let localCleanView = $state(false);
-  const effectiveCleanView = $derived(oncleanview ? cleanView : localCleanView);
 
   // One field instance for the component, because it is one editor: a state
   // field is identified by the object, so building a fresh one per file would
@@ -996,17 +994,12 @@
     comments: pmReviewComments,
     authors: pmReviewAuthors,
     changes: { ...pmReviewChanges, me, selected: selectedChange },
-    clean: effectiveCleanView,
     tracked: tracked || suggestOnly,
     selectedChange,
     annotating,
     onComment: (id) => oncomment?.(id),
     onChangeSelect: (id) => onchangeselect?.(id),
     onAnnotate: (which) => onannotate?.(which, selection()),
-    onToggleClean: (value) => {
-      if (oncleanview) oncleanview(Boolean(value));
-      else localCleanView = Boolean(value);
-    },
   });
   const useProseMirror = $derived(visual && editable && fileTarget && supportsFormat(documentFormat(fileTarget.path)));
 

@@ -3536,10 +3536,6 @@
   // Outside a trial the Editor preference remains the default. Trial mode
   // derives synchronously from the current file format and session opt-ins.
   let visualPreference = $state(prefs.visual);
-  // Clean view is local to this Reader session, not collaborative review
-  // state. Keeping it here lets the choice survive file switches and pane
-  // remounts without affecting other collaborators.
-  let cleanView = $state(false);
   // Which panes and which panel are on screen, on a desktop and on a phone.
   // `reader/arrangement.svelte.js` owns them and what they add up to.
   const arrangement = createArrangement({
@@ -5254,14 +5250,10 @@
       <!-- Shown only while tracked changes are being recorded, so a reviewer
            who has closed the Changes panel can still see that edits are tracked. -->
       {#if tracking}
-        {#if cleanView && visual && sourceOpen}
-          <span class="tracking-pill" role="status"><Icon name="pencil" size={14} /><span>{m.reader_tracking_on()}</span></span>
-        {:else}
-          <button type="button" class="tracking-pill" data-tip={m.reader_tracking_open()} onclick={() => void focusPanel("changes")}>
-            <Icon name="pencil" size={14} />
-            <span>{m.reader_tracking_on()}</span>
-          </button>
-        {/if}
+        <button type="button" class="tracking-pill" data-tip={m.reader_tracking_open()} onclick={() => void focusPanel("changes")}>
+          <Icon name="pencil" size={14} />
+          <span>{m.reader_tracking_on()}</span>
+        </button>
       {/if}
       <div class="presence" role="group" aria-label={connected ? m.readerd_people_connected({ count: participants.length + 1 }) : connectionNote} data-tip={connected ? m.readerd_people_connected({ count: participants.length + 1 }) : connectionNote}>
         {#each participants.slice(0, 3) as person (person.key)}
@@ -5324,7 +5316,6 @@
      handler is on the page because the preview is a component that takes no
      event handlers of its own. -->
 <main id="main" tabindex="-1" class="reader" class:editing={shown.source} class:no-preview={!shown.document}
-      class:clean-view={cleanView && visual && sourceOpen}
       onpointerdown={keepPane} onfocusin={keepPane}
       class:no-comments={!shown.comments} class:source-right={sourceSide === "right"}
       class:mobile-document={activeMobileView === "document"} class:mobile-source={activeMobileView === "source"}
@@ -5543,7 +5534,7 @@
         <FigureView path={shownFigure.path} url={figureUrl} />
       {:else if Editor && sourceBound}
         <PanelBoundary name="the source editor">
-        <Editor bind:this={editor} editorToolbar searchQuery={searchMarksQuery} {session} format={editorFormat} file={openFile} entry={previewPath} {keys} {completion} {brackets} {latexAssist} {proofing} {dialect} {check} {visual} {cleanView} oncleanview={(value) => cleanView = Boolean(value)} onvisual={showEditorPaneControls ? setVisual : undefined} imageUrl={figureUrlFor}
+        <Editor bind:this={editor} editorToolbar searchQuery={searchMarksQuery} {session} format={editorFormat} file={openFile} entry={previewPath} {keys} {completion} {brackets} {latexAssist} {proofing} {dialect} {check} {visual} onvisual={showEditorPaneControls ? setVisual : undefined} imageUrl={figureUrlFor}
                 figureEntry={visualRunFormat === "quarto" ? target.state.sourceEntry : ""} resultsFiles={visualResultsFiles} quartoResults={quartoResultsFor} {rules} tracking={tracking || suggestOnly} {suggestOnly} me={trackingMe} {selectedChange} editable={mayEdit}
                   annotating={mayEdit && mayChat} onannotate={annotateSource}
                   onbibliography={bibliographyAnalyzed} onchange={outlineTextChanged} oncaret={outlineCaretChanged} onsave={reportPersistence} onquit={showDocumentAlone}
@@ -5974,13 +5965,6 @@
     .presence:empty { display: none; }
   }
   .tracking-pill { display: inline-flex; flex: none; align-items: center; gap: calc(var(--spacing) * 1.5); min-height: 1.75rem; padding: 0 calc(var(--spacing) * 2.5); border: 1px solid var(--color-divider); border-radius: 999px; background: transparent; color: var(--color-text-secondary); font-size: var(--text-xs); white-space: nowrap; cursor: pointer; }
-  /* Clean view keeps workspace navigation and the current panel selection.
-     Only review destinations are concealed; their content stays mounted so
-     opening the review again restores its tab, scroll position and drafts. */
-  :global(main.reader.clean-view .rail-item:has([aria-controls="sidebar-panel-collaboration"])),
-  :global(main.reader.clean-view .rail-item:has([aria-controls="sidebar-panel-changes"])),
-  :global(main.reader.clean-view #sidebar-panel-collaboration),
-  :global(main.reader.clean-view #sidebar-panel-changes) { visibility: hidden; }
   .tracking-pill:hover { background: var(--color-row-hover); color: var(--color-text); }
   .tracking-pill:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
   .presence { display: inline-flex; flex: none; align-items: center; gap: calc(var(--spacing) * .5); color: var(--color-text-secondary); font-size: var(--text-xs); }

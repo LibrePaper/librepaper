@@ -4,10 +4,22 @@ async function checkSoloPageLayout(page) {
   const { solo, withPreview, withComments } = await page.locator(".pm-app-page").evaluate(article => {
     const main = article.closest("main");
     const originalClass = main.className;
-    const measure = () => ({
-      width: article.getBoundingClientRect().width,
-      fontSize: parseFloat(getComputedStyle(article.querySelector(".pmv2-content p")).fontSize),
-    });
+    const measure = () => {
+      const bounds = article.getBoundingClientRect();
+      const scroller = article.closest(".pm-app-scroll");
+      const scrollBounds = scroller.getBoundingClientRect();
+      const pageStyle = getComputedStyle(article);
+      const content = article.querySelector(".pmv2-content");
+      return {
+        fillsWidth: Math.abs(bounds.left - (scrollBounds.left + scroller.clientLeft)) <= 1 &&
+          Math.abs(bounds.width - scroller.clientWidth) <= 1,
+        flat: pageStyle.boxShadow === "none" &&
+          parseFloat(pageStyle.marginTop) === 0 && parseFloat(pageStyle.marginBottom) === 0,
+        contentFills: Math.abs(content.getBoundingClientRect().width -
+          (bounds.width - parseFloat(pageStyle.paddingLeft) - parseFloat(pageStyle.paddingRight))) <= 1,
+        fontSize: parseFloat(getComputedStyle(article.querySelector(".pmv2-content p")).fontSize),
+      };
+    };
     try {
       main.classList.add("reader", "editing", "no-preview", "no-comments");
       const solo = measure();
@@ -21,7 +33,11 @@ async function checkSoloPageLayout(page) {
     }
   });
   assert.deepEqual(withPreview, withComments);
-  assert.ok(solo.width > withPreview.width, "the solo editor has a wider page");
+  for (const [name, layout] of Object.entries({ solo, withPreview, withComments })) {
+    assert.ok(layout.fillsWidth, `${name}: the editor fills its scroll container`);
+    assert.ok(layout.flat, `${name}: the editor has no shadow or vertical margins`);
+    assert.ok(layout.contentFills, `${name}: editor content fills the width between its insets`);
+  }
   assert.ok(solo.fontSize < withPreview.fontSize, "the solo editor has smaller body type");
 }
 

@@ -17,7 +17,7 @@ export function addSourceHighlight(result, map, length, item, attrs) {
 }
 
 function decorations(doc, review, lookup) {
-  if (!review || review.clean === true || typeof review.source !== "string") return empty;
+  if (!review || typeof review.source !== "string") return empty;
   if (!review.comments?.length && !review.authors?.spans?.length && !review.authors?.length &&
       !review.changes?.length && !review.changes?.changes?.length && !review.gaps?.length && !review.changes?.gaps?.length) return empty;
   const current = lookup?.();

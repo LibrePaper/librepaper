@@ -166,10 +166,6 @@ export async function checkV2Annotations(page) {
       await page.keyboard.press("Control+z");
       await page.waitForFunction(() => !window.currentText().includes("XY"));
       await covers("kept", kept, `${format}: comment after undo`);
-
-      await page.evaluate(() => window.editorComponent().$set({ cleanView: true, oncleanview: () => {} }));
-      await page.waitForFunction(() => !document.querySelector(".pmv2-content [data-review-comment], .pmv2-content .pm-review-author"));
-      await active(`${format}: clean view`);
     }
 
     // Revealing a comment scrolls to its text without taking the keyboard.
