@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createRunLifecycle, initialRunState } from "../../src/lib/reader/run-lifecycle.js";
+import { createRunLifecycle, initialRunState, runStateForEntry } from "../../src/lib/reader/run-lifecycle.js";
 
 test("stopping a run aborts it and revokes its right to update a restarted run", () => {
   let state = initialRunState();
@@ -42,4 +42,30 @@ test("a completed run's diagnostics remain visible through a subsequent stop", (
   assert.equal(state.phase, "idle");
   assert.equal(state.log, "Missing input");
   assert.deepEqual(state.diagnostics, diagnostics);
+});
+
+test("run failures and retained reports belong to their own entry", () => {
+  let state = initialRunState();
+  const lifecycle = createRunLifecycle(patch => { state = { ...state, ...patch }; });
+
+  const first = lifecycle.start();
+  first.setPath("first.qmd");
+  const diagnostics = [{ severity: "error", message: "Missing input" }];
+  first.report("Missing input", diagnostics);
+  first.fail();
+  first.release();
+
+  assert.equal(runStateForEntry(state, "first.qmd").phase, "failed");
+  assert.deepEqual(runStateForEntry(state, "first.qmd").diagnostics, diagnostics);
+  assert.deepEqual(runStateForEntry(state, "second.qmd"), {
+    phase: "idle", startedAt: 0, log: "", diagnostics: [],
+  });
+
+  const second = lifecycle.start();
+  second.setPath("second.qmd");
+  assert.equal(runStateForEntry(state, "second.qmd").phase, "running");
+  assert.equal(runStateForEntry(state, "second.qmd").log, "");
+  assert.equal(runStateForEntry(state, "first.qmd").phase, "idle");
+  assert.equal(runStateForEntry(state, "first.qmd").log, "Missing input");
+  assert.equal(lifecycle.start(), null);
 });

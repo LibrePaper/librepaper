@@ -114,7 +114,7 @@
   import { checkPdf } from "../lib/pdfcheck/client.js";
   import { locale } from "../lib/locale.js";
   import { createExplicitRun } from "../lib/reader/explicit-run.js";
-  import { createRunLifecycle, initialRunState } from "../lib/reader/run-lifecycle.js";
+  import { createRunLifecycle, initialRunState, runStateForEntry } from "../lib/reader/run-lifecycle.js";
   import { createSharedResults, publishProblem } from "../lib/reader/shared-results.svelte.js";
   import { staleCells } from "../lib/quarto-results.js";
   import { isCalepinRecord, staleChunks, usesCalepin } from "../lib/calepin-results.js";
@@ -559,10 +559,13 @@
   let ownResults = $state.raw(null);
   let staleCount = $state(0);
   // A Run to PDF keeps no per-cell results, so its time is kept on its own.
-  let lastPdfRunAt = $state("");
-  const lastRunAt = $derived(
-    (ownResults?.updatedAt ?? "") > lastPdfRunAt ? ownResults?.updatedAt ?? "" : lastPdfRunAt,
-  );
+  let lastPdfRun = $state.raw(null);
+  const entryRun = $derived(runStateForEntry(runState, runsExplicitly ? previewPath : ""));
+  const lastRunAt = $derived.by(() => {
+    const saved = runResults?.own ? runResults.updatedAt : "";
+    const pdf = lastPdfRun?.path === previewPath ? lastPdfRun?.time ?? "" : "";
+    return saved > pdf ? saved : pdf;
+  });
   // A Quarto or Typst document needs a folder to run its code in. Its code
   // never runs on this computer until Run is pressed and a folder is set.
   let runDirectory = $state("");
@@ -2530,7 +2533,7 @@
           },
         };
       }),
-      provide("buildLog", () => (runsExplicitly && runState.log ? runState.log : renderStatus.state.lastLog) || renderStatus.state.lastLatexResult?.log || ""),
+      provide("buildLog", () => (entryRun.log || renderStatus.state.lastLog) || renderStatus.state.lastLatexResult?.log || ""),
     ];
     return () => undo.forEach((unregister) => unregister());
   });
@@ -2658,7 +2661,7 @@
     // A run on this computer draws its own output, so it never re-runs
     // because its own upload came back. A run in progress is never cut short
     // by a collaborator's results arriving.
-    if (readerDisposed || ownResults || runState.phase === "running" || (next?.updatedAt ?? "") === (before ?? "")) return;
+    if (readerDisposed || runResults?.own || runState.phase === "running" || (next?.updatedAt ?? "") === (before ?? "")) return;
     stopRendering();
     void paintPreview();
   }
@@ -2668,14 +2671,13 @@
   // The saved output as the draft shows it, with the line that says whose
   // run it is and when: this person's last run here, else a collaborator's.
   const runResults = $derived.by(() => {
-    if (!runsExplicitly) return null;
-    const record = ownResults ?? sharedResults.state.record;
+    if (!runsExplicitly || !previewPath) return null;
+    const calepin = sourceFormat === "typst";
+    const matches = (record) => record?.path === previewPath && isCalepinRecord(record) === calepin;
+    const own = matches(ownResults);
+    const shared = sharedResults.state.record;
+    const record = own ? ownResults : matches(shared) ? shared : null;
     if (!record) return null;
-    // A Typst document's results are the files Calepin stored; a Quarto
-    // document's are its cells. A record of the other kind is not this
-    // document's.
-    const calepin = isCalepinRecord(record);
-    if (calepin !== (sourceFormat === "typst")) return null;
     // Run figures ride on both kinds of record; null when there are none.
     const files = Array.isArray(record.files) && record.files.length ? record.files : null;
     const when = new Date(record.updatedAt);
@@ -2685,11 +2687,11 @@
       inlines: calepin ? null : record.inlines ?? null,
       files,
       calepin,
-      own: Boolean(ownResults),
-      uploaderName: ownResults ? "" : String(record.uploaderName || ""),
+      own,
+      uploaderName: own ? "" : String(record.uploaderName || ""),
       path: String(record.path || ""),
       updatedAt: String(record.updatedAt || ""),
-      note: ownResults ? m.readerd_results_note_own({ date }) : m.readerd_results_note({ name: record.uploaderName || "", date }),
+      note: own ? m.readerd_results_note_own({ date }) : m.readerd_results_note({ name: record.uploaderName || "", date }),
     };
   });
   // Which referenced figures that are not project files the Run directory
@@ -2803,7 +2805,7 @@
       keep: keepRunResults,
       share: shareRunResults,
       skip: (reason) => sharedResults.skip(reason),
-      recordPageTime: (time) => { lastPdfRunAt = time; },
+      recordPageTime: (time, path) => { lastPdfRun = { time, path }; },
     },
     notice: (kind) => {
       if (kind === "denied") say(m.common_desktop_app_failed(), { kind: "problem" });
@@ -2825,7 +2827,7 @@
     void outlineRevision;
     const results = runResults;
     const main = previewPath;
-    if (!runsExplicitly || !results || !main || results.path !== main) {
+    if (!results || !main) {
       staleCount = 0;
       return;
     }
@@ -2900,11 +2902,11 @@
     publishWarning ? { severity: "warning", message: publishWarning } : null,
     // A Typst draft has no place for the line that says whose run its
     // results are, so a collaborator's results are named here.
-    sourceFormat === "typst" && runResults?.calepin && !ownResults ? { severity: "info", message: runResults.note } : null,
-    runState.phase === "failed" ? { severity: "error", message: m.readerb_run_failed() } : null,
+    sourceFormat === "typst" && runResults?.calepin && !runResults.own ? { severity: "info", message: runResults.note } : null,
+    entryRun.phase === "failed" ? { severity: "error", message: m.readerb_run_failed() } : null,
   // An item with no message is dropped. An empty error would show as a blank
   // entry and would hide the failed render's own message.
-  ].filter((item) => item?.message).map((item) => ({ ...item, source: "local-app" })).concat(runsExplicitly ? runState.diagnostics : []));
+  ].filter((item) => item?.message).map((item) => ({ ...item, source: "local-app" })).concat(entryRun.diagnostics));
   // Backups that are off say nothing. Only a failing backup is reported.
   const backupDiagnostics = $derived.by(() => {
     const data = backupStatus.active ? backupStatus.data : null;
@@ -5196,12 +5198,12 @@
   {/if}
 {/snippet}
 {#snippet runStatus()}
-  {#if runState.phase === "running"}<RunStatus since={runState.startedAt} onstop={stopRun} tool={sourceFormat === "typst" ? "calepin" : "quarto"} />
+  {#if entryRun.phase === "running"}<RunStatus since={entryRun.startedAt} onstop={stopRun} tool={sourceFormat === "typst" ? "calepin" : "quarto"} />
   {:else if quartoOutputMode && runPreview.stale}<p class="quarto-output-stale">{m.readerd_quarto_output_stale()}</p>{/if}
 {/snippet}
 {#snippet localExecutionControl()}
   {#if runCodeOffered && runsExplicitly}
-    <RunButton phase={runState.phase} stale={staleCount} {lastRunAt} onrun={runCode} onstop={stopRun} emphasis={quartoOutputMode && runPreview.stale}
+    <RunButton phase={runState.phase === "running" ? "running" : entryRun.phase} stale={staleCount} {lastRunAt} onrun={runCode} onstop={stopRun} emphasis={quartoOutputMode && runPreview.stale}
       canRefresh={sourceFormat === "quarto"} onrefresh={() => runCode({ refreshCache: true })}
       share={shareResults} onshare={setShareResults}
       directoryName={runDir.status?.path ? leaf(runDir.status.path) : ""}
@@ -5449,7 +5451,7 @@
       provenance={renderState.lastLatexResult?.provenance || null}
       attempts={renderState.lastLatexResult?.attempts || []}
       onagent={agentOffered ? askDiagnostic : undefined}
-      log={runsExplicitly && runState.log ? runState.log : renderState.lastLatexResult?.log || renderState.lastLog || ""}
+      log={entryRun.log || renderState.lastLatexResult?.log || renderState.lastLog || ""}
       logOpen={renderState.lastLatexResult ? undefined : false} />
     </PanelBoundary>
   {/snippet}
@@ -5772,7 +5774,7 @@
            notice={previewChip ? previewNotice : undefined}
            cover={painted.state.empty ? emptyCover : waitingUp ? waitingCover : undefined}
            status={runStatus}
-           dimmed={runsExplicitly && (runState.phase === "running" || runState.phase === "failed")}
+           dimmed={entryRun.phase === "running" || entryRun.phase === "failed"}
            busy={previewBusy && !waitingUp}
            progress={!waitingUp ? waitProgress : null}
            away={documentNeedsSignIn || Boolean(heldFile) || !shown.document || (noCompiler || failedBeforeRender) || Boolean(projection.state.unreadable) || Boolean(previewCard)} />

@@ -36,8 +36,10 @@ export function createExplicitRun({
     };
     let missingFigures = [];
     try {
-      const { directory: directoryAtStart, format, navigation, source, typstOutput, buildPreferences } = previewFacts();
+      const { directory: directoryAtStart, format, navigation, source, path, typstOutput, buildPreferences } = previewFacts();
+      run.setPath(path || "");
       const tree = given || capturePreviewTree(previewTree());
+      run.setPath(tree.main || "");
       const showFresh = (page) => {
         const live = previewFacts();
         return !disposed() && live.paintsTheFrame && live.format === format
@@ -125,7 +127,7 @@ export function createExplicitRun({
         if (gone()) return none("stopped", true);
         const runPage = runPreview.record(tree.main, source, rendered, { pdf: toPdf, digest });
         run.finish();
-        results.recordPageTime(new Date().toISOString());
+        results.recordPageTime(new Date().toISOString(), tree.main);
         showFresh(runPage);
         return done(true);
       }
@@ -141,7 +143,7 @@ export function createExplicitRun({
         const record = pdfRunRecord({ path: tree.main, own: results.own, shared: results.shared, files: runFiguresOf(rendered.results) });
         results.keep(record);
         run.finish();
-        results.recordPageTime(new Date().toISOString());
+        results.recordPageTime(new Date().toISOString(), tree.main);
         showFresh(runPage);
         results.share(record);
         return done(true);
