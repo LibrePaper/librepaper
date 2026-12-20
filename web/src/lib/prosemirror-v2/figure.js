@@ -69,13 +69,13 @@ export function figureNodeView(node, { resolveImage, openSource, isMarkdown }) {
   const contentDOM = document.createElement("figcaption");
   const { pencil, ...view } = sourcePencil(contentDOM, () => openSource(current.attrs.owner));
   dom.append(pencil, image, missing, contentDOM);
-  const refresh = () => {
+  const refresh = (retry = false) => {
     const info = current.attrs.image ?? imageInfo(current.attrs.raw);
     image.alt = isMarkdown() && current.attrs.raw.trimStart().startsWith("![") ? current.textContent : "";
     image.style.width = info?.width || "";
     const path = safeImagePath(info?.path) ? info.path : "";
     missing.textContent = m.widgets_image_missing({ name: path || m.pm_figure() });
-    if (path === lastPath) return;
+    if (path === lastPath && !retry) return;
     lastPath = path;
     const mine = ++revision;
     image.hidden = true;
@@ -94,6 +94,7 @@ export function figureNodeView(node, { resolveImage, openSource, isMarkdown }) {
   };
   refresh();
   return { dom, contentDOM, ...view,
+    refreshMissing() { if (image.hidden) refresh(true); },
     update(next) { if (next.type !== current.type) return false; current = next; refresh(); return true; },
     destroy() { destroyed = true; revision++; image.onload = image.onerror = null; image.removeAttribute("src"); },
   };

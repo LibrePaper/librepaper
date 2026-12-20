@@ -109,4 +109,32 @@ export async function checkV2Figure(page) {
     await page.keyboard.type("X");
     await sourceIs("![Still editableX](../outside.svg){width=240px}\n\nAfter.");
   }
+
+  const source = "![A run figure](images/run-chart.svg)";
+  try {
+    await page.evaluate(source => window.mountCustomPaper("quarto", source, "default", {
+      quartoResults: window.readQuartoResults,
+      imageUrl: (path, entry) => {
+        const file = window.readQuartoResults(entry)?.files.find(file => file.path === path);
+        return file ? "data:image/svg+xml;base64," + file.base64 : null;
+      },
+    }), source);
+    const figure = page.locator(".pmv2-figure");
+    const image = figure.locator("img");
+    await figure.locator(".pmv2-figure-missing").waitFor({ state: "visible" });
+    await image.evaluate(element => { window.originalFigureImage = element; });
+    await page.evaluate(() => window.saveQuartoResults("paper.qmd", {
+      path: "paper.qmd",
+      cells: [],
+      files: [{
+        path: "images/run-chart.svg",
+        base64: btoa('<svg xmlns="http://www.w3.org/2000/svg" width="160" height="80"><rect width="160" height="80" fill="teal"/></svg>'),
+      }],
+    }));
+    await image.waitFor({ state: "visible" });
+    assert.equal(await image.evaluate(element => element === window.originalFigureImage && element.naturalWidth > 0), true);
+    await sourceIs(source);
+  } finally {
+    await page.evaluate(() => window.saveQuartoResults("paper.qmd", null));
+  }
 }

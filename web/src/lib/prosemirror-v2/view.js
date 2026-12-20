@@ -157,6 +157,7 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
         "data-review-comment": String(comment.id), style: /^#[0-9a-f]{6}$/i.test(comment.color) ? `--pm-review-color: ${comment.color}` : undefined })))]) } });
   /** @type {Set<() => void>} */
   const objectRefreshers = new Set(), includeRefreshers = new Set();
+  const figureRefreshers = new Set();
   const nativeMath = format === "typst" && !renderTypst ? createNativeMathRenderer(null, () => source) : null;
   const renderNative = renderTypst ?? nativeMath?.render;
   let nativeFields = [], visualFields = [], tasks = [];
@@ -729,7 +730,14 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     state: initial,
     markViews: { source_link: linkView },
     nodeViews: { opaque: opaqueView, inline_opaque: opaqueView, container: sourceView, table: sourceView,
-      figure: node => figureNodeView(node, { resolveImage, openSource: openObject, isMarkdown: () => format === "markdown" }) },
+      figure(node) {
+        const figure = figureNodeView(node, { resolveImage, openSource: openObject, isMarkdown: () => format === "markdown" });
+        figureRefreshers.add(figure.refreshMissing);
+        return { ...figure, destroy() {
+          figureRefreshers.delete(figure.refreshMissing);
+          figure.destroy();
+        } };
+      } },
     attributes: { class: "pm-content pmv2-content", role: "textbox", "aria-multiline": "true", "aria-label": m.pm_document() },
     handleTextInput(_view, from, to, text, defaultTr) {
       // IME updates may replace the entire DOM text node; its native default
@@ -899,6 +907,9 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     },
     setQuartoResults(next) {
       if (!cellOutputOptions) return;
+      if (next?.files?.length && next.files !== outputResults?.files) {
+        for (const refresh of figureRefreshers) refresh();
+      }
       outputResults = next;
       // Until the pending run is rendered, the old widgets belong only to the current document.
       outputSaved = null;
