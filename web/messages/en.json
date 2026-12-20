@@ -1077,6 +1077,7 @@
       }
     }
   ],
+  "editor_insert_partial": "The insertion stopped before finishing. Changes already made are preserved.",
   "editor_problems_none": "No problems in this file",
   "editor_problems_warnings": [
     {

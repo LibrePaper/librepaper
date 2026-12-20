@@ -731,36 +731,45 @@
   }
 
   // Preflight the active transaction and every auxiliary file before writing.
-  function applySourceFileEdits(doc, activeFile, edits, prepareActive, onWrite = () => {}) {
+  function applySourceFileEdits(doc, activeFile, edits, prepareActive) {
     const sourceView = view;
     const owner = documentSession;
-    if (!sourceView || !owner || !canWriteOffscreen(doc) || sourceView.state.readOnly) return false;
+    if (!sourceView || !owner || !canWriteOffscreen(doc) || sourceView.state.readOnly) return refusedReplacement;
     const activeText = getTextFromDoc(activeFile);
     const state = sourceView.state;
-    if (!activeText || state.doc.toString() !== activeText.toString()) return false;
+    if (!activeText || state.doc.toString() !== activeText.toString()) return refusedReplacement;
 
     const changes = state.changes(edits.get(activeFile) ?? []);
     const transaction = prepareActive(state, changes);
-    if (transaction === false) return false;
+    if (transaction === false) return refusedReplacement;
     const offscreen = [];
     for (const [id, fileEdits] of edits) {
       if (id === activeFile) continue;
       const text = getTextFromDoc(id);
-      if (!text) return false;
+      if (!text) return refusedReplacement;
       const write = prepareOffscreen(id, text, fileEdits);
-      if (!write) return false;
+      if (!write) return refusedReplacement;
       offscreen.push(write);
     }
 
-    const applied = owner.runSourceBatch(() => {
+    let committed = false;
+    const accepted = owner.runSourceBatch(() => {
       if (view !== sourceView || sourceView.state !== state || !canWriteOffscreen(doc)) return false;
-      onWrite();
-      if (transaction) sourceView.dispatch(transaction);
-      for (const write of offscreen) if (!write().accepted) return false;
+      if (transaction) {
+        const revision = owner.textRevision(activeText.id);
+        sourceView.dispatch(transaction);
+        const after = activeText.toString();
+        committed = after !== state.doc.toString() || owner.textRevision(activeText.id) !== revision;
+      }
+      for (const write of offscreen) {
+        const outcome = write();
+        committed ||= outcome.committed === true;
+        if (!outcome.accepted) return false;
+      }
       return true;
     });
-    if (applied && tracked) pruneTrackedRecords(doc);
-    return applied;
+    if (accepted && tracked) pruneTrackedRecords(doc);
+    return { accepted, committed };
   }
 
   function applySourceBibliographyEdits(doc, activeFile, edits, bias) {
@@ -768,7 +777,7 @@
       if (changes.empty) return null;
       const transaction = state.update({ changes, selection: state.selection.map(changes, bias ?? -1) });
       return transaction.newDoc.eq(changes.apply(state.doc)) ? transaction : false;
-    });
+    }).accepted;
   }
 
   function bibliographyImportState(file) {
@@ -1956,6 +1965,7 @@
     }
     const submitted = submitVisualBatch(context, editPlans, selection);
     if (submitted.accepted || submitted.committed) releaseInsertContext(capturedContext);
+    if (!submitted.accepted && submitted.committed) throw new Error(m.editor_insert_partial());
     if (!submitted.accepted) return false;
     const selected = pane.selectSource(selection.anchor, selection.head, focus);
     visualSnippet = selected && snippetExpansion?.effects.length
@@ -2027,7 +2037,7 @@
     const sourceEdits = new Map([...plans].map(([file, { edits }]) => [file, edits]));
     if (!result.snippet) sourceEdits.set(showing, withInsertEdit(changes, from, to, insert));
 
-    const applied = applySourceFileEdits(doc, showing, sourceEdits, (state, activeChanges) => {
+    const submitted = applySourceFileEdits(doc, showing, sourceEdits, (state, activeChanges) => {
       let changes = activeChanges;
       let selection = EditorSelection.single(plainSelection.anchor, plainSelection.head);
       /** @type {readonly import("@codemirror/state").StateEffect<unknown>[]} */
@@ -2052,8 +2062,10 @@
         effects: [...effects, EditorView.scrollIntoView(selection.main.head)],
       });
       return transaction.newDoc.eq(changes.apply(state.doc)) ? transaction : false;
-    }, () => releaseInsertContext(capturedContext));
-    if (!applied) return false;
+    });
+    if (submitted.accepted || submitted.committed) releaseInsertContext(capturedContext);
+    if (!submitted.accepted && submitted.committed) throw new Error(m.editor_insert_partial());
+    if (!submitted.accepted) return false;
     // A picker that stays open keeps the keyboard.
     if (focus) view?.focus();
     return true;

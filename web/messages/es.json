@@ -1077,6 +1077,7 @@
       }
     }
   ],
+  "editor_insert_partial": "La inserción se detuvo antes de terminar. Se conservan los cambios ya realizados.",
   "editor_problems_none": "Sin problemas en este archivo",
   "editor_problems_warnings": [
     {

@@ -139,9 +139,11 @@ window.partiallyWrittenInsertCheck = async () => {
     }
     return originalPathOf.call(this, id);
   };
-  let applied;
+  let failure;
   try {
-    applied = component.applyInsertResult(result, context);
+    component.applyInsertResult(result, context);
+  } catch (error) {
+    failure = error.message;
   } finally {
     session.pathOf = originalPathOf;
   }
@@ -154,7 +156,7 @@ window.partiallyWrittenInsertCheck = async () => {
   const retry = component.applyInsertResult(result, context);
   const afterRetry = sources();
   const fresh = !retry && component.applyInsertResult(result, component.getInsertContext());
-  return { applied, secondaryRefused, afterFailure, afterUndo, retry, afterRetry, fresh, afterFresh: sources() };
+  return { failure, secondaryRefused, afterFailure, afterUndo, retry, afterRetry, fresh, afterFresh: sources() };
 };
 window.filteredSourceReplaceCheck = async () => {
   await setupInsert('markdown', 'Before AFTER');
@@ -878,7 +880,7 @@ try {
     }, `After switching from Visual to Source with ${keys} keys, Insert normalizes CRLF and one undo restores both files while preserving the prior edit`);
   }
   assert.deepEqual(await evaluate("partiallyWrittenInsertCheck()"), {
-    applied: false,
+    failure: "The insertion stopped before finishing. Changes already made are preserved.",
     secondaryRefused: true,
     afterFailure: ["Before INSERTED AFTER", "Before INSERTED AFTER", "Notes OLD end"],
     afterUndo: ["Before AFTER", "Before AFTER", "Notes OLD end"],
@@ -886,7 +888,7 @@ try {
     afterRetry: ["Before AFTER", "Before AFTER", "Notes OLD end"],
     fresh: true,
     afterFresh: ["Before INSERTED AFTER", "Before INSERTED AFTER", "Notes NEW end"],
-  }, "A partial Source Insert consumes the captured target even after undo restores the original text");
+  }, "A partial Source Insert reports the saved changes and consumes the captured target even after undo");
   assert.deepEqual(await evaluate("filteredSourceReplaceCheck()"), {
     refused: { accepted: false, committed: false },
     afterRefusal: "Before AFTER",

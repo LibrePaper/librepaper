@@ -1077,6 +1077,7 @@
       }
     }
   ],
+  "editor_insert_partial": "挿入は途中で停止しました。すでに行われた変更はそのまま残ります。",
   "editor_problems_none": "このファイルに問題はありません",
   "editor_problems_warnings": [
     {

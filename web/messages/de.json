@@ -1077,6 +1077,7 @@
       }
     }
   ],
+  "editor_insert_partial": "Das Einfügen wurde vorzeitig beendet. Bereits vorgenommene Änderungen bleiben bestehen.",
   "editor_problems_none": "Keine Probleme in dieser Datei",
   "editor_problems_warnings": [
     {

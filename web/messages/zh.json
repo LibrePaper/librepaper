@@ -1077,6 +1077,7 @@
       }
     }
   ],
+  "editor_insert_partial": "插入提前停止。已完成的更改将保留。",
   "editor_problems_none": "此文件中没有问题",
   "editor_problems_warnings": [
     {

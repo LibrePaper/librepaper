@@ -1077,6 +1077,7 @@
       }
     }
   ],
+  "editor_insert_partial": "A inserção foi interrompida antes de terminar. As alterações já efetuadas foram mantidas.",
   "editor_problems_none": "Nenhum problema neste arquivo",
   "editor_problems_warnings": [
     {
