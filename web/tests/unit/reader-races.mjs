@@ -310,6 +310,7 @@ const preview = (values = {}) => {
     gather: values.gather || (async () => ({ held: { assets: {}, urls: {} }, missing: [] })),
     heading: values.heading || (async () => "Title"),
     lastPage: values.lastPage,
+    onRefs: values.onRefs,
     rememberPreview: (path, page, identity) => harness.remembered.push({ path, page, identity }),
     onsynctex: (parsed) => harness.synctex.push(parsed),
     send: (message) => harness.sent.push(message),
@@ -1854,6 +1855,78 @@ for (const change of ["source", "bookkeeping", "digest-race", "engine", "consent
   } else {
     assert.deepEqual(harness.published, [], `${change} rejects the manual output`);
     assert.equal(harness.state.lastLatexResult, null);
+  }
+}
+
+// The reference table is read when the render produces the page, against the
+// texts that render compiled, and the page keeps it for a later visit.
+{
+  const html = '<p><a class="quarto-crossref" href="#fig-a">Figure 1</a></p><div id="fig-a"><span class="caption-label">Figure 1.</span> Caption</div>';
+  const seen = [];
+  const harness = preview({
+    facts: { format: "quarto" },
+    tree: () => ({ main: "main.qmd", texts: { "main.qmd": "x" }, digests: {} }),
+    onRefs: (table, info) => seen.push({ table, info }),
+    renderers: {
+      formatOf: () => "quarto", previewFormatOf: () => "quarto",
+      producesPdf: () => false,
+      render: async () => ({ html, ok: true, diagnostics: [] }),
+      failurePage: async () => "",
+    },
+  });
+  const pending = harness.paint();
+  await pending;
+  assert.equal(harness.remembered.length, 1);
+  assert.equal(harness.remembered[0].page.refs.refs.get("fig-a"), "Figure 1");
+  assert.equal(seen.at(-1).table, harness.remembered[0].page.refs, "the page shows the table it was given");
+  assert.equal(seen.at(-1).info.main, "main.qmd");
+}
+
+// A page restored from the store is shown with the table it was read with.
+// Its links are not read again against the texts of today, which name fig-b.
+{
+  const restore = async (record) => {
+    const stand = deferred();
+    const compile = deferred();
+    const seen = [];
+    const harness = preview({
+      facts: { format: "quarto" },
+      tree: () => ({ main: "main.qmd", texts: { "main.qmd": "see \\ref{fig:b}" }, digests: {} }),
+      lastPage: () => stand.promise,
+      onRefs: (table, info) => seen.push({ table, info }),
+      renderers: {
+        formatOf: () => "quarto", previewFormatOf: () => "quarto", producesPdf: () => false,
+        render: () => compile.promise, failurePage: async () => "",
+      },
+    });
+    const pending = harness.paint();
+    await new Promise((r) => setTimeout(r, 0));
+    stand.resolve(record);
+    await new Promise((r) => setTimeout(r, 0));
+    return { harness, seen, compile, pending };
+  };
+  const stale = '<p><a class="quarto-crossref" href="#fig-b">Figure 9</a></p>';
+  {
+    const { harness, seen, compile, pending } = await restore({
+      kind: "html", html: stale, refs: { refs: [["fig-a", "Figure 1"]], cites: [], commands: [] },
+    });
+    assert.equal(seen.length, 1);
+    assert.deepEqual([...seen[0].table.refs], [["fig-a", "Figure 1"]], "the stored table, not one read from the page against today's texts");
+    assert.equal(seen[0].info.main, "main.qmd");
+    compile.resolve({ html: "<p>new</p>", ok: true, diagnostics: [] });
+    await pending;
+    assert.equal(harness.published.length, 2, "and the compile replaces the restored page");
+  }
+  // A record written before tables were stored has no table, and is read as
+  // having no references rather than extracted against the current texts.
+  {
+    const { seen, compile, pending } = await restore({ kind: "html", html: stale });
+    assert.equal(seen.length, 1);
+    assert.equal(seen[0].table.refs.size, 0, "an old record gives an empty table");
+    assert.equal(seen[0].table.cites.size, 0);
+    assert.equal(seen[0].table.commands.size, 0);
+    compile.resolve({ html: "<p>new</p>", ok: true, diagnostics: [] });
+    await pending;
   }
 }
 

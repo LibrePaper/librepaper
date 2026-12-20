@@ -26,6 +26,37 @@ export function emptyRefs() {
   return { refs: new Map(), cites: new Map(), commands: new Map() };
 }
 
+/**
+ * A table as plain arrays of [key, text] pairs, for a store that is not
+ * trusted to keep Maps. Null stays null: it means the page carried no table.
+ * @param {Resolved | null} table
+ */
+export function tableEntries(table) {
+  if (!table) return null;
+  return {
+    refs: [...table.refs],
+    cites: [...table.cites],
+    commands: [...table.commands],
+  };
+}
+
+/**
+ * The inverse of `tableEntries`. Anything malformed is dropped rather than
+ * thrown on, so a damaged record reads as a page with fewer references.
+ * @param {unknown} entries
+ * @returns {Resolved | null}
+ */
+export function tableFromEntries(entries) {
+  if (entries === null) return null;
+  if (!entries || typeof entries !== "object") return emptyRefs();
+  const map = (list) => new Map(
+    (Array.isArray(list) ? list : [])
+      .filter((pair) => Array.isArray(pair) && pair.length === 2 && typeof pair[0] === "string" && typeof pair[1] === "string"),
+  );
+  const value = /** @type {Record<string, unknown>} */ (entries);
+  return { refs: map(value.refs), cites: map(value.cites), commands: map(value.commands) };
+}
+
 function usable(text) {
   return typeof text === "string" && text.length <= MAX_HTML;
 }

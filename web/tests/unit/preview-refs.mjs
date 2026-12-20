@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { resolvedText } from "../../src/lib/prosemirror-v2/resolved.js";
-import { emptyRefs, refsFromAux, refsFromLatexmlHtml, refsFromQuartoHtml, refsFromTypstHtml } from "../../src/lib/reader/preview-refs.js";
+import { emptyRefs, refsFromAux, refsFromLatexmlHtml, refsFromQuartoHtml, refsFromTypstHtml, tableEntries, tableFromEntries } from "../../src/lib/reader/preview-refs.js";
 
 test("a crossref link gives the displayed text of its target", () => {
   const { refs } = refsFromQuartoHtml(
@@ -257,4 +257,22 @@ test("odd LaTeXML input yields an empty table", () => {
   assert.deepEqual(refsFromLatexmlHtml(MAIN_HTML, null, ["main.tex"]), emptyRefs());
   assert.deepEqual(refsFromLatexmlHtml(MAIN_HTML, { "main.tex": MAIN_TEX }, null), emptyRefs());
   assert.deepEqual(refsFromLatexmlHtml("x".repeat(20 * 1024 * 1024 + 1), {}, []), emptyRefs());
+});
+
+test("a table survives a round trip through plain entry pairs", () => {
+  const table = { refs: new Map([["fig-a", "Figure 1"]]), cites: new Map([["smith", "Smith 2020"]]), commands: new Map([["@smith", "Smith 2020"]]) };
+  const entries = JSON.parse(JSON.stringify(tableEntries(table)));
+  const back = tableFromEntries(entries);
+  assert.deepEqual([...back.refs], [["fig-a", "Figure 1"]]);
+  assert.deepEqual([...back.cites], [["smith", "Smith 2020"]]);
+  assert.deepEqual([...back.commands], [["@smith", "Smith 2020"]]);
+});
+
+test("null means the page had no table; malformed entries are dropped, not thrown on", () => {
+  assert.equal(tableEntries(null), null);
+  assert.equal(tableFromEntries(null), null);
+  const back = tableFromEntries({ refs: [["ok", "1"], ["bad"], [1, 2], "x"], cites: "nope" });
+  assert.deepEqual([...back.refs], [["ok", "1"]]);
+  assert.equal(back.cites.size, 0);
+  assert.equal(back.commands.size, 0);
 });

@@ -20,6 +20,7 @@
 // browser did before this existed.
 
 import { PREVIEW_DATABASE as DATABASE, localDataForgotten } from "../local-data.js";
+import { tableEntries } from "./preview-refs.js";
 
 const VERSION = 1;
 const PAGES = "pages";
@@ -81,11 +82,22 @@ function open() {
 }
 
 export function bytesOf(record) {
-  if (record?.kind === "pdf") return record.bytes?.byteLength || 0;
   // A JavaScript string is UTF-16 in the store, so its length is not its
   // bytes. Two per unit is the honest upper bound and the one worth holding
   // a budget against.
-  return (record?.html?.length || 0) * 2;
+  let bytes = record?.kind === "pdf"
+    ? record.bytes?.byteLength || 0
+    : (record?.html?.length || 0) * 2;
+  // The .aux strings of a PDF and the reference table stored with any page
+  // are text too, and a paper's table can be as large as its page.
+  for (const text of Object.values(record?.aux ?? {})) bytes += String(text).length * 2;
+  for (const list of Object.values(record?.refs ?? {})) {
+    if (!Array.isArray(list)) continue;
+    for (const pair of list) {
+      if (Array.isArray(pair)) bytes += (String(pair[0]).length + String(pair[1]).length) * 2;
+    }
+  }
+  return bytes;
 }
 
 /// The pages to let go of, newest first until both bounds are met: at most
@@ -141,11 +153,16 @@ async function write(slug) {
 /// the way.
 export function pageRecord(slug, payload, identity, now = Date.now()) {
   if (!slug || !payload?.kind) return null;
+  // The reference table was read from the source this page was compiled
+  // from, so it is stored with the page. It is written as entry pairs, not
+  // as Maps, and `tableFromEntries` rebuilds it on the way out. A page
+  // without a table of its own is stored as `refs: null`.
+  const refs = "refs" in payload ? { refs: tableEntries(payload.refs ?? null) } : {};
   return payload.kind === "pdf"
     // A detached buffer cannot be stored, and the frame is handed a fresh
     // one on every transfer, so this takes its own copy.
-    ? { slug, kind: "pdf", identity, bytes: new Uint8Array(payload.bytes || []).slice(), ...(Array.isArray(payload.aux) ? { aux: payload.aux.map(String) } : {}), savedAt: now }
-    : { slug, kind: "html", identity, html: String(payload.html || ""), ...(Array.isArray(payload.sources) ? { sources: payload.sources.slice() } : {}), savedAt: now };
+    ? { slug, kind: "pdf", identity, bytes: new Uint8Array(payload.bytes || []).slice(), ...(Array.isArray(payload.aux) ? { aux: payload.aux.map(String) } : {}), ...refs, savedAt: now }
+    : { slug, kind: "html", identity, html: String(payload.html || ""), ...(Array.isArray(payload.sources) ? { sources: payload.sources.slice() } : {}), ...refs, savedAt: now };
 }
 
 export function rememberPreview(slug, payload, identity) {
