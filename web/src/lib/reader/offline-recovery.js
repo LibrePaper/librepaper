@@ -28,8 +28,8 @@ export async function readPreviousSource({ documentId, live }) {
       if (comparison === 0 || comparison === 1) return null;
     }
     const { texts } = projectDirectory(copy, null);
-    // Preserve unfamiliar extensions, but never emit invalid archive paths.
-    const entries = [...texts].filter(([path]) => !checkDirectoryPath(null, path));
+    // Allow collision suffixes beyond the creation limit, up to the ZIP filename limit.
+    const entries = [...texts].filter(([path]) => !checkDirectoryPath({ max_path: 0xffff }, path));
     return entries.length ? Object.fromEntries(entries) : null;
   } finally {
     database.close();
