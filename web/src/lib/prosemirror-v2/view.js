@@ -713,8 +713,8 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
       renderedProject = projectAt();
       renderedFrom = blockFrom();
       cleanup = render();
-      // Null means unknown: an ordinary re-render does not read the context, so the next pass redraws once to be safe.
-      renderedFragment = contextKey ?? null;
+      // A redraw compiles with today's context, so record it: one scan, only for a block that redrew.
+      renderedFragment = (contextKey === undefined ? latexContextKey() : contextKey) ?? null;
     };
     objectRefreshers.add(refresh);
     if (node.attrs.include) includeRefreshers.add(refresh);
