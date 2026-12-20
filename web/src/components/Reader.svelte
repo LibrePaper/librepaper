@@ -379,6 +379,7 @@
       void reloadAfterClose();
     },
     onUnjoinable: ({ empty }) => {
+      joinFailed = true;
       // Diagnostic record only: what the reader sees below is unchanged.
       warn(empty ? "document is empty" : "document cannot be joined", "reader:unjoinable");
       if (empty && rejoinReload()) return;
@@ -394,6 +395,7 @@
     },
     paint: () => { paintPreview(); },
     openFailed: (error) => {
+      joinFailed = true;
       warn(error?.message || String(error), "reader:open-failed");
       say(error.message || m.reader_open_failed(), { kind: "problem", id: "reader:open-failed" });
     },
@@ -1684,6 +1686,7 @@
   // Keep in step is on unless the reader turned it off, on desktop and phone alike.
   let linked = $state(read(LINKED, true) !== false);
 
+  let joinFailed = $state(false);
   let previousCopy = $state.raw(null);
   let recoveryBusy = $state(false);
   $effect(() => {
@@ -1703,7 +1706,7 @@
     // Wait for the scoped cache to finish loading. On subsequent disconnects
     // the session keeps its graph, so it can still cover the previous copy.
     if (!live || !previousCopy || !(persistence.joined || persistence.local || persistence.localError)) return null;
-    if (connected && !persistence.joined) return null;
+    if (connected && !persistence.joined && !joinFailed) return null;
     const coverage = live.oplogVersion().compare(previousCopy.version);
     return coverage === 0 || coverage === 1 ? null : previousCopy.files;
   });
