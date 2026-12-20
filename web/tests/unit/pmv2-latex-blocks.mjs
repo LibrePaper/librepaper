@@ -134,3 +134,16 @@ test("key is stable for the same content and changes with content", () => {
   const changed = `\\begin{document}\n${table("K2")}\n\\end{document}\n`;
   assert.notEqual(first, latexFragment(changed, table("K2")).key);
 });
+
+test("a block with a comment is drawn from its original source", () => {
+  const block = String.raw`\begin{tikzpicture}
+% note: the axis
+\draw (0,0) -- (1,1);
+\end{tikzpicture}`;
+  const doc = `\\begin{document}\n${block}\n\\end{document}\n`;
+  const blockFrom = doc.indexOf(block);
+  const fragment = latexFragment(doc, block, { blockFrom });
+  assert.notEqual(fragment, null);
+  assert.ok(fragment.source.includes("% note: the axis"));
+  assert.ok(fragment.source.includes(String.raw`\draw (0,0) -- (1,1);`));
+});
