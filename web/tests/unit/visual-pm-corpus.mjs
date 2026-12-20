@@ -7,7 +7,7 @@ import { loadOrgSyntaxForTests } from "../helpers/org-syntax.mjs";
 import { loadTypstSyntaxForTests } from "../helpers/typst-syntax.mjs";
 import { loadCorpus, readCorpusSource, selectedEntries } from "../helpers/visual-tokens.mjs";
 
-const entries = selectedEntries(loadCorpus()).filter(entry => entry.language !== "markdown");
+const entries = selectedEntries(loadCorpus());
 if (entries.some(entry => entry.language === "org")) await loadOrgSyntaxForTests();
 if (entries.some(entry => entry.language === "typst")) await loadTypstSyntaxForTests();
 
@@ -23,6 +23,13 @@ const templateProse = new Map([
   ["tufte/main", "Every mark on a page should earn its place"],
 ]);
 const editableExamples = new Map([
+  ["docs/examples/tutorial-quarto/librepaper.qmd", "Welcome to LibrePaper. Edit this sentence in the browser"],
+  ["docs/examples/tutorial-quarto/sections/rendering.qmd", "Where rendering happens"],
+  ["web/src/templates/article/quarto/main.qmd", "This is the introduction section."],
+  ["web/src/templates/blank/quarto/main.qmd", "Your content here."],
+  ["web/src/templates/homework/quarto/main.qmd", "Show your work step by step."],
+  ["web/tests/fixtures/quarto/r.qmd", "This example is editable as Quarto source."],
+  ["web/tests/fixtures/visual-tokens/edge/edge.md", "Heading three"],
   ["docs/examples/tutorial-latex/librepaper.tex", "Welcome to LibrePaper. Edit this sentence in the browser"],
   ["docs/examples/tutorial-typst/librepaper.typ", "Welcome to LibrePaper. Edit this sentence in the browser"],
   ["web/src/templates/blank/latex/main.tex", "Your content here."],
@@ -54,7 +61,8 @@ function assertRange({ from, to }, length, description) {
 for (const entry of entries) {
   test(`Visual PM corpus: ${entry.path}`, () => {
     const source = readCorpusSource(entry);
-    const snapshot = parseDocument(source, entry.language);
+    const format = entry.path.endsWith(".qmd") ? "quarto" : entry.language;
+    const snapshot = parseDocument(source, format);
     const { doc, nativeFields, objects, visualFields } = projection(snapshot);
     assert.ok(doc.childCount > 0);
 
