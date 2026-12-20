@@ -46,7 +46,14 @@ async function fixture(source = "", prepare = () => {}) {
 test("edits exposes text files, preserves LF text, and uses UTF-8 byte offsets", async () => {
   const f = await fixture("café 😀\n");
   try {
+    let enumerations = 0;
+    const list = f.session.list;
+    f.session.list = () => {
+      enumerations++;
+      return list.call(f.session);
+    };
     assert.deepEqual(await f.edits.files(), [{ id: f.file, path: "document.md", kind: "text" }]);
+    assert.equal(enumerations, 1, "a complete listing still reads the directory");
     const before = await f.edits.read({ file: f.file });
     assert.equal(before.text, "café 😀\n");
     assert.equal(typeof before.rev, "number");
@@ -66,6 +73,9 @@ test("edits exposes text files, preserves LF text, and uses UTF-8 byte offsets",
     assert.deepEqual(await f.edits.read({ file: f.file }), normalized);
     const retainedLf = await f.edits.edit({ file: f.file, rev: normalized.rev, start: 0, end: 1, text: "new\r" });
     assert.equal(retainedLf.text, "new\nb\nccafé 🌍\n");
+    assert.equal(enumerations, 1, "file reads and edits never enumerate the directory");
+    await f.edits.refresh();
+    assert.equal(enumerations, 2, "a complete refresh still reads the directory");
   } finally {
     await f.close();
   }

@@ -81,9 +81,17 @@ export function createEdits({ session, notify = () => {}, root, request, slug = 
   let closed = false;
   let closeResult;
 
-  const entry = (id) => session.list().find((file) => file.id === id) || null;
+  function textEntry(id) {
+    const path = session.pathOf(id);
+    return path ? { id, path, kind: "text" } : null;
+  }
+
+  function requireTextEntry(id) {
+    if (!session.pathOf(id)) throw new Error(`file not found: ${id}`);
+  }
+
   const textFor = (id) => {
-    const text = documentSession.textOf(id);
+    const text = session.textOf(id);
     if (!text) throw new Error(`text file not found: ${id}`);
     return text;
   };
@@ -115,8 +123,7 @@ export function createEdits({ session, notify = () => {}, root, request, slug = 
     if (watched.has(id)) notify("changed", snapshot(id, state));
   }
 
-  function recordCurrent(id, state, file = entry(id)) {
-    if (file?.kind !== "text") return false;
+  function recordCurrent(id, state, file) {
     const text = textFor(id);
     const current = text.toString();
     if (text.id !== state.containerId) {
@@ -180,13 +187,7 @@ export function createEdits({ session, notify = () => {}, root, request, slug = 
     return [from, Math.max(from, to)];
   }
 
-  function currentEntry(id) {
-    const file = entry(id);
-    if (!file) throw new Error(`file not found: ${id}`);
-    return file;
-  }
-
-  const listed = () => session.list().map(({ id, path, kind }) => ({ id, path, kind }));
+  const listed = (files = session.list()) => files.map(({ id, path, kind }) => ({ id, path, kind }));
 
   async function file(params = {}) {
     const action = String(params.action || "");
@@ -198,7 +199,8 @@ export function createEdits({ session, notify = () => {}, root, request, slug = 
       const placed = checkPlacement(rules, { kind: "text", path }, session.list(), session.folders());
       result = session.addText(placed);
     } else {
-      const source = currentEntry(id);
+      const source = session.list().find(file => file.id === id);
+      if (!source) throw new Error(`file not found: ${id}`);
       if (source.kind !== "text") throw new Error("editor file operations support text files only");
       if (action === "rename" || action === "move") {
         session.relocate([source], path, rules, true);
@@ -220,20 +222,20 @@ export function createEdits({ session, notify = () => {}, root, request, slug = 
   }
 
   function syncFileState(id, state) {
-    const file = entry(id);
-    if (recordCurrent(id, state, file)) mirror?.update({ ...file, text: state.text });
+    const file = textEntry(id);
+    if (file && recordCurrent(id, state, file)) mirror?.update({ ...file, text: state.text });
   }
 
   const { readSnapshot: liveSnapshot, transactRpc } = documentSession.forTarget((id) => {
-    const file = entry(id);
+    const path = session.pathOf(id);
     const state = states.get(id);
-    if (file?.kind !== "text" || !state) return null;
-    return { path: file.path, revision: state.rev, containerId: state.containerId, source: state.text };
+    if (!path || !state) return null;
+    return { path, revision: state.rev, containerId: state.containerId, source: state.text };
   });
 
   async function edit(params = {}) {
     const id = String(params.file || "");
-    currentEntry(id);
+    requireTextEntry(id);
     const state = stateFor(id);
     watched.add(id);
     syncFileState(id, state);
@@ -290,7 +292,7 @@ export function createEdits({ session, notify = () => {}, root, request, slug = 
 
   async function changeHistory(params, action) {
     const id = String(params.file || "");
-    currentEntry(id);
+    requireTextEntry(id);
     const state = stateFor(id);
     watched.add(id);
     syncFileState(id, state);
@@ -330,15 +332,16 @@ export function createEdits({ session, notify = () => {}, root, request, slug = 
       else directoryChanged = true;
     }
     for (const id of changed) {
-      const file = entry(id);
-      if (!file || file.kind !== "text") continue;
+      const file = textEntry(id);
+      if (!file) continue;
       const state = stateFor(id);
       recordCurrent(id, state, file);
       if (mirror) mirror.update({ ...file, text: textFor(id).toString() });
     }
     if (directoryChanged) {
-      notify("files", { files: listed() });
-      if (mirror) mirror.sync(session.list().map((file) => file.kind === "text"
+      const files = session.list();
+      notify("files", { files: listed(files) });
+      if (mirror) mirror.sync(files.map((file) => file.kind === "text"
         ? { ...file, text: textFor(file.id).toString() }
         : file), fetchAsset);
     }
@@ -350,7 +353,7 @@ export function createEdits({ session, notify = () => {}, root, request, slug = 
     },
     async read(params = {}) {
       const id = String(params.file || "");
-      currentEntry(id);
+      requireTextEntry(id);
       watched.add(id);
       const state = stateFor(id);
       syncFileState(id, state);
