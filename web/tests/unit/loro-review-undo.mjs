@@ -146,6 +146,28 @@ test("redo leaves an unaffected peer's insertion cursors and deletion fragments 
   } finally { plugin.destroy(); manager.free(); }
 });
 
+test("review history captures only cursors in the active file text container", () => {
+  const file = "main.md";
+  const doc = new LoroDoc();
+  doc.getMap("files").setContainer(file, new LoroText()).insert(0, "abc");
+  doc.commit();
+
+  let onPush;
+  const adapter = reviewUndoManager(doc, { setOnPush: callback => { onPush = callback; } });
+  adapter.setOnPush();
+  const capture = () => adapter.captureRpc(() => onPush(true).value.review, file);
+  const [oldId] = trackedSplice(doc, file, 1, 1, "X", me);
+  doc.commit();
+  assert.deepEqual(capture().map(({ id }) => id), [oldId, oldId]);
+
+  doc.getMap("files").setContainer(file, new LoroText()).insert(0, "ABC");
+  doc.commit();
+  const [liveId] = trackedSplice(doc, file, 1, 1, "Y", me);
+  doc.commit();
+
+  assert.deepEqual(capture().map(({ id }) => id), [liveId, liveId]);
+});
+
 test("cached file views share one facade for their document manager", () => {
   const doc = new LoroDoc(), manager = new UndoManager(doc, {});
   try { assert.equal(reviewUndoManager(doc, manager), reviewUndoManager(doc, manager)); }

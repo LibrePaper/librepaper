@@ -1,6 +1,6 @@
-import { Cursor, LoroMap } from "loro-crdt";
+import { LoroMap } from "loro-crdt";
 import { CHANGES, PRUNE_ORIGIN } from "./track-changes.js";
-import { cursorAt } from "./loro-cursor.js";
+import { cursorAt, cursorPos, fileText } from "./loro-cursor.js";
 
 const adapters = new WeakMap();
 const equalBytes = (a, b) => a instanceof Uint8Array && b instanceof Uint8Array && a.length === b.length && a.every((byte, index) => byte === b[index]);
@@ -21,15 +21,15 @@ export function reviewUndoManager(doc, manager, ownsVisualCaret = () => false, a
       if (!(record instanceof LoroMap) || record.get("kind") !== "change") continue;
       const file = record.get("file");
       if (fileId !== undefined && file !== fileId) continue;
-      const text = doc.getMap("files").get(file);
-      if (!text || typeof text.getCursor !== "function") continue;
+      const text = fileText(doc, file);
+      if (!text) continue;
       for (const key of ["start", "end"]) {
         const bytes = record.get(key);
         if (!(bytes instanceof Uint8Array)) continue;
+        const position = cursorPos(doc, text, bytes);
+        // Already stale anchors and deletion gaps retain their own semantics.
+        if (!position || position.stale) continue;
         try {
-          const position = doc.getCursorPos(Cursor.decode(bytes));
-          // Already stale anchors and deletion gaps retain their own semantics.
-          if (!position || position.update) continue;
           // Encodings cache offsets: resolving an old ID is not enough after a
           // remote edit. Recreate the cursor at its current native position.
           const cursor = cursorAt(text, position.offset, key === "end" ? 1 : -1);
@@ -107,8 +107,10 @@ export function reviewUndoManager(doc, manager, ownsVisualCaret = () => false, a
             const old = record.get(key);
             // A peer's newer anchor wins. Live unaffected anchors need no write.
             if (!equalBytes(old, Uint8Array.from(bytes))) continue;
-            const position = doc.getCursorPos(Cursor.decode(old));
-            if (!position?.update) continue;
+            const text = fileText(doc, record.get("file"));
+            if (!text || String(cursor.containerId()) !== String(text.id)) continue;
+            const position = cursorPos(doc, text, old);
+            if (!position?.stale) continue;
             const replacement = cursor.encode();
             if (equalBytes(old, replacement)) continue;
             replacements.push({ record, key, replacement });
