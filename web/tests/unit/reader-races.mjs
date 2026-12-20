@@ -1739,9 +1739,11 @@ for (const [change, advance] of [
   harness.facts.source++;
   result.resolve({ pdf: new Uint8Array([1]), diagnostics: [] });
   await comparing.promise;
+  assert.equal(harness.state.compiling, true, change);
   advance(harness);
   digest.resolve();
   await pending;
+  assert.equal(harness.state.compiling, false, change);
 
   const accepted = change === "bookkeeping only";
   assert.equal(harness.published.length, Number(accepted), change);

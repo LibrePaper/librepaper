@@ -73,8 +73,6 @@ export function createRenderCoordinator({ navigation, source, main, render, onId
       return true;
     },
     isCommitted: (ticket) => ticket === committed,
-    isNewer: (ticket) => ticket > committed,
-    atLeastCommitted: (ticket) => ticket >= committed,
     get committed() { return committed; },
     get running() { return running; },
     get queued() { return queued || manuals.length > 0; },

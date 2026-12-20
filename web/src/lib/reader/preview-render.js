@@ -229,6 +229,7 @@ export function createPreviewRenderer({
       || (!explicitRun && captured.localExecution && captured.buildPreferences?.backend === "local");
     // Compiling while typing: a result for older text is still worth showing.
     const continuousHtml = htmlPreview && format === "latex" && Boolean(captured.latexContinuous);
+    let beganStatus = false;
     const restoreProse = () => {
       const at = facts();
       if (!prose || patchedSource < 0 || at.disposed || !at.paintsTheFrame
@@ -290,7 +291,10 @@ export function createPreviewRenderer({
       // difference between this and a pane that blanks for four seconds.
       // The spinner starts before the figures are fetched, because fetching
       // them is part of the wait.
-      if (announced) status.begin({ clearFailure: !facts().everPainted });
+      if (announced) {
+        status.begin({ clearFailure: !facts().everPainted });
+        beganStatus = true;
+      }
       // The figures, if this document has any. A figure not yet here is
       // awaited before the first compile that needs it, and the page that is
       // already up stays up meanwhile: rendering without them would produce a
@@ -561,11 +565,9 @@ export function createPreviewRenderer({
         });
       }
     } finally {
-      // Only the newest render owns the spinner. An older one finishing
-      // afterwards must not turn it off under a newer one. This render may
-      // have committed its own ticket by now, so the test is "nothing newer
-      // committed", not "not yet committed".
-      if (announced && coordinator.atLeastCommitted(ticket)) status.finish();
+      // A frame claim may supersede this render, but the coordinator waits
+      // for its cleanup before starting another render.
+      if (beganStatus) status.finish();
     }
   }
   render.requestManual = () => {
