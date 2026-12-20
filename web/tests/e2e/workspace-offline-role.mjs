@@ -186,13 +186,16 @@ async function runSuggesterRound(accountId, peerCookie, rollback = null) {
   page.setDefaultTimeout(20000);
   const editor = page.locator(".cm-content");
   const tracking = page.locator(".tracking-toggle input");
-  const changes = page.locator(".changes-panel");
   const insertions = page.locator(".change-row .insertion");
-  const showChanges = async () => {
-    if (await changes.isVisible()) return;
-    await page.locator('button[aria-label="Changes"], button[data-tip="Changes"]').first().click();
-    await changes.waitFor({ state: "visible" });
+  const showChanges = async (reader = page) => {
+    const panel = reader.locator(".changes-panel");
+    if (await panel.isVisible()) return;
+    await reader.locator('button[aria-label="Changes"], button[data-tip="Changes"]').first().click();
+    await panel.waitFor({ state: "visible" });
   };
+  const expectedRecords = [tracked, suggestion, offlineSuggestion].map(text => text.trim()).sort();
+  const trackedRecords = async (reader) => (await reader.locator(".change-row .insertion ins").allTextContents())
+    .map(text => text.trim()).sort();
   const append = async (line, text) => {
     const target = editor.locator(".cm-line").filter({ hasText: line });
     await target.click();
@@ -286,13 +289,13 @@ async function runSuggesterRound(accountId, peerCookie, rollback = null) {
       .replace("Tracked line.", "Tracked line." + tracked)
       .replace("Suggestion line.", "Suggestion line." + suggestion);
     const recoveredText = editorRecovered.replace("Deferred line.", "Deferred line." + offlineSuggestion);
-    await page.unroute(metadata);
     if (rollback) {
       // Leave the candidate Reader offline until navigation has torn it down.
       // A same-origin HTTP response keeps the profile and lets us lift the
       // room outage without any Reader reconnecting before rollback.
-      const idleUrl = new URL(`/api/documents/${slug}`, deployment.browserBase).href;
+      const idleUrl = new URL("/api/me", deployment.browserBase).href;
       await page.goto(idleUrl);
+      await page.unroute(metadata);
       await restoreRoom(page);
       await switchBinary(rollback.previous);
       await deployment.restart();
@@ -317,6 +320,7 @@ async function runSuggesterRound(accountId, peerCookie, rollback = null) {
       await editor.waitFor({ state: "visible", timeout: 60000 });
       assert.equal(await readerBundleUrl(page), candidateBundle, "reopening restores the candidate Reader");
     } else {
+      await page.unroute(metadata);
       await restoreRoom(page);
       await page.reload();
       await editor.waitFor({ state: "visible", timeout: 60000 });
@@ -327,12 +331,26 @@ async function runSuggesterRound(accountId, peerCookie, rollback = null) {
     await insertions.filter({ hasText: tracked.trim() }).first().waitFor({ state: "visible" });
     await insertions.filter({ hasText: suggestion.trim() }).first().waitFor({ state: "visible" });
     await insertions.filter({ hasText: offlineSuggestion.trim() }).first().waitFor({ state: "visible" });
-    const trackedRecords = await insertions.locator("ins").allTextContents();
-    assert.deepEqual(trackedRecords.map(text => text.trim()).sort(),
-      [tracked, suggestion, offlineSuggestion].map(text => text.trim()).sort(),
+    assert.deepEqual(await trackedRecords(page), expectedRecords,
       "the final Reader has exactly the three expected tracked insertions");
     await until("promoted editor persists recovered source", async () => (await serverText()) === recoveredText, 60000);
     assert.deepEqual(await stateScopes(), ["", "suggester"], "promotion retains both access scopes");
+    if (rollback) {
+      // Confirm the records are in the shared document from a clean cache.
+      const fresh = await browser.newContext({ viewport: { width: 1440, height: 960 }, ignoreHTTPSErrors: true });
+      try {
+        await fresh.addCookies(await context.cookies(deployment.browserBase));
+        const freshPage = await fresh.newPage();
+        await freshPage.goto(documentUrl);
+        await freshPage.locator(".cm-content").waitFor({ state: "visible", timeout: 60000 });
+        await showChanges(freshPage);
+        await freshPage.locator(".change-row .insertion ins").filter({ hasText: offlineSuggestion.trim() }).waitFor();
+        assert.deepEqual(await trackedRecords(freshPage), expectedRecords,
+          "the server has exactly the three tracked insertions without either cached copy");
+      } finally {
+        await fresh.close();
+      }
+    }
   } finally {
     await page.close();
   }
