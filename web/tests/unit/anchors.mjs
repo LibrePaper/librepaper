@@ -645,11 +645,12 @@ function planOne(before, anchors, edits, memory) {
   return file;
 }
 
-function paddedPasteHistory({ undoPaste = true, prefix = "", suffix = " ", manualDelete = false } = {}) {
+function paddedPasteHistory({ undoPaste = true, prefix = "", suffix = " ", manualDelete = false, shared = false } = {}) {
   const memory = new MoveMemory();
   const start = {
     after: "one two three", anchors: [anchorOn("a1", 4, 7, "two")],
   };
+  if (shared) start.anchors.push(anchorOn("a2", 4, 7, "two"));
   const change = (file, from, to, insert, fromHistory = false) => planOperation(
     [{ fileId: "f1", before: file.after, anchors: file.anchors, edits: [{ from, to, insert }] }],
     memory, { fromHistory },
@@ -659,6 +660,10 @@ function paddedPasteHistory({ undoPaste = true, prefix = "", suffix = " ", manua
   const pasted = change(cut, 0, 0, insert);
   assert.deepEqual([pasted.anchors[0].from, pasted.anchors[0].to, pasted.anchors[0].detached],
     [prefix.length, prefix.length + 3, false]);
+  if (shared) {
+    memory.forget("a2");
+    pasted.anchors = pasted.anchors.filter(anchor => anchor.id !== "a2");
+  }
   const removed = manualDelete ? change(pasted, prefix.length, prefix.length + 3, "") : null;
   const beforeUndoPaste = removed ? change(removed, prefix.length, prefix.length, "two", true) : pasted;
   assert.equal(beforeUndoPaste.anchors[0].detached, false);
@@ -694,6 +699,12 @@ test("undo of a padded move consumes both matches for the same deletion", () => 
   const removed = change(original, 0, original.after.length, "");
   const unrelated = change(removed, 0, 0, "two ");
   assert.equal(unrelated.anchors[0].detached, true);
+});
+
+test("forgetting one thread preserves the other thread on a padded move", () => {
+  const { change, unpasted } = paddedPasteHistory({ shared: true });
+  const restored = change(unpasted, 4, 4, "two", true);
+  assert.deepEqual(restored.anchors.map(a => [a.id, a.from, a.to, a.detached]), [["a1", 4, 7, false]]);
 });
 
 test("undo of a manual deletion keeps the earlier padded paste reversible", () => {

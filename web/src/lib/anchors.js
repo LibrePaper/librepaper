@@ -225,9 +225,11 @@ export class MoveMemory {
    * @param {string} id
    */
   forget(id) {
-    for (const entry of this.#entries) entry.held = entry.held.filter(h => h.id !== id);
+    for (const entry of [...this.#entries, ...this.#moves]) {
+      entry.held = entry.held.filter(h => h.id !== id);
+    }
     this.#entries = this.#entries.filter(entry => entry.held.length);
-    this.#moves = this.#moves.filter(move => !move.held.some(h => h.id === id));
+    this.#moves = this.#moves.filter(move => move.held.length);
   }
 
   get size() {
