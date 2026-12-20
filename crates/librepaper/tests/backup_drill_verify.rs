@@ -425,10 +425,10 @@ async fn migration_rehearsal() {
             let Ok(frontier) = Frontiers::decode(&frontier) else {
                 panic!("migration label frontier decode failed");
             };
-            let (outcome, digest) = match sequencer.projection_at(&frontier).await {
+            let digest = match sequencer.projection_at(&frontier).await {
                 Ok(projected) => {
                     labels += 1;
-                    (0u8, *projected.projection.digest().as_bytes())
+                    *projected.projection.digest().as_bytes()
                 }
                 Err(_) => {
                     failed += 1;
@@ -451,14 +451,13 @@ async fn migration_rehearsal() {
                         "migration forward replay digest differs from saved digest"
                     );
                     recovered += 1;
-                    (1u8, digest)
+                    digest
                 }
             };
             if saved.is_some_and(|expected| expected.as_slice() != digest) {
                 digest_mismatches += 1;
             }
             aggregate.update(sequence.to_be_bytes());
-            aggregate.update([outcome]);
             aggregate.update(digest);
         }
         sequencer.drop_cache().await;

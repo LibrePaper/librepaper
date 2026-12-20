@@ -30,8 +30,23 @@ The harness selects and pins the newest snapshot containing `/librepaper-backup.
 
 ## Interpreting a result
 
-The harness rejects manifests with missing objects and uses the restore CLI with a new socket-only PostgreSQL cluster. It starts no application service. The verifier reads the restored data with a restricted local environment. It projects active document heads and stored history points. It does not exercise login or editing.
+The harness rejects manifests with missing objects and uses the restore CLI with a new socket-only PostgreSQL cluster. It starts no application service. The verifier reads the restored data with a restricted local environment. It projects active document heads and stored history points. The default check does not exercise login or editing.
 
 Success requires a zero verifier exit, exactly one valid aggregate, at least one head and no errors. The aggregate reports successful heads and history points, then counts admission, head projection, frontier decoding, historical projection and query failures. Diagnostics expose only fixed categories and process results. A projection failure warrants investigation before drawing conclusions about recoverability.
 
 Temporary copies are removed on normal completion and handled errors. A failed PostgreSQL shutdown retains the cluster directory. After an interruption, check for surviving private clusters and temporary data before leaving the machine.
+
+## Compare a release with a candidate
+
+Build the same test against both engines in separate worktrees. Copy `crates/librepaper/tests/backup_drill_verify.rs` and its sibling `migration/` directory into the release worktree, leaving engine code and dependency pins untouched. Use the build command above in each worktree and keep each binary in a separate location. Record both Git revisions. The harness rejects byte-identical binaries, but distinct binaries alone cannot establish their provenance.
+
+```sh
+export LIBREPAPER_MIGRATION_BASELINE=/path/to/release/verifier
+export LIBREPAPER_HISTORY_VERIFIER=/path/to/candidate/verifier
+export LIBREPAPER_MIGRATION_SEED=314159
+node tools/test/backup/historical.mjs --sanitized-bundle /path/to/bundle /path/to/candidate/librepaper
+```
+
+The same optional variables work for an authorized repository drill. Both engines read the same restored database. The seed and document order determine file selection and edits. Each text-bearing document supplies one file to three independent forks. Each fork makes twelve edits, checks local text against a character array, and receives repeated updates out of order. The verifier checks convergence, unique markers, version vectors and snapshot reload. Documents without text contribute to the head checks only.
+
+The comparison covers projected heads, head vectors, historical content and the final edited text. The harness keeps the comparison digest private. If normal history checkout fails, the verifier tries forward reconstruction from the recorded operations and requires the stored tree digest to match. The separate strict candidate replay still fails on any normal checkout error. Recovery never writes a repair. This exercise runs inside the document engine and does not simulate browser sessions, network timing or a deployment rollback.

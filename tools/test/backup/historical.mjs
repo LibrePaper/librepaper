@@ -38,9 +38,10 @@ export function migrationSummary(output) {
 
 export function migrationComparison(baseline, candidate) {
   if (!baseline || !candidate) return { equal: false };
-  const equal = ['heads', 'labels', 'failed', 'recovered', 'edits', 'noText', 'fingerprint']
+  const equal = baseline.labels + baseline.failed === candidate.labels + candidate.failed
+    && ['heads', 'edits', 'noText', 'fingerprint']
     .every(key => baseline[key] === candidate[key]);
-  return { equal, counts: candidate, passed: baseline.passed && candidate.passed && equal };
+  return { equal, counts: candidate, passed: baseline.passed && candidate.passed && candidate.failed <= baseline.failed && equal };
 }
 
 export function options(args) {
@@ -146,7 +147,7 @@ function qualify({ bundle, binary, verifier, migrationBaseline, migrationSeed })
       const comparison = migrationComparison(baselineSummary, candidateSummary);
       if (comparison.counts) {
         const { heads, labels, failed, recovered, edits, noText } = comparison.counts;
-        console.log(`migration counts heads=${heads} labels=${labels} failed=${failed} recovered=${recovered} edits=${edits} no_text=${noText} equal=${comparison.equal}`);
+        console.log(`migration counts baseline_failed=${baselineSummary.failed} heads=${heads} labels=${labels} failed=${failed} recovered=${recovered} edits=${edits} no_text=${noText} equal=${comparison.equal}`);
       } else console.log(`migration counts available=false equal=${comparison.equal}`);
       if (baseline.error || baseline.status !== 0 || candidate.error || candidate.status !== 0 || !comparison.passed) {
         migrationFailure = `baseline ${describeResult(baseline)} candidate ${describeResult(candidate)}`;
@@ -189,12 +190,13 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     const verifier = resolve(process.env.LIBREPAPER_HISTORY_VERIFIER);
     const migrationBaseline = process.env.LIBREPAPER_MIGRATION_BASELINE ? resolve(process.env.LIBREPAPER_MIGRATION_BASELINE) : undefined;
     const migrationSeed = process.env.LIBREPAPER_MIGRATION_SEED;
-    if (migrationBaseline && realpathSync(migrationBaseline) === realpathSync(verifier)) throw new Error('distinct verifiers required');
+    if (migrationSeed !== undefined && !migrationBaseline) throw new Error('seed requires a baseline');
     if (migrationSeed !== undefined && !/^[0-9]{1,12}$/.test(migrationSeed)) throw new Error('invalid migration seed');
     for (const path of [input.binary, verifier, ...(migrationBaseline ? [migrationBaseline] : [])]) {
       if (!statSync(path).isFile()) throw new Error('invalid executable');
       accessSync(path, constants.X_OK);
     }
+    if (migrationBaseline && readFileSync(migrationBaseline).equals(readFileSync(verifier))) throw new Error('distinct verifiers required');
     console.log(input.latestRestic ? await qualifyLatest(input.binary, verifier, migrationBaseline, migrationSeed) : qualify({ ...input, verifier, migrationBaseline, migrationSeed }));
   } catch {
     console.error(`historical backup qualification failed; phase=${phase}${processDetail ? ` ${processDetail}` : ''}`);

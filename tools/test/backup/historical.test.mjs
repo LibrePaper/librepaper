@@ -135,5 +135,33 @@ test('migration rehearsal parses a single strict result and compares fingerprint
   assert.equal(migrationSummary(`migration_result 3 2 0 0 0 3 ${fingerprint}`).passed, false);
   assert.equal(migrationComparison(parsed, migrationSummary(valid)).passed, true);
   assert.equal(migrationComparison(parsed, migrationSummary(valid.replace(fingerprint, 'b'.repeat(64)))).passed, false);
+  const fixed = migrationSummary(`migration_result 3 3 0 0 4 0 ${fingerprint}`);
+  assert.equal(migrationComparison(parsed, fixed).passed, true);
+  assert.equal(migrationComparison(fixed, parsed).passed, false);
   assert.equal(migrationComparison(null, parsed).equal, false);
+});
+
+test('CLI rejects an invalid migration baseline before snapshot selection', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'historical-migration-args-'));
+  try {
+    const binary = join(directory, 'librepaper');
+    const verifier = join(directory, 'verifier');
+    const identicalBaseline = join(directory, 'baseline-copy');
+    writeFileSync(binary, '#!/bin/sh\nexit 0\n', { mode: 0o700 });
+    const verifierBytes = '#!/bin/sh\nexit 0\n';
+    writeFileSync(verifier, verifierBytes, { mode: 0o700 });
+    writeFileSync(identicalBaseline, verifierBytes, { mode: 0o700 });
+    const script = fileURLToPath(new URL('./historical.mjs', import.meta.url));
+    const run = env => spawnSync(process.execPath, [script, '--sanitized-bundle', join(directory, 'missing-fixture'), binary], {
+      encoding: 'utf8', env: { PATH: process.env.PATH, LIBREPAPER_HISTORY_VERIFIER: verifier, ...env },
+    });
+    for (const result of [
+      run({ LIBREPAPER_MIGRATION_SEED: '17' }),
+      run({ LIBREPAPER_MIGRATION_BASELINE: identicalBaseline, LIBREPAPER_MIGRATION_SEED: '17' }),
+    ]) {
+      assert.equal(result.status, 1);
+      assert.match(result.stderr, /phase=arguments/);
+      assert.equal(result.stdout, '');
+    }
+  } finally { rmSync(directory, { recursive: true, force: true }); }
 });
