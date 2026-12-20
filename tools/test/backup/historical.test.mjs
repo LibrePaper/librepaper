@@ -5,7 +5,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { migrationComparison, migrationSummary, options, requireComplete, replaySummary } from './historical.mjs';
+import { expectations, migrationComparison, migrationSummary, options, requireComplete, replaySummary } from './historical.mjs';
 
 test('requires explicit sanitized staging acknowledgement and binary', () => {
   for (const args of [[], ['--latest'], ['--sanitized-bundle', 'bundle'], ['--database-url', 'postgres://remote', 'binary']]) {
@@ -102,6 +102,30 @@ test('restic pins the newest matching snapshot and fails closed on dump failure'
 });
 
 
+test('expected counts reject malformed values and permit zero labels', () => {
+  const fingerprint = 'a'.repeat(64);
+  assert.deepEqual(expectations({
+    LIBREPAPER_EXPECTED_HEADS: '3',
+    LIBREPAPER_EXPECTED_LABELS: '0',
+    LIBREPAPER_EXPECTED_MIGRATION_FINGERPRINT: fingerprint,
+  }, '/tmp/baseline'), { heads: 3, labels: 0, fingerprint });
+  for (const value of ['', '-1', '1.5', '1e3', ' 1', '1000000000000']) {
+    assert.throws(() => expectations({ LIBREPAPER_EXPECTED_HEADS: value }), /invalid expected count/);
+    assert.throws(() => expectations({ LIBREPAPER_EXPECTED_LABELS: value }), /invalid expected count/);
+  }
+  assert.throws(() => expectations({ LIBREPAPER_EXPECTED_HEADS: '0' }), /invalid expected count/);
+  assert.throws(() => expectations({ LIBREPAPER_EXPECTED_MIGRATION_FINGERPRINT: fingerprint }), /invalid expected migration fingerprint/);
+  assert.throws(() => expectations({ LIBREPAPER_EXPECTED_MIGRATION_FINGERPRINT: 'A'.repeat(64) }, '/tmp/baseline'), /invalid expected migration fingerprint/);
+});
+
+test('replay enforces either supplied count and allows zero labels by default', () => {
+  const noHistory = 'historical_replay 3 0 0 0 0 0 0';
+  assert.equal(replaySummary(noHistory).passed, true);
+  assert.equal(replaySummary(noHistory, { heads: 3, labels: 0 }).passed, true);
+  assert.equal(replaySummary(noHistory, { heads: 4 }).passed, false);
+  assert.equal(replaySummary(noHistory, { labels: 1 }).passed, false);
+});
+
 test('replay requires exactly one complete aggregate', () => {
   const valid = 'historical_replay 3 2 0 0 0 0 0';
   assert.equal(replaySummary(valid).passed, true);
@@ -134,6 +158,8 @@ test('migration rehearsal parses a single strict result and compares fingerprint
   assert.equal(migrationSummary(`migration_result 3 2 2 1 4 0 ${fingerprint}`).passed, false);
   assert.equal(migrationSummary(`migration_result 3 2 0 0 0 3 ${fingerprint}`).passed, false);
   assert.equal(migrationComparison(parsed, migrationSummary(valid)).passed, true);
+  assert.equal(migrationComparison(parsed, parsed, fingerprint).passed, true);
+  assert.equal(migrationComparison(parsed, parsed, 'b'.repeat(64)).passed, false);
   assert.equal(migrationComparison(parsed, migrationSummary(valid.replace(fingerprint, 'b'.repeat(64)))).passed, false);
   const fixed = migrationSummary(`migration_result 3 3 0 0 4 0 ${fingerprint}`);
   assert.equal(migrationComparison(parsed, fixed).passed, true);
@@ -141,7 +167,7 @@ test('migration rehearsal parses a single strict result and compares fingerprint
   assert.equal(migrationComparison(null, parsed).equal, false);
 });
 
-test('CLI rejects an invalid migration baseline before snapshot selection', () => {
+test('CLI rejects invalid migration or count expectations before snapshot selection', () => {
   const directory = mkdtempSync(join(tmpdir(), 'historical-migration-args-'));
   try {
     const binary = join(directory, 'librepaper');
@@ -152,11 +178,12 @@ test('CLI rejects an invalid migration baseline before snapshot selection', () =
     writeFileSync(verifier, verifierBytes, { mode: 0o700 });
     writeFileSync(identicalBaseline, verifierBytes, { mode: 0o700 });
     const script = fileURLToPath(new URL('./historical.mjs', import.meta.url));
-    const run = env => spawnSync(process.execPath, [script, '--sanitized-bundle', join(directory, 'missing-fixture'), binary], {
+    const run = (env, args = ['--sanitized-bundle', join(directory, 'missing-fixture'), binary]) => spawnSync(process.execPath, [script, ...args], {
       encoding: 'utf8', env: { PATH: process.env.PATH, LIBREPAPER_HISTORY_VERIFIER: verifier, ...env },
     });
     for (const result of [
       run({ LIBREPAPER_MIGRATION_SEED: '17' }),
+      run({ LIBREPAPER_EXPECTED_HEADS: '0', PATH: directory }, ['--latest-restic', binary]),
       run({ LIBREPAPER_MIGRATION_BASELINE: identicalBaseline, LIBREPAPER_MIGRATION_SEED: '17' }),
     ]) {
       assert.equal(result.status, 1);

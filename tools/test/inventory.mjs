@@ -29,7 +29,7 @@ const e2e = {
     "quarto-publish.mjs", "connect-browser.mjs", "git-reader-browser.mjs",
   ],
   workspace: [
-    "workspace-layout.mjs", "workspace-offline-revocation.mjs",
+    "workspace-layout.mjs", "workspace-concurrent-recovery.mjs", "workspace-offline-revocation.mjs",
     "workspace-offline-role.mjs", "workspace-offline.mjs", "workspace-popout.mjs",
   ],
   workspaceOptional: [

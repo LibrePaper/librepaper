@@ -14,14 +14,16 @@ function describeResult(result) {
   const signal = /^(SIGINT|SIGTERM|SIGKILL|SIGABRT|SIGSEGV|SIGPIPE|SIGHUP|SIGQUIT|SIGBUS|SIGILL|SIGFPE)$/.test(result.signal ?? '') ? ` signal=${result.signal}` : '';
   return `${code}${signal}`;
 }
-export function replaySummary(output) {
+export function replaySummary(output, { heads: expectedHeads, labels: expectedLabels } = {}) {
   const lines = (output ?? '').split('\n');
   const aggregates = lines.filter(line => line.startsWith('historical_replay'));
   const match = aggregates.length === 1 && /^historical_replay ([0-9]{1,12}) ([0-9]{1,12}) ([0-9]{1,12}) ([0-9]{1,12}) ([0-9]{1,12}) ([0-9]{1,12}) ([0-9]{1,12})$/.exec(aggregates[0]);
   if (!match) return null;
   const [heads, labels, admission, projection, decode, history, query] = match.slice(1).map(Number);
   const kinds = [...new Set(lines.filter(line => /^historical_error (unreadable|busy|storage|loro|fenced|trimmed)$/.test(line)).map(line => line.slice(17)))];
-  const passed = heads > 0 && admission + projection + decode + history + query === 0 && !lines.some(line => line.startsWith('historical_error'));
+  const passed = heads > 0 && (expectedHeads === undefined || heads === expectedHeads)
+    && (expectedLabels === undefined || labels === expectedLabels)
+    && admission + projection + decode + history + query === 0 && !lines.some(line => line.startsWith('historical_error'));
   return { heads, labels, admission, projection, decode, history, query, kinds, passed };
 }
 
@@ -36,9 +38,10 @@ export function migrationSummary(output) {
     passed: edits > 0 && noText < heads && failed === recovered };
 }
 
-export function migrationComparison(baseline, candidate) {
+export function migrationComparison(baseline, candidate, expectedFingerprint) {
   if (!baseline || !candidate) return { equal: false };
-  const equal = baseline.labels + baseline.failed === candidate.labels + candidate.failed
+  const equal = (expectedFingerprint === undefined || baseline.fingerprint === expectedFingerprint)
+    && baseline.labels + baseline.failed === candidate.labels + candidate.failed
     && ['heads', 'edits', 'noText', 'fingerprint']
     .every(key => baseline[key] === candidate[key]);
   return { equal, counts: candidate, passed: baseline.passed && candidate.passed && candidate.failed <= baseline.failed && equal };
@@ -52,9 +55,24 @@ export function options(args) {
   return { bundle: resolve(args[1]), binary: resolve(args[2]) };
 }
 
+export function expectations(env, migrationBaseline) {
+  function count(name, minimum) {
+    const value = env[name];
+    if (value === undefined) return undefined;
+    if (!/^[0-9]{1,12}$/.test(value) || Number(value) < minimum) throw new Error('invalid expected count');
+    return Number(value);
+  }
+
+  const fingerprint = env.LIBREPAPER_EXPECTED_MIGRATION_FINGERPRINT;
+  if (fingerprint !== undefined && (!migrationBaseline || !/^[0-9a-f]{64}$/.test(fingerprint))) {
+    throw new Error('invalid expected migration fingerprint');
+  }
+  return { heads: count('LIBREPAPER_EXPECTED_HEADS', 1), labels: count('LIBREPAPER_EXPECTED_LABELS', 0), fingerprint };
+}
+
 // Explicit operator mode: repository and read-only credentials come only from
 // the operator environment. Never print subprocess output or private paths.
-async function qualifyLatest(binary, verifier, migrationBaseline, migrationSeed) {
+async function qualifyLatest({ binary, ...input }) {
   const work = mkdtempSync(join(realpathSync(tmpdir()), 'librepaper-restic-'));
   try {
     phase = 'snapshot selection';
@@ -86,7 +104,7 @@ async function qualifyLatest(binary, verifier, migrationBaseline, migrationSeed)
       dump.kill();
       tar?.kill();
     }
-    return qualify({ bundle: join(work, 'var/backups/librepaper/current'), binary, verifier, migrationBaseline, migrationSeed });
+    return qualify({ bundle: join(work, 'var/backups/librepaper/current'), binary, ...input });
   } finally {
     rmSync(work, { recursive: true, force: true });
   }
@@ -97,7 +115,7 @@ export function requireComplete(bundle) {
   if (manifest.missing && (!Array.isArray(manifest.missing) || manifest.missing.length)) throw new Error('backup contains missing objects');
 }
 
-function qualify({ bundle, binary, verifier, migrationBaseline, migrationSeed }) {
+function qualify({ bundle, binary, verifier, migrationBaseline, migrationSeed, expected }) {
   phase = 'bundle validation';
   processDetail = '';
   requireComplete(bundle);
@@ -145,7 +163,7 @@ function qualify({ bundle, binary, verifier, migrationBaseline, migrationSeed })
           console.log(`${engine} ${category}=${count}`);
         }
       }
-      const comparison = migrationComparison(baselineSummary, candidateSummary);
+      const comparison = migrationComparison(baselineSummary, candidateSummary, expected.fingerprint);
       if (comparison.counts) {
         const { heads, labels, failed, recovered, edits, noText } = comparison.counts;
         console.log(`migration counts baseline_failed=${baselineSummary.failed} heads=${heads} labels=${labels} failed=${failed} recovered=${recovered} edits=${edits} no_text=${noText} equal=${comparison.equal}`);
@@ -157,7 +175,7 @@ function qualify({ bundle, binary, verifier, migrationBaseline, migrationSeed })
     }
     phase = 'historical replay';
     const replay = spawnSync(verifier, ['--ignored', '--exact', 'historical_copy_replays', '--nocapture'], { env, cwd: work, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] });
-    const summary = replaySummary(replay.stdout);
+    const summary = replaySummary(replay.stdout, expected);
     if (summary) {
       const { heads, labels, admission, projection, decode, history, query, kinds } = summary;
       console.log(`heads=${heads} labels=${labels} errors admission=${admission} projection=${projection} decode=${decode} history=${history} query=${query}`);
@@ -193,12 +211,14 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     const migrationSeed = process.env.LIBREPAPER_MIGRATION_SEED;
     if (migrationSeed !== undefined && !migrationBaseline) throw new Error('seed requires a baseline');
     if (migrationSeed !== undefined && !/^[0-9]{1,12}$/.test(migrationSeed)) throw new Error('invalid migration seed');
+    const expected = expectations(process.env, migrationBaseline);
     for (const path of [input.binary, verifier, ...(migrationBaseline ? [migrationBaseline] : [])]) {
       if (!statSync(path).isFile()) throw new Error('invalid executable');
       accessSync(path, constants.X_OK);
     }
     if (migrationBaseline && readFileSync(migrationBaseline).equals(readFileSync(verifier))) throw new Error('distinct verifiers required');
-    console.log(input.latestRestic ? await qualifyLatest(input.binary, verifier, migrationBaseline, migrationSeed) : qualify({ ...input, verifier, migrationBaseline, migrationSeed }));
+    const qualification = { ...input, verifier, migrationBaseline, migrationSeed, expected };
+    console.log(input.latestRestic ? await qualifyLatest(qualification) : qualify(qualification));
   } catch {
     console.error(`historical backup qualification failed; phase=${phase}${processDetail ? ` ${processDetail}` : ''}`);
     process.exitCode = 1;
