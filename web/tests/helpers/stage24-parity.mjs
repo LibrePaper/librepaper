@@ -63,6 +63,8 @@ async function readyFrame(page, expectedParagraph) {
   await preview.locator("body").evaluate(() => document.fonts.ready.then(() => undefined));
   await page.locator("main.reader").waitFor();
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
+  // The outer Reader can still cover the iframe after its content is ready.
+  await page.locator("#reader-document.viewport > .cover").waitFor({ state: "hidden", timeout: 60000 });
 }
 
 function frameBoundary(page) {
