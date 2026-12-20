@@ -1706,7 +1706,7 @@
   // survive edits made by collaborators while an Insert dialog is open. The
   // session and file identity are retained so a late dialog result cannot
   // write into a different document.
-  export function captureInsertTarget() {
+  function captureInsertTarget() {
     if (!session || !showing || editable === false || (!useProseMirror && !view)) return null;
     const doc = session.doc;
     const loroText = getTextFromDoc(showing);

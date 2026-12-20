@@ -165,7 +165,6 @@ window.anchorsBrowserCheck = async (paddedPaste = false) => {
   // screen. The index loads notes.md first, so a stale cache would show here.
   value.anchors.get(notesId);
   view.dispatch({ selection: { anchor: 0 } });
-  component.captureInsertTarget();
   const context = component.getInsertContext();
   const applied = component.applyInsertResult({ text: "", additionalEdits: [{ path: "notes.md", from: 0, to: 0, insert: "Lead-in. " }] }, context);
   await tick();
