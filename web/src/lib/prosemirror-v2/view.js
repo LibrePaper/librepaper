@@ -140,6 +140,8 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
   let snapshot, previousProjection, objects, view, overlay, renderContext = "";
   // The table is read by object views; each re-renders only when its own resolved text changes.
   let resolvedTable = resolved;
+  // Bumped when other project files change: a drawn LaTeX block compiles with them.
+  let projectTexts = null, projectVersion = 0;
   let inputScrollFrame = 0;
   let landing = null, landingTimer = null;
   const clearLanding = () => { if (landingTimer != null) clearTimeout(landingTimer); landingTimer = null; landing = null; };
@@ -633,6 +635,8 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     let renderedFrom = blockFrom();
     // Only an inline object's text depends on the reference table; a block the compiler draws ignores it.
     const resolvedAt = () => node.isInline ? resolvedText(node.attrs.text, format, resolvedTable) : null;
+    const projectAt = () => !node.isInline && format === "latex" ? projectVersion : 0;
+    let renderedProject = projectAt();
     let renderedAttrs = node.attrs, renderedFormat = format, renderedContext = renderContext, renderedMacros = macroSet.key, renderedResolved = resolvedAt();
     const readInclude = project => node.attrs.include
       ? includedSource(project === undefined ? includeProject?.() : project, node.attrs.include, format) : null;
@@ -660,7 +664,7 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
       const nextIncluded = readInclude(project);
       const { text, displayText, presentation, count } = node.attrs;
       if (text === renderedAttrs.text && displayText === renderedAttrs.displayText && presentation === renderedAttrs.presentation &&
-          count === renderedAttrs.count && format === renderedFormat && renderContext === renderedContext && macroSet.key === renderedMacros && renderedResolved === resolvedAt() && nextIncluded === included && blockFrom() === renderedFrom) return;
+          count === renderedAttrs.count && format === renderedFormat && renderContext === renderedContext && macroSet.key === renderedMacros && renderedResolved === resolvedAt() && renderedProject === projectAt() && nextIncluded === included && blockFrom() === renderedFrom) return;
       included = nextIncluded;
       cleanup();
       renderedAttrs = node.attrs;
@@ -668,6 +672,7 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
       renderedContext = renderContext;
       renderedMacros = macroSet.key;
       renderedResolved = resolvedAt();
+      renderedProject = projectAt();
       renderedFrom = blockFrom();
       cleanup = render();
     };
@@ -971,7 +976,9 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
       const project = includeProject?.() ?? null;
       const previousMacroKey = macroSet.key;
       macroSet = katexMacroSet.resolve(source, format, () => project);
-      if (macroSet.key !== previousMacroKey && view) for (const refresh of objectRefreshers) refresh();
+      const textsChanged = format === "latex" && (project?.texts ?? null) !== projectTexts;
+      if (textsChanged) { projectTexts = project?.texts ?? null; projectVersion++; }
+      if ((macroSet.key !== previousMacroKey || textsChanged) && view) for (const refresh of objectRefreshers) refresh();
       if (!includeRefreshers.size) return;
       for (const refresh of includeRefreshers) refresh(project);
     },
