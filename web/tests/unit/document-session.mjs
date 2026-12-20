@@ -34,7 +34,7 @@ test("a guarded target rereads the location and source for submission", () => {
     assert.equal(text.toString(), "old");
 
     expectedSource = undefined;
-    const result = edits.transact(plan, {});
+    const result = edits.transactBatch([plan], {});
     assert.equal(result.accepted, true);
     assert.equal(result.snapshots[0].source, "new");
     assert.ok(result.snapshots[0].revision > base.revision);
@@ -212,6 +212,110 @@ test("offscreen edits preserve the binding, review commit and anchor origin", ()
     assert.deepEqual(listChanges(doc), []);
   } finally {
     unsubscribe();
+    session.destroy();
+  }
+});
+
+test("a native Source batch commits both texts before anchors and undoes them together", () => {
+  const doc = new LoroDoc();
+  const main = doc.getMap("files").setContainer("main", new LoroText());
+  const notes = doc.getMap("files").setContainer("notes", new LoroText());
+  main.insert(0, "abcdef");
+  notes.insert(0, "notes");
+  createAnchor(doc, "main", "comment", 2, 4, { exact: "cd", prefix: "ab", suffix: "ef" });
+  doc.commit();
+  const anchors = new AnchorIndex(doc);
+  const session = createDocumentSession(doc, { anchors, anchorMemory: new MoveMemory() });
+  const source = session.forSource("main", main.id);
+  const readTexts = () => [main.toString(), notes.toString()];
+  const observedAnchors = [];
+  const unsubscribe = doc.subscribe(({ origin }) => {
+    if (origin === ANCHORS_ORIGIN) observedAnchors.push(readTexts());
+  });
+  const edits = [{ from: 2, to: 4, insert: "" }];
+  const review = { tracked: true, me: { who: "user", author: "User" } };
+  try {
+    const writeNotes = session.prepareOffscreen("notes", notes.id, [{ from: 5, to: 5, insert: "!" }], {
+      ...review, readPath: () => "notes.md",
+    });
+    assert.ok(writeNotes);
+    const result = session.runSourceBatch(() => {
+      const finish = source.begin();
+      assert.ok(finish);
+      source.write([edits]);
+      finish(() => [{ edits, before: () => "abcdef" }], () => review, () => {}, () => {
+        assert.equal(main.toString(), "abef");
+        assert.ok(listChanges(doc).length, "review is committed before the local edit callback");
+      });
+      assert.deepEqual(observedAnchors, []);
+      assert.equal(writeNotes(), true);
+      return "written";
+    });
+    assert.equal(result, "written");
+    assert.deepEqual(readTexts(), ["abef", "notes!"]);
+    assert.deepEqual(observedAnchors, [["abef", "notes!"]]);
+    assert.equal(session.history.undo(), true);
+    assert.deepEqual(readTexts(), ["abcdef", "notes"]);
+    assert.deepEqual(listChanges(doc), []);
+  } finally {
+    unsubscribe();
+    session.destroy();
+  }
+});
+
+test("a failed Source batch drains anchor work and releases its deferred queue", t => {
+  const doc = new LoroDoc();
+  const text = doc.getMap("files").setContainer("file", new LoroText());
+  text.insert(0, "abcdef");
+  createAnchor(doc, "file", "comment", 2, 4, { exact: "cd", prefix: "ab", suffix: "ef" });
+  doc.commit();
+  const anchors = new AnchorIndex(doc);
+  const session = createDocumentSession(doc, { anchors, anchorMemory: new MoveMemory() });
+  const source = session.forSource("file", text.id);
+  const record = t.mock.method(anchors, "record");
+  function remove(from, to) {
+    const edits = [{ from, to, insert: "" }];
+    const before = text.toString();
+    const finish = source.begin();
+    assert.ok(finish);
+    source.write([edits]);
+    finish(() => [{ edits, before: () => before }], () => ({ tracked: false }), () => {}, () => {});
+  }
+  try {
+    const failure = new Error("Source command interrupted after a write");
+    assert.throws(() => session.runSourceBatch(() => {
+      remove(2, 3);
+      assert.equal(record.mock.callCount(), 0);
+      throw failure;
+    }), error => error === failure);
+    assert.equal(record.mock.callCount(), 1);
+    assert.equal(text.toString(), "abdef");
+
+    remove(2, 3);
+    assert.equal(record.mock.callCount(), 2, "later edits follow anchors without a batch");
+    assert.equal(text.toString(), "abef");
+  } finally {
+    session.destroy();
+  }
+});
+
+test("Source refuses a retired container before the write and during finish", () => {
+  const { doc, text, session } = fixture();
+  const source = session.forSource("file", text.id);
+  try {
+    const finish = source.begin();
+    assert.ok(finish);
+    const replacement = doc.getMap("files").setContainer("file", new LoroText());
+    replacement.insert(0, "old");
+    doc.commit();
+    assert.equal(source.isBound(), false);
+    assert.equal(source.begin(), null);
+    source.write([[{ from: 0, to: 3, insert: "new" }]]);
+    const unexpected = () => assert.fail("retired Source binding continued its write phases");
+    finish(unexpected, unexpected, unexpected, unexpected);
+    assert.equal(replacement.toString(), "old");
+    assert.deepEqual(listChanges(doc), []);
+  } finally {
     session.destroy();
   }
 });
