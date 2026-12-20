@@ -387,8 +387,8 @@ test("seeded collaboration survives concurrent editing and delayed room delivery
 test("seeded concurrent renames converge on one authored path for the same file", async () => {
   const schedule = plan(24);
   const renameIndex = schedule.operations.findIndex(operation => operation.kind === "rename");
-  const { round } = schedule.operations[renameIndex];
-  const { peer } = schedule.operations[renameIndex + 1];
+  const { round, peer: author } = schedule.operations[renameIndex];
+  const peer = (author + 1) % schedule.peers;
   schedule.operations.splice(renameIndex + 1, 0, { round, peer, kind: "rename", competing: true });
   await campaign(schedule);
 });
