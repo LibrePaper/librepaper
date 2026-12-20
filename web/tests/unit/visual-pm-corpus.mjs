@@ -3,16 +3,19 @@ import { test } from "node:test";
 import { planEdit } from "../../src/lib/prosemirror-v2/model.js";
 import { parseDocument } from "../../src/lib/prosemirror-v2/parse.js";
 import { projection, visibleText } from "../../src/lib/prosemirror-v2/projection.js";
+import { fillTemplate } from "../../src/lib/starter.js";
 import { loadOrgSyntaxForTests } from "../helpers/org-syntax.mjs";
 import { loadTypstSyntaxForTests } from "../helpers/typst-syntax.mjs";
 import { loadCorpus, readCorpusSource, selectedEntries } from "../helpers/visual-tokens.mjs";
 
+const blankMarkdownPath = "web/src/templates/blank/markdown/main.md";
+const blankMarkdownTitle = "Field Notes";
 const markdownExamples = new Map([
   ["docs/examples/tutorial-markdown/librepaper.md", "Welcome to LibrePaper. Edit this sentence in the browser"],
   ["docs/examples/tutorial-markdown/todo.md", "Tasks are ordinary Markdown list items with a box."],
   ["docs/examples/tutorial-markdown/sections/rendering.md", "Where rendering happens"],
   ["web/src/templates/article/markdown/main.md", "This is an abstract of your research."],
-  ["web/src/templates/blank/markdown/main.md", "{{title}}"],
+  [blankMarkdownPath, blankMarkdownTitle],
   ["web/src/templates/homework/markdown/main.md", "Solve the following equation:"],
   ["web/src/templates/letter/markdown/main.md", "I am writing to you regarding the matter discussed above."],
   ["web/src/templates/todo/markdown/main.md", "Click a box to cycle its state."],
@@ -74,8 +77,11 @@ function assertRange({ from, to }, length, description) {
 
 for (const entry of entries) {
   test(`Visual PM corpus: ${entry.path}`, () => {
-    const source = readCorpusSource(entry);
+    const raw = readCorpusSource(entry);
     const format = entry.path.endsWith(".qmd") ? "quarto" : entry.language;
+    const source = entry.path === blankMarkdownPath
+      ? fillTemplate([{ path: entry.path, text: raw }], format, { title: blankMarkdownTitle })[0].text
+      : raw;
     const snapshot = parseDocument(source, format);
     const { doc, nativeFields, objects, visualFields } = projection(snapshot);
     assert.ok(doc.childCount > 0);
