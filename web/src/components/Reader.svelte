@@ -560,7 +560,6 @@
   let staleCount = $state(0);
   // A Run to PDF keeps no per-cell results, so its time is kept on its own.
   let lastPdfRun = $state.raw(null);
-  const entryRun = $derived(runStateForEntry(runState, runsExplicitly ? previewPath : ""));
   const lastRunAt = $derived.by(() => {
     const saved = runResults?.own ? runResults.updatedAt : "";
     const pdf = lastPdfRun?.path === previewPath ? lastPdfRun?.time ?? "" : "";
@@ -1670,6 +1669,7 @@
   // Quarto and Typst run their code only on an explicit Run. Typst runs it
   // with Calepin.
   const runsExplicitly = $derived(sourceFormat === "quarto" || sourceFormat === "typst");
+  const entryRun = $derived(runStateForEntry(runState, runsExplicitly ? previewPath : ""));
   const previewReason = $derived(target.state.reason);
   const previewChoices = $derived(target.state.choices);
   const lockedFile = $derived(target.state.lockedFile);
