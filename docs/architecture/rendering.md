@@ -49,7 +49,11 @@ Not supported:
 
 ## The live head
 
-There is no publish step and no stored rendered page. A reader sees the same head an editor sees, projected as text tree, format and assets, and identified by tree digest rather than version number. The preview renders the file open in the editor, or the file that includes it. Opening, reconnecting and every edit fetch and render again.
+The server projects the current document as a tree of text files, format and assets, identified by a tree digest. Readers see the same live source as editors without a separate publishing step. Editors can preview local changes before the server receives them.
+
+The file being edited and the preview entry can differ. For example, the preview can follow the main file that includes a chapter, or stay locked to a chosen entry. Each preview captures the source tree, entry and rendering settings before gathering figures.
+
+While a build runs, the coordinator keeps only the newest waiting automatic preview. It processes **Compile Now** requests in order, each with its own captured input. Run and export also keep their own inputs. Some formats can show an intermediate result while you type. Switching to another entry prevents a late result for the old entry from replacing the new preview.
 
 The projection is implemented in Rust and JavaScript and held to the same behaviour by `web/tests/fixtures/projection.json`. When a document changes, the socket sends `source-changed {digest}` with only the digest. The reader refetches using the digest as its etag, and unchanged files come from cache.
 
@@ -65,12 +69,14 @@ A room holds one document's comments and open sockets in one process. Writes rea
 
 The socket carries document updates, presence, comments and `source-changed {digest}` notices. Presence says who is here and where their cursor is. It is ephemeral and never persisted. Editors synchronise source over the socket. Readers use it for annotations and digest notices. Both follow the same authority rules, since readers see the same head as editors.
 
-A dropped socket loses nothing. Comments are posted over HTTP. On reconnect, the first page of comments loads with a bound, and older comments load by cursor pagination. Silent disconnections, such as NAT expiry or sleep, are found by polling connection liveness. Queue depth and transport writes are bounded on the server. Authority is rechecked while a socket is open.
+Comments are posted over HTTP. On reconnect, the first page of comments loads with a bound, and older comments load by cursor pagination. Silent disconnections, such as NAT expiry or sleep, are found by polling connection liveness. Queue depth and transport writes are bounded on the server. Authority is rechecked while a socket is open.
 
 Identity comes from GitHub or Google in the browser. A headless terminal signs in through the deployment's device flow with `librepaper login`. Browser-started local agents receive a five-minute token, renewed automatically while the page is open and scoped to the current document and link. Both sign-in paths end in a policy-gated handle that everything else keys on. Cookies use `__Host-` names on HTTPS. OAuth uses PKCE and state cookies. Logout is POST-only.
 
 Access comes from a grant on an account or from a share link. Links name a role (reader, commenter, suggester or editor) and expire after 7 days by default. Only hashes of link keys are recorded. A link requires sign-in unless the owner chose "Anyone with the link" and the deployment's `[access]` switch for that role is on. Someone who has not signed in can at most comment, whatever the link's role.
 
 Each project an editor opens online is kept in this browser, with application resources, editor modules, project identity and metadata, so it can be opened again without a connection. Opening a project as a reader or commenter stops this browser offering it offline. Signing out clears every local project.
+
+On reconnect, the browser checks document identity and current capabilities before opening the room or replaying edits. If the network is unavailable, the browser retries the check. If identity or permissions have changed, the reader disables editing and requests a reload.
 
 Offline, source edits, file creation and renames, cached asset reads and preview all work. Asset uploads, decisions, restores, publishes and sharing changes need a connection. Comments are kept as local drafts and submitted after reconnecting. Browser storage is not a backup, and eviction or clearing site data can remove unsynchronised work.
