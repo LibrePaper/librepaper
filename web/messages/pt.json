@@ -2849,6 +2849,7 @@
   "reader_save_delayed": "Este servidor está ocupado salvando; seu trabalho está guardado aqui e será salvo em breve.",
   "reader_select_passage_first": "Selecione primeiro o trecho no editor.",
   "reader_source_moved": "O código-fonte mudou desde que este trecho foi selecionado. Aguarde a página atual terminar de ser renderizada e selecione o trecho novamente; o rascunho é mantido.",
+  "reader_replace_partial": "A operação de substituir tudo foi interrompida antes de terminar. As substituições já efetuadas foram mantidas.",
   "reader_replace_unavailable": "Não foi possível editar o código-fonte. Abra o editor de código-fonte e tente novamente.",
   "reader_source_rendering": "O código-fonte mudou e a página atual ainda está sendo renderizada. Sua seleção é mantida; tente novamente depois que a página for atualizada.",
   "reader_panel_unavailable": "Não foi possível carregar este painel. Verifique sua conexão e tente novamente.",

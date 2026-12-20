@@ -4,7 +4,7 @@
 // returns, so these assertions pin the offsets and the context strings the
 // editor and the list both depend on.
 import assert from "node:assert/strict";
-import { compileQuery, replacementsFor, searchProject } from "../../src/lib/project-search.js";
+import { applySearchReplacements, compileQuery, replacementsFor, searchProject } from "../../src/lib/project-search.js";
 
 const file = (id, path, text) => ({ id, path, text });
 const one = (text, options) => searchProject([file("f", "f.tex", text)], options).groups[0]?.matches ?? [];
@@ -280,4 +280,45 @@ assert.equal(one("😀x", { query: "(?=x)", regex: true }).length, 0);
   const options = { query: "(?<w>o+)", regex: true };
   const matches = searchProject([file("f", "f.tex", text)], options).groups[0].matches;
   assert.equal(applyEdits(text, replacementsFor(text, matches, "[$<w>]", options)), "f[oo]");
+}
+
+// A stale or missing later target prevents any earlier writes.
+{
+  const edit = { from: 0, to: 1, insert: "b" };
+  const targets = ["first", "second", "third"].map((id) => ({
+    id, text: "a", plan: () => [edit],
+  }));
+  for (const changed of [undefined, "c"]) {
+    const result = applySearchReplacements(
+      targets,
+      (id) => id === "second" ? changed : "a",
+      () => assert.fail("Must validate every target before writing"),
+    );
+    assert.equal(result, "refused");
+  }
+
+  // An editor refusal still stops the batch and retains earlier writes.
+  const attempted = [];
+  const result = applySearchReplacements(targets, () => "a", (id, edits) => {
+    assert.deepEqual(edits, [edit]);
+    attempted.push(id);
+    return id !== "second";
+  });
+  assert.equal(result, "partial");
+  assert.deepEqual(attempted, ["first", "second"]);
+}
+
+// A synchronous listener can change a later target after preflight.
+{
+  const edit = { from: 0, to: 1, insert: "b" };
+  const targets = ["first", "second"].map((id) => ({ id, text: "a", plan: () => [edit] }));
+  const texts = { first: "a", second: "a" };
+  const attempted = [];
+  const result = applySearchReplacements(targets, (id) => texts[id], (id) => {
+    attempted.push(id);
+    texts.second = "newer text";
+    return true;
+  });
+  assert.equal(result, "partial");
+  assert.deepEqual(attempted, ["first"]);
 }

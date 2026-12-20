@@ -76,15 +76,19 @@ addEventListener('unhandledrejection', event => window.testErrors.push(String(ev
 const {mount}=await import(${JSON.stringify(join(root, "web/node_modules/svelte/src/index-client.js"))});
 if (location.search.includes('search-replace-failure')) {
   const {default: Search}=await import(${JSON.stringify(join(root, "web/src/components/reader/Search.svelte"))});
+  const {applySearchReplacements}=await import(${JSON.stringify(join(root, "web/src/lib/project-search.js"))});
+  const texts = {one:'needle', two:'needle'};
   window.replaceAttempts = [];
   mount(Search, {target:document.body, props:{
     files:[{id:'one',path:'a.md'}, {id:'two',path:'b.md'}],
-    textsFor:() => ({one:'needle', two:'needle'}),
+    textsFor:() => texts,
     canReplace:true,
     seed:{text:'needle',n:1},
-    onreplace:async (id) => {
-      window.replaceAttempts.push(id);
-      return id !== 'one';
+    onreplaceall:async (targets) => {
+      applySearchReplacements(targets, (id) => texts[id], (id) => {
+        window.replaceAttempts.push(id);
+        return id !== 'one';
+      });
     },
   }});
 } else {
@@ -396,8 +400,8 @@ try {
   console.log('history reader: paged history and preview isolation passed');
   assert.deepEqual(await tab.evaluate("window.testErrors"), []);
 
-  // Reader reports an unavailable editor by returning false. Replace All
-  // must leave later files alone and let the user retry after the failure.
+  // Simulate the editor refusing the first write. Replace All must leave
+  // later files alone and release the button after the failure.
   await tab.navigate(`${origin}/docs/paper?search-replace-failure`);
   const replaceToggle = `document.querySelector('button[aria-controls="search-replace-row"]')`;
   const replaceAll = `document.querySelector('#search-replace-row button')`;

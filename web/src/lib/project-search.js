@@ -239,6 +239,38 @@ export function replacementsFor(text, matches, replacement, options) {
   return edits;
 }
 
+/** @typedef {{ from: number, to: number, insert: string }} SearchEdit */
+
+/**
+ * Validate the whole search snapshot before writing any file. Applying edits can
+ * still be refused by the editor. Stop on the first failure and let the caller
+ * report whether earlier writes succeeded.
+ * @param {{ id: string, text: string, plan: (text: string) => SearchEdit[] | null }[]} targets
+ * @param {(id: string) => string | undefined} read
+ * @param {(id: string, edits: SearchEdit[]) => boolean} write
+ */
+export function applySearchReplacements(targets, read, write) {
+  const batch = [];
+  for (const { id, text, plan } of targets) {
+    if (read(id) !== text) return "refused";
+    const edits = plan(text);
+    if (!edits?.length) return "refused";
+    batch.push({ id, text, edits });
+  }
+  let applied = false;
+  for (const { id, text, edits } of batch) {
+    try {
+      // A write can synchronously notify listeners that change another file.
+      if (read(id) !== text || !write(id, edits)) return applied ? "partial" : "refused";
+    } catch (error) {
+      console.error(error);
+      return applied ? "partial" : "refused";
+    }
+    applied = true;
+  }
+  return "applied";
+}
+
 // JavaScript's own substitution rules, applied to this match's groups. The
 // full text was matched, so lookarounds still see their context, which is why
 // String.prototype.replace is not run on the matched slice alone.

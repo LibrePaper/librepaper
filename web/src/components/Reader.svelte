@@ -7,6 +7,7 @@
   import { linkedScrollTop, surroundingHeadings } from "../lib/heading-scroll.js";
   import { barHiddenAfter, revealOnNavFocus, watchScrolls } from "../lib/bar-scroll.js";
   import * as renderers from "../lib/renderers.js";
+  import { applySearchReplacements } from "../lib/project-search.js";
   import { createRunPreview } from "../lib/reader/run-preview.svelte.js";
   import * as quarto from "../lib/engines/quarto.js";
   import * as figures from "../lib/figures.js";
@@ -4547,25 +4548,51 @@
     if (await openSourceEditor(file)) editor?.selectIn?.(id, from, to, { focus });
   }
 
-  // The edits are planned here, after the editor is ready, from the file's text
-  // as it is now: a collaborator's edit made while the editor was mounting
-  // cannot leave the offsets pointing at the wrong place.
-  async function replaceInFile(id, plan) {
+  function replacementReady(active) {
+    return !!active && !readerDisposed && mayEdit && session === active && !!editor?.replaceIn;
+  }
+
+  async function prepareReplacement() {
     const active = session;
-    if (mayEdit && active) {
-      if (!editing) await startEditing();
-      await tick();
-      if (readerDisposed) return false;
-      if (mayEdit && session === active && editor?.replaceIn) {
-        const text = active.textOf(id);
-        if (text) {
-          const edits = plan(text.toString());
-          if (!edits.length || editor.replaceIn(id, edits)) return true;
-        }
+    if (!mayEdit || !active) return null;
+    if (!editing) await startEditing();
+    await tick();
+    return active;
+  }
+
+  function reportReplacementFailure(partial = false) {
+    if (readerDisposed) return;
+    say(partial ? m.reader_replace_partial() : m.reader_replace_unavailable(),
+      { kind: "problem", id: "reader:replace-unavailable" });
+  }
+
+  // Plan after the editor is ready so mounting cannot invalidate the offsets.
+  async function replaceInFile(id, plan) {
+    const active = await prepareReplacement();
+    if (replacementReady(active)) {
+      const text = active.textOf(id);
+      if (text) {
+        const edits = plan(text.toString());
+        if (!edits.length || editor.replaceIn(id, edits)) return true;
       }
     }
-    say(m.reader_replace_unavailable(), { kind: "problem", id: "reader:replace-unavailable" });
+    reportReplacementFailure();
     return false;
+  }
+
+  async function replaceInFiles(targets) {
+    if (!targets.length) return;
+    const active = await prepareReplacement();
+    if (!replacementReady(active) || shownFigure) {
+      reportReplacementFailure();
+      return;
+    }
+    const result = applySearchReplacements(
+      targets,
+      (id) => active.pathOf(id) ? active.textOf(id)?.toString() : undefined,
+      (id, edits) => replacementReady(active) && !!editor.replaceIn(id, edits),
+    );
+    if (result !== "applied") reportReplacementFailure(result === "partial");
   }
 
   // The bytes of the figure being looked at are fetched by the workspace;
@@ -5342,7 +5369,7 @@
     <!-- A figure takes the place of the source editor. -->
     <Search files={searchFiles} textsFor={searchTexts}
       revision={searchRevision} active={panel === "search" && shown.comments} canReplace={mayEdit && !shownFigure} seed={searchSeed}
-      onopen={openSearchResult} onreplace={replaceInFile}
+      onopen={openSearchResult} onreplace={replaceInFile} onreplaceall={replaceInFiles}
       onquery={(options) => (searchMarksQuery = options)} />
     </PanelBoundary>
   {/snippet}

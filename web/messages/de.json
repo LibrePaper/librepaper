@@ -2849,6 +2849,7 @@
   "reader_save_delayed": "Dieser Server ist mit dem Speichern beschäftigt. Ihre Arbeit bleibt hier erhalten und wird in Kürze gespeichert.",
   "reader_select_passage_first": "Wählen Sie zuerst die Passage im Editor aus.",
   "reader_source_moved": "Der Quelltext hat sich seit der Auswahl dieser Passage geändert. Warten Sie, bis die aktuelle Seite fertig gerendert ist, und wählen Sie die Passage erneut aus. Der Entwurf bleibt erhalten.",
+  "reader_replace_partial": "Der Vorgang „Alle ersetzen“ wurde vorzeitig beendet. Die bereits vorgenommenen Ersetzungen bleiben bestehen.",
   "reader_replace_unavailable": "Der Quelltext konnte nicht bearbeitet werden. Öffnen Sie den Quelltexteditor und versuchen Sie es erneut.",
   "reader_source_rendering": "Der Quelltext hat sich geändert, und die aktuelle Seite wird noch gerendert. Ihre Auswahl bleibt erhalten. Versuchen Sie es erneut, sobald die Seite aktualisiert ist.",
   "reader_panel_unavailable": "Dieses Fenster konnte nicht geladen werden. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut.",

@@ -2849,6 +2849,7 @@
   "reader_save_delayed": "Ce serveur est occupé à enregistrer; votre travail est conservé ici et sera enregistré sous peu.",
   "reader_select_passage_first": "Sélectionnez d’abord le passage dans l’éditeur.",
   "reader_source_moved": "La source a changé depuis la sélection de ce passage. Attendez que la page actuelle finisse de se compiler, puis sélectionnez à nouveau le passage; le brouillon est conservé.",
+  "reader_replace_partial": "Le remplacement de toutes les occurrences s’est arrêté avant la fin. Les remplacements déjà effectués sont conservés.",
   "reader_replace_unavailable": "Impossible de modifier le texte source. Ouvrez l’éditeur de texte source et réessayez.",
   "reader_source_rendering": "La source a changé et la page actuelle est encore en cours de compilation. Votre sélection est conservée; réessayez après la mise à jour de la page.",
   "reader_panel_unavailable": "Ce panneau n'a pas pu être chargé. Vérifiez votre connexion et réessayez.",

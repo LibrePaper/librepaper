@@ -27,6 +27,8 @@
     // (id, plan) => void | Promise<void>. plan(text) returns the edits for that file's
     // text as it is when the write happens, so the caller plans after any wait.
     onreplace,
+    // (targets) => Promise<void>. Each target carries its text at search time.
+    onreplaceall,
     // (options | null) => void: the options of the search the list shows, for the editor to mark;
     // null when there is nothing to mark.
     onquery,
@@ -312,8 +314,8 @@
   }
 
   // Replaces every match in the project, not only the 1,000 the list shows, so
-  // it searches again uncapped at click time. Each file's edits are planned by
-  // the caller against that file's text at write time.
+  // it searches again uncapped at click time. Reader validates all targets
+  // against that snapshot before writing.
   async function replaceAll() {
     if (!fresh || busy) return;
     const opts = results.options;
@@ -323,10 +325,14 @@
       const texts = textsFor();
       const inputs = files.map((file) => ({ id: file.id, path: file.path, text: texts[file.id] ?? "" }));
       const all = searchProject(inputs, opts, { limit: Infinity });
-      for (const group of all.groups) {
-        const applied = await onreplace?.(group.id, (text) => replacementsFor(text, group.matches, replacementText, opts));
-        if (applied === false) break;
-      }
+      await onreplaceall?.(all.groups.map(({ id, matches }) => ({
+        id,
+        text: texts[id] ?? "",
+        plan: (text) => {
+          const edits = replacementsFor(text, matches, replacementText, opts);
+          return edits.length === matches.length ? edits : null;
+        },
+      })));
     } finally {
       busy = false;
       recompute();
