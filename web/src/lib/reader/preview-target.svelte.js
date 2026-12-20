@@ -134,7 +134,7 @@ export function createPreviewTarget({
     const opened = open();
     const includers = includersOf(all);
     const openPath = opened.textPath || (opened.hasFile ? state.path : "") || openingFile(all, includers) || "";
-    const following = previewTarget({ open: openPath, texts: all, includers });
+    const following = previewTarget({ open: openPath, locked: null, texts: all, includers });
     const locked = lockedPath();
     const target = locked ? previewTarget({ open: openPath, locked, texts: all, includers }) : following;
     state.sourceEntry = opened.textPath ? following.path || "" : "";
