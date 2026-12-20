@@ -129,9 +129,10 @@ export async function checkV2Figure(page) {
   assert.deepEqual(await page.evaluate(() => window.figureAssetRequests), ["images/chart.svg"]);
   await sourceIs(included);
 
-  const source = "![A run figure](images/run-chart.svg)";
+  const source = "![A run figure](../images/run-chart.svg)";
   try {
     await page.evaluate(source => window.mountCustomPaper("quarto", source, "default", {
+      figureEntry: "chapters/paper.qmd",
       resultsFiles: entry => window.readQuartoResults(entry)?.files ?? null,
       imageUrl: (path, entry) => {
         const file = window.readQuartoResults(entry)?.files.find(file => file.path === path);
@@ -152,6 +153,19 @@ export async function checkV2Figure(page) {
     }));
     await image.waitFor({ state: "visible" });
     assert.equal(await image.evaluate(element => element === window.originalFigureImage && element.naturalWidth > 0), true);
+    await sourceIs(source);
+    const previousUrl = await image.getAttribute("src");
+    await page.evaluate(() => window.saveQuartoResults("paper.qmd", {
+      path: "paper.qmd", cells: [], files: [{
+        path: "images/run-chart.svg",
+        base64: btoa('<svg xmlns="http://www.w3.org/2000/svg" width="240" height="80"><rect width="240" height="80" fill="orange"/></svg>'),
+      }],
+    }));
+    await page.waitForFunction(previous => {
+      const image = document.querySelector(".pmv2-figure img");
+      return image.getAttribute("src") !== previous && !image.hidden && image.naturalWidth === 240;
+    }, previousUrl);
+    assert.equal(await image.evaluate(element => element === window.originalFigureImage), true);
     await sourceIs(source);
   } finally {
     await page.evaluate(() => window.saveQuartoResults("paper.qmd", null));

@@ -228,7 +228,8 @@
     editor?.setQuartoResults?.(results);
   });
   $effect(() => {
-    if (resultsFiles?.(sourcePath)?.length) editor?.refreshMissingFigures();
+    const files = resultsFiles?.(sourcePath);
+    if (files?.length) editor?.refreshGeneratedFigures(files);
   });
 
   export function isApplyingEdit() { return applying; }

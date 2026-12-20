@@ -11,6 +11,15 @@ const encode = bytes => Buffer.from(bytes).toString("base64");
 const decode = encoded => Buffer.from(encoded, "base64");
 const head = doc => encode(doc.oplogVersion().encode());
 
+function sendToServer(replica, server) {
+  const rows = replica.sent.splice(0);
+  for (const { update, seq } of rows) {
+    server.import(decode(update));
+    replica.session.acknowledge(seq);
+  }
+  return rows.map(({ update }) => update);
+}
+
 function client(name, persistence, mayEdit = true, peerId) {
   const sent = [];
   let state;
@@ -85,15 +94,6 @@ async function trace(operations) {
     assert.equal(actual.source, source, "model source");
   }
 
-  function sendToServer(replica) {
-    const rows = replica.sent.splice(0);
-    for (const { update, seq } of rows) {
-      server.import(decode(update));
-      replica.session.acknowledge(seq);
-    }
-    return rows.map(({ update }) => update);
-  }
-
   function edit(replica, lane, old, next) {
     if (old === next) return;
     const { session, history } = replica;
@@ -118,12 +118,12 @@ async function trace(operations) {
   try {
     fileId = local.session.addText(path, "L0|R0");
     containerId = local.session.textOf(fileId).id;
-    sendToServer(local);
+    sendToServer(local, server);
     const baseline = head(server);
     await peer.session.start({ protocol, vector: baseline, updates: [encode(server.export({ mode: "update" }))] });
-    sendToServer(peer);
+    sendToServer(peer, server);
     await local.session.start({ protocol, vector: baseline, updates: [] });
-    sendToServer(local);
+    sendToServer(local, server);
     local.session.durable(baseline);
     local.session.disconnected();
     for (const operation of operations) {
@@ -143,7 +143,7 @@ async function trace(operations) {
           const next = operation.remove ? right.slice(0, -1) : right + operation.insert;
           edit(peer, "right", right, next);
           right = next;
-          for (const update of sendToServer(peer)) remoteRows.push({ label: operation.label, update });
+          for (const update of sendToServer(peer, server)) remoteRows.push({ label: operation.label, update });
           break;
         }
         case "undo":
@@ -173,7 +173,7 @@ async function trace(operations) {
           const expectedUpdate = encode(local.session.doc.export({ mode: "update", from }));
           assert.equal(local.sent.length, 1, "reconnect sends exactly one catch-up frame");
           assert.equal(local.sent[0].update, expectedUpdate, "catch-up exports exactly the history beyond the room head");
-          const [update] = sendToServer(local);
+          const [update] = sendToServer(local, server);
           peer.session.apply(update);
           seenLeft = left;
           seenPath = path;
@@ -326,6 +326,58 @@ for (const seed of seeds) {
     await exercise(seed, generated(seed));
   });
 }
+
+test("concurrent undo preserves peer sentinel through delayed delivery and rename", async () => {
+  const server = new LoroDoc();
+  const [editor, peer] = [client("undo-editor", undefined, true, 71), client("undo-peer", undefined, true, 72)];
+  let fileId;
+  try {
+    fileId = editor.session.addText("before.md", "left|right");
+    const [initial] = sendToServer(editor, server);
+    assert.ok(initial, "initial document update");
+    const baseline = head(server);
+    await peer.session.start({ protocol, vector: baseline, updates: [initial] });
+    sendToServer(peer, server);
+    await editor.session.start({ protocol, vector: baseline, updates: [] });
+
+    // Both replace the left token from the same baseline. The peer's edit
+    // carries a disjoint sentinel in the right region, which must survive the
+    // editor's local undo regardless of which concurrent update arrives first.
+    const editToken = (replica, from, to, expected, insert) => {
+      const readBinding = () => readEditBinding(replica.session.doc, fileId, replica.session.list()[0].path, replica.session.doc.opCount());
+      const plan = planSourceEdits(readBinding().snapshot, [{ from, to, expected, insert }]);
+      assert.ok(plan);
+      const result = replica.history.runRpc(() => submitEditTransaction(plan, {
+        readBinding, history: replica.history, anchors: replica.session.anchors, anchorMemory: replica.session.anchorMemory,
+      }), fileId);
+      assert.equal(result.accepted, true, "source edit accepted");
+      return result;
+    };
+    editToken(editor, 0, 4, "left", "local");
+    editToken(peer, 0, 4, "left", "peer");
+    editToken(peer, 10, 10, "", "#");
+    const peerUpdates = sendToServer(peer, server);
+    editor.session.relocate([{ id: fileId, kind: "text", path: "before.md" }], "after.md", rules, true);
+    assert.equal(editor.history.undo(), true);
+    assert.equal(editor.session.textOf(fileId).toString(), "left|right", "local undo restores only the local edit before peer delivery");
+    for (const update of peerUpdates.reverse()) editor.session.apply(update);
+    const editorUpdates = sendToServer(editor, server);
+    for (const update of editorUpdates) peer.session.apply(update);
+    assert.equal(editor.session.list()[0].id, fileId);
+    assert.equal(editor.session.list()[0].path, "after.md");
+    const expected = editor.session.textOf(fileId).toString();
+    // Undo inserts fresh text before receiving the peer replacement. Both
+    // insertions must survive once, in the order selected by the CRDT.
+    assert.match(expected, /^(?:leftpeer|peerleft)\|right#$/);
+    assert.equal(peer.session.textOf(fileId).toString(), expected, "peer receives exact final content");
+    assert.equal(peer.session.list()[0].id, fileId);
+    assert.equal(peer.session.list()[0].path, "after.md");
+    assert.equal(server.getMap("files").get(fileId).toString(), expected);
+    assert.equal(editor.session.doc.oplogVersion().compare(peer.session.doc.oplogVersion()), 0);
+  } finally {
+    editor.close(); peer.close();
+  }
+});
 
 function overlapSchedule(seed, variant) {
   let state = seed >>> 0;

@@ -32,10 +32,14 @@ export function imageInfo(source) {
   return { path, width: size };
 }
 
+function figurePath(current, path) {
+  return resolvePath(dirname(current?.figureEntry || current?.main || ""), path);
+}
+
 /** Resolve a local reference through the same project asset API as V1. */
 export function figureAsset(project, path, format = "") {
   const current = project?.();
-  const resolved = resolvePath(dirname(current?.figureEntry || current?.main || ""), path);
+  const resolved = figurePath(current, path);
   if (resolved === ".." || resolved.startsWith("../")) return null;
   if (format === "org" && (path.startsWith("~") || current?.assets && !Object.hasOwn(current.assets, resolved))) return null;
   return current?.assetUrl?.(resolved) ?? null;
@@ -56,7 +60,7 @@ export function sourceNodeView(node, openSource) {
 }
 
 /** A real contentDOM keeps the authored caption editable. */
-export function figureNodeView(node, { resolveImage, openSource, isMarkdown }) {
+export function figureNodeView(node, { resolveImage, openSource, isMarkdown, project }) {
   let current = node, revision = 0, destroyed = false, lastPath = null;
   const dom = document.createElement("figure");
   dom.className = "pmv2-figure";
@@ -94,7 +98,10 @@ export function figureNodeView(node, { resolveImage, openSource, isMarkdown }) {
   };
   refresh();
   return { dom, contentDOM, ...view,
-    refreshMissing() { if (image.hidden) refresh(true); },
+    refreshGenerated(paths) {
+      const info = current.attrs.image ?? imageInfo(current.attrs.raw);
+      if (image.hidden || info?.path && paths.has(figurePath(project?.(), info.path))) refresh(true);
+    },
     update(next) { if (next.type !== current.type) return false; current = next; refresh(); return true; },
     destroy() { destroyed = true; revision++; image.onload = image.onerror = null; image.removeAttribute("src"); },
   };

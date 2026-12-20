@@ -731,10 +731,10 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     markViews: { source_link: linkView },
     nodeViews: { opaque: opaqueView, inline_opaque: opaqueView, container: sourceView, table: sourceView,
       figure(node) {
-        const figure = figureNodeView(node, { resolveImage, openSource: openObject, isMarkdown: () => format === "markdown" });
-        figureRefreshers.add(figure.refreshMissing);
+        const figure = figureNodeView(node, { resolveImage, project: includeProject, openSource: openObject, isMarkdown: () => format === "markdown" });
+        figureRefreshers.add(figure);
         return { ...figure, destroy() {
-          figureRefreshers.delete(figure.refreshMissing);
+          figureRefreshers.delete(figure);
           figure.destroy();
         } };
       } },
@@ -905,8 +905,9 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
       const project = includeProject?.() ?? null;
       for (const refresh of includeRefreshers) refresh(project);
     },
-    refreshMissingFigures() {
-      for (const refresh of figureRefreshers) refresh();
+    refreshGeneratedFigures(files) {
+      const paths = new Set(files.map(file => file.path));
+      for (const figure of figureRefreshers) figure.refreshGenerated(paths);
     },
     setQuartoResults(next) {
       if (!cellOutputOptions) return;
