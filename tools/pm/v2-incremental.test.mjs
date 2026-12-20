@@ -61,7 +61,7 @@ test("repeated edits at distinct plain blocks preserve CRLF parses and projectio
   let source = "# Heading\r\n\r\nFirst plain block.\r\n\r\nSecond plain block.\r\n\r\nThird plain block.\r\n\r\nTail.";
   let snapshot = parseDocument(source, "markdown");
   let projected = projection(snapshot);
-  for (const [needle, offset, insert] of [["First", 3, "x"], ["Second", 3, "y"], ["Third", 3, "z"]]) {
+  for (const [needle, offset, insert] of [["First", 3, "x"], ["Second", 3, " "], ["Third", 3, "z"]]) {
     const at = source.indexOf(needle) + offset;
     for (const edit of [insert, ""]) {
       const change = apply(source, at, edit ? at : at + 1, edit);
@@ -148,4 +148,14 @@ test("plain edits after padded Markdown table cells fall back and hide exposed p
   const fresh = projection(parseDocument(change.source, "markdown"));
   assert.ok(fresh.nativeFields.some(({ field }) => field.text === "b"));
   assert.ok(!fresh.nativeFields.some(({ field }) => field.text === "b  "));
+});
+
+test("a space that turns prose into a Roman numeral list requires full parsing", () => {
+  const source = "# Title\n\nIII.Text\n\nTail.";
+  const before = parseDocument(source, "markdown");
+  const at = source.indexOf("Text");
+  const change = apply(source, at, at, " ");
+  assert.equal(before.blocks[1].kind, "prose");
+  assert.equal(incrementalSnapshot(before, change.source, change), null);
+  assert.equal(parseDocument(change.source, "markdown").blocks[1].kind, "item");
 });
