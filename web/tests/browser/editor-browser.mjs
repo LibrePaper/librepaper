@@ -667,6 +667,7 @@ window.collabCacheCheck = async () => {
     let offline, hydrated, failed;
     const offlineReady = new Promise((resolve, reject) => { hydrated = resolve; failed = reject; });
     const offlineCollab = createReaderCollaboration({
+      openRoom: () => ({ close() {}, send() {} }),
       slug,
       collab: { join: joinSession },
       getCanEdit: () => true,
@@ -677,7 +678,7 @@ window.collabCacheCheck = async () => {
     });
     let offlineRetry;
     try {
-      offline = offlineCollab.openLocal({ ...manifest.document, local_copy: true });
+      offline = offlineCollab.start({ ...manifest.document, local_copy: true });
       await offlineReady;
       offlineRetry = { usable: offline.usable, joined: offline.joined,
         source: offline.tree().texts["main.md"], retryMarker: sessionStorage.getItem(retryKey) };
