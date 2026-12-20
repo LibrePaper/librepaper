@@ -326,22 +326,22 @@ async function main() {
   const green = revised.replace("blue fox", "green fox");
   const destination = "A newly added paragraph.";
   const cut = green.replace(passage, "");
-  const moved = cut.replace(destination, `${passage} ${destination}`);
+  const moved = cut.replace(destination, `${passage}${destination}`);
   const removed = moved.replace(passage, "");
   const waitSource = (label, expected) => until(label, async () =>
     (await request(sourcePath)).texts?.["document.md"] === expected);
   async function expectPassage(label, expected, status) {
     await waitSource(label, expected);
     await until(`${label} updates the passage attachment`, async () => {
-      const { attachment } = await readAnchor();
-      return attachment.status === status && (status === "deleted"
-        || attachment.resolved_range_utf16?.[0] === expected.indexOf(passage));
-    });
-    const anchored = await readAnchor();
-    if (status === "deleted") {
-      assert.equal(anchored.attachment.resolved_file_id, anchor.target.file_id);
-      assert.equal(anchored.attachment.resolved_range_utf16 ?? null, null);
-    } else assertPassage(anchored, expected, anchor.target.file_id);
+      const anchored = await readAnchor();
+      const { attachment } = anchored;
+      assert.equal(attachment.status, status, `actual attachment: ${JSON.stringify(attachment)}`);
+      if (status === "deleted") {
+        assert.equal(attachment.resolved_file_id, anchor.target.file_id);
+        assert.equal(attachment.resolved_range_utf16 ?? null, null);
+      } else assertPassage(anchored, expected, anchor.target.file_id);
+      return true;
+    }, 10000);
     assert.deepEqual(await discussionSnapshot(commentsPath), discussion, `${label} leaves discussion intact`);
   }
   // Cut exactly the anchored passage, then insert it at a different paragraph.
@@ -351,7 +351,7 @@ async function main() {
   await expectPassage("cut passage", cut, "deleted");
   await pause(1100);
   assert.equal(await selectText(owner, ".cm-content", destination, true), "");
-  await owner.command("Input.insertText", { text: `${passage} ` });
+  await owner.command("Input.insertText", { text: passage });
   await expectPassage("insert moved passage", moved, "exact");
   await press(owner, "z", "KeyZ", 2);
   await expectPassage("undo insertion", cut, "deleted");
