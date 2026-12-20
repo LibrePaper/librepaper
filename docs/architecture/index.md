@@ -2,62 +2,64 @@
 title: "Architecture"
 ---
 
-Alice sends Bob a draft of their paper. While he’s commenting on the introduction, she rewrites it. When his copy comes back, she has to work out which sentences he was referring to and which edits she’s already made.
+LibrePaper is a collaborative editor for multi-file projects. The source files are authoritative. A visual editor must preserve source syntax, a terminal editor must work without a browser, and both must support concurrent edits during a network partition.
 
-LibrePaper is a writing app that lets coauthors work on the same paper, even if they prefer different editors or one of them loses their internet connection.
+LibrePaper represents each project as a single Loro document. Loro implements conflict-free replicated data types (CRDTs), allowing clients to apply edits locally and converge once they have received the same set of operations.
 
-The design starts with a choice about what to share. A paper might end up as a PDF, but the authors need the text, figures and code that produced it. LibrePaper keeps those files together with the discussion about them.
+## Editing core
 
-## How can three editors change the same document?
+The browser and the Neovim bridge run the same editing core. Editor-specific code handles input, selection and position mapping. The core operates on source text, so it can run independently of the DOM and any editor framework.
 
-Alice wants to see the paper as she writes, with headings, italics and equations. Bob likes to edit the plain text behind the page. How can they work together without converting the draft back and forth?
+![Source, Visual, and Neovim send edits through a shared core to the Loro project](../images/architecture-editing.svg)
 
-In **Visual**, Alice selects the word “difference” and clicks **Bold**. In **Source**, Bob sees `**difference**`. The pairs of asterisks are how Markdown, the text format they chose for this paper, marks a word for bold type.
+| Adapter | Native representation | Input to the editing core |
+| --- | --- | --- |
+| Source | CodeMirror transactions | Ordered batches of text changes |
+| Visual | ProseMirror document and selection | Edits mapped to source ranges |
+| Neovim | Buffer revisions and UTF-8 byte ranges | Edits translated to UTF-16 offsets |
 
-Bob can also open that same file in [Neovim](../editors/neovim.html), a text editor that runs in a terminal. All three ways of writing use the same code to apply changes. That’s the *shared editing core* in the diagram.
+The **project session** manages the live file tree, collaboration, presence and persistence. Within it, `DocumentSession` tracks per-file text revisions, applies transactions and manages undo history. Unmounting CodeMirror to enter Visual mode preserves that history.
 
-![Three editors share the code that checks edits, groups changes for undo and keeps track of suggestions and comments.](../images/architecture-editing.svg)
+**Validation precedes replication.** Visual and Neovim prepare edits against a specific source revision. Before writing, the core checks the file ID, text container, revision, base text and expected deletions. A stale plan fails before it can modify the document.
 
-The editing core checks that the words Alice selected are still there. If Bob’s revision has already replaced them, LibrePaper stops the formatting command before it can change the wrong words.
+This distinction matters when ranges shift. Loro can merge two concurrent insertions, but it cannot infer which passage a command intended to replace if its offsets were already stale when submitted.
 
-It also keeps track of what each edit means for review.
+**Review state changes with the source.** A tracked edit updates the text and records inserted ranges and deleted fragments in the same transaction. Accepting removes the record. Rejecting removes the inserted text and restores the deleted fragments.
 
-- **Undo.** Alice can switch to Source and undo her formatting. The two pairs of asterisks disappear together.
-- **Suggestions.** Bob proposes replacing “a large difference” with “a difference of six points.” The draft shows his wording immediately. LibrePaper remembers both versions so Alice can accept the change or restore the original.
-- **Comments.** Bob highlights the claim and asks, “Which figure shows this?” LibrePaper marks both ends of the passage. As Alice adds text above it, the markers move with the sentence.
+A passage comment stores two Loro cursors in the document. The cursors follow edits at the boundaries of the passage. The original quotation remains available if the range can no longer be resolved.
 
-## What is a LibrePaper document?
+## Project data model
 
-A paper can span dozens of files. If Alice renames the introduction from `intro.md` to `opening.md`, what happens to Bob’s question?
+The `files` and `paths` maps share a stable file ID. Renaming `intro.md` to `opening.md` updates one path entry. The text container retains its identity, so comment anchors remain valid.
 
-LibrePaper gives each text file a permanent identifier, or ID. Bob’s comment points to that ID and the passage he selected. Renaming the file changes only the name associated with the ID.
+![A Loro document holds file text and metadata, while paths and asset digests point to files and object storage](../images/architecture-document.svg)
 
-![File 7 keeps its text when renamed. The name figure.png points to an image through its fingerprint.](../images/architecture-document.svg)
+The `assets` map associates paths with content digests. The object store holds immutable blobs, allowing identical uploads to share storage. The remaining roots hold project settings (`meta`), tracked edits (`changes`) and comment positions (`anchors`).
 
-Figures work differently. LibrePaper calculates a fingerprint from the contents of each image. If two files contain exactly the same image, both names can point to one stored copy.
+PostgreSQL stores metadata, review records and a compressed document snapshot followed by an ordered update log. Periodic compaction limits the number of updates needed to reconstruct the current state. Trimming older history is a separate, irreversible operation.
 
-Together, the text, file names, figure references, settings and review information make up the shared project. The server records changes as they arrive and periodically takes a snapshot so it can reopen a long project quickly.
+## Synchronization and durability
 
-## What happens when two people edit at once?
+Each project has a room that relays updates over WebSockets. Before reconnecting, the browser checks the document identity and current permissions. The server authorizes each operation. Readers and commenters receive the current source and assets without the CRDT history.
 
-On the train home, Alice loses her connection. She keeps revising the first paragraph while Bob works on the second from his office. When she gets back online, whose draft should they keep?
+![Two editors exchange changes through the server room, with offline work joining and merging after reconnect](../images/architecture-sync.svg)
 
-LibrePaper can keep both edits because it records the changes each author makes. It uses a library called **Loro** to combine those changes across copies of the project.
+An editor sends `doc-open` with a version vector summarizing the operations it has applied. The server returns missing updates and, if necessary, a base snapshot. The client imports them and sends its outstanding operations relative to the server’s vector.
 
-![When Alice reconnects she receives Bob’s change to paragraph two and shares her change to paragraph one.](../images/architecture-sync.svg)
+The server can relay edits before committing them to PostgreSQL. The protocol distinguishes three states.
 
-When Alice reconnects, her browser checks that she still has permission to edit. It catches up on Bob’s changes and sends hers to the server. Both authors now see the revised paragraphs.
+- **Local persistence.** IndexedDB supports offline recovery in the same browser. Pending suggestions are stored separately from unrestricted edits.
+- **Acknowledgement.** `doc-ack` retires transmitted sequence numbers. It cannot establish that all earlier edits are durable.
+- **Commit.** `doc-durable` reports the committed version vector. The browser marks local work saved remotely once that vector covers the latest local edit.
 
-**Saved where?** While Alice is offline, her edits may be saved only in that browser. If she opens the paper on another computer, those edits will be missing until her browser reconnects and the server stores them.
+## Execution and isolation
 
-## Where does code run?
+The browser captures the source tree, entry file and settings before collecting assets. WebAssembly renderers run in workers. The preview coordinator coalesces queued automatic previews and processes explicit **Compile Now** requests in order.
 
-Alice finds the chart Bob asked about. She can read it in the paper without installing any statistics software. Reproducing it from the original data is a different job, and it matters which computer does it.
+![Browser editors and WebAssembly renderers, local tools, and the authority-checking server run in separate places](../images/architecture-execution.svg)
 
-![The browser displays the preview, exchanges edits with the server and sends local jobs to the desktop app.](../images/architecture-execution.svg)
+**Document isolation.** The browser passes HTML or PDF output to a sandboxed frame on a separate origin. This isolates application credentials from authored scripts. The frame still permits outbound HTTPS requests.
 
-**Viewing the paper.** The browser turns the source files into a formatted preview. It displays the result in an isolated part of the page so scripts in the document cannot read LibrePaper’s sign-in credentials. Those scripts can still contact external sites.
+**Local execution.** The desktop app delegates builds to Quarto, Calepin or latexmk on the author’s machine. A notebook preview can display saved results without executing code. An explicit run uses the local environment and its installed dependencies.
 
-**Rerunning the analysis.** If Bob made the chart in a [Quarto notebook](../notebooks/quarto.html), he can run its R or Python code in the desktop app using his own data and installed packages. Alice can see the results he shares.
-
-**Sharing the draft.** The server checks permissions, stores the project and passes edits between coauthors. It never runs their analysis. The server operator can read drafts and comments, so authors should choose a host they trust.
+**Server trust.** The deployment handles authorization, synchronization and storage. It never compiles documents. The operator can read drafts, comments, identities and presence events. LibrePaper does not provide end-to-end encryption.
