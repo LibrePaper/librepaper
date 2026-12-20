@@ -77,7 +77,7 @@ export async function checkV2Styles(page) {
       await page.evaluate(({ format, source }) => window.mountCustomPaper(format, source, "default"), { format, source });
       await page.locator(".pmv2-content").waitFor({ state: "visible" });
       await caret("Results", 7);
-      const level = page.locator(".pm-heading-control select");
+      const level = page.locator(".pm-heading-control select:visible");
       assert.equal(await level.inputValue(), "h2");
       await level.selectOption("paragraph");
       await refused(source, `${format}: demotion cannot reinterpret heading text as a list`);
@@ -97,7 +97,7 @@ export async function checkV2Styles(page) {
       await page.evaluate(({ format, source }) => window.mountCustomPaper(format, source, "default"), { format, source: item });
       await page.locator(".pmv2-content").waitFor({ state: "visible" });
       await caret("Entry", 5);
-      const level = page.locator(".pm-heading-control select");
+      const level = page.locator(".pm-heading-control select:visible");
       await level.selectOption("h2");
       await refused(item, `${format}: heading inside list item`);
       assert.equal(await level.inputValue(), "paragraph", `${format}: refused heading restores native select`);

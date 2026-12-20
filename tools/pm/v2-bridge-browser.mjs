@@ -65,8 +65,8 @@ export async function checkV2Bridge(page) {
     await sourceIs(continued);
     await page.keyboard.press("Control+z");
     await sourceIs(remote);
-    assert.equal(await page.locator("[data-pm-insert-citation]").isDisabled(), false);
-    const headingMenu = page.locator(".pm-heading-control select");
+    assert.equal(await page.locator("[data-pm-insert-citation]:visible").isDisabled(), false);
+    const headingMenu = page.locator(".pm-heading-control select:visible");
     assert.equal(await headingMenu.isDisabled(), false);
     assert.equal(await headingMenu.locator('option[value="h4"]').count(), format === "latex" ? 0 : 1);
     await headingMenu.selectOption("h2");

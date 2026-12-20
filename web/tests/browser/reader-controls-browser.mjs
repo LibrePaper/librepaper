@@ -1,4 +1,4 @@
-// Mount the real Reader and its styles for both scenarios with a mocked room.
+// Mount the real Reader and its styles with a mocked room.
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { build } from "vite";
@@ -92,6 +92,66 @@ function readerScenario(name, portBase, run) {
     await run(b, flush);
   });
 }
+
+const selectReaderControl = async (b, selector, label) => {
+  await b.evaluate(`document.querySelector(${JSON.stringify(selector)}).click()`);
+  await until(label, () => b.evaluate(`document.querySelector(${JSON.stringify(selector)})?.getAttribute("aria-pressed") === "true"`), 5000);
+};
+
+const clickAtSelector = async (b, selector, flush, text = "") => {
+  const point = await until(`position ${selector}`, () => b.evaluate(`(() => {
+    const node = [...document.querySelectorAll(${JSON.stringify(selector)})].find(el => el.getBoundingClientRect().width > 0 && el.textContent.includes(${JSON.stringify(text)}));
+    const r = node?.getBoundingClientRect();
+    return r?.width && r.top >= 0 && r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight ? {x:r.left+r.width/2,y:r.top+r.height/2} : null;
+  })()`), 5000);
+  for (const type of ["mouseMoved", "mousePressed", "mouseReleased"]) {
+    await b.command("Input.dispatchMouseEvent", { type, x: point.x, y: point.y, button: "left", clickCount: 1, buttons: type === "mousePressed" ? 1 : 0 });
+  }
+  await flush();
+};
+
+readerScenario("visual-toolbar-overflow", 23000, async (b, flush) => {
+  await until("the source editor", () => b.evaluate('Boolean(document.querySelector(".cm-content"))'), 15000);
+  await selectReaderControl(b, '.editor-mode-picker [data-mode="visual"]', "Visual editor mode");
+  await selectReaderControl(b, '.layout-picker [data-layout="source"]', "Editor layout");
+  await until("the visual editor", () => b.evaluate('Boolean(document.querySelector(".pm-paper .ProseMirror"))'), 5000);
+
+  const state = () => b.evaluate(`(() => {
+    const band = document.querySelector(".pm-app-toolbar");
+    const more = band?.querySelector(".band-more-slot button[aria-label=More]");
+    const controls = [...(band?.querySelectorAll("button, select") || [])].filter(node => !node.closest("[inert]") && node.getClientRects().length);
+    const ys = controls.map(node => Math.round(node.getBoundingClientRect().top + node.getBoundingClientRect().height / 2));
+    return { more: Boolean(more), rows: new Set(ys).size, heading: controls.some(node => node.matches("select")) };
+  })()`);
+  await until("wide desktop shows every command", async () => !(await state()).more, 5000);
+
+  await selectReaderControl(b, '.layout-picker [data-layout="split"]', "Split layout");
+  await b.resize(1100, 900);
+  await flush();
+  await until("the overflow control", async () => (await state()).more, 5000);
+  const narrow = await state();
+  assert.equal(narrow.rows, 1, "the visible toolbar controls stay on one row");
+  assert.equal(narrow.heading, true, "the heading selector remains pinned in the toolbar");
+
+  await clickAtSelector(b, ".pm-paper .ProseMirror p", flush);
+  await clickAtSelector(b, ".pm-app-toolbar .band-more-slot button[aria-label=More]", flush);
+  await clickAtSelector(b, '.explorer-menu [role="menuitem"]', flush, "Bulleted list");
+  assert.equal(await b.evaluate('document.querySelector(".pm-paper").pmV2.getSource()'), "- a line of source", "the overflow command formats the paragraph as a list");
+  assert.equal(await b.evaluate('document.activeElement?.closest(".pm-paper .ProseMirror") !== null'), true, "the list command returns focus to the editor");
+
+  await clickAtSelector(b, ".pm-app-toolbar .band-more-slot button[aria-label=More]", flush);
+  await clickAtSelector(b, '.explorer-menu [role="menuitem"]', flush, "Insert citation");
+  await until("the citation picker", () => b.evaluate('Boolean(document.querySelector(".pm-citation-picker[open]"))'), 5000);
+  assert.equal(await b.evaluate('document.activeElement?.closest(".pm-citation-picker") !== null'), true, "the citation command focuses its picker");
+  for (const type of ["keyDown", "keyUp"]) await b.command("Input.dispatchKeyEvent", { type, key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+  await until("the citation picker to close", () => b.evaluate('!document.querySelector(".pm-citation-picker[open]")'), 5000);
+
+  await selectReaderControl(b, '.layout-picker [data-layout="source"]', "Editor layout restored");
+  await b.resize(1400, 900);
+  await flush();
+  await until("the overflow control to disappear", async () => !(await state()).more, 5000);
+  assert.deepEqual(await b.evaluate("window.testErrors"), []);
+});
 
 readerScenario("menubar", 19000, async (b, flush) => {
   // Edit and Insert appear disabled while the source editor starts.
@@ -295,10 +355,7 @@ readerScenario("shortcuts", 21000, async (b, flush) => {
 
   // Editor mode is separate from the desktop pane arrangement. Preview hides
   // the source pane, and returning to Editor keeps Visual selected.
-  const select = async (selector, label) => {
-    await b.evaluate(`document.querySelector(${JSON.stringify(selector)})?.click()`);
-    await until(label, () => b.evaluate(`document.querySelector(${JSON.stringify(selector)})?.getAttribute("aria-pressed") === "true"`), 5000);
-  };
+  const select = (selector, label) => selectReaderControl(b, selector, label);
   await select('.editor-mode-picker [data-mode="visual"]', "Visual editor mode");
   await select('.layout-picker [data-layout="document"]', "Preview layout");
   assert.equal(await b.evaluate('Boolean(document.querySelector(".editor-mode-picker")?.getClientRects().length)'), false, "Preview hides the editor mode picker");

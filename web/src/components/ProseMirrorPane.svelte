@@ -4,6 +4,7 @@
   import { LANDING_FLASH_MS } from "../lib/landing-flash.js";
   import { m } from "../lib/paraglide/messages.js";
   import Icon from "./Icon.svelte";
+  import ToolBand from "./ToolBand.svelte";
   import { draftComparison } from "../lib/prosemirror-shared/draft-comparison.js";
   import { VERBS } from "../lib/annotating.js";
   import { rankEntries, entryLabel, entryDetail } from "../lib/bibliography.js";
@@ -83,6 +84,22 @@
     ["bullet", m.pm_bullet(), "•≡"],
     ["ordered", m.pm_ordered(), "1≡"], ["displayMath", m.pm_math(), "∑"],
   ];
+  const toolbarItems = $derived([
+    { id: "heading", group: "format", label: "", pinned: true },
+    ...toolbar.map(([id, label, icon]) => {
+      const mark = commandMarks[id];
+      return {
+        id,
+        group: "format",
+        label,
+        icon,
+        onselect: () => editor?.command(id),
+        pressed: mark ? (mixedMarks.includes(mark) ? "mixed" : activeMarks.includes(mark)) : undefined,
+      };
+    }),
+    { id: "copy-native", group: "format", label: m.pm_copy_native_source(), disabled: !canCopyNativeSource, onselect: copyNativeSource },
+    { id: "citation", group: "format", label: m.pm_insert_citation(), onselect: openCitationPicker },
+  ]);
 
   export function focus() { editor?.focus(); }
   export function isReady() { return Boolean(editor); }
@@ -360,28 +377,31 @@
 
 <div class="pm-app-pane" spellcheck={spellcheck ? "true" : "false"}>
   <div class="pm-app-toolbar" role="toolbar" aria-label={m.pm_formatting()}>
-    <label class="pm-heading-control">
-      <select aria-label={m.pm_heading_level()} value={blockStyle} onchange={event => { if (editor?.command(event.currentTarget.value) === false) event.currentTarget.value = blockStyle; }}>
-        <option value="paragraph">{m.pm_paragraph()}</option>
-        <option value="h1">{m.pm_heading1()}</option><option value="h2">{m.pm_heading2()}</option>
-        <option value="h3">{m.pm_heading3()}</option>{#if maxHeading >= 4}<option value="h4">{m.pm_heading4()}</option>{/if}
-        {#if maxHeading >= 5}<option value="h5">{m.pm_heading5()}</option>{/if}{#if maxHeading >= 6}<option value="h6">{m.pm_heading6()}</option>{/if}
-      </select>
-    </label>
-    {#each toolbar as [command, label, icon]}
-      <button type="button" data-tip={label} aria-label={label} data-pmv2-style={commandMarks[command] ? "" : undefined} aria-pressed={commandMarks[command] ? mixedMarks.includes(commandMarks[command]) ? "mixed" : activeMarks.includes(commandMarks[command]) : undefined} onclick={() => editor?.command(command)}>
-        {#if command === "bold"}<strong>{icon}</strong>
-        {:else if command === "italic"}<em>{icon}</em>
-        {:else}{icon}{/if}
-      </button>
-    {/each}
-    <button type="button" data-pm-copy-native-source disabled={!canCopyNativeSource} data-tip={m.pm_copy_native_source()} aria-label={m.pm_copy_native_source()} onclick={copyNativeSource}>
-      ⧉
-    </button>
-    <button type="button" data-pm-insert-citation data-tip={m.pm_insert_citation()} aria-label={m.pm_insert_citation()} onclick={() => void openCitationPicker()}>
-      <Icon name="quote" size="18" />
-    </button>
-    {#if nativeCopyFailed}<span role="status">{m.pm_copy_native_failed()}</span>{/if}
+    <!-- Return menu focus to ProseMirror after a command; if focus stayed elsewhere, Zag falls back to More. -->
+    <ToolBand items={toolbarItems} label={m.pm_formatting()} finalFocusEl={() => editor?.view?.hasFocus() ? editor.view.dom : undefined}>
+      {#snippet item(it)}
+        {#if it.id === "heading"}
+          <label class="pm-heading-control"><select aria-label={m.pm_heading_level()} value={blockStyle} onchange={event => { if (editor?.command(event.currentTarget.value) === false) event.currentTarget.value = blockStyle; }}>
+            <option value="paragraph">{m.pm_paragraph()}</option>
+            <option value="h1">{m.pm_heading1()}</option>
+            <option value="h2">{m.pm_heading2()}</option>
+            <option value="h3">{m.pm_heading3()}</option>
+            {#if maxHeading >= 4}<option value="h4">{m.pm_heading4()}</option>{/if}
+            {#if maxHeading >= 5}<option value="h5">{m.pm_heading5()}</option>{/if}
+            {#if maxHeading >= 6}<option value="h6">{m.pm_heading6()}</option>{/if}
+          </select></label>
+        {:else if it.id === "copy-native"}
+          <button type="button" data-pm-copy-native-source disabled={it.disabled} data-tip={it.label} aria-label={it.label} onclick={it.onselect}>⧉</button>
+        {:else if it.id === "citation"}
+          <button type="button" data-pm-insert-citation data-tip={it.label} aria-label={it.label} onclick={it.onselect}><Icon name="quote" size="18" /></button>
+        {:else}
+          <button type="button" data-tip={it.label} aria-label={it.label} data-pmv2-style={commandMarks[it.id] ? "" : undefined} aria-pressed={it.pressed} onclick={it.onselect}>
+            {#if it.id === "bold"}<strong>{it.icon}</strong>{:else if it.id === "italic"}<em>{it.icon}</em>{:else}{it.icon}{/if}
+          </button>
+        {/if}
+      {/snippet}
+    </ToolBand>
+    {#if nativeCopyFailed}<span class="pm-native-copy-status" role="status">{m.pm_copy_native_failed()}</span>{/if}
   </div>
   <dialog bind:this={citationDialog} class="pm-citation-picker" aria-label={m.pm_insert_citation()} onclose={() => { citationOpen = false; }} oncancel={event => { event.preventDefault(); closeCitationPicker(); }}>
     <header>
@@ -468,8 +488,9 @@
 
 <style>
   .pm-app-pane { position:relative; display:flex; flex-direction:column; width:100%; height:100%; min-height:0; background:var(--color-subtle); }
-  .pm-app-toolbar { position:sticky; top:0; z-index:2; display:flex; flex-wrap:wrap; align-items:center; gap:.1rem; min-height:2.75rem; padding:.35rem .4rem; border-bottom:1px solid var(--color-border); background:var(--color-raised); }
+  .pm-app-toolbar { position:sticky; top:0; z-index:2; min-width:0; }
   .pm-app-toolbar button { width:1.9rem; height:2rem; padding:0; border:1px solid transparent; border-radius:.35rem; background:transparent; color:inherit; cursor:pointer; }
+  .pm-native-copy-status { padding:.2rem .5rem; color:var(--color-text-secondary); font-size:.8rem; }
   .pm-app-toolbar select { width:7rem; height:2rem; padding:0 .25rem; border:1px solid var(--color-border); border-radius:.35rem; background:var(--color-raised); color:inherit; }
   .pm-app-toolbar button[data-pmv2-style][aria-pressed="true"] { border-color:var(--color-brand); background:color-mix(in srgb, var(--color-brand) 10%, transparent); }
   .pm-app-toolbar button[data-pmv2-style][aria-pressed="mixed"] { border-color:var(--color-brand); border-style:dashed; }

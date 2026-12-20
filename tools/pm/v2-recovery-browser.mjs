@@ -131,7 +131,7 @@ export async function checkV2Recovery(page) {
           await page.setViewportSize({ width: 320, height: 400 });
           const fit = await recovery.evaluate(panel => {
             const box = panel.getBoundingClientRect(), paper = document.querySelector(".pm-app-scroll");
-            const toolbarBottom = Math.max(...[...document.querySelectorAll(".pm-app-toolbar button, .pm-app-toolbar select")].map(node => node.getBoundingClientRect().bottom));
+            const toolbarBottom = Math.max(...[...document.querySelectorAll(".pm-app-toolbar button, .pm-app-toolbar select")].filter(node => !node.closest('[inert]')).map(node => node.getBoundingClientRect().bottom));
             return { top: box.top, toolbarBottom, overflow: getComputedStyle(panel).overflowY,
               scrollable: panel.scrollHeight > panel.clientHeight, paperHeight: paper.getBoundingClientRect().height, paperTop: paper.scrollTop };
           });

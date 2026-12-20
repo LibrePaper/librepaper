@@ -20,7 +20,7 @@ export async function checkV2Lists(page) {
       });
       await page.mouse.click(point.x, point.y);
       // Toolbar order is shared with the translated V1 command catalogue.
-      const button = page.locator(".pm-app-toolbar button").filter({ hasText: ordered ? "1≡" : "•≡" });
+      const button = page.locator(".pm-app-toolbar button:visible").filter({ hasText: ordered ? "1≡" : "•≡" });
       assert.equal(await button.isEnabled(), true);
       await button.click();
       const marker = format === "latex" ? "\\item " : ordered ? format === "typst" ? "+ " : "1. " : "- ";

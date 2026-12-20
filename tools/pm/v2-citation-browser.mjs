@@ -23,7 +23,7 @@ export async function checkV2Citation(page) {
     await page.mouse.click(point.x, point.y);
   };
   const bib = "@article{smith2020,\n author={Jane Smith},\n title={Relevant study},\n year={2020},\n journal={Journal}\n}";
-  const action = page.locator("[data-pm-insert-citation]"), dialog = page.locator(".pm-citation-picker");
+  const action = page.locator("[data-pm-insert-citation]:visible"), dialog = page.locator(".pm-citation-picker");
   const choose = async () => {
     await dialog.locator("[data-pm-citation-search]").fill("Relevant");
     await dialog.locator('[data-pm-citation-entry="smith2020"]').click();

@@ -1,5 +1,6 @@
 <script>
-  // The slim band of page controls across the top of the preview.
+  // The slim band of page controls across the top of the preview and the
+  // shared overflow menu used by editors.
   //
   // Nothing is decided up front about what is in a menu. Every item is a
   // button while the band is wide enough; when it is not, items move into a
@@ -28,7 +29,7 @@
   // `collapsed` slides the band out of view while nobody is using it, so the
   // content below takes its height back, the same as the phone's mode switch.
   // It comes back the moment focus lands in the band.
-  let { items = [], item, end = undefined, label = "", collapsed = false } = $props();
+  let { items = [], item, end = undefined, label = "", collapsed = false, finalFocusEl = undefined } = $props();
 
   let row = $state(null);
   let measure = $state(null);
@@ -112,13 +113,13 @@
   </div>
   {#if overflow.length}
     <span class="band-more-slot">
-      <Menu onSelect={selected} positioning={{ placement: "bottom-end" }}>
+      <Menu onSelect={selected} {finalFocusEl} positioning={{ placement: "bottom-end" }}>
         <MenuIconButton icon="more-horizontal" label={m.previewcontrols_more()} size="1rem"
                         onmousedown={(event) => event.preventDefault()} />
         <ExplorerMenu>
           {#each overflow as it (it.id)}
             <Menu.Item value={it.id} disabled={Boolean(it.disabled)} class="menuitem">
-              <span class="menuitem-check" aria-hidden="true">{it.pressed ? "✓" : ""}</span>
+              <span class="menuitem-check" aria-hidden="true">{it.pressed === true ? "✓" : it.pressed === "mixed" ? "−" : ""}</span>
               <span class="menuitem-label">{it.label}</span>
             </Menu.Item>
           {/each}
