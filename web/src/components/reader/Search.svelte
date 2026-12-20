@@ -65,7 +65,9 @@
   function run(opts, snapshot) {
     const texts = textsFor();
     const inputs = snapshot.map((file) => ({ id: file.id, path: file.path, text: texts[file.id] ?? "" }));
-    return { ...searchProject(inputs, opts, { limit: 1000 }), options: opts, revision, texts };
+    const result = searchProject(inputs, opts, { limit: 1000 });
+    const matched = Object.fromEntries(result.groups.map(({ id }) => [id, texts[id]]));
+    return { ...result, options: opts, revision, texts: matched };
   }
 
   function recompute() {

@@ -335,8 +335,8 @@ const replacementScope = (...ids) => snapshotSearchReplacements(
   ), "partial");
 }
 
-// Opening the editor may heal CRLF in the same container. Search the healed
-// text and keep the original scope even if another file now exists.
+// Opening the editor may heal CRLF in the same container. Map the ranges to healed
+// text and keep the original scope even if another file gains a match.
 {
   const options = { query: "needle" };
   const targets = snapshotSearchReplacements([
