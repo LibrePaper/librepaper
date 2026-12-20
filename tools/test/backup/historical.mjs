@@ -141,8 +141,9 @@ function qualify({ bundle, binary, verifier, migrationBaseline, migrationSeed })
       const baselineSummary = migrationSummary(baseline.stdout);
       const candidateSummary = migrationSummary(candidate.stdout);
       for (const [engine, result] of [['baseline', baseline], ['candidate', candidate]]) {
-        const mismatches = result.stdout?.match(/^migration_mismatches ([0-9]{1,12})$/m);
-        if (mismatches) console.log(`${engine} saved_digest_mismatches=${mismatches[1]}`);
+        for (const [, category, count] of (result.stdout ?? '').matchAll(/^migration_(legacy_main|legacy_extensions|legacy_both|mismatches) ([0-9]{1,12})$/gm)) {
+          console.log(`${engine} ${category}=${count}`);
+        }
       }
       const comparison = migrationComparison(baselineSummary, candidateSummary);
       if (comparison.counts) {

@@ -3,7 +3,116 @@
 //! This is intentionally a forward-only rebuild: it never exports a snapshot
 //! from the source document, so it can be used to rehearse migration behavior.
 
-use loro::{ExportMode, Frontiers, LoroDoc, VersionVector};
+use librepaper::{
+    config::Configuration,
+    projection::{project, Projected, Projection},
+};
+use librepaper_document::document::{paths::rules, projection::META};
+use loro::{ExportMode, Frontiers, LoroDoc, LoroValue, ValueOrContainer, VersionVector};
+use sha2::{Digest, Sha256};
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum LegacyDigest {
+    OldMain,
+    OldExtensions,
+    Both,
+    Unknown,
+}
+
+pub fn legacy_extension_config() -> Configuration {
+    let mut config = Configuration::default();
+    config
+        .text_extensions
+        .extend([".r", ".py", ".jl"].map(str::to_owned));
+    config
+}
+
+pub fn classify_legacy_digest(
+    doc: &LoroDoc,
+    current: &Projected,
+    expected: &[u8],
+    legacy_config: &Configuration,
+) -> LegacyDigest {
+    if matches_legacy_main(doc, &current.projection, expected) {
+        return LegacyDigest::OldMain;
+    }
+    if current.retained.is_empty() {
+        return LegacyDigest::Unknown;
+    }
+
+    let expanded = project(doc, &rules(legacy_config));
+    let preserves_files = current
+        .projection
+        .files
+        .iter()
+        .all(|(path, entry)| expanded.projection.files.get(path) == Some(entry));
+    let preserves_texts = current
+        .texts
+        .iter()
+        .all(|(path, body)| expanded.texts.get(path) == Some(body));
+    let added_scripts = expanded.projection.files.iter().all(|(path, entry)| {
+        current.projection.files.contains_key(path)
+            || (entry.kind == "text"
+                && current
+                    .retained
+                    .get(path)
+                    .is_some_and(|body| expanded.texts.get(path) == Some(body)))
+    });
+    let preserves_retained = current.retained.iter().all(|(path, body)| {
+        expanded
+            .texts
+            .get(path)
+            .or_else(|| expanded.retained.get(path))
+            == Some(body)
+    }) && expanded
+        .retained
+        .iter()
+        .all(|(path, body)| current.retained.get(path) == Some(body));
+
+    if !preserves_files
+        || !preserves_texts
+        || !added_scripts
+        || !preserves_retained
+        || expanded.projection.files.len() == current.projection.files.len()
+    {
+        return LegacyDigest::Unknown;
+    }
+
+    if expanded.projection.digest().as_bytes() == expected {
+        LegacyDigest::OldExtensions
+    } else if matches_legacy_main(doc, &expanded.projection, expected) {
+        LegacyDigest::Both
+    } else {
+        LegacyDigest::Unknown
+    }
+}
+
+/// Match the historical digest for a declared main that still projects as text.
+fn matches_legacy_main(doc: &LoroDoc, projection: &Projection, expected: &[u8]) -> bool {
+    let Some(ValueOrContainer::Value(LoroValue::String(id))) = doc.get_map(META).get("main") else {
+        return false;
+    };
+    let Some((path, _)) = projection
+        .files
+        .iter()
+        .find(|(_, entry)| entry.kind == "text" && entry.id.as_str() == id.as_str())
+    else {
+        return false;
+    };
+    let bytes = projection.canonical_bytes();
+    let Some(entry_line) = bytes.iter().position(|&byte| byte == b'\n').map(|i| i + 1) else {
+        return false;
+    };
+    if bytes.get(entry_line) != Some(&b'\n') {
+        return false;
+    }
+    let mut digest = Sha256::new();
+    digest.update(&bytes[..entry_line]);
+    digest.update(path.as_bytes());
+    digest.update(&bytes[entry_line..]);
+    let actual: [u8; 32] = digest.finalize().into();
+    expected == actual
+}
 
 /// Rebuild `doc` through `vv`, and verify the requested causal frontier.
 pub fn rebuild(
@@ -42,6 +151,86 @@ mod tests {
     use std::borrow::Cow;
 
     use super::*;
+
+    #[test]
+    fn matches_only_the_digest_of_the_declared_projected_text() {
+        use librepaper_document::document::projection::{Entry, Projection};
+
+        let doc = LoroDoc::new();
+        doc.get_map(META).insert("main", "source-id").unwrap();
+        let projection = Projection {
+            files: [(
+                "source.md".into(),
+                Entry {
+                    kind: "text".into(),
+                    id: "source-id".into(),
+                    digest: "ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb"
+                        .into(),
+                    bytes: 1,
+                },
+            )]
+            .into(),
+            ..Projection::default()
+        };
+        let expected: [u8; 32] = Sha256::digest(concat!(
+            "librepaper.projection.v1\nsource.md\n",
+            "source.md\ttext\tca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb\n",
+        ))
+        .into();
+
+        assert!(matches_legacy_main(&doc, &projection, &expected));
+        assert!(!matches_legacy_main(&doc, &projection, &[0; 32]));
+        doc.get_map(META).insert("main", "missing-id").unwrap();
+        assert!(!matches_legacy_main(&doc, &projection, &expected));
+    }
+
+    #[test]
+    fn matches_a_legacy_retained_script_and_its_declared_main() {
+        use librepaper_document::document::projection::{FILES, PATHS};
+        use loro::LoroText;
+
+        let doc = librepaper_document::document::session::new_doc();
+        doc.get_map(FILES)
+            .insert_container("script-id", LoroText::new())
+            .unwrap()
+            .insert(0, "a")
+            .unwrap();
+        doc.get_map(PATHS).insert("script-id", "script.R").unwrap();
+        doc.get_map(META).insert("main", "script-id").unwrap();
+
+        let current = project(&doc, &rules(&Configuration::default()));
+        assert_eq!(
+            current.retained.get("script.R").map(String::as_str),
+            Some("a")
+        );
+        let legacy = legacy_extension_config();
+        let expanded = project(&doc, &rules(&legacy));
+        assert_eq!(
+            classify_legacy_digest(
+                &doc,
+                &current,
+                expanded.projection.digest().as_bytes(),
+                &legacy
+            ),
+            LegacyDigest::OldExtensions,
+        );
+
+        let expected = Sha256::digest(concat!(
+            "librepaper.projection.v1\nscript.R\n",
+            "script.R\ttext\tca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb\n",
+        ));
+        assert_eq!(
+            classify_legacy_digest(&doc, &current, &expected, &legacy),
+            LegacyDigest::Both,
+        );
+
+        let mut changed = current;
+        changed.retained.insert("script.R".into(), "b".into());
+        assert_eq!(
+            classify_legacy_digest(&doc, &changed, &expected, &legacy),
+            LegacyDigest::Unknown,
+        );
+    }
 
     #[test]
     fn rebuilds_an_old_frontier_with_concurrent_unicode_edits() {

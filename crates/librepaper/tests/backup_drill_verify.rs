@@ -312,8 +312,9 @@ async fn historical_copy_replays() {
 #[ignore = "requires an isolated restored historical copy"]
 async fn migration_rehearsal() {
     use librepaper::projection::project;
-    use librepaper_document::document::paths::rules;
+    use librepaper_document::document::{paths::rules, projection::retained_digest};
     use loro::{ExportMode, LoroDoc, VersionVector};
+    use timeline::LegacyDigest;
 
     let Some((url, directory)) = historical_fixture() else {
         return;
@@ -346,6 +347,7 @@ async fn migration_rehearsal() {
         "backup-drill-verifier".into(),
     );
     let rules = rules(&config);
+    let legacy_config = timeline::legacy_extension_config();
     let Ok(documents) = sqlx::query_as::<_, (Uuid, String)>(
         "SELECT id,slug FROM documents WHERE status='active' ORDER BY slug,id",
     )
@@ -361,6 +363,13 @@ async fn migration_rehearsal() {
 
     let mut aggregate = Sha256::new();
     let mut digest_mismatches = 0usize;
+    let (mut legacy_main, mut legacy_extensions, mut legacy_both) = (0, 0, 0);
+    let aggregate_retained = |aggregate: &mut Sha256, retained: Option<[u8; 32]>| {
+        aggregate.update([u8::from(retained.is_some())]);
+        if let Some(digest) = retained {
+            aggregate.update(digest);
+        }
+    };
     let heads = documents.len();
     aggregate.update((heads as u64).to_be_bytes());
     let (mut labels, mut failed, mut recovered, mut edits, mut no_text) = (0, 0, 0, 0, 0);
@@ -368,10 +377,11 @@ async fn migration_rehearsal() {
         let Ok(sequencer) = registry.get(id, &slug).await else {
             panic!("migration document admission failed");
         };
-        let Ok((digest, vector, document_edits, final_text)) = sequencer
+        let Ok((digest, retained, vector, document_edits, final_text)) = sequencer
             .with_head(|doc| {
                 let head = project(doc, &rules);
                 let digest = *head.projection.digest().as_bytes();
+                let retained = retained_digest(&head.retained).map(|digest| *digest.as_bytes());
                 let vector = doc.oplog_vv();
                 let Ok(snapshot) = doc.export(ExportMode::Snapshot) else {
                     panic!("migration snapshot export failed");
@@ -386,13 +396,14 @@ async fn migration_rehearsal() {
                     restored.oplog_vv() == vector
                         && restored.state_vv() == vector
                         && restored_head.projection.digest().as_bytes() == &digest
-                        && restored_head.texts == head.texts,
+                        && restored_head.texts == head.texts
+                        && restored_head.retained == head.retained,
                     "migration snapshot roundtrip changed the head"
                 );
                 let document_seed = seed.wrapping_add(index as u64);
                 let (document_edits, final_text) = editing::exercise(doc, document_seed)
                     .unwrap_or_else(|reason| panic!("migration editing exercise failed {reason}"));
-                (digest, vector, document_edits, final_text)
+                (digest, retained, vector, document_edits, final_text)
             })
             .await
         else {
@@ -402,6 +413,7 @@ async fn migration_rehearsal() {
         no_text += usize::from(document_edits == 0);
         aggregate.update(id.as_bytes());
         aggregate.update(digest);
+        aggregate_retained(&mut aggregate, retained);
         aggregate.update((final_text.len() as u64).to_be_bytes());
         aggregate.update(final_text.as_bytes());
         let mut entries: Vec<_> = vector.iter().collect();
@@ -425,22 +437,53 @@ async fn migration_rehearsal() {
             let Ok(frontier) = Frontiers::decode(&frontier) else {
                 panic!("migration label frontier decode failed");
             };
-            let digest = match sequencer.projection_at(&frontier).await {
-                Ok(projected) => {
+            let checkout =
+                sequencer
+                    .with_fork_at(&frontier, |fork| {
+                        let projected = project(fork, &rules);
+                        let digest = *projected.projection.digest().as_bytes();
+                        let retained =
+                            retained_digest(&projected.retained).map(|digest| *digest.as_bytes());
+                        let legacy = saved.as_deref().filter(|expected| *expected != digest).map(
+                            |expected| {
+                                timeline::classify_legacy_digest(
+                                    fork,
+                                    &projected,
+                                    expected,
+                                    &legacy_config,
+                                )
+                            },
+                        );
+                        (digest, retained, legacy)
+                    })
+                    .await;
+            let (digest, retained) = match checkout {
+                Ok((digest, retained, legacy)) => {
                     labels += 1;
-                    *projected.projection.digest().as_bytes()
+                    match legacy {
+                        Some(LegacyDigest::OldMain) => legacy_main += 1,
+                        Some(LegacyDigest::OldExtensions) => legacy_extensions += 1,
+                        Some(LegacyDigest::Both) => legacy_both += 1,
+                        Some(LegacyDigest::Unknown) => digest_mismatches += 1,
+                        None => {}
+                    }
+                    (digest, retained)
                 }
                 Err(_) => {
                     failed += 1;
                     let Ok(vector) = VersionVector::decode(&vector) else {
                         panic!("migration label vector decode failed");
                     };
-                    let Ok(digest) = sequencer
+                    let Ok((digest, retained)) = sequencer
                         .with_head(|doc| {
                             let Ok(rebuilt) = timeline::rebuild(doc, &vector, &frontier) else {
                                 panic!("migration forward replay failed");
                             };
-                            *project(&rebuilt, &rules).projection.digest().as_bytes()
+                            let projected = project(&rebuilt, &rules);
+                            let digest = *projected.projection.digest().as_bytes();
+                            let retained = retained_digest(&projected.retained)
+                                .map(|digest| *digest.as_bytes());
+                            (digest, retained)
                         })
                         .await
                     else {
@@ -451,18 +494,19 @@ async fn migration_rehearsal() {
                         "migration forward replay digest differs from saved digest"
                     );
                     recovered += 1;
-                    digest
+                    (digest, retained)
                 }
             };
-            if saved.is_some_and(|expected| expected.as_slice() != digest) {
-                digest_mismatches += 1;
-            }
             aggregate.update(sequence.to_be_bytes());
             aggregate.update(digest);
+            aggregate_retained(&mut aggregate, retained);
         }
         sequencer.drop_cache().await;
     }
     let digest = hex::encode(aggregate.finalize());
+    println!("\nmigration_legacy_main {legacy_main}");
+    println!("\nmigration_legacy_extensions {legacy_extensions}");
+    println!("\nmigration_legacy_both {legacy_both}");
     println!("\nmigration_mismatches {digest_mismatches}");
     println!("\nmigration_result {heads} {labels} {failed} {recovered} {edits} {no_text} {digest}");
     assert_eq!(digest_mismatches, 0, "history differs from stored digests");
