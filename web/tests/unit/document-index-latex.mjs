@@ -8,7 +8,7 @@ import { citedKeys } from "../../src/lib/citation-keys.js";
 import { skipRanges } from "../../src/lib/spellcheck/index.js";
 import { latexAdapter } from "../../src/lib/document-index/adapters/latex.js";
 import { createProjectIndex } from "../../src/lib/document-index/project.js";
-import { definition, diagnostics, rename } from "../../src/lib/document-index/queries.js";
+import { definition, diagnostics, planRename } from "../../src/lib/document-index/queries.js";
 
 /** Range of the first `needle` at or after `from`. */
 function at(text, needle, from = 0) {
@@ -337,7 +337,7 @@ See \ref{fig:b} and \ref{fig:zz}.
   assert.deepEqual(problems.map((problem) => [problem.code, problem.name]), [["unknown-label", "fig:zz"]]);
   assert.deepEqual(diagnostics(project, "intro.tex"), []);
 
-  const edits = rename(project, "intro.tex", intro.indexOf("fig:b") + 1, "fig:c");
+  const edits = planRename(project, "intro.tex", intro.indexOf("fig:b") + 1, "fig:c").edits;
   assert.deepEqual(edits.map((edit) => [edit.path, textOf(edit.path === "main.tex" ? main : intro, [edit.from, edit.to])]), [
     ["intro.tex", "fig:b"],
     ["main.tex", "fig:b"],
