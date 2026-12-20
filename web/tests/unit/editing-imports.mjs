@@ -27,6 +27,7 @@ const sharedModules = new Set([
   "loro-cursor.js",
   "loro-review-undo.js",
   "track-changes.js",
+  "source-edits.js",
 ].map((name) => `src/lib/${name}`));
 
 const browserModules = new Set([

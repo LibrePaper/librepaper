@@ -1,11 +1,12 @@
 import { LoroText } from "loro-crdt";
+import { compileSourceEdits, splitsPair } from "./source-edits.js";
 import { ANCHORS_ORIGIN, planCommentAnchorFollowing } from "./anchors.js";
 import { CHANGES, adoptResolved, planEditBatches, plannedWrite, resolveFileCached, shiftResolved, writePlanned, writtenState } from "./track-changes.js";
 
 /** @typedef {import("loro-crdt").LoroDoc} LoroDoc */
 /** @typedef {{doc: LoroDoc, fileId: string, path: string, containerId: string}} EditFile */
 /** @typedef {{file: EditFile, revision: number, source: string}} EditSnapshot */
-/** @typedef {{from: number, to: number, insert: string, expected: string}} SourceEdit */
+/** @typedef {import("./source-edits.js").SourceEdit} SourceEdit */
 /** @typedef {{file: EditFile, baseRevision: number, baseSource: string, source: string, changes: SourceEdit[]}} EditPlan */
 /** @typedef {{edits: Omit<SourceEdit, 'expected'>[] | null, before?: () => string}} BoundBatch */
 /** @typedef {{id: string, text: string, at: number}} CreatedFragment */
@@ -18,17 +19,6 @@ import { CHANGES, adoptResolved, planEditBatches, plannedWrite, resolveFileCache
 export function editTextOf(doc, fileId) {
   const value = doc?.getMap("files").get(fileId);
   return value instanceof LoroText ? value : null;
-}
-
-/** Read the current Loro text at the location and revision supplied by the session adapter.
- * @param {LoroDoc} doc
- * @param {string} fileId
- * @param {string} path
- * @param {number | ((containerId: string) => number)} revisionAt
- * @returns {EditSnapshot | null}
- */
-export function readEditSnapshot(doc, fileId, path, revisionAt) {
-  return readEditBinding(doc, fileId, path, revisionAt)?.snapshot ?? null;
 }
 
 /** Read a trusted snapshot and its binding together for DocumentSession.
@@ -51,33 +41,9 @@ function sameFile(a, b) {
   return a?.doc === b.doc && a.fileId === b.fileId && a.path === b.path && a.containerId === b.containerId;
 }
 
-export function splitsPair(source, offset) {
-  const before = source.charCodeAt(offset - 1), after = source.charCodeAt(offset);
-  return before >= 0xd800 && before <= 0xdbff && after >= 0xdc00 && after <= 0xdfff;
-}
-
 function validSelection(selection, source) {
   return [selection.anchor, selection.head].every(offset => Number.isInteger(offset) &&
     offset >= 0 && offset <= source.length && !splitsPair(source, offset));
-}
-
-/** @param {string} base @param {SourceEdit[]} edits */
-function compileSourceEdits(base, edits) {
-  if (!Array.isArray(edits)) return null;
-  const changes = [...edits];
-  if (changes.some(change => !change || !Number.isInteger(change.from) || !Number.isInteger(change.to))) return null;
-  changes.sort((a, b) => a.from - b.from);
-  const parts = [];
-  let end = 0;
-  for (const { from, to, insert, expected } of changes) {
-    if (from < end || to < from || to > base.length ||
-        typeof insert !== "string" || /[\r\ud800-\udfff]/u.test(insert) || splitsPair(base, from) || splitsPair(base, to) ||
-        base.slice(from, to) !== expected) return null;
-    parts.push(base.slice(end, from), insert);
-    end = to;
-  }
-  parts.push(base.slice(end));
-  return { changes, source: parts.join("") };
 }
 
 /** Plan exact source edits against a captured snapshot without normalizing the inserts.
@@ -194,24 +160,13 @@ function coalesceEdits(changes) {
 /** @typedef {Omit<SourceEdit, "expected">[]} TextEdits */
 /** @typedef {ReturnType<typeof import("./edit-history.js").createEditHistory>} EditHistory */
 /** @typedef {{beforeLocalEdit?: () => void, afterLocalEdit?: () => void, runVisualEdit?: <T>(isolate: boolean, write: () => T) => T}} LocalEditHistory */
-/** @typedef {{readSnapshot: (fileId: string) => EditSnapshot | null, readBinding?: (fileId: string) => ReturnType<typeof readEditBinding>, anchors?: import('./anchors.js').AnchorIndex, anchorMemory?: import('./anchors.js').MoveMemory, tracked?: boolean, me?: {who: string, author: string}, selection?: {anchor: number, head: number}, schedulePrune?: () => void, deferAnchors?: (write: () => void) => void, history?: LocalEditHistory, visualUndo?: {isolate: boolean}}} SubmitOptions */
+/** @typedef {{readBinding: (fileId: string) => ReturnType<typeof readEditBinding>, anchors?: import('./anchors.js').AnchorIndex, anchorMemory?: import('./anchors.js').MoveMemory, tracked?: boolean, me?: {who: string, author: string}, selection?: {anchor: number, head: number}, schedulePrune?: () => void, deferAnchors?: (write: () => void) => void, history?: LocalEditHistory, visualUndo?: {isolate: boolean}}} SubmitOptions */
 /** @typedef {Omit<SubmitOptions, "history" | "visualUndo"> & {history?: Pick<EditHistory, "runBatch"> & Omit<LocalEditHistory, "runVisualEdit">}} BatchOptions */
 /** @typedef {{plan: EditPlan, live: EditSnapshot, text: import('loro-crdt').LoroText, edits: TextEdits, hasChanges: boolean}} PreparedEdit */
 
-/** @param {string} fileId @param {Pick<SubmitOptions, "readSnapshot" | "readBinding">} reader */
-function currentBinding(fileId, { readSnapshot, readBinding }) {
-  if (readBinding) return readBinding(fileId);
-  const snapshot = readSnapshot(fileId);
-  if (!snapshot) return null;
-  const { doc, containerId } = snapshot.file;
-  const text = editTextOf(doc, fileId);
-  if (!text || text.id !== containerId || text.toString() !== snapshot.source) return null;
-  return { snapshot, text };
-}
-
-/** @param {EditPlan} plan @param {Pick<SubmitOptions, "readSnapshot" | "readBinding">} reader @returns {PreparedEdit | null} */
-function prepareEdit(plan, reader) {
-  const binding = plan?.file && currentBinding(plan.file.fileId, reader);
+/** @param {EditPlan} plan @param {Pick<SubmitOptions, "readBinding">} reader @returns {PreparedEdit | null} */
+function prepareEdit(plan, { readBinding }) {
+  const binding = plan?.file && readBinding(plan.file.fileId);
   if (!binding) return null;
   const { snapshot: live, text } = binding;
   const changes = validateEditPlan(plan, live);
@@ -268,9 +223,9 @@ function writeEdit({ live, text, edits }, { anchors, anchorMemory, tracked = fal
   if (anchors) return () => commitBoundAnchors({ doc, fileId, anchors, anchorMemory, batches, createdFragments });
 }
 
-/** @param {PreparedEdit} prepared @param {Pick<SubmitOptions, "readSnapshot" | "readBinding">} reader */
-function acknowledgePrepared({ plan }, reader) {
-  const binding = currentBinding(plan.file.fileId, reader);
+/** @param {PreparedEdit} prepared @param {Pick<SubmitOptions, "readBinding">} reader */
+function acknowledgePrepared({ plan }, { readBinding }) {
+  const binding = readBinding(plan.file.fileId);
   return acknowledgeEditPlan(plan, binding?.snapshot ?? null);
 }
 

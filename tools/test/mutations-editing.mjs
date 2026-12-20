@@ -1,4 +1,5 @@
 const transactions = "edit-transactions";
+const sourceEdits = "source-edits";
 const history = "edit-history";
 const browserHistory = "browser-edit-history";
 const selection = "editor-selection";
@@ -23,10 +24,12 @@ export const mutations = [
   mutation(transactions, "accept edit plans after the target has moved",
     "a.path === b.path && ", ""),
   mutation(transactions, "accept a replacement text container with identical content",
-    " || text.id !== containerId", ""),
-  mutation(transactions, "ignore an edit's expected source slice",
+    " && a.containerId === b.containerId", ""),
+  mutation(sourceEdits, "ignore an edit's expected source slice",
     " || splitsPair(base, to) ||\n        base.slice(from, to) !== expected",
-    " || splitsPair(base, to)"),
+    " || splitsPair(base, to)", [transactions]),
+  mutation(sourceEdits, "reverse insertions at the same source offset",
+    "const changes = [...edits];", "const changes = [...edits].reverse();", [transactions]),
   mutation(transactions, "preserve adjacent edits as separate replacements",
     "if (previous?.to === from) {", "if (previous?.to === from && previous.from === from) {",
     [transactions, "transaction-trace"]),

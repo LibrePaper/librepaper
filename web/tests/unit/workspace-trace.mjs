@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { LoroDoc } from "loro-crdt";
 import { createEditHistory } from "../../src/lib/edit-history.js";
-import { planSourceEdits, readEditSnapshot, submitEditTransaction } from "../../src/lib/edit-transactions.js";
+import { planSourceEdits, readEditBinding, submitEditTransaction } from "../../src/lib/edit-transactions.js";
 import { createProjectSession } from "../../src/lib/project-session.js";
 
 const protocol = "librepaper.room.v3";
@@ -97,8 +97,8 @@ async function trace(operations) {
     if (old === next) return;
     const { session, history } = replica;
     const filename = session.list()[0].path;
-    const readSnapshot = () => readEditSnapshot(session.doc, fileId, filename, session.doc.opCount());
-    const live = readSnapshot();
+    const readBinding = () => readEditBinding(session.doc, fileId, filename, session.doc.opCount());
+    const { snapshot: live } = readBinding();
     // The two writers own separate regions and never replace their immutable
     // lane markers. The model can compose their values without CRDT rules.
     let prefix = 0;
@@ -109,7 +109,7 @@ async function trace(operations) {
     }]);
     assert.ok(plan, "valid source plan");
     const result = history.runRpc(() => submitEditTransaction(plan, {
-      readSnapshot, history, anchors: session.anchors, anchorMemory: session.anchorMemory,
+      readBinding, history, anchors: session.anchors, anchorMemory: session.anchorMemory,
     }), fileId);
     assert.equal(result.accepted, true, "accepted source transaction");
   }
@@ -384,11 +384,11 @@ async function overlappingTrace(seed, variant) {
 
   function edit(replica, from, to, expected, insert) {
     const { session, history } = replica;
-    const readSnapshot = () => readEditSnapshot(session.doc, fileId, "overlap.md", session.doc.opCount());
-    const plan = planSourceEdits(readSnapshot(), [{ from, to, expected, insert }]);
+    const readBinding = () => readEditBinding(session.doc, fileId, "overlap.md", session.doc.opCount());
+    const plan = planSourceEdits(readBinding().snapshot, [{ from, to, expected, insert }]);
     assert.ok(plan, "overlapping source plan");
     const result = history.runRpc(() => submitEditTransaction(plan, {
-      readSnapshot, history, anchors: session.anchors, anchorMemory: session.anchorMemory,
+      readBinding, history, anchors: session.anchors, anchorMemory: session.anchorMemory,
     }), fileId);
     assert.equal(result.accepted, true, "accepted overlapping edit");
   }

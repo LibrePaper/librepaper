@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { LoroDoc, LoroText, UndoManager } from "loro-crdt";
 import { ANCHORS_ORIGIN, AnchorIndex, MoveMemory, createAnchor, resolveAnchors, statusOf } from "../../src/lib/anchors.js";
-import { readEditSnapshot, submitEditTransaction } from "../../src/lib/edit-transactions.js";
+import { readEditBinding, submitEditTransaction } from "../../src/lib/edit-transactions.js";
 import { LINE_ENDINGS_ORIGIN } from "../../src/lib/line-endings.js";
 import { createBrowserEditHistory } from "../../src/lib/browser-edit-history.js";
 import { createEditHistory } from "../../src/lib/edit-history.js";
@@ -24,9 +24,9 @@ function fixture() {
     text(id).insert(text(id).length, value);
     doc.commit();
   };
-  const readSnapshot = id => readEditSnapshot(doc, id, `${id}.md`, doc.opCount());
+  const readBinding = id => readEditBinding(doc, id, `${id}.md`, doc.opCount());
   const plan = (id, from, to, insert) => {
-    const base = readSnapshot(id);
+    const { snapshot: base } = readBinding(id);
     return {
       file: base.file, baseSource: base.source, baseRevision: base.revision,
       source: base.source.slice(0, from) + insert + base.source.slice(to),
@@ -34,7 +34,7 @@ function fixture() {
     };
   };
   doc.commit();
-  return { doc, text, sources, append, readSnapshot, plan };
+  return { doc, text, sources, append, readBinding, plan };
 }
 
 function undoTrace(manager, sources) {
@@ -218,7 +218,7 @@ test("document undo and redo through the shared history retain review cursors", 
 });
 
 test("zero-interval RPC history keeps text, tracking and comment following in one item", () => {
-  const { doc, text, readSnapshot, plan } = fixture();
+  const { doc, text, readBinding, plan } = fixture();
   createAnchor(doc, "main", "comment", 4, 7, { exact: "two", prefix: "one ", suffix: " three" });
   doc.commit();
   const anchorMemory = new MoveMemory();
@@ -230,7 +230,7 @@ test("zero-interval RPC history keeps text, tracking and comment following in on
   const fragments = () => resolveFile(doc, "main").gaps.flatMap(gap => gap.fragments);
   try {
     const result = history.runRpc(() => submitEditTransaction(plan("main", 4, 8, ""), {
-      readSnapshot, tracked: true, me: author, anchors, anchorMemory, origin: "rpc",
+      readBinding, tracked: true, me: author, anchors, anchorMemory, origin: "rpc",
     }));
     assert.equal(result.accepted, true);
     assert.equal(text("main").toString(), "one three");
@@ -371,11 +371,11 @@ test("review history suppresses caret restoration when Visual owns it", () => {
 });
 
 test("back-to-back tracked RPCs undo separately and restore precise review spans on redo", async () => {
-  const { doc, text, readSnapshot, plan } = fixture();
+  const { doc, text, readBinding, plan } = fixture();
   const history = createEditHistory(doc, { mergeInterval: 0 });
   const replace = (from, to, insert) => history.runRpc(() => submitEditTransaction(
     plan("main", from, to, insert),
-    { readSnapshot, tracked: true, me: author, origin: "rpc" },
+    { readBinding, tracked: true, me: author, origin: "rpc" },
   ));
   const spans = () => listChanges(doc).filter(row => row.inserted).map(({ id, from, to, inserted }) =>
     ({ id, from, to, inserted })).sort((left, right) => left.from - right.from);

@@ -1,3 +1,4 @@
+import { compileSourceEdits } from "../source-edits.js";
 import { planTaskCycle, taskDecorations } from "./tasks.js";
 import { installEditorDocumentCss } from "../editor-document-css.js";
 import { snap, changedMiddle } from "./graphemes.js";
@@ -316,20 +317,8 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     if (cellOutputOptions && outputResults) refreshOutputs(view ? 150 : 0);
     return state;
   }
-  const guarded = plan => {
-    if (!plan || typeof plan.source !== "string" || !Array.isArray(plan.changes)) return false;
-    let written = source;
-    let end = source.length;
-    for (const change of [...plan.changes].sort((a, b) => b.from - a.from)) {
-      if (!Number.isInteger(change.from) || !Number.isInteger(change.to) || change.from < 0 || change.to < change.from ||
-          change.to > end || source.slice(change.from, change.to) !== change.expected || typeof change.insert !== "string") return false;
-      written = written.slice(0, change.from) + change.insert + written.slice(change.to);
-      end = change.from;
-    }
-    return written === plan.source;
-  };
   const commit = (plan, isolateUndo = false, transaction = null, selection = plan?.caret) => {
-    if (!guarded(plan)) return false;
+    if (typeof plan?.source !== "string" || compileSourceEdits(source, plan.changes)?.source !== plan.source) return false;
     const baseSource = source;
     let acknowledgment;
     try {

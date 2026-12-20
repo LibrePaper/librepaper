@@ -50,6 +50,35 @@ import { requireChromiumExecutable } from "../helpers/browser-executable.mjs";
 const here = dirname(fileURLToPath(import.meta.url));
 const root = dirname(dirname(dirname(here)));
 
+async function checkVisualSourcePlan(page) {
+  await page.evaluate(() => window.mountCustomPaper("markdown", "a😀bc"));
+  await page.locator(".pmv2-content").waitFor({ state: "visible" });
+  const result = await page.evaluate(() => {
+    const editor = document.querySelector(".pm-paper").pmV2;
+    const rejectedNewline = editor.applyPlan({
+      source: "a😀\r\nbc",
+      changes: [{ from: 3, to: 3, expected: "", insert: "\r\n" }],
+    });
+    const splitEmoji = editor.applyPlan({
+      source: "aX\ude00bc",
+      changes: [{ from: 1, to: 2, expected: "\ud83d", insert: "X" }],
+    });
+    const applied = editor.applyPlan({
+      source: "a🚀XYBc",
+      changes: [
+        { from: 1, to: 3, expected: "😀", insert: "🚀" },
+        { from: 3, to: 3, expected: "", insert: "X" },
+        { from: 3, to: 3, expected: "", insert: "Y" },
+        { from: 3, to: 4, expected: "b", insert: "B" },
+      ],
+    });
+    return { rejectedNewline, splitEmoji, applied, projected: editor.getSource(), shared: window.currentText() };
+  });
+  assert.deepEqual(result, {
+    rejectedNewline: false, splitEmoji: false, applied: true, projected: "a🚀XYBc", shared: "a🚀XYBc",
+  });
+}
+
 async function checkBackwardSelectionAcrossModes(page) {
   const source = "Alpha🙂é beta.\n\nFollowing paragraph.";
   const expected = { anchor: 13, head: 5 };
@@ -750,6 +779,7 @@ try {
       const stalePane = await page.evaluate("staleVisualPaneCheck()");
       assert.equal(stalePane.after, stalePane.before, "a detached Visual pane cannot commit an edit to the active file");
       assert.equal(stalePane.detached, true, "switching to Source detaches the old Visual pane");
+      await checkVisualSourcePlan(page);
       await checkBackwardSelectionAcrossModes(page);
       await checkSourceAfterTextReplacement(page);
       await checkRenameAcrossVisualFormats(page);

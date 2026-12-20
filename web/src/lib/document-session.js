@@ -4,8 +4,8 @@ import { applyTextSplices, captureBoundTracking, commitBoundAnchors, commitBound
 
 /** @typedef {{path: string, revision?: number, containerId?: string, source?: string}} EditLocation */
 /** @typedef {Parameters<import("loro-crdt").LoroDoc["subscribe"]>[0]} DocumentObserver */
-/** @typedef {Omit<Parameters<typeof submitEditTransaction>[1], "readSnapshot" | "readBinding" | "history" | keyof AnchorState>} SubmitOptions */
-/** @typedef {Omit<Parameters<typeof submitEditBatch>[1], "readSnapshot" | "readBinding" | "history" | keyof AnchorState>} BatchOptions */
+/** @typedef {Omit<Parameters<typeof submitEditTransaction>[1], "readBinding" | "history" | keyof AnchorState>} SubmitOptions */
+/** @typedef {Omit<Parameters<typeof submitEditBatch>[1], "readBinding" | "history" | keyof AnchorState>} BatchOptions */
 
 /** @typedef {Pick<Parameters<typeof submitEditTransaction>[1], "anchors" | "anchorMemory">} AnchorState */
 
@@ -90,15 +90,14 @@ export function createDocumentSession(doc, { anchors, anchorMemory, history: his
       const binding = readEditBinding(doc, fileId, readPath(), textRevision);
       return binding?.snapshot.file.containerId === containerId ? binding : null;
     };
-    const readSnapshot = () => readBinding()?.snapshot ?? null;
-    const snapshot = readSnapshot();
+    const snapshot = readBinding()?.snapshot;
     if (!snapshot) return null;
     const plan = planSourceEdits(snapshot, edits.map(({ from, to, insert }) => ({
       from, to, insert: toLf(insert), expected: snapshot.source.slice(from, to),
     })));
     if (!plan || (tracked && (typeof me?.who !== "string" || typeof me?.author !== "string"))) return null;
     return () => submitOffscreenEdit(plan, {
-      ...anchorState, tracked, me, readSnapshot, readBinding, deferAnchors: followSourceAnchors,
+      ...anchorState, tracked, me, readBinding, deferAnchors: followSourceAnchors,
     }).accepted;
   }
 
@@ -127,11 +126,11 @@ export function createDocumentSession(doc, { anchors, anchorMemory, history: his
       readSnapshot,
       /** @param {Parameters<typeof submitEditTransaction>[0]} plan @param {SubmitOptions} options */
       transact(plan, options) {
-        return submitEditTransaction(plan, { ...options, ...anchorState, readSnapshot, readBinding, history });
+        return submitEditTransaction(plan, { ...options, ...anchorState, readBinding, history });
       },
       /** @param {Parameters<typeof submitEditBatch>[0]} plans @param {BatchOptions} options */
       transactBatch(plans, options) {
-        return submitEditBatch(plans, { ...options, ...anchorState, readSnapshot, readBinding, history });
+        return submitEditBatch(plans, { ...options, ...anchorState, readBinding, history });
       },
       /** @param {Parameters<typeof submitEditTransaction>[0]} plan
        * @param {SubmitOptions} options
@@ -140,7 +139,7 @@ export function createDocumentSession(doc, { anchors, anchorMemory, history: his
       transactRpc(plan, options) {
         if (disposed) return { accepted: false, reason: "stale-or-invalid-plan" };
         // RPC grouping encompasses the transaction's text and review commits.
-        return history.runRpc(() => submitEditTransaction(plan, { ...options, ...anchorState, readSnapshot, readBinding }), plan.file.fileId);
+        return history.runRpc(() => submitEditTransaction(plan, { ...options, ...anchorState, readBinding }), plan.file.fileId);
       },
     };
   }

@@ -15,7 +15,7 @@ import {
 import {
   commitBoundAnchors,
   commitBoundTracking,
-  readEditSnapshot,
+  readEditBinding,
   submitEditTransaction,
 } from "../../src/lib/edit-transactions.js";
 import { createBrowserEditHistory } from "../../src/lib/browser-edit-history.js";
@@ -117,7 +117,7 @@ function proposedEdit(live) {
 
 function editTarget({ doc, index, memory }, readRevision) {
   return {
-    readSnapshot: () => readEditSnapshot(doc, FILE, "draft.md", readRevision()),
+    readBinding: () => readEditBinding(doc, FILE, "draft.md", readRevision()),
     anchors: index,
     anchorMemory: memory,
     tracked: true,
@@ -133,7 +133,7 @@ test("shared transaction matches the CodeMirror source, tracking and anchor comm
   legacyUpdate(previous, [start.update({ changes: EDITS })]);
 
   const target = editTarget(shared, () => shared.doc.opCount());
-  const plan = proposedEdit(target.readSnapshot());
+  const plan = proposedEdit(target.readBinding().snapshot);
   const selection = { anchor: 5, head: 3 };
   const result = submitEditTransaction(plan, { ...target, selection });
   assert.equal(result.accepted, true);
@@ -150,7 +150,7 @@ test("a stale transaction writes no source, tracking records or anchors", () => 
   const shared = fixture();
   let revision = 0;
   const target = editTarget(shared, () => revision);
-  const plan = proposedEdit(target.readSnapshot());
+  const plan = proposedEdit(target.readBinding().snapshot);
   // An intervening update can invalidate a proposal even if its text returns
   // to the same value.
   revision += 1;
@@ -209,7 +209,7 @@ test("adjacent replacements match CodeMirror's tracked deletion and anchor", () 
   legacyUpdate(previous, [start.update({ changes: edits })]);
 
   const target = editTarget(shared, () => shared.doc.opCount());
-  const live = target.readSnapshot();
+  const live = target.readBinding().snapshot;
   const plan = {
     file: live.file,
     baseRevision: live.revision,
@@ -257,7 +257,7 @@ test("a shared Visual insertion matches the binding at a mode boundary through u
       history.setVisualMode(false);
       boundEdit({ from: SOURCE.length, insert: "!" });
       assert.equal(history.setVisualMode(true), true);
-      const live = readEditSnapshot(doc, FILE, "draft.md", revision);
+      const { snapshot: live } = readEditBinding(doc, FILE, "draft.md", revision);
       const edit = { from: 0, to: 0, insert: "A " };
       if (useShared) {
         const plan = {
@@ -360,7 +360,7 @@ test("separated delimiters preserve the anchored text through tracked undo and r
       const initial = read(5);
       if (useShared) {
         const target = editTarget(current, () => doc.opCount());
-        const live = target.readSnapshot();
+        const live = target.readBinding().snapshot;
         const result = submitEditTransaction({
           file: live.file,
           baseRevision: live.revision,

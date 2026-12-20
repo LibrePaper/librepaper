@@ -1,4 +1,4 @@
-import { splitsPair } from "./edit-transactions.js";
+import { splitsPair } from "./source-edits.js";
 
 // Source can rebase an edit strictly inside the unchanged prefix or suffix.
 // An edit touching or crossing the changed span could overwrite newer text.
