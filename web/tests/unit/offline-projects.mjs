@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { LoroDoc, LoroText, VersionVector } from "loro-crdt";
-import { forgetProject, markShellReady, rememberProject } from "../../src/lib/offline-projects.js";
+import { forgetProject, localProject, localProjects, markShellReady, openOfflineDatabase, rememberProject, rememberSuggesterRole } from "../../src/lib/offline-projects.js";
 import { durableProjectPersistence } from "../../src/lib/offline-persistence.js";
 import { createProjectSession } from "../../src/lib/project-session.js";
 import { projectIdentity, projectIdentityKey, SUGGESTER_ACCESS } from "../../src/lib/project-identity.js";
@@ -26,6 +26,19 @@ const opened = persistence.open({}, {
 await opened.hydration;
 assert.match(failure?.message || "", /blocked by another tab/);
 opened.close();
+
+// A blocked request can still succeed after another tab releases the
+// database. That late connection must be closed, never handed to a caller.
+{
+  let request;
+  let closes = 0;
+  const opening = openOfflineDatabase({ open: () => (request = {}) });
+  request.onblocked();
+  await assert.rejects(opening, /blocked by another tab/);
+  request.result = { close: () => { closes++; } };
+  request.onsuccess();
+  assert.equal(closes, 1);
+}
 
 // A small stand-in for the IndexedDB calls forgetProject makes. Requests finish
 // on a later turn of the event loop, and a transaction completes once nothing
@@ -140,6 +153,62 @@ function readStore(database, store, method, ...args) {
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
   });
+}
+
+// A confirmed downgrade updates only the existing canonical record and
+// keeps both its offline shell and the previous role's source intact.
+{
+  const indexedDB_ = fakeIndexedDB();
+  const database = await openFake(indexedDB_);
+  const documentId = "1f3ee111-1111-4111-8111-111111111111";
+  const missingId = "1f3ee222-2222-4222-8222-222222222222";
+  const identity = projectIdentity({ documentId });
+  const scopedKey = projectIdentityKey({ ...identity, access: SUGGESTER_ACCESS });
+  const otherOrigin = { ...identity, origin: "https://elsewhere.example" };
+  const legacy = projectIdentity({ server: identity.origin, slug: "older", createdAt: "2024-01-01" });
+  const editorRecord = {
+    key: projectIdentityKey(identity), identity, prepared: true,
+    preparedAt: "2025-02-01", shellReady: true, shellBuild: "cached-build",
+    document: { slug: "paper", document_id: documentId, title: "Paper", role: "editor", can_edit: true,
+      can_moderate: true, can_see_sharing: true, docs_origin: "https://preview.example" },
+  };
+  const otherRecord = { ...editorRecord, key: projectIdentityKey(otherOrigin), identity: otherOrigin, preparedAt: "2025-02-02" };
+  const legacyRecord = { key: projectIdentityKey(legacy), identity: legacy, prepared: true, preparedAt: "2025-01-01" };
+  const unprepared = { key: "unprepared", identity, prepared: false, preparedAt: "2025-04-01", document: { slug: "draft" } };
+  const snapshot = { version: 3, snapshot: new Uint8Array([1]) };
+  const oldRow = { project: editorRecord.key, id: "local:1", update: new Uint8Array([2]) };
+
+  const transaction = database.transaction(["projects", "states", "updates"], "readwrite");
+  const seeded = new Promise(resolve => { transaction.oncomplete = resolve; });
+  for (const record of [legacyRecord, editorRecord, otherRecord, unprepared]) {
+    transaction.objectStore("projects").put(record);
+  }
+  transaction.objectStore("states").put(snapshot, editorRecord.key);
+  transaction.objectStore("updates").put(oldRow);
+  await seeded;
+
+  await rememberSuggesterRole({ document_id: documentId, role: "editor" }, indexedDB_);
+  await rememberSuggesterRole({ role: "suggester" }, indexedDB_);
+  await rememberSuggesterRole({ document_id: missingId, role: "suggester" }, indexedDB_);
+  assert.deepEqual(await readStore(database, "projects", "getAll"), [legacyRecord, editorRecord, otherRecord, unprepared]);
+
+  await rememberSuggesterRole({ document_id: documentId, role: "suggester" }, indexedDB_);
+  const downgraded = { ...editorRecord, document: { ...editorRecord.document, role: "suggester",
+    can_edit: false, can_moderate: false, can_see_sharing: false } };
+  assert.deepEqual(await localProjects(indexedDB_), [otherRecord, downgraded, legacyRecord],
+    "offline projects are prepared copies sorted newest first");
+  assert.deepEqual(await localProject({ server: identity.origin, slug: "paper" }, indexedDB_), downgraded);
+  assert.deepEqual(await localProject({ server: otherOrigin.origin, slug: "paper" }, indexedDB_), otherRecord,
+    "a matching UUID at another origin remains an editor copy");
+  assert.deepEqual(await localProject({ server: identity.origin, slug: "older" }, indexedDB_), legacyRecord);
+  assert.equal(await localProject({ server: "https://wrong.example", slug: "paper" }, indexedDB_), null);
+  assert.equal(await localProject({ server: identity.origin, slug: "draft" }, indexedDB_), null);
+  await assert.rejects(localProject({ server: "invalid-origin", slug: "paper" }, indexedDB_), TypeError);
+
+  assert.equal(await readStore(database, "projects", "get", scopedKey), undefined);
+  assert.equal(await readStore(database, "states", "get", scopedKey), undefined);
+  assert.deepEqual(await readStore(database, "states", "get", editorRecord.key), snapshot);
+  assert.deepEqual(await readStore(database, "updates", "getAll"), [oldRow]);
 }
 
 // Recovery reads the previous UUID copy and its pending updates without
