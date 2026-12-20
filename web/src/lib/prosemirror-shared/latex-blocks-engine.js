@@ -13,7 +13,7 @@ const MAIN = "main.tex";
 let modules = null;
 // The compiler and the preview's settings module, loaded once.
 const loadModules = () => modules ??= Promise.all([import("../latex/html.js"), import("../latex.js")])
-  .then(([html, latex]) => ({ compile: html.compile, at: latex.at, settings: latex.settings }));
+  .then(([html, latex]) => ({ compile: html.compile, engineReady: html.engineReady, at: latex.at, settings: latex.settings }));
 
 /**
  * The block's own content from a LaTeXML page: the article's children without
@@ -60,7 +60,10 @@ export function createLatexBlockRenderer(project = null) {
   // undefined: the fragment was dropped (aborted or destroyed) and is not cached.
   async function compileFragment(frag, signal) {
     if (destroyed || signal?.aborted) return undefined;
-    const { compile, at, settings } = await loadModules();
+    const { compile, engineReady, at, settings } = await loadModules();
+    // Wait for the preview to start LaTeXML: a PDF preview never does, and the block stays source.
+    await Promise.race([engineReady(), new Promise((resolve) => signal?.addEventListener("abort", resolve, { once: true }))]);
+    if (destroyed || signal?.aborted) return undefined;
     const tree = project?.() ?? null;
     const texts = { ...tree?.texts };
     // The real main is replaced by the fragment; \input'ed files stay visible.

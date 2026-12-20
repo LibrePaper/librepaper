@@ -149,6 +149,11 @@ export function createHtmlCompiler({
 } = {}) {
   let engine = null;
   let engineKey = null;
+  // Settles when this compiler first starts an engine, so Visual's drawn
+  // blocks never load LaTeXML for a preview that does not use it.
+  /** @type {() => void} */
+  let engineStarted = () => {};
+  const firstEngine = new Promise((resolve) => { engineStarted = resolve; });
   /** @type {number|null} */
   let warmSeconds = null;
   let hasCompiled = false;
@@ -275,6 +280,7 @@ export function createHtmlCompiler({
       workerName: spec.worker,
     });
     engine = target;
+    engineStarted();
     const [, index] = await Promise.all([target.init(), indexRequest]);
     if (current !== epoch) throw superseded();
     const loaded = await target.loadBundleIndex(index);
@@ -453,7 +459,9 @@ export function createHtmlCompiler({
   /** Smoothed seconds for successful warm compiles, or null before one has. */
   const lastCompileSeconds = () => warmSeconds;
 
-  return { compile, cancel, configuration, warm, lastCompileSeconds };
+  const engineReady = () => firstEngine;
+
+  return { compile, cancel, configuration, warm, lastCompileSeconds, engineReady };
 }
 
 const compiler = createHtmlCompiler();
@@ -462,3 +470,4 @@ export const cancel = compiler.cancel;
 export const configuration = compiler.configuration;
 export const warm = compiler.warm;
 export const lastCompileSeconds = compiler.lastCompileSeconds;
+export const engineReady = compiler.engineReady;
