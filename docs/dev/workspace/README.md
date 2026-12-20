@@ -1,17 +1,18 @@
 # A headless workspace for the reader
 
-The workspace effort moves project behavior out of `Reader.svelte` while preserving the current page, server protocol, project data, and storage model. [The work order](work-order.md) governs sequencing and phase gates. The neighboring chapters cover [sessions](session.md), [editing](editing.md), [rendering](rendering.md), and [compatibility](compatibility.md). [Languages](languages.md) and [Git](git.md) describe independent work. [The extraction note](extraction.md) records earlier behavior and evidence.
+Reader composes project services and owns the browser page. Source, Visual, and Neovim through the CLI bridge share document behavior over Loro. The workspace changes preserve the server protocol, project data, and storage model.
 
-Reader composes existing project services and owns the browser page. Source, Visual, and Neovim through the CLI bridge share document behavior. Each extraction should retire the former owner once the new path has equivalent behavior and keep state with the module that updates it.
+- Current contracts are in [sessions](session.md), [editing](editing.md), [rendering](rendering.md), and [Reader ownership](reader-ownership.md).
+- Release requirements are in [compatibility](compatibility.md) and the [work order](work-order.md). See [Stage 23](stage-23.md) for the latest implementation and evidence, and [Stage 22](stage-22.md) for the earlier qualification.
+- Earlier results are in the [extraction notes](extraction.md). [Languages](languages.md) and [Git](git.md) cover independent work.
 
 ## Shape and ownership
 
 ```mermaid
 flowchart TD
     Entry[reader entry] --> Shell[Reader shell and Svelte views]
-    Shell --> Opening[Small lifecycle owner]
-    Opening --> Existing[Existing opening and collaboration modules]
-    Existing --> Session[Project session and Loro]
+    Shell --> Opening[Opening and collaboration]
+    Opening --> Session[Project session and Loro]
     Shell --> Source[CodeMirror Source surface]
     Shell --> Visual[ProseMirror Visual surface]
     Source --> Core[Shared LibrePaper editing core]
@@ -25,9 +26,9 @@ flowchart TD
 
 For one page opening, Reader composes `createOpening`, `createReaderCollaboration`, `createWorkspace`, and the project session directly. `createOpening` provides opening state, document metadata, capabilities, source access, session subscriptions, and controlled close. The bridge opens and disposes its own project session. [Sessions](session.md) covers identity, explicit server refusal, cached records, and recovery.
 
-Controlled close blocks new writes and invalidates callbacks before awaiting local persistence. Reader uses the reported coverage to decide whether reload can proceed. The opening retains access to durability receipts when additional coverage is needed. A failed close offers a retry, including a retry of failed local cache compaction. Browser shutdown remains best effort. Deferred operations and failed replay bytes remain recoverable until an explicit recovery decision.
+Controlled close blocks new writes and invalidates callbacks before awaiting local persistence. Reader uses the reported coverage to decide whether reload can proceed. The opening retains access to durability receipts when additional coverage is needed. A failed close offers a retry when recovery still depends on local persistence. Confirmed server durability can cover closed-session work when local caching fails and the cache has no unresolved recovery material. Browser shutdown remains best effort. Deferred operations and failed replay bytes remain recoverable until an explicit recovery decision.
 
-The project session still owns the live project tree, durability, presence, and collaboration. The shipped `DocumentSession` owns editing snapshots, writes, revisions, and history for the live Loro document. Source keeps its CodeMirror binding. Visual and Neovim submit guarded plans through the session. Visual runs with the CodeMirror view unmounted. The browser controller owns active selection authority, while the browser adapters still coordinate focus, mode handoff, format-specific commands, and presence. [Editing](editing.md) describes the shipped behavior and the ownership and evidence goals in [work-order Stages 5–8](work-order.md#stage-5-make-selection-authoritative-across-both-editors).
+The project session still owns the live project tree, durability, presence, and collaboration. The shipped `DocumentSession` owns editing snapshots, writes, revisions, and history for the live Loro document. Source keeps its CodeMirror binding. Visual and Neovim submit guarded plans through the session. Visual runs with the CodeMirror view unmounted. The browser controller validates selection against the binding supplied by Editor. Editor and its surfaces coordinate actual mounts, focus, mode handoff, format-specific commands, and presence. [Editing](editing.md) describes the shipped behavior and the ownership and evidence goals in [work-order Stages 5–8](work-order.md#stage-5-make-selection-authoritative-across-both-editors).
 
 Preview input capture and scheduling live in the reader render modules. Compile Now, export, Run, and agent operations retain their own captured inputs and publication rules. [Rendering](rendering.md) describes those paths and the remaining evidence.
 
@@ -53,7 +54,7 @@ Desktop continues to use the browser reader in its web view and its existing loc
 
 ## Implementation status and review sequence
 
-Stages 0–9 established the safety probes and reader baseline, then moved lifecycle, render capture, selection, and shared editing responsibilities into their current owners. Visual uses the shared writer with Source's CodeMirror view unmounted. The original release gates remain in the [work order](work-order.md).
+Stages 0–9 established the safety probes and reader baseline, then moved lifecycle, render capture, selection, and shared editing responsibilities into their current owners. Visual uses the shared writer with Source's CodeMirror view unmounted. The implementation reached this state before the released-version rollback and full release evidence were complete. The original release gates remain in force. [Outstanding qualification](stage-22.md#outstanding-release-evidence)
 
 | Stage | Work in the current source and evidence |
 | --- | --- |
@@ -68,7 +69,8 @@ Stages 0–9 established the safety probes and reader baseline, then moved lifec
 | 19 | Source and Visual refresh from the current binding and session revision. Edit history owns Visual undo grouping and boundaries. |
 | 20 | Visual typing avoids redundant source and directory reads. The live multi-file typing benchmark records directory projection work. |
 | 21 | Deployment inventory is shared by the suite and tier runners. The superseded browser pilot was removed. |
-| 22 | Documentation and qualification cover the combined changes and record open release gates. [Qualification record](stage-22.md) |
+| 22 | Local qualification recorded results for the combined implementation at its reviewed revision. [Qualification record](stage-22.md) |
+| 23 | The live binding and retained editing lifetime were simplified, offline recovery gained role-scoped caches and a recovery archive, and explicit Run and comparisons gained narrower owners. [Stage 23 evidence](stage-23.md) |
 
 Use one rollback rule throughout. Revert the last change and release the prior compatible build. Test the return in the same browser profile with its IndexedDB, service worker, cached offline shell, and pending work intact. The prior build must open and deliver pending edits once. Preserve recoverable local bytes and reconcile later confirmed server edits. A server backup is for a demonstrated server data incident, with document-scoped repair where possible.
 

@@ -88,15 +88,15 @@ Gate every extracted responsibility against the current plugin output and persis
 
 ## Stage 7. Give ProseMirror the shared writer
 
-Once the Stage 6 gate passes, including the Neovim bridge, route one narrow Visual edit operation through the shared editing core. Expand the set of operations only after each has equivalent source, tracking, anchors, undo, presence, collaboration, offline and recovery behavior. Keep an immediate code-level revert path for each operation during development. Do not create a permanent runtime toggle between two independent document writers.
+The Stage 7 plan moved narrow Visual operations onto the shared editing core before expanding to other commands. The hidden CodeMirror view remained during the transition. The [extraction notes](extraction.md#stage-7-move-visual-edits-onto-the-shared-writer) record the operation sequence and its evidence.
 
-Gate on exact local edits, stale-plan rejection, cross-file insertions, suggestion and comment behavior, undo boundaries, concurrent changes, same-profile recovery under the measured offline behavior, and recovery. The hidden CodeMirror view remains until all Visual reads and writes use the shared core.
+The Stage 7 evidence requirements cover exact local edits, stale-plan rejection, cross-file insertions, suggestions and comments, undo boundaries, concurrent changes, and same-profile offline recovery.
 
 ## Stage 8. Retire the hidden CodeMirror view
 
-Remove the visual dependency on a mounted CodeMirror view only after all Visual transactions use the shared core. Remove its state bus, view-target dispatch, blur-presence proxy and any visual-mode-only lifecycle coupling. Keep CodeMirror as the Source editor. Keep ProseMirror as the Visual editor. Keep the shared Loro engine and LibrePaper document semantics.
+The implementation retired Visual's dependency on a mounted CodeMirror view. Source uses CodeMirror and Visual uses ProseMirror. The shared Loro engine supplies document semantics.
 
-Gate on the full Stage 2 reader matrix, parity with the existing selection and editing behavior, DOM and screenshot comparisons, the three-client trace with every supported edit and history path in that trace using the shared core, and proof that no Visual operation reads or dispatches through the hidden view. Include a rollback with the same Neovim bridge cache as well as the same browser profile. If the gate fails, keep the hidden view and the independently useful selection and shared-core extractions.
+The Stage 8 gate still requires the full Stage 2 reader matrix, selection and editing parity, DOM and screenshot comparisons, the three-client trace with every supported edit and history path in that trace using the shared core, and proof that no Visual operation reads or dispatches through the hidden view. Rollback must preserve the same Neovim bridge cache and browser profile. The implementation retired the view before completing the release evidence, including rollback against the previous released build. [Outstanding release evidence](stage-22.md#outstanding-release-evidence)
 
 ## Stage 9. Improve test coverage, reliability and speed
 

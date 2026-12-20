@@ -42,3 +42,16 @@ The web build and debug CLI with the packaged bridge at `ab7f93b4d` passed all t
 The focused checks after that build exercise interrupted room cleanup, retained keyboard focus, stale citation dialog and bibliography identity, Markdown and Quarto parse-tree reuse and same-file Unicode boundaries. The rename fixture now imports a change from a peer. A local fixture commit without the directory origin could be undone together with subsequent typing.
 
 These runs cover the changed paths. They leave the longer campaigns, independent release-runner measurements and additional history scenarios in [the test backlog](test-next.md) open. No server schema, stored document format or wire protocol changes were required.
+
+
+## Outstanding release evidence
+
+This section records the status at the Stage 22 review revision. For subsequent changes and qualification see [Stage 23](stage-23.md).
+
+Visual runs with the hidden CodeMirror view retired. Stage 8 implementation preceded completion of its release evidence. The local runs above qualify their stated revisions and scenarios. Earlier runs supply additional behavioral and screenshot comparisons under the conditions recorded in the [extraction notes](extraction.md).
+
+- Complete the Stage 8 reader matrix, DOM and screenshot comparisons, and shared-core three-client trace for the release candidate. Carry forward earlier evidence with its revision and scope. [Stage 8 requirements](work-order.md#stage-8-retire-the-hidden-codemirror-view) · [Comparison procedure](compatibility.md)
+- Run cross-version and same-profile rollback against the actual previous released build. Preserve browser storage and the existing Neovim bridge cache and verify that pending changes reach the server once. [Cross-version and rollback requirements](compatibility.md#coverage-across-versions-and-connections)
+- Complete the restored-document and recovery qualifications, isolated replay and interaction measurements, and report the remaining discussion, history, and anchor scenarios with their required or proposed status. [Release process](compatibility.md#performance-and-staged-release) · [Test follow-up](test-next.md)
+
+All existing release requirements still apply.
