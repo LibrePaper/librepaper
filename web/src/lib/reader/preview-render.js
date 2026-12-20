@@ -3,6 +3,7 @@ import { acceptTexyonTail } from "../latex.js";
 import { m } from "../paraglide/messages.js";
 import { figureSyntaxReady, referencedFigures } from "../figure-references.js";
 import { fillFigures, referenceFigures } from "../missing-figures.js";
+import { attachRenderFigures, captureRenderMaps } from "../render-tree.js";
 import { captureRenderInput } from "./render-identity.js";
 
 // One render of the document, from the source in this tab.
@@ -108,7 +109,7 @@ export function createPreviewRenderer({
   let prose = null;
   let patchedSource = -1;
   const proseKey = (at) => JSON.stringify([at.navigation, at.format, at.latexOutput, at.buildPreferences, at.localExecution, at.runDirectory, at.runResults?.updatedAt]);
-  const proseTree = (value) => ({ main: value.main, texts: { ...value.texts }, digests: { ...value.digests } });
+  const proseTree = (value) => ({ main: value.main, ...captureRenderMaps(value) });
   const most = 8;
   /** @type {Map<string, { key: string, page: any, diagnostics: any[], latex: any, log: string, steps?: any[], synctex: unknown }>} */
   const finished = new Map();
@@ -311,11 +312,10 @@ export function createPreviewRenderer({
         if (abandoned()) return;
         // A figure whose blob is unavailable draws as a placeholder below,
         // for every format: no render is blocked on a missing figure.
-        source.assets = held.assets;
         // Authored figure URLs and cached Quarto output assets are both part
         // of this render. Keep both inventories when the figure collector
         // returns its authenticated blob URLs.
-        source.urls = { ...(source.urls || {}), ...held.urls };
+        attachRenderFigures(source, held);
         figures = held.references ?? [];
       }
       // Every figure the document names resolves to something: a project

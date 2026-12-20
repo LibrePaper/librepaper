@@ -111,6 +111,20 @@ const assetResult = await previewCandidate({
   },
 });
 assert.equal(assetResult.ok, true);
+const gatheredAssetResult = await previewCandidate({
+  request: { candidate: assetCandidate, base_revision, revision: assetCandidate.revision },
+  gather: async (digests) => {
+    assert.deepEqual(digests, { "figure.png": assetSha });
+    return { assets: { "figure.png": assetBytes }, urls: { "figure.png": "blob:figure" } };
+  },
+  render: async (candidate) => {
+    assert.notEqual(candidate.assets["figure.png"], assetBytes);
+    assert.deepEqual(candidate.assets["figure.png"], assetBytes);
+    assert.equal(candidate.urls["figure.png"], "blob:figure");
+    return { html: "<p>asset</p>", diagnostics: [] };
+  },
+});
+assert.equal(gatheredAssetResult.ok, true);
 console.log("assistant candidate preview checks passed");
 
 {

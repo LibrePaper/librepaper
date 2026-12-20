@@ -1,5 +1,5 @@
 import { runExecutionGuard } from "../agent-compile.js";
-import { capturePreviewTree } from "../assistant-preview.js";
+import { attachRenderFigures, capturePreviewTree } from "../render-tree.js";
 import { recordOf as calepinRecordOf } from "../calepin-results.js";
 import { expandedInlines } from "../engines/quarto.js";
 import { figureSyntaxReady, referencedFigures } from "../figure-references.js";
@@ -51,8 +51,7 @@ export function createExplicitRun({
         const { held, missing } = await gatherFigures(tree.digests);
         if (gone()) return none("stopped", true);
         missingFigures = missing;
-        tree.assets = held.assets;
-        tree.urls = { ...(tree.urls || {}), ...held.urls };
+        attachRenderFigures(tree, held);
       }
       const heading = await headingOf(tree);
       if (gone()) return none("stopped", true);

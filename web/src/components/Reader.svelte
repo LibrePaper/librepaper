@@ -20,7 +20,8 @@
   import { diagnosticContext } from "../lib/assistant-review.js";
   import { createCompileResponder, errorReply, compileReply, parseCompileRequest } from "../lib/agent-compile.js";
   import { sourcePassage } from "../lib/assistant.js";
-  import { candidateTree, capturePreviewTree, previewCandidate } from "../lib/assistant-preview.js";
+  import { previewCandidate } from "../lib/assistant-preview.js";
+  import { attachRenderFigures, capturePreviewTree } from "../lib/render-tree.js";
   import * as latex from "../lib/latex.js";
   import { parse as parseSynctex, lineAt as synctexLineAt } from "../lib/synctex.js";
   import * as localQuarto from "../lib/desktop/client.js";
@@ -998,18 +999,14 @@
   // Candidate previews are rendered from the runner's immutable file snapshot
   // in this browser. Nothing is written to the shared document; only the
   // diagnostics and output kind go back over the private assistant channel.
-  async function previewAssistant(request) {
-    // Capture before the first await. Asset fetching and compilation may take
-    // seconds, and a candidate must be checked against the exact base tree
-    // that the runner used when it proposed its revision.
-    const tree = capturePreviewTree(request?.candidate ? candidateTree(request.candidate) : treeNow());
-    if (Object.keys(tree.digests || {}).length) {
-      const held = await figures.gather(SLUG, tree.digests, authHeaders(KEY));
-      tree.assets = held.assets;
-      tree.urls = held.urls;
-    }
-    return previewCandidate({ request, tree, render: renderers.render,
-      title: headingOf, digest: renderers.snapshotDigest });
+  function previewAssistant(request) {
+    return previewCandidate({
+      request,
+      gather: (digests) => figures.gather(SLUG, digests, authHeaders(KEY)),
+      render: renderers.render,
+      title: headingOf,
+      digest: renderers.snapshotDigest,
+    });
   }
 
   // An agent asked this tab, the owner's, to compile a file. The reply is
@@ -1061,8 +1058,7 @@
     if (Object.keys(tree.digests || {}).length) {
       const { held, missing } = await gatherFigures(tree.digests);
       missingFigures = missing;
-      tree.assets = held.assets;
-      tree.urls = { ...(tree.urls || {}), ...held.urls };
+      attachRenderFigures(tree, held);
     }
     const heading = await headingOf(tree);
     const options = format === "markdown" || format === "quarto"
@@ -2226,10 +2222,7 @@
   /** @param {Record<string, string>} digests @param {{ urls?: boolean | "reference" }} [options] */
   async function gatherFigures(digests, { urls = true } = {}) {
     const held = await figures.gather(SLUG, digests, authHeaders(KEY), { urls });
-    const missing = Object.keys(digests).filter(
-      (path) => !Object.prototype.hasOwnProperty.call(held.assets, path),
-    );
-    return { held, missing };
+    return { held, missing: held.missing };
   }
 
   /// The figures of the last run, only when that run was of `main`: another
@@ -3179,7 +3172,7 @@
       viewerPage: viewerView?.page ?? 1,
     }),
     tree: () => treeNow(),
-    gather: (digests, options) => gatherFigures(digests, options),
+    gather: gatherFigures,
     heading: (tree) => headingOf(tree),
     onsynctex: (parsed) => { painted.synctex = parsed; },
     send: (message) => tell(message),
@@ -4056,8 +4049,7 @@
       if (Object.keys(tree.digests || {}).length) {
         const { held, missing } = await gatherFigures(tree.digests);
         unfetched = missing.length;
-        tree.assets = held.assets;
-        tree.urls = { ...(tree.urls || {}), ...held.urls };
+        attachRenderFigures(tree, held);
       }
       const file = await exportFile({
         target,

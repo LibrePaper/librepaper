@@ -1,8 +1,10 @@
+import { captureRenderMaps } from "../render-tree.js";
+
 // Capture before asynchronous figure collection. Keep binary assets shared.
 export function captureRenderInput({ facts, tree, format, htmlPreview, markdownPdf }) {
   const saved = facts.runResults?.path === tree.main ? { ...facts.runResults } : null;
   if (saved?.files) saved.files = [...saved.files];
-  const capturedTree = { ...tree, texts: { ...tree.texts }, digests: { ...tree.digests } };
+  const capturedTree = { ...tree, ...captureRenderMaps(tree) };
   capturedTree.quartoResults = format === "quarto" && saved?.cells
     ? { cells: saved.cells.map((x) => x && typeof x === "object" ? { ...x } : x), inlines: saved.inlines?.map((x) => x && typeof x === "object" ? { ...x } : x) ?? null, note: saved.note } : null;
   capturedTree.calepinResults = format === "typst" && saved?.files ? { files: saved.files } : null;

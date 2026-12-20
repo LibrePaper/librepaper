@@ -1,3 +1,4 @@
+import { capturePreviewTree } from "./render-tree.js";
 import { snapshotDigest } from "./projection-digest.js";
 import { diagnosticContext } from "./assistant-review.js";
 import { formatOf } from "./formats.js";
@@ -8,23 +9,6 @@ const owns = (value, key) => Object.prototype.hasOwnProperty.call(value, key);
 export const validPath = (path) => typeof path === "string" && path.length > 0 &&
   !path.startsWith("/") && !path.includes("\\") && !/[\u0000-\u001f]/.test(path) &&
   path.split("/").every((part) => part && part !== "." && part !== "..");
-
-// Capture before the first await. The live session and renderer never share
-// mutable text maps, file metadata or asset buffers with a candidate.
-/** @typedef {{main?: string, texts?: Record<string, string>, digests?: Record<string, string>, files?: Record<string, {kind?: string, sha?: string, size?: number}>, settings?: Record<string, unknown>, assets?: Record<string, Uint8Array<ArrayBufferLike>>, urls?: Record<string, string>}} PreviewTree */
-/** @typedef {Required<Pick<PreviewTree, "texts"|"digests"|"files"|"assets"|"urls">> & PreviewTree} CapturedPreviewTree */
-/** @param {PreviewTree} tree @returns {CapturedPreviewTree} */
-export function capturePreviewTree(tree) {
-  return {
-    main: tree.main,
-    texts: { ...tree.texts },
-    digests: { ...tree.digests },
-    files: Object.fromEntries(Object.entries(tree.files || {}).map(([path, entry]) => [path, { ...entry }])),
-    settings: tree.settings ? { ...tree.settings } : undefined,
-    assets: Object.fromEntries(Object.entries(tree.assets || {}).map(([path, bytes]) => [path, new Uint8Array(bytes).slice()])),
-    urls: { ...(tree.urls || {}) },
-  };
-}
 
 // Turn the immutable manifest fetched by the browser client into the same
 // renderer tree used by the live editor. Candidate source is deliberately
@@ -88,20 +72,21 @@ export function candidateTree(candidate) {
 // The server always sends a candidate reference (`request.candidate`): a
 // manifest plus the source files the agent client fetched over authenticated
 // same-origin requests, never inline edits carried in the chat frame itself.
-/** @param {{request: {candidate?: {main?: string, files?: Record<string, {kind: "asset"|"text", sha: string, size: number}>, texts?: Record<string, string>, settings?: Record<string, unknown>, base_revision?: string, revision?: string, dependency_hash?: string, settings_hash?: string}, base_revision?: string, revision?: string}, tree?: {main?: string, texts?: Record<string, string>, assets?: Record<string, Uint8Array>, urls?: Record<string, string>, digests?: Record<string, string>, files?: Record<string, {sha?: string}>}, render: (tree: object, title: string, options: {exact: true}) => Promise<{html?: string|null, pdf?: Uint8Array|null, diagnostics?: {severity: string, message: string, file?: string, line?: number, column?: number}[], provenance?: {engine?: string}, ok?: boolean, compiledTree?: object}>, title?: (tree: object) => Promise<string>, digest?: (tree: object) => Promise<string>}} options */
-export async function previewCandidate({ request, tree: sourceTree, render, title = async (_tree) => "", digest = snapshotDigest }) {
+/** @param {{request: {candidate?: {main?: string, files?: Record<string, {kind: "asset"|"text", sha: string, size: number}>, texts?: Record<string, string>, settings?: Record<string, unknown>, base_revision?: string, revision?: string, dependency_hash?: string, settings_hash?: string}, base_revision?: string, revision?: string}, gather?: (digests: Record<string, string>) => Promise<import("./render-tree.js").RenderFigures>, tree?: {main?: string, texts?: Record<string, string>, assets?: Record<string, Uint8Array>, urls?: Record<string, string>, digests?: Record<string, string>, files?: Record<string, {sha?: string}>}, render: (tree: object, title: string, options: {exact: true}) => Promise<{html?: string|null, pdf?: Uint8Array|null, diagnostics?: {severity: string, message: string, file?: string, line?: number, column?: number}[], provenance?: {engine?: string}, ok?: boolean, compiledTree?: object}>, title?: (tree: object) => Promise<string>, digest?: (tree: object) => Promise<string>}} options */
+export async function previewCandidate({ request, tree: sourceTree, gather, render, title = async (_tree) => "", digest = snapshotDigest }) {
   const referenced = request?.candidate;
   if (!referenced) throw new Error("Candidate reference is required.");
   const tree = capturePreviewTree(candidateTree(referenced));
-  if (sourceTree) {
-    // Reader gathers candidate assets after constructing the metadata tree.
-    // Preserve only bytes whose path and digest still match the immutable
-    // candidate manifest; rebuilding from metadata must not discard them.
-    for (const [path, sha] of Object.entries(tree.digests || {})) {
-      const sourceSha = sourceTree.digests?.[path] || sourceTree.files?.[path]?.sha;
-      if (sourceSha !== sha || !owns(sourceTree.assets || {}, path)) continue;
-      tree.assets[path] = new Uint8Array(sourceTree.assets[path]).slice();
-      if (sourceTree.urls?.[path]) tree.urls[path] = sourceTree.urls[path];
+  const supplied = gather && Object.keys(tree.digests).length
+    ? { ...await gather(tree.digests), digests: tree.digests, files: tree.files }
+    : sourceTree;
+  if (supplied) {
+    // Keep only bytes whose path and digest match the candidate manifest.
+    for (const [path, sha] of Object.entries(tree.digests)) {
+      const suppliedSha = supplied.digests?.[path] || supplied.files?.[path]?.sha;
+      if (suppliedSha !== sha || !owns(supplied.assets || {}, path)) continue;
+      tree.assets[path] = new Uint8Array(supplied.assets[path]).slice();
+      if (supplied.urls?.[path]) tree.urls[path] = supplied.urls[path];
     }
   }
   const baseRevision = request.base_revision || referenced.base_revision;
