@@ -229,7 +229,8 @@ function track(doc, from, to, insert, me = ME, opts) {
   return ids;
 }
 
-test("a tracked replacement does not follow a replaced file text container", () => {
+// A tracked replacement must not follow a replaced text container.
+{
   const doc = makeDoc("abcde");
   const [id] = track(doc, 1, 3, "X");
   const original = resolveFile(doc, "f1");
@@ -243,7 +244,7 @@ test("a tracked replacement does not follow a replaced file text container", () 
   assert.deepEqual(resolveFile(doc, "f1"), { changes: [], gaps: [], orphans: [] });
   reject(doc, id);
   assert.equal(replacement.toString(), "ABCDE");
-});
+}
 
 // Writes a record as a map container with the given fields, one key at a time,
 // the way a peer writes it.
