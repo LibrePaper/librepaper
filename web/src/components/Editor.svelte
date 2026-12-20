@@ -219,6 +219,7 @@
     forEachDiagnostic,
   } from "@codemirror/lint";
   import { supportsFormat } from "../lib/prosemirror-v2/formats.js";
+  import FormattingToolbar from "./FormattingToolbar.svelte";
   import { createBrowserEditHistory } from "../lib/browser-edit-history.js";
   import { createDocumentSession } from "../lib/document-session.js";
   import { sourceBinding } from "../lib/source-binding.js";
@@ -231,7 +232,7 @@
   import { latexAssist as latexAssistExtensions } from "../lib/latex-language/index.js";
   import { onOrgSyntax, onTypstSyntax } from "../lib/source-trees.js";
   import { emphasisCommand } from "../lib/emphasis.js";
-  import { canHeading, canLink, canList, headingEdit, linkEdit, listEdit } from "../lib/editing-shortcuts.js";
+  import { canHeading, canLink, canList, headingEdit, linkEdit, listEdit, paragraphEdit, sourceBlockStyle } from "../lib/editing-shortcuts.js";
   import { ORG_COMMANDS } from "../lib/org-editing.js";
   import { pasteText } from "../lib/paste-html.js";
   import { pastesPlainAt } from "../lib/paste-context.js";
@@ -293,7 +294,8 @@
     tracking = false, me = { who: "", author: "" }, selectedChange = null,
     // A suggester's typing is always tracked: tracking starts on and cannot be stopped.
     suggestOnly = false,
-    visual = false, cleanView = false, oncleanview = undefined, imageUrl = null,
+    visual = false, editorToolbar = false, onvisual = undefined,
+    cleanView = false, oncleanview = undefined, imageUrl = null,
     // { query, caseSensitive, wholeWord, regex } | null: the search whose matches are marked.
     searchQuery = null,
     // A getter for the files of the last run (or null); figures that are not project files are drawn from them.
@@ -1037,6 +1039,8 @@
   });
 
   let view = $state.raw(null);
+  let sourceToolbarBlockStyle = $state("paragraph");
+  const toolbarFormat = $derived(fileTarget?.path ? documentFormat(fileTarget.path) : format);
   // One editor state per file, made the first time that file is opened and
   // kept afterwards. Switching files swaps the state rather than rebuilding
   // it, so a visit to another chapter costs nothing and keeps the undo
@@ -1514,6 +1518,10 @@
     bold: "bold", italic: "italic", "numbered-list": "ordered", "bulleted-list": "bullet",
     ...Object.fromEntries([1, 2, 3, 4, 5, 6].map(level => [`heading-${level}`, `h${level}`])),
   };
+  const sourceToolbarCommands = {
+    ...Object.fromEntries(Object.entries(visualFormats).map(([command, toolbarId]) => [toolbarId, command])),
+    paragraph: "paragraph",
+  };
 
   function visualEditPane() {
     if (!useProseMirror || !pmPane?.canRunCommands()) return null;
@@ -1545,6 +1553,7 @@
       bold: editable, italic: editable,
       link: editable && canLink(format),
       "numbered-list": editable && canList(format), "bulleted-list": editable && canList(format),
+      paragraph: editable && canHeading(format, 1),
       "heading-1": editable && canHeading(format, 1), "heading-2": editable && canHeading(format, 2),
       "heading-3": editable && canHeading(format, 3), "heading-4": editable && canHeading(format, 4),
       "heading-5": editable && canHeading(format, 5), "heading-6": editable && canHeading(format, 6),
@@ -1565,6 +1574,7 @@
     link: () => linkEdit(view.state, formatHere()),
     "numbered-list": () => listEdit(view.state, formatHere(), "numbered"),
     "bulleted-list": () => listEdit(view.state, formatHere(), "bulleted"),
+    paragraph: () => paragraphEdit(view.state, formatHere()),
     ...Object.fromEntries([1, 2, 3, 4, 5, 6].map((level) => [`heading-${level}`, () => headingEdit(view.state, formatHere(), level)])),
   };
   function runStructure(id) {
@@ -2136,8 +2146,10 @@
         // Go to definition, hover, references and rename over the project index.
         indexEditing(indexContext),
         EditorView.updateListener.of((update) => {
-          if (!update.docChanged) return;
-          syncMappedCommentMarks(update.state, id);
+          if (update.docChanged) syncMappedCommentMarks(update.state, id);
+          if (editorToolbar && (update.docChanged || update.selectionSet)) {
+            sourceToolbarBlockStyle = sourceBlockStyle(update.state, formatHere());
+          }
         }),
         // Where a compile's errors are shown: the gutter mark, and with it the
         // underline and the hover the lint extension draws. Drawn only while
@@ -2387,6 +2399,7 @@
           setDiagnostics(all);
         } else {
           view.setState(sourceState(showing));
+          if (editorToolbar) sourceToolbarBlockStyle = sourceBlockStyle(view.state, formatHere());
           prepareSource(false);
         }
       } else if (view) {
@@ -2616,6 +2629,7 @@
     if (!fileTarget?.isCurrent()) return;
     const target = new EditorView({ state: sourceState(showing), parent });
     view = target;
+    if (editorToolbar) sourceToolbarBlockStyle = sourceBlockStyle(target.state, formatHere());
     sourceMountToken = Symbol();
     viewCallbacks.set(target, { onsave, onquit });
     let frame = 0;
@@ -2668,6 +2682,7 @@
       drawAuthorship();
     } else if (view) {
       view.setState(sourceState(id));
+      if (editorToolbar) sourceToolbarBlockStyle = sourceBlockStyle(view.state, formatHere());
       prepareSource(focus);
     } else if (host) mountSource(host, focus);
     session.inFile?.(id);
@@ -2980,10 +2995,26 @@
       binding={boundTarget}
       onEditInSource={onEditInSource}
       canEditInSource={Boolean(onEditInSource) && !tracked && !suggestOnly}
+      {onvisual}
       peers={remoteVisualPeers}
       onPresence={visualSelectionChanged}
     />
   {/key}
+{/if}
+{#if editorToolbar && !useProseMirror && view}
+  <div class="source-toolbar" role="toolbar" aria-label={m.pm_formatting()}>
+    <FormattingToolbar
+      visual={false}
+      {keys}
+      {onvisual}
+      blockStyle={sourceToolbarBlockStyle}
+      maxHeading={canHeading(toolbarFormat, 6) ? 6 : canHeading(toolbarFormat, 1) ? 5 : 0}
+      canList={canList(toolbarFormat)}
+      disabled={!editable}
+      finalFocusEl={() => view?.hasFocus ? view.contentDOM : undefined}
+      oncommand={(command) => void editCommand(sourceToolbarCommands[command] ?? command)}
+    />
+  </div>
 {/if}
 <div class="editorhost" bind:this={host} style:display={useProseMirror ? "none" : undefined}></div>
 {#if !useProseMirror && fileTarget && pmRecovery}

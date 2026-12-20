@@ -161,7 +161,7 @@
 
 </script>
 
-<section class="viewport" class:away bind:this={viewport} inert={away} id={id} role={role} aria-labelledby={labelledby}
+<section class="viewport" class:away bind:this={viewport} inert={away} id={id} role={role} aria-labelledby={labelledby} aria-label={labelledby ? undefined : m.common_preview()}
          style:--held-width="{heldWidth}px" style:--held-height="{heldHeight}px">
   {#if busy}
     <div class="render-line" role="progressbar" aria-label={m.preview_rendering_label()} aria-valuemin="0" aria-valuemax={progress ? progress.total : undefined} aria-valuenow={progress ? progress.done : undefined}>

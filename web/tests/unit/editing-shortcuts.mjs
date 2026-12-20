@@ -2,7 +2,7 @@
 // EditorStates. The builders are pure, so none of these cases needs a view.
 import assert from "node:assert/strict";
 import { EditorState } from "@codemirror/state";
-import { canHeading, canLink, canList, headingEdit, linkEdit, listEdit } from "../../src/lib/editing-shortcuts.js";
+import { canHeading, canLink, canList, headingEdit, linkEdit, listEdit, paragraphEdit, sourceBlockStyle } from "../../src/lib/editing-shortcuts.js";
 
 /* ------------------------------------------------------------- the helpers */
 
@@ -103,6 +103,47 @@ assert.equal(applied(stateOf("Intro", 5), headingEdit(stateOf("Intro", 5), "html
 
 // Every selected line is a heading.
 assert.equal(applied(stateOf("a\nb", 0, 3), headingEdit(stateOf("a\nb", 0, 3), "markdown", 1)).doc, "# a\n# b");
+
+// Source block style follows the cursor line, and paragraph removes a heading
+// while preserving its text and format-specific trailing material.
+for (const [format, doc, expected] of [
+  ["markdown", "## Title", "h2"], ["quarto", "### Title", "h3"],
+  ["typst", "==== Title", "h4"], ["org", "***** Title", "h5"],
+  ["html", '<h3 class="note">Title</h3>', "h3"],
+  ["latex", "\\subsubsection{Title}", "h3"],
+]) assert.equal(sourceBlockStyle(stateOf(doc), format), expected, `${format} heading style`);
+assert.equal(sourceBlockStyle(stateOf("plain text"), "markdown"), "paragraph");
+assert.equal(sourceBlockStyle(stateOf("\\section{A {nested}} % note"), "latex"), "h1");
+assert.equal(sourceBlockStyle(stateOf("<h2>Title</h2>"), "html"), "h2");
+assert.equal(sourceBlockStyle(stateOf("plain text"), ""), "paragraph");
+assert.equal(applied(stateOf("## Title"), paragraphEdit(stateOf("## Title"), "markdown")).doc, "Title");
+assert.equal(applied(stateOf("== Title"), paragraphEdit(stateOf("== Title"), "typst")).doc, "Title");
+assert.equal(applied(stateOf("** Title"), paragraphEdit(stateOf("** Title"), "org")).doc, "Title");
+assert.equal(
+  applied(stateOf('<h2 id="title">Title</h2>'), paragraphEdit(stateOf('<h2 id="title">Title</h2>'), "html")).doc,
+  '<p id="title">Title</p>',
+);
+const htmlRoundTrip = '<h3 class="note">Title</h3>  ';
+const htmlParagraph = applied(stateOf(htmlRoundTrip), paragraphEdit(stateOf(htmlRoundTrip), "html"));
+assert.equal(htmlParagraph.doc, '<p class="note">Title</p>  ', "HTML paragraph conversion preserves attributes and trailing spaces");
+assert.equal(
+  applied(stateOf(htmlParagraph.doc), headingEdit(stateOf(htmlParagraph.doc), "html", 3)).doc,
+  htmlRoundTrip,
+  "an HTML paragraph can be changed back into a heading",
+);
+assert.equal(
+  applied(stateOf("\\section*{A {nested}}\\label{x} % note"), paragraphEdit(stateOf("\\section*{A {nested}}\\label{x} % note"), "latex")).doc,
+  "A {nested}\\label{x} % note",
+);
+assert.equal(paragraphEdit(stateOf("plain text"), "markdown"), null, "paragraph is already the current style");
+const selectedMarkdown = applied(stateOf("## Title", 5), paragraphEdit(stateOf("## Title", 5), "markdown"));
+assert.equal(selectedMarkdown.doc, "Title");
+assert.equal(selectedMarkdown.anchor, 2, "the caret stays with the heading text after its marker is removed");
+assert.equal(
+  applied(stateOf("## First\n### Second", 0, 18), paragraphEdit(stateOf("## First\n### Second", 0, 18), "markdown")).doc,
+  "First\nSecond",
+  "every selected heading line becomes a paragraph",
+);
 
 /* ------------------------------------------------------------------ lists */
 

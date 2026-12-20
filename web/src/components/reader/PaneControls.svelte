@@ -12,16 +12,13 @@
 </script>
 
 {#if editor}
-  <div class="editor-pane-head">
-    <span class="pane-title">{m.common_editor()}</span>
-    <div class="pane-picker editor-mode-picker" role="group" aria-label={m.common_editor()}>
-      <button type="button" class="lp-control-neutral" data-mode="source" aria-pressed={!visual} onclick={() => onvisual?.(false)}>
-        <span>{m.common_source()}</span>
-      </button>
-      <button type="button" class="lp-control-neutral" data-mode="visual" aria-pressed={visual} onclick={() => onvisual?.(true)}>
-        <span>{m.common_visual()}</span>
-      </button>
-    </div>
+  <div class="pane-picker editor-mode-picker" role="group" aria-label={m.common_editor()}>
+    <button type="button" class="lp-control-neutral" data-mode="source" aria-pressed={!visual} onclick={() => onvisual?.(false)}>
+      <span>{m.common_source()}</span>
+    </button>
+    <button type="button" class="lp-control-neutral" data-mode="visual" aria-pressed={visual} onclick={() => onvisual?.(true)}>
+      <span>{m.common_visual()}</span>
+    </button>
   </div>
 {:else}
   <div class="pane-picker layout-picker" role="group" aria-label={m.readerd_workspace_view()}>
@@ -67,20 +64,8 @@
   .pane-picker button[aria-pressed="true"] { color: var(--color-link, var(--color-text)); font-weight: 600; }
   .layout-picker button > :global(svg) { display: none; }
 
-  .editor-pane-head {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    min-height: 2.5rem;
-    padding-inline: calc(var(--spacing) * 2);
-    border-bottom: 1px solid var(--color-divider);
-    background: var(--color-shell);
-    color: var(--color-text-secondary);
-    justify-content: space-between;
-  }
-  .pane-title { min-width: 0; color: var(--color-text); font-size: var(--text-sm); font-weight: var(--panel-title-weight); }
-  .editor-mode-picker { flex: none; }
-  .editor-mode-picker button { max-width: 7rem; padding-inline: 8px; }
+  .editor-mode-picker { flex: 0 1 auto; min-width: 0; }
+  .editor-mode-picker button { max-width: 7rem; padding-inline: 8px; font-weight: var(--panel-title-weight); }
   .editor-mode-picker button > span { overflow: hidden; text-overflow: ellipsis; }
 
   @media (max-width: 980px) {

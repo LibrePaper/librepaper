@@ -116,10 +116,11 @@ assert.match(readerSource, /sourceFormat === "typst" && runResults\?\.calepin &&
 assert.match(readerSource, /case "viewer-state":[\s\S]*?viewerView = message\.drawn[\s\S]*?: null;/);
 assert.match(readerSource, /tell\(\{ type: "viewer-scale", mode \}\)/);
 assert.match(readerSource, /tell\(\{ type: "viewer-tool", tool: next \}\)/);
-// Preview controls are shown for viewer state, downloads, or an available
-// popout. Any preview, PDF or HTML, offers the popout except on a phone.
+// Preview controls are shown for viewer state, downloads, an available
+// popout, or reserved space while editing. Any preview, PDF or HTML, offers
+// the popout except on a phone.
 assert.match(readerSource, /const popoutAvailable = \$derived\(!compact\)/);
-assert.match(readerSource, /\{#snippet previewControls\(\)\}\s*\{#if viewerView \|\| previewDownloads\.length \|\| popoutAvailable\}/);
+assert.match(readerSource, /\{#snippet previewControls\(\)\}\s*\{#if viewerView \|\| previewDownloads\.length \|\| popoutAvailable \|\| editing\}\s*<PreviewControls reserve=\{editing\}/);
 const viewerSource = englishSource(await readFile(new URL("../../src/entries/viewer.js", import.meta.url), "utf8"));
 // Nothing of the frame's own is drawn over the page any more.
 assert.doesNotMatch(viewerSource, /createToolbar/);

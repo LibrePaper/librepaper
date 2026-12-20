@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { pressUndo } from "./v2-toolbar-shortcuts-browser.mjs";
 
 /** Integrated app controls and native touch hit testing in Chromium's mobile context. */
 export async function checkV2Touch(page) {
@@ -43,7 +44,7 @@ export async function checkV2Touch(page) {
       await mobile.touchscreen.tap(point.x, point.y);
       await mobile.keyboard.type("X");
       await sourceIs(source.replace("Anchor", "AnchorX"));
-      await mobile.getByRole("button", { name: "Undo", exact: true }).tap();
+      await pressUndo(mobile);
       await sourceIs(source);
       await fits(format);
 
@@ -61,7 +62,7 @@ export async function checkV2Touch(page) {
       await dialog.locator('[data-pmv2-object="apply"]').tap();
       await dialog.waitFor({ state: "hidden" });
       await sourceIs(source.replace(opaque, opaque.replace("kept", "revised")));
-      await mobile.getByRole("button", { name: "Undo", exact: true }).tap();
+      await pressUndo(mobile);
       await sourceIs(source);
       await fits(`${format} source edit`);
     }

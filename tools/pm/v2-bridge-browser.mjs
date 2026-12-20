@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { checkPlainMove } from "./v2-clipboard-browser.mjs";
 import { checkProofing } from "./proofing-browser.mjs";
+import { chooseBlockStyle, headingControl } from "./heading-control-browser.mjs";
 
 /** Real app pane, CodeMirror source host, Loro undo and peer updates. */
 export async function checkV2Bridge(page) {
@@ -65,11 +66,16 @@ export async function checkV2Bridge(page) {
     await sourceIs(continued);
     await page.keyboard.press("Control+z");
     await sourceIs(remote);
-    assert.equal(await page.locator("[data-pm-insert-citation]:visible").isDisabled(), false);
-    const headingMenu = page.locator(".pm-heading-control select:visible");
-    assert.equal(await headingMenu.isDisabled(), false);
-    assert.equal(await headingMenu.locator('option[value="h4"]').count(), format === "latex" ? 0 : 1);
-    await headingMenu.selectOption("h2");
+    const citationButton = page.locator(".pm-app-toolbar").getByRole("button", { name: "Insert citation", exact: true });
+    assert.equal(await citationButton.isEnabled(), true);
+    const headingMenu = headingControl(page);
+    assert.equal(await headingMenu.getAttribute("data-block-style"), "paragraph");
+    assert.equal(await headingMenu.isEnabled(), true);
+    await headingMenu.click();
+    const openHeadingMenu = page.locator(".explorer-menu:visible");
+    await openHeadingMenu.waitFor({ state: "visible" });
+    assert.equal(await openHeadingMenu.locator('[role="menuitem"][data-block-style="h4"]:visible').count(), format === "latex" ? 0 : 1);
+    await openHeadingMenu.locator('[role="menuitem"][data-block-style="h2"]:visible').click();
     const line = remote.split("\n")[0];
     const titled = format === "latex" ? remote.replace(line, `\\subsection{${line}}`)
       : remote.replace(line, `${format === "typst" ? "==" : "##"} ${line}`);
@@ -78,7 +84,8 @@ export async function checkV2Bridge(page) {
     await sourceIs(titled.replace("AlphaX", "AlphaXK"));
     await page.keyboard.press("Control+z");
     await sourceIs(titled);
-    await headingMenu.selectOption("paragraph");
+    assert.equal(await headingMenu.getAttribute("data-block-style"), "h2");
+    await chooseBlockStyle(page, "paragraph");
     await sourceIs(remote);
     await page.keyboard.press("Control+z");
     await sourceIs(titled);

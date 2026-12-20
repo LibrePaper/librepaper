@@ -19,8 +19,7 @@ export async function checkV2Lists(page) {
         return { x: bounds.left, y: (bounds.top + bounds.bottom) / 2 };
       });
       await page.mouse.click(point.x, point.y);
-      // Toolbar order is shared with the translated V1 command catalogue.
-      const button = page.locator(".pm-app-toolbar button:visible").filter({ hasText: ordered ? "1≡" : "•≡" });
+      const button = page.locator(".pm-app-toolbar").getByRole("button", { name: ordered ? "Numbered list" : "Bulleted list", exact: true });
       assert.equal(await button.isEnabled(), true);
       await button.click();
       const marker = format === "latex" ? "\\item " : ordered ? format === "typst" ? "+ " : "1. " : "- ";

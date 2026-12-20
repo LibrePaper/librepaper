@@ -112,16 +112,23 @@ const clickAtSelector = async (b, selector, flush, text = "") => {
 
 readerScenario("visual-toolbar-overflow", 23000, async (b, flush) => {
   await until("the source editor", () => b.evaluate('Boolean(document.querySelector(".cm-content"))'), 15000);
+  await clickAtSelector(b, 'button.pm-heading-control[aria-label="Block style"]', flush);
+  await clickAtSelector(b, '.explorer-menu [role="menuitem"][data-block-style="h2"]', flush);
+  await until("the source heading command", () => b.evaluate('document.querySelector("button.pm-heading-control")?.dataset.blockStyle === "h2" && document.querySelector(".cm-line")?.textContent.includes("a line of source")'), 5000);
+  assert.equal(await b.evaluate('document.activeElement?.closest(".cm-editor") !== null'), true, "the source heading command returns focus to CodeMirror");
+  await clickAtSelector(b, 'button.pm-heading-control[aria-label="Block style"]', flush);
+  await clickAtSelector(b, '.explorer-menu [role="menuitem"][data-block-style="paragraph"]', flush);
+  await until("the source paragraph command", () => b.evaluate('document.querySelector("button.pm-heading-control")?.dataset.blockStyle === "paragraph" && document.querySelector(".cm-line")?.textContent.includes("a line of source")'), 5000);
   await selectReaderControl(b, '.editor-mode-picker [data-mode="visual"]', "Visual editor mode");
   await selectReaderControl(b, '.layout-picker [data-layout="source"]', "Editor layout");
   await until("the visual editor", () => b.evaluate('Boolean(document.querySelector(".pm-paper .ProseMirror"))'), 5000);
 
   const state = () => b.evaluate(`(() => {
-    const band = document.querySelector(".pm-app-toolbar");
+    const band = [...document.querySelectorAll(".pm-app-toolbar .tool-band")].find(node => !node.closest("[inert]") && node.getClientRects().length);
     const more = band?.querySelector(".band-more-slot button[aria-label=More]");
     const controls = [...(band?.querySelectorAll("button, select") || [])].filter(node => !node.closest("[inert]") && node.getClientRects().length);
     const ys = controls.map(node => Math.round(node.getBoundingClientRect().top + node.getBoundingClientRect().height / 2));
-    return { more: Boolean(more), rows: new Set(ys).size, heading: controls.some(node => node.matches("select")) };
+    return { more: Boolean(more), rows: new Set(ys).size, heading: controls.some(node => node.matches('button.pm-heading-control[aria-label="Block style"]')) };
   })()`);
   await until("wide desktop shows every command", async () => !(await state()).more, 5000);
 
@@ -131,7 +138,7 @@ readerScenario("visual-toolbar-overflow", 23000, async (b, flush) => {
   await until("the overflow control", async () => (await state()).more, 5000);
   const narrow = await state();
   assert.equal(narrow.rows, 1, "the visible toolbar controls stay on one row");
-  assert.equal(narrow.heading, true, "the heading selector remains pinned in the toolbar");
+  assert.equal(narrow.heading, true, "the heading control remains pinned in the toolbar");
 
   await clickAtSelector(b, ".pm-paper .ProseMirror p", flush);
   await clickAtSelector(b, ".pm-app-toolbar .band-more-slot button[aria-label=More]", flush);

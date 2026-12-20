@@ -89,6 +89,8 @@
     });
   });
   const overflow = $derived(items.filter((_, index) => !fit.visible[index]));
+  const movableCount = $derived(items.filter((it) => !isPinned(it)).length);
+  const shrinkEnd = $derived(Boolean(end) && movableCount > 0 && overflow.length >= movableCount);
   function selected(choice) {
     const entry = items.find((it) => it.id === choice.value);
     if (entry && !entry.disabled) entry.onselect?.();
@@ -114,7 +116,7 @@
   {#if overflow.length}
     <span class="band-more-slot">
       <Menu onSelect={selected} {finalFocusEl} positioning={{ placement: "bottom-end" }}>
-        <MenuIconButton icon="more-horizontal" label={m.previewcontrols_more()} size="1rem"
+        <MenuIconButton icon="more-horizontal" label={m.previewcontrols_more()} buttonSize="btn-icon-sm" data-tip={m.previewcontrols_more()}
                         onmousedown={(event) => event.preventDefault()} />
         <ExplorerMenu>
           {#each overflow as it (it.id)}
@@ -127,8 +129,7 @@
       </Menu>
     </span>
   {/if}
-  <span class="band-spacer"></span>
-  {#if end}<div class="band-end" bind:clientWidth={endWidth}>{@render end()}</div>{/if}
+  {#if end}<div class="band-end" class:shrinkable={shrinkEnd} bind:clientWidth={endWidth}>{@render end()}</div>{/if}
 
   <!-- Every item, whether it is showing or not, so each has a width. -->
   <div class="band-measure" bind:this={measure} aria-hidden="true" inert>
@@ -138,7 +139,7 @@
     <span class="band-divider" data-divider></span>
     <!-- Drawn as the menu trigger is drawn, but as a plain button: a trigger
          outside its Menu has no menu to belong to and throws. -->
-    <span class="band-measured" data-more><IconButton icon="more-horizontal" label={m.previewcontrols_more()} tone="plain" /></span>
+    <span class="band-measured" data-more><IconButton icon="more-horizontal" label={m.previewcontrols_more()} tone="plain" size="btn-icon-sm" /></span>
   </div>
 </div>
 </div>
@@ -186,6 +187,9 @@
     overflow: hidden;
     white-space: nowrap;
   }
+  @media (pointer: coarse) {
+    .tool-band { min-height: calc(var(--spacing) * 13); }
+  }
   .band-items {
     display: flex;
     align-items: center;
@@ -193,8 +197,8 @@
     flex: 0 0 auto;
   }
   .band-more-slot { display: inline-flex; flex: none; }
-  .band-spacer { flex: 1 1 auto; min-width: 0; }
-  .band-end { display: flex; flex: none; align-items: center; gap: inherit; }
+  .band-end { display: flex; flex: none; min-width: 0; margin-inline-start: auto; align-items: center; gap: inherit; }
+  .band-end.shrinkable { flex-shrink: 1; }
   .band-divider {
     flex: none;
     width: 1px;

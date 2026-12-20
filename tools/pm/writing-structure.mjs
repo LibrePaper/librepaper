@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { chooseBlockStyle } from "./heading-control-browser.mjs";
 
 async function replaceText(page, container, text, replacement) {
   await page.evaluate(({ selector, text }) => {
@@ -34,8 +35,7 @@ export async function checkStructure(page, format, source, variant = "custom") {
   // Demote the current section heading using the real formatting toolbar.
   const heading = paper.locator("h1,h2,h3").filter({ hasText: "Identification" }).first();
   await heading.click();
-  const level = page.locator(".pm-app-toolbar select").first();
-  await level.selectOption("h2");
+  await chooseBlockStyle(page, "h2");
   expected = expected.replace(format === "latex" ? "\\section{Identification}" : "= Identification", format === "latex" ? "\\subsection{Identification}" : "== Identification");
 
   // Replace only the emphasized word while retaining its mark delimiters.

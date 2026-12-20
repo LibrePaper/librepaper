@@ -5514,7 +5514,7 @@
   {#if sourceOpen}
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <section id="reader-source" use:linkedEditorScroll class="editorpane" class:away={!shown.source} class:comparing={comparing}
-             role={compact && modeSwitchShown ? "tabpanel" : undefined} aria-labelledby={compact && modeSwitchShown ? "mode-tab-source" : undefined}
+             role={compact && modeSwitchShown ? "tabpanel" : undefined} aria-labelledby={compact && modeSwitchShown ? "mode-tab-source" : undefined} aria-label={compact && modeSwitchShown ? undefined : m.common_editor()}
              ondragover={(event) => event.preventDefault()} ondrop={dropped}>
       <!-- A figure has no editor. Choosing one shows it: an image as itself,
            a PDF through the browser's own viewer, which shows the first page
@@ -5543,10 +5543,7 @@
         <FigureView path={shownFigure.path} url={figureUrl} />
       {:else if Editor && sourceBound}
         <PanelBoundary name="the source editor">
-        {#if showEditorPaneControls}
-          <PaneControls editor {visual} onvisual={setVisual} />
-        {/if}
-        <Editor bind:this={editor} searchQuery={searchMarksQuery} {session} format={editorFormat} file={openFile} entry={previewPath} {keys} {completion} {brackets} {latexAssist} {proofing} {dialect} {check} {visual} {cleanView} oncleanview={(value) => cleanView = Boolean(value)} imageUrl={figureUrlFor}
+        <Editor bind:this={editor} editorToolbar searchQuery={searchMarksQuery} {session} format={editorFormat} file={openFile} entry={previewPath} {keys} {completion} {brackets} {latexAssist} {proofing} {dialect} {check} {visual} {cleanView} oncleanview={(value) => cleanView = Boolean(value)} onvisual={showEditorPaneControls ? setVisual : undefined} imageUrl={figureUrlFor}
                 figureEntry={visualRunFormat === "quarto" ? target.state.sourceEntry : ""} resultsFiles={visualResultsFiles} quartoResults={quartoResultsFor} {rules} tracking={tracking || suggestOnly} {suggestOnly} me={trackingMe} {selectedChange} editable={mayEdit}
                   annotating={mayEdit && mayChat} onannotate={annotateSource}
                   onbibliography={bibliographyAnalyzed} onchange={outlineTextChanged} oncaret={outlineCaretChanged} onsave={reportPersistence} onquit={showDocumentAlone}
@@ -5719,8 +5716,8 @@
   <!-- Kept mounted whatever the arrangement: taking the frame out of the tree
        would reload the document and lose the reader's place in it. -->
   {#snippet previewControls()}
-    {#if viewerView || previewDownloads.length || popoutAvailable}
-      <PreviewControls view={viewerView} tool={viewerTool} busy={previewBusy} dark={darkNow} {findAsk}
+    {#if viewerView || previewDownloads.length || popoutAvailable || editing}
+      <PreviewControls reserve={editing} view={viewerView} tool={viewerTool} busy={previewBusy} dark={darkNow} {findAsk}
         collapsed={compact && barHidden}
         onpresent={() => preview?.present()}
         send={(message) => {
@@ -5955,7 +5952,7 @@
   .reader-banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--spacing) calc(var(--spacing) * 3); padding: calc(var(--spacing) * 1.5) var(--panel-padding, calc(var(--spacing) * 4)); border-bottom: 1px solid var(--color-border-strong); background: var(--color-subtle); color: var(--color-text); font-size: var(--text-sm); }
   .demo-banner-actions { display: inline-flex; align-items: center; gap: calc(var(--spacing) * 2); }
   .editorpane.comparing,
-  .editorpane:has(> :global(.editor-pane-head)) { grid-template-rows: auto minmax(0, 1fr); }
+  .editorpane:has(> :global(.source-toolbar)) { grid-template-rows: auto minmax(0, 1fr); }
   .bar-toggle { display: inline-flex; align-items: center; gap: calc(var(--spacing) * 1.5); cursor: pointer; font-size: var(--text-sm); white-space: nowrap; }
   .nav-document {
     display: block;

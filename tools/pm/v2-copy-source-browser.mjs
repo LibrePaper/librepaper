@@ -12,7 +12,7 @@ const spellings = {
  * (restored at the end, also on failure), so the system clipboard is never touched.
  */
 export async function checkV2CopySource(page) {
-  const button = page.locator("[data-pm-copy-native-source]:visible");
+  const button = page.locator(".pm-app-toolbar").getByRole("button", { name: "Copy native source", exact: true });
   const selection = () => page.evaluate(() => {
     const { from, to } = document.querySelector(".pm-paper").pmV2.view.state.selection;
     return { from, to };

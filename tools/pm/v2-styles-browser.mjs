@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { chooseBlockStyle, headingControl } from "./heading-control-browser.mjs";
+import { pressUndo, pressRedo } from "./v2-toolbar-shortcuts-browser.mjs";
 
 /** App toolbar and native source host, with real browser selections. */
 export async function checkV2Styles(page) {
@@ -77,17 +79,17 @@ export async function checkV2Styles(page) {
       await page.evaluate(({ format, source }) => window.mountCustomPaper(format, source, "default"), { format, source });
       await page.locator(".pmv2-content").waitFor({ state: "visible" });
       await caret("Results", 7);
-      const level = page.locator(".pm-heading-control select:visible");
-      assert.equal(await level.inputValue(), "h2");
-      await level.selectOption("paragraph");
+      const level = headingControl(page);
+      assert.equal(await level.getAttribute("data-block-style"), "h2");
+      await chooseBlockStyle(page, "paragraph");
       await refused(source, `${format}: demotion cannot reinterpret heading text as a list`);
-      assert.equal(await level.inputValue(), "h2", `${format}: refused demotion restores heading selection`);
+      assert.equal(await level.getAttribute("data-block-style"), "h2", `${format}: refused demotion restores heading selection`);
       assert.equal(await page.locator(".pmv2-content h2").textContent(), heading.slice(3));
       await page.keyboard.type("X");
       await sourceIs(source.replace("Results", "ResultsX"));
       await cleared(`${format}: accepted heading typing`);
       assert.equal(await page.locator(".pmv2-content h2").textContent(), heading.slice(3) + "X");
-      assert.equal(await level.inputValue(), "h2");
+      assert.equal(await level.getAttribute("data-block-style"), "h2");
       await page.keyboard.press("Control+z");
       await sourceIs(source);
       assert.equal(await page.locator(".pmv2-content h2").textContent(), heading.slice(3));
@@ -97,10 +99,10 @@ export async function checkV2Styles(page) {
       await page.evaluate(({ format, source }) => window.mountCustomPaper(format, source, "default"), { format, source: item });
       await page.locator(".pmv2-content").waitFor({ state: "visible" });
       await caret("Entry", 5);
-      const level = page.locator(".pm-heading-control select:visible");
-      await level.selectOption("h2");
+      const level = headingControl(page);
+      await chooseBlockStyle(page, "h2");
       await refused(item, `${format}: heading inside list item`);
-      assert.equal(await level.inputValue(), "paragraph", `${format}: refused heading restores native select`);
+      assert.equal(await level.getAttribute("data-block-style"), "paragraph", `${format}: refused heading restores block style`);
       await page.keyboard.type("X");
       await sourceIs(item.replace("Entry", "EntryX"));
       await cleared(format);
@@ -330,10 +332,10 @@ export async function checkV2Styles(page) {
       await sourceIs(styled);
       assert.equal(await button.getAttribute("aria-pressed"), "true", `${format}: ${command} selection is announced`);
       assert.equal(await page.locator(`.pmv2-content ${tag}`).textContent(), "Ion");
-      await toolbar.getByRole("button", { name: "Undo", exact: true }).click();
+      await pressUndo(page);
       await sourceIs(source);
       assert.equal(await page.locator(`.pmv2-content ${tag}`).count(), 0);
-      await toolbar.getByRole("button", { name: "Redo", exact: true }).click();
+      await pressRedo(page);
       await sourceIs(styled);
       await caret("Ion", 1);
       await page.keyboard.type("Z");
@@ -349,7 +351,7 @@ export async function checkV2Styles(page) {
       const unstyled = following.replace(`${open}IZon${close}`, "IZon");
       await sourceIs(unstyled);
       assert.equal(await page.locator(`.pmv2-content ${tag}`).count(), 0);
-      await toolbar.getByRole("button", { name: "Undo", exact: true }).click();
+      await pressUndo(page);
       await sourceIs(following);
       assert.equal(await page.locator(`.pmv2-content ${tag}`).textContent(), "IZon");
     }

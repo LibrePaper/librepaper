@@ -71,8 +71,10 @@ const TYPST_HEADING = /^=+(?=[ \t]|$)[ \t]*/;
 // already there are replaced, and the headline is moved to column 0.
 const ORG_HEADING = /^\*+[ \t]+/;
 // An HTML heading's opening tag, attributes and all, and its closing tag.
-const HTML_OPEN_HEADING = /^<h[1-6](?=[\s>])[^>]*>/i;
-const HTML_CLOSE_HEADING = /<\/h[1-6]>[ \t]*$/i;
+const HTML_OPEN_HEADING = /^<h([1-6])(?=[\s>])[^>]*>/i;
+const HTML_CLOSE_HEADING = /<\/h[1-6]>(?=[ \t]*$)/i;
+const HTML_OPEN_PARAGRAPH = /^<p(?=[\s>])[^>]*>/i;
+const HTML_CLOSE_PARAGRAPH = /<\/p>(?=[ \t]*$)/i;
 
 /// Offset of the first unescaped % in a line, or -1.
 function commentStart(text) {
@@ -85,17 +87,75 @@ function commentStart(text) {
   return -1;
 }
 
-/// Whether the brace at `open` is closed on the same line, counting nested braces.
-function braceCloses(text, open) {
+/// The matching closing brace position, or -1 if it is missing or commented out.
+function matchingBrace(text, open) {
   let depth = 0;
   for (let i = open; i < text.length; i++) {
     const char = text[i];
     if (char === "\\") i++;
-    else if (char === "%") return false;
+    else if (char === "%") return -1;
     else if (char === "{") depth++;
-    else if (char === "}" && --depth === 0) return true;
+    else if (char === "}" && --depth === 0) return i;
   }
-  return false;
+  return -1;
+}
+
+const braceCloses = (text, open) => matchingBrace(text, open) >= 0;
+
+function simpleHeading(family, body, fullLine) {
+  const marker = family === "typst" ? TYPST_HEADING : family === "org" ? ORG_HEADING : MARKDOWN_HEADING;
+  const found = marker.exec(family === "org" ? fullLine : body);
+  if (!found) return null;
+  const level = found[0].trim().length;
+  return level >= 1 && level <= 6 ? { level, found } : null;
+}
+
+/// The block style at the cursor, treating an unmarked line as a paragraph.
+export function sourceBlockStyle(state, format) {
+  const family = markupFamily(format);
+  if (!family) return "paragraph";
+  const line = state.doc.lineAt(state.selection.main.head);
+  const { body } = where(line);
+  if (family === "latex") {
+    const match = LATEX_HEADING.exec(body);
+    const index = match ? LATEX_SECTIONS.indexOf(match[1].replace(/^\\/, "").replace(/\*$/, "")) : -1;
+    return index >= 0 && braceCloses(body, match[0].length - 1) ? `h${index + 1}` : "paragraph";
+  }
+  if (family === "html") {
+    const open = HTML_OPEN_HEADING.exec(body);
+    return open && HTML_CLOSE_HEADING.test(body) ? `h${open[1]}` : "paragraph";
+  }
+  const heading = simpleHeading(family, body, line.text);
+  return heading ? `h${heading.level}` : "paragraph";
+}
+
+/// Removes heading markup from selected heading lines, making them paragraphs.
+export function paragraphEdit(state, format) {
+  const family = markupFamily(format);
+  if (!family) return null;
+  const edits = [];
+  for (const line of linesOf(state.doc, state.selection.main)) {
+    const { at, body } = where(line);
+    if (family === "latex") {
+      const old = LATEX_HEADING.exec(body);
+      if (!old) continue;
+      const close = matchingBrace(body, old[0].length - 1);
+      if (close < 0) continue;
+      edits.push({ from: at, to: at + old[0].length, insert: "", bias: "start" });
+      edits.push({ from: at + close, to: at + close + 1, insert: "", bias: "start" });
+    } else if (family === "html") {
+      const open = HTML_OPEN_HEADING.exec(body);
+      const close = open ? HTML_CLOSE_HEADING.exec(body) : null;
+      if (open && close) {
+        edits.push({ from: at, to: at + open[0].length, insert: `<p${open[0].slice(3, -1)}>`, bias: "start" });
+        edits.push({ from: at + close.index, to: at + close.index + close[0].length, insert: "</p>", bias: "start" });
+      }
+    } else {
+      const heading = simpleHeading(family, body, line.text);
+      if (heading) edits.push({ from: family === "org" ? line.from : at, to: family === "org" ? line.from + heading.found[0].length : at + heading.found[0].length, insert: "", bias: "start" });
+    }
+  }
+  return edits.length ? specOf(state, edits) : null;
 }
 
 /// Every selected line becomes a heading of `level` in the file's markup. A
@@ -130,8 +190,15 @@ export function headingEdit(state, format, level) {
         edits.push({ from: openDigit, to: openDigit + 1, insert: String(level), bias: "end" });
         edits.push({ from: closeDigit, to: closeDigit + 1, insert: String(level), bias: "end" });
       } else {
-        edits.push({ from: at, to: at, insert: `<h${level}>`, bias: "end" });
-        edits.push({ from: line.to, to: line.to, insert: `</h${level}>`, bias: "start" });
+        const paragraph = HTML_OPEN_PARAGRAPH.exec(body);
+        const paragraphClose = paragraph ? HTML_CLOSE_PARAGRAPH.exec(body) : null;
+        if (paragraph && paragraphClose) {
+          edits.push({ from: at, to: at + paragraph[0].length, insert: `<h${level}${paragraph[0].slice(2, -1)}>`, bias: "end" });
+          edits.push({ from: at + paragraphClose.index, to: at + paragraphClose.index + paragraphClose[0].length, insert: `</h${level}>`, bias: "start" });
+        } else {
+          edits.push({ from: at, to: at, insert: `<h${level}>`, bias: "end" });
+          edits.push({ from: line.to, to: line.to, insert: `</h${level}>`, bias: "start" });
+        }
       }
     } else if (family === "org") {
       // The edit starts at column 0, so an indented line becomes a true headline.

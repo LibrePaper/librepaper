@@ -3,13 +3,12 @@
   import { runFigures } from "../lib/missing-figures.js";
   import { LANDING_FLASH_MS } from "../lib/landing-flash.js";
   import { m } from "../lib/paraglide/messages.js";
-  import Icon from "./Icon.svelte";
-  import ToolBand from "./ToolBand.svelte";
+  import FormattingToolbar from "./FormattingToolbar.svelte";
   import { draftComparison } from "../lib/prosemirror-shared/draft-comparison.js";
   import { VERBS } from "../lib/annotating.js";
   import { rankEntries, entryLabel, entryDetail } from "../lib/bibliography.js";
 
-  let { binding, format, spellcheck = false, project, subscribeProject = null, isActive = () => true, bibliography = [], keys = "default", review = null, recoveryDraft = null, quartoResults = null, resultsFiles = null, onCaret = () => {}, onEditInSource = null, canEditInSource = false, peers = [], onPresence = () => {} } = $props();
+  let { binding, format, spellcheck = false, project, subscribeProject = null, isActive = () => true, bibliography = [], keys = "default", review = null, recoveryDraft = null, quartoResults = null, resultsFiles = null, onCaret = () => {}, onEditInSource = null, canEditInSource = false, peers = [], onPresence = () => {}, onvisual = undefined } = $props();
   // Capture the handle at mount. An outgoing keyed pane keeps its identity
   // even if Svelte updates its props before teardown.
   const mountedBinding = untrack(() => binding);
@@ -23,7 +22,6 @@
   let editor;
   let activeMarks = $state(/** @type {string[]} */ ([]));
   let mixedMarks = $state(/** @type {string[]} */ ([]));
-  const commandMarks = /** @type {Record<string, string>} */ ({ bold: "strong", italic: "em", superscript: "superscript", subscript: "subscript" });
   let pendingSourceSelection = null;
   let applying = false;
   let projectedRevision = null;
@@ -77,29 +75,6 @@
     cellFenceOptions: m.pm_cell_fence_options(), cellOptions: m.pm_cell_options(),
     cellSource: m.pm_cell_source(), cellOutput: m.pm_cell_output(), staleOutput: m.quarto_output_stale(),
   };
-  const toolbar = [
-    ["undo", m.pm_undo(), "↶"], ["redo", m.pm_redo(), "↷"],
-    ["bold", m.pm_bold(), "B"], ["italic", m.pm_italic(), "I"],
-    ["superscript", m.pm_superscript(), "x²"], ["subscript", m.pm_subscript(), "x₂"],
-    ["bullet", m.pm_bullet(), "•≡"],
-    ["ordered", m.pm_ordered(), "1≡"], ["displayMath", m.pm_math(), "∑"],
-  ];
-  const toolbarItems = $derived([
-    { id: "heading", group: "format", label: "", pinned: true },
-    ...toolbar.map(([id, label, icon]) => {
-      const mark = commandMarks[id];
-      return {
-        id,
-        group: "format",
-        label,
-        icon,
-        onselect: () => editor?.command(id),
-        pressed: mark ? (mixedMarks.includes(mark) ? "mixed" : activeMarks.includes(mark)) : undefined,
-      };
-    }),
-    { id: "copy-native", group: "format", label: m.pm_copy_native_source(), disabled: !canCopyNativeSource, onselect: copyNativeSource },
-    { id: "citation", group: "format", label: m.pm_insert_citation(), onselect: openCitationPicker },
-  ]);
 
   export function focus() { editor?.focus(); }
   export function isReady() { return Boolean(editor); }
@@ -377,30 +352,9 @@
 
 <div class="pm-app-pane" spellcheck={spellcheck ? "true" : "false"}>
   <div class="pm-app-toolbar" role="toolbar" aria-label={m.pm_formatting()}>
-    <!-- Return menu focus to ProseMirror after a command; if focus stayed elsewhere, Zag falls back to More. -->
-    <ToolBand items={toolbarItems} label={m.pm_formatting()} finalFocusEl={() => editor?.view?.hasFocus() ? editor.view.dom : undefined}>
-      {#snippet item(it)}
-        {#if it.id === "heading"}
-          <label class="pm-heading-control"><select aria-label={m.pm_heading_level()} value={blockStyle} onchange={event => { if (editor?.command(event.currentTarget.value) === false) event.currentTarget.value = blockStyle; }}>
-            <option value="paragraph">{m.pm_paragraph()}</option>
-            <option value="h1">{m.pm_heading1()}</option>
-            <option value="h2">{m.pm_heading2()}</option>
-            <option value="h3">{m.pm_heading3()}</option>
-            {#if maxHeading >= 4}<option value="h4">{m.pm_heading4()}</option>{/if}
-            {#if maxHeading >= 5}<option value="h5">{m.pm_heading5()}</option>{/if}
-            {#if maxHeading >= 6}<option value="h6">{m.pm_heading6()}</option>{/if}
-          </select></label>
-        {:else if it.id === "copy-native"}
-          <button type="button" data-pm-copy-native-source disabled={it.disabled} data-tip={it.label} aria-label={it.label} onclick={it.onselect}>⧉</button>
-        {:else if it.id === "citation"}
-          <button type="button" data-pm-insert-citation data-tip={it.label} aria-label={it.label} onclick={it.onselect}><Icon name="quote" size="18" /></button>
-        {:else}
-          <button type="button" data-tip={it.label} aria-label={it.label} data-pmv2-style={commandMarks[it.id] ? "" : undefined} aria-pressed={it.pressed} onclick={it.onselect}>
-            {#if it.id === "bold"}<strong>{it.icon}</strong>{:else if it.id === "italic"}<em>{it.icon}</em>{:else}{it.icon}{/if}
-          </button>
-        {/if}
-      {/snippet}
-    </ToolBand>
+    <FormattingToolbar visual {onvisual} {keys} {blockStyle} {maxHeading} {activeMarks} {mixedMarks} {canCopyNativeSource}
+      oncommand={id => id === "copy-native" ? copyNativeSource() : id === "citation" ? openCitationPicker() : editor?.command(id)}
+      finalFocusEl={() => editor?.view?.hasFocus() ? editor.view.dom : undefined} />
     {#if nativeCopyFailed}<span class="pm-native-copy-status" role="status">{m.pm_copy_native_failed()}</span>{/if}
   </div>
   <dialog bind:this={citationDialog} class="pm-citation-picker" aria-label={m.pm_insert_citation()} onclose={() => { citationOpen = false; }} oncancel={event => { event.preventDefault(); closeCitationPicker(); }}>
@@ -489,13 +443,7 @@
 <style>
   .pm-app-pane { position:relative; display:flex; flex-direction:column; width:100%; height:100%; min-height:0; background:var(--color-subtle); }
   .pm-app-toolbar { position:sticky; top:0; z-index:2; min-width:0; }
-  .pm-app-toolbar button { width:1.9rem; height:2rem; padding:0; border:1px solid transparent; border-radius:.35rem; background:transparent; color:inherit; cursor:pointer; }
   .pm-native-copy-status { padding:.2rem .5rem; color:var(--color-text-secondary); font-size:.8rem; }
-  .pm-app-toolbar select { width:7rem; height:2rem; padding:0 .25rem; border:1px solid var(--color-border); border-radius:.35rem; background:var(--color-raised); color:inherit; }
-  .pm-app-toolbar button[data-pmv2-style][aria-pressed="true"] { border-color:var(--color-brand); background:color-mix(in srgb, var(--color-brand) 10%, transparent); }
-  .pm-app-toolbar button[data-pmv2-style][aria-pressed="mixed"] { border-color:var(--color-brand); border-style:dashed; }
-  .pm-app-toolbar button:disabled { cursor:default; opacity:.5; }
-  .pm-app-toolbar button:hover { border-color:var(--color-border); background:var(--color-row-hover); }
   .pm-citation-picker { width:min(34rem,calc(100vw - 2rem)); max-height:min(75vh,42rem); padding:0; border:1px solid var(--color-border); border-radius:.65rem; background:var(--color-raised); color:var(--color-text); box-shadow:0 12px 40px color-mix(in srgb,var(--color-text) 20%,transparent); }
   .pm-citation-picker::backdrop { background:color-mix(in srgb,var(--color-text) 30%,transparent); }
   .pm-citation-picker header { display:flex; align-items:center; justify-content:space-between; padding:.7rem .9rem; border-bottom:1px solid var(--color-border); }

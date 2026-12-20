@@ -221,6 +221,76 @@ try {
   await until("the preview holds the report", () => frameHasParagraph(30), 30000);
   assert.ok(await b.evaluate(`(() => { const r = document.querySelector('iframe[title=Document]').getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.width > 200; })()`), "the preview frame is on screen beside the source");
 
+  // The shared pane toolbar keeps its box and the content below it aligned
+  // when the source switches between CodeMirror and the rendered editor.
+  const toolbarGeometry = () => b.evaluate(`(() => {
+    const onScreen = node => !node.closest('[inert]') && node.getClientRects().length;
+    const visible = [...document.querySelectorAll('.tool-band')].filter(onScreen);
+    const editorBand = visible.find(node => node.closest('.editorpane'));
+    const previewBand = visible.find(node => node.closest('.viewport:not(.away)'));
+    if (!editorBand || !previewBand) return null;
+    const size = node => {
+      const rect = node?.getBoundingClientRect();
+      return rect ? [rect.width, rect.height] : null;
+    };
+    const box = (band, label) => {
+      const rect = band.getBoundingClientRect(), style = getComputedStyle(band);
+      const buttons = [...band.querySelectorAll('button')].filter(onScreen);
+      const standard = buttons.find(node => node.getAttribute('aria-label') === label);
+      return { centerY: rect.top + rect.height / 2, height: rect.height,
+        padding: style.padding, background: style.backgroundColor, borderBottom: style.borderBottom,
+        buttonSize: size(standard), iconSize: size(standard?.querySelector('svg')),
+        rows: new Set(buttons.map(node => {
+          const r = node.getBoundingClientRect();
+          return Math.round(r.top + r.height / 2);
+        })).size,
+      };
+    };
+    const content = [...document.querySelectorAll('.pm-app-scroll, .cm-editor')].find(onScreen);
+    const frame = document.querySelector('iframe[title=Document]');
+    const picker = document.querySelector('.editorpane .editor-mode-picker');
+    const pickerRect = picker?.getBoundingClientRect();
+    return { editor: box(editorBand, 'Bold'), preview: box(previewBand, 'Open preview in a new window'),
+      count: visible.filter(node => node.closest('.editorpane')).length,
+      contentY: content?.getBoundingClientRect().top, frameY: frame?.getBoundingClientRect().top,
+      picker: pickerRect ? { x: pickerRect.x, y: pickerRect.y, width: pickerRect.width, height: pickerRect.height } : null,
+      hasPaneLabels: Boolean(document.querySelector('.pane-title, .preview-label')) };
+  })()`);
+  const sourceGeometry = await toolbarGeometry();
+  assert.ok(sourceGeometry && sourceGeometry.count === 1, "source mode has one matching pane toolbar");
+  assert.equal(sourceGeometry.contentY, sourceGeometry.frameY, "source content and preview frame start at the same height");
+  await click('.editor-mode-picker [data-mode="visual"]');
+  await until("ProseMirror content", () => exists('.pm-app-scroll .ProseMirror'), 15000);
+  await until("visual toolbar layout", async () => Boolean((await toolbarGeometry())?.editor), 5000);
+  await flush();
+  const visualGeometry = await toolbarGeometry();
+  for (const [mode, geometry] of [["source", sourceGeometry], ["visual", visualGeometry]]) {
+    assert.ok(geometry.editor.buttonSize && geometry.editor.iconSize, `${mode} has a visible formatting button`);
+    for (const key of ["height", "centerY", "padding", "background", "borderBottom", "buttonSize", "iconSize"]) {
+      assert.deepEqual(geometry.editor[key], geometry.preview[key], `${mode} editor and preview toolbars match (${key})`);
+    }
+  }
+  for (const key of ["height", "padding", "background", "borderBottom"]) assert.equal(visualGeometry.editor[key], sourceGeometry.editor[key], `switching mode preserves editor toolbar ${key}`);
+  assert.deepEqual(visualGeometry.picker, sourceGeometry.picker, "the editor mode picker keeps the same position and size");
+  assert.equal(visualGeometry.count, 1, "visual mode has one matching pane toolbar");
+  assert.ok(visualGeometry.editor.rows <= 1 && visualGeometry.preview.rows <= 1, "visible toolbar controls stay on one row");
+  assert.equal(visualGeometry.hasPaneLabels, false, "pane title and preview labels are absent");
+  assert.equal(visualGeometry.contentY, visualGeometry.frameY, "visual content and preview frame start at the same height");
+  assert.equal(visualGeometry.contentY, sourceGeometry.contentY, "switching modes preserves content position");
+  assert.equal(visualGeometry.frameY, sourceGeometry.frameY, "switching modes preserves preview position");
+  await click('.editor-mode-picker [data-mode="source"]');
+  await until("source editor restored", () => exists('.cm-editor'), 5000);
+  await flush();
+  const restoredGeometry = await toolbarGeometry();
+  assert.equal(restoredGeometry.contentY, restoredGeometry.frameY, "source content and preview frame start at the same height");
+  await b.resize(1100, 900);
+  await flush();
+  const narrowGeometry = await toolbarGeometry();
+  assert.ok(narrowGeometry && narrowGeometry.editor.rows <= 1 && narrowGeometry.preview.rows <= 1, "narrow split keeps both pane toolbars on one row");
+  assert.ok(await b.evaluate(`(() => { const pane = document.querySelector('.editorpane'); const buttons = [...pane.querySelectorAll('.editor-mode-picker button')].filter(node => !node.closest('[inert]') && node.getClientRects().length); return buttons.length === 2 && buttons.every(node => { const r=node.getBoundingClientRect(); return r.left >= pane.getBoundingClientRect().left && r.right <= pane.getBoundingClientRect().right && r.left >= 0 && r.right <= innerWidth; }); })()`), "both editor mode buttons remain visible in the editor pane");
+  await b.resize(1400, 900);
+  await flush();
+
   // 3. Show in preview: from the top of the preview, the source caret deep in
   // the document brings the preview down to it.
   await until("the preview at the top", async () => {

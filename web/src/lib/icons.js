@@ -9,6 +9,19 @@
 // Lucide geometry keeps its rounded corners. Redrawing a rounded rectangle
 // as a square-cornered path is what made these look like icons from two sets.
 export const ICONS = {
+  "heading-1": [["path", "M4 12h8"], ["path", "M4 18V6"], ["path", "M12 18V6"], ["path", "m17 12 3-2v8"]],
+  "heading-2": [["path", "M4 12h8"], ["path", "M4 18V6"], ["path", "M12 18V6"], ["path", "M21 18h-4c0-4 4-3 4-6 0-1.5-2-2.5-4-1"]],
+  "heading-3": [["path", "M4 12h8"], ["path", "M4 18V6"], ["path", "M12 18V6"], ["path", "M17.5 10.5c1.7-1 3.5 0 3.5 1.5a2 2 0 0 1-2 2"], ["path", "M17 17.5c2 1.5 4 .3 4-1.5a2 2 0 0 0-2-2"]],
+  "heading-4": [["path", "M12 18V6"], ["path", "M17 10v3a1 1 0 0 0 1 1h3"], ["path", "M21 10v8"], ["path", "M4 12h8"], ["path", "M4 18V6"]],
+  "heading-5": [["path", "M4 12h8"], ["path", "M4 18V6"], ["path", "M12 18V6"], ["path", "M17 13v-3h4"], ["path", "M17 17.7c.4.2.8.3 1.3.3 1.5 0 2.7-1.1 2.7-2.5S19.8 13 18.3 13H17"]],
+  "heading-6": [["path", "M4 12h8"], ["path", "M4 18V6"], ["path", "M12 18V6"], ["circle", { cx: 19, cy: 16, r: 2 }], ["path", "M20 10c-2 2-3 3.5-3 6"]],
+  pilcrow: [["path", "M13 4v16"], ["path", "M17 4v16"], ["path", "M19 4H9.5a4.5 4.5 0 0 0 0 9H13"]],
+  bold: [["path", "M6 12h9a4 4 0 0 1 0 8H7a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h7a4 4 0 0 1 0 8"]],
+  italic: [["line", { x1: 19, x2: 10, y1: 4, y2: 4 }], ["line", { x1: 14, x2: 5, y1: 20, y2: 20 }], ["line", { x1: 15, x2: 9, y1: 4, y2: 20 }]],
+  superscript: [["path", "m4 19 8-8"], ["path", "m12 19-8-8"], ["path", "M20 12h-4c0-1.5.442-2 1.5-2.5S20 8.334 20 7.002c0-.472-.17-.93-.484-1.29a2.105 2.105 0 0 0-2.617-.436c-.42.239-.738.614-.899 1.06"]],
+  subscript: [["path", "m4 5 8 8"], ["path", "m12 5-8 8"], ["path", "M20 19h-4c0-1.5.44-2 1.5-2.5S20 15.33 20 14c0-.47-.17-.93-.48-1.29a2.11 2.11 0 0 0-2.62-.44c-.42.24-.74.62-.9 1.07"]],
+  "list-ordered": [["path", "M11 5h10"], ["path", "M11 12h10"], ["path", "M11 19h10"], ["path", "M4 4h1v5"], ["path", "M4 9h2"], ["path", "M6.5 20H3.4c0-1 2.6-1.925 2.6-3.5a1.5 1.5 0 0 0-2.6-1.02"]],
+  sigma: [["path", "M18 7V5a1 1 0 0 0-1-1H6.5a.5.5 0 0 0-.4.8l4.5 6a2 2 0 0 1 0 2.4l-4.5 6a.5.5 0 0 0 .4.8H17a1 1 0 0 0 1-1v-2"]],
   menu: [["path", "M4 6h16"], ["path", "M4 12h16"], ["path", "M4 18h16"]],
   "more-horizontal": [["circle", { cx: 5, cy: 12, r: 1 }], ["circle", { cx: 12, cy: 12, r: 1 }], ["circle", { cx: 19, cy: 12, r: 1 }]],
   home: [

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { pressUndo } from "./v2-toolbar-shortcuts-browser.mjs";
 
 /** Real bibliography picker, native guarded insertion and app host undo. */
 export async function checkV2Citation(page) {
@@ -23,7 +24,7 @@ export async function checkV2Citation(page) {
     await page.mouse.click(point.x, point.y);
   };
   const bib = "@article{smith2020,\n author={Jane Smith},\n title={Relevant study},\n year={2020},\n journal={Journal}\n}";
-  const action = page.locator("[data-pm-insert-citation]:visible"), dialog = page.locator(".pm-citation-picker");
+  const action = page.locator(".pm-app-toolbar").getByRole("button", { name: "Insert citation", exact: true }), dialog = page.locator(".pm-citation-picker");
   const choose = async () => {
     await dialog.locator("[data-pm-citation-search]").fill("Relevant");
     await dialog.locator('[data-pm-citation-entry="smith2020"]').click();
@@ -45,9 +46,9 @@ export async function checkV2Citation(page) {
     await caret("Following", 9);
     await page.keyboard.type("X");
     await sourceIs(inserted.replace("Following", "FollowingX"));
-    await page.locator(".pm-app-toolbar").getByRole("button", { name: "Undo", exact: true }).click();
+    await pressUndo(page);
     await sourceIs(inserted);
-    await page.locator(".pm-app-toolbar").getByRole("button", { name: "Undo", exact: true }).click();
+    await pressUndo(page);
     await sourceIs(source);
     // The picker owns its opening snapshot; remote changes require reopening.
     await caret("Body", 2);

@@ -32,7 +32,7 @@
   // bars; the find row below it is not part of the band and stays as it is.
   // `onpopout`, when it is a function, shows a button that opens the preview
   // in a window of its own; it is left out where that makes no sense.
-  let { view = null, tool = "select", busy = false, dark = false, findAsk = 0, send, onmode, ontool, downloads = [], ondownload, onpresent, collapsed = false, onpopout = undefined } = $props();
+  let { view = null, tool = "select", busy = false, dark = false, findAsk = 0, send, onmode, ontool, downloads = [], ondownload, onpresent, collapsed = false, onpopout = undefined, reserve = false } = $props();
 
   // pdf.js's own steps, and its own ceiling and floor. A zoom button moves by
   // a tenth of the *drawn* scale rather than by a step of this list: the list
@@ -129,7 +129,7 @@
   // right, so the view toggles go first and the page controls last. The page
   // box and the zoom select are not buttons and never move.
   const items = $derived.by(() => {
-    if (!view) return [{ id: "preview-label", group: "preview", pinned: true }];
+    if (!view) return [];
     const tools = [
       { id: "select", group: "pointer", icon: "text-cursor", label: m.previewcontrols_select_text(), pressed: tool !== "hand", onselect: () => ontool("select") },
       { id: "hand", group: "pointer", icon: "hand", label: m.previewcontrols_move_page(), pressed: tool === "hand", onselect: () => ontool("hand") },
@@ -152,13 +152,11 @@
   });
 </script>
 
-{#if view || downloads.length || onpopout}
+{#if reserve || view || downloads.length || onpopout}
 <div class="preview-band">
   <ToolBand {items} label={m.previewcontrols_page_view()} {collapsed}>
     {#snippet item(entry)}
-      {#if entry.id === "preview-label"}
-        <span class="preview-label">{m.common_preview()}</span>
-      {:else if entry.id === "pages"}
+      {#if entry.id === "pages"}
         <IconButton icon="panel-left" label={m.common_pages()} tone="plain" size="btn-icon-sm"
                     pressed={view.sidebar} onclick={entry.onselect} />
       {:else if entry.id === "search"}
@@ -204,7 +202,7 @@
                     onclick={() => ondownload(downloads[0].format)} />
       {:else if downloads.length > 1}
         <Menu onSelect={(item) => ondownload(item.value)} positioning={{ placement: "bottom-end" }}>
-          <MenuIconButton icon="download" label={m.common_download()} size="1rem" />
+          <MenuIconButton icon="download" label={m.common_download()} data-tip={m.common_download()} buttonSize="btn-icon-sm" />
           <ExplorerMenu>
             {#each downloads as d (d.format)}
               <Menu.Item value={d.format} class="menuitem">
@@ -232,12 +230,3 @@
   {/if}
 </div>
 {/if}
-
-<style>
-  .preview-label {
-    padding-inline: calc(var(--spacing) * 1);
-    color: var(--color-text);
-    font-size: var(--text-sm);
-    font-weight: var(--panel-title-weight);
-  }
-</style>
