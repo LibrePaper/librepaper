@@ -5,6 +5,7 @@ import { figureSyntaxReady, referencedFigures } from "../figure-references.js";
 import { fillFigures, referenceFigures } from "../missing-figures.js";
 import { attachRenderFigures, captureRenderMaps } from "../render-tree.js";
 import { captureRenderInput } from "./render-identity.js";
+import { refsFromAux, refsFromQuartoHtml, refsFromTypstHtml } from "./preview-refs.js";
 
 // One render of the document, from the source in this tab.
 //
@@ -38,6 +39,29 @@ import { captureRenderInput } from "./render-identity.js";
 /** @typedef {typeof import("../renderers.js")} PreviewRendererRegistry */
 /** @typedef {ReturnType<typeof import("../diagnostics.js").painter>} PreviewDiagnostics */
 
+/// The reference table each page was read to, so a page shown again is not
+/// parsed again. Keyed by the page object, which is what the cache keeps.
+const tablesByPage = new WeakMap();
+
+/// The reference table a page's own output carries, or null when the page
+/// has none to read (LaTeXML, TeXyoN, Org and PDF Typst pages).
+/** @param {any} page @param {{ format: string, texts?: Record<string, string> }} refs */
+function tableOf(page, { format, texts }) {
+  if (!page) return null;
+  if (tablesByPage.has(page)) return tablesByPage.get(page);
+  let table = null;
+  try {
+    if ((format === "markdown" || format === "quarto") && page.kind === "html") table = refsFromQuartoHtml(page.html);
+    else if (format === "typst" && page.kind === "html") table = refsFromTypstHtml(page.html, texts ?? {}, page.sources ?? null);
+    else if (format === "latex" && Array.isArray(page.aux)) table = refsFromAux(page.aux);
+  } catch {
+    // A page whose output cannot be read simply has no table.
+    table = null;
+  }
+  tablesByPage.set(page, table);
+  return table;
+}
+
 /** @param {{
  * slug: string, coordinator: PreviewCoordinator, status: PreviewStatus, framePreview: PreviewFrame,
  * diagnostics: PreviewDiagnostics, renderers: PreviewRendererRegistry,
@@ -46,8 +70,9 @@ import { captureRenderInput } from "./render-identity.js";
  * parseSynctex?: (data: Uint8Array | string, files: string[], main: string) => Promise<unknown>,
  * checkPdf?: (bytes: Uint8Array, options?: {format: string}) => Promise<Array<{severity: string, message: string}>>,
  * rememberPreview?: (path: string, page: { kind: "html", html: string, sources?: Array<string | null> } | { kind: "pdf", sha: string, bytes: Uint8Array }, identity: string) => void,
- * lastPage?: (path: string) => Promise<{ kind: string, identity?: string, bytes?: Uint8Array, html?: string, sources?: Array<string | null> } | null>,
+ * lastPage?: (path: string) => Promise<{ kind: string, identity?: string, bytes?: Uint8Array, html?: string, sources?: Array<string | null>, aux?: string[] } | null>,
  * onRendered?: (identity: string, projectDigest: string) => void, onEmpty?: () => void,
+ * onRefs?: (table: unknown | null, info: { main: string, identity: string }) => void,
  * facts: () => PreviewFacts, tree: () => PreviewTree,
  * gather: (digests: Record<string, string>, options?: { urls?: boolean | "reference" }) => Promise<{ held: { assets: Record<string, Uint8Array>, urls: Record<string, string>, references: Array<{ sha: string, type: string, bytes: Uint8Array }> }, missing: string[] }>,
  * heading: (tree: PreviewTree) => Promise<string>,
@@ -75,6 +100,9 @@ export function createPreviewRenderer({
   /// a document shows it while its engine loads and its source compiles.
   lastPage = async (_path) => null,
   onRendered = (_identity) => {},
+  /// The reference table the page just shown was read from, or null when the
+  /// page carries none. The caller keeps it for the file the page belongs to.
+  onRefs = (_table, _info) => {},
   onEmpty = () => {},
   /// Everything about the page that a render has to re-read after an await.
   /// One call rather than one getter per fact, because they are read
@@ -129,13 +157,14 @@ export function createPreviewRenderer({
     : page);
   /// The one way a finished render reaches the frame, whether it was just
   /// compiled or kept from earlier.
-  const show = (done, { identity, capturedProjectDigest, capturedSource }) => {
+  const show = (done, { identity, capturedProjectDigest, capturedSource, refs }) => {
     status.succeeded();
     if (done.page.kind === "pdf") {
       onsynctex(done.synctex);
       framePreview.publish(fresh(done.page), capturedSource, identity);
     } else framePreview.publish(done.page, capturedSource, identity);
     onRendered(identity, capturedProjectDigest);
+    onRefs(tableOf(done.page, refs), { main: refs.main, identity });
     if (capturedSource === facts().source) {
       diagnostics.rendered({ page: done.page.kind === "pdf" ? false : Boolean(done.page.html), diagnostics: done.diagnostics });
     }
@@ -266,7 +295,7 @@ export function createPreviewRenderer({
           else status.recordLog(held.log);
           status.recordSteps?.(held.steps);
           status.clearDocx();
-          show(held, { identity: early, capturedProjectDigest, capturedSource });
+          show(held, { identity: early, capturedProjectDigest, capturedSource, refs: { format, texts: source.texts, main: source.main } });
           return;
         }
       }
@@ -279,9 +308,12 @@ export function createPreviewRenderer({
           void lastPage(source.main).then((record) => {
             const at = facts();
             if (!record || at.everPainted || !viewCanPublish(at) || staleManual(at)) return;
-            framePreview.publish(record.kind === "pdf"
-              ? { kind: "pdf", sha: record.identity, bytes: new Uint8Array(record.bytes).slice() }
-              : { kind: "html", html: record.html, ...(Array.isArray(record.sources) ? { sources: record.sources } : {}) });
+            const page = record.kind === "pdf"
+              ? { kind: "pdf", sha: record.identity, bytes: new Uint8Array(record.bytes).slice(), ...(Array.isArray(record.aux) ? { aux: record.aux } : {}) }
+              : { kind: "html", html: record.html, ...(Array.isArray(record.sources) ? { sources: record.sources } : {}) };
+            framePreview.publish(page);
+            const table = tableOf(page, { format, texts: source.texts });
+            if (table) onRefs(table, { main: source.main, identity: record.identity });
           }, () => {});
         }
       }
@@ -411,7 +443,7 @@ export function createPreviewRenderer({
         else status.recordLog(rendered?.log || "");
         status.recordSteps?.(rendered?.steps);
       };
-      const { html, pdf, artifact, artifactKind, synctex, diagnostics: said, log, sources } = rendered;
+      const { html, pdf, artifact, artifactKind, synctex, diagnostics: said, log, sources, aux } = rendered;
       // Quarto and Typst figures can come from the author's Run directory, so
       // the editor's file warning is replaced by one that says which it is.
       const figureWarnings = (format === "quarto" || format === "typst")
@@ -479,7 +511,7 @@ export function createPreviewRenderer({
         const done = {
           key: keyOf(identity),
           page: pdf
-            ? { kind: /** @type {const} */ ("pdf"), sha: identity, bytes: new Uint8Array(buffer.slice(0)) }
+            ? { kind: /** @type {const} */ ("pdf"), sha: identity, bytes: new Uint8Array(buffer.slice(0)), ...(Array.isArray(aux) ? { aux } : {}) }
             : { kind: /** @type {const} */ ("html"), html, ...(Array.isArray(sources) ? { sources } : {}), ...(figures.length ? { figures } : {}) },
           diagnostics: contextual,
           latex: format === "latex" && !htmlPreview ? rendered : null,
@@ -491,7 +523,7 @@ export function createPreviewRenderer({
           prose = { key: proseKey(start), tree: proseTree(source), page: done.page, identity, projectDigest: capturedProjectDigest };
           patchedSource = -1;
         }
-        show(done, { identity, capturedProjectDigest, capturedSource: publicationSource });
+        show(done, { identity, capturedProjectDigest, capturedSource: publicationSource, refs: { format, texts: source.texts, main: source.main } });
         if (rendered.ok !== false) keep(slot, source.main, done, identity);
         // SyncTeX is navigation metadata, not part of the rendered page.
         // Large maps can take long enough to decompress and index that

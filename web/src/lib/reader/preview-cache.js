@@ -144,8 +144,8 @@ export function pageRecord(slug, payload, identity, now = Date.now()) {
   return payload.kind === "pdf"
     // A detached buffer cannot be stored, and the frame is handed a fresh
     // one on every transfer, so this takes its own copy.
-    ? { slug, kind: "pdf", identity, bytes: new Uint8Array(payload.bytes || []).slice(), savedAt: now }
-    : { slug, kind: "html", identity, html: String(payload.html || ""), savedAt: now };
+    ? { slug, kind: "pdf", identity, bytes: new Uint8Array(payload.bytes || []).slice(), ...(Array.isArray(payload.aux) ? { aux: payload.aux.map(String) } : {}), savedAt: now }
+    : { slug, kind: "html", identity, html: String(payload.html || ""), ...(Array.isArray(payload.sources) ? { sources: payload.sources.slice() } : {}), savedAt: now };
 }
 
 export function rememberPreview(slug, payload, identity) {

@@ -2232,6 +2232,19 @@
     return result?.cells ? result : null;
   }
 
+  /// The reference table of the last preview, with the main file it was read
+  /// from. One object per preview, so the editor keeps the same table until
+  /// the preview draws another page.
+  let previewRefs = $state.raw(null);
+  /// The table the editor resolves references with for a file: the preview's
+  /// own main file, or a file the preview reaches by following its includes.
+  function previewRefsFor(path) {
+    if (!previewRefs || !path) return null;
+    if (path === previewRefs.main) return previewRefs.table;
+    const texts = liveTreeNow().texts;
+    return previewTarget({ open: path, locked: null, texts }).path === previewRefs.main ? previewRefs.table : null;
+  }
+
   /// A loadable URL for a figure in the open project, for the editor's visual markup.
   function visualResultsFiles(path) {
     if (path !== openTextPath) return null;
@@ -3141,6 +3154,9 @@
     rememberPreview: cachePage,
     onRendered: (_identity, projectDigest) => {
       if (!mayEdit) renderedProjectDigest = projectDigest || "";
+    },
+    onRefs: (table, { main }) => {
+      previewRefs = { main, table };
     },
     onEmpty: () => {
       painted.reset({ empty: true });
@@ -5544,7 +5560,7 @@
       {:else if Editor && sourceBound}
         <PanelBoundary name="the source editor">
         <Editor bind:this={editor} editorToolbar searchQuery={searchMarksQuery} {session} format={editorFormat} file={openFile} entry={previewPath} {keys} {completion} {brackets} {latexAssist} {proofing} {dialect} {check} {visual} {cleanView} oncleanview={(value) => cleanView = Boolean(value)} onvisual={showEditorPaneControls ? setVisual : undefined} imageUrl={figureUrlFor}
-                figureEntry={visualRunFormat === "quarto" ? target.state.sourceEntry : ""} resultsFiles={visualResultsFiles} quartoResults={quartoResultsFor} {rules} tracking={tracking || suggestOnly} {suggestOnly} me={trackingMe} {selectedChange} editable={mayEdit}
+                figureEntry={visualRunFormat === "quarto" ? target.state.sourceEntry : ""} resultsFiles={visualResultsFiles} quartoResults={quartoResultsFor} previewRefs={previewRefsFor} {rules} tracking={tracking || suggestOnly} {suggestOnly} me={trackingMe} {selectedChange} editable={mayEdit}
                   annotating={mayEdit && mayChat} onannotate={annotateSource}
                   onbibliography={bibliographyAnalyzed} onchange={outlineTextChanged} oncaret={outlineCaretChanged} onsave={reportPersistence} onquit={showDocumentAlone}
                   oncomment={(id) => focusAnnotation(comments.find((item) => String(item.id) === String(id))?.id, { focus: false })}

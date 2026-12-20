@@ -326,13 +326,15 @@ async function renderBuild(tree, title, { manual = false, exact = false, format:
       return result?.html ? { ...result, html: latexmlWithHouseStyle(result.html, css) } : result;
     }
     latex.ensureProject(project);
-    const { pdf, synctex, diagnostics, seconds, log, attempts, provenance, failure, job, ok, compiledTree, texyonPages } = await latex.compile(tree, { manual, exact, steps, texyonPreview, signal });
+    const { pdf, synctex, diagnostics, seconds, log, attempts, provenance, failure, job, ok, compiledTree, texyonPages, aux } = await latex.compile(tree, { manual, exact, steps, texyonPreview, signal });
     // Keep the output channels explicit. In particular, a failed LaTeX
     // compile has no HTML page; `undefined` would look like a page to callers
     // that use a null check and could replace a previously good preview.
     return {
       html: null,
       ...(texyonPages ? { texyonPages } : {}),
+      // Browser engines only: the `.aux` files a reference table is read from.
+      ...(aux ? { aux } : {}),
       pdf: pdf || null,
       synctex: synctex || null,
       diagnostics: diagnostics || [],
