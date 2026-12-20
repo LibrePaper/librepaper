@@ -599,7 +599,7 @@ function buildResult({ job, attempts, startedAt, ok, pdf = null, synctex = null,
 function auxTexts(outputs, main) {
   const mainAux = `${String(main || "main.tex").replace(/\.[^./]+$/, "")}.aux`;
   const paths = Object.keys(outputs).filter((path) => /\.aux$/i.test(path));
-  paths.sort((a, b) => (b === mainAux) - (a === mainAux));
+  paths.sort((a, b) => Number(b === mainAux) - Number(a === mainAux));
   return paths.map((path) => (typeof outputs[path] === "string" ? outputs[path] : new TextDecoder().decode(outputs[path])));
 }
 

@@ -309,8 +309,8 @@ export function createPreviewRenderer({
             const at = facts();
             if (!record || at.everPainted || !viewCanPublish(at) || staleManual(at)) return;
             const page = record.kind === "pdf"
-              ? { kind: "pdf", sha: record.identity, bytes: new Uint8Array(record.bytes).slice(), ...(Array.isArray(record.aux) ? { aux: record.aux } : {}) }
-              : { kind: "html", html: record.html, ...(Array.isArray(record.sources) ? { sources: record.sources } : {}) };
+              ? { kind: /** @type {const} */ ("pdf"), sha: record.identity, bytes: new Uint8Array(record.bytes).slice(), ...(Array.isArray(record.aux) ? { aux: record.aux } : {}) }
+              : { kind: /** @type {const} */ ("html"), html: record.html, ...(Array.isArray(record.sources) ? { sources: record.sources } : {}) };
             framePreview.publish(page);
             const table = tableOf(page, { format, texts: source.texts });
             if (table) onRefs(table, { main: source.main, identity: record.identity });

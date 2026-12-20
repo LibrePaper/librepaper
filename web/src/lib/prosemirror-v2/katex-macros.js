@@ -67,6 +67,7 @@ function parseDefinition(code, keyword, at) {
 /** Recognize simple macro definitions in one source text, comments excluded. */
 function scanMacros(text) {
   // `provided` names came only from \providecommand: earlier texts keep their own definition.
+  /** @type {Record<string, string>} */
   const macros = {}, provided = new Set();
   Object.defineProperty(macros, provided_, { value: provided });
   if (typeof text !== "string" || text.length > maxScannedLength || !text.includes("\\")) return macros;
@@ -132,7 +133,9 @@ export function createKatexMacros() {
   let scanned = new Map();
   let linked = { main: null, text: null, targets: [] };
   const scan = texts => {
-    const next = new Map(), macros = {};
+    const next = new Map();
+    /** @type {Record<string, string>} */
+    const macros = {};
     for (const text of texts) {
       if (typeof text !== "string") continue;
       const found = next.get(text) ?? scanned.get(text) ?? scanMacros(text);
