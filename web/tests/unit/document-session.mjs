@@ -227,6 +227,7 @@ test("a native Source batch commits both texts before anchors and undoes them to
   const anchors = new AnchorIndex(doc);
   const session = createDocumentSession(doc, { anchors, anchorMemory: new MoveMemory() });
   const source = session.forSource("main", main.id);
+  source.loadAnchors();
   const readTexts = () => [main.toString(), notes.toString()];
   const observedAnchors = [];
   const unsubscribe = doc.subscribe(({ origin }) => {
@@ -272,6 +273,7 @@ test("a failed Source batch drains anchor work and releases its deferred queue",
   const anchors = new AnchorIndex(doc);
   const session = createDocumentSession(doc, { anchors, anchorMemory: new MoveMemory() });
   const source = session.forSource("file", text.id);
+  source.loadAnchors();
   const record = t.mock.method(anchors, "record");
   function remove(from, to) {
     const edits = [{ from, to, insert: "" }];
