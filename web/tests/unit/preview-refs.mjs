@@ -226,6 +226,30 @@ test("LaTeXML cites: multi-key cites read bibliography refnums; a single key tak
   assert.equal(single.cites.has("lamport94"), false);
 });
 
+test("LaTeXML cites keep the preview's displayed text as the whole command, parentheses included", () => {
+  const single = refsFromLatexmlHtml(CITES_HTML, { "main.tex": MAIN_TEX }, ["main.tex"]);
+  assert.equal(single.commands.get(String.raw`\citep{knuth84}`), "(Knuth, 1984)");
+  assert.equal(single.cites.get("knuth84"), "Knuth, 1984");
+
+  const multi = refsFromLatexmlHtml(MAIN_HTML, { "main.tex": MAIN_TEX }, ["main.tex"]);
+  assert.equal(multi.commands.get(String.raw`\cite{knuth84,lamport94}`), "Knuth (1984); Lamport (1994)");
+  assert.equal(multi.commands.get(String.raw`\citep{knuth84}`), "(Knuth, 1984)");
+  assert.equal(multi.commands.get(String.raw`\citet{lamport94}`), "Lamport (1994)");
+
+  const notes = refsFromLatexmlHtml(O2_LINES_6_7_HTML + "\n" + BIB_HTML, { "main.tex": O2_MAIN_TEX }, ["main.tex"]);
+  assert.equal(notes.commands.get(String.raw`\citep[see][]{lamport94,knuth84}`), "(see Lamport, 1994; Knuth, 1984)");
+  assert.equal(notes.commands.get(String.raw`\cite[p.~3]{knuth84}`), "(Knuth, 1984, p. 3)");
+});
+
+test("a LaTeXML missing citation produces no command and no cites entry", () => {
+  const { commands, cites } = refsFromLatexmlHtml(O2_LINES_6_7_HTML + "\n" + BIB_HTML, { "main.tex": O2_MAIN_TEX }, ["main.tex"]);
+  assert.equal(commands.has(String.raw`\cite{ghost}`), false);
+  assert.equal(cites.has("ghost"), false);
+  const partial = '<p><cite class="ltx_cite ltx_citemacro_cite" data-sourcepos="0:8:31-0:8:31">Knuth (<a href="#bib.bib1" title="" class="ltx_ref">1984</a>); <span class="ltx_ref ltx_missing_citation ltx_ref_self">lamport94</span></cite></p>';
+  const { commands: partialCommands } = refsFromLatexmlHtml(partial + "\n" + BIB_HTML, { "main.tex": MAIN_TEX }, ["main.tex"]);
+  assert.equal(partialCommands.size, 0);
+});
+
 test("LaTeXML macro-wrapped, missing and nameref references are skipped; crefs and cites with notes read", () => {
   const html = `${O2_LINES_6_7_HTML}\n${O2_LINE_9_HTML}\n${BIB_HTML}`;
   const { refs, cites, commands } = refsFromLatexmlHtml(html, { "main.tex": O2_MAIN_TEX }, ["main.tex"]);

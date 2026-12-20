@@ -7,7 +7,6 @@
 
 const key = "[\\p{L}\\p{N}_:][\\p{L}\\p{N}_:.+-]*";
 const latexRef = /^\\(ref|autoref|cref|Cref|eqref)\{([^{}]*)\}$/;
-const latexCite = /^\\(?:cite|citep|citet|parencite|textcite|autocite)\*?(?:\[[^[\]{}]*\]){0,2}\{([^{}]*)\}$/;
 const markdownBare = new RegExp(`^-?@(${key})$`, "u");
 const markdownBracket = new RegExp(`^\\[\\s*(-?@${key}(?:\\s*;\\s*-?@${key})*)\\s*\\]$`, "u");
 const typstLabel = /^@([\p{L}\p{N}_][\p{L}\p{N}_.:-]*)$/u;
@@ -52,13 +51,7 @@ export function resolvedText(source, format, table) {
       const joined = texts.join(", ");
       return ref[1] === "eqref" ? `(${joined})` : joined;
     }
-    const cite = latexCite.exec(raw);
-    if (cite) {
-      const names = cite[1].split(",").map(name => name.trim());
-      if (names.some(name => !name)) return null;
-      const texts = resolveAll(names, table, (value, name) => value.cites.get(name) ?? null);
-      return texts ? `[${texts.join("; ")}]` : null;
-    }
+    // Citations come only from the preview's own command text (commands, above): without it the form is unknown.
     return null;
   }
   if (format === "markdown" || format === "quarto") {

@@ -27,7 +27,7 @@ test("LaTeX autoref and cref words come only from the whole-command table entry"
   assert.equal(resolvedText(String.raw`\cref{fig:a,sec-b}`, "latex", withCommands), "figs. 3 and 2.1");
   assert.equal(resolvedText(String.raw`\citet{smith2020}`, "latex", withCommands), "Smith (2020)");
   assert.equal(resolvedText(String.raw`\Cref{fig:a}`, "latex", withCommands), null);
-  assert.equal(resolvedText(String.raw`\citet{jones}`, "latex", withCommands), "[Jones 2019]");
+  assert.equal(resolvedText(String.raw`\citet{jones}`, "latex", withCommands), null);
 });
 
 test("LaTeX eqref wraps the resolved number in parentheses", () => {
@@ -44,13 +44,26 @@ test("one missing key makes the whole object unresolved", () => {
   assert.equal(resolvedText(String.raw`\ref{}`, "latex", table), null);
 });
 
-test("LaTeX citations use citation text, dropping optional notes", () => {
-  assert.equal(resolvedText(String.raw`\cite{smith2020}`, "latex", table), "[Smith 2020]");
-  assert.equal(resolvedText(String.raw`\citep[see][p. 3]{smith2020}`, "latex", table), "[Smith 2020]");
-  assert.equal(resolvedText(String.raw`\textcite[p. 3]{jones}`, "latex", table), "[Jones 2019]");
-  assert.equal(resolvedText(String.raw`\citet{smith2020,jones}`, "latex", table), "[Smith 2020; Jones 2019]");
-  assert.equal(resolvedText(String.raw`\parencite{smith2020, jones}`, "latex", table), "[Smith 2020; Jones 2019]");
-  assert.equal(resolvedText(String.raw`\autocite{smith2020}`, "latex", table), "[Smith 2020]");
+test("LaTeX citations without a whole-command entry stay native: no brackets are invented", () => {
+  assert.equal(resolvedText(String.raw`\cite{smith2020}`, "latex", table), null);
+  assert.equal(resolvedText(String.raw`\citep[see][p. 3]{smith2020}`, "latex", table), null);
+  assert.equal(resolvedText(String.raw`\textcite[p. 3]{jones}`, "latex", table), null);
+  assert.equal(resolvedText(String.raw`\citet{smith2020,jones}`, "latex", table), null);
+  assert.equal(resolvedText(String.raw`\parencite{smith2020, jones}`, "latex", table), null);
+  assert.equal(resolvedText(String.raw`\autocite{smith2020}`, "latex", table), null);
+});
+
+test("LaTeX citations use the preview's displayed text from their commands entry", () => {
+  const cited = {
+    ...table,
+    commands: new Map([
+      [String.raw`\citep{smith2020}`, "(Smith 2020)"],
+      [String.raw`\citep[see][p.~3]{smith2020,jones}`, "(see Smith 2020, p. 3; Jones 2019)"],
+    ]),
+  };
+  assert.equal(resolvedText(String.raw`\citep{smith2020}`, "latex", cited), "(Smith 2020)");
+  assert.equal(resolvedText(String.raw`\citep[see][p.~3]{smith2020,jones}`, "latex", cited), "(see Smith 2020, p. 3; Jones 2019)");
+  assert.equal(resolvedText(String.raw`\citep{smith2020,missing}`, "latex", cited), null);
 });
 
 test("Markdown and Quarto bare citations stay bare", () => {
