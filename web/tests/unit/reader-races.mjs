@@ -291,8 +291,12 @@ const preview = (values = {}) => {
     slug: "doc",
     coordinator: harness.coordinator,
     status,
-    // A delivered page is a painted pane, as Reader's onDelivered records it.
-    framePreview: { publish: (payload, sourceGeneration = null) => { facts.everPainted = true; harness.published.push(payload); harness.publishedSources.push(sourceGeneration); } },
+    // A committed page may be queued until the frame becomes ready.
+    framePreview: { publish(payload, sourceGeneration = null) {
+      if (values.frameReady !== false) facts.everPainted = true;
+      harness.published.push(payload);
+      harness.publishedSources.push(sourceGeneration);
+    } },
     diagnostics: { rendered: (value) => harness.diagnostics.push(value) },
     renderers: values.renderers,
     snapshotDigest: values.snapshotDigest || (async (tree) => `test-render-digest:${JSON.stringify([tree?.main, tree?.texts])}`),
@@ -1815,6 +1819,7 @@ for (const change of ["source", "bookkeeping", "digest-race", "engine", "consent
       facts: { format: "typst", ...extra },
       tree: () => ({ main: "a.typ", texts: { "a.typ": "alpha" }, digests: {} }),
       lastPage: () => stand.promise,
+      frameReady: values.frameReady,
       renderers: {
         formatOf: () => "typst", previewFormatOf: () => "typst",
         producesPdf: () => false,
@@ -1856,6 +1861,17 @@ for (const change of ["source", "bookkeeping", "digest-race", "engine", "consent
     stand.resolve(stored);
     await new Promise((r) => setTimeout(r, 0));
     assert.deepEqual(harness.published.map((p) => p.html), ["<p>new</p>"], "a late stand-in is dropped");
+  }
+  // Before the frame is ready, a real render can already own its queued page.
+  for (const request of ["paint", "compileNow"]) {
+    const { harness, stand } = make({}, { frameReady: false });
+    await harness[request]();
+    assert.equal(harness.facts.everPainted, false);
+    assert.deepEqual(harness.published.map((page) => page.html), ["<p>new</p>"]);
+    stand.resolve(stored);
+    await stand.promise;
+    assert.deepEqual(harness.published.map((page) => page.html), ["<p>new</p>"],
+      `${request} keeps its committed page queued while the frame is unready`);
   }
 }
 console.log("reader-races: an empty frame gets the stored page as a stand-in");

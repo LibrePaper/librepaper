@@ -276,8 +276,7 @@ export function createPreviewRenderer({
         else {
           void lastPage(source.main).then((record) => {
             const at = facts();
-            if (!record || at.disposed || capturedNavigation !== at.navigation || at.everPainted || !at.paintsTheFrame
-                || (manual && (staleManual(at) || coordinator.superseded(guard)))) return;
+            if (!record || at.everPainted || !viewCanPublish(at) || staleManual(at)) return;
             framePreview.publish(record.kind === "pdf"
               ? { kind: "pdf", sha: record.identity, bytes: new Uint8Array(record.bytes).slice() }
               : { kind: "html", html: record.html, ...(Array.isArray(record.sources) ? { sources: record.sources } : {}) });
