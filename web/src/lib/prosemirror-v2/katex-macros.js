@@ -123,15 +123,65 @@ function includeTargets(mainText, base) {
     .map(name => name.trim()).filter(Boolean).map(name => [base + name, `${base + name}.tex`, `${base + name}.sty`]));
 }
 
+/** Only \input and \include, for finding the entry file that pulls the edited file in. */
+const inputs = /\\(?:input|include)\s*(?:\[[^\]]*\]\s*)?\{([^{}]*)\}/g;
+// Discovery examines no more than this many project files, so a large project cannot stall typing.
+const discoveryLimit = 200;
+
+/** The first candidate of each include slot that is another project text, read in order. */
+function includedTexts(targets, texts, skip) {
+  const found = [];
+  for (const candidates of targets) {
+    const file = candidates.find(candidate => !skip.includes(candidate) && Object.hasOwn(texts, candidate) && typeof texts[candidate] === "string");
+    if (file) found.push(texts[file]);
+  }
+  return found;
+}
+
+/** The first text with \begin{document} that \input's or \include's the edited file, or null. */
+function discoverEntry(texts, main) {
+  const bare = main.replace(/\.tex$/, "");
+  let examined = 0;
+  for (const path of Object.keys(texts)) {
+    if (path === main) continue;
+    if (++examined > discoveryLimit) break;
+    const text = texts[path];
+    if (typeof text !== "string" || text.length > maxScannedLength || !text.includes("\\begin{document}")) continue;
+    const base = path.slice(0, path.lastIndexOf("/") + 1);
+    for (const [, names] of projectComments(text, "latex").text.matchAll(inputs))
+      if (names.split(",").some(name => [main, bare].includes(base + name.trim()))) return path;
+  }
+  return null;
+}
+
 /**
  * A memoizing macro set for one editor. Texts are rescanned only when they change identity,
  * so typing rescans only the current source.
  * @returns {{scan: (texts: string[]) => {macros: Record<string, string>, key: string},
- *   resolve: (source: string, format: string, getProject?: () => {main: string, texts: Record<string, string>} | null) => {macros: Record<string, string>, key: string}}}
+ *   resolve: (source: string, format: string, getProject?: () => {main: string, entry?: string, texts: Record<string, string>} | null) => {macros: Record<string, string>, key: string}}}
  */
 export function createKatexMacros() {
   let scanned = new Map();
+  // One-slot memos: include lists of the edited file and of the entry file, and the discovered entry.
   let linked = { main: null, text: null, targets: [] };
+  let linkedEntry = { main: null, text: null, targets: [] };
+  let discovered = { main: null, paths: null, values: null, entry: null };
+  const linkTargets = (slot, path, text) => {
+    if (slot.main !== path || slot.text !== text) {
+      const base = path.slice(0, path.lastIndexOf("/") + 1);
+      Object.assign(slot, { main: path, text, targets: includeTargets(text, base) });
+    }
+    return slot.targets;
+  };
+  // The entry is the declared one when it is another project text; otherwise it is discovered, memoized until the texts change.
+  const entryOf = (texts, main, declared) => {
+    if (typeof declared === "string" && declared !== main && Object.hasOwn(texts, declared) && typeof texts[declared] === "string") return declared;
+    const paths = Object.keys(texts), values = paths.map(path => texts[path]);
+    const same = discovered.main === main && discovered.paths?.length === paths.length
+      && paths.every((path, i) => path === discovered.paths[i] && values[i] === discovered.values[i]);
+    if (!same) Object.assign(discovered, { main, paths, values, entry: discoverEntry(texts, main) });
+    return discovered.entry;
+  };
   const scan = texts => {
     const next = new Map();
     /** @type {Record<string, string>} */
@@ -149,25 +199,23 @@ export function createKatexMacros() {
   return {
     scan,
     /**
-     * Macros for the editor source. In LaTeX the main file and its one-level includes come first,
-     * so the text being edited wins.
+     * Macros for the editor source. In LaTeX the project's entry file (declared, or discovered as the
+     * file that includes the edited one) and their one-level includes come first, then the edited file's
+     * own text and includes, then the source, so each later definition wins.
      */
     resolve(source, format, getProject) {
       const project = format === "latex" ? getProject?.() : null;
       const mainText = project?.main && project.texts && Object.hasOwn(project.texts, project.main) ? project.texts[project.main] : null;
       if (typeof mainText !== "string") return scan([source]);
       const { main, texts } = project;
-      // Only the include list depends on the main file's text; resolve it against the current files each time.
-      if (linked.main !== main || linked.text !== mainText) {
-        const base = main.slice(0, main.lastIndexOf("/") + 1);
-        linked = { main, text: mainText, targets: includeTargets(mainText, base) };
-      }
       const found = [];
-      for (const candidates of linked.targets) {
-        const file = candidates.find(candidate => candidate !== main && Object.hasOwn(texts, candidate) && typeof texts[candidate] === "string");
-        if (file) found.push(texts[file]);
+      const entry = entryOf(texts, main, project.entry);
+      if (entry) {
+        const entryText = texts[entry];
+        found.push(...includedTexts(linkTargets(linkedEntry, entry, entryText), texts, [main, entry]), entryText);
       }
-      return scan([...found, mainText, source]);
+      found.push(...includedTexts(linkTargets(linked, main, mainText), texts, [main]), mainText, source);
+      return scan(found);
     },
   };
 }
