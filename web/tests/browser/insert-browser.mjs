@@ -20,7 +20,7 @@ writeFileSync(entry, `
 import { tick } from ${imp("node_modules/svelte/src/index-client.js")};
 import { createClassComponent } from ${imp("node_modules/svelte/src/legacy/legacy-client.js")};
 import { EditorView } from ${imp("node_modules/@codemirror/view/dist/index.js")};
-import { EditorSelection } from ${imp("node_modules/@codemirror/state/dist/index.js")};
+import { Compartment, EditorSelection, EditorState, StateEffect } from ${imp("node_modules/@codemirror/state/dist/index.js")};
 import { undo as loroUndo } from ${imp("vendor/loro-codemirror/undo.ts")};
 import Editor from ${imp("src/components/Editor.svelte")};
 import InsertMenu from ${imp("src/components/InsertMenu.svelte")};
@@ -95,6 +95,27 @@ window.atomicSetupCheck=async()=>{
   fromAPeer(session.doc, (peer)=>peer.getMap("files").get(chapter).insert(3,'PEER')); await tick();
   const conflict=component.applyInsertResult({text:'BAD'},selectionContext);
   return {applied,undone,conflict,text:session.textOf(chapter).toString()};
+};
+window.refusedSourceInsertCheck=async()=>{
+  await setupInsert('latex','Before AFTER');
+  const notesPath='refused-source-insert.tex';
+  const notes=session.addText(notesPath,'Notes OLD end');
+  window.selectInsert(7);
+  const filter=new Compartment();
+  view().dispatch({effects:StateEffect.appendConfig.of(filter.of(EditorState.changeFilter.of(() => false)))});
+  const context=component.getInsertContext();
+  const result={text:'INSERTED ',additionalEdits:[{path:notesPath,from:6,to:9,insert:'NEW'}]};
+  const sources=()=>[view().state.doc.toString(),session.textOf(file).toString(),session.textOf(notes).toString()];
+  const refused=component.applyInsertResult(result,context);
+  await tick();
+  const afterRefusal=sources();
+  view().dispatch({effects:filter.reconfigure([])});
+  const retried=component.applyInsertResult(result,context);
+  await tick();
+  const afterRetry=sources();
+  window.undoInsert();
+  await tick();
+  return {refused,afterRefusal,retried,afterRetry,afterUndo:sources()};
 };
 window.trackedMultiFileInsertCheck=async()=>{
   await setupInsert('latex','\\\\documentclass{article}\\n\\\\begin{document}\\nMain source\\n\\\\end{document}');
@@ -739,6 +760,13 @@ try {
   assert.equal(visualEdit.afterStale,visualEdit.paste);
   await evaluate("setupInsert('markdown','Before')");await evaluate("selectInsert(6)");await choose("footnote");await until("footnote inserted",()=>evaluate("insertState().text.includes('[^note-1]')"),5000);assert.match((await evaluate("insertState()")).text,/^Before\[\^note-1\]\n\n\[\^note-1\]: Note\./);
   assert.deepEqual(await evaluate("atomicSetupCheck()"),{applied:true,undone:true,conflict:false,text:"BEFPEERORE AFTER"});
+  assert.deepEqual(await evaluate("refusedSourceInsertCheck()"), {
+    refused: false,
+    afterRefusal: ["Before AFTER", "Before AFTER", "Notes OLD end"],
+    retried: true,
+    afterRetry: ["Before INSERTED AFTER", "Before INSERTED AFTER", "Notes NEW end"],
+    afterUndo: ["Before AFTER", "Before AFTER", "Notes OLD end"],
+  }, "Source Insert leaves both files unchanged when the active edit is filtered, then retries and undoes both files together");
   const insertedSource = "Header\nBefore AFTER priorX\n";
   for (const keys of ["default", "vim"]) {
     const sourceBatch = await evaluate(`sourceBatchAfterVisualCheck(${JSON.stringify(keys)})`);

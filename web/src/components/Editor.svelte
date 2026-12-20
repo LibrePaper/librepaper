@@ -734,9 +734,7 @@
     return zoteroEntries(await searchZotero(query));
   }
 
-  // Preflight every file before writing. Apply auxiliary files before the
-  // visible command, so a refused auxiliary write cannot leave a snippet
-  // inserted while its caller receives a failure and retries the insertion.
+  // Preflight the active transaction and every auxiliary file before writing.
   function applySourceFileEdits(doc, activeFile, edits, prepareActive) {
     const sourceView = view;
     const owner = documentSession;
@@ -747,6 +745,7 @@
 
     const changes = state.changes(edits.get(activeFile) ?? []);
     const transaction = prepareActive(state, changes);
+    if (transaction === false) return false;
     const offscreen = [];
     for (const [id, fileEdits] of edits) {
       if (id === activeFile) continue;
@@ -758,9 +757,9 @@
     }
 
     const applied = owner.runSourceBatch(() => {
-      for (const write of offscreen) if (!write()) return false;
       if (view !== sourceView || sourceView.state !== state || !canWriteOffscreen(doc)) return false;
       if (transaction) sourceView.dispatch(transaction);
+      for (const write of offscreen) if (!write()) return false;
       return true;
     });
     if (applied && tracked) pruneTrackedRecords(doc);
@@ -1862,6 +1861,14 @@
     return true;
   }
 
+  /** @param {EditorState} state @param {string} insert @param {number} from @param {number} to */
+  function expandInsertSnippet(state, insert, from, to) {
+    /** @type {Transaction | undefined} */
+    let expansion;
+    snippet(snippetTemplate(insert))({ state, dispatch: transaction => { expansion = transaction; } }, null, from, to);
+    return expansion;
+  }
+
   function applyVisualInsert(result, capturedContext, plans, showingKey, from, to, focus) {
     const context = visualBatchContext();
     if (!context) return false;
@@ -1895,12 +1902,7 @@
             selection: { anchor: insertionStart, head: insertionEnd },
             extensions: EditorState.allowMultipleSelections.of(true),
           });
-          /** @type {Transaction[]} */
-          const expansions = [];
-          snippet(snippetTemplate(insert))({
-            state, dispatch: transaction => expansions.push(transaction),
-          }, null, insertionStart, insertionEnd);
-          const expansion = expansions[0];
+          const expansion = expandInsertSnippet(state, insert, insertionStart, insertionEnd);
           if (!expansion) return false;
           snippetExpansion = expansion;
           expansion.changes.iterChanges((_from, _to, _start, _end, text) => {
@@ -2006,28 +2008,32 @@
     for (let i = 1; i < changes.length; i++) if (changes[i - 1].to > changes[i].from) return false;
 
     const applied = applySourceFileEdits(doc, showing, sourceEdits, (state, activeChanges) => {
-      if (!result.snippet) {
-        const selection = insertResultSelection(insertionStart, result.text, result.selection, toLf);
-        return state.update({ changes: activeChanges, selection, effects: EditorView.scrollIntoView(selection.head) });
+      let changes = activeChanges;
+      const { anchor, head } = insertResultSelection(insertionStart, result.text, result.selection, toLf);
+      let selection = EditorSelection.single(anchor, head);
+      /** @type {readonly import("@codemirror/state").StateEffect<unknown>[]} */
+      let effects = [];
+      if (result.snippet) {
+        // Expand on the state after setup, then compose both changes into one
+        // Source transaction. The snippet effects keep their field navigation.
+        const insertionEnd = insertionStart + to - from;
+        const setup = state.update({
+          changes: activeChanges,
+          selection: { anchor: insertionStart, head: insertionEnd },
+          filter: false,
+        });
+        const expansion = expandInsertSnippet(setup.state, insert, insertionStart, insertionEnd);
+        if (!expansion) return false;
+        changes = activeChanges.compose(expansion.changes);
+        selection = expansion.newSelection;
+        effects = expansion.effects;
       }
-
-      // Expand on the state after setup, then compose both changes into one
-      // Source transaction. The snippet effects keep their field navigation.
-      const insertionEnd = insertionStart + to - from;
-      const setup = state.update({ changes: activeChanges, selection: { anchor: insertionStart, head: insertionEnd } });
-      /** @type {Transaction[]} */
-      const expansions = [];
-      snippet(snippetTemplate(insert))({
-        state: setup.state,
-        dispatch: transaction => expansions.push(transaction),
-      }, null, insertionStart, insertionEnd);
-      const expansion = expansions[0];
-      if (!expansion) return setup;
-      return state.update({
-        changes: activeChanges.compose(expansion.changes),
-        selection: expansion.newSelection,
-        effects: [...expansion.effects, EditorView.scrollIntoView(expansion.newSelection.main.head)],
+      const transaction = state.update({
+        changes,
+        selection,
+        effects: [...effects, EditorView.scrollIntoView(selection.main.head)],
       });
+      return transaction.newDoc.eq(changes.apply(state.doc)) ? transaction : false;
     });
     if (!applied) return false;
     releaseInsertContext(capturedContext);
