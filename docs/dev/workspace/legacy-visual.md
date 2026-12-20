@@ -43,13 +43,21 @@ test and benchmark entry points, and build references outside `web/`.
 | `visual/fold-finders.js` | Paper format adapters and direct fold finder tests |
 
 The paper golden generator, its five snapshots and the Typst block benchmark
-were retired with their adapters. The examples remain available to the visual
-token goldens and live editor fixtures. The LaTeXML fragment benchmark calls
+were retired with their adapters. The example sources remain available to
+the live editor fixtures and the Markdown token corpus. The LaTeXML fragment benchmark calls
 the live `latex/html.js` adapter directly and remains available.
 
 `paper/typst-renderer.js` remains in the live graph. The loader in
 `prosemirror-shared/engines.js` supplies it to the native Typst renderer in
 `prosemirror-v2/view.js`. The Typst renderer tests retain coverage of layout,
 MathML, missing packages and assets, and asynchronous preparation.
-The Markdown tokenizer used by tasks and visual token goldens, the LaTeX
-metadata helpers used by the document index and the live Typst engine remain.
+The Markdown tokenizer used by tasks and the Markdown token goldens remains,
+along with the LaTeX metadata helpers used by the document index.
+
+## Legacy language tokenizers
+
+The LaTeX, Org and Typst modules under `visual-markup/languages/` served
+the legacy token corpus and unit tests. Their command catalogs, figure
+overlays and table adapters retired with the tokenizers. The live Visual
+editor has its own parsers and editing engine. The shared pipe table tests
+still exercise Org cell parsing, alignment rules and formula-line boundaries.
