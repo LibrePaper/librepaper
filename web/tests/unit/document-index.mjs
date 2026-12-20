@@ -260,6 +260,16 @@ test("rename returns null when it cannot apply", () => {
   assert.equal(planRename(project, "main.tex", 0, "other").edits, null);
 });
 
+test("rename refuses stale target identities", () => {
+  const project = buildProject();
+  assert.deepEqual(planRename(project, "main.tex", nameA[0], "fig:new", { name: "fig:b", namespace: "label" }), {
+    problem: "invalid", edits: null,
+  });
+  assert.deepEqual(planRename(project, "main.tex", nameA[0], "fig:new", { name: "fig:a", namespace: "footnote" }), {
+    problem: "invalid", edits: null,
+  });
+});
+
 test("hover shows label titles and citation targets", () => {
   const project = buildProject();
   assert.deepEqual(hover(project, "main.tex", refAName[0]), {
