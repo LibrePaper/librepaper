@@ -58,7 +58,7 @@ const capabilityChanged = (saved, latest) => CAPABILITY_FIELDS.some((field) => s
  * onPeers?: (count: number) => void, onState?: (state: CollaborationState) => void,
  * onSession?: (session: ReaderSession) => void,
  * onDocumentChanged?: (reason: string, latest?: CollaborationDocument) => void,
- * onUnjoinable?: (info: { empty: boolean }) => void,
+ * onUnjoinable?: (info: { empty: boolean, serverFirst?: true }) => void,
  * onFiles?: (events: DirectoryEvents, session: ReaderSession, by?: string) => void,
  * onAwareness?: (session: ReaderSession) => void,
  * sourceSync?: boolean, standalone?: boolean, retryMs?: number, setTimer?: typeof setTimeout, clearTimer?: typeof clearTimeout,

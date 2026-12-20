@@ -2097,3 +2097,52 @@ test("projected text paths follow pending, imported and rules changes", () => {
     session.leave();
   }
 });
+
+test("a terminal short requests server-first retry only for a healthy, durable cache", async () => {
+  const { base, head } = sourceLog();
+  const cases = [
+    { name: "covered cache", retry: true },
+    { name: "no durable coverage", omitDurable: true },
+    { name: "unacknowledged local edit", edit: true },
+    { name: "pending local persistence", writing: true },
+    { name: "failed hydration", failHydration: true },
+    { name: "failed cache", facts: { failed: true } },
+    { name: "failed access scope", facts: { secondaryError: "unread suggestions" } },
+    { name: "deferred cache", facts: { deferredPieces: 1 } },
+    { name: "no hydrated copy", facts: { found: false } },
+  ];
+  for (const scenario of cases) {
+    const calls = [];
+    let discardCount = 0;
+    const session = createProjectSession({
+      send() {},
+      onUnjoinable: info => calls.push(info),
+      persistence: {
+        open(doc, events) {
+          doc.import(base);
+          const hydration = Promise.resolve().then(() => {
+            if (scenario.failHydration) events.failed(new Error("could not inspect cache"));
+            else events.hydrated();
+            if (scenario.writing) events.writing();
+          });
+          return {
+            hydration,
+            hydrationFacts: () => ({ found: true, deferredPieces: 0, ...scenario.facts }),
+            discard() { discardCount++; },
+          };
+        },
+      },
+    });
+    try {
+      if (scenario.edit) session.addText("unsent.md", "local work");
+      const vector = encode(head.encode());
+      await session.rows({ protocol: "librepaper.room.v3", vector,
+        durableVector: scenario.omitDurable ? undefined : vector, updates: [] });
+      assert.equal(session.joined, false, scenario.name);
+      assert.deepEqual(calls, [scenario.retry ? { empty: false, serverFirst: true } : { empty: false }], scenario.name);
+      assert.equal(discardCount, 0, scenario.name);
+    } finally {
+      session.leave();
+    }
+  }
+});

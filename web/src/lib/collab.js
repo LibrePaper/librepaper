@@ -6,7 +6,7 @@ import { durableProjectPersistence } from "./offline-persistence.js";
 import { projectIdentity, SUGGESTER_ACCESS } from "./project-identity.js";
 import { presenceColour } from "./presence-colour.js";
 import { createProjectSession, randomPresenceId } from "./project-session.js";
-import { keyFor } from "./storage.js";
+import { keyFor, rejoinKey, SERVER_FIRST_REJOIN } from "./storage.js";
 
 export { uniquePresences } from "./project-session.js";
 
@@ -30,6 +30,20 @@ function browserPresenceId() {
 // document's CRDT must not become part of the new one. Identity carries the
 // creation time and the origin, so it cannot collide that way -- and a project
 // without one simply goes uncached rather than risking the wrong history.
+
+/** Consume the Reader's one-shot server-first hydration request.
+ * @param {string} slug
+ */
+function consumeServerFirstRetry(slug) {
+  try {
+    const key = rejoinKey(slug);
+    if (sessionStorage.getItem(key) !== SERVER_FIRST_REJOIN) return false;
+    sessionStorage.setItem(key, "1");
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 function browserReferenceFetcher({ slug, key = "", fetcher = globalThis.fetch }) {
   return async (reference) => {
@@ -68,7 +82,7 @@ export function join({ slug, documentId = "", createdAt = "", key = "", persiste
     && typeof indexedDB !== "undefined"
     ? durableProjectPersistence(primaryIdentity, globalThis.indexedDB,
       identity && !options.suggestOnly ? legacyIdentity : null,
-      options.suggestOnly ? null : suggesterIdentity)
+      options.suggestOnly ? null : suggesterIdentity, consumeServerFirstRetry(slug))
     : persistence;
   const project = createProjectSession({
     ...options,

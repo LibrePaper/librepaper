@@ -65,9 +65,11 @@
   import {
     LINKED,
     PDF_INVERT,
+    SERVER_FIRST_REJOIN,
     linkFor,
     markViewed,
     read,
+    rejoinKey,
     takeLinkKey,
     write,
   } from "../lib/storage.js";
@@ -179,14 +181,13 @@
   // when the demo starts so that no other reader loads the template sources.
   const DEMO = location.pathname === "/try";
   const SLUG = DEMO ? "try-librepaper" : location.pathname.split("/")[2];
-  // Set when a join ends terminally short with nothing local to lose, so the
-  // page reloads once for a fresh start. Per tab (sessionStorage), cleared once
-  // a join completes, so a second failure is shown rather than looping.
-  const REJOIN_KEY = `librepaper:rejoin:${SLUG}`;
-  function rejoinReload() {
+  // Retry a terminally short join once per tab. The browser adapter consumes
+  // the server-first marker when it opens the retained copy on that retry.
+  const REJOIN_KEY = rejoinKey(SLUG);
+  function rejoinReload(serverFirst = false) {
     try {
       if (sessionStorage.getItem(REJOIN_KEY)) return false;
-      sessionStorage.setItem(REJOIN_KEY, "1");
+      sessionStorage.setItem(REJOIN_KEY, serverFirst ? SERVER_FIRST_REJOIN : "1");
     } catch {
       return false;
     }
@@ -378,11 +379,11 @@
       if (latest?.document_id && latest.document_id === doc.document_id) confirmedOfflineRole = latest;
       void reloadAfterClose();
     },
-    onUnjoinable: ({ empty }) => {
+    onUnjoinable: ({ empty, serverFirst }) => {
       joinFailed = true;
       // Diagnostic record only: what the reader sees below is unchanged.
       warn(empty ? "document is empty" : "document cannot be joined", "reader:unjoinable");
-      if (empty && rejoinReload()) return;
+      if ((empty || serverFirst) && rejoinReload(serverFirst)) return;
       say(m.reader_unjoinable(), { kind: "problem", id: "reader:unjoinable" });
     },
     localStorageFailed: (error) => {

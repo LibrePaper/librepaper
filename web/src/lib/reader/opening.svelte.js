@@ -60,7 +60,7 @@ import { createReaderCollaboration } from "./collaboration.js";
  *   onFiles?: (events: any, session: any, by?: string) => void,
  *   onAwareness?: (session: any) => void,
  *   onDocumentChanged?: Parameters<typeof createReaderCollaboration>[0]["onDocumentChanged"],
- *   onUnjoinable?: (info: { empty: boolean }) => void,
+ *   onUnjoinable?: (info: { empty: boolean, serverFirst?: true }) => void,
  *   localStorageFailed?: (error: string) => void,
  *   suggestionsUnavailable?: (error: string) => void,
  *   paint?: () => void,

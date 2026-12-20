@@ -164,7 +164,7 @@ export function uniquePresences(states, { localClient = null, localTab = "" } = 
  * send: (message: SessionMessage) => unknown,
  * onPeers?: (count: number) => void,
  * onState?: (state: SessionState) => void,
- * onUnjoinable?: (info: { empty: boolean }) => void,
+ * onUnjoinable?: (info: { empty: boolean, serverFirst?: true }) => void,
  * name?: string,
  * accountId?: string,
  * mayEdit?: boolean,
@@ -940,16 +940,24 @@ export function createProjectSession({
   /// A join that ended short with no frame left to complete it. Nothing else
   /// retries, so the editor would hang with the socket open. If this browser
   /// has applied nothing, its offline copy is the poisoned thing and is
-  /// discarded so a fresh start can succeed; otherwise local work exists and
-  /// nothing destructive is done. Reported at most once per session.
+  /// discarded so a fresh start can succeed. A fully covered cache can instead
+  /// retry with the server base loaded first while keeping its local copy. Reported at most once per session.
   let unjoinableReported = false;
   function reportUnjoinable() {
     if (unjoinableReported) return;
     unjoinableReported = true;
     // The live graph excludes deferred edits and any copy hydration could not inspect.
     const facts = persister?.hydrationFacts?.();
-    const empty = doc.oplogVersion().toJSON().size === 0
+    const version = doc.oplogVersion();
+    const hasState = version.toJSON().size > 0;
+    const empty = !hasState
       && hydration !== "failed" && !facts?.failed && !facts?.secondaryError && !facts?.deferredPieces;
+    const coverage = durableCoverage?.compare(version);
+    const serverFirst = hasState && hydration === "done" && hydrationCaptured && facts?.found === true
+      && local && localPending === 0 && !localError
+      && !facts.failed && !facts.secondaryError && facts.deferredPieces === 0 && !facts.pendingPeers
+      && deferredReplayed !== "pending" && deferredReplayed !== "failed"
+      && (coverage === 0 || coverage === 1) && coveredByDurable();
     void (async () => {
       if (empty) {
         try {
@@ -959,7 +967,7 @@ export function createProjectSession({
         }
       }
       if (left) return;
-      onUnjoinable({ empty });
+      onUnjoinable(serverFirst ? { empty, serverFirst: true } : { empty });
     })();
   }
 
