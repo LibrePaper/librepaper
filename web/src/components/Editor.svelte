@@ -1254,7 +1254,8 @@
     if (!editable || !session || !id || !edits?.length) return refusedReplacement;
     if (id === showing && !fileTarget?.isCurrent()) return refusedReplacement;
     if (useProseMirror) return applyVisualExternalEdits(new Map([[id, edits]]), null, { allowLoadingPane: true });
-    if (!view) return refusedReplacement;
+    const owner = documentSession;
+    if (!view || !owner) return refusedReplacement;
     // Supply edits in ascending order to avoid repeated change composition.
     const sorted = [...edits].sort((a, b) => a.from - b.from);
     const text = getTextFromDoc(id);
@@ -1267,18 +1268,17 @@
       if (state.readOnly || state.doc.toString() !== before) return refusedReplacement;
       const changes = state.changes(sorted);
       const expected = changes.apply(state.doc).toString();
-      const owner = documentSession;
-      const revision = owner?.textRevision(text.id);
-      sourceView.dispatch({ changes });
+      const revision = owner.textRevision(text.id);
+      owner.runSourceBatch(() => sourceView.dispatch({ changes }));
       const after = text.toString();
       return {
         accepted: binding.isCurrent() && expected === after,
-        committed: after !== before || owner?.textRevision(text.id) !== revision,
+        committed: after !== before || owner.textRevision(text.id) !== revision,
       };
     }
     const write = prepareOffscreen(id, text, sorted);
     if (!write) return refusedReplacement;
-    const { accepted, committed = false } = write();
+    const { accepted, committed = false } = owner.runSourceBatch(write);
     if (accepted && tracked) pruneTrackedRecords(session.doc);
     return { accepted, committed };
   }
