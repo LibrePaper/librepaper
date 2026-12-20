@@ -11,6 +11,41 @@ const entries = selectedEntries(loadCorpus()).filter(entry => entry.language !==
 if (entries.some(entry => entry.language === "org")) await loadOrgSyntaxForTests();
 if (entries.some(entry => entry.language === "typst")) await loadTypstSyntaxForTests();
 
+// Representative prose shared by the paired templates. Keep package-specific
+// setup and intentionally opaque fixtures covered by the range checks below.
+const templateProse = new Map([
+  ["article/main", "This paper asks how much a simple model can recover"],
+  ["book/chapters/01-introduction", "This chapter sets out the question the book answers"],
+  ["book/chapters/02-methods", "This chapter describes the estimators and the assumptions behind them"],
+  ["book/chapters/03-results", "This chapter reports the simulation results"],
+  ["book/chapters/appendix", "This appendix derives the variance"],
+  ["handout/main", "By the end of this handout you should be able to"],
+  ["tufte/main", "Every mark on a page should earn its place"],
+]);
+const editableExamples = new Map([
+  ["docs/examples/tutorial-latex/librepaper.tex", "Welcome to LibrePaper. Edit this sentence in the browser"],
+  ["docs/examples/tutorial-typst/librepaper.typ", "Welcome to LibrePaper. Edit this sentence in the browser"],
+  ["web/src/templates/blank/latex/main.tex", "Your content here."],
+  ["web/src/templates/blank/org/main.org", "Write here."],
+  ["web/src/templates/book/latex/main.tex", "This book collects the chapters of a single project"],
+  ["web/src/templates/letter/typst/main.typ", "Thank you for your invitation to speak"],
+  ["web/src/templates/slides/typst/main.typ", "Survey response rates have fallen for two decades."],
+  ["web/tests/fixtures/typst-corpus/paper.typ", "This fixture exercises imported definitions"],
+]);
+
+function assertEditableSnippet(source, nativeFields, snippet) {
+  const from = source.indexOf(snippet);
+  assert.notEqual(from, -1, `fixture no longer contains "${snippet}"`);
+  const to = from + snippet.length;
+  let coveredTo = from;
+  for (const { field } of nativeFields) {
+    if (field.from > coveredTo) break;
+    coveredTo = Math.max(coveredTo, field.to);
+    if (coveredTo >= to) return;
+  }
+  assert.fail(`"${snippet}" must be editable in Visual`);
+}
+
 function assertRange({ from, to }, length, description) {
   assert.ok(Number.isInteger(from) && Number.isInteger(to) && from >= 0 && from <= to && to <= length,
     `${description} has invalid range [${from}, ${to}) for length ${length}`);
@@ -20,7 +55,7 @@ for (const entry of entries) {
   test(`Visual PM corpus: ${entry.path}`, () => {
     const source = readCorpusSource(entry);
     const snapshot = parseDocument(source, entry.language);
-    const { doc, objects, visualFields } = projection(snapshot);
+    const { doc, nativeFields, objects, visualFields } = projection(snapshot);
     assert.ok(doc.childCount > 0);
 
     for (const { field, range } of visualFields) {
@@ -40,6 +75,9 @@ for (const entry of entries) {
     });
     assert.ok(objects.size || visualFields.some(({ field }) => field.text.trim()),
       "the fixture projects editable text or a protected source object");
+    const template = /^web\/src\/templates\/([^/]+)\/(?:latex|typst)\/(.+)\.(?:tex|typ)$/.exec(entry.path);
+    const snippet = editableExamples.get(entry.path) ?? (template && templateProse.get(`${template[1]}/${template[2]}`));
+    if (snippet) assertEditableSnippet(source, nativeFields, snippet);
   });
 }
 
