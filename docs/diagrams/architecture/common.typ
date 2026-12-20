@@ -1,7 +1,7 @@
 #import "@preview/fletcher:0.5.8" as fletcher: diagram, node, edge
 
 #let setup(body) = {
-  set page(width: auto, height: auto, margin: 6pt, fill: none)
+  set page(width: auto, height: auto, margin: 6pt, fill: white)
   set text(font: "Inter", size: 10pt, fill: rgb("#1a211e"))
   body
 }
