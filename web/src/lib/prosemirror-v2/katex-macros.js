@@ -1,6 +1,7 @@
 import { balancedGroupEnd } from "../prosemirror-shared/inline-scanner.js";
 import { projectComments } from "../prosemirror-shared/comments.js";
 
+const provided_ = Symbol("provided");
 // Longer texts are never scanned, so a pathological file cannot stall typing.
 const maxScannedLength = 2_000_000;
 const space = (source, at) => { while (/\s/.test(source[at] || "")) at++; return at; };
@@ -65,7 +66,9 @@ function parseDefinition(code, keyword, at) {
 
 /** Recognize simple macro definitions in one source text, comments excluded. */
 function scanMacros(text) {
-  const macros = {};
+  // `provided` names came only from \providecommand: earlier texts keep their own definition.
+  const macros = {}, provided = new Set();
+  Object.defineProperty(macros, provided_, { value: provided });
   if (typeof text !== "string" || text.length > maxScannedLength || !text.includes("\\")) return macros;
   // Most keystrokes land in text with no definitions: skip the comment pass then.
   starter.lastIndex = 0;
@@ -89,7 +92,10 @@ function scanMacros(text) {
     if (!definition) continue;
     starter.lastIndex = definition.end;
     // \providecommand and its document form never replace an existing definition.
-    if (/^[Pp]rovide/.test(keyword) && Object.hasOwn(macros, definition.name)) continue;
+    if (/^[Pp]rovide/.test(keyword)) {
+      if (Object.hasOwn(macros, definition.name)) continue;
+      provided.add(definition.name);
+    } else provided.delete(definition.name);
     macros[definition.name] = definition.value;
   }
   return macros;
@@ -131,7 +137,8 @@ export function createKatexMacros() {
       if (typeof text !== "string") continue;
       const found = next.get(text) ?? scanned.get(text) ?? scanMacros(text);
       next.set(text, found);
-      Object.assign(macros, found);
+      for (const [name, value] of Object.entries(found))
+        if (!found[provided_]?.has(name) || !Object.hasOwn(macros, name)) macros[name] = value;
     }
     scanned = next;
     return { macros, key: katexMacroKey(macros) };
