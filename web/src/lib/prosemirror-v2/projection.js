@@ -1,6 +1,6 @@
 import { indentation } from "./indentation.js";
 import { continuesLine } from "./softbreak.js";
-import { Schema } from "prosemirror-model";
+import { Fragment, Schema } from "prosemirror-model";
 
 export const roleClasses = {
   title: "pm-document-title pmv2-document-title", subtitle: "pmv2-document-subtitle",
@@ -222,4 +222,45 @@ export function projection(snapshot, previousDoc = null) {
     if (nativeFields.length === visualFields.length && nativeFields.every((entry, index) => entry === visualFields[index])) nativeFields = visualFields;
   }
   return { doc, objects, nativeFields, visualFields, tasks, context: context.join("\0") };
+}
+
+/** Increment the projection for one character edit in a plain top-level prose block. */
+export function incrementalProjection(previous, snapshot, index, change) {
+  if (!previous || previous.nativeFields !== previous.visualFields || previous.tasks?.length ||
+      previous.visualFields.length !== snapshot.fields.length) return null;
+  const oldBlockNode = previous.doc?.maybeChild(index), newBlock = snapshot.blocks?.[index];
+  if (!oldBlockNode || !newBlock || newBlock.kind !== "prose" || newBlock.task ||
+      newBlock.children?.length || newBlock.role || oldBlockNode.type !== schema.nodes.paragraph ||
+      oldBlockNode.attrs.kind !== "prose" || oldBlockNode.childCount !== 1) return null;
+  const newBlockFields = newBlock.inline;
+  if (newBlockFields?.length !== 1) return null;
+  const newField = newBlockFields[0];
+  const fieldIndex = Number(newField.id?.slice(1));
+  const oldEntry = previous.visualFields[fieldIndex], oldField = oldEntry?.field;
+  if (!oldEntry || !Number.isInteger(fieldIndex) || fieldIndex < 0 || oldField.id !== newField.id ||
+      oldField.kind !== "prose" || oldField.marks?.length || oldField.extents?.length || oldField.task ||
+      newField.kind !== "prose" || newField.marks?.length || newField.extents?.length || newField.task) return null;
+  const oldText = visibleText(oldField);
+  if (oldBlockNode.firstChild.text !== oldText || oldBlockNode.firstChild.marks.length) return null;
+  const offset = change.from - oldField.from;
+  if (oldText.slice(offset, offset + change.expected.length) !== change.expected) return null;
+  const nextText = visibleText(newField);
+  if (nextText.length !== oldText.length + change.insert.length - change.expected.length ||
+      nextText !== oldText.slice(0, offset) + change.insert + oldText.slice(offset + change.expected.length)) return null;
+  const delta = change.insert.length - change.expected.length;
+  const newNode = oldBlockNode.copy(Fragment.from(nextText ? schema.text(nextText) : []));
+  const doc = previous.doc.copy(previous.doc.content.replaceChild(index, newNode));
+  const visualFields = previous.visualFields.map((entry, i) => {
+    const field = snapshot.fields[i];
+    const shift = i > fieldIndex ? delta : 0;
+    const range = i === fieldIndex ? { ...entry.range, to: entry.range.to + delta }
+      : shift ? { from: entry.range.from + shift, to: entry.range.to + shift } : entry.range;
+    return { field, range };
+  });
+  const objects = new Map();
+  for (const [id, object] of previous.objects) {
+    const map = pos => pos <= change.from ? pos : pos >= change.to ? pos + delta : change.from + change.insert.length;
+    objects.set(id, { from: map(object.from), to: map(object.to) });
+  }
+  return { ...previous, doc, objects, visualFields, nativeFields: visualFields };
 }

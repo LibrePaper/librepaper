@@ -500,6 +500,39 @@ async function checkVisualWriter(page) {
   assert.deepEqual(await tracking(), []);
 }
 
+async function checkIncrementalVisualEditing(page) {
+  const source = "# Heading\n\nA rich paragraph.\n\nTail.";
+  const at = source.indexOf("rich") + 2;
+  const visual = page.locator(".pmv2-content");
+  await page.evaluate(source => window.mountCustomPaper("markdown", source), source);
+  await visual.waitFor({ state: "visible" });
+  await visual.focus();
+  await page.evaluate(at => window.editorComponent().selectIn(window.activeFile(), at, at), at);
+  // A full parse allocates fresh marks arrays even for untouched text.
+  const tailMarks = () => page.evaluateHandle(() => document.querySelector(".pm-paper").pmV2.getSnapshot().fields.find(field => field.text === "Tail.").marks);
+  const step = async (key, insert, incremental) => {
+    const unchangedMarks = await tailMarks();
+    await page.keyboard.press(key);
+    const state = await page.evaluate(() => ({
+      source: window.currentText(),
+      text: [...document.querySelectorAll(".pmv2-content p")].map(node => node.textContent),
+      head: window.editorComponent().activeSelection().head,
+    }));
+    const expected = source.slice(0, at) + insert + source.slice(at);
+    assert.equal(state.source, expected);
+    assert.ok(state.text.includes(expected.split("\n\n")[1]));
+    assert.equal(state.head, at + insert.length);
+    const sameMarks = await page.evaluate(previous => document.querySelector(".pm-paper").pmV2.getSnapshot().fields.find(field => field.text === "Tail.").marks === previous, unchangedMarks);
+    await unchangedMarks.dispose();
+    assert.equal(sameMarks, incremental, "unchanged marks distinguish incremental edits from full parses");
+  };
+  await step("x", "x", true);
+  await step("Backspace", "", true);
+  await step(".", ".", false);
+  await step("Backspace", "", false);
+  await step("x", "x", true);
+}
+
 const temporary = mkdtempSync(join(tmpdir(), "librepaper-prosemirror-browser-"));
 const output = join(temporary, "build");
 const entry = join(temporary, "entry.js");
@@ -799,6 +832,7 @@ try {
       await checkBackwardSelectionAcrossRemoteBatch(page);
       await checkBackwardSelectionAfterReopeningFile(page);
       await checkVisualWriter(page);
+      await checkIncrementalVisualEditing(page);
       await checkV2TableNavigation(page);
       await checkV2Org(page);
       await checkV2Outputs(page);

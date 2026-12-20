@@ -9,7 +9,8 @@ import { reviewMap, fitReview, shiftAuthors } from "./review-map.js";
 import { visualVim } from "../prosemirror-shared/vim.js";
 import { includedSource } from "./includes.js";
 import { DOMSerializer } from "prosemirror-model";
-import { schema, projection, visibleText } from "./projection.js";
+import { schema, projection, visibleText, incrementalProjection } from "./projection.js";
+import { incrementalSnapshot } from "./incremental.js";
 import { AllSelection, EditorState, Plugin, NodeSelection, Selection, TextSelection } from "prosemirror-state";
 import { Decoration, DecorationSet, EditorView } from "prosemirror-view";
 import { keymap } from "prosemirror-keymap";
@@ -107,7 +108,7 @@ export function createNativeMathRenderer(project = null, getSource = () => "") {
  */
 export function createEditor(host, { source = "", format = "markdown", onChange = () => false,
   onUndo = () => false, onRedo = () => false, onRejectedDraft = null, recoveryDraft = null, review = null, vim = false, onMode = () => {}, onUnsupported = () => {}, onSearch = () => {}, onSelection = () => {}, renderTypst, resolveImage, includeProject, cellOutputOptions = null } = {}) {
-  let snapshot, objects, view, overlay, renderContext = "";
+  let snapshot, previousProjection, objects, view, overlay, renderContext = "";
   let inputScrollFrame = 0;
   let landing = null, landingTimer = null;
   const clearLanding = () => { if (landingTimer != null) clearTimeout(landingTimer); landingTimer = null; landing = null; };
@@ -269,7 +270,7 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     }
     return TextSelection.between(doc.resolve(transaction.selection.anchor), doc.resolve(transaction.selection.head));
   };
-  function setSource(next, nextFormat = format, caret = null, transaction = null, preserveMarks = false) {
+  function setSource(next, nextFormat = format, caret = null, transaction = null, preserveMarks = false, changes = null) {
     const sameFormat = nextFormat === format;
     const pending = preserveMarks && caret && typeof caret === "object" && nextFormat === format && view && !view.composing && view.state.storedMarks &&
       view.state.selection instanceof TextSelection && view.state.selection.empty &&
@@ -289,8 +290,21 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     const nativeSelection = caret ?? previous;
     const nativeCaret = Number.isInteger(nativeSelection) ? nativeSelection
       : nativeSelection?.anchor === nativeSelection?.head ? nativeSelection?.head : undefined;
-    snapshot = parseDocument(source, format, { caret: nativeCaret });
-    const projected = projection(snapshot, view && sameFormat ? view.state.doc : null);
+    const oldSnapshot = snapshot;
+    let nextSnapshot = null, projected = null;
+    // Keep the full parse as the fallback whenever the guarded incremental path cannot prove the update.
+    if (globalThis.__LP_INCREMENTAL_VISUAL__ !== false && sameFormat && changes?.length === 1 && view &&
+        !view.composing && !view.state.storedMarks && !previousProjection?.tasks.length && view.state.doc === previousProjection?.doc) {
+      const result = incrementalSnapshot(oldSnapshot, source, changes[0]);
+      if (result) {
+        const incremental = incrementalProjection(previousProjection, result.snapshot, result.index, changes[0]);
+        if (incremental) { nextSnapshot = result.snapshot; projected = incremental; }
+      }
+    }
+    nextSnapshot ??= parseDocument(source, format, { caret: nativeCaret });
+    projected ??= projection(nextSnapshot, view && sameFormat ? view.state.doc : null);
+    snapshot = nextSnapshot;
+    previousProjection = projected;
     nativeFields = projected.nativeFields;
     visualFields = projected.visualFields;
     tasks = projected.tasks;
@@ -330,7 +344,9 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     }
     catch { return false; }
     if (acknowledgment && (acknowledgment.source !== plan.source || !Number.isInteger(acknowledgment.revision))) return false;
-    setSource(acknowledgment?.source ?? plan.source, format, selection, transaction);
+    const acknowledgedSource = acknowledgment?.source ?? plan.source;
+    setSource(acknowledgedSource, format, selection, transaction, false,
+      baseSource === source && snapshot.source === baseSource ? plan.changes : null);
     clearEditStatus();
     return true;
   };
