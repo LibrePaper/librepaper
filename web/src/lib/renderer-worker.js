@@ -46,12 +46,14 @@ function fetchedNames(packages) {
 }
 
 async function render(wasm, tree, title, format) {
-  const { bytes, text, kind, ok, diagnostics, packages } = await renderResolving(wasm, tree, title, fetched, { format });
-  if (ok && format === "html" && kind === "html") return { html: text, diagnostics, ...fetchedNames(packages) };
+  const { bytes, text, kind, ok, diagnostics, packages, sources } = await renderResolving(wasm, tree, title, fetched, { format });
+  // An HTML page's `data-sourcepos` tags name entries of `sources`.
+  const tagged = Array.isArray(sources) ? { sources } : {};
+  if (ok && format === "html" && kind === "html") return { html: text, diagnostics, ...tagged, ...fetchedNames(packages) };
   if (ok && format === "pdf" && kind === "pdf") return { pdf: bytes.buffer, diagnostics, ...fetchedNames(packages) };
   // Markdown and the other generic renderers do not carry a requested Typst
   // target. Preserve their native output kind instead of treating it as PDF.
-  if (ok && !format && kind === "html") return { html: text, diagnostics };
+  if (ok && !format && kind === "html") return { html: text, diagnostics, ...tagged };
   if (ok && !format && kind === "pdf") return { pdf: bytes.buffer, diagnostics };
   if (ok) throw new Error(`Typst renderer returned ${kind || "no output"} while ${format} output was requested`);
   const said = diagnostics.length

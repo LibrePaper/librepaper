@@ -28,6 +28,9 @@
 
 /* A Typst call drawn by the compiler: block-level, scrolls rather than overflowing the column. */
 .pmv2-rendered-typst-block > .pmv2-rendered-block {
+  /* Compiled output reads as document text, not as the source font of an opaque block. */
+  font: var(--lp-prose-font);
+  white-space: normal;
   display: block;
   overflow-x: auto;
 }
