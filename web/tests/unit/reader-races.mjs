@@ -1692,6 +1692,63 @@ for (const manualInputs of [["B"], ["B", "C"]]) {
   assert.deepEqual(harness.published.map(({ html }) => html), ["<p>A</p>", `<p>${latest}</p>`]);
 }
 
+// Automatic LaTeX output can survive a bookkeeping generation change only
+// while the verified generation and frame still belong to the render.
+for (const [change, advance] of [
+  ["bookkeeping only", () => {}],
+  ["navigation", ({ facts }) => { facts.navigation++; }],
+  ["disposal", ({ facts }) => { facts.disposed = true; }],
+  ["new source", (harness) => {
+    harness.facts.source++;
+    harness.tree = () => ({ main: "paper.tex", texts: { "paper.tex": "edited while hashing" }, digests: {} });
+  }],
+  ["new frame claim", ({ coordinator }) => { coordinator.claim(); }],
+]) {
+  const compiling = deferred();
+  const result = deferred();
+  const comparing = deferred();
+  const digest = deferred();
+  let reads = 0;
+  const harness = preview({
+    facts: { format: "latex", everPainted: true },
+    tree: () => ({ main: "paper.tex", texts: { "paper.tex": "same canonical source" }, digests: {} }),
+    snapshotDigest: async (tree) => {
+      if (++reads === 2) {
+        comparing.resolve();
+        await digest.promise;
+      }
+      return tree.texts["paper.tex"];
+    },
+    renderers: {
+      previewFormatOf: () => "latex", producesPdf: () => true,
+      render() {
+        compiling.resolve();
+        return result.promise;
+      },
+    },
+  });
+  const pending = harness.paint();
+  await compiling.promise;
+  harness.facts.source++;
+  result.resolve({ pdf: new Uint8Array([1]), diagnostics: [] });
+  await comparing.promise;
+  advance(harness);
+  digest.resolve();
+  await pending;
+
+  const accepted = change === "bookkeeping only";
+  assert.equal(harness.published.length, Number(accepted), change);
+  assert.equal(harness.remembered.length, Number(accepted), change);
+  if (!accepted) {
+    assert.deepEqual(harness.diagnostics, [], change);
+    assert.equal(harness.state.lastLatexResult, null, change);
+    assert.equal(harness.coordinator.committed, change === "new frame claim" ? 2 : 0, change);
+  } else {
+    assert.deepEqual(harness.published[0].bytes, new Uint8Array([1]));
+    assert.equal(harness.coordinator.committed, 1);
+  }
+}
+
 // The local renderer checks permission again after asynchronous preparation.
 for (const change of ["source", "bookkeeping", "digest-race", "engine", "consent"]) {
   const finished = deferred();

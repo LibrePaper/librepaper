@@ -172,6 +172,7 @@ export function createPreviewRenderer({
       navigation: capturedNavigation, source: capturedSource, projectDigest: capturedProjectDigest } = captured;
     const guard = { ticket, capturedNavigation, capturedSource, capturedMain,
       strictSource: !manual && captured.strictSource };
+    const viewGuard = { ...guard, strictSource: false };
     const preferences = manual ? JSON.stringify(captured.buildPreferences) : "";
     /** @param {PreviewFacts} at */
     const manualViewCurrent = (at) => !at.disposed && at.paintsTheFrame
@@ -180,6 +181,12 @@ export function createPreviewRenderer({
       && (format !== "latex" || htmlPreview === (at.latexOutput === "html"))
       && (format !== "typst" || htmlPreview === (at.typstOutput === "html"));
     const abandoned = () => (manual && !manualViewCurrent(facts())) || coordinator.superseded(guard);
+    /** @param {PreviewFacts} at */
+    const viewCurrent = (at) => !at.disposed && at.paintsTheFrame
+      && (!manual || manualViewCurrent(at))
+      && (format !== "latex" || at.buildPreferences.engine === captured.buildPreferences.engine);
+    /** @param {PreviewFacts} at */
+    const viewCanPublish = (at) => viewCurrent(at) && !coordinator.superseded(viewGuard);
     // An edit may overtake a manual build while its snapshot still compiles.
     /** @param {PreviewFacts} [at] */
     const staleManual = (at) => {
@@ -198,8 +205,7 @@ export function createPreviewRenderer({
     // the pre-hydration placeholder above. Never leave the previous document
     // or its downloadable artifact on screen after select-all/delete.
     if (!String(source.texts?.[source.main] ?? "").trim()) {
-      if (staleManual() || patchedSource > capturedSource) return;
-      coordinator.commit(ticket);
+      if (!viewCanPublish(facts()) || staleManual() || patchedSource > capturedSource || !coordinator.commit(ticket)) return;
       status.clearDocx();
       framePreview.clear?.();
       onRendered("", capturedProjectDigest);
@@ -249,8 +255,7 @@ export function createPreviewRenderer({
         if (abandoned() || facts().disposed) return;
         if (keyOf(early) === held.key) {
           // Unchanged since it was drawn: no spinner, no compile, no fetch.
-          if (patchedSource > capturedSource) return;
-          coordinator.commit(ticket);
+          if (!viewCanPublish(facts()) || patchedSource > capturedSource || !coordinator.commit(ticket)) return;
           if (format === "latex" && htmlPreview && held.page.kind === "html") {
             prose = { key: proseKey(start), tree: proseTree(source), page: held.page, identity: early, projectDigest: capturedProjectDigest };
             patchedSource = -1;
@@ -403,7 +408,6 @@ export function createPreviewRenderer({
         else status.recordLog(rendered?.log || "");
         status.recordSteps?.(rendered?.steps);
       };
-      if (!manual) recordOutput();
       const { html, pdf, artifact, artifactKind, synctex, diagnostics: said, log, sources } = rendered;
       // Quarto and Typst figures can come from the author's Run directory, so
       // the editor's file warning is replaced by one that says which it is.
@@ -425,30 +429,22 @@ export function createPreviewRenderer({
       // Typst may show that intermediate progress while the queued render
       // catches up. Navigation and main-file changes still invalidate it;
       // LaTeX keeps its strict source guard.
-      if (format === "latex" && facts().buildPreferences.engine !== captured.buildPreferences.engine) return;
-      if (coordinator.superseded(guard)) {
-        // Collaboration can emit a bookkeeping-only commit while a
-        // slow compile is running. Accept the result when the canonical tree
-        // is still byte-for-byte the one that produced it.
-        const unchanged = !manual && format === "latex" && coordinator.isNewer(ticket)
-          && capturedNavigation === facts().navigation
-          && identity === await snapshotDigest(tree());
-        if (!unchanged) return;
-      }
       let publicationSource = capturedSource;
       const at = facts();
-      if (staleManual(at)) {
-        // A bookkeeping commit may advance the generation without changing
-        // the tree. Check the generation again after hashing the live tree.
+      if (!viewCanPublish(at)) return;
+      if ((manual || guard.strictSource) && capturedSource !== at.source) {
+        // A bookkeeping commit can advance the generation without changing
+        // LaTeX input. The digest verifies only the generation it read.
+        if (format !== "latex") return;
         const liveSource = at.source;
-        if (format !== "latex" || abandoned() || identity !== await snapshotDigest(tree())
-            || liveSource !== facts().source || abandoned()) return;
-        publicationSource = liveSource;
+        const verified = await snapshotDigest(tree());
+        const current = facts();
+        if (identity !== verified || liveSource !== current.source || !viewCanPublish(current)) return;
+        if (manual) publicationSource = liveSource;
       }
       if (liveTexyon && !liveCurrent()) return;
-      if (patchedSource > publicationSource) return;
-      coordinator.commit(ticket);
-      if (manual) recordOutput();
+      if (patchedSource > publicationSource || !coordinator.commit(ticket)) return;
+      recordOutput();
       if (rendered.ok !== false && rendered.texyonPages?.length) {
         onsynctex(null);
         status.clearDocx();
@@ -542,8 +538,8 @@ export function createPreviewRenderer({
       if (!facts().everPainted) {
         const page = await renderers.failurePage(await heading(source), format).catch(() => null);
         const at = facts();
-        if (!at.disposed && page && coordinator.atLeastCommitted(ticket) && capturedNavigation === at.navigation
-            && (!manual || (manualViewCurrent(at) && capturedMain === tree().main && publicationSource === at.source))) {
+        if (page && coordinator.isCommitted(ticket) && viewCurrent(at) && capturedNavigation === at.navigation
+            && capturedMain === tree().main && publicationSource === at.source) {
           send({ type: "preview", html: page });
         }
       }
@@ -552,9 +548,8 @@ export function createPreviewRenderer({
       // Not a document that did not compile: a renderer that could not be
       // fetched, which is this page's problem rather than the author's.
       const at = facts();
-      const stillCurrent = capturedNavigation === at.navigation
-        && (!(paged || slow) || continuousHtml || capturedSource === at.source);
-      if (coordinator.isNewer(ticket) && stillCurrent && !staleManual(at) && (!manual || !abandoned()) && error.name !== "Superseded") {
+      const sourceCurrent = !(paged || slow) || continuousHtml || capturedSource === at.source;
+      if (viewCanPublish(at) && sourceCurrent && !staleManual(at) && error.name !== "Superseded") {
         // The same string the status is set to, said once: what the reader is
         // told and what the diagnostics record must not be able to differ.
         const reason = String(error.message || m.preview_render_could_not_render());
