@@ -74,7 +74,8 @@ export function resolvedText(source, format, table) {
   if (format === "typst") {
     const label = typstLabel.exec(raw);
     if (!label) return null;
-    const texts = resolveAll([label[1]], table);
+    // Like Typst, a trailing "." or ":" belongs to the sentence.
+    const texts = resolveAll([label[1].replace(/[.:]+$/, "")], table);
     return texts ? texts[0] : null;
   }
   if (format === "org") {

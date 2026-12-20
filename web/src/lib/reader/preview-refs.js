@@ -138,9 +138,11 @@ function targetTexts(html) {
 function singleCitationText(inner) {
   const anchors = [...inner.matchAll(ANCHOR)].filter(anchor => attr(anchor[1], "role") === "doc-biblioref");
   if (anchors.length !== 1) return null;
-  const text = plain(anchors[0][2])
-    .replace(/^[([]\s*/, "")
-    .replace(/\s*[)\]]$/, "")
+  let text = plain(anchors[0][2]);
+  // Strip only a wrapping pair: narrative "Smith (2020)" keeps its parentheses.
+  const wrapped = /^\((.*)\)$/.exec(text) ?? /^\[(.*)\]$/.exec(text);
+  if (wrapped) text = wrapped[1].trim();
+  text = text
     .replace(/,\s*(?:pp?|chap)\.\s.*$/i, "")
     .trim();
   return text && text.length <= CITE_TEXT_LIMIT ? text : null;
@@ -231,11 +233,12 @@ function labelAt(lines, lineNumber, from, to) {
   if (typeof line !== "string" || from < 1 || to < from) return null;
   for (const end of [to, to - 1]) {
     const match = TYPST_LABEL.exec(line.slice(from - 1, end));
-    if (match) return match[1];
+    // Like Typst, a trailing "." or ":" ends the sentence, not the label.
+    if (match) return match[1].replace(/[.:]+$/, "");
   }
   const labels = new Set();
   for (const match of line.matchAll(LABEL_IN_LINE)) {
-    if (match.index >= from - 1 && match.index < to) labels.add(match[1]);
+    if (match.index >= from - 1 && match.index < to) labels.add(match[1].replace(/[.:]+$/, ""));
   }
   return labels.size === 1 ? [...labels][0] : null;
 }

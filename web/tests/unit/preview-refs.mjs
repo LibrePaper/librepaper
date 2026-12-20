@@ -113,3 +113,14 @@ test("odd input never throws and yields an empty table", () => {
   assert.deepEqual(refsFromAux("\\newlabel{x}"), emptyRefs());
   assert.deepEqual(refsFromAux(null), emptyRefs());
 });
+
+test("real renderer output: narrative citations keep their parentheses", () => {
+  const html = '<span class="citation" data-cites="smith2020"><a href="#ref-smith2020" role="doc-biblioref">Smith (2020)</a></span>';
+  assert.equal(refsFromQuartoHtml(html).cites.get("smith2020"), "Smith (2020)");
+});
+
+test("real renderer output: a Typst reference ending a sentence drops the full stop", () => {
+  const texts = { "main.typ": "See @eq.\n" };
+  const html = '<a href="#eq" data-sourcepos="0:1:5-0:1:8">Equation 1</a>';
+  assert.equal(refsFromTypstHtml(html, texts, ["main.typ"]).refs.get("eq"), "Equation 1");
+});

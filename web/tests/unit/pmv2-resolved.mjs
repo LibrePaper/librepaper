@@ -79,3 +79,7 @@ test("unknown formats, empty tables and non-object sources stay unresolved", () 
   assert.equal(resolvedText("@smith2020", "html", table), null);
   assert.equal(resolvedText(undefined, "latex", table), null);
 });
+
+test("a Typst reference ending a sentence resolves without its full stop", () => {
+  assert.equal(resolvedText("@eq.", "typst", { refs: new Map([["eq", "Equation 1"]]), cites: new Map() }), "Equation 1");
+});
