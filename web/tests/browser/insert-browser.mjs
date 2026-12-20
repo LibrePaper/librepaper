@@ -451,27 +451,33 @@ window.replaceUndoCheck = async (surface) => {
     session.textOf(file).toString(),
     session.textOf(notes).toString(),
   ];
-  component.selectIn(file, 7, 7);
-  if (surface === 'visual') {
-    const pane = document.querySelector('.pm-paper').pmV2.view;
-    const { from, to } = pane.state.selection;
-    pane.props.handleTextInput(pane, from, to, ' typed');
-  } else {
-    view().dispatch({ changes: { from: 7, insert: ' typed' }, userEvent: 'input.type' });
-  }
+  const typeAt = (at, insert) => {
+    component.selectIn(file, at, at);
+    if (surface === 'visual') {
+      const pane = document.querySelector('.pm-paper').pmV2.view;
+      const { from, to } = pane.state.selection;
+      pane.props.handleTextInput(pane, from, to, insert);
+    } else {
+      view().dispatch({ changes: { from: at, insert }, userEvent: 'input.type' });
+    }
+  };
+  typeAt(7, ' typed');
   await tick();
   const typed = snapshots();
   const active = component.replaceOutcome(file, [{ from: 0, to: 3, insert: 'NEW' }]);
   const offscreen = component.replaceOutcome(notes, [{ from: 6, to: 9, insert: 'NEW' }]);
   await tick();
   const replaced = snapshots();
+  typeAt(replaced[0].length, '!');
+  await tick();
+  const typedAfterReplace = snapshots();
   const undone = [];
-  for (let step = 0; step < 3; step++) {
+  for (let step = 0; step < 4; step++) {
     await component.editCommand('undo');
     await tick();
     undone.push(snapshots());
   }
-  return { typed, active, offscreen, replaced, undone };
+  return { typed, active, offscreen, replaced, typedAfterReplace, undone };
 };
 window.visualReplaceInCheck=async()=>{
   const notes = session.addText('visual-replace-notes.md','Notes OLD end');
@@ -841,12 +847,14 @@ try {
       active: { accepted: true, committed: true },
       offscreen: { accepted: true, committed: true },
       replaced: ["NEW end typed", "Notes NEW end"],
+      typedAfterReplace: ["NEW end typed!", "Notes NEW end"],
       undone: [
+        ["NEW end typed", "Notes NEW end"],
         ["NEW end typed", "Notes OLD end"],
         ["OLD end typed", "Notes OLD end"],
         ["OLD end", "Notes OLD end"],
       ],
-    }, `${surface} undoes two Replace writes and prior typing in separate steps`);
+    }, `${surface} undoes each Replace write and typing before and after them in separate steps`);
   }
   await evaluate("setupInsert('markdown','Alpha **bold** target omega')");
   assert.equal(await evaluate("replaceWhileVisualLoads()"),true,"Visual Replace accepts an edit while Visual loads");
