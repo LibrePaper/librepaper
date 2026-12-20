@@ -10,6 +10,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { browser, pause, until, removeTemporary } from "../helpers/browser-driver.mjs";
 import { deploymentBinary, sessionCookie, startDeployment } from "../helpers/deployment.mjs";
+import { installRoomOutage, disconnectRoom, restoreRoom } from "../helpers/room-outage.mjs";
 
 const binary = process.argv[2] || deploymentBinary();
 const deployment = await startDeployment({ label: "history_browser", binary });
@@ -22,8 +23,12 @@ const port = 31000 + Math.floor(Math.random() * 20000);
 let owner;
 let comparisonOwner;
 let reader;
-const passage = "The quiet river bends south.";
-const original = `# History acceptance\n\nThe red fox watches.\n\n🌿 ${passage}\n\nA paragraph to remove.\n`;
+let fresh;
+const passage = "The quiet river passes the old café. 🪶";
+const passagePrefix = "🌿 ";
+const duplicatePrefix = "Repeated elsewhere: ";
+const original = `# History acceptance\n\nThe red fox watches.\n\n${passagePrefix}${passage}\n\nA paragraph to remove.\n\n${duplicatePrefix}${passage}\n`;
+const unique = original.replace(duplicatePrefix + passage, duplicatePrefix.trimEnd());
 const revised = original.replace("red fox", "blue fox").replace("A paragraph to remove.", "A newly added paragraph.");
 const cookie = deployment.cookie;
 const browserBase = deployment.browserBase;
@@ -113,7 +118,7 @@ async function main() {
   await owner.navigate(browserBase);
   await owner.resize(1400, 900);
 
-  const document = await deployment.publish({ title: "History acceptance", source_format: "markdown", source: original });
+  const document = await deployment.publish({ title: "History acceptance", source_format: "markdown", source: unique });
   const slug = document.slug;
   const shareUrl = new URL(document.share_url, browserBase);
   const editorUrl = new URL(`/docs/${slug}`, browserBase).href;
@@ -125,7 +130,7 @@ async function main() {
   const authorId = deployment.postgres.seedRegisteredAccount({
     provider: "github", subject: `github:${authorHandle}`, handle: authorHandle, displayName: authorName,
   });
-  deployment.postgres.setDocumentGrant({ slug, accountId: authorId, role: "suggester" });
+  deployment.postgres.setDocumentGrant({ slug, accountId: authorId, role: "editor" });
   const authorCookie = sessionCookie({
     dataDirectory: deployment.data, accountId: authorId, handle: authorHandle, name: authorName,
   });
@@ -158,6 +163,20 @@ async function main() {
     assert.deepEqual(comment.original_anchor, anchor, "the original passage identity is immutable");
     return comment;
   };
+  assertPassage(await readAnchor(), unique, anchor.target.file_id);
+  // The passage is unique when attached. A collaborator adds the duplicate
+  // before the checkpoint so restore still has to distinguish the two copies.
+  reader = await browser("chromium", join(profileRoot, "reader"), port + 1);
+  await installRoomOutage({
+    addInitScript: script => reader.command("Page.addScriptToEvaluateOnNewDocument", { source: `(${script})()` }),
+  });
+  const coauthorRoom = { evaluate: script => reader.evaluate(`(${script})()`) };
+  await reader.setCookie("librepaper_session", authorCookie.slice(authorCookie.indexOf("=") + 1), browserBase);
+  await reader.resize(1400, 900);
+  await reader.navigate(editorUrl);
+  await replaceSourceText(reader, duplicatePrefix.trimEnd(), duplicatePrefix + passage);
+  await until("collaborator's duplicate reaches the durable source", async () =>
+    (await request(sourcePath)).texts?.["document.md"] === original);
   const originalPassage = await readAnchor();
   assertPassage(originalPassage, original, anchor.target.file_id);
   const first = await request(`${historyPath}/current`, "PATCH", {
@@ -223,10 +242,12 @@ async function main() {
   });
   await submit({ type: "resolve", comment_id: anchoredThread.id, resolved: true });
   assert.equal((await readAnchoredThread()).resolved, true);
+  assertPassage(await readAnchor(), revised, anchor.target.file_id);
   await submit({ type: "resolve", comment_id: anchoredThread.id, resolved: false });
   const currentAnchored = await readAnchoredThread();
   assert.equal(currentAnchored.body, anchoredBody);
   assert.equal(currentAnchored.resolved, false);
+  assertPassage(await readAnchor(), revised, anchor.target.file_id);
   assert.deepEqual(currentAnchored.replies.map(({ id, body, creator }) => ({ id, body, creator })), [
     { id: anchoredReplies[0].id, body: anchoredReplies[0].body, creator: firstThread.creator },
     { id: anchoredReplies[1].id, body: "Revised reply 2 to the passage.", creator: authorName },
@@ -256,7 +277,6 @@ async function main() {
 
   // The read link still needs a registered identity. This distinct account
   // exercises its read-only role without inheriting the owner's edit session.
-  reader = await browser("chromium", join(profileRoot, "reader"), port + 1);
   const readerId = deployment.postgres.seedRegisteredAccount({
     provider: "github", subject: "github:history-reader", handle: "history-reader", displayName: "History Reader",
   });
@@ -264,7 +284,6 @@ async function main() {
     dataDirectory: deployment.data, accountId: readerId, handle: "history-reader", name: "History Reader",
   });
   await reader.setCookie("librepaper_session", readerCookie.slice(readerCookie.indexOf("=") + 1), browserBase);
-  await reader.resize(1400, 900);
   await reader.navigate(shareUrl.href);
   await until("reader preview", async () => (await reader.text()).includes("blue fox"));
   assert.equal(await reader.evaluate('!!document.querySelector(".cm-content")'), false);
@@ -328,6 +347,7 @@ async function main() {
   const cut = green.replace(passage, "");
   const moved = cut.replace(destination, `${passage} ${destination}`);
   const removed = moved.replace(passage, "");
+  assert.ok(removed.includes(duplicatePrefix + passage), "the identical passage survives both deletions");
   const waitSource = (label, expected) => until(label, async () =>
     (await request(sourcePath)).texts?.["document.md"] === expected);
   async function expectPassage(label, expected, status) {
@@ -485,14 +505,49 @@ async function main() {
   await until("second restore control", () => comparisonOwner.evaluate(`!!document.querySelector('.history-workspace .history-restore')`));
   await openRestore();
   const afterEdit = prepareReplyEdit("Coauthor edit accepted after restore.");
+  const newer = original.replace("red fox", "green fox");
+  const pending = "Offline note. ";
+  const anchorLine = duplicatePrefix + passage;
+  const recovered = original.replace(anchorLine, pending + anchorLine);
+  await until("coauthor has the newer source", () =>
+    reader.evaluate('document.querySelector(".cm-content")?.textContent.includes("green fox")'));
+  await disconnectRoom(coauthorRoom);
+  await until("coauthor disconnected before editing", () =>
+    reader.evaluate('!!document.querySelector(".presence-offline")'));
+  await selectText(reader, ".cm-content", anchorLine, true);
+  await reader.command("Input.insertText", { text: pending });
+  await until("pending text appears in the offline source", () =>
+    reader.evaluate(`document.querySelector(".cm-content")?.textContent.includes(${JSON.stringify(pending + anchorLine)})`));
+  assert.equal((await request(sourcePath)).texts?.["document.md"], newer, "offline text has not reached the server");
   await acceptRestore();
+  await restoreRoom(coauthorRoom);
+  await waitSource("reconnect merges the pending insertion with the restored source", recovered);
+  await until("coauthor sees the restored source with the pending insertion", () =>
+    reader.evaluate(`(() => {
+      const editor = document.querySelector(".cm-content");
+      return editor?.textContent.includes("red fox") &&
+        editor.textContent.includes(${JSON.stringify(pending + anchorLine)});
+    })()`));
+  const recoveredSnapshot = await request(sourcePath);
+  assert.deepEqual(recoveredSnapshot.texts, { "document.md": recovered });
+  fresh = await browser("chromium", join(profileRoot, "fresh"), port + 3);
+  await fresh.setCookie("librepaper_session", cookie.slice(cookie.indexOf("=") + 1), browserBase);
+  await fresh.resize(1400, 900);
+  await fresh.navigate(editorUrl);
+  await until("fresh editor opens the exact recovered source", () =>
+    fresh.evaluate(`[...document.querySelectorAll(".cm-content .cm-line")]
+      .map(line => line.textContent).join("\\n") === ${JSON.stringify(recovered)}`));
   assert.deepEqual(await discussionSnapshot(commentsPath), withAcceptedReply(discussion, beforeBody, acceptedBefore));
   const acceptedAfter = await editAsCoauthor(afterEdit);
   await assertConvergence(afterEdit.body, acceptedAfter);
   const assertMarkedPassage = (surface, selector) => until(
     `restored ${surface} marks the exact passage for this thread`,
-    () => owner.evaluate(`[...document.querySelectorAll(${JSON.stringify(selector)})]
-      .map(mark => mark.textContent).join("") === ${JSON.stringify(passage)}`),
+    () => owner.evaluate(`(() => {
+      const marks = [...document.querySelectorAll(${JSON.stringify(selector)})];
+      if (marks.map(mark => mark.textContent).join("") !== ${JSON.stringify(passage)}) return false;
+      const line = marks[0].closest(".cm-line, p");
+      return line?.textContent === ${JSON.stringify(passagePrefix + passage)};
+    })()`),
   );
   await assertMarkedPassage("Source", `.cm-content [data-comment-id="${anchoredThread.id}"]`);
   assert.equal(await selectText(owner, ".cm-content", passage), passage);
@@ -517,6 +572,7 @@ try {
   await owner?.close();
   await comparisonOwner?.close();
   await reader?.close();
+  await fresh?.close();
   await deployment.stop();
   removeTemporary(profileRoot);
 }
