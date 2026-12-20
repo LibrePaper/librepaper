@@ -239,15 +239,26 @@ export function replacementsFor(text, matches, replacement, options) {
   return edits;
 }
 
+/**
+ * @param {{ pathOf(id: string): string, textOf(id: string): { id: string, toString(): string } | null }} session
+ * @param {string} id
+ * @param {string | undefined} containerId
+ */
+export function readSearchReplacementText(session, id, containerId) {
+  if (!containerId || !session.pathOf(id)) return undefined;
+  const text = session.textOf(id);
+  return text?.id === containerId ? text.toString() : undefined;
+}
+
 /** @typedef {{ from: number, to: number, insert: string }} SearchEdit */
 
 /**
  * Validate the whole search snapshot before writing any file. Applying edits can
  * still be refused by the editor. Stop on the first failure and let the caller
- * report whether earlier writes succeeded.
+ * report whether any changes were committed.
  * @param {{ id: string, text: string, plan: (text: string) => SearchEdit[] | null }[]} targets
  * @param {(id: string) => string | undefined} read
- * @param {(id: string, edits: SearchEdit[]) => boolean} write
+ * @param {(id: string, edits: SearchEdit[]) => { accepted: boolean, committed: boolean }} write
  */
 export function applySearchReplacements(targets, read, write) {
   const batch = [];
@@ -261,12 +272,14 @@ export function applySearchReplacements(targets, read, write) {
   for (const { id, text, edits } of batch) {
     try {
       // A write can synchronously notify listeners that change another file.
-      if (read(id) !== text || !write(id, edits)) return applied ? "partial" : "refused";
+      if (read(id) !== text) return applied ? "partial" : "refused";
+      const { accepted, committed } = write(id, edits);
+      applied ||= committed;
+      if (!accepted) return applied ? "partial" : "refused";
     } catch (error) {
       console.error(error);
       return applied ? "partial" : "refused";
     }
-    applied = true;
   }
   return "applied";
 }

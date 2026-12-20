@@ -2849,7 +2849,7 @@
   "reader_save_delayed": "This server is busy saving; your work is kept here and will be saved shortly.",
   "reader_select_passage_first": "Select the passage in the editor first.",
   "reader_source_moved": "The source changed since this passage was selected. Wait for the current page to finish rendering, then select the passage again; the draft is kept.",
-  "reader_replace_partial": "Replace All stopped before finishing. Earlier replacements are still applied.",
+  "reader_replace_partial": "The replacement stopped before finishing. Changes already made are preserved.",
   "reader_replace_unavailable": "Could not edit the source. Open the source editor and try again.",
   "reader_source_rendering": "The source changed and the current page is still rendering. Your selection is kept; retry after the page updates.",
   "reader_panel_unavailable": "This panel could not be loaded. Check your connection and try again.",

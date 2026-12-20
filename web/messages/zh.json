@@ -2834,7 +2834,7 @@
   "reader_save_delayed": "服务器正忙于保存，你的内容已保留在此处，稍后会保存。",
   "reader_select_passage_first": "请先在编辑器中选择段落。",
   "reader_source_moved": "选择该段落后，源码已发生变化。请等待当前页面渲染完成，然后重新选择段落，草稿会保留。",
-  "reader_replace_partial": "“全部替换”提前停止。已完成的替换仍然有效。",
+  "reader_replace_partial": "替换提前停止。已完成的更改仍然有效。",
   "reader_replace_unavailable": "无法编辑源文件。请打开源编辑器后重试。",
   "reader_source_rendering": "源码已发生变化，当前页面仍在渲染。你的选择会保留，请在页面更新后重试。",
   "reader_panel_unavailable": "无法加载此面板。请检查网络连接后重试。",

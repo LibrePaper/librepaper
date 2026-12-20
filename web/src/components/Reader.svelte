@@ -7,7 +7,7 @@
   import { linkedScrollTop, surroundingHeadings } from "../lib/heading-scroll.js";
   import { barHiddenAfter, revealOnNavFocus, watchScrolls } from "../lib/bar-scroll.js";
   import * as renderers from "../lib/renderers.js";
-  import { applySearchReplacements } from "../lib/project-search.js";
+  import { applySearchReplacements, readSearchReplacementText } from "../lib/project-search.js";
   import { createRunPreview } from "../lib/reader/run-preview.svelte.js";
   import * as quarto from "../lib/engines/quarto.js";
   import * as figures from "../lib/figures.js";
@@ -4533,15 +4533,12 @@
   }
 
   function replacementReady(active) {
-    return !!active && !readerDisposed && mayEdit && session === active && !!editor?.replaceIn;
+    return !!active && !readerDisposed && mayEdit && session === active && !!editor?.replaceOutcome;
   }
 
   async function prepareReplacement() {
-    const active = session;
-    if (!mayEdit || !active) return null;
     if (!editing) await startEditing();
     await tick();
-    return active;
   }
 
   function reportReplacementFailure(partial = false) {
@@ -4552,12 +4549,20 @@
 
   // Plan after the editor is ready so mounting cannot invalidate the offsets.
   async function replaceInFile(id, plan) {
-    const active = await prepareReplacement();
-    if (replacementReady(active)) {
-      const text = active.textOf(id);
-      if (text) {
-        const edits = plan(text.toString());
-        if (!edits.length || editor.replaceIn(id, edits)) return true;
+    const active = session;
+    const containerId = active?.textOf(id)?.id;
+    if (mayEdit && containerId) {
+      await prepareReplacement();
+      if (replacementReady(active)) {
+        const text = readSearchReplacementText(active, id, containerId);
+        if (text !== undefined) {
+          const edits = plan(text);
+          if (!edits.length) return true;
+          const { accepted, committed } = editor.replaceOutcome(id, edits);
+          if (accepted) return true;
+          reportReplacementFailure(committed);
+          return false;
+        }
       }
     }
     reportReplacementFailure();
@@ -4566,15 +4571,19 @@
 
   async function replaceInFiles(targets) {
     if (!targets.length) return;
-    const active = await prepareReplacement();
-    if (!replacementReady(active) || shownFigure) {
+    const active = session;
+    if (!mayEdit || !active || shownFigure) {
       reportReplacementFailure();
       return;
     }
+    const containers = new Map(targets.map(({ id }) => [id, active.textOf(id)?.id]));
+    await prepareReplacement();
     const result = applySearchReplacements(
       targets,
-      (id) => active.pathOf(id) ? active.textOf(id)?.toString() : undefined,
-      (id, edits) => replacementReady(active) && !!editor.replaceIn(id, edits),
+      (id) => replacementReady(active) && !shownFigure
+        ? readSearchReplacementText(active, id, containers.get(id))
+        : undefined,
+      (id, edits) => editor.replaceOutcome(id, edits),
     );
     if (result !== "applied") reportReplacementFailure(result === "partial");
   }

@@ -87,7 +87,7 @@ if (location.search.includes('search-replace-failure')) {
     onreplaceall:async (targets) => {
       applySearchReplacements(targets, (id) => texts[id], (id) => {
         window.replaceAttempts.push(id);
-        return id !== 'one';
+        return {accepted: id !== 'one', committed: id !== 'one'};
       });
     },
   }});

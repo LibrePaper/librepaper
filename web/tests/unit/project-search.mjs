@@ -4,7 +4,7 @@
 // returns, so these assertions pin the offsets and the context strings the
 // editor and the list both depend on.
 import assert from "node:assert/strict";
-import { applySearchReplacements, compileQuery, replacementsFor, searchProject } from "../../src/lib/project-search.js";
+import { applySearchReplacements, compileQuery, readSearchReplacementText, replacementsFor, searchProject } from "../../src/lib/project-search.js";
 
 const file = (id, path, text) => ({ id, path, text });
 const one = (text, options) => searchProject([file("f", "f.tex", text)], options).groups[0]?.matches ?? [];
@@ -302,7 +302,7 @@ assert.equal(one("😀x", { query: "(?=x)", regex: true }).length, 0);
   const result = applySearchReplacements(targets, () => "a", (id, edits) => {
     assert.deepEqual(edits, [edit]);
     attempted.push(id);
-    return id !== "second";
+    return { accepted: id !== "second", committed: id !== "second" };
   });
   assert.equal(result, "partial");
   assert.deepEqual(attempted, ["first", "second"]);
@@ -317,8 +317,21 @@ assert.equal(one("😀x", { query: "(?=x)", regex: true }).length, 0);
   const result = applySearchReplacements(targets, (id) => texts[id], (id) => {
     attempted.push(id);
     texts.second = "newer text";
-    return true;
+    return { accepted: true, committed: true };
   });
   assert.equal(result, "partial");
   assert.deepEqual(attempted, ["first"]);
+}
+
+// A recreated file with identical text still invalidates the replacement.
+{
+  const targets = [{ id: "file", text: "a", plan: () => [{ from: 0, to: 1, insert: "b" }] }];
+  const session = { pathOf: () => "file.md", textOf: () => ({ id: "new", toString: () => "a" }) };
+  const read = (id) => readSearchReplacementText(session, id, "original");
+  assert.equal(applySearchReplacements(targets, read, () => assert.fail("File identity changed")), "refused");
+  assert.equal(applySearchReplacements(
+    targets,
+    () => "a",
+    () => ({ accepted: false, committed: true }),
+  ), "partial");
 }
