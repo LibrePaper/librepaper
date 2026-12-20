@@ -238,9 +238,8 @@ export function createOpening({
     },
 
     /// Join the room. The CRDT is loaded only when the role syncs the source.
-    async start(document_, { sourceSync = true } = {}) {
-      if (state.closing) return;
-      const stale = openings.begin();
+    async start(document_, { sourceSync = true, stale = openings.begin() } = {}) {
+      if (disposed() || state.closing || stale()) return;
       collaboration?.close();
       collaboration = null;
       session = null;
@@ -280,6 +279,7 @@ export function createOpening({
     /// at all.
     async prepare(document_) {
       if (state.closing) return;
+      const stale = openings.begin();
       // The role endpoint answer is authoritative for every affordance.
       const ROLES = ["reader", "commenter", "suggester", "editor", "owner"];
       const allowed = ROLES.indexOf(document_.role) >= ROLES.indexOf("suggester");
@@ -294,8 +294,8 @@ export function createOpening({
       // Reader and commenter links receive an allowlisted projection of the
       // current project. They share the renderer but never join CRDT sync.
       if (!state.mayEdit) {
-        await opening.start(document_, { sourceSync: false });
-        if (state.closing) return;
+        await opening.start(document_, { sourceSync: false, stale });
+        if (disposed() || state.closing || stale()) return;
         await refreshProjection();
         return;
       }
@@ -315,8 +315,8 @@ export function createOpening({
         return;
       }
       state.settled = true;
-      await opening.start(document_);
-      if (state.closing) return;
+      await opening.start(document_, { stale });
+      if (disposed() || state.closing || stale()) return;
       editorReady(format);
     },
 
