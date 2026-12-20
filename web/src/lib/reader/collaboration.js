@@ -57,7 +57,7 @@ const capabilityChanged = (saved, latest) => CAPABILITY_FIELDS.some((field) => s
  * onMessage?: (message: RoomMessage) => void, onConnected?: (up: boolean) => void,
  * onPeers?: (count: number) => void, onState?: (state: CollaborationState) => void,
  * onSession?: (session: ReaderSession) => void,
- * onDocumentChanged?: (reason: string) => void,
+ * onDocumentChanged?: (reason: string, latest?: CollaborationDocument) => void,
  * onUnjoinable?: (info: { empty: boolean }) => void,
  * onFiles?: (events: DirectoryEvents, session: ReaderSession, by?: string) => void,
  * onAwareness?: (session: ReaderSession) => void,
@@ -95,6 +95,7 @@ export function createReaderCollaboration({
   let document_ = null;
   let disposed = false;
   let closed = false;
+  let invalidated = false;
   // The document was fetched moments ago by the boot that started this
   // collaboration, so the first time the socket comes up there is nothing to
   // re-check. A document restored from the offline copy gets no shortcut (it
@@ -127,7 +128,7 @@ export function createReaderCollaboration({
 
   /** @param {RoomMessage} message */
   function send(message) {
-    if (disposed) return undefined;
+    if (disposed || invalidated) return undefined;
     // Updates made while a socket is reconnecting remain in the local
     // document. `start()` catches them up after the server identity check.
     if (message.type?.startsWith("doc-update") && !session?.joined) return undefined;
@@ -196,16 +197,17 @@ export function createReaderCollaboration({
     documentCheckAt = Date.now();
   }
 
-  /** @param {string} reason */
-  function changed(reason) {
+  /** @param {string} reason @param {CollaborationDocument} [latest] */
+  function changed(reason, latest) {
+    invalidated = true;
     clearRetry();
     setDocumentCheck(`changed:${reason}`);
-    onDocumentChanged(reason);
+    onDocumentChanged(reason, latest);
   }
 
   /** @param {boolean} up */
   async function reconnect(up) {
-    if (disposed) return;
+    if (disposed || invalidated) return;
     const stale = reconnects.begin();
     clearRetry();
     if (!up) {
@@ -250,7 +252,7 @@ export function createReaderCollaboration({
           && document_.created_at !== latest.created_at) {
         return changed("document");
       }
-      if (capabilityChanged(document_, latest)) return changed("capability");
+      if (capabilityChanged(document_, latest)) return changed("capability", latest.document_id ? latest : undefined);
       setDocumentCheck("ok");
       if (!up) return;
       if (sourceSync && room?.send(active.open())?.ok) opensSent += 1;

@@ -59,7 +59,7 @@ import { createReaderCollaboration } from "./collaboration.js";
  *   onSession?: (session: any) => void,
  *   onFiles?: (events: any, session: any, by?: string) => void,
  *   onAwareness?: (session: any) => void,
- *   onDocumentChanged?: (reason: string) => void,
+ *   onDocumentChanged?: Parameters<typeof createReaderCollaboration>[0]["onDocumentChanged"],
  *   onUnjoinable?: (info: { empty: boolean }) => void,
  *   localStorageFailed?: (error: string) => void,
  *   paint?: () => void,
@@ -269,7 +269,7 @@ export function createOpening({
           onConnected(up);
         },
         ...sessionEvents(),
-        onDocumentChanged: (reason) => { if (!state.closing) onDocumentChanged(reason); },
+        onDocumentChanged: (reason, latest) => { if (!state.closing) onDocumentChanged(reason, latest); },
         onUnjoinable: (info) => { if (!state.closing) onUnjoinable(info); },
       });
       session = collaboration.start(document_);

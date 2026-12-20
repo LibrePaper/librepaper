@@ -374,7 +374,10 @@
     },
     onFiles: (events, active, by) => filesChanged(events, active, by),
     onAwareness: () => { if (!readerDisposed) refreshPeers(); },
-    onDocumentChanged: reloadAfterClose,
+    onDocumentChanged: (_reason, latest) => {
+      if (latest?.document_id && latest.document_id === doc.document_id) confirmedOfflineRole = latest;
+      void reloadAfterClose();
+    },
     onUnjoinable: ({ empty }) => {
       // Diagnostic record only: what the reader sees below is unchanged.
       warn(empty ? "document is empty" : "document cannot be joined", "reader:unjoinable");
@@ -395,12 +398,25 @@
   let doc = $state({});
   let closeFailed = $state(false);
   let closeInProgress = $state(false);
+  let confirmedOfflineRole;
+  let preparingOfflineRecord;
+
+  async function persistConfirmedOfflineRole() {
+    const latest = confirmedOfflineRole;
+    if (!latest) return;
+    // An offline record already in flight may still carry the previous role.
+    await preparingOfflineRecord?.catch(() => {});
+    if (latest.role === "suggester") await rememberSuggesterRole(latest);
+    else if (latest.role === "reader" || latest.role === "commenter") {
+      await forgetProject({ server: location.origin, documentId: latest.document_id, slug: SLUG, createdAt: latest.created_at });
+    }
+  }
 
   async function reloadAfterClose() {
     if (readerDisposed || closeInProgress) return;
     closeInProgress = true;
     try {
-      const { persisted } = await lifecycle.close();
+      const [{ persisted }] = await Promise.all([lifecycle.close(), persistConfirmedOfflineRole()]);
       if (readerDisposed) return;
       if (persisted) {
         location.reload();
@@ -4768,8 +4784,10 @@
     localCopyRunning = true;
     const server = location.origin;
     const identity = { server, documentId: doc.document_id, slug: SLUG, createdAt: doc.created_at };
+    const recordTask = rememberProject({ ...doc, slug: SLUG, server });
+    preparingOfflineRecord = recordTask;
     (async () => {
-      const record = await rememberProject({ ...doc, slug: SLUG, server });
+      const record = await recordTask;
       // The page shell is cached with the local copy, so the landing page can
       // list local projects when the server cannot be reached. Until it is
       // cached the record has no shellReady, and the next attempt tries again.

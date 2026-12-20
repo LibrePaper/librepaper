@@ -1203,6 +1203,41 @@ console.log("reader-races: continuous preview, render coalescing and navigation 
   assert.equal(sent.filter((message) => message.type === "doc-open").length, 0);
 }
 
+// Only the UUID-confirmed capability change supplies metadata for updating
+// the offline project. Neither old session may reopen while close is pending.
+for (const documentId of ["original", "replacement"]) {
+  const sent = [];
+  const reports = [];
+  const fake = fakeCollaboration();
+  let roomOptions;
+  let fetches = 0;
+  const latest = { document_id: documentId, role: "suggester", can_edit: false };
+  const collaboration = createReaderCollaboration({
+    slug: "example",
+    fetcher: async () => {
+      fetches++;
+      return { ok: true, json: async () => latest };
+    },
+    openRoom: (_slug, options) => {
+      roomOptions = options;
+      return { send: (message) => sent.push(message), sendLive: () => ({ ok: true }), close: () => {} };
+    },
+    collab: fake.module,
+    getCanEdit: () => true,
+    onDocumentChanged: (reason, metadata) => reports.push({ reason, metadata }),
+  });
+  collaboration.start({ document_id: "original", role: "editor", can_edit: true });
+  await roomOptions.onConnected(true);
+  await roomOptions.onConnected(false);
+  await roomOptions.onConnected(true);
+  collaboration.close();
+  assert.equal(fetches, 1, "invalidated room never rechecks or rejoins");
+  assert.equal(sent.filter(message => message.type === "doc-open").length, 1);
+  assert.deepEqual(reports, documentId === "original"
+    ? [{ reason: "capability", metadata: latest }]
+    : [{ reason: "document", metadata: undefined }]);
+}
+
 // A recreated document or changed capability invalidates the old session and
 // never sends its state vector back to the new server.
 for (const latest of [
