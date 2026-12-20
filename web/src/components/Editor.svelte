@@ -2491,6 +2491,8 @@
     const tree = session.doc ? treeForDoc(session.doc) : { texts: {}, digests: {} };
     return {
       main: path,
+      // The preview's file, which may include the open one; its macros apply to the open file too.
+      entry: untrack(() => entry) || undefined,
       figureEntry,
       texts: tree.texts,
       assets: tree.digests,
