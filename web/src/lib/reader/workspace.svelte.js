@@ -215,11 +215,13 @@ export function createWorkspace({
 
   /** @param {string} path */
   function addFolder(path) {
+    editable();
     session.addFolder(path, state.rules);
   }
 
   /** @param {Array<WorkspaceFile | { kind: "folder", id: string, path: string }>} entries @param {string} destination @param {boolean} [rename] */
   function relocate(entries, destination, rename) {
+    editable();
     const plan = session.relocate(entries, destination, state.rules, rename);
     if (plan.files.some((file) => file.path !== file.previousPath)) {
       say(m.workspace_files_moved());
@@ -228,12 +230,14 @@ export function createWorkspace({
 
   /** @param {Array<WorkspaceFile | { kind: "folder", id: string, path: string }>} entries */
   function remove(entries) {
+    editable();
     session.removeEntries(entries);
     paint();
   }
 
   /** @param {WorkspaceFile} entry @param {string} path */
   function duplicate(entry, path) {
+    editable();
     session.duplicateEntry(entry, path, state.rules);
   }
 

@@ -160,14 +160,28 @@ function build(extra = {}) {
   assert.deepEqual(editor.events.arrived, ["ch.md"], "an editor opens it, once");
 }
 
-// Writing is guarded here as well as at the server, so a stale menu cannot
-// reach past a read-only session.
+// A stale menu callback still needs permission when it runs, even while the
+// session remains attached during controlled close.
 {
-  const { workspace } = build({ canEdit: () => false });
-  workspace.attach(fakeSession());
+  let allowed = true;
+  const entry = { id: "id:main.md", path: "main.md", kind: "text" };
+  const session = fakeSession([entry]);
+  const { workspace, said, events } = build({ canEdit: () => allowed });
+  workspace.attach(session);
+  allowed = false;
+
   assert.throws(() => workspace.addText("new.md"), /read-only/);
+  assert.throws(() => workspace.addFolder("new-folder"), /read-only/);
+  assert.throws(() => workspace.relocate([entry], "new-folder"), /read-only/);
+  assert.throws(() => workspace.remove([entry]), /read-only/);
+  assert.throws(() => workspace.duplicate(entry, "copy.md"), /read-only/);
   await assert.rejects(workspace.addFigure({ name: "fig.png" }), /read-only/);
   await assert.rejects(workspace.addDroppedText({ name: "new.md", text: async () => "x" }), /read-only/);
+  assert.deepEqual(session.list(), [entry]);
+  assert.deepEqual(session.folders(), []);
+  assert.deepEqual(session.removed, []);
+  assert.deepEqual(said, []);
+  assert.equal(events.paints, 0);
 }
 
 // Adding: the placement rules are applied before anything is written, and
