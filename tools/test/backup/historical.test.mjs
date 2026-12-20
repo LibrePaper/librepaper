@@ -5,7 +5,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { options, requireComplete, replaySummary } from './historical.mjs';
+import { migrationComparison, migrationSummary, options, requireComplete, replaySummary } from './historical.mjs';
 
 test('requires explicit sanitized staging acknowledgement and binary', () => {
   for (const args of [[], ['--latest'], ['--sanitized-bundle', 'bundle'], ['--database-url', 'postgres://remote', 'binary']]) {
@@ -118,4 +118,22 @@ test('replay requires exactly one complete aggregate', () => {
   assert.equal(replaySummary(valid + '\nhistorical_error storage').passed, false);
   assert.equal(replaySummary(valid + '\nhistorical_error private-unrecognized').passed, false);
   assert.deepEqual(replaySummary(valid + '\nhistorical_error private-unrecognized').kinds, []);
+});
+
+test('migration rehearsal parses a single strict result and compares fingerprints privately', () => {
+  const fingerprint = 'a'.repeat(64);
+  const valid = `migration_result 3 2 1 1 4 0 ${fingerprint}`;
+  const parsed = migrationSummary(valid);
+  assert.equal(parsed.passed, true);
+  assert.equal(migrationSummary(`harness output\n${valid}\n`).fingerprint, fingerprint);
+  for (const output of ['', valid + '\n' + valid, valid + ' extra', valid.replace('migration_result', 'migration_resultx'),
+    `migration_result 0 2 1 1 4 0 ${fingerprint}`,
+    `migration_result 3 2 1 1 4 0 ${'A'.repeat(64)}`, `migration_result 1000000000000 2 1 1 4 0 ${fingerprint}`]) {
+    assert.equal(migrationSummary(output), null);
+  }
+  assert.equal(migrationSummary(`migration_result 3 2 2 1 4 0 ${fingerprint}`).passed, false);
+  assert.equal(migrationSummary(`migration_result 3 2 0 0 0 3 ${fingerprint}`).passed, false);
+  assert.equal(migrationComparison(parsed, migrationSummary(valid)).passed, true);
+  assert.equal(migrationComparison(parsed, migrationSummary(valid.replace(fingerprint, 'b'.repeat(64)))).passed, false);
+  assert.equal(migrationComparison(null, parsed).equal, false);
 });
