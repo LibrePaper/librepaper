@@ -28,6 +28,7 @@ import { planTypingStyle, typingStyleField } from "./typing-style.js";
 import { createSourceOverlay } from "./overlay.js";
 import { renderObject } from "./render.js";
 import { resolvedText } from "./resolved.js";
+import { latexFragment, latexRenderable } from "./latex-blocks.js";
 import { createSearch } from "./search.js";
 import { figureNodeView, sourceNodeView } from "./figure.js";
 import { bindSourceControl } from "./source-control.js";
@@ -142,6 +143,17 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
   let resolvedTable = resolved;
   // Bumped when other project files change: a drawn LaTeX block compiles with them.
   let projectTexts = format === "latex" ? includeProject?.()?.texts ?? null : null, projectVersion = 0;
+  // Bumped by the debounced pass after LaTeX source edits: a drawn block re-checks its document context once per pass.
+  let latexContextVersion = 0, latexContextTimer = null;
+  const LATEX_CONTEXT_DELAY = 800;
+  const scheduleLatexContext = () => {
+    clearTimeout(latexContextTimer);
+    latexContextTimer = setTimeout(() => {
+      latexContextTimer = null;
+      latexContextVersion++;
+      for (const refresh of objectRefreshers) refresh();
+    }, LATEX_CONTEXT_DELAY);
+  };
   let inputScrollFrame = 0;
   let landing = null, landingTimer = null;
   const clearLanding = () => { if (landingTimer != null) clearTimeout(landingTimer); landingTimer = null; landing = null; };
@@ -323,6 +335,7 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     }
     if (next !== source || nextFormat !== format) reviewSource = null;
     if (next !== source && reviewData?.authors) reviewData = { ...reviewData, authors: shiftAuthors(reviewData.authors, source, next) };
+    const latexSourceChanged = nextFormat === "latex" && next !== source;
     source = next;
     format = nextFormat;
     const previousMacroKey = macroSet.key;
@@ -367,6 +380,7 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     if (view) {
       view.updateState(state);
       if (contextChanged || macroSet.key !== previousMacroKey) for (const refresh of objectRefreshers) refresh();
+      if (latexSourceChanged) scheduleLatexContext();
       notify();
     }
     if (cellOutputOptions && outputResults) refreshOutputs(view ? 150 : 0);
@@ -637,6 +651,23 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     const resolvedAt = () => node.isInline ? resolvedText(node.attrs.text, format, resolvedTable) : null;
     const projectAt = () => !node.isInline && format === "latex" ? projectVersion : 0;
     let renderedProject = projectAt();
+    // A drawn LaTeX block is compiled with its document context: the preamble and the definitions and captions before it.
+    // The node text has comments stripped, so the block is read from the document's own text.
+    const drawnBlockText = text => {
+      const object = objects.get(node.attrs.owner);
+      return typeof object?.from === "number" && typeof object?.to === "number" && object.to > object.from
+        ? source.slice(object.from, object.to) : text;
+    };
+    // The context key of a drawn LaTeX block; undefined when the engine does not draw this object.
+    const latexContextKey = () => {
+      if (node.isInline || node.attrs.include || format !== "latex") return undefined;
+      if (!latexRenderable({ source: node.attrs.text, format, inline: false, presentation: node.attrs.presentation })) return undefined;
+      const object = objects.get(node.attrs.owner);
+      if (typeof object?.from !== "number") return null;
+      return latexFragment(source, drawnBlockText(node.attrs.text), { blockFrom: object.from })?.key ?? null;
+    };
+    let renderedLatexVersion = latexContextVersion;
+    let renderedFragment = latexContextKey() ?? null;
     let renderedAttrs = node.attrs, renderedFormat = format, renderedContext = renderContext, renderedMacros = macroSet.key, renderedResolved = resolvedAt();
     const readInclude = project => node.attrs.include
       ? includedSource(project === undefined ? includeProject?.() : project, node.attrs.include, format) : null;
@@ -648,7 +679,7 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
           renderTypstBlock: renderBlockNative && ((text, options) =>
             renderBlockNative(text, { ...options, prefix: typstSetupPrefix(source, snapshot, blockFrom()) })),
           renderLatexBlock: renderLatexBlock && ((text, options) =>
-            renderLatexBlock(source, text, { ...options, blockFrom: blockFrom() })),
+            renderLatexBlock(source, drawnBlockText(text), { ...options, blockFrom: blockFrom() })),
         });
       dom.title = node.attrs.text;
       dom.classList.toggle("pmv2-include-preview", included !== null);
@@ -663,7 +694,14 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     const refresh = (project = undefined) => {
       const nextIncluded = readInclude(project);
       const { text, displayText, presentation, count } = node.attrs;
-      if (text === renderedAttrs.text && displayText === renderedAttrs.displayText && presentation === renderedAttrs.presentation &&
+      // Ordinary refreshes never read the document context; only the debounced pass does.
+      let contextKey;
+      if (latexContextVersion !== renderedLatexVersion) {
+        renderedLatexVersion = latexContextVersion;
+        contextKey = latexContextKey();
+      }
+      const contextChanged = contextKey !== undefined && contextKey !== renderedFragment;
+      if (!contextChanged && text === renderedAttrs.text && displayText === renderedAttrs.displayText && presentation === renderedAttrs.presentation &&
           count === renderedAttrs.count && format === renderedFormat && renderContext === renderedContext && macroSet.key === renderedMacros && renderedResolved === resolvedAt() && renderedProject === projectAt() && nextIncluded === included && blockFrom() === renderedFrom) return;
       included = nextIncluded;
       cleanup();
@@ -675,6 +713,8 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
       renderedProject = projectAt();
       renderedFrom = blockFrom();
       cleanup = render();
+      // Null means unknown: an ordinary re-render does not read the context, so the next pass redraws once to be safe.
+      renderedFragment = contextKey ?? null;
     };
     objectRefreshers.add(refresh);
     if (node.attrs.include) includeRefreshers.add(refresh);
@@ -1035,5 +1075,5 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
       if (focus) view.focus();
       return true;
     },
-    destroy() { clearTimeout(outputTimer); outputVersion++; outputSaved = outputDoc = null; clearLanding(); if (inputScrollFrame) cancelAnimationFrame(inputScrollFrame); clearEditStatus(); editStatus.remove(); overlay.destroy(); delete host.pmV2; view.destroy(); nativeMath?.destroy(); } };
+    destroy() { clearTimeout(outputTimer); clearTimeout(latexContextTimer); outputVersion++; outputSaved = outputDoc = null; clearLanding(); if (inputScrollFrame) cancelAnimationFrame(inputScrollFrame); clearEditStatus(); editStatus.remove(); overlay.destroy(); delete host.pmV2; view.destroy(); nativeMath?.destroy(); } };
 }
