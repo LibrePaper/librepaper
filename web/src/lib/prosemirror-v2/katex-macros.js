@@ -67,6 +67,9 @@ function parseDefinition(code, keyword, at) {
 function scanMacros(text) {
   const macros = {};
   if (typeof text !== "string" || text.length > maxScannedLength || !text.includes("\\")) return macros;
+  // Most keystrokes land in text with no definitions: skip the comment pass then.
+  starter.lastIndex = 0;
+  if (!starter.test(text)) return macros;
   const code = projectComments(text, "latex").text;
   starter.lastIndex = 0;
   for (let match; (match = starter.exec(code));) {

@@ -941,6 +941,7 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
       for (const figure of figureRefreshers) figure.refreshGenerated(paths, project);
     },
     setResolved(table) {
+      if ((table ?? null) === resolvedTable) return;
       resolvedTable = table ?? null;
       resolvedVersion++;
       for (const refresh of objectRefreshers) refresh();
