@@ -124,7 +124,7 @@ export function createNativeMathRenderer(project = null, getSource = () => "") {
  * @property {(path: string) => string | null | Promise<string | null>} [resolveImage]
  * @property {(source: string, options: {inline: boolean, signal: AbortSignal}) => string | null | Promise<string | null>} [renderTypst]
  * @property {(source: string, options: {signal: AbortSignal, prefix?: string}) => string | null | Promise<string | null>} [renderTypstBlock] Draws one Typst call after the document's setup rules.
- * @property {(documentSource: string, blockSource: string, options: {signal: AbortSignal}) => string | null | Promise<string | null>} [renderLatexBlock] Draws one allow-listed LaTeX block of the document with the LaTeX engine.
+ * @property {(documentSource: string, blockSource: string, options: {signal: AbortSignal, blockFrom?: number}) => string | null | Promise<string | null>} [renderLatexBlock] Draws one allow-listed LaTeX block of the document with the LaTeX engine.
  * @property {import("./resolved.js").Resolved | null} [resolved] Preview-resolved reference and citation text.
  * @property {(selection: {anchor: number | null, head: number | null, from: number | null, to: number | null, activeMarks: string[], mixedMarks: string[]}) => void} [onSelection]
  */
@@ -196,9 +196,6 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
   const renderNative = renderTypst ?? nativeMath?.render;
   // A Typst call is drawn after the document's setup rules, read from the current snapshot.
   const renderBlockNative = renderTypstBlock ?? nativeMath?.renderBlock;
-  const renderNativeBlock = renderBlockNative && ((text, options) => renderBlockNative(text, { ...options, prefix: typstSetupPrefix(source, snapshot) }));
-  // A LaTeX block is compiled inside the whole current document, so its preamble and definitions apply.
-  const renderNativeLatexBlock = format === "latex" && renderLatexBlock ? (text, options) => renderLatexBlock(source, text, options) : undefined;
   let nativeFields = [], visualFields = [], tasks = [];
   // Native order and visual order can differ inside spanning grid cells.
   // Inclusive endpoints intentionally keep the original first/last tie rules.
@@ -631,13 +628,21 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     });
     // Presentation uses the parser's comment-filtered spelling. The overlay
     // still owns the complete, untouched native from/to range.
+    const blockFrom = () => node.isInline ? undefined : objects.get(node.attrs.owner)?.from;
+    let renderedFrom = blockFrom();
     let renderedAttrs = node.attrs, renderedFormat = format, renderedContext = renderContext, renderedMacros = macroSet.key, renderedResolved = resolvedVersion;
     const readInclude = project => node.attrs.include
       ? includedSource(project === undefined ? includeProject?.() : project, node.attrs.include, format) : null;
     let included = readInclude(undefined);
     const render = () => {
       if (!node.attrs.include) return renderObject(dom, { source: node.attrs.text, format,
-        inline: node.type === schema.nodes.inline_opaque, presentation: node.attrs.presentation, displayText: node.attrs.displayText, count: node.attrs.count }, { renderTypst: renderNative, renderTypstBlock: renderNativeBlock, renderLatexBlock: renderNativeLatexBlock, macros: macroSet.macros, resolved: resolvedTable });
+        inline: node.type === schema.nodes.inline_opaque, presentation: node.attrs.presentation, displayText: node.attrs.displayText, count: node.attrs.count }, {
+          renderTypst: renderNative, macros: macroSet.macros, resolved: resolvedTable,
+          renderTypstBlock: renderBlockNative && ((text, options) =>
+            renderBlockNative(text, { ...options, prefix: typstSetupPrefix(source, snapshot, blockFrom()) })),
+          renderLatexBlock: renderLatexBlock && ((text, options) =>
+            renderLatexBlock(source, text, { ...options, blockFrom: blockFrom() })),
+        });
       dom.title = node.attrs.text;
       dom.classList.toggle("pmv2-include-preview", included !== null);
       const serializer = DOMSerializer.fromSchema(schema);
@@ -652,7 +657,7 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
       const nextIncluded = readInclude(project);
       const { text, displayText, presentation, count } = node.attrs;
       if (text === renderedAttrs.text && displayText === renderedAttrs.displayText && presentation === renderedAttrs.presentation &&
-          count === renderedAttrs.count && format === renderedFormat && renderContext === renderedContext && macroSet.key === renderedMacros && renderedResolved === resolvedVersion && nextIncluded === included) return;
+          count === renderedAttrs.count && format === renderedFormat && renderContext === renderedContext && macroSet.key === renderedMacros && renderedResolved === resolvedVersion && nextIncluded === included && blockFrom() === renderedFrom) return;
       included = nextIncluded;
       cleanup();
       renderedAttrs = node.attrs;
@@ -660,6 +665,7 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
       renderedContext = renderContext;
       renderedMacros = macroSet.key;
       renderedResolved = resolvedVersion;
+      renderedFrom = blockFrom();
       cleanup = render();
     };
     objectRefreshers.add(refresh);

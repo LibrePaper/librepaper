@@ -109,6 +109,15 @@ ${block}`, block);
   assert.ok(fragment.source.includes(block));
 });
 
+test("identical tables have distinct counters at their own offsets", () => {
+  const block = table("Same");
+  const doc = block + "\n\n" + block;
+  const first = latexFragment(doc, block, { blockFrom: 0 });
+  const second = latexFragment(doc, block, { blockFrom: doc.lastIndexOf(block) });
+  assert.notEqual(first.key, second.key);
+  assert.ok(second.source.includes("\\setcounter{table}{1}"));
+});
+
 test("block offset is used when given, and a missing block returns null", () => {
   const doc = `\\begin{document}\n${table("A")}\n${table("B")}\n\\end{document}\n`;
   const offset = doc.indexOf(table("B"));

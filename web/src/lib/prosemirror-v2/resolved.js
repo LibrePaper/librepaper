@@ -1,7 +1,7 @@
 /**
  * Display text for one whole reference or citation object, from the preview's resolution table.
  * Returns null unless every key the object names is resolved, so the caller keeps the native source.
- * `commands` (LaTeX only) maps a whole trimmed command source to its displayed text; it wins over the keys.
+ * `commands` maps a whole trimmed citation or command to its displayed text; it wins over the keys.
  * @typedef {{ refs: Map<string,string>, cites: Map<string,string>, commands?: Map<string,string> }} Resolved
  */
 
@@ -62,15 +62,21 @@ export function resolvedText(source, format, table) {
     return null;
   }
   if (format === "markdown" || format === "quarto") {
+    if (table.commands?.has(raw)) return table.commands.get(raw);
     const bare = markdownBare.exec(raw);
     if (bare) {
-      const texts = resolveAll([bare[1]], table);
-      return texts ? texts[0] : null;
+      if (raw.startsWith("-") || table.commands?.has(`[@${bare[1]}]`)) return null;
+      return lookup(table, bare[1]);
     }
     const bracket = markdownBracket.exec(raw);
     if (bracket) {
-      const names = bracket[1].split(";").map(part => part.trim().replace(/^-?@/, ""));
-      const texts = resolveAll(names, table);
+      if (bracket[1].includes("-@")) return null;
+      const names = bracket[1].split(";").map(part => part.trim().slice(1));
+      const texts = resolveAll(names, table, (value, name) => {
+        const wrapped = value.commands?.get(`[@${name}]`);
+        if (wrapped) return wrapped.startsWith("(") ? wrapped.slice(1, -1) : null;
+        return value.commands?.has(`@${name}`) ? null : lookup(value, name);
+      });
       return texts ? `(${texts.join("; ")})` : null;
     }
     return null;

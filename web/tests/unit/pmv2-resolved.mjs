@@ -56,14 +56,14 @@ test("LaTeX citations use citation text, dropping optional notes", () => {
 test("Markdown and Quarto bare citations stay bare", () => {
   for (const format of ["markdown", "quarto"]) {
     assert.equal(resolvedText("@smith2020", format, table), "Smith 2020");
-    assert.equal(resolvedText("-@smith2020", format, table), "Smith 2020");
+    assert.equal(resolvedText("-@smith2020", format, table), null);
     assert.equal(resolvedText("@missing", format, table), null);
   }
 });
 
 test("Markdown bracketed citations join keys inside parentheses", () => {
   assert.equal(resolvedText("[@smith2020; @jones]", "markdown", table), "(Smith 2020; Jones 2019)");
-  assert.equal(resolvedText("[-@smith2020; @jones]", "markdown", table), "(Smith 2020; Jones 2019)");
+  assert.equal(resolvedText("[-@smith2020; @jones]", "markdown", table), null);
   assert.equal(resolvedText("[@smith2020; @missing]", "markdown", table), null);
   assert.equal(resolvedText("[see @smith2020, p. 3]", "markdown", table), null);
 });

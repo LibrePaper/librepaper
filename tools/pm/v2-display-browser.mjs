@@ -104,6 +104,47 @@ async function checkTypstTemplate(page) {
   await checkOutput("Edited First paragraph.");
 }
 
+async function checkNativeBlockScopes(page) {
+  const result = await page.evaluate(async () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const table = String.raw`\begin{table}\caption{Same}\end{table}`;
+    const latexSource = table + "\n\n" + table;
+    const typstSource = "#let greet() = [One]\n\n#greet()\n\n#let greet() = [Two]\n\n#greet()";
+    const latexCalls = [], typstCalls = [];
+    const make = (source, format, options) => window.createNativeVisualEditor(host, {
+      source, format,
+      onChange: () => true,
+      renderLatexBlock(documentSource, text, { blockFrom }) {
+        latexCalls.push({ documentSource, text, blockFrom });
+        return null;
+      },
+      renderTypstBlock(text, { prefix }) {
+        typstCalls.push({ text, prefix });
+        return null;
+      },
+      ...options,
+    });
+    let editor;
+    try {
+      editor = make(latexSource, "latex");
+      await Promise.resolve();
+      editor.destroy();
+      editor = make(typstSource, "typst");
+      await Promise.resolve();
+      return { latexCalls, typstCalls };
+    } finally {
+      editor?.destroy();
+      host.remove();
+    }
+  });
+  assert.deepEqual(result.latexCalls.map(({ blockFrom }) => blockFrom), [0, String.raw`\begin{table}\caption{Same}\end{table}`.length + 2]);
+  assert.deepEqual(result.typstCalls.map(({ prefix }) => prefix), [
+    "#let greet() = [One]\n",
+    "#let greet() = [One]\n#let greet() = [Two]\n",
+  ]);
+}
+
 /** Real app toolbar, V2 source overlay and host undo for inserted equations. */
 export async function checkV2Display(page) {
   const originalUrl = await page.evaluate(() => location.href);
@@ -146,6 +187,7 @@ export async function checkV2Display(page) {
       await page.keyboard.type("X");
       await sourceIs(revised.replace("Following", "FollowingX"));
     }
+    await checkNativeBlockScopes(page);
     await checkTypstTemplate(page);
   } finally { await page.evaluate(url => history.replaceState(null, "", url), originalUrl); }
 }

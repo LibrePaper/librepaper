@@ -33,6 +33,15 @@ test("includes are never replayed", () => {
   assert.equal(typstSetupPrefix(source), "#set page(width: 10cm)\n");
 });
 
+test("a block only inherits setup rules that precede it", () => {
+  const source = "#let greet() = [One]\n\n#greet()\n\n#let greet() = [Two]\n\n#greet()";
+  const firstCall = source.indexOf("#greet()");
+  const secondCall = source.lastIndexOf("#greet()");
+  assert.equal(typstSetupPrefix(source, null, firstCall), "#let greet() = [One]\n");
+  assert.equal(typstSetupPrefix(source, null, secondCall), "#let greet() = [One]\n#let greet() = [Two]\n");
+  assert.equal(typstSetupPrefix(source), "#let greet() = [One]\n#let greet() = [Two]\n");
+});
+
 test("a document without setup rules has an empty prefix", () => {
   assert.equal(typstSetupPrefix("Just text.\n\n= Heading\n"), "");
 });

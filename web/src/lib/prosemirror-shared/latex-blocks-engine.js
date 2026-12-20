@@ -43,7 +43,7 @@ function blockContent(html) {
  * @param {(() => {main?: string, texts?: Record<string, string>, assets?: Record<string, Uint8Array>} | null) | null} [project]
  *   Reads the project's files; its texts give the \input'ed files of the preamble.
  * @returns {{
- *   render: (documentSource: string, blockSource: string, options?: {signal?: AbortSignal}) => Promise<string | null>,
+ *   render: (documentSource: string, blockSource: string, options?: {signal?: AbortSignal, blockFrom?: number}) => Promise<string | null>,
  *   destroy: () => void,
  * }}
  */
@@ -82,8 +82,8 @@ export function createLatexBlockRenderer(project = null) {
   }
 
   return {
-    async render(documentSource, blockSource, { signal } = {}) {
-      const frag = latexFragment(documentSource, blockSource);
+    async render(documentSource, blockSource, { signal, blockFrom } = {}) {
+      const frag = latexFragment(documentSource, blockSource, { blockFrom });
       if (!frag) return null;
       if (cache.has(frag.key)) return remember(frag.key, cache.get(frag.key));
       if (destroyed || signal?.aborted) return null;

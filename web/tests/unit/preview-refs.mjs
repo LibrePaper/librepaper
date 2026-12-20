@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { resolvedText } from "../../src/lib/prosemirror-v2/resolved.js";
 import { emptyRefs, refsFromAux, refsFromLatexmlHtml, refsFromQuartoHtml, refsFromTypstHtml } from "../../src/lib/reader/preview-refs.js";
 
 test("a crossref link gives the displayed text of its target", () => {
@@ -117,6 +118,20 @@ test("odd input never throws and yields an empty table", () => {
 test("real renderer output: narrative citations keep their parentheses", () => {
   const html = '<span class="citation" data-cites="smith2020"><a href="#ref-smith2020" role="doc-biblioref">Smith (2020)</a></span>';
   assert.equal(refsFromQuartoHtml(html).cites.get("smith2020"), "Smith (2020)");
+});
+
+test("narrative and parenthetical citations of the same key keep their own form in either order", () => {
+  const narrative = '<span class="citation" data-cites="smith"><a href="#ref-smith" role="doc-biblioref">Smith (2020)</a></span>';
+  const bracket = '<span class="citation" data-cites="smith">(<a href="#ref-smith" role="doc-biblioref">Smith 2020</a>)</span>';
+  for (const html of [narrative + bracket, bracket + narrative]) {
+    const table = refsFromQuartoHtml(html);
+    assert.equal(resolvedText("@smith", "quarto", table), "Smith (2020)");
+    assert.equal(resolvedText("[@smith]", "quarto", table), "(Smith 2020)");
+    assert.equal(resolvedText("[-@smith]", "quarto", table), null);
+  }
+  assert.equal(resolvedText("[@smith]", "markdown", refsFromQuartoHtml(narrative)), null);
+  const numeric = refsFromQuartoHtml('<span class="citation" data-cites="smith">[<a role="doc-biblioref">1</a>]</span>');
+  assert.equal(resolvedText("[@smith]", "markdown", numeric), "[1]");
 });
 
 test("real renderer output: a Typst reference ending a sentence drops the full stop", () => {

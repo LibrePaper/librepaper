@@ -6,7 +6,7 @@
  * the unit tests run in plain node. Every export returns an empty table on odd
  * input and never throws.
  *
- * `commands` maps the trimmed source of one whole LaTeX command (\autoref{fig:a}) to its displayed text.
+ * `commands` maps the trimmed source of a citation or LaTeX command to its displayed text.
  * @typedef {{ refs: Map<string,string>, cites: Map<string,string>, commands: Map<string,string> }} Resolved
  */
 
@@ -176,14 +176,22 @@ function referenceText(html, key) {
   return entryLabel(plain(innerOf(html, end + 1, tag[1])));
 }
 
-function collectCitations(html, cites) {
+function collectCitations(html, cites, commands) {
   for (const match of html.matchAll(SPAN)) {
     if (!classList(match[1]).includes("citation")) continue;
     const keys = (attr(match[1], "data-cites") ?? "").split(/\s+/).filter(Boolean);
     if (!keys.length) continue;
     const text = keys.length === 1 ? singleCitationText(match[2]) : null;
     if (text) {
-      if (!cites.has(keys[0])) cites.set(keys[0], text);
+      const key = keys[0];
+      const rendered = plain(match[2]);
+      const wrapped = (rendered.startsWith("(") && rendered.endsWith(")")) ||
+        (rendered.startsWith("[") && rendered.endsWith("]"));
+      // Keep the unwrapped label for groups. A narrative form such as
+      // Smith (2020) is only valid for a bare citation.
+      if (wrapped || !cites.has(key)) cites.set(key, text);
+      if (wrapped) commands.set(`[@${key}]`, rendered[0] + text + rendered.at(-1));
+      else commands.set(`@${key}`, text);
       continue;
     }
     for (const key of keys) {
@@ -213,8 +221,9 @@ export function refsFromQuartoHtml(html) {
       const text = id.startsWith("eq-") ? (link ?? target) : (target ?? link);
       if (text) refs.set(id, text);
     }
-    collectCitations(html, cites);
-    return { refs, cites, commands: new Map() };
+    const commands = new Map();
+    collectCitations(html, cites, commands);
+    return { refs, cites, commands };
   } catch {
     return emptyRefs();
   }
