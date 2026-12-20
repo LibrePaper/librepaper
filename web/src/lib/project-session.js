@@ -44,7 +44,7 @@ setLoroClasses({ Cursor, LoroMap });
 
 /** @typedef {{ name?: string, color?: string, tab?: string, account?: string, file?: string, peer?: string, anchor?: Uint8Array, head?: Uint8Array }} PresenceState */
 /** @typedef {{ type: string, [key: string]: unknown }} SessionMessage */
-/** @typedef {{ local: boolean, pending: number, localPending: number, localError: string, joined: boolean, serverDurable: boolean }} SessionState */
+/** @typedef {{ local: boolean, pending: number, localPending: number, localError: string, joined: boolean, serverDurable: boolean, canCloseAfterHydrationFailure: boolean }} SessionState */
 /** @typedef {{ hydrated: () => void, writing: (count?: number) => void, persisted: () => void, failed: (error: Error) => void }} PersistenceEvents */
 /** @typedef {{ id: string, path: string, kind: "text" | "asset", sha?: string }} ProjectFile */
 /** @typedef {ProjectFile | { kind: "folder", id: string, path: string }} ProjectEntry */
@@ -570,6 +570,8 @@ export function createProjectSession({
     if (left) return;
     const covered = coveredByDurable();
     const cache = persister?.hydrationFacts?.();
+    const liveTargetDurable = Boolean(mayEdit && !standalone && durableCoverage && covered && hydrationCaptured);
+    const noReplayPending = deferredReplayed !== "pending" && deferredReplayed !== "failed";
     onState?.({
       // Keep this numeric for the existing toolbar truthiness checks. It is a
       // save signal, not a count of transport batches.
@@ -580,10 +582,12 @@ export function createProjectSession({
       joined,
       // A zero pending count also occurs before any server confirmation.
       // Deferred or unread cache data may contain work outside the target.
-      serverDurable: Boolean(mayEdit && !standalone && durableCoverage && covered
-        && hydrationCaptured && (hydration === "none" || hydration === "done")
-        && !cache?.failed && !cache?.secondaryError && !cache?.deferredPieces
-        && deferredReplayed !== "pending" && deferredReplayed !== "failed"),
+      serverDurable: liveTargetDurable && (hydration === "none" || hydration === "done")
+        && !cache?.failed && !cache?.secondaryError && !cache?.deferredPieces && noReplayPending,
+      // The room covers live work and the unread copy remains on disk for retry.
+      canCloseAfterHydrationFailure: liveTargetDurable && hydration === "failed"
+        && cache?.failed === true && cache.failedCopyPreserved === true
+        && !cache.secondaryError && cache.deferredPieces === 0 && noReplayPending,
     });
   }
   const openMessage = () => {

@@ -23,7 +23,7 @@ import { m } from "../paraglide/messages.js";
 import { createReaderCollaboration } from "./collaboration.js";
 
 /**
- * @typedef {{ pending: number, local: boolean, localPending: number, localError: string, joined: boolean, serverDurable?: boolean }} PersistenceState
+ * @typedef {{ pending: number, local: boolean, localPending: number, localError: string, joined: boolean, serverDurable?: boolean, canCloseAfterHydrationFailure?: boolean }} PersistenceState
  * @typedef {{
  *   mayEdit: boolean,
  *   suggestOnly: boolean,
@@ -189,8 +189,8 @@ export function createOpening({
     // A close is only worth interrupting when the work has reached neither this
     // browser's storage nor the server.
     get atRisk() {
-      const { serverDurable, localError, pending, local, localPending } = state.persistence;
-      return Boolean((state.mayEdit || state.closing) && !serverDurable
+      const { serverDurable, canCloseAfterHydrationFailure, localError, pending, local, localPending } = state.persistence;
+      return Boolean((state.mayEdit || state.closing) && !serverDurable && !canCloseAfterHydrationFailure
         && (localError || (pending && (!local || localPending))));
     },
     /// The document has answered for this browser, or has been found unable to.
@@ -220,7 +220,9 @@ export function createOpening({
             error = failure;
           }
         }
-        if (state.persistence.serverDurable) return { persisted: true, error: null };
+        if (state.persistence.serverDurable || state.persistence.canCloseAfterHydrationFailure) {
+          return { persisted: true, error: null };
+        }
         return { persisted: persisted && !opening.atRisk, error };
       })().then((result) => {
         if (result.persisted || tearingDown) {

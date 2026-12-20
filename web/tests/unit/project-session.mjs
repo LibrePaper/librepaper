@@ -81,6 +81,47 @@ test("durable coverage does not account for unread or deferred cache data", asyn
   }
 });
 
+test("failed hydration permits close only with a protected copy and durable live edits", async () => {
+  for (const [cache, mayClose] of [
+    [{ failed: true, deferredPieces: 0 }, false],
+    [{ failed: true, failedCopyPreserved: true }, false],
+    [{ failed: true, failedCopyPreserved: true, deferredPieces: 1 }, false],
+    [{ failed: true, failedCopyPreserved: true, deferredPieces: 0 }, true],
+  ]) {
+    let state;
+    let failHydration;
+    const hydration = new Promise(resolve => { failHydration = resolve; });
+    const failure = new Error("could not read saved edits");
+    const editor = createProjectSession({
+      send() {},
+      onState: (value) => { state = value; },
+      persistence: {
+        open(_doc, events) {
+          return {
+            hydration: hydration.then(() => events.failed(failure)),
+            hydrationFacts: () => cache,
+          };
+        },
+      },
+    });
+    try {
+      const file = editor.addText("paper.md", "first edit");
+      editor.durable(encode(editor.doc.oplogVersion().encode()));
+      assert.equal(state.canCloseAfterHydrationFailure, false, "the hydration target is not known yet");
+      editor.textOf(file).insert(0, "new ");
+      editor.doc.commit();
+      failHydration();
+      await editor.start({ protocol: "librepaper.room.v3", vector: "", updates: [] });
+      assert.equal(state.canCloseAfterHydrationFailure, false, "the earlier receipt misses the latest edit");
+      editor.durable(encode(editor.doc.oplogVersion().encode()));
+      assert.equal(state.canCloseAfterHydrationFailure, mayClose);
+      assert.equal(state.serverDurable, false, "the server receipt says nothing about the unread copy");
+    } finally {
+      editor.leave();
+    }
+  }
+});
+
 // renameFile accepts the old asset id or text id and must not infer
 // existence from a LoroMap API that does not exist. Missing entries stay
 // absent, and a reader cannot use the legacy mutator to change the directory.

@@ -276,6 +276,29 @@ function harness(overrides = {}) {
   assert.equal(made[0].closed, 1);
 }
 
+// Failed hydration can leave the local copy intact while the server covers
+// all live edits. The close should succeed even though flush still rejects.
+{
+  const { lifecycle, made } = harness();
+  await lifecycle.prepare({ role: "editor" });
+  const error = new Error("could not read saved edits");
+  const failed = {
+    pending: 0, local: false, localPending: 0, localError: error.message, joined: true,
+    serverDurable: false, canCloseAfterHydrationFailure: false,
+  };
+  lifecycle.session.persist = async () => { throw error; };
+  made[0].options.onState(failed);
+  assert.deepEqual(await lifecycle.close(), { persisted: false, error });
+  assert.equal(lifecycle.atRisk, true);
+  assert.equal(made[0].closed, 0);
+
+  made[0].options.onState({ ...failed, canCloseAfterHydrationFailure: true });
+  assert.equal(lifecycle.state.persistence.serverDurable, false);
+  assert.equal(lifecycle.atRisk, false);
+  assert.deepEqual(await lifecycle.close(), { persisted: true, error: null });
+  assert.equal(made[0].closed, 1);
+}
+
 // A standalone session is seeded with the session that was just made.
 {
   const seeded = [];

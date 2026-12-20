@@ -42,7 +42,7 @@ export function durableProjectPersistence(identity, indexedDB_ = globalThis.inde
       let deferred = [];
       let deferredSuggestions = [];
       let hydrationError;
-      const facts = { failed: false, secondaryError: "", found: false, snapshotBytes: 0, rows: 0, pendingPeers: 0, discarded: false, deferredPieces: 0 };
+      const facts = { failed: false, failedCopyPreserved: false, secondaryError: "", found: false, snapshotBytes: 0, rows: 0, pendingPeers: 0, discarded: false, deferredPieces: 0 };
       // Set by close() so the final write can run after `closed` is true,
       // including the re-runs that writes and compaction chain onto themselves.
       let finishing = false;
@@ -265,6 +265,7 @@ export function durableProjectPersistence(identity, indexedDB_ = globalThis.inde
       }
 
       const hydration = (async () => {
+        let attemptedMigration = false;
         try {
           database = await openOfflineDatabase(indexedDB_);
           let saved = await requestResult(database.transaction(STATES, "readonly").objectStore(STATES).get(key));
@@ -277,6 +278,7 @@ export function durableProjectPersistence(identity, indexedDB_ = globalThis.inde
               const done = transactionDone(migration);
               done.catch(() => {});
               const pending = await updatesFor(migration, legacyKey);
+              attemptedMigration = true;
               const updates = migration.objectStore(UPDATES);
               for (const item of pending) {
                 updates.add({ ...item, project: key });
@@ -366,6 +368,8 @@ export function durableProjectPersistence(identity, indexedDB_ = globalThis.inde
           // The cache may still hold edits we could not inspect. Keep this
           // handle read-only until a fresh session can hydrate the copy.
           facts.failed = true;
+          // Before a migration write, hydration only reads the stored copy.
+          facts.failedCopyPreserved = !attemptedMigration;
           hydrationError = error;
           hydrating = false;
           if (closed) return;
