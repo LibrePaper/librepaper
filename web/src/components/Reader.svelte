@@ -2224,12 +2224,11 @@
   }
 
   /// The saved Quarto results of the last run, only when that run was of `path`:
-  /// the cells' outputs the paper layer draws under their code cards. The run's
-  /// own object is returned, not a copy, so the layer can tell an unchanged run
-  /// by identity; it reads only `cells`, `inlines` and `note`.
+  /// the cells' outputs the paper layer draws under their code cards. The
+  /// editor can open a different file while the preview is locked.
   function quartoResultsFor(path) {
-    const results = runResults;
-    return results && path && results.path === path && results.cells ? results : null;
+    const result = savedRunResultsFor(path, false);
+    return result?.cells ? result : null;
   }
 
   /// A loadable URL for a figure in the open project, for the editor's visual markup.
@@ -2670,14 +2669,9 @@
   });
   // The saved output as the draft shows it, with the line that says whose
   // run it is and when: this person's last run here, else a collaborator's.
-  const runResults = $derived.by(() => {
-    if (!runsExplicitly || !previewPath) return null;
-    const calepin = sourceFormat === "typst";
-    const matches = (record) => record?.path === previewPath && isCalepinRecord(record) === calepin;
-    const own = matches(ownResults);
-    const shared = sharedResults.state.record;
-    const record = own ? ownResults : matches(shared) ? shared : null;
+  function describeRunResults(record, own) {
     if (!record) return null;
+    const calepin = isCalepinRecord(record);
     // Run figures ride on both kinds of record; null when there are none.
     const files = Array.isArray(record.files) && record.files.length ? record.files : null;
     const when = new Date(record.updatedAt);
@@ -2693,7 +2687,16 @@
       updatedAt: String(record.updatedAt || ""),
       note: own ? m.readerd_results_note_own({ date }) : m.readerd_results_note({ name: record.uploaderName || "", date }),
     };
-  });
+  }
+  const savedOwnResults = $derived(describeRunResults(ownResults, true));
+  const savedSharedResults = $derived(describeRunResults(sharedResults.state.record, false));
+  function savedRunResultsFor(path, calepin) {
+    if (!path) return null;
+    const matches = (result) => result?.path === path && result.calepin === calepin;
+    if (matches(savedOwnResults)) return savedOwnResults;
+    return matches(savedSharedResults) ? savedSharedResults : null;
+  }
+  const runResults = $derived(runsExplicitly ? savedRunResultsFor(previewPath, sourceFormat === "typst") : null);
   // Which referenced figures that are not project files the Run directory
   // holds, so the draft can say "Run code to include it" for those and a plain
   // "not in the project" for the rest. Null until the app has answered, and
