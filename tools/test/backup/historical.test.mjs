@@ -92,7 +92,7 @@ test('restic pins the newest matching snapshot and fails closed on dump failure'
       ['--no-lock', '--no-cache', 'dump', newest, '/librepaper-backup.tar'],
     ]);
     assert.equal(result.stdout, '');
-    assert.equal(result.stderr, 'historical backup qualification failed; no private details printed\n');
+    assert.equal(result.stderr, 'historical backup qualification failed; phase=archive extraction\n');
     for (const sensitive of ['synthetic-secret-marker', 'synthetic-private-repository', 'private-dump-content', directory, newest]) {
       assert.ok(!(result.stdout + result.stderr).includes(sensitive));
     }

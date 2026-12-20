@@ -13,17 +13,84 @@ use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
+#[derive(Default)]
+struct ReplayProgress([usize; 7]);
+
+impl ReplayProgress {
+    fn project<T>(
+        &mut self,
+        result: Result<T, librepaper::log::SequencerError>,
+        synthetic: bool,
+        category: usize,
+    ) -> Option<T> {
+        use librepaper::log::SequencerError::*;
+        if let Err(e) = &result {
+            let kind = match e {
+                Unreadable(_) => "unreadable",
+                Busy => "busy",
+                Storage(_) => "storage",
+                Loro(_) => "loro",
+                Fenced(_) => "fenced",
+                Trimmed => "trimmed",
+            };
+            println!("historical_error {kind}");
+        }
+        self.accept(result, synthetic, category)
+    }
+
+    fn accept<T, E: std::fmt::Debug>(
+        &mut self,
+        result: Result<T, E>,
+        synthetic: bool,
+        category: usize,
+    ) -> Option<T> {
+        match result {
+            Ok(value) => Some(value),
+            Err(error) if synthetic => panic!("synthetic replay failed: {error:?}"),
+            Err(_) => {
+                self.0[category] += 1;
+                None
+            }
+        }
+    }
+
+    fn report(&self) {
+        // Successful heads, labels; failed admission, projection, decode, history, query.
+        let [h, l, a, p, d, r, q] = self.0;
+        println!("historical_replay {h} {l} {a} {p} {d} {r} {q}");
+    }
+
+    fn finish(&self) {
+        self.report();
+        let failures = self.0[2..].iter().sum::<usize>();
+        println!("historical replay failures: {failures}");
+        assert_eq!(failures, 0, "historical replay failures");
+    }
+}
+
 async fn replay(url: String, directory: PathBuf, synthetic: bool) -> BTreeMap<String, Value> {
-    let catalog = Arc::new(
-        PostgresCatalog::connect(PostgresOptions::new(url))
-            .await
-            .expect("connect to drill database"),
-    );
+    let mut progress = ReplayProgress::default();
+    let Some(catalog) = progress.accept(
+        PostgresCatalog::connect(PostgresOptions::new(url)).await,
+        synthetic,
+        6,
+    ) else {
+        progress.finish();
+        unreachable!();
+    };
+    let catalog = Arc::new(catalog);
     if !synthetic {
-        let read_only: String = sqlx::query_scalar("SHOW transaction_read_only")
-            .fetch_one(catalog.pool())
-            .await
-            .expect("read historical transaction mode");
+        let read_only = progress.accept(
+            sqlx::query_scalar::<_, String>("SHOW transaction_read_only")
+                .fetch_one(catalog.pool())
+                .await,
+            false,
+            6,
+        );
+        let Some(read_only) = read_only else {
+            progress.finish();
+            unreachable!();
+        };
         assert_eq!(read_only, "on", "historical replay must be read-only");
     }
     let blobs: Arc<dyn BlobStore> = Arc::new(FsStore::new(directory.join("objects"), false));
@@ -33,21 +100,35 @@ async fn replay(url: String, directory: PathBuf, synthetic: bool) -> BTreeMap<St
         Arc::new(Configuration::default()),
         "backup-drill-verifier".into(),
     );
-    let documents: Vec<(Uuid, String)> =
-        sqlx::query_as("SELECT id,slug FROM documents WHERE status='active' ORDER BY slug")
-            .fetch_all(catalog.pool())
-            .await
-            .expect("read recovered documents");
+    let documents = progress.accept(
+        sqlx::query_as::<_, (Uuid, String)>(
+            "SELECT id,slug FROM documents WHERE status='active' ORDER BY slug",
+        )
+        .fetch_all(catalog.pool())
+        .await,
+        synthetic,
+        6,
+    );
+    let Some(documents) = documents else {
+        progress.finish();
+        unreachable!();
+    };
     assert!(
         !documents.is_empty(),
         "recovery fixture must contain documents"
     );
     let mut result = BTreeMap::new();
     for (id, slug) in documents {
-        let sequencer = registry.get(id, &slug).await.expect("admit document");
-        let head = sequencer.projection().await.expect("replay document head");
+        let Some(sequencer) = progress.project(registry.get(id, &slug).await, synthetic, 2) else {
+            progress.report();
+            continue;
+        };
+        let head = progress.project(sequencer.projection().await, synthetic, 3);
+        if head.is_some() {
+            progress.0[0] += 1;
+        }
         assert!(
-            !synthetic || !head.texts.is_empty(),
+            !synthetic || head.as_ref().is_some_and(|head| !head.texts.is_empty()),
             "fixture must have actual source text"
         );
         let fingerprint = |projected: &librepaper::projection::Projected| {
@@ -58,31 +139,45 @@ async fn replay(url: String, directory: PathBuf, synthetic: bool) -> BTreeMap<St
             .expect("serialize source projection");
             hex::encode(Sha256::digest(body))
         };
-        let labels: Vec<(i64, Vec<u8>)> = sqlx::query_as(
+        let labels = progress.accept(sqlx::query_as::<_, (i64, Vec<u8>)>(
             "SELECT sequence,frontier FROM document_labels WHERE document_id=$1 ORDER BY sequence",
         )
         .bind(id)
         .fetch_all(catalog.pool())
-        .await
-        .expect("read history frontiers");
+        .await, synthetic, 6);
+        let Some(labels) = labels else {
+            sequencer.drop_cache().await;
+            progress.report();
+            continue;
+        };
         assert!(
             !synthetic || !labels.is_empty(),
             "fixture must include source history"
         );
         let mut history = BTreeMap::new();
         for (sequence, bytes) in labels {
-            let frontier = Frontiers::decode(&bytes).expect("decode recorded frontier");
-            let projected = sequencer
-                .projection_at(&frontier)
-                .await
-                .expect("replay historical source");
+            let Some(frontier) = progress.accept(Frontiers::decode(&bytes), synthetic, 4) else {
+                continue;
+            };
+            let Some(projected) =
+                progress.project(sequencer.projection_at(&frontier).await, synthetic, 5)
+            else {
+                continue;
+            };
+            progress.0[1] += 1;
             history.insert(sequence, fingerprint(&projected));
         }
         result.insert(
             slug,
-            json!({"head": fingerprint(&head), "history": history}),
+            json!({"head": head.as_deref().map(fingerprint), "history": history}),
         );
         sequencer.drop_cache().await;
+        if !synthetic {
+            progress.report();
+        }
+    }
+    if !synthetic {
+        progress.finish();
     }
     result
 }
