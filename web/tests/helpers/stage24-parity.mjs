@@ -141,7 +141,6 @@ async function captureRun(browser, runName, binary) {
     run.source = { path, id, seeded: describeSnapshot(initial, path) };
 
     context = await browser.newContext(contextSettings);
-    await context.addInitScript(() => localStorage.setItem("librepaper-editor-visual", "false"));
     await context.addCookies([{
       name: "librepaper_session",
       value: deployment.cookie.slice(deployment.cookie.indexOf("=") + 1),
@@ -172,6 +171,12 @@ async function captureRun(browser, runName, binary) {
     let expected = source;
     for (const { mode, surface, line, before, suffix } of edits) {
       const checked = String(mode === "visual");
+      if (mode === "visual") {
+        await page.evaluate(() => localStorage.setItem("librepaper-editor-visual", "true"));
+        await page.reload();
+        await toggle.waitFor();
+        run.trace.push("Reopened with Visual selected");
+      }
       if (await toggle.getAttribute("aria-checked") !== checked) await toggle.click();
       await page.locator(surface).waitFor();
       assert.equal(await toggle.getAttribute("aria-checked"), checked, `${mode} mode selected`);
@@ -231,6 +236,7 @@ async function captureRun(browser, runName, binary) {
     assert.equal(persisted.files?.[path]?.id, id, "restart keeps the file ID");
     run.source.afterRestart = describeSnapshot(persisted, path);
     run.trace.push("Restarted the server and verified the exact durable source and file ID");
+    assert.deepEqual(run.consoleErrors, [], `${runName} browser console errors`);
     assert.deepEqual(run.pageErrors, [], `${runName}: uncaught browser errors`);
     return frames;
   } catch (error) {
@@ -295,7 +301,7 @@ try {
   report.chromium = { executablePath, version: browser.version() };
   const names = ["reference", "reference-repeat", "candidate"];
   const frames = {};
-  for (const name of names) {
+  for (const name of ["candidate", "reference", "reference-repeat"]) {
     frames[name] = await captureRun(browser, name, name === "candidate" ? candidateBinary : referenceBinary);
     console.log(`Stage 24 ${name} recorded five parity frames and durable source.`);
   }
