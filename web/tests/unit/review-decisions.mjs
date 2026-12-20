@@ -13,7 +13,7 @@ import {
 } from "../../src/lib/anchors.js";
 import { createReviewDecisions } from "../../src/lib/reader/review-decisions.js";
 import { createReviewEdits } from "../../src/lib/review-edits.js";
-import { resolveFile, trackedSplice } from "../../src/lib/track-changes.js";
+import { CHANGES, resolveFile, trackedSplice } from "../../src/lib/track-changes.js";
 
 const fileId = "f1";
 const me = { who: "me", author: "Me" };
@@ -112,6 +112,30 @@ test("a row for a missing change or the wrong file leaves the document and ancho
   context.session = null;
   assert.equal(decisions.acceptChange(change), false);
   assert.equal(decisions.rejectChange(change), false);
+});
+
+test("review decisions leave stale rows alone after the file text is replaced", () => {
+  const { context, decisions, doc, track, anchors } = review("abcde");
+  const replacement = track({ from: 1, to: 2, insert: "X" }, me);
+  const deletion = track({ from: 3, to: 4, insert: "" }, bob);
+  const records = doc.getMap(CHANGES).toJSON();
+  const decided = [];
+  context.onDecided = (id) => decided.push(id);
+
+  const text = doc.getMap("files").setContainer(fileId, new LoroText());
+  text.insert(0, "ABCDE");
+  doc.commit();
+  const before = doc.opCount();
+
+  for (const row of [replacement, deletion]) {
+    assert.equal(decisions.acceptChange(row), false);
+    assert.equal(decisions.rejectChange(row), false);
+  }
+  assert.deepEqual(doc.getMap(CHANGES).toJSON(), records);
+  assert.deepEqual(decided, []);
+  assert.equal(doc.opCount(), before);
+  assert.equal(text.toString(), "ABCDE");
+  assert.equal(anchors.has(fileId), false);
 });
 
 test("rejecting a tracked deletion restores a detached anchor into an uncached file", () => {

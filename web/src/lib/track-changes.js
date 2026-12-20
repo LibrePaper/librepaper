@@ -1295,22 +1295,25 @@ function decidable(map, value) {
   return !(parent instanceof loroClasses.LoroMap && parent.get("kind") === "change");
 }
 
-/** Read the current file and author of a review target, including a legacy row.
+/** Read the current file and author of a live review target, including a legacy row.
  * @param {import("loro-crdt").LoroDoc} doc
  * @param {string} id
  */
 export function reviewTarget(doc, id) {
   const map = doc.getMap(CHANGES);
   const value = map.get(id);
+  let file;
   if (value instanceof loroClasses.LoroMap) {
     if (!decidable(map, value)) return null;
-    const file = value.get("file"), who = value.get("who");
-    return typeof file === "string" && fileText(doc, file) ? { file, who } : null;
+    file = value.get("file");
+  } else {
+    const record = /** @type {any} */ (value);
+    if (typeof record?.deleted !== "string" || !(record.start instanceof Uint8Array)) return null;
+    file = record.file;
   }
-  const record = /** @type {any} */ (value);
-  if (typeof record?.file !== "string" || typeof record.deleted !== "string" ||
-      !(record.start instanceof Uint8Array) || !fileText(doc, record.file)) return null;
-  return { file: record.file, who: record.who };
+  if (typeof file !== "string") return null;
+  const change = resolveFileCached(doc, file).changes.find((candidate) => candidate.id === id);
+  return change ? { file, who: change.who } : null;
 }
 
 // Rejects one change without committing. See `reject`. With `restored`, each
@@ -1327,7 +1330,7 @@ function rejectOne(doc, id, restored = null, edits = null) {
   const file = /** @type {string} */ (value.get("file"));
   const text = fileText(doc, file);
   if (text) {
-    const { changes, gaps } = resolveFile(doc, file);
+    const { changes, gaps } = resolveFileCached(doc, file);
     const target = changes.find((c) => c.id === id);
     const span = target && target.to > target.from ? { from: target.from, to: target.to } : null;
     const groups = new Map();
