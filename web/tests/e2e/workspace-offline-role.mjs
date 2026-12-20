@@ -1,14 +1,19 @@
-// A pending editor change survives a server-side account grant downgrade.
+// Pending edits survive account grant changes and, with a previous binary, a same-profile rollback.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { readFile } from "node:fs/promises";
+import { mkdtemp, readFile, rename, rm, symlink } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 import { chromium } from "playwright-core";
 import { deploymentBinary, sessionCookie, startDeployment, until } from "../helpers/deployment.mjs";
+import { readerBundleUrl } from "../helpers/reader-bundle.mjs";
 import { installRoomOutage, disconnectRoom, restoreRoom } from "../helpers/room-outage.mjs";
 
 let deployment;
 let browser;
 let context;
+let scratch;
+let executable;
 
 async function snapshot(slug) {
   const response = await fetch(new URL(`/api/documents/${slug}/snapshot`, deployment.base), {
@@ -21,8 +26,24 @@ async function snapshot(slug) {
 
 function texts(snapshotBody) { return Object.values(snapshotBody.texts || {}); }
 
+async function switchBinary(binary) {
+  const next = join(scratch, "next");
+  await symlink(binary, next);
+  await rename(next, executable);
+}
+
 async function main() {
-  const binary = process.argv[2] || deploymentBinary();
+  const candidate = resolve(process.argv[2] || deploymentBinary());
+  const previousPath = process.env.LIBREPAPER_PREVIOUS_BINARY;
+  const previous = previousPath ? resolve(previousPath) : null;
+  let binary = candidate;
+  if (previous) {
+    assert.notEqual(previous, candidate, "rollback needs a different previous binary");
+    scratch = await mkdtemp(join(tmpdir(), "librepaper-offline-role-rollback-"));
+    executable = join(scratch, "librepaper");
+    await switchBinary(candidate);
+    binary = executable;
+  }
   deployment = await startDeployment({ label: "workspace_offline_role", binary });
   if (!deployment || deployment.unavailable) throw new Error(deployment?.unavailable || `no librepaper binary at ${binary}`);
   const chromiumPath = process.env.CHROMIUM || execFileSync("which", ["chromium"], { encoding: "utf8" }).trim();
@@ -43,6 +64,7 @@ async function main() {
   await runDowngradeRound("Source", peerId, peerCookie);
   await runDowngradeRound("Visual", peerId, peerCookie);
   await runSuggesterRound(peerId, peerCookie);
+  if (previous) await runSuggesterRound(peerId, peerCookie, { previous, candidate });
 }
 
 async function assertPeerRole(slug, cookie, role, canEdit) {
@@ -146,17 +168,18 @@ async function runDowngradeRound(mode, accountId, peerCookie) {
   console.log(`workspace-offline-role (${mode}): browser sent no pending bytes during the server-side downgrade and restored editor recovered the exact local edit`);
 }
 
-async function runSuggesterRound(accountId, peerCookie) {
+async function runSuggesterRound(accountId, peerCookie, rollback = null) {
   const ordinary = " Pending ordinary edit.";
   const tracked = " Pending tracked edit.";
   const suggestion = " New suggestion.";
   const offlineSuggestion = " Pending suggestion.";
   const project = await deployment.publish({
-    title: "Offline editor returns as suggester",
+    title: rollback ? "Offline editor and suggester rollback" : "Offline editor returns as suggester",
     source_format: "markdown",
     source: "# Offline role downgrade\n\nOrdinary line.\n\nTracked line.\n\nSuggestion line.\n\nDeferred line.\n",
   });
   const slug = project.slug;
+  const documentUrl = new URL(`/docs/${slug}`, deployment.browserBase).href;
   deployment.postgres.setDocumentGrant({ slug, accountId, role: "editor" });
   const { document_id: documentId } = await assertPeerRole(slug, peerCookie, "editor", true);
   const page = await context.newPage();
@@ -200,8 +223,10 @@ async function runSuggesterRound(accountId, peerCookie) {
   }, documentId);
 
   try {
-    await page.goto(new URL(`/docs/${slug}`, deployment.browserBase).href);
+    await page.goto(documentUrl);
     await editor.waitFor({ state: "visible", timeout: 60000 });
+    const candidateBundle = rollback && await readerBundleUrl(page);
+    if (rollback) assert.ok(candidateBundle, "candidate Reader exposes its bundle URL");
     await showChanges();
     assert.equal(await tracking.isChecked(), false, "editor starts with tracking off");
     const original = await serverText();
@@ -256,34 +281,75 @@ async function runSuggesterRound(accountId, peerCookie) {
 
     deployment.postgres.setDocumentGrant({ slug, accountId, role: "editor" });
     await assertPeerRole(slug, peerCookie, "editor", true);
-    await page.unroute(metadata);
-    await restoreRoom(page);
-    await page.reload();
-    await editor.waitFor({ state: "visible", timeout: 60000 });
-    const recoveredText = original
+    const editorRecovered = original
       .replace("Ordinary line.", "Ordinary line." + ordinary)
       .replace("Tracked line.", "Tracked line." + tracked)
-      .replace("Suggestion line.", "Suggestion line." + suggestion)
-      .replace("Deferred line.", "Deferred line." + offlineSuggestion);
+      .replace("Suggestion line.", "Suggestion line." + suggestion);
+    const recoveredText = editorRecovered.replace("Deferred line.", "Deferred line." + offlineSuggestion);
+    await page.unroute(metadata);
+    if (rollback) {
+      // Leave the candidate Reader offline until navigation has torn it down.
+      // A same-origin HTTP response keeps the profile and lets us lift the
+      // room outage without any Reader reconnecting before rollback.
+      const idleUrl = new URL(`/api/documents/${slug}`, deployment.browserBase).href;
+      await page.goto(idleUrl);
+      await restoreRoom(page);
+      await switchBinary(rollback.previous);
+      await deployment.restart();
+      await assertPeerRole(slug, peerCookie, "editor", true);
+      await page.goto(documentUrl);
+      await editor.waitFor({ state: "visible", timeout: 60000 });
+      const previousBundle = await readerBundleUrl(page);
+      assert.ok(previousBundle, "previous Reader exposes its bundle URL");
+      assert.notEqual(previousBundle, candidateBundle, "rollback loads the previous Reader");
+      await until("previous Reader persists the pending editor edits", async () => {
+        const source = await serverText();
+        // A previous build with scoped recovery may also replay the pending
+        // suggestion. Builds predating that mechanism leave it on disk.
+        return source === editorRecovered || source === recoveredText;
+      }, 60000);
+      assert.deepEqual(await stateScopes(), ["", "suggester"], "rollback retains both access scopes");
+
+      await page.goto(idleUrl);
+      await switchBinary(rollback.candidate);
+      await deployment.restart();
+      await page.goto(documentUrl);
+      await editor.waitFor({ state: "visible", timeout: 60000 });
+      assert.equal(await readerBundleUrl(page), candidateBundle, "reopening restores the candidate Reader");
+    } else {
+      await restoreRoom(page);
+      await page.reload();
+      await editor.waitFor({ state: "visible", timeout: 60000 });
+    }
     await until("promotion recovers both offline edits and retains the new suggestion", async () =>
       (await editor.locator(".cm-line").allTextContents()).join("\n") === recoveredText, 60000);
     await showChanges();
     await insertions.filter({ hasText: tracked.trim() }).first().waitFor({ state: "visible" });
     await insertions.filter({ hasText: suggestion.trim() }).first().waitFor({ state: "visible" });
     await insertions.filter({ hasText: offlineSuggestion.trim() }).first().waitFor({ state: "visible" });
-    assert.equal(await insertions.filter({ hasText: ordinary.trim() }).count(), 0);
+    const trackedRecords = await insertions.locator("ins").allTextContents();
+    assert.deepEqual(trackedRecords.map(text => text.trim()).sort(),
+      [tracked, suggestion, offlineSuggestion].map(text => text.trim()).sort(),
+      "the final Reader has exactly the three expected tracked insertions");
     await until("promoted editor persists recovered source", async () => (await serverText()) === recoveredText, 60000);
     assert.deepEqual(await stateScopes(), ["", "suggester"], "promotion retains both access scopes");
   } finally {
     await page.close();
   }
-  console.log("workspace-offline-role (Suggester): offline editor text recovered on promotion and suggester tracking remained usable");
+  console.log(`workspace-offline-role (${rollback ? "Suggester rollback" : "Suggester"}): recovered both offline scopes and retained all tracked records`);
 }
 
 try {
   await main();
 } finally {
-  await context?.close().catch(() => {});
-  await browser?.close();
-  await deployment?.stop?.();
+  try {
+    await context?.close().catch(() => {});
+    await browser?.close();
+  } finally {
+    try {
+      await deployment?.stop?.();
+    } finally {
+      if (scratch) await rm(scratch, { recursive: true, force: true });
+    }
+  }
 }
