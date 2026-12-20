@@ -2,35 +2,28 @@
 title: "Architecture"
 ---
 
-## Where code runs
-
-| Where | What happens there |
-| --- | --- |
-| The browser | Editing, typesetting, rendering, offline copies |
-| The server | Identity, authority, durability, live relay, review decisions |
-| The author's machine | Local builds (Quarto, Calepin, latexmk), Zotero, local agents |
-
-Typesetting runs in WebAssembly modules in the browser. The deployment never compiles documents or stores compilers. LaTeX engines and TeX Live packages come from a configurable HTTPS mirror. The server decides authority on every request, never from the browser.
-
 ## The editing workspace
 
-The reader page brings together the Svelte views and the services that open a project, connect to collaborators and render previews. The project session manages the live Loro document, its file tree, local storage, synchronisation and presence. Within that session, `DocumentSession` tracks text revisions and undo history. Switching editor modes preserves both.
+Each project is a Loro document. The browser and Neovim each open their own session. Both use the same editing code to check changes against the current text.
 
-Source edits the document through a CodeMirror binding. Visual uses ProseMirror and works even with the CodeMirror view unmounted. Neovim opens its own project session through the CLI bridge. All three use the same editing core, which can run without a browser.
+![Source, Visual, and Neovim use the shared editing core to change a Loro project](../images/architecture-editing.svg)
 
-Suppose you edit a Markdown paragraph in Visual. The editor prepares a change against the source and revision it displayed. Before writing, the document session checks that the file, text container, revision and expected text still match. If a collaborator has changed the paragraph in the meantime, the session rejects the stale edit. Neovim uses the same checks when it submits a change.
+## Storage and history
 
-See [Document and storage](document.html) for how edits survive a disconnect and [Rendering and live sync](rendering.html) for how they reach the preview and other readers.
+The server checks permissions and relays edits. Readers receive the current text and assets without the edit history.
 
-## Records and caches
+- **The browser** stores pending suggestions separately from ordinary edits.
+- **PostgreSQL** stores project metadata, the edit log and review records.
+- **Object storage** keeps figures and other files by content digest.
 
-Records describe what somebody did at a moment and cannot be edited afterwards. Caches describe where something is now and are recomputed on every document change. A comment that loses its place reports that rather than being re-pointed.
+Comments follow a file’s ID through renames. Tracked edits appear in the source immediately and stay open for review.
 
-## Trust model
+## Preview and builds
 
-1. The operator sees every draft, comment, identity and presence event in clear. Nothing is end-to-end encrypted.
-2. The document owner holds every authority.
-3. A link holder holds exactly the role their link names. Links expire.
-4. Documents are hostile. Uploaded bytes run their own scripts inside the reader.
+Each request captures the source, entry file and settings. While a build runs, only the latest automatic preview waits. **Compile Now** requests run in order.
 
-Published documents are served in a sandboxed frame from a second configured origin, which must be a separate host. That origin limits access to application credentials and authority. It does not make document content confidential from readers, and it does not block external resources. The content security policy allows HTTPS scripts and other network requests, so document code can contact third parties. Messages between reader and document are origin-checked at both ends.
+![Captured inputs feed automatic and manual previews in an isolated frame, while Run and export use separate captured inputs](../images/architecture-preview.svg)
+
+Browser workers render previews with WebAssembly. A sandboxed frame on a separate origin displays the result. Document scripts can still contact external sites.
+
+The desktop app runs Quarto, Calepin and latexmk on the author’s machine. The server never compiles documents.
