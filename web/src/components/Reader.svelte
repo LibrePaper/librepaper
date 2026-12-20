@@ -1460,6 +1460,7 @@
     get mayEdit() { return mayEdit; },
     get suggestOnly() { return suggestOnly; },
     get ownWho() { return ownWho; },
+    onDecided: review.remove,
   });
 
   function receive(event) {

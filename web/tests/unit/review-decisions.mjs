@@ -82,6 +82,20 @@ test("bulk rejection settles the owner before its swallowed change", () => {
   assert.deepEqual(snapshots, ["abde", "abcde"]);
 });
 
+test("the live queue removes only successful decisions, synchronously and once", () => {
+  const { context, decisions, track } = review("ab");
+  const accepted = track({ from: 0, to: 0, insert: "X" }, me);
+  const rejected = track({ from: 3, to: 3, insert: "Y" }, bob);
+  const remaining = new Set([accepted.id, rejected.id]);
+  context.onDecided = id => assert.equal(remaining.delete(id), true);
+
+  assert.equal(decisions.acceptChange(accepted), true);
+  assert.deepEqual([...remaining], [rejected.id]);
+  assert.equal(decisions.acceptChange(accepted), false);
+  assert.equal(decisions.rejectChanges([rejected, { id: "stale" }]), 1);
+  assert.deepEqual([...remaining], []);
+});
+
 test("a row for a missing change or the wrong file leaves the document and anchor index alone", () => {
   const { context, decisions, doc, text, track, anchors } = review("ab");
   const change = track({ from: 0, to: 0, insert: "X" }, me);

@@ -28,6 +28,11 @@ export function createReviewState({ session, mayEdit, setTimer = setTimeout, cle
     if (state.selected && !rows.some((row) => row.id === state.selected)) state.selected = null;
   }
 
+  /** @param {string} id */
+  function remove(id) {
+    replaceRows(state.rows.filter(row => row.id !== id));
+  }
+
   function refresh() {
     if (disposed) return;
     // Recomputing reads every change, so let a batch of keystrokes settle.
@@ -63,5 +68,5 @@ export function createReviewState({ session, mayEdit, setTimer = setTimeout, cle
     unsubscribe = undefined;
   }
 
-  return { state, refresh, attach, publish, dispose };
+  return { state, remove, refresh, attach, publish, dispose };
 }
