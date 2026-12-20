@@ -110,7 +110,7 @@ function observeRoom(targetPage) {
     });
     socket.on("framereceived", ({ payload }) => {
       const frame = JSON.parse(payload.toString());
-      if (frame.type === "doc-state" && typeof frame.vector === "string" && frame.vector.length) room.joins.push(frame.vector);
+      if ((frame.type === "doc-state" || frame.type === "doc-rows") && typeof frame.vector === "string" && frame.vector.length) room.joins.push(frame.vector);
     });
   });
   return room;
@@ -256,10 +256,11 @@ async function main() {
   await until("fresh online tab shows exact recovered source", async () => await editorText() === expectedAfterProcessCrash, 20000);
   const vector = onlineRoom.joins.at(-1);
 
+  const reloadedRoom = observeRoom(page);
   await page.reload();
-  await until("room joins after online reload", () => onlineRoom.joins.length > 1, 30000);
+  await until("room joins after online reload", () => reloadedRoom.joins.length > 0, 30000);
   await until("online reload retains exact recovered source", async () => await editorText() === expectedAfterProcessCrash, 20000);
-  assert.ok(onlineRoom.joins.at(-1) === vector, "online reload joins at the same document vector");
+  assert.ok(reloadedRoom.joins.at(-1) === vector, "online reload joins at the same document vector");
   await assertSnapshot(slug, expectedAfterProcessCrash, "online reload leaves the recovered server snapshot unchanged");
   // Close the client so it cannot resend updates after restart.
   await context.close();
