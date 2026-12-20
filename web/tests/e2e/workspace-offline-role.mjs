@@ -79,6 +79,33 @@ async function assertPeerRole(slug, cookie, role, canEdit) {
   return metadata;
 }
 
+const permissionFigure = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+  "base64",
+);
+const permissionFigureDigest = createHash("sha256").update(permissionFigure).digest("hex");
+
+function uploadPermissionFigure(slug, peerCookie) {
+  return fetch(new URL(`/api/documents/${slug}/assets`, deployment.base), {
+    method: "PUT",
+    headers: { cookie: peerCookie, "x-librepaper-client": "1", "content-type": "image/png" },
+    body: permissionFigure,
+  });
+}
+
+async function assertPromotedUpload(slug, peerCookie) {
+  const uploaded = await uploadPermissionFigure(slug, peerCookie);
+  const asset = await uploaded.json();
+  assert.equal(uploaded.status, 200, `promoted account can upload the same PNG: ${JSON.stringify(asset)}`);
+  assert.equal(asset.sha, permissionFigureDigest);
+  assert.equal(asset.size, permissionFigure.length);
+  const stored = await fetch(new URL(`/api/documents/${slug}/assets/${permissionFigureDigest}`, deployment.base), {
+    headers: { cookie: peerCookie, "x-librepaper-client": "1" },
+  });
+  assert.equal(stored.status, 200, "the promoted editor can retrieve the upload by its digest");
+  assert.deepEqual(Buffer.from(await stored.arrayBuffer()), permissionFigure);
+}
+
 async function assertRestrictedWrites(slug, peerCookie, checkpoint) {
   const request = (path, cookie, { method = "GET", body, contentType } = {}) =>
     fetch(new URL(`/api/documents/${slug}${path}`, deployment.base), {
@@ -95,13 +122,9 @@ async function assertRestrictedWrites(slug, peerCookie, checkpoint) {
   const version = before.labels.find(label => label.sha === checkpoint);
   assert.ok(version?.frontier, "the named version has a frontier to restore");
 
-  const figure = Buffer.from("Figure upload held during the permission change.");
-  const digest = createHash("sha256").update(figure).digest("hex");
-  const upload = await request("/assets", peerCookie, {
-    method: "PUT", body: figure, contentType: "application/octet-stream",
-  });
+  const upload = await uploadPermissionFigure(slug, peerCookie);
   assert.equal(upload.status, 404, `downgraded account cannot upload an asset: ${await upload.text()}`);
-  const stored = await request(`/assets/${digest}`, deployment.cookie);
+  const stored = await request(`/assets/${permissionFigureDigest}`, deployment.cookie);
   assert.equal(stored.status, 404, "the owner cannot retrieve the refused upload");
 
   const restore = await request("/restore", peerCookie, {
@@ -379,6 +402,7 @@ async function runSuggesterRound(accountId, peerCookie, rollback = null) {
     assert.deepEqual(await trackedRecords(page), expectedRecords,
       "the final Reader has exactly the three expected tracked insertions");
     await until("promoted editor persists recovered source", async () => (await serverText()) === recoveredText, 60000);
+    await assertPromotedUpload(slug, peerCookie);
     assert.deepEqual(await stateScopes(), ["", "suggester"], "promotion retains both access scopes");
     if (rollback) {
       // Confirm the records are in the shared document from a clean cache.

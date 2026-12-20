@@ -57,7 +57,7 @@ async function press(tab, key, code, modifiers = 0) {
   }
 }
 
-async function selectText(tab, selector, text) {
+async function selectText(tab, selector, text, collapseToStart = false) {
   return tab.evaluate(`(() => {
     const editor = document.querySelector(${JSON.stringify(selector)});
     const text = ${JSON.stringify(text)};
@@ -82,6 +82,7 @@ async function selectText(tab, selector, text) {
       }
       offset = end;
     }
+    if (${collapseToStart}) range.collapse(true);
     editor.focus();
     const selection = getSelection();
     selection.removeAllRanges();
@@ -321,7 +322,9 @@ async function main() {
   });
   await until("newer edit reached the comparison tab", async () => (await comparisonOwner.text()).includes("green fox"));
   const green = revised.replace("blue fox", "green fox");
-  const moved = green.replace(`🌿 ${passage}`, `${passage} 🌿`);
+  const destination = "A newly added paragraph.";
+  const cut = green.replace(passage, "");
+  const moved = cut.replace(destination, `${passage} ${destination}`);
   const removed = moved.replace(passage, "");
   const waitSource = (label, expected) => until(label, async () =>
     (await request(sourcePath)).texts?.["document.md"] === expected);
@@ -339,14 +342,23 @@ async function main() {
     } else assertPassage(anchored, expected, anchor.target.file_id);
     assert.deepEqual(await discussionSnapshot(commentsPath), discussion, `${label} leaves discussion intact`);
   }
-  // Separate the prior typing, move, and deletion into distinct undo steps.
+  // Cut exactly the anchored passage, then insert it at a different paragraph.
+  // Each write is its own undo step, including the intermediate detached state.
   await pause(1100);
-  await replaceSourceText(owner, `🌿 ${passage}`, `${passage} 🌿`);
-  await expectPassage("move", moved, "exact");
+  await replaceSourceText(owner, passage, "");
+  await expectPassage("cut passage", cut, "deleted");
+  await pause(1100);
+  assert.equal(await selectText(owner, ".cm-content", destination, true), "");
+  await owner.command("Input.insertText", { text: `${passage} ` });
+  await expectPassage("insert moved passage", moved, "exact");
   await press(owner, "z", "KeyZ", 2);
-  await expectPassage("undo move", green, "exact");
+  await expectPassage("undo insertion", cut, "deleted");
+  await press(owner, "z", "KeyZ", 2);
+  await expectPassage("undo cut", green, "exact");
   await press(owner, "Z", "KeyZ", 10);
-  await expectPassage("redo move", moved, "exact");
+  await expectPassage("redo cut", cut, "deleted");
+  await press(owner, "Z", "KeyZ", 10);
+  await expectPassage("redo insertion", moved, "exact");
   await pause(1100);
   await replaceSourceText(owner, passage, "");
   await expectPassage("delete", removed, "deleted");
@@ -411,10 +423,30 @@ async function main() {
       replies: thread.replies.map(reply => reply.id === anchoredReplies[1].id ? { ...reply, body, edited } : reply),
     } : thread);
   }
+  async function assertVisibleReply(tab, body) {
+    const commentsTab = `[...document.querySelectorAll('.collaboration [role="tab"]')]
+      .find(tab => tab.textContent.trim() === 'Comments' && tab.getClientRects().length)`;
+    if (!(await tab.evaluate(`Boolean(${commentsTab})`))) {
+      await until("Collaboration sidebar control", () =>
+        tab.evaluate(`!!document.querySelector('.sidebar-activity button[aria-label^="Collaboration"]')`));
+      await tab.evaluate(`document.querySelector('.sidebar-activity button[aria-label^="Collaboration"]').click()`);
+    }
+    await until("Comments tab visible", () => tab.evaluate(`Boolean(${commentsTab})`));
+    await tab.evaluate(`(${commentsTab}).click()`);
+    const cardId = `collaboration-comment-${anchoredThread.id}`;
+    await until("edited reply is rendered once in the anchored thread", () => tab.evaluate(`(() => {
+      const card = document.getElementById(${JSON.stringify(cardId)});
+      if (!card?.getClientRects().length) return false;
+      return [...card.querySelectorAll("p.post")].filter(post =>
+        post.getClientRects().length && post.textContent.trim() === ${JSON.stringify(body)}
+      ).length === 1;
+    })()`));
+  }
   async function assertConvergence(body, edited) {
     for (const tab of [owner, reader]) {
       await tab.navigate(editorUrl);
       await until("restored preview after reconnect", async () => (await tab.text()).includes("red fox"));
+      await assertVisibleReply(tab, body);
     }
     assert.deepEqual(await discussionSnapshot(commentsPath), withAcceptedReply(discussion, body, edited));
     assert.deepEqual(await discussionSnapshot(commentsPath, authorCookie), withAcceptedReply(coauthorDiscussion, body, edited));
@@ -448,10 +480,15 @@ async function main() {
   assert.deepEqual(await discussionSnapshot(commentsPath), withAcceptedReply(discussion, beforeBody, acceptedBefore));
   const acceptedAfter = await editAsCoauthor(afterBody);
   await assertConvergence(afterBody, acceptedAfter);
-  await until("restored Source editor", () => owner.evaluate('!!document.querySelector(".cm-content")'));
+  const assertMarkedPassage = (surface, selector) => until(
+    `restored ${surface} marks the exact passage for this thread`,
+    () => owner.evaluate(`[...document.querySelectorAll(${JSON.stringify(selector)})]
+      .map(mark => mark.textContent).join("") === ${JSON.stringify(passage)}`),
+  );
+  await assertMarkedPassage("Source", `.cm-content [data-comment-id="${anchoredThread.id}"]`);
   assert.equal(await selectText(owner, ".cm-content", passage), passage);
   await owner.evaluate(`document.querySelector('[role="switch"][aria-label="Visual mode"]')?.click()`);
-  await until("restored Visual editor", () => owner.evaluate('!!document.querySelector(".pmv2-content")'));
+  await assertMarkedPassage("Visual", `.ProseMirror [data-review-comment="${anchoredThread.id}"]`);
   assert.equal(await selectText(owner, ".pmv2-content", passage), passage, "Visual selects the exact restored passage");
   console.log("history e2e: reader role, owner comparison refresh, restore, durable source, and discussion passed");
 }
