@@ -83,23 +83,6 @@ function harness(overrides = {}) {
   assert.equal(lifecycle.collaboration, made[0]);
 }
 
-test("a superseded prepare does not announce the old editor format", async () => {
-  let resumeFirst;
-  const firstLoad = new Promise(resolve => { resumeFirst = resolve; });
-  let loads = 0;
-  const { lifecycle, log, made } = harness({
-    loadCollab: () => ++loads === 1 ? firstLoad : Promise.resolve({ fake: true }),
-  });
-  const first = lifecycle.prepare({ role: "editor", source_format: "typst" });
-  await lifecycle.prepare({ role: "editor", source_format: "latex" });
-  resumeFirst({ fake: true });
-  await first;
-
-  assert.equal(made.length, 1);
-  assert.equal(lifecycle.collaboration, made[0]);
-  assert.deepEqual(log.filter(entry => entry[0] === "editorReady"), [["editorReady", true, true, "latex"]]);
-});
-
 // A reader never joins CRDT sync: no module, no format, and the projection is
 // fetched once the room is open.
 {
@@ -533,4 +516,21 @@ test("a newer opening installs its session once even when an older module load f
   assert.equal(made.length, 1);
   assert.deepEqual(installed, [lifecycle.session]);
   await lifecycle.close();
+});
+
+test("a superseded prepare does not announce the old editor format", async () => {
+  let resumeFirst;
+  const firstLoad = new Promise(resolve => { resumeFirst = resolve; });
+  let loads = 0;
+  const { lifecycle, log, made } = harness({
+    loadCollab: () => ++loads === 1 ? firstLoad : Promise.resolve({ fake: true }),
+  });
+  const first = lifecycle.prepare({ role: "editor", source_format: "typst" });
+  await lifecycle.prepare({ role: "editor", source_format: "latex" });
+  resumeFirst({ fake: true });
+  await first;
+
+  assert.equal(made.length, 1);
+  assert.equal(lifecycle.collaboration, made[0]);
+  assert.deepEqual(log.filter(entry => entry[0] === "editorReady"), [["editorReady", true, true, "latex"]]);
 });
