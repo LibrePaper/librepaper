@@ -546,10 +546,6 @@
     });
   }
 
-  function writeOffscreen(fileId, text, edits) {
-    return prepareOffscreen(fileId, text, edits)?.() ?? false;
-  }
-
   /// Start recording what is typed as tracked changes.
   export function startTracking() {
     tracked = true;
@@ -714,7 +710,7 @@
         } else {
           const write = prepareOffscreen(id, text, list);
           if (!write) return;
-          writes.push(write);
+          writes.push(() => write().accepted);
         }
       }
       for (const write of writes) if (!write()) return;
@@ -760,7 +756,7 @@
       if (view !== sourceView || sourceView.state !== state || !canWriteOffscreen(doc)) return false;
       onWrite();
       if (transaction) sourceView.dispatch(transaction);
-      for (const write of offscreen) if (!write()) return false;
+      for (const write of offscreen) if (!write().accepted) return false;
       return true;
     });
     if (applied && tracked) pruneTrackedRecords(doc);
@@ -801,7 +797,7 @@
         activeFile: file.id, activePath: file.path, entryPath: entry, kind, records, bibPath, rules,
       });
       const applied = useProseMirror
-        ? applyVisualExternalEdits(edits, bias)
+        ? applyVisualExternalEdits(edits, bias).accepted
         : applySourceBibliographyEdits(file.owner, file.id, edits, bias);
       if (!applied) throw new Error(m.project_session_file_changed());
       for (const [path, body] of creations) session.addText(path, body);
@@ -1252,26 +1248,41 @@
     if (focus) view.focus();
   }
 
+  const refusedReplacement = Object.freeze({ accepted: false, committed: false });
+
   /// Replaces ranges in one file for the Search panel. `edits` are
   /// { from, to, insert } in that file's current text and do not overlap.
-  /// Visual replacements use the same batch writer as other Visual commands.
-  /// Source replacements dispatch to the active view or write directly to offscreen text.
-  export function replaceIn(id, edits) {
-    if (!editable || !session || !id || !edits?.length) return false;
-    if (id === showing && !fileTarget?.isCurrent()) return false;
+  export function replaceOutcome(id, edits) {
+    if (!editable || !session || !id || !edits?.length) return refusedReplacement;
+    if (id === showing && !fileTarget?.isCurrent()) return refusedReplacement;
     if (useProseMirror) return applyVisualExternalEdits(new Map([[id, edits]]), null, { allowLoadingPane: true });
-    if (!view) return false;
-    // CodeMirror changes all refer to the document as it was, and out-of-order
-    // specs are composed one by one, which is quadratic. So ascending.
+    if (!view) return refusedReplacement;
+    // Supply edits in ascending order to avoid repeated change composition.
     const sorted = [...edits].sort((a, b) => a.from - b.from);
-    if (id === showing) {
-      view.dispatch({ changes: sorted.map(({ from, to, insert }) => ({ from, to, insert })) });
-      return true;
-    }
     const text = getTextFromDoc(id);
-    if (!text || !writeOffscreen(id, text, sorted)) return false;
-    if (tracked) pruneTrackedRecords(session.doc);
-    return true;
+    if (!text) return refusedReplacement;
+    if (id === showing) {
+      const sourceView = view;
+      const binding = fileTarget;
+      const state = sourceView.state;
+      const before = text.toString();
+      if (state.readOnly || state.doc.toString() !== before) return refusedReplacement;
+      const changes = state.changes(sorted);
+      const expected = changes.apply(state.doc).toString();
+      const owner = documentSession;
+      const revision = owner?.textRevision(text.id);
+      sourceView.dispatch({ changes });
+      const after = text.toString();
+      return {
+        accepted: binding.isCurrent() && expected === after,
+        committed: after !== before || owner?.textRevision(text.id) !== revision,
+      };
+    }
+    const write = prepareOffscreen(id, text, sorted);
+    if (!write) return refusedReplacement;
+    const { accepted, committed = false } = write();
+    if (accepted && tracked) pruneTrackedRecords(session.doc);
+    return { accepted, committed };
   }
 
   /// The text as it stands, which is what a save publishes.
@@ -1844,18 +1855,18 @@
 
   function applyVisualExternalEdits(editsByFile, selectionBias = null, options = undefined) {
     const context = visualBatchContext(options);
-    if (!context) return false;
+    if (!context) return refusedReplacement;
     const { activeFile, pane, readSnapshot } = context;
     const editPlans = [];
     let selection;
     for (const [fileId, edits] of editsByFile) {
       const snapshot = readSnapshot(fileId);
       if (!snapshot || edits.some(edit => !edit || !Number.isInteger(edit.from) ||
-          !Number.isInteger(edit.to) || typeof edit.insert !== "string")) return false;
+          !Number.isInteger(edit.to) || typeof edit.insert !== "string")) return refusedReplacement;
       const plan = planSourceEdits(snapshot, edits.map(({ from, to, insert }) => ({
         from, to, insert: toLf(insert), expected: snapshot.source.slice(from, to),
       })));
-      if (!plan) return false;
+      if (!plan) return refusedReplacement;
       if (fileId === activeFile) {
         editPlans.unshift(plan);
         if (selectionBias !== null) {
@@ -1869,9 +1880,8 @@
       } else editPlans.push(plan);
     }
     const submitted = submitVisualBatch(context, editPlans, selection);
-    if (!submitted.accepted) return false;
-    if (selection) pane.selectSource(selection.anchor, selection.head, false);
-    return true;
+    if (submitted.accepted && selection) pane.selectSource(selection.anchor, selection.head, false);
+    return { accepted: submitted.accepted, committed: submitted.committed ?? false };
   }
 
   /** @param {EditorState} state @param {string} insert @param {number} from @param {number} to */

@@ -117,6 +117,22 @@ window.refusedSourceInsertCheck=async(useSnippet)=>{
   await tick();
   return {refused,afterRefusal,retried,afterRetry,afterUndo:sources()};
 };
+window.filteredSourceReplaceCheck = async () => {
+  await setupInsert('markdown', 'Before AFTER');
+  const filter = new Compartment();
+  view().dispatch({ effects: StateEffect.appendConfig.of(filter.of(EditorState.changeFilter.of(() => false))) });
+  const edits = [{ from: 0, to: 6, insert: 'Earlier' }];
+  const refused = component.replaceOutcome(file, edits);
+  const afterRefusal = session.textOf(file).toString();
+  view().dispatch({ effects: filter.reconfigure([]) });
+  const applied = component.replaceOutcome(file, edits);
+  const afterRetry = session.textOf(file).toString();
+  view().dispatch({ effects: filter.reconfigure(EditorState.changeFilter.of(() => [0, 7])) });
+  const partial = component.replaceOutcome(file, [
+    { from: 0, to: 7, insert: 'Before' }, { from: 8, to: 13, insert: 'LATER' },
+  ]);
+  return { refused, afterRefusal, applied, afterRetry, partial, afterPartial: session.textOf(file).toString() };
+};
 window.trackedMultiFileInsertCheck=async()=>{
   await setupInsert('latex','\\\\documentclass{article}\\n\\\\begin{document}\\nMain source\\n\\\\end{document}');
   const main=file;
@@ -386,7 +402,7 @@ window.visualMultiFileInsertCheck=async()=>{
 window.replaceWhileVisualLoads=async()=>{
   component.$set({visual:true});
   await tick();
-  return component.replaceIn(file,[{from:0,to:5,insert:'Start'}]);
+  return component.replaceOutcome(file,[{from:0,to:5,insert:'Start'}]).accepted;
 };
 window.visualReplaceInCheck=async()=>{
   const notes = session.addText('visual-replace-notes.md','Notes OLD end');
@@ -395,23 +411,23 @@ window.visualReplaceInCheck=async()=>{
     session.textOf(notes).toString(),
     document.querySelector('.ProseMirror').textContent,
   ];
-  const active = component.replaceIn(file,[
+  const active = component.replaceOutcome(file,[
     {from:15,to:21,insert:'NEW'},
     {from:0,to:5,insert:'Start'},
-  ]);
+  ]).accepted;
   await tick();
   const afterActive = snapshot();
-  const offscreen = component.replaceIn(notes,[{from:6,to:9,insert:'NEW'}]);
+  const offscreen = component.replaceOutcome(notes,[{from:6,to:9,insert:'NEW'}]).accepted;
   await tick();
   const afterOffscreen = snapshot();
-  const badActive = component.replaceIn(file,[
+  const badActive = component.replaceOutcome(file,[
     {from:0,to:5,insert:'BAD'},
     {from:4,to:7,insert:'BAD'},
-  ]);
-  const badOffscreen = component.replaceIn(notes,[
+  ]).accepted;
+  const badOffscreen = component.replaceOutcome(notes,[
     {from:0,to:5,insert:'BAD'},
     {from:10,to:99,insert:'BAD'},
-  ]);
+  ]).accepted;
   await tick();
   const afterRefusal = snapshot();
   await component.editCommand('undo');
@@ -431,7 +447,7 @@ window.visualReplaceInCheck=async()=>{
     const text = peer.getMap('files').setContainer(file,new LoroText());
     text.insert(0,afterOffscreenRedo[0]);
   });
-  const replacedContainer = component.replaceIn(file,[{from:0,to:5,insert:'BAD'}]);
+  const replacedContainer = component.replaceOutcome(file,[{from:0,to:5,insert:'BAD'}]).accepted;
   await tick();
   const replacementReady = () => {
     const paper = document.querySelector('.pm-paper');
@@ -822,6 +838,14 @@ try {
       afterUndo: ["Before AFTER prior", "Notes OLD end"],
     }, `After switching from Visual to Source with ${keys} keys, Insert normalizes CRLF and one undo restores both files while preserving the prior edit`);
   }
+  assert.deepEqual(await evaluate("filteredSourceReplaceCheck()"), {
+    refused: { accepted: false, committed: false },
+    afterRefusal: "Before AFTER",
+    applied: { accepted: true, committed: true },
+    afterRetry: "Earlier AFTER",
+    partial: { accepted: false, committed: true },
+    afterPartial: "Earlier LATER",
+  }, "Source Replace distinguishes filtered edits that committed text from clean refusals");
   const trackedInsert=await evaluate("trackedMultiFileInsertCheck()");
   assert.equal(trackedInsert.ok,false,"a missing cross-file target is rejected before either edit is applied");
   assert.equal(trackedInsert.retry,true,"the tracked editor accepts a valid multi-file insertion");

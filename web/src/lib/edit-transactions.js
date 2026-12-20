@@ -304,10 +304,10 @@ function submitEdits(plans, options, mode = "single") {
       if (!snapshot) return { accepted: false, reason: "result-mismatch", committed };
       snapshots.push(snapshot);
     }
-    return { accepted: true, snapshots, selection };
+    return { accepted: true, snapshots, selection, committed };
   } catch (error) {
-    if (!batch) throw error;
-    console.error("Failed to submit edit batch", error);
+    if (mode === "single") throw error;
+    console.error("Failed to submit edits", error);
     return { accepted: false, reason: "write-failed", committed };
   }
 }

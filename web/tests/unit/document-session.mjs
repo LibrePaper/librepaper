@@ -200,7 +200,9 @@ test("offscreen edits preserve the binding, review commit and anchor origin", ()
     assert.equal(text.toString(), "abcdef");
     assert.equal(batches.length, 0);
 
-    assert.equal(session.prepareOffscreen("file", text.id, edits, review)(), true);
+    const result = session.prepareOffscreen("file", text.id, edits, review)();
+    assert.equal(result.accepted, true);
+    assert.equal(result.committed, true);
     assert.equal(text.toString(), "X\nbef");
     assert.equal(session.textRevision(text.id), 1);
     assert.ok(listChanges(doc).length);
@@ -210,6 +212,28 @@ test("offscreen edits preserve the binding, review commit and anchor origin", ()
     assert.equal(session.history.undo(), true);
     assert.equal(text.toString(), "abcdef");
     assert.deepEqual(listChanges(doc), []);
+  } finally {
+    unsubscribe();
+    session.destroy();
+  }
+});
+
+test("an offscreen edit reports its write when acknowledgment loses the file path", () => {
+  const doc = new LoroDoc();
+  const text = doc.getMap("files").setContainer("file", new LoroText());
+  text.insert(0, "before");
+  doc.commit();
+  const session = createDocumentSession(doc, { anchors: new AnchorIndex(doc), anchorMemory: new MoveMemory() });
+  let path = "paper.md";
+  const unsubscribe = doc.subscribe(batch => {
+    if (batch.events.some(event => event.target === text.id)) path = "";
+  });
+  try {
+    const write = session.prepareOffscreen("file", text.id, [{ from: 0, to: 6, insert: "after" }], {
+      tracked: false, me: { who: "user", author: "User" }, readPath: () => path,
+    });
+    assert.deepEqual(write(), { accepted: false, committed: true, reason: "result-mismatch" });
+    assert.equal(text.toString(), "after");
   } finally {
     unsubscribe();
     session.destroy();
@@ -249,7 +273,7 @@ test("a native Source batch commits both texts before anchors and undoes them to
         assert.ok(listChanges(doc).length, "review is committed before the local edit callback");
       });
       assert.deepEqual(observedAnchors, []);
-      assert.equal(writeNotes(), true);
+      assert.equal(writeNotes().accepted, true);
       return "written";
     });
     assert.equal(result, "written");

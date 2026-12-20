@@ -98,7 +98,7 @@ export function createDocumentSession(doc, { anchors, anchorMemory, history: his
     if (!plan || (tracked && (typeof me?.who !== "string" || typeof me?.author !== "string"))) return null;
     return () => submitOffscreenEdit(plan, {
       ...anchorState, tracked, me, readBinding, deferAnchors: followSourceAnchors,
-    }).accepted;
+    });
   }
 
   /** The adapter resolves its current path, revision and write target on each

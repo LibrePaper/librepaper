@@ -258,7 +258,7 @@ async function checkSourceAfterTextReplacement(page) {
   }), { anchor: 0, head: 5 });
   const { textId, stale } = await page.evaluate(text => {
     const textId = window.replaceCurrentText(text);
-    const stale = window.editorComponent().replaceIn(window.activeFile(), [{ from: 0, to: 0, insert: "STALE" }]);
+    const stale = window.editorComponent().replaceOutcome(window.activeFile(), [{ from: 0, to: 0, insert: "STALE" }]).accepted;
     return { textId, stale };
   }, next);
   assert.equal(stale, false);
@@ -709,7 +709,7 @@ const pageSource = [
   window.peerDecide = (side,id,yes) => (yes?accept:reject)(peerCurrent[side].session.doc,id);
   window.peerCaretAt = (side,needle,offset=0) => { const pm=peerCurrent[side].host.querySelector(".pm-paper").pmV2.view; let target=null; pm.state.doc.descendants((node,pos)=>{if(target==null&&node.isText&&node.text.includes(needle)) target=pos+node.text.indexOf(needle)+offset;}); if(target==null)return false; pm.dispatch(pm.state.tr.setSelection(pm.state.selection.constructor.near(pm.state.doc.resolve(target)))); pm.focus(); return true; };
   window.peerSelectSource = (side,from,to) => peerCurrent[side].component.selectIn(peerCurrent.file,from,to);
-  window.peerInsert = (side,at,insert) => peerCurrent[side].component.replaceIn(peerCurrent.file,[{from:at,to:at,insert}]);
+  window.peerInsert = (side,at,insert) => peerCurrent[side].component.replaceOutcome(peerCurrent.file,[{from:at,to:at,insert}]).accepted;
   window.peerSetComments = (side,marks) => peerCurrent[side].component.setCommentMarks(marks.map(mark=>({...mark,file:peerCurrent.file})));
   window.peerSetAuthorship = side => { const peer=peerCurrent[side].session.doc.peerIdStr; const name=side==="left"?"Reviewer":"Writer"; peerCurrent[side].component.$set({authorship:{authors:new Map([[peer,{name,accountId:name.toLowerCase(),firstSeen:new Date(),agent:false}]]),only:null}}); };
   window.peerEvents = (side,clear=false) => { if(clear) peerCurrent.events[side]=[]; return peerCurrent.events[side]; };
