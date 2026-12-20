@@ -4,7 +4,7 @@
 // returns, so these assertions pin the offsets and the context strings the
 // editor and the list both depend on.
 import assert from "node:assert/strict";
-import { applySearchReplacements, compileQuery, readSearchReplacementText, replacementsFor, searchProject, snapshotSearchReplacements } from "../../src/lib/project-search.js";
+import { applySearchReplacements, compileQuery, readSearchReplacementText, replacementsFor, searchProject, searchRangesInCurrentText, snapshotSearchReplacements } from "../../src/lib/project-search.js";
 
 const file = (id, path, text) => ({ id, path, text });
 const one = (text, options) => searchProject([file("f", "f.tex", text)], options).groups[0]?.matches ?? [];
@@ -381,4 +381,24 @@ const replacementScope = (...ids) => snapshotSearchReplacements(
     targets, options, "X", () => "a\nb",
     () => assert.fail("Normalization changed which text matched"),
   ), "refused");
+}
+
+// Replace only the visible subset of a row, even when normalization shifts
+// its offsets and the same row contains undisplayed matches.
+{
+  const options = { query: "needle" };
+  const original = "head\r\nneedle needle\r\nnext needle";
+  const text = "head\nneedle needle\nnext needle";
+  const [target] = snapshotSearchReplacements([file("file", "file.tex", original)], options);
+  target.matches = target.matches.slice(0, 1);
+  const result = applySearchReplacements([target], options, "new", () => text, (_id, edits) => {
+    assert.equal(applyEdits(text, edits), "head\nnew needle\nnext needle");
+    return { accepted: true, committed: true };
+  });
+  assert.equal(result, "applied");
+
+  const from = original.lastIndexOf("needle");
+  const [range] = searchRangesInCurrentText(original, text, [{ from, to: from + "needle".length }]);
+  assert.equal(text.slice(range.from, range.to), "needle");
+  assert.equal(searchRangesInCurrentText(original, text + " peer edit", [{ from: 6, to: 12 }]), null);
 }

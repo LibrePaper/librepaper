@@ -265,6 +265,32 @@ export function snapshotSearchReplacements(inputs, options) {
 }
 
 /**
+ * Keep captured ranges only when the file is unchanged or has been normalized
+ * to LF. The ranges must be ordered and non-overlapping.
+ * @template {{ from: number, to: number }} Range
+ * @param {string} original
+ * @param {string | undefined} text
+ * @param {Range[]} ranges
+ * @returns {Range[] | null}
+ */
+export function searchRangesInCurrentText(original, text, ranges) {
+  if (text === original) return ranges;
+  if (text === undefined || text !== toLf(original)) return null;
+
+  let sourceOffset = 0;
+  let currentOffset = 0;
+  function mapOffset(end) {
+    while (sourceOffset < end) {
+      // In CRLF, CR accounts for the normalized newline and LF adds no unit.
+      if (original[sourceOffset] !== "\n" || original[sourceOffset - 1] !== "\r") currentOffset++;
+      sourceOffset++;
+    }
+    return currentOffset;
+  }
+  return ranges.map((range) => ({ ...range, from: mapOffset(range.from), to: mapOffset(range.to) }));
+}
+
+/**
  * Validate the click-time matches after editor setup. Literal searches can
  * tolerate exact line-ending normalization. Report whether changes committed.
  * @param {SearchReplacementTarget[]} targets
@@ -276,15 +302,12 @@ export function snapshotSearchReplacements(inputs, options) {
 export function applySearchReplacements(targets, options, replacement, read, write) {
   const batch = [];
   for (const target of targets) {
-    const { id, path, text: original } = target;
+    const { id, text: original } = target;
     const text = read(id);
-    if (text === undefined) return "refused";
     // Normalization can change regex matches and captures without changing their count.
-    if (text !== original && (options.regex || text !== toLf(original))) return "refused";
-    const matches = text === original
-      ? target.matches
-      : searchProject([{ id, path, text }], options, { limit: Infinity }).groups[0]?.matches ?? [];
-    if (matches.length !== target.matches.length) return "refused";
+    if (text === undefined || (options.regex && text !== original)) return "refused";
+    const matches = searchRangesInCurrentText(original, text, target.matches);
+    if (!matches) return "refused";
     const edits = replacementsFor(text, matches, replacement, options);
     if (edits.length !== matches.length) return "refused";
     batch.push({ id, text, edits });

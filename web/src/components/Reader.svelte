@@ -7,7 +7,7 @@
   import { linkedScrollTop, surroundingHeadings } from "../lib/heading-scroll.js";
   import { barHiddenAfter, revealOnNavFocus, watchScrolls } from "../lib/bar-scroll.js";
   import * as renderers from "../lib/renderers.js";
-  import { applySearchReplacements, readSearchReplacementText } from "../lib/project-search.js";
+  import { applySearchReplacements, readSearchReplacementText, searchRangesInCurrentText } from "../lib/project-search.js";
   import { createRunPreview } from "../lib/reader/run-preview.svelte.js";
   import * as quarto from "../lib/engines/quarto.js";
   import * as figures from "../lib/figures.js";
@@ -4525,11 +4525,19 @@
   }
 
   // `focus` false leaves the cursor in the search box for stepping with Enter.
-  async function openSearchResult({ id, from, to, focus = true }) {
+  async function openSearchResult({ id, text, from, to, focus = true }) {
     const file = files.find((entry) => (entry.id || entry.path) === id && entry.kind === "text");
     if (!file) return;
-    rememberPlace(file.id, from);
-    if (await openSourceEditor(file)) editor?.selectIn?.(id, from, to, { focus });
+    const active = session;
+    const containerId = active?.textOf(id)?.id;
+    if (!mayEdit) rememberPlace(file.id, from);
+    if (!await openSourceEditor(file, { requireCurrentFile: true })) return;
+    if (readerDisposed || !active || session !== active || openFile !== id) return;
+    const current = readSearchReplacementText(active, id, containerId);
+    const range = searchRangesInCurrentText(text, current, [{ from, to }])?.[0];
+    if (!range) return;
+    rememberPlace(file.id, range.from);
+    editor?.selectIn?.(id, range.from, range.to, { focus });
   }
 
   function replacementReady(active) {
@@ -5362,7 +5370,7 @@
     <!-- A figure takes the place of the source editor. -->
     <Search files={searchFiles} textsFor={searchTexts}
       revision={searchRevision} active={panel === "search" && shown.comments} canReplace={mayEdit && !shownFigure} seed={searchSeed}
-      onopen={openSearchResult} onreplace={replaceInFile} onreplaceall={replaceInFiles}
+      onopen={openSearchResult} onreplaceall={replaceInFiles}
       onquery={(options) => (searchMarksQuery = options)} />
     </PanelBoundary>
   {/snippet}
