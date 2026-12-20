@@ -8,7 +8,7 @@ const placeComments = createCommentPlacement();
 const docText = "original passage, another passage, current passage";
 const docView = flatten(docText);
 const sourcePath = "a.md";
-const session = { paths: new Map([["file-1", sourcePath]]) };
+const session = { pathOf: (id) => id === "file-1" ? sourcePath : "" };
 let source = "current passage";
 const inputs = {
   docText,
