@@ -420,8 +420,8 @@ try {
   // jump brings the source back when a person asks to inspect it.
   await openFile("a-main.html");
   await tab.evaluate(`(() => {
-    const button = document.querySelector('button[aria-label^="Layout"]');
-    if (!button) throw new Error("no Layout control");
+    const button = document.querySelector('.layout-picker [data-layout="document"]');
+    if (!button) throw new Error("no Preview layout control");
     button.click();
     return true;
   })()`);

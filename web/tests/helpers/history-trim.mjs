@@ -132,10 +132,11 @@ export async function runHistoryTrim(deployment) {
       const verify = (selector) => until("the passage is marked in the editor", async () =>
         (await page.locator(selector).allTextContents()).join("") === passage, timeout);
       await verify(`.cm-content [data-comment-id="${thread.id}"]`);
-      const mode = page.getByRole("switch", { name: "Visual mode" });
-      await mode.click();
+      const visual = page.locator('.editor-mode-picker button[data-mode="visual"]');
+      const source = page.locator('.editor-mode-picker button[data-mode="source"]');
+      await visual.click();
       await verify(`.ProseMirror [data-review-comment="${thread.id}"]`);
-      await mode.click();
+      await source.click();
       await waitSource(page, await serverSource());
     }
     const pendingReply = peer.getByRole("region", { name: "Unconfirmed comments" }).locator("details").filter({ hasText: replyBody });

@@ -1,9 +1,9 @@
 # To do
 
-Turn on the Visual mode switch in the top bar to see this list drawn as a
-tidy to-do list, with checkboxes, priorities, dates and people.
+Choose **Visual** in the **Source / Visual** picker in the editor pane to see
+this list drawn as a tidy to-do list, with checkboxes, priorities, dates and people.
 
-Tasks are ordinary Markdown list items with a box. In visual mode, click a
+Tasks are ordinary Markdown list items with a box. In Visual, click a
 box to move it along: to do, done, in progress, cancelled, and back.
 
 ## This week

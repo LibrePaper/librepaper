@@ -47,13 +47,14 @@ export async function checkIncluded(page, deployment, format) {
   const preview = page.frameLocator('iframe[title="Document"]');
   const passage = preview.getByText("The distinctive included passage for navigation.", { exact: true });
   await passage.waitFor({ state: "visible", timeout: 60000 });
-  const visual = page.getByRole("switch", { name: "Visual mode" });
+  const visual = page.locator("#reader-source .editor-mode-picker button[data-mode='visual']");
   for (const [mode, sourceSelector, landing] of [
     ["visual", ".pm-paper .pmv2-content", ".pm-landing-flash"],
     ["source", ".cm-line", ".cm-landing-flash"],
   ]) {
     const wantVisual = mode === "visual";
-    if ((await visual.getAttribute("aria-checked")) !== String(wantVisual)) await visual.click();
+    const requestedMode = page.locator(`#reader-source .editor-mode-picker button[data-mode='${mode}']`);
+    if ((await requestedMode.getAttribute("aria-pressed")) !== "true") await requestedMode.click();
     await page.locator(sourceSelector).first().waitFor({state: "visible"});
     assert.match(await page.evaluate(readSource, wantVisual), /sections\/included/);
     await passage.dblclick({ position: { x: 40, y: 12 } });

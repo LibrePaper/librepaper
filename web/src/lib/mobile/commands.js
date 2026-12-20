@@ -60,7 +60,7 @@ export function editCommands(editGroups, can) {
     .filter((group) => group.items.length > 0);
 }
 
-/// The View sheet. The phone has its own Preview and Source switch and no split, so the layout, editor side and ratio items of the desktop menu are left out.
+/// The View sheet. The phone has its own Editor and Preview tabs and no split, so the layout, editor side and ratio items of the desktop menu are left out.
 export function viewCommands(c) {
   const lock = [
     { id: "lock-preview", label: labelOf("lock-preview"), disabled: !c.can["lock-preview"] },

@@ -101,6 +101,7 @@
   import PanelBoundary from "./PanelBoundary.svelte";
   import { report, warn } from "../lib/crash.js";
   import PreviewControls from "./PreviewControls.svelte";
+  import PaneControls from "./reader/PaneControls.svelte";
   import { onPageZoom } from "../lib/desktop/zoom.js";
   import { agentWaitingBadge } from "../lib/agent-permission.js";
   import { gitBadge } from "../lib/reader/git-badge.js";
@@ -3851,14 +3852,7 @@
     preferences.setSize(pane, clamp(pane, panes, size));
   }
 
-  // The three arrangements, in the order the button walks through them. The
-  // icon is the one it is in rather than the one it is going to: the button is
-  // as much a statement of where you are as a way of leaving.
-  const ARRANGEMENTS = {
-    split: { icon: "columns-2", says: m.reader_split(), next: "document" },
-    source: { icon: "text-cursor-input", says: m.common_editor(), next: "split" },
-    document: { icon: "file-text", says: m.common_preview(), next: "source" },
-  };
+  const NEXT_LAYOUT = { split: "document", source: "split", document: "source" };
 
   let editAvailability = $state({});
   // Every item is named by its command in lib/commands.js, the same name the
@@ -3896,7 +3890,7 @@
   }
 
   function cycleLayout() {
-    arrangement.state.layout = ARRANGEMENTS[layout].next;
+    arrangement.state.layout = NEXT_LAYOUT[layout];
     if (compact) arrangement.showMobileView(layout === "source" ? "source" : "document");
   }
 
@@ -4274,6 +4268,11 @@
   const editorFormat = $derived(toolbarPath ? renderers.formatOf(toolbarPath) : sourceFormat);
   const visual = $derived(visualTrial.configured ? visualTrial.visualFor(editorFormat) : visualPreference);
   const visualAvailable = $derived(supportsFormat(editorFormat));
+  const showEditorPaneControls = $derived(
+    mayEdit && visualAvailable
+      && (!visualTrial.configured || visualTrial.includes(editorFormat))
+      && !tracking && !suggestOnly,
+  );
   const visualRunFormat = $derived(target.state.sourceEntry
     ? renderers.formatOf(target.state.sourceEntry)
     : editorFormat);
@@ -5191,26 +5190,6 @@
 
 <svelte:window bind:innerWidth={arrangement.state.width} onresize={() => (arrangement.state.unit = measure())} onkeydown={shortcut} onbeforeunload={beforeUnload} onpagehide={pageHidden} />
 
-{#snippet faceSwitch()}
-  <div class="face-switch" role="group" aria-label={m.readerd_workspace_view()}>
-    <IconButton icon={ARRANGEMENTS.document.icon} label={m.common_preview()} pressed={shown.document}
-                onclick={() => arrangement.showMobileView("document")} />
-    {#if sourceOpen}
-      <IconButton icon={ARRANGEMENTS.source.icon} label={m.common_editor()} pressed={shown.source}
-                  onclick={() => arrangement.showMobileView("source")} />
-    {/if}
-  </div>
-{/snippet}
-{#snippet visualModeControl()}
-  {#if sourceOpen && mayEdit && visualAvailable && (!visualTrial.configured || visualTrial.includes(editorFormat)) && !tracking && !suggestOnly}
-    <label class="bar-toggle" data-tip={m.readerd_visual_mode_hint()}>
-      <button type="button" role="switch" class="switch" aria-checked={visual} aria-label={m.common_visual_mode()} data-state={visual ? "checked" : "unchecked"} onclick={() => setVisual(!visual)}>
-        <span class="switch-thumb" data-state={visual ? "checked" : "unchecked"}></span>
-      </button>
-      <span class="bar-toggle-label">{m.common_visual_mode()}</span>
-    </label>
-  {/if}
-{/snippet}
 {#snippet runStatus()}
   {#if entryRun.phase === "running"}<RunStatus since={entryRun.startedAt} onstop={stopRun} tool={sourceFormat === "typst" ? "calepin" : "quarto"} />
   {:else if quartoOutputMode && runPreview.stale}<p class="quarto-output-stale">{m.readerd_quarto_output_stale()}</p>{/if}
@@ -5265,14 +5244,12 @@
     {#if compact}
       <!-- The phone has no tools in its header: More is in the bottom bar. -->
     {:else}
-      <!-- Between the phone and the split's narrow point, the face choice stays
-           in the top bar. -->
-      {#if adapted && sourceOpen}
-        {@render faceSwitch()}
+      {#if editing && !comparing}
+        <PaneControls layout={effectiveLayout} tight={splitTight}
+          onlayout={(value) => adapted ? arrangement.showMobileView(value) : chose(`layout-${value}`)} />
       {/if}
-      <!-- The build's state is told by the preview pane's progress line and
-           by Diagnostics, so the bar only carries the local execution switch. -->
-      {@render visualModeControl()}
+      <!-- The build state lives with the preview and Diagnostics; this is the
+           local execution control. -->
       {@render localExecutionControl()}
       <!-- Shown only while tracked changes are being recorded, so a reviewer
            who has closed the Changes panel can still see that edits are tracked. -->
@@ -5529,11 +5506,6 @@
            gesture: the page changes, the furniture does not. -->
       <IconButton icon="home" label={m.readerd_all_projects()} href="/" />
       <IconButton icon="help" label={m.common_documentation()} href={DOCUMENTATION_URL} external />
-      {#if editing}
-        <IconButton icon={ARRANGEMENTS[layout].icon}
-          label={m.readerd_layout_switch({ current: ARRANGEMENTS[layout].says, next: ARRANGEMENTS[ARRANGEMENTS[layout].next].says })}
-          onclick={cycleLayout} />
-      {/if}
       <IconButton icon="settings" label={m.common_settings()} tone="plain"
                   onclick={() => openSettings()} />
     {/snippet}
@@ -5571,6 +5543,9 @@
         <FigureView path={shownFigure.path} url={figureUrl} />
       {:else if Editor && sourceBound}
         <PanelBoundary name="the source editor">
+        {#if showEditorPaneControls}
+          <PaneControls editor {visual} onvisual={setVisual} />
+        {/if}
         <Editor bind:this={editor} searchQuery={searchMarksQuery} {session} format={editorFormat} file={openFile} entry={previewPath} {keys} {completion} {brackets} {latexAssist} {proofing} {dialect} {check} {visual} {cleanView} oncleanview={(value) => cleanView = Boolean(value)} imageUrl={figureUrlFor}
                 figureEntry={visualRunFormat === "quarto" ? target.state.sourceEntry : ""} resultsFiles={visualResultsFiles} quartoResults={quartoResultsFor} {rules} tracking={tracking || suggestOnly} {suggestOnly} me={trackingMe} {selectedChange} editable={mayEdit}
                   annotating={mayEdit && mayChat} onannotate={annotateSource}
@@ -5979,7 +5954,8 @@
   }
   .reader-banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--spacing) calc(var(--spacing) * 3); padding: calc(var(--spacing) * 1.5) var(--panel-padding, calc(var(--spacing) * 4)); border-bottom: 1px solid var(--color-border-strong); background: var(--color-subtle); color: var(--color-text); font-size: var(--text-sm); }
   .demo-banner-actions { display: inline-flex; align-items: center; gap: calc(var(--spacing) * 2); }
-  .editorpane.comparing { grid-template-rows: auto minmax(0, 1fr); }
+  .editorpane.comparing,
+  .editorpane:has(> :global(.editor-pane-head)) { grid-template-rows: auto minmax(0, 1fr); }
   .bar-toggle { display: inline-flex; align-items: center; gap: calc(var(--spacing) * 1.5); cursor: pointer; font-size: var(--text-sm); white-space: nowrap; }
   .nav-document {
     display: block;
@@ -5987,8 +5963,6 @@
     color: var(--color-text-secondary);
     font-size: var(--text-sm);
   }
-  /* Adapted widths above the phone keep the two faces grouped in the bar. */
-  .face-switch { display: inline-flex; align-items: center; gap: 2px; padding: 2px; border-radius: var(--radius-container); background: var(--color-subtle); }
   /* The phone's header over a non-tab view: a back control and the title,
      the control a thumb-sized square with no fill of its own. */
   .mobile-header-button { position: relative; display: inline-grid; grid-auto-flow: column; flex: none; place-items: center; gap: .125rem; min-width: 2.75rem; height: 2.75rem; padding: 0; border: 0; border-radius: var(--radius-base); background: none; color: var(--color-text); font-size: var(--text-xs); line-height: 1; cursor: pointer; }

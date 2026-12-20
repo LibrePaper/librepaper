@@ -24,6 +24,8 @@ For an agent you start yourself, on any machine, use an agent token instead. Mak
 
 The preview shows the file you are editing. A chapter that cannot render on its own shows inside the file that includes it, and the preview says which. The eye in Files locks the preview on a file, so you can edit any other file while it stays put.
 
+Choose **Editor**, **Split** or **Preview** in the top bar. On a phone, use the **Editor** and **Preview** tabs. For supported files, choose **Source** or **Visual** in the editor pane. LibrePaper remembers that choice when you switch layouts.
+
 Typst's HTML preview does not reproduce all PDF formatting. Choose PDF from the View menu. The first load fetches the renderer. Typst needs about 13 MB, and LaTeX needs about 6 MB plus the packages a document asks for.
 
 ## Comments

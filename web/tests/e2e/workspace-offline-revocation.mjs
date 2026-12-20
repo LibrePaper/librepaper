@@ -59,7 +59,7 @@ async function runRevocationRound(mode, peerCookie) {
 
   const prose = peer.locator(".pm-paper .ProseMirror");
   if (mode === "Visual") {
-    await peer.getByRole("switch", { name: "Visual mode" }).click();
+    await peer.locator('.editor-mode-picker button[data-mode="visual"]').click();
     await prose.getByText("Original text.", { exact: true }).waitFor({ state: "visible", timeout: 60000 });
   }
   countUpdates = true;
@@ -83,9 +83,9 @@ async function runRevocationRound(mode, peerCookie) {
   }
   // Ctrl-S reports persistence through the Source editor. Check the Visual
   // transaction reached Source, then return to Visual before revocation.
-  const visual = peer.getByRole("switch", { name: "Visual mode" });
+  const visual = peer.locator('.editor-mode-picker button[data-mode="visual"]');
   if (mode === "Visual") {
-    await visual.click();
+    await peer.locator('.editor-mode-picker button[data-mode="source"]').click();
     await editor.getByText("Original text. Pending revoked edit.", { exact: true }).waitFor({ state: "visible" });
     await editor.click();
   }

@@ -13,8 +13,8 @@ export async function checkReaderComments(page, deployment, format) {
   await page.goto(new URL(`/docs/${response.slug}`, deployment.browserBase).href);
   const editor = page.locator(".pm-paper .pmv2-content");
   await editor.waitFor({ state: "visible", timeout: 60000 });
-  const visual = page.getByRole("switch", { name: "Visual mode" });
-  assert.equal(await visual.getAttribute("aria-checked"), "true", `${format}: starts in Visual mode`);
+  const visual = page.locator("#reader-source .editor-mode-picker button[data-mode='visual']");
+  assert.equal(await visual.getAttribute("aria-pressed"), "true", `${format}: starts in Visual mode`);
   const paragraph = editor.locator("p").filter({ hasText: "Alpha" }).first();
   await paragraph.waitFor({ state: "visible" });
   await paragraph.click();
@@ -39,6 +39,6 @@ export async function checkReaderComments(page, deployment, format) {
   assert.equal(native, source, `${format}: source mode retains original native bytes`);
   const comment = format === "markdown" || format === "quarto" ? "<!-- secret -->" : format === "typst" ? "/* secret */" : "% secret";
   assert.equal((await page.evaluate(() => getSelection().toString())).trim(), comment, `${format}: source selection points at the hidden comment`);
-  if (await visual.getAttribute("aria-checked") !== "true") await visual.click();
+  if (await visual.getAttribute("aria-pressed") !== "true") await visual.click();
   await editor.waitFor({ state: "visible" });
 }

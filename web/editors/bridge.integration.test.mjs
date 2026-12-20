@@ -397,9 +397,9 @@ test("real bridge, Neovim-facing RPC, and browser edits converge on a deployment
     await visualPage.setCookie("librepaper_session", cookie.slice(cookie.indexOf("=") + 1), deployment.browserBase);
     await visualPage.navigate(new URL(`/docs/${slug}?edit=1`, deployment.browserBase).href);
     await until("second browser editor", () => visualPage.evaluate("document.querySelector('.cm-content')?.textContent.includes('Recovered text')"));
-    await until("Visual switch", () => visualPage.evaluate("Boolean([...document.querySelectorAll('[role=switch]')].find(el => el.getAttribute('aria-label') === 'Visual mode'))"));
-    assert.equal(await visualPage.evaluate("[...document.querySelectorAll('[role=switch]')].find(el => el.getAttribute('aria-label') === 'Visual mode').getAttribute('aria-checked')"), "false");
-    await visualPage.evaluate(`([...document.querySelectorAll('[role=switch]')].find(el => el.getAttribute('aria-label') === 'Visual mode')).click()`);
+    await until("Visual mode button", () => visualPage.evaluate("Boolean(document.querySelector('#reader-source .editor-mode-picker button[data-mode=visual]'))"));
+    assert.equal(await visualPage.evaluate("document.querySelector('#reader-source .editor-mode-picker button[data-mode=visual]').getAttribute('aria-pressed')"), "false");
+    await visualPage.evaluate("document.querySelector('#reader-source .editor-mode-picker button[data-mode=visual]').click()");
     await until("Visual surface ready", () => visualPage.evaluate("Boolean(document.querySelector('.pm-paper .ProseMirror'))"));
     const tracked = " TRACKED BRIDGE WORDS";
     const headless = join(repository, "editors/neovim/tests/headless.lua");

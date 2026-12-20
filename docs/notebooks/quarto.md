@@ -20,7 +20,7 @@ In the desktop app, **Run code** runs the document's R or Python on your compute
 2. Put your data and scripts in a folder. This is your Run directory.
 3. Press **Run code** and choose that folder.
 
-<img src="../images/quarto-run-code.png" width="320" alt="The editor toolbar with the Visual mode switch and the Run code button, with its menu arrow beside it.">
+**Run code** is in the top bar.
 
 Each press runs the whole document. Output appears under each cell and fades when its code changes. **Stop** ends a run.
 

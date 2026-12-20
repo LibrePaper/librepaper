@@ -2,7 +2,7 @@
   import { Tabs } from "@skeletonlabs/skeleton-svelte";
   import { m } from "../../lib/paraglide/messages.js";
 
-  // Preview or source, for the phone. It is the same tab strip the side panels
+  // Editor and Preview, for the phone. It is the same tab strip the side panels
   // use (`.panel-tabs` in the stylesheet, on the same Skeleton Tabs), so the
   // selected tab gets the same primary-coloured underline and nothing else, and
   // the arrow keys move between the two. These tabs control the preview and
@@ -26,8 +26,8 @@
     ids={{ trigger: (one) => `mode-tab-${one}`, content: (one) => (one === "source" ? "reader-source" : "reader-document") }}
   >
     <Tabs.List class="panel-tabs" aria-label={m.mobilenav_mode_switch()}>
+      <Tabs.Trigger value="source" data-mode="source">{m.common_editor()}</Tabs.Trigger>
       <Tabs.Trigger value="document" data-mode="document">{m.common_preview()}</Tabs.Trigger>
-      <Tabs.Trigger value="source" data-mode="source">{m.common_source()}</Tabs.Trigger>
     </Tabs.List>
   </Tabs>
 </div>

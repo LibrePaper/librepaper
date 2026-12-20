@@ -1233,8 +1233,8 @@ async function run() {
 
   // Back to editing, and Vim off: `j` is a letter again, not a motion.
   await vimTab.eval(`
-    const button = document.querySelector('button[aria-label^="Layout"]');
-    if (!button) throw new Error("no Layout control");
+    const button = document.querySelector('.layout-picker button[data-layout="source"]');
+    if (!button) throw new Error("no Editor layout control");
     button.click();
     return true;
   `);

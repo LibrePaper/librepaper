@@ -9,7 +9,7 @@ import { until } from "../../web/tests/helpers/deployment.mjs";
 export async function checkWriting(page, deployment, format, snapshot) {
   assert.ok(["latex", "typst"].includes(format), `Unsupported writing format: ${format}`);
   const variants = format === "typst" ? ["custom", "builtin", "duplicate"] : ["custom"];
-  const visual = page.getByRole("switch", { name: "Visual mode" });
+  const visual = page.locator("#reader-source .editor-mode-picker button[data-mode='visual']");
 
   for (const variant of variants) {
     for (const startingMode of ["source", "visual"]) {
@@ -21,14 +21,14 @@ export async function checkWriting(page, deployment, format, snapshot) {
       const reopen = async expected => {
         await page.goto(url.href);
         await visual.waitFor();
-        if (await visual.getAttribute("aria-checked") !== "true") await visual.click();
+        if (await visual.getAttribute("aria-pressed") !== "true") await visual.click();
         await surface.waitFor({ state: "visible" });
         await page.waitForFunction(expected => document.querySelector(".pm-paper")?.pmV2?.getSnapshot().source === expected, expected);
         assert.equal(await page.locator(".pm-paper").evaluate(node => node.pmV2.getSnapshot().source), expected, `${format}/${variant}: reopened source bytes`);
       };
       await visual.waitFor();
       if (startingMode === "source") {
-        if (await visual.getAttribute("aria-checked") === "true") await visual.click();
+        if (await visual.getAttribute("aria-pressed") === "true") await page.locator("#reader-source .editor-mode-picker button[data-mode='source']").click();
         const paragraph = page.locator(".cm-content .cm-line").filter({hasText: "This section provides context"});
         await paragraph.click();
         await page.keyboard.press("End");
@@ -36,7 +36,7 @@ export async function checkWriting(page, deployment, format, snapshot) {
         await page.keyboard.press("Control+z");
         assert.equal(await paragraph.textContent(), "This section provides context for the study.");
       }
-      if (await visual.getAttribute("aria-checked") !== "true") await visual.click();
+      if (await visual.getAttribute("aria-pressed") !== "true") await visual.click();
       await surface.waitFor();
       await surface.locator(".pmv2-figure > img").evaluate(async img => { await img.decode(); });
       if (variant === "duplicate") {

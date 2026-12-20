@@ -129,7 +129,7 @@
   // right, so the view toggles go first and the page controls last. The page
   // box and the zoom select are not buttons and never move.
   const items = $derived.by(() => {
-    if (!view) return [];
+    if (!view) return [{ id: "preview-label", group: "preview", pinned: true }];
     const tools = [
       { id: "select", group: "pointer", icon: "text-cursor", label: m.previewcontrols_select_text(), pressed: tool !== "hand", onselect: () => ontool("select") },
       { id: "hand", group: "pointer", icon: "hand", label: m.previewcontrols_move_page(), pressed: tool === "hand", onselect: () => ontool("hand") },
@@ -156,7 +156,9 @@
 <div class="preview-band">
   <ToolBand {items} label={m.previewcontrols_page_view()} {collapsed}>
     {#snippet item(entry)}
-      {#if entry.id === "pages"}
+      {#if entry.id === "preview-label"}
+        <span class="preview-label">{m.common_preview()}</span>
+      {:else if entry.id === "pages"}
         <IconButton icon="panel-left" label={m.common_pages()} tone="plain" size="btn-icon-sm"
                     pressed={view.sidebar} onclick={entry.onselect} />
       {:else if entry.id === "search"}
@@ -230,3 +232,12 @@
   {/if}
 </div>
 {/if}
+
+<style>
+  .preview-label {
+    padding-inline: calc(var(--spacing) * 1);
+    color: var(--color-text);
+    font-size: var(--text-sm);
+    font-weight: var(--panel-title-weight);
+  }
+</style>

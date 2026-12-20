@@ -162,7 +162,7 @@ async function runDowngradeRound(mode, accountId, peerCookie) {
 
   const prose = page.locator(".pm-paper .ProseMirror");
   if (mode === "Visual") {
-    await page.getByRole("switch", { name: "Visual mode" }).click();
+    await page.locator('.editor-mode-picker button[data-mode="visual"]').click();
     await prose.getByText("Original text.", { exact: true }).waitFor({ state: "visible" });
   }
   countUpdates = true;
@@ -205,11 +205,11 @@ async function runDowngradeRound(mode, accountId, peerCookie) {
   await assertPeerRole(slug, peerCookie, "editor", true);
   await page.reload();
   if (mode === "Visual") {
-    const visualSwitch = page.getByRole("switch", { name: "Visual mode" });
-    await visualSwitch.waitFor({ state: "visible", timeout: 60000 });
-    if ((await visualSwitch.getAttribute("aria-checked")) === "false") await visualSwitch.click();
+    const visual = page.locator('.editor-mode-picker button[data-mode="visual"]');
+    await visual.waitFor({ state: "visible", timeout: 60000 });
+    await visual.click();
     await prose.getByText("Original text. Pending offline edit.", { exact: true }).waitFor({ state: "visible", timeout: 60000 });
-    await visualSwitch.click();
+    await page.locator('.editor-mode-picker button[data-mode="source"]').click();
   }
   await page.locator(".cm-content").waitFor({ state: "visible", timeout: 60000 });
   const editorLines = () => page.locator(".cm-content .cm-line").allTextContents().then((lines) => lines.join("\n"));

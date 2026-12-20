@@ -5,7 +5,7 @@ const text = n => `Linked passage ${n} contains a distinctive sentence for navig
 /** Check compact Reader restores the preview reading place after editing. */
 export async function checkMobile(page, format) {
   const original = page.viewportSize();
-  const visual = page.getByRole("switch", { name: "Visual mode" });
+  const visual = page.locator("#reader-source .editor-mode-picker button[data-mode='visual']");
   const preview = page.frameLocator('iframe[title="Document"]');
   const tab = name => page.locator(".mobile-mode-switch").getByRole("tab", { name });
   const revealPreview = async () => {
@@ -24,7 +24,8 @@ export async function checkMobile(page, format) {
 
   try {
     for (const [mode, selector] of [["source", ".cm-line"], ["visual", ".pm-paper .pmv2-content p"]]) {
-      await visual.click();
+      const requestedMode = page.locator(`#reader-source .editor-mode-picker button[data-mode='${mode}']`);
+      if (await requestedMode.getAttribute("aria-pressed") !== "true") await requestedMode.click();
       await page.setViewportSize({width: 390, height: 844});
       await tab("Preview").focus();
       await tab("Preview").press("Enter");
@@ -33,8 +34,8 @@ export async function checkMobile(page, format) {
       await position(17);
       const initial = await top(17);
       await page.waitForTimeout(100);
-      await tab("Source").focus();
-      await tab("Source").press("Enter");
+      await tab("Editor").focus();
+      await tab("Editor").press("Enter");
       const target = page.locator(selector).filter({hasText: text(17)}).first();
       await target.waitFor({timeout: 5000});
       await target.evaluate(async el => {
@@ -53,8 +54,8 @@ export async function checkMobile(page, format) {
       await visual.waitFor();
     }
     await page.setViewportSize({ width: 390, height: 844 });
-    await tab("Source").focus();
-    await tab("Source").press("Enter");
+    await tab("Editor").focus();
+    await tab("Editor").press("Enter");
     const target = page.locator(".pm-paper .pmv2-content p").filter({ hasText: text(17) }).first();
     await target.waitFor({ state: "visible" });
     await target.click();
@@ -65,7 +66,7 @@ export async function checkMobile(page, format) {
     await page.waitForFunction(expected => [...document.querySelectorAll(".pmv2-content p")].some(node => node.textContent === expected), edited);
     await revealPreview();
     await preview.getByText(edited, { exact: true }).waitFor({ timeout: 60000 });
-    await tab("Source").click();
+    await tab("Editor").click();
     await target.click();
     await page.keyboard.press("Control+z");
     await page.waitForFunction(expected => [...document.querySelectorAll(".pmv2-content p")].some(node => node.textContent === expected), text(17));

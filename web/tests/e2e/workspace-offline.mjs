@@ -130,7 +130,7 @@ async function main() {
   await disconnectRoom(page);
   await waitOfflineBadgeSustained();
 
-  const visual = page.getByRole("switch", { name: "Visual mode" });
+  const visual = page.locator('.editor-mode-picker button[data-mode="visual"]');
   await visual.click();
   const prose = page.locator(".pm-paper .ProseMirror");
   await prose.getByText("An initial paragraph.", { exact: true }).click();
@@ -153,7 +153,7 @@ async function main() {
   await page.keyboard.insertText("updated");
   const replacedParagraph = `An updated paragraph.${visualEdit}`;
   await prose.getByText(replacedParagraph, { exact: true }).waitFor({ state: "visible" });
-  await visual.click();
+  await page.locator('.editor-mode-picker button[data-mode="source"]').click();
   const expectedVisual = `${prefix}# Offline reader\n\n${replacedParagraph}\n`;
   await until("offline Visual insertion and replacement appear exactly in Source", async () => await editorText() === expectedVisual, 15000);
 

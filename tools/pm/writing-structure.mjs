@@ -24,8 +24,8 @@ async function replaceText(page, container, text, replacement) {
 }
 
 export async function checkStructure(page, format, source, variant = "custom") {
-  const visual = page.getByRole("switch", { name: "Visual mode" });
-  assert.equal(await visual.getAttribute("aria-checked"), "true", `${format}: starts in Visual mode`);
+  const visual = page.locator("#reader-source .editor-mode-picker button[data-mode='visual']");
+  assert.equal(await visual.getAttribute("aria-pressed"), "true", `${format}: starts in Visual mode`);
   const selector = ".pm-paper .pmv2-content";
   const paper = page.locator(selector);
   await paper.waitFor({ state: "visible" });
@@ -65,7 +65,7 @@ export async function checkStructure(page, format, source, variant = "custom") {
   const custom = variant !== "builtin";
   if (format === "latex" && custom) {
     // The theorem's native optional title is not a V2 prose field.
-    await visual.click();
+    await page.locator("#reader-source .editor-mode-picker button[data-mode='source']").click();
     await page.locator(".cm-content").waitFor({ state: "visible" });
     await replaceText(page, ".cm-content", "Independence", "Exogeneity");
     expected = expected.replace("[Independence]", "[Exogeneity]");

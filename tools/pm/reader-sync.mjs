@@ -47,7 +47,7 @@ async function armLandingCapture(preview, expected) {
 
 /** Exercise bidirectional Reader navigation in Source and Visual modes. */
 export async function checkReaderSync(page, format, readSource) {
-  const visual = page.getByRole("switch", { name: "Visual mode" });
+  const visual = page.locator("#reader-source .editor-mode-picker button[data-mode='visual']");
   const syncButton = page.getByRole("button", { name: "Keep in step" });
   const showPreview = page.getByRole("button", { name: "Show in preview" });
   const preview = page.frameLocator('iframe[title="Document"]');
@@ -63,7 +63,8 @@ export async function checkReaderSync(page, format, readSource) {
     ["source", ".cm-line", ".cm-landing-flash"],
     ["visual", ".pm-paper .ProseMirror p", ".pm-landing-flash"],
   ]) {
-    await visual.click();
+    const requestedMode = page.locator(`#reader-source .editor-mode-picker button[data-mode='${mode}']`);
+    if (await requestedMode.getAttribute("aria-pressed") !== "true") await requestedMode.click();
     const line = page.locator(selector).filter({hasText: sourceText}).first();
     await line.click();
     await page.keyboard.press("Home");
@@ -77,7 +78,7 @@ export async function checkReaderSync(page, format, readSource) {
     await flash.waitFor({state: "visible", timeout: 5000});
     assert.equal((await flash.textContent()).trim(), previewText, `${format} ${mode}: inverse jump`);
     await flash.waitFor({state: "detached", timeout: 3000});
-    assert.equal(await visual.getAttribute("aria-checked"), String(mode === "visual"));
+    assert.equal(await visual.getAttribute("aria-pressed"), String(mode === "visual"));
 
     // Change a different paragraph in each mode, then check the recompilation
     // still has an exact native source and both navigation directions use it.
@@ -110,14 +111,14 @@ export async function checkReaderSync(page, format, readSource) {
     await flash.waitFor({state: "visible", timeout: 5000});
     assert.equal((await flash.textContent()).trim(), editTo, `${format} ${mode}: inverse jump after recompile`);
     await flash.waitFor({state: "detached", timeout: 3000});
-    assert.equal(await visual.getAttribute("aria-checked"), String(mode === "visual"),
+    assert.equal(await visual.getAttribute("aria-pressed"), String(mode === "visual"),
       `${format} ${mode}: recompilation jumps retain the active mode`);
 
     await page.keyboard.press("Control+z");
     await preview.getByText(editFrom, {exact: true}).waitFor({timeout: 60000});
     await preview.getByText(editTo, {exact: true}).waitFor({state: "detached", timeout: 60000});
     await until(`${format} ${mode} undo restores exact native source`, async () => await readSource() === originalNativeSource);
-    assert.equal(await visual.getAttribute("aria-checked"), String(mode === "visual"),
+    assert.equal(await visual.getAttribute("aria-pressed"), String(mode === "visual"),
       `${format} ${mode}: undo retains the active mode`);
   }
   if (linked) await syncButton.click();

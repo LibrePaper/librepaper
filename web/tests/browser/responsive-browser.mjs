@@ -151,10 +151,9 @@ try {
     await click(`.mobile-sheet [data-row="${panelId(name)}"]`);
     await until('More sheet closed', async () => !(await sheetOpen()), 3000);
   };
-  // Phone: Preview and Source are a switch under the header (document, source).
-  // Above the phone breakpoint an adapted split keeps its face switch in the top bar.
+  // Phone tabs list Editor and Preview in that order.
   const face = (name) => `.mobile-mode-switch [data-mode="${name === 'Preview' ? 'document' : 'source'}"]`;
-  const wideFace = (name) => `.face-switch [aria-label="${name}"]`;
+  const wideFace = (name) => `.layout-picker [data-layout="${name === 'Preview' ? 'document' : 'source'}"]`;
   const visible = (selector) => b.evaluate(`(() => { const node=document.querySelector(${JSON.stringify(selector)}); return Boolean(node?.getClientRects().length && getComputedStyle(node).visibility !== 'hidden'); })()`);
   // The switch is not drawn over a panel, so a panel is left through its Back first.
   const tabDocument = '.mobile-tab-bar [data-destination="document"]';
@@ -466,7 +465,7 @@ try {
       return {width:innerWidth,items,overlaps,shellDisplay:toolbar?getComputedStyle(toolbar).display:'',presenceAvatars:toolbar?.querySelectorAll('.presence .avatar').length||0,
         menus:menuItems.map(n=>{const r=n.getBoundingClientRect();return {text:n.textContent.trim(),visible:!!n.getClientRects().length && getComputedStyle(n).display!=='none' && getComputedStyle(n).visibility!=='hidden' && r.width>0 && r.height>0 && r.left>=0 && r.right<=innerWidth};}),
         bar:Boolean(tabBar), barTop:tabBar?.getBoundingClientRect().top, tabButtons:items.length, tabHeights:items.map(t=>t.height), modeShown:Boolean(mode?.getClientRects().length),
-        faceShown:Boolean(document.querySelector('.face-switch')?.getClientRects().length), trigger:Boolean(document.querySelector('.compact-panels-trigger')),
+        faceShown:Boolean(document.querySelector('.layout-picker')?.getClientRects().length), trigger:Boolean(document.querySelector('.compact-panels-trigger')),
         mainBottom:main.getBoundingClientRect().bottom, innerHeight};
     })()`);
     const info = JSON.stringify(header);
@@ -478,15 +477,22 @@ try {
     for (const label of ['File','View']) assert.equal(header.menus.some(item=>item.visible&&item.text===label),false,`${label} menu text is hidden at ${width}px: ${info}`);
     assert.equal(header.tabButtons,4,`the bar has four buttons at ${width}px: ${info}`);
     assert.ok(header.tabHeights.every(height=>height>=44),`tab bar buttons are at least 44px tall at ${width}px: ${info}`);
-    assert.equal(header.modeShown,true,`the Preview/Source switch shows at ${width}px: ${info}`);
-    assert.equal(header.faceShown,false,`the old face switch is gone at ${width}px: ${info}`);
+    assert.equal(header.modeShown,true,`the Editor/Preview switch shows at ${width}px: ${info}`);
+    assert.equal(header.faceShown,false,`the desktop layout picker is hidden at ${width}px: ${info}`);
     assert.equal(header.trigger,false,`the old Menu trigger is gone at ${width}px: ${info}`);
     assert.ok(header.mainBottom <= header.barTop + 1,`the workspace ends above the tab bar at ${width}px: ${info}`);
   }
   await b.resize(900,900); await flush();
-  assert.equal(await b.evaluate('Boolean(document.querySelector(".face-switch")?.closest("nav"))'),true,'the source/document switch stays in the top toolbar above 768px');
+  assert.equal(await b.evaluate('Boolean(document.querySelector(".layout-picker")?.closest("nav"))'),true,'the layout picker stays in the top toolbar above 768px');
   assert.equal(await b.evaluate('Boolean(document.querySelector(".mobile-tab-bar, .mobile-mode-switch"))'),false,'the phone shell is not drawn above 768px');
   assert.equal(await visible('nav.phone-menu .account'),true,'the account avatar stays in the top bar above 768px');
+  assert.deepEqual(await b.evaluate('[...document.querySelectorAll(".layout-picker [data-layout]")].map(node => node.dataset.layout)'),['source','document'],'tight desktop offers Editor and Preview');
+  assert.equal(await b.evaluate('document.querySelector(".layout-picker [data-layout=document]")?.getAttribute("aria-pressed")'), 'true','the active Preview layout is pressed on tight desktop');
+  await b.resize(1280,900); await flush();
+  await click(wideFace('Editor'));
+  await until('Editor layout at 1280px', () => b.evaluate('document.querySelector(".layout-picker [data-layout=source]")?.getAttribute("aria-pressed") === "true"'), 3000);
+  await click('.layout-picker [data-layout="split"]');
+  await until('split layout at 1280px', () => b.evaluate('document.querySelector(".layout-picker [data-layout=split]")?.getAttribute("aria-pressed") === "true"'), 3000);
   await b.resize(390,844); await flush();
   await toMode('Preview');
   const shell = await b.evaluate(`(() => {
@@ -498,7 +504,8 @@ try {
       tabs: sizes('.mobile-tab-bar button'), modeButtons: sizes('.mobile-mode-switch [role="tab"]'),
       title: document.querySelector('nav.phone-shell #docTitle')?.textContent.trim(), more: document.querySelectorAll('.mobile-more-trigger').length };
   })()`);
-  assert.deepEqual(shell.modes,['document','source'],'both mobile workspace faces remain available');
+  assert.deepEqual(shell.modes,['source','document'],'mobile tabs list Editor before Preview');
+  assert.deepEqual(await b.evaluate('[...document.querySelectorAll(".mobile-mode-switch [data-mode]")].map(node => node.textContent.trim())'),['Editor','Preview'],'mobile tab labels match their order');
   assert.deepEqual(shell.pressed,['document'],'exactly one face is pressed');
   assert.deepEqual(shell.destinations,['document','files','comments','more'],'the tab bar names Document, Files, Comments and More');
   assert.deepEqual(shell.current,['document'],'the tab bar marks the current destination');

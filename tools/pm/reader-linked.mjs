@@ -17,8 +17,8 @@ export async function checkLinkedWheel(page, format) {
   const preview = page.frameLocator('iframe[title="Document"]');
   const frame = page.locator('iframe[title="Document"]');
   const toggle = page.getByRole("button", { name: "Keep in step" });
-  const visual = page.getByRole("switch", { name: "Visual mode" });
-  if (await visual.getAttribute("aria-checked") !== "true") await visual.click();
+  const visual = page.locator("#reader-source .editor-mode-picker button[data-mode='visual']");
+  if (await visual.getAttribute("aria-pressed") !== "true") await visual.click();
   if (await toggle.getAttribute("aria-pressed") !== "true") await toggle.click();
   const source = page.locator(".pm-app-pane .pm-app-scroll");
   const target = preview.locator("body");
@@ -82,7 +82,7 @@ export async function checkLinkedWheel(page, format) {
 
 /** Run real Reader navigation checks on a signed-in document with linkedSource(format). */
 export async function checkLinked(page, format) {
-  const visual = page.getByRole("switch", { name: "Visual mode" });
+  const visual = page.locator("#reader-source .editor-mode-picker button[data-mode='visual']");
   const preview = page.frameLocator('iframe[title="Document"]');
   const toggle = page.getByRole("button", { name: "Keep in step" });
   const showSource = page.getByRole("button", { name: "Show in source" });
@@ -90,7 +90,7 @@ export async function checkLinked(page, format) {
   const paragraph = (n) => labels[n - 1];
 
   await page.locator(".pm-paper .ProseMirror").waitFor({ state: "visible" });
-  assert.equal(await visual.getAttribute("aria-checked"), "true", `${format}: starts in Visual mode`);
+  assert.equal(await visual.getAttribute("aria-pressed"), "true", `${format}: starts in Visual mode`);
   if (await toggle.getAttribute("aria-pressed") !== "true") await toggle.click();
 
   const passage = n => preview.getByText(paragraph(n), { exact: true });
@@ -161,8 +161,9 @@ export async function checkLinked(page, format) {
     await showSource.click();
     await page.locator(landing).waitFor({timeout: 4000});
     assert.equal(await page.locator(landing).textContent(), paragraph(12));
-    await visual.click();
     assert.equal(await toggle.getAttribute("aria-pressed"), "false");
+    const nextMode = mode === "visual" ? "source" : "visual";
+    await page.locator(`#reader-source .editor-mode-picker button[data-mode='${nextMode}']`).click();
     await toggle.click();
   }
   await checkLinkedWheel(page, format);

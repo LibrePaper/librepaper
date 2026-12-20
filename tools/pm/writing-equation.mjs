@@ -5,7 +5,7 @@ export async function checkEquation(page, format, source) {
   assert.ok(format === "latex" || format === "typst", `Unsupported equation format: ${format}`);
   const editor = page.locator(".pm-paper .pmv2-content");
   await editor.waitFor({ state: "visible" });
-  assert.equal(await page.getByRole("switch", { name: "Visual mode" }).getAttribute("aria-checked"), "true");
+  assert.equal(await page.locator("#reader-source .editor-mode-picker button[data-mode='visual']").getAttribute("aria-pressed"), "true");
   const readSource = () => page.evaluate(() => document.querySelector(".pm-paper").pmV2.getSnapshot().source);
   assert.equal(await readSource(), source);
   const raw = format === "latex" ? String.raw`\begin{equation}

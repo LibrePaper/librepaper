@@ -11,15 +11,15 @@ async function sourceText(page) {
 /** Exercise separate visual/source authors, with each author undoing their own change. */
 export async function checkWritingPeer(page, peer, source, format, savedSource) {
   assert.ok(["latex", "typst", "markdown", "quarto"].includes(format), `Unsupported writing format: ${format}`);
-  const ownerMode = page.getByRole("switch", { name: "Visual mode" });
-  const peerMode = peer.getByRole("switch", { name: "Visual mode" });
-  assert.equal(await ownerMode.getAttribute("aria-checked"), "true", `${format}: owner starts Visual`);
-  assert.equal(await peerMode.getAttribute("aria-checked"), "true", `${format}: peer starts Visual`);
+  const ownerMode = page.locator("#reader-source .editor-mode-picker button[data-mode='visual']");
+  const peerMode = peer.locator("#reader-source .editor-mode-picker button[data-mode='visual']");
+  assert.equal(await ownerMode.getAttribute("aria-pressed"), "true", `${format}: owner starts Visual`);
+  assert.equal(await peerMode.getAttribute("aria-pressed"), "true", `${format}: peer starts Visual`);
   const ownerEditor = page.locator(".pm-paper .ProseMirror");
   const peerEditor = peer.locator(".pm-paper .ProseMirror");
   await ownerEditor.waitFor({ state: "visible" });
   await peerEditor.waitFor({ state: "visible" });
-  await peerMode.click();
+  await peer.locator("#reader-source .editor-mode-picker button[data-mode='source']").click();
   const peerSource = peer.locator(".cm-content");
   await peerSource.waitFor({ state: "visible" });
 

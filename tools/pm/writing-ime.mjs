@@ -9,10 +9,10 @@ async function sourceText(page) {
 export async function checkWritingIme(page, peer, source, format, savedSource) {
   const visualSelector = ".pm-paper .pmv2-content";
   const ownerEditor = page.locator(visualSelector);
-  const ownerMode = page.getByRole("switch", { name: "Visual mode" });
-  const peerMode = peer.getByRole("switch", { name: "Visual mode" });
-  if (await ownerMode.getAttribute("aria-checked") !== "true") await ownerMode.click();
-  if (await peerMode.getAttribute("aria-checked") !== "false") await peerMode.click();
+  const ownerMode = page.locator("#reader-source .editor-mode-picker button[data-mode='visual']");
+  const peerMode = peer.locator("#reader-source .editor-mode-picker button[data-mode='visual']");
+  if (await ownerMode.getAttribute("aria-pressed") !== "true") await ownerMode.click();
+  if (await peerMode.getAttribute("aria-pressed") !== "false") await peer.locator("#reader-source .editor-mode-picker button[data-mode='source']").click();
   const peerSource = peer.locator(".cm-content");
   await peerSource.waitFor({ state: "visible" });
   const line = peer.locator(".cm-line").filter({ hasText: "observed" }).first();
@@ -48,7 +48,7 @@ export async function checkWritingIme(page, peer, source, format, savedSource) {
     const sourceRecovery = page.locator(".cm-content");
     await sourceRecovery.waitFor({ state: "visible" });
     assert.equal(await page.locator("details[role=alert] textarea").inputValue(), "仮名", `${format}: recovered composition remains accessible in Source mode`);
-    if (await ownerMode.getAttribute("aria-checked") !== "true") await ownerMode.click();
+    if (await ownerMode.getAttribute("aria-pressed") !== "true") await ownerMode.click();
     await ownerEditor.waitFor({ state: "visible" });
     assert.equal(await savedSource(), deleted, `${format}: remote deletion remains persisted`);
   } finally {

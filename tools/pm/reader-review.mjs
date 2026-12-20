@@ -2,10 +2,10 @@ import assert from "node:assert/strict";
 
 /** Exercise the real Reader review flow on a signed-in, already-open document. */
 export async function checkReaderReview(page, format) {
-  const visual = page.getByRole("switch", { name: "Visual mode" });
+  const visual = page.locator("#reader-source .editor-mode-picker button[data-mode='visual']");
   const surface = page.locator(".pm-paper .ProseMirror");
   await surface.waitFor({ state: "visible" });
-  assert.equal(await visual.getAttribute("aria-checked"), "true", `${format} opens in Visual mode`);
+  assert.equal(await visual.getAttribute("aria-pressed"), "true", `${format} opens in Visual mode`);
   const readVisualSource = () => page.locator(".pm-paper").evaluate(node => node.pmV2.getSnapshot().source);
   const originalNativeSource = await readVisualSource();
 
@@ -76,7 +76,7 @@ export async function checkReaderReview(page, format) {
     await selected.filter({ hasText: passage }).waitFor({ state: "visible" });
     assert.equal(await selected.count(), 1, `${format}: exactly one thread owns the navigation landing`);
     assert.equal((await selected.textContent()).trim(), passage, `${format}: keyboard thread navigation targets its own passage`);
-    assert.equal(await visual.getAttribute("aria-checked"), "true", `${format}: navigating threads keeps Visual mode`);
+    assert.equal(await visual.getAttribute("aria-pressed"), "true", `${format}: navigating threads keeps Visual mode`);
   }
   assert.equal(await readVisualSource(), originalNativeSource,
     `${format}: bidirectional thread navigation preserves native source`);
@@ -92,7 +92,7 @@ export async function checkReaderReview(page, format) {
 
   // Moving between Visual and Source does not turn review data into document
   // text or rewrite the native spelling.
-  await visual.click();
+  await page.locator("#reader-source .editor-mode-picker button[data-mode='source']").click();
   const source = page.locator(".cm-content");
   await source.waitFor({ state: "visible" });
   const before = await source.evaluate(node => node.cmTile.root.view.state.doc.toString());

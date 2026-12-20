@@ -39,9 +39,9 @@ export async function checkWritingSimultaneous(owner, peer, source, format, save
   await Promise.all([owner.reload(), peer.reload()]);
   const editor = page => page.locator(".pm-paper .pmv2-content");
   for (const page of [owner, peer]) {
-    const mode = page.getByRole("switch", { name: "Visual mode" });
+    const mode = page.locator("#reader-source .editor-mode-picker button[data-mode='visual']");
     await mode.waitFor({ state: "visible" });
-    if (await mode.getAttribute("aria-checked") !== "true") await mode.click();
+    if (await mode.getAttribute("aria-pressed") !== "true") await mode.click();
     await editor(page).waitFor({ state: "visible" });
     await until(`${format}: reloaded author has exact baseline`, async () => await readSource(page) === source, 15000);
   }

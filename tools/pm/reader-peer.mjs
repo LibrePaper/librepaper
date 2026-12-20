@@ -47,7 +47,7 @@ export async function checkReaderPeer(page, peer, format) {
   };
   await assertAnchors(page, "initial");
   await assertAnchors(peer, "initial");
-  const peerVisual = peer.getByRole("switch", { name: "Visual mode" });
+  const peerVisual = peer.locator("#reader-source .editor-mode-picker button[data-mode='visual']");
   const thread = client => client.locator(".comments-panel article.comment-card")
     .filter({ hasText: `Visual review thread: ${format}` }).first();
   const commentMark = client => client.locator(`.pm-paper .ProseMirror [data-review-comment="${commentId}"]:not(.pm-review-highlight)`).first();
@@ -68,7 +68,8 @@ export async function checkReaderPeer(page, peer, format) {
   await ownerThread.getByRole("button", { name: "Resolve" }).click();
   await ownerThread.getByRole("button", { name: "Reopen" }).waitFor({ state: "visible" });
   await peerThread.getByRole("button", { name: "Reopen" }).waitFor({ state: "visible" });
-  if (await peerVisual.getAttribute("aria-checked") === "true") await peerVisual.click();
+  const peerSource = peer.locator("#reader-source .editor-mode-picker button[data-mode='source']");
+  if (await peerVisual.getAttribute("aria-pressed") === "true") await peerSource.click();
   await peer.locator(".cm-content").waitFor({ state: "visible" });
   await peerVisual.click();
   await peer.locator(".pm-paper .ProseMirror").waitFor({ state: "visible" });
@@ -77,7 +78,7 @@ export async function checkReaderPeer(page, peer, format) {
   await peerThread.getByRole("button", { name: "Reopen" }).click();
   await peerThread.getByRole("button", { name: "Resolve" }).waitFor({ state: "visible" });
   await ownerThread.getByRole("button", { name: "Resolve" }).waitFor({ state: "visible" });
-  await peerVisual.click();
+  await peerSource.click();
   await peer.locator(".cm-content").waitFor({ state: "visible" });
   await peerVisual.click();
   await peer.locator(".pm-paper .ProseMirror").waitFor({ state: "visible" });

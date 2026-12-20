@@ -293,6 +293,22 @@ readerScenario("shortcuts", 21000, async (b, flush) => {
   await key("\\", { code: "Backslash", modifiers: ["ctrl"], virtual: 220 });
   assert.equal(await layout(), first, "three presses walk the three arrangements and come home");
 
+  // Editor mode is separate from the desktop pane arrangement. Preview hides
+  // the source pane, and returning to Editor keeps Visual selected.
+  const select = async (selector, label) => {
+    await b.evaluate(`document.querySelector(${JSON.stringify(selector)})?.click()`);
+    await until(label, () => b.evaluate(`document.querySelector(${JSON.stringify(selector)})?.getAttribute("aria-pressed") === "true"`), 5000);
+  };
+  await select('.editor-mode-picker [data-mode="visual"]', "Visual editor mode");
+  await select('.layout-picker [data-layout="document"]', "Preview layout");
+  assert.equal(await b.evaluate('Boolean(document.querySelector(".editor-mode-picker")?.getClientRects().length)'), false, "Preview hides the editor mode picker");
+  await select('.layout-picker [data-layout="source"]', "Editor layout returns");
+  assert.equal(await b.evaluate('document.querySelector(".editor-mode-picker [data-mode=visual]")?.getAttribute("aria-pressed")'), "true", "Preview keeps the Visual editor mode selected");
+  await until("Visual editor is visible again", () => b.evaluate('Boolean(document.querySelector(".pm-paper .ProseMirror")?.getClientRects().length)'), 5000);
+  await select('.layout-picker [data-layout="split"]', "split layout restored");
+  await select('.editor-mode-picker [data-mode="source"]', "Source editor mode restored");
+  assert.equal(await b.evaluate('Boolean(document.querySelector(".cm-editor")?.getClientRects().length)'), true, "Source editor is visible after restoring Source mode");
+
   /* ------------------------------------------------------- bold and italic */
 
   // The editor answers these itself, in the markup of the file's format.

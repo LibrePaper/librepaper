@@ -80,7 +80,7 @@ async function geometry(page, surface) {
       surface,
       previewPane: "#reader-document",
       preview: previewSelector,
-      visualSwitch: 'button[role="switch"][aria-label="Visual mode"]',
+      visualSwitch: '.editor-mode-picker button[data-mode="visual"], button[role="switch"][aria-label="Visual mode"]',
       fileMenu: '[data-menubar="file"]',
       historyPanel: "#sidebar-panel-history",
       narrowTabs: ".mobile-mode-switch",
@@ -92,7 +92,7 @@ async function geometry(page, surface) {
       if (!node || !node.getClientRects().length) return [name, null];
       const { x, y, width, height } = node.getBoundingClientRect();
       return [name, { x, y, width, height, role: node.getAttribute("role"),
-        label: node.getAttribute("aria-label"), checked: node.getAttribute("aria-checked") }];
+        label: node.getAttribute("aria-label"), checked: node.getAttribute("aria-checked") ?? node.getAttribute("aria-pressed") }];
     }));
   }, { surface, previewSelector });
 }
@@ -170,15 +170,21 @@ async function captureRun(browser, runName, binary) {
 
     const freeze = () => page.addStyleTag({ content: "*, *::before, *::after { transition: none !important; animation: none !important; }" });
     await freeze();
-    const toggle = page.getByRole("switch", { name: "Visual mode" });
+    const toggle = page.locator('.editor-mode-picker button[data-mode="visual"], button[role="switch"][aria-label="Visual mode"]');
     await toggle.waitFor();
+    const modeButton = (mode) => page.locator(`.editor-mode-picker button[data-mode="${mode}"]`);
+    const selectMode = async (mode) => {
+      const selected = (await toggle.getAttribute("aria-pressed")) ?? (await toggle.getAttribute("aria-checked"));
+      if (selected === String(mode === "visual")) return;
+      if (await page.locator('.editor-mode-picker button[data-mode="visual"]').count()) await modeButton(mode).click();
+      else await toggle.click();
+    };
     const edits = [
       { mode: "source", surface: ".cm-content", line: ".cm-line", before: sourceParagraph, suffix: " Source edit." },
       { mode: "visual", surface: ".pmv2-content", line: ".pmv2-content p", before: visualParagraph, suffix: visualSuffix },
     ];
     let expected = source;
     for (const { mode, surface, line, before, suffix } of edits) {
-      const checked = String(mode === "visual");
       if (mode === "visual") {
         await page.evaluate(() => localStorage.setItem("librepaper-editor-visual", "true"));
         await page.reload();
@@ -186,9 +192,10 @@ async function captureRun(browser, runName, binary) {
         await toggle.waitFor();
         run.trace.push("Reopened with Visual selected");
       }
-      if (await toggle.getAttribute("aria-checked") !== checked) await toggle.click();
+      await selectMode(mode);
       await page.locator(surface).waitFor();
-      assert.equal(await toggle.getAttribute("aria-checked"), checked, `${mode} mode selected`);
+      const selected = (await toggle.getAttribute("aria-pressed")) ?? (await toggle.getAttribute("aria-checked"));
+      assert.equal(selected, String(mode === "visual"), `${mode} mode selected`);
       await readyFrame(page, before);
       if (suffix) {
         await page.locator(line).filter({ hasText: before }).click();
@@ -230,7 +237,7 @@ async function captureRun(browser, runName, binary) {
     run.trace.push("Opened History and waited for the Named versions response");
 
     await page.setViewportSize(narrowViewport);
-    const narrowSource = page.locator(".mobile-mode-switch").getByRole("tab", { name: "Source" });
+    const narrowSource = page.locator('.mobile-mode-switch [data-mode="source"]');
     await narrowSource.click();
     await page.waitForFunction(() => {
       const tab = document.querySelector('.mobile-mode-switch [data-mode="source"][aria-selected="true"]');
@@ -238,7 +245,7 @@ async function captureRun(browser, runName, binary) {
     });
     await page.locator(".pmv2-content").getByText(visualParagraph + visualSuffix, { exact: true }).waitFor();
     await recordFrame("narrow", ".pmv2-content", ["reader", "editorPane", "surface", "narrowTabs"], { preserveFocus: true });
-    run.trace.push("Opened the edited document in the narrow Source pane");
+    run.trace.push("Opened the edited document in the narrow editor pane");
 
     await context.close();
     context = null;
