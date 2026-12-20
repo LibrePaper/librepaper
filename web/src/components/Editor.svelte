@@ -775,13 +775,22 @@
     });
   }
 
-  /// The .bib files the Insert > Citation dialog can import into: { files, declared }. No files when no editable file is showing.
-  export function bibliographyImportTargets() {
-    if (!editable || !session || !showing || (!useProseMirror && !view)) return { files: [], declared: false };
-    const file = fileTarget;
-    if (!file?.isCurrent()) return { files: [], declared: false };
+  function bibliographyImportState(file) {
+    if (!editable || !session || !showing || (!useProseMirror && !view)) return "unavailable";
+    return file?.isCurrent() ? "ready" : "stale";
+  }
+
+  function importTargetsFor(file) {
     try { return listBibliographyImportTargets(session, file.id, file.path, entry); }
     catch { return { files: [], declared: false }; }
+  }
+
+  /// The .bib files the Insert > Citation dialog can import into: { files, declared }. No files when no editable file is showing.
+  export function bibliographyImportTargets() {
+    const file = fileTarget;
+    return bibliographyImportState(file) === "ready"
+      ? importTargetsFor(file)
+      : { files: [], declared: false };
   }
 
   function writeBibliographyImports(file, kind, records, bibPath) {
@@ -805,7 +814,7 @@
     return keys;
   }
 
-  function bibliographyImportGuard(file, bibPath, context) {
+  function bibliographyTargetGuard(file, bibPath, context) {
     const target = context && editorController.insertTarget(context.targetId);
     const bibBinding = () => {
       const id = textIdForPath(file.owner, bibPath);
@@ -813,24 +822,23 @@
     };
     const bibliography = bibPath ? (context ? target?.fileSnapshots.get(bibPath) : bibBinding()) : undefined;
     return () => {
-      if (!editable || !file.isCurrent() || (!useProseMirror && !view)) return false;
       if (context && (!target || editorController.insertTarget(context.targetId) !== target ||
           context.path !== file.path)) return false;
       if (!bibPath) return true;
       const { id, containerId } = bibBinding();
       return id === bibliography?.id && containerId === bibliography?.containerId &&
-        bibliographyImportTargets().files.includes(bibPath);
+        importTargetsFor(file).files.includes(bibPath);
     };
   }
 
   /// Imports several Zotero items for the Insert > Citation dialog. Errors throw to the caller. It returns the citation key of each item, in order.
   export async function importZoteroItems(items, bibPath, context = null) {
     const file = fileTarget;
-    if (!editable || !file?.isCurrent() || (!useProseMirror && !view)) throw new Error(m.editor_zotero_needs_file());
-    const isCurrent = bibliographyImportGuard(file, bibPath, context);
+    if (bibliographyImportState(file) !== "ready") throw new Error(m.editor_zotero_needs_file());
+    const isCurrent = bibliographyTargetGuard(file, bibPath, context);
     if (!isCurrent()) throw new Error(m.editor_zotero_changed());
     const fetchedItems = await Promise.all(items.map((item) => zoteroItem(item.zotero_item)));
-    if (!isCurrent()) throw new Error(m.editor_zotero_changed());
+    if (bibliographyImportState(file) !== "ready" || !isCurrent()) throw new Error(m.editor_zotero_changed());
     return writeBibliographyImports(file, "zotero", fetchedItems.map((fetched, index) => ({
       ...fetched, zotero_item: items[index].zotero_item,
     })), bibPath);
@@ -852,9 +860,10 @@
   /// Adds looked-up DOI entries ({ doi, key, bibtex }) to the project's .bib for the Insert > Citation dialog. It returns the citation key of each entry, in order.
   export async function importDoiEntries(entries, bibPath, context = null) {
     const file = fileTarget;
-    if (!editable || !session || !showing || (!useProseMirror && !view)) throw new Error(m.editor_doi_needs_file());
-    if (!file?.isCurrent()) throw new Error(m.project_session_file_changed());
-    if (!bibliographyImportGuard(file, bibPath, context)()) throw new Error(m.common_insertion_target_changed());
+    const state = bibliographyImportState(file);
+    if (state === "unavailable") throw new Error(m.editor_doi_needs_file());
+    if (state === "stale") throw new Error(m.project_session_file_changed());
+    if (!bibliographyTargetGuard(file, bibPath, context)()) throw new Error(m.common_insertion_target_changed());
     return writeBibliographyImports(file, "doi", entries, bibPath);
   }
 
