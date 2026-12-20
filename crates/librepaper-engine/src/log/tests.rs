@@ -3657,6 +3657,47 @@ fn cold_replay_resolves_dependencies_found_later_in_the_history() {
     }
 }
 
+#[test]
+fn cold_replay_preserves_unicode_history_at_the_batch_boundary() {
+    let source = LoroDoc::new();
+    source.set_peer_id(1).unwrap();
+    let text = source.get_text("t");
+    text.insert(0, "début 🌱").unwrap();
+    source.commit();
+    let snapshot = source.export(ExportMode::Snapshot).unwrap();
+    let mut updates = Vec::new();
+    let mut frontiers = Vec::new();
+    for index in 0..36 {
+        let before = source.oplog_vv();
+        let (peer, fragment) = if index % 2 == 0 {
+            (1, "界")
+        } else {
+            (2, "🦊")
+        };
+        source.set_peer_id(peer).unwrap();
+        text.insert(text.len_unicode(), fragment).unwrap();
+        source.commit();
+        updates.push(source.export(ExportMode::updates(&before)).unwrap());
+        frontiers.push(source.oplog_frontiers());
+    }
+
+    let latest = replay_history(Some(snapshot.clone()), &updates).unwrap();
+    assert_eq!(
+        latest.get_text("t").to_string(),
+        format!("début 🌱{}", "界🦊".repeat(18))
+    );
+    for (count, tail) in [(31, "界"), (32, ""), (33, "界")] {
+        let expected = format!("début 🌱{}{tail}", "界🦊".repeat(count / 2));
+        let frontier = &frontiers[count - 1];
+        let replayed = replay_history(Some(snapshot.clone()), &updates[..count]).unwrap();
+        assert_eq!(replayed.oplog_frontiers(), *frontier);
+        assert_eq!(replayed.get_text("t").to_string(), expected);
+
+        let historical = crate::log::sequencer::historical_fork_at(&latest, frontier).unwrap();
+        assert_eq!(historical.get_text("t").to_string(), expected);
+    }
+}
+
 #[tokio::test]
 async fn pending_updates_resolve_after_a_short_or_long_cold_replay() {
     let first = LoroDoc::new();
