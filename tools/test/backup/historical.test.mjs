@@ -65,13 +65,25 @@ test('restic pins the newest matching snapshot and fails closed on dump failure'
         process.exitCode = 7;
       }
     `);
-    executable('tar', `process.stdin.resume(); process.stdin.on('end', () => process.exit(0));`);
+    executable('tar', `
+      const fs = require('node:fs');
+      const path = require('node:path');
+      if (process.env.RESTIC_PASSWORD || process.env.RESTIC_REPOSITORY) process.exit(9);
+      const work = process.argv[process.argv.indexOf('-C') + 1];
+      const bundle = path.join(work, 'var/backups/librepaper/current');
+      fs.mkdirSync(bundle, { recursive: true });
+      fs.writeFileSync(path.join(bundle, 'manifest.json'), JSON.stringify({ missing: [] }));
+      process.stdin.resume();
+      process.stdin.on('end', () => process.exit(0));
+    `);
+    const initdbMarker = join(directory, 'initdb-reached');
+    executable('initdb', `require('node:fs').writeFileSync(${JSON.stringify(initdbMarker)}, 'reached'); process.exit(1);`);
     const result = spawnSync(process.execPath, [
       fileURLToPath(new URL('./historical.mjs', import.meta.url)),
-      '--latest-restic', '/unused-private-binary',
+      '--latest-restic', process.execPath,
     ], {
       encoding: 'utf8',
-      env: { PATH: bin, TMPDIR: temporary, CALLS: calls,
+      env: { PATH: bin, TMPDIR: temporary, CALLS: calls, LIBREPAPER_HISTORY_VERIFIER: process.execPath,
         RESTIC_PASSWORD: 'synthetic-secret-marker', RESTIC_REPOSITORY: 'synthetic-private-repository' },
     });
     assert.equal(result.status, 1);
@@ -84,6 +96,7 @@ test('restic pins the newest matching snapshot and fails closed on dump failure'
     for (const sensitive of ['synthetic-secret-marker', 'synthetic-private-repository', 'private-dump-content', directory, newest]) {
       assert.ok(!(result.stdout + result.stderr).includes(sensitive));
     }
+    assert.ok(!readdirSync(directory).includes('initdb-reached'));
     assert.deepEqual(readdirSync(temporary), []);
   } finally { rmSync(directory, { recursive: true, force: true }); }
 });

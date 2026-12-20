@@ -19,6 +19,13 @@ async fn replay(url: String, directory: PathBuf, synthetic: bool) -> BTreeMap<St
             .await
             .expect("connect to drill database"),
     );
+    if !synthetic {
+        let read_only: String = sqlx::query_scalar("SHOW transaction_read_only")
+            .fetch_one(catalog.pool())
+            .await
+            .expect("read historical transaction mode");
+        assert_eq!(read_only, "on", "historical replay must be read-only");
+    }
     let blobs: Arc<dyn BlobStore> = Arc::new(FsStore::new(directory.join("objects"), false));
     let registry = Registry::new(
         catalog.clone(),
@@ -149,18 +156,15 @@ async fn historical_copy_replays() {
             "fixture must be private"
         );
     }
-    use std::os::unix::ffi::OsStrExt;
-    let encoded: String = socket
-        .as_os_str()
-        .as_bytes()
-        .iter()
-        .map(|byte| format!("%{byte:02X}"))
-        .collect();
-    let replayed = replay(
-        format!("postgresql:///historical?host={encoded}&user=qualifier"),
-        work.join("restored-data"),
-        false,
-    )
-    .await;
+    let mut url =
+        url::Url::parse("postgresql:///historical").expect("fixed historical database URL");
+    url.query_pairs_mut()
+        .append_pair(
+            "host",
+            socket.to_str().expect("UTF-8 historical socket path"),
+        )
+        .append_pair("user", "qualifier")
+        .append_pair("options", "-c default_transaction_read_only=on");
+    let replayed = replay(url.into(), work.join("restored-data"), false).await;
     println!("replayed historical documents: {}", replayed.len());
 }

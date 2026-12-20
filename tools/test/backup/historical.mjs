@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Offline qualification of an operator-staged, sanitized CLI backup bundle.
-import { appendFileSync, realpathSync, readFileSync, mkdtempSync, mkdirSync, rmSync, writeFileSync, statSync } from 'node:fs';
+// Restore a trusted CLI bundle into a disposable, socket-only PostgreSQL cluster.
+import { accessSync, constants, appendFileSync, realpathSync, readFileSync, mkdtempSync, mkdirSync, rmSync, writeFileSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
@@ -16,7 +16,7 @@ export function options(args) {
 
 // Explicit operator mode: repository and read-only credentials come only from
 // the operator environment. Never print subprocess output or private paths.
-export async function qualifyLatest(binary) {
+async function qualifyLatest(binary, verifier) {
   const work = mkdtempSync(join(realpathSync(tmpdir()), 'librepaper-restic-'));
   try {
     const snapshots = spawnSync('restic', ['--no-lock', '--no-cache', 'snapshots', '--json', '--path', '/librepaper-backup.tar'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
@@ -29,7 +29,7 @@ export async function qualifyLatest(binary) {
     const dump = spawn('restic', ['--no-lock', '--no-cache', 'dump', newest.id, '/librepaper-backup.tar'], { stdio: ['ignore', 'pipe', 'ignore'] });
     let tar;
     try {
-      tar = spawn('tar', ['-x', '-f', '-', '-C', work, '--no-same-owner', '--no-same-permissions', '--', 'var/backups/librepaper/current'], { stdio: ['pipe', 'ignore', 'ignore'] });
+      tar = spawn('tar', ['-x', '-f', '-', '-C', work, '--no-same-owner', '--no-same-permissions', '--', 'var/backups/librepaper/current'], { env: { PATH: process.env.PATH, LC_ALL: 'C' }, stdio: ['pipe', 'ignore', 'ignore'] });
       const finished = child => new Promise(resolve => {
         child.once('error', () => resolve(false));
         child.once('close', code => resolve(code === 0));
@@ -44,7 +44,7 @@ export async function qualifyLatest(binary) {
       dump.kill();
       tar?.kill();
     }
-    return qualify({ bundle: join(work, 'var/backups/librepaper/current'), binary });
+    return qualify({ bundle: join(work, 'var/backups/librepaper/current'), binary, verifier });
   } finally {
     rmSync(work, { recursive: true, force: true });
   }
@@ -55,10 +55,7 @@ export function requireComplete(bundle) {
   if (manifest.missing && (!Array.isArray(manifest.missing) || manifest.missing.length)) throw new Error('backup contains missing objects');
 }
 
-export function qualify({ bundle, binary }) {
-  const verifierPath = process.env.LIBREPAPER_HISTORY_VERIFIER;
-  if (!verifierPath) throw new Error('historical verifier required');
-  const verifier = resolve(verifierPath);
+function qualify({ bundle, binary, verifier }) {
   requireComplete(bundle);
   if (!statSync(bundle).isDirectory() || !statSync(binary).isFile()) throw new Error('invalid input');
   const work = mkdtempSync(join(realpathSync(tmpdir()), 'librepaper-historical-'));
@@ -102,6 +99,16 @@ export function qualify({ bundle, binary }) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
-  try { const input = options(process.argv.slice(2)); console.log(input.latestRestic ? await qualifyLatest(input.binary) : qualify(input)); }
-  catch { console.error('historical backup qualification failed; no private details printed'); process.exitCode = 1; }
+  try {
+    const input = options(process.argv.slice(2));
+    const verifier = resolve(process.env.LIBREPAPER_HISTORY_VERIFIER);
+    for (const path of [input.binary, verifier]) {
+      if (!statSync(path).isFile()) throw new Error('invalid executable');
+      accessSync(path, constants.X_OK);
+    }
+    console.log(input.latestRestic ? await qualifyLatest(input.binary, verifier) : qualify({ ...input, verifier }));
+  } catch {
+    console.error('historical backup qualification failed; no private details printed');
+    process.exitCode = 1;
+  }
 }
