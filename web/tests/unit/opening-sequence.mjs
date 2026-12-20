@@ -303,7 +303,10 @@ function harness(overrides = {}) {
 // save live work when closing, but Ctrl-S cannot reassure about the copy.
 {
   const errors = [];
-  const { lifecycle, made } = harness({ localStorageFailed: (error) => errors.push(error) });
+  const { lifecycle, made } = harness({
+    localStorageFailed: () => assert.fail("the primary cache is healthy"),
+    suggestionsUnavailable: (error) => errors.push(error),
+  });
   await lifecycle.prepare({ role: "editor" });
   const secondaryError = "could not read stored suggestions";
   const primary = {

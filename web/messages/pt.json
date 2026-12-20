@@ -2845,6 +2845,7 @@
   "reader_open_failed": "Não foi possível abrir este documento.",
   "reader_popup_blocked": "O navegador bloqueou a janela de pré-visualização. Permita pop-ups para este site e tente novamente.",
   "reader_passage_changed": "Esse trecho mudou antes de o comentário poder ser anexado.",
+  "reader_previous_suggestions_unavailable": "Não foi possível carregar as sugestões salvas anteriormente neste navegador.",
   "reader_save_delayed": "Este servidor está ocupado salvando; seu trabalho está guardado aqui e será salvo em breve.",
   "reader_select_passage_first": "Selecione primeiro o trecho no editor.",
   "reader_source_moved": "O código-fonte mudou desde que este trecho foi selecionado. Aguarde a página atual terminar de ser renderizada e selecione o trecho novamente; o rascunho é mantido.",

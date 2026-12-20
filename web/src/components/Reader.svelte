@@ -388,6 +388,10 @@
       warn(String(error), "reader:local-storage-failed");
       say(m.readerc_local_storage_failed({ error }), { kind: "problem", id: "reader:local-storage-failed" });
     },
+    suggestionsUnavailable: (error) => {
+      warn(error, "reader:previous-suggestions-unavailable");
+      say(m.reader_previous_suggestions_unavailable(), { kind: "problem", id: "reader:previous-suggestions-unavailable" });
+    },
     paint: () => { paintPreview(); },
     openFailed: (error) => {
       warn(error?.message || String(error), "reader:open-failed");

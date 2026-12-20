@@ -62,6 +62,7 @@ import { createReaderCollaboration } from "./collaboration.js";
  *   onDocumentChanged?: Parameters<typeof createReaderCollaboration>[0]["onDocumentChanged"],
  *   onUnjoinable?: (info: { empty: boolean }) => void,
  *   localStorageFailed?: (error: string) => void,
+ *   suggestionsUnavailable?: (error: string) => void,
  *   paint?: () => void,
  *   openFailed?: (error: any) => void,
  * }} options
@@ -110,6 +111,7 @@ export function createOpening({
   onUnjoinable = (_info) => {},
   // A local write failed that had not failed before.
   localStorageFailed = (_error) => {},
+  suggestionsUnavailable = (_error) => {},
   // Paints the preview.
   paint = () => {},
   // Says that the session could not open.
@@ -160,7 +162,7 @@ export function createOpening({
         const secondaryFailed = next.secondaryError && next.secondaryError !== state.persistence.secondaryError;
         state.persistence = next;
         if (newlyFailed) localStorageFailed(next.localError);
-        if (secondaryFailed) localStorageFailed(next.secondaryError);
+        if (secondaryFailed) suggestionsUnavailable(next.secondaryError);
       },
       onSession: (active) => {
         if (state.closing) return;
