@@ -5,7 +5,7 @@
   import { m } from "../../lib/paraglide/messages.js";
   import { locale } from "../../lib/locale.js";
   import Icon from "../Icon.svelte";
-  import { searchProject, replacementsFor } from "../../lib/project-search.js";
+  import { searchProject, replacementsFor, snapshotSearchReplacements } from "../../lib/project-search.js";
   import { lineRows, splitPath } from "../../lib/search-rows.js";
 
   // Search across every text file in the project. The engine does the matching
@@ -27,7 +27,7 @@
     // (id, plan) => void | Promise<void>. plan(text) returns the edits for that file's
     // text as it is when the write happens, so the caller plans after any wait.
     onreplace,
-    // (files, options, replacement) => Promise<void>. Reader searches once the editor is ready.
+    // (targets, options, replacement) => Promise<void>. Reader validates the captured matches.
     onreplaceall,
     // (options | null) => void: the options of the search the list shows, for the editor to mark;
     // null when there is nothing to mark.
@@ -313,16 +313,17 @@
     }
   }
 
-  // Keep the scope and query from the click. Reader searches the full scope
-  // after the editor is ready, including results beyond the display limit.
+  // Capture every match from one click-time snapshot, including results
+  // beyond the display limit.
   async function replaceAll() {
     if (!fresh || busy) return;
     const opts = results.options;
     const replacementText = replacement;
     busy = true;
     try {
-      const scope = files.map(({ id, path }) => ({ id, path }));
-      await onreplaceall?.(scope, opts, replacementText);
+      const texts = textsFor();
+      const inputs = files.map(({ id, path }) => ({ id, path, text: texts[id] ?? "" }));
+      await onreplaceall?.(snapshotSearchReplacements(inputs, opts), opts, replacementText);
     } finally {
       busy = false;
       recompute();

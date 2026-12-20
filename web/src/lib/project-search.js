@@ -8,8 +8,8 @@
 // and word boundaries know about letters beyond ASCII. A pattern that is only
 // valid without `u` falls back to a non-`u` RegExp.
 //
-// This module is pure. It imports nothing, so the Node unit tests can run it
-// without a browser or the message catalogue.
+// The search and planning code can run without a browser or message catalogue.
+import { toLf } from "./line-endings.js";
 
 const BEFORE_MAX = 40;
 const AFTER_MAX = 80;
@@ -251,29 +251,38 @@ export function readSearchReplacementText(session, id, containerId) {
 }
 
 /** @typedef {{ from: number, to: number, insert: string }} SearchEdit */
+/** @typedef {{ id: string, path: string, text: string, matches: Match[] }} SearchReplacementTarget */
 
 /**
- * Read and search the original files after editor setup, then stop at the first
- * invalid target or refused write. Report whether any changes were committed.
- * @param {{ id: string, path: string }[]} targets
+ * @param {Parameters<typeof searchProject>[0]} inputs
+ * @param {Parameters<typeof searchProject>[1]} options
+ * @returns {SearchReplacementTarget[]}
+ */
+export function snapshotSearchReplacements(inputs, options) {
+  const texts = new Map(inputs.map(({ id, text }) => [id, text]));
+  const { groups } = searchProject(inputs, options, { limit: Infinity });
+  return groups.map((group) => ({ ...group, text: texts.get(group.id) ?? "" }));
+}
+
+/**
+ * Validate the click-time matches after editor setup, allowing only exact
+ * line-ending normalization. Report whether any changes were committed.
+ * @param {SearchReplacementTarget[]} targets
  * @param {Parameters<typeof searchProject>[1]} options
  * @param {string} replacement
  * @param {(id: string) => string | undefined} read
  * @param {(id: string, edits: SearchEdit[]) => { accepted: boolean, committed: boolean }} write
  */
 export function applySearchReplacements(targets, options, replacement, read, write) {
-  const inputs = [];
-  const texts = new Map();
-  for (const { id, path } of targets) {
-    const text = read(id);
-    if (text === undefined) return "refused";
-    inputs.push({ id, path, text });
-    texts.set(id, text);
-  }
-  const { groups } = searchProject(inputs, options, { limit: Infinity });
   const batch = [];
-  for (const { id, matches } of groups) {
-    const text = texts.get(id);
+  for (const target of targets) {
+    const { id, path, text: original } = target;
+    const text = read(id);
+    if (text === undefined || (text !== original && text !== toLf(original))) return "refused";
+    const matches = text === original
+      ? target.matches
+      : searchProject([{ id, path, text }], options, { limit: Infinity }).groups[0]?.matches ?? [];
+    if (matches.length !== target.matches.length) return "refused";
     const edits = replacementsFor(text, matches, replacement, options);
     if (edits.length !== matches.length) return "refused";
     batch.push({ id, text, edits });

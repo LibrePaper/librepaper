@@ -4,7 +4,7 @@
 // returns, so these assertions pin the offsets and the context strings the
 // editor and the list both depend on.
 import assert from "node:assert/strict";
-import { applySearchReplacements, compileQuery, readSearchReplacementText, replacementsFor, searchProject } from "../../src/lib/project-search.js";
+import { applySearchReplacements, compileQuery, readSearchReplacementText, replacementsFor, searchProject, snapshotSearchReplacements } from "../../src/lib/project-search.js";
 
 const file = (id, path, text) => ({ id, path, text });
 const one = (text, options) => searchProject([file("f", "f.tex", text)], options).groups[0]?.matches ?? [];
@@ -282,8 +282,11 @@ assert.equal(one("😀x", { query: "(?=x)", regex: true }).length, 0);
   assert.equal(applyEdits(text, replacementsFor(text, matches, "[$<w>]", options)), "f[oo]");
 }
 
-const replacementScope = (...ids) => ids.map((id) => ({ id, path: id + ".tex" }));
 const replaceA = { query: "a" };
+const replacementScope = (...ids) => snapshotSearchReplacements(
+  ids.map((id) => file(id, id + ".tex", "a")),
+  replaceA,
+);
 
 // A missing later target prevents any earlier writes.
 {
@@ -335,12 +338,37 @@ const replaceA = { query: "a" };
 // Opening the editor may heal CRLF in the same container. Search the healed
 // text and keep the original scope even if another file now exists.
 {
-  const targets = replacementScope("file");
-  const texts = { file: "head\nneedle", added: "needle" };
-  const result = applySearchReplacements(targets, { query: "needle" }, "new", (id) => texts[id], (id, edits) => {
+  const options = { query: "needle" };
+  const targets = snapshotSearchReplacements([
+    file("file", "file.tex", "head\r\nneedle"),
+    file("other", "other.tex", "unmatched"),
+  ], options);
+  const texts = { file: "head\nneedle", other: "needle" };
+  const result = applySearchReplacements(targets, options, "new", (id) => texts[id], (id, edits) => {
     texts[id] = applyEdits(texts[id], edits);
     return { accepted: true, committed: true };
   });
   assert.equal(result, "applied");
-  assert.deepEqual(texts, { file: "head\nnew", added: "needle" });
+  assert.deepEqual(texts, { file: "head\nnew", other: "needle" });
+}
+
+// A peer edit to a previously matched file refuses the whole batch, even
+// if the original match remains at the same offset.
+{
+  const targets = replacementScope("first", "second");
+  const texts = { first: "a", second: "a peer edit" };
+  assert.equal(applySearchReplacements(
+    targets, replaceA, "b", (id) => texts[id],
+    () => assert.fail("A changed target prevents all writes"),
+  ), "refused");
+}
+
+// A regexp can change its match count when CRLF becomes LF.
+{
+  const options = { query: "\r?\n|a(?=\r)", regex: true };
+  const targets = snapshotSearchReplacements([file("file", "file.tex", "a\r\n")], options);
+  assert.equal(applySearchReplacements(
+    targets, options, "b", () => "a\n",
+    () => assert.fail("Normalization changed the number of matches"),
+  ), "refused");
 }

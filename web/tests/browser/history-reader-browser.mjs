@@ -77,10 +77,10 @@ const {mount}=await import(${JSON.stringify(join(root, "web/node_modules/svelte/
 if (location.search.includes('search-replace-failure')) {
   const {default: Search}=await import(${JSON.stringify(join(root, "web/src/components/reader/Search.svelte"))});
   const {applySearchReplacements}=await import(${JSON.stringify(join(root, "web/src/lib/project-search.js"))});
-  const texts = {one:'head\\r\\nneedle', two:'needle'};
+  const texts = {one:'head\\r\\nneedle', two:'needle', other:'unmatched'};
   window.replaceAttempts = [];
   mount(Search, {target:document.body, props:{
-    files:[{id:'one',path:'a.md'}, {id:'two',path:'b.md'}],
+    files:[{id:'one',path:'a.md'}, {id:'two',path:'b.md'}, {id:'other',path:'c.md'}],
     textsFor:() => texts,
     canReplace:true,
     seed:{text:'needle',n:1},
@@ -88,9 +88,10 @@ if (location.search.includes('search-replace-failure')) {
       // Model Source normalizing the first file while replacement awaits setup.
       await Promise.resolve();
       texts.one = 'head\\nneedle';
-      texts.added = 'needle';
+      texts.other = 'needle';
+      if (location.search.includes('peer-change')) texts.two += ' plus a peer edit';
       window.replaceScope = targets.map(({id}) => id);
-      applySearchReplacements(targets, options, replacement, (id) => texts[id], (id, edits) => {
+      window.replaceOutcome = applySearchReplacements(targets, options, replacement, (id) => texts[id], (id, edits) => {
         window.replaceOffsets = edits.map(({from}) => from);
         window.replaceAttempts.push(id);
         return {accepted: id !== 'one', committed: id !== 'one'};
@@ -418,7 +419,16 @@ try {
   await until("failed replacement released the button", () => tab.evaluate(`window.replaceAttempts.length > 0 && ${replaceAll}?.disabled === false`), 3000);
   assert.deepEqual(await tab.evaluate("window.replaceAttempts"), ["one"], "a failed replacement stops before the next file");
   assert.deepEqual(await tab.evaluate("window.replaceOffsets"), [5], "search uses the healed file text");
-  assert.deepEqual(await tab.evaluate("window.replaceScope"), ["one", "two"], "replacement keeps the original scope");
+  assert.deepEqual(await tab.evaluate("window.replaceScope"), ["one", "two"], "an existing file that gains its first match stays out of scope");
+  assert.deepEqual(await tab.evaluate("window.testErrors"), []);
+
+  await tab.navigate(`${origin}/docs/paper?search-replace-failure&peer-change`);
+  await until("search replacement controls after navigation", () => tab.evaluate(`Boolean(${replaceToggle})`), 3000);
+  await tab.evaluate(`${replaceToggle}.click()`);
+  await until("initial matches are available", () => tab.evaluate(`${replaceAll}?.disabled === false`), 3000);
+  await tab.evaluate(`${replaceAll}.click()`);
+  await until("changed matched file refuses the batch", () => tab.evaluate("window.replaceOutcome === 'refused'"), 3000);
+  assert.deepEqual(await tab.evaluate("window.replaceAttempts"), [], "a peer edit to a matched file prevents all writes");
   assert.deepEqual(await tab.evaluate("window.testErrors"), []);
 } catch (error) {
   if (tab) console.error(await tab.evaluate(`JSON.stringify({errors:window.testErrors,selected:[...document.querySelectorAll('.timeline-here')].map(node=>node.textContent),source:[...document.querySelectorAll('.cm-content')].map(node=>node.textContent)})`));
