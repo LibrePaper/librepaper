@@ -19,6 +19,20 @@ function mutation(module, name, before, after, suites = [module]) {
 }
 
 export const mutations = [
+  {
+    name: "accept a Visual selection from stale displayed source",
+    file: "src/lib/editor-controller.js",
+    suites: ["tests/unit/editor-controller.mjs"],
+    before: " || displayedSource !== source",
+    after: "",
+  },
+  {
+    name: "offer Cut for a read-only selection",
+    file: "src/lib/editor-controller.js",
+    suites: ["tests/unit/editor-controller.mjs"],
+    before: "cut: editable && selected,",
+    after: "cut: selected,",
+  },
   mutation(transactions, "accept edit plans for an identically named file in another document",
     "a?.doc === b.doc && ", ""),
   mutation(transactions, "accept edit plans after the target has moved",

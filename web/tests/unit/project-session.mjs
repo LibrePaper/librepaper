@@ -636,6 +636,11 @@ function sourceLog() {
     receiver.apply(catchup.update);
     assert.equal(bodyOf(receiver), "buffered and missing");
 
+    const receivedHead = receiver.doc.oplogVersion();
+    receiver.apply(catchup.update);
+    assert.equal(receiver.doc.oplogVersion().compare(receivedHead), 0, "duplicate delivery leaves the receiver vector intact");
+    assert.equal(bodyOf(receiver), "buffered and missing", "duplicate delivery does not duplicate text");
+
     editor.acknowledge(catchup.seq);
     editor.durable(head);
     assert.equal(states.at(-1).pending, 1, "the acknowledgement and older durable head leave the new work pending");

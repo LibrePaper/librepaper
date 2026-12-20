@@ -1,0 +1,10 @@
+{"seed": 56, "generator": "Three successive unsigned 32-bit LCG draws (1664525*x + 1013904223), modulo 10000, supply the initial a and b suffixes and the replacement b suffix. File rows give id, requested path, projected path, and source.", "steps": [
+  {"op":{"kind":"create","id":"a","path":"draft.md","body":"A😀7623"},"files":[["a","draft.md","draft.md","A😀7623"]],"digest":"60b922280e2d6cb680fcf632b94f05a29f1d8a934966820daf201b90e3dec29f"},
+  {"op":{"kind":"create","id":"b","path":"notes.md","body":"β2762"},"files":[["a","draft.md","draft.md","A😀7623"],["b","notes.md","notes.md","β2762"]],"digest":"3fad1a0acef59008e019b7dd1f734100055caa9faac2f4254d30bc203c6745b4"},
+  {"op":{"kind":"edit","id":"a","at":1,"count":2,"insert":"é"},"files":[["a","draft.md","draft.md","Aé7623"],["b","notes.md","notes.md","β2762"]],"digest":"a9c96a260e9fbededfb85ef4bcf3167c503125cc1fc6c9c4066698de40ee128b"},
+  {"op":{"kind":"rename","id":"b","path":"draft.md"},"files":[["a","draft.md","draft.md","Aé7623"],["b","draft.md","draft (2).md","β2762"]],"digest":"bc5937620d036043369170d8db46aac2b36025f285313a916052ffd7e7ba8502"},
+  {"op":{"kind":"rename","id":"a","path":"café.md"},"files":[["a","café.md","café.md","Aé7623"],["b","draft.md","draft.md","β2762"]],"digest":"b6317a40cfb9e39afb1e52e6328ec6065958c91db322c609b07ecdfe466824ab"},
+  {"op":{"kind":"edit","id":"b","at":1,"count":4,"insert":"5825"},"files":[["a","café.md","café.md","Aé7623"],["b","draft.md","draft.md","β5825"]],"digest":"3ac53de2c71e2cb67449b2fb5e4f0c3396ab8af980a8aee68b72acf96662b127"},
+  {"op":{"kind":"delete","id":"b"},"files":[["a","café.md","café.md","Aé7623"]],"digest":"453ac5ff693c5f230b2b9f856867599229294e8aaffcc4d015bfa3664bfe654f"},
+  {"op":{"kind":"delete","id":"a"},"files":[],"digest":"4b1a5d15da93509b096d6c5e11e1e26bf7fd44b6a9ba30c005a0b19b1dfb47bc"}
+]}

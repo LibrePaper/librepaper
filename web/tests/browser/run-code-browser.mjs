@@ -20,6 +20,7 @@ const temp = mkdtempSync(join(tmpdir(), "librepaper-reader-run-code-"));
 const entry = join(temp, "entry.js");
 const room = join(temp, "room.js");
 const out = join(temp, "build");
+const reportCoverage = process.env.LIBREPAPER_MOUNTED_COVERAGE === "1";
 writeFileSync(room, `
 import { LoroDoc, LoroText } from "loro-crdt";
 
@@ -115,7 +116,7 @@ mount(Reader, {target:document.body});
 `);
 let serverHttp, b;
 try {
-  await build({ configFile:false, define: KATEX_DEFINE, root:join(root,"web"), resolve:{alias:loroAlias}, plugins:[tailwindcss(), svelte(), {name:"mock-room", enforce:"pre", resolveId(id){ if(id === '../lib/room.js' || id === '../room.js' || id.endsWith('/src/lib/room.js')) return room; }}], build:{outDir:out,emptyOutDir:true,lib:{entry,formats:["es"],fileName:()=>"check.js"}}, logLevel:"error" });
+  const bundle = await build({ configFile:false, define: KATEX_DEFINE, root:join(root,"web"), resolve:{alias:loroAlias}, plugins:[tailwindcss(), svelte(), {name:"mock-room", enforce:"pre", resolveId(id){ if(id === '../lib/room.js' || id === '../room.js' || id.endsWith('/src/lib/room.js')) return room; }}], build:{outDir:out,emptyOutDir:true,sourcemap:reportCoverage ? "hidden" : false,lib:{entry,formats:["es"],fileName:()=>"check.js"}}, logLevel:"error" });
   serverHttp=createServer((req,res)=>{
     if (serveKatex(req, res)) return;
     const path = req.url.split("?")[0];
@@ -136,6 +137,15 @@ try {
   await new Promise((resolve,reject)=>{serverHttp.once("error",reject);serverHttp.listen(0,"127.0.0.1",resolve)});
   b=await browser("chromium",join(temp,"profile"),20000+Math.floor(Math.random()*1000));
   const origin = `http://127.0.0.1:${serverHttp.address().port}`;
+  const coverage = reportCoverage
+    ? await (await import("../helpers/mounted-coverage.mjs")).startMountedCoverage(b.command, {
+      origin, out, bundle, sourceDir: join(root, "web/src"),
+    })
+    : null;
+  const navigate = async (url) => {
+    await coverage?.take();
+    await b.navigate(url);
+  };
   const plainUrl = `${origin}/docs/paper`;
   const desktopUrl = `${origin}/docs/paper?desktop=1`;
   await b.resize(1280,900);
@@ -146,92 +156,6 @@ try {
   const agentTabExists = () => b.evaluate(`Boolean(document.querySelector('.rail-item button[aria-label="Agent"]'))`);
   const renderCalls = () => b.evaluate(`(window.lpCalls || []).filter((path) => path.includes("/jobs")).length`);
   const settle = () => new Promise((resolve) => setTimeout(resolve, 300));
-
-  // Case 1: a plain browser has no computer to run code on, so Run is not offered.
-  await b.navigate(plainUrl);
-  await until('the page joined its room',()=>b.evaluate('typeof window.roomConnected === "function"'),10000);
-  await settle();
-  assert.equal(await runButtonExists(),false,'Run is not offered in a browser');
-
-  // Case 2: the desktop app offers Run in place of the switch, and opening the
-  // document runs nothing.
-  await b.navigate(desktopUrl);
-  await until('Run button in the desktop app',runButtonExists,10000);
-  await until('Agent tab in the desktop app', agentTabExists, 10000);
-  assert.equal(await agentTabExists(), true, 'the desktop app offers the Agent tab');
-  assert.equal(await switchExists(),false,'a Quarto document has no Run code switch');
-  await settle();
-  assert.equal(await renderCalls(),0,'opening a Quarto document runs nothing on this computer');
-
-  // Case 3: Run without a Run directory asks for one and runs nothing.
-  await b.evaluate(`document.querySelector('${runButton}').click()`);
-  await until('Run directory dialog',()=>b.evaluate(`[...document.querySelectorAll('[role=dialog]')].some((d) => d.textContent.includes("Choose a Run directory"))`),5000);
-  assert.equal(await renderCalls(),0,'Run without a folder runs nothing');
-
-  // Case 4: a Typst document left to the browser is not offered Run, so the
-  // desktop app shows neither the Run button nor the switch, and nothing runs.
-  // This runs before case 5 because the stored preference persists in this
-  // browser profile.
-  await b.navigate(`${origin}/docs/paper?desktop=1&format=typst`);
-  await until('the Typst page joined its room',()=>b.evaluate('typeof window.roomConnected === "function"'),10000);
-  await settle();
-  assert.equal(await runButtonExists(),false,'a Typst document rendered in the browser is not offered Run');
-  assert.equal(await switchExists(),false,'a Typst document rendered in the browser has no Run code switch');
-  assert.equal(await renderCalls(),0,'opening a Typst document rendered in the browser runs nothing');
-
-  // Case 5: this computer renders Typst (stored preference backend "local"),
-  // so the Run button replaces the switch, and opening the document runs nothing.
-  await b.navigate(`${origin}/docs/paper?desktop=1&format=typst&local=1`);
-  await until('Run button for a Typst document on this computer',runButtonExists,10000);
-  assert.equal(await switchExists(),false,'a Typst document has no Run code switch');
-  await settle();
-  assert.equal(await renderCalls(),0,'opening a Typst document runs nothing on this computer');
-
-  // Case 6: Run without a Run directory asks for one and runs nothing, as for Quarto.
-  await b.evaluate(`document.querySelector('${runButton}').click()`);
-  await until('Run directory dialog for Typst',()=>b.evaluate(`[...document.querySelectorAll('[role=dialog]')].some((d) => d.textContent.includes("Choose a Run directory"))`),5000);
-  assert.equal(await renderCalls(),0,'Run on a Typst document without a folder runs nothing');
-
-  // Case 7: the host has turned agents and local builds off. The desktop app
-  // offers neither Run nor the Agent tab, even for a Typst document this
-  // computer was set to render, and nothing runs.
-  await b.navigate(`${origin}/docs/paper?desktop=1&format=typst&local=1&host=off`);
-  await until('the Typst page under a host with both switches off joined its room',()=>b.evaluate('typeof window.roomConnected === "function"'),10000);
-  await until('the rail under a host with both switches off',()=>b.evaluate(`Boolean(document.querySelector('.rail-item button'))`),10000);
-  await settle();
-  assert.equal(await runButtonExists(),false,'no Run where the host has turned local builds off');
-  assert.equal(await switchExists(),false,'and no Run code switch');
-  assert.equal(await agentTabExists(),false,'no Agent tab where the host has turned agents off');
-  assert.equal(await renderCalls(),0,'and nothing runs on this computer');
-
-  // The same for Quarto: no Run for a Quarto document either.
-  await b.navigate(`${origin}/docs/paper?desktop=1&host=off`);
-  await until('the Quarto page under a host with both switches off joined its room',()=>b.evaluate('typeof window.roomConnected === "function"'),10000);
-  await until('the rail under a host with both switches off',()=>b.evaluate(`Boolean(document.querySelector('.rail-item button'))`),10000);
-  await settle();
-  assert.equal(await runButtonExists(),false,'no Run for a Quarto document either');
-
-  // Case 8: the host turns both switches off while the page is open. When the
-  // connection comes back, as after a server restart, the page reads the rules
-  // again and stops offering Run and the Agent tab.
-  await b.evaluate('localStorage.clear()');
-  await b.navigate(desktopUrl);
-  await until('Run button before the host turns it off',runButtonExists,10000);
-  await until('Agent tab before the host turns it off',agentTabExists,10000);
-  await until('the page joined its room before the host turns it off',()=>b.evaluate('typeof window.roomConnected === "function"'),10000);
-  await settle();
-  await b.evaluate('window.hostTurnedOff = true; window.roomConnected(false); window.roomConnected(true);');
-  await until('Run gone once the page reconnected',async()=>!(await runButtonExists()),10000);
-  await until('Agent tab gone once the page reconnected',async()=>!(await agentTabExists()),10000);
-
-  // Case 9: changing the preview format while the run gathers its project
-  // figures leaves the pending desktop job on the format selected at Run.
-  await b.navigate(`${desktopUrl}&format=typst&local=1&delayed=1`);
-  await until('the project and Run folder are loaded', async () => (await runButtonExists()) &&
-    b.evaluate('window.runFolderRequested && typeof window.releaseFigure === "function"'), 10000);
-  await b.evaluate(`document.querySelector('${runButton}').click()`);
-  await until('Run waits for its figure', () => b.evaluate('Boolean(document.querySelector(".run-main .run-spin"))'), 5000);
-  assert.equal(await renderCalls(), 0, 'no job has started with the figure still pending');
 
   const clickAt = async ({ x, y }) => {
     for (const type of ["mouseMoved", "mousePressed", "mouseReleased"]) {
@@ -252,6 +176,115 @@ try {
     await until('the View menu displays its format choices', async () => Boolean(await centerOf(formatItem('html'))), 5000);
   };
   const checkedFormat = (format) => b.evaluate(`document.querySelector(${JSON.stringify(formatItem(format))})?.querySelector('.menuitem-check')?.textContent.trim() === '✓'`);
+  const pdfMenuState = () => b.evaluate(`(() => {
+    const item = document.querySelector(${JSON.stringify(formatItem('pdf'))});
+    if (!item) return null;
+    return {
+      disabled: item.hasAttribute('data-disabled') || item.getAttribute('aria-disabled') === 'true',
+      tooltip: item.getAttribute('data-tip'),
+    };
+  })()`);
+
+  // Case 1: a plain browser has no computer to run code on, so Run is not offered.
+  await navigate(plainUrl);
+  await until('the page joined its room',()=>b.evaluate('typeof window.roomConnected === "function"'),10000);
+  await settle();
+  assert.equal(await runButtonExists(),false,'Run is not offered in a browser');
+
+  // Check Quarto before the Typst scenario writes a project to offline storage.
+  await openView();
+  await until('the PDF menu identifies the Quarto desktop requirement', async () =>
+    (await pdfMenuState())?.tooltip === "Quarto's PDF needs the desktop app.", 5000);
+  assert.deepEqual(await pdfMenuState(), {
+    disabled: true,
+    tooltip: "Quarto's PDF needs the desktop app.",
+  });
+  assert.deepEqual(await b.evaluate('window.testErrors'),[]);
+
+  // Case 2: the desktop app offers Run in place of the switch, and opening the
+  // document runs nothing.
+  await navigate(desktopUrl);
+  await until('Run button in the desktop app',runButtonExists,10000);
+  await until('Agent tab in the desktop app', agentTabExists, 10000);
+  assert.equal(await agentTabExists(), true, 'the desktop app offers the Agent tab');
+  assert.equal(await switchExists(),false,'a Quarto document has no Run code switch');
+  await settle();
+  assert.equal(await renderCalls(),0,'opening a Quarto document runs nothing on this computer');
+
+  await openView();
+  assert.deepEqual(await pdfMenuState(), { disabled: false, tooltip: null });
+  await clickAt(await centerOf(viewMenu));
+
+  // Case 3: Run without a Run directory asks for one and runs nothing.
+  await b.evaluate(`document.querySelector('${runButton}').click()`);
+  await until('Run directory dialog',()=>b.evaluate(`[...document.querySelectorAll('[role=dialog]')].some((d) => d.textContent.includes("Choose a Run directory"))`),5000);
+  assert.equal(await renderCalls(),0,'Run without a folder runs nothing');
+
+  // Case 4: a Typst document left to the browser is not offered Run, so the
+  // desktop app shows neither the Run button nor the switch, and nothing runs.
+  // This runs before case 5 because the stored preference persists in this
+  // browser profile.
+  await navigate(`${origin}/docs/paper?desktop=1&format=typst`);
+  await until('the Typst page joined its room',()=>b.evaluate('typeof window.roomConnected === "function"'),10000);
+  await settle();
+  assert.equal(await runButtonExists(),false,'a Typst document rendered in the browser is not offered Run');
+  assert.equal(await switchExists(),false,'a Typst document rendered in the browser has no Run code switch');
+  assert.equal(await renderCalls(),0,'opening a Typst document rendered in the browser runs nothing');
+
+  // Case 5: this computer renders Typst (stored preference backend "local"),
+  // so the Run button replaces the switch, and opening the document runs nothing.
+  await navigate(`${origin}/docs/paper?desktop=1&format=typst&local=1`);
+  await until('Run button for a Typst document on this computer',runButtonExists,10000);
+  assert.equal(await switchExists(),false,'a Typst document has no Run code switch');
+  await settle();
+  assert.equal(await renderCalls(),0,'opening a Typst document runs nothing on this computer');
+
+  // Case 6: Run without a Run directory asks for one and runs nothing, as for Quarto.
+  await b.evaluate(`document.querySelector('${runButton}').click()`);
+  await until('Run directory dialog for Typst',()=>b.evaluate(`[...document.querySelectorAll('[role=dialog]')].some((d) => d.textContent.includes("Choose a Run directory"))`),5000);
+  assert.equal(await renderCalls(),0,'Run on a Typst document without a folder runs nothing');
+
+  // Case 7: the host has turned agents and local builds off. The desktop app
+  // offers neither Run nor the Agent tab, even for a Typst document this
+  // computer was set to render, and nothing runs.
+  await navigate(`${origin}/docs/paper?desktop=1&format=typst&local=1&host=off`);
+  await until('the Typst page under a host with both switches off joined its room',()=>b.evaluate('typeof window.roomConnected === "function"'),10000);
+  await until('the rail under a host with both switches off',()=>b.evaluate(`Boolean(document.querySelector('.rail-item button'))`),10000);
+  await settle();
+  assert.equal(await runButtonExists(),false,'no Run where the host has turned local builds off');
+  assert.equal(await switchExists(),false,'and no Run code switch');
+  assert.equal(await agentTabExists(),false,'no Agent tab where the host has turned agents off');
+  assert.equal(await renderCalls(),0,'and nothing runs on this computer');
+
+  // The same for Quarto: no Run for a Quarto document either.
+  await navigate(`${origin}/docs/paper?desktop=1&host=off`);
+  await until('the Quarto page under a host with both switches off joined its room',()=>b.evaluate('typeof window.roomConnected === "function"'),10000);
+  await until('the rail under a host with both switches off',()=>b.evaluate(`Boolean(document.querySelector('.rail-item button'))`),10000);
+  await settle();
+  assert.equal(await runButtonExists(),false,'no Run for a Quarto document either');
+
+  // Case 8: the host turns both switches off while the page is open. When the
+  // connection comes back, as after a server restart, the page reads the rules
+  // again and stops offering Run and the Agent tab.
+  await b.evaluate('localStorage.clear()');
+  await navigate(desktopUrl);
+  await until('Run button before the host turns it off',runButtonExists,10000);
+  await until('Agent tab before the host turns it off',agentTabExists,10000);
+  await until('the page joined its room before the host turns it off',()=>b.evaluate('typeof window.roomConnected === "function"'),10000);
+  await settle();
+  await b.evaluate('window.hostTurnedOff = true; window.roomConnected(false); window.roomConnected(true);');
+  await until('Run gone once the page reconnected',async()=>!(await runButtonExists()),10000);
+  await until('Agent tab gone once the page reconnected',async()=>!(await agentTabExists()),10000);
+
+  // Case 9: changing the preview format while the run gathers its project
+  // figures leaves the pending desktop job on the format selected at Run.
+  await navigate(`${desktopUrl}&format=typst&local=1&delayed=1`);
+  await until('the project and Run folder are loaded', async () => (await runButtonExists()) &&
+    b.evaluate('window.runFolderRequested && typeof window.releaseFigure === "function"'), 10000);
+  await b.evaluate(`document.querySelector('${runButton}').click()`);
+  await until('Run waits for its figure', () => b.evaluate('Boolean(document.querySelector(".run-main .run-spin"))'), 5000);
+  assert.equal(await renderCalls(), 0, 'no job has started with the figure still pending');
+
   await openView();
   assert.equal(await checkedFormat('pdf'), true, 'the preview starts in PDF');
   assert.equal(await b.evaluate(`document.querySelector(${JSON.stringify(formatItem('html'))}).hasAttribute('data-disabled')`), false, 'HTML is available for this preview');
@@ -264,5 +297,6 @@ try {
   assert.equal(await b.evaluate('window.runRequest.output'), 'pdf', 'Run uses the output captured before gathering figures');
 
   assert.deepEqual(await b.evaluate('window.testErrors'),[]);
+  if (coverage) await coverage.report("run-code-browser", "components/Reader.svelte");
   console.log("run-code-browser: not offered in a browser, offered in the desktop app, nothing runs until Run, Run asks for a folder; Typst is offered Run only when this computer renders it; a host with both switches off gets neither Run nor the Agent tab; a host that turns them off is obeyed when the page reconnects; a pending Run retains its output format");
 } finally { await b?.close(); serverHttp?.close(); removeTemporary(temp); }

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Rust totals include inline test code in the instrumented harness.
-# Run the workspace coverage pilot. Requires installed web dependencies and
-# llvm-tools-preview for the active Rust toolchain.
+# Run focused workspace coverage with installed web dependencies. Include Rust
+# coverage by installing llvm-tools-preview for the active toolchain.
 set -euo pipefail
 export LC_ALL=C
 
@@ -10,17 +10,16 @@ fail() {
   exit 1
 }
 
-[[ $# -eq 1 && -n $1 ]] || fail "Usage: $0 OUTPUT_DIRECTORY"
+web_only=false
+if [[ ${1:-} == --web-only ]]; then
+  web_only=true
+  shift
+fi
+[[ $# -eq 1 && -n $1 ]] || fail "Usage: $0 [--web-only] OUTPUT_DIRECTORY"
 mkdir -p -- "$1"
 output=$(mktemp -d "$(cd -- "$1" && pwd -P)/coverage.XXXXXXXX")
 printf 'Coverage output: %s\n' "$output"
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.."
-
-host=$(rustc -vV | sed -n 's/^host: //p')
-[[ -n $host ]] || fail "Could not determine the active Rust toolchain host"
-llvm="$(rustc --print sysroot)/lib/rustlib/$host/bin"
-[[ -x $llvm/llvm-profdata && -x $llvm/llvm-cov ]] ||
-  fail "Install llvm-tools-preview for the active Rust toolchain with rustup component add llvm-tools-preview"
 
 modules=(project-session document-session editor-controller edit-transactions edit-history offline-persistence)
 (
@@ -39,12 +38,19 @@ modules=(project-session document-session editor-controller edit-transactions ed
     --test "${tests[@]}"
 ) | tee "$output/web.txt"
 
-for module in "${modules[@]}"; do
-  grep -Eq "^# +${module}[.]js +[|] +[0-9]" "$output/web.txt" ||
-    fail "No coverage reported for $module.js"
-done
+node tools/test/coverage-ratchet.mjs "$output/web.txt"
 grep -Eq '^# pass [1-9][0-9]*$' "$output/web.txt" ||
   fail "No workspace tests passed"
+
+if [[ $web_only == true ]]; then
+  exit 0
+fi
+
+host=$(rustc -vV | sed -n 's/^host: //p')
+[[ -n $host ]] || fail "Could not determine the active Rust toolchain host"
+llvm="$(rustc --print sysroot)/lib/rustlib/$host/bin"
+[[ -x $llvm/llvm-profdata && -x $llvm/llvm-cov ]] ||
+  fail "Install llvm-tools-preview for the active Rust toolchain with rustup component add llvm-tools-preview"
 
 # Apply instrumentation only to the document crate's unit-test harness.
 cargo rustc -p librepaper-document --profile test --lib --message-format=json \

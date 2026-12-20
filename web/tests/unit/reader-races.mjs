@@ -2,6 +2,7 @@
 // harness loads function bodies from Reader.svelte and supplies only their
 // browser/server collaborators, so these checks exercise the shipped guards.
 import assert from "node:assert/strict";
+import { test } from "node:test";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import { LoroDoc, LoroText } from "loro-crdt";
@@ -1270,6 +1271,75 @@ for (const latest of [
   assert.equal(changed, 1, "changed metadata invalidates the old session");
   assert.equal(sent.filter((message) => message.type === "doc-open").length, 0, "the invalidated session never opens");
 }
+
+test("an editor downgrade during reconnect keeps the pending draft local", async () => {
+  const sent = [];
+  const changes = [];
+  let roomOptions;
+  let state;
+  let finishMetadata;
+  let persisted;
+  const metadata = new Promise(resolve => { finishMetadata = resolve; });
+  const collaboration = createReaderCollaboration({
+    slug: "example",
+    fetcher: () => metadata,
+    openRoom: (_slug, options) => {
+      roomOptions = options;
+      return { send: message => { sent.push(message); return { ok: true }; }, close() {} };
+    },
+    collab: {
+      join: options => createProjectSession({
+        ...options,
+        persistence: {
+          open(doc, events) {
+            doc.subscribeLocalUpdates(() => events.writing(1));
+            return {
+              async flush() {
+                persisted = doc.export({ mode: "snapshot" });
+                events.persisted();
+              },
+              close() {},
+            };
+          },
+        },
+      }),
+    },
+    getCanEdit: () => true,
+    onState: next => { state = next; },
+    onDocumentChanged: reason => changes.push(reason),
+  });
+  try {
+    const active = collaboration.start({ created_at: "first", role: "editor" });
+    await roomOptions.onConnected(true);
+    await active.start({ protocol: "librepaper.room.v3", vector: "", updates: [] });
+    sent.length = 0;
+
+    const disconnect = roomOptions.onConnected(false);
+    const id = active.addText("draft.md", "offline draft");
+    assert.equal(state.pending, 1);
+    assert.equal(state.localPending, 1);
+    const reconnect = roomOptions.onConnected(true);
+    finishMetadata({ ok: true, json: async () => ({ created_at: "first", role: "reader" }) });
+    await Promise.all([disconnect, reconnect]);
+
+    assert.deepEqual(changes, ["capability"]);
+    assert.deepEqual(sent, [], "the downgraded room receives neither a vector nor an update");
+    assert.equal(active.textOf(id).toString(), "offline draft");
+    assert.equal(state.pending, 1, "the downgrade does not settle the server save");
+    await active.persist();
+    const recovered = createProjectSession({ mayEdit: false, send() {} });
+    try {
+      recovered.doc.import(persisted);
+      assert.equal(recovered.textOf(id).toString(), "offline draft");
+      assert.equal(state.localPending, 0);
+      assert.equal(state.serverDurable, false);
+    } finally {
+      recovered.leave();
+    }
+  } finally {
+    collaboration.close();
+  }
+});
 
 // Revocation and deletion can be reported before the room protocol handshake.
 for (const status of [401, 403, 404, 429, 503]) {

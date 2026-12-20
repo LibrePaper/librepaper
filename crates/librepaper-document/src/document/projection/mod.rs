@@ -660,6 +660,122 @@ mod tests {
     const DIGEST: &str = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
 
     #[test]
+    fn shared_projection_trace_replays_on_one_document() {
+        #[derive(Deserialize)]
+        #[serde(tag = "kind", rename_all = "lowercase")]
+        enum Operation {
+            Create {
+                id: String,
+                path: String,
+                body: String,
+            },
+            Edit {
+                id: String,
+                at: usize,
+                count: usize,
+                insert: String,
+            },
+            Rename {
+                id: String,
+                path: String,
+            },
+            Delete {
+                id: String,
+            },
+        }
+
+        #[derive(Deserialize)]
+        struct Step {
+            op: Operation,
+            files: Vec<(String, String, String, String)>,
+            digest: String,
+        }
+
+        #[derive(Deserialize)]
+        struct Trace {
+            seed: u32,
+            steps: Vec<Step>,
+        }
+
+        let trace: Trace = serde_json::from_str(include_str!(
+            "../../../../../web/tests/fixtures/projection-trace.json"
+        ))
+        .unwrap();
+        let doc = doc();
+        let roots = Roots::new(&doc);
+        let files = doc.get_map(FILES);
+        let paths = doc.get_map(PATHS);
+        let rules = rules();
+        for (index, step) in trace.steps.into_iter().enumerate() {
+            let context = format!("seed {}, step {index}", trace.seed);
+            match step.op {
+                Operation::Create { id, path, body } => put(&doc, &id, &path, &body),
+                Operation::Edit {
+                    id,
+                    at,
+                    count,
+                    insert,
+                } => {
+                    let text = roots.text_by_id(&id).unwrap();
+                    text.delete_utf16(at, count).unwrap();
+                    text.insert_utf16(at, &insert).unwrap();
+                }
+                Operation::Rename { id, path } => {
+                    paths.insert(&id, path.as_str()).unwrap();
+                }
+                Operation::Delete { id } => {
+                    files.delete(&id).unwrap();
+                    paths.delete(&id).unwrap();
+                }
+            }
+
+            let result = project(&doc, &rules);
+            assert_eq!(files.keys().count(), step.files.len(), "{context}");
+            assert_eq!(paths.keys().count(), step.files.len(), "{context}");
+            assert_eq!(result.projection.files.len(), step.files.len(), "{context}");
+            assert_eq!(result.texts.len(), step.files.len(), "{context}");
+            let mut diagnostics = Vec::new();
+            for (id, requested, placed, body) in step.files {
+                assert_eq!(
+                    roots.text_by_id(&id).unwrap().to_string(),
+                    body,
+                    "{context}"
+                );
+                assert_eq!(
+                    Roots::string_at(&paths, &id).as_deref(),
+                    Some(requested.as_str()),
+                    "{context}"
+                );
+                assert_eq!(result.texts.get(&placed), Some(&body), "{context}");
+                assert_eq!(
+                    result.projection.files.get(&placed),
+                    Some(&Entry {
+                        kind: "text".to_string(),
+                        id: id.clone(),
+                        digest: Digest::of(body.as_bytes()).to_hex(),
+                        bytes: body.len() as u64,
+                    }),
+                    "{context}"
+                );
+                if requested != placed {
+                    diagnostics.push(Diagnostic::Moved {
+                        id,
+                        from: requested,
+                        to: placed,
+                    });
+                }
+            }
+            assert_eq!(result.projection.diagnostics, diagnostics, "{context}");
+            assert!(result.retained.is_empty(), "{context}");
+            assert_eq!(
+                result.projection.digest().to_hex(),
+                step.digest,
+                "{context}"
+            );
+        }
+    }
+
+    #[test]
     fn an_empty_project_projects_to_nothing() {
         let projected = project(&doc(), &rules());
         assert!(projected.projection.files.is_empty());

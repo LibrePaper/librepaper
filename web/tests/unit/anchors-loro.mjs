@@ -1752,3 +1752,57 @@ for (const [label, base, at, from, to] of [
     assertAttached(doc, "c1", from, to, body.slice(from, to));
   });
 }
+
+test("a move follows one Unicode occurrence across files while independent retyping leaves it deleted", () => {
+  const sentence = "🪶 Le cafe\u0301 refroidit.";
+  const source = `First: ${sentence}\nSecond: ${sentence}\n`;
+  const destination = `Already here: ${sentence}\nNew spot: `;
+  const first = source.indexOf(sentence);
+  const second = source.lastIndexOf(sentence);
+  const existing = destination.indexOf(sentence);
+
+  for (const sameSession of [true, false]) {
+    let doc = makeDoc(1, { f1: source, f2: destination });
+    const seed = (file, id, text, start) => {
+      const end = start + sentence.length;
+      assert.equal(createAnchor(doc, file, id, start, end, ctx(text, start, end)), true);
+    };
+    seed("f1", "first-thread", source, first);
+    seed("f1", "moved-thread", source, second);
+    seed("f2", "destination-thread", destination, existing);
+    doc.commit();
+
+    let memory = new MoveMemory();
+    const edit = (fileId, from, to, insert) =>
+      applyOperation(doc, [{ fileId, edits: [{ from, to, insert }] }], memory, {});
+    const assertOtherThreads = () => {
+      assertAttached(doc, "first-thread", first, first + sentence.length, sentence);
+      assertAttached(doc, "destination-thread", existing, existing + sentence.length, sentence, "f2");
+    };
+    const assertDeleted = () => {
+      const anchor = anchorsById(doc, "f1").get("moved-thread");
+      assert.equal(statusOf(doc, anchor), "deleted");
+      assert.equal(anchorsById(doc, "f2").has("moved-thread"), false);
+    };
+    edit("f1", second, second + sentence.length, "");
+    assertDeleted();
+    assertOtherThreads();
+
+    if (!sameSession) {
+      const reopened = new LoroDoc();
+      reopened.import(doc.export({ mode: "snapshot" }));
+      doc = reopened;
+      memory = new MoveMemory();
+      assertDeleted();
+    }
+
+    edit("f2", destination.length, destination.length, sentence);
+    assertOtherThreads();
+    if (sameSession) {
+      assert.equal(anchorsById(doc, "f1").has("moved-thread"), false);
+      assertAttached(doc, "moved-thread", destination.length, destination.length + sentence.length, sentence, "f2");
+    } else {
+      assertDeleted();
+    }
+  }
+});
