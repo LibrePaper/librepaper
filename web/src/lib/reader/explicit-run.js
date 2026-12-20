@@ -18,13 +18,13 @@ export function createExplicitRun({
   // the browser's draft reads them back, so the preview stays the draft.
   return async function runCode({ refreshCache = false, output = "", tree: given = null, agentPath = undefined } = {}) {
     const none = (reason, cancelled = false, log = "") => ({ ok: false, cancelled, output: "none", diagnostics: [], log, reason, missing: [] });
-    if (disposed()) return none("busy");
+    if (disposed() || lifecycle.running) return none("busy");
     if (!directoryUsable()) {
-      if (lifecycle.running) return none("busy");
       requestDirectory({ refreshCache });
       return none("no_run_directory");
     }
-    const run = lifecycle.start();
+    const { directory: directoryAtStart, format, navigation, source, path, typstOutput, buildPreferences } = previewFacts();
+    const run = lifecycle.start(given?.main ?? path ?? "");
     if (!run) return none("busy");
     const gone = run.gone;
     /** @type {ReturnType<typeof runExecutionGuard>} */
@@ -36,10 +36,7 @@ export function createExplicitRun({
     };
     let missingFigures = [];
     try {
-      const { directory: directoryAtStart, format, navigation, source, path, typstOutput, buildPreferences } = previewFacts();
-      run.setPath(path || "");
       const tree = given || capturePreviewTree(previewTree());
-      run.setPath(tree.main || "");
       const showFresh = (page) => {
         const live = previewFacts();
         return !disposed() && live.paintsTheFrame && live.format === format

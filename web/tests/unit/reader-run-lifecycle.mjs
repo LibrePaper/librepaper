@@ -48,8 +48,7 @@ test("run failures and retained reports belong to their own entry", () => {
   let state = initialRunState();
   const lifecycle = createRunLifecycle(patch => { state = { ...state, ...patch }; });
 
-  const first = lifecycle.start();
-  first.setPath("first.qmd");
+  const first = lifecycle.start("first.qmd");
   const diagnostics = [{ severity: "error", message: "Missing input" }];
   first.report("Missing input", diagnostics);
   first.fail();
@@ -61,8 +60,7 @@ test("run failures and retained reports belong to their own entry", () => {
     phase: "idle", startedAt: 0, log: "", diagnostics: [],
   });
 
-  const second = lifecycle.start();
-  second.setPath("second.qmd");
+  const second = lifecycle.start("second.qmd");
   assert.equal(runStateForEntry(state, "second.qmd").phase, "running");
   assert.equal(runStateForEntry(state, "second.qmd").log, "");
   assert.equal(runStateForEntry(state, "first.qmd").phase, "idle");

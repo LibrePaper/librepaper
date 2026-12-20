@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { loadRunes } from "../helpers/runes.mjs";
 
-const { createRunPreview } = await loadRunes(new URL("../../src/lib/reader/run-preview.svelte.js", import.meta.url));
+const { createRunPreview, savedRunResultsFor } = await loadRunes(new URL("../../src/lib/reader/run-preview.svelte.js", import.meta.url));
 
 function setup() {
   const effects = [];
@@ -165,4 +165,17 @@ test("returning to the matching path and output replays only the accepted run", 
     assert.equal(hold(context), true);
     assert.equal(effects.length, before + 4, "the matching run is replayed only once");
   }
+});
+
+test("a locked preview and the Visual editor select saved results by their own entries", () => {
+  const visualPath = "paper.qmd";
+  const lockedPath = "appendix.qmd";
+  const own = { path: visualPath, calepin: false, cells: [] };
+  const shared = { path: lockedPath, calepin: false, cells: [] };
+  assert.equal(savedRunResultsFor(lockedPath, false, own, shared), shared);
+  assert.equal(savedRunResultsFor(visualPath, false, own, shared), own);
+  assert.equal(savedRunResultsFor(visualPath, true, own, shared), null);
+  assert.equal(savedRunResultsFor(lockedPath, false, own, { ...shared, calepin: true }), null);
+  const ownAppendix = { ...own, path: lockedPath };
+  assert.equal(savedRunResultsFor(lockedPath, false, ownAppendix, shared), ownAppendix);
 });

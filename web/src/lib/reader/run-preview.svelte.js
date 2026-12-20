@@ -1,3 +1,10 @@
+export function savedRunResultsFor(path, calepin, own, shared) {
+  if (!path) return null;
+  const matches = (result) => result?.path === path && result.calepin === calepin;
+  if (matches(own)) return own;
+  return matches(shared) ? shared : null;
+}
+
 // Keep the last explicit Run available for replay, irrespective of which
 // preview is currently displayed. Only Quarto can keep it selected on edits.
 export function createRunPreview({ preference: initialPreference, schedule, coordinator, target, publish }) {

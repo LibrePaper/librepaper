@@ -8,7 +8,7 @@
   import { barHiddenAfter, revealOnNavFocus, watchScrolls } from "../lib/bar-scroll.js";
   import * as renderers from "../lib/renderers.js";
   import { applySearchReplacements, readSearchReplacementText, searchRangesInCurrentText } from "../lib/project-search.js";
-  import { createRunPreview } from "../lib/reader/run-preview.svelte.js";
+  import { createRunPreview, savedRunResultsFor } from "../lib/reader/run-preview.svelte.js";
   import * as quarto from "../lib/engines/quarto.js";
   import * as figures from "../lib/figures.js";
   import * as history from "../lib/history.js";
@@ -2227,7 +2227,7 @@
   /// the cells' outputs the paper layer draws under their code cards. The
   /// editor can open a different file while the preview is locked.
   function quartoResultsFor(path) {
-    const result = savedRunResultsFor(path, false);
+    const result = savedRunResultsFor(path, false, savedOwnResults, savedSharedResults);
     return result?.cells ? result : null;
   }
 
@@ -2690,13 +2690,9 @@
   }
   const savedOwnResults = $derived(describeRunResults(ownResults, true));
   const savedSharedResults = $derived(describeRunResults(sharedResults.state.record, false));
-  function savedRunResultsFor(path, calepin) {
-    if (!path) return null;
-    const matches = (result) => result?.path === path && result.calepin === calepin;
-    if (matches(savedOwnResults)) return savedOwnResults;
-    return matches(savedSharedResults) ? savedSharedResults : null;
-  }
-  const runResults = $derived(runsExplicitly ? savedRunResultsFor(previewPath, sourceFormat === "typst") : null);
+  const runResults = $derived(runsExplicitly
+    ? savedRunResultsFor(previewPath, sourceFormat === "typst", savedOwnResults, savedSharedResults)
+    : null);
   // Which referenced figures that are not project files the Run directory
   // holds, so the draft can say "Run code to include it" for those and a plain
   // "not in the project" for the rest. Null until the app has answered, and

@@ -27,21 +27,15 @@ export function createRunLifecycle(publish) {
 
   return {
     get running() { return active !== null; },
-    start() {
+    start(path = "") {
       if (active) return null;
       const controller = new AbortController();
       active = controller;
       const gone = () => active !== controller;
-      let path = "";
       publish({ phase: "running", path, startedAt: Date.now() });
       return {
         signal: controller.signal,
         gone,
-        setPath(entry) {
-          if (gone()) return;
-          path = entry;
-          publish({ path });
-        },
         report(log, diagnostics) {
           if (!gone()) publish({ reportPath: path, log, diagnostics });
         },
