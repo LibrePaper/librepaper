@@ -21,7 +21,7 @@ function fixture(t, scripts) {
     directory,
     options: {
       web,
-      env: { ...process.env, TMPDIR: directory, LIBREPAPER_BROWSER_REQUIRE_DB: "0", LIBREPAPER_BROWSER_WORKERS: "2", LIBREPAPER_BROWSER_REPORT: reportPath },
+      env: { ...process.env, TMPDIR: directory, LIBREPAPER_BROWSER_REQUIRE_DB: "0", LIBREPAPER_BROWSER_REQUIRE_LATEX: "0", LIBREPAPER_BROWSER_WORKERS: "2", LIBREPAPER_BROWSER_REPORT: reportPath },
     },
     report: () => JSON.parse(readFileSync(reportPath, "utf8")),
   };
@@ -118,6 +118,31 @@ test("required deployments fail on missing binaries and PostgreSQL while optiona
     "optional-latex.mjs": "skipped",
     "optional-s3.mjs": "passed",
   });
+});
+
+test("release requires the LaTeX browser scenarios while unrelated fixtures remain optional", async (t) => {
+  const { options, report } = fixture(t, {
+    "agent-compile-browser.mjs": "console.log('no wasm-latex mirror next to this checkout; skipping');",
+    "latex-browser.mjs": "console.log('no LaTeX mirror at /tmp/mirror; skipping');",
+    "latex-html-browser.mjs": "console.log('no wasm-latex engine build or mirror next to this checkout; skipping');",
+    "live-preview-browser.mjs": "console.log('no openssl for the HTTPS mirror; skipping');",
+    "controls.mjs": "console.log('ℹ skipped 0');",
+    "viewer.mjs": "console.log('viewer: no corpus PDFs; skipping');",
+    "transport-browser.mjs": "console.log('transport ok'); console.log('6 S3: skipped (no deployment)');",
+  });
+  assert.equal(await runBrowserSuite(options), 0);
+  options.env.LIBREPAPER_BROWSER_REQUIRE_LATEX = "1";
+  assert.equal(await runBrowserSuite(options), 1);
+  const results = Object.fromEntries(report().results.map((result) => [result.name, result]));
+  for (const name of ["agent-compile-browser.mjs", "latex-browser.mjs", "latex-html-browser.mjs", "live-preview-browser.mjs"]) {
+    assert.equal(results[name].status, "missing-prerequisite", name);
+    assert.match(results[name].replay, /LIBREPAPER_BROWSER_REQUIRE_LATEX=1 /);
+  }
+  assert.equal(results["viewer.mjs"].status, "skipped");
+  assert.equal(results["transport-browser.mjs"].status, "passed");
+  assert.deepEqual(results["controls.mjs"].skips, []);
+  rmSync(join(options.web, "tests/browser/latex-browser.mjs"));
+  await assert.rejects(runBrowserSuite(options), /Missing required browser test: latex-browser/);
 });
 
 test("retains visual screenshots outside per-case temporary directories", async (t) => {

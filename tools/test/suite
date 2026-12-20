@@ -28,6 +28,7 @@ usage: tools/test/suite <suite>
               set LIBREPAPER_PREVIOUS_BRIDGE_CLI to override the server and bridge together for the Neovim rollback
               set LIBREPAPER_REQUIRE_ROLLBACK=1 to require the previous release
   external    Quarto/R/Python and real local-service integration tests
+  loro-differential  compare Rust and JavaScript Loro histories (needs Node and installed web dependencies)
   throughput  release typing benchmark against fresh disposable PostgreSQL
               set LIBREPAPER_BENCHMARK_SECONDS for a shorter diagnostic run
   windows-vm  the tools/dev/windows-vm wrapper against fake quickemu and quickget
@@ -291,7 +292,15 @@ suite_workspace() {
 }
 
 suite_external() {
-	cargo test -p librepaper-companion render -- --ignored --nocapture --test-threads=1
+	local scenario
+	for scenario in \
+		real_quarto_renders_html_with_its_default_command \
+		real_quarto_runs_code_in_the_run_directory \
+		real_typst_renders_a_pdf_with_its_default_command \
+		real_latexmk_renders_a_pdf_and_synctex_with_its_default_command
+	do
+		required_ignored_test "local::render::tests::$scenario" -p librepaper-companion --lib || return
+	done
 }
 
 suite_throughput() (
@@ -300,8 +309,7 @@ suite_throughput() (
 		echo "LIBREPAPER_BENCHMARK_SECONDS must be a positive integer of up to nine digits" >&2
 		return 1
 	fi
-	node tools/assets/pins.mjs fetch
-	make --no-print-directory "$SHELL_OUT"
+	make --no-print-directory pins "$SHELL_OUT"
 	# The benchmark truncates its database. Always use a fresh container.
 	unset LIBREPAPER_TEST_POSTGRES_URL LIBREPAPER_DATABASE_URL LIBREPAPER_BENCHMARK_POSTGRES_URL
 	with_disposable_postgres throughput
@@ -345,8 +353,7 @@ suite_windows_vm() {
 # libFuzzer over the functions that read what somebody else wrote. A finding is
 # left in tools/test/fuzz/artifacts/. No sanitizer: the code under test is safe Rust.
 suite_fuzz() {
-	node tools/assets/pins.mjs fetch
-	make --no-print-directory "$SHELL_OUT"
+	make --no-print-directory pins "$SHELL_OUT"
 	command -v cargo-fuzz >/dev/null || { echo "cargo-fuzz is not installed: cargo install cargo-fuzz"; return 1; }
 	local seconds="${FUZZ_SECONDS:-60}" targets target
 	targets="${FUZZ_TARGETS:-$(cargo fuzz list --fuzz-dir tools/test/fuzz)}"
@@ -400,7 +407,29 @@ suite_backup() {
 	BACKUP_DRILL_RESTORE_URL="postgresql://postgres:drill@127.0.0.1:$port/drill_restored" \
 	BACKUP_DRILL_SOURCE_DATA="$work/source-data" \
 	BACKUP_DRILL_RESTORE_DATA="$work/restored-data" \
-	cargo test --release -p librepaper --test backup_drill_verify -- --ignored --nocapture
+	required_ignored_test restored_heads_and_history_replay_identically \
+		--release -p librepaper --test backup_drill_verify
+}
+
+# Cargo succeeds for an empty test selection. Require the exact ignored
+# scenario to report a pass, so renaming or removing it fails the suite.
+required_ignored_test() {
+	local scenario="$1" output status=0
+	shift
+	output="$(cargo test "$@" "$scenario" -- --exact --ignored --nocapture --color never)" || status=$?
+	printf '%s\n' "$output"
+	if (( status != 0 )); then return "$status"; fi
+	if [[ "$output" != *"test result: ok. 1 passed; 0 failed; 0 ignored;"* ]]; then
+		echo "required test did not run and pass: $scenario" >&2
+		return 1
+	fi
+}
+
+suite_loro_differential() {
+	required_ignored_test seeded_rust_and_javascript_loro_histories_round_trip \
+		--locked -p librepaper-document --test loro
+	required_ignored_test concurrent_loro_edits_and_historical_anchors_match \
+		--locked -p librepaper-document --test loro
 }
 
 # Exercise the real backup image around the existing synthetic app fixture.
@@ -447,6 +476,7 @@ case "${1:-help}" in
 	integration) suite_integration ;;
 	workspace) suite_workspace ;;
 	external) suite_external ;;
+	loro-differential) suite_loro_differential ;;
 	throughput) suite_throughput ;;
 	windows-vm) suite_windows_vm ;;
 	fuzz) suite_fuzz ;;

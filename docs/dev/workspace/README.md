@@ -4,6 +4,7 @@ Reader composes project services and owns the browser page. Source, Visual, and 
 
 - Current contracts are in [sessions](session.md), [editing](editing.md), [rendering](rendering.md), and [Reader ownership](reader-ownership.md).
 - See [Stage 60](stage-60.md) for current workspace qualification and [Stages 41–46](stage-46.md) for the previous follow-up and its release limits. Release requirements are in [compatibility](compatibility.md). The [work order](work-order.md) records the original stage plan and release gates. Implementation plans superseded by the current contracts are historical. Earlier stage records preserve evidence for their stated revisions.
+- Use the [test tier guide](test-tiers.md) to select checks, prepare prerequisites and replay browser failures.
 - Earlier results are in the [extraction notes](extraction.md). [Languages](languages.md) and [Git](git.md) cover independent work.
 
 ## Shape and ownership

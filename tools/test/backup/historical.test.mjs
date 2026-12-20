@@ -192,3 +192,19 @@ test('CLI rejects invalid migration or count expectations before snapshot select
     }
   } finally { rmSync(directory, { recursive: true, force: true }); }
 });
+
+test('synthetic migration requires different application and verifier bytes before starting a cluster', t => {
+  const work = mkdtempSync(join(tmpdir(), 'migration-inputs-'));
+  t.after(() => rmSync(work, { recursive: true, force: true }));
+  const script = fileURLToPath(new URL('./migration-rehearsal.sh', import.meta.url));
+  for (const [kind, contents] of [['applications', ['a', 'b', 'a', 'd']], ['verifiers', ['a', 'b', 'c', 'b']]]) {
+    const paths = contents.map((content, i) => {
+      const path = join(work, kind + i);
+      writeFileSync(path, content, { mode: 0o700 });
+      return path;
+    });
+    const result = spawnSync('bash', [script, ...paths], { encoding: 'utf8' });
+    assert.equal(result.status, 2);
+    assert.match(result.stderr, new RegExp('expected distinct previous and current ' + kind));
+  }
+});

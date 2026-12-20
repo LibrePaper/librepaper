@@ -40,6 +40,22 @@ Temporary copies are removed on normal completion and handled errors. A failed P
 
 Build the same test against both engines in separate worktrees. Copy `crates/librepaper/tests/backup_drill_verify.rs` and its sibling `migration/` directory into the release worktree, leaving engine code and dependency pins untouched. Use the build command above in each worktree and keep each binary in a separate location. Record both Git revisions. The harness rejects byte-identical binaries, but distinct binaries alone cannot establish their provenance.
 
+### Synthetic rehearsal
+
+Build `librepaper` as well as the verifier in each worktree. The rehearsal rejects identical application binaries and identical verifier binaries. With those four executables already built, run the full local rehearsal from the current worktree.
+
+```sh
+bash tools/test/backup/migration-rehearsal.sh \
+  /path/to/previous/librepaper /path/to/previous/verifier \
+  /path/to/current/librepaper /path/to/current/verifier
+```
+
+Run as an unprivileged user with PostgreSQL CLI tools and Node on `PATH`. The script uses the previous application to publish the checked-in synthetic Markdown projects, compacts them and publishes two edits per project. It backs up that source with the previous CLI, restores it with the current CLI and runs both verifiers against the same restored copy. The candidate's strict replay must report exactly two heads and four labels. The comparison always requires matching fingerprints for the restored copy and uses seed `314159`. Each regenerated source has fresh operation and file IDs, so the generated fixture has no pinned fingerprint. A known fingerprint supplied as `LIBREPAPER_EXPECTED_MIGRATION_FINGERPRINT` must match exactly.
+
+The rehearsal uses temporary local PostgreSQL clusters and a loopback source server. It requires no deployment credentials, database URL, or backup repository. The fixture's local sign-in key and database are generated for the run and removed with the temporary files.
+
+### Existing bundle
+
 ```sh
 export LIBREPAPER_MIGRATION_BASELINE=/path/to/release/verifier
 export LIBREPAPER_HISTORY_VERIFIER=/path/to/candidate/verifier

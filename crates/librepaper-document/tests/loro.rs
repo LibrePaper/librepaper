@@ -6,6 +6,7 @@ use std::io::Write;
 use std::path::Path;
 use std::process::{Command, Stdio};
 
+use librepaper_document::document::anchors::{create_anchor, resolve_anchors, status_of, Status};
 use librepaper_document::document::session::{
     apply_edits_at, apply_update, encode_diff, encode_vector, new_doc, put_text_with_id,
     rename_path, text_ids_of, texts_of, Edit,
@@ -212,26 +213,7 @@ fn seeded_rust_and_javascript_loro_histories_round_trip() {
         .into_iter()
         .map(history)
         .collect();
-    let fixture =
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../web/tests/helpers/loro-history.mjs");
-    let mut child = Command::new("node")
-        .arg(fixture)
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .spawn()
-        .expect("start the JavaScript Loro fixture");
-    child
-        .stdin
-        .take()
-        .unwrap()
-        .write_all(&serde_json::to_vec(&histories).unwrap())
-        .unwrap();
-    let result = child.wait_with_output().unwrap();
-    assert!(
-        result.status.success(),
-        "JavaScript fixture exited with {}",
-        result.status
-    );
+    let result = run_javascript(&histories, None);
     let outputs: Vec<JavaScriptHistory> = serde_json::from_slice(&result.stdout).unwrap();
     assert_eq!(outputs.len(), histories.len());
 
@@ -269,4 +251,186 @@ fn seeded_rust_and_javascript_loro_histories_round_trip() {
             input.seed
         );
     }
+}
+
+fn run_javascript(input: &impl Serialize, mode: Option<&str>) -> std::process::Output {
+    let fixture =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../web/tests/helpers/loro-history.mjs");
+    let mut child = Command::new("node")
+        .arg(fixture)
+        .args(mode)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .expect("start the JavaScript Loro fixture");
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(&serde_json::to_vec(input).unwrap())
+        .unwrap();
+    let result = child.wait_with_output().unwrap();
+    assert!(
+        result.status.success(),
+        "JavaScript fixture exited with {}",
+        result.status
+    );
+    result
+}
+
+fn observe(doc: &LoroDoc) -> serde_json::Value {
+    let anchors =
+        FILES.map(|(id, _, _)| {
+            let mut anchors = resolve_anchors(doc, id);
+            anchors.sort_by(|a, b| a.id.cmp(&b.id));
+            anchors.into_iter().map(|anchor| {
+            let status = match status_of(doc, &anchor) {
+                Status::Exact => "exact",
+                Status::Modified => "modified",
+                Status::PendingDeletion => "pending_deletion",
+                Status::Deleted => "deleted",
+                Status::Unresolved => "unresolved",
+            };
+            serde_json::json!({
+                "id": anchor.id, "file": anchor.file,
+                "from": anchor.from, "to": anchor.to, "exact": anchor.exact,
+                "prefix": anchor.prefix, "suffix": anchor.suffix,
+                "fragment": anchor.fragment, "offset": anchor.offset, "length": anchor.length,
+                "detached": anchor.detached, "collapsed": anchor.collapsed,
+                "unresolved": anchor.unresolved, "status": status,
+            })
+        }).collect::<Vec<_>>()
+        });
+    serde_json::json!({ "files": files(doc), "anchors": anchors })
+}
+
+fn concurrent_history(seed: u32) -> serde_json::Value {
+    let doc = new_doc();
+    doc.set_peer_id(1).unwrap();
+    for (id, path, text) in FILES {
+        assert!(put_text_with_id(&doc, id, path, text));
+    }
+    doc.commit();
+    for (id, _, text) in FILES {
+        assert!(create_anchor(
+            &doc,
+            id,
+            &format!("initial-{id}"),
+            0,
+            text.encode_utf16().count(),
+            text,
+            "",
+            "",
+        ));
+    }
+    doc.commit();
+    for (id, _, _) in FILES {
+        let anchors = resolve_anchors(&doc, id);
+        assert_eq!(anchors.len(), 1, "initial anchor for {id}");
+        assert_eq!(status_of(&doc, &anchors[0]), Status::Exact);
+    }
+    let initial = observe(&doc);
+    let mut random = seed;
+    let mut pick = |limit: usize| {
+        random = random.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+        (random >> 16) as usize % limit
+    };
+    let mut rounds = Vec::new();
+    let mut cuts = vec![doc.oplog_frontiers()];
+    for step in 0..24 {
+        let before = doc.oplog_frontiers();
+        let version = doc.oplog_vv();
+        let (id, path, _) = FILES[pick(FILES.len())];
+        let texts = texts_of(&doc);
+        let body = &texts[path];
+        let boundaries: Vec<_> = body
+            .char_indices()
+            .map(|(i, _)| i)
+            .chain(std::iter::once(body.len()))
+            .collect();
+        let start = pick(boundaries.len());
+        let mut edits = Vec::new();
+        let mut updates = Vec::new();
+        for peer in [2, 3] {
+            // Both peers target the same position from the same cut.
+            let branch = doc.fork_at(&before).unwrap();
+            branch.set_peer_id(peer).unwrap();
+            let end = start + pick((boundaries.len() - start).min(4));
+            let from = boundaries[start];
+            let to = boundaries[end];
+            let at = body[..from].encode_utf16().count();
+            let delete = body[from..to].encode_utf16().count();
+            let insert = ["", "🌌", "β", "e\u{301}", "\n字"][pick(5)];
+            let insert = if delete == 0 && insert.is_empty() {
+                "😀"
+            } else {
+                insert
+            };
+            if delete > 0 {
+                assert!(
+                    create_anchor(
+                        &branch,
+                        id,
+                        &format!("{step}-{peer}"),
+                        at,
+                        at + delete,
+                        &body[from..to],
+                        &body[..from],
+                        &body[to..],
+                    ),
+                    "anchor for seed {seed} step {step} peer {peer}"
+                );
+                branch.commit();
+            }
+            assert!(
+                apply_edits_at(
+                    &branch,
+                    path,
+                    &[Edit {
+                        at,
+                        delete,
+                        insert: insert.into()
+                    }]
+                ),
+                "edit for seed {seed} step {step} peer {peer}"
+            );
+            branch.commit();
+            cuts.push(branch.oplog_frontiers());
+            updates.push(branch.export(ExportMode::updates(&version)).unwrap());
+            edits.push(
+                serde_json::json!({ "peer": peer, "at": at, "delete": delete, "insert": insert }),
+            );
+        }
+        for update in updates {
+            apply_update(&doc, &update).unwrap();
+        }
+        cuts.push(doc.oplog_frontiers());
+        let cut = pick(cuts.len());
+        let historical = doc.fork_at(&cuts[cut]).unwrap_or_else(|error| {
+            panic!("historical fork for seed {seed} step {step} cut {cut}: {error}")
+        });
+        rounds.push(serde_json::json!({
+            "id": id, "edits": edits, "cut": cut,
+            "expected": observe(&doc), "historical": observe(&historical),
+        }));
+    }
+    serde_json::json!({
+        "seed": seed, "initial": initial, "rounds": rounds,
+        "snapshot": doc.export(ExportMode::Snapshot).unwrap(),
+    })
+}
+
+#[test]
+#[ignore = "requires Node and the installed web dependencies"]
+fn concurrent_loro_edits_and_historical_anchors_match() {
+    let seeds = std::env::var("LIBREPAPER_LORO_SEED").map_or_else(
+        |_| vec![1, 42, 0x5eed, 0xdecafbad],
+        |seed| {
+            vec![seed
+                .parse()
+                .expect("LIBREPAPER_LORO_SEED must be a decimal u32")]
+        },
+    );
+    let histories: Vec<_> = seeds.into_iter().map(concurrent_history).collect();
+    run_javascript(&histories, Some("--concurrent"));
 }

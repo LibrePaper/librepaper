@@ -5,7 +5,7 @@
 // deliberate source edits per project, then stop. This exercises snapshot,
 // update-log, and history-label recovery through the real application paths.
 //
-// usage: fixture.mjs <binary> <database-url> <data-directory>
+// usage: fixture.mjs <binary> <database-url> <data-directory> [--migration]
 
 import { execFileSync, spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
@@ -15,15 +15,22 @@ import { join, relative, resolve } from "node:path";
 import { sessionCookie, until } from "../../../web/tests/helpers/deployment.mjs";
 
 const repository = resolve(import.meta.dirname, "../../..");
-const [binary, databaseUrl, dataDirectory] = process.argv.slice(2);
-if (!binary || !databaseUrl || !dataDirectory) {
-  console.error("usage: fixture.mjs <binary> <database-url> <data-directory>");
+const [binary, databaseUrl, dataDirectory, mode, ...extra] = process.argv.slice(2);
+if (!binary || !databaseUrl || !dataDirectory || (mode !== undefined && mode !== "--migration") || extra.length) {
+  console.error("usage: fixture.mjs <binary> <database-url> <data-directory> [--migration]");
   process.exit(2);
 }
 
 // Each tutorial's own file is `librepaper.<ext>`, the one a revision changes;
 // everything else in the directory, subdirectories included, is sent beside it.
 const TUTORIALS = { markdown: "Markdown", typst: "Typst", latex: "LaTeX", html: "HTML", quarto: "Quarto" };
+const PROJECTS = mode === "--migration"
+  ? ["field-notes", "reading-list"].map(slug => ({
+      format: "markdown", name: slug, root: join(import.meta.dirname, "migration-fixtures", slug),
+    }))
+  : Object.entries(TUTORIALS).map(([format, name]) => ({
+      format, name, root: join(repository, "docs/examples", `tutorial-${format}`),
+    }));
 const REVISION_COMMENT = {
   markdown: (n) => `\n\n<!-- Recovery drill revision ${n} -->\n`,
   typst: (n) => `\n\n// Recovery drill revision ${n}\n`,
@@ -53,8 +60,7 @@ async function freePort() {
 
 const sql = (value) => `'${String(value).replaceAll("'", "''")}'`;
 
-async function publishProject(format, name, cookie, { slug = "", revision = 0 } = {}) {
-  const root = join(repository, "docs/examples", `tutorial-${format}`);
+async function publishProject({ format, name, root }, cookie, { slug = "", revision = 0 } = {}) {
   const paths = filesUnder(root);
   const main = paths.find((path) => /^librepaper\.[a-z]+$/.test(path) && !path.endsWith(".png"));
   if (!main) throw new Error(`no main source file found for ${format}`);
@@ -143,15 +149,15 @@ try {
   ], { stdio: ["ignore", "ignore", "inherit"] });
   const cookie = sessionCookie({ dataDirectory, accountId, handle: "fixture", name: "Fixture" });
 
-  for (const [format, name] of Object.entries(TUTORIALS)) {
-    const { slug } = await publishProject(format, name, cookie);
+  for (const project of PROJECTS) {
+    const { slug } = await publishProject(project, cookie);
     await trimToSnapshot(slug, cookie);
     for (const revision of [1, 2]) {
-      await publishProject(format, name, cookie, { slug, revision });
-      await assertRevision(slug, revision, format, cookie);
+      await publishProject(project, cookie, { slug, revision });
+      await assertRevision(slug, revision, project.format, cookie);
     }
   }
-  console.log(`published, snapshotted, and recorded two source revisions for ${Object.keys(TUTORIALS).length} tutorial projects`);
+  console.log(`published, snapshotted, and recorded two source revisions for ${PROJECTS.length} projects`);
 } catch (error) {
   console.error(`fixture.mjs: ${error.message}\n${log}`);
   process.exitCode = 1;
