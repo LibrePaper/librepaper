@@ -123,6 +123,7 @@ export function createNativeMathRenderer(project = null, getSource = () => "") {
  * @property {() => void} [onSearch]
  * @property {(path: string) => string | null | Promise<string | null>} [resolveImage]
  * @property {(source: string, options: {inline: boolean, signal: AbortSignal}) => string | null | Promise<string | null>} [renderTypst]
+ * @property {(source: string, options: {signal: AbortSignal, prefix?: string}) => string | null | Promise<string | null>} [renderTypstBlock] Draws one Typst call after the document's setup rules.
  * @property {import("./resolved.js").Resolved | null} [resolved] Preview-resolved reference and citation text.
  * @property {(selection: {anchor: number | null, head: number | null, from: number | null, to: number | null, activeMarks: string[], mixedMarks: string[]}) => void} [onSelection]
  */
