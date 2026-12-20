@@ -292,7 +292,8 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
       : nativeSelection?.anchor === nativeSelection?.head ? nativeSelection?.head : undefined;
     const oldSnapshot = snapshot;
     let nextSnapshot = null, projected = null;
-    if (globalThis.__LP_INCREMENTAL_VISUAL__ === true && sameFormat && changes?.length === 1 && view &&
+    // Keep the full parse as the fallback whenever the guarded incremental path cannot prove the update.
+    if (globalThis.__LP_INCREMENTAL_VISUAL__ !== false && sameFormat && changes?.length === 1 && view &&
         !view.composing && !view.state.storedMarks && !previousProjection?.tasks.length && view.state.doc === previousProjection?.doc) {
       const result = incrementalSnapshot(oldSnapshot, source, changes[0]);
       if (result) {
@@ -343,7 +344,9 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     }
     catch { return false; }
     if (acknowledgment && (acknowledgment.source !== plan.source || !Number.isInteger(acknowledgment.revision))) return false;
-    setSource(acknowledgment?.source ?? plan.source, format, selection, transaction, false, plan.changes);
+    const acknowledgedSource = acknowledgment?.source ?? plan.source;
+    setSource(acknowledgedSource, format, selection, transaction, false,
+      baseSource === source && snapshot.source === baseSource ? plan.changes : null);
     clearEditStatus();
     return true;
   };

@@ -57,6 +57,30 @@ test("ordinary letter insertion and deletion incrementally match full Markdown p
   }
 });
 
+test("repeated edits at distinct plain blocks preserve CRLF parses and projections", () => {
+  let source = "# Heading\r\n\r\nFirst plain block.\r\n\r\nSecond plain block.\r\n\r\nThird plain block.\r\n\r\nTail.";
+  let snapshot = parseDocument(source, "markdown");
+  let projected = projection(snapshot);
+  for (const [needle, offset, insert] of [["First", 3, "x"], ["Second", 3, "y"], ["Third", 3, "z"]]) {
+    const at = source.indexOf(needle) + offset;
+    for (const edit of [insert, ""]) {
+      const change = apply(source, at, edit ? at : at + 1, edit);
+      const oldSource = source;
+      const oldSnapshot = snapshot;
+      const oldProjection = projected;
+      const result = incrementalSnapshot(snapshot, change.source, change);
+      assert.ok(result, "typing in an ordinary plain block should use the incremental path");
+      const nextProjection = incrementalProjection(projected, result.snapshot, result.index, change);
+      assert.ok(nextProjection, "ordinary plain block typing should project incrementally");
+      assertEquivalent(oldSnapshot, oldProjection, oldSource);
+      source = change.source;
+      snapshot = result.snapshot;
+      projected = nextProjection;
+      assertEquivalent(snapshot, projected, source);
+    }
+  }
+});
+
 test("structural edits, other formats, and table cell edits fall back", () => {
   const markdown = parseDocument(plainSource, "markdown");
   const paragraphEnd = plainSource.indexOf("\n\n", plainAt);
