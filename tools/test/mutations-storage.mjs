@@ -53,7 +53,7 @@ export const mutations = [
     file: persistence,
     suites: [persistenceSuite],
     before: "                const { scratch, unresolved } = loadStoredCopy(seed, rows);",
-    after: "                const { scratch, unresolved } = loadStoredCopy({ ...seed, updates: [] }, rows);",
+    after: "                const { scratch, unresolved } = loadStoredCopy(seed.updates ? { ...seed, updates: [] } : seed, rows);",
   },
   {
     name: "hydrate only the first piece of a stored copy",

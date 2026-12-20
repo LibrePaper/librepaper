@@ -79,6 +79,8 @@ test("a quota-aborted offline write remains unsaved until a successful retry", a
     const reopened = new LoroDoc();
     const reader = persistence.open(reopened, {
       hydrated() {},
+      writing() { assert.fail("Reopening saved text must not schedule another write"); },
+      persisted() { assert.fail("Reopening saved text must not rewrite the cache"); },
       failed(error) { assert.fail(error); },
     });
     try {
