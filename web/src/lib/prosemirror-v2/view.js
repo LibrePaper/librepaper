@@ -31,6 +31,7 @@ import { createSearch } from "./search.js";
 import { figureNodeView, sourceNodeView } from "./figure.js";
 import { bindSourceControl } from "./source-control.js";
 import { loadTypst } from "../prosemirror-shared/engines.js";
+import { typstHasTemplate, typstSetupPrefix } from "./typst-blocks.js";
 import "./view.css";
 
 function presenceDecorations(peers, map, length) {
@@ -63,19 +64,39 @@ const visualLocal = (field, offset) => field.value == null ? offset
 /** Lazily own the same native Typst compiler used by V1 previews. */
 export function createNativeMathRenderer(project = null, getSource = () => "") {
   let pending, owned, destroyed = false;
+  const load = () => {
+    pending ??= loadTypst(project).then(renderer => {
+      if (destroyed) { renderer.destroy(); return null; }
+      owned = renderer;
+      return renderer;
+    });
+    return pending;
+  };
+  const files = () => project?.() ?? { main: "main.typ", texts: { "main.typ": getSource() }, assets: {} };
   return {
     async render(source, { signal }) {
-      pending ??= loadTypst(project).then(renderer => {
-        if (destroyed) { renderer.destroy(); return null; }
-        owned = renderer;
-        return renderer;
-      });
-      const renderer = await pending;
+      const renderer = await load();
       if (!renderer || destroyed || signal.aborted) return null;
-      const files = project?.() ?? { main: "main.typ", texts: { "main.typ": getSource() }, assets: {} };
-      await renderer.prepare(files, "", () => {});
+      await renderer.prepare(files(), "", () => {});
       if (destroyed || signal.aborted) return null;
       return renderer.render(source);
+    },
+    // One block of a document, compiled after the document's setup `prefix`.
+    // The prefix's own output and any frame it writes around the body are removed.
+    async renderBlock(source, { prefix = "", signal }) {
+      const renderer = await load();
+      if (!renderer || destroyed || signal.aborted) return null;
+      await renderer.prepare(files(), prefix, () => {});
+      if (destroyed || signal.aborted) return null;
+      const setup = prefix.trim() !== "";
+      let html = renderer.render(setup ? prefix + "\n\n" + source : source);
+      if (!html) return null;
+      if (setup) {
+        if (typstHasTemplate(prefix)) html = renderer.unframe(html, prefix);
+        const alone = renderer.render(prefix);
+        if (alone && html.startsWith(alone)) html = html.slice(alone.length);
+      }
+      return html.trim() ? html : null;
     },
     destroy() { destroyed = true; owned?.destroy(); owned = null; },
   };
@@ -109,7 +130,7 @@ export function createNativeMathRenderer(project = null, getSource = () => "") {
  * @param {EditorOptions} options
  */
 export function createEditor(host, { source = "", format = "markdown", onChange = () => false,
-  onUndo = () => false, onRedo = () => false, onRejectedDraft = null, recoveryDraft = null, review = null, vim = false, onMode = () => {}, onUnsupported = () => {}, onSearch = () => {}, onSelection = () => {}, renderTypst, resolveImage, includeProject, cellOutputOptions = null, resolved = null } = {}) {
+  onUndo = () => false, onRedo = () => false, onRejectedDraft = null, recoveryDraft = null, review = null, vim = false, onMode = () => {}, onUnsupported = () => {}, onSearch = () => {}, onSelection = () => {}, renderTypst, renderTypstBlock, resolveImage, includeProject, cellOutputOptions = null, resolved = null } = {}) {
   let snapshot, previousProjection, objects, view, overlay, renderContext = "";
   // The table is read by object views; its version tells them to re-render.
   let resolvedTable = resolved, resolvedVersion = 0;
@@ -168,6 +189,9 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
   const figureRefreshers = new Set();
   const nativeMath = format === "typst" && !renderTypst ? createNativeMathRenderer(null, () => source) : null;
   const renderNative = renderTypst ?? nativeMath?.render;
+  // A Typst call is drawn after the document's setup rules, read from the current snapshot.
+  const renderBlockNative = renderTypstBlock ?? nativeMath?.renderBlock;
+  const renderNativeBlock = renderBlockNative && ((text, options) => renderBlockNative(text, { ...options, prefix: typstSetupPrefix(source, snapshot) }));
   let nativeFields = [], visualFields = [], tasks = [];
   // Native order and visual order can differ inside spanning grid cells.
   // Inclusive endpoints intentionally keep the original first/last tie rules.
@@ -606,7 +630,7 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     let included = readInclude(undefined);
     const render = () => {
       if (!node.attrs.include) return renderObject(dom, { source: node.attrs.text, format,
-        inline: node.type === schema.nodes.inline_opaque, presentation: node.attrs.presentation, displayText: node.attrs.displayText, count: node.attrs.count }, { renderTypst: renderNative, macros: macroSet.macros, resolved: resolvedTable });
+        inline: node.type === schema.nodes.inline_opaque, presentation: node.attrs.presentation, displayText: node.attrs.displayText, count: node.attrs.count }, { renderTypst: renderNative, renderTypstBlock: renderNativeBlock, macros: macroSet.macros, resolved: resolvedTable });
       dom.title = node.attrs.text;
       dom.classList.toggle("pmv2-include-preview", included !== null);
       const serializer = DOMSerializer.fromSchema(schema);
