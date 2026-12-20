@@ -178,7 +178,7 @@ async function captureRun(browser, runName, binary) {
       await readyFrame(page, before);
       await page.locator(line).filter({ hasText: before }).click();
       await page.keyboard.press("End");
-      await page.keyboard.type(suffix);
+      await page.keyboard.insertText(suffix);
       expected = expected.replace(before, before + suffix);
       const edited = await exactSnapshot(deployment, slug, path, expected);
       assert.equal(edited.files?.[path]?.id, id, `${mode} edit keeps the file ID`);

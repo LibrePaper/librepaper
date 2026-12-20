@@ -326,7 +326,7 @@ async function main() {
   const green = revised.replace("blue fox", "green fox");
   const destination = "A newly added paragraph.";
   const cut = green.replace(passage, "");
-  const moved = cut.replace(destination, `${passage}${destination}`);
+  const moved = cut.replace(destination, `${passage} ${destination}`);
   const removed = moved.replace(passage, "");
   const waitSource = (label, expected) => until(label, async () =>
     (await request(sourcePath)).texts?.["document.md"] === expected);
@@ -351,7 +351,7 @@ async function main() {
   await expectPassage("cut passage", cut, "deleted");
   await pause(1100);
   assert.equal(await selectText(owner, ".cm-content", destination, true), "");
-  await owner.command("Input.insertText", { text: passage });
+  await owner.command("Input.insertText", { text: passage + " " });
   await expectPassage("insert moved passage", moved, "exact");
   await press(owner, "z", "KeyZ", 2);
   await expectPassage("undo insertion", cut, "deleted");
