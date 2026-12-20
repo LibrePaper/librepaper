@@ -105,6 +105,17 @@ export async function runHistoryTrim(deployment) {
     const peer = await open(peerCookie);
     const source = page => page.locator(".cm-content .cm-line").allTextContents().then(lines => lines.join("\n"));
     const waitSource = (page, expected) => until("exact source in editor", async () => await source(page) === expected, timeout);
+    async function applyHistory(page, shortcut, expected, label) {
+      const editor = page.locator(".cm-content");
+      await editor.focus();
+      assert.equal(await editor.evaluate(node => node === document.activeElement), true, `${label} requires editor focus`);
+      await editor.press(shortcut);
+      assert.equal(await source(page), expected, `${label} (${shortcut}) should update the editor immediately`);
+      await until(`${label} saved`, async () => {
+        assert.equal(await serverSource(), expected, `${label} should reach the server`);
+        return true;
+      }, timeout);
+    }
     async function appendToPassage(page, text) {
       await page.locator(".cm-line").filter({ hasText: passage }).click();
       await page.keyboard.press("End");
@@ -222,11 +233,9 @@ export async function runHistoryTrim(deployment) {
       const changed = durableSource.split("\n").map(line => line.includes(passage) ? line + addition : line).join("\n");
       await appendToPassage(owner, addition);
       await until("changed source saved", async () => await serverSource() === changed, timeout);
-      await owner.keyboard.press("Control+z");
-      await until("undo saved", async () => await serverSource() === durableSource, timeout);
+      await applyHistory(owner, "Control+z", durableSource, `cycle ${cycle} undo`);
       await threadState(durableSource, expectedReplies);
-      await owner.keyboard.press("Control+Shift+z");
-      await until("redo saved", async () => await serverSource() === changed, timeout);
+      await applyHistory(owner, "Control+y", changed, `cycle ${cycle} redo`);
       const head = await label(`Restore precondition ${cycle}`);
       const headRow = (await read(history)).labels.find(row => row.sha === head.sha);
       assert.ok(headRow?.frontier);
