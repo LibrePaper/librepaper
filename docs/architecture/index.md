@@ -2,7 +2,7 @@
 title: "Architecture"
 ---
 
-LibrePaper is a collaborative editor for multi-file projects. The source files are authoritative. A visual editor must preserve source syntax, a terminal editor must work without a browser, and both must support concurrent edits during a network partition.
+LibrePaper is a collaborative editor for multi-file projects. The source files are authoritative. A visual editor must preserve source syntax, a terminal editor must work without a browser, and both must support concurrent edits while offline.
 
 LibrePaper represents each project as a single Loro document. Loro implements conflict-free replicated data types (CRDTs), allowing clients to apply edits locally and converge once they have received the same set of operations.
 
