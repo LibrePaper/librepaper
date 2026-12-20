@@ -117,6 +117,45 @@ window.refusedSourceInsertCheck=async(useSnippet)=>{
   await tick();
   return {refused,afterRefusal,retried,afterRetry,afterUndo:sources()};
 };
+window.partiallyWrittenInsertCheck = async () => {
+  await setupInsert('markdown', 'Before AFTER');
+  const path = 'partial-insert-notes.md';
+  const notes = session.addText(path, 'Notes OLD end');
+  const sources = () => [view().state.doc.toString(), session.textOf(file).toString(), session.textOf(notes).toString()];
+  window.selectInsert(7);
+  const context = component.getInsertContext();
+  const result = {
+    text: 'INSERTED ',
+    additionalEdits: [{ path, from: 6, to: 9, insert: 'NEW' }],
+  };
+  const originalPathOf = session.pathOf;
+  let secondaryRefused = false;
+  // Let the secondary plan pass preflight, then withdraw its path as soon as
+  // the native Source transaction has written to Loro.
+  session.pathOf = function (id) {
+    if (id === notes && session.textOf(file).toString() === 'Before INSERTED AFTER') {
+      secondaryRefused = true;
+      return '';
+    }
+    return originalPathOf.call(this, id);
+  };
+  let applied;
+  try {
+    applied = component.applyInsertResult(result, context);
+  } finally {
+    session.pathOf = originalPathOf;
+  }
+  await tick();
+  const afterFailure = sources();
+  window.undoInsert();
+  await tick();
+  const afterUndo = sources();
+  window.selectInsert(7);
+  const retry = component.applyInsertResult(result, context);
+  const afterRetry = sources();
+  const fresh = !retry && component.applyInsertResult(result, component.getInsertContext());
+  return { applied, secondaryRefused, afterFailure, afterUndo, retry, afterRetry, fresh, afterFresh: sources() };
+};
 window.filteredSourceReplaceCheck = async () => {
   await setupInsert('markdown', 'Before AFTER');
   const filter = new Compartment();
@@ -838,6 +877,16 @@ try {
       afterUndo: ["Before AFTER prior", "Notes OLD end"],
     }, `After switching from Visual to Source with ${keys} keys, Insert normalizes CRLF and one undo restores both files while preserving the prior edit`);
   }
+  assert.deepEqual(await evaluate("partiallyWrittenInsertCheck()"), {
+    applied: false,
+    secondaryRefused: true,
+    afterFailure: ["Before INSERTED AFTER", "Before INSERTED AFTER", "Notes OLD end"],
+    afterUndo: ["Before AFTER", "Before AFTER", "Notes OLD end"],
+    retry: false,
+    afterRetry: ["Before AFTER", "Before AFTER", "Notes OLD end"],
+    fresh: true,
+    afterFresh: ["Before INSERTED AFTER", "Before INSERTED AFTER", "Notes NEW end"],
+  }, "A partial Source Insert consumes the captured target even after undo restores the original text");
   assert.deepEqual(await evaluate("filteredSourceReplaceCheck()"), {
     refused: { accepted: false, committed: false },
     afterRefusal: "Before AFTER",
