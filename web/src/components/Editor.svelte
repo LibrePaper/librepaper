@@ -767,8 +767,11 @@
   }
 
   function applySourceBibliographyEdits(doc, activeFile, edits, bias) {
-    return applySourceFileEdits(doc, activeFile, edits, (state, changes) =>
-      changes.empty ? null : state.update({ changes, selection: state.selection.map(changes, bias ?? -1) }));
+    return applySourceFileEdits(doc, activeFile, edits, (state, changes) => {
+      if (changes.empty) return null;
+      const transaction = state.update({ changes, selection: state.selection.map(changes, bias ?? -1) });
+      return transaction.newDoc.eq(changes.apply(state.doc)) ? transaction : false;
+    });
   }
 
   /// The .bib files the Insert > Citation dialog can import into: { files, declared }. No files when no editable file is showing.
@@ -1865,7 +1868,19 @@
   function expandInsertSnippet(state, insert, from, to) {
     /** @type {Transaction | undefined} */
     let expansion;
-    snippet(snippetTemplate(insert))({ state, dispatch: transaction => { expansion = transaction; } }, null, from, to);
+    // The snippet command reads the real state's indentation and fields. Only
+    // the transaction that will be dispatched should run Source's filters.
+    /** @param {import("@codemirror/state").TransactionSpec} spec */
+    const update = spec => state.update({ ...spec, filter: false });
+    const expansionState = new Proxy(state, {
+      get(target, property) {
+        return property === "update" ? update : Reflect.get(target, property);
+      },
+    });
+    snippet(snippetTemplate(insert))({
+      state: expansionState,
+      dispatch: transaction => { expansion = transaction; },
+    }, null, from, to);
     return expansion;
   }
 
