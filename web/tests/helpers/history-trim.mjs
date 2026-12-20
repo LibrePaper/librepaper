@@ -220,6 +220,18 @@ export async function runHistoryTrim(deployment) {
       !(await drafts()).some(({ message }) => message.temp_id === draft.message.temp_id), timeout);
     const expectedReplies = [earlierReply, deliveredReply].map(({ id, creator, body }) => ({ id, creator, body }));
     await threadState(durableSource, expectedReplies);
+    if (recovery === "local") {
+      // Reopen in the same browser context with the room blocked. The failed
+      // join must have left the saved local edit recoverable from disk.
+      await disconnectRoom(peer);
+      await peer.reload();
+      await until("offline source survives reload after the rejected rejoin", async () => {
+        assert.equal(await source(peer), offlineSource);
+        return true;
+      }, timeout);
+      await threadState(original, expectedReplies);
+    }
+    console.log(`history trim e2e: offline source ${recovery === "delivered" ? "delivered to the server" : "recovered from the browser cache after reload"}`);
 
     // Two fresh checkpoints each survive edit/undo and restore, then become
     // unavailable after the next trim. Keeping the peer connected during
@@ -252,7 +264,7 @@ export async function runHistoryTrim(deployment) {
       await threadState(durableSource, expectedReplies);
       await assertPassageMarks(owner);
     }
-    console.log(`history trim e2e: offline source ${recovery}, reply delivered once, two fresh restore and trim cycles`);
+    console.log("history trim e2e: reply delivered once and two fresh restore and trim cycles passed");
   } finally {
     await browser.close();
   }
