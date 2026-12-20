@@ -774,7 +774,6 @@ for (const invalidate of [null, "navigation", "main"]) {
 // A peer's edit advances the source generation and refreshes the rows of the
 // Changes panel, because an edit can move or remove the change it lands in.
 {
-  let reviewed = 0;
   let rescheduled = 0;
   const ctx = context({
     painted: createPainted(),
@@ -893,7 +892,7 @@ for (const invalidate of [null, "navigation", "main"]) {
   review.publish(published);
   assert.deepEqual(review.state.rows, [
     { id: "b", file_id: "f2", path: "appendix.md", author: "X", who: "agent:x", run: "run-1", at: 6, position: 0, line: 1, before: "gone", after: "" },
-    { id: "a", file_id: "f1", path: "one.md", author: "Ada", who: "acct-1", run: "", at: 5, position: 4, line: 2, before: "cat", after: "tabby" },
+    { id: "a", file_id: "f1", path: "paper.md", author: "Ada", who: "acct-1", run: "", at: 5, position: 4, line: 2, before: "cat", after: "tabby" },
   ]);
   assert.equal(review.state.selected, null);
   review.state.selected = "a";

@@ -356,7 +356,7 @@ test("an unread suggestion cache blocks save reassurance", async () => {
   const { options } = made[0];
   options.onConnected(true);
   options.onConnected(false);
-  assert.deepEqual(heard.slice(0, 2), [["connected", true, true], ["connected", false, false]]);
+  assert.deepEqual(heard, [["session", true], ["connected", true, true], ["connected", false, false]]);
   options.onPeers(3);
   options.onPeers(2);
   assert.equal(lifecycle.state.peers, 3, "the count only grows through the callback");
