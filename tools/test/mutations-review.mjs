@@ -57,7 +57,7 @@ export const mutations = [
   },
   {
     name: "let pending render inputs see source text edits after capture",
-    file: "src/lib/reader/render-identity.js",
+    file: "src/lib/render-tree.js",
     suites: identity,
     before: "texts: { ...tree.texts }",
     after: "texts: tree.texts",
