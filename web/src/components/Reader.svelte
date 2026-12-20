@@ -343,7 +343,7 @@
       if (up && !mayEdit) void projection.refresh();
       // Shared results changed or deleted while the socket was down were
       // announced to nobody either.
-      if (up && runsExplicitly) void refreshResults();
+      if (up && usesSharedResults) void refreshResults();
       // A server that came back may have new rules, the host's switches among
       // them, so they are read again. The first connection is not one,
       // loadRules has already run for it, unless the rules in hand are the
@@ -1556,7 +1556,7 @@
       return;
     }
     if (event.type === "results-changed") {
-      if (runsExplicitly) void refreshResults();
+      if (usesSharedResults) void refreshResults();
       return;
     }
     if (event.type === "source-changed") {
@@ -2232,10 +2232,17 @@
   }
 
   /// A loadable URL for a figure in the open project, for the editor's visual markup.
-  async function figureUrlFor(path) {
-    const digest = treeNow().digests?.[path];
+  function visualResultsFiles(path) {
+    const format = renderers.formatOf(path);
+    return format === "quarto" || format === "typst"
+      ? savedRunResultsFor(path, format === "typst", savedOwnResults, savedSharedResults)?.files ?? null
+      : null;
+  }
+
+  async function figureUrlFor(path, sourcePath) {
+    const digest = liveTreeNow().digests?.[path];
     // Not a project file: a figure the last run took from the Run directory.
-    if (!digest) return resultsFigureUrl(resultsFilesFor(previewPath), path);
+    if (!digest) return resultsFigureUrl(visualResultsFiles(sourcePath), path);
     const held = await figures.gather(SLUG, { [path]: digest }, authHeaders(KEY));
     return held.urls[path] ?? null;
   }
@@ -2652,7 +2659,7 @@
     shareResults = writeShareResults(buildScope(), SLUG, on);
   }
   async function refreshResults() {
-    const before = sharedResults.state.record?.updatedAt;
+    const before = savedSharedResults;
     const next = await sharedResults.refresh();
     // Deleted (from Settings or by a collaborator): the next run uploads again
     // even when its output is identical to the last one this tab sent.
@@ -2660,12 +2667,14 @@
     // A run on this computer draws its own output, so it never re-runs
     // because its own upload came back. A run in progress is never cut short
     // by a collaborator's results arriving.
-    if (readerDisposed || runResults?.own || runState.phase === "running" || (next?.updatedAt ?? "") === (before ?? "")) return;
+    if (readerDisposed || !runsExplicitly || runResults?.own || runState.phase === "running") return;
+    const previous = savedRunResultsFor(previewPath, sourceFormat === "typst", null, before);
+    if ((runResults?.updatedAt ?? "") === (previous?.updatedAt ?? "")) return;
     stopRendering();
     void paintPreview();
   }
   $effect(() => {
-    if (runsExplicitly) untrack(() => { void refreshResults(); });
+    if (usesSharedResults) untrack(() => { void refreshResults(); });
   });
   // The saved output as the draft shows it, with the line that says whose
   // run it is and when: this person's last run here, else a collaborator's.
@@ -4264,6 +4273,8 @@
   const editorFormat = $derived(toolbarPath ? renderers.formatOf(toolbarPath) : sourceFormat);
   const visual = $derived(visualTrial.configured ? visualTrial.visualFor(editorFormat) : visualPreference);
   const visualAvailable = $derived(supportsFormat(editorFormat));
+  const usesSharedResults = $derived(runsExplicitly || (sourceOpen && visual && Boolean(openTextPath)
+    && (editorFormat === "quarto" || editorFormat === "typst")));
   // Says which file the pane shows when the open file is drawn inside the
   // file that includes it. A locked preview has no chip: the solid eye in
   // Files says it.
@@ -5557,7 +5568,7 @@
       {:else if Editor && sourceBound}
         <PanelBoundary name="the source editor">
         <Editor bind:this={editor} searchQuery={searchMarksQuery} {session} format={editorFormat} file={openFile} entry={previewPath} {keys} {completion} {brackets} {latexAssist} {proofing} {dialect} {check} {visual} {cleanView} oncleanview={(value) => cleanView = Boolean(value)} imageUrl={figureUrlFor}
-                resultsFiles={() => resultsFilesFor(previewPath)} quartoResults={quartoResultsFor} {rules} tracking={tracking || suggestOnly} {suggestOnly} me={trackingMe} {selectedChange} editable={mayEdit}
+                resultsFiles={visualResultsFiles} quartoResults={quartoResultsFor} {rules} tracking={tracking || suggestOnly} {suggestOnly} me={trackingMe} {selectedChange} editable={mayEdit}
                   annotating={mayEdit && mayChat} onannotate={annotateSource}
                   onbibliography={bibliographyAnalyzed} onchange={outlineTextChanged} oncaret={outlineCaretChanged} onsave={reportPersistence} onquit={showDocumentAlone}
                   oncomment={(id) => focusAnnotation(comments.find((item) => String(item.id) === String(id))?.id, { focus: false })}

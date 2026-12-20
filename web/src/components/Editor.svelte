@@ -2482,8 +2482,8 @@
       main: path,
       texts: tree.texts,
       assets: tree.digests,
-      assetUrl: (file) => untrack(() => imageUrl)?.(file) ?? null,
-      resultsFiles: () => untrack(() => resultsFiles)?.() ?? null,
+      assetUrl: (file) => untrack(() => imageUrl)?.(file, path) ?? null,
+      resultsFiles: () => untrack(() => resultsFiles)?.(path) ?? null,
     };
   }
   /// Bring the file on screen up to its LoroText after a local write that did
