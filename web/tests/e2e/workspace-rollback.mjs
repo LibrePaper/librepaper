@@ -33,15 +33,6 @@ function switchBinary(binary) {
   symlinkSync(binary, executableLink);
 }
 
-async function snapshot(slug) {
-  const response = await fetch(new URL(`/api/documents/${slug}/snapshot`, deployment.base), {
-    headers: { cookie: deployment.cookie, "x-librepaper-client": "1" },
-  });
-  const body = await response.json();
-  assert.ok(response.ok, `snapshot ${slug}: ${response.status} ${JSON.stringify(body)}`);
-  return body;
-}
-
 function stableIds(snapshotBody) {
   const ids = Object.fromEntries(Object.entries(snapshotBody.files || {}).map(([path, entry]) => [path, entry.id]));
   assert.ok(Object.keys(ids).length > 0, "the snapshot exposes file entries");
@@ -62,7 +53,7 @@ async function openPaper(slug, expected) {
 async function writeAndWait(slug, text) {
   await page.insert(text, true);
   await until("exact source in server snapshot", async () => {
-    const body = await snapshot(slug);
+    const body = await deployment.snapshot(slug);
     return Object.values(body.texts || {}).includes(text);
   });
 }
@@ -92,7 +83,7 @@ async function main() {
   const pendingDraft = () => page.evaluate(`JSON.parse(localStorage.getItem(${JSON.stringify(`librepaper-submissions-${slug}`)} ) || "[]")
     .some((item) => item.message?.body === ${JSON.stringify(pendingMessage.body)} && item.message?.temp_id === ${JSON.stringify(pendingId)})`);
   assert.equal(await pendingDraft(), true, "the unsent comment remains pending in the profile");
-  const initial = await snapshot(slug);
+  const initial = await deployment.snapshot(slug);
   const ids = stableIds(initial);
 
   // Candidate upgrade. The same listener, database, browser profile and
@@ -105,7 +96,7 @@ async function main() {
   assert.notEqual(candidateBundleUrl, previousBundleUrl, "candidate uses a different reader bundle");
   assert.equal(await pendingDraft(), true, "the pending submission survives the candidate restart");
   await writeAndWait(slug, candidateEdit);
-  const afterCandidate = await snapshot(slug);
+  const afterCandidate = await deployment.snapshot(slug);
   assert.deepEqual(stableIds(afterCandidate), ids, "candidate keeps the existing file ids");
   assert.ok(Object.values(afterCandidate.texts || {}).includes(candidateEdit), "candidate edit is durable");
 
@@ -115,13 +106,13 @@ async function main() {
   await openPaper(slug, "Edited by the candidate.");
   assert.equal(await readerBundleUrl(page), previousBundleUrl, "rollback restores the previous reader bundle");
   assert.equal(await pendingDraft(), true, "the pending submission survives rollback");
-  const afterRollback = await snapshot(slug);
+  const afterRollback = await deployment.snapshot(slug);
   assert.deepEqual(stableIds(afterRollback), ids, "rollback keeps the existing file ids");
   assert.ok(Object.values(afterRollback.texts || {}).includes(candidateEdit), "candidate edit remains after rollback");
 
   await writeAndWait(slug, rollbackEdit);
   assert.equal(await pendingDraft(), true, "the pending submission remains available after the new edit");
-  const afterRollbackEdit = await snapshot(slug);
+  const afterRollbackEdit = await deployment.snapshot(slug);
   assert.deepEqual(stableIds(afterRollbackEdit), ids, "post-rollback edit keeps the existing file ids");
   assert.ok(Object.values(afterRollbackEdit.texts || {}).includes(rollbackEdit), "post-rollback edit is durable");
   console.log("workspace rollback e2e: same-profile previous -> candidate -> previous preserved text and file ids");

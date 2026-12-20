@@ -10,15 +10,6 @@ let deployment;
 let browser;
 let context;
 
-async function snapshot(slug) {
-  const response = await fetch(new URL(`/api/documents/${slug}/snapshot`, deployment.base), {
-    headers: { cookie: deployment.cookie, "x-librepaper-client": "1" },
-  });
-  const body = await response.json();
-  assert.ok(response.ok, `snapshot: ${response.status} ${JSON.stringify(body)}`);
-  return Object.values(body.texts || {});
-}
-
 async function main() {
   const binary = process.argv[2] || deploymentBinary();
   deployment = await startDeployment({ label: "workspace_offline_revocation", binary, handle: "revocation-owner", name: "Revocation Owner" });
@@ -75,7 +66,7 @@ async function runRevocationRound(mode, peerCookie) {
   await disconnectRoom(peer);
   await peer.locator(".presence-offline").waitFor({ state: "visible", timeout: 60000 });
 
-  const originalTexts = await snapshot(project.slug);
+  const originalTexts = Object.values((await deployment.snapshot(project.slug)).texts || {});
   const original = originalTexts.find((text) => text.includes("Original text."));
   assert.ok(original, "owner snapshot contains original source");
   if (mode === "Visual") {
@@ -138,7 +129,7 @@ async function runRevocationRound(mode, peerCookie) {
   const editable = editor.or(peer.locator('.pm-paper .ProseMirror[contenteditable="true"]'));
   await until("revocation removes both editable surfaces", async () => (await editable.count()) === 0, 60000);
   assert.equal(updates, 0, "a reconnect never sends the pending edit after revocation");
-  assert.deepEqual(await snapshot(project.slug), originalTexts, "offline edit did not reach the server snapshot");
+  assert.deepEqual(Object.values((await deployment.snapshot(project.slug)).texts || {}), originalTexts, "offline edit did not reach the server snapshot");
   console.log(`workspace-offline-revocation (${mode}): revoked peer sent no pending bytes and lost editor access`);
 }
 

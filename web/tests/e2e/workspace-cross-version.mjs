@@ -34,15 +34,6 @@ function switchBinary(binary) {
   symlinkSync(binary, executableLink);
 }
 
-async function snapshot(slug) {
-  const response = await fetch(new URL(`/api/documents/${slug}/snapshot`, deployment.base), {
-    headers: { cookie: deployment.cookie, "x-librepaper-client": "1" },
-  });
-  const body = await response.json();
-  assert.ok(response.ok, `snapshot ${slug}: ${response.status} ${JSON.stringify(body)}`);
-  return body;
-}
-
 async function editParagraph(page, paragraph, text) {
   await until(`paragraph available for edit: ${paragraph}`, () => page.evaluate(`(() => {
     const line = [...document.querySelectorAll(".cm-line")].find((node) => node.textContent.includes(${JSON.stringify(paragraph)}));
@@ -105,7 +96,7 @@ async function main() {
       await page.evaluate('Boolean(document.querySelector("nav .presence") && !document.querySelector("nav .presence .presence-offline"))')
       && (await page.text()).includes("Second paragraph stays independent."));
   }
-  const beforeEdits = await snapshot(slug);
+  const beforeEdits = await deployment.snapshot(slug);
   assert.ok(Object.values(beforeEdits.texts || {}).includes(original), "server snapshot starts from the original source");
   await Promise.all([
     editParagraph(oldPage, "First paragraph stays independent.", oldText),
@@ -114,7 +105,7 @@ async function main() {
   const expected = original.replace("First paragraph stays independent.", `First paragraph stays independent. ${oldText}`)
     .replace("Second paragraph stays independent.", `Second paragraph stays independent. ${newText}`);
   await until("both independent edits are saved", async () => {
-    const body = await snapshot(slug);
+    const body = await deployment.snapshot(slug);
     return Object.values(body.texts || {}).includes(expected);
   }, 90000);
 
@@ -126,12 +117,12 @@ async function main() {
   // both clients after the room sockets were closed.
   await deployment.restart();
   await until("both edits converge in the saved snapshot", async () => {
-    const body = await snapshot(slug);
+    const body = await deployment.snapshot(slug);
     return Object.values(body.texts || {}).includes(expected);
   }, 90000);
   await until("previous-version page converges exactly", async () => await editorSource(oldPage) === expected, 90000);
   await until("candidate-version page converges exactly", async () => await editorSource(newPage) === expected, 90000);
-  assert.ok(Object.values((await snapshot(slug)).texts || {}).includes(expected), "server snapshot contains the exact converged source");
+  assert.ok(Object.values((await deployment.snapshot(slug)).texts || {}).includes(expected), "server snapshot contains the exact converged source");
   assert.equal(await readerBundleUrl(oldPage), oldBundleUrl, "previous client stayed loaded");
   console.log("workspace cross-version e2e: previous and candidate clients converged after independent edits and reconnect");
 }

@@ -48,18 +48,9 @@ async function describeBinary(input) {
   return { path, sha256: hash.digest("hex") };
 }
 
-async function snapshot(deployment, slug) {
-  const response = await fetch(new URL(`/api/documents/${slug}/snapshot`, deployment.base), {
-    headers: { cookie: deployment.cookie, "x-librepaper-client": "1" },
-    signal: AbortSignal.timeout(5000),
-  });
-  if (!response.ok) throw new Error(`Snapshot for ${slug} returned HTTP ${response.status}.`);
-  return response.json();
-}
-
 async function exactSnapshot(deployment, slug, path, expected) {
   return until(`exact server source at ${path}`, async () => {
-    const body = await snapshot(deployment, slug);
+    const body = await deployment.snapshot(slug, AbortSignal.timeout(5000));
     return body.texts?.[path] === expected ? body : false;
   });
 }
@@ -143,7 +134,7 @@ async function captureRun(browser, runName, binary) {
     if (!deployment || deployment.unavailable) throw new Error(deployment?.unavailable || `No executable at ${binary.path}`);
     const { slug } = await deployment.publish({ title, source_format: "markdown", source });
     run.trace.push("Published the fixture");
-    const initial = await snapshot(deployment, slug);
+    const initial = await deployment.snapshot(slug, AbortSignal.timeout(5000));
     assert.deepEqual(initial.texts, { [path]: source }, "exact seeded source and path");
     const id = initial.files?.[path]?.id;
     assert.ok(id, "the seeded text has a stable file ID");

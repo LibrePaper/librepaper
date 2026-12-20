@@ -16,15 +16,6 @@ let context;
 let scratch;
 let executable;
 
-async function snapshot(slug) {
-  const response = await fetch(new URL(`/api/documents/${slug}/snapshot`, deployment.base), {
-    headers: { cookie: deployment.cookie, "x-librepaper-client": "1" },
-  });
-  const body = await response.json();
-  assert.ok(response.ok, `snapshot ${slug}: ${response.status} ${JSON.stringify(body)}`);
-  return body;
-}
-
 function texts(snapshotBody) { return Object.values(snapshotBody.texts || {}); }
 
 async function switchBinary(binary) {
@@ -161,7 +152,7 @@ async function runDowngradeRound(mode, accountId, peerCookie) {
   const editor = page.locator(".cm-content");
   await editor.waitFor({ state: "visible", timeout: 60000 });
   const initialTimeOrigin = await page.evaluate(() => performance.timeOrigin);
-  const initial = await snapshot(slug);
+  const initial = await deployment.snapshot(slug);
   const originalText = texts(initial).find((text) => text.includes("Original text."));
   assert.ok(originalText, "server snapshot contains original Markdown");
 
@@ -202,7 +193,7 @@ async function runDowngradeRound(mode, accountId, peerCookie) {
   await reader.frameLocator("iframe").getByText("Original text.", { exact: true }).first().waitFor({ state: "visible", timeout: 60000 });
   const editable = editor.or(page.locator('.pm-paper .ProseMirror[contenteditable="true"]'));
   assert.equal(await editable.count(), 0, "commenter Reader has no editable Source or Visual editor");
-  assert.deepEqual(texts(await snapshot(slug)).sort(), texts(initial).sort(), "offline edit did not reach the server snapshot");
+  assert.deepEqual(texts(await deployment.snapshot(slug)).sort(), texts(initial).sort(), "offline edit did not reach the server snapshot");
 
   assert.equal(updates, 0, "the browser sends no document updates after the server downgrades the account");
 
@@ -221,9 +212,9 @@ async function runDowngradeRound(mode, accountId, peerCookie) {
   await until("recovered local offline edit", async () => (await editorLines()).includes("Pending offline edit."), 60000);
   const recovered = await editorLines();
   assert.equal(recovered, offlineEdit, "restoring editor access recovers the exact pending source");
-  await until("recovered edit in server snapshot", async () => texts(await snapshot(slug)).includes(offlineEdit), 60000);
+  await until("recovered edit in server snapshot", async () => texts(await deployment.snapshot(slug)).includes(offlineEdit), 60000);
   const expectedTexts = texts(initial).map((text) => text === originalText ? offlineEdit : text);
-  assert.deepEqual(texts(await snapshot(slug)).sort(), expectedTexts.sort(), "server snapshot has exactly one copy of the recovered edit");
+  assert.deepEqual(texts(await deployment.snapshot(slug)).sort(), expectedTexts.sort(), "server snapshot has exactly one copy of the recovered edit");
   await page.close();
   console.log(`workspace-offline-role (${mode}): browser sent no pending bytes during the server-side downgrade and restored editor recovered the exact local edit`);
 }
@@ -270,7 +261,7 @@ async function runSuggesterRound(accountId, peerCookie, rollback = null) {
     await page.keyboard.insertText(text);
     await until("inserted " + text.trim(), async () => (await target.innerText()).includes(text));
   };
-  const serverText = async () => texts(await snapshot(slug)).find(text => text.includes("Ordinary line."));
+  const serverText = async () => texts(await deployment.snapshot(slug)).find(text => text.includes("Ordinary line."));
   const metadata = `**/api/documents/${slug}`;
   const stateScopes = () => page.evaluate(async id => {
     const database = await new Promise((resolve, reject) => {

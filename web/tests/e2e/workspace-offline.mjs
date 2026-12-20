@@ -25,15 +25,6 @@ let profile;
 let context;
 let page;
 
-async function snapshot(slug) {
-  const response = await fetch(new URL(`/api/documents/${slug}/snapshot`, deployment.base), {
-    headers: { cookie: deployment.cookie, "x-librepaper-client": "1" },
-  });
-  const body = await response.json();
-  assert.ok(response.ok, `snapshot ${slug}: ${response.status} ${JSON.stringify(body)}`);
-  return body;
-}
-
 function textIn(snapshotBody) {
   return Object.values(snapshotBody.texts || {}).find((text) => typeof text === "string");
 }
@@ -137,7 +128,7 @@ async function main() {
   const expected = `${expectedVisual}${firstEdit}\n`;
   await until("offline editor has exact source", async () => await editorText() === expected, 15000);
 
-  assert.equal(textIn(await snapshot(slug)), original);
+  assert.equal(textIn(await deployment.snapshot(slug)), original);
   await page.reload();
   await until("local source before room reconnect", async () => await editorText() === expected, 20000);
   await append(reloadEdit);
@@ -150,7 +141,7 @@ async function main() {
   await page.locator(".cm-content").waitFor({ state: "visible", timeout: 20000 });
   await until("full offline reload hydrates all edits", async () => await editorText() === expectedAfterReload, 20000);
   assert.equal(await page.evaluate(() => navigator.onLine), false);
-  assert.equal(textIn(await snapshot(slug)), original, "offline edits still exist only in this profile");
+  assert.equal(textIn(await deployment.snapshot(slug)), original, "offline edits still exist only in this profile");
 
   await append(crashEdit);
   await requestOfflineStatus();
@@ -171,7 +162,7 @@ async function main() {
   await page.locator(".cm-content").waitFor({ state: "visible" });
   await until("offline page recovers exact source after renderer crash", async () => await editorText() === expectedAfterCrash, 20000);
   assert.equal(await page.evaluate(() => navigator.onLine), false);
-  assert.equal(textIn(await snapshot(slug)), original, "renderer crash recovery leaves offline edits undelivered");
+  assert.equal(textIn(await deployment.snapshot(slug)), original, "renderer crash recovery leaves offline edits undelivered");
 
   // Closing the persistent context exits Chromium and leaves the profile on disk.
   await context.close();
@@ -181,14 +172,14 @@ async function main() {
   await page.goto(pageUrl(slug));
   await waitOfflineBadgeSustained();
   await until("browser restart hydrates all local edits", async () => await editorText() === expectedAfterCrash, 20000);
-  assert.equal(textIn(await snapshot(slug)), original, "relaunch leaves offline edits undelivered");
+  assert.equal(textIn(await deployment.snapshot(slug)), original, "relaunch leaves offline edits undelivered");
 
   // Let the room reconnect automatically without another reload.
   await restoreRoom(page);
   await until("room reconnects", () => page.locator("nav .presence .presence-offline").count().then((count) => count === 0), 30000);
-  await until("exact source reaches server", async () => textIn(await snapshot(slug)) === expectedAfterCrash, 30000);
+  await until("exact source reaches server", async () => textIn(await deployment.snapshot(slug)) === expectedAfterCrash, 30000);
   await until("reconnected editor converges exactly", async () => await editorText() === expectedAfterCrash, 30000);
-  assert.equal(textIn(await snapshot(slug)), expectedAfterCrash, "server snapshot contains the exact recovered text");
+  assert.equal(textIn(await deployment.snapshot(slug)), expectedAfterCrash, "server snapshot contains the exact recovered text");
   console.log("workspace offline e2e: disconnected edits survived reload, renderer crash and browser restart, then converged after reconnect");
 }
 

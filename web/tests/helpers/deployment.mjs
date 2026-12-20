@@ -222,6 +222,15 @@ export async function startDeployment({
       launch();
       await ready();
     },
+    async snapshot(slug, signal) {
+      const response = await fetch(new URL(`/api/documents/${slug}/snapshot`, base), {
+        headers: { cookie, "x-librepaper-client": "1" },
+        signal,
+      });
+      if (response.ok) return response.json();
+      const body = await response.text();
+      throw new Error(`snapshot ${slug}: HTTP ${response.status} ${body}`);
+    },
     async publish(body) {
       const response = await fetch(`${base}/api/documents`, {
         method: "POST",
