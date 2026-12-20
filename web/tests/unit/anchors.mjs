@@ -693,6 +693,53 @@ test("undoing a redone padded paste still restores the original cut", () => {
   assert.deepEqual([restored.anchors[0].from, restored.anchors[0].to, restored.anchors[0].detached], [4, 7, false]);
 });
 
+for (const pasteBeforeCut of [true, false]) {
+  test(`grouped padded paste ${pasteBeforeCut ? "before" : "after"} the cut restores the anchor on each undo`, () => {
+    const memory = new MoveMemory();
+    const original = "one two three";
+    const from = original.indexOf("two");
+    const to = from + "two".length;
+    const padded = "two ";
+    const cut = planOne(original, [anchorOn("a1", from, to, "two")], [{ from, to, insert: "" }], memory);
+    const pasteAt = pasteBeforeCut ? 0 : cut.after.length;
+    const pasted = planOne(cut.after, cut.anchors, [{ from: pasteAt, to: pasteAt, insert: padded }], memory);
+
+    const restoreAt = pasteBeforeCut ? from + padded.length : from;
+    const restoreCut = { from: restoreAt, to: restoreAt, insert: "two" };
+    const removePaste = { from: pasteAt, to: pasteAt + padded.length, insert: "" };
+    const undo = pasteBeforeCut ? [removePaste, restoreCut] : [restoreCut, removePaste];
+    const redoAt = pasteBeforeCut ? 0 : original.length;
+    const cutAgain = { from, to, insert: "" };
+    const pasteAgain = { from: redoAt, to: redoAt, insert: padded };
+    const redo = pasteBeforeCut ? [pasteAgain, cutAgain] : [cutAgain, pasteAgain];
+    const history = (file, edits) => planOperation(
+      [{ fileId: "f1", before: file.after, anchors: file.anchors, edits }], memory, { fromHistory: true },
+    ).files[0];
+
+    const restored = history(pasted, undo);
+    assert.equal(restored.after, original);
+    assert.deepEqual([restored.anchors[0].from, restored.anchors[0].to, restored.anchors[0].detached], [from, to, false]);
+    const movedAgain = history(restored, redo);
+    assert.equal(movedAgain.after, pasted.after);
+    assert.deepEqual([movedAgain.anchors[0].from, movedAgain.anchors[0].to, movedAgain.anchors[0].detached],
+      [pasteAt, pasteAt + 3, false]);
+    const restoredAgain = history(movedAgain, undo);
+    assert.equal(restoredAgain.after, original);
+    assert.deepEqual([restoredAgain.anchors[0].from, restoredAgain.anchors[0].to, restoredAgain.anchors[0].detached],
+      [from, to, false]);
+  });
+}
+
+test("manually repasting at another site keeps the original cut reversible", () => {
+  const { change, insert, unpasted } = paddedPasteHistory();
+  const destination = unpasted.after.length;
+  const pastedAgain = change(unpasted, destination, destination, insert);
+  const undoneAgain = change(pastedAgain, destination, destination + insert.length, "", true);
+  const restored = change(undoneAgain, 4, 4, "two", true);
+  assert.equal(restored.after, "one two three");
+  assert.deepEqual([restored.anchors[0].from, restored.anchors[0].to, restored.anchors[0].detached], [4, 7, false]);
+});
+
 test("undo of a padded move consumes both matches for the same deletion", () => {
   const { change, unpasted } = paddedPasteHistory();
   const original = change(unpasted, 4, 4, "two", true);

@@ -331,7 +331,8 @@ export function planOperation(files, memory, { context = CONTEXT_UNITS, foreign 
             if (a.from !== from || a.to !== to) moved.add(a);
           }
         }
-        if (held.length > 0) memory.remember(deleted, held, { fileId: w.fileId, at: ef }, fromHistory);
+        // A grouped history delta addresses the text before any of its edits.
+        if (held.length > 0) memory.remember(deleted, held, { fileId: w.fileId, at: edit.from }, fromHistory);
       }
       // Earlier insertions of this batch follow this edit, in running coordinates.
       followInserts(w.inserts, ef, et, n);
@@ -437,11 +438,10 @@ export function planOperation(files, memory, { context = CONTEXT_UNITS, foreign 
         if (applied) {
           claimed.push({ from: hit.at, to: hit.at + hit.length });
           // A complete padded paste can be undone back to its original cut.
-          // Redoing that exact paste reestablishes the same provenance.
+          // Pasting that exact text again reestablishes the same provenance.
           const paste = { fileId: w.fileId, at: ins.at };
           if (applied === entry.held.length && hit.shift === 0) {
-            if (entry.restore && fromHistory && entry.cut?.fileId === paste.fileId &&
-                entry.cut.at === paste.at && ins.text === entry.text) {
+            if (entry.restore && ins.text === entry.text) {
               memory.rememberPaddedPaste({ paste, text: ins.text, held: entry.held, restore: entry.restore });
             } else if (entry.cut && ins.text.length > entry.text.length &&
                 entry.held.every(h => !h.side && h.offset === 0 && h.text === entry.text) &&
