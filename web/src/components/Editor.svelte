@@ -701,7 +701,7 @@
       applySourceFileEdits(doc, showing, byFile, (state, changes) => {
         if (!byFile.has(showing)) return null;
         if (!editable) return false;
-        return state.update({ changes, userEvent: "input.rename", scrollIntoView: true });
+        return checkedSourceTransaction(state, changes, { userEvent: "input.rename", scrollIntoView: true });
       });
     },
   };
@@ -761,11 +761,21 @@
     return { accepted, committed };
   }
 
+  /**
+   * Refuse the batch if an editor filter alters the intended source text.
+   * @param {import("@codemirror/state").EditorState} state
+   * @param {import("@codemirror/state").ChangeSet} changes
+   * @param {import("@codemirror/state").TransactionSpec} spec
+   */
+  function checkedSourceTransaction(state, changes, spec) {
+    const transaction = state.update({ ...spec, changes });
+    return transaction.newDoc.eq(changes.apply(state.doc)) ? transaction : false;
+  }
+
   function applySourceBibliographyEdits(doc, activeFile, edits, bias) {
     return applySourceFileEdits(doc, activeFile, edits, (state, changes) => {
       if (changes.empty) return null;
-      const transaction = state.update({ changes, selection: state.selection.map(changes, bias ?? -1) });
-      return transaction.newDoc.eq(changes.apply(state.doc)) ? transaction : false;
+      return checkedSourceTransaction(state, changes, { selection: state.selection.map(changes, bias ?? -1) });
     }).accepted;
   }
 
@@ -2049,12 +2059,10 @@
         selection = expansion.newSelection;
         effects = expansion.effects;
       }
-      const transaction = state.update({
-        changes,
+      return checkedSourceTransaction(state, changes, {
         selection,
         effects: [...effects, EditorView.scrollIntoView(selection.main.head)],
       });
-      return transaction.newDoc.eq(changes.apply(state.doc)) ? transaction : false;
     });
     if (!finishInsert(capturedContext, submitted)) return false;
     // A picker that stays open keeps the keyboard.
