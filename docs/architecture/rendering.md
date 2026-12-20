@@ -13,7 +13,7 @@ Markdown, Quarto, Org, Typst and LaTeX are compiled in the browser by plain WebA
 
 Markdown, Quarto, Org and HTML produce flow HTML. LaTeX and Typst produce paged PDF. The deployment never renders or stores a compiler. The editor keeps the last successfully rendered page while an engine warms.
 
-Quarto previews, like Markdown, Org and authored HTML previews, use the house style in `web/src/styles/document.css`. LaTeXML and Typst pages replace their own stylesheets with it.
+Quarto previews, like Markdown, Org and authored HTML previews, use the house style in `web/src/styles/document.css`. LaTeXML and Typst pages replace their own stylesheets with it. The LaTeXML rules live in `web/src/styles/document-latexml.css`, which Visual mode also loads for the LaTeX blocks it draws.
 
 LaTeX engines and TeX Live packages are fetched from `latex/<sha256>/` on the mirror, pinned in `assets.lock`. The mirror is append-only, and files are content-addressed and kept in Cache Storage. An operator can set `[assets].mirror` in the server TOML to host a copy.
 
