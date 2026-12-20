@@ -179,12 +179,14 @@ async function main() {
   assert.equal(textIn(await deployment.snapshot(slug)), original, "server restart preserves only the original durable snapshot");
 
   // Let the room reconnect automatically without another reload.
-  await context.setOffline(false);
   await restoreRoom(page);
   await until("room reconnects", () => page.locator("nav .presence .presence-offline").count().then((count) => count === 0), 30000);
   await until("exact source reaches server", async () => textIn(await deployment.snapshot(slug)) === expectedAfterCrash, 30000);
   await until("reconnected editor converges exactly", async () => await editorText() === expectedAfterCrash, 30000);
   assert.equal(textIn(await deployment.snapshot(slug)), expectedAfterCrash, "server snapshot contains the exact recovered text");
+  // Close the client so it cannot resend updates after restart.
+  await context.close();
+  context = undefined;
   await deployment.restart();
   assert.equal(textIn(await deployment.snapshot(slug)), expectedAfterCrash, "exact recovered text survives a second server restart");
   console.log("workspace offline e2e: disconnected edits survived reload, renderer crash and browser restart, then converged across server restarts");
