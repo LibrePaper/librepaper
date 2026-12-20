@@ -1,0 +1,58 @@
+{
+  "profile": "release",
+  "duration_seconds": 600,
+  "is_full_length_run": true,
+  "editors": 3,
+  "postgres_version": "17.12",
+  "rows_written": 21,
+  "rows_per_minute": 2.099577487849972,
+  "relay_latency": {
+    "samples": 14838,
+    "p50_us": 10,
+    "p95_us": 79,
+    "p99_us": 101,
+    "max_us": 2568
+  },
+  "relay_accepted": 14838,
+  "relay_retried": 0,
+  "editor_terminal_reasons": [],
+  "projection_latency_first_us": 63540,
+  "projection_latency_warm": {
+    "samples": 50,
+    "p50_us": 0,
+    "p95_us": 0,
+    "p99_us": 0,
+    "max_us": 1
+  },
+  "cold_build_us": 65488,
+  "log_bytes": 3347828,
+  "expansion_measurement": {
+    "method": "many_documents_never_freed",
+    "sample_documents": 20,
+    "sample_log_bytes_total": 47610440,
+    "uploaded": {
+      "documents": 20,
+      "edits_each": 0,
+      "log_bytes": 20976320,
+      "rss_delta_bytes": 46600192,
+      "factor": 2.2215618373480193
+    },
+    "typed": {
+      "documents": 20,
+      "edits_each": 2000,
+      "log_bytes": 26634120,
+      "rss_delta_bytes": 60436480,
+      "factor": 2.2691374822971437
+    },
+    "rss_before_bytes": 42426368,
+    "rss_after_bytes": 149463040,
+    "rss_delta_bytes": 107036672,
+    "min_plausible_delta_bytes": 16777216,
+    "min_plausible_factor": 1.0,
+    "raw_factor": 2.248176492382763,
+    "failure_reason": null
+  },
+  "measured_expansion_factor": 2.248176492382763,
+  "configured_expansion_factor": 6,
+  "wal_bytes": 5635680
+}

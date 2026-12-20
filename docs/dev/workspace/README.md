@@ -3,7 +3,7 @@
 Reader composes project services and owns the browser page. Source, Visual, and Neovim through the CLI bridge share document behavior over Loro. The workspace changes preserve the server protocol, project data, and storage model.
 
 - Current contracts are in [sessions](session.md), [editing](editing.md), [rendering](rendering.md), and [Reader ownership](reader-ownership.md).
-- Release requirements are in [compatibility](compatibility.md) and the [work order](work-order.md). See [Stage 23](stage-23.md) for the latest implementation and evidence, and [Stage 22](stage-22.md) for the earlier qualification.
+- Release requirements are in [compatibility](compatibility.md) and the [work order](work-order.md). See [Stage 24](stage-24.md) for the latest qualification and [Stage 23](stage-23.md) and [Stage 22](stage-22.md) for earlier results.
 - Earlier results are in the [extraction notes](extraction.md). [Languages](languages.md) and [Git](git.md) cover independent work.
 
 ## Shape and ownership
@@ -71,6 +71,7 @@ Stages 0–9 established the safety probes and reader baseline, then moved lifec
 | 21 | Deployment inventory is shared by the suite and tier runners. The superseded browser pilot was removed. |
 | 22 | Local qualification recorded results for the combined implementation at its reviewed revision. [Qualification record](stage-22.md) |
 | 23 | The live binding and retained editing lifetime were simplified, offline recovery gained role-scoped caches and a recovery archive, and explicit Run and comparisons gained narrower owners. [Stage 23 evidence](stage-23.md) |
+| 24 | Deployment coverage expanded for discussion, history, access changes and cross-client editing. The qualification record includes reproduction commands and limits. [Stage 24](stage-24.md) |
 
 Use one rollback rule throughout. Revert the last change and release the prior compatible build. Test the return in the same browser profile with its IndexedDB, service worker, cached offline shell, and pending work intact. The prior build must open and deliver pending edits once. Preserve recoverable local bytes and reconcile later confirmed server edits. A server backup is for a demonstrated server data incident, with document-scoped repair where possible.
 
