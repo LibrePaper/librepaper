@@ -109,8 +109,8 @@ export const pilot = [
     name: "delete delta rows without folding them into the compacted snapshot",
     file: "src/lib/offline-persistence.js",
     suites: [offline],
-    before: "merging.import(new Uint8Array(current.snapshot));\n              for (const item of pending) merging.import(new Uint8Array(item.update));",
-    after: "merging.import(new Uint8Array(current.snapshot));",
+    before: "const { scratch, unresolved } = loadStoredCopy(current, pending);",
+    after: "const { scratch, unresolved } = loadStoredCopy(current, []);",
   },
   {
     name: "skip the first byte of each update chunk",
