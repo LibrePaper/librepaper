@@ -7,7 +7,20 @@ import { loadOrgSyntaxForTests } from "../helpers/org-syntax.mjs";
 import { loadTypstSyntaxForTests } from "../helpers/typst-syntax.mjs";
 import { loadCorpus, readCorpusSource, selectedEntries } from "../helpers/visual-tokens.mjs";
 
-const entries = selectedEntries(loadCorpus());
+const markdownExamples = new Map([
+  ["docs/examples/tutorial-markdown/librepaper.md", "Welcome to LibrePaper. Edit this sentence in the browser"],
+  ["docs/examples/tutorial-markdown/todo.md", "Tasks are ordinary Markdown list items with a box."],
+  ["docs/examples/tutorial-markdown/sections/rendering.md", "Where rendering happens"],
+  ["web/src/templates/article/markdown/main.md", "This is an abstract of your research."],
+  ["web/src/templates/blank/markdown/main.md", "{{title}}"],
+  ["web/src/templates/homework/markdown/main.md", "Solve the following equation:"],
+  ["web/src/templates/letter/markdown/main.md", "I am writing to you regarding the matter discussed above."],
+  ["web/src/templates/todo/markdown/main.md", "Click a box to cycle its state."],
+]);
+const entries = selectedEntries([
+  ...loadCorpus(),
+  ...Array.from(markdownExamples.keys(), path => ({ language: "markdown", path })),
+]);
 if (entries.some(entry => entry.language === "org")) await loadOrgSyntaxForTests();
 if (entries.some(entry => entry.language === "typst")) await loadTypstSyntaxForTests();
 
@@ -23,6 +36,7 @@ const templateProse = new Map([
   ["tufte/main", "Every mark on a page should earn its place"],
 ]);
 const editableExamples = new Map([
+  ...markdownExamples,
   ["docs/examples/tutorial-quarto/librepaper.qmd", "Welcome to LibrePaper. Edit this sentence in the browser"],
   ["docs/examples/tutorial-quarto/sections/rendering.qmd", "Where rendering happens"],
   ["web/src/templates/article/quarto/main.qmd", "This is the introduction section."],
@@ -135,5 +149,23 @@ if (latexEdge) {
     const snapshot = parseDocument(readCorpusSource(latexEdge), "latex");
     const field = snapshot.fields.find(field => field.kind === "heading" && field.text === "Unnumbered");
     assertEdit(snapshot, field, "An unnumbered heading");
+  });
+}
+
+const markdownEdge = entries.find(entry => entry.path.endsWith("/edge/edge.md"));
+if (markdownEdge) {
+  test("Visual Markdown edits a corpus table cell without changing its alignment markers", () => {
+    const snapshot = parseDocument(readCorpusSource(markdownEdge), "markdown");
+    const field = snapshot.fields.find(field => field.kind === "cell" && field.text === "alpha");
+    assertEdit(snapshot, field, "gamma");
+  });
+}
+
+const quartoR = entries.find(entry => entry.path === "web/tests/fixtures/quarto/r.qmd");
+if (quartoR) {
+  test("Visual Quarto edits an R figure caption without changing its cell", () => {
+    const snapshot = parseDocument(readCorpusSource(quartoR), "quarto");
+    const field = snapshot.fields.find(field => field.caption && field.text === "The original sequence.");
+    assertEdit(snapshot, field, "The measured sequence.");
   });
 }
