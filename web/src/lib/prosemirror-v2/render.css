@@ -18,3 +18,10 @@
   font: 1rem/1.5 var(--lp-sans);
   text-align: center;
 }
+/* A reference or citation the preview resolved: the same chip as other inline source objects. */
+.pmv2-content span.pmv2-resolved {
+  padding-inline: .25em;
+  border-radius: 3px;
+  background: var(--lp-code-bg);
+  color: var(--lp-code-ink);
+}

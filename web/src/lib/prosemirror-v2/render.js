@@ -5,6 +5,7 @@ import { projectComments } from "../prosemirror-shared/comments.js";
 import "katex/dist/katex.min.css";
 import katexCss from "katex/dist/katex.min.css?inline";
 import "./render.css";
+import { resolvedText } from "./resolved.js";
 
 const renders = new WeakMap();
 // Keep KaTeX descendants outside the editable DOM traversal when the browser moves the caret.
@@ -48,10 +49,10 @@ export function mathObject({ source, format, inline }) {
  * Render only presentation, never native source or owner identity.
  * @param {HTMLElement} dom Dedicated object-content element; its listeners stay with the caller.
  * @param {{source: string, format: string, inline: boolean, presentation?: string | null, displayText?: string | null, count?: number | null}} object
- * @param {{renderTypst?: (source: string, options: {inline: boolean, signal: AbortSignal}) => string | null | Promise<string | null>}} options
+ * @param {{renderTypst?: (source: string, options: {inline: boolean, signal: AbortSignal}) => string | null | Promise<string | null>, resolved?: import("./resolved.js").Resolved | null}} options
  * @returns {() => void} Invalidate pending work without clearing a newer render.
  */
-export function renderObject(dom, object, { renderTypst } = {}) {
+export function renderObject(dom, object, { renderTypst, resolved = null } = {}) {
   renders.get(dom)?.();
   const controller = new AbortController();
   let active = true;
@@ -80,12 +81,15 @@ export function renderObject(dom, object, { renderTypst } = {}) {
   dom.classList.toggle("pmv2-latex-logo", Boolean(logo));
   dom.classList.toggle("pmv2-source-chip", object.presentation === "source-chip");
   dom.classList.toggle("pmv2-latex-tie", object.presentation === "tie");
+  dom.classList.remove("pmv2-resolved");
   if (makeTitle) dom.title = editSource;
   else dom.removeAttribute("title");
   dom.setAttribute("aria-label", label ?? editSource);
   const fallback = () => {
     if (!active) return;
-    dom.textContent = makeTitle ? "✎" : (logo ?? label ?? object.displayText ?? object.source);
+    // Native source stays discoverable through the title and accessible description.
+    const plain = object.inline && !logo && !label && !makeTitle && object.presentation !== "org-source" ? resolvedText(object.source, object.format, resolved) : null;
+    dom.textContent = makeTitle ? "✎" : (logo ?? label ?? plain ?? object.displayText ?? object.source);
     if (orgSource) {
       const code = dom.ownerDocument.createElement("code");
       code.textContent = dom.textContent;
@@ -101,7 +105,11 @@ export function renderObject(dom, object, { renderTypst } = {}) {
       dom.replaceChildren(...(logo === "LaTeX" ? ["L", letter("a")] : []), "T", letter("e"), "X");
     }
     dom.classList.remove("pmv2-rendered-math", "pmv2-rendered-display");
-    if (logo || makeTitle) dom.setAttribute("aria-description", logo ?? object.source);
+    if (plain != null) {
+      dom.classList.add("pmv2-resolved");
+      dom.title = object.source;
+      dom.setAttribute("aria-description", object.source);
+    } else if (logo || makeTitle) dom.setAttribute("aria-description", logo ?? object.source);
     else dom.removeAttribute("aria-description");
   };
   const math = orgSource || object.presentation === "code" ? null : mathObject(object);

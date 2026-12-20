@@ -8,7 +8,7 @@
   import { VERBS } from "../lib/annotating.js";
   import { rankEntries, entryLabel, entryDetail } from "../lib/bibliography.js";
 
-  let { binding, format, spellcheck = false, project, subscribeProject = null, isActive = () => true, bibliography = [], keys = "default", review = null, recoveryDraft = null, quartoResults = null, resultsFiles = null, onCaret = () => {}, onEditInSource = null, canEditInSource = false, peers = [], onPresence = () => {}, onvisual = undefined } = $props();
+  let { binding, format, spellcheck = false, project, subscribeProject = null, isActive = () => true, bibliography = [], keys = "default", review = null, recoveryDraft = null, quartoResults = null, resultsFiles = null, resolved = null, onCaret = () => {}, onEditInSource = null, canEditInSource = false, peers = [], onPresence = () => {}, onvisual = undefined } = $props();
   // Capture the handle at mount. An outgoing keyed pane keeps its identity
   // even if Svelte updates its props before teardown.
   const mountedBinding = untrack(() => binding);
@@ -208,6 +208,7 @@
   }
 
   $effect(() => { const enabled = keys === "vim"; editor?.setVim?.(enabled); });
+  $effect(() => { const table = resolved; editor?.setResolved?.(table); });
   $effect(() => {
     const data = review ? { ...review, comments: review.comments, authors: review.authors, changes: review.changes, gaps: review.gaps } : {};
     editor?.setReview?.(data);
@@ -287,7 +288,7 @@
       searchOpen = false;
       editor = createAppEditor(host, {
         source: currentSource, format, project, subscribeProject, vim: keys === "vim",
-        quartoResults: currentQuartoResults(),
+        quartoResults: currentQuartoResults(), resolved,
         review, recoveryDraft,
         initialSourceSelection: selection,
         labels, onChange: plan => {
