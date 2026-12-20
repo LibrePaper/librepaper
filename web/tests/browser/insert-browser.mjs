@@ -330,9 +330,14 @@ window.sourceBatchAfterVisualCheck = async (keys) => {
   }, context, { focus: false });
   const afterInsert = sources();
   const caret = view().state.selection.main.head;
+  view().dispatch({ changes: { from: caret, insert: '!' }, userEvent: 'input.type' });
+  const afterTyping = sources();
   await component.editCommand('undo');
   await tick();
-  return { applied, afterInsert, caret, afterUndo: sources() };
+  const afterTypingUndo = sources();
+  await component.editCommand('undo');
+  await tick();
+  return { applied, afterInsert, caret, afterTyping, afterTypingUndo, afterUndo: sources() };
 };
 window.insertSetupOverlapCheck = async (surface) => {
   const path = surface + '-insert-overlap.md';
@@ -932,8 +937,10 @@ try {
       applied: true,
       afterInsert: [insertedSource, "Notes Also NEW end"],
       caret: insertedSource.length,
+      afterTyping: [insertedSource + "!", "Notes Also NEW end"],
+      afterTypingUndo: [insertedSource, "Notes Also NEW end"],
       afterUndo: ["Before AFTER prior", "Notes OLD end"],
-    }, `After switching from Visual to Source with ${keys} keys, Insert normalizes CRLF and one undo restores both files while preserving the prior edit`);
+    }, `After switching from Visual to Source with ${keys} keys, Insert normalizes CRLF and undo reverses typing and the two-file Insert in separate steps`);
   }
   assert.deepEqual(await evaluate("partiallyWrittenInsertCheck()"), {
     failure: "The insertion stopped before finishing. Changes already made are preserved.",
