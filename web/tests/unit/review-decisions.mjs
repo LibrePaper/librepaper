@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { LoroDoc, LoroText } from "loro-crdt";
 import {
@@ -138,3 +139,40 @@ test("rejecting a tracked deletion restores a detached anchor into an uncached f
   assert.equal(statusOf(doc, anchor), "exact");
   assert.deepEqual([anchor.from, anchor.to], [4, 7]);
 });
+
+const restorationExamples = JSON.parse(
+  readFileSync(new URL("../fixtures/review-restoration.json", import.meta.url), "utf8"),
+);
+
+for (const example of restorationExamples) {
+  test(`bulk rejection restores the exact UTF-16 comment range for ${example.name}`, () => {
+    const { source, from, to, insert, pending_text, anchor_from, anchor_to, exact, prefix, suffix } = example;
+    const { doc, text, anchors, anchorMemory, decisions, track } = review(source);
+    createAnchor(doc, fileId, "c1", anchor_from, anchor_to, { exact, prefix, suffix });
+    doc.commit();
+    anchors.load(fileId);
+
+    const edit = { from, to, insert };
+    const row = track(edit, me);
+    const created = resolveFile(doc, fileId).gaps.flatMap((gap) =>
+      gap.fragments.map((fragment) => ({ id: fragment.id, text: fragment.text, at: gap.at })),
+    );
+    const fragments = fragmentRangesFor(source, [edit], created);
+    anchors.record([{ fileId, edits: [edit], fragments }], anchorMemory);
+    doc.commit({ origin: ANCHORS_ORIGIN });
+
+    assert.equal(text.toString(), pending_text);
+    const [detached] = resolveAnchors(doc, fileId);
+    assert.equal(detached.detached, true);
+    assert.equal(statusOf(doc, detached), "pending_deletion");
+
+    assert.equal(decisions.rejectChanges([row]), 1);
+    assert.equal(text.toString(), source);
+    assert.equal(resolveFile(doc, fileId).changes.length, 0);
+    const [restored] = anchors.get(fileId).anchors;
+    assert.equal(restored.id, "c1");
+    assert.equal(restored.detached, false);
+    assert.deepEqual([restored.from, restored.to], [anchor_from, anchor_to]);
+    assert.equal(statusOf(doc, restored), "exact");
+  });
+}

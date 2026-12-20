@@ -1,0 +1,28 @@
+[
+  {
+    "name": "deletion after a supplementary character",
+    "source": "🌿 Intro. Alpha beta gamma. Outro.",
+    "from": 10,
+    "to": 28,
+    "insert": "",
+    "pending_text": "🌿 Intro. Outro.",
+    "anchor_from": 16,
+    "anchor_to": 20,
+    "exact": "beta",
+    "prefix": "Alpha ",
+    "suffix": " gamma"
+  },
+  {
+    "name": "replacement covering supplementary characters",
+    "source": "A 😀 café 🍃 fin.",
+    "from": 2,
+    "to": 12,
+    "insert": "🍂 new",
+    "pending_text": "A 🍂 new fin.",
+    "anchor_from": 5,
+    "anchor_to": 12,
+    "exact": "café 🍃",
+    "prefix": "😀 ",
+    "suffix": " fin."
+  }
+]
