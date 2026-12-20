@@ -723,6 +723,7 @@
   function applySourceFileEdits(doc, activeFile, edits, prepareActive) {
     const sourceView = view;
     const owner = documentSession;
+    const history = editHistory;
     if (!sourceView || !owner || !canWriteOffscreen(doc) || sourceView.state.readOnly) return refusedReplacement;
     const activeText = getTextFromDoc(activeFile);
     const state = sourceView.state;
@@ -757,6 +758,7 @@
       }
       return true;
     });
+    if (committed) history?.isolateNextLocalEdit();
     if (accepted && tracked) pruneTrackedRecords(doc);
     return { accepted, committed };
   }
