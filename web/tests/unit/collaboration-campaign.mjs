@@ -355,14 +355,24 @@ async function minimize(schedule, failure) {
   return { ...schedule, operations };
 }
 
-test("seeded collaboration survives concurrent editing and delayed room delivery", async () => {
+function* campaignSeeds(defaultCount, defaultSeeds) {
   const first = Number(process.env.CAMPAIGN_SEED ?? 1);
-  const count = Number(process.env.CAMPAIGN_COUNT ?? (process.env.CAMPAIGN_SEED ? 1 : 8));
+  const count = Number(process.env.CAMPAIGN_COUNT ?? (process.env.CAMPAIGN_SEED === undefined ? defaultCount : 1));
   assert.ok(Number.isInteger(first) && first >= 0 && first < 2 ** 32, "CAMPAIGN_SEED is a uint32");
   assert.ok(Number.isSafeInteger(count) && count > 0, "CAMPAIGN_COUNT is a positive integer");
+  if (defaultSeeds && process.env.CAMPAIGN_SEED === undefined && process.env.CAMPAIGN_COUNT === undefined) {
+    for (const [index, seed] of defaultSeeds.entries()) yield { seed, index, count };
+    return;
+  }
 
   for (let index = 0; index < count; index++) {
     const seed = (first + Math.imul(index, 0x9e3779b9)) >>> 0;
+    yield { seed, index, count };
+  }
+}
+
+test("seeded collaboration survives concurrent editing and delayed room delivery", async () => {
+  for (const { seed, index, count } of campaignSeeds(8)) {
     const replay = process.env.CAMPAIGN_SCHEDULE;
     const schedule = replay ? JSON.parse(replay) : plan(seed);
     try {
@@ -506,7 +516,8 @@ async function projectIntent(seed) {
 
     const durable = vectorOf(room.session);
     await fresh.join(durable, encode(room.session.doc.export({ mode: "snapshot" })));
-    assert.equal(vectorOf(fresh.session), durable, "fresh replica reaches the persisted vector");
+    assert.equal(fresh.session.doc.oplogVersion().compare(room.session.doc.oplogVersion()), 0,
+      "fresh replica reaches the persisted vector");
     assertProject(fresh.session, "fresh replica from persisted snapshot");
   } finally {
     for (const { session } of [...clients, room, fresh]) session.leave();
@@ -514,15 +525,14 @@ async function projectIntent(seed) {
 }
 
 test("seeded project intents survive reconnect, concurrent directory edits, and undo", async () => {
-  const seeds = process.env.CAMPAIGN_SEED === undefined
-    ? [1, 24, 0x9e3779b9, 0xffffffff]
-    : [Number(process.env.CAMPAIGN_SEED)];
-  for (const seed of seeds) {
+  const defaults = [1, 24, 0x9e3779b9, 0xffffffff];
+  for (const { seed, index, count } of campaignSeeds(defaults.length, defaults)) {
     try {
       await projectIntent(seed);
     } catch (error) {
       const command = "node --experimental-transform-types --import ./tests/helpers/ts-resolve.mjs --test --test-name-pattern='seeded project intents' tests/unit/collaboration-campaign.mjs";
       throw new Error(`${error.message}\nSeed replay from web/: CAMPAIGN_SEED=${seed} ${command}`, { cause: error });
     }
+    if ((index + 1) % 10 === 0 && index + 1 < count) await setImmediate();
   }
 });

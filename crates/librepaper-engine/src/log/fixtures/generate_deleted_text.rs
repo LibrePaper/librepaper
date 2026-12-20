@@ -23,7 +23,8 @@ fn main() {
     doc.set_next_commit_message("save");
     doc.commit();
 
-    a.insert(5, " plus").unwrap();
+    a.delete(0, 1).unwrap();
+    a.insert(4, " plus").unwrap();
     doc.set_next_commit_message("edit A");
     doc.commit();
 

@@ -1,7 +1,9 @@
 `deleted-text.loro` is a synthetic full-history snapshot produced with the
 public Loro 1.16.0 API. Its snapshot-at-head writer exported only live
-container state. The operation log still includes file A's creation, its
-edit after the saved frontier, and its deletion. File B survives at the head.
+container state. After saving file A as `alpha`, the generator deletes its
+first character and appends ` plus`, leaving `lpha plus`. It then removes
+file A. The operation log retains all three changes. File B survives at the
+head.
 The fixture contains only the paths, IDs, and text in the generator.
 
 From the repository root, regenerate it with:

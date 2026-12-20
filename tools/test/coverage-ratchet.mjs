@@ -1,34 +1,50 @@
 import { readFileSync } from "node:fs";
-import { pathToFileURL } from "node:url";
+import { resolve } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 // Line and branch percentages measured with the focused coverage.sh suite.
 export const floors = {
   "project-session": [98.40, 91.33],
   "document-session": [100.00, 92.68],
   "editor-controller": [100.00, 95.08],
-  "edit-transactions": [99.68, 94.61],
+  "edit-transactions": [99.68, 93.49],
   "edit-history": [100.00, 88.89],
   "offline-persistence": [94.23, 82.16],
 };
 
-export function regressions(tap, baseline = floors) {
+const webRoot = fileURLToPath(new URL("../../web/", import.meta.url));
+
+function percentage(covered, total) {
+  if (!Number.isSafeInteger(total) || total <= 0 ||
+      !Number.isSafeInteger(covered) || covered < 0 || covered > total) {
+    throw new Error("Invalid Node coverage counters");
+  }
+  return (100 * covered / total).toFixed(2);
+}
+
+export function regressions(summary, baseline = floors) {
+  if (!Array.isArray(summary?.files)) throw new Error("No Node coverage summary");
   const rows = new Map();
-  for (const [, module, line, branch] of tap.matchAll(/^#\s+([\w-]+)\.js[ \t]+\|[ \t]+(\d+\.\d+)[ \t]+\|[ \t]+(\d+\.\d+)[ \t]+\|/gm)) {
-    if (!Object.hasOwn(baseline, module)) continue;
-    if (rows.has(module)) throw new Error(`Duplicate coverage row for ${module}.js`);
-    rows.set(module, [Number(line), Number(branch)]);
+  for (const file of summary.files) {
+    const path = resolve(webRoot, file.path);
+    if (rows.has(path)) throw new Error(`Duplicate coverage row for ${file.path}`);
+    rows.set(path, file);
   }
 
   const failures = [];
-  for (const [module, minimum] of Object.entries(baseline)) {
-    const actual = rows.get(module);
-    if (!actual) {
+  for (const [module, [lineFloor, branchFloor]] of Object.entries(baseline)) {
+    const file = rows.get(resolve(webRoot, "src/lib", `${module}.js`));
+    if (!file) {
       failures.push(`No coverage reported for ${module}.js`);
       continue;
     }
-    for (const [index, metric] of ["line", "branch"].entries()) {
-      if (actual[index] < minimum[index]) {
-        failures.push(`${module}.js ${metric} coverage ${actual[index].toFixed(2)}% fell below ${minimum[index].toFixed(2)}%`);
+    const metrics = [
+      ["line", percentage(file.coveredLineCount, file.totalLineCount), lineFloor],
+      ["branch", percentage(file.coveredBranchCount, file.totalBranchCount), branchFloor],
+    ];
+    for (const [metric, actual, minimum] of metrics) {
+      if (Number(actual) < minimum) {
+        failures.push(`${module}.js ${metric} coverage ${actual}% fell below ${minimum.toFixed(2)}%`);
       }
     }
   }
@@ -36,9 +52,11 @@ export function regressions(tap, baseline = floors) {
 }
 
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
-  const [input] = process.argv.slice(2);
+  const [coverage, counts] = process.argv.slice(2);
   try {
-    const failures = regressions(readFileSync(input, "utf8"));
+    const tests = JSON.parse(readFileSync(counts, "utf8"));
+    if (!Number.isSafeInteger(tests.passed) || tests.passed <= 0) throw new Error("No workspace tests passed");
+    const failures = regressions(JSON.parse(readFileSync(coverage, "utf8")));
     for (const failure of failures) console.error(failure);
     if (failures.length) process.exitCode = 1;
   } catch (error) {

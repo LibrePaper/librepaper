@@ -33,14 +33,14 @@ modules=(project-session document-session editor-controller edit-transactions ed
   for test_file in "${tests[@]}"; do
     [[ -s $test_file ]] || fail "Missing or empty workspace test: $test_file"
   done
-  node --experimental-transform-types --import ./tests/helpers/ts-resolve.mjs \
-    --experimental-test-coverage --test-reporter=tap "${includes[@]}" \
-    --test "${tests[@]}"
+  LIBREPAPER_WEB_COVERAGE="$output/web-coverage.json" \
+    LIBREPAPER_WEB_TESTS="$output/web-counts.json" \
+    node --experimental-transform-types --import ./tests/helpers/ts-resolve.mjs \
+      --experimental-test-coverage --test-reporter=../tools/test/coverage-wide.mjs \
+      "${includes[@]}" --test "${tests[@]}"
 ) | tee "$output/web.txt"
 
-node tools/test/coverage-ratchet.mjs "$output/web.txt"
-grep -Eq '^# pass [1-9][0-9]*$' "$output/web.txt" ||
-  fail "No workspace tests passed"
+node tools/test/coverage-ratchet.mjs "$output/web-coverage.json" "$output/web-counts.json"
 
 if [[ $web_only == true ]]; then
   exit 0

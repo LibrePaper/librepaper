@@ -130,7 +130,7 @@ async function main() {
   const authorId = deployment.postgres.seedRegisteredAccount({
     provider: "github", subject: `github:${authorHandle}`, handle: authorHandle, displayName: authorName,
   });
-  deployment.postgres.setDocumentGrant({ slug, accountId: authorId, role: "editor" });
+  deployment.postgres.setDocumentGrant({ slug, accountId: authorId, role: "suggester" });
   const authorCookie = sessionCookie({
     dataDirectory: deployment.data, accountId: authorId, handle: authorHandle, name: authorName,
   });
@@ -166,6 +166,7 @@ async function main() {
   assertPassage(await readAnchor(), unique, anchor.target.file_id);
   // The passage is unique when attached. A collaborator adds the duplicate
   // before the checkpoint so restore still has to distinguish the two copies.
+  deployment.postgres.setDocumentGrant({ slug, accountId: authorId, role: "editor" });
   reader = await browser("chromium", join(profileRoot, "reader"), port + 1);
   await installRoomOutage({
     addInitScript: script => reader.command("Page.addScriptToEvaluateOnNewDocument", { source: `(${script})()` }),

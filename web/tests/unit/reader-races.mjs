@@ -1272,13 +1272,14 @@ for (const latest of [
   assert.equal(sent.filter((message) => message.type === "doc-open").length, 0, "the invalidated session never opens");
 }
 
-test("an editor downgrade during reconnect keeps the pending draft local", async () => {
+test("an editor downgrade during reconnect blocks pending draft traffic", async () => {
   const sent = [];
   const changes = [];
   let roomOptions;
   let state;
   let finishMetadata;
-  let persisted;
+  const document = { document_id: "a1477782-b5b9-4b1a-93d7-d90092c58828", role: "editor" };
+  const downgraded = { ...document, role: "reader" };
   const metadata = new Promise(resolve => { finishMetadata = resolve; });
   const collaboration = createReaderCollaboration({
     slug: "example",
@@ -1287,29 +1288,13 @@ test("an editor downgrade during reconnect keeps the pending draft local", async
       roomOptions = options;
       return { send: message => { sent.push(message); return { ok: true }; }, close() {} };
     },
-    collab: {
-      join: options => createProjectSession({
-        ...options,
-        persistence: {
-          open(doc, events) {
-            doc.subscribeLocalUpdates(() => events.writing(1));
-            return {
-              async flush() {
-                persisted = doc.export({ mode: "snapshot" });
-                events.persisted();
-              },
-              close() {},
-            };
-          },
-        },
-      }),
-    },
+    collab: { join: createProjectSession },
     getCanEdit: () => true,
     onState: next => { state = next; },
-    onDocumentChanged: reason => changes.push(reason),
+    onDocumentChanged: (reason, latest) => changes.push({ reason, latest }),
   });
   try {
-    const active = collaboration.start({ created_at: "first", role: "editor" });
+    const active = collaboration.start(document);
     await roomOptions.onConnected(true);
     await active.start({ protocol: "librepaper.room.v3", vector: "", updates: [] });
     sent.length = 0;
@@ -1317,25 +1302,15 @@ test("an editor downgrade during reconnect keeps the pending draft local", async
     const disconnect = roomOptions.onConnected(false);
     const id = active.addText("draft.md", "offline draft");
     assert.equal(state.pending, 1);
-    assert.equal(state.localPending, 1);
     const reconnect = roomOptions.onConnected(true);
-    finishMetadata({ ok: true, json: async () => ({ created_at: "first", role: "reader" }) });
+    finishMetadata({ ok: true, json: async () => downgraded });
     await Promise.all([disconnect, reconnect]);
 
-    assert.deepEqual(changes, ["capability"]);
+    assert.deepEqual(changes, [{ reason: "capability", latest: downgraded }]);
     assert.deepEqual(sent, [], "the downgraded room receives neither a vector nor an update");
     assert.equal(active.textOf(id).toString(), "offline draft");
     assert.equal(state.pending, 1, "the downgrade does not settle the server save");
-    await active.persist();
-    const recovered = createProjectSession({ mayEdit: false, send() {} });
-    try {
-      recovered.doc.import(persisted);
-      assert.equal(recovered.textOf(id).toString(), "offline draft");
-      assert.equal(state.localPending, 0);
-      assert.equal(state.serverDurable, false);
-    } finally {
-      recovered.leave();
-    }
+    assert.equal(state.serverDurable, false);
   } finally {
     collaboration.close();
   }

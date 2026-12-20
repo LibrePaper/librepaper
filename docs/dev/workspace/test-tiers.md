@@ -33,17 +33,18 @@ node tools/test/tier.mjs failed /tmp/librepaper-browser.json
 
 The browser report includes per-file status, elapsed time, log paths, skip messages and replay commands. Logs and diagnostic artifacts stay in the run directory. Check skip messages for omitted paths within a passing file. The retry selector reruns unsuccessful or incomplete browser files from the report. A skipped or missing replay result fails the retry. Set a different output path to collect the retry alongside the initial failure. Paths that refer to the original report preserve that file. Use `tools/test/suite browser editor-browser.mjs` for a direct case selection and `LIBREPAPER_BROWSER_REQUIRE_DB=1` when the case needs the app binary and PostgreSQL. Set `LIBREPAPER_CHROMIUM` if the browser is outside PATH. The runner defaults to four workers. `LIBREPAPER_BROWSER_WORKERS` accepts 1 through 6 and cases with fixed-range ports or latency measurements can run exclusively.
 
-## Coverage and mutation pilots
+## Focused coverage and mutation testing
 
 ```sh
+tools/test/coverage.sh --web-only /tmp/librepaper-coverage
 rustup component add llvm-tools-preview
 tools/test/coverage.sh /tmp/librepaper-coverage
 node tools/test/mutations.mjs
 ```
 
-Prepare the web dependencies and generated messages first. Coverage writes Node reports for project session, edit transactions, edit history and offline persistence, plus a Rust report for the `librepaper-document` unit-test harness. The mutation pilot uses a temporary web copy to check whether selected assertions detect deliberate regressions. These commands are opt-in.
+Prepare the web dependencies and generated messages first. The focused suite collects Node coverage for project session, document session, editor controller, edit transactions, edit history and offline persistence. Each module has line and branch floors based on the measured baseline in `tools/test/coverage-ratchet.mjs`. Workspace qualification runs the same web gate in CI. The full coverage command also reports coverage for the `librepaper-document` Rust unit-test harness, including its inline test modules.
 
-Rust totals include inline test modules. The JavaScript figures cover only the four named modules. Use these results to find gaps alongside the matrix. Neither pilot sets a coverage threshold.
+The mutation harness uses a temporary copy of the web tree to check whether selected assertions catch deliberate regressions. Pass `--extended` to run the campaign used by the scheduled workspace qualification job.
 
 ## Comparing runs
 

@@ -26,13 +26,15 @@ import { LoroDoc, LoroText } from "loro-crdt";
 
 const encode = bytes => btoa(String.fromCharCode(...bytes));
 const delayed = new URLSearchParams(location.search).has("delayed");
+const markdown = location.pathname === "/docs/markdown-paper";
 const server = new LoroDoc();
-if (delayed) {
+if (delayed || markdown) {
+  const main = markdown ? "main.md" : "main.typ";
   const text = new LoroText();
-  text.insert(0, "= Run snapshot");
-  server.getMap("files").setContainer("main.typ", text);
-  server.getMap("paths").set("main.typ", "main.typ");
-  server.getMap("assets").set("figure.png", "a".repeat(64));
+  text.insert(0, markdown ? "# Markdown preview" : "= Run snapshot");
+  server.getMap("files").setContainer(main, text);
+  server.getMap("paths").set(main, main);
+  if (delayed) server.getMap("assets").set("figure.png", "a".repeat(64));
   server.commit();
 }
 
@@ -41,7 +43,7 @@ export function openRoom(_slug, {onMessage, onConnected}) {
   queueMicrotask(() => onConnected(true));
   return {
     send(message) {
-      if (delayed && message.type === "doc-open") queueMicrotask(() => {
+      if ((delayed || markdown) && message.type === "doc-open") queueMicrotask(() => {
         const vector = encode(server.oplogVersion().encode());
         const update = encode(server.export({ mode: "update" }));
         onMessage({type:"doc-state", protocol:"librepaper.room.v3", vector, durableVector:vector, updates:[update]});
@@ -70,7 +72,7 @@ globalThis.WebSocket = class {
 };
 const account = {name:'Tester',providers:[]};
 const params = new URLSearchParams(location.search);
-const format = params.get('format') === 'typst' ? 'typst' : 'quarto';
+const format = location.pathname === '/docs/markdown-paper' ? 'markdown' : params.get('format') === 'typst' ? 'typst' : 'quarto';
 // What the host's switches say: with host=off the server has turned agents and local builds off. The test can also turn them off later, as a host restarting the server would.
 let releaseFigure;
 const figureReady = new Promise(resolve => { releaseFigure = resolve; });
@@ -99,7 +101,7 @@ globalThis.fetch = async (url, options) => {
   }
   if (path.endsWith('/me')) return Response.json(account);
   if (path.endsWith('/config')) return Response.json({ extensions: ['.qmd', '.md', '.typ'], text_extensions: ['.qmd', '.md', '.typ'], asset_extensions: ['.png'], derived_extensions: [], ...hostSwitches() });
-  if (path === '/api/documents/paper') return Response.json({title:'Run code',created_at:'test',role:'owner',source_format:format,docs_origin:location.origin});
+  if (path === '/api/documents/paper' || path === '/api/documents/markdown-paper') return Response.json({title:'Run code',created_at:'test',role:'owner',source_format:format,docs_origin:location.origin});
   if (path.endsWith('/frame')) return Response.json({token:'frame-token',until:9999999999});
   if (path.endsWith('/chat')) return Response.json({id:'chat',token:'private'});
   if (path.includes('/comments')) return {ok:true,json:async()=>({comments:[]})};
@@ -120,7 +122,7 @@ try {
   serverHttp=createServer((req,res)=>{
     if (serveKatex(req, res)) return;
     const path = req.url.split("?")[0];
-    if(path === "/docs/paper") {
+    if(path === "/docs/paper" || path === "/docs/markdown-paper") {
       const desktop = new URL(req.url, "http://localhost").searchParams.get("desktop") === "1";
       const desktopScript = desktop
         ? '<script>window.__LIBREPAPER_DESKTOP__ = Object.freeze({ base: location.origin + "/__lp/", version: "test", protocol: { oldest: 3, current: "3.5.0" } });</script>'
@@ -172,7 +174,7 @@ try {
     return item.contains(document.elementFromPoint(x, y)) ? {x, y} : null;
   })()`);
   const openView = async () => {
-    await clickAt(await centerOf(viewMenu));
+    await clickAt(await until("View menu ready", () => centerOf(viewMenu), 10000));
     await until('the View menu displays its format choices', async () => Boolean(await centerOf(formatItem('html'))), 5000);
   };
   const checkedFormat = (format) => b.evaluate(`document.querySelector(${JSON.stringify(formatItem(format))})?.querySelector('.menuitem-check')?.textContent.trim() === '✓'`);
@@ -201,6 +203,13 @@ try {
   });
   assert.deepEqual(await b.evaluate('window.testErrors'),[]);
 
+  // Plain Markdown can use the browser PDF renderer without local builds.
+  await navigate(`${origin}/docs/markdown-paper`);
+  await until('the Markdown document joined its room', () => b.evaluate('typeof window.roomConnected === "function"'), 10000);
+  await openView();
+  assert.deepEqual(await pdfMenuState(), { disabled: false, tooltip: null }, 'Markdown PDF is available in the browser');
+  assert.deepEqual(await b.evaluate('window.testErrors'), []);
+
   // Case 2: the desktop app offers Run in place of the switch, and opening the
   // document runs nothing.
   await navigate(desktopUrl);
@@ -213,7 +222,7 @@ try {
 
   await openView();
   assert.deepEqual(await pdfMenuState(), { disabled: false, tooltip: null });
-  await clickAt(await centerOf(viewMenu));
+  await clickAt(await until("View menu ready", () => centerOf(viewMenu), 10000));
 
   // Case 3: Run without a Run directory asks for one and runs nothing.
   await b.evaluate(`document.querySelector('${runButton}').click()`);

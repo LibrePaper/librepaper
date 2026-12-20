@@ -166,7 +166,7 @@ fn omitted_text_state(error: &LoroError) -> bool {
         return false;
     };
     (message.starts_with("text diff retains ") || message.starts_with("text diff deletes "))
-        && message.ends_with(" but state only has 0")
+        && message.contains(" but state only has ")
 }
 
 fn replay_historical_fork(doc: &LoroDoc, frontier: &Frontiers) -> loro::LoroResult<LoroDoc> {

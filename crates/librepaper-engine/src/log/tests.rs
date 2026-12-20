@@ -105,13 +105,13 @@ fn historical_fork_recovers_deleted_text_from_a_legacy_full_snapshot() {
     // These counters come from the fixed sequence of map and text operations
     // in the generator, independently of the imported snapshot.
     let saved = Frontiers::from(ID::new(60, 12));
-    let head = Frontiers::from(ID::new(60, 19));
+    let head = Frontiers::from(ID::new(60, 20));
     let doc = LoroDoc::from_snapshot(bytes).unwrap();
     assert!(!doc.is_shallow());
     assert_eq!(doc.oplog_frontiers(), head);
     assert_eq!(doc.state_frontiers(), head);
     assert_eq!(doc.len_changes(), 3);
-    for (counter, message) in [(0, "save"), (13, "edit A"), (18, "delete A")] {
+    for (counter, message) in [(0, "save"), (13, "edit A"), (19, "delete A")] {
         assert_eq!(
             doc.get_change(ID::new(60, counter)).unwrap().message(),
             message
@@ -129,12 +129,12 @@ fn historical_fork_recovers_deleted_text_from_a_legacy_full_snapshot() {
         "fork_at needs the missing state to roll back the edit to A"
     );
 
-    let before_delete = Frontiers::from(ID::new(60, 17));
+    let before_delete = Frontiers::from(ID::new(60, 18));
     let expected_ids = BTreeMap::from([
         ("chapters/a.md".into(), "00000000000a".into()),
         ("chapters/b.md".into(), "00000000000b".into()),
     ]);
-    for (frontier, a_text) in [(saved, "alpha"), (before_delete, "alpha plus")] {
+    for (frontier, a_text) in [(saved, "alpha"), (before_delete, "lpha plus")] {
         let restored = crate::log::sequencer::historical_fork_at(&doc, &frontier)
             .expect("the retained operations reconstruct the requested version");
         assert_eq!(restored.state_frontiers(), frontier);
