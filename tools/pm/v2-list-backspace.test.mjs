@@ -156,3 +156,56 @@ test("LaTeX enumerate inside the document body reuses its delimiters when liftin
   ].join(newline));
   assert.equal(plan.caret, plan.source.indexOf("Middle item"));
 });
+
+const splitListCases = [
+  { format: "markdown", name: "bullet", items: ["- First", "- Second"] },
+  { format: "markdown", name: "numbered", items: ["1. First", "2. Second"] },
+  { format: "markdown", name: "todo", items: ["- [ ] First", "- [ ] Second"] },
+  { format: "typst", name: "plain bullet", items: ["- First", "- Second"] },
+  { format: "typst", name: "numbered", items: ["+ First", "+ Second"] },
+  { format: "typst", name: "todo", items: ["- [X] First", "- [ ] Second"] },
+  { format: "quarto", name: "plain bullet", items: ["- First", "- Second"] },
+  { format: "latex", name: "plain bullet", items: ["\\item First", "\\item Second"], wrapped: true },
+];
+
+for (const fixture of splitListCases) {
+  for (const newline of ["\n", "\r\n"]) {
+    for (const placement of ["middle", "before prose", "at EOF"]) {
+      test(`${fixture.format} ${fixture.name} ${newline === "\n" ? "LF" : "CRLF"}: second Backspace removes an empty split item ${placement}`, () => {
+        const items = placement === "middle" ? fixture.items : fixture.items.slice(0, 1);
+        const lines = [
+          // Even a single final item needs an existing line ending to infer CRLF.
+          ...(placement === "at EOF" ? ["Before.", ""] : []),
+          ...(fixture.wrapped ? ["\\begin{itemize}"] : []),
+          ...items,
+          ...(fixture.wrapped ? ["\\end{itemize}"] : []),
+          ...(placement === "before prose" ? ["", "Following prose."] : []),
+        ];
+        const source = lines.join(newline);
+        const snapshot = parseDocument(source, fixture.format);
+        const firstItem = snapshot.fields.find(field => field.kind === "item" && field.text === "First");
+        assert.ok(firstItem);
+
+        const split = planEdit(snapshot, { kind: "split", id: firstItem.id, from: firstItem.text.length });
+        assert.ok(split);
+        checkChanges(source, split, newline);
+        const afterSplit = parseDocument(split.source, fixture.format);
+        const emptyItem = afterSplit.fields.find(field => field.kind === "item" && field.from === split.caret && field.text === "");
+        assert.ok(emptyItem);
+
+        const firstBackspace = planEdit(afterSplit, { kind: "join", id: emptyItem.id, from: 0, to: 0 });
+        assert.ok(firstBackspace);
+        checkChanges(split.source, firstBackspace, newline);
+        const afterFirstBackspace = parseDocument(firstBackspace.source, fixture.format);
+        const blankProse = afterFirstBackspace.fields.find(field => field.kind === "prose" && field.from === firstBackspace.caret && field.to === firstBackspace.caret);
+        assert.ok(blankProse);
+
+        const secondBackspace = planEdit(afterFirstBackspace, { kind: "join", id: blankProse.id, from: 0, to: 0 });
+        assert.ok(secondBackspace);
+        checkChanges(firstBackspace.source, secondBackspace, newline);
+        assert.equal(secondBackspace.source, source);
+        assert.equal(secondBackspace.caret, source.indexOf("First") + "First".length);
+      });
+    }
+  }
+}

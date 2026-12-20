@@ -40,7 +40,6 @@ export async function checkV2CopySource(page) {
       await page.evaluate(async ({ format, source }) => {
         await window.mountCustomPaper(format, source, "default", {
           tracking: true, annotating: false, me: { who: "writer", author: "Writer" },
-          oncleanview: value => window.editorComponent().$set({ cleanView: value }),
         });
       }, { format, source });
       await page.locator(".pmv2-content").waitFor({ state: "visible" });

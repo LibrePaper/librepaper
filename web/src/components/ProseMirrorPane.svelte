@@ -377,19 +377,16 @@
       <p>{m.pm_no_citations()}</p>
     {/if}
   </dialog>
-  {#if review?.annotating && selectedText && !review.clean && !annotationDismissedFor}
+  {#if review?.annotating && selectedText && !annotationDismissedFor}
     <div class="pm-app-annotation-tools" role="toolbar" aria-label={m.pm_annotation_tools()}>
       {#each VERBS as verb}
         <button type="button" data-tip={verb.title} aria-label={verb.label} onclick={() => annotateSelection(verb.id)}>{verb.label}</button>
       {/each}
     </div>
   {/if}
-  {#if review?.tracked || review?.onToggleClean}
+  {#if review?.tracked}
     <div class="pm-app-review-tools">
-      {#if review?.tracked}<span data-pm-tracking-status>{m.reader_tracking_on()}</span>{/if}
-      {#if review?.onToggleClean}
-        <button type="button" data-pm-clean-view aria-pressed={Boolean(review.clean)} onclick={() => review.onToggleClean?.(!review.clean)}>{review.clean ? m.pm_show_review() : m.pm_clean_view()}</button>
-      {/if}
+      <span data-pm-tracking-status>{m.reader_tracking_on()}</span>
     </div>
   {/if}
   {#if searchOpen}
@@ -442,7 +439,7 @@
 </div>
 
 <style>
-  .pm-app-pane { position:relative; display:flex; flex-direction:column; width:100%; height:100%; min-height:0; background:var(--color-subtle); }
+  .pm-app-pane { position:relative; display:flex; flex-direction:column; width:100%; height:100%; min-height:0; background:var(--color-shell); }
   .pm-app-toolbar { position:sticky; top:0; z-index:2; min-width:0; }
   .pm-native-copy-status { padding:.2rem .5rem; color:var(--color-text-secondary); font-size:.8rem; }
   .pm-citation-picker { width:min(34rem,calc(100vw - 2rem)); max-height:min(75vh,42rem); padding:0; border:1px solid var(--color-border); border-radius:.65rem; background:var(--color-raised); color:var(--color-text); box-shadow:0 12px 40px color-mix(in srgb,var(--color-text) 20%,transparent); }
@@ -461,10 +458,9 @@
   .pm-app-search button { min-width:1.8rem; height:1.8rem; border:0; border-radius:.3rem; background:transparent; color:inherit; cursor:pointer; }
   .pm-app-search button:hover { background:var(--color-row-hover); }
   .pm-app-annotation-tools { position:absolute; z-index:3; top:3.25rem; left:50%; display:flex; gap:.25rem; transform:translateX(-50%); padding:.25rem; border:1px solid var(--color-border); border-radius:.45rem; background:var(--color-raised); box-shadow:0 2px 10px color-mix(in srgb,var(--color-text) 14%,transparent); }
-  .pm-app-annotation-tools button,.pm-app-review-tools button { min-height:1.8rem; padding:.25rem .55rem; border:1px solid transparent; border-radius:.3rem; background:transparent; color:inherit; cursor:pointer; }
-  .pm-app-annotation-tools button:hover,.pm-app-review-tools button:hover { border-color:var(--color-border); background:var(--color-row-hover); }
+  .pm-app-annotation-tools button { min-height:1.8rem; padding:.25rem .55rem; border:1px solid transparent; border-radius:.3rem; background:transparent; color:inherit; cursor:pointer; }
+  .pm-app-annotation-tools button:hover { border-color:var(--color-border); background:var(--color-row-hover); }
   .pm-app-review-tools { position:absolute; right:.75rem; bottom:.5rem; z-index:2; display:flex; align-items:center; gap:.5rem; padding:.2rem .4rem; border-radius:.35rem; background:var(--color-raised); color:var(--color-muted); font-size:.75rem; }
-  .pm-app-review-tools button { min-height:1.5rem; font-size:.75rem; }
   .pm-app-vim-status { position:absolute; left:.8rem; bottom:.5rem; z-index:2; padding:.25rem .45rem; border-radius:.3rem; background:var(--color-raised); color:var(--color-muted); font-size:.75rem; }
   .pm-app-recovery { padding:.35rem .8rem; border-bottom:1px solid var(--color-border); background:var(--color-raised); color:var(--color-text); }
   .pm-app-recovery summary { cursor:pointer; font-size:.9rem; }
@@ -478,15 +474,14 @@
   .pm-app-pane .pm-app-recovery-actions { flex-wrap:wrap; }
   .pm-app-pane .pm-app-scroll { min-height:min(8rem, 30%); min-width:0; }
   .pm-app-scroll { min-height:0; flex:1; overflow:auto; container-type:inline-size; }
-  .pm-app-page { box-sizing:border-box; width:min(100%, 54rem); min-height:100%; margin:0 auto; padding:2rem 40px; }
+  /* Leave room for the source pencils beside figures and tables. */
+  .pm-app-page { box-sizing:border-box; width:100%; min-height:100%; margin:0; padding:calc(var(--spacing) * 6) calc(var(--spacing) * 4); padding-inline-start:calc(var(--spacing) * 8); }
   :global(.pm-typst-list-item) { position:relative; }
   :global(.pm-typst-list-item)::before { position:absolute; inset-inline-start:-1.5em; width:1.2em; content:attr(data-list-marker); font-weight:400; }
   :global(.pm-typst-term) { font-weight:650; }
-  @container (max-width:640px) { .pm-app-page { padding:1.5rem 20px 1.5rem 40px; } }
+  @media (pointer:coarse) { .pm-app-page { padding-inline-start:40px; } }
   @container (min-width:901px) {
     :global(main.reader.no-preview.no-comments:not(.adapted)) .pm-app-page {
-      width:min(100%, 66rem);
-      padding:1.5rem 40px;
       --lp-prose-font:1rem/1.45 var(--lp-serif);
       --lp-paragraph-gap:.75em;
       --lp-title-size:2rem;

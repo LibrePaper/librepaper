@@ -55,8 +55,8 @@ test("flat review data, author filters, unsafe colors and invalid offsets produc
   assert.equal(items.find(item => item.attrs?.["data-review-comment"] === "color").attrs.style, undefined);
   assert.equal(items.find(item => item.attrs?.["data-review-author"]).attrs.style, undefined);
 });
-test("clean/null/empty reviews emit nothing and do not request a map", () => {
-  for (const data of [null, { ...review, clean: true }, { source, format: "markdown" }]) {
+test("null/empty reviews emit nothing and do not request a map", () => {
+  for (const data of [null, { source, format: "markdown" }]) {
     let calls = 0;
     const item = stateFor(data, () => { calls++; return candidate; });
     assert.deepEqual(decorationData(item.plugin, item.state), []);
@@ -73,16 +73,16 @@ test("local mapping shifts decorations without another cache lookup, including r
     assert.equal(calls, initialCalls);
   }
 });
-test("updateReview replaces metadata without history and clean toggles preserve source", () => {
+test("updateReview replaces metadata without history and preserves source", () => {
   const next = stateFor();
   const fakeView = item => ({ state: item.state, metadata: [], dispatch(tr) { this.metadata.push(tr.getMeta("addToHistory")); this.state = this.state.apply(tr); } });
   const b = fakeView(next);
-  for (const data of [{ ...review, clean: true }, review, null]) {
+  for (const data of [review, null]) {
     updateReview(b, data);
     assert.equal(decorationData(next.plugin, b.state).length, data === review ? 5 : 0);
     assert.equal(b.state.doc.textContent, source);
   }
-  assert.deepEqual(b.metadata, [false, false, false]);
+  assert.deepEqual(b.metadata, [false, false]);
   assert.equal(updateReview(null, review), false);
   assert.equal(updateReview(fakeView({ state: EditorState.create({ schema, doc }) }), review), false);
 });

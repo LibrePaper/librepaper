@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 
 /**
- * Check Reader clean view and tracking with a second signed-in editor open on
+ * Check Reader tracking with a second signed-in editor open on
  * the same project. Call after checkReaderTracking(page, format), when the
  * owner page has finished its review actions and both pages are in Visual mode.
  */
@@ -9,8 +9,6 @@ export async function checkReaderPeer(page, peer, format) {
   assert.ok(["latex", "typst", "markdown", "quarto"].includes(format), `Unexpected format: ${format}`);
 
   const paragraph = locator => locator.locator(".pm-paper .ProseMirror p").first();
-  const paper = page.locator(".pm-paper");
-  const peerPaper = peer.locator(".pm-paper");
   await paragraph(page).waitFor({ state: "visible" });
   await paragraph(peer).waitFor({ state: "visible" });
 
@@ -112,49 +110,33 @@ export async function checkReaderPeer(page, peer, format) {
 
   const tracking = peer.locator(".tracking-toggle").first();
   if (await tracking.getAttribute("aria-checked") !== "true") await tracking.click();
-  const clean = page.locator("[data-pm-clean-view]");
   await assertAnchors(page, "after peer tracking switch");
   await assertAnchors(peer, "after peer tracking switch");
-  await clean.click();
-  await page.waitForFunction(() => {
-    const rows = [...document.querySelectorAll(".change-row")];
-    return rows.length > 0 && rows.every(row => getComputedStyle(row).visibility === "hidden");
-  });
-  assert.ok(await peer.locator(".change-row .insertion").first().isVisible(), `${format}: peer review marks were hidden too`);
 
-  const bounds = await paper.boundingBox();
-  assert.ok(bounds);
   await paragraph(page).click();
   await page.keyboard.press("End");
   await page.keyboard.type(" Peer");
   await page.waitForFunction(() => document.querySelector(".pm-paper .ProseMirror p")?.textContent?.includes(" Peer"));
   await peer.waitForFunction(() => document.querySelector(".pm-paper .ProseMirror p")?.textContent?.includes(" Peer"));
 
-  // A second client edit while the owner is clean must still be tracked and
-  // delivered. Review rows remain mounted but their visibility is concealed.
+  // A second client edit must still be tracked and delivered.
   await paragraph(peer).click();
   await peer.keyboard.press("End");
   await peer.keyboard.type(" Remote");
   await page.waitForFunction(() => document.querySelector(".pm-paper .ProseMirror p")?.textContent?.includes(" Remote"));
-  const hiddenPeerChange = page.locator(".change-row .insertion").filter({ hasText: "Remote" }).first();
-  await hiddenPeerChange.waitFor({state:"attached"});
-  assert.equal(await hiddenPeerChange.isVisible(), false, `${format}: clean view exposed a remote review mark`);
+  const remoteChange = page.locator(".change-row .insertion").filter({ hasText: "Remote" }).first();
+  await remoteChange.waitFor({ state: "visible" });
   await peer.locator(".change-row .insertion").filter({ hasText: "Remote" }).first().waitFor({ state: "visible" });
   await assertAnchors(peer, "after local remote edit");
-  const after = await paper.boundingBox();
-  assert.ok(after);
-  assert.ok(Math.abs(after.x - bounds.x) < 1 && Math.abs(after.width - bounds.width) < 1, `${format}: clean view changed paper geometry`);
-  assert.ok(await peerPaper.boundingBox());
 
-  // Restoring annotations must reveal the same tracked edit without changing
-  // the remote source text or accepting/rejecting its review record.
-  await clean.click();
+  // Both clients retain the tracked edit without changing the remote source
+  // text or accepting/rejecting its review record.
   await page.locator(".change-row .insertion").filter({ hasText: "Peer" }).first().waitFor({ state: "visible" });
-  const restoredText = beforeText + " Owner Peer Remote";
-  assert.equal(await paragraph(page).textContent(), restoredText, `${format}: owner text after clean-view restore`);
-  assert.equal(await paragraph(peer).textContent(), restoredText, `${format}: peer text after clean-view restore`);
-  await assertAnchors(page, "after clean-view restore");
-  await assertAnchors(peer, "after clean-view restore");
+  const editedText = beforeText + " Owner Peer Remote";
+  assert.equal(await paragraph(page).textContent(), editedText, `${format}: owner text after peer edit`);
+  assert.equal(await paragraph(peer).textContent(), editedText, `${format}: peer text after peer edit`);
+  await assertAnchors(page, "after peer edit");
+  await assertAnchors(peer, "after peer edit");
   const remoteRow = client => client.locator(".change-row")
     .filter({ has: client.locator(".insertion").filter({ hasText: "Remote" }) }).first();
   const assertRemoteRecord = async phase => {
@@ -164,7 +146,7 @@ export async function checkReaderPeer(page, peer, format) {
         `${format}: ${phase} retains the peer's attributed pending insertion`);
     }
   };
-  await assertRemoteRecord("clean-view restore");
+  await assertRemoteRecord("peer edit");
   await paragraph(page).click();
   const ownerEditor = page.locator(".pm-paper .ProseMirror[contenteditable='true']").first();
   await ownerEditor.focus();
@@ -190,7 +172,7 @@ export async function checkReaderPeer(page, peer, format) {
   const localTyping = " Owner Peer";
   const undoTargets = Array.from({ length: localTyping.length + 1 }, (_, length) =>
     beforeText + localTyping.slice(0, length) + " Remote");
-  const undoHistory = [restoredText];
+  const undoHistory = [editedText];
   let targetIndex = undoTargets.length - 1;
   try {
     while (targetIndex > 0 && targetIndex !== ownerInsertionLength) {
@@ -207,10 +189,10 @@ export async function checkReaderPeer(page, peer, format) {
     }
   } catch (cause) {
     const [owner, remote] = await Promise.allSettled([undoState(page), undoState(peer)]);
-    throw new Error(`${format}: clean-view owner undo failed; ${JSON.stringify({ beforeUndo, owner, peer: remote })}`, { cause });
+    throw new Error(`${format}: owner undo failed; ${JSON.stringify({ beforeUndo, owner, peer: remote })}`, { cause });
   }
-  await assertAnchors(page, "owner undo after clean-view restore");
-  await assertAnchors(peer, "owner undo after clean-view restore");
+  await assertAnchors(page, "owner undo");
+  await assertAnchors(peer, "owner undo");
   for (const expectedText of undoHistory.slice(0, -1).reverse()) {
     await page.keyboard.press("Control+Shift+z");
     for (const client of [page, peer]) {
@@ -218,7 +200,7 @@ export async function checkReaderPeer(page, peer, format) {
     }
     await assertRemoteRecord("owner redo");
   }
-  await assertAnchors(page, "owner redo after clean-view restore");
-  await assertAnchors(peer, "owner redo after clean-view restore");
+  await assertAnchors(page, "owner redo");
+  await assertAnchors(peer, "owner redo");
 
 }

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 
 /**
- * Exercise clean view against an already-open, signed-in Reader.
+ * Exercise review tracking against an already-open, signed-in Reader.
  * The document is expected to contain two paragraphs and Visual mode to be on.
  */
 export async function checkReaderTracking(page, format) {
@@ -22,24 +22,9 @@ export async function checkReaderTracking(page, format) {
   const firstInsertion = page.locator(".change-row .insertion").filter({ hasText: "More" }).first();
   await firstInsertion.waitFor({ state: "visible" });
 
-  const cleanToggle = page.locator("[data-pm-clean-view]");
-  const paper = page.locator(".pm-paper");
-  const before = await paper.boundingBox();
-  assert.ok(before);
-  await cleanToggle.click();
-  await page.waitForFunction(() => {
-    const rows = [...document.querySelectorAll(".change-row")];
-    return rows.length > 0 && rows.every(row => getComputedStyle(row).visibility === "hidden");
-  });
-  const filesRail = page.locator("button[aria-controls='sidebar-panel-files']");
-  await filesRail.waitFor({ state: "visible" });
   assert.match(await trackingStatus.textContent(), /Tracking changes/);
-  const duringClean = await paper.boundingBox();
-  assert.ok(duringClean);
-  assert.ok(Math.abs(duringClean.x - before.x) < 1, "Clean view shifted the paper horizontally");
-  assert.ok(Math.abs(duringClean.width - before.width) < 1, "Clean view changed the paper width");
 
-  // Changes remain tracked while the review UI is concealed.
+  // Changes remain tracked and visible while the review UI is open.
   await firstParagraph.click();
   await page.keyboard.press("End");
   await page.keyboard.type(" Again");
@@ -48,8 +33,7 @@ export async function checkReaderTracking(page, format) {
     return paragraph?.textContent?.includes("More Again");
   });
 
-  await cleanToggle.click();
-  await page.locator(".change-row").first().waitFor({ state: "visible" });
+  await firstInsertion.waitFor({ state: "visible" });
   const firstRow = page.locator(".change-row").filter({ has: page.locator(".insertion").filter({ hasText: "Again" }) }).first();
   await firstRow.locator(".row-main").click();
   await firstRow.locator(".row-action.reject").click();

@@ -12,7 +12,7 @@ export function installEditorDocumentCss(document) {
   const style = document.createElement("style");
   style.textContent = `
     .pm-content.pmv2-content {
-      --lp-paper: var(--color-subtle, Canvas);
+      --lp-paper: var(--color-shell, Canvas);
       --lp-ink: var(--pm-ink, var(--color-text, CanvasText));
       --lp-accent: var(--pm-accent, var(--color-brand, LinkText));
       ${surface}
