@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { LoroDoc, VersionVector } from "loro-crdt";
+import { LoroDoc, LoroText, VersionVector } from "loro-crdt";
 import { forgetProject, markShellReady, rememberProject } from "../../src/lib/offline-projects.js";
 import { durableProjectPersistence } from "../../src/lib/offline-persistence.js";
 import { createProjectSession } from "../../src/lib/project-session.js";
-import { projectIdentity, projectIdentityKey } from "../../src/lib/project-identity.js";
+import { projectIdentity, projectIdentityKey, SUGGESTER_ACCESS } from "../../src/lib/project-identity.js";
+import { archivePreviousSource, readPreviousSource } from "../../src/lib/reader/offline-recovery.js";
+import { unzip } from "../../src/lib/zip.js";
 
 const blockedIndexedDB = {
   open() {
@@ -138,6 +140,79 @@ function readStore(database, store, method, ...args) {
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
   });
+}
+
+// Recovery reads the previous UUID copy and its pending updates without
+// disclosing the current role's cache or modifying either store.
+{
+  const indexedDB_ = fakeIndexedDB();
+  const database = await openFake(indexedDB_);
+  const documentId = "c4c1c4c1-1111-4444-8111-111111111111";
+  const scopedOnlyId = "c4c1c4c1-2222-4444-8222-222222222222";
+  const keyFor = (id, access = "", server = undefined) =>
+    projectIdentityKey(projectIdentity({ documentId: id, access, server }));
+  const key = keyFor(documentId);
+  function addText(doc, id, path, source) {
+    const text = doc.getMap("files").setContainer(id, new LoroText());
+    text.insert(0, source);
+    doc.getMap("paths").set(id, path);
+    return text;
+  }
+
+  const previous = new LoroDoc();
+  const main = addText(previous, "main", "paper.md", "Saved");
+  const longPath = `chapters/${"x".repeat(205)}.md`;
+  addText(previous, "long", longPath, "Long but recoverable");
+  addText(previous, "traversal", "../outside.md", "Traversal");
+  addText(previous, "absolute", "/outside.md", "Absolute");
+  addText(previous, "too-long", `${"é".repeat(32768)}.md`, "Exceeds the ZIP name limit");
+  previous.commit();
+  const snapshot = previous.export({ mode: "snapshot" });
+  const baseline = previous.oplogVersion();
+  main.insert(main.length, " with pending edits");
+  previous.commit();
+
+  const scoped = new LoroDoc();
+  const scopedText = addText(scoped, "main", "paper.md", "Scoped snapshot");
+  scoped.commit();
+  const scopedSnapshot = scoped.export({ mode: "snapshot" });
+  const scopedBaseline = scoped.oplogVersion();
+  scopedText.insert(scopedText.length, " with scoped pending edits");
+  scoped.commit();
+
+  const transaction = database.transaction(["states", "updates"], "readwrite");
+  const seeded = new Promise(resolve => { transaction.oncomplete = resolve; });
+  const states = transaction.objectStore("states");
+  const updates = transaction.objectStore("updates");
+  states.put({ version: 3, snapshot }, key);
+  updates.put({ project: key, id: "previous:1", update: previous.export({ mode: "update", from: baseline }) });
+  for (const scopedKey of [keyFor(documentId, SUGGESTER_ACCESS), keyFor(scopedOnlyId, SUGGESTER_ACCESS),
+    keyFor(scopedOnlyId, "", "https://other.example")]) {
+    states.put({ version: 3, snapshot: scopedSnapshot }, scopedKey);
+    updates.put({ project: scopedKey, id: "scoped:1", update: scoped.export({ mode: "update", from: scopedBaseline }) });
+  }
+  await seeded;
+
+  const readCache = () => Promise.all(["projects", "states", "updates"].map(store => readStore(database, store, "getAll")));
+  const before = structuredClone(await readCache());
+  const originalIndexedDB = Object.getOwnPropertyDescriptor(globalThis, "indexedDB");
+  Object.defineProperty(globalThis, "indexedDB", { configurable: true, value: indexedDB_ });
+  try {
+    const recovered = await readPreviousSource(documentId);
+    assert.equal(recovered.version.compare(previous.oplogVersion()), 0, "the recovery vector includes the pending changes");
+    const expected = { "paper.md": "Saved with pending edits", [longPath]: "Long but recoverable" };
+    assert.deepEqual(recovered.files, expected, "only safe paths from the previous copy are exported");
+    const entries = await unzip(archivePreviousSource(recovered.files));
+    const decoder = new TextDecoder();
+    assert.deepEqual(Object.fromEntries(entries.map(({ path, bytes }) => [path, decoder.decode(bytes)])), expected);
+    assert.equal(await readPreviousSource(scopedOnlyId), null, "neither a scoped copy nor another origin is a recovery fallback");
+    assert.equal(await readPreviousSource("missing"), null);
+    assert.equal(await readPreviousSource(""), null);
+    assert.deepEqual(await readCache(), before, "recovery leaves metadata, snapshots and pending rows intact");
+  } finally {
+    if (originalIndexedDB) Object.defineProperty(globalThis, "indexedDB", originalIndexedDB);
+    else delete globalThis.indexedDB;
+  }
 }
 
 // forgetProject removes only one project's record, so it no longer opens offline.
