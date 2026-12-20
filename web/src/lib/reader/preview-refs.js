@@ -412,21 +412,25 @@ function readRef(items, { name, keys, source, html, refs, commandMap }) {
   }
 }
 
-/** Reads one cite element into cites (bare or multi-key) or commands (author-year or with notes). */
+/**
+ * Reads one cite element. The whole command gets the preview's displayed text, parentheses,
+ * brackets, notes and separators included. Per-key cites entries keep the bare label for other commands.
+ */
 function readCite(items, { name, keys, source, html, cites, commandMap }) {
   const cite = items.find(item => item.kind === "cite");
   if (!cite || items.length !== 1) return;
+  // A missing citation anywhere inside leaves the whole command unresolved.
+  if (/\bltx_missing_citation\b/.test(cite.inner)) return;
+  const text = plain(cite.inner);
+  if (!text) return;
   const anchors = [...cite.inner.matchAll(ANCHOR)]
     .map(match => ({ id: (attr(match[1], "href") ?? "").replace(/^#/, ""), text: plain(match[2]) }))
     .filter(anchor => anchor.id.startsWith("bib."));
-  // One bibliography anchor per key, in order; a missing citation leaves the group unmatched.
-  if (anchors.length !== keys.length || anchors.some(anchor => !anchor.text)) return;
+  // One bibliography anchor per key, in order. A cite without anchors keeps its text but adds no keys.
+  if (anchors.length && (anchors.length !== keys.length || anchors.some(anchor => !anchor.text))) return;
+  if (!commandMap.has(source)) commandMap.set(source, text);
   if (keys.length === 1) {
-    const text = plain(cite.inner);
-    if (!text) return;
-    if (LATEX_AUTHOR_YEAR.has(name) || source.includes("[")) {
-      if (!commandMap.has(source)) commandMap.set(source, text);
-    } else if (!cites.has(keys[0])) {
+    if (anchors.length && !LATEX_AUTHOR_YEAR.has(name) && !source.includes("[") && !cites.has(keys[0])) {
       cites.set(keys[0], unwrapCite(text));
     }
     return;
