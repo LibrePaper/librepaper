@@ -22,7 +22,8 @@ test("Quarto retains its run page on edits only for the matching path and output
   const { effects, schedule, controller } = setup();
   const context = { format: "quarto", allowed: true, path: "paper.qmd", output: "html" };
   assert.equal(controller.active(context), false);
-  controller.record(context.path, 1, { html: "<p>Run output</p>" }, { quarto: true });
+  const run = controller.record(context.path, 1, { html: "<p>Run output</p>" }, { quarto: true });
+  assert.equal(controller.showFresh(run, context.path, 1), true);
   assert.equal(controller.active({ ...context, allowed: false }), false);
   assert.equal(controller.active({ ...context, format: "typst" }), false);
   assert.equal(controller.active({ ...context, output: "pdf" }), false);
@@ -62,6 +63,7 @@ test("clearing the frame republishes the held run once and updates staleness", (
   const { effects, schedule, controller } = setup();
   const path = "paper.qmd";
   controller.record(path, 1, { html: "<p>Run output</p>" }, { quarto: true });
+  assert.equal(controller.show(path), true);
   assert.equal(controller.hold(true, path), true);
   assert.equal(controller.stale, false);
 
@@ -86,10 +88,32 @@ test("switching back to stored Quarto output after editing the draft marks the o
   assert.equal(controller.stale, false);
 
   controller.select("run");
-  assert.equal(controller.active(context), true);
+  assert.equal(controller.prefersOutput, true);
+  assert.equal(controller.active(context), false, "a preference does not by itself display a page");
   controller.show(path);
+  assert.equal(controller.active(context), true);
   assert.deepEqual(effects.at(-1), [{ kind: "html", html: "<p>Run output</p>" }, 1]);
   assert.equal(controller.stale, true);
+});
+
+test("a first delayed Quarto run is kept without replacing the draft during repaint", () => {
+  const { effects, schedule, controller } = setup();
+  const path = "paper.qmd";
+  const context = { format: "quarto", allowed: true, path, output: "html" };
+  const captured = schedule.generation;
+  schedule.generation++;
+  const run = controller.record(path, captured, { html: "<p>Delayed output</p>" }, { quarto: true });
+  assert.equal(controller.showFresh(run, path, 1), false);
+  assert.equal(controller.prefersOutput, true);
+  assert.equal(controller.active(context), false);
+  assert.equal(controller.hold(controller.active(context), path, context.output), false);
+  assert.deepEqual(effects, [], "the repaint can draw the draft without claiming the frame for a stale run");
+
+  assert.equal(controller.hasPage(path, context.output), true);
+  assert.equal(controller.show(path, context.output), true);
+  assert.equal(controller.active(context), true);
+  assert.equal(controller.stale, true);
+  assert.deepEqual(effects.at(-1), [run.page, captured]);
 });
 
 test("another run finished after an edit does not replace the displayed run on replay", () => {

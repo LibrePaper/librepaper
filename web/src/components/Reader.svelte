@@ -2625,6 +2625,7 @@
     publish: (page, source) => framePreview?.publish(page, source),
   });
   const runPreviewOutput = $derived(sourceFormat === "typst" ? typstOutput : markdownOutput);
+  const runOutputRequested = $derived(sourceFormat === "quarto" && runCodeOffered && runPreview.prefersOutput);
   const quartoOutputMode = $derived(runPreview.active({
     format: sourceFormat,
     allowed: runCodeOffered,
@@ -2633,8 +2634,7 @@
   }));
   function setQuartoPreviewSource(value) {
     runPreview.select(value);
-    if (quartoOutputMode) showLastRun();
-    else void paintPreview();
+    if (!runOutputRequested || !showLastRun()) void paintPreview();
   }
   $effect(() => {
     const format = sourceFormat;
@@ -2792,7 +2792,7 @@
       format: sourceFormat,
       navigation: target.navigation,
       path: previewPath,
-      showOutput: quartoOutputMode,
+      showOutput: runOutputRequested,
       paintsTheFrame,
       output: runPreviewOutput,
       source: schedule.generation,
@@ -2831,7 +2831,7 @@
     },
   });
   function showLastRun() {
-    if (paintsTheFrame) runPreview.show(previewPath, runPreviewOutput);
+    return paintsTheFrame && runPreview.show(previewPath, runPreviewOutput);
   }
   function stopRun() {
     // The signal also stops a run that has not started its job yet, which

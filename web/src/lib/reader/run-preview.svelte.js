@@ -9,8 +9,6 @@ export function createRunPreview({ preference: initialPreference, schedule, coor
 
   const matches = (run, path, output) => run && run.path === path
     && (!output || run.page.kind === (output === "pdf" ? "pdf" : "html"));
-  const heldRun = (path, output) => matches(displayed, path, output) ? displayed
-    : matches(last, path, output) ? last : null;
 
   function showRun(run, path) {
     if (!matches(run, path)) return false;
@@ -37,10 +35,11 @@ export function createRunPreview({ preference: initialPreference, schedule, coor
 
   return {
     get stale() { return stale; },
+    get prefersOutput() { return preference === "run"; },
     hasPage(path, output) { return Boolean(matches(last, path, output)); },
     active({ format, allowed, path, output }) {
       return format === "quarto" && preference === "run" && allowed
-        && Boolean(heldRun(path, output));
+        && Boolean(matches(displayed, path, output));
     },
     select(value) {
       preference = value;
@@ -58,13 +57,14 @@ export function createRunPreview({ preference: initialPreference, schedule, coor
       return navigation === target.navigation && run.sourceGeneration === schedule.generation && showRun(run, path);
     },
     hold(active, path, output) {
-      const run = active ? heldRun(path, output) : null;
-      if (!run) {
+      // A repaint may replay an output already chosen for this frame. A run
+      // kept only in last still needs a fresh completion or an explicit choice.
+      if (!active || !matches(displayed, path, output)) {
         resetDraft();
         return false;
       }
-      stale = run.sourceGeneration !== schedule.generation;
-      if (!shown || displayed !== run) showRun(run, path);
+      stale = displayed.sourceGeneration !== schedule.generation;
+      if (!shown) showRun(displayed, path);
       return true;
     },
   };
