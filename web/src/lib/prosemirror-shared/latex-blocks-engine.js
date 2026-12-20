@@ -42,34 +42,6 @@ function stableJson(value) {
   return JSON.stringify(value) ?? "null";
 }
 
-// Fingerprints of project text objects, by identity: the project tree replaces
-// its texts object on change, so an unchanged object is not hashed again.
-/** @type {WeakMap<object, {main: string | undefined, print: string}>} */
-const textPrints = new WeakMap();
-
-/**
- * A fingerprint of the project texts a fragment compiles with, excluding the
- * main file that the fragment replaces. Each path contributes its length and
- * FNV-1a hash, in sorted path order.
- * @param {Record<string, string> | undefined} texts
- * @param {string | undefined} main the project's main path
- * @returns {string}
- */
-function textsFingerprint(texts, main) {
-  if (!texts) return "";
-  const known = textPrints.get(texts);
-  if (known && known.main === main) return known.print;
-  const parts = [];
-  for (const path of Object.keys(texts).sort()) {
-    if (path === main || path === MAIN) continue;
-    const text = String(texts[path] ?? "");
-    parts.push(JSON.stringify([path, text.length, fnv1a(text)]));
-  }
-  const print = parts.join("\n");
-  textPrints.set(texts, { main, print });
-  return print;
-}
-
 /**
  * The block's own content from a LaTeXML page: the article's children without
  * the document title, authors and date. Returns null when nothing is left.
@@ -111,6 +83,69 @@ export function createLatexBlockRenderer(project = null) {
   let chain = Promise.resolve();
   /** @type {Map<string, string | null>} */
   const cache = new Map();
+
+  // The project getter returns a fresh texts object on every call, so the
+  // fingerprint is kept per renderer and recomputed only when the texts change:
+  // the last texts seen (main excluded), the main it was taken with, its print,
+  // and a per-path hash reused while that path's text is unchanged.
+  /** @type {Record<string, string> | null} */
+  let lastTexts = null;
+  let lastMain = undefined;
+  let lastPrint = "";
+  /** @type {Map<string, {text: string, hash: string}>} */
+  const pathHashes = new Map();
+
+  /**
+   * Whether two texts snapshots have the same paths and the same string values.
+   * @param {Record<string, string>} a
+   * @param {Record<string, string>} b
+   */
+  const sameTexts = (a, b) => {
+    if (Object.keys(a).length !== Object.keys(b).length) return false;
+    for (const path of Object.keys(b)) {
+      if (!Object.hasOwn(a, path) || a[path] !== b[path]) return false;
+    }
+    return true;
+  };
+
+  /**
+   * A fingerprint of the project texts a fragment compiles with, excluding the
+   * main file that the fragment replaces. Each path contributes its length and
+   * FNV-1a hash, in sorted path order.
+   * @param {Record<string, string> | undefined} texts
+   * @param {string | undefined} main the project's main path
+   * @returns {string}
+   */
+  function textsFingerprint(texts, main) {
+    if (!texts) {
+      lastTexts = null;
+      return "";
+    }
+    /** @type {Record<string, string>} */
+    const snapshot = {};
+    for (const path of Object.keys(texts)) {
+      if (path === main || path === MAIN) continue;
+      snapshot[path] = String(texts[path] ?? "");
+    }
+    if (lastTexts && main === lastMain && sameTexts(lastTexts, snapshot)) return lastPrint;
+    const parts = [];
+    for (const path of Object.keys(snapshot).sort()) {
+      const text = snapshot[path];
+      let entry = pathHashes.get(path);
+      if (!entry || entry.text !== text) {
+        entry = { text, hash: fnv1a(text) };
+        pathHashes.set(path, entry);
+      }
+      parts.push(JSON.stringify([path, text.length, entry.hash]));
+    }
+    for (const path of pathHashes.keys()) {
+      if (!Object.hasOwn(snapshot, path)) pathHashes.delete(path);
+    }
+    lastTexts = snapshot;
+    lastMain = main;
+    lastPrint = parts.join("\n");
+    return lastPrint;
+  }
 
   const remember = (key, html) => {
     cache.delete(key);
@@ -179,6 +214,8 @@ export function createLatexBlockRenderer(project = null) {
     destroy() {
       destroyed = true;
       cache.clear();
+      pathHashes.clear();
+      lastTexts = null;
     },
   };
 }
