@@ -1210,9 +1210,10 @@
 
   // show() swaps the host document before Svelte mounts its keyed pane.
   function selectVisualSource(id, from, to, focus, flash) {
-    const target = fileTarget;
+    const owner = session;
     const move = () => {
-      if (target?.id !== id || !target.ownsPane(pmPane)) return false;
+      const target = fileTarget;
+      if (session !== owner || target?.id !== id || !target.ownsPane(pmPane)) return false;
       pmPane.selectSource(from, to, focus, flash);
       return true;
     };

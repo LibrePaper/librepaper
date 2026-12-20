@@ -1,6 +1,7 @@
 import { LoroDoc } from "loro-crdt";
 import { openOfflineDatabase, requestResult, STATES, UPDATES } from "../offline-projects.js";
 import { projectIdentity, projectIdentityKey } from "../project-identity.js";
+import { checkDirectoryPath } from "../paths.js";
 import { projectDirectory } from "../projection.js";
 export { zip as archivePreviousSource } from "../zip.js";
 
@@ -27,7 +28,9 @@ export async function readPreviousSource({ documentId, live }) {
       if (comparison === 0 || comparison === 1) return null;
     }
     const { texts } = projectDirectory(copy, null);
-    return texts.size ? Object.fromEntries(texts) : null;
+    // Preserve unfamiliar extensions, but never emit invalid archive paths.
+    const entries = [...texts].filter(([path]) => !checkDirectoryPath(null, path));
+    return entries.length ? Object.fromEntries(entries) : null;
   } finally {
     database.close();
   }
