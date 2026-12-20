@@ -277,6 +277,34 @@ window.sourceBatchAfterVisualCheck = async (keys) => {
   await tick();
   return { applied, afterInsert, caret, afterUndo: sources() };
 };
+window.insertSetupOverlapCheck = async (surface) => {
+  const path = surface + '-insert-overlap.md';
+  const notes = session.addText(path, 'Notes OLD end');
+  const sources = () => [session.textOf(file).toString(), session.textOf(notes).toString()];
+  component.selectIn(file, 6, 12);
+  await tick();
+  const context = component.getInsertContext();
+  const result = {
+    text: 'INSERT',
+    selection: { anchor: 1, head: 4 },
+    additionalEdits: [
+      { path, from: 6, to: 9, insert: 'NEW\\r\\n' },
+      { path: context.path, from: 6, to: 6, insert: 'before ' },
+      { path: context.path, from: 0, to: 5, insert: 'Start' },
+    ],
+  };
+  const refused = component.applyInsertResult({
+    ...result,
+    additionalEdits: [...result.additionalEdits, { path, from: 7, to: 10, insert: 'BAD' }],
+  }, context);
+  const afterRefusal = sources();
+  const applied = component.applyInsertResult(result, context);
+  await tick();
+  const { from, to } = component.activeSelection();
+  const selected = sources()[0].slice(from, to);
+  const reused = component.applyInsertResult(result, context);
+  return { refused, afterRefusal, applied, selected, reused, afterInsert: sources() };
+};
 window.visualMultiFileInsertCheck=async()=>{
   const notesPath = 'visual-insert-notes.md';
   const notes = session.addText(notesPath,'Notes OLD end');
@@ -768,6 +796,21 @@ try {
       afterRetry: ["Before INSERTED AFTER", "Before INSERTED AFTER", "Notes NEW end"],
       afterUndo: ["Before AFTER", "Before AFTER", "Notes OLD end"],
     }, `Source Insert preflights the active transaction before writing either file (snippet: ${useSnippet})`);
+  }
+  for (const surface of ["source", "visual"]) {
+    await evaluate("setupInsert('markdown','Alpha target omega')");
+    if (surface === "visual") {
+      await evaluate("switchToVisual()");
+      await until("Visual Insert ready for setup edits", () => evaluate("Boolean(document.querySelector('.ProseMirror'))"), 5000);
+    }
+    assert.deepEqual(await evaluate(`insertSetupOverlapCheck(${JSON.stringify(surface)})`), {
+      refused: false,
+      afterRefusal: ["Alpha target omega", "Notes OLD end"],
+      applied: true,
+      selected: "NSE",
+      reused: false,
+      afterInsert: ["Start before INSERT omega", "Notes NEW\n end"],
+    }, `${surface} Insert preflights auxiliary overlaps and maps selection past setup at the insertion boundary`);
   }
   const insertedSource = "Header\nBefore AFTER priorX\n";
   for (const keys of ["default", "vim"]) {

@@ -735,7 +735,7 @@
   }
 
   // Preflight the active transaction and every auxiliary file before writing.
-  function applySourceFileEdits(doc, activeFile, edits, prepareActive) {
+  function applySourceFileEdits(doc, activeFile, edits, prepareActive, onWrite = () => {}) {
     const sourceView = view;
     const owner = documentSession;
     if (!sourceView || !owner || !canWriteOffscreen(doc) || sourceView.state.readOnly) return false;
@@ -758,6 +758,7 @@
 
     const applied = owner.runSourceBatch(() => {
       if (view !== sourceView || sourceView.state !== state || !canWriteOffscreen(doc)) return false;
+      onWrite();
       if (transaction) sourceView.dispatch(transaction);
       for (const write of offscreen) if (!write()) return false;
       return true;
@@ -1884,68 +1885,64 @@
     return expansion;
   }
 
-  function applyVisualInsert(result, capturedContext, plans, showingKey, from, to, focus) {
+  // Setup edits already precede the insert in source order when they end
+  // at its start, including any zero-width setup edits at the same caret.
+  function withInsertEdit(edits, from, to, insert) {
+    const index = edits.findIndex(edit => edit.to > from);
+    const at = index < 0 ? edits.length : index;
+    return [...edits.slice(0, at), { from, to, insert }, ...edits.slice(at)];
+  }
+
+  function applyVisualInsert(capturedContext, plans, {
+    from, to, insert, snippet, insertionStart, insertionEnd, selection, focus,
+  }) {
     const context = visualBatchContext();
     if (!context) return false;
     const target = fileTarget;
     const { pane, readSnapshot } = context;
-    let insert = toLf(result.text);
     const editPlans = [];
-    let insertionStart = from;
-    /** @type {{anchor: number, head: number} | undefined} */
-    let firstField;
     /** @type {Transaction | undefined} */
     let snippetExpansion;
-    for (const [key, { file, edits }] of plans) {
+    for (const [file, { containerId, edits }] of plans) {
       const snapshot = readSnapshot(file);
-      if (!snapshot || String(snapshot.file.containerId) !== key) return false;
-      const changes = edits.map(edit => ({
-        ...edit,
-        insert: toLf(edit.insert),
-        expected: snapshot.source.slice(edit.from, edit.to),
+      if (!snapshot || snapshot.file.containerId !== containerId) return false;
+      const exact = changes => changes.map(edit => ({
+        ...edit, expected: snapshot.source.slice(edit.from, edit.to),
       }));
-      if (key === showingKey) {
-        insertionStart = insertStartAfterEdits(from, changes);
-        if (result.snippet) {
-          changes.sort((a, b) => a.from - b.from || a.to - b.to);
-          const setup = planSourceEdits(snapshot, changes);
+      let changes = edits;
+      if (file === context.activeFile) {
+        if (snippet) {
+          const setup = planSourceEdits(snapshot, exact(edits));
           if (!setup) return false;
-          const insertionEnd = insertionStart + to - from;
           // Run CodeMirror's template expansion against the source after setup.
           const state = EditorState.create({
             doc: setup.source,
             selection: { anchor: insertionStart, head: insertionEnd },
             extensions: EditorState.allowMultipleSelections.of(true),
           });
-          const expansion = expandInsertSnippet(state, insert, insertionStart, insertionEnd);
-          if (!expansion) return false;
-          snippetExpansion = expansion;
-          expansion.changes.iterChanges((_from, _to, _start, _end, text) => {
+          snippetExpansion = expandInsertSnippet(state, insert, insertionStart, insertionEnd);
+          if (!snippetExpansion) return false;
+          insert = "";
+          snippetExpansion.changes.iterChanges((_from, _to, _start, _end, text) => {
             insert = text.toString();
           });
-          if (expansion.changes.empty) insert = "";
-          const { anchor, head } = expansion.newSelection.main;
-          firstField = { anchor, head };
+          const { anchor, head } = snippetExpansion.newSelection.main;
+          selection = { anchor, head };
         }
-        changes.push({ from, to, insert, expected: snapshot.source.slice(from, to) });
+        changes = withInsertEdit(edits, from, to, insert);
       }
-      changes.sort((a, b) => a.from - b.from || a.to - b.to);
-      const plan = planSourceEdits(snapshot, changes);
+      const plan = planSourceEdits(snapshot, exact(changes));
       if (!plan) return false;
       editPlans.push(plan);
     }
-    const selection = firstField ?? insertResultSelection(insertionStart, result.text, result.selection, toLf);
     const submitted = submitVisualBatch(context, editPlans, selection);
-    if (!submitted.accepted) {
-      if (submitted.committed) releaseInsertContext(capturedContext);
-      return false;
-    }
+    if (submitted.accepted || submitted.committed) releaseInsertContext(capturedContext);
+    if (!submitted.accepted) return false;
     const selected = pane.selectSource(selection.anchor, selection.head, focus);
     visualSnippet = selected && snippetExpansion?.effects.length
       ? { target, source: snippetExpansion.newDoc.toString(),
           revision: documentSession?.textRevision(target.editFile.containerId) ?? 0, effects: snippetExpansion.effects }
       : null;
-    releaseInsertContext(capturedContext);
     return true;
   }
 
@@ -1974,20 +1971,8 @@
       return false;
     }
     if (loroText.toString().slice(from, to) !== target.capturedText) return false;
-    // One plan per file, keyed by container id rather than by the handle.
-    //
-    // `session.textOf` builds a fresh JS wrapper around the same LoroText on
-    // every call, so `===` between two of them is false even when they are
-    // the same text. Keying on the handle filed an edit to the file on screen
-    // under a second key: it was left out of the transaction the view was
-    // given and written straight into the document by the loop below, which
-    // is the one path here that bypasses CodeMirror. The document took the
-    // change and the editor never saw it -- enabling a Quarto table of
-    // contents wrote the frontmatter into the file and showed none of it --
-    // and the two stayed apart until something else rebuilt the state.
-    const keyOf = (text) => String(text.id);
-    const showingKey = keyOf(loroText);
-    const plans = new Map([[showingKey, { file: showing, text: loroText, edits: [] }]]);
+    // File IDs keep all setup for the active file in the same transaction.
+    const plans = new Map([[showing, { containerId: loroText.id, edits: [] }]]);
     const visualBatch = target.surface === "visual";
     for (const edit of result.additionalEdits || []) {
       if (!edit) return false;
@@ -1998,40 +1983,39 @@
       const fileText = getTextFromDoc(fileId);
       if (!fileText || captured.containerId !== fileText.id) return false;
       const current = fileText.toString();
-      const snapshot = path === capturedContext.path ? capturedContext.text : capturedContext.files?.find(file => file.path === path)?.text;
-      if (visualBatch && (captured.source !== snapshot || captured.source !== current
+      if (visualBatch && (captured.source !== current
           || captured.revision !== (documentSession?.textRevision(fileText.id) ?? 0))) return false;
-      const change = mapAdditionalInsertEdit(edit, snapshot, current);
-      const key = keyOf(fileText);
-      if (!change || (key === showingKey && change.from < to && change.to > from)) return false;
-      if (!plans.has(key)) plans.set(key, { file: fileId, text: fileText, edits: [] });
-      plans.get(key).edits.push(change);
+      const change = mapAdditionalInsertEdit(edit, captured.source, current);
+      if (!change || (fileId === showing && change.from < to && change.to > from)) return false;
+      if (!plans.has(fileId)) plans.set(fileId, { containerId: fileText.id, edits: [] });
+      plans.get(fileId).edits.push({ ...change, insert: toLf(change.insert) });
     }
-    if (visualBatch) {
-      return applyVisualInsert(result, capturedContext, plans, showingKey, from, to, focus);
+    for (const { edits } of plans.values()) {
+      edits.sort((a, b) => a.from - b.from || a.to - b.to);
+      for (let i = 1; i < edits.length; i++) if (edits[i - 1].to > edits[i].from) return false;
     }
-    const sourceEdits = new Map();
-    for (const plan of plans.values()) {
-      plan.edits.sort((a, b) => a.from - b.from || a.to - b.to);
-      sourceEdits.set(plan.file, plan.edits.map(edit => ({ ...edit, insert: toLf(edit.insert) })));
-    }
-    const changes = sourceEdits.get(showing);
+
+    const changes = plans.get(showing).edits;
     const insertionStart = insertStartAfterEdits(from, changes);
+    const insertionEnd = insertionStart + to - from;
     const insert = toLf(result.text);
-    if (!result.snippet) changes.push({ from, to, insert });
-    changes.sort((a, b) => a.from - b.from || a.to - b.to);
-    for (let i = 1; i < changes.length; i++) if (changes[i - 1].to > changes[i].from) return false;
+    const plainSelection = insertResultSelection(insertionStart, result.text, result.selection, toLf);
+    if (visualBatch) {
+      return applyVisualInsert(capturedContext, plans, {
+        from, to, insert, snippet: result.snippet, insertionStart, insertionEnd, selection: plainSelection, focus,
+      });
+    }
+    const sourceEdits = new Map([...plans].map(([file, { edits }]) => [file, edits]));
+    if (!result.snippet) sourceEdits.set(showing, withInsertEdit(changes, from, to, insert));
 
     const applied = applySourceFileEdits(doc, showing, sourceEdits, (state, activeChanges) => {
       let changes = activeChanges;
-      const { anchor, head } = insertResultSelection(insertionStart, result.text, result.selection, toLf);
-      let selection = EditorSelection.single(anchor, head);
+      let selection = EditorSelection.single(plainSelection.anchor, plainSelection.head);
       /** @type {readonly import("@codemirror/state").StateEffect<unknown>[]} */
       let effects = [];
       if (result.snippet) {
         // Expand on the state after setup, then compose both changes into one
         // Source transaction. The snippet effects keep their field navigation.
-        const insertionEnd = insertionStart + to - from;
         const setup = state.update({
           changes: activeChanges,
           selection: { anchor: insertionStart, head: insertionEnd },
@@ -2049,9 +2033,8 @@
         effects: [...effects, EditorView.scrollIntoView(selection.main.head)],
       });
       return transaction.newDoc.eq(changes.apply(state.doc)) ? transaction : false;
-    });
+    }, () => releaseInsertContext(capturedContext));
     if (!applied) return false;
-    releaseInsertContext(capturedContext);
     // A picker that stays open keeps the keyboard.
     if (focus) view?.focus();
     return true;
