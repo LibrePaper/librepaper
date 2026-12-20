@@ -151,7 +151,7 @@ export function createHtmlCompiler({
   let engineKey = null;
   // Settles when this compiler first starts an engine, so Visual's drawn
   // blocks never load LaTeXML for a preview that does not use it.
-  /** @type {() => void} */
+  /** @type {(value?: unknown) => void} */
   let engineStarted = () => {};
   const firstEngine = new Promise((resolve) => { engineStarted = resolve; });
   /** @type {number|null} */

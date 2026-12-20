@@ -86,7 +86,7 @@ export function createLatexBlockRenderer(project = null) {
       if (cache.has(frag.key)) return remember(frag.key, cache.get(frag.key));
       if (destroyed || signal?.aborted) return null;
       const run = chain.then(() => compileFragment(frag, signal));
-      chain = run.catch(() => {});
+      chain = run.then(() => {}, () => {});
       let html;
       try {
         html = await run;
