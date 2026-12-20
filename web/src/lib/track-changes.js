@@ -1322,6 +1322,24 @@ function decidable(map, value) {
   return !(parent instanceof loroClasses.LoroMap && parent.get("kind") === "change");
 }
 
+/** Read the current file and author of a review target, including a legacy row.
+ * @param {import("loro-crdt").LoroDoc} doc
+ * @param {string} id
+ */
+export function reviewTarget(doc, id) {
+  const map = doc.getMap(CHANGES);
+  const value = map.get(id);
+  if (value instanceof loroClasses.LoroMap) {
+    if (!decidable(map, value)) return null;
+    const file = value.get("file"), who = value.get("who");
+    return typeof file === "string" && fileText(doc, file) ? { file, who } : null;
+  }
+  const record = /** @type {any} */ (value);
+  if (typeof record?.file !== "string" || typeof record.deleted !== "string" ||
+      !(record.start instanceof Uint8Array) || !fileText(doc, record.file)) return null;
+  return { file: record.file, who: record.who };
+}
+
 // Rejects one change without committing. See `reject`. With `restored`, each
 // fragment whose text goes back into the document is pushed onto it as
 // { file, fragment, at, text }, at being where the text now starts. With

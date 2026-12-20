@@ -1,4 +1,4 @@
-import { accept as acceptTracked, rejectRestoring } from "./track-changes.js";
+import { accept as acceptTracked, rejectRestoring, reviewTarget } from "./track-changes.js";
 import { ANCHORS_ORIGIN, composeEdits, restoreByFragments } from "./anchors.js";
 
 /** @typedef {{ id: string, file_id?: string }} ReviewRow */
@@ -11,7 +11,10 @@ import { ANCHORS_ORIGIN, composeEdits, restoreByFragments } from "./anchors.js";
 export function createReviewEdits(doc, anchors, anchorMemory) {
   /** @param {ReviewRow} row */
   function accept(row) {
-    if (acceptTracked(doc, row.id)) settleAnchors([row.file_id]);
+    const target = reviewTarget(doc, row.id);
+    if (!target || (row.file_id !== undefined && row.file_id !== target.file) || !acceptTracked(doc, row.id)) return false;
+    settleAnchors([target.file]);
+    return true;
   }
 
   // A rejection is planned like an edit. The text it put back goes through the
@@ -34,11 +37,15 @@ export function createReviewEdits(doc, anchors, anchorMemory) {
 
   // One rejection, with the comments on the text it put back settled before
   // anything else moves that text. Returns whether it was rejected.
-  /** @param {ReviewRow} row */
-  function reject(row) {
+  /** @param {ReviewRow} row @param {string} [ownWho] restrict rejection to this author */
+  function reject(row, ownWho) {
+    const target = reviewTarget(doc, row.id);
+    if (!target || (row.file_id !== undefined && row.file_id !== target.file) ||
+        (ownWho !== undefined && target.who !== ownWho)) return false;
     const { ok, restored, edits } = rejectRestoring(doc, row.id);
-    settleAnchors([row.file_id], restored, edits);
-    return ok;
+    if (!ok) return false;
+    settleAnchors([target.file], restored, edits);
+    return true;
   }
 
   return { accept, reject };

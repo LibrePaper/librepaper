@@ -26,7 +26,6 @@
 
   let expanded = $state("");
   let checked = $state(new Set());
-  let deciding = $state(new Set());
   let expandedText = $state(new Set());
   // The one filter the queue shows: "all", "task", or "author:", "file:" or
   // "run:" followed by the value it picks.
@@ -107,9 +106,6 @@
   const derivedFiles = $derived(files.length ? files.map((file) => file.path || file.id).filter(Boolean) : [...new Set(changes.map(pathOf))]);
   const derivedRuns = $derived([...new Set(changes.map((item) => item.run).filter(Boolean))]);
   const rowFor = (id) => filteredRows.find((item) => item.id === id);
-  /// Whether a decision is in flight; the bulk verbs are disabled while one
-  /// is, so a second click cannot answer for rows already being answered for.
-  const busy = $derived(deciding.size > 0);
   // Whether any change is ticked; the desktop shows the boxes only then.
   const selecting = $derived(checked.size > 0);
   // Every pending change ticked in the all scope: the verbs then read "Accept
@@ -193,60 +189,67 @@
   }
   function toggleChecked(item) { const next = new Set(checked); next.has(item.id) ? next.delete(item.id) : next.add(item.id); checked = next; }
   function toggleText(item) { const next = new Set(expandedText); next.has(item.id) ? next.delete(item.id) : next.add(item.id); expandedText = next; }
-  function decisionPromise(item, action) {
+  function applyDecision(item, action) {
+    if (!canAnswer(item, action)) return false;
     const callback = action === "accept" ? onaccept : onreject;
-    if (!callback) return Promise.reject(new Error(m.changes_unavailable()));
-    return callback(item);
+    if (!callback) throw new Error(m.changes_unavailable());
+    return callback(item) === true;
   }
-  function addBusy(id) { deciding = new Set([...deciding, id]); }
-  function removeBusy(id) { deciding = new Set([...deciding].filter((current) => current !== id)); }
   function nextAfter(ids, oldIndex) { return [...ids.slice(oldIndex + 1), ...ids.slice(0, oldIndex).reverse()].map(rowFor).find(Boolean); }
 
-  async function decide(item, action) {
-    if (!canAnswer(item, action) || deciding.has(item.id)) return;
-    addBusy(item.id); note("");
-    const ids = filteredRows.map((row) => row.id); const oldIndex = ids.indexOf(item.id);
+  function decide(item, action) {
+    if (!canAnswer(item, action)) return;
+    note("");
+    const ids = filteredRows.map((row) => row.id);
+    const oldIndex = ids.indexOf(item.id);
+    const failed = () => action === "accept" ? m.changes_could_not_accept() : m.changes_could_not_reject();
     try {
-      await decisionPromise(item, action);
-      // The row is gone once the document has changed; the next one is read
-      // from the order the queue had before.
-      const next = nextAfter(ids, oldIndex);
-      if (next) activate(next, { focus: true }); else {
-        expanded = "";
-        requestAnimationFrame(() => {
-          const panel = document.querySelector(".changes-panel");
-          if (panel instanceof HTMLElement) panel.focus();
-        });
-      }
-    } catch (error) { note(error?.message || (action === "accept" ? m.changes_could_not_accept() : m.changes_could_not_reject())); focusRow(item.id); }
-    finally { removeBusy(item.id); }
-  }
-
-  /// Answering several changes at once: the rows it is handed, which are the
-  /// ticked ones or the whole queue when every change is ticked.
-  async function bulk(action, rows = selectedRows) {
-    if (!canReview) return;
-    // Take the rows before sending anything: the ticks are cleared and the
-    // queue re-sorts as answers arrive, so this is a list and not a filter
-    // that keeps being asked.
-    const captured = [...rows].filter((item) => canAnswer(item, action)); if (!captured.length) return;
-    captured.forEach((item) => addBusy(item.id)); clearChecked(); confirming = null;
-    try {
-      // A bulk reject goes through one call, because rejecting a change that
-      // swallowed others can split its owner and the order matters.
-      if (action === "reject" && onrejectmany) {
-        const count = Number(await onrejectmany(captured)) || 0;
-        note(m.changes_rejected_count({ count }), true);
+      if (!applyDecision(item, action)) {
+        note(failed());
+        focusRow(item.id);
         return;
       }
-      const settled = await Promise.allSettled(captured.map((item) => decisionPromise(item, action)));
-      const succeeded = settled.filter((entry) => entry.status === "fulfilled").length;
-      const failed = settled.length - succeeded;
+      // Re-read the queue once the document change reaches the panel.
+      queueMicrotask(() => {
+        const next = nextAfter(ids, oldIndex);
+        if (next) activate(next, { focus: true });
+        else {
+          expanded = "";
+          requestAnimationFrame(() => {
+            const panel = document.querySelector(".changes-panel");
+            if (panel instanceof HTMLElement) panel.focus();
+          });
+        }
+      });
+    } catch (error) {
+      note(error?.message || failed());
+      focusRow(item.id);
+    }
+  }
+
+  // Capture the selected rows before the first change can update the queue.
+  function bulk(action, rows = selectedRows) {
+    const captured = [...rows];
+    clearChecked();
+    confirming = null;
+    if (!captured.length) return;
+    try {
+      let succeeded = 0;
+      if (action === "reject" && onrejectmany && canReview) {
+        succeeded = onrejectmany(captured);
+      } else {
+        for (const item of captured) {
+          try { if (applyDecision(item, action)) succeeded++; }
+          catch { /* Continue answering independently selected rows. */ }
+        }
+      }
+      const failed = captured.length - succeeded;
       note(failed
         ? (action === "accept" ? m.changes_accepted_some({ succeeded, failed }) : m.changes_rejected_some({ succeeded, failed }))
         : (action === "accept" ? m.changes_accepted_count({ count: succeeded }) : m.changes_rejected_count({ count: succeeded })), !failed);
-    } catch (error) { note(error?.message || (action === "accept" ? m.changes_could_not_accept_selected() : m.changes_could_not_reject_selected())); }
-    finally { captured.forEach((item) => removeBusy(item.id)); }
+    } catch (error) {
+      note(error?.message || (action === "accept" ? m.changes_could_not_accept_selected() : m.changes_could_not_reject_selected()));
+    }
   }
   // A bulk verb waits for a confirmation, and the confirm button takes focus
   // once the bar is drawn, so Enter answers it and Escape walks away.
@@ -280,8 +283,8 @@
     if (event.key === "Escape" && checked.size) { event.preventDefault(); clearChecked(); return; }
     if (event.key === "ArrowDown" || key === "j") { event.preventDefault(); move(1); }
     else if (event.key === "ArrowUp" || key === "k") { event.preventDefault(); move(-1); }
-    else if (item && key === "a" && !event.metaKey && !event.ctrlKey) { event.preventDefault(); void decide(item, "accept"); }
-    else if (item && key === "r" && !event.metaKey && !event.ctrlKey) { event.preventDefault(); void decide(item, "reject"); }
+    else if (item && key === "a" && !event.metaKey && !event.ctrlKey) { event.preventDefault(); decide(item, "accept"); }
+    else if (item && key === "r" && !event.metaKey && !event.ctrlKey) { event.preventDefault(); decide(item, "reject"); }
     // X ticks the active row, as its box does, with no modifier held.
     else if (item && key === "x" && !event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey && canReview && answerable(item)) { event.preventDefault(); toggleChecked(item); }
   }
@@ -322,7 +325,7 @@
         <p class="confirm-text" id="changes-confirm-text">{confirmText(confirming)}</p>
         <div class="bar-buttons">
           <button type="button" class="bar-action cancel" onclick={() => confirming = null}>{m.common_cancel()}</button>
-          <button type="button" class="bar-action confirm {confirming.action}" disabled={busy} onclick={() => bulk(confirming.action, confirming.rows)}>{confirmLabel(confirming)}</button>
+          <button type="button" class="bar-action confirm {confirming.action}" onclick={() => bulk(confirming.action, confirming.rows)}>{confirmLabel(confirming)}</button>
         </div>
       </div>
       {:else if checked.size}<div class="select-bar" role="toolbar" aria-label={m.changes_selected_label()}>
@@ -334,8 +337,8 @@
           </div>
         </div>
         <div class="bar-buttons">
-          <button type="button" class="bar-action reject" disabled={!selectedRows.length || busy} onclick={() => answerSelected("reject")}>{allChosen ? m.changes_reject_all() : m.common_reject()}</button>
-          {#if !suggestOnly}<button type="button" class="bar-action accept" disabled={!selectedRows.length || busy} onclick={() => answerSelected("accept")}>{allChosen ? m.changes_accept_all() : m.changes_accept()}</button>{/if}
+          <button type="button" class="bar-action reject" disabled={!selectedRows.length} onclick={() => answerSelected("reject")}>{allChosen ? m.changes_reject_all() : m.common_reject()}</button>
+          {#if !suggestOnly}<button type="button" class="bar-action accept" disabled={!selectedRows.length} onclick={() => answerSelected("accept")}>{allChosen ? m.changes_accept_all() : m.changes_accept()}</button>{/if}
         </div>
       </div>
       {:else if changes.length}<div class="changes-toolbar">
@@ -386,8 +389,8 @@
           <!-- Every change offers its answer as an icon on the row's top line, so a
                reviewer can act on any row even while other rows are ticked. -->
           {#if canReview && answerable(item)}<div class="row-actions">
-            <button type="button" class="row-action reject" aria-label={rejectKind(item)} aria-busy={deciding.has(item.id) ? "true" : undefined} data-tip={m.changes_reject_change()} disabled={deciding.has(item.id)} onclick={() => void decide(item, "reject")}><Icon name="x" size="14px" /></button>
-            {#if !suggestOnly}<button type="button" class="row-action accept" aria-label={acceptKind(item)} aria-busy={deciding.has(item.id) ? "true" : undefined} data-tip={m.changes_accept_change()} disabled={deciding.has(item.id)} onclick={() => void decide(item, "accept")}><Icon name="check" size="14px" /></button>{/if}
+            <button type="button" class="row-action reject" aria-label={rejectKind(item)} data-tip={m.changes_reject_change()} onclick={() => decide(item, "reject")}><Icon name="x" size="14px" /></button>
+            {#if !suggestOnly}<button type="button" class="row-action accept" aria-label={acceptKind(item)} data-tip={m.changes_accept_change()} onclick={() => decide(item, "accept")}><Icon name="check" size="14px" /></button>{/if}
           </div>{/if}
         </article>
       {/each}
@@ -487,7 +490,7 @@
      until the row is in use, and fade in on hover, focus, the active row or a
      decision in flight. Opacity, not display, keeps them in the tab order. */
   .row-actions { position: absolute; top: .75rem; right: var(--panel-padding); z-index: 1; display: flex; gap: .25rem; opacity: 0; }
-  .change-row:hover .row-actions, .change-row:focus-within .row-actions, .change-row[aria-current="true"] .row-actions, .row-actions:has([aria-busy="true"]) { opacity: 1; }
+  .change-row:hover .row-actions, .change-row:focus-within .row-actions, .change-row[aria-current="true"] .row-actions { opacity: 1; }
   @media (hover: none) { .row-actions { opacity: 1; } }
   .changes-empty { padding: 2rem 0; text-align: center; text-wrap: balance; }
   .changes-empty-title { margin: 0; font-weight: 500; font-size: var(--panel-font-size); }

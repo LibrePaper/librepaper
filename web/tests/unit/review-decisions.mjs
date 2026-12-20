@@ -35,35 +35,38 @@ function review(source) {
   return { doc, text, anchors, anchorMemory, context, decisions, track };
 }
 
-test("review decisions use current permissions and settle synchronously", async () => {
+test("review decisions use current permissions and settle synchronously", () => {
   const { doc, context, decisions, text, track, anchors } = review("ab");
   const own = track({ from: 0, to: 0, insert: "X" }, me);
   const other = track({ from: 3, to: 3, insert: "Y" }, bob);
 
   context.mayEdit = false;
-  assert.equal(await decisions.rejectChanges([own, other]), 0);
+  assert.equal(decisions.rejectChanges([own, other]), 0);
+  assert.equal(decisions.acceptChange(own), false);
   context.mayEdit = true;
   context.suggestOnly = true;
-  await decisions.acceptChange(own);
-  await decisions.rejectChange(other);
+  assert.equal(decisions.acceptChange(own), false);
+  assert.equal(decisions.rejectChange(other), false);
+  assert.equal(decisions.rejectChange({ ...other, who: me.who }), false);
   context.ownWho = "";
-  await decisions.rejectChange(own);
+  assert.equal(decisions.rejectChange(own), false);
   assert.equal(text.toString(), "XabY");
   assert.equal(resolveFile(doc, fileId).changes.length, 2);
 
   context.ownWho = me.who;
-  const rejected = decisions.rejectChange(own);
+  assert.equal(decisions.rejectChange(own), true);
   assert.equal(text.toString(), "abY");
-  assert.equal(await rejected, undefined);
   assert.equal(anchors.get(fileId).text, "abY");
 
   context.suggestOnly = false;
-  assert.equal(await decisions.acceptChange(other), undefined);
+  assert.equal(decisions.acceptChange(other), true);
+  assert.equal(decisions.acceptChange(other), false);
+  assert.equal(decisions.rejectChange(own), false);
   assert.equal(resolveFile(doc, fileId).changes.length, 0);
   assert.equal(text.toString(), "abY");
 });
 
-test("bulk rejection settles the owner before its swallowed change", async () => {
+test("bulk rejection settles the owner before its swallowed change", () => {
   const { doc, decisions, text, track, anchors } = review("abcde");
   const swallowed = track({ from: 2, to: 3, insert: "" }, me);
   track({ from: 1, to: 3, insert: "Z" }, bob);
@@ -75,11 +78,28 @@ test("bulk rejection settles the owner before its swallowed change", async () =>
     return load(file);
   };
 
-  assert.equal(await decisions.rejectChanges([owner, swallowed]), 2);
+  assert.equal(decisions.rejectChanges([owner, swallowed, swallowed, { id: "gone" }]), 2);
   assert.deepEqual(snapshots, ["abde", "abcde"]);
 });
 
-test("rejecting a tracked deletion restores a detached anchor into an uncached file", async () => {
+test("a row for a missing change or the wrong file leaves the document and anchor index alone", () => {
+  const { context, decisions, doc, text, track, anchors } = review("ab");
+  const change = track({ from: 0, to: 0, insert: "X" }, me);
+  const wrongFile = { ...change, file_id: "f2" };
+  const before = doc.opCount();
+  assert.equal(decisions.acceptChange(wrongFile), false);
+  assert.equal(decisions.rejectChanges([{ id: "missing", file_id: fileId }, wrongFile]), 0);
+  assert.equal(anchors.has(fileId), false);
+  assert.equal(anchors.has("f2"), false);
+  assert.equal(doc.opCount(), before);
+  assert.equal(text.toString(), "Xab");
+
+  context.session = null;
+  assert.equal(decisions.acceptChange(change), false);
+  assert.equal(decisions.rejectChange(change), false);
+});
+
+test("rejecting a tracked deletion restores a detached anchor into an uncached file", () => {
   const source = "one two three";
   const { doc, text, anchors, anchorMemory, decisions, track } = review(source);
   createAnchor(doc, fileId, "a1", 4, 7, { exact: "two", prefix: "one ", suffix: " three" });
@@ -98,7 +118,7 @@ test("rejecting a tracked deletion restores a detached anchor into an uncached f
   assert.equal(statusOf(doc, resolveAnchors(doc, fileId)[0]), "pending_deletion");
   assert.equal(anchors.has(fileId), false);
 
-  await decisions.rejectChange(row);
+  assert.equal(decisions.rejectChange(row), true);
   assert.equal(text.toString(), source);
   const [anchor] = anchors.get(fileId).anchors;
   assert.equal(statusOf(doc, anchor), "exact");
