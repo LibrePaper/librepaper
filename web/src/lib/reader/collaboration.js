@@ -170,6 +170,7 @@ export function createReaderCollaboration({
       slug,
       documentId: nextDocument.document_id,
       createdAt: nextDocument.created_at,
+      openedLocally: Boolean(nextDocument.local_copy),
       key,
       mayEdit: canEdit,
       // A suggester's session takes the text as tracked changes only.

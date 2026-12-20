@@ -64,6 +64,8 @@ import Editor from ${JSON.stringify(join(root, "web/src/components/Editor.svelte
 import RetryEditor from ${JSON.stringify(retryFixture)};
 import Diagnostics from ${JSON.stringify(join(root, "web/src/components/reader/Diagnostics.svelte"))};
 import { join as joinSession } from ${JSON.stringify(join(root, "web/src/lib/collab.js"))};
+import { createReaderCollaboration } from ${JSON.stringify(join(root, "web/src/lib/reader/collaboration.js"))};
+import { rejoinKey, SERVER_FIRST_REJOIN } from ${JSON.stringify(join(root, "web/src/lib/storage.js"))};
 import { rejectMany, resolveChanges, trackedSplice } from ${JSON.stringify(join(root, "web/src/lib/track-changes.js"))};
 import { rememberProject, localProject } from ${JSON.stringify(join(root, "web/src/lib/offline-projects.js"))};
 import { durableProjectPersistence } from ${JSON.stringify(join(root, "web/src/lib/offline-persistence.js"))};
@@ -657,6 +659,33 @@ window.collabCacheCheck = async () => {
     });
     const manifest = await localProject({ server: location.origin, slug });
     opened.leave();
+
+    // An outage can begin while the one-shot shallow-base retry is reloading.
+    // Opening from the cached manifest must still hydrate without a room frame.
+    const retryKey = rejoinKey(slug);
+    sessionStorage.setItem(retryKey, SERVER_FIRST_REJOIN);
+    let offline, hydrated, failed;
+    const offlineReady = new Promise((resolve, reject) => { hydrated = resolve; failed = reject; });
+    const offlineCollab = createReaderCollaboration({
+      slug,
+      collab: { join: joinSession },
+      getCanEdit: () => true,
+      onState: state => {
+        if (state.localError) failed(new Error(state.localError));
+        if (offline?.joinTrace().hydration === "done") hydrated();
+      },
+    });
+    let offlineRetry;
+    try {
+      offline = offlineCollab.openLocal({ ...manifest.document, local_copy: true });
+      await offlineReady;
+      offlineRetry = { usable: offline.usable, joined: offline.joined,
+        source: offline.tree().texts["main.md"], retryMarker: sessionStorage.getItem(retryKey) };
+    } finally {
+      offlineCollab.close();
+      sessionStorage.removeItem(retryKey);
+    }
+
     const reopened = await cached("first-creation", "11111111-1111-4111-8111-111111111111");
     await reopened.start(snapshot(server));
     const recovered = reopened.textOf(reopened.list()[0].id).toString();
@@ -668,6 +697,7 @@ window.collabCacheCheck = async () => {
     recreated.textOf(recreated.list()[0].id).insert(0, "edited ");
     const result = {
       recovered,
+      offlineRetry,
       prepared: manifest?.document?.title,
       preparedSlug: manifest?.document?.slug,
       preparedCreatedAt: manifest?.document?.created_at,
@@ -1414,6 +1444,9 @@ try {
   assert.equal(diagnostics.copyFromAttempt, true, "the attempt's transcript was shown without a way to take it");
   console.log("editor-browser: diagnostics, hints, source links, empty state and the compile log passed");
   const cache = await evaluate("collabCacheCheck()");
+  assert.deepEqual(cache.offlineRetry, {
+    usable: true, joined: false, source: "new offline server", retryMarker: "1",
+  }, "a reload with cached metadata consumes the retry marker and opens the local source without a room");
   assert.equal(cache.recovered, "new offline server");
   assert.equal(cache.prepared, "Cached paper");
   assert.equal(cache.preparedSlug, "cache-upgrade");

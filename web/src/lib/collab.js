@@ -62,9 +62,9 @@ function browserReferenceFetcher({ slug, key = "", fetcher = globalThis.fetch })
 
 /** @typedef {Parameters<typeof createProjectSession>[0]} SessionOptions */
 /** @typedef {{documentSession: ReturnType<typeof import("./document-session.js").createDocumentSession>, history: ReturnType<typeof import("./browser-edit-history.js").createBrowserEditHistory>, recovery: Map<string, any>}} BrowserEditingState */
-/** @typedef {Omit<SessionOptions, "persistence"|"fetchReference"|"presenceId"|"presenceColour"> & {slug: string, documentId?: string, createdAt?: string, key?: string, persistence?: NonNullable<SessionOptions["persistence"]> | null, fetchReference?: (reference: string) => Promise<Uint8Array>, presenceId?: SessionOptions["presenceId"], presenceColour?: SessionOptions["presenceColour"]}} JoinOptions */
+/** @typedef {Omit<SessionOptions, "persistence"|"fetchReference"|"presenceId"|"presenceColour"> & {slug: string, documentId?: string, createdAt?: string, key?: string, openedLocally?: boolean, persistence?: NonNullable<SessionOptions["persistence"]> | null, fetchReference?: (reference: string) => Promise<Uint8Array>, presenceId?: SessionOptions["presenceId"], presenceColour?: SessionOptions["presenceColour"]}} JoinOptions */
 /** @param {JoinOptions} options */
-export function join({ slug, documentId = "", createdAt = "", key = "", persistence, fetchReference, ...options }) {
+export function join({ slug, documentId = "", createdAt = "", key = "", openedLocally = false, persistence, fetchReference, ...options }) {
   const identity = documentId
     ? projectIdentity({ server: globalThis.location?.origin, documentId })
     : null;
@@ -82,7 +82,9 @@ export function join({ slug, documentId = "", createdAt = "", key = "", persiste
     && typeof indexedDB !== "undefined"
     ? durableProjectPersistence(primaryIdentity, globalThis.indexedDB,
       identity && !options.suggestOnly ? legacyIdentity : null,
-      options.suggestOnly ? null : suggesterIdentity, consumeServerFirstRetry(slug))
+      // Consume the request even when cached metadata is the only available
+      // entry point. Offline startup needs the cache before any server join.
+      options.suggestOnly ? null : suggesterIdentity, consumeServerFirstRetry(slug) && !openedLocally)
     : persistence;
   const project = createProjectSession({
     ...options,
