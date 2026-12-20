@@ -6,6 +6,7 @@
 // the input through peek or advance is remembered as lookahead, so incremental
 // reparsing stays correct.
 import { ExternalTokenizer, ContextTracker } from "@lezer/lr";
+import { latexSectionCommands } from "./sections.js";
 import {
   ControlSequence, ControlSymbol, SectionName, BeginKw, MathBeginKw, VerbBeginKw,
   ListingBeginKw, EndKw, Verb, ParenOpen, ParenClose, BracketOpen, BracketClose,
@@ -17,9 +18,7 @@ const BACKSLASH = 92, PERCENT = 37, DOLLAR = 36, LBRACE = 123, RBRACE = 125;
 const LBRACKET = 91, RBRACKET = 93, NEWLINE = 10, STAR = 42, SPACE = 32, TAB = 9;
 const TILDE = 126, BACKTICK = 96, QUOTE = 39, HYPHEN = 45;
 
-const SECTIONS = new Set([
-  "part", "chapter", "section", "subsection", "subsubsection", "paragraph", "subparagraph",
-]);
+const SECTIONS = new Set(latexSectionCommands);
 const MATH_ENVS = new Set([
   "equation", "align", "gather", "multline", "flalign", "alignat", "displaymath", "math", "eqnarray",
 ]);

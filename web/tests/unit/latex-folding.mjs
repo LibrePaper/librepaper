@@ -101,3 +101,18 @@ test("a \\section inside a verbatim body does not fold", () => {
   assert.equal(folded(doc, 2), null);
   assert.equal(folded(doc, 1), "\n\\section{A}\ntext\n");
 });
+
+test("a paragraph includes subparagraphs and stops at the next paragraph", () => {
+  const doc = [
+    "\\paragraph{First}",
+    "Intro.",
+    "\\subparagraph*{Detail}",
+    "Detail text.",
+    "\\addsec{Class-specific heading}",
+    "\\paragraph{Next}",
+    "More text.",
+  ].join("\n");
+  assert.equal(folded(doc, 1), "\nIntro.\n\\subparagraph*{Detail}\nDetail text.\n\\addsec{Class-specific heading}");
+  assert.equal(folded(doc, 3), "\nDetail text.\n\\addsec{Class-specific heading}");
+  assert.equal(folded(doc, 5), null);
+});

@@ -1,3 +1,4 @@
+import { latexSectionCommands, latexSectionDepth } from "../latex-language/sections.js";
 import { escapeAt } from "./escapes.js";
 import { styleMark } from "./styles.js";
 import { balancedGroupEnd } from "../prosemirror-shared/inline-scanner.js";
@@ -183,19 +184,22 @@ export function latexInlineStart(source, at, limit, macros, closeGroup = null) {
   return /^\\(?:verb|Verb|lstinline)\*?(?![A-Za-z@])/.test(source.slice(at, limit)) ? latexOpaqueEnd(source, at, limit, macros) : null;
 }
 
+const frontHeadings = new Set([...latexSectionCommands, "addsec", "addchap"]);
+
 // Only literal argument positions are projected. Optional labels, short titles,
 // variable names and class-specific control arguments remain native.
 const frontArguments = new Map(/** @type {[string, string][]} */ ([
   ...["title", "subtitle", "author", "affiliation", "affil", "institute", "keywords", "subject", "dedicatory", "thanks", "authornote", "cortext", "titlerunning", "authorrunning", "date", "opening", "closing", "encl", "cc", "frametitle", "framesubtitle", "note", "cvlistitem"].map(name => [name, "t"]),
   ["address", "t"], ["name", "tt"], ["cvitem", "tt"], ["cvitemwithcomment", "ttt"], ["cventry", "tttttt"],
   ["setkomavar", "mt"],
-  ...["part", "chapter", "section", "subsection", "subsubsection", "paragraph", "subparagraph", "addsec", "addchap"].map(name => [name, "t"]),
+  ...[...frontHeadings].map(name => [name, "t"]),
 ]));
 const frontRoles = new Map([
   ["title", "title"], ["subtitle", "subtitle"], ["author", "author"], ["date", "date"],
   ["affiliation", "affiliation"], ["affil", "affiliation"], ["institute", "affiliation"],
 ]);
-const editableHeadings = ["section", "subsection", "subsubsection"];
+// Ordinary ProseMirror headings start at level 1 for \section and stop at \subsubsection.
+const editableHeadings = latexSectionCommands.slice(latexSectionDepth("section") - 1, latexSectionDepth("subsubsection"));
 const editableHeadingStart = new RegExp(`^\\\\(${editableHeadings.join("|")})(\\*?)\\{`);
 export const maxLatexHeadingLevel = editableHeadings.length;
 export const latexHeadingPrefix = (level, star = "") => `\\${editableHeadings[level - 1]}${star}{`;
@@ -204,7 +208,6 @@ export function latexHeadingStart(text) {
   return match && { length: match[0].length, level: editableHeadings.indexOf(match[1]) + 1, star: match[2] };
 }
 
-const frontHeadings = new Set(["part", "chapter", "section", "subsection", "subsubsection", "paragraph", "subparagraph", "addsec", "addchap"]);
 /** A known text-bearing call, bounded by the parser's comment-aware group scanner. */
 export function latexFrontBlock(source, at, limit, macros, closeGroup) {
   const command = /^\\([A-Za-z@]+)\*?/.exec(source.slice(at, limit));
