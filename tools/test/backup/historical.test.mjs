@@ -5,7 +5,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { options, requireComplete, replaySummary } from './historical.mjs';
+import { migrationComparison, migrationSummary, options, requireComplete, replaySummary } from './historical.mjs';
 
 test('requires explicit sanitized staging acknowledgement and binary', () => {
   for (const args of [[], ['--latest'], ['--sanitized-bundle', 'bundle'], ['--database-url', 'postgres://remote', 'binary']]) {
@@ -118,4 +118,50 @@ test('replay requires exactly one complete aggregate', () => {
   assert.equal(replaySummary(valid + '\nhistorical_error storage').passed, false);
   assert.equal(replaySummary(valid + '\nhistorical_error private-unrecognized').passed, false);
   assert.deepEqual(replaySummary(valid + '\nhistorical_error private-unrecognized').kinds, []);
+});
+
+test('migration rehearsal parses a single strict result and compares fingerprints privately', () => {
+  const fingerprint = 'a'.repeat(64);
+  const valid = `migration_result 3 2 1 1 4 0 ${fingerprint}`;
+  const parsed = migrationSummary(valid);
+  assert.equal(parsed.passed, true);
+  assert.equal(migrationSummary(`harness output\n${valid}\n`).fingerprint, fingerprint);
+  for (const output of ['', valid + '\n' + valid, valid + ' extra', valid.replace('migration_result', 'migration_resultx'),
+    `migration_result 0 2 1 1 4 0 ${fingerprint}`,
+    `migration_result 3 2 1 1 4 0 ${'A'.repeat(64)}`, `migration_result 1000000000000 2 1 1 4 0 ${fingerprint}`]) {
+    assert.equal(migrationSummary(output), null);
+  }
+  assert.equal(migrationSummary(`migration_result 3 2 2 1 4 0 ${fingerprint}`).passed, false);
+  assert.equal(migrationSummary(`migration_result 3 2 0 0 0 3 ${fingerprint}`).passed, false);
+  assert.equal(migrationComparison(parsed, migrationSummary(valid)).passed, true);
+  assert.equal(migrationComparison(parsed, migrationSummary(valid.replace(fingerprint, 'b'.repeat(64)))).passed, false);
+  const fixed = migrationSummary(`migration_result 3 3 0 0 4 0 ${fingerprint}`);
+  assert.equal(migrationComparison(parsed, fixed).passed, true);
+  assert.equal(migrationComparison(fixed, parsed).passed, false);
+  assert.equal(migrationComparison(null, parsed).equal, false);
+});
+
+test('CLI rejects an invalid migration baseline before snapshot selection', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'historical-migration-args-'));
+  try {
+    const binary = join(directory, 'librepaper');
+    const verifier = join(directory, 'verifier');
+    const identicalBaseline = join(directory, 'baseline-copy');
+    writeFileSync(binary, '#!/bin/sh\nexit 0\n', { mode: 0o700 });
+    const verifierBytes = '#!/bin/sh\nexit 0\n';
+    writeFileSync(verifier, verifierBytes, { mode: 0o700 });
+    writeFileSync(identicalBaseline, verifierBytes, { mode: 0o700 });
+    const script = fileURLToPath(new URL('./historical.mjs', import.meta.url));
+    const run = env => spawnSync(process.execPath, [script, '--sanitized-bundle', join(directory, 'missing-fixture'), binary], {
+      encoding: 'utf8', env: { PATH: process.env.PATH, LIBREPAPER_HISTORY_VERIFIER: verifier, ...env },
+    });
+    for (const result of [
+      run({ LIBREPAPER_MIGRATION_SEED: '17' }),
+      run({ LIBREPAPER_MIGRATION_BASELINE: identicalBaseline, LIBREPAPER_MIGRATION_SEED: '17' }),
+    ]) {
+      assert.equal(result.status, 1);
+      assert.match(result.stderr, /phase=arguments/);
+      assert.equal(result.stdout, '');
+    }
+  } finally { rmSync(directory, { recursive: true, force: true }); }
 });

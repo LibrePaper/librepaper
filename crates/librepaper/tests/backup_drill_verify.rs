@@ -13,6 +13,19 @@ use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
+#[cfg(unix)]
+#[path = "migration/editing.rs"]
+mod editing;
+#[cfg(unix)]
+#[path = "migration/timeline.rs"]
+mod timeline;
+
+async fn transaction_read_only(catalog: &PostgresCatalog) -> Result<String, sqlx::Error> {
+    sqlx::query_scalar("SHOW transaction_read_only")
+        .fetch_one(catalog.pool())
+        .await
+}
+
 #[derive(Default)]
 struct ReplayProgress {
     heads: usize,
@@ -106,13 +119,8 @@ async fn replay(url: String, directory: PathBuf, synthetic: bool) -> BTreeMap<St
     };
     let catalog = Arc::new(catalog);
     if !synthetic {
-        let read_only = progress.accept(
-            sqlx::query_scalar::<_, String>("SHOW transaction_read_only")
-                .fetch_one(catalog.pool())
-                .await,
-            false,
-            Failure::Query,
-        );
+        let read_only =
+            progress.accept(transaction_read_only(&catalog).await, false, Failure::Query);
         let Some(read_only) = read_only else {
             progress.finish();
             unreachable!();
@@ -241,15 +249,11 @@ async fn restored_heads_and_history_replay_identically() {
 
 /// Replay only an isolated disposable restore; never accept a database URL.
 #[cfg(unix)]
-#[tokio::test]
-#[ignore = "requires an isolated restored historical copy"]
-async fn historical_copy_replays() {
+fn historical_fixture() -> Option<(String, PathBuf)> {
     use std::os::unix::fs::PermissionsExt;
 
     // Running the ordinary drill's ignored tests must not require this fixture.
-    let Some(socket) = std::env::var_os("LIBREPAPER_HISTORICAL_SOCKET") else {
-        return;
-    };
+    let socket = std::env::var_os("LIBREPAPER_HISTORICAL_SOCKET")?;
     let socket = PathBuf::from(socket);
     let canonical = socket
         .canonicalize()
@@ -291,5 +295,215 @@ async fn historical_copy_replays() {
         )
         .append_pair("user", "qualifier")
         .append_pair("options", "-c default_transaction_read_only=on");
-    replay(url.into(), work.join("restored-data"), false).await;
+    Some((url.into(), work.join("restored-data")))
+}
+
+#[cfg(unix)]
+#[tokio::test]
+#[ignore = "requires an isolated restored historical copy"]
+async fn historical_copy_replays() {
+    if let Some((url, directory)) = historical_fixture() {
+        replay(url, directory, false).await;
+    }
+}
+
+#[cfg(unix)]
+#[tokio::test]
+#[ignore = "requires an isolated restored historical copy"]
+async fn migration_rehearsal() {
+    use librepaper::projection::project;
+    use librepaper_document::document::{paths::rules, projection::retained_digest};
+    use loro::{ExportMode, LoroDoc, VersionVector};
+    use timeline::LegacyDigest;
+
+    let Some((url, directory)) = historical_fixture() else {
+        return;
+    };
+    let seed = std::env::var("LIBREPAPER_MIGRATION_SEED").map_or_else(
+        |error| match error {
+            std::env::VarError::NotPresent => 0,
+            std::env::VarError::NotUnicode(_) => panic!("invalid migration seed"),
+        },
+        |value| {
+            value
+                .parse::<u64>()
+                .unwrap_or_else(|_| panic!("invalid migration seed"))
+        },
+    );
+    let Ok(catalog) = PostgresCatalog::connect(PostgresOptions::new(url)).await else {
+        panic!("migration database connection failed");
+    };
+    let catalog = Arc::new(catalog);
+    assert!(
+        matches!(transaction_read_only(&catalog).await.as_deref(), Ok("on")),
+        "migration rehearsal must be read-only"
+    );
+
+    let config = Arc::new(Configuration::default());
+    let registry = Registry::new(
+        catalog.clone(),
+        Arc::new(FsStore::new(directory.join("objects"), false)),
+        config.clone(),
+        "backup-drill-verifier".into(),
+    );
+    let rules = rules(&config);
+    let legacy_config = timeline::legacy_extension_config();
+    let Ok(documents) = sqlx::query_as::<_, (Uuid, String)>(
+        "SELECT id,slug FROM documents WHERE status='active' ORDER BY slug,id",
+    )
+    .fetch_all(catalog.pool())
+    .await
+    else {
+        panic!("migration document query failed");
+    };
+    assert!(
+        !documents.is_empty(),
+        "migration fixture must contain documents"
+    );
+
+    let mut aggregate = Sha256::new();
+    let mut digest_mismatches = 0usize;
+    let (mut legacy_main, mut legacy_extensions, mut legacy_both) = (0, 0, 0);
+    let aggregate_retained = |aggregate: &mut Sha256, retained: Option<[u8; 32]>| {
+        aggregate.update([u8::from(retained.is_some())]);
+        if let Some(digest) = retained {
+            aggregate.update(digest);
+        }
+    };
+    let heads = documents.len();
+    aggregate.update((heads as u64).to_be_bytes());
+    let (mut labels, mut failed, mut recovered, mut edits, mut no_text) = (0, 0, 0, 0, 0);
+    for (index, (id, slug)) in documents.into_iter().enumerate() {
+        let Ok(sequencer) = registry.get(id, &slug).await else {
+            panic!("migration document admission failed");
+        };
+        let Ok((digest, retained, vector, document_edits, final_text)) = sequencer
+            .with_head(|doc| {
+                let head = project(doc, &rules);
+                let digest = *head.projection.digest().as_bytes();
+                let retained = retained_digest(&head.retained).map(|digest| *digest.as_bytes());
+                let vector = doc.oplog_vv();
+                let Ok(snapshot) = doc.export(ExportMode::Snapshot) else {
+                    panic!("migration snapshot export failed");
+                };
+                let restored = LoroDoc::new();
+                assert!(
+                    restored.import(&snapshot).is_ok(),
+                    "migration snapshot import failed"
+                );
+                let restored_head = project(&restored, &rules);
+                assert!(
+                    restored.oplog_vv() == vector
+                        && restored.state_vv() == vector
+                        && restored_head.projection.digest().as_bytes() == &digest
+                        && restored_head.texts == head.texts
+                        && restored_head.retained == head.retained,
+                    "migration snapshot roundtrip changed the head"
+                );
+                let document_seed = seed.wrapping_add(index as u64);
+                let (document_edits, final_text) = editing::exercise(doc, document_seed)
+                    .unwrap_or_else(|reason| panic!("migration editing exercise failed {reason}"));
+                (digest, retained, vector, document_edits, final_text)
+            })
+            .await
+        else {
+            panic!("migration head replay failed");
+        };
+        edits += document_edits;
+        no_text += usize::from(document_edits == 0);
+        aggregate.update(id.as_bytes());
+        aggregate.update(digest);
+        aggregate_retained(&mut aggregate, retained);
+        aggregate.update((final_text.len() as u64).to_be_bytes());
+        aggregate.update(final_text.as_bytes());
+        let mut entries: Vec<_> = vector.iter().collect();
+        entries.sort_unstable_by_key(|(peer, _)| **peer);
+        aggregate.update((entries.len() as u64).to_be_bytes());
+        for (peer, counter) in entries {
+            aggregate.update(peer.to_be_bytes());
+            aggregate.update(counter.to_be_bytes());
+        }
+
+        let Ok(history) = sqlx::query_as::<_, (i64, Vec<u8>, Vec<u8>, Option<Vec<u8>>)>(
+            "SELECT sequence,vector,frontier,tree_digest FROM document_labels WHERE document_id=$1 ORDER BY sequence",
+        )
+        .bind(id)
+        .fetch_all(catalog.pool())
+        .await else {
+            panic!("migration history query failed");
+        };
+        aggregate.update((history.len() as u64).to_be_bytes());
+        for (sequence, vector, frontier, saved) in history {
+            let Ok(frontier) = Frontiers::decode(&frontier) else {
+                panic!("migration label frontier decode failed");
+            };
+            let inspect = |fork: &LoroDoc| {
+                let projected = project(fork, &rules);
+                let digest = *projected.projection.digest().as_bytes();
+                let retained =
+                    retained_digest(&projected.retained).map(|digest| *digest.as_bytes());
+                let legacy =
+                    saved
+                        .as_deref()
+                        .filter(|expected| *expected != digest)
+                        .map(|expected| {
+                            timeline::classify_legacy_digest(
+                                fork,
+                                &projected,
+                                expected,
+                                &legacy_config,
+                            )
+                        });
+                (digest, retained, legacy)
+            };
+            let (digest, retained, legacy) = match sequencer.with_fork_at(&frontier, inspect).await
+            {
+                Ok(result) => {
+                    labels += 1;
+                    result
+                }
+                Err(librepaper::log::SequencerError::Loro(_)) => {
+                    failed += 1;
+                    let Ok(vector) = VersionVector::decode(&vector) else {
+                        panic!("migration label vector decode failed");
+                    };
+                    let Ok(result) = sequencer
+                        .with_head(|doc| {
+                            let Ok(rebuilt) = timeline::rebuild(doc, &vector, &frontier) else {
+                                panic!("migration forward replay failed");
+                            };
+                            inspect(&rebuilt)
+                        })
+                        .await
+                    else {
+                        panic!("migration source unavailable for forward replay");
+                    };
+                    assert!(saved.is_some(), "no saved digest to verify recovery");
+                    if result.2 != Some(LegacyDigest::Unknown) {
+                        recovered += 1;
+                    }
+                    result
+                }
+                Err(_) => panic!("migration history checkout unavailable"),
+            };
+            match legacy {
+                Some(LegacyDigest::OldMain) => legacy_main += 1,
+                Some(LegacyDigest::OldExtensions) => legacy_extensions += 1,
+                Some(LegacyDigest::Both) => legacy_both += 1,
+                Some(LegacyDigest::Unknown) => digest_mismatches += 1,
+                None => {}
+            }
+            aggregate.update(sequence.to_be_bytes());
+            aggregate.update(digest);
+            aggregate_retained(&mut aggregate, retained);
+        }
+        sequencer.drop_cache().await;
+    }
+    let digest = hex::encode(aggregate.finalize());
+    println!("\nmigration_legacy_main {legacy_main}");
+    println!("\nmigration_legacy_extensions {legacy_extensions}");
+    println!("\nmigration_legacy_both {legacy_both}");
+    println!("\nmigration_mismatches {digest_mismatches}");
+    println!("\nmigration_result {heads} {labels} {failed} {recovered} {edits} {no_text} {digest}");
+    assert_eq!(digest_mismatches, 0, "history differs from stored digests");
 }
