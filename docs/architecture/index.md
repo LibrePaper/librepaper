@@ -2,56 +2,62 @@
 title: "Architecture"
 ---
 
+Alice sends Bob a draft of their paper. While he’s commenting on the introduction, she rewrites it. When his copy comes back, she has to work out which sentences he was referring to and which edits she’s already made.
+
+LibrePaper is a writing app that lets coauthors work on the same paper, even if they prefer different editors or one of them loses their internet connection.
+
+The design starts with a choice about what to share. A paper might end up as a PDF, but the authors need the text, figures and code that produced it. LibrePaper keeps those files together with the discussion about them.
+
 ## How can three editors change the same document?
 
-Source and Visual share a browser session. Source uses CodeMirror to apply text changes in order. Visual uses ProseMirror to map formatted selections back to the source. Switching to Visual unmounts the CodeMirror view.
+Alice wants to see the paper as she writes, with headings, italics and equations. Bob likes to edit the plain text behind the page. How can they work together without converting the draft back and forth?
 
-Neovim opens its own session through the command-line bridge. The bridge translates byte offsets in a Neovim buffer into the UTF-16 positions the editing core expects. The same core runs in both clients without depending on a browser.
+In **Visual**, Alice selects the word “difference” and clicks **Bold**. In **Source**, Bob sees `**difference**`. The pairs of asterisks are how Markdown, the text format they chose for this paper, marks a word for bold type.
 
-![Source, Visual, and Neovim send edits through a shared core to the Loro project](../images/architecture-editing.svg)
+Bob can also open that same file in [Neovim](../editors/neovim.html), a text editor that runs in a terminal. All three ways of writing use the same code to apply changes. That’s the *shared editing core* in the diagram.
 
-Suppose you select `red` in Visual and click **Bold**. Visual prepares an edit that would turn `red` into `**red**` in the Markdown source.
+![Three editors share the code that checks edits, groups changes for undo and keeps track of suggestions and comments.](../images/architecture-editing.svg)
 
-The document session checks the file ID, text container, revision and expected text. If a collaborator’s edit has already changed `red` to `blue`, the check fails. This prevents an old selection from formatting the wrong word.
+The editing core checks that the words Alice selected are still there. If Bob’s revision has already replaced them, LibrePaper stops the formatting command before it can change the wrong words.
 
-Once a change passes those checks, the session applies related text and review changes in one transaction. Three features depend on that shared view of the document.
+It also keeps track of what each edit means for review.
 
-- **Undo and redo.** The session keeps the undo history when you switch modes. You can apply bold in Visual, switch to Source and undo the insertion of the Markdown markers.
-- **Tracked changes.** A suggestion changes the source immediately. The planner records inserted ranges and deleted fragments. Accepting clears the record. Rejecting removes the insertion and restores the deleted text.
-- **Comments.** Two Loro cursors mark the ends of a passage. They move as text changes. The original quote stays available even if the entire passage disappears.
+- **Undo.** Alice can switch to Source and undo her formatting. The two pairs of asterisks disappear together.
+- **Suggestions.** Bob proposes replacing “a large difference” with “a difference of six points.” The draft shows his wording immediately. LibrePaper remembers both versions so Alice can accept the change or restore the original.
+- **Comments.** Bob highlights the claim and asks, “Which figure shows this?” LibrePaper marks both ends of the passage. As Alice adds text above it, the markers move with the sentence.
 
 ## What is a LibrePaper document?
 
-Each project is a Loro document. Its `files` and `paths` maps use the same stable file IDs. Other maps hold asset references, settings, pending changes and comment anchors.
+A paper can span dozens of files. If Alice renames the introduction from `intro.md` to `opening.md`, what happens to Bob’s question?
 
-![File 7 keeps its text when its path changes from intro.md to opening.md. A figure digest points to bytes in object storage.](../images/architecture-document.svg)
+LibrePaper gives each text file a permanent identifier, or ID. Bob’s comment points to that ID and the passage he selected. Renaming the file changes only the name associated with the ID.
 
-Renaming `intro.md` to `opening.md` changes one entry in `paths`. The text and its ID stay in place, so comments survive the rename.
+![File 7 keeps its text when renamed. The name figure.png points to an image through its fingerprint.](../images/architecture-document.svg)
 
-The `assets` map pairs each figure’s path with a digest of its contents. The object store keeps the bytes under that digest. Two figures with identical contents can share a single stored object.
+Figures work differently. LibrePaper calculates a fingerprint from the contents of each image. If two files contain exactly the same image, both names can point to one stored copy.
 
-PostgreSQL holds metadata, review records and an ordered log of updates. The server periodically folds updates into a base snapshot so opening a project requires replaying fewer changes.
+Together, the text, file names, figure references, settings and review information make up the shared project. The server records changes as they arrive and periodically takes a snapshot so it can reopen a long project quickly.
 
 ## What happens when two people edit at once?
 
-Alice edits the first paragraph offline. Bob edits the second online. Both changes have already taken effect locally. Loro’s conflict-free replicated data type (CRDT) lets the two copies merge once they exchange the missing operations.
+On the train home, Alice loses her connection. She keeps revising the first paragraph while Bob works on the second from his office. When she gets back online, whose draft should they keep?
 
-![Two editors exchange changes through the server room, with offline work joining and merging after reconnect](../images/architecture-sync.svg)
+LibrePaper can keep both edits because it records the changes each author makes. It uses a library called **Loro** to combine those changes across copies of the project.
 
-On reconnect, Alice’s browser checks the project identity and her permissions. It sends a version vector, a summary of the operations it already has. The server sends Bob’s edit, then Alice’s browser sends hers. Both copies now contain both edits.
+![When Alice reconnects she receives Bob’s change to paragraph two and shares her change to paragraph one.](../images/architecture-sync.svg)
 
-**When is an edit saved?** A local save lets Alice recover work in that browser. The server separately reports which operations it has committed to PostgreSQL. Alice’s browser marks her work saved remotely when that report covers her latest edit.
+When Alice reconnects, her browser checks that she still has permission to edit. It catches up on Bob’s changes and sends hers to the server. Both authors now see the revised paragraphs.
 
-Editors and suggesters exchange document updates, with suggesters restricted to tracked edits. Readers and commenters receive the current text and assets without the underlying operations or edit history.
+**Saved where?** While Alice is offline, her edits may be saved only in that browser. If she opens the paper on another computer, those edits will be missing until her browser reconnects and the server stores them.
 
 ## Where does code run?
 
-The browser captures the source, entry file and settings for each preview. WebAssembly renderers run in workers, so authors can typeset a document without installing a compiler or sending a build job to the server.
+Alice finds the chart Bob asked about. She can read it in the paper without installing any statistics software. Reproducing it from the original data is a different job, and it matters which computer does it.
 
-![Browser editors and WebAssembly renderers, local tools, and the authority-checking server run in separate places](../images/architecture-execution.svg)
+![The browser displays the preview, exchanges edits with the server and sends local jobs to the desktop app.](../images/architecture-execution.svg)
 
-**Isolated frame.** The browser sends HTML or PDF output to a sandboxed frame on a separate origin. Document scripts cannot read the app’s credentials. They can still make external HTTPS requests.
+**Viewing the paper.** The browser turns the source files into a formatted preview. It displays the result in an isolated part of the page so scripts in the document cannot read LibrePaper’s sign-in credentials. Those scripts can still contact external sites.
 
-**Desktop.** Running code in a Quarto or Calepin notebook requires an explicit local build. The desktop app also provides access to latexmk and Zotero. Local agents run on the author’s machine.
+**Rerunning the analysis.** If Bob made the chart in a [Quarto notebook](../notebooks/quarto.html), he can run its R or Python code in the desktop app using his own data and installed packages. Alice can see the results he shares.
 
-**Server.** The server enforces permissions, relays live updates and stores the project. The operator can read drafts, comments, identities and presence information. LibrePaper does not provide end-to-end encryption.
+**Sharing the draft.** The server checks permissions, stores the project and passes edits between coauthors. It never runs their analysis. The server operator can read drafts and comments, so authors should choose a host they trust.
