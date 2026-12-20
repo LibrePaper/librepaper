@@ -1,4 +1,5 @@
 import { LoroDoc, VersionVector } from "loro-crdt";
+import { m } from "./paraglide/messages.js";
 import { projectIdentityKey } from "./project-identity.js";
 import { openOfflineDatabase, requestResult, STATES, transactionDone, UPDATES } from "./offline-projects.js";
 
@@ -16,7 +17,23 @@ const COMPACT_AFTER_BYTES = 4 * 1024 * 1024;
 // offline copy if the tab dies; the server has it anyway.
 const WRITE_DELAY = 250;
 
-export function durableProjectPersistence(identity, indexedDB_ = globalThis.indexedDB, legacyIdentity = null, suggesterIdentity = null) {
+function loadStoredCopy(saved, rows) {
+  const legacy = saved && saved.version !== 2 && saved.version !== 3;
+  const snapshot = legacy ? saved : saved?.snapshot;
+  const pieces = [];
+  if (snapshot) pieces.push(new Uint8Array(snapshot));
+  for (const update of saved?.updates || []) pieces.push(new Uint8Array(update));
+  for (const row of rows) pieces.push(new Uint8Array(row.update));
+  const scratch = new LoroDoc();
+  // The first piece must import alone: Loro loads a shallow snapshot
+  // into an empty graph, and ignores its state inside importBatch.
+  const first = pieces.length ? scratch.import(pieces[0]) : null;
+  const rest = pieces.length > 1 ? scratch.importBatch(pieces.slice(1)) : null;
+  return { legacy, snapshotBytes: snapshot?.byteLength || 0, pieces, scratch,
+    unresolved: Math.max(first?.pending?.size || 0, rest?.pending?.size || 0) };
+}
+
+export function durableProjectPersistence(identity, indexedDB_ = globalThis.indexedDB, legacyIdentity = null, suggesterIdentity = null, deferUntilJoin = false) {
   const key = projectIdentityKey(identity);
   const legacyKey = legacyIdentity ? projectIdentityKey(legacyIdentity) : null;
   const suggesterKey = suggesterIdentity ? projectIdentityKey(suggesterIdentity) : null;
@@ -61,7 +78,7 @@ export function durableProjectPersistence(identity, indexedDB_ = globalThis.inde
 
       async function putState() {
         if (facts.failed || (closed && !finishing) || writing || !dirty) return pendingFlush;
-        if (replaceStored && deferred.length && doc.oplogVersion().toJSON().size === 0) return pendingFlush;
+        if ((deferUntilJoin || (replaceStored && deferred.length)) && doc.oplogVersion().length() === 0) return pendingFlush;
         dirty = false;
         writing = true;
         events.writing(1);
@@ -105,6 +122,7 @@ export function durableProjectPersistence(identity, indexedDB_ = globalThis.inde
             }
             const transaction = database.transaction([STATES, UPDATES], "readwrite");
             const done = transactionDone(transaction);
+            done.catch(() => {});
             const states = transaction.objectStore(STATES);
             const updates = transaction.objectStore(UPDATES);
             const [current, pending] = await Promise.all([
@@ -118,6 +136,15 @@ export function durableProjectPersistence(identity, indexedDB_ = globalThis.inde
             let compacted = false;
             let next;
             if (replacing) {
+              if (deferUntilJoin) {
+                // Another tab may have changed this scope since hydration.
+                // Replace only the exact disk work that the live graph covers.
+                const storedCopy = loadStoredCopy(current, pending);
+                const coverage = doc.oplogVersion().compare(storedCopy.scratch.oplogVersion());
+                if (storedCopy.unresolved || (coverage !== 0 && coverage !== 1)) {
+                  throw new Error(m.project_session_local_persistence_failed());
+                }
+              }
               // The discarded copy and its delta rows are dropped; the live
               // document already holds everything they would have added.
               next = { version: 3, snapshot: doc.export({ mode: "snapshot" }), vector: version };
@@ -244,19 +271,20 @@ export function durableProjectPersistence(identity, indexedDB_ = globalThis.inde
         void putState();
       }
 
+      function readCopy(project) {
+        const transaction = database.transaction([STATES, UPDATES], "readonly");
+        return Promise.all([
+          requestResult(transaction.objectStore(STATES).get(project)),
+          updatesFor(transaction, project),
+        ]);
+      }
+
       async function readSuggestions() {
         if (!suggesterKey || suggesterKey === key) return [];
-        const transaction = database.transaction([STATES, UPDATES], "readonly");
-        const [saved, pending] = await Promise.all([
-          requestResult(transaction.objectStore(STATES).get(suggesterKey)),
-          updatesFor(transaction, suggesterKey),
-        ]);
+        const [saved, pending] = await readCopy(suggesterKey);
         if (!saved) return pending.map(item => new Uint8Array(item.update));
-        const scratch = new LoroDoc();
-        const first = scratch.import(new Uint8Array(saved.snapshot));
-        const updates = [...(saved.updates || []), ...pending.map(item => item.update)].map(update => new Uint8Array(update));
-        const rest = updates.length ? scratch.importBatch(updates) : null;
-        if (first?.pending?.size || rest?.pending?.size) return [new Uint8Array(saved.snapshot), ...updates];
+        const { scratch, unresolved, pieces } = loadStoredCopy(saved, pending);
+        if (unresolved) return pieces;
         const coverage = doc.oplogVersion().compare(scratch.oplogVersion());
         if (coverage === 0 || coverage === 1) return [];
         // Replay operations against the joined server base. A standalone
@@ -268,64 +296,60 @@ export function durableProjectPersistence(identity, indexedDB_ = globalThis.inde
         let migrationInFlight = false;
         try {
           database = await openOfflineDatabase(indexedDB_);
-          let saved = await requestResult(database.transaction(STATES, "readonly").objectStore(STATES).get(key));
-          if (!saved && legacyKey && legacyKey !== key) {
-            saved = await requestResult(database.transaction(STATES, "readonly").objectStore(STATES).get(legacyKey));
-            if (saved) {
-              // A version 3 copy may have edits under the old identity's
-              // delta index. Move both parts in the same transaction.
-              const migration = database.transaction([STATES, UPDATES], "readwrite");
-              const done = transactionDone(migration);
-              done.catch(() => {});
-              const pending = await updatesFor(migration, legacyKey);
-              migrationInFlight = true;
-              const updates = migration.objectStore(UPDATES);
-              for (const item of pending) {
-                updates.add({ ...item, project: key });
-                updates.delete([legacyKey, item.id]);
+          let saved, pending;
+          if (deferUntilJoin) {
+            [saved, pending] = await readCopy(key);
+          } else {
+            saved = await requestResult(database.transaction(STATES, "readonly").objectStore(STATES).get(key));
+          }
+          if (!saved && !pending?.length && legacyKey && legacyKey !== key) {
+            if (deferUntilJoin) {
+              [saved, pending] = await readCopy(legacyKey);
+            } else {
+              saved = await requestResult(database.transaction(STATES, "readonly").objectStore(STATES).get(legacyKey));
+              if (saved) {
+                // Move the snapshot and old identity's delta rows together.
+                const migration = database.transaction([STATES, UPDATES], "readwrite");
+                const done = transactionDone(migration);
+                done.catch(() => {});
+                const oldRows = await updatesFor(migration, legacyKey);
+                migrationInFlight = true;
+                const updates = migration.objectStore(UPDATES);
+                for (const item of oldRows) {
+                  updates.add({ ...item, project: key });
+                  updates.delete([legacyKey, item.id]);
+                }
+                migration.objectStore(STATES).put(saved, key);
+                migration.objectStore(STATES).delete(legacyKey);
+                await done;
+                migrationInFlight = false;
               }
-              migration.objectStore(STATES).put(saved, key);
-              migration.objectStore(STATES).delete(legacyKey);
-              await done;
-              migrationInFlight = false;
             }
           }
           if (closed) return;
-          if (saved) {
+          if (saved || pending?.length) {
             facts.found = true;
-            // Everything is imported into a scratch doc first. A stored copy
-            // that still leaves changes pending once every piece is in (an
-            // update export taken from a shallow document, say) would otherwise
-            // block the server's base in the live doc, so it is discarded and
-            // replaced on the next write. Pieces are judged together because
-            // delta rows arrive in key order, not causal order.
-            const legacy = saved.version !== 2 && saved.version !== 3;
-            const scratch = new LoroDoc();
-            // v1 records were a single full-history update. Read them once;
-            // the next transaction rewrites them in the incremental form.
-            const pieces = [];
-            if (legacy) pieces.push(new Uint8Array(saved));
-            else {
-              if (saved.snapshot) pieces.push(new Uint8Array(saved.snapshot));
-              for (const update of saved.updates || []) pieces.push(new Uint8Array(update));
-            }
-            facts.snapshotBytes = (legacy ? saved.byteLength : saved.snapshot?.byteLength) || 0;
-            const transaction = database.transaction(UPDATES, "readonly");
-            const pending = await updatesFor(transaction);
+            pending ??= await updatesFor(database.transaction(UPDATES, "readonly"));
+            // Validate the disk copy before deciding when its bytes enter
+            // the live graph.
+            const { legacy, snapshotBytes, pieces, scratch, unresolved } = loadStoredCopy(saved, pending);
+            facts.snapshotBytes = snapshotBytes;
             facts.rows = pending.length;
-            for (const item of pending) pieces.push(new Uint8Array(item.update));
-            // The first piece goes in alone: Loro loads a shallow snapshot's
-            // state only on its own into an empty doc, and drops it inside a
-            // batch. The rows after it are batched, so their order does not matter.
-            const first = pieces.length ? scratch.import(pieces[0]) : null;
-            const rest = pieces.length > 1 ? scratch.importBatch(pieces.slice(1)) : null;
-            const unresolved = Math.max(first?.pending?.size || 0, rest?.pending?.size || 0);
             facts.pendingPeers = unresolved;
             if (unresolved) {
               facts.discarded = true;
               replaceStored = true;
               deferred = pieces;
               facts.deferredPieces = pieces.length;
+            } else if (deferUntilJoin) {
+              // Rebase retries must let the room import its new shallow
+              // snapshot into an empty graph. Replay only operations from the
+              // previous copy, and replace the on-disk snapshot after replay.
+              replaceStored = true;
+              deferred = [scratch.export({
+                mode: "update", ...(scratch.isShallow() ? { from: scratch.shallowSinceVV() } : {}),
+              })];
+              facts.deferredPieces = deferred.length;
             } else {
               stored = true;
               doc.import(scratch.export({ mode: "snapshot" }));
@@ -334,7 +358,7 @@ export function durableProjectPersistence(identity, indexedDB_ = globalThis.inde
                 record = { version: 2, snapshot: new Uint8Array(saved), updates: [], bytes: saved.byteLength, vector: persistedVector };
               } else {
                 record = saved;
-                persistedVector = saved.vector ? new Uint8Array(saved.vector) : doc.oplogVersion().encode();
+                persistedVector = saved?.vector ? new Uint8Array(saved.vector) : doc.oplogVersion().encode();
               }
               pendingBytes = pending.reduce((sum, item) => sum + Number(item.bytes || item.update?.byteLength || 0), 0);
               if (pending.length) persistedVector = doc.oplogVersion().encode();
@@ -356,7 +380,7 @@ export function durableProjectPersistence(identity, indexedDB_ = globalThis.inde
             if (closed) return;
             // A failed primary read must still make the separate suggester
             // copy available for replay against the joined server base.
-            if (!facts.failed && deferredSuggestions.length && doc.oplogVersion().length() > 0
+            if (!deferUntilJoin && !facts.failed && deferredSuggestions.length && doc.oplogVersion().length() > 0
                 && !doc.fork().importBatch(deferredSuggestions)?.pending?.size) {
               doc.importBatch(deferredSuggestions);
               deferredSuggestions = [];
@@ -432,6 +456,7 @@ export function durableProjectPersistence(identity, indexedDB_ = globalThis.inde
         // the delete so it cannot recreate the record.
         async discard() {
           await hydration;
+          if (deferUntilJoin) return;
           closed = true;
           clearTimeout(writeTimer);
           writeTimer = null;

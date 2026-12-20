@@ -183,10 +183,12 @@ const identity = projectIdentity({
   documentId: "22222222-2222-4222-8222-222222222222",
 });
 
-function storedCopy(snapshot, initialUpdates = [], legacyIdentity = null) {
+function storedCopy(snapshot, initialUpdates = [], legacyIdentity = null, { deferUntilJoin = false, suggester } = {}) {
   const key = projectIdentityKey(identity);
   const legacyKey = legacyIdentity && projectIdentityKey(legacyIdentity);
   const states = new Map([[legacyKey || key, snapshot]]);
+  const suggesterKey = suggester && projectIdentityKey(suggester.identity);
+  if (suggester) states.set(suggesterKey, suggester.state);
   let rows = initialUpdates;
   let nextWrite;
   let nextReadError;
@@ -208,7 +210,7 @@ function storedCopy(snapshot, initialUpdates = [], legacyIdentity = null) {
               assert.equal(name, "project");
               return {
                 getAll(project) {
-                  assert.ok(project === key || project === legacyKey);
+                  assert.ok(project === key || project === legacyKey || project === suggesterKey);
                   if (!nextReadError) {
                     return request(rows.filter((row) => (row.project || key) === project));
                   }
@@ -254,7 +256,9 @@ function storedCopy(snapshot, initialUpdates = [], legacyIdentity = null) {
     },
   };
   return {
-    persistence: durableProjectPersistence(identity, { open: () => request(database) }, legacyIdentity),
+    persistence: durableProjectPersistence(identity, { open: () => request(database) }, legacyIdentity, suggester?.identity, deferUntilJoin),
+    appendFromOtherTab(row) { rows = [...rows, row]; },
+    get suggesterState() { return states.get(suggesterKey); },
     get state() { return states.get(key); },
     get legacyState() { return states.get(legacyKey); },
     get rows() { return rows; },
@@ -449,6 +453,86 @@ test("deferred edits stay on disk until replay supplies their missing base", asy
     assert.ok(doc.getText("t").toString().includes("server base deferred"));
     assert.ok(doc.getText("t").toString().includes("independent "));
     await assertReopened(store.persistence, doc);
+  } finally {
+    handle.close();
+  }
+});
+
+function rebasedCopies() {
+  const server = new LoroDoc();
+  server.setPeerId(1n);
+  append(server, "original");
+  const older = server.export({ mode: "shallow-snapshot", frontiers: server.oplogFrontiers() });
+  const oldVector = server.oplogVersion();
+  append(server, " previously saved");
+  const pending = [{ id: "local:1", update: server.export({ mode: "update", from: oldVector }) }];
+  append(server, " new root");
+  const newer = server.export({ mode: "shallow-snapshot", frontiers: server.oplogFrontiers() });
+
+  const secondary = new LoroDoc();
+  secondary.setPeerId(2n);
+  secondary.import(newer);
+  append(secondary, " recovered suggestion");
+  const suggester = { identity: { ...identity, access: "suggester" }, state: snapshotRecord(secondary) };
+  return { older: { version: 3, snapshot: older }, pending, suggester, newer };
+}
+
+test("a rebase retry loads the fresh shallow base before replaying the disk scopes", async () => {
+  const { older, newer, pending, suggester } = rebasedCopies();
+  const store = storedCopy(older, pending, null, { deferUntilJoin: true, suggester });
+  const { doc, handle, failures } = openCopy(store.persistence);
+  try {
+    await handle.hydration;
+    assert.deepEqual(failures, []);
+    assert.equal(doc.oplogVersion().length(), 0);
+    assert.equal(handle.deferredScopes().length, 2);
+    await handle.flush();
+    await handle.discard();
+    assert.equal(store.state, older, "a retry without a server base preserves the original snapshot");
+    assert.deepEqual(store.rows, pending);
+
+    doc.import(newer);
+    assert.equal(doc.getText("t").toString(), "original previously saved new root");
+    for (const scope of handle.deferredScopes()) {
+      const status = doc.fork().importBatch(scope.pieces);
+      assert.equal(status.pending?.size ?? 0, 0);
+      doc.importBatch(scope.pieces);
+      scope.applied();
+    }
+    assert.equal(handle.hydrationFacts().deferredPieces, 0);
+    await handle.flush();
+    const saved = new LoroDoc();
+    saved.import(store.state.snapshot);
+    assert.equal(saved.getText("t").toString(), "original previously saved new root recovered suggestion");
+    assert.deepEqual(store.rows, []);
+    assert.equal(store.suggesterState, suggester.state, "secondary scope remains intact");
+  } finally {
+    handle.close();
+  }
+});
+
+test("a rebase retry retains concurrent disk rows it did not replay", async () => {
+  const { older, newer, pending } = rebasedCopies();
+  const store = storedCopy(older, pending, null, { deferUntilJoin: true });
+  const { doc, handle } = openCopy(store.persistence);
+  try {
+    await handle.hydration;
+    const otherTab = new LoroDoc();
+    otherTab.setPeerId(3n);
+    otherTab.import(older.snapshot);
+    otherTab.importBatch(pending.map(row => row.update));
+    const before = otherTab.oplogVersion();
+    append(otherTab, " other tab");
+    const late = { id: "other-tab:1", update: otherTab.export({ mode: "update", from: before }) };
+    store.appendFromOtherTab(late);
+
+    doc.import(newer);
+    const [scope] = handle.deferredScopes();
+    doc.importBatch(scope.pieces);
+    scope.applied();
+    await assert.rejects(handle.flush());
+    assert.equal(store.state, older);
+    assert.deepEqual(store.rows, [...pending, late]);
   } finally {
     handle.close();
   }
