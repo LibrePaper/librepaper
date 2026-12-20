@@ -1991,6 +1991,7 @@
     }
     const sourceEdits = new Map();
     for (const plan of plans.values()) {
+      plan.edits.sort((a, b) => a.from - b.from || a.to - b.to);
       sourceEdits.set(plan.file, plan.edits.map(edit => ({ ...edit, insert: toLf(edit.insert) })));
     }
     const changes = sourceEdits.get(showing);

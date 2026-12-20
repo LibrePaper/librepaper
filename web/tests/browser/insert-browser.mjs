@@ -245,6 +245,7 @@ window.sourceBatchAfterVisualCheck = async () => {
     additionalEdits: [
       { path: context.path, from: 0, to: 0, insert: 'Header\\r\\n' },
       { path, from: 6, to: 9, insert: 'NEW' },
+      { path, from: 6, to: 6, insert: 'Also ' },
     ],
   }, context, { focus: false });
   const afterInsert = sources();
@@ -740,7 +741,7 @@ try {
   const insertedSource = "Header\nBefore AFTER priorX\n";
   assert.deepEqual(sourceBatch, {
     applied: true,
-    afterInsert: [insertedSource, "Notes NEW end"],
+    afterInsert: [insertedSource, "Notes Also NEW end"],
     caret: insertedSource.length,
     afterUndo: ["Before AFTER prior", "Notes OLD end"],
   }, "Source Insert after switching from Visual normalizes CRLF and undoes both files as one Vim step");
