@@ -45,6 +45,7 @@ const tiers = {
   nightly,
   release: [
     ...nightly,
+    ["tools/test/suite", "loro-differential"],
     ["tools/test/suite", "deploy-install"],
     ["tools/test/suite", "backup"],
     ["tools/test/suite", "throughput"],
@@ -167,10 +168,12 @@ function main(args) {
   if (tier === "release") {
     delete env.LIBREPAPER_BENCHMARK_SECONDS;
     env.LIBREPAPER_REQUIRE_ROLLBACK = "1";
+    env.LIBREPAPER_BROWSER_REQUIRE_LATEX = "1";
     env.LIBREPAPER_WORKSPACE_CORE_ONLY = "0";
     if (list) {
       console.log("Requires LIBREPAPER_PREVIOUS_BINARY with an absolute executable path");
       console.log("LIBREPAPER_REQUIRE_ROLLBACK=1");
+      console.log("LIBREPAPER_BROWSER_REQUIRE_LATEX=1");
     } else {
       const previous = env.LIBREPAPER_PREVIOUS_BINARY;
       if (!previous || !isAbsolute(previous) || !isFile(previous)) {
@@ -185,12 +188,13 @@ function main(args) {
     const browser = command === "tools/test/suite" && commandArgs[0] === "browser";
     const integration = command === "tools/test/suite" && commandArgs[0] === "integration";
     const workspaceRun = command === "tools/test/suite" && commandArgs[0] === "workspace";
+    const backup = command === "tools/test/suite" && commandArgs[0] === "backup";
     const releaseThroughput = tier === "release" && command === "tools/test/suite" && commandArgs[0] === "throughput";
     const makeCheck = command === "make" && commandArgs[0] === "check";
     const binary = resolve(root, "dist/librepaper");
     const commandEnv = {
       ...(browser || makeCheck ? { LIBREPAPER_BROWSER_REQUIRE_DB: "1" } : {}),
-      ...(browser || integration || workspaceRun ? { LIBREPAPER_TEST_BINARY: binary, LIBREPAPER_BIN: binary } : {}),
+      ...(browser || integration || workspaceRun || backup ? { LIBREPAPER_TEST_BINARY: binary, LIBREPAPER_BIN: binary } : {}),
       ...(releaseThroughput ? { LIBREPAPER_REQUIRE_THROUGHPUT: "1" } : {}),
     };
     if (list) {

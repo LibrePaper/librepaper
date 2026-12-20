@@ -13,6 +13,11 @@ const root = resolve(dirname(runner), "../..");
 // runs. Logs and diagnostic artifacts stay in the run directory. A fixture
 // skip is optional unless it reports a missing pinned WASM asset or build,
 // or a missing app or database when LIBREPAPER_BROWSER_REQUIRE_DB=1.
+// LIBREPAPER_BROWSER_REQUIRE_LATEX=1 also requires the LaTeX mirror scenarios.
+
+const latexCases = new Set([
+  "agent-compile-browser.mjs", "latex-browser.mjs", "latex-html-browser.mjs", "live-preview-browser.mjs",
+]);
 
 // These fixtures bind a server to a randomly selected fixed-range port
 // or measure typing latency.
@@ -82,11 +87,12 @@ function runCase({ name, web, scratch, env, timeoutMs, active, replay }) {
       const lines = readFileSync(log, "utf8").trim().split("\n");
       const output = lines.filter((line) => !/^\s*(?:\(node:\d+\) .*Warning:|\(Use `node |Warning:)/i.test(line));
       const skips = output.filter((line) =>
-        /\bskipp(?:ing|ed)\b|\bskip\s{2,}/i.test(line) && !line.includes("skipped or repeated:") && !line.includes("[paraglide-js] Compilation skipped"),
+        /\bskipp(?:ing|ed)\b|\bskip\s{2,}/i.test(line) && !/^ℹ skipped 0$/.test(line) && !line.includes("skipped or repeated:") && !line.includes("[paraglide-js] Compilation skipped"),
       );
       if (!status) {
         const missingRequired = skips.some((line) =>
           /no pinned .*wasm|missing wasm|web\/wasm|web\/dist|typst completion skipped: (?:no typst module|module has no complete export)/i.test(line) ||
+          (env.LIBREPAPER_BROWSER_REQUIRE_LATEX === "1" && latexCases.has(name)) ||
           (env.LIBREPAPER_BROWSER_REQUIRE_DB === "1" &&
             /\bno (?:librepaper )?binary\b|\bLIBREPAPER_BIN is not set\b|\bset LIBREPAPER_TEST_POSTGRES_URL\b/i.test(line)));
         if (missingRequired) status = "missing-prerequisite";
@@ -136,6 +142,11 @@ export async function runBrowserSuite({
   for (const name of selected) {
     if (!available.includes(name)) throw new Error(`Unknown browser test: ${name}`);
   }
+  if (!names.length && env.LIBREPAPER_BROWSER_REQUIRE_LATEX === "1") {
+    for (const name of latexCases) {
+      if (!available.includes(name)) throw new Error(`Missing required browser test: ${name}`);
+    }
+  }
   if (!selected.length) throw new Error("No browser tests found");
 
   const scratch = mkdtempSync(resolve(env.TMPDIR || tmpdir(), "lp-b-"));
@@ -176,7 +187,8 @@ export async function runBrowserSuite({
     while (!interruption && queue.length) {
       const name = queue.shift();
       const requireDb = env.LIBREPAPER_BROWSER_REQUIRE_DB === "1" ? "LIBREPAPER_BROWSER_REQUIRE_DB=1 " : "";
-      const replay = `${requireDb}LIBREPAPER_BROWSER_WORKERS=1 tools/test/suite browser '${name.replaceAll("'", "'\\''")}'`;
+      const requireLatex = env.LIBREPAPER_BROWSER_REQUIRE_LATEX === "1" ? "LIBREPAPER_BROWSER_REQUIRE_LATEX=1 " : "";
+      const replay = `${requireDb}${requireLatex}LIBREPAPER_BROWSER_WORKERS=1 tools/test/suite browser '${name.replaceAll("'", "'\\''")}'`;
       results.set(name, await runCase({ name, web, scratch, env, timeoutMs, active, replay }));
     }
   }

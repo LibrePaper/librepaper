@@ -1,37 +1,62 @@
 # Workspace test tiers
 
-Run these commands from the repository root. See the [test matrix](test-matrix.md) for scenario coverage, the [inventory](test-inventory.md) for CI jobs, and [test results](test-results.md) for measured runs.
+Run from the repository root. Follow [AGENTS.md](../../../AGENTS.md#run-only-the-checks-your-change-needs) for file-specific checks. Use the tier runner when you need a named workspace suite or a qualification run. See the [test matrix](test-matrix.md) for scenarios, the [inventory](test-inventory.md) for CI jobs, and [test results](test-results.md) for measured runs.
+
+Prepare dependencies and generated messages for `fast` and `focused`.
 
 ```sh
 make pins
 (cd web && bun install --frozen-lockfile && bun run i18n)
 node tools/test/tier.mjs fast
 node tools/test/tier.mjs focused editing session
-node tools/test/tier.mjs focused web/tests/unit/workspace-trace.mjs
 node tools/test/tier.mjs --list affected web/tests/browser/editor-browser.mjs
 ```
 
-| Tier | Runs | Preparation |
+| Tier | Choose it for | Runs |
 |---|---|---|
-| `fast` | Node unit tests for editing, selection, history, session, collaboration and render, plus tracked changes, offline persistence and workspace traces. | Node with TypeScript transformation, Bun dependencies and generated messages. |
-| `pr` | `make test`, checkout binary, deployment integrations, six Chromium cases (editor, offline reload, transport, tracked changes, frame isolation and export), and the workspace suite. | Normal build tools and pins, Chromium, Docker for disposable PostgreSQL, Neovim, Bun and a LaTeX mirror for Visual review. |
-| `full` | `make check` (including all browser components, deployment browser cases and integration), then workspace. | Same as PR. Quarto and R enable Quarto publishing and its R workload. |
-| `nightly` | Full, plus PostgreSQL-gated Rust, fuzzing, ignored companion render integrations and Windows VM wrapper tests. | Quarto and R required for deployment publishing. Install the external render toolchains, nightly Rust and cargo-fuzz for the additional suites. |
-| `release` | Nightly, plus packaged Compose installation, encrypted backup and restore with replay verification, and typing throughput on fresh PostgreSQL. | Docker Compose, age and age-keygen, a LaTeX mirror and absolute executable `LIBREPAPER_PREVIOUS_BINARY`. The workspace suite requires cross-version and rollback cases. |
+| `fast` | A quick workspace unit pass | Editing, session and render groups plus tracked changes, offline persistence and workspace traces |
+| `pr` | Broader qualification before review | `make test`, checkout binary, deployment integration, six Chromium component cases and the workspace suite |
+| `full` | All browser and deployment coverage | `make check` and the workspace suite |
+| `nightly` | Scheduled qualification | Full, plus PostgreSQL Rust tests, fuzzing, external render and Windows VM wrapper tests |
+| `release` | Release qualification | Nightly, plus Rust–JavaScript history and anchor comparisons, Compose install, encrypted backup and restore with replay verification, and ten-minute typing throughput |
 
-Use `--list` to print a plan. `focused` accepts `editing`, `session`, `render` and repository-relative unit test paths. `affected` runs individual tests only when every supplied path is an existing top-level unit or browser test. A production source path, deleted test, shared helper, or any other path selects `full` for the entire invocation. It has no source-to-test mapping. Pass the complete changed-path list. The tier runner clears inherited database URLs and the test binary override. For a direct suite invocation, use a dedicated disposable database if supplying credentials.
+Use `--list` to print the plan. `focused` accepts `editing`, `session`, `render` and repository-relative unit test paths. Pass the complete changed-path list to `affected`. It selects individual tests when every path is an existing top-level unit or browser test. A production file, deleted test, shared helper or other path selects `full`.
 
-The workspace suite runs the editor bridge tests and the workspace deployment cases. Set `LIBREPAPER_PREVIOUS_BINARY` to exercise the previous release and optionally `LIBREPAPER_PREVIOUS_BRIDGE_CLI` for the Neovim rollback. That override must support both the server and the embedded bridge. Outside release, omitting the previous binary skips those two cases. `LIBREPAPER_WORKSPACE_CORE_ONLY=1` skips Visual review. The Visual trial and LaTeX deployment scenarios have individual entry points in the [reader baseline](reader-baseline.md). SQLx cache checks still use `tools/dev/db sqlx-check`.
+## Prerequisites and skips
+
+- **PR and full.** Prepare the [build tools](../../architecture/building.md#test-suites), Chromium, Docker for disposable PostgreSQL, Neovim, Bun and a LaTeX mirror for Visual review. The tier runner clears inherited database URLs and binary overrides, then selects the checkout binary for suites that launch it. Use a dedicated disposable database when supplying a URL to a direct suite invocation.
+- **Ordinary runs.** Local full runs can skip Quarto publishing when Quarto or R is unavailable. The workspace suite skips cross-version and rollback if `LIBREPAPER_PREVIOUS_BINARY` is unset. Set `LIBREPAPER_WORKSPACE_CORE_ONLY=1` to omit Visual review. Inspect skip messages before interpreting a pass as coverage of a specific scenario.
+- **Nightly and release.** Install Quarto and R, the external render toolchains, nightly Rust and cargo-fuzz. Both tiers require Quarto publishing.
+- **Release only.** Install Docker Compose, age and age-keygen. Set `LIBREPAPER_PREVIOUS_BINARY` to the absolute path of the executable previous release and set `LIBREPAPER_PREVIOUS_BRIDGE_CLI` if the rollback scenario needs a separate bridge CLI. Release requires cross-version and rollback, runs Visual review, and ignores shorter throughput overrides. Throughput requires a usable memory expansion measurement. The four LaTeX browser cases must run. For a local mirror, set `MIRROR` to its absolute path and install OpenSSL. For a hosted mirror, set both `MIRROR` and `LATEXML_MIRROR_URL` to its HTTPS URL.
+
+See the [reader baseline](reader-baseline.md) for direct workspace reproductions. SQLx cache checks use `tools/dev/db sqlx-check`.
+
+## Accounting for ignored Rust tests
+
+The Stage 60 workspace run skipped 455 tests by design. The new concurrent history comparison adds one. These are counts for the named revisions, not a permanent count threshold.
+
+| Selection | Stage 60 | Where to run it |
+|---|---:|---|
+| PostgreSQL | 434 | `tools/dev/db test` starts disposable databases. The four groups contain 120 engine, 60 room, 244 server and 10 deployment and startup cases. |
+| Benchmarks and diagnostic probes | 13 | Release selects typing throughput. The other probes and destructive capacity runs need their own isolated environments. |
+| External renderers | 4 | `tools/test/suite external` requires both Quarto cases, Typst and LaTeX. |
+| Backup and migration | 3 | `tools/test/suite backup` requires encrypted recovery. Run the other two with the [synthetic migration rehearsal](../../../tools/test/backup/historical.md#synthetic-rehearsal) after building both versions. |
+| Rust and JavaScript history | 1 | `tools/test/suite loro-differential` now runs two named tests. It requires Node and installed web dependencies. |
+
+The concurrent test applies overlapping peer edits in different delivery orders and compares file contents and anchor state at the merged head and a sampled historical cut. To replay a reported seed, run `LIBREPAPER_LORO_SEED=42 tools/test/suite loro-differential` with that decimal seed.
 
 ## Browser reports and retries
 
 ```sh
 LIBREPAPER_BROWSER_REPORT=/tmp/librepaper-browser.json \
   node tools/test/tier.mjs pr
-node tools/test/tier.mjs failed /tmp/librepaper-browser.json
+LIBREPAPER_BROWSER_REPORT=/tmp/librepaper-browser-retry.json \
+  node tools/test/tier.mjs failed /tmp/librepaper-browser.json
 ```
 
-The browser report includes per-file status, elapsed time, log paths, skip messages and replay commands. Logs and diagnostic artifacts stay in the run directory. Check skip messages for omitted paths within a passing file. The retry selector reruns unsuccessful or incomplete browser files from the report. A skipped or missing replay result fails the retry. Set a different output path to collect the retry alongside the initial failure. Paths that refer to the original report preserve that file. Use `tools/test/suite browser editor-browser.mjs` for a direct case selection and `LIBREPAPER_BROWSER_REQUIRE_DB=1` when the case needs the app binary and PostgreSQL. Set `LIBREPAPER_CHROMIUM` if the browser is outside PATH. The runner defaults to four workers. `LIBREPAPER_BROWSER_WORKERS` accepts 1 through 6 and cases with fixed-range ports or latency measurements can run exclusively.
+The report records per-file status, elapsed time, logs, skip messages and replay commands. A passing file can still report skipped scenarios. `failed` rebuilds the checkout binary and reruns files with failures, timeouts, missing prerequisites, interruptions, incomplete runs or intermittent results. Every selected file must report a pass during replay. Use a separate report path as above to compare both runs.
+
+For one browser file, run `tools/test/suite browser editor-browser.mjs`. Set `LIBREPAPER_BROWSER_REQUIRE_DB=1` when the case requires the app binary and PostgreSQL, and set `LIBREPAPER_CHROMIUM` if Chromium is outside PATH. `LIBREPAPER_BROWSER_WORKERS` defaults to four and accepts 1 through 6. Cases using fixed port ranges or timing measurements can run exclusively.
 
 ## Focused coverage and mutation testing
 
@@ -52,4 +77,4 @@ The mutation harness uses a temporary copy of the web tree to check whether sele
 
 Pass browser reports oldest first to `node tools/test/history.mjs run1.json run2.json`. Add `--json` for per-file observations. Timing deltas compare the same worker count and skip messages. An intermittent result requires a pass and a failure or timeout on the same known revision. Check local edits and machine load before attributing a difference to the code.
 
-For a short harness check, run `LIBREPAPER_BENCHMARK_SECONDS=30 tools/test/suite throughput`. This starts a fresh PostgreSQL container, retains its measurement report and removes the container. The release tier always uses the full ten minutes and requires a usable memory expansion measurement.
+For a short harness check, run `LIBREPAPER_BENCHMARK_SECONDS=30 tools/test/suite throughput`. This starts a fresh PostgreSQL container, retains its measurement report and removes the container.

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
-import { linkSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import { copyFileSync, linkSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -118,7 +118,7 @@ test("PR, nightly and release include distinct higher-risk scenarios", () => {
   assert.ok(plan("pr", []).some((command) => command.includes("offline-reload-browser.mjs")));
   assert.ok(plan("nightly", []).some((command) => command.join(" ") === "tools/dev/db test"));
   assert.ok(plan("release", []).some((command) => command.join(" ") === "tools/test/suite backup"));
-  assert.ok(plan("release", []).some((command) => command.join(" ") === "tools/test/suite throughput"));
+  assert.ok(plan("release", []).some((command) => command[1] === "throughput"));
 });
 
 test("tier plans expose required prerequisites despite inherited overrides", () => {
@@ -127,6 +127,7 @@ test("tier plans expose required prerequisites despite inherited overrides", () 
     ...process.env,
     LIBREPAPER_BROWSER_REQUIRE_DB: "0",
     LIBREPAPER_REQUIRE_QUARTO: "0",
+    LIBREPAPER_BROWSER_REQUIRE_LATEX: "0",
     LIBREPAPER_REQUIRE_ROLLBACK: "0",
     LIBREPAPER_REQUIRE_THROUGHPUT: "0",
   };
@@ -135,5 +136,35 @@ test("tier plans expose required prerequisites despite inherited overrides", () 
   assert.match(list("nightly"), /LIBREPAPER_REQUIRE_QUARTO=1/);
   const release = list("release");
   assert.match(release, /LIBREPAPER_REQUIRE_ROLLBACK=1/);
-  assert.match(release, /LIBREPAPER_REQUIRE_THROUGHPUT=1 tools\/test\/suite throughput/);
+  assert.match(release, /LIBREPAPER_BROWSER_REQUIRE_LATEX=1/);
+  assert.match(release, /tools\/test\/suite loro-differential$/m);
+  assert.doesNotMatch(list("nightly"), /LIBREPAPER_BROWSER_REQUIRE_LATEX|loro-differential/);
+  assert.match(release, /LIBREPAPER_REQUIRE_THROUGHPUT=1 tools\/test\/suite throughput$/m);
+  assert.match(release, /LIBREPAPER_TEST_BINARY=\S*dist\/librepaper .*tools\/test\/suite backup$/m);
+});
+
+test("the Loro differential suite requires both exact ignored tests to pass", (t) => {
+  const directory = mkdtempSync(join(tmpdir(), "librepaper-tier-"));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const suiteDirectory = join(directory, "tools", "test");
+  mkdirSync(suiteDirectory, { recursive: true });
+  const suite = join(suiteDirectory, "suite");
+  copyFileSync(fileURLToPath(new URL("./suite", import.meta.url)), suite);
+  writeFileSync(join(directory, "cargo"), `#!/usr/bin/env bash
+[[ "$*" == "test --locked -p librepaper-document --test loro $7 -- --exact --ignored --nocapture --color never" ]] || exit 99
+case "$7" in
+  seeded_rust_and_javascript_loro_histories_round_trip) passed=1 ;;
+  concurrent_loro_edits_and_historical_anchors_match) passed="$FAKE_PASSED" ;;
+  *) exit 99 ;;
+esac
+printf 'test result: ok. %s passed; 0 failed; 0 ignored; 0 measured; 0 filtered out\\n' "$passed"
+`, { mode: 0o755 });
+  const run = (passed) => spawnSync("bash", [suite, "loro-differential"], {
+    env: { ...process.env, PATH: `${directory}:${process.env.PATH}`, FAKE_PASSED: passed },
+    encoding: "utf8",
+  });
+  const empty = run("0");
+  assert.equal(empty.status, 1);
+  assert.match(empty.stderr, /required test did not run and pass: concurrent_loro_edits_and_historical_anchors_match/);
+  assert.equal(run("1").status, 0);
 });
