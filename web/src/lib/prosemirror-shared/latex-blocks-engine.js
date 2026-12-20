@@ -11,9 +11,64 @@ const DOCUMENT_WRAPPERS = ".ltx_title_document, .ltx_authors, .ltx_date, .ltx_da
 const MAIN = "main.tex";
 
 let modules = null;
+// The modules once they have loaded; null until then.
+let loaded = null;
 // The compiler and the preview's settings module, loaded once.
 const loadModules = () => modules ??= Promise.all([import("../latex/html.js"), import("../latex.js")])
-  .then(([html, latex]) => ({ compile: html.compile, engineReady: html.engineReady, at: latex.at, settings: latex.settings }));
+  .then(([html, latex]) => (loaded = { compile: html.compile, engineReady: html.engineReady, at: latex.at, settings: latex.settings }));
+
+/**
+ * FNV-1a over UTF-16 code units, as hex.
+ * @param {string} text
+ * @returns {string}
+ */
+function fnv1a(text) {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i += 1) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193) >>> 0;
+  return h.toString(16);
+}
+
+/**
+ * JSON with object keys sorted, so equal settings give equal strings.
+ * @param {unknown} value
+ * @returns {string}
+ */
+function stableJson(value) {
+  if (Array.isArray(value)) return `[${value.map(stableJson).join(",")}]`;
+  if (value && typeof value === "object") {
+    const keys = Object.keys(value).filter((key) => value[key] !== undefined).sort();
+    return `{${keys.map((key) => `${JSON.stringify(key)}:${stableJson(value[key])}`).join(",")}}`;
+  }
+  return JSON.stringify(value) ?? "null";
+}
+
+// Fingerprints of project text objects, by identity: the project tree replaces
+// its texts object on change, so an unchanged object is not hashed again.
+/** @type {WeakMap<object, {main: string | undefined, print: string}>} */
+const textPrints = new WeakMap();
+
+/**
+ * A fingerprint of the project texts a fragment compiles with, excluding the
+ * main file that the fragment replaces. Each path contributes its length and
+ * FNV-1a hash, in sorted path order.
+ * @param {Record<string, string> | undefined} texts
+ * @param {string | undefined} main the project's main path
+ * @returns {string}
+ */
+function textsFingerprint(texts, main) {
+  if (!texts) return "";
+  const known = textPrints.get(texts);
+  if (known && known.main === main) return known.print;
+  const parts = [];
+  for (const path of Object.keys(texts).sort()) {
+    if (path === main || path === MAIN) continue;
+    const text = String(texts[path] ?? "");
+    parts.push(JSON.stringify([path, text.length, fnv1a(text)]));
+  }
+  const print = parts.join("\n");
+  textPrints.set(texts, { main, print });
+  return print;
+}
 
 /**
  * The block's own content from a LaTeXML page: the article's children without
@@ -40,6 +95,10 @@ function blockContent(html) {
  * renderer also keeps at most one fragment in the compiler's queue at a time,
  * so a preview waits behind one fragment at most.
  *
+ * Results are cached under a key made of the fragment, the project texts it
+ * compiles with, the engine base and the settings. A failure (null) is cached
+ * under the same key, so it is retried only once one of those changes.
+ *
  * @param {(() => {main?: string, texts?: Record<string, string>, assets?: Record<string, Uint8Array>} | null) | null} [project]
  *   Reads the project's files; its texts give the \input'ed files of the preamble.
  * @returns {{
@@ -60,14 +119,29 @@ export function createLatexBlockRenderer(project = null) {
     return html;
   };
 
+  // The project snapshot a fragment compiles with, and the cache key built from it.
+  function plan(frag, { at, settings }) {
+    const tree = project?.() ?? null;
+    const key = JSON.stringify([
+      frag.key,
+      textsFingerprint(tree?.texts, tree?.main),
+      stableJson(at()),
+      stableJson(settings()),
+    ]);
+    return { tree, key };
+  }
+
   // undefined: the fragment was dropped (aborted or destroyed) and is not cached.
+  // Otherwise { key, html }, where html is null for a failed compile.
   async function compileFragment(frag, signal) {
     if (destroyed || signal?.aborted) return undefined;
-    const { compile, engineReady, at, settings } = await loadModules();
+    const mods = await loadModules();
+    const { tree, key } = plan(frag, mods);
+    if (cache.has(key)) return { key, html: cache.get(key) };
+    const { compile, engineReady, at, settings } = mods;
     // Wait for the preview to start LaTeXML: a PDF preview never does, and the block stays source.
     await Promise.race([engineReady(), new Promise((resolve) => signal?.addEventListener("abort", resolve, { once: true }))]);
     if (destroyed || signal?.aborted) return undefined;
-    const tree = project?.() ?? null;
     const texts = { ...tree?.texts };
     // The real main is replaced by the fragment; \input'ed files stay visible.
     if (tree?.main) delete texts[tree.main];
@@ -77,27 +151,30 @@ export function createLatexBlockRenderer(project = null) {
     );
     if (destroyed || signal?.aborted) return undefined;
     const html = result?.ok && typeof result.html === "string" ? result.html : "";
-    if (!html) return null;
-    return blockContent(html);
+    return { key, html: html ? blockContent(html) : null };
   }
 
   return {
     async render(documentSource, blockSource, { signal, blockFrom } = {}) {
       const frag = latexFragment(documentSource, blockSource, { blockFrom });
       if (!frag) return null;
-      if (cache.has(frag.key)) return remember(frag.key, cache.get(frag.key));
+      // Synchronous fast path once the modules are loaded.
+      if (loaded) {
+        const { key } = plan(frag, loaded);
+        if (cache.has(key)) return remember(key, cache.get(key));
+      }
       if (destroyed || signal?.aborted) return null;
       const run = chain.then(() => compileFragment(frag, signal));
       chain = run.then(() => {}, () => {});
-      let html;
+      let result;
       try {
-        html = await run;
+        result = await run;
       } catch {
         // An aborted or superseded compile is not a verdict on the block.
         return null;
       }
-      if (html === undefined) return null;
-      return remember(frag.key, html);
+      if (result === undefined) return null;
+      return remember(result.key, result.html);
     },
     destroy() {
       destroyed = true;
