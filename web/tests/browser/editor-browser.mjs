@@ -1446,8 +1446,8 @@ try {
   console.log("editor-browser: diagnostics, hints, source links, empty state and the compile log passed");
   const cache = await evaluate("collabCacheCheck()");
   assert.deepEqual(cache.offlineRetry, {
-    usable: true, joined: false, source: "new offline server", retryMarker: "1",
-  }, "a reload with cached metadata consumes the retry marker and opens the local source without a room");
+    usable: true, joined: false, source: "new offline server", retryMarker: "server-first",
+  }, "a reload with cached metadata preserves the retry marker and opens the local source without a room");
   assert.equal(cache.recovered, "new offline server");
   assert.equal(cache.prepared, "Cached paper");
   assert.equal(cache.preparedSlug, "cache-upgrade");

@@ -82,9 +82,9 @@ export function join({ slug, documentId = "", createdAt = "", key = "", openedLo
     && typeof indexedDB !== "undefined"
     ? durableProjectPersistence(primaryIdentity, globalThis.indexedDB,
       identity && !options.suggestOnly ? legacyIdentity : null,
-      // Consume the request even when cached metadata is the only available
-      // entry point. Offline startup needs the cache before any server join.
-      options.suggestOnly ? null : suggesterIdentity, consumeServerFirstRetry(slug) && !openedLocally)
+      // A boot from cached metadata needs local text immediately. Keep
+      // the retry available for the next online reload.
+      options.suggestOnly ? null : suggesterIdentity, !openedLocally && consumeServerFirstRetry(slug))
     : persistence;
   const project = createProjectSession({
     ...options,
