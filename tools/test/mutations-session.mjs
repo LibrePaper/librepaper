@@ -1,7 +1,31 @@
 const file = "src/lib/project-session.js";
 const suites = ["tests/unit/project-session.mjs"];
 
+const opening = "src/lib/reader/opening.svelte.js";
+const openingSuite = "tests/unit/opening-sequence.mjs";
+
 export const mutations = [
+  {
+    name: "treat zero pending work as durable coverage when closing after a storage failure",
+    file: opening,
+    suites: [openingSuite],
+    before: "        if (state.persistence.serverDurable || state.persistence.canCloseAfterHydrationFailure) {",
+    after: "        if (!state.persistence.pending || state.persistence.serverDurable || state.persistence.canCloseAfterHydrationFailure) {",
+  },
+  {
+    name: "block controlled close even after the unread cache was preserved and live edits were covered",
+    file: opening,
+    suites: [openingSuite],
+    before: "        if (state.persistence.serverDurable || state.persistence.canCloseAfterHydrationFailure) {",
+    after: "        if (state.persistence.serverDurable) {",
+  },
+  {
+    name: "report a server save despite an explicit negative durable receipt",
+    file: opening,
+    suites: [openingSuite],
+    before: '      if (!persistence.joined || persistence.pending || persistence.serverDurable === false) return "";',
+    after: '      if (!persistence.joined || persistence.pending) return "";',
+  },
   {
     name: "discard unread offline edits after a terminal short join",
     file,

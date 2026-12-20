@@ -3,6 +3,7 @@
 // recording callback, so the order of the sequence can be asserted from inside
 // the callbacks themselves.
 import assert from "node:assert/strict";
+import { test } from "node:test";
 import { loadRunes } from "../helpers/runes.mjs";
 
 const { createOpening } = await loadRunes(new URL("../../src/lib/reader/opening.svelte.js", import.meta.url));
@@ -259,7 +260,7 @@ function harness(overrides = {}) {
 
 // A permanent local write failure blocks closing until the session positively
 // confirms server durability. In particular, pending: 0 does not suffice.
-{
+test("controlled close requires durable coverage after permanent storage failure", async () => {
   const { lifecycle, made } = harness();
   await lifecycle.prepare({ role: "editor" });
   const error = new Error("quota full");
@@ -274,11 +275,11 @@ function harness(overrides = {}) {
   assert.equal(lifecycle.atRisk, false);
   assert.deepEqual(await lifecycle.close(), { persisted: true, error: null });
   assert.equal(made[0].closed, 1);
-}
+});
 
 // Failed hydration can leave the local copy intact while the server covers
 // all live edits. The close should succeed even though flush still rejects.
-{
+test("controlled close can retire a preserved unread cache after live work is covered", async () => {
   const { lifecycle, made } = harness();
   await lifecycle.prepare({ role: "editor" });
   const error = new Error("could not read saved edits");
@@ -297,11 +298,11 @@ function harness(overrides = {}) {
   assert.equal(lifecycle.atRisk, false);
   assert.deepEqual(await lifecycle.close(), { persisted: true, error: null });
   assert.equal(made[0].closed, 1);
-}
+});
 
 // A secondary read error is reported once. A healthy primary can still
 // save live work when closing, but Ctrl-S cannot reassure about the copy.
-{
+test("an unread suggestion cache blocks save reassurance", async () => {
   const errors = [];
   const { lifecycle, made } = harness({
     localStorageFailed: () => assert.fail("the primary cache is healthy"),
@@ -324,7 +325,7 @@ function harness(overrides = {}) {
   assert.equal(lifecycle.report(), "", "the offline notice must account for unread suggestions");
   assert.deepEqual(await lifecycle.close(), { persisted: true, error: null });
   assert.equal(made[0].closed, 1);
-}
+});
 
 // A standalone session is seeded with the session that was just made.
 {
@@ -430,7 +431,7 @@ function harness(overrides = {}) {
 // Ctrl-S names where the work is, and reserves "saved" for the server. This
 // browser's own storage is evictable and is one device, so an offline Ctrl-S
 // says what will happen to the typing rather than calling it saved.
-{
+test("save status rejects a zero pending count with an explicit negative durable receipt", async () => {
   const { lifecycle } = harness();
   lifecycle.state.connected = true;
   lifecycle.state.persistence = { pending: 1, local: true, localPending: 0, localError: "", joined: true };
@@ -457,7 +458,7 @@ function harness(overrides = {}) {
   assert.equal(lifecycle.report(), "");
   lifecycle.state.persistence = { pending: 0, local: true, localPending: 1, localError: "", joined: true };
   assert.equal(lifecycle.report(), "");
-}
+});
 
 // Closing the page is held only while work has reached neither the server nor
 // this browser, and only for someone who can have such work.

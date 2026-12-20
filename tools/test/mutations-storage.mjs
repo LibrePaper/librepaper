@@ -7,6 +7,27 @@ const identitySuite = "tests/unit/project-session.mjs";
 
 export const mutations = [
   {
+    name: "store editor and suggestion UUID caches under one key",
+    file: identity,
+    suites: [projectsSuite],
+    before: 'identity?.documentId ? identity?.access || "" : identity?.createdAt,',
+    after: 'identity?.documentId ? "" : identity?.createdAt,',
+  },
+  {
+    name: "skip the readable suggestion scope when primary hydration fails",
+    file: persistence,
+    suites: [projectsSuite],
+    before: "            deferredSuggestions = await readSuggestions();",
+    after: "            if (!facts.failed) deferredSuggestions = await readSuggestions();",
+  },
+  {
+    name: "hide unread suggestion storage after promotion",
+    file: persistence,
+    suites: [projectsSuite],
+    before: "            facts.secondaryError = error?.message || String(error);",
+    after: "",
+  },
+  {
     name: "allow an explicit flush to replace unread offline edits after failed hydration",
     file: persistence,
     suites: [persistenceSuite],
