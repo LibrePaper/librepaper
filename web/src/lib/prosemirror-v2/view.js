@@ -141,7 +141,7 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
   // The table is read by object views; each re-renders only when its own resolved text changes.
   let resolvedTable = resolved;
   // Bumped when other project files change: a drawn LaTeX block compiles with them.
-  let projectTexts = null, projectVersion = 0;
+  let projectTexts = format === "latex" ? includeProject?.()?.texts ?? null : null, projectVersion = 0;
   let inputScrollFrame = 0;
   let landing = null, landingTimer = null;
   const clearLanding = () => { if (landingTimer != null) clearTimeout(landingTimer); landingTimer = null; landing = null; };
