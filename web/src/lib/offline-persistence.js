@@ -436,6 +436,9 @@ export function durableProjectPersistence(identity, indexedDB_ = globalThis.inde
         }
         unsubscribe = doc.subscribe(changed);
         if (deferUntilJoin && deferred.length) {
+          // The retry starts empty and remote imports wait for hydration.
+          // Anything already in this graph is a local edit made meanwhile.
+          if (doc.oplogVersion().length()) localRetryUpdates.push(doc.export({ mode: "update" }));
           unsubscribeLocal = doc.subscribeLocalUpdates(update => {
             if (closed || !deferred.length) return;
             localRetryUpdates.push(update);
@@ -450,7 +453,8 @@ export function durableProjectPersistence(identity, indexedDB_ = globalThis.inde
         }
         if (typeof globalThis.addEventListener === "function") globalThis.addEventListener("pagehide", pageHidden);
         events.hydrated();
-        if (mergedSuggestions) changed();
+        if (localRetryUpdates.length) scheduleWrite();
+        else if (mergedSuggestions) changed();
       })();
 
       return {
@@ -486,9 +490,13 @@ export function durableProjectPersistence(identity, indexedDB_ = globalThis.inde
           // An explicit flush writes now, so the pending pause is not needed.
           clearTimeout(writeTimer);
           writeTimer = null;
-          const current = doc.oplogVersion().encode();
-          if (!stored || !persistedVector || current.byteLength !== persistedVector.byteLength
-              || current.some((byte, index) => byte !== persistedVector[index])) dirty = true;
+          if (deferUntilJoin && deferred.length) {
+            if (localRetryUpdates.length) dirty = true;
+          } else {
+            const current = doc.oplogVersion().encode();
+            if (!stored || !persistedVector || current.byteLength !== persistedVector.byteLength
+                || current.some((byte, index) => byte !== persistedVector[index])) dirty = true;
+          }
           if (!closed) {
             if (dirty) await putState();
             else if (compactionFailed && !writing) await compact(true);

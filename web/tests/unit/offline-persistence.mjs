@@ -528,6 +528,40 @@ test("a rebase retry loads the fresh shallow base before replaying the disk scop
   }
 });
 
+test("a rebase retry journals edits made before hydration and signals later local writes", async () => {
+  const { older, pending } = rebasedCopies();
+  const store = storedCopy(older, pending, null, { deferUntilJoin: true });
+  const doc = new LoroDoc();
+  const events = [];
+  const handle = store.persistence.open(doc, {
+    hydrated() { events.push("hydrated"); },
+    writing() { events.push("writing"); },
+    persisted() {},
+    failed: assert.fail,
+  });
+  try {
+    append(doc, "before hydration");
+    await handle.hydration;
+    assert.deepEqual(events, ["hydrated", "writing"]);
+    await handle.flush();
+    assert.equal(store.state, older);
+    assert.equal(store.rows.length, pending.length + 1);
+    const recovered = new LoroDoc();
+    recovered.import(store.rows.at(-1).update);
+    assert.equal(recovered.getText("t").toString(), "before hydration");
+
+    await handle.flush();
+    events.length = 0;
+    append(doc, " and after flush");
+    assert.deepEqual(events, ["writing"], "an empty flush leaves the next local write notification intact");
+    await handle.flush();
+    recovered.import(store.rows.at(-1).update);
+    assert.equal(recovered.getText("t").toString(), "before hydration and after flush");
+  } finally {
+    handle.close();
+  }
+});
+
 test("a rebase retry retains concurrent disk rows it did not replay", async () => {
   const { older, newer, pending } = rebasedCopies();
   const store = storedCopy(older, pending, null, { deferUntilJoin: true });
