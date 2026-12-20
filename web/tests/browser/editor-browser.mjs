@@ -13,7 +13,7 @@ import { dirname, join } from "node:path";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { contentType, loroAlias } from "../helpers/loro.mjs";
-import { chromiumTargets, spawnChromium, stopBrowserProcess, removeTemporary } from "../helpers/browser-driver.mjs";
+import { browser, removeTemporary, until } from "../helpers/browser-driver.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = dirname(dirname(dirname(here)));
@@ -1289,8 +1289,7 @@ window.editorCheckReady = true;
 
 writeFileSync(entry, source);
 let server;
-let browser;
-let socket;
+let tab;
 try {
   await build({
     configFile: false,
@@ -1328,62 +1327,11 @@ try {
   const httpPort = typeof address === "object" && address ? address.port : 0;
   if (!httpPort) throw new Error("local editor server did not start");
 
-  browser = spawnChromium(profile, port, [
-    "--headless=new",
-    "--no-sandbox",
-    "--disable-gpu",
-  ]);
-  const wait = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
-  let browserInfo;
-  for (let attempt = 0; attempt < 100; attempt++) {
-    try {
-      browserInfo = await chromiumTargets(profile, port);
-      break;
-    } catch {
-      await wait(100);
-    }
-  }
-  const page = browserInfo?.find((target) => target.type === "page");
-  if (!page) throw new Error("Chromium did not expose a page target");
-  socket = new WebSocket(page.webSocketDebuggerUrl);
-  await new Promise((resolve, reject) => {
-    socket.addEventListener("open", resolve, { once: true });
-    socket.addEventListener("error", reject, { once: true });
-  });
-
-  let sequence = 0;
-  const pending = new Map();
-  socket.addEventListener("message", (event) => {
-    const message = JSON.parse(event.data);
-    const resolve = pending.get(message.id);
-    if (resolve) {
-      pending.delete(message.id);
-      resolve(message);
-    }
-  });
-  const send = (method, params = {}) => new Promise((resolve) => {
-    const id = ++sequence;
-    pending.set(id, resolve);
-    socket.send(JSON.stringify({ id, method, params }));
-  });
-  const evaluate = async (expression) => {
-    const message = await send("Runtime.evaluate", {
-      expression,
-      awaitPromise: true,
-      returnByValue: true,
-    });
-    if (message.result?.exceptionDetails) throw new Error(JSON.stringify(message.result.exceptionDetails));
-    return message.result.result.value;
-  };
-
-  await send("Page.navigate", { url: `http://127.0.0.1:${httpPort}/` });
-  let ready = false;
-  for (let attempt = 0; attempt < 100; attempt++) {
-    ready = await evaluate("Boolean(window.editorCheckReady && document.querySelector('.cm-editor'))");
-    if (ready) break;
-    await wait(100);
-  }
-  assert.equal(ready, true, "Editor did not mount in Chromium");
+  tab = await browser("chromium", profile, port);
+  const { evaluate } = tab;
+  await tab.navigate(`http://127.0.0.1:${httpPort}/`);
+  await until("Editor did not mount in Chromium", () =>
+    evaluate("Boolean(window.editorCheckReady && document.querySelector('.cm-editor'))"), 10000);
   assert.equal(await evaluate("visualDraftAcrossMounts()"), "unsaved verbatim draft", "a Visual source draft survives replacing the editor component");
   assert.deepEqual(await evaluate("visualDraftAcrossSessions(false)"), {
     draft: "unsaved verbatim draft", stale: false, openedDraft: "unsaved verbatim draft",
@@ -1628,8 +1576,7 @@ try {
   assert.equal(type.keyReset, "14px", "Ctrl+0 did not reset the source text to 14px");
   console.log("editor-browser: the font, size and line height settings restyle the open editor, and a pinch starts from the chosen size");
 } finally {
-  socket?.close();
-  await stopBrowserProcess(browser);
+  await tab?.close();
   if (server?.listening) await new Promise((resolve) => server.close(resolve));
   removeTemporary(temporary);
 }
