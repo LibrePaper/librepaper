@@ -1949,6 +1949,27 @@ function trackedKeystroke(doc, edits) {
   assert.equal(shape(resolveFileCached(doc, "f1")), shape(resolveFile(doc, "f1")));
 }
 
+// Overlapping spans retain the first containing span in the supplied record
+// order when resolving a fragment's location.
+{
+  const doc = makeDoc("abcdefghijklmnop", 1);
+  const text = doc.getMap("files").get("f1");
+  const span = (id, from, end) => putRecord(doc, id, {
+    kind: "change", file: "f1", who: id, author: id,
+    start: text.getCursor(from, -1).encode(), end: text.getCursor(end, 1).encode(),
+  });
+  const first = span("first", 2, 8);
+  const second = span("second", 0, 10);
+  const fragment = putRecord(doc, "fragment", {
+    kind: "fragment", file: "f1", who: "carol", author: "Carol",
+    start: text.getCursor(4, -1).encode(), change: "first", text: "x", rank: 0,
+  });
+  doc.commit();
+  const gapAt = (entries) => resolveFile(doc, "f1", entries).gaps.find((g) => g.fragments.some((f) => f.id === "fragment"))?.at;
+  assert.equal(gapAt([["first", first], ["second", second], ["fragment", fragment]]), 2);
+  assert.equal(gapAt([["second", second], ["first", first], ["fragment", fragment]]), 0);
+}
+
 // A tracked batch of two replacements in one file gives the same text and the
 // same change records as two single splices applied from the end back.
 {
