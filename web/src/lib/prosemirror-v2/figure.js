@@ -60,7 +60,7 @@ export function sourceNodeView(node, openSource) {
 }
 
 /** A real contentDOM keeps the authored caption editable. */
-export function figureNodeView(node, { resolveImage, openSource, isMarkdown, project }) {
+export function figureNodeView(node, { resolveImage, openSource, isMarkdown }) {
   let current = node, revision = 0, destroyed = false, lastPath = null;
   const dom = document.createElement("figure");
   dom.className = "pmv2-figure";
@@ -98,9 +98,9 @@ export function figureNodeView(node, { resolveImage, openSource, isMarkdown, pro
   };
   refresh();
   return { dom, contentDOM, ...view,
-    refreshGenerated(paths) {
+    refreshGenerated(paths, project) {
       const info = current.attrs.image ?? imageInfo(current.attrs.raw);
-      if (image.hidden || info?.path && paths.has(figurePath(project?.(), info.path))) refresh(true);
+      if (image.hidden || info?.path && paths.has(figurePath(project, info.path))) refresh(true);
     },
     update(next) { if (next.type !== current.type) return false; current = next; refresh(); return true; },
     destroy() { destroyed = true; revision++; image.onload = image.onerror = null; image.removeAttribute("src"); },

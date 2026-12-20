@@ -1,6 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { options } from './historical.mjs';
+import { mkdtempSync, writeFileSync, rmSync, mkdirSync, readFileSync, readdirSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { options, requireComplete } from './historical.mjs';
 
 test('requires explicit sanitized staging acknowledgement and binary', () => {
   for (const args of [[], ['--latest'], ['--sanitized-bundle', 'bundle'], ['--database-url', 'postgres://remote', 'binary']]) {
@@ -11,4 +16,74 @@ test('accepts only the local staged bundle interface', () => {
   const result = options(['--sanitized-bundle', '/tmp/bundle', '/tmp/librepaper']);
   assert.deepEqual(result, { bundle: '/tmp/bundle', binary: '/tmp/librepaper' });
   assert.throws(() => options(['--sanitized-bundle', '/tmp/bundle', '/tmp/librepaper', '--keep']));
+});
+
+
+test('latest restic requires an explicit mode and binary only', () => {
+  assert.deepEqual(options(['--latest-restic', '/tmp/librepaper']), { latestRestic: true, binary: '/tmp/librepaper' });
+  assert.throws(() => options(['--latest-restic']));
+  assert.throws(() => options(['--latest-restic', '/tmp/librepaper', 'repository']));
+});
+
+test('rejects incomplete manifests before restore', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'historical-test-'));
+  try {
+    writeFileSync(join(directory, 'manifest.json'), JSON.stringify({ missing: ['object'] }));
+    assert.throws(() => requireComplete(directory), /missing objects/);
+    writeFileSync(join(directory, 'manifest.json'), JSON.stringify({ missing: [] }));
+    assert.doesNotThrow(() => requireComplete(directory));
+  } finally { rmSync(directory, { recursive: true, force: true }); }
+});
+
+// Exercise the CLI in a private environment: these executables cannot contact
+// a repository, and tar deliberately succeeds so dump alone must fail closed.
+test('restic pins the newest matching snapshot and fails closed on dump failure', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'historical-pipeline-'));
+  try {
+    const bin = join(directory, 'bin');
+    const temporary = join(directory, 'temporary');
+    const calls = join(directory, 'calls.jsonl');
+    mkdirSync(bin);
+    mkdirSync(temporary);
+    const newest = 'b'.repeat(64);
+    const snapshots = [
+      { id: 'a'.repeat(64), time: '2025-01-01T00:00:00Z', paths: ['/librepaper-backup.tar'] },
+      { id: 'c'.repeat(64), time: '2026-01-01T00:00:00Z', paths: ['/unrelated'] },
+      { id: newest, time: '2025-12-01T00:00:00Z', paths: ['/librepaper-backup.tar'] },
+    ];
+    const executable = (name, body) => writeFileSync(join(bin, name),
+      `#!${process.execPath}\n${body}`, { mode: 0o700 });
+    executable('restic', `
+      const fs = require('node:fs');
+      const args = process.argv.slice(2);
+      fs.appendFileSync(process.env.CALLS, JSON.stringify(args) + '\\n');
+      if (args.includes('snapshots')) {
+        process.stdout.write(${JSON.stringify(JSON.stringify(snapshots))});
+      } else {
+        process.stdout.write('private-dump-content');
+        process.stderr.write(process.env.RESTIC_PASSWORD);
+        process.exitCode = 7;
+      }
+    `);
+    executable('tar', `process.stdin.resume(); process.stdin.on('end', () => process.exit(0));`);
+    const result = spawnSync(process.execPath, [
+      fileURLToPath(new URL('./historical.mjs', import.meta.url)),
+      '--latest-restic', '/unused-private-binary',
+    ], {
+      encoding: 'utf8',
+      env: { PATH: bin, TMPDIR: temporary, CALLS: calls,
+        RESTIC_PASSWORD: 'synthetic-secret-marker', RESTIC_REPOSITORY: 'synthetic-private-repository' },
+    });
+    assert.equal(result.status, 1);
+    assert.deepEqual(readFileSync(calls, 'utf8').trim().split('\n').map(JSON.parse), [
+      ['--no-lock', '--no-cache', 'snapshots', '--json', '--path', '/librepaper-backup.tar'],
+      ['--no-lock', '--no-cache', 'dump', newest, '/librepaper-backup.tar'],
+    ]);
+    assert.equal(result.stdout, '');
+    assert.equal(result.stderr, 'historical backup qualification failed; no private details printed\n');
+    for (const sensitive of ['synthetic-secret-marker', 'synthetic-private-repository', 'private-dump-content', directory, newest]) {
+      assert.ok(!(result.stdout + result.stderr).includes(sensitive));
+    }
+    assert.deepEqual(readdirSync(temporary), []);
+  } finally { rmSync(directory, { recursive: true, force: true }); }
 });

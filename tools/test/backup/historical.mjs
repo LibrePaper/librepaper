@@ -1,34 +1,83 @@
 #!/usr/bin/env node
 // Offline qualification of an operator-staged, sanitized CLI backup bundle.
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync, statSync } from 'node:fs';
+import { appendFileSync, realpathSync, readFileSync, mkdtempSync, mkdirSync, rmSync, writeFileSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 
 export function options(args) {
+  if (args.length === 2 && args[0] === '--latest-restic') return { latestRestic: true, binary: resolve(args[1]) };
   if (args.length !== 3 || args[0] !== '--sanitized-bundle') {
-    throw new Error('usage: historical.mjs --sanitized-bundle <directory> <librepaper-binary>');
+    throw new Error('usage: historical.mjs --sanitized-bundle <directory> <librepaper-binary> | --latest-restic <librepaper-binary>');
   }
   return { bundle: resolve(args[1]), binary: resolve(args[2]) };
 }
 
+// Explicit operator mode: repository and read-only credentials come only from
+// the operator environment. Never print subprocess output or private paths.
+export async function qualifyLatest(binary) {
+  const work = mkdtempSync(join(realpathSync(tmpdir()), 'librepaper-restic-'));
+  try {
+    const snapshots = spawnSync('restic', ['--no-lock', '--no-cache', 'snapshots', '--json', '--path', '/librepaper-backup.tar'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+    if (snapshots.error || snapshots.status !== 0) throw new Error('snapshot selection failed');
+    const candidates = JSON.parse(snapshots.stdout);
+    if (!Array.isArray(candidates)) throw new Error('invalid snapshot list');
+    const newest = candidates.filter(s => Array.isArray(s.paths) && s.paths.includes('/librepaper-backup.tar'))
+      .sort((a, b) => Date.parse(b.time) - Date.parse(a.time))[0];
+    if (!newest || !/^[a-f0-9]{64}$/.test(newest.id) || !Number.isFinite(Date.parse(newest.time))) throw new Error('no valid snapshot');
+    const dump = spawn('restic', ['--no-lock', '--no-cache', 'dump', newest.id, '/librepaper-backup.tar'], { stdio: ['ignore', 'pipe', 'ignore'] });
+    let tar;
+    try {
+      tar = spawn('tar', ['-x', '-f', '-', '-C', work, '--no-same-owner', '--no-same-permissions', '--', 'var/backups/librepaper/current'], { stdio: ['pipe', 'ignore', 'ignore'] });
+      const finished = child => new Promise(resolve => {
+        child.once('error', () => resolve(false));
+        child.once('close', code => resolve(code === 0));
+      });
+      const dumped = finished(dump);
+      const extracted = finished(tar);
+      tar.stdin.on('error', () => { dump.kill(); });
+      dump.stdout.pipe(tar.stdin);
+      const statuses = await Promise.all([dumped, extracted]);
+      if (!statuses.every(Boolean)) throw new Error('backup extraction failed');
+    } finally {
+      dump.kill();
+      tar?.kill();
+    }
+    return qualify({ bundle: join(work, 'var/backups/librepaper/current'), binary });
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
+}
+
+export function requireComplete(bundle) {
+  const manifest = JSON.parse(readFileSync(join(bundle, 'manifest.json'), 'utf8'));
+  if (manifest.missing && (!Array.isArray(manifest.missing) || manifest.missing.length)) throw new Error('backup contains missing objects');
+}
+
 export function qualify({ bundle, binary }) {
+  const verifierPath = process.env.LIBREPAPER_HISTORY_VERIFIER;
+  if (!verifierPath) throw new Error('historical verifier required');
+  const verifier = resolve(verifierPath);
+  requireComplete(bundle);
   if (!statSync(bundle).isDirectory() || !statSync(binary).isFile()) throw new Error('invalid input');
-  const work = mkdtempSync(join(tmpdir(), 'librepaper-historical-'));
+  const work = mkdtempSync(join(realpathSync(tmpdir()), 'librepaper-historical-'));
   const socket = join(work, 'socket');
   const cluster = join(work, 'postgres');
   mkdirSync(socket, { mode: 0o700 });
   // Do not inherit deployment URLs, service settings, credentials or PG options.
-  const env = { PATH: process.env.PATH, HOME: work, LC_ALL: 'C', PGHOST: socket, PGPORT: '5432', PGUSER: 'qualifier' };
+  const env = { PATH: process.env.PATH, HOME: work, LC_ALL: 'C', PGHOST: socket, PGPORT: '5432', PGUSER: 'qualifier', TMPDIR: realpathSync(tmpdir()), LIBREPAPER_HISTORICAL_SOCKET: socket };
   let started = false;
   function run(command, args) {
     const result = spawnSync(command, args, { env, cwd: work, stdio: 'ignore' });
     if (result.error || result.status !== 0) throw new Error('historical qualification step failed');
   }
   try {
-    run('initdb', ['-D', cluster, '-U', 'qualifier', '--auth-local=trust', '--auth-host=reject']);
-    run('pg_ctl', ['-D', cluster, '-l', join(work, 'postgres.log'), '-o', `-c listen_addresses='' -c unix_socket_directories='${socket}'`, '-w', 'start']);
+    run('initdb', ['-D', cluster, '-U', 'qualifier', '--auth-local=trust', '--auth-host=reject', '--encoding=UTF8']);
+    // Put paths in PostgreSQL configuration, never pg_ctl's shell options.
+    const quotedSocket = socket.replaceAll('\\', '\\\\').replaceAll("'", "''");
+    appendFileSync(join(cluster, 'postgresql.conf'), `\nlisten_addresses = ''\nunix_socket_directories = '${quotedSocket}'\n`);
+    run('pg_ctl', ['-D', cluster, '-l', join(work, 'postgres.log'), '-w', 'start']);
     started = true;
     run('createdb', ['historical']);
     const config = join(work, 'restore.toml');
@@ -37,7 +86,9 @@ export function qualify({ bundle, binary }) {
     // an empty database and absent destination. Never start the application:
     // historical sessions and outbound integrations are not activated.
     run(binary, ['admin', 'restore', '--config', config, bundle, join(work, 'restored-data')]);
-    return 'historical backup restore passed';
+    const replay = spawnSync(verifier, ['--ignored', '--exact', 'historical_copy_replays', '--nocapture'], { env, cwd: work, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+    if (replay.error || replay.status !== 0 || !/replayed historical documents: [1-9][0-9]*\b/.test(replay.stdout ?? '')) throw new Error('historical replay failed');
+    return 'historical backup restore and replay passed';
   } finally {
     if (started) {
       const stopped = spawnSync('pg_ctl', ['-D', cluster, '-m', 'immediate', '-w', 'stop'], { env, stdio: 'ignore' });
@@ -51,6 +102,6 @@ export function qualify({ bundle, binary }) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
-  try { console.log(qualify(options(process.argv.slice(2)))); }
+  try { const input = options(process.argv.slice(2)); console.log(input.latestRestic ? await qualifyLatest(input.binary) : qualify(input)); }
   catch { console.error('historical backup qualification failed; no private details printed'); process.exitCode = 1; }
 }

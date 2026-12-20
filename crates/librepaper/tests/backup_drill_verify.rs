@@ -13,7 +13,7 @@ use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
-async fn replay(url: String, directory: PathBuf) -> BTreeMap<String, Value> {
+async fn replay(url: String, directory: PathBuf, synthetic: bool) -> BTreeMap<String, Value> {
     let catalog = Arc::new(
         PostgresCatalog::connect(PostgresOptions::new(url))
             .await
@@ -40,7 +40,7 @@ async fn replay(url: String, directory: PathBuf) -> BTreeMap<String, Value> {
         let sequencer = registry.get(id, &slug).await.expect("admit document");
         let head = sequencer.projection().await.expect("replay document head");
         assert!(
-            !head.texts.is_empty(),
+            !synthetic || !head.texts.is_empty(),
             "fixture must have actual source text"
         );
         let fingerprint = |projected: &librepaper::projection::Projected| {
@@ -58,7 +58,10 @@ async fn replay(url: String, directory: PathBuf) -> BTreeMap<String, Value> {
         .fetch_all(catalog.pool())
         .await
         .expect("read history frontiers");
-        assert!(!labels.is_empty(), "fixture must include source history");
+        assert!(
+            !synthetic || !labels.is_empty(),
+            "fixture must include source history"
+        );
         let mut history = BTreeMap::new();
         for (sequence, bytes) in labels {
             let frontier = Frontiers::decode(&bytes).expect("decode recorded frontier");
@@ -84,11 +87,13 @@ async fn restored_heads_and_history_replay_identically() {
     let source = replay(
         var("BACKUP_DRILL_SOURCE_URL"),
         var("BACKUP_DRILL_SOURCE_DATA").into(),
+        true,
     )
     .await;
     let restored = replay(
         var("BACKUP_DRILL_RESTORE_URL"),
         var("BACKUP_DRILL_RESTORE_DATA").into(),
+        true,
     )
     .await;
     assert_eq!(
@@ -99,4 +104,63 @@ async fn restored_heads_and_history_replay_identically() {
         "{}",
         json!({"replayed_documents": restored.len(), "documents": restored})
     );
+}
+
+/// Replay only an isolated disposable restore; never accept a database URL.
+#[cfg(unix)]
+#[tokio::test]
+#[ignore = "requires an isolated restored historical copy"]
+async fn historical_copy_replays() {
+    use std::os::unix::fs::PermissionsExt;
+
+    // Running the ordinary drill's ignored tests must not require this fixture.
+    let Some(socket) = std::env::var_os("LIBREPAPER_HISTORICAL_SOCKET") else {
+        return;
+    };
+    let socket = PathBuf::from(socket);
+    let canonical = socket
+        .canonicalize()
+        .expect("historical socket directory exists");
+    assert_eq!(
+        socket, canonical,
+        "historical socket path must be canonical"
+    );
+    assert_eq!(socket.file_name().and_then(|s| s.to_str()), Some("socket"));
+    let work = socket.parent().expect("historical workspace");
+    let temporary = std::env::temp_dir()
+        .canonicalize()
+        .expect("temporary directory");
+    assert_eq!(work.parent(), Some(temporary.as_path()));
+    assert!(
+        work.file_name()
+            .and_then(|s| s.to_str())
+            .is_some_and(|name| {
+                name.starts_with("librepaper-historical-")
+                    && name.len() > "librepaper-historical-".len()
+            }),
+        "expected disposable historical workspace"
+    );
+    for directory in [work, socket.as_path()] {
+        let metadata = directory.metadata().expect("private fixture directory");
+        assert!(metadata.is_dir());
+        assert_eq!(
+            metadata.permissions().mode() & 0o077,
+            0,
+            "fixture must be private"
+        );
+    }
+    use std::os::unix::ffi::OsStrExt;
+    let encoded: String = socket
+        .as_os_str()
+        .as_bytes()
+        .iter()
+        .map(|byte| format!("%{byte:02X}"))
+        .collect();
+    let replayed = replay(
+        format!("postgresql:///historical?host={encoded}&user=qualifier"),
+        work.join("restored-data"),
+        false,
+    )
+    .await;
+    println!("replayed historical documents: {}", replayed.len());
 }

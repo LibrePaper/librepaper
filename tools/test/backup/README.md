@@ -1,5 +1,7 @@
 # Backup drill
 
+See [historical restore and replay](historical.md) for a staged bundle or an explicitly authorized read-only Restic check.
+
 Proves that a backup taken by `admin backup`, encrypted with age and restored
 by `admin restore` into an empty database recovers the PostgreSQL rows, object
 bytes, and the original `session.key`. The drill signs in against the source

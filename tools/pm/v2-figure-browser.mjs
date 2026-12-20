@@ -167,6 +167,12 @@ export async function checkV2Figure(page) {
     }, previousUrl);
     assert.equal(await image.evaluate(element => element === window.originalFigureImage), true);
     await sourceIs(source);
+    await page.evaluate(() => window.saveQuartoResults("paper.qmd", {
+      path: "paper.qmd", cells: [], files: [],
+    }));
+    await figure.locator(".pmv2-figure-missing").waitFor({ state: "visible" });
+    assert.equal(await image.isVisible(), false);
+    await sourceIs(source);
   } finally {
     await page.evaluate(() => window.saveQuartoResults("paper.qmd", null));
   }

@@ -1,5 +1,6 @@
 <script>
   import { onMount, tick, untrack } from "svelte";
+  import { runFigures } from "../lib/missing-figures.js";
   import { LANDING_FLASH_MS } from "../lib/landing-flash.js";
   import { m } from "../lib/paraglide/messages.js";
   import Icon from "./Icon.svelte";
@@ -227,9 +228,14 @@
     const results = currentQuartoResults();
     editor?.setQuartoResults?.(results);
   });
+  // Track paths even before the asynchronous editor mount. A later Run may
+  // replace a chart at the same path or remove it entirely.
+  let generatedPaths = new Set();
   $effect(() => {
-    const files = resultsFiles?.(sourcePath);
-    if (files?.length) editor?.refreshGeneratedFigures(files);
+    const next = new Set(runFigures(resultsFiles?.(sourcePath)).keys());
+    const changed = new Set([...generatedPaths, ...next]);
+    generatedPaths = next;
+    if (changed.size) untrack(() => editor?.refreshGeneratedFigures(changed));
   });
 
   export function isApplyingEdit() { return applying; }
