@@ -145,6 +145,43 @@ window.peerChangeCheck = async () => {
   value.leave();
   return drawn;
 };
+window.sourceFormatting = async (format, extension, plain) => {
+  const value = joinSession({ send: () => {}, mayEdit: true });
+  const file = value.addText("paper." + extension, plain);
+  const host = document.createElement("section");
+  document.body.append(host);
+  const editor = createClassComponent({
+    component: Editor, target: host, props: { session: value, format, file, visual: false },
+  });
+  try {
+    await tick();
+    const text = () => value.textOf(file).toString();
+    const snapshots = [];
+    const apply = async (command) => {
+      await editor.editCommand(command);
+      const { from, to } = editor.activeSelection();
+      snapshots.push({ source: text(), selected: text().slice(from, to) });
+    };
+    const word = plain.indexOf("words");
+    editor.selectIn(file, word, word + 5);
+    for (const command of ["bold", "italic"]) {
+      await apply(command);
+      await apply(command);
+    }
+    const heading = plain.indexOf("Title");
+    editor.selectIn(file, heading, heading);
+    await apply("heading-2");
+    for (const command of ["bulleted-list", "numbered-list", "numbered-list"]) {
+      editor.selectIn(file, text().indexOf("First"), text().indexOf("Second") + 6);
+      await apply(command);
+    }
+    return snapshots;
+  } finally {
+    editor.$destroy();
+    host.remove();
+    value.leave();
+  }
+};
 window.openingFileCheck = async () => {
   const value = joinSession({ send: () => {}, mayEdit: true });
   value.addText("chapters/intro.tex", "\\\\section{Intro}");
@@ -1370,6 +1407,29 @@ try {
   assert.equal(peerChange.mine, 0, "another author's change was drawn as the viewer's own");
   assert.equal(peerChange.entries, 1);
   console.log("editor-browser: a change written by another peer is drawn in the text");
+  // Exercise the Source menu through the mounted editor and read the shared text.
+  const plain = "Some words here.\nTitle\nFirst\nSecond";
+  for (const [format, extension, bold, italic, heading] of [
+    ["latex", "tex", "\\textbf{words}", "\\emph{words}", "\\subsection{Title}"],
+    ["typst", "typ", "*words*", "_words_", "== Title"],
+    ["org", "org", "*words*", "/words/", "** Title"],
+    ["markdown", "md", "**words**", "*words*", "## Title"],
+    ["quarto", "qmd", "**words**", "*words*", "## Title"],
+  ]) {
+    const snapshots = await evaluate(`sourceFormatting("${format}", "${extension}", ${JSON.stringify(plain)})`);
+    assert.deepEqual(snapshots.slice(0, 4), [bold, "words", italic, "words"].map(markup =>
+      ({ source: plain.replace("words", markup), selected: "words" })), format);
+    const titled = plain.replace("Title", heading);
+    const list = items => titled.replace("First\nSecond", items);
+    const latexList = environment => list(`\\begin{${environment}}\n\\item First\n\\item Second\n\\end{${environment}}`);
+    assert.deepEqual(snapshots.slice(4).map(step => step.source), [
+      titled,
+      format === "latex" ? latexList("itemize") : list("- First\n- Second"),
+      format === "latex" ? latexList("enumerate") : list(format === "typst" ? "+ First\n+ Second" : "1. First\n2. Second"),
+      titled,
+    ], format);
+  }
+
   const opening = await evaluate("openingFileCheck()");
   assert.equal(opening.open, opening.thesisId, "an editor with no file named did not open on the opening file");
   assert.match(opening.shown, /documentclass/);

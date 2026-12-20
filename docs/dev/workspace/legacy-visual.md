@@ -26,5 +26,11 @@ The retained `paper/` modules include the Typst renderer used by
 by unit tests, `web/tools/paper-golden.mjs` and the Typst block benchmark.
 The pure fold finders remain in use by the paper format adapters. The task
 model uses the Markdown tokenizer, the LaTeX document index uses the metadata
-helpers, and the visual token golden tool imports the shared tokenizer. The
-visual-format browser test still exercises the standalone formatting helper.
+helpers, and the visual token golden tool imports the shared tokenizer.
+
+The standalone CodeMirror formatting helper and its browser harness were
+retired together. `editor-browser.mjs` exercises the Source menu through
+`Editor.svelte` in LaTeX, Typst, Markdown, Quarto and Org. It checks the
+selection through bold and italic toggles and the shared text after heading
+and list edits. The old helper's underline, code, inline math and heading
+removal commands have no equivalent in that menu.
