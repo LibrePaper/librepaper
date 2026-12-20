@@ -6,7 +6,8 @@
  * the unit tests run in plain node. Every export returns an empty table on odd
  * input and never throws.
  *
- * @typedef {{ refs: Map<string,string>, cites: Map<string,string> }} Resolved
+ * `commands` maps the trimmed source of one whole LaTeX command (\autoref{fig:a}) to its displayed text.
+ * @typedef {{ refs: Map<string,string>, cites: Map<string,string>, commands: Map<string,string> }} Resolved
  */
 
 const MAX_HTML = 20 * 1024 * 1024;
@@ -22,7 +23,7 @@ const NAMED = { amp: "&", lt: "<", gt: ">", quot: "\"", apos: "'", nbsp: "\u00a0
 
 /** @returns {Resolved} */
 export function emptyRefs() {
-  return { refs: new Map(), cites: new Map() };
+  return { refs: new Map(), cites: new Map(), commands: new Map() };
 }
 
 function usable(text) {
@@ -213,7 +214,7 @@ export function refsFromQuartoHtml(html) {
       if (text) refs.set(id, text);
     }
     collectCitations(html, cites);
-    return { refs, cites };
+    return { refs, cites, commands: new Map() };
   } catch {
     return emptyRefs();
   }
@@ -269,10 +270,162 @@ export function refsFromTypstHtml(html, texts, sources) {
       if (!label || !text || text === "?" || refs.has(label)) continue;
       refs.set(label, text);
     }
-    return { refs, cites: new Map() };
+    return { refs, cites: new Map(), commands: new Map() };
   } catch {
     return emptyRefs();
   }
+}
+
+const LATEXML_POSITION = /^(\d+):(\d+):(\d+)-(\d+):(\d+):(\d+)$/;
+const LATEX_COMMAND_AT_END = /\\(ref|eqref|autoref|cref|Cref|crefrange|Crefrange|cite|citep|citet|parencite|textcite|autocite|citeauthor|citeyear)\*?(\[[^\]]*\]){0,2}\{([^{}]*)\}$/;
+const LATEX_LINKED_COMMANDS = new Set(["autoref", "cref", "Cref", "crefrange", "Crefrange"]);
+const LATEX_AUTHOR_YEAR = new Set(["citet", "textcite", "citeauthor", "citeyear"]);
+const LATEX_TAG_SPAN = /<span\b([^>]*)>([\s\S]*?)<\/span\s*>/gi;
+
+/**
+ * The LaTeXML reference and cite elements that carry a source position, in document
+ * order, grouped by that position (a \cref with two keys is two anchors sharing one).
+ * @returns {Map<string, Array<{ kind: "ref" | "cite", sourcepos: string, start: number, end: number, inner: string }>>}
+ */
+function latexmlGroups(html) {
+  const groups = new Map();
+  for (const match of html.matchAll(/<(a|span|cite)\b([^>]*)>/gi)) {
+    const name = match[1].toLowerCase();
+    const sourcepos = attr(match[2], "data-sourcepos");
+    if (!sourcepos) continue;
+    const classes = classList(match[2]);
+    const kind = name === "cite" ? (classes.includes("ltx_cite") ? "cite" : null) : (classes.includes("ltx_ref") ? "ref" : null);
+    if (!kind) continue;
+    const start = match.index;
+    const innerStart = start + match[0].length;
+    const inner = innerOf(html, innerStart, name);
+    const closing = innerStart + inner.length;
+    if (!html.startsWith(`</${name}`, closing)) continue;
+    const end = html.indexOf(">", closing);
+    if (end < 0) continue;
+    if (!groups.has(sourcepos)) groups.set(sourcepos, []);
+    groups.get(sourcepos).push({ kind, sourcepos, start, end: end + 1, inner });
+  }
+  return groups;
+}
+
+/** The number a LaTeXML reference shows: the last word of its last ltx_ref_tag, parentheses dropped; or null. */
+function refNumber(inner) {
+  let value = null;
+  for (const tag of inner.matchAll(LATEX_TAG_SPAN)) {
+    if (classList(tag[1]).includes("ltx_ref_tag")) value = tag[2];
+  }
+  if (value === null) return null;
+  const word = (plain(value).split(" ").pop() ?? "").replace(/^\((.*)\)$/, "$1").trim();
+  return word || null;
+}
+
+/** The refnum of one bibliography item ("Knuth (1984)" for bib.bib1), brackets dropped, or null. */
+function bibRefnum(html, id) {
+  const at = new RegExp(`\\sid\\s*=\\s*"${escapeRegExp(id)}"`).exec(html);
+  if (!at) return null;
+  const from = at.index + at[0].length;
+  const rest = html.slice(from, from + WINDOW);
+  const next = rest.search(/\sid\s*=/);
+  const span = spanWithClass(next >= 0 ? rest.slice(0, next) : rest, "ltx_role_refnum");
+  const text = span ? plain(span.inner).replace(/^\[(.*)\]$/, "$1").trim() : "";
+  return text || null;
+}
+
+/** A single-key cite's text without one wrapping pair of parentheses or brackets. */
+function unwrapCite(text) {
+  const wrapped = /^\((.*)\)$/.exec(text) ?? /^\[(.*)\]$/.exec(text);
+  return (wrapped ? wrapped[1] : text).trim();
+}
+
+/**
+ * Reference, citation and whole-command texts from LaTeXML HTML. Each reference or
+ * cite element carries a `data-sourcepos` point, which is read against `texts[sources[T]]`
+ * to find the LaTeX command that ends there. `sources` may hold null entries.
+ * @param {string} html
+ * @param {Record<string,string>} texts
+ * @param {Array<string | null>} sources
+ * @returns {Resolved}
+ */
+export function refsFromLatexmlHtml(html, texts, sources) {
+  if (!usable(html) || !texts || typeof texts !== "object" || !Array.isArray(sources)) return emptyRefs();
+  try {
+    const refs = new Map();
+    const cites = new Map();
+    const commandMap = new Map();
+    const lines = new Map();
+    for (const items of latexmlGroups(html).values()) {
+      const position = LATEXML_POSITION.exec(items[0].sourcepos);
+      if (!position || position[1] !== position[4] || position[2] !== position[5]) continue;
+      const path = sources[Number(position[1])];
+      if (typeof path !== "string" || !Object.prototype.hasOwnProperty.call(texts, path) || typeof texts[path] !== "string") continue;
+      if (!lines.has(path)) lines.set(path, texts[path].split("\n"));
+      const line = lines.get(path)[Number(position[2]) - 1];
+      const column = Number(position[6]);
+      if (typeof line !== "string" || column < 1) continue;
+      // A stale position, or a user macro, does not end in a known command: skip it.
+      const command = LATEX_COMMAND_AT_END.exec(line.slice(0, column - 1));
+      if (!command) continue;
+      const name = command[1];
+      const source = command[0].trim();
+      const keys = command[3].split(",").map(key => key.trim());
+      if (keys.some(key => !key)) continue;
+      if (items.some(item => item.kind === "cite")) {
+        readCite(items, { name, keys, source, html, cites, commandMap });
+      } else {
+        readRef(items, { name, keys, source, html, refs, commandMap });
+      }
+    }
+    return { refs, cites, commands: commandMap };
+  } catch {
+    return emptyRefs();
+  }
+}
+
+/** Reads the anchors of one \ref-like command group into refs and commands. */
+function readRef(items, { name, keys, source, html, refs, commandMap }) {
+  const texts = items.map(item => plain(item.inner));
+  // A missing label has empty text: the whole command is skipped.
+  if (texts.some(text => !text)) return;
+  if ((name === "ref" || name === "eqref") && keys.length === 1 && items.length === 1) {
+    if (!refs.has(keys[0])) refs.set(keys[0], texts[0]);
+    return;
+  }
+  if (keys.length === items.length) {
+    items.forEach((item, index) => {
+      const number = refNumber(item.inner);
+      if (number && !refs.has(keys[index])) refs.set(keys[index], number);
+    });
+  }
+  if (LATEX_LINKED_COMMANDS.has(name) && !commandMap.has(source)) {
+    const text = plain(html.slice(items[0].start, items[items.length - 1].end));
+    if (text) commandMap.set(source, text);
+  }
+}
+
+/** Reads one cite element into cites (bare or multi-key) or commands (author-year or with notes). */
+function readCite(items, { name, keys, source, html, cites, commandMap }) {
+  const cite = items.find(item => item.kind === "cite");
+  if (!cite || items.length !== 1) return;
+  const anchors = [...cite.inner.matchAll(ANCHOR)]
+    .map(match => ({ id: (attr(match[1], "href") ?? "").replace(/^#/, ""), text: plain(match[2]) }))
+    .filter(anchor => anchor.id.startsWith("bib."));
+  // One bibliography anchor per key, in order; a missing citation leaves the group unmatched.
+  if (anchors.length !== keys.length || anchors.some(anchor => !anchor.text)) return;
+  if (keys.length === 1) {
+    const text = plain(cite.inner);
+    if (!text) return;
+    if (LATEX_AUTHOR_YEAR.has(name) || source.includes("[")) {
+      if (!commandMap.has(source)) commandMap.set(source, text);
+    } else if (!cites.has(keys[0])) {
+      cites.set(keys[0], unwrapCite(text));
+    }
+    return;
+  }
+  anchors.forEach((anchor, index) => {
+    if (cites.has(keys[index])) return;
+    cites.set(keys[index], bibRefnum(html, anchor.id) ?? anchor.text);
+  });
 }
 
 /** Skips whitespace from `index` and returns the next index. */
@@ -370,7 +523,7 @@ export function refsFromAux(auxTexts) {
         if (entry) cites.set(key, entry);
       }
     }
-    return { refs, cites };
+    return { refs, cites, commands: new Map() };
   } catch {
     return emptyRefs();
   }

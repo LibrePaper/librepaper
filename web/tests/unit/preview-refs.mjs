@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { emptyRefs, refsFromAux, refsFromQuartoHtml, refsFromTypstHtml } from "../../src/lib/reader/preview-refs.js";
+import { emptyRefs, refsFromAux, refsFromLatexmlHtml, refsFromQuartoHtml, refsFromTypstHtml } from "../../src/lib/reader/preview-refs.js";
 
 test("a crossref link gives the displayed text of its target", () => {
   const { refs } = refsFromQuartoHtml(
@@ -105,7 +105,7 @@ test("aux files: plain and hyperref newlabel, \\relax, skipped keys, plain and n
 });
 
 test("odd input never throws and yields an empty table", () => {
-  assert.deepEqual(emptyRefs(), { refs: new Map(), cites: new Map() });
+  assert.deepEqual(emptyRefs(), { refs: new Map(), cites: new Map(), commands: new Map() });
   assert.deepEqual(refsFromQuartoHtml(null), emptyRefs());
   assert.deepEqual(refsFromQuartoHtml("x".repeat(20 * 1024 * 1024 + 1)), emptyRefs());
   assert.deepEqual(refsFromTypstHtml("<a>", null, null), emptyRefs());
@@ -123,4 +123,123 @@ test("real renderer output: a Typst reference ending a sentence drops the full s
   const texts = { "main.typ": "See @eq.\n" };
   const html = '<a href="#eq" data-sourcepos="0:1:5-0:1:8">Equation 1</a>';
   assert.equal(refsFromTypstHtml(html, texts, ["main.typ"]).refs.get("eq"), "Equation 1");
+});
+
+// Fixtures cut from real LaTeXML output (out.html, o2/out.html) and the sources that produced them.
+const MAIN_TEX = String.raw`\documentclass{article}
+\usepackage{amsmath,amsthm,graphicx,natbib,hyperref,cleveref}
+\newtheorem{theorem}{Theorem}
+\begin{document}
+\section{Intro}\label{sec:intro}
+See Section~\ref{sec:intro}, Figure~\ref{fig:a}, Table~\ref{tab:t}, and \eqref{eq:one}.
+\autoref{fig:a} and \autoref{sec:second}; \cref{fig:a,tab:t}; \Cref{eq:two}; \cref{thm:main}.
+Cited \cite{knuth84,lamport94}, \citep{knuth84}, \citet{lamport94}.
+\begin{equation}\label{eq:one} a=b \end{equation}
+\begin{align} x&=1 \label{eq:two}\\ y&=2 \label{eq:three}\end{align}
+\begin{figure}\includegraphics[width=1cm]{pixel.png}\caption{A fig}\label{fig:a}\end{figure}
+\begin{table}\begin{tabular}{c}1\end{tabular}\caption{A tab}\label{tab:t}\end{table}
+\begin{theorem}\label{thm:main} Truth. \end{theorem}
+\section{Second}\label{sec:second}
+\input{chapter}
+Back to \ref{sec:ch} and \ref{eq:ch}.
+\begin{thebibliography}{9}
+\bibitem[Knuth(1984)]{knuth84} D. Knuth. The TeXbook. 1984.
+\bibitem[Lamport(1994)]{lamport94} L. Lamport. LaTeX. 1994.
+\end{thebibliography}
+\end{document}
+`;
+const CHAPTER_TEX = String.raw`\subsection{Chapter part}\label{sec:ch}
+Inside chapter, see \ref{sec:intro}.
+\begin{equation}\label{eq:ch} c=d \end{equation}
+`;
+const O2_MAIN_TEX = String.raw`\documentclass{article}
+\usepackage{amsmath,natbib,hyperref,cleveref}
+\newcommand{\fig}[1]{Figure~\ref{#1}}
+\begin{document}
+\section{Intro}\label{sec:intro}
+Macro \fig{sec:intro}. Missing \ref{nope}. \nameref{sec:intro}. \hyperref[sec:intro]{click}. \ref*{sec:intro}.
+\cite[p.~3]{knuth84}, \citeauthor{knuth84}, \citeyear{knuth84}, \citep[see][]{lamport94,knuth84}, \cite{ghost}.
+\begin{equation}\label{e:1} a \end{equation}
+\Cref{e:1,sec:intro} and \cref{e:1} and \crefrange{sec:intro}{e:1}; \eqref{e:1,e:1}.
+\bibliographystyle{plainnat}
+\bibliography{refs}
+\end{document}
+`;
+const MAIN_HTML = `<p class="ltx_p" data-sourcepos="0:6:2-0:6:2">See Section <a href="#S1" title="1 Intro" class="ltx_ref" data-sourcepos="0:6:28-0:6:28"><span class="ltx_text ltx_ref_tag">1</span></a>, Figure <a href="#S1.F1" title="Figure 1 ‣ 1 Intro" class="ltx_ref" data-sourcepos="0:6:48-0:6:48"><span class="ltx_text ltx_ref_tag">1</span></a>, Table <a href="#S1.T1" title="Table 1 ‣ 1 Intro" class="ltx_ref" data-sourcepos="0:6:67-0:6:67"><span class="ltx_text ltx_ref_tag">1</span></a>, and (<a href="#S1.E1" title="Equation 1 ‣ 1 Intro" class="ltx_ref" data-sourcepos="0:6:87-0:6:87"><span class="ltx_text ltx_ref_tag">1</span></a>).
+<a href="#S1.F1" title="Figure 1 ‣ 1 Intro" class="ltx_ref ltx_refmacro_autoref" data-sourcepos="0:7:16-0:7:16"><span class="ltx_text ltx_ref_tag">Figure 1</span></a> and <a href="#S2" title="2 Second" class="ltx_ref ltx_refmacro_autoref" data-sourcepos="0:7:41-0:7:41"><span class="ltx_text ltx_ref_tag">section 2</span></a>; <a href="#S1.F1" title="In 1 Intro" class="ltx_ref" data-sourcepos="0:7:61-0:7:61"><span class="ltx_text ltx_ref_tag">figs.</span> <span class="ltx_text ltx_ref_tag">1</span></a> and <a href="#S1.T1" title="Table 1 ‣ 1 Intro" class="ltx_ref" data-sourcepos="0:7:61-0:7:61"><span class="ltx_text ltx_ref_tag">1</span></a>; <a href="#S1.E2" title="In 1 Intro" class="ltx_ref" data-sourcepos="0:7:76-0:7:76"><span class="ltx_text ltx_ref_tag">Equation</span> <span class="ltx_text ltx_ref_tag">(2)</span></a>; <a href="#Thmtheorem1" title="Theorem 1. ‣ 1 Intro" class="ltx_ref" data-sourcepos="0:7:93-0:7:93"><span class="ltx_text ltx_ref_tag">theorem</span> <span class="ltx_text ltx_ref_tag">1</span></a>.
+Cited <cite class="ltx_cite ltx_citemacro_cite" data-sourcepos="0:8:31-0:8:31">Knuth (<a href="#bib.bib1" title="" class="ltx_ref">1984</a>); Lamport (<a href="#bib.bib2" title="" class="ltx_ref">1994</a>)</cite>, <cite class="ltx_cite ltx_citemacro_citep" data-sourcepos="0:8:48-0:8:48">(Knuth, <a href="#bib.bib1" title="" class="ltx_ref">1984</a>)</cite>, <cite class="ltx_cite ltx_citemacro_citet" data-sourcepos="0:8:67-0:8:67">Lamport (<a href="#bib.bib2" title="" class="ltx_ref">1994</a>)</cite>.</p>`;
+const CHAPTER_HTML = `<p class="ltx_p" data-sourcepos="1:2:2-1:2:2">Inside chapter, see <a href="#S1" title="1 Intro" class="ltx_ref" data-sourcepos="1:2:36-1:2:36"><span class="ltx_text ltx_ref_tag">1</span></a>.</p>`;
+const O2_LINES_6_7_HTML = `<p class="ltx_p" data-sourcepos="0:6:2-0:6:2">Macro Figure <a href="#S1" title="1 Intro" class="ltx_ref" data-sourcepos="0:6:22-0:6:22"><span class="ltx_text ltx_ref_tag">1</span></a>. Missing <span class="ltx_ref ltx_missing_label ltx_ref_self" data-sourcepos="0:6:42-0:6:42"></span>. <a href="#S1" title="" class="ltx_ref ltx_refmacro_nameref" data-sourcepos="0:6:63-0:6:63"><span class="ltx_text ltx_ref_title">Intro</span></a>. <a href="#S1" title="1 Intro" class="ltx_ref" data-sourcepos="0:6:92-0:6:92">click</a>. <span class="ltx_ref ltx_nolink ltx_ref_self" data-sourcepos="0:6:110-0:6:110"><span class="ltx_text ltx_ref_tag">1</span></span>.
+<cite class="ltx_cite ltx_citemacro_cite" data-sourcepos="0:7:21-0:7:21">(Knuth, <a href="#bib.bib1" title="The texbook" class="ltx_ref">1984</a>, p. 3)</cite>, <cite class="ltx_cite ltx_citemacro_citeauthor" data-sourcepos="0:7:43-0:7:43"><a href="#bib.bib1" title="The texbook" class="ltx_ref">Knuth</a></cite>, <cite class="ltx_cite ltx_citemacro_citeyear" data-sourcepos="0:7:63-0:7:63"><a href="#bib.bib1" title="The texbook" class="ltx_ref">1984</a></cite>, <cite class="ltx_cite ltx_citemacro_citep" data-sourcepos="0:7:97-0:7:97">(see Lamport, <a href="#bib.bib2" title="LaTeX" class="ltx_ref">1994</a>; Knuth, <a href="#bib.bib1" title="The texbook" class="ltx_ref">1984</a>)</cite>, <cite class="ltx_cite ltx_citemacro_cite" data-sourcepos="0:7:111-0:7:111"><span class="ltx_ref ltx_missing_citation ltx_ref_self">ghost</span></cite>.</p>`;
+const O2_LINE_9_HTML = `<p class="ltx_p" data-sourcepos="0:9:21-0:9:21"><a href="#S1.E1" title="In 1 Intro" class="ltx_ref" data-sourcepos="0:9:21-0:9:21"><span class="ltx_text ltx_ref_tag">Equations</span> <span class="ltx_text ltx_ref_tag">(1)</span></a> and <a href="#S1" title="1 Intro" class="ltx_ref" data-sourcepos="0:9:21-0:9:21"><span class="ltx_text ltx_ref_tag">1</span></a> and <a href="#S1.E1" title="In 1 Intro" class="ltx_ref" data-sourcepos="0:9:36-0:9:36"><span class="ltx_text ltx_ref_tag">eq.</span> <span class="ltx_text ltx_ref_tag">(1)</span></a> and <a href="#S1" title="1 Intro" class="ltx_ref" data-sourcepos="0:9:67-0:9:67"><span class="ltx_text ltx_ref_tag">sections</span> <span class="ltx_text ltx_ref_tag">1</span></a> to <a href="#S1.E1" title="Equation 1 ‣ 1 Intro" class="ltx_ref" data-sourcepos="0:9:67-0:9:67"><span class="ltx_text ltx_ref_tag">(1)</span></a>; (<span class="ltx_ref ltx_missing_label ltx_ref_self" data-sourcepos="0:9:84-0:9:84"></span>).</p>`;
+const BIB_HTML = `<li id="bib.bib1" class="ltx_bibitem ltx_bib_book"><span class="ltx_tag ltx_bib_author-year ltx_role_refnum ltx_tag_bibitem">Knuth (1984)</span>
+<li id="bib.bib2" class="ltx_bibitem ltx_bib_book"><span class="ltx_tag ltx_bib_author-year ltx_role_refnum ltx_tag_bibitem">Lamport (1994)</span>
+`;
+const CITES_HTML = `<p>Cited <cite class="ltx_cite ltx_citemacro_citep" data-sourcepos="0:8:48-0:8:48">(Knuth, <a href="#bib.bib1" title="" class="ltx_ref">1984</a>)</cite>, <cite class="ltx_cite ltx_citemacro_citet" data-sourcepos="0:8:67-0:8:67">Lamport (<a href="#bib.bib2" title="" class="ltx_ref">1994</a>)</cite>.</p>`;
+
+test("LaTeXML \\ref and \\eqref read their numbers; whole \\autoref and \\cref commands keep their words", () => {
+  const texts = { "main.tex": MAIN_TEX, "chapter.tex": CHAPTER_TEX };
+  const { refs, commands } = refsFromLatexmlHtml(MAIN_HTML, texts, ["main.tex", "chapter.tex"]);
+  assert.equal(refs.get("sec:intro"), "1");
+  assert.equal(refs.get("fig:a"), "1");
+  assert.equal(refs.get("tab:t"), "1");
+  assert.equal(refs.get("eq:one"), "1");
+  assert.equal(refs.get("sec:second"), "2");
+  assert.equal(refs.get("eq:two"), "2");
+  assert.equal(refs.get("thm:main"), "1");
+  assert.equal(commands.get(String.raw`\autoref{fig:a}`), "Figure 1");
+  assert.equal(commands.get(String.raw`\autoref{sec:second}`), "section 2");
+  assert.equal(commands.get(String.raw`\cref{fig:a,tab:t}`), "figs. 1 and 1");
+  assert.equal(commands.get(String.raw`\Cref{eq:two}`), "Equation (2)");
+  assert.equal(commands.get(String.raw`\cref{thm:main}`), "theorem 1");
+});
+
+test("a LaTeXML \\input file is read through its sources index; null sources are skipped", () => {
+  const texts = { "main.tex": MAIN_TEX, "chapter.tex": CHAPTER_TEX };
+  assert.equal(refsFromLatexmlHtml(CHAPTER_HTML, texts, ["main.tex", "chapter.tex"]).refs.get("sec:intro"), "1");
+  assert.equal(refsFromLatexmlHtml(MAIN_HTML, texts, [null, "chapter.tex"]).refs.size, 0);
+});
+
+test("LaTeXML cites: multi-key cites read bibliography refnums; a single key takes its cite text", () => {
+  const multi = refsFromLatexmlHtml(MAIN_HTML + "\n" + BIB_HTML, { "main.tex": MAIN_TEX }, ["main.tex"]);
+  assert.equal(multi.cites.get("knuth84"), "Knuth (1984)");
+  assert.equal(multi.cites.get("lamport94"), "Lamport (1994)");
+
+  const single = refsFromLatexmlHtml(CITES_HTML, { "main.tex": MAIN_TEX }, ["main.tex"]);
+  assert.equal(single.cites.get("knuth84"), "Knuth, 1984");
+  assert.equal(single.commands.get(String.raw`\citet{lamport94}`), "Lamport (1994)");
+  assert.equal(single.cites.has("lamport94"), false);
+});
+
+test("LaTeXML macro-wrapped, missing and nameref references are skipped; crefs and cites with notes read", () => {
+  const html = `${O2_LINES_6_7_HTML}\n${O2_LINE_9_HTML}\n${BIB_HTML}`;
+  const { refs, cites, commands } = refsFromLatexmlHtml(html, { "main.tex": O2_MAIN_TEX }, ["main.tex"]);
+  // \ref* is a nolink span with a number; the macro and \nameref have no command to read; \ref{nope} is missing.
+  assert.equal(refs.get("sec:intro"), "1");
+  assert.equal(refs.has("nope"), false);
+  assert.equal([...commands.keys()].some(key => key.includes("fig")), false);
+  assert.equal(refs.get("e:1"), "1");
+  assert.equal(commands.get(String.raw`\Cref{e:1,sec:intro}`), "Equations (1) and 1");
+  assert.equal(commands.get(String.raw`\cref{e:1}`), "eq. (1)");
+  assert.equal(commands.get(String.raw`\cite[p.~3]{knuth84}`), "(Knuth, 1984, p. 3)");
+  assert.equal(commands.get(String.raw`\citeauthor{knuth84}`), "Knuth");
+  assert.equal(commands.get(String.raw`\citeyear{knuth84}`), "1984");
+  assert.equal(cites.get("lamport94"), "Lamport (1994)");
+  assert.equal(cites.get("knuth84"), "Knuth (1984)");
+  assert.equal(cites.has("ghost"), false);
+});
+
+test("a LaTeXML position that does not end a known command is skipped", () => {
+  // Column 40 of line 8 ends inside \citep{knuth84}, not after a closing brace.
+  const html = '<p>Cited <a href="#S1" class="ltx_ref" data-sourcepos="0:8:40-0:8:40"><span class="ltx_text ltx_ref_tag">9</span></a>.</p>';
+  const { refs, commands } = refsFromLatexmlHtml(html, { "main.tex": MAIN_TEX }, ["main.tex"]);
+  assert.equal(refs.size, 0);
+  assert.equal(commands.size, 0);
+});
+
+test("odd LaTeXML input yields an empty table", () => {
+  assert.deepEqual(refsFromLatexmlHtml(null, {}, []), emptyRefs());
+  assert.deepEqual(refsFromLatexmlHtml(MAIN_HTML, null, ["main.tex"]), emptyRefs());
+  assert.deepEqual(refsFromLatexmlHtml(MAIN_HTML, { "main.tex": MAIN_TEX }, null), emptyRefs());
+  assert.deepEqual(refsFromLatexmlHtml("x".repeat(20 * 1024 * 1024 + 1), {}, []), emptyRefs());
 });

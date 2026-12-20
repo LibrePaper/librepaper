@@ -9,10 +9,25 @@ const table = {
 
 test("LaTeX references resolve when every label is present", () => {
   assert.equal(resolvedText(String.raw`\ref{fig:a}`, "latex", table), "3");
-  assert.equal(resolvedText(String.raw`\autoref{fig:a}`, "latex", table), "3");
-  assert.equal(resolvedText(String.raw`\Cref{fig:a}`, "latex", table), "3");
-  assert.equal(resolvedText(String.raw`\cref{fig:a,sec-b}`, "latex", table), "3, 2.1");
-  assert.equal(resolvedText(String.raw`\cref{fig:a, sec-b}`, "latex", table), "3, 2.1");
+});
+
+test("LaTeX autoref and cref words come only from the whole-command table entry", () => {
+  assert.equal(resolvedText(String.raw`\autoref{fig:a}`, "latex", table), null);
+  assert.equal(resolvedText(String.raw`\Cref{fig:a}`, "latex", table), null);
+  assert.equal(resolvedText(String.raw`\cref{fig:a,sec-b}`, "latex", table), null);
+  const withCommands = {
+    ...table,
+    commands: new Map([
+      [String.raw`\autoref{fig:a}`, "Figure 3"],
+      [String.raw`\cref{fig:a,sec-b}`, "figs. 3 and 2.1"],
+      [String.raw`\citet{smith2020}`, "Smith (2020)"],
+    ]),
+  };
+  assert.equal(resolvedText(String.raw`\autoref{fig:a}`, "latex", withCommands), "Figure 3");
+  assert.equal(resolvedText(String.raw`\cref{fig:a,sec-b}`, "latex", withCommands), "figs. 3 and 2.1");
+  assert.equal(resolvedText(String.raw`\citet{smith2020}`, "latex", withCommands), "Smith (2020)");
+  assert.equal(resolvedText(String.raw`\Cref{fig:a}`, "latex", withCommands), null);
+  assert.equal(resolvedText(String.raw`\citet{jones}`, "latex", withCommands), "[Jones 2019]");
 });
 
 test("LaTeX eqref wraps the resolved number in parentheses", () => {
