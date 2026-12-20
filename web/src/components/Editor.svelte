@@ -2487,6 +2487,13 @@
       if (session.directoryChanged(events) || events.some(event => event.path?.[0] === "files" && event.path[1] !== currentFile)) refresh();
     });
   }
+  // The mounted Visual editor's project refresh, so a change of preview entry reaches its macros without a remount.
+  const projectRefreshers = new Set();
+  function subscribeVisualProject(refresh, currentFile) {
+    projectRefreshers.add(refresh);
+    const stop = watchIncludeFiles(refresh, currentFile);
+    return () => { projectRefreshers.delete(refresh); stop?.(); };
+  }
   function visualEditorProject(path) {
     const tree = session.doc ? treeForDoc(session.doc) : { texts: {}, digests: {} };
     return {
@@ -2967,6 +2974,14 @@
     indexDirty = true;
     refreshIndex();
   }));
+  // Switching the preview's entry changes the macros of the open file; refresh the mounted editor, which keeps its document.
+  let entrySeen = untrack(() => entry);
+  $effect(() => {
+    const current = entry;
+    if (current === entrySeen) return;
+    entrySeen = current;
+    for (const refresh of projectRefreshers) refresh();
+  });
 
 </script>
 
@@ -2981,7 +2996,7 @@
       spellcheck={proofing !== "off"
         && !usesHarper(proofing, documentFormat(boundTarget.path), () => boundTarget.getEditSnapshot()?.source ?? "")}
       project={() => visualEditorProject(boundTarget.path)}
-      subscribeProject={(refresh) => watchIncludeFiles(refresh, boundTarget.id)}
+      subscribeProject={(refresh) => subscribeVisualProject(refresh, boundTarget.id)}
       bibliography={bibliographyEntries()}
       {keys}
       review={pmReview}

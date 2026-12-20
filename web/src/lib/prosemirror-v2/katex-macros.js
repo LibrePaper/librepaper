@@ -123,11 +123,6 @@ function includeTargets(mainText, base) {
     .map(name => name.trim()).filter(Boolean).map(name => [base + name, `${base + name}.tex`, `${base + name}.sty`]));
 }
 
-/** Only \input and \include, for finding the entry file that pulls the edited file in. */
-const inputs = /\\(?:input|include)\s*(?:\[[^\]]*\]\s*)?\{([^{}]*)\}/g;
-// Discovery examines no more than this many project files, so a large project cannot stall typing.
-const discoveryLimit = 200;
-
 /** The first candidate of each include slot that is another project text, read in order. */
 function includedTexts(targets, texts, skip) {
   const found = [];
@@ -138,18 +133,83 @@ function includedTexts(targets, texts, skip) {
   return found;
 }
 
-/** The first text with \begin{document} that \input's or \include's the edited file, or null. */
-function discoverEntry(texts, main) {
-  const bare = main.replace(/\.tex$/, "");
+/** Inclusion commands that pull another project file in; they decide which main file the edited file belongs to. */
+const inclusion = /\\(?:input|include|subfile)\s*\{([^{}]*)\}/g;
+// Inclusion chains are followed this deep and through this many files; discovery examines this many candidates.
+const maxIncludeDepth = 8;
+const maxIncludedFiles = 200;
+const discoveryLimit = 200;
+// Candidate paths per inclusion slot depend only on the text and its path, so they are cached by text identity.
+const slotCache = new Map();
+
+/** For each inclusion in a text, the paths it may name: the project root and the including file's directory. */
+function inclusionSlots(path, text) {
+  const cached = slotCache.get(path);
+  if (cached?.text === text) return cached.slots;
+  const base = path.slice(0, path.lastIndexOf("/") + 1), slots = [];
+  if (typeof text === "string" && text.length <= maxScannedLength && text.includes("\\")) {
+    for (const [, name] of projectComments(text, "latex").text.matchAll(inclusion)) {
+      const target = name.trim();
+      if (target) slots.push([target, `${target}.tex`, base + target, `${base + target}.tex`]);
+    }
+  }
+  if (slotCache.size >= 2000) slotCache.clear();
+  slotCache.set(path, { text, slots });
+  return slots;
+}
+
+/** Project texts that `path` includes directly. Existence is checked at each call, so added files count. */
+function includesOf(texts, path) {
+  const children = [];
+  for (const candidates of inclusionSlots(path, texts[path])) {
+    const file = candidates.find(candidate => candidate !== path && Object.hasOwn(texts, candidate) && typeof texts[candidate] === "string");
+    if (file) children.push(file);
+  }
+  return children;
+}
+
+/**
+ * Memo for the latest snapshot of the project texts: whether a file reaches another, and discovered entries.
+ * Each editor keeps its own, and the memo is dropped when any text or path changes.
+ */
+function createSnapshots() {
+  let snapshot = { paths: null, values: null, reach: new Map(), discovered: new Map() };
+  return texts => {
+    const paths = Object.keys(texts), values = paths.map(path => texts[path]);
+    const same = snapshot.paths && snapshot.paths.length === paths.length
+      && paths.every((path, i) => path === snapshot.paths[i] && values[i] === snapshot.values[i]);
+    if (!same) snapshot = { paths, values, reach: new Map(), discovered: new Map() };
+    return snapshot;
+  };
+}
+
+/** True when `from` includes `target` directly or through a chain of includes, within the depth and file bounds. */
+function reaches(texts, from, target, memo) {
+  const key = `${from}\n${target}`;
+  if (memo.reach.has(key)) return memo.reach.get(key);
+  const seen = new Set([from]);
+  let frontier = [from], found = false;
+  search: for (let depth = 0; depth < maxIncludeDepth && frontier.length; depth++) {
+    const next = [];
+    for (const path of frontier) for (const child of includesOf(texts, path)) {
+      if (child === target) { found = true; break search; }
+      if (!seen.has(child) && seen.size < maxIncludedFiles) { seen.add(child); next.push(child); }
+    }
+    frontier = next;
+  }
+  memo.reach.set(key, found);
+  return found;
+}
+
+/** The first text with \begin{document} that includes the edited file, directly or transitively, or null. */
+function discoverEntry(texts, main, memo) {
   let examined = 0;
   for (const path of Object.keys(texts)) {
     if (path === main) continue;
     if (++examined > discoveryLimit) break;
     const text = texts[path];
     if (typeof text !== "string" || text.length > maxScannedLength || !text.includes("\\begin{document}")) continue;
-    const base = path.slice(0, path.lastIndexOf("/") + 1);
-    for (const [, names] of projectComments(text, "latex").text.matchAll(inputs))
-      if (names.split(",").some(name => [main, bare].includes(base + name.trim()))) return path;
+    if (reaches(texts, path, main, memo)) return path;
   }
   return null;
 }
@@ -162,10 +222,10 @@ function discoverEntry(texts, main) {
  */
 export function createKatexMacros() {
   let scanned = new Map();
-  // One-slot memos: include lists of the edited file and of the entry file, and the discovered entry.
+  // One-slot memos: include lists of the edited file and of the entry file.
   let linked = { main: null, text: null, targets: [] };
   let linkedEntry = { main: null, text: null, targets: [] };
-  let discovered = { main: null, paths: null, values: null, entry: null };
+  const snapshotFor = createSnapshots();
   const linkTargets = (slot, path, text) => {
     if (slot.main !== path || slot.text !== text) {
       const base = path.slice(0, path.lastIndexOf("/") + 1);
@@ -173,14 +233,14 @@ export function createKatexMacros() {
     }
     return slot.targets;
   };
-  // The entry is the declared one when it is another project text; otherwise it is discovered, memoized until the texts change.
+  // The entry is the declared one when it is another project text that includes the edited file, directly or
+  // through includes; otherwise it is discovered. Both answers are memoized until the texts change.
   const entryOf = (texts, main, declared) => {
-    if (typeof declared === "string" && declared !== main && Object.hasOwn(texts, declared) && typeof texts[declared] === "string") return declared;
-    const paths = Object.keys(texts), values = paths.map(path => texts[path]);
-    const same = discovered.main === main && discovered.paths?.length === paths.length
-      && paths.every((path, i) => path === discovered.paths[i] && values[i] === discovered.values[i]);
-    if (!same) Object.assign(discovered, { main, paths, values, entry: discoverEntry(texts, main) });
-    return discovered.entry;
+    const memo = snapshotFor(texts);
+    if (typeof declared === "string" && declared !== main && Object.hasOwn(texts, declared) && typeof texts[declared] === "string"
+      && reaches(texts, declared, main, memo)) return declared;
+    if (!memo.discovered.has(main)) memo.discovered.set(main, discoverEntry(texts, main, memo));
+    return memo.discovered.get(main);
   };
   const scan = texts => {
     const next = new Map();

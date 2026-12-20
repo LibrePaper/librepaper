@@ -65,6 +65,7 @@ test("project includes contribute macros, the edited source last", () => {
 
 const mainWithR = String.raw`\newcommand{\R}{\mathbb{R}}
 \begin{document}
+\input{chapters/one}
 \end{document}`;
 
 test("a chapter gets the entry file's macros when the entry is declared", () => {
@@ -115,6 +116,7 @@ test("the entry's usepackage .sty is read", () => {
     texts: {
       "paper/main.tex": String.raw`\usepackage{mymacros}
 \begin{document}
+\input{chapters/one}
 \end{document}`,
       "paper/mymacros.sty": String.raw`\newcommand{\Q}{\mathbb{Q}}`,
       "paper/chapters/one.tex": String.raw`$\Q$`,
@@ -122,4 +124,40 @@ test("the entry's usepackage .sty is read", () => {
   };
   const macros = createKatexMacros().resolve(project.texts["paper/chapters/one.tex"], "latex", () => project);
   assert.deepEqual(macros.macros, { "\\Q": "\\mathbb{Q}" });
+});
+
+test("a declared entry that does not include the edited file is ignored", () => {
+  const project = {
+    main: "paper-b/chapters/one.tex",
+    entry: "paper-a/main.tex",
+    texts: {
+      "paper-a/main.tex": mainWithR,
+      "paper-b/main.tex": String.raw`\newcommand{\S}{\mathbb{S}}
+\begin{document}
+\input{chapters/one}
+\end{document}`,
+      "paper-b/chapters/one.tex": String.raw`$\S \R$`,
+    },
+  };
+  const macros = createKatexMacros().resolve(project.texts["paper-b/chapters/one.tex"], "latex", () => project);
+  assert.deepEqual(macros.macros, { "\\S": "\\mathbb{S}" });
+});
+
+test("a main that includes a chapter that includes the edited section counts, declared or discovered", () => {
+  const texts = {
+    "paper/main.tex": String.raw`\newcommand{\R}{\mathbb{R}}
+\begin{document}
+\input{chapters/one}
+\end{document}`,
+    "paper/chapters/one.tex": String.raw`\input{two}`,
+    "paper/chapters/two.tex": String.raw`Let $x \in \R$.`,
+  };
+  const projects = [
+    { main: "paper/chapters/two.tex", entry: "paper/main.tex", texts },
+    { main: "paper/chapters/two.tex", texts },
+  ];
+  for (const project of projects) {
+    const macros = createKatexMacros().resolve(texts["paper/chapters/two.tex"], "latex", () => project);
+    assert.deepEqual(macros.macros, { "\\R": "\\mathbb{R}" });
+  }
 });
