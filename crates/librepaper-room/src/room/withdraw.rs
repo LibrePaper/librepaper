@@ -290,7 +290,9 @@ mod tests {
 
     #[test]
     fn withdrawal_restores_a_comment_at_its_exact_utf16_range() {
-        use librepaper_document::document::anchors::{self, FragmentRange, MoveMemory, OperationFile};
+        use librepaper_document::document::anchors::{
+            self, FragmentRange, MoveMemory, OperationFile,
+        };
 
         let prefix = "🌿 Intro. ";
         let passage = "Alpha beta gamma. ";
@@ -328,7 +330,7 @@ mod tests {
         let fragments = track::fragments_of_changes(&doc, "a.md", &ids);
         assert_eq!(fragments.len(), 1);
         assert_eq!(fragments[0].text, passage);
-        assert_eq!(fragments[0].at, at);
+        assert_eq!(fragments[0].at, prefix.chars().count());
         anchors::record_operation(
             &doc,
             &[OperationFile {

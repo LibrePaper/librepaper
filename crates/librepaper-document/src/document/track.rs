@@ -1943,13 +1943,7 @@ fn restore_group(
 /// Puts back the text of change `id` and the gaps it sat in. The gaps beyond its
 /// span come back first, while its text still holds their offsets; then the
 /// span goes, and the gaps at and before it come back.
-fn restore_change(
-    doc: &LoroDoc,
-    text: &LoroText,
-    file: &str,
-    id: &str,
-    settle_anchors: bool,
-) {
+fn restore_change(doc: &LoroDoc, text: &LoroText, file: &str, id: &str, settle_anchors: bool) {
     let state = resolve_file(doc, file).state;
     let span = state
         .changes
