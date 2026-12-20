@@ -9,7 +9,7 @@ import {
 
 const paths = new Map([["main", "main.tex"], ["chapter", "chapter.tex"]]);
 const session = {
-  paths,
+  pathOf: (id) => paths.get(id),
   idOf: (path) => [...paths].find(([, value]) => value === path)?.[0],
 };
 const passage = "The relevant passage appears near the end of the chapter";
@@ -73,5 +73,17 @@ test("caret location uses PDF coordinates when available and falls back to rende
   });
   assert.deepEqual(previewLocationForSource({ ...args, synctex: { forward: () => null } }), {
     type: "locate", start: 0, length: passage.length, flash: true,
+  });
+});
+
+test("a preview jump prefers the open file's projected collision path", () => {
+  const tree = { main: "one.md", texts: { "one.md": text, "one (2).md": text } };
+  const collided = {
+    paths: new Map([["first", "one.md"], ["second", "one.md"]]),
+    pathOf: (id) => id === "second" ? "one (2).md" : "one.md",
+    idOf: (path) => path === "one (2).md" ? "second" : "first",
+  };
+  assert.deepEqual(sourceTextTarget(passage, 0, tree, collided, "second"), {
+    id: "second", at: text.indexOf(passage),
   });
 });

@@ -34,7 +34,7 @@ export function sourceOffsetForPreview({
   const precise = sourceLineForPdf(pdfPoint, sourceFormat, synctex, session);
   if (precise && precise.id === openFile) return offsetOfLine(text, precise.line);
   if (offset === null || offset === undefined) return null;
-  const openPath = session?.paths?.get(openFile) || "";
+  const openPath = session?.pathOf(openFile) || "";
   const format = openPath ? formatOf(openPath) : sourceFormat;
   return sourcePlaceFor(docText, Number(offset) || 0, text, format, { exact });
 }
@@ -42,7 +42,7 @@ export function sourceOffsetForPreview({
 // An explicit jump can look beyond the open file and switch to its match.
 export function sourceTextTarget(docText, offset, tree, session, openFile) {
   const found = sourcePlaceInTree(docText, offset, tree, {
-    open: session?.paths?.get(openFile) || "",
+    open: session?.pathOf(openFile) || "",
     formatOf: previewFormatOf,
   });
   return found ? { id: session.idOf(found.path), at: found.at } : null;

@@ -40,7 +40,7 @@ function changeRow(change, path, line) {
 }
 
 /**
- * @param {{ doc: ChangeDocument, paths?: { get(file: string): string | undefined }, textOf(file: string): { toString(): string } | null | undefined }} session
+ * @param {{ doc: ChangeDocument, pathOf(file: string): string, textOf(file: string): { toString(): string } | null | undefined }} session
  */
 export function liveChangeRows(session) {
   // Several changes can sit in one file, so each file's text is read once.
@@ -53,7 +53,7 @@ export function liveChangeRows(session) {
       texts.set(change.file, text);
     }
     const line = text !== null && Number.isFinite(change.from) ? lineAt(text, change.from) : undefined;
-    return changeRow(change, session.paths?.get(change.file) || "", line);
+    return changeRow(change, session.pathOf(change.file), line);
   });
 }
 

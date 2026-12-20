@@ -57,7 +57,8 @@
   // Whether this viewer may answer a row with this verb.
   const canAnswer = (item, action) => canReview && !(suggestOnly && (action === "accept" || !mine(item)));
   const answerable = (item) => canAnswer(item, "reject");
-  const pathOf = (item) => item.path || m.common_untitled();
+  const pathsById = $derived(new Map(files.map((file) => [file.id, file.path])));
+  const pathOf = (item) => pathsById.get(item.file_id) || item.path || m.common_untitled();
   const authorLabel = (item) => (identity && item.author === identity ? m.changes_author_you({ author: item.author }) : authorOf(item));
   // A row names its own author as "You" so the reviewer sees at once whose
   // changes they are answering for.

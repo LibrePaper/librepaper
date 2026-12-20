@@ -973,7 +973,7 @@
     const target = comment.original_anchor?.kind === "source_text"
       ? comment.original_anchor.target : null;
     const source = target ? {
-      path: comment.sourcePath || session?.paths?.get(target.file_id) || "",
+      path: comment.sourcePath || session?.pathOf(target.file_id) || "",
       exact: target.exact,
       prefix: target.prefix || "",
       suffix: target.suffix || "",
@@ -1821,7 +1821,7 @@
       const index = at();
       return index > 0 ? timeline.state.labels[index - 1].sha : index === 0 ? NOTHING : CURRENT;
     },
-    preferredPath: () => session?.paths?.get(openFile) || "",
+    preferredPath: () => session?.pathOf(openFile) || "",
     currentTree: () => {
       if (session && session.joined !== false) return session.tree();
       // A label URL can arrive before the initial collaborative state.
@@ -3272,7 +3272,7 @@
   function noteSourceSelection() {
     const range = editor?.selection?.();
     sourceSelected = Boolean(range);
-    sourcePassageNow = range ? sourcePassage(editor.text(), range.from, range.to, session?.paths?.get(range.file) || "") : null;
+    sourcePassageNow = range ? sourcePassage(editor.text(), range.from, range.to, session?.pathOf(range.file) || "") : null;
   }
   // Tasks on a passage take it from the source, where selecting is precise and
   // the text is what the server finds. The rendered selection serves only
@@ -3309,7 +3309,7 @@
     // The format of the file being edited, which is not always the
     // document's: a .bib beside a .tex has comments of its own kind, and
     // stripping .tex comments out of it would blank the wrong runs.
-    const openPath = session?.paths?.get(sourceFile) || "";
+    const openPath = session?.pathOf(sourceFile) || "";
     const format = openPath ? renderers.formatOf(openPath) : sourceFormat;
     const searchTicket = ++sourceSearchGeneration;
     if (format === "latex" && framePreview.preview()?.kind === "texyon") {
@@ -4198,7 +4198,7 @@
   // page, so the places last as long as this one. A session that is replaced
   // on a reconnect keeps its file ids, and a place whose file is gone is skipped.
   const jumps = createJumps();
-  const fileExists = (id) => Boolean(session?.paths?.get(id));
+  const fileExists = (id) => files.some((file) => file.id === id);
   // The directory can arrive from the room or a usable local graph. A socket
   // loss keeps authorized text available; a capability change closes editing.
   const sourceBound = $derived(Boolean(lifecycle.capabilities.source && (persistence.joined || session.usable)
@@ -5360,7 +5360,7 @@
     {#if lazy.agent.component}
     {@const Agent = lazy.agent.component}
     <Agent open={panel === "agent" && shown.comments} slug={SLUG} link={linkFor(SLUG)} canShare={doc.role === "owner"}
-      path={session?.paths?.get(openFile) || ""} selection={agentSelection} request={assistantRequest}
+      path={files.find((file) => file.id === openFile)?.path || ""} selection={agentSelection} request={assistantRequest}
       {comments} changes={changeRows} {diagnostics} onreview={reviewAssistantResults} onpreview={previewAssistant}
       onsettings={() => openSettings("agents")} userName={identity || doc.commenting_as || m.common_you()}
       bind:waiting={agentWaiting} />

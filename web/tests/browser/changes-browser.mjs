@@ -226,6 +226,22 @@ try {
   await ev('window.filter("All changes")');
   await waitFor("scope cleared", "window.rows().length === 3");
 
+  // Directory paths update independently of the rows. In a collision the
+  // two raw paths are identical, but the displayed filter still picks one ID.
+  await ev(`window.show({
+    changes: window.rowsData.map((row) => ({ ...row, path: "one.md" })),
+    files: [{ id: "f1", path: "one.md" }, { id: "f2", path: "one (2).md" }],
+  })`);
+  await ev('window.filter("one (2).md")');
+  await waitFor("collision path scoped", "window.rows().length === 1");
+  assert.deepEqual((await ev("window.rows()")).map((row) => [row.id, row.location]), [["c2", "one (2).md:1"]]);
+  await ev('window.filter("one.md")');
+  await waitFor("other collision path scoped", "window.rows().length === 2");
+  assert.deepEqual((await ev("window.rows()")).map((row) => row.id), ["c1", "c3"]);
+  await ev('window.filter("All changes")');
+  await waitFor("collision scope cleared", "window.rows().length === 3");
+  await ev("window.show()");
+
   // Without any run there is no run scope.
   await ev("window.show({ changes: window.rowsData.map((row) => ({ ...row, run: '' })) })");
   assert.deepEqual(await ev("window.filterItems()"), ["All changes", "Ada", "Grace (you)", "paper.md", "notes.md"],

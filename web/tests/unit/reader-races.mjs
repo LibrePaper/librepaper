@@ -803,7 +803,7 @@ for (const invalidate of [null, "navigation", "main"]) {
   const [deletion] = trackedSplice(doc, "f2", 0, 4, "", { who: "agent:x", author: "X" }, { now: 6, run: "run-1" });
   doc.commit();
 
-  let session = { doc, paths: new Map([["f1", "paper.md"]]), textOf: (id) => (id === "f1" ? files.get(id) : null) };
+  let session = { doc, pathOf: (id) => id === "f1" ? "one.md" : "one (2).md", textOf: (id) => (id === "f1" ? files.get(id) : null) };
   let mayEdit = true;
   let nextTimer = 0;
   const timers = new Map();
@@ -830,8 +830,8 @@ for (const invalidate of [null, "navigation", "main"]) {
   assert.deepEqual(review.state.rows, [], "rows settle at the end of the coalescing window");
   settle();
   const expected = {
-    [replacement]: { id: replacement, file_id: "f1", path: "paper.md", author: "Ada", who: "acct-1", run: "", at: 5, position: 4, line: 2, before: "cat", after: "tabby" },
-    [deletion]: { id: deletion, file_id: "f2", path: "", author: "X", who: "agent:x", run: "run-1", at: 6, position: 0, before: "gone", after: "" },
+    [replacement]: { id: replacement, file_id: "f1", path: "one.md", author: "Ada", who: "acct-1", run: "", at: 5, position: 4, line: 2, before: "cat", after: "tabby" },
+    [deletion]: { id: deletion, file_id: "f2", path: "one (2).md", author: "X", who: "agent:x", run: "run-1", at: 6, position: 0, before: "gone", after: "" },
   };
   assert.deepEqual(Object.keys(expected).length, 2);
   const orderedIds = listChanges(doc).map(({ id }) => id);
@@ -840,13 +840,15 @@ for (const invalidate of [null, "navigation", "main"]) {
     "each pending change becomes one row in document order");
   assert.equal(review.state.selected, null, "a selected change that is gone is let go");
   review.state.selected = deletion;
-  doc.getMap("metadata").set("test", true);
+  session.pathOf = (id) => id === "f1" ? "one.md" : "renamed.md";
+  doc.getMap("paths").set("f2", "renamed.md");
   doc.commit();
   await Promise.resolve();
   settle();
+  assert.equal(review.state.rows.find((row) => row.id === deletion).path, "renamed.md");
   assert.equal(review.state.selected, deletion, "a selected change that is still pending stays selected");
 
-  session = { doc: new LoroDoc(), textOf: () => null };
+  session = { doc: new LoroDoc(), pathOf: () => "", textOf: () => null };
   review.attach(session);
   const replacementTimer = nextTimer;
   doc.getMap("metadata").set("test", false);
@@ -891,7 +893,7 @@ for (const invalidate of [null, "navigation", "main"]) {
   review.publish(published);
   assert.deepEqual(review.state.rows, [
     { id: "b", file_id: "f2", path: "appendix.md", author: "X", who: "agent:x", run: "run-1", at: 6, position: 0, line: 1, before: "gone", after: "" },
-    { id: "a", file_id: "f1", path: "paper.md", author: "Ada", who: "acct-1", run: "", at: 5, position: 4, line: 2, before: "cat", after: "tabby" },
+    { id: "a", file_id: "f1", path: "one.md", author: "Ada", who: "acct-1", run: "", at: 5, position: 4, line: 2, before: "cat", after: "tabby" },
   ]);
   assert.equal(review.state.selected, null);
   review.state.selected = "a";
