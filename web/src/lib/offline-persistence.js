@@ -437,6 +437,9 @@ export function durableProjectPersistence(identity, indexedDB_ = globalThis.inde
         if (typeof globalThis.addEventListener === "function") globalThis.addEventListener("pagehide", pageHidden);
         events.hydrated();
         if (localRetryUpdates.length) scheduleWrite();
+        // The subscription missed commits made during the first read. With
+        // no primary copy, every operation in the live graph still needs saving.
+        else if (!facts.found && doc.oplogVersion().length()) changed();
         else if (persistedVector && doc.oplogVersion().compare(VersionVector.decode(persistedVector)) !== 0) changed();
       })();
 

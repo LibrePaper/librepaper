@@ -411,6 +411,37 @@ test("hydration joins deltas stored out of causal order and appends from their c
   }
 });
 
+test("closing after a first read saves early commits without writing an empty document", async () => {
+  for (const timing of ["empty", "before opening", "during hydration"]) {
+    const store = storedCopy(undefined);
+    const doc = new LoroDoc();
+    const saved = Promise.withResolvers();
+    let writes = 0;
+    if (timing === "before opening") append(doc, timing);
+    const handle = store.persistence.open(doc, {
+      hydrated() {},
+      writing() { writes++; },
+      persisted: saved.resolve,
+      failed: saved.reject,
+    });
+    try {
+      if (timing === "during hydration") append(doc, timing);
+      await handle.hydration;
+      assert.equal(handle.hydrationFacts().found, false);
+      assert.equal(writes, timing === "empty" ? 0 : 1, timing);
+    } finally {
+      handle.close();
+    }
+    if (timing === "empty") {
+      assert.equal(writes, 0);
+      assert.equal(store.state, undefined);
+    } else {
+      await saved.promise;
+      await assertReopened(store.persistence, doc);
+    }
+  }
+});
+
 test("ordinary hydration saves edits committed while the disk read was in flight", async () => {
   const seed = new LoroDoc();
   append(seed, "on disk");
