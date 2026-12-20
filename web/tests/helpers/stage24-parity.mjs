@@ -11,7 +11,9 @@ import { chromium } from "playwright-core";
 import { requireChromiumExecutable } from "./browser-executable.mjs";
 import { startDeployment, until } from "./deployment.mjs";
 
-const [directory] = process.argv.slice(2);
+const [directory, variant] = process.argv.slice(2);
+assert.ok(!variant || variant === "--source-edit-only", "Unknown trace variant");
+const visualSuffix = variant ? "" : " Visual edit.";
 const previous = process.env.LIBREPAPER_PREVIOUS_BINARY;
 const candidate = process.env.LIBREPAPER_TEST_BINARY;
 if (!directory || !previous || !candidate || !isAbsolute(previous) || !isAbsolute(candidate)) {
@@ -39,7 +41,7 @@ const describeSnapshot = (body, path) => ({
 });
 const narrowViewport = { width: 390, height: 844 };
 const captureNames = ["source", "visual", "file-menu", "history-named", "narrow"];
-const report = { context: contextSettings, narrowViewport, runs: {}, comparisons: [] };
+const report = { variant: variant || "both-edits", context: contextSettings, narrowViewport, runs: {}, comparisons: [] };
 
 async function describeBinary(input) {
   const path = await realpath(input);
@@ -98,7 +100,6 @@ async function captureFrame(page, runName, mode, surface, { preserveFocus = fals
     animations: "disabled",
     caret: "hide",
     scale: "css",
-    style: "*, *::before, *::after { transition: none !important; animation: none !important; }",
   };
   if (!preserveFocus) {
     await page.evaluate(() => {
@@ -107,6 +108,9 @@ async function captureFrame(page, runName, mode, surface, { preserveFocus = fals
     });
   }
   await page.mouse.move(0, 0);
+  await frameBoundary(page);
+  // Let Chromium finish applying screenshot focus and font styles before measurement.
+  await page.screenshot(options);
   await frameBoundary(page);
   const boxes = await geometry(page, surface);
   const filename = `${runName}-${mode}.png`;
@@ -162,11 +166,13 @@ async function captureRun(browser, runName, binary) {
       }
     }
 
+    const freeze = () => page.addStyleTag({ content: "*, *::before, *::after { transition: none !important; animation: none !important; }" });
+    await freeze();
     const toggle = page.getByRole("switch", { name: "Visual mode" });
     await toggle.waitFor();
     const edits = [
       { mode: "source", surface: ".cm-content", line: ".cm-line", before: sourceParagraph, suffix: " Source edit." },
-      { mode: "visual", surface: ".pmv2-content", line: ".pmv2-content p", before: visualParagraph, suffix: " Visual edit." },
+      { mode: "visual", surface: ".pmv2-content", line: ".pmv2-content p", before: visualParagraph, suffix: visualSuffix },
     ];
     let expected = source;
     for (const { mode, surface, line, before, suffix } of edits) {
@@ -174,6 +180,7 @@ async function captureRun(browser, runName, binary) {
       if (mode === "visual") {
         await page.evaluate(() => localStorage.setItem("librepaper-editor-visual", "true"));
         await page.reload();
+        await freeze();
         await toggle.waitFor();
         run.trace.push("Reopened with Visual selected");
       }
@@ -181,14 +188,16 @@ async function captureRun(browser, runName, binary) {
       await page.locator(surface).waitFor();
       assert.equal(await toggle.getAttribute("aria-checked"), checked, `${mode} mode selected`);
       await readyFrame(page, before);
-      await page.locator(line).filter({ hasText: before }).click();
-      await page.keyboard.press("End");
-      await page.keyboard.insertText(suffix);
+      if (suffix) {
+        await page.locator(line).filter({ hasText: before }).click();
+        await page.keyboard.press("End");
+        await page.keyboard.insertText(suffix);
+      }
       expected = expected.replace(before, before + suffix);
       const edited = await exactSnapshot(deployment, slug, path, expected);
       assert.equal(edited.files?.[path]?.id, id, `${mode} edit keeps the file ID`);
       run.source[mode] = describeSnapshot(edited, path);
-      run.trace.push(`Edited in ${mode} and matched exact native source on the server`);
+      run.trace.push(`${suffix ? "Edited" : "Opened"} in ${mode} and matched exact native source on the server`);
       await readyFrame(page, before + suffix);
       await recordFrame(mode, surface, ["reader", "editorPane", "surface", "previewPane", "preview", "visualSwitch", "fileMenu"]);
     }
@@ -225,7 +234,7 @@ async function captureRun(browser, runName, binary) {
       const tab = document.querySelector('.mobile-mode-switch [data-mode="source"][aria-selected="true"]');
       return document.documentElement.clientWidth === 390 && Boolean(tab);
     });
-    await page.locator(".pmv2-content").getByText(visualParagraph + " Visual edit.", { exact: true }).waitFor();
+    await page.locator(".pmv2-content").getByText(visualParagraph + visualSuffix, { exact: true }).waitFor();
     await recordFrame("narrow", ".pmv2-content", ["reader", "editorPane", "surface", "narrowTabs"], { preserveFocus: true });
     run.trace.push("Opened the edited document in the narrow Source pane");
 
