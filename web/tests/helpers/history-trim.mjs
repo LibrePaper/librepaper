@@ -135,22 +135,37 @@ export async function runHistoryTrim(deployment) {
 
     const peerCard = await openComments(peer);
     await peerCard.getByText(threadBody, { exact: true }).click();
+    // Replies fall back to HTTP when the room socket drops. Fail only
+    // this peer's reply POST, leaving reads available through the reload.
+    const commentEndpoint = `**${comments}`;
+    let failedReplyPosts = 0;
+    const failReply = (route) => {
+      const request = route.request();
+      if (request.method() !== "POST" || request.postDataJSON()?.type !== "reply") return route.continue();
+      failedReplyPosts++;
+      return route.fulfill({ status: 503, json: { error: "Offline reply test outage" } });
+    };
+    await peer.route(commentEndpoint, failReply);
     await disconnectRoom(peer);
     await peer.locator(".presence-offline").waitFor({ state: "visible" });
     await appendToPassage(peer, offlineText);
     const offlineSource = original.replace(passage, passage + offlineText);
     await waitSource(peer, offlineSource);
+    // Ctrl-S reports nothing while the debounced cache write is pending.
+    await peer.waitForFunction(() => window.dispatchEvent(new Event("beforeunload", { cancelable: true })));
     await peer.keyboard.press("Control+s");
-    await peer.getByRole("status").filter({ hasText: "Your latest changes are in this browser only" }).waitFor();
+    await peer.getByText("Your latest changes are in this browser only", { exact: false }).waitFor();
     await peerCard.getByRole("button", { name: "Reply", exact: true }).click();
     const replyInput = peer.getByRole("textbox", { name: "Reply", exact: true });
     await replyInput.fill(replyBody);
     await replyInput.press("Enter");
     await pendingReply.getByText("Reply not sent", { exact: true }).waitFor();
+    await until("peer reply HTTP fallback was refused", () => failedReplyPosts === 1, timeout);
     const drafts = () => peer.evaluate(key => JSON.parse(localStorage.getItem(key) || "[]"), `librepaper-submissions-${slug}`);
     const draft = (await drafts()).find(({ message }) => message.body === replyBody);
     assert.equal(draft?.message.comment_id, thread.id);
     assert.ok(draft.message.temp_id);
+    assert.equal(draft.message.request_id, draft.message.temp_id, "the outbox keeps a stable request ID");
     assert.equal(await serverSource(), original);
     assert.deepEqual((await replies()).map(({ id }) => id), [earlierReply.id]);
 
@@ -167,6 +182,7 @@ export async function runHistoryTrim(deployment) {
     await openComments(peer);
     await pendingReply.waitFor();
     assert.deepEqual((await drafts()).find(({ message }) => message.body === replyBody)?.message, draft.message);
+    await peer.unroute(commentEndpoint, failReply);
     await restoreRoom(peer);
     const recovery = await until("offline source arrives or stays visibly recoverable", async () => {
       if (await serverSource() === offlineSource) return "delivered";
@@ -187,6 +203,9 @@ export async function runHistoryTrim(deployment) {
       (await replies()).find(reply => reply.body === replyBody), timeout);
     assert.equal(deliveredReply.creator, name);
     assert.equal(deliveredReply.id, draft.message.temp_id, "retry keeps the original reply ID");
+    await pendingReply.waitFor({ state: "hidden" });
+    await until("confirmed reply clears the saved draft", async () =>
+      !(await drafts()).some(({ message }) => message.temp_id === draft.message.temp_id), timeout);
     const expectedReplies = [earlierReply, deliveredReply].map(({ id, creator, body }) => ({ id, creator, body }));
     await threadState(durableSource, expectedReplies);
 
@@ -198,8 +217,9 @@ export async function runHistoryTrim(deployment) {
     await waitSource(owner, durableSource);
     for (const cycle of [1, 2]) {
       const checkpoint = await label(`After trim checkpoint ${cycle}`);
-      const changed = durableSource.replace(passage, passage + ` Cycle ${cycle}.`);
-      await appendToPassage(owner, ` Cycle ${cycle}.`);
+      const addition = ` Cycle ${cycle}.`;
+      const changed = durableSource.split("\n").map(line => line.includes(passage) ? line + addition : line).join("\n");
+      await appendToPassage(owner, addition);
       await until("changed source saved", async () => await serverSource() === changed, timeout);
       await owner.keyboard.press("Control+z");
       await until("undo saved", async () => await serverSource() === durableSource, timeout);
