@@ -7,7 +7,7 @@ export { zip as archivePreviousSource } from "../zip.js";
 
 // Read only the unscoped UUID copy. Its operations may have been made as an
 // editor, so they never enter the live session or its role-scoped cache.
-export async function readPreviousSource({ documentId, live }) {
+export async function readPreviousSource(documentId) {
   if (!documentId) return null;
   const key = projectIdentityKey(projectIdentity({ documentId }));
   const database = await openOfflineDatabase();
@@ -23,14 +23,10 @@ export async function readPreviousSource({ documentId, live }) {
     if (snapshot) copy.import(new Uint8Array(snapshot));
     const updates = [...(saved.updates || []), ...rows.map(row => row.update)];
     if (updates.length) copy.importBatch(updates.map(update => new Uint8Array(update)));
-    if (live) {
-      const comparison = live.oplogVersion().compare(copy.oplogVersion());
-      if (comparison === 0 || comparison === 1) return null;
-    }
     const { texts } = projectDirectory(copy, null);
     // Allow collision suffixes beyond the creation limit, up to the ZIP filename limit.
     const entries = [...texts].filter(([path]) => !checkDirectoryPath({ max_path: 0xffff }, path));
-    return entries.length ? Object.fromEntries(entries) : null;
+    return entries.length ? { files: Object.fromEntries(entries), version: copy.oplogVersion() } : null;
   } finally {
     database.close();
   }

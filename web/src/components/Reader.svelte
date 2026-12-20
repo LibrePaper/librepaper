@@ -1611,7 +1611,7 @@
     symbols: lazyComponent(() => import("./SymbolPalette.svelte")),
     math: lazyComponent(() => import("./MathPalette.svelte")),
   };
-  // Loads every lazy panel and the authorship module, so their code is fetched
+  // Loads the lazy panels and offline helpers, so their code is fetched
   // and cached. Loading does not show anything: each panel is still gated on
   // its own open or mounted state. Resolves true only when every chunk loaded,
   // so the offline copy is not called ready with a panel missing.
@@ -1619,6 +1619,7 @@
     const results = await Promise.allSettled([
       ...Object.values(lazy).map((entry) => entry.load()),
       import("../lib/authorship.js"),
+      import("../lib/reader/offline-recovery.js"),
     ]);
     return results.every((result) => result.status === "fulfilled");
   }
@@ -1683,20 +1684,28 @@
   // Keep in step is on unless the reader turned it off, on desktop and phone alike.
   let linked = $state(read(LINKED, true) !== false);
 
-  let previousSource = $state.raw(null);
-  const recoveryDocument = $derived(persistence.joined ? session?.doc : null);
+  let previousCopy = $state.raw(null);
   let recoveryBusy = $state(false);
   $effect(() => {
-    previousSource = null;
+    previousCopy = null;
     const documentId = doc.document_id;
-    if (DEMO || !suggestOnly || !mayEdit || !documentId) return;
-    const live = recoveryDocument;
+    if (DEMO || !suggestOnly || !mayEdit || !documentId || !session) return;
     let current = true;
     void import("../lib/reader/offline-recovery.js")
-      .then(({ readPreviousSource }) => readPreviousSource({ documentId, live }))
-      .then(files => { if (current) previousSource = files; })
+      .then(({ readPreviousSource }) => readPreviousSource(documentId))
+      .then(copy => { if (current) previousCopy = copy; })
       .catch(() => {});
     return () => { current = false; };
+  });
+
+  const previousSource = $derived.by(() => {
+    const live = session?.doc;
+    // Wait for the scoped cache to finish loading. On subsequent disconnects
+    // the session keeps its graph, so it can still cover the previous copy.
+    if (!live || !previousCopy || !(persistence.joined || persistence.local || persistence.localError)) return null;
+    if (connected && !persistence.joined) return null;
+    const coverage = live.oplogVersion().compare(previousCopy.version);
+    return coverage === 0 || coverage === 1 ? null : previousCopy.files;
   });
 
   async function downloadPreviousSource() {
@@ -4803,7 +4812,6 @@
       // it is cached again and picks up chunks that have since become lazy.
       if (!record.shellReady) {
         // The offline copy only stores code already loaded, so load the lazy panels first.
-        await import("../lib/reader/offline-recovery.js");
         if (await prefetchLazyPanels() && await cacheCurrentShell()) await markShellReady(identity);
       }
       localCopyRemembered = true;

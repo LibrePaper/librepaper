@@ -645,6 +645,23 @@ test("legacy migration keeps the snapshot and rows together across a failed read
   await assertReopened(store.persistence, seed);
 });
 
+test("a committed legacy migration preserves the copy even if its snapshot cannot decode", async () => {
+  const legacy = projectIdentity({ server: identity.origin, slug: "legacy", createdAt: "2026-01-01T00:00:00Z" });
+  const record = { version: 3, snapshot: Uint8Array.of(1, 2, 3) };
+  const store = storedCopy(record, [], legacy);
+  const { handle } = openCopy(store.persistence);
+  try {
+    await handle.hydration;
+    assert.equal(handle.hydrationFacts().failed, true);
+    assert.equal(handle.hydrationFacts().failedCopyPreserved, true);
+    await assert.rejects(handle.flush());
+    assert.equal(store.state, record);
+    assert.equal(store.legacyState, undefined);
+  } finally {
+    handle.close();
+  }
+});
+
 test("an aborted idle compaction reports failure and retries with the full update log", async (t) => {
   const idle = captureIdleCallbacks(t);
   const { record, store } = compactionFixture();
