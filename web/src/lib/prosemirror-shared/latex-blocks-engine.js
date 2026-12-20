@@ -25,6 +25,9 @@ function blockContent(html) {
   const page = new DOMParser().parseFromString(html, "text/html");
   const root = page.querySelector("article.ltx_document") ?? page.querySelector(".ltx_page_content") ?? page.body;
   for (const wrapper of root.querySelectorAll(DOCUMENT_WRAPPERS)) wrapper.remove();
+  // LaTeXML marks failed commands and lost images in the content (its own
+  // stylesheet names these classes too, so only elements count); such a block stays source.
+  if (root.querySelector(".ltx_ERROR, .ltx_missing_image")) return null;
   const content = root.innerHTML.trim();
   return content || null;
 }
@@ -74,8 +77,7 @@ export function createLatexBlockRenderer(project = null) {
     );
     if (destroyed || signal?.aborted) return undefined;
     const html = result?.ok && typeof result.html === "string" ? result.html : "";
-    // LaTeXML marks failed commands in the page; such a block is not drawn.
-    if (!html || html.includes("ltx_ERROR") || html.includes("ltx_missing_image")) return null;
+    if (!html) return null;
     return blockContent(html);
   }
 
