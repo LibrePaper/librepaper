@@ -14,17 +14,34 @@ use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
 #[derive(Default)]
-struct ReplayProgress([usize; 7]);
+struct ReplayProgress {
+    heads: usize,
+    labels: usize,
+    admission: usize,
+    projection: usize,
+    decode: usize,
+    history: usize,
+    query: usize,
+}
+
+#[derive(Clone, Copy)]
+enum Failure {
+    Admission,
+    Projection,
+    Decode,
+    History,
+    Query,
+}
 
 impl ReplayProgress {
     fn project<T>(
         &mut self,
         result: Result<T, librepaper::log::SequencerError>,
         synthetic: bool,
-        category: usize,
+        category: Failure,
     ) -> Option<T> {
         use librepaper::log::SequencerError::*;
-        if let Err(e) = &result {
+        if let (false, Err(e)) = (synthetic, &result) {
             let kind = match e {
                 Unreadable(_) => "unreadable",
                 Busy => "busy",
@@ -33,7 +50,7 @@ impl ReplayProgress {
                 Fenced(_) => "fenced",
                 Trimmed => "trimmed",
             };
-            println!("historical_error {kind}");
+            println!("\nhistorical_error {kind}");
         }
         self.accept(result, synthetic, category)
     }
@@ -42,28 +59,37 @@ impl ReplayProgress {
         &mut self,
         result: Result<T, E>,
         synthetic: bool,
-        category: usize,
+        category: Failure,
     ) -> Option<T> {
         match result {
             Ok(value) => Some(value),
             Err(error) if synthetic => panic!("synthetic replay failed: {error:?}"),
             Err(_) => {
-                self.0[category] += 1;
+                let count = match category {
+                    Failure::Admission => &mut self.admission,
+                    Failure::Projection => &mut self.projection,
+                    Failure::Decode => &mut self.decode,
+                    Failure::History => &mut self.history,
+                    Failure::Query => &mut self.query,
+                };
+                *count += 1;
                 None
             }
         }
     }
 
-    fn report(&self) {
-        // Successful heads, labels; failed admission, projection, decode, history, query.
-        let [h, l, a, p, d, r, q] = self.0;
-        println!("historical_replay {h} {l} {a} {p} {d} {r} {q}");
-    }
-
     fn finish(&self) {
-        self.report();
-        let failures = self.0[2..].iter().sum::<usize>();
-        println!("historical replay failures: {failures}");
+        let Self {
+            heads,
+            labels,
+            admission,
+            projection,
+            decode,
+            history,
+            query,
+        } = self;
+        println!("\nhistorical_replay {heads} {labels} {admission} {projection} {decode} {history} {query}");
+        let failures = admission + projection + decode + history + query;
         assert_eq!(failures, 0, "historical replay failures");
     }
 }
@@ -73,7 +99,7 @@ async fn replay(url: String, directory: PathBuf, synthetic: bool) -> BTreeMap<St
     let Some(catalog) = progress.accept(
         PostgresCatalog::connect(PostgresOptions::new(url)).await,
         synthetic,
-        6,
+        Failure::Query,
     ) else {
         progress.finish();
         unreachable!();
@@ -85,7 +111,7 @@ async fn replay(url: String, directory: PathBuf, synthetic: bool) -> BTreeMap<St
                 .fetch_one(catalog.pool())
                 .await,
             false,
-            6,
+            Failure::Query,
         );
         let Some(read_only) = read_only else {
             progress.finish();
@@ -107,7 +133,7 @@ async fn replay(url: String, directory: PathBuf, synthetic: bool) -> BTreeMap<St
         .fetch_all(catalog.pool())
         .await,
         synthetic,
-        6,
+        Failure::Query,
     );
     let Some(documents) = documents else {
         progress.finish();
@@ -119,13 +145,14 @@ async fn replay(url: String, directory: PathBuf, synthetic: bool) -> BTreeMap<St
     );
     let mut result = BTreeMap::new();
     for (id, slug) in documents {
-        let Some(sequencer) = progress.project(registry.get(id, &slug).await, synthetic, 2) else {
-            progress.report();
+        let Some(sequencer) =
+            progress.project(registry.get(id, &slug).await, synthetic, Failure::Admission)
+        else {
             continue;
         };
-        let head = progress.project(sequencer.projection().await, synthetic, 3);
+        let head = progress.project(sequencer.projection().await, synthetic, Failure::Projection);
         if head.is_some() {
-            progress.0[0] += 1;
+            progress.heads += 1;
         }
         assert!(
             !synthetic || head.as_ref().is_some_and(|head| !head.texts.is_empty()),
@@ -144,10 +171,9 @@ async fn replay(url: String, directory: PathBuf, synthetic: bool) -> BTreeMap<St
         )
         .bind(id)
         .fetch_all(catalog.pool())
-        .await, synthetic, 6);
+        .await, synthetic, Failure::Query);
         let Some(labels) = labels else {
             sequencer.drop_cache().await;
-            progress.report();
             continue;
         };
         assert!(
@@ -156,25 +182,30 @@ async fn replay(url: String, directory: PathBuf, synthetic: bool) -> BTreeMap<St
         );
         let mut history = BTreeMap::new();
         for (sequence, bytes) in labels {
-            let Some(frontier) = progress.accept(Frontiers::decode(&bytes), synthetic, 4) else {
-                continue;
-            };
-            let Some(projected) =
-                progress.project(sequencer.projection_at(&frontier).await, synthetic, 5)
+            let Some(frontier) =
+                progress.accept(Frontiers::decode(&bytes), synthetic, Failure::Decode)
             else {
                 continue;
             };
-            progress.0[1] += 1;
-            history.insert(sequence, fingerprint(&projected));
+            let Some(projected) = progress.project(
+                sequencer.projection_at(&frontier).await,
+                synthetic,
+                Failure::History,
+            ) else {
+                continue;
+            };
+            progress.labels += 1;
+            if synthetic {
+                history.insert(sequence, fingerprint(&projected));
+            }
         }
-        result.insert(
-            slug,
-            json!({"head": head.as_deref().map(fingerprint), "history": history}),
-        );
+        if synthetic {
+            result.insert(
+                slug,
+                json!({"head": head.as_deref().map(fingerprint), "history": history}),
+            );
+        }
         sequencer.drop_cache().await;
-        if !synthetic {
-            progress.report();
-        }
     }
     if !synthetic {
         progress.finish();
@@ -260,6 +291,5 @@ async fn historical_copy_replays() {
         )
         .append_pair("user", "qualifier")
         .append_pair("options", "-c default_transaction_read_only=on");
-    let replayed = replay(url.into(), work.join("restored-data"), false).await;
-    println!("replayed historical documents: {}", replayed.len());
+    replay(url.into(), work.join("restored-data"), false).await;
 }

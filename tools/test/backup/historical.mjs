@@ -14,9 +14,15 @@ function describeResult(result) {
   const signal = /^(SIGINT|SIGTERM|SIGKILL|SIGABRT|SIGSEGV|SIGPIPE|SIGHUP|SIGQUIT|SIGBUS|SIGILL|SIGFPE)$/.test(result.signal ?? '') ? ` signal=${result.signal}` : '';
   return `${code}${signal}`;
 }
-function countMarker(output, label) {
-  const matches = [...(output ?? '').matchAll(new RegExp(`^${label}: (0|[1-9][0-9]{0,14})$`, 'gm'))];
-  return matches.length === 1 ? Number(matches[0][1]) : null;
+export function replaySummary(output) {
+  const lines = (output ?? '').split('\n');
+  const aggregates = lines.filter(line => line.startsWith('historical_replay'));
+  const match = aggregates.length === 1 && /^historical_replay ([0-9]{1,12}) ([0-9]{1,12}) ([0-9]{1,12}) ([0-9]{1,12}) ([0-9]{1,12}) ([0-9]{1,12}) ([0-9]{1,12})$/.exec(aggregates[0]);
+  if (!match) return null;
+  const [heads, labels, admission, projection, decode, history, query] = match.slice(1).map(Number);
+  const kinds = [...new Set(lines.filter(line => /^historical_error (unreadable|busy|storage|loro|fenced|trimmed)$/.test(line)).map(line => line.slice(17)))];
+  const passed = heads > 0 && admission + projection + decode + history + query === 0 && !lines.some(line => line.startsWith('historical_error'));
+  return { heads, labels, admission, projection, decode, history, query, kinds, passed };
 }
 
 export function options(args) {
@@ -107,18 +113,15 @@ function qualify({ bundle, binary, verifier }) {
     run(binary, ['admin', 'restore', '--config', config, bundle, join(work, 'restored-data')], 'bundle restore');
     phase = 'historical replay';
     const replay = spawnSync(verifier, ['--ignored', '--exact', 'historical_copy_replays', '--nocapture'], { env, cwd: work, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] });
-    const count = countMarker(replay.stdout, 'replayed historical documents');
-    const failures = countMarker(replay.stdout, 'historical replay failures');
-    const counts = [...(replay.stdout ?? '').matchAll(/^historical_replay ((?:[0-9]{1,12} ){6}[0-9]{1,12})$/gm)].at(-1);
-    if (counts) {
-      const [heads, labels, admission, projection, decode, history, query] = counts[1].split(' ');
+    const summary = replaySummary(replay.stdout);
+    if (summary) {
+      const { heads, labels, admission, projection, decode, history, query, kinds } = summary;
       console.log(`heads=${heads} labels=${labels} errors admission=${admission} projection=${projection} decode=${decode} history=${history} query=${query}`);
+      if (kinds.length) console.log(`replay errors=${kinds.join(',')}`);
     }
-    const kinds = new Set([...(replay.stdout ?? '').matchAll(/^historical_error (unreadable|busy|storage|loro|fenced|trimmed)$/gm)].map(match => match[1]));
-    if (kinds.size) console.log('Replay errors', [...kinds].join(', '));
-    processDetail = describeResult(replay) + (failures === null ? '' : ` failures=${failures}`);
-    if (replay.error || replay.status !== 0 || count === null || count < 1 || !counts || Number(counts[1].split(" ")[0]) !== count || failures !== 0) throw new Error('historical replay failed');
-    return `historical backup restore and replay passed; replayed documents=${count}`;
+    processDetail = describeResult(replay);
+    if (replay.error || replay.status !== 0 || !summary?.passed) throw new Error('historical replay failed');
+    return 'historical backup restore and replay passed';
   } finally {
     if (started) {
       const stopped = spawnSync('pg_ctl', ['-D', cluster, '-m', 'immediate', '-w', 'stop'], { env, stdio: 'ignore' });

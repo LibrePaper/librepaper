@@ -5,7 +5,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { options, requireComplete } from './historical.mjs';
+import { options, requireComplete, replaySummary } from './historical.mjs';
 
 test('requires explicit sanitized staging acknowledgement and binary', () => {
   for (const args of [[], ['--latest'], ['--sanitized-bundle', 'bundle'], ['--database-url', 'postgres://remote', 'binary']]) {
@@ -99,4 +99,23 @@ test('restic pins the newest matching snapshot and fails closed on dump failure'
     assert.ok(!readdirSync(directory).includes('initdb-reached'));
     assert.deepEqual(readdirSync(temporary), []);
   } finally { rmSync(directory, { recursive: true, force: true }); }
+});
+
+
+test('replay requires exactly one complete aggregate', () => {
+  const valid = 'historical_replay 3 2 0 0 0 0 0';
+  assert.equal(replaySummary(valid).passed, true);
+  assert.equal(replaySummary('harness output\n' + valid + '\n').heads, 3);
+  for (const output of ['', valid + '\n' + valid, valid + ' extra', 'historical_replay 1 0 0', 'historical_replay -1 0 0 0 0 0 0', 'historical_replay 1000000000000 0 0 0 0 0 0']) {
+    assert.equal(replaySummary(output), null);
+  }
+  assert.equal(replaySummary('historical_replay 0 0 0 0 0 0 0').passed, false);
+  for (let index = 2; index < 7; index++) {
+    const counts = [1, 0, 0, 0, 0, 0, 0];
+    counts[index] = 1;
+    assert.equal(replaySummary('historical_replay ' + counts.join(' ')).passed, false);
+  }
+  assert.equal(replaySummary(valid + '\nhistorical_error storage').passed, false);
+  assert.equal(replaySummary(valid + '\nhistorical_error private-unrecognized').passed, false);
+  assert.deepEqual(replaySummary(valid + '\nhistorical_error private-unrecognized').kinds, []);
 });
