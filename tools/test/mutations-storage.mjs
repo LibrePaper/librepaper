@@ -38,8 +38,15 @@ export const mutations = [
     name: "append after hydration from the old snapshot vector",
     file: persistence,
     suites: [persistenceSuite],
-    before: "              if (pending.length) persistedVector = doc.oplogVersion().encode();",
-    after: "",
+    before: "                record = saved;\n                persistedVector = doc.oplogVersion().encode();",
+    after: "                record = saved;\n                persistedVector = saved?.vector ? new Uint8Array(saved.vector) : doc.oplogVersion().encode();",
+  },
+  {
+    name: "omit embedded updates when writing the v3 snapshot",
+    file: persistence,
+    suites: [persistenceSuite],
+    before: "                const { scratch, unresolved } = loadStoredCopy(seed, rows);",
+    after: "                const { scratch, unresolved } = loadStoredCopy({ ...seed, updates: [] }, rows);",
   },
   {
     name: "hydrate only the first piece of a stored copy",

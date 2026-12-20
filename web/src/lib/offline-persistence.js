@@ -17,7 +17,7 @@ const COMPACT_AFTER_BYTES = 4 * 1024 * 1024;
 // offline copy if the tab dies; the server has it anyway.
 const WRITE_DELAY = 250;
 
-function loadStoredCopy(saved, rows) {
+export function loadStoredCopy(saved, rows) {
   const legacy = saved && saved.version !== 2 && saved.version !== 3;
   const snapshot = legacy ? saved : saved?.snapshot;
   const pieces = [];
@@ -156,23 +156,17 @@ export function durableProjectPersistence(identity, indexedDB_ = globalThis.inde
             let compacted = false;
             let next;
             if (replacing) {
-              if (deferUntilJoin) {
-                // Another tab may have changed this scope since hydration.
-                // Replace only the exact disk work that the live graph covers.
-                const storedCopy = loadStoredCopy(current, pending);
-                let diskVersion = storedCopy.scratch.oplogVersion();
-                if (storedCopy.unresolved) {
-                  // Rows written during a prior partial join may need the new
-                  // base. Probe them without changing the live document.
-                  const probe = doc.fork();
-                  if (probe.importBatch(storedCopy.pieces)?.pending?.size) throw new Error(m.project_session_local_persistence_failed());
-                  diskVersion = probe.oplogVersion();
-                }
-                const coverage = doc.oplogVersion().compare(diskVersion);
-                if (coverage !== 0 && coverage !== 1) {
-                  throw new Error(m.project_session_local_persistence_failed());
-                }
+              // A concurrent tab may have changed the persisted scope.
+              // Replace it only when the live graph covers all its operations.
+              const storedCopy = loadStoredCopy(current, pending);
+              let diskVersion = storedCopy.scratch.oplogVersion();
+              if (storedCopy.unresolved) {
+                const probe = doc.fork();
+                if (probe.importBatch(storedCopy.pieces)?.pending?.size) throw new Error(m.project_session_local_persistence_failed());
+                diskVersion = probe.oplogVersion();
               }
+              const coverage = doc.oplogVersion().compare(diskVersion);
+              if (coverage !== 0 && coverage !== 1) throw new Error(m.project_session_local_persistence_failed());
               // The discarded copy and its delta rows are dropped; the live
               // document already holds everything they would have added.
               next = { version: 3, snapshot: doc.export({ mode: "snapshot" }), vector: version };
@@ -181,27 +175,24 @@ export function durableProjectPersistence(identity, indexedDB_ = globalThis.inde
             } else {
               const entry = { project: key, id: updateId(), update, vector: version, bytes: update.byteLength };
               updates.add(entry);
-              next = current?.version === 3 ? current : {
-                version: 3,
-                snapshot: current?.snapshot || (current instanceof Uint8Array ? current : null),
-              };
-              if (!next.snapshot || count >= COMPACT_AFTER_UPDATES || bytes >= COMPACT_AFTER_BYTES) {
-                // Seeded with a real snapshot, never an update export: an update
-                // from a shallow document goes pending in a fresh doc. With no
-                // stored snapshot the live doc's snapshot already holds `update`.
-                const merging = new LoroDoc();
-                if (next.snapshot) merging.import(new Uint8Array(next.snapshot));
-                else merging.import(doc.export({ mode: "snapshot" }));
-                for (const item of pending) merging.import(new Uint8Array(item.update));
-                merging.import(update);
-                const snapshot = merging.export({ mode: "snapshot" });
-                next = { ...next, version: 3, snapshot, vector: merging.oplogVersion().encode() };
-                for (const item of pending) updates.delete([key, item.id]);
-                updates.delete([key, entry.id]);
-                compacted = true;
+              next = current;
+              if (current?.version !== 3 || !current.snapshot || count >= COMPACT_AFTER_UPDATES || bytes >= COMPACT_AFTER_BYTES) {
+                const rows = [...pending, entry];
+                // A new scope needs a snapshot, since an update from a
+                // shallow document may require history the row cannot carry.
+                const seed = current || { version: 3, snapshot: doc.export({ mode: "snapshot" }) };
+                const { scratch, unresolved } = loadStoredCopy(seed, rows);
+                if (!unresolved) {
+                  next = { version: 3, snapshot: scratch.export({ mode: "snapshot" }), vector: scratch.oplogVersion().encode() };
+                  for (const item of rows) updates.delete([key, item.id]);
+                  compacted = true;
+                } else if (!current) {
+                  // Retain the new snapshot alongside the unresolved rows.
+                  next = seed;
+                }
               }
             }
-            states.put(next, key);
+            if (next !== current) states.put(next, key);
             await done;
             replaceStored = false;
             localRetryUpdates.length = 0;
@@ -240,14 +231,14 @@ export function durableProjectPersistence(identity, indexedDB_ = globalThis.inde
             database ||= await openOfflineDatabase(indexedDB_);
             const transaction = database.transaction([STATES, UPDATES], "readwrite");
             const done = transactionDone(transaction);
+            done.catch(() => {});
             const states = transaction.objectStore(STATES);
             const updates = transaction.objectStore(UPDATES);
             const [current, pending] = await Promise.all([requestResult(states.get(key)), updatesFor(transaction)]);
             if (current?.version === 3 && current.snapshot) {
-              const merging = new LoroDoc();
-              merging.import(new Uint8Array(current.snapshot));
-              for (const item of pending) merging.import(new Uint8Array(item.update));
-              const next = { ...current, version: 3, snapshot: merging.export({ mode: "snapshot" }), vector: merging.oplogVersion().encode() };
+              const { scratch, unresolved } = loadStoredCopy(current, pending);
+              if (unresolved) throw new Error(m.project_session_local_persistence_failed());
+              const next = { version: 3, snapshot: scratch.export({ mode: "snapshot" }), vector: scratch.oplogVersion().encode() };
               for (const item of pending) updates.delete([key, item.id]);
               states.put(next, key);
               await done;
@@ -389,10 +380,9 @@ export function durableProjectPersistence(identity, indexedDB_ = globalThis.inde
                 record = { version: 2, snapshot: new Uint8Array(saved), updates: [], bytes: saved.byteLength, vector: persistedVector };
               } else {
                 record = saved;
-                persistedVector = saved?.vector ? new Uint8Array(saved.vector) : doc.oplogVersion().encode();
+                persistedVector = doc.oplogVersion().encode();
               }
               pendingBytes = pending.reduce((sum, item) => sum + Number(item.bytes || item.update?.byteLength || 0), 0);
-              if (pending.length) persistedVector = doc.oplogVersion().encode();
             }
           }
         } catch (error) {

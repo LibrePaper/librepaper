@@ -1,4 +1,4 @@
-import { LoroDoc } from "loro-crdt";
+import { loadStoredCopy } from "../offline-persistence.js";
 import { openOfflineDatabase, requestResult, STATES, UPDATES } from "../offline-projects.js";
 import { projectIdentity, projectIdentityKey } from "../project-identity.js";
 import { checkDirectoryPath } from "../paths.js";
@@ -18,15 +18,11 @@ export async function readPreviousSource(documentId) {
       requestResult(transaction.objectStore(UPDATES).index("project").getAll(key)),
     ]);
     if (!saved) return null;
-    const copy = new LoroDoc();
-    const snapshot = saved.version === 2 || saved.version === 3 ? saved.snapshot : saved;
-    if (snapshot) copy.import(new Uint8Array(snapshot));
-    const updates = [...(saved.updates || []), ...rows.map(row => row.update)];
-    if (updates.length) copy.importBatch(updates.map(update => new Uint8Array(update)));
-    const { texts } = projectDirectory(copy, null);
+    const { scratch } = loadStoredCopy(saved, rows);
+    const { texts } = projectDirectory(scratch, null);
     // Allow collision suffixes beyond the creation limit, up to the ZIP filename limit.
     const entries = [...texts].filter(([path]) => !checkDirectoryPath({ max_path: 0xffff }, path));
-    return entries.length ? { files: Object.fromEntries(entries), version: copy.oplogVersion() } : null;
+    return entries.length ? { files: Object.fromEntries(entries), version: scratch.oplogVersion() } : null;
   } finally {
     database.close();
   }

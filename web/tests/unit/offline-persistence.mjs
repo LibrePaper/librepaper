@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { LoroDoc } from "loro-crdt";
+import { LoroDoc, VersionVector } from "loro-crdt";
 import { durableProjectPersistence } from "../../src/lib/offline-persistence.js";
 import { projectIdentity, projectIdentityKey } from "../../src/lib/project-identity.js";
 import { createProjectSession } from "../../src/lib/project-session.js";
@@ -404,6 +404,95 @@ test("hydration joins deltas stored out of causal order and appends from their c
       from: seed.oplogVersion(),
     }));
     await assertReopened(store.persistence, doc);
+  } finally {
+    handle.close();
+  }
+});
+
+test("saving a v2 cache folds embedded history into v3 without losing a concurrent row", async () => {
+  for (const concurrent of [false, true]) {
+    const previous = new LoroDoc();
+    previous.setPeerId(1n);
+    append(previous, "A");
+    const snapshot = previous.export({ mode: "shallow-snapshot", frontiers: previous.oplogFrontiers() });
+    const base = previous.oplogVersion();
+    append(previous, "B");
+    const record = {
+      version: 2,
+      snapshot,
+      updates: [previous.export({ mode: "update", from: base })],
+      vector: previous.oplogVersion().encode(),
+    };
+    const store = storedCopy(record);
+    const { doc, handle } = openCopy(store.persistence);
+    try {
+      await handle.hydration;
+      assert.equal(doc.getText("t").toString(), "AB");
+      assert.equal(doc.oplogVersion().compare(previous.oplogVersion()), 0);
+
+      const otherTab = new LoroDoc();
+      otherTab.setPeerId(2n);
+      if (concurrent) {
+        otherTab.import(snapshot);
+        otherTab.importBatch(record.updates);
+        const before = otherTab.oplogVersion();
+        otherTab.getText("notes").insert(0, "other tab");
+        otherTab.commit();
+        const update = otherTab.export({ mode: "update", from: before });
+        store.appendFromOtherTab({ id: "other:1", update });
+      }
+
+      append(doc, "C");
+      await handle.flush();
+      assert.equal(store.state.version, 3);
+      assert.equal(store.state.updates, undefined);
+      assert.deepEqual(store.rows, []);
+      const expected = doc.fork();
+      if (concurrent) {
+        expected.import(otherTab.export({ mode: "update", from: previous.oplogVersion() }));
+      }
+      const { doc: reopened, handle: recovery, failures } = openCopy(store.persistence);
+      try {
+        await recovery.hydration;
+        assert.deepEqual(failures, []);
+        assert.equal(reopened.getText("t").toString(), "ABC");
+        assert.equal(reopened.getText("notes").toString(), concurrent ? "other tab" : "");
+        assert.equal(reopened.oplogVersion().compare(expected.oplogVersion()), 0);
+        assert.equal(VersionVector.decode(store.state.vector).compare(expected.oplogVersion()), 0);
+      } finally {
+        recovery.close();
+      }
+    } finally {
+      handle.close();
+    }
+  }
+});
+
+test("v2 conversion retains embedded and concurrent bytes when a row needs missing history", async () => {
+  const seed = new LoroDoc();
+  append(seed, "A");
+  const snapshot = seed.export({ mode: "snapshot" });
+  const base = seed.oplogVersion();
+  append(seed, "B");
+  const record = { version: 2, snapshot, updates: [seed.export({ mode: "update", from: base })] };
+  const store = storedCopy(record);
+  const { doc, handle } = openCopy(store.persistence);
+  try {
+    await handle.hydration;
+    const otherTab = seed.fork();
+    append(otherTab, " missing");
+    const missing = otherTab.oplogVersion();
+    append(otherTab, " dependent");
+    const unresolved = { id: "other:dependent", update: otherTab.export({ mode: "update", from: missing }) };
+    store.appendFromOtherTab(unresolved);
+    append(doc, "C");
+    await handle.flush();
+    assert.equal(store.state, record);
+    assert.deepEqual(store.rows[0], unresolved);
+    assert.equal(store.rows.length, 2, "the new tab's edit is also journaled");
+    const repaired = seed.fork();
+    repaired.import(store.rows[1].update);
+    assert.equal(repaired.getText("t").toString(), "ABC");
   } finally {
     handle.close();
   }

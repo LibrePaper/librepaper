@@ -238,7 +238,11 @@ function readStore(database, store, method, ...args) {
   previous.commit();
   const snapshot = previous.export({ mode: "snapshot" });
   const baseline = previous.oplogVersion();
-  main.insert(main.length, " with pending edits");
+  main.insert(main.length, " with embedded edits");
+  previous.commit();
+  const embedded = previous.export({ mode: "update", from: baseline });
+  const afterEmbedded = previous.oplogVersion();
+  main.insert(main.length, " and pending edits");
   previous.commit();
 
   const scoped = new LoroDoc();
@@ -253,8 +257,8 @@ function readStore(database, store, method, ...args) {
   const seeded = new Promise(resolve => { transaction.oncomplete = resolve; });
   const states = transaction.objectStore("states");
   const updates = transaction.objectStore("updates");
-  states.put({ version: 3, snapshot }, key);
-  updates.put({ project: key, id: "previous:1", update: previous.export({ mode: "update", from: baseline }) });
+  states.put({ version: 2, snapshot, updates: [embedded] }, key);
+  updates.put({ project: key, id: "previous:1", update: previous.export({ mode: "update", from: afterEmbedded }) });
   for (const scopedKey of [keyFor(documentId, SUGGESTER_ACCESS), keyFor(scopedOnlyId, SUGGESTER_ACCESS),
     keyFor(scopedOnlyId, "", "https://other.example")]) {
     states.put({ version: 3, snapshot: scopedSnapshot }, scopedKey);
@@ -269,7 +273,7 @@ function readStore(database, store, method, ...args) {
   try {
     const recovered = await readPreviousSource(documentId);
     assert.equal(recovered.version.compare(previous.oplogVersion()), 0, "the recovery vector includes the pending changes");
-    const expected = { "paper.md": "Saved with pending edits", [longPath]: "Long but recoverable" };
+    const expected = { "paper.md": "Saved with embedded edits and pending edits", [longPath]: "Long but recoverable" };
     assert.deepEqual(recovered.files, expected, "only safe paths from the previous copy are exported");
     const entries = await unzip(archivePreviousSource(recovered.files));
     const decoder = new TextDecoder();
