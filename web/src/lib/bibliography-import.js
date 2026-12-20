@@ -3,7 +3,7 @@ import { checkPlacement } from "./file-manager.js";
 import { formatOf } from "./formats.js";
 import { toLf } from "./line-endings.js";
 import { m } from "./paraglide/messages.js";
-import { changedRange } from "./typst-language/module.js";
+import { changedRange } from "./changed-range.js";
 
 export function bibliographyFormat(path) {
   const format = formatOf(path);

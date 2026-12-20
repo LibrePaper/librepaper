@@ -7,6 +7,7 @@
 // cannot load is null, and the caller keeps what it had.
 import { NodeSet, NodeType, Tree } from "@lezer/common";
 import { nodeProps } from "./props.js";
+import { changedRange } from "../changed-range.js";
 
 const SOURCES = 16;
 const MEMO = 16;
@@ -47,19 +48,6 @@ function nodeSetOf(names) {
   const types = names.map((name, id) => NodeType.define({ id, name, error: name === "Error", props: nodeProps }));
   types.push(NodeType.define({ id: names.length, name: "Document", top: true, props: nodeProps }));
   return new NodeSet(types);
-}
-
-/** The index where the second string stops matching the first, from the front and from the back. */
-export function changedRange(before, after) {
-  const shortest = Math.min(before.length, after.length);
-  let prefix = 0;
-  while (prefix < shortest && before.charCodeAt(prefix) === after.charCodeAt(prefix)) prefix++;
-  // Never cut a surrogate pair in two.
-  if (prefix > 0 && (before.charCodeAt(prefix - 1) & 0xfc00) === 0xd800) prefix--;
-  let suffix = 0;
-  while (suffix < shortest - prefix && before.charCodeAt(before.length - 1 - suffix) === after.charCodeAt(after.length - 1 - suffix)) suffix++;
-  if (suffix > 0 && (before.charCodeAt(before.length - suffix) & 0xfc00) === 0xdc00) suffix--;
-  return { from: prefix, to: before.length - suffix, insert: after.slice(prefix, after.length - suffix) };
 }
 
 /**

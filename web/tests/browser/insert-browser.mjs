@@ -218,9 +218,9 @@ window.visualInsertCheck=async()=>{
   await tick();
   return {captured,ok,stale,text:session.textOf(file).toString()};
 };
-window.sourceBatchAfterVisualCheck = async () => {
+window.sourceBatchAfterVisualCheck = async (keys) => {
   await setupInsert('markdown', 'Before AFTER');
-  const path = 'source-batch-after-visual.md';
+  const path = 'source-batch-after-visual-' + keys + '.md';
   const notes = session.addText(path, 'Notes OLD end');
   const sources = () => [session.textOf(file).toString(), session.textOf(notes).toString()];
   view().dispatch({ changes: { from: view().state.doc.length, insert: ' prior' } });
@@ -230,12 +230,14 @@ window.sourceBatchAfterVisualCheck = async () => {
   const deadline = performance.now() + 5000;
   while (!document.querySelector('.ProseMirror') && performance.now() < deadline) await new Promise(requestAnimationFrame);
   if (!document.querySelector('.ProseMirror')) throw new Error('Visual mode did not mount');
-  component.$set({ visual: false, keys: 'vim' });
+  component.$set({ visual: false, keys });
   await tick();
-  const vimDeadline = performance.now() + 5000;
-  const vimReady = () => document.querySelector('.cm-editor') && view().cm?.state.vim;
-  while (!vimReady() && performance.now() < vimDeadline) await new Promise(requestAnimationFrame);
-  if (!vimReady()) throw new Error('Source Vim mode did not mount');
+  if (keys === 'vim') {
+    const vimDeadline = performance.now() + 5000;
+    const vimReady = () => document.querySelector('.cm-editor') && view().cm?.state.vim;
+    while (!vimReady() && performance.now() < vimDeadline) await new Promise(requestAnimationFrame);
+    if (!vimReady()) throw new Error('Source Vim mode did not mount');
+  }
 
   const end = view().state.doc.length;
   view().dispatch({ selection: { anchor: end } });
@@ -737,14 +739,16 @@ try {
   assert.equal(visualEdit.afterStale,visualEdit.paste);
   await evaluate("setupInsert('markdown','Before')");await evaluate("selectInsert(6)");await choose("footnote");await until("footnote inserted",()=>evaluate("insertState().text.includes('[^note-1]')"),5000);assert.match((await evaluate("insertState()")).text,/^Before\[\^note-1\]\n\n\[\^note-1\]: Note\./);
   assert.deepEqual(await evaluate("atomicSetupCheck()"),{applied:true,undone:true,conflict:false,text:"BEFPEERORE AFTER"});
-  const sourceBatch = await evaluate("sourceBatchAfterVisualCheck()");
   const insertedSource = "Header\nBefore AFTER priorX\n";
-  assert.deepEqual(sourceBatch, {
-    applied: true,
-    afterInsert: [insertedSource, "Notes Also NEW end"],
-    caret: insertedSource.length,
-    afterUndo: ["Before AFTER prior", "Notes OLD end"],
-  }, "Source Insert after switching from Visual normalizes CRLF and undoes both files as one Vim step");
+  for (const keys of ["default", "vim"]) {
+    const sourceBatch = await evaluate(`sourceBatchAfterVisualCheck(${JSON.stringify(keys)})`);
+    assert.deepEqual(sourceBatch, {
+      applied: true,
+      afterInsert: [insertedSource, "Notes Also NEW end"],
+      caret: insertedSource.length,
+      afterUndo: ["Before AFTER prior", "Notes OLD end"],
+    }, `After switching from Visual to Source with ${keys} keys, Insert normalizes CRLF and one undo restores both files while preserving the prior edit`);
+  }
   const trackedInsert=await evaluate("trackedMultiFileInsertCheck()");
   assert.equal(trackedInsert.ok,false,"a missing cross-file target is rejected before either edit is applied");
   assert.equal(trackedInsert.retry,true,"the tracked editor accepts a valid multi-file insertion");

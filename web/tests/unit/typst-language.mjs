@@ -5,7 +5,8 @@ import { fileURLToPath } from "node:url";
 import { EditorState } from "@codemirror/state";
 import { foldable, syntaxTree } from "@codemirror/language";
 import { highlightTree, tags } from "@lezer/highlight";
-import { loadTypstSyntax, typstSyntax, changedRange } from "../../src/lib/typst-language/module.js";
+import { loadTypstSyntax, typstSyntax } from "../../src/lib/typst-language/module.js";
+import { changedRange } from "../../src/lib/changed-range.js";
 import { typstSupport } from "../../src/lib/typst-language/index.js";
 
 const wasm = process.env.LIBREPAPER_TYPST_SYNTAX_WASM || fileURLToPath(new URL("../../wasm/typst-syntax.wasm", import.meta.url));

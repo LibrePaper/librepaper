@@ -259,6 +259,7 @@
   import { ANCHORS_ORIGIN } from "../lib/anchors.js";
   import { editTextOf, planSourceEdits } from "../lib/edit-transactions.js";
   import { visualChangeSet } from "../lib/visual-changes.js";
+  import { changedRange } from "../lib/changed-range.js";
   import { projectDirectory } from "../lib/projection.js";
   import { openingFile } from "../lib/opening.js";
   import { toLf, healLineEndings, LINE_ENDINGS_ORIGIN } from "../lib/line-endings.js";
@@ -1278,6 +1279,8 @@
       const binding = fileTarget;
       if (!binding?.matchesPane(pmPane)) return null;
       const selection = pmPane.getSourceSelection();
+      // Reject old projections before reading the full text. A matching
+      // revision still needs a source comparison for uncommitted edits.
       if (!selection || selection.revision !== documentSession?.textRevision(binding.editFile.containerId)) return null;
       const text = getTextFromDoc(binding.id);
       return text ? editorController.visualSelection({
@@ -2448,23 +2451,6 @@
       resultsFiles: () => untrack(() => resultsFiles)?.() ?? null,
     };
   }
-  /// Shows a file, keeping the state of the one being left. The view is made
-  /// once and re-stated, rather than destroyed and rebuilt, so that switching
-  /// files does not flash.
-  /// The one replacement that turns `old` into `next`: what lies between
-  /// their common prefix and their common suffix.
-  function textChange(old, next) {
-    let from = 0;
-    while (from < old.length && from < next.length && old.charCodeAt(from) === next.charCodeAt(from)) from++;
-    let oldEnd = old.length;
-    let nextEnd = next.length;
-    while (oldEnd > from && nextEnd > from && old.charCodeAt(oldEnd - 1) === next.charCodeAt(nextEnd - 1)) {
-      oldEnd--;
-      nextEnd--;
-    }
-    return { from, to: oldEnd, insert: next.slice(from, nextEnd) };
-  }
-
   /// Bring the file on screen up to its LoroText after a local write that did
   /// not come through this view: accepting or rejecting a change from the
   /// Changes panel, for one. The binding copies only imported edits into the
@@ -2482,7 +2468,7 @@
     const next = text.toString();
     if (old === next) return;
     view.dispatch({
-      changes: textChange(old, next),
+      changes: changedRange(old, next),
       annotations: [loroSyncAnnotation.of("undo"), Transaction.addToHistory.of(false)],
     });
   }
@@ -2524,7 +2510,7 @@
     const next = text.toString();
     const previous = state.doc.toString();
     let result = previous === next ? state : state.update({
-      changes: textChange(previous, next),
+      changes: changedRange(previous, next),
       annotations: Transaction.addToHistory.of(false),
     }).state;
     const presence = result.field(ephemeralStateField, false);
@@ -2621,6 +2607,9 @@
   }
 
   let focusSource = true;
+  /// Shows a file, keeping the state of the one being left. The view is made
+  /// once and re-stated, rather than destroyed and rebuilt, so that switching
+  /// files does not flash.
   function show(id, { focus = true, announce = true } = {}) {
     if (!id || id === showing || activeDocument !== session?.doc) return;
     const text = getTextFromDoc(id);
