@@ -439,7 +439,7 @@ export function createPreviewRenderer({
         const verified = await snapshotDigest(tree());
         const current = facts();
         if (identity !== verified || liveSource !== current.source || !viewCanPublish(current)) return;
-        if (manual) publicationSource = liveSource;
+        publicationSource = liveSource;
       }
       if (liveTexyon && !liveCurrent()) return;
       if (patchedSource > publicationSource || !coordinator.commit(ticket)) return;

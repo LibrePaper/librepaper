@@ -1752,6 +1752,7 @@ for (const [change, advance] of [
     assert.equal(harness.coordinator.committed, change === "new frame claim" ? 2 : 0, change);
   } else {
     assert.deepEqual(harness.published[0].bytes, new Uint8Array([1]));
+    assert.deepEqual(harness.publishedSources, [harness.facts.source]);
     assert.equal(harness.coordinator.committed, 1);
   }
 }
