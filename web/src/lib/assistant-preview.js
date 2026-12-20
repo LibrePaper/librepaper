@@ -1,4 +1,3 @@
-import { capturePreviewTree } from "./render-tree.js";
 import { snapshotDigest } from "./projection-digest.js";
 import { diagnosticContext } from "./assistant-review.js";
 import { formatOf } from "./formats.js";
@@ -14,7 +13,7 @@ export const validPath = (path) => typeof path === "string" && path.length > 0 &
 // renderer tree used by the live editor. Candidate source is deliberately
 // supplied separately from the manifest: a small control frame can identify
 // a large file without carrying its contents through the chat relay.
-export function candidateTree(candidate) {
+function candidateTree(candidate) {
   if (!candidate || typeof candidate !== "object") throw new Error("Candidate metadata is required.");
   const manifest = candidate.files;
   if (!manifest || typeof manifest !== "object" || Array.isArray(manifest)) {
@@ -65,6 +64,7 @@ export function candidateTree(candidate) {
     texts,
     digests,
     assets,
+    urls: /** @type {Record<string, string>} */ ({}),
     settings: candidate.settings && typeof candidate.settings === "object" ? { ...candidate.settings } : undefined,
   };
 }
@@ -72,29 +72,30 @@ export function candidateTree(candidate) {
 // The server always sends a candidate reference (`request.candidate`): a
 // manifest plus the source files the agent client fetched over authenticated
 // same-origin requests, never inline edits carried in the chat frame itself.
-/** @param {{request: {candidate?: {main?: string, files?: Record<string, {kind: "asset"|"text", sha: string, size: number}>, texts?: Record<string, string>, settings?: Record<string, unknown>, base_revision?: string, revision?: string, dependency_hash?: string, settings_hash?: string}, base_revision?: string, revision?: string}, gather?: (digests: Record<string, string>) => Promise<import("./render-tree.js").RenderFigures>, tree?: {main?: string, texts?: Record<string, string>, assets?: Record<string, Uint8Array>, urls?: Record<string, string>, digests?: Record<string, string>, files?: Record<string, {sha?: string}>}, render: (tree: object, title: string, options: {exact: true}) => Promise<{html?: string|null, pdf?: Uint8Array|null, diagnostics?: {severity: string, message: string, file?: string, line?: number, column?: number}[], provenance?: {engine?: string}, ok?: boolean, compiledTree?: object}>, title?: (tree: object) => Promise<string>, digest?: (tree: object) => Promise<string>}} options */
-export async function previewCandidate({ request, tree: sourceTree, gather, render, title = async (_tree) => "", digest = snapshotDigest }) {
+/** @param {{request: {candidate?: {main?: string, files?: Record<string, {kind: "asset"|"text", sha: string, size: number}>, texts?: Record<string, string>, settings?: Record<string, unknown>, base_revision?: string, revision?: string, dependency_hash?: string, settings_hash?: string}, base_revision?: string, revision?: string}, gather?: (digests: Record<string, string>) => Promise<import("./render-tree.js").RenderFigures>, render: (tree: object, title: string, options: {exact: true}) => Promise<{html?: string|null, pdf?: Uint8Array|null, diagnostics?: {severity: string, message: string, file?: string, line?: number, column?: number}[], provenance?: {engine?: string}, ok?: boolean, compiledTree?: object}>, title?: (tree: object) => Promise<string>, digest?: (tree: object) => Promise<string>}} options */
+export async function previewCandidate({ request, gather, render, title = async (_tree) => "", digest = snapshotDigest }) {
   const referenced = request?.candidate;
   if (!referenced) throw new Error("Candidate reference is required.");
-  const tree = capturePreviewTree(candidateTree(referenced));
-  const supplied = gather && Object.keys(tree.digests).length
-    ? { ...await gather(tree.digests), digests: tree.digests, files: tree.files }
-    : sourceTree;
-  if (supplied) {
-    // Keep only bytes whose path and digest match the candidate manifest.
-    for (const [path, sha] of Object.entries(tree.digests)) {
-      const suppliedSha = supplied.digests?.[path] || supplied.files?.[path]?.sha;
-      if (suppliedSha !== sha || !owns(supplied.assets || {}, path)) continue;
-      tree.assets[path] = new Uint8Array(supplied.assets[path]).slice();
-      if (supplied.urls?.[path]) tree.urls[path] = supplied.urls[path];
-    }
-  }
+  const tree = candidateTree(referenced);
   const baseRevision = request.base_revision || referenced.base_revision;
   const revision = request.revision || referenced.revision;
   if (!baseRevision || !revision) throw new Error("Candidate revisions are required.");
   if (!owns(tree.texts, tree.main)) throw new Error("The main source file is unavailable.");
-  if (Object.keys(tree.digests).some((path) => !owns(tree.assets, path))) {
-    throw new Error("Document assets are unavailable for verification.");
+  const format = formatOf(tree.main) || "markdown";
+  const provenance = {
+    renderer: "browser",
+    implementation: globalThis.__LIBREPAPER_RENDERER_BUILD__ || "web-renderer",
+    dependency_hash: referenced.dependency_hash || null,
+    settings_hash: referenced.settings_hash || null,
+  };
+  const figurePaths = Object.keys(tree.digests);
+  if (figurePaths.length) {
+    const held = await gather?.(tree.digests);
+    for (const path of figurePaths) {
+      if (!held || !owns(held.assets, path)) throw new Error("Document assets are unavailable for verification.");
+      tree.assets[path] = new Uint8Array(held.assets[path]);
+      if (held.urls[path]) tree.urls[path] = held.urls[path];
+    }
   }
   // The revision is the projection digest, which names no entry file: the
   // file to render travels beside it, as `main`.
@@ -109,20 +110,12 @@ export async function previewCandidate({ request, tree: sourceTree, gather, rend
       base_revision: baseRevision,
       ok: false,
       diagnostics: [{ severity: "error", message: "A newer preview replaced this verification. Try again." }],
-      provenance: {
-        renderer: "browser",
-        engine: formatOf(tree.main) || "markdown",
-        implementation: globalThis.__LIBREPAPER_RENDERER_BUILD__ || "web-renderer",
-        dependency_hash: referenced.dependency_hash || null,
-        settings_hash: referenced.settings_hash || null,
-      },
+      provenance: { ...provenance, engine: format },
       output: "none",
     };
   }
   const diagnostics = (rendered.diagnostics || []).map((item) => diagnosticContext(item, tree, candidateRevision));
   const hasOutput = typeof rendered.html === "string" || Boolean(rendered.pdf?.byteLength);
-  const format = formatOf(tree.main) || "markdown";
-  const engine = rendered.provenance?.engine || format;
   return {
     revision: candidateRevision,
     base_revision: baseRevision,
@@ -130,11 +123,8 @@ export async function previewCandidate({ request, tree: sourceTree, gather, rend
     diagnostics,
     provenance: {
       ...(rendered.provenance && typeof rendered.provenance === "object" ? rendered.provenance : {}),
-      renderer: "browser",
-      engine,
-      implementation: globalThis.__LIBREPAPER_RENDERER_BUILD__ || "web-renderer",
-      dependency_hash: referenced.dependency_hash || null,
-      settings_hash: referenced.settings_hash || null,
+      ...provenance,
+      engine: rendered.provenance?.engine || format,
       environment_reproducible: format !== "quarto",
     },
     output: typeof rendered.html === "string" ? "html" : rendered.pdf?.byteLength ? "pdf" : "none",
