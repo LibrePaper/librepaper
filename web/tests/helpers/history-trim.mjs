@@ -136,6 +136,7 @@ export async function runHistoryTrim(deployment) {
       await mode.click();
       await verify(`.ProseMirror [data-review-comment="${thread.id}"]`);
       await mode.click();
+      await waitSource(page, await serverSource());
     }
     const pendingReply = peer.getByRole("region", { name: "Unconfirmed comments" }).locator("details").filter({ hasText: replyBody });
     await assertPassageMarks(owner);
@@ -242,11 +243,17 @@ export async function runHistoryTrim(deployment) {
     await owner.reload();
     await waitSource(owner, durableSource);
     for (const cycle of [1, 2]) {
+      await owner.locator(".cm-content[contenteditable=true]").waitFor();
+      await owner.locator("nav .presence .presence-offline").waitFor({ state: "hidden" });
       const checkpoint = await label(`After trim checkpoint ${cycle}`);
       const addition = ` Cycle ${cycle}.`;
       const changed = durableSource.split("\n").map(line => line.includes(passage) ? line + addition : line).join("\n");
       await appendToPassage(owner, addition);
-      await until("changed source saved", async () => await serverSource() === changed, timeout);
+      assert.equal(await source(owner), changed, `cycle ${cycle} local edit`);
+      await until(`cycle ${cycle} changed source saved`, async () => {
+        assert.equal(await serverSource(), changed);
+        return true;
+      }, timeout);
       await applyHistory(owner, "Control+z", durableSource, `cycle ${cycle} undo`);
       await threadState(durableSource, expectedReplies);
       await applyHistory(owner, "Control+y", changed, `cycle ${cycle} redo`);
