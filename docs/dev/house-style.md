@@ -15,7 +15,7 @@ as elements such as headings, tables, and code. Keep their shared presentation i
 `house-css.js` bundles the HTML preview stylesheet, and `editor-document-css.js` scopes the shared rules to
 the applicable editor projections. Derive colours from each surface's paper and ink tokens.
 Keep source edit buttons, selection states, and other editor controls in editor styles.
-Keep HTML-only renderer adapters and print rules in `document.css`.
+Keep HTML-only renderer adapters and print rules in `document.css`, except the LaTeXML adapter (`ltx_*` rules), which lives in `document-latexml.css` so Visual can draw LaTeX tables, lists and algorithms with the same rules the preview uses.
 The browser cases in `tools/pm/v2-org-browser.mjs` and `tools/pm/v2-preview-browser.mjs`
 compare computed styles against HTML rendered with the actual `houseCss` bundle.
 
