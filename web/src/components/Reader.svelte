@@ -52,7 +52,6 @@
   import { createPreferences } from "../lib/reader/preferences.svelte.js";
   import { forgetProject, markShellReady, rememberProject, rememberSuggesterRole } from "../lib/offline-projects.js";
   import { cacheCurrentShell } from "../lib/offline-shell.js";
-  import { needsSourceRefresh } from "../lib/reader/source-events.js";
   import {
     authHeaders,
     configOrRemembered,
@@ -3201,7 +3200,6 @@
     if (readerDisposed) return;
     schedule.bump();
     painted.state.empty = false;
-    review.refresh();
     outlineChanged();
     if (sourceFormat === "quarto" && session && previewPath) {
       const main = previewPath;
@@ -4394,10 +4392,8 @@
     // events are the directory's is the session's to say: the list moves with
     // four maps, not one.
     if (active.directoryChanged(events)) refreshFiles();
-    if (needsSourceRefresh(events)) {
-      sourceChanged({ remote: by === "import" });
-      schedule.scheduleTarget();
-    }
+    sourceChanged({ remote: by === "import" });
+    schedule.scheduleTarget();
   }
 
   function refreshPeers() {

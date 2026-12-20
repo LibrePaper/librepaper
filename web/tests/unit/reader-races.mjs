@@ -16,7 +16,6 @@ import { createRenderCoordinator } from "../../src/lib/reader/render-coordinator
 import { createSourceSchedule } from "../../src/lib/reader/source-schedule.js";
 import { loadRunes } from "../helpers/runes.mjs";
 import { listChanges, trackedSplice } from "../../src/lib/track-changes.js";
-import { needsSourceRefresh } from "../../src/lib/reader/source-events.js";
 import { englishSource } from "../helpers/english-source.mjs";
 
 const { createReviewState } = await loadRunes(new URL("../../src/lib/reader/review-state.svelte.js", import.meta.url));
@@ -550,7 +549,7 @@ console.log("reader-races: all checks passed");
     directoryChanged: (events) => !Array.isArray(events) || events.some((event) => directory.has(event.target)) };
   let targets = 0;
   const origins = [];
-  const ctx = context({ session: active, searchRevision: 0, needsSourceRefresh, refreshFiles: () => refreshes++, sourceChanged: (options) => { changes++; origins.push(Boolean(options?.remote)); }, schedule: { scheduleTarget: () => targets++ } });
+  const ctx = context({ session: active, searchRevision: 0, refreshFiles: () => refreshes++, sourceChanged: (options) => { changes++; origins.push(Boolean(options?.remote)); }, schedule: { scheduleTarget: () => targets++ } });
   vm.runInContext(body("  function filesChanged(events, active = session, by = \"local\")", "  function refreshPeers()"), ctx);
   ctx.events = [{ target: "cid:2@1:Text" }];
   vm.runInContext("filesChanged(events)", ctx);
@@ -783,13 +782,11 @@ for (const invalidate of [null, "navigation", "main"]) {
     outlineRevision: 0, sourceFormat: "", editing: false,
     schedule: createSourceSchedule({ editing: () => false, format: () => "", setTimer: () => 1, clearTimer: () => {} }),
     diagnosticPainter: { typed: () => {} },
-    review: { refresh: () => { reviewed += 1; } },
     bundle: { keepCurrent: () => { rescheduled += 1; } },
   });
   vm.runInContext(body("  function sourceChanged({ remote = false } = {})", "  /* ------------------------------------------------------- keeping in step */"), ctx);
   vm.runInContext("sourceChanged()", ctx);
   assert.equal(ctx.schedule.generation, 1);
-  assert.equal(reviewed, 1, "an edit refreshes the rows of the Changes panel");
   assert.equal(rescheduled, 0, "an edit never schedules a stored reader rendition");
 }
 
