@@ -6,20 +6,27 @@ import { listChanges } from "../track-changes.js";
  * @typedef {Pick<PendingChange, "id" | "file" | "author" | "who" | "run" | "at" | "from" | "deleted" | "inserted">} Change
  */
 
-/**
- * The 1-based line a character offset falls on. Counting newlines with
- * indexOf avoids building an array of lines for every change.
- * @param {string} text
- * @param {number} offset
- */
-function lineAt(text, offset) {
-  let line = 1;
-  let at = text.indexOf("\n");
-  while (at !== -1 && at < offset) {
-    line += 1;
-    at = text.indexOf("\n", at + 1);
-  }
-  return line;
+/** @param {string} text @returns {(offset: number) => number} */
+function lineIndex(text) {
+  /** @type {number[]} */
+  const starts = [0];
+  let nextNewline = text.indexOf("\n");
+  return (offset) => {
+    // Preserve the old behavior for negative offsets: line 1.
+    if (offset < 0) return 1;
+    while (nextNewline !== -1 && nextNewline < offset) {
+      starts.push(nextNewline + 1);
+      nextNewline = text.indexOf("\n", nextNewline + 1);
+    }
+    let low = 0;
+    let high = starts.length;
+    while (low < high) {
+      const mid = (low + high) >>> 1;
+      if (starts[mid] <= offset) low = mid + 1;
+      else high = mid;
+    }
+    return low;
+  };
 }
 
 /** @param {Change} change @param {string} path @param {number | undefined} line */
@@ -44,15 +51,16 @@ function changeRow(change, path, line) {
  */
 export function liveChangeRows(session) {
   // Several changes can sit in one file, so each file's text is read once.
-  /** @type {Map<string, string | null>} */
-  const texts = new Map();
+  /** @type {Map<string, ((offset: number) => number) | null>} */
+  const lineAtByFile = new Map();
   return listChanges(session.doc).map((change) => {
-    let text = texts.get(change.file);
-    if (text === undefined) {
-      text = session.textOf(change.file)?.toString() ?? null;
-      texts.set(change.file, text);
+    let lineAt = lineAtByFile.get(change.file);
+    if (lineAt === undefined) {
+      const text = session.textOf(change.file)?.toString() ?? null;
+      lineAt = text === null ? null : lineIndex(text);
+      lineAtByFile.set(change.file, lineAt);
     }
-    const line = text !== null && Number.isFinite(change.from) ? lineAt(text, change.from) : undefined;
+    const line = lineAt !== null && Number.isFinite(change.from) ? lineAt(change.from) : undefined;
     return changeRow(change, session.pathOf(change.file), line);
   });
 }
