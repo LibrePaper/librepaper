@@ -399,11 +399,13 @@ async function main() {
     assertPassage(afterRestore, original, anchor.target.file_id);
     assert.equal(afterRestore.attachment.tree_digest, originalPassage.attachment.tree_digest);
   }
-  async function editAsCoauthor(body) {
-    const message = {
+  function prepareReplyEdit(body) {
+    return {
       type: "edit", comment_id: anchoredThread.id, reply_id: anchoredReplies[1].id,
       body, request_id: randomUUID(),
     };
+  }
+  async function editAsCoauthor(message) {
     const ack = await reader.evaluate(`(async () => {
       const response = await fetch(${JSON.stringify(commentsPath)}, {
         method: "POST", headers: { "content-type": "application/json", "x-librepaper-client": "1" },
@@ -415,7 +417,8 @@ async function main() {
     assert.equal(ack.ack.type, "edit");
     assert.equal(ack.ack.comment_id, anchoredThread.id);
     assert.equal(ack.ack.reply_id, anchoredReplies[1].id);
-    assert.equal(ack.ack.body, body);
+    assert.equal(ack.ack.body, message.body);
+    assert.ok(ack.ack.edited);
     return ack.ack.edited;
   }
   function withAcceptedReply(snapshot, body, edited) {
@@ -424,7 +427,7 @@ async function main() {
       replies: thread.replies.map(reply => reply.id === anchoredReplies[1].id ? { ...reply, body, edited } : reply),
     } : thread);
   }
-  async function assertVisibleReply(tab, body) {
+  async function assertVisibleThread(tab, body, phase) {
     const commentsTab = `[...document.querySelectorAll('.collaboration [role="tab"]')]
       .find(tab => tab.textContent.trim() === 'Comments' && tab.getClientRects().length)`;
     if (!(await tab.evaluate(`Boolean(${commentsTab})`))) {
@@ -435,19 +438,24 @@ async function main() {
     await until("Comments tab visible", () => tab.evaluate(`Boolean(${commentsTab})`));
     await tab.evaluate(`(${commentsTab}).click()`);
     const cardId = `collaboration-comment-${anchoredThread.id}`;
-    await until("edited reply is rendered once in the anchored thread", () => tab.evaluate(`(() => {
+    const expected = [anchoredBody, anchoredReplies[0].body, body];
+    await until(`${phase}: anchored thread renders the note and both replies in order`, () => tab.evaluate(`(() => {
       const card = document.getElementById(${JSON.stringify(cardId)});
       if (!card?.getClientRects().length) return false;
-      return [...card.querySelectorAll("p.post")].filter(post =>
-        post.getClientRects().length && post.textContent.trim() === ${JSON.stringify(body)}
-      ).length === 1;
+      const bodies = [...card.querySelectorAll("p.post")]
+        .filter(post => post.getClientRects().length)
+        .map(post => post.textContent);
+      return JSON.stringify(bodies) === JSON.stringify(${JSON.stringify(expected)});
     })()`));
   }
   async function assertConvergence(body, edited) {
-    for (const tab of [owner, reader]) {
-      await tab.navigate(editorUrl);
-      await until("restored preview after reconnect", async () => (await tab.text()).includes("red fox"));
-      await assertVisibleReply(tab, body);
+    for (const [role, tab] of [["owner", owner], ["coauthor", reader]]) {
+      await until(`${role}: restored live preview`, async () => (await tab.text()).includes("red fox"));
+      await assertVisibleThread(tab, body, `${role} before reload`);
+      const navigation = await tab.navigate(editorUrl);
+      assert.ok(navigation.loaderId, `${role}: reconnect navigates to a new document`);
+      await until(`${role}: restored preview after reconnect`, async () => (await tab.text()).includes("red fox"));
+      await assertVisibleThread(tab, body, `${role} after reload`);
     }
     assert.deepEqual(await discussionSnapshot(commentsPath), withAcceptedReply(discussion, body, edited));
     assert.deepEqual(await discussionSnapshot(commentsPath, authorCookie), withAcceptedReply(coauthorDiscussion, body, edited));
@@ -456,7 +464,7 @@ async function main() {
   // Accept the coauthor's edit while the first restore confirmation is open.
   await openRestore();
   const beforeBody = "Coauthor edit accepted before restore.";
-  const acceptedBefore = await editAsCoauthor(beforeBody);
+  const acceptedBefore = await editAsCoauthor(prepareReplyEdit(beforeBody));
   await acceptRestore();
   await assertConvergence(beforeBody, acceptedBefore);
 
@@ -476,11 +484,11 @@ async function main() {
     .find((button) => button.textContent.trim() === 'Latest')?.click())`);
   await until("second restore control", () => comparisonOwner.evaluate(`!!document.querySelector('.history-workspace .history-restore')`));
   await openRestore();
-  const afterBody = "Coauthor edit accepted after restore.";
+  const afterEdit = prepareReplyEdit("Coauthor edit accepted after restore.");
   await acceptRestore();
   assert.deepEqual(await discussionSnapshot(commentsPath), withAcceptedReply(discussion, beforeBody, acceptedBefore));
-  const acceptedAfter = await editAsCoauthor(afterBody);
-  await assertConvergence(afterBody, acceptedAfter);
+  const acceptedAfter = await editAsCoauthor(afterEdit);
+  await assertConvergence(afterEdit.body, acceptedAfter);
   const assertMarkedPassage = (surface, selector) => until(
     `restored ${surface} marks the exact passage for this thread`,
     () => owner.evaluate(`[...document.querySelectorAll(${JSON.stringify(selector)})]
