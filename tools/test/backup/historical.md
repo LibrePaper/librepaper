@@ -1,12 +1,37 @@
-Run `node tools/test/backup/historical.mjs --sanitized-bundle /path/to/bundle /path/to/librepaper` as an unprivileged local user with PostgreSQL CLI tools on PATH. Stage a sanitized historical CLI backup directory (manifest, database dump and objects) first. The flag is an operator assertion of sanitization; this harness does not redact backups. PostgreSQL refuses running as root.
+# Historical backup qualification
 
-Both modes require `LIBREPAPER_HISTORY_VERIFIER` to point to the prebuilt Rust test executable. Build it separately and use the emitted executable path:
+Use a trusted backup on an isolated machine as an unprivileged user. Install PostgreSQL CLI tools, Node and jq. Choose a private temporary filesystem with space for the bundle, restored objects and database. Never point tests at a live database.
+
+Build the verifier from the repository root and supply a matching LibrePaper binary.
 
 ```sh
-cargo test --locked -p librepaper --test backup_drill_verify --no-run --message-format=json | jq -r 'select(.target.name=="backup_drill_verify" and .executable!=null)|.executable'
-export LIBREPAPER_HISTORY_VERIFIER=/absolute/path/to/backup_drill_verify
+cargo test --release --locked -p librepaper --test backup_drill_verify --no-run --message-format=json |
+  jq -r 'select(.target.name=="backup_drill_verify" and .executable!=null)|.executable'
+export LIBREPAPER_HISTORY_VERIFIER=/absolute/path/to/emitted/test/executable
 ```
 
-The harness creates a private UTF8 PostgreSQL cluster with only a Unix socket, rejects manifests listing missing objects, restores through the existing CLI, and runs `historical_copy_replays` through the verifier. A successful verifier exit and exactly one `historical_replay H L A P D R Q` aggregate line are required. Its seven unsigned counters are limited to twelve digits each: heads, labels, admission errors, projection errors, decode errors, historical projection errors, and query errors. Heads must be positive and all five error counters must be zero; any historical error diagnostic fails qualification. Missing, malformed, or duplicate aggregates fail qualification. The verifier receives only the restricted local environment and the private socket location. The harness removes the cluster and restored files afterward; a failed PostgreSQL shutdown retains its private directory to avoid deleting a running cluster. Output contains fixed phase names, exit status, aggregate counters, and allowlisted error categories, with no document or credential details. Totals come only from the aggregate line. This qualifies restore integrity and historical document replay, not login or browser editing. No application service is started or signing keys recovered.
+## Local fixture
 
-Authorized operators can explicitly run `node tools/test/backup/historical.mjs --latest-restic /path/to/librepaper` with installed restic and an existing read-only operator environment. No repository is configured by this script. This mode selects and pins the newest snapshot containing `/librepaper-backup.tar`, uses `--no-lock --no-cache`, and streams only `var/backups/librepaper/current` from its archive into a private temporary directory. Signing keys and configuration are not extracted. Both subprocess statuses must succeed; temporary extracted data is removed on success or failure. No SSH is used. Do not run this mode during development or against production without operator authorization. The sanitized-bundle mode does not contact restic.
+Stage a sanitized CLI backup directory containing the manifest, database dump and objects. The operator is responsible for sanitization. This mode does not contact restic.
+
+```sh
+node tools/test/backup/historical.mjs --sanitized-bundle /path/to/bundle /path/to/librepaper
+```
+
+## Authorized repository drill
+
+Install restic and configure the repository and read-only credentials in the operator environment. The harness has no default repository and does not use SSH. Access to production backups requires explicit authorization.
+
+```sh
+node tools/test/backup/historical.mjs --latest-restic /path/to/librepaper
+```
+
+The harness selects and pins the newest snapshot containing `/librepaper-backup.tar`. It streams the archive with `--no-lock --no-cache` and extracts only `var/backups/librepaper/current` into a private temporary directory. Signing keys and deployment configuration are excluded.
+
+## Interpreting a result
+
+The harness rejects manifests with missing objects and uses the restore CLI with a new socket-only PostgreSQL cluster. It starts no application service. The verifier reads the restored data with a restricted local environment. It projects active document heads and stored history points. It does not exercise login or editing.
+
+Success requires a zero verifier exit, exactly one valid aggregate, at least one head and no errors. The aggregate reports successful heads and history points, then counts admission, head projection, frontier decoding, historical projection and query failures. Diagnostics expose only fixed categories and process results. A projection failure warrants investigation before drawing conclusions about recoverability.
+
+Temporary copies are removed on normal completion and handled errors. A failed PostgreSQL shutdown retains the cluster directory. After an interruption, check for surviving private clusters and temporary data before leaving the machine.
