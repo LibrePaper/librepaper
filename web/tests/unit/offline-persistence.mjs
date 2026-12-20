@@ -409,6 +409,39 @@ test("hydration joins deltas stored out of causal order and appends from their c
   }
 });
 
+test("ordinary hydration saves edits committed while the disk read was in flight", async () => {
+  const seed = new LoroDoc();
+  append(seed, "on disk");
+  const store = storedCopy(snapshotRecord(seed));
+  const doc = new LoroDoc();
+  const events = [];
+  const handle = store.persistence.open(doc, {
+    hydrated() { events.push("hydrated"); },
+    writing() { events.push("writing"); },
+    persisted() {},
+    failed: assert.fail,
+  });
+  try {
+    doc.getText("notes").insert(0, "before hydration");
+    doc.commit();
+    await handle.hydration;
+    assert.deepEqual(events, ["hydrated", "writing"]);
+    await handle.flush();
+    const reopened = openCopy(store.persistence);
+    try {
+      await reopened.handle.hydration;
+      assert.deepEqual(reopened.failures, []);
+      assert.equal(reopened.doc.getText("t").toString(), "on disk");
+      assert.equal(reopened.doc.getText("notes").toString(), "before hydration");
+      assert.equal(reopened.doc.oplogVersion().compare(doc.oplogVersion()), 0);
+    } finally {
+      reopened.handle.close();
+    }
+  } finally {
+    handle.close();
+  }
+});
+
 test("saving a v2 cache folds embedded history into v3 without losing a concurrent row", async () => {
   for (const concurrent of [false, true]) {
     const previous = new LoroDoc();

@@ -38,8 +38,15 @@ export const mutations = [
     name: "append after hydration from the old snapshot vector",
     file: persistence,
     suites: [persistenceSuite],
-    before: "                record = saved;\n                persistedVector = doc.oplogVersion().encode();",
-    after: "                record = saved;\n                persistedVector = saved?.vector ? new Uint8Array(saved.vector) : doc.oplogVersion().encode();",
+    before: "              persistedVector = scratch.oplogVersion().encode();",
+    after: "              persistedVector = saved?.vector ? new Uint8Array(saved.vector) : scratch.oplogVersion().encode();",
+  },
+  {
+    name: "treat pre-hydration edits as persisted",
+    file: persistence,
+    suites: [persistenceSuite],
+    before: "              persistedVector = scratch.oplogVersion().encode();",
+    after: "              persistedVector = doc.oplogVersion().encode();",
   },
   {
     name: "omit embedded updates when writing the v3 snapshot",

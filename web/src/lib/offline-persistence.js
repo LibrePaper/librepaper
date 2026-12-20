@@ -375,13 +375,12 @@ export function durableProjectPersistence(identity, indexedDB_ = globalThis.inde
             } else {
               stored = true;
               doc.import(scratch.export({ mode: "snapshot" }));
-              if (legacy) {
-                persistedVector = doc.oplogVersion().encode();
-                record = { version: 2, snapshot: new Uint8Array(saved), updates: [], bytes: saved.byteLength, vector: persistedVector };
-              } else {
-                record = saved;
-                persistedVector = doc.oplogVersion().encode();
-              }
+              // The live graph may already include local edits. Only the
+              // scratch graph describes operations present on disk.
+              persistedVector = scratch.oplogVersion().encode();
+              record = legacy
+                ? { version: 2, snapshot: new Uint8Array(saved), updates: [], bytes: saved.byteLength, vector: persistedVector }
+                : saved;
               pendingBytes = pending.reduce((sum, item) => sum + Number(item.bytes || item.update?.byteLength || 0), 0);
             }
           }
@@ -394,7 +393,6 @@ export function durableProjectPersistence(identity, indexedDB_ = globalThis.inde
           hydrationError = error;
         }
 
-        let mergedSuggestions = false;
         if (database && !closed) {
           try {
             deferredSuggestions = await readSuggestions();
@@ -405,7 +403,6 @@ export function durableProjectPersistence(identity, indexedDB_ = globalThis.inde
                 && !doc.fork().importBatch(deferredSuggestions)?.pending?.size) {
               doc.importBatch(deferredSuggestions);
               deferredSuggestions = [];
-              mergedSuggestions = true;
             }
           } catch (error) {
             // The promoted copy remains on disk independently of this handle's writes.
@@ -440,7 +437,7 @@ export function durableProjectPersistence(identity, indexedDB_ = globalThis.inde
         if (typeof globalThis.addEventListener === "function") globalThis.addEventListener("pagehide", pageHidden);
         events.hydrated();
         if (localRetryUpdates.length) scheduleWrite();
-        else if (mergedSuggestions) changed();
+        else if (persistedVector && doc.oplogVersion().compare(VersionVector.decode(persistedVector)) !== 0) changed();
       })();
 
       return {
