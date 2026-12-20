@@ -21,6 +21,12 @@ import { charWidth, cursorAt, cursorPos, fileText, lastCharStart } from "./loro-
 
 export const CHANGES = "changes";
 
+function firstGapOffsets(gaps) {
+  const first = new Map();
+  for (const g of gaps) for (const f of g.fragments) if (!first.has(f.change)) first.set(f.change, g.at);
+  return first;
+}
+
 // The origin an idle prune commits under. Its writes tidy records nobody typed,
 // so the editor's undo manager leaves them out, and the view does not take the
 // commit for a write from outside it.
@@ -501,8 +507,24 @@ export function resolveFile(doc, fileId, entries = null) {
   // fragment on its first character leaves one there after they sync. The
   // deleted text preceded the span's then first character, so it belongs
   // before the span.
+  // Search sorted non-overlapping spans in logarithmic time. Overlapping
+  // spans retain the old first-in-changes behavior through the fallback.
+  const spans = live.length === 0 ? [] : changes.filter((c) => c.to > c.from).sort((a, b) => a.from - b.from);
+  let nonOverlapping = true;
+  for (let i = 1; i < spans.length; i++) if (spans[i].from < spans[i - 1].to) { nonOverlapping = false; break; }
   for (const f of live) {
-    const inside = changes.find((c) => c.to > c.from && c.from < f.at && f.at < c.to);
+    let inside;
+    if (nonOverlapping) {
+      let lo = 0;
+      let hi = spans.length;
+      while (lo < hi) {
+        const mid = (lo + hi) >>> 1;
+        if (spans[mid].from < f.at) lo = mid + 1;
+        else hi = mid;
+      }
+      const candidate = spans[lo - 1];
+      if (candidate && f.at < candidate.to) inside = candidate;
+    } else inside = changes.find((c) => c.to > c.from && c.from < f.at && f.at < c.to);
     if (inside) {
       f.at = inside.from;
       f.relocated = true;
@@ -518,12 +540,13 @@ export function resolveFile(doc, fileId, entries = null) {
     } else gaps.push({ id: `gap@${f.at}`, at: f.at, fragments: [{ id: f.id, change: f.change, text: f.text, rank: f.rank, stale: f.stale }], stale: f.stale, ...(f.relocated ? { relocated: true } : {}) });
   }
   const out = [];
+  const offsets = firstGapOffsets(gaps);
   for (const c of changes) {
-    const g = gaps.find((x) => x.fragments.some((f) => f.change === c.id));
     if (c.to === c.from) {
-      if (!g) continue;
-      c.from = g.at;
-      c.to = g.at;
+      const offset = offsets.get(c.id);
+      if (offset === undefined) continue;
+      c.from = offset;
+      c.to = offset;
     }
     out.push(c);
   }
@@ -720,10 +743,12 @@ function materialize(doc, fileId, id) {
   convertLegacy(doc, fileId, legacyId);
 }
 
-function deletedOf(gaps, id) {
-  let out = "";
-  for (const g of gaps) for (const f of g.fragments) if (f.change === id) out += f.text;
-  return out;
+function deletedByChange(gaps) {
+  const deleted = new Map();
+  for (const g of gaps) for (const f of g.fragments) {
+    deleted.set(f.change, (deleted.get(f.change) ?? "") + f.text);
+  }
+  return deleted;
 }
 
 /**
@@ -738,7 +763,8 @@ function deletedOf(gaps, id) {
  */
 export function resolveChanges(doc, fileId, entries = null) {
   const { changes, gaps } = resolveFileCached(doc, fileId, entries);
-  return changes.map(({ stale, staleStart, staleEnd, hasCursor, legacy, ...c }) => ({ ...c, deleted: deletedOf(gaps, c.id) }));
+  const deleted = gaps.length ? deletedByChange(gaps) : null;
+  return changes.map(({ stale, staleStart, staleEnd, hasCursor, legacy, ...c }) => ({ ...c, deleted: deleted?.get(c.id) ?? "" }));
 }
 
 /**
@@ -1116,8 +1142,7 @@ export function writtenState(doc, plan, written, before, edits) {
     fragments.sort(byRank);
     gaps.push({ id: `gap@${at}`, at, fragments, stale: fragments.some((f) => f.stale) });
   }
-  const first = new Map();
-  for (const g of gaps) for (const f of g.fragments) if (!first.has(f.change)) first.set(f.change, g.at);
+  const first = firstGapOffsets(gaps);
   const changes = [];
   for (const { state: _state, emptied: _emptied, ...c } of plan.changes.filter((x) => x.state !== "removed")) {
     const out = { ...c, stale: c.stale ?? false, staleStart: c.staleStart ?? false, staleEnd: c.staleEnd ?? false, hasCursor: c.hasCursor === true || c.to > c.from };
