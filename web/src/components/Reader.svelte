@@ -2241,7 +2241,8 @@
   function previewRefsFor(path) {
     if (!previewRefs || !path) return null;
     if (path === previewRefs.main) return previewRefs.table;
-    const texts = liveTreeNow().texts;
+    // Read untracked: the editor's prop must not re-run this walk on every keystroke.
+    const texts = untrack(() => liveTreeNow().texts);
     return previewTarget({ open: path, locked: null, texts }).path === previewRefs.main ? previewRefs.table : null;
   }
 
@@ -3156,7 +3157,8 @@
       if (!mayEdit) renderedProjectDigest = projectDigest || "";
     },
     onRefs: (table, { main }) => {
-      previewRefs = { main, table };
+      // A page with no table (a partial LaTeX pass, LaTeXML) keeps the last one for the same file.
+      if (table || main !== previewRefs?.main) previewRefs = { main, table };
     },
     onEmpty: () => {
       painted.reset({ empty: true });

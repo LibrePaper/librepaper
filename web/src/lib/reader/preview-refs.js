@@ -148,7 +148,7 @@ function singleCitationText(inner) {
 
 /** "1" for a numbered entry, "Author Year" for an author-year entry, else null. */
 function entryLabel(text) {
-  const numbered = /^\[(\d{1,4})\]/.exec(text) ?? /^(\d{1,4})\.\s/.exec(text);
+  const numbered = /^\[(\d{1,4})\]/.exec(text) ?? /^(\d{1,3})\.\s/.exec(text);
   if (numbered) return numbered[1];
   const comma = text.indexOf(",");
   if (comma <= 0) return null;
