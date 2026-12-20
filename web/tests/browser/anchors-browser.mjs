@@ -56,7 +56,7 @@ const REMARK = "remark";
 const COMMENT_NOTES = "comment-remark";
 const wait = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
 
-window.anchorsBrowserCheck = async () => {
+window.anchorsBrowserCheck = async (paddedPaste = false) => {
   const value = joinSession({ send: () => {}, mayEdit: true });
   const fileId = value.addText("paper.md", TEXT);
   const notesId = value.addText("notes.md", NOTES);
@@ -92,19 +92,21 @@ window.anchorsBrowserCheck = async () => {
     return { text: body(), from: found.from, to: found.to, status: statusOf(value.doc, found) };
   };
 
-  // Cut the paragraph that holds the word: select it, then delete it as Cut does.
-  const cutFrom = TEXT.indexOf("The second");
-  const cutTo = TEXT.indexOf("Third");
+  // The padded paste variant cuts exactly the anchored text.
+  const cutFrom = paddedPaste ? from : TEXT.indexOf("The second");
+  const cutTo = paddedPaste ? to : TEXT.indexOf("Third");
   const moved = TEXT.slice(cutFrom, cutTo);
   view.dispatch({ selection: { anchor: cutFrom, head: cutTo } });
   view.dispatch({ changes: { from: cutFrom, to: cutTo }, selection: { anchor: cutFrom }, userEvent: "delete.cut" });
   await tick();
   const cut = place();
 
-  // Paste it at the end. A second apart from the cut, so undo takes the paste alone.
+  // Separate the undo entries. The padded paste inserts the text before the
+  // next paragraph and adds a space that was not part of the cut.
   await wait(1100);
-  const end = view.state.doc.length;
-  view.dispatch({ changes: { from: end, insert: moved }, selection: { anchor: end + moved.length }, userEvent: "input.paste" });
+  const pasteAt = paddedPaste ? cut.text.indexOf("Third") : view.state.doc.length;
+  const insert = paddedPaste ? moved + " " : moved;
+  view.dispatch({ changes: { from: pasteAt, insert }, selection: { anchor: pasteAt + insert.length }, userEvent: "input.paste" });
   await tick();
   const pasted = place();
 
@@ -114,6 +116,12 @@ window.anchorsBrowserCheck = async () => {
   await component.editCommand("undo");
   await tick();
   const undone = place();
+  if (paddedPaste) {
+    component.$destroy();
+    value.leave();
+    host.remove();
+    return { original: TEXT, cut, pasteAt, pasted, pasteUndone, undone };
+  }
 
   // Delete the passage with tracking on: the change is pending, and so is the comment.
   component.startTracking();
@@ -288,6 +296,22 @@ try {
   assert.equal(result.undone.status, "exact", "undo did not bring the comment back exact");
   assert.equal(result.undone.from, result.original.indexOf(word), "undo did not return the comment to its word");
   assert.equal(result.undone.to, result.original.indexOf(word) + word.length);
+
+  const padded = await evaluate("anchorsBrowserCheck(true)");
+  const cutWithPadding = padded.original.replace(word, "");
+  assert.equal(padded.cut.text, cutWithPadding);
+  assert.equal(padded.cut.status, "deleted");
+  const expectedPaste = cutWithPadding.slice(0, padded.pasteAt) + word + " " + cutWithPadding.slice(padded.pasteAt);
+  assert.deepEqual(padded.pasted, {
+    text: expectedPaste, from: padded.pasteAt, to: padded.pasteAt + word.length, status: "exact",
+  });
+  assert.equal(padded.pasteUndone.text, cutWithPadding);
+  assert.equal(padded.pasteUndone.status, "deleted");
+  const originalFrom = padded.original.indexOf(word);
+  assert.deepEqual(padded.undone, {
+    text: padded.original, from: originalFrom, to: originalFrom + word.length, status: "exact",
+  });
+
   assert.equal(result.deleted.indexLoaded, true, "the rejection must exercise the loaded anchor index");
   assert.equal(result.deleted.changes, 1, "the tracked deletion did not record one change");
   assert.equal(result.deleted.status, "pending_deletion", "a tracked deletion of the passage did not leave the comment pending");
