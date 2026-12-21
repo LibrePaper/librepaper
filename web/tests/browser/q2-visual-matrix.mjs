@@ -235,6 +235,30 @@ async function tutorialFigureAndInclude(page) {
     "typing in included output does not write any project file");
 }
 
+async function quartoPreambleHost(page) {
+  const preamble = '---\ntitle: "Old title"\nformat: html\n---';
+  const body = "Body stays exactly as authored.\n\nSecond paragraph.\n";
+  let source = preamble + "\n\n" + body;
+  const paper = await open(page, "quarto", source);
+  await paper.getByRole("heading", { name: "Old title", exact: true }).waitFor();
+
+  const hostPencil = page.locator('[data-source-object="preamble"] button');
+  assert.equal(await paper.locator('[data-source-object="preamble"] button').count(), 0,
+    "the YAML pencil is hosted outside the ProseMirror page");
+  assert.equal(await hostPencil.count(), 1, "YAML front matter has one host pencil");
+  const nextPreamble = '---\ntitle: "New title"\nformat: html\neditor: visual\n---';
+  source = await editOverlay(page, hostPencil, source, preamble, nextPreamble);
+  assert.equal(await read(page), nextPreamble + "\n\n" + body,
+    "editing YAML preserves the body bytes exactly");
+  await paper.getByRole("heading", { name: "New title", exact: true }).waitFor();
+
+  const noYaml = await open(page, "quarto", "Body without YAML.\n");
+  assert.equal(await noYaml.locator('[data-source-object="preamble"] button').count(), 0,
+    "a document without YAML has no ProseMirror preamble pencil");
+  assert.equal(await page.locator('[data-source-object="preamble"] button').count(), 0,
+    "a document without YAML has no host preamble pencil");
+}
+
 async function sourceFallback(page) {
   const source = "## Fallback fixture\n\nPlain stable prose.\n\n**outer *inner prose***\n";
   const before = await page.evaluate(() => window.q2WorkerPosts);
@@ -765,6 +789,7 @@ export async function checkQ2Visual(page, mode) {
     await scenario(page, "editing", interactions);
     await scenario(page, "Vim keys", vimKeys);
     await scenario(page, "Source fallback", sourceFallback);
+    await scenario(page, "Quarto preamble host", quartoPreambleHost);
     await scenario(page, "tutorial figure and include pencils", tutorialFigureAndInclude);
     await scenario(page, "includes and saved results", includedAndSaved);
     await scenario(page, "explicit HTML and legacy knitr", htmlTargetAndKnitr);

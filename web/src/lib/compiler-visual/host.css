@@ -86,3 +86,13 @@
   position: relative;
   .pmv2-link-source { position: absolute; inset-inline-end: .4rem; top: 0; }
 }
+
+.pm-paper .compiler-preamble-source button {
+  padding: .15rem .5rem;
+  border-radius: .35rem;
+  color: var(--pm-accent, var(--color-brand, LinkText));
+  background: var(--lp-code-bg);
+  font: 500 .8rem/1.5 var(--lp-sans, sans-serif);
+  cursor: pointer;
+}
+.pm-paper .compiler-preamble-source button::before { content: "✎ "; }

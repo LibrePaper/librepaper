@@ -205,6 +205,25 @@ for (const [format, title] of Object.entries(titles)) {
   });
 }
 
+for (const format of process.env.UX_Q2 === "1" ? ["quarto"] : ["markdown"]) {
+  const body = tutorial(format);
+  const before = "bibliography-style: apa";
+  const after = "bibliography-style: chicago-author-date";
+  cases.push({
+    id: "workflow-10-preamble-bibliography-style",
+    format,
+    body,
+    expected: replace(body, before, after),
+    async run(ctx) {
+      const hostPencil = ctx.page.locator('[data-source-object="preamble"] button');
+      assert.equal(await ctx.paper.locator('[data-source-object="preamble"] button').count(), 0,
+        "the YAML pencil is hosted outside the ProseMirror page");
+      await apply(ctx, hostPencil, body.slice(0, body.indexOf("---", 4) + 3),
+        body.slice(0, body.indexOf("---", 4) + 3).replace(before, after));
+    },
+  });
+}
+
 function insertBeforeScience(format, body, prose) {
   const target = format === "latex" ? tex`\section{A small scientific example}` :
     format === "typst" ? "== A small scientific example" :

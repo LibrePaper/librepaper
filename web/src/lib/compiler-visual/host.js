@@ -23,6 +23,8 @@ import { formatPlan, toolbarState, pendingHeading, isMarkCommand } from "./forma
 import { createSearch } from "../prosemirror-shared/search.js";
 import { visualVim } from "../prosemirror-shared/vim.js";
 import { visualShortcuts } from "./shortcuts.js";
+import { bindSourceControl } from "../prosemirror-shared/source-control.js";
+import { m } from "../paraglide/messages.js";
 import "katex/dist/katex.min.css";
 import "../prosemirror-v2/render.css";
 import "../prosemirror-v2/view.css";
@@ -151,6 +153,33 @@ export function createCompilerEditor(host, {
       return applyLocalSource(accepted.source, plan);
     },
   });
+
+  // Keep metadata outside the editable projection and out of copied prose.
+  const preamble = document.createElement("div");
+  preamble.className = "compiler-preamble-source";
+  preamble.dataset.sourceObject = "preamble";
+  const preambleButton = document.createElement("button");
+  preambleButton.textContent = m.folds_preamble();
+  preambleButton.title = m.pm_edit_source();
+  preamble.append(preambleButton);
+  function preambleRange() {
+    if (format !== "markdown" && format !== "quarto") return null;
+    const open = /^\uFEFF?---[ \t]*\r?\n/.exec(source);
+    if (!open) return null;
+    const close = /^(?:---|\.\.\.)[ \t]*\r?$/gm;
+    close.lastIndex = open[0].length;
+    const end = close.exec(source);
+    return end && { from: Number(source.startsWith("\uFEFF")), to: end.index + end[0].replace(/\r$/, "").length };
+  }
+  function updatePreamble() {
+    if (!preambleRange()) preamble.remove();
+    else if (!preamble.parentNode) host.insertBefore(preamble, pane.view.dom);
+  }
+  bindSourceControl(preambleButton, () => {
+    const range = preambleRange();
+    if (range && canRunCommands()) overlay.open(range.from, range.to, null);
+  });
+  preambleButton.setAttribute("aria-label", m.folds_preamble());
 
   function publishSelection() {
     if (ime.active) return;
@@ -292,6 +321,7 @@ export function createCompilerEditor(host, {
       if (newerSelection) restore = newerSelection;
       pane.reconcile(doc, runs, input, edges);
       locked = false;
+      updatePreamble();
       // A new block or mark can leave the numeric selection unchanged.
       // The PM selection listener won't fire in that case.
       if (restore) {
@@ -427,6 +457,7 @@ export function createCompilerEditor(host, {
       stop?.();
       detachIme();
       overlay.destroy();
+      preamble.remove();
       pane.destroy();
     },
   };
