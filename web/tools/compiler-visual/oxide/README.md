@@ -1,11 +1,12 @@
 # Local LaTeXML trial
 
-From this directory, use the local fork containing the observer commit pinned by `oxide.ref`. Building needs Rust 1.100.1, libxml2 and libxslt development libraries, libclang, TeX and cached Cargo dependencies. The output directory must allow execution.
+From this directory, clone the fork containing the observer commit pinned by `oxide.ref`. Building needs Rust 1.100.1, libxml2 and libxslt development libraries, libclang, TeX and cached Cargo dependencies. The output directory must allow execution.
 
 ```sh
-export OXIDE=/home/vincent/repos/librepaper/wt-oxide-observers
-export OXIDE_BUILD_ROOT=/dev/shm/lp-observers-native
-export LATEXML_DUMP_DIR=/tmp/lp-visual-example/dumps
+scratch=$(mktemp -d)
+export OXIDE="$scratch/latexml-oxide"
+git clone --branch compiler-observers "$(sed -n 's/^repository=//p' oxide.ref)" "$OXIDE"
+export OXIDE_BUILD_ROOT="$scratch/build"
 bash build.sh
 LP_OXIDE_ORIGIN=http://127.0.0.1:4186 bun server.mjs demo.json
 ```

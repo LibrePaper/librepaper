@@ -5,7 +5,7 @@ Production builds leave these flags unset and keep the pinned renderers. The fla
 - `LP_COMPILER_VISUAL` enables the Markdown, Typst and authored HTML trial. Visual and HTML Preview can share a compiler result. Source ranges must be verified before a write.
 - `LP_Q2=1` independently enables Q2 for browser Quarto HTML drafts. Full source locations are off. Quarto Visual, local execution, saved results and PDF retain their existing paths. Unsupported drafts can fall back, so check which worker replied.
 - `LP_RENDER_CACHE=1` enables the render-cache trial at runtime. It uses the existing `LP_COMPILER_VISUAL` build and the optional `LP_Q2` worker. The existing `shareResults` preference controls uploads. Document readers can retrieve the matching draft.
-- `LP_OXIDE` adds the [native LaTeXML demo](oxide/README.md) to the compiler trial on loopback. The unsandboxed compiler accepts a trusted fixture with reviewed prose slots. Each changed input triggers a full conversion. This gives no evidence about WASM performance.
+- `LP_OXIDE` adds the [native LaTeXML demo](oxide/README.md) to the compiler trial on loopback. The unsandboxed compiler accepts a trusted fixture with reviewed prose slots. Each changed input triggers a full conversion. The [standalone WASM trial](WASM-NOTES.md) measures browser compilation separately.
 
 ## Build locally
 
