@@ -18,6 +18,7 @@ import { typstEdges, typedCall } from "./typst-edges.js";
 import { toggleTyping } from "./pending-style.js";
 import { createObjectClipboard } from "./object-clipboard.js";
 import { surface } from "./surface.js";
+import { codeBlockTargets } from "./code-block.js";
 import { insertPlan } from "./insert.js";
 import { formatPlan, toolbarState, pendingHeading, isMarkCommand } from "./format.js";
 import { createSearch } from "../prosemirror-shared/search.js";
@@ -326,7 +327,12 @@ export function createCompilerEditor(host, {
       const doc = new DOMParser().parseFromString(page.html, "text/html");
       const { runs, stats } = validate(doc, page.map, input);
       const edges = page.map && typstEdges(doc, runs, input);
-      if (!stats.editableBytes && !stats.includedBytes && !edges?.size) {
+      const noText = !stats.editableBytes && !stats.includedBytes && !edges?.size;
+      const q2Code = noText && q2 && codeBlockTargets(doc, input, runs, () => null).size > 0;
+      const q2Saved = noText && q2 && Array.isArray(page.map?.cells) &&
+        page.map.cells.length === doc.querySelectorAll(".lp-cell-output").length &&
+        page.map.cells.some(cell => cell?.file === input.active);
+      if (noText && !q2Code && !q2Saved) {
         // During typing the current local projection can retain the caret
         // even when the compiler temporarily emits no writable literals.
         if (locked || format === "latex" || q2) fallback();
@@ -339,7 +345,7 @@ export function createCompilerEditor(host, {
       const newerSelection = readPendingSelection?.();
       readPendingSelection = null;
       if (newerSelection) restore = newerSelection;
-      pane.reconcile(doc, runs, input, edges);
+      pane.reconcile(doc, runs, q2 ? { ...input, savedCells: page.map?.cells } : input, edges);
       locked = false;
       updatePreamble();
       // A new block or mark can leave the numeric selection unchanged.

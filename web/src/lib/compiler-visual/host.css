@@ -6,13 +6,53 @@
 .pm-paper .compiler-visual :is(ul, ol) { list-style-type: revert; }
 
 .pm-paper .compiler-visual .compiler-source-block { position: relative; height: 0; }
+.pm-paper .compiler-visual :is(.compiler-source-block, .compiler-source-inline) button {
+  box-sizing: border-box;
+  border: 0;
+  border-radius: .3rem;
+  color: var(--pm-accent, var(--color-brand, LinkText));
+  background: var(--lp-code-bg, Canvas);
+  cursor: pointer;
+  line-height: 1;
+  text-align: center;
+  transition: background-color .12s ease, color .12s ease;
+}
+.pm-paper .compiler-visual :is(.compiler-source-block, .compiler-source-inline) button:hover,
+.pm-paper .compiler-visual :is(.compiler-source-block, .compiler-source-inline) button:focus-visible {
+  color: var(--pm-accent, var(--color-brand, LinkText));
+  background: color-mix(in srgb, var(--pm-accent, var(--color-brand, LinkText)) 14%, var(--lp-code-bg, Canvas));
+}
+.pm-paper .compiler-visual :is(.compiler-source-block, .compiler-source-inline) button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+.pm-paper .compiler-visual :is(.compiler-source-block, .compiler-source-inline) svg {
+  display: block;
+  inline-size: .9rem;
+  block-size: .9rem;
+  margin: auto;
+  pointer-events: none;
+}
 .pm-paper .compiler-visual .compiler-source-block .pmv2-figure-source {
   inset-inline-start: 0;
   z-index: 1;
   user-select: none;
+  min-inline-size: 1.5rem;
+  min-block-size: 1.5rem;
+  padding: .3rem;
 }
-.pm-paper .compiler-visual .compiler-source-block .pmv2-figure-source::before { content: "✎"; }
-.pm-paper .compiler-visual .compiler-source-inline { vertical-align: baseline; user-select: none; }
+.pm-paper .compiler-visual .pmv2-link-source::before { content: none; }
+.pm-paper .compiler-visual .compiler-source-inline {
+  vertical-align: baseline;
+  user-select: none;
+}
+.pm-paper .compiler-visual .compiler-source-inline .pmv2-link-source {
+  margin-inline-start: .25em;
+  min-inline-size: 1.35em;
+  min-block-size: 1.35em;
+  padding: .18em;
+  vertical-align: -.15em;
+}
 
 /* The projection puts standalone images in their own textblocks. Keep the
    image, source control, and ProseMirror's trailing break on zero text lines. */
@@ -85,6 +125,10 @@
 .pm-paper .compiler-visual [data-source-object="q2-include"] {
   position: relative;
   .pmv2-link-source { position: absolute; inset-inline-end: .4rem; top: 0; }
+}
+.pm-paper .compiler-visual [data-source-object="q2-include"] .pmv2-link-source {
+  color: var(--lp-muted, var(--color-muted, currentColor));
+  background: color-mix(in srgb, var(--lp-muted, currentColor) 10%, var(--lp-code-bg, Canvas));
 }
 
 .pm-paper .compiler-preamble-source button {

@@ -429,6 +429,136 @@ async function includedAndSaved(page) {
   await editOverlay(page, citation, source, "[@smith2020]", "[@smith2020, p. 12]");
 }
 
+async function tutorialChunkPencils(page) {
+  const tutorialUrl = new URL("../../../docs/examples/tutorial-quarto/librepaper.qmd", import.meta.url);
+  const chapterUrl = new URL("../../../docs/examples/tutorial-quarto/sections/rendering.qmd", import.meta.url);
+  const bibUrl = new URL("../../../docs/examples/tutorial-quarto/references.bib", import.meta.url);
+  const sourceFile = await readFile(tutorialUrl, "utf8");
+  const chapter = await readFile(chapterUrl, "utf8");
+  const bibliography = await readFile(bibUrl, "utf8");
+  const hiddenChunk = [
+    "```{r}",
+    "#| label: hidden-check",
+    "#| echo: false",
+    "cat(\"hidden result\")",
+    "```",
+  ].join("\n");
+  const pythonChunk = [
+    "```{python}",
+    "#| label: python-check",
+    "print(\"python result\")",
+    "```",
+  ].join("\n");
+  let source = sourceFile;
+  const files = {
+    ...project,
+    "sections/rendering.qmd": chapter,
+    "references.bib": bibliography,
+  };
+  const saved = { version: 1, path: "paper.qmd", cells: [
+    { label: "hidden-check", fingerprint: "hidden-run", html: "<p>Hidden saved result</p>" },
+    { label: "python-check", fingerprint: "python-run", html: "<p>Python saved result</p>" },
+  ] };
+  const onePixel = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jHsQAAAAASUVORK5CYII=";
+  const imageDigest = createHash("sha256").update(Buffer.from(onePixel, "base64")).digest("hex");
+  let paper = await open(page, "quarto", source, files, {
+    testAssets: { "librepaper-icon.png": { base64: onePixel, digest: imageDigest } },
+  });
+  await paper.locator('img[alt="The LibrePaper icon"]:not(.ProseMirror-separator)').waitFor();
+  await paper.getByText("Where rendering happens", { exact: true }).waitFor();
+
+  let chunks = paper.locator('[data-source-object="code-block"] button');
+  assert.equal(await chunks.count(), 1, "tutorial has the original R chunk pencil");
+  const originalChunk = [
+    "```{r}",
+    "values <- c(2, 4, 6, 8)",
+    "data.frame(statistic = c(\"Mean\", \"Sample size\"),",
+    "           value = c(mean(values), length(values)))",
+    "```",
+  ].join("\n");
+  const changedChunk = originalChunk.replace("c(2, 4, 6, 8)", "c(10, 20, 30, 40)");
+  source = await editOverlay(page, chunks.nth(0), source, originalChunk, changedChunk);
+  assert.equal(await read(page), source, "editing the tutorial R chunk preserves the exact full source");
+  source = `${source.trimEnd()}\n\n${hiddenChunk}\n\n${pythonChunk}\n`;
+
+  await page.evaluate(record => window.saveQuartoResults("paper.qmd", record), saved);
+  paper = await open(page, "quarto", source, files, {
+    savedQuarto: true,
+    testAssets: { "librepaper-icon.png": { base64: onePixel, digest: imageDigest } },
+  });
+  await paper.locator('img[alt="The LibrePaper icon"]:not(.ProseMirror-separator)').waitFor();
+  await paper.getByText("Where rendering happens", { exact: true }).waitFor();
+  await paper.getByText("Hidden saved result", { exact: true }).waitFor();
+  await paper.getByText("Python saved result", { exact: true }).waitFor();
+  assert.equal(await paper.locator("pre code").filter({ hasText: 'cat(\"hidden result\")' }).count(), 0,
+    "echo:false hides the hidden chunk source from rendered Visual");
+  chunks = paper.locator('[data-source-object="code-block"] button');
+  assert.equal(await chunks.count(), 3, "saved tutorial still has all three chunk pencils");
+
+  const changedHidden = hiddenChunk.replace("hidden result", "hidden result changed");
+  source = await editOverlay(page, chunks.nth(1), source, hiddenChunk, changedHidden);
+  assert.equal(await read(page), source, "editing echo:false uses the complete chunk source");
+
+  const changedPython = pythonChunk.replace("python result", "python result changed");
+  source = await editOverlay(page, chunks.nth(2), source, pythonChunk, changedPython);
+  assert.equal(await read(page), source, "editing a plain Python label uses the complete chunk source");
+  assert.equal(await page.evaluate(() => window.fileText(window.testFileId("paper.qmd"))), source,
+    "all chunk edits stay in the tutorial source file");
+}
+
+async function adjacentExecutableChunkPencils(page) {
+  const rChunk = [
+    "```{r}",
+    "value <- 1",
+    "```",
+  ].join("\n");
+  let source = `${rChunk}\n\n${rChunk}\n`;
+  let paper = await open(page, "quarto", source);
+  let pencils = paper.locator('[data-source-object="code-block"] button');
+  assert.equal(await pencils.count(), 2, "two adjacent R chunks each have a pencil");
+
+  const secondChunk = [
+    "```{r}",
+    "value <- 2",
+    "```",
+  ].join("\n");
+  await pencils.nth(1).click();
+  const dialog = page.locator("dialog.pmv2-source-overlay[open]");
+  assert.equal(await dialog.locator("textarea").inputValue(), rChunk);
+  await dialog.locator("textarea").fill(secondChunk);
+  await dialog.locator('[data-pmv2-object="apply"]').click();
+  await dialog.waitFor({ state: "hidden" });
+  assert.equal(await read(page), `${rChunk}\n\n${secondChunk}\n`,
+    "only the second identical chunk changes and the trailing newline survives");
+
+  const before = "Literal paragraph before the executable chunks.";
+  const after = "Literal paragraph after the executable chunks.";
+  const pythonChunk = [
+    "```{python}",
+    "value = 1",
+    "```",
+  ].join("\n");
+  const rBetween = [
+    "```{r}",
+    "value <- 3",
+    "```",
+  ].join("\n");
+  source = `${before}\n\n${rBetween}\n\n${pythonChunk}\n\n${after}\n`;
+  paper = await open(page, "quarto", source);
+  await paper.getByText(before, { exact: true }).waitFor();
+  await paper.getByText(after, { exact: true }).waitFor();
+  pencils = paper.locator('[data-source-object="code-block"] button');
+  assert.equal(await pencils.count(), 2, "adjacent R and Python fences each have a pencil");
+  const changedR = rBetween.replace("value <- 3", "value <- 30");
+  source = await editOverlay(page, pencils.nth(0), source, rBetween, changedR);
+  assert.equal(await read(page), source, "R overlay preserves the literal paragraphs and exact source");
+  const changedPython = pythonChunk.replace("value = 1", "value = 10");
+  source = await editOverlay(page, pencils.nth(1), source, pythonChunk, changedPython);
+  assert.equal(await read(page), source, "Python overlay preserves the literal paragraphs and exact source");
+  assert.ok(source.startsWith(`${before}\n\n`) && source.endsWith(`${after}\n`),
+    "both literal paragraphs remain byte-exact around the fences");
+}
+
 async function artifact(page) {
   const published = [];
   const paired = await page.evaluate(async () => {
@@ -843,6 +973,8 @@ export async function checkQ2Visual(page, mode) {
     await scenario(page, "preamble overlay sizing", preambleOverlaySizing);
     await scenario(page, "tutorial figure and include pencils", tutorialFigureAndInclude);
     await scenario(page, "includes and saved results", includedAndSaved);
+    await scenario(page, "tutorial chunk pencils", tutorialChunkPencils);
+    await scenario(page, "adjacent executable chunk pencils", adjacentExecutableChunkPencils);
     await scenario(page, "explicit HTML and legacy knitr", htmlTargetAndKnitr);
   }
   if (mode !== "matrix") await scenario(page, "benchmark", benchmark);

@@ -52,6 +52,33 @@ function latexVerbatim(block, file, source, runs) {
   return { from, to: from + match[2].length };
 }
 
+function quartoSibling(element, last) {
+  for (let parent = element; parent && parent !== element.ownerDocument.body; parent = parent.parentElement) {
+    const next = last ? parent.previousElementSibling : parent.nextElementSibling;
+    if (next) return next;
+  }
+  return null;
+}
+
+function quartoEdgeElement(element, last) {
+  if (element?.matches("p,h1,h2,h3,h4,h5,h6")) return element;
+  if (!element?.matches("section")) return null;
+  const children = [...element.children].filter(child => child.matches("p,h1,h2,h3,h4,h5,h6"));
+  return last ? children.at(-1) ?? null : children[0] ?? null;
+}
+
+function quartoEdge(element, last, file, runs) {
+  element = quartoEdgeElement(element, last);
+  if (!element) return null;
+  const walker = element.ownerDocument.createTreeWalker(element, 4);
+  let node = walker.nextNode();
+  if (last && node) while (walker.nextNode()) node = walker.currentNode;
+  const run = runs.get(node)?.at(last ? -1 : 0);
+  if (!run?.editable || run.origin !== "literal" || run.file !== file ||
+      (last ? run.end !== node.length : run.start !== 0)) return null;
+  return last ? run.to : run.from;
+}
+
 function quartoFence(block, file, source, runs) {
   if (block.closest(".cell-output,.cell-outputs,.lp-cell-output,.lp-inline-output")) return null;
   const outer = block.closest(".cell") ?? block.closest(".code-copy-outer-scaffold") ??
@@ -60,32 +87,62 @@ function quartoFence(block, file, source, runs) {
 
   // Only a single fence filling the gap between two verified siblings
   // can authorize a source overlay without block-level compiler locations.
-  function edge(element, last) {
-    if (!element?.matches("p,h1,h2,h3,h4,h5,h6")) return null;
-    const walker = element.ownerDocument.createTreeWalker(element, 4);
-    let node = walker.nextNode();
-    if (last && node) while (walker.nextNode()) node = walker.currentNode;
-    const run = runs.get(node)?.at(last ? -1 : 0);
-    if (!run?.editable || run.origin !== "literal" || run.file !== file ||
-        (last ? run.end !== node.length : run.start !== 0)) return null;
-    return last ? run.to : run.from;
-  }
-
-  const lo = edge(outer.previousElementSibling, true);
-  const hi = edge(outer.nextElementSibling, false);
+  const lo = quartoEdge(quartoSibling(outer, true), true, file, runs);
+  const hi = quartoEdge(quartoSibling(outer, false), false, file, runs);
   if (lo == null || hi == null || lo >= hi) return null;
   const gap = source.slice(lo, hi);
-  const match = /^([ \t]*(?:\r?\n[ \t]*){2,})((`{3,}|~{3,})[^\r\n]*\r?\n[\s\S]*?\r?\n\3)[ \t]*(?:\r?\n[ \t]*){2,}$/.exec(gap);
+  const match = /^([ \t]*(?:\r?\n[ \t]*){2,})((`{3,}|~{3,})[^\r\n]*\r?\n[\s\S]*?\r?\n\3)[ \t]*(?:\r?\n[ \t]*){2,}(?: {0,3}#{1,6}[ \t]+)?$/.exec(gap);
   if (!match) return null;
   const raw = match[2];
+  if (!verifiedQuartoCode(block, raw, file)) return null;
+  const from = lo + match[1].length;
+  return { from, to: from + raw.length };
+}
+
+export function verifiedQuartoCode(block, raw, file) {
   const output = block.textContent;
   if (!fenced(raw, false, output)) {
     const [cell, extra] = parseQuarto(raw, { path: file }).cells;
     if (!cell || extra || cell.sourceStart !== 0 || cell.sourceEnd !== raw.length ||
-        (output !== cell.code && output !== cell.code + "\n")) return null;
+        (output !== cell.code && output !== cell.code + "\n")) return false;
   }
-  const from = lo + match[1].length;
-  return { from, to: from + raw.length };
+  return true;
+}
+
+// Associate adjacent executable scaffolds with a contiguous parsed cell group.
+// Both boundaries must be verified prose edges (or actual file boundaries).
+function quartoExecutableGroups(blocks, file, source, runs) {
+  const candidates = blocks.filter(block => block.closest(".code-copy-outer-scaffold") === block.parentElement &&
+    !block.closest(".cell-output,.cell-outputs,.lp-cell-output,.lp-inline-output"));
+  const groups = [];
+  for (let i = 0; i < candidates.length;) {
+    let end = i + 1;
+    while (end < candidates.length && candidates[end - 1].parentElement.nextElementSibling === candidates[end].parentElement) end++;
+    groups.push(candidates.slice(i, end));
+    i = end;
+  }
+  const result = new Map();
+  for (const group of groups) {
+    const left = quartoSibling(group[0].parentElement, true);
+    const right = quartoSibling(group.at(-1).parentElement, false);
+    const lo = left ? quartoEdge(left, true, file, runs) : 0;
+    const hi = right ? quartoEdge(right, false, file, runs) : source.length;
+    if (lo == null || hi == null || lo > hi) continue;
+    const parsed = parseQuarto(source.slice(lo, hi), { path: file }).cells;
+    if (parsed.length !== group.length) continue;
+    if (!/^[ \t\r\n]*(?:#{1,6}[ \t]+)?$/.test(source.slice(lo + parsed.at(-1).sourceEnd, hi))) continue;
+    let valid = true;
+    for (let i = 0; i < group.length; i++) {
+      const cell = parsed[i];
+      const raw = source.slice(lo + cell.sourceStart, lo + cell.sourceEnd).replace(/\r?\n$/, "");
+      if (!verifiedQuartoCode(group[i], raw, file) ||
+          (i && !/^[ \t\r\n]*$/.test(source.slice(lo + parsed[i - 1].sourceEnd, lo + cell.sourceStart)))) valid = false;
+      if (i === 0 && !/^[ \t\r\n]*$/.test(source.slice(lo, lo + cell.sourceStart))) valid = false;
+      result.set(group[i], { from: lo + cell.sourceStart, to: lo + cell.sourceStart + raw.length });
+    }
+    if (!valid) for (const block of group) result.delete(block);
+  }
+  return result;
 }
 
 export function codeBlockTargets(doc, project, runs, locateHtml = htmlElements(project.texts[project.active || project.main])) {
@@ -118,6 +175,11 @@ export function codeBlockTargets(doc, project, runs, locateHtml = htmlElements(p
       child?.localName === "code" && child === block.lastElementChild ? child : block);
     if (!location) continue;
     if (fenced(source.slice(location.from, location.to), typst, block.textContent)) pending.set(block, location);
+  }
+  if (quarto) {
+    for (const [block, location] of quartoExecutableGroups(blocks, file, source, runs)) {
+      if (!pending.has(block)) pending.set(block, location);
+    }
   }
   for (const [block, location] of pending) {
     if ("duplicate" in location && location.duplicate) continue;

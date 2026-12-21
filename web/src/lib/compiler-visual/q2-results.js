@@ -130,12 +130,12 @@ export async function q2ResultsDraft(tree, render) {
     const edits = new Map();
     const placements = new Map();
     const nonce = globalThis.crypto.randomUUID();
-    const add = (file, from, to, inline, entry) => {
+    const add = (file, from, to, inline, entry, cell = null) => {
       const key = `${nonce}-${placements.size}`;
       const tag = inline ? "span" : "div";
       const fragment = entry ? savedFragment(entry.html, inline) : null;
       if (entry && !fragment) return false;
-      placements.set(key, { tag, inline, entry, fragment });
+      placements.set(key, { tag, inline, entry, fragment, cell });
       const marker = `<${tag} ${ANCHOR}="${key}">${key}</${tag}>`;
       if (!edits.has(file)) edits.set(file, []);
       edits.get(file).push({ from, to, replacement: inline ? marker : `\n\n${marker}\n\n` });
@@ -151,7 +151,9 @@ export async function q2ResultsDraft(tree, render) {
         outputs.delete(key);
         if (hide && entry && /^(?:fig|tbl|lst)-/.test(cell.label)) return null;
         if (!hide && !entry) continue;
-        if (!add(file, hide ? cell.sourceStart : cell.sourceEnd, cell.sourceEnd, false, entry)) return null;
+        const from = hide ? cell.sourceStart : cell.sourceEnd;
+        const sourceTo = cell.sourceStart + cell.source.replace(/\r?\n$/, "").length;
+        if (!add(file, from, cell.sourceEnd, false, entry, { file, from: cell.sourceStart, to: sourceTo, hidden: hide })) return null;
       }
     }
 
@@ -182,11 +184,12 @@ export async function q2ResultsDraft(tree, render) {
 
     const doc = new DOMParser().parseFromString(html, "text/html");
     const content = doc.querySelector("#quarto-document-content") ?? doc.body;
-    if (content.querySelector(".cell-output, .lp-cell-output, .lp-inline-output")) return null;
+    if (doc.querySelector(".cell-output, .lp-cell-output, .lp-inline-output")) return null;
     const anchors = [...doc.querySelectorAll(`[${ANCHOR}]`)];
     if (anchors.length !== placements.size) return null;
     const authored = htmlElements(html);
     const patches = [];
+    const cells = [];
     for (const anchor of anchors) {
       const key = anchor.getAttribute(ANCHOR);
       const placement = placements.get(key);
@@ -198,6 +201,7 @@ export async function q2ResultsDraft(tree, render) {
       if (!loc?.startTag || !loc.endTag || !html.slice(loc.startTag.startOffset, loc.startTag.endOffset).includes(key)) return null;
       placements.delete(key);
       const replacement = placement.entry ? makeOutput(doc, placement, sidecar.strings).outerHTML : "";
+      if (!placement.inline && placement.entry) cells.push(placement.cell);
       patches.push({ from: loc.startTag.startOffset, to: loc.endTag.endOffset, replacement });
     }
 
@@ -213,6 +217,7 @@ export async function q2ResultsDraft(tree, render) {
     const patched = applyPatches(html, patches);
     // A token surviving elsewhere means the renderer copied or moved an anchor.
     if (!patched || patched.text.includes(nonce)) return null;
-    return rebase(rendered, patched.text, patched.ranges, sourceRanges);
+    const result = rebase(rendered, patched.text, patched.ranges, sourceRanges);
+    return typeof result === "string" ? result : { ...result, cells };
   } catch { return null; }
 }

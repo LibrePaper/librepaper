@@ -36,9 +36,10 @@ import { typstImageTargets } from "./typst-image.js";
 import { taskEdit, taskItem, taskProjection } from "./tasks.js";
 import { richKind, richDOM } from "./rich.js";
 import { projectFrameSource } from "./html-frame.js";
-import { codeBlockTargets } from "./code-block.js";
+import { codeBlockTargets, verifiedQuartoCode } from "./code-block.js";
 import { embeddedProjectHtml } from "./shared-html.js";
 import { q2IncludeJumps } from "./q2-include.js";
+import { iconElement } from "../icons.js";
 
 /** @returns {import("prosemirror-model").NodeSpec} */
 const block = tag => ({ group: "block", content: "inline*", toDOM: () => [tag, 0] });
@@ -126,7 +127,7 @@ const indentedLine = /^[\t\n\f\r ]*[\n\r][\t\n\f\r ]*$/;
 const styles = Object.entries({ cite:"cite.ltx_cite", bibblock:".ltx_bibblock", strong:"strong,b,.ltx_font_bold", em:"em,i,.ltx_font_italic", u:"u,.ltx_underline",
   s:"del,s", sup:"sup", sub:"sub", code:"code,kbd,samp" });
 
-function richAtom(element, kind, jumps, position, images, quarto) {
+function richAtom(element, kind, jumps, position, images, quarto, sourceObject = null) {
   // Moving an unchanged drawing down a line must not remount its shadow DOM.
   // Strip navigation metadata from the copy only, leaving Preview intact.
   const copy = element.cloneNode(true);
@@ -142,7 +143,8 @@ function richAtom(element, kind, jumps, position, images, quarto) {
   }
   const math = q2Tex || element.matches("math,.ltx_equation,.ltx_equationgroup,.ltx_Math,.typst-equation,span[data-math-style]");
   const target = math ? position(element) : images.get(element) ?? false;
-  const jump = target === false ? null : jumps.push(target ?? (tex != null ? { tex } : null)) - 1;
+  const jump = sourceObject ? sourceObject.id : target === false ? null :
+    jumps.push(target ?? (tex != null ? { tex } : null)) - 1;
   return schema.node(kind === "inline" ? "richInline" : "richBlock", { html: copy.outerHTML, jump });
 }
 
@@ -179,6 +181,25 @@ function projectBody(doc, runs, project, edges) {
   }
   const codeBlocks = codeBlockTargets(doc, project, runs, locateHtml);
   const sourceObjects = new Map();
+  const savedCells = project.savedCells;
+  if (Array.isArray(savedCells)) {
+    const outputs = [...doc.querySelectorAll(".lp-cell-output")];
+    if (outputs.length === savedCells.length) {
+      for (const [index, cell] of savedCells.entries()) {
+        if (cell.file !== active) continue;
+        const target = { ...cell, raw: project.texts[cell.file].slice(cell.from, cell.to), sourceObject: "code-block" };
+        const output = outputs[index];
+        if (cell.hidden) {
+          sourceObjects.set(output, [{ id: jumps.push(target) - 1, hidden: true }]);
+        } else {
+          const scaffold = output.previousElementSibling?.matches(".code-copy-outer-scaffold")
+            ? output.previousElementSibling : null;
+          const pre = scaffold?.querySelector("pre");
+          if (pre && verifiedQuartoCode(pre, target.raw, cell.file)) codeBlocks.set(pre, target);
+        }
+      }
+    }
+  }
   for (const [caption, target] of typstCaptionTargets(doc, project, editable, images)) {
     sourceObjects.set(caption, [{ id: jumps.push(target) - 1 }]);
     editable.add(caption.parentElement);
@@ -322,7 +343,9 @@ function projectBody(doc, runs, project, edges) {
       if (child.matches(".ltx_itemize > .ltx_item > .ltx_tag_item") && child.textContent.trim() === "•") return;
       const kind = editable.has(child) ? null : richKind(child);
       if (kind === "inline") {
-        const atom = richAtom(child, kind, jumps, position, images, quarto);
+        const sourceObject = sourceObjects.get(child.parentElement)?.[0]?.hidden
+          ? sourceObjects.get(child.parentElement)[0] : null;
+        const atom = richAtom(child, kind, jumps, position, images, quarto, sourceObject);
         if (child.localName === "img") imageAtoms.add(atom);
         pending.push(atom);
         return;
@@ -333,7 +356,9 @@ function projectBody(doc, runs, project, edges) {
         // edit at its visual end cannot consume that indentation.
         if (authoredHtml && textBlock !== "pre") trimLiteralTail(/[\t\f ]*[\r\n][\t\n\f\r ]*$/);
         flush(textBlock);
-        out.push(richAtom(child, kind, jumps, position, images, quarto));
+        const sourceObject = sourceObjects.get(child.parentElement)?.[0]?.hidden
+          ? sourceObjects.get(child.parentElement)[0] : null;
+        out.push(richAtom(child, kind, jumps, position, images, quarto, sourceObject));
         return;
       }
       const tag = child.localName;
@@ -997,10 +1022,12 @@ export function surface(host, { onEdit, onHiddenComment = null, objectClipboard 
         button.title = sourceKind === "q2-include"
           ? m.markdown_widgets_include_chip({ file: jump?.target ?? "" })
           : m.pm_edit_source();
+        button.append(iconElement("pencil"));
         bindSourceControl(button, () => {
           const range = jumpRange(jumps[id], { callOnly });
           if (range) onJump({ ...range, block });
         });
+        if (sourceKind === "q2-include") button.setAttribute("aria-label", button.title);
         wrap.append(button);
         return wrap;
       }, { key: `compiler-source:${id}:${block}:${callOnly}:${sourceKind ?? ""}:${jumps[id]?.target ?? ""}`, side: -1, marks: [],

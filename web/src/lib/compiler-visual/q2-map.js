@@ -17,6 +17,16 @@ function horizontalSpace(bytes, from, to) {
   return true;
 }
 
+function verifiedCells(cells, texts) {
+  if (!Array.isArray(cells)) return [];
+  return cells.every(cell => cell && typeof cell.file === "string" &&
+    Object.hasOwn(texts, cell.file) && typeof texts[cell.file] === "string" &&
+    Number.isInteger(cell.from) && Number.isInteger(cell.to) &&
+    cell.from >= 0 && cell.from < cell.to && cell.to <= texts[cell.file].length &&
+    typeof cell.hidden === "boolean" && !/[\r\n]$/.test(texts[cell.file].slice(cell.from, cell.to)))
+    ? cells.map(({ file, from, to, hidden }) => ({ file, from, to, hidden })) : [];
+}
+
 const markGaps = new Map([
   [" <em>", [" *", " _"]],
   [" <strong>", [" **", " __"]],
@@ -27,8 +37,10 @@ const markGaps = new Map([
 // The patched writer supplies byte offsets into its final HTML and the
 // original virtual files. mapPage binds those intervals to inert parse5 text
 // nodes. The shared validator checks them again against the displayed DOM.
-export function q2Map({ html, records, paths }, { main, texts }) {
+export function q2Map({ html, records, paths, cells: pageCells }, { main, texts }) {
   const files = Object.keys(texts);
+  const cells = verifiedCells(pageCells, texts);
+  const cellSidecar = cells.length ? { cells } : {};
   const inputs = new Map();
   const pathsToFiles = Array.isArray(paths) ? paths.map(path => {
     if (typeof path !== "string" || !path.startsWith("/")) return null;
@@ -37,7 +49,7 @@ export function q2Map({ html, records, paths }, { main, texts }) {
   }) : [];
   const emissions = [];
   if (typeof html !== "string" || !(records instanceof Uint32Array) ||
-      records.length % stride !== 0) return { version: 1, files, nodes: [] };
+      records.length % stride !== 0) return { version: 1, files, nodes: [], ...cellSidecar };
   const output = encoder.encode(html);
   let previous;
   for (let i = 0; i < records.length; i += stride) {
@@ -108,5 +120,5 @@ export function q2Map({ html, records, paths }, { main, texts }) {
       }
     }
   }
-  return { version: 1, files, nodes: mapPage(html, emissions, files) };
+  return { version: 1, files, nodes: mapPage(html, emissions, files), ...cellSidecar };
 }
