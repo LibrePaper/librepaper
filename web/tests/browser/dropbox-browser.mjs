@@ -26,6 +26,7 @@ try {
     addEventListener('unhandledrejection', event => window.testErrors.push(String(event.reason)));
     window.projectChanges = [];
     window.remoteUploads = [];
+    window.expireRemote = false;
     window.remoteFiles = [{'.tag':'folder',name:'Nested',path_display:'/Projects/Nested'}];
     window.folderFailures = 1;
     window.nestedFiles = [
@@ -49,6 +50,7 @@ try {
       if (path === 'https://api.dropboxapi.com/2/users/get_current_account') return json({account_id:'db-user'});
       if (path === 'https://api.dropboxapi.com/2/files/list_folder') {
         const args=JSON.parse(init.body);
+        if (window.expireRemote) return json({error:{'.tag':'invalid_access_token'}},401);
         if (window.folderFailures-- > 0) return json({error:{'.tag':'temporary'}},503);
         return json({entries:args.path==='/Projects/Nested' ? window.nestedFiles : window.remoteFiles, has_more:false});
       }
@@ -159,6 +161,24 @@ try {
   await until('successful transfer and refreshed preview',()=>q('window.projectChanges.length===1 && window.remoteUploads.length===12 && document.querySelectorAll(".dropbox-changes li").length===1'));
   assert.equal(await q('Boolean(document.querySelector("[role=dialog]"))'),false,'ordinary sync has no routine confirmation');
   assert.equal(await q('document.querySelector(".dropbox-changes .path").textContent.trim()'),'conflict.md','skipped conflict remains visible after successful transfers');
+  await q('window.nestedFiles=window.nestedFiles.filter(file=>!file.path_display.endsWith("/remote.md"))');
+  const writesBeforeDelete=await q('window.projectChanges.length');
+  await q('document.querySelector(".dropbox-header button").click()');
+  await until('remote deletion found',()=>q('[...document.querySelectorAll(".dropbox-changes .path")].some(path=>path.textContent.trim()==="remote.md")'));
+  assert.equal(await q('document.querySelector(".dropbox-apply").disabled'),true,'unresolved remote deletion blocks sync');
+  await q(`(() => { const select=document.querySelector('select[id="dropbox-action-remote.md"]'); select.value='deleteLocal'; select.dispatchEvent(new Event('change',{bubbles:true})); })()`);
+  assert.equal(await q('document.querySelector(".dropbox-apply").textContent.includes("1")'),true,'only the selected deletion remains active');
+  await q('document.querySelector(".dropbox-apply").click()');
+  await until('deletion confirmation',()=>q('Boolean(document.querySelector("[role=dialog][data-state=open]"))'));
+  assert.match(await q('document.querySelector("[role=dialog][data-state=open]").textContent'),/Delete 1 file from LibrePaper/);
+  await q('[...document.querySelectorAll("[role=dialog][data-state=open] button")].find(button=>button.textContent.trim()==="Cancel").click()');
+  assert.equal(await q('window.projectChanges.length'),writesBeforeDelete,'cancelled deletion does not write project changes');
+  assert.equal(await q('window.remoteUploads.length'),12,'cancelled deletion does not write Dropbox changes');
+  await q('window.expireRemote=true');
+  await q('document.querySelector(".dropbox-header button").click()');
+  await until('expired Dropbox session',()=>q('Boolean(document.querySelector("[role=alert]")?.textContent.toLowerCase().includes("expired"))'));
+  assert.equal(await q('[...document.querySelectorAll("button")].some(button=>button.textContent.trim()==="Reconnect Dropbox")'),true,'expired session offers contextual reconnect');
+  assert.equal(await q('!document.querySelector(".dropbox-apply") || document.querySelector(".dropbox-apply").disabled'),true,'expired preview cannot be applied');
   assert.deepEqual(await q('window.testErrors'),[]);
   console.log('dropbox-browser: OAuth, remembered folder, reviewed transfers, refresh, and compact sidebar passed');
 } finally { await tab?.close(); server?.close(); removeTemporary(temp); }
