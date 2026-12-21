@@ -1,6 +1,6 @@
 import { sharedPreviewHtml } from "./compiler-visual/shared-html.js";
 import { compilerEnabled, compilerPage } from "./compiler-visual/engine.js";
-import { q2Draft, q2Worker } from "./compiler-visual/q2.js";
+import { q2Draft } from "./compiler-visual/q2.js";
 import { needsBibliography } from "./bibliography-engine.js";
 import { formatOf, previewFormatOf } from "./formats.js";
 import { textPage } from "./text-page.js";
@@ -233,7 +233,7 @@ function compilerTaskPreview(html, format) {
 }
 
 export function hasDraftCompiler(format) {
-  return format === "quarto" ? Boolean(q2Worker) : compilerEnabled(format);
+  return compilerEnabled(format);
 }
 
 // Only browser HTML drafts use these compilers. The established renderer

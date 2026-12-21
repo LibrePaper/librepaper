@@ -1,14 +1,14 @@
-import { createImeHost } from "../prosemirror-shared/ime.js";
-import { listFormat } from "./list-actions.js";
-import { planCitation } from "./citations.js";
-import { figureAsset } from "./figure.js";
-import { planHeading, headingState, maxHeadingLevel } from "./headings.js";
-import { richClipboardType } from "./clipboard.js";
-import { createEditor } from "./view.js";
-import { mapHostSelection } from "../prosemirror-shared/host-selection.js";
+import { createImeHost } from "../../src/lib/prosemirror-shared/ime.js";
+import { listFormat } from "../../src/lib/prosemirror-v2/list-actions.js";
+import { planCitation } from "../../src/lib/prosemirror-v2/citations.js";
+import { figureAsset } from "../../src/lib/prosemirror-v2/figure.js";
+import { planHeading, headingState, maxHeadingLevel } from "../../src/lib/prosemirror-v2/headings.js";
+import { richClipboardType } from "../../src/lib/prosemirror-v2/clipboard.js";
+import { createEditor } from "../../src/lib/prosemirror-v2/view.js";
+import { mapHostSelection } from "../../src/lib/prosemirror-shared/host-selection.js";
 
 /** Adapt only actual V2 capabilities to the app's native source/undo host. */
-export function createAppEditor(host, { source, format, onChange, onUndo, onRedo, onSelect, onRejectedDraft, recoveryDraft, initialSourceSelection, review = null, vim = false, onMode, onUnsupported, onSearch, project = null, subscribeProject = null, quartoResults = null, labels = {}, resolved = null }) {
+export function createCompilerEditor(host, { source, format, onChange, onUndo, onRedo, onSelect, onRejectedDraft, recoveryDraft, initialSourceSelection, review = null, vim = false, onMode, onUnsupported, onSearch, project = null, subscribeProject = null, quartoResults = null, labels = {}, resolved = null }) {
   let editor;
   const ime = createImeHost({ source, format, editor: () => editor, accept: onChange, reject: (record, reason) => editor.retainDraft(record, reason), mapSelection: mapHostSelection });
   editor = createEditor(host, { source, format, onChange: ime.change, onUndo, onRedo, onRejectedDraft, recoveryDraft, review, vim, onMode, onUnsupported, onSearch, resolveImage: path => figureAsset(project, path, format), includeProject: project, cellOutputOptions: format === "quarto" ? { results: quartoResults, project, labels } : null, resolved,

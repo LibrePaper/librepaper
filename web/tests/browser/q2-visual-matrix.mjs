@@ -46,6 +46,16 @@ const read = page => page.evaluate(() => window.currentText());
 
 async function clickText(locator, marker, offset) {
   await locator.scrollIntoViewIfNeeded();
+  // WebKit can change the scroll extent as offscreen groups acquire their
+  // measured height. Wait until the target is actually inside the viewport.
+  await locator.evaluate(async element => {
+    for (let i = 0; i < 8; i++) {
+      await new Promise(resolve => requestAnimationFrame(resolve));
+      const rect = element.getBoundingClientRect();
+      if (element.contains(document.elementFromPoint(rect.left + 1, rect.top + rect.height / 2))) return;
+      element.scrollIntoView({ block: "center" });
+    }
+  });
   const point = await locator.evaluate((element, { marker, offset }) => {
     const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
     for (let node; (node = walker.nextNode());) {

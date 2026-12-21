@@ -640,9 +640,22 @@ window.visualEditMenuCheck=async()=>{
 };
 window.insertReady=true;
 `);
+const v2Engine = join(temporary, "v2-engine.js");
+writeFileSync(v2Engine, `export * from ${JSON.stringify(join(root, "src/lib/compiler-visual/engine.js"))};
+export const compilerEnabled = () => true;`);
+const v2Host = join(root, "tests/fixtures/prosemirror-v2-host.js");
+const v2Fixtures = {
+  name: "v2-fixtures",
+  enforce: "pre",
+  resolveId(id, importer) {
+    if (id === "../lib/compiler-visual/engine.js" && importer?.endsWith(".svelte")) return v2Engine;
+    if (id === "../lib/compiler-visual/host.js" && importer?.endsWith(".svelte")) return v2Host;
+    if (id === "../../src/lib/prosemirror-v2/view.js" && importer?.endsWith("/prosemirror-v2-host.js")) return join(root, "../tools/pm/v2-view.js");
+  },
+};
 let server, page;
 try {
-  await build({configFile:false,root,plugins:[svelte()],logLevel:"error",resolve:{alias:loroAlias},build:{outDir:output,emptyOutDir:true,lib:{entry,formats:["es"],fileName:()=>"insert-check.js"}}});
+  await build({configFile:false,root,plugins:[v2Fixtures,svelte()],logLevel:"error",resolve:{alias:loroAlias},build:{outDir:output,emptyOutDir:true,lib:{entry,formats:["es"],fileName:()=>"insert-check.js"}}});
   server=createServer((request,response)=>{
     const pathname = new URL(request.url,"http://localhost").pathname;
     const file=join(output,pathname);

@@ -17,6 +17,21 @@ function horizontalSpace(bytes, from, to) {
   return true;
 }
 
+// Q2 commonly emits a long run of ordinary prose as one record per text
+// token. Verify direct plain bytes without allocating a string. Deliberately
+// reject CR, entities, markup and non-ASCII text: those retain the
+// conservative UTF-8/HTML path below, including its boundary validation.
+function samePlainBytes(left, from, to, right, start, end) {
+  if (from < 0 || start < 0 || from >= to || start >= end ||
+      to > left.length || end > right.length || to - from !== end - start) return false;
+  for (let i = 0; i < to - from; i++) {
+    const a = left[from + i], b = right[start + i];
+    if (a !== b || a > 0x7f || a === 0x0d ||
+        a === 0x26 || a === 0x3c || a === 0x3e) return false;
+  }
+  return true;
+}
+
 function verifiedCells(cells, texts) {
   if (!Array.isArray(cells)) return [];
   return cells.every(cell => cell && typeof cell.file === "string" &&
@@ -52,15 +67,37 @@ export function q2Map({ html, records, paths, cells: pageCells }, { main, texts 
       records.length % stride !== 0) return { version: 1, files, nodes: [], ...cellSidecar };
   const output = encoder.encode(html);
   let previous;
-  for (let i = 0; i < records.length; i += stride) {
-    const from = records[i], to = records[i + 1], file = pathsToFiles[records[i + 2]];
-    const start = records[i + 3], end = records[i + 4];
+  for (let i = 0; i < records.length;) {
+    const from = records[i];
+    let to = records[i + 1];
+    const file = pathsToFiles[records[i + 2]];
+    const start = records[i + 3];
+    let end = records[i + 4];
     if (file == null) {
       previous = undefined;
+      i += stride;
       continue;
     }
     if (!inputs.has(file)) inputs.set(file, encoder.encode(texts[file]));
     const input = inputs.get(file);
+    // Coalesce adjacent plain-text records while they are still byte ranges.
+    // The first token and every newly added token are checked once. Equal
+    // length spaces keep output/source offsets aligned; the final combined
+    // range is decoded by the original path below exactly once.
+    const plain = samePlainBytes(output, from, to, input, start, end);
+    while (plain && i + stride < records.length) {
+      const nextFile = pathsToFiles[records[i + stride + 2]];
+      const nextFrom = records[i + stride], nextTo = records[i + stride + 1];
+      const nextStart = records[i + stride + 3], nextEnd = records[i + stride + 4];
+      if (nextFile !== file || nextFrom < to || nextStart < end ||
+          nextFrom - to !== nextStart - end ||
+          !horizontalSpace(output, to, nextFrom) || !horizontalSpace(input, end, nextStart) ||
+          !samePlainBytes(output, nextFrom, nextTo, input, nextStart, nextEnd)) break;
+      to = nextTo;
+      end = nextEnd;
+      i += stride;
+    }
+    i += stride;
     const raw = slice(output, from, to);
     const literal = slice(input, start, end);
     const text = raw == null ? "" : decodeHTML(raw).replace(/\r\n?/g, "\n");

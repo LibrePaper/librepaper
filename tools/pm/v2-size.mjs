@@ -70,12 +70,12 @@ function reachable(roots) {
   }
   return found;
 }
-const actual = reachable([`${v2}host.js`]);
+const actual = reachable([`${v2}view.js`]);
 const summary = paths => { const names = [...paths].sort(); return { files: names.length, lines: names.reduce((total, path) => total + lines(read(path)), 0), paths: names }; };
 const legacy = [...actual].filter(path => historicalV1(path));
 const edges = v2Files.flatMap(from => (graph.get(from) || []).filter(to => to.startsWith(v1)).map(to => ({ from, to })));
 const unexpected = legacy.filter(path => path.startsWith(v1)).sort();
-const provenance = new Map([[`${v2}host.js`, []]]), queue = [`${v2}host.js`];
+const provenance = new Map([[`${v2}view.js`, []]]), queue = [`${v2}view.js`];
 for (let index = 0; index < queue.length; index++) {
   const from = queue[index];
   for (const to of graph.get(from) || []) if (!provenance.has(to)) {
@@ -106,9 +106,9 @@ const minimumSavingsTarget = 10000;
 console.log(JSON.stringify({
   method: "Physical lines including comments/blanks; complete imported JS modules; literal static + dynamic imports parsed with TypeScript AST. No tree-shaking, gzip, runtime execution, package code, CSS, generated code or WASM size measured.",
   baseline,
-  currentV1, currentShared, currentV2, hostReachableV2: summary([...actual].filter(path => path.startsWith(v2))),
+  currentV1, currentShared, currentV2, viewReachableV2: summary([...actual].filter(path => path.startsWith(v2))),
   unreferencedV2: summary(v2Files.filter(path => !actual.has(path))),
-  hostReachableShared: summary(legacy.filter(path => path.startsWith(shared))),
+  viewReachableShared: summary(legacy.filter(path => path.startsWith(shared))),
   outsideDirectoryReachableJS: summary([...actual].filter(path => !historicalV1(path) && !path.startsWith(v2))),
   directLegacyEdges: edges,
   unintendedLegacyDependencies: { policy: "V2 may reuse prosemirror-shared modules but must never depend on the V1 editor.", paths: unexpected.map(path => ({ path, chain: [...(provenance.get(path) || []), path] })) },

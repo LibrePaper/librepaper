@@ -11,9 +11,6 @@
   import { rankEntries, entryLabel, entryDetail } from "../lib/bibliography.js";
 
   let { binding, format, spellcheck = false, project, subscribeProject = null, isActive = () => true, bibliography = [], keys = "default", review = null, recoveryDraft = null, quartoResults = null, resultsFiles = null, resolved = null, onCaret = () => {}, onEditInSource = null, canEditInSource = false, peers = [], onPresence = () => {}, onvisual = undefined, onCompilerVisualUnavailable = undefined } = $props();
-  // Vite replaces this literal at build time. Q2 bundles can therefore erase
-  // the legacy host import graph, while no-Q2 bundles keep their Quarto path.
-  const q2VisualBuild = import.meta.env.LP_Q2_VISUAL === true;
   // Capture the handle at mount. An outgoing keyed pane keeps its identity
   // even if Svelte updates its props before teardown.
   const mountedBinding = untrack(() => binding);
@@ -275,9 +272,8 @@
 
   onMount(() => {
     let disposed = false;
-    // Quarto is compiler-backed only in Q2 builds. Keeping this derived from
-    // the selected host means a Q2 session never loads the legacy projection,
-    // while ordinary (no-Q2) builds retain it unchanged.
+    // Quarto is compiler-backed only when Q2 is available. Without it, return
+    // to source editing rather than loading the obsolete legacy projection.
     const compilerQuarto = compiler && format === "quarto";
     function switchToSource() {
       if (disposed || !isActive(token)) return;
@@ -286,9 +282,11 @@
     }
     const paper = host;
     async function start() {
-      const create = q2VisualBuild || compiler
-        ? (await import("../lib/compiler-visual/host.js")).createCompilerEditor
-        : (await import("../lib/prosemirror-v2/host.js")).createAppEditor;
+      if (!compiler) {
+        switchToSource();
+        return;
+      }
+      const create = (await import("../lib/compiler-visual/host.js")).createCompilerEditor;
       if (disposed || !host || !isActive(token)) return;
       let live = getEditSnapshot();
       if (!live) return;

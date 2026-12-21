@@ -728,7 +728,7 @@ const pageSource = [
   `window.switchSource = async visual => { current.component.$set({visual}); await tick(); };`,
   `window.selectionRange = () => { const selection=document.querySelector(".pm-paper").pmV2.view.state.selection; return [selection.from,selection.to]; };`,
   `window.caretAt = (needle, offset=0) => {
-    const host = document.querySelector(".pm-paper"), pm = host.pmV2.view;
+    const host = document.querySelector(".pm-paper"), pm = host.visualEditor.view;
     let target;
     pm.state.doc.descendants((node, pos) => {
       if (target == null && node.isText && node.text.includes(needle)) target = pos + node.text.indexOf(needle) + offset;
@@ -799,13 +799,15 @@ writeFileSync(entry, pageSource);
 // compiler-visual UX matrix. Keep these aliases local to this harness.
 const v2Engine = join(temporary, "v2-engine.js");
 writeFileSync(v2Engine, `export * from ${JSON.stringify(join(root, "web/src/lib/compiler-visual/engine.js"))};
-export const compilerEnabled = () => false;`);
+export const compilerEnabled = () => true;`);
+const v2Host = join(root, "web/tests/fixtures/prosemirror-v2-host.js");
 const v2Fixtures = {
   name: "v2-fixtures",
   enforce: "pre",
   resolveId(id, importer) {
     if (!q2Visual && id === "../lib/compiler-visual/engine.js" && importer?.endsWith(".svelte")) return v2Engine;
-    if (!q2Visual && id === "./view.js" && importer?.endsWith("/prosemirror-v2/host.js")) return join(root, "tools/pm/v2-view.js");
+    if (!q2Visual && id === "../lib/compiler-visual/host.js" && importer?.endsWith(".svelte")) return v2Host;
+    if (!q2Visual && id === "../../src/lib/prosemirror-v2/view.js" && importer?.endsWith("/prosemirror-v2-host.js")) return join(root, "tools/pm/v2-view.js");
   },
 };
 

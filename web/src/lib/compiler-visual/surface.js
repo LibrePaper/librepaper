@@ -131,9 +131,7 @@ const styles = Object.entries({ cite:"cite.ltx_cite", bibblock:".ltx_bibblock", 
 
 function supportsQuartoWindowing(project) {
   if (!/\.qmd$/i.test(project.main) || (project.texts[project.main]?.length ?? 0) < QUARTO_WINDOWING_SOURCE_LENGTH) return false;
-  if (!globalThis.CSS?.supports?.("content-visibility", "auto")) return false;
-  const userAgent = globalThis.navigator?.userAgent ?? "";
-  return /(?:Chrome|Chromium|Edg)\//.test(userAgent);
+  return globalThis.CSS?.supports?.("content-visibility", "auto") ?? false;
 }
 
 function richAtom(element, kind, jumps, position, images, quarto, sourceObject = null) {
