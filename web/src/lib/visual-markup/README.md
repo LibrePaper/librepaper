@@ -1,5 +1,6 @@
-The task model uses the Markdown tokenizer and its token model. The visual
-token golden tool exercises that tokenizer directly. The LaTeX document
+The task model and token golden tool use `tokenizeMarkdown` from
+`languages/markdown/tree.ts`. It maps the shared Pandoc-Markdown Lezer tree
+to tokens with source ranges. The LaTeX document
 index uses metadata.js to extract plain-text titles and author lists.
 
 Source formatting commands live in emphasis.js and editing-shortcuts.js

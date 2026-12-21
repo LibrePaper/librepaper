@@ -4,9 +4,8 @@
 // tools/visual-golden.mjs and review the diff. VISUAL_TOKENS_ONLY can select a corpus language.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { markdown } from "../../src/lib/visual-markup/languages/markdown/index.ts";
+import { tokenizeMarkdown } from "../../src/lib/visual-markup/languages/markdown/tree.ts";
 import { canonicalTokens, loadCorpus, readCorpusSource, readGolden, selectedEntries, serializeTokens } from "../helpers/visual-tokens.mjs";
-import { tokenizeSource } from "../../src/lib/visual-markup/core/tokenize.ts";
 
 const entries = selectedEntries(loadCorpus()).filter(entry => entry.language === "markdown");
 
@@ -46,8 +45,7 @@ for (const entry of entries) {
     const golden = readGolden(entry);
     assert.notEqual(golden, null, `no golden for ${entry.name}; run tools/visual-golden.mjs`);
     const source = readCorpusSource(entry);
-    const actual = tokenizeSource(markdown, source);
-    assert.notEqual(actual, null, `${entry.path}: tokenizeSource returned null (tree not loaded)`);
+    const actual = tokenizeMarkdown(source);
     if (serializeTokens(actual) === golden) return;
 
     const expected = JSON.parse(golden);

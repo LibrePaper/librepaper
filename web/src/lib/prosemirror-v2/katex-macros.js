@@ -103,7 +103,7 @@ function scanMacros(text) {
 }
 
 /** Stable comparison key for a macro set. */
-export function katexMacroKey(macros) {
+function katexMacroKey(macros) {
   return JSON.stringify(Object.keys(macros).sort().map(name => [name, macros[name]]));
 }
 

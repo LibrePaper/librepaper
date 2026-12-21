@@ -1,8 +1,6 @@
-// The tasks of a Markdown source, read through the same tokenizer the editor
-// draws from, so the visual layer and the edits agree on what a task is.
+// The tasks of a Markdown source, read from tokens with their source ranges.
 
-import { tokenizeOrEmpty } from "../visual-markup/core/tokenize.ts";
-import { markdown } from "../visual-markup/languages/markdown/index.ts";
+import { tokenizeMarkdown } from "../visual-markup/languages/markdown/tree.ts";
 
 /**
  * @typedef {{ key: string, value: string, from: number, to: number, valueFrom: number, warning: string|null }} TaskField
@@ -24,7 +22,7 @@ import { markdown } from "../visual-markup/languages/markdown/index.ts";
 
 /** Every task in a Markdown source, in document order. */
 export function readTasks(source) {
-  const tokens = flatten(tokenizeOrEmpty(markdown, source));
+  const tokens = flatten(tokenizeMarkdown(source));
   const starts = lineStarts(source);
   /** @type {Task[]} */
   const tasks = [];

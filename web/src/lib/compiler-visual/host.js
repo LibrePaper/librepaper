@@ -6,7 +6,7 @@ import { installEditorDocumentCss } from "../editor-document-css.js";
 import { usesCalepin } from "../calepin-results.js";
 import { formatOf } from "../formats.js";
 import { createSourceOverlay } from "../prosemirror-v2/overlay.js";
-import { mapHostSelection } from "../prosemirror-v2/host.js";
+import { mapHostSelection } from "../prosemirror-shared/host-selection.js";
 import { compilerPage } from "./engine.js";
 import { resolveImageAssets } from "./image-assets.js";
 import { validate } from "./contract.js";
@@ -18,6 +18,9 @@ import { insertPlan } from "./insert.js";
 import { formatPlan, toolbarState, pendingHeading, isMarkCommand } from "./format.js";
 import { createSearch } from "../prosemirror-v2/search.js";
 import { visualShortcuts } from "./shortcuts.js";
+import "katex/dist/katex.min.css";
+import "../prosemirror-v2/render.css";
+import "../prosemirror-v2/view.css";
 import "./host.css";
 
 // Keep the mounted file's transactional binding in ProseMirrorPane. This
