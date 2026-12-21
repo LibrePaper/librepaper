@@ -202,6 +202,7 @@ export const ICONS = {
     ["line", { x1: 2, x2: 22, y1: 2, y2: 22 }],
   ],
   check: [["path", "M20 6 9 17l-5-5"]],
+  "circle-check": [["circle", { cx: 12, cy: 12, r: 10 }], ["path", "m9 12 2 2 4-4"]],
   "check-check": [["path", "M18 6 7 17l-5-5"], ["path", "m22 10-7.5 7.5L13 16"]],
   "list-checks": [["path", "m3 17 2 2 4-4"], ["path", "m3 7 2 2 4-4"], ["path", "M13 6h8"], ["path", "M13 12h8"], ["path", "M13 18h8"]],
   // Lucide's tag, for a project's tags. The dot is a circle drawn as a
