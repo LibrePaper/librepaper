@@ -3914,5 +3914,7 @@
   "dropbox_confirm_summary": "Cette action importera {imported} fichiers, en exportera {exported}, ignorera {skipped} et en supprimera {deleted}.",
   "dropbox_confirm_title": "Confirmer la synchronisation Dropbox",
   "dropbox_cancel": "Annuler",
-  "dropbox_choose_resolution": "Choisissez comment résoudre cette différence."
+  "dropbox_choose_resolution": "Choisissez comment résoudre cette différence.",
+  "dropbox_connected": "Connecté à Dropbox",
+  "dropbox_diff_binary": "Ce fichier ne contient aucun texte à comparer."
 }

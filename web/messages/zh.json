@@ -3899,5 +3899,7 @@
   "dropbox_confirm_summary": "将导入 {imported} 个文件、导出 {exported} 个、跳过 {skipped} 个并删除 {deleted} 个。",
   "dropbox_confirm_title": "确认 Dropbox 同步",
   "dropbox_cancel": "取消",
-  "dropbox_choose_resolution": "选择如何解决此差异。"
+  "dropbox_choose_resolution": "选择如何解决此差异。",
+  "dropbox_connected": "已连接到 Dropbox",
+  "dropbox_diff_binary": "此文件不包含可比较的文本。"
 }

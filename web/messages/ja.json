@@ -3899,5 +3899,7 @@
   "dropbox_confirm_summary": "{imported}件をインポート、{exported}件をエクスポート、{skipped}件をスキップ、{deleted}件を削除します。",
   "dropbox_confirm_title": "Dropbox同期を確認",
   "dropbox_cancel": "キャンセル",
-  "dropbox_choose_resolution": "この差異の解決方法を選択してください。"
+  "dropbox_choose_resolution": "この差異の解決方法を選択してください。",
+  "dropbox_connected": "Dropboxに接続済み",
+  "dropbox_diff_binary": "このファイルには比較できるテキストがありません。"
 }

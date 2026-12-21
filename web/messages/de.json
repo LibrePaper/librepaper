@@ -3914,5 +3914,7 @@
   "dropbox_confirm_summary": "{imported} Dateien werden importiert, {exported} exportiert, {skipped} übersprungen und {deleted} gelöscht.",
   "dropbox_confirm_title": "Dropbox-Synchronisierung bestätigen",
   "dropbox_cancel": "Abbrechen",
-  "dropbox_choose_resolution": "Wähle aus, wie dieser Unterschied aufgelöst werden soll."
+  "dropbox_choose_resolution": "Wähle aus, wie dieser Unterschied aufgelöst werden soll.",
+  "dropbox_connected": "Mit Dropbox verbunden",
+  "dropbox_diff_binary": "Diese Datei enthält keinen Text zum Vergleichen."
 }
