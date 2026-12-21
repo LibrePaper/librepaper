@@ -5434,7 +5434,8 @@
     <PanelBoundary name="the Dropbox panel">
     {#if lazy.dropbox.component}
     {@const Dropbox = lazy.dropbox.component}
-    <Dropbox slug={SLUG} linkKey={KEY} configured={dropboxConfigured} />
+    <Dropbox slug={SLUG} linkKey={KEY} configured={dropboxConfigured}
+      revision={searchRevision} pending={persistence.pending || !persistence.joined} />
     {/if}
     </PanelBoundary>
   {/snippet}
