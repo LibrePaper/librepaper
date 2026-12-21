@@ -6,8 +6,11 @@ import { createSourceOverlay } from "../prosemirror-v2/overlay.js";
 import { mapHostSelection } from "../prosemirror-v2/host.js";
 import { compilerPage } from "./engine.js";
 import { validate } from "./contract.js";
+import { typstEdges } from "./typst-edges.js";
 import { surface } from "./surface.js";
 import { formatPlan, toolbarState } from "./format.js";
+import { createSearch } from "../prosemirror-v2/search.js";
+import { visualShortcuts } from "./shortcuts.js";
 import "./host.css";
 
 // Only a fresh, directly typed escape can start a call. Keep offsets in
@@ -26,7 +29,7 @@ function typedCall(previous, from, insert) {
 // adapter owns only the projection and the source snapshot it describes.
 export function createCompilerEditor(host, {
   source, format, project, subscribeProject, labels, initialSourceSelection,
-  onChange, onUndo, onRedo, onSelect, onSource, active, onRejectedDraft, recoveryDraft,
+  onChange, onUndo, onRedo, onSelect, onSource, onSearch, active, onRejectedDraft, recoveryDraft,
 }) {
   let disposed = false, running = false, generation = 0, timer;
   let locked = true, typing = null;
@@ -50,7 +53,7 @@ export function createCompilerEditor(host, {
     onEdit(change, direct) {
       if (locked || disposed || change.file !== file || !active()) return false;
       const { from, to, insert } = change;
-      const plan = compileSourceEdits(source, [{ from, to, insert, expected: source.slice(from, to) }]);
+      const plan = compileSourceEdits(source, change.changes ?? [{ from, to, insert, expected: source.slice(from, to) }]);
       if (!plan) return false;
       const accepted = onChange({ ...plan, baseSource: source, isolateUndo: change.isolateUndo });
       if (!accepted) return false;
@@ -162,7 +165,7 @@ export function createCompilerEditor(host, {
             // if the generated result has no source-addressable trailing edge.
             const focus = pane.view.hasFocus();
             pane.lock();
-            pane.reconcile(doc, runs, trial);
+            pane.reconcile(doc, runs, trial, typstEdges(doc, runs, trial));
             const caret = call.next - 1;
             if (!pane.selectSource(caret, caret, focus) && focus) pane.view.focus();
             return;
@@ -175,13 +178,14 @@ export function createCompilerEditor(host, {
       if (!page) return fallback();
       const doc = new DOMParser().parseFromString(page.html, "text/html");
       const { runs, stats } = validate(doc, page.map, input);
-      if (!stats.editableBytes) {
+      const edges = page.map && typstEdges(doc, runs, input);
+      if (!stats.editableBytes && !edges?.size) {
         // During typing the current local projection can retain the caret
         // even when the compiler temporarily emits no writable literals.
         if (locked || format === "latex") fallback();
         return;
       }
-      pane.reconcile(doc, runs, input);
+      pane.reconcile(doc, runs, input, edges);
       locked = false;
       if (restore) pane.selectSource(restore.anchor, restore.head, restore.focus);
       restore = null;
@@ -197,7 +201,8 @@ export function createCompilerEditor(host, {
   host.addEventListener("paste", interrupt, true);
   const stop = subscribeProject?.(() => { interrupt(); refresh(); });
   refresh();
-  return {
+  const editor = {
+    find: createSearch(pane.view),
     view: pane.view, getSource: () => source, getSourceSelection, setSource,
     focus: () => pane.view.focus(),
     selectSource(anchor, head = anchor, focus = true) {
@@ -235,4 +240,6 @@ export function createCompilerEditor(host, {
       pane.destroy();
     },
   };
+  pane.view.setProps({ handleKeyDown: visualShortcuts(editor.command, onSearch) });
+  return editor;
 }

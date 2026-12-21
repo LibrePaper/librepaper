@@ -1,10 +1,11 @@
 import { m } from "../paraglide/messages.js";
 import { Schema } from "prosemirror-model";
 import { EditorState, Plugin, TextSelection } from "prosemirror-state";
-import { ReplaceStep } from "prosemirror-transform";
+import { ReplaceStep, StepMap } from "prosemirror-transform";
 import { EditorView } from "prosemirror-view";
 import { encode, literalGaps } from "./encode.js";
 import { snapshot as identity } from "./contract.js";
+import { structure } from "./structure.js";
 import { paragraphAfter } from "./paragraph.js";
 import { mathRange, mathPositions } from "./math.js";
 import { richKind, richDOM } from "./rich.js";
@@ -75,7 +76,8 @@ function richAtom(element, kind, jumps, position) {
   return schema.node(kind === "inline" ? "richInline" : "richBlock", { html: copy.outerHTML, jump });
 }
 
-function projectBody(doc, runs, project) {
+function projectBody(doc, runs, project, edges) {
+  const landings = new Map();
   const owners = new Map(), intervals = [], jumps = [];
   const position = mathPositions(project);
   const active = project.active || project.main;
@@ -168,7 +170,13 @@ function projectBody(doc, runs, project) {
       else if (/^(p|h[1-6]|figcaption|caption|pre)$/.test(tag)) {
         const label = tag === "pre" ? "p" : tag === "caption" ? "figcaption" : tag;
         for (const item of child.childNodes) visit(item, label);
-        flush(label);
+        const edge = edges?.get(child);
+        if (edge != null) {
+          const paragraph = schema.node("p", null, pending);
+          landings.set(paragraph, edge);
+          out.push(paragraph);
+          pending = [];
+        } else flush(label);
       } else out.push(...blocks(child));
     }
     for (const child of parent.childNodes) visit(child);
@@ -195,6 +203,16 @@ function projectBody(doc, runs, project) {
     if (owner) intervals.push(Object.assign(owner, { lo: pos, hi: pos + n.nodeSize }));
   });
   boundary(null);
+  if (landings.size) {
+    model.forEach((node, pos) => {
+      const offset = landings.get(node);
+      if (offset == null) return;
+      const end = pos + 1 + node.content.size;
+      intervals.push({ file: active, from: offset, to: offset, lo: end, hi: end,
+        origin: "literal", callEdge: true, marks: [schema.mark("run", { id: node.childCount })] });
+    });
+    intervals.sort((a, b) => a.lo - b.lo);
+  }
   return { model, intervals, jumps };
 }
 
@@ -226,8 +244,12 @@ export function surface(host, { onEdit, onJump = null, onHistory = null, onSelec
       if (intervals[mid].hi < to) lo = mid + 1;
       else hi = mid;
     }
+    // An invisible trailing call shares its screen position with the end
+    // of the preceding literal. Insert after the call, never before it.
+    const edge = intervals[lo + 1];
+    if (from === to && edge?.callEdge && edge.lo === from) return edge;
     const r = intervals[lo];
-    if (!r || r.lo > from || (from === to && intervals[lo + 1]?.lo === from)) return null;
+    if (!r || r.lo > from || (from === to && intervals[lo + 1]?.lo === from && intervals[lo + 1].from !== r.to)) return null;
     return r;
   }
   function getSelection() {
@@ -259,32 +281,85 @@ export function surface(host, { onEdit, onJump = null, onHistory = null, onSelec
       else jumps[i] = null;
     }
   }
-  function paragraph() {
+  // Project only the structural change locally. A compiler may omit an
+  // empty paragraph or item, but typing must already have a native owner.
+  function boundaryEdit(action) {
     if (disposed || locked || view.composing) return;
     const { empty, $head } = view.state.selection;
-    if (!empty || $head.depth !== 1 || $head.pos !== $head.end() ||
-        !/^(?:p|h[1-6])$/.test($head.parent.type.name)) return;
+    const item = $head.depth === 3 && $head.node(2).type === schema.nodes.li;
+    if (!empty || (!item && $head.depth !== 1) || !/^(?:p|h[1-6])$/.test($head.parent.type.name)) return;
     const r = hit($head.pos, $head.pos);
-    if (!r || r.inlineCode || r.hi !== $head.pos ||
+    if (!r || r.inlineCode ||
         snapshot.texts[r.file].slice(r.from, r.to) !== view.state.doc.textBetween(r.lo, r.hi)) return;
-    const plan = paragraphAfter(snapshot, r.file, r.to);
+    const file = r.file, offset = r.from + $head.pos - r.lo;
+    const append = action === "split" && !item && $head.pos === $head.end();
+    const after = append && paragraphAfter(snapshot, file, offset);
+    const plan = after ? { changes: [{ from: after.at, to: after.at, insert: after.insert, expected: "" }],
+      source: snapshot.texts[file].slice(0, after.at) + after.insert + snapshot.texts[file].slice(after.at),
+      caret: after.caret } : structure(snapshot, file, offset, action);
     if (!plan) return;
-    const { at, insert, caret } = plan;
-    const blank = schema.nodes.p.create();
-    const after = $head.after();
-    const tr = view.state.tr.insert(after, blank);
-    const pos = after + 1;
+    const tr = view.state.tr;
+    let pos;
+    if (plan.result === "paragraph") {
+      if (!item || $head.node(2).childCount !== 1) return;
+      const range = $head.blockRange($head, parent => parent.type === schema.nodes.li);
+      if (!range) return;
+      tr.lift(range, 0);
+      pos = tr.mapping.map($head.pos);
+    } else if (action === "split") {
+      if (append) {
+        tr.insert($head.after(), schema.nodes.p.create());
+        pos = $head.after() + 1;
+      } else {
+        tr.split($head.pos, item ? 2 : 1);
+        pos = tr.mapping.map($head.pos);
+      }
+    } else {
+      if (item) return;
+      const at = action === "next" ? $head.after() : $head.before();
+      const { nodeBefore, nodeAfter } = tr.doc.resolve(at);
+      if (plan.result === "mergeList") {
+        if (!nodeBefore || $head.parent.content.size || !["ul", "ol"].includes(nodeBefore.type.name)) return;
+        tr.delete(at, $head.after());
+        const next = tr.doc.resolve(at).nodeAfter;
+        if (next?.type === nodeBefore.type) tr.join(at);
+        pos = at - 3;
+      } else {
+        if (!nodeBefore?.isTextblock || !nodeAfter?.isTextblock) return;
+        tr.join(at);
+        pos = at - 1;
+      }
+    }
+    if (pos < 0 || !tr.doc.resolve(pos).parent.isTextblock) return;
     tr.setSelection(TextSelection.create(tr.doc, pos));
-    if (onEdit({ file: r.file, from: at, to: at, insert, isolateUndo: true }, false) !== true) return;
-
-    // A compiler omits an empty paragraph. Own just the new insertion point
-    // until the next typed text has a verified compiler range.
-    rebase(r, at, at, insert, after, blank.nodeSize);
-    intervals.splice(intervals.indexOf(r) + 1, 0, {
-      file: r.file, from: caret, to: caret, lo: pos, hi: pos,
-      marks: [schema.mark("run", { id: 0 })], origin: "literal",
+    const native = new StepMap(plan.changes.flatMap(c => [c.from, c.to - c.from, c.insert.length]));
+    const mapped = [];
+    for (const old of intervals) {
+      const pieces = action === "split" && old === r && old.lo < $head.pos && $head.pos < old.hi ?
+        [{ ...old, hi: $head.pos, to: offset }, { ...old, lo: $head.pos, from: offset }] : [old];
+      for (const piece of pieces) {
+        const lo = tr.mapping.map(piece.lo), hi = tr.mapping.map(piece.hi, -1);
+        const from = native.map(piece.from), to = native.map(piece.to, -1);
+        if (hi > lo && to - from === hi - lo && plan.source.slice(from, to) === tr.doc.textBetween(lo, hi))
+          mapped.push({ ...piece, lo, hi, from, to });
+      }
+    }
+    if (!tr.selection.$head.parent.content.size) {
+      mapped.push({ file, from: plan.caret, to: plan.caret, lo: pos, hi: pos,
+        marks: [schema.mark("run", { id: 0 })], origin: "literal" });
+      mapped.sort((a,b) => a.lo - b.lo);
+    }
+    if (!mapped.some(m => m.lo <= pos && pos <= m.hi && m.from + pos - m.lo === plan.caret)) return;
+    if (onEdit({ file, changes: plan.changes, isolateUndo: true }, false) !== true) return;
+    intervals = mapped;
+    jumps = jumps.map(j => {
+      if (!j || j.file !== file) return j;
+      if (plan.changes.some(c => c.from < j.to && c.to > j.from)) return null;
+      return { ...j, from: native.map(j.from), to: native.map(j.to, -1) };
     });
-    localCaret = { file: r.file, offset: caret };
+    snapshot.texts[file] = plan.source;
+    pending = lastEscape = null;
+    localCaret = { file, offset: plan.caret };
     view.updateState(view.state.apply(tr.scrollIntoView()));
   }
   function applyEdit(from, to, text, input, direct) {
@@ -376,12 +451,12 @@ export function surface(host, { onEdit, onJump = null, onHistory = null, onSelec
     handleDrop() { return true; },
     handleKeyDown(_, e) {
       const key = e.key.toLowerCase();
-      if ((e.ctrlKey || e.metaKey) && !e.altKey && (key === "z" || key === "y")) {
-        onHistory?.(e.shiftKey || key === "y" ? 1 : -1);
-        return true;
-      }
-      if (key !== "enter" || e.isComposing || view.composing) return false;
-      if (!e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey) paragraph();
+      if (e.isComposing || view.composing || e.shiftKey || e.altKey || e.ctrlKey || e.metaKey) return false;
+      const { empty, $head } = view.state.selection;
+      if (key === "enter") boundaryEdit("split");
+      else if (empty && key === "backspace" && !$head.parentOffset) boundaryEdit("join");
+      else if (empty && key === "delete" && $head.pos === $head.end()) boundaryEdit("next");
+      else return false;
       return true;
     },
     handleDOMEvents: {
@@ -395,7 +470,7 @@ export function surface(host, { onEdit, onJump = null, onHistory = null, onSelec
       },
       compositionend() {
         setTimeout(() => {
-          if (!disposed && pending && !view.composing) reconcile(pending.doc, pending.runs, pending.project);
+          if (!disposed && pending && !view.composing) reconcile(pending.doc, pending.runs, pending.project, pending.edges);
         }, 30);
         return false;
       },
@@ -405,7 +480,7 @@ export function surface(host, { onEdit, onJump = null, onHistory = null, onSelec
     state: EditorState.create({ schema, plugins: [input] }),
     attributes: () => ({ role: "textbox", spellcheck: "false", "aria-multiline": "true",
       "aria-readonly": String(locked), "aria-label": host.getAttribute("aria-label") || m.common_visual() }),
-    editable: () => !locked,
+    editable: () => Boolean(snapshot),
     dispatchTransaction(tr) {
       if (!tr.docChanged) { view.updateState(view.state.apply(tr)); return; }
       const step = tr.steps[0];
@@ -417,20 +492,40 @@ export function surface(host, { onEdit, onJump = null, onHistory = null, onSelec
       view.updateState(view.state);
     },
   });
+  // History belongs to the source document even while PM is waiting for a
+  // fresh projection. Never hand undo or redo to browser DOM history.
+  function historyKey(e) {
+    if (e.isComposing || e.altKey || !(e.ctrlKey || e.metaKey)) return;
+    const key = e.key.toLowerCase();
+    if (key !== "z" && key !== "y") return;
+    e.preventDefault();
+    e.stopPropagation();
+    onHistory?.(e.shiftKey || key === "y" ? 1 : -1);
+  }
+  function historyInput(event) {
+    if (event.inputType !== "historyUndo" && event.inputType !== "historyRedo") return;
+    event.preventDefault();
+    event.stopPropagation();
+    onHistory?.(event.inputType === "historyUndo" ? -1 : 1);
+  }
+  view.dom.addEventListener("keydown", historyKey, true);
+  view.dom.addEventListener("beforeinput", historyInput, true);
   function lock() {
     if (disposed) return;
     localCaret = lastEscape = null;
     pending = null;
     if (locked) return;
+    // Keep the DOM focusable so the next shortcut reaches this editor.
+    // applyEdit and structural commands reject stale writes while locked.
     locked = true;
-    view.setProps({ editable: () => false });
+    view.updateState(view.state);
   }
-  function reconcile(doc, runs, project) {
+  function reconcile(doc, runs, project, edges = undefined) {
     if (disposed) return 0;
-    if (view.composing) { pending = { doc, runs, project }; return 0; }
+    if (view.composing) { pending = { doc, runs, project, edges }; return 0; }
     pending = null;
     const saved = getSelection();
-    const projection = projectBody(doc, runs, project);
+    const projection = projectBody(doc, runs, project, edges);
     // Compilers can trim a final space or transform a quote. Replacing PM
     // then moves the next keystroke to an earlier position. Keep the
     // verified local ranges until the compiler represents that caret.
@@ -482,8 +577,10 @@ export function surface(host, { onEdit, onJump = null, onHistory = null, onSelec
       const anchor = locate(saved.file, saved.anchor), head = locate(saved.file, saved.head);
       if (anchor != null && head != null) tr.setSelection(TextSelection.create(tr.doc, anchor, head));
     }
+    const focus = locked && view.hasFocus();
     locked = false;
-    view.setProps({ state: view.state.apply(tr), editable: () => !locked });
+    view.updateState(view.state.apply(tr));
+    if (focus) view.focus();
     return changed;
   }
   function selectSource(anchor, head = anchor, focus = true) {
@@ -506,6 +603,8 @@ export function surface(host, { onEdit, onJump = null, onHistory = null, onSelec
       disposed = true;
       pending = snapshot = null;
       intervals = jumps = [];
+      view.dom.removeEventListener("keydown", historyKey, true);
+      view.dom.removeEventListener("beforeinput", historyInput, true);
       view.destroy();
     } };
 }

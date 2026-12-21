@@ -39,6 +39,8 @@ Western coast & 73
 const cases = [
   ...Object.keys(inputs).map(format => ({ name: format, format })),
   ...Object.keys(inputs).map(format => ({ name: format + "-enter", format })),
+  ...Object.keys(inputs).map(format => ({ name: format + "-keys", format })),
+  ...Object.keys(inputs).map(format => ({ name: format + "-split", format })),
   { name: "typst-lorem", format: "typst", typed: " #lorem(10) ", lorem: true },
   ...Object.keys(inputs).map(format => ({ name: format + "-toolbar", format })),
   { name: "html-escape", format: "html", typed: "<&", native: "&lt;&amp;" },
@@ -54,7 +56,11 @@ const cases = [
   { name: "markdown-math", format: "markdown", equation: "$$\nx^2 + 7\n$$" },
   { name: "latex-inline", format: "latex", equation: "$x^2 + 7$", inline: true },
   { name: "typst-inline", format: "typst", equation: "$x^2 + 7$", inline: true },
+  { name: "markdown-shortcuts", format: "markdown" },
   { name: "markdown-inline", format: "markdown", equation: "$x^2 + 7$", inline: true },
+  { name: "typst-after-call", format: "typst" },
+  { name: "typst-empty-call", format: "typst" },
+  { name: "typst-fresh-call", format: "typst" },
 ];
 const selected = cases.filter(test =>
   (!process.env.FORMATS || process.env.FORMATS.split(",").includes(test.format)) &&
@@ -89,8 +95,14 @@ async function exercise(page, { name, format, word = "world", typed = "x", nativ
   const marker = name === "latex-overlay" ? "Ontario" : lorem ? "wo " : insert(typed);
   const rendered = lorem ? /wo\s+(?:\S+\s+){10}rld/ : null;
   let source = inputs[format];
+  const keys = name.endsWith("-keys");
+  if (keys) {
+    const list = format === "latex" ? "\\begin{itemize}\n\\item Alpha\n\\item Omega\n\\end{itemize}" : "- Alpha\n- Omega";
+    source = format === "html" ? source.replace("</body>", "<ul><li>Alpha</li><li>Omega</li></ul></body>")
+      : source.replace("world.", "world.\n\n" + list);
+  }
   const enter = name.endsWith("-enter");
-  if (enter) source = format === "html"
+  if (enter || name.endsWith("-split")) source = format === "html"
     ? source.replace("</body>", "<p>Following text.</p></body>")
     : source.replace("world.", "world.\n\nFollowing text.");
   if (equation) {
@@ -108,6 +120,12 @@ async function exercise(page, { name, format, word = "world", typed = "x", nativ
 \includegraphics[width=0.12\linewidth]{pixel.png}
 \end{figure}
 `);
+  if (name === "markdown-shortcuts") source += "\n| Left | Right |\n| --- | --- |\n| Alpha | Beta |\n\nClosing\n";
+  const afterCall = name.endsWith("-call");
+  const freshCall = name === "typst-fresh-call";
+  const words = name === "typst-empty-call" ? 0 : 10;
+  const call = "#lorem(" + words + ")";
+  if (afterCall) source = source.trimEnd() + (freshCall ? "" : "\n\n" + call);
   const active = included ? "chapter.tex" : entry;
   const { slug } = await publish(format, source, included, figure);
   // Observe actual replies so the stock renderer fallback cannot pass the test.
@@ -137,7 +155,7 @@ async function exercise(page, { name, format, word = "world", typed = "x", nativ
         });
       }
     };
-  }, { marker, lorem, active });
+  }, { marker: afterCall ? "Aftercall" : marker, lorem, active });
   await page.goto(deployment.browserBase + "/docs/" + slug);
   const split = page.locator('.layout-picker button[data-layout="split"]');
   await split.waitFor();
@@ -173,6 +191,43 @@ async function exercise(page, { name, format, word = "world", typed = "x", nativ
   const paper = page.locator(format === "quarto" ? ".pm-paper .ProseMirror:visible" :
     ".compiler-visual[contenteditable=true]:visible");
   await paper.waitFor({ timeout: 60000 });
+  if (afterCall) {
+    const preview = page.locator('iframe[src*="/raw/"]:visible').first().contentFrame();
+    const exact = text => until(name + " exact source", async () => {
+      const { texts } = await deployment.snapshot(slug);
+      return Object.values(texts).length === 1 && Object.values(texts)[0] === text;
+    });
+    await paper.locator("p").filter({ hasText: "Hello world." }).first().click();
+    await page.keyboard.press("Control+End");
+    if (freshCall) {
+      await page.keyboard.type(" " + call);
+      source += " " + call;
+      await exact(source);
+    }
+    // Let the compiler replace the user's literal spelling with its output.
+    for (const pane of [paper, preview]) {
+      await until(name + " generated text", async () => {
+        const text = (await pane.locator("p").allTextContents()).join(" ").trim();
+        return text.startsWith("Hello world.") && !text.includes("#lorem") &&
+          text.split(/\s+/).length === words + 2;
+      });
+    }
+    await page.keyboard.type("Aftercall");
+    await exact(source + "Aftercall");
+    await until(name + " mapped worker reply", () => page.evaluate(() => window.compiledEdits.includes("mapped")));
+    await preview.locator("p").filter({ hasText: "Aftercall" }).first().waitFor();
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("New paragraph.");
+    await exact(source + "Aftercall\n\nNew paragraph.");
+    for (const pane of [paper, preview]) {
+      await pane.locator("p").filter({ hasText: /^New paragraph\.$/ }).first().waitFor();
+      const paragraphs = await pane.locator("p").allTextContents();
+      assert.ok(paragraphs.at(-2).trimEnd().endsWith("Aftercall"));
+    }
+    assert.equal(await picker("visual").getAttribute("aria-pressed"), "true");
+    console.log(name + " kept typing after the generated call and into a new paragraph");
+    return;
+  }
   if (format !== "quarto") {
     const typography = element => {
       const style = getComputedStyle(element);
@@ -253,6 +308,47 @@ async function exercise(page, { name, format, word = "world", typed = "x", nativ
     console.log(name + " saved bold text and kept both mode pickers right-aligned");
     return;
   }
+  if (name === "markdown-shortcuts") {
+    const press = chord => page.keyboard.press(chord);
+    const caretIn = (selector, text, offset) => until(name + " caret in " + text, () =>
+      paper.evaluate((root, { selector, text, offset }) => {
+        const selection = window.getSelection();
+        const node = selection.anchorNode;
+        const block = node?.parentElement?.closest(selector);
+        return selection.isCollapsed && root.contains(block) && block.textContent === text &&
+          selection.anchorOffset === offset;
+      }, { selector, text, offset }));
+    await paper.locator("td").filter({ hasText: "Alpha" }).click();
+    await press("Tab");
+    await caretIn("td", "Beta", 0);
+    await press("Shift+Tab");
+    await caretIn("td", "Alpha", 0);
+    await press("Control+Home");
+    await caretIn("h1", "Trial", 0);
+    await press("Control+End");
+    await caretIn("p", "Closing", 7);
+
+    await press("Control+Shift+ArrowLeft");
+    await press("Control+i");
+    await paper.locator("em").filter({ hasText: "Closing" }).waitFor();
+    await paper.locator("p").filter({ hasText: "Hello world." }).click();
+    await press("Home");
+    for (let i = 0; i < 5; i++) await press("Shift+ArrowRight");
+    await press("Control+b");
+    await paper.locator("strong").filter({ hasText: "Hello" }).waitFor();
+    const edited = source.replace("Closing", "*Closing*").replace("Hello", "**Hello**");
+    await until(name + " saved marks", async () =>
+      Object.values((await deployment.snapshot(slug)).texts).includes(edited));
+
+    await press("Control+f");
+    const search = page.locator("[data-pm-search]");
+    await search.fill("Beta");
+    await paper.locator(".pmv2-search-match").filter({ hasText: "Beta" }).waitFor();
+    await press("Escape");
+    await search.waitFor({ state: "hidden" });
+    console.log(name + " moved between cells and document edges, formatted selections and searched");
+    return;
+  }
   if (name === "latex-overlay") {
     // A macro expansion may be split across several locked text nodes.
     const first = paper.locator("[data-locked][data-jump]").filter({ hasText: /C/ }).first();
@@ -301,6 +397,97 @@ async function exercise(page, { name, format, word = "world", typed = "x", nativ
     }
     throw Error("No editable word");
   }, word);
+  if (name.endsWith("-split")) {
+    const undo = await page.evaluate(() => /Mac/.test(navigator.platform) ? "Meta+z" : "Control+z");
+    const saved = (label, expected) => until(name + " " + label, async () => {
+      const { texts } = await deployment.snapshot(slug);
+      return Object.values(texts).length === 1 && Object.values(texts)[0] === expected;
+    }, 5000);
+    const separator = format === "html" ? "</p><p>" : "\n\n";
+    const splitSource = source.replace("world.", "wo" + separator + "rld.");
+    // No delay or selection restoration between the split and typing.
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("X");
+    await saved("immediate typing", splitSource.replace("rld.", "Xrld."));
+    await paper.locator("p").filter({ hasText: /^\s*Xrld\.\s*$/ }).first().waitFor({ timeout: 5000 });
+    await page.keyboard.press(undo);
+    await saved("undo typing", splitSource);
+    await page.keyboard.press(undo);
+    await saved("undo split", source);
+    await paper.locator("p").filter({ hasText: "world." }).first().waitFor({ timeout: 5000 });
+    await paper.locator("p").filter({ hasText: "Following text." }).first().click({ timeout: 5000 });
+    await page.keyboard.press("Home");
+    await page.keyboard.press("Backspace");
+    const joined = source.replace("world." + separator + "Following", "world.Following");
+    assert.notEqual(joined, source);
+    await saved("join filled paragraphs", joined);
+    await paper.locator("p").filter({ hasText: "world.Following" }).first().waitFor({ timeout: 5000 });
+    assert.equal(await picker("visual").getAttribute("aria-pressed"), "true");
+    console.log(name + " split prose, typed immediately, undid both and joined filled paragraphs");
+    return;
+  }
+  if (keys) {
+    const press = key => page.keyboard.press(key);
+    const saved = (label, expected) => until(name + " " + label, async () => {
+      const { texts } = await deployment.snapshot(slug);
+      return Object.values(texts).length === 1 && Object.values(texts)[0] === expected;
+    }, 5000);
+    const item = 'li,p[data-kind="item"]';
+    const caret = (label, text, inList, count) => until(name + " " + label, () => paper.evaluate((root, args) => {
+      const sel = window.getSelection();
+      const anchor = sel.anchorNode;
+      const el = anchor?.nodeType === 3 ? anchor.parentElement : anchor;
+      const block = el?.closest("p,li");
+      return sel.isCollapsed && root.contains(block) && block.textContent.trim().endsWith(args.text) &&
+        (args.text || !block.textContent.trim()) && Boolean(block.closest(args.item)) === args.inList &&
+        root.querySelectorAll(args.item).length === args.count;
+    }, { text, inList, count, item }, { timeout: 1000 }), 5000);
+    await press("End");
+    await press("Enter");
+    await caret("blank paragraph", "", false, 2);
+    await press("Backspace");
+    await caret("removed paragraph", "world.", false, 2);
+    await saved("original prose", source);
+
+    await paper.locator(item).filter({ hasText: "Alpha" }).first().click({ timeout: 3000 });
+    await press("End");
+    await press("Enter");
+    await caret("new bullet", "", true, 3);
+    await press("Backspace");
+    await caret("empty bullet became prose", "", false, 2);
+    await press("Backspace");
+    await caret("rejoined the list", "Alpha", true, 2);
+    await saved("original list", source);
+
+    // Repeat after a compiler pass that might omit the empty item.
+    await press("Enter");
+    await page.waitForTimeout(1200);
+    await caret("blank bullet after refresh", "", true, 3);
+    await press("Backspace");
+    await page.waitForTimeout(1200);
+    await caret("empty prose after refresh", "", false, 2);
+    await press("Backspace");
+    await caret("delayed rejoin", "Alpha", true, 2);
+    await saved("rejoined after refresh", source);
+
+    await press("Enter");
+    await page.keyboard.type("Beta");
+    await caret("typed bullet", "Beta", true, 3);
+    const separator = format === "latex" ? "\n\\item " : format === "html" ? "</li><li>" : "\n- ";
+    await saved("inserted bullet", source.replace("Alpha", "Alpha" + separator + "Beta"));
+    await press("Home");
+    await press("Backspace");
+    await caret("typed bullet became prose", "Beta", false, 2);
+    await press("End");
+    for (const _ of "Beta") await press("Backspace");
+    await caret("empty between lists", "", false, 2);
+    await press("Backspace");
+    await caret("restored list", "Alpha", true, 2);
+    await saved("exact round trip", source);
+    assert.equal(await picker("visual").getAttribute("aria-pressed"), "true");
+    console.log(name + " removed paragraph, continued, broke and rejoined list");
+    return;
+  }
   if (enter) {
     await page.keyboard.press("End");
     await page.keyboard.press("Enter");
