@@ -1,6 +1,8 @@
 import { compileSourceEdits } from "../source-edits.js";
+import { installEditorDocumentCss } from "../editor-document-css.js";
 import { usesCalepin } from "../calepin-results.js";
 import { formatOf } from "../formats.js";
+import { createSourceOverlay } from "../prosemirror-v2/overlay.js";
 import { mapHostSelection } from "../prosemirror-v2/host.js";
 import { compilerPage } from "./engine.js";
 import { validate } from "./contract.js";
@@ -23,13 +25,26 @@ function typedCall(previous, from, insert) {
 // adapter owns only the projection and the source snapshot it describes.
 export function createCompilerEditor(host, {
   source, format, project, subscribeProject, labels, initialSourceSelection,
-  onChange, onUndo, onRedo, onSelect, onSource, active,
+  onChange, onUndo, onRedo, onSelect, onSource, active, onRejectedDraft, recoveryDraft,
 }) {
   let disposed = false, running = false, generation = 0, timer;
   let locked = true, typing = null;
   let restore = initialSourceSelection && { ...initialSourceSelection, focus: false };
   const file = project().main;
+  installEditorDocumentCss(host.ownerDocument);
   host.setAttribute("aria-label", labels.document);
+  let retained = recoveryDraft;
+  function retainDraft(record, reason) {
+    retained = record;
+    onRejectedDraft?.(record, reason);
+  }
+  function updateSource(next) {
+    source = next;
+    overlay.sourceChanged(next);
+    if (retained && !retained.stale && retained.baseSource !== next) {
+      retainDraft({ ...retained, stale: true, reason: "source-changed" }, "source-changed");
+    }
+  }
   const pane = surface(host, {
     onEdit(change, direct) {
       if (locked || disposed || change.file !== file || !active()) return false;
@@ -43,7 +58,7 @@ export function createCompilerEditor(host, {
         return false;
       }
       typing = format === "typst" && direct && from === to ? typedCall(typing, from, insert) : null;
-      source = accepted.source;
+      updateSource(accepted.source);
       refresh(120);
       return true;
     },
@@ -58,10 +73,27 @@ export function createCompilerEditor(host, {
         to: Math.max(range.anchor, range.head), maxHeading: 6 });
     },
     onJump(jump) {
-      if (active() && !locked && jump.file === file) onSource({ ...jump, baseSource: source });
+      if (active() && !locked && !retained && jump.file === file) overlay.open(jump.from, jump.to);
     },
   });
   pane.view.dom.classList.add("pm-content", "pmv2-content", "compiler-visual");
+
+  const overlay = createSourceOverlay({
+    host, readSource: () => source, onDraft: retainDraft,
+    onClose() {
+      if (locked && restore) restore.focus = true;
+      else pane.view.focus();
+    },
+    replace(owner, change) {
+      if (!active() || disposed || locked || source !== owner.baseSource) return false;
+      const plan = compileSourceEdits(source, [change]);
+      if (!plan) return false;
+      const accepted = onChange({ ...plan, baseSource: source, isolateUndo: true });
+      if (!accepted) return false;
+      setSource(accepted.source);
+      return accepted.source === plan.source;
+    },
+  });
 
   function getSourceSelection() {
     const range = locked ? restore : pane.getSelection();
@@ -73,7 +105,7 @@ export function createCompilerEditor(host, {
     restore = mapped && { ...mapped, focus: false };
     locked = true;
     pane.lock();
-    source = next;
+    updateSource(next);
     refresh();
   }
 
@@ -124,12 +156,14 @@ export function createCompilerEditor(host, {
             const accepted = onChange({ ...plan, baseSource: source, isolateUndo: true });
             if (!accepted) return;
             if (accepted.source !== plan.source) return setSource(accepted.source);
-            source = accepted.source;
+            updateSource(accepted.source);
+            // The typed escape was removed. Discard the old local caret even
+            // if the generated result has no source-addressable trailing edge.
+            const focus = pane.view.hasFocus();
+            pane.lock();
             pane.reconcile(doc, runs, trial);
             const caret = call.next - 1;
-            if (!pane.selectSource(caret, caret, pane.view.hasFocus())) {
-              onSource({ from: caret, to: caret, baseSource: source });
-            }
+            if (!pane.selectSource(caret, caret, focus) && focus) pane.view.focus();
             return;
           }
           typing = null;
@@ -170,6 +204,12 @@ export function createCompilerEditor(host, {
       restore = { anchor, head, focus };
       return true;
     },
+    resumeDraft(record) {
+      if (!active() || !overlay.resume(record)) return false;
+      retained = null;
+      return true;
+    },
+    discardDraft() { retained = null; },
     canRunCommands: () => false,
     command: () => false,
     destroy() {
@@ -178,6 +218,7 @@ export function createCompilerEditor(host, {
       host.removeEventListener("focusout", interrupt);
       host.removeEventListener("paste", interrupt, true);
       stop?.();
+      overlay.destroy();
       pane.destroy();
     },
   };

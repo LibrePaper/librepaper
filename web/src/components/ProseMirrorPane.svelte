@@ -328,10 +328,8 @@
       };
       editor = create(host, { ...options,
         active: () => !disposed && isActive(token),
-        onSource: (range = null) => {
-          if (disposed || !isActive(token)) return;
-          if (range && canEditInSource) onEditInSource(range);
-          else onvisual?.(false);
+        onSource: () => {
+          if (!disposed && isActive(token)) onvisual?.(false);
         },
       });
       editor.setPresence?.(peers);
@@ -435,7 +433,7 @@
         </details>
       {/if}
       <div class="pm-app-recovery-actions">
-        {#if !compiler && recoveryDraft.engine === "v2" && recoveryDraft.kind === "object" && !recoveryDraft.stale}
+        {#if recoveryDraft.engine === "v2" && recoveryDraft.kind === "object" && !recoveryDraft.stale}
           <button type="button" onclick={() => { if (editor?.resumeDraft(recoveryDraft)) onRecovery(fileId, null); }}>{m.pm_resume_draft()}</button>
         {/if}
         <button type="button" onclick={discardRecovery}>{m.pm_discard()}</button>

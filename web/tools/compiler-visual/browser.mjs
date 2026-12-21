@@ -46,6 +46,7 @@ const cases = [
   { name: "latex-chapter", format: "latex", word: "Observations", included: true },
   { name: "latex-heading", format: "latex", word: "methods" },
   { name: "latex-table", format: "latex", word: "coast" },
+  { name: "latex-overlay", format: "latex" },
 ];
 const selected = cases.filter(test =>
   (!process.env.FORMATS || process.env.FORMATS.split(",").includes(test.format)) &&
@@ -69,7 +70,7 @@ async function publish(format, source, included, figure) {
 async function exercise(page, { name, format, word = "world", typed = "x", native = typed, lorem = false, included = false, figure = false }) {
   const insert = text => word.slice(0, 2) + text + word.slice(2);
   const expected = insert(native);
-  const marker = lorem ? "wo " : insert(typed);
+  const marker = name === "latex-overlay" ? "Ontario" : lorem ? "wo " : insert(typed);
   const rendered = lorem ? /wo\s+(?:\S+\s+){10}rld/ : null;
   let source = inputs[format];
   if (included) source = source.replace("\\end{document}", "\\input{chapter}\n\\end{document}");
@@ -137,10 +138,56 @@ async function exercise(page, { name, format, word = "world", typed = "x", nativ
   const paper = page.locator(format === "quarto" ? ".pm-paper .ProseMirror:visible" :
     ".compiler-visual[contenteditable=true]:visible");
   await paper.waitFor({ timeout: 60000 });
+  if (format !== "quarto") {
+    const typography = element => {
+      const style = getComputedStyle(element);
+      return { size: parseFloat(style.fontSize), weight: Number(style.fontWeight) };
+    };
+    const heading = await paper.locator("h1,h2,h3,h4,h5,h6")
+      .filter({ hasText: format === "latex" ? "Survey methods" : "Trial" }).first().evaluate(typography);
+    const prose = await paper.locator("p").filter({ hasText: "world" }).first().evaluate(typography);
+    assert.ok(heading.size > prose.size, `${name} heading must be larger than prose`);
+    assert.ok(heading.weight >= 600 && heading.weight > prose.weight, `${name} heading must be bold`);
+  }
   if (format === "latex") {
     const locked = await paper.locator('[data-locked][contenteditable="false"]').allTextContents();
     assert.equal(locked.join("").match(/Canada/g)?.length, 2, "Both macro expansions must be locked");
     assert.equal(await paper.locator("[data-editable]").filter({ hasText: "Canada" }).count(), 0);
+  }
+  if (name === "latex-overlay") {
+    // A macro expansion may be split across several locked text nodes.
+    const first = paper.locator("[data-locked][data-jump]").filter({ hasText: /C/ }).first();
+    const dialog = page.locator("dialog.pmv2-source-overlay[open]");
+    const input = dialog.locator("textarea");
+    for (const action of ["cancel", "apply"]) {
+      await first.click();
+      await dialog.waitFor();
+      assert.equal(await picker("visual").getAttribute("aria-pressed"), "true");
+      // Only the call is a valid target. Never replace its shared definition.
+      const call = await input.inputValue();
+      assert.match(call, /^\\regionname(?:\{\})?$/);
+      await input.fill(action === "apply" ? marker : "Discarded");
+      await dialog.locator("[data-pmv2-object=" + action + "]").click();
+      await dialog.waitFor({ state: "hidden" });
+      assert.equal(await picker("visual").getAttribute("aria-pressed"), "true");
+      if (action === "cancel") {
+        assert.deepEqual((await deployment.snapshot(slug)).texts, { [entry]: source });
+        continue;
+      }
+      const at = source.indexOf("\\regionname{} and");
+      assert.ok(at >= 0);
+      const edited = source.slice(0, at) + marker + source.slice(at + call.length);
+      await until("overlay saved", async () => (await deployment.snapshot(slug)).texts[entry] !== source);
+      assert.deepEqual((await deployment.snapshot(slug)).texts, { [entry]: edited });
+    }
+    const preview = page.locator('iframe[src*="/raw/"]:visible').first().contentFrame();
+    for (const pane of [paper, preview]) {
+      await pane.getByText("Ontario and Canada", { exact: false }).first().waitFor();
+    }
+    assert.equal(await picker("visual").getAttribute("aria-pressed"), "true");
+    assert.ok(await page.evaluate(() => window.compiledEdits.includes("latex") && !window.unmappedLatex));
+    console.log(name + " cancelled and applied a single invocation while staying in Visual");
+    return;
   }
   const target = format === "quarto" ? paper : paper.locator("[data-editable]").filter({ hasText: word }).first();
   await target.waitFor();
