@@ -24,6 +24,10 @@ import { createSearch } from "../prosemirror-shared/search.js";
 import { visualVim } from "../prosemirror-shared/vim.js";
 import { visualShortcuts } from "./shortcuts.js";
 import { bindSourceControl } from "../prosemirror-shared/source-control.js";
+import { setupRange } from "./setup-range.js";
+import { metadataRange } from "./metadata-range.js";
+import { loadTypstSyntax } from "../typst-language/module.js";
+import { iconElement } from "../icons.js";
 import { m } from "../paraglide/messages.js";
 import "katex/dist/katex.min.css";
 import "../prosemirror-v2/render.css";
@@ -159,28 +163,44 @@ export function createCompilerEditor(host, {
   preamble.className = "compiler-preamble-source";
   preamble.dataset.sourceObject = "preamble";
   const preambleButton = document.createElement("button");
-  preambleButton.textContent = m.folds_preamble();
+  preambleButton.setAttribute("aria-haspopup", "dialog");
   preambleButton.title = m.pm_edit_source();
+  preambleButton.append(iconElement("pencil"), m.folds_preamble(), iconElement("chevron-right"));
   preamble.append(preambleButton);
   function preambleRange() {
-    if (format !== "markdown" && format !== "quarto") return null;
-    const open = /^\uFEFF?---[ \t]*\r?\n/.exec(source);
-    if (!open) return null;
-    const close = /^(?:---|\.\.\.)[ \t]*\r?$/gm;
-    close.lastIndex = open[0].length;
-    const end = close.exec(source);
-    return end && { from: Number(source.startsWith("\uFEFF")), to: end.index + end[0].replace(/\r$/, "").length };
+    if (format === "markdown" || format === "quarto") {
+      const open = /^\uFEFF?---[ \t]*\r?\n/.exec(source);
+      if (!open) return null;
+      const close = /^(?:---|\.\.\.)[ \t]*\r?$/gm;
+      close.lastIndex = open[0].length;
+      const end = close.exec(source);
+      return end && {
+        from: Number(source.startsWith("\uFEFF")),
+        to: end.index + end[0].replace(/\r$/, "").length,
+      };
+    }
+    if (format === "latex" || format === "typst") return setupRange(format, source) || null;
+    if (format === "html" || format === "org") return metadataRange(format, source) || null;
+    return null;
   }
   function updatePreamble() {
-    if (!preambleRange()) preamble.remove();
-    else if (!preamble.parentNode) host.insertBefore(preamble, pane.view.dom);
+    const range = preambleRange();
+    if (!range) {
+      preamble.remove();
+      return;
+    }
+    if (!preamble.parentNode) host.insertBefore(preamble, pane.view.dom);
   }
   bindSourceControl(preambleButton, () => {
     const range = preambleRange();
     if (range && canRunCommands()) overlay.open(range.from, range.to, null);
   });
   preambleButton.setAttribute("aria-label", m.folds_preamble());
-
+  if (format === "typst") {
+    loadTypstSyntax().then(() => {
+      if (!disposed && !locked) updatePreamble();
+    });
+  }
   function publishSelection() {
     if (ime.active) return;
     const range = getSourceSelection();

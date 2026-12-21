@@ -205,6 +205,17 @@ for (const [format, title] of Object.entries(titles)) {
   });
 }
 
+async function editPreamble(ctx, before, after) {
+  const button = ctx.page.locator('[data-source-object="preamble"] button');
+  await button.waitFor({ state: "visible" });
+  const pencil = await button.locator("svg").first().boundingBox();
+  const paper = await ctx.paper.boundingBox();
+  assert.ok(pencil && paper && pencil.width > 0 && pencil.x >= 0 && pencil.x + pencil.width <= paper.x,
+    "the preamble pencil is visible in the left margin");
+  assert.notEqual(before, after);
+  await apply(ctx, button, before, after);
+}
+
 for (const format of process.env.UX_Q2 === "1" ? ["quarto"] : ["markdown"]) {
   const body = tutorial(format);
   const before = "bibliography-style: apa";
@@ -215,11 +226,35 @@ for (const format of process.env.UX_Q2 === "1" ? ["quarto"] : ["markdown"]) {
     body,
     expected: replace(body, before, after),
     async run(ctx) {
-      const hostPencil = ctx.page.locator('[data-source-object="preamble"] button');
-      assert.equal(await ctx.paper.locator('[data-source-object="preamble"] button').count(), 0,
-        "the YAML pencil is hosted outside the ProseMirror page");
-      await apply(ctx, hostPencil, body.slice(0, body.indexOf("---", 4) + 3),
-        body.slice(0, body.indexOf("---", 4) + 3).replace(before, after));
+      const header = body.slice(0, body.indexOf("---", 4) + 3);
+      await editPreamble(ctx, header, header.replace(before, after));
+    },
+  });
+}
+
+function preambleFor(format, body) {
+  if (format === "latex") return body.slice(0, body.indexOf("\\begin{document}")).trimEnd();
+  if (format === "typst") return body.split("\n", 1)[0];
+  if (format === "html") return body.slice(body.indexOf("<head>"), body.indexOf("</head>") + "</head>".length);
+  if (format === "org") return body.match(/^(?:#\+(?:TITLE|AUTHOR|bibliography):.*\n)+/i)[0].trimEnd();
+  throw Error(`No preamble fixture for ${format}`);
+}
+
+for (const format of ["latex", "typst", "html", "org"]) {
+  const original = tutorial(format, format === "org" ? "librepaper.org" : undefined);
+  const body = format === "typst" ? "#set text(size: 11pt)\n" + original : original;
+  const before = preambleFor(format, body);
+  const after = format === "latex" ? before.replace("[11pt]", "[12pt]")
+    : format === "typst" ? before.replace("11pt", "12pt")
+      : format === "html" ? before.replace("Learn LibrePaper with HTML", "Explore LibrePaper with HTML")
+        : before.replace("LibrePaper", "LibrePaper Research");
+  cases.push({
+    id: "workflow-10-preamble-source-object",
+    format,
+    body,
+    expected: replace(body, before, after),
+    async run(ctx) {
+      await editPreamble(ctx, before, after);
     },
   });
 }

@@ -88,11 +88,35 @@
 }
 
 .pm-paper .compiler-preamble-source button {
-  padding: .15rem .5rem;
-  border-radius: .35rem;
-  color: var(--pm-accent, var(--color-brand, LinkText));
-  background: var(--lp-code-bg);
-  font: 500 .8rem/1.5 var(--lp-sans, sans-serif);
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: .25rem;
+  min-height: 1.65rem;
+  margin-inline-start: -1.75rem;
+  padding: .1rem .35rem;
+  border: 0;
+  border-radius: .3rem;
+  color: var(--lp-muted, var(--color-muted, currentColor));
+  background: transparent;
+  font: 500 .75rem/1.35 var(--lp-sans, sans-serif);
   cursor: pointer;
 }
-.pm-paper .compiler-preamble-source button::before { content: "✎ "; }
+.pm-paper .compiler-preamble-source button:hover,
+.pm-paper .compiler-preamble-source button:focus-visible {
+  color: var(--pm-accent, var(--color-brand, LinkText));
+  background: color-mix(in srgb, var(--lp-code-bg, Canvas) 72%, transparent);
+}
+.pm-paper .compiler-preamble-source button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+.pm-paper .compiler-preamble-source svg {
+  width: .9rem;
+  height: .9rem;
+  flex: none;
+}
+.pm-paper .compiler-preamble-source svg:first-child {
+  margin-inline-end: .25rem;
+  color: var(--pm-accent, var(--color-brand, LinkText));
+}

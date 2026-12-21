@@ -27,7 +27,7 @@ import { record } from "./record.mjs";
 import { replay, validateId, validateRecording } from "./replay.mjs";
 
 const root = resolve(import.meta.dirname, "../../../..");
-const extensions = { markdown: "md", quarto: "qmd", typst: "typ", latex: "tex", html: "html" };
+const extensions = { markdown: "md", quarto: "qmd", typst: "typ", latex: "tex", html: "html", org: "org" };
 const q2Run = process.env.UX_Q2 === "1";
 const recordPath = process.env.RECORD;
 const replayPath = process.env.REPLAY;
