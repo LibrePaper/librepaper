@@ -1,3 +1,4 @@
+import { presentationMathML } from "./mathml.js";
 import { compileSourceEdits } from "../source-edits.js";
 import { installEditorDocumentCss } from "../editor-document-css.js";
 import { usesCalepin } from "../calepin-results.js";
@@ -6,7 +7,7 @@ import { createSourceOverlay } from "../prosemirror-v2/overlay.js";
 import { mapHostSelection } from "../prosemirror-v2/host.js";
 import { compilerPage } from "./engine.js";
 import { validate } from "./contract.js";
-import { typstEdges } from "./typst-edges.js";
+import { typstEdges, typedCall } from "./typst-edges.js";
 import { toggleTyping } from "./pending-style.js";
 import { surface } from "./surface.js";
 import { insertPlan } from "./insert.js";
@@ -14,18 +15,6 @@ import { formatPlan, toolbarState, pendingHeading } from "./format.js";
 import { createSearch } from "../prosemirror-v2/search.js";
 import { visualShortcuts } from "./shortcuts.js";
 import "./host.css";
-
-// Only a fresh, directly typed escape can start a call. Keep offsets in
-// source coordinates so a quoted hash elsewhere cannot become executable.
-function typedCall(previous, from, insert) {
-  if (insert === "\\#") return { start: from, next: from + 2, body: "", complete: false };
-  if (!previous || previous.next !== from) return null;
-  if (previous.complete) return { ...previous, next: from + insert.length };
-  if (insert.length !== 1) return null;
-  const body = previous.body + insert;
-  if (!/^[\p{ID_Start}_][\p{ID_Continue}-]*(?:\(\d*\)?)?$/u.test(body)) return null;
-  return { ...previous, next: from + 1, body, complete: /\(\d+\)$/.test(body) };
-}
 
 // Keep the mounted file's transactional binding in ProseMirrorPane. This
 // adapter owns only the projection and the source snapshot it describes.
@@ -89,6 +78,10 @@ export function createCompilerEditor(host, {
       // A newly inserted equation can be edited while its preview is
       // compiling. The overlay owns an exact range in the current source.
       if (!active() || disposed || source !== owner.baseSource) return false;
+      if (format === "html" && /^<math[\s>]/i.test(owner.expected)) {
+        const text = source.slice(owner.from, change.from) + change.insert + source.slice(change.to, owner.to);
+        if (!presentationMathML(text)) return false;
+      }
       const plan = compileSourceEdits(source, [change]);
       if (!plan) return false;
       const accepted = onChange({ ...plan, baseSource: source, isolateUndo: true });
@@ -257,6 +250,8 @@ export function createCompilerEditor(host, {
       const range = pane.getSelection();
       if (!range || range.file !== file) return false;
       if (name === "displayMath") return insert(range);
+      if ((name === "bullet" || name === "ordered") && !pane.view.state.selection.$head.parent.content.size)
+        return pane.startList(format, name);
       if (toggleTyping(pane.view, name)) return true;
       if (pendingHeading(pane.view, format, source, range.head, name)) {
         publishSelection();

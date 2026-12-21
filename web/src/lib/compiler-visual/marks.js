@@ -1,5 +1,6 @@
 import { parseDocument } from "../prosemirror-v2/parse.js";
 import { planMarkRange } from "../prosemirror-v2/mark-range.js";
+import { styleExtents } from "../prosemirror-v2/styles.js";
 import { edge } from "../prosemirror-v2/graphemes.js";
 import { compileSourceEdits } from "../source-edits.js";
 
@@ -25,7 +26,7 @@ export function markFormat(source, format, range, selection, name) {
   const from = Math.min(anchor, head), to = Math.max(anchor, head);
   const visible = selection.$from.doc.textBetween(selection.from, selection.to, "\n", "\ufffc");
   if (!mark || !visible.trim() || !selection.$from.sameParent(selection.$to) ||
-      source.slice(from, to) !== visible || !edge(source, from) || !edge(source, to)) return null;
+      visible.includes("\ufffc") || !edge(source, from) || !edge(source, to)) return null;
 
   // v2 treats authored HTML as opaque, including the rest of a line
   // beginning with a tag. Keep the script delimiters' width and punctuation
@@ -33,14 +34,37 @@ export function markFormat(source, format, range, selection, name) {
   const plannerSource = text => format === "markdown"
     ? text.replace(/<\/?su[bp]>/g, tag => ";".repeat(tag.length)) : text;
   const snapshot = parseDocument(plannerSource(source), format);
-  const field = snapshot.fields.find(f => f.from <= from && f.to >= to);
-  if (!field || field.marks.includes("code")) return null;
+  const fields = snapshot.fields.filter(f => f.from < to && f.to > from);
+  if (!fields.length || fields[0].from > from || fields.at(-1).to < to ||
+      fields.some(f => f.marks.includes("code") || f.value != null)) return null;
+
+  // Only skip delimiters that the parser owns. Reject links, comments,
+  // drawings and any other hidden bytes between the selected fields.
+  const delimiters = new Map();
+  for (const f of fields) for (const e of styleExtents(f)) {
+    delimiters.set(e.from, e.bodyFrom);
+    delimiters.set(e.bodyTo, e.to);
+  }
+  const pieces = [];
+  let at = from, text = "";
+  for (const f of fields) {
+    const start = Math.max(from, f.from), end = Math.min(to, f.to);
+    while (at < start && delimiters.get(at) > at) at = delimiters.get(at);
+    if (at !== start || start >= end) return null;
+    text += source.slice(start, end);
+    pieces.push({ id: f.id, from: start - f.from, to: end - f.from });
+    at = end;
+  }
+  if (text !== visible) return null;
   const script = format === "markdown" && (mark === "superscript" || mark === "subscript");
+  if (script && pieces.length > 1) return null;
   const plan = script ? markdownScript(source, from, to, mark === "superscript" ? "sup" : "sub")
-    : planMarkRange(snapshot, [{ id: field.id, from: from - field.from, to: to - field.from }], mark);
+    : planMarkRange(snapshot, pieces, mark);
   if (!plan) return null;
   const compiled = compileSourceEdits(source, plan.changes);
   if (!compiled || ("source" in plan && plannerSource(compiled.source) !== plan.source)) return null;
-  const end = plan.caret, start = end - visible.length;
+  const end = plan.caret;
+  const start = from + plan.changes.reduce((delta, c) =>
+    c.to <= from ? delta + c.insert.length - c.expected.length : delta, 0);
   return { ...compiled, caret: anchor < head ? { anchor: start, head: end } : { anchor: end, head: start } };
 }

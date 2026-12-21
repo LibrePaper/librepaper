@@ -1,5 +1,13 @@
 # Visual editing audit
 
+## Retest after the editing fixes
+
+All 490 cases passed in Chromium with the render cache enabled. The runner recorded no page errors. This includes all 54 previous misses across 19 interactions. The five equation moves ran serially to keep clipboard operations independent. A separate retry in each format waited 1.5 seconds after creating a bullet before typing. All five kept the text in the new item.
+
+The tests cover moving a standalone equation to an empty paragraph in the same editor. They do not establish cross-document clipboard support. Multi-paragraph replacements require verified plain paragraphs. Filling a blank table cell requires an unambiguous source row anchored by another cell. See the [runner notes](README.md) for what each assertion covers.
+
+## Original results before the fixes
+
 The Chromium audit covered 490 cases across 113 interactions on LibrePaper commit `91a2dc0d9`. The formats were Markdown, Quarto, Typst, LaTeX and HTML. The cases cover different operations in each format, so raw pass counts are not directly comparable. These are scripted observations in one browser. A failed expectation can indicate a missing feature, a deliberately protected range or a regression. Check the saved source before judging an edit by its appearance.
 
 436 cases passed and 54 missed an expectation. Every case reached the editor. The 54 misses span 19 distinct interactions.

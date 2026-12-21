@@ -1,7 +1,9 @@
+import { listDepth } from "./list-actions.js";
+import { equationClipboard, equationPaste, equationSelection, selectedEquation } from "../prosemirror-shared/equation-clipboard.js";
 import { compileSourceEdits } from "../source-edits.js";
 import { planTaskCycle, taskDecorations } from "./tasks.js";
 import { installEditorDocumentCss } from "../editor-document-css.js";
-import { snap, changedMiddle } from "./graphemes.js";
+import { snap, changedMiddle, compoundBefore } from "./graphemes.js";
 import { planVimBlock } from "./vim-block.js";
 import { planDisplayMath } from "./display.js";
 import { addSourceHighlight, createReviewPlugin, isReviewUpdate, updateReview } from "./review.js";
@@ -554,7 +556,25 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     if (statusTimer == null) refusedEdit();
     return null;
   };
+  const equations = equationClipboard();
   const writeClipboard = (event, cut) => {
+    const drawing = selectedEquation(view, ".pmv2-rendered-display");
+    if (drawing) {
+      const pos = view.posAtDOM(drawing.parentNode, Array.prototype.indexOf.call(drawing.parentNode.childNodes, drawing));
+      const node = view.state.doc.nodeAt(pos);
+      const owner = node?.type === schema.nodes.opaque && view.nodeDOM(pos) === drawing && objects.get(node.attrs.owner);
+      if (owner) {
+        const { from, to } = owner;
+        const expected = source.slice(from, to).trimEnd();
+        if (equations.write(event, expected, format)) {
+          if (cut) {
+            const changes = [{ from, to: from + expected.length, expected, insert: "" }];
+            if (!commit({ ...compileSourceEdits(source, changes), caret: from }, true)) refusedEdit();
+          }
+          return true;
+        }
+      }
+    }
     if (view.state.selection.empty) return false;
     event.preventDefault();
     const data = event.clipboardData, content = data && clipboardSelection();
@@ -743,6 +763,11 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
   const joinBoundary = next => () => {
     if (deleteSelection()) return true;
     const { from, empty, $from } = view.state.selection;
+    const cluster = empty && !next && !view.composing && compoundBefore($from);
+    if (cluster) {
+      if (!replace(from - cluster, from, "") && statusTimer == null) refusedEdit();
+      return true;
+    }
     if (!empty || !$from.parent.isTextblock || $from.parentOffset !== (next ? $from.parent.content.size : 0)) return false;
     const edge = TextSelection.findFrom(view.state.doc.resolve(next ? view.state.doc.content.size : 0), next ? -1 : 1, true)?.from;
     if (!command("join", next ? "next" : undefined) && from !== edge && statusTimer == null) refusedEdit();
@@ -759,6 +784,8 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
     const { doc, selection: { $head } } = state;
     let depth = $head.depth;
     while (depth > 0 && $head.node(depth).type !== schema.nodes.table) depth--;
+    if (!depth && $head.parent.attrs.kind === "item")
+      return commit(listDepth(source, format, getSourceSelection(), direction < 0), true);
     if (!depth || $head.depth < depth + 2) return false;
 
     const current = $head.before(depth + 2);
@@ -839,6 +866,7 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
   };
   const initial = setSource(source, format);
   view = new EditorView(host, {
+    createSelectionBetween: equationSelection,
     state: initial,
     markViews: { source_link: linkView },
     nodeViews: { opaque: opaqueView, inline_opaque: opaqueView, container: sourceView, table: sourceView,
@@ -917,6 +945,13 @@ export function createEditor(host, { source = "", format = "markdown", onChange 
       // An image or an empty clipboard is not a request to delete a selection.
       if (!text) return true;
       const { from, to } = view.state.selection, { field, range } = visualOwner(from, to) || {};
+      const equation = equations.read(data, format);
+      if (equation) {
+        const at = getSourceSelection()?.head;
+        const change = from === to && field?.kind === "prose" && !field.text && equationPaste(source, at, equation, false);
+        if (!change || !commit({ ...compileSourceEdits(source, [change]), caret: at + equation.length }, true)) refusedEdit();
+        return true;
+      }
       const token = data.getData(richClipboardType), plainText = richClipboard.plain(text, token);
       if (crossesHiddenComment(from, to, plainText)) { if (statusTimer == null) refusedEdit(); return true; }
       const normalized = pasteText(snapshot, field, plainText);

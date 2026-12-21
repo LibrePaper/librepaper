@@ -2,9 +2,22 @@ import { typstTokenAt } from "../prosemirror-v2/typst.js";
 import { mathPositions } from "./math.js";
 
 function callAt(source, start) {
-  if (source[start] !== "#" || !/^#[\p{ID_Start}_][\p{ID_Continue}-]*\(/u.test(source.slice(start))) return null;
+  if (source[start] !== "#" || !/^#[\p{ID_Start}_][\p{ID_Continue}-]*(?:\.[\p{ID_Start}_][\p{ID_Continue}-]*)*\(/u.test(source.slice(start))) return null;
   const token = typstTokenAt(source, start, source.length);
   return token?.kind === "opaque" && source[token.to - 1] === ")" ? token : null;
+}
+
+// Only characters typed consecutively after a fresh hash can promote
+// escaped prose to code. The scanner identifies the outer closing paren,
+// then the host verifies the entire document with the compiler.
+export function typedCall(previous, from, insert) {
+  if (insert === "\\#") return { start: from, next: from + 2, body: "", complete: false };
+  if (!previous || previous.next !== from) return null;
+  if (previous.complete) return { ...previous, next: from + insert.length };
+  if (!/^[\p{ID_Continue}_.()-]$/u.test(insert)) return null;
+  const body = previous.body + insert;
+  const complete = insert === ")" && callAt("#" + body, 0)?.to === body.length + 1;
+  return { ...previous, next: from + insert.length, body, complete };
 }
 
 // Typst locates the expression after the markup hash. Include the hash

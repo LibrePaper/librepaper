@@ -60,3 +60,15 @@ test("HTML empty paragraph and mixed inline selections support outer block style
     assert.equal(htmlFormat(source, { anchor: source.indexOf("word"), head: 3 }, "bold"), null);
   }
 });
+
+test("HTML mutually exclusive scripts and mixed literal selections", () => {
+  assert.equal(apply("<sub>word</sub>", "superscript"), "<sup>word</sup>");
+  for (const inner of ["<strong>B</strong>", "<em>B</em>", "<!--hidden-->B"]) {
+    const source = "<p>A " + inner + " C</p>";
+    const range = { anchor: 3, head: source.length - 4 };
+    const plan = htmlFormat(source, range, "bold", "A B C");
+    if (inner.startsWith("<!--")) assert.equal(plan, null);
+    else assert.equal(compileSourceEdits(source, plan.changes).source,
+      "<p><strong>A " + (inner.startsWith("<em>") ? inner : "B") + " C</strong></p>");
+  }
+});

@@ -33,3 +33,21 @@ test("a leading Markdown script leaves its contents and neighboring prose format
   const outside = markFormat(source, "markdown", { anchor: 17, head: 22 }, selection, "italic");
   assert.equal(outside.source, "<sup>world</sup> *world*");
 });
+
+for (const [format, emphasis, strong] of [
+  ["typst", "_Beta_", "*"],
+  ["markdown", "*Beta*", "**"],
+  ["latex", "\\emph{Beta}", "\\textbf{"],
+]) {
+  test(format + " preserves inline formatting across a mixed selection", () => {
+    const close = format === "latex" ? "}" : strong;
+    for (const middle of [emphasis, strong + "Beta" + close]) {
+      const original = "Alpha " + middle + " Gamma";
+      const mixed = { ...selection, $from: { ...selection.$from, doc: { textBetween: () => "Alpha Beta Gamma" } } };
+      const plan = markFormat(original, format, { anchor: original.length, head: 0 }, mixed, "bold");
+      const body = "Alpha " + (middle === emphasis ? emphasis : "Beta") + " Gamma";
+      assert.equal(plan.source, strong + body + close);
+      assert.equal(plan.source.slice(plan.caret.head, plan.caret.anchor), body);
+    }
+  });
+}

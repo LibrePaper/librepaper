@@ -1,3 +1,7 @@
+import { compoundBefore } from "../prosemirror-v2/graphemes.js";
+import { emptyList } from "../prosemirror-v2/list-actions.js";
+import { equationClipboard, equationPaste, equationSelection, selectedEquation } from "../prosemirror-shared/equation-clipboard.js";
+import { mathmlPositions } from "./mathml.js";
 import { m } from "../paraglide/messages.js";
 import { Schema } from "prosemirror-model";
 import { EditorState, Plugin, TextSelection } from "prosemirror-state";
@@ -8,7 +12,9 @@ import { typingEnvelope } from "./pending-style.js";
 import { encode, formatFor, literalGaps } from "./encode.js";
 import { snapshot as identity } from "./contract.js";
 import { structure } from "./structure.js";
+import { paragraphSplice } from "./paragraph-splice.js";
 import { paragraphAfter } from "./paragraph.js";
+import { emptyCellRun } from "./empty-cell.js";
 import { mathRange, mathPositions } from "./math.js";
 import { typstCallRange } from "./typst-edges.js";
 import { richKind, richDOM } from "./rich.js";
@@ -33,7 +39,7 @@ const cell = tag => ({ content: "block+", attrs: {
   [tag, { colspan, rowspan, style: align ? "text-align: " + align : null }, 0] });
 /** @returns {import("prosemirror-model").NodeSpec} */
 const rich = kind => ({
-  group: kind, inline: kind === "inline", atom: true, selectable: false,
+  group: kind, inline: kind === "inline", atom: true, selectable: kind === "block",
   attrs: { html: {}, jump: { default: null } }, toDOM: node => {
     const dom = richDOM(node.attrs.html, kind);
     if (node.attrs.jump != null) dom.dataset.jump = String(node.attrs.jump);
@@ -82,8 +88,8 @@ function richAtom(element, kind, jumps, position) {
 function projectBody(doc, runs, project, edges) {
   const landings = new Map();
   const owners = new Map(), intervals = [], jumps = [];
-  const position = mathPositions(project);
   const active = project.active || project.main;
+  const position = /\.html?$/i.test(active) ? mathmlPositions(project.texts[active], active) : mathPositions(project);
   const omit = /\.tex$/i.test(project.main) ? omitted + ",footer.ltx_page_footer" : omitted;
   // A single writable caption or cell keeps the whole path to that text
   // open. Its siblings (such as an SVG in the same figure) can still be atoms.
@@ -303,6 +309,29 @@ export function surface(host, { onEdit, onJump = null, onHistory = null, onSelec
   }
   // Project only the structural change locally. A compiler may omit an
   // empty paragraph or item, but typing must already have a native owner.
+  function startList(format, name) {
+    const { selection, tr } = view.state;
+    const { $head } = selection;
+    if (locked || !selection.empty || $head.depth !== 1 || $head.parent.type !== schema.nodes.p ||
+        $head.parent.content.size) return false;
+    const r = hit($head.pos, $head.pos);
+    if (!r || r.lo !== r.hi || r.from !== r.to || r.callEdge) return false;
+    const plan = emptyList(snapshot.texts[r.file], format, r.from, name);
+    if (!plan) return false;
+    const list = name === "bullet" ? schema.nodes.ul : schema.nodes.ol;
+    tr.replaceWith($head.before(), $head.after(), list.create(null, schema.nodes.li.create(null, $head.parent)));
+    const pos = $head.pos + 2;
+    tr.setSelection(TextSelection.create(tr.doc, pos));
+    if (!onEdit({ file: r.file, changes: plan.changes, isolateUndo: true }, false)) return false;
+    const { from, to, insert } = plan.changes[0];
+    rebase(r, from, to, insert, $head.pos, 4);
+    r.lo = r.hi = pos;
+    r.from = r.to = plan.caret.head;
+    localCaret = { file: r.file, offset: r.from };
+    view.updateState(view.state.apply(tr.scrollIntoView()));
+    view.focus();
+    return true;
+  }
   function boundaryEdit(action) {
     if (disposed || locked || view.composing) return;
     const { empty, $head } = view.state.selection;
@@ -382,13 +411,69 @@ export function surface(host, { onEdit, onJump = null, onHistory = null, onSelec
     localCaret = { file, offset: plan.caret };
     view.updateState(view.state.apply(tr.scrollIntoView()));
   }
+  function replaceParagraphs($from, $to, text) {
+    if (view.composing || $from.depth !== 1 || $to.depth !== 1) return false;
+    const { doc, tr } = view.state;
+    const lo = $from.before(), hi = $to.after(), file = snapshot.active || snapshot.main;
+    const rows = [];
+    const owners = intervals.filter(r => r.lo >= lo && r.hi < hi);
+    let index = 0;
+    for (let pos = lo; pos < hi;) {
+      const node = doc.nodeAt(pos);
+      if (node.type !== schema.nodes.p) return false;
+      const start = owners[index]?.from, end = pos + 1 + node.content.size;
+      let cursor = pos + 1;
+      do {
+        const r = owners[index++];
+        if (!r || r.file !== file || r.lo !== cursor || r.hi > end || r.origin !== "literal" ||
+            r.callEdge || r.marks.length !== 1 || r.from !== start + cursor - pos - 1 ||
+            r.to - r.from !== r.hi - r.lo) return false;
+        cursor = r.hi;
+      } while (cursor < end);
+      const stop = start + node.content.size;
+      if (snapshot.texts[file].slice(start, stop) !== node.textContent) return false;
+      rows.push({ from: start, to: stop });
+      pos += node.nodeSize;
+    }
+    if (index !== owners.length) return false;
+    const plan = paragraphSplice(snapshot, rows, rows[0].from + $from.parentOffset,
+      rows.at(-1).from + $to.parentOffset, text);
+    if (!plan) return false;
+
+    const marks = [schema.mark("run", { id: 0 })];
+    const nodes = plan.parts.map(part => schema.node("p", null,
+      part.text ? schema.text(part.text, marks) : null));
+    tr.replaceWith(lo, hi, nodes);
+    const delta = tr.doc.content.size - doc.content.size;
+    const caret = hi + delta - 1 - ($to.parent.content.size - $to.parentOffset);
+    tr.setSelection(TextSelection.create(tr.doc, caret));
+    const { from, to, insert } = plan;
+    if (!onEdit({ file, from, to, insert, isolateUndo: true }, false)) return false;
+    intervals = intervals.filter(r => r.lo < lo || r.lo >= hi);
+    rebase({ file }, from, to, insert, hi, delta);
+    let pos = lo + 1;
+    for (const part of plan.parts) {
+      const r = { lo: pos, hi: pos + part.text.length, file, from: part.from, to: part.to,
+        origin: "literal", marks };
+      intervals.push(...splitLiteral(r, pos, part.from, part.gaps));
+      pos = r.hi + 2;
+    }
+    intervals.sort((a, b) => a.lo - b.lo);
+    localCaret = { file, offset: plan.caret };
+    view.updateState(view.state.apply(tr.scrollIntoView()));
+    return true;
+  }
   function applyEdit(from, to, text, input, direct) {
     if (disposed || locked || !Number.isInteger(from) || !Number.isInteger(to) || from > to || typeof text !== "string") return false;
+    const doc = view.state.doc;
+    if (/[\r\n]/.test(text) || (from < to && !doc.resolve(from).sameParent(doc.resolve(to))))
+      return replaceParagraphs(doc.resolve(from), doc.resolve(to), text);
     // One-step inverse only for a freshly inserted, locally owned escape.
     // Its source characters are deliberately outside the literal runs.
     const undo = !text && lastEscape && from === lastEscape.at && to === from + 1 &&
       view.state.selection.empty && view.state.selection.head === to ? lastEscape : null;
-    const r = undo ? undo.range : hit(from, to);
+    const r = undo ? undo.range : hit(from, to) ??
+      (from === to && text && emptyCellRun(snapshot, view.state.doc.resolve(from), intervals));
     if (!r) return false;
     const old = snapshot.texts[r.file];
     // During IME commit the browser may replace an entire marked DOM
@@ -471,13 +556,53 @@ export function surface(host, { onEdit, onJump = null, onHistory = null, onSelec
         index, count: split.length, range: r, at: from, char: text, insert, source: snapshot.texts[r.file],
       };
     }
-    localCaret = literal ? { file: r.file, offset: a + insert.length } : null;
+    // A verified argument can share a visible boundary with unrelated
+    // prose after its closing brace. Continue typing inside the argument.
+    localCaret = literal || r.origin === "argument" ? { file: r.file, offset: a + insert.length } : null;
     view.updateState(view.state.apply(tr));
     if ((insert !== text && !split) || (!literal && r.hi === r.lo)) lock();
     return true;
   }
   function edit(from, to, text, input = null) {
     return applyEdit(from, to, text, input, false);
+  }
+  const equations = equationClipboard();
+  function copyEquation(current, event) {
+    if (!snapshot || locked || disposed) return false;
+    const el = selectedEquation(current, '[data-rich="block"][data-equation][data-jump]');
+    if (!el) return false;
+    const pos = current.posAtDOM(el.parentNode, Array.prototype.indexOf.call(el.parentNode.childNodes, el));
+    const node = current.state.doc.nodeAt(pos);
+    if (node?.type !== schema.nodes.richBlock || current.nodeDOM(pos) !== el) return false;
+    const jump = jumps[node.attrs.jump];
+    if (!jump || jump.duplicate) return false;
+    const range = jump.math ? mathRange(jump, snapshot) : jump.mathml ? jump : null;
+    if (!range || range.file !== (snapshot.active || snapshot.main)) return false;
+    const { file, from, to } = range;
+    const text = snapshot.texts[file].slice(from, to);
+    if (!equations.write(event, text, file)) return false;
+    if (event.type === "cut") {
+      const tr = current.state.tr.delete(pos, pos + node.nodeSize);
+      if (onEdit({ file, from, to, insert: "", isolateUndo: true }, false) === true) {
+        rebase({ file }, from, to, "", pos + node.nodeSize, -node.nodeSize);
+        localCaret = null;
+        current.updateState(current.state.apply(tr));
+      }
+    }
+    return true;
+  }
+  function pasteEquation(current, event) {
+    if (!snapshot || locked || disposed) return false;
+    const file = snapshot.active || snapshot.main;
+    const text = equations.read(event.clipboardData, file);
+    if (!text) return false;
+    event.preventDefault();
+    const { empty, $head } = current.state.selection;
+    if (!empty || $head.depth !== 1 || $head.parent.content.size) return true;
+    const at = getSelection()?.head;
+    const change = equationPaste(snapshot.texts[file], at, text, /\.html?$/i.test(file));
+    if (change && onEdit({ file, changes: [change], isolateUndo: true }, false) === true) lock();
+    return true;
   }
   const input = new Plugin({
     view: () => ({ update(current, previous) {
@@ -500,13 +625,21 @@ export function surface(host, { onEdit, onJump = null, onHistory = null, onSelec
       const key = e.key.toLowerCase();
       if (e.isComposing || view.composing || e.shiftKey || e.altKey || e.ctrlKey || e.metaKey) return false;
       const { empty, $head } = view.state.selection;
-      if (key === "enter") boundaryEdit("split");
+      if (!empty && (key === "backspace" || key === "delete") &&
+          !$head.sameParent(view.state.selection.$anchor)) {
+        edit(view.state.selection.from, view.state.selection.to, "");
+        return true;
+      }
+      const cluster = empty && key === "backspace" && compoundBefore($head);
+      if (cluster) edit($head.pos - cluster, $head.pos, "");
+      else if (key === "enter") boundaryEdit("split");
       else if (empty && key === "backspace" && !$head.parentOffset) boundaryEdit("join");
       else if (empty && key === "delete" && $head.pos === $head.end()) boundaryEdit("next");
       else return false;
       return true;
     },
     handleDOMEvents: {
+      copy: copyEquation, cut: copyEquation, paste: pasteEquation,
       click(_, e) {
         const target = e.target instanceof Element && e.target.closest("[data-jump]");
         const jump = target && jumps[Number(target.getAttribute("data-jump"))];
@@ -524,6 +657,7 @@ export function surface(host, { onEdit, onJump = null, onHistory = null, onSelec
     },
   } });
   const view = new EditorView(host, {
+    createSelectionBetween: equationSelection,
     state: EditorState.create({ schema, plugins: [input] }),
     attributes: () => ({ role: "textbox", spellcheck: "false", "aria-multiline": "true",
       "aria-readonly": String(locked), "aria-label": host.getAttribute("aria-label") || m.common_visual() }),
@@ -644,7 +778,7 @@ export function surface(host, { onEdit, onJump = null, onHistory = null, onSelec
   function focusSource(file, offset) {
     return file === (snapshot?.active || snapshot?.main) && selectSource(offset);
   }
-  return { view, edit, reconcile, focusSource, selectSource, getSelection, lock, locate,
+  return { view, edit, startList, reconcile, focusSource, selectSource, getSelection, lock, locate,
     get composing() { return view.composing; },
     destroy() {
       if (disposed) return;

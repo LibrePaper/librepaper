@@ -1,6 +1,6 @@
 import { orgTreeReady } from "../source-trees.js";
 import { createImeHost } from "./ime.js";
-import { planList } from "./lists.js";
+import { listFormat } from "./list-actions.js";
 import { planCitation } from "./citations.js";
 import { figureAsset } from "./figure.js";
 import { planHeading, headingState, maxHeadingLevel } from "./headings.js";
@@ -75,7 +75,7 @@ export function createAppEditor(host, { source, format, onChange, onUndo, onRedo
       if (name === "redo") return onRedo() === true;
       const mark = { bold: "strong", italic: "em", superscript: "superscript", subscript: "subscript" }[name];
       if (mark) return editor.toggleMark(mark);
-      if (name === "bullet" || name === "ordered") return editor.formatPlan(planList(editor.getSnapshot(), editor.getSourceSelection(), name));
+      if (name === "bullet" || name === "ordered") return editor.formatPlan(listFormat(editor.getSnapshot(), editor.getSourceSelection(), name));
       if (name === "paragraph" || /^h[1-6]$/.test(name)) return editor.formatPlan(
         planHeading(editor.getSnapshot(), editor.getSourceSelection(), name === "paragraph" ? 0 : Number(name.slice(1))));
       return false;

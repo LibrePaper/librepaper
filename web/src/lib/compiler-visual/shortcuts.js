@@ -40,6 +40,7 @@ export function visualShortcuts(command, onSearch) {
     "Mod-i": () => { command("italic"); return true; },
     "Mod-f": () => { if (!onSearch) return false; onSearch(); return true; },
     "Mod-Home": edge(1), "Mod-End": edge(-1),
-    Tab: moveCell(1), "Shift-Tab": moveCell(-1),
+    Tab: (state, dispatch) => moveCell(1)(state, dispatch) || command("indent"),
+    "Shift-Tab": (state, dispatch) => moveCell(-1)(state, dispatch) || command("outdent"),
   });
 }
