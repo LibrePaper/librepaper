@@ -112,6 +112,6 @@ test('Dropbox preserves missing-scope 401 and tags stale upload conflicts', asyn
     return true;
   });
 
-  globalThis.fetch = async () => Response.json({ error: { '.tag': 'conflict' } }, { status: 409 });
+  globalThis.fetch = async () => Response.json({ error: { path: { '.tag': 'conflict' } } }, { status: 409 });
   await assert.rejects(client.upload('/doc.tex', new Uint8Array([1]), 'r1'), (error) => error.status === 409 && error.tag === 'stale' && error.stale === true);
 });

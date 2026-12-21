@@ -69,6 +69,7 @@ function failureFor(response, details) {
   const summaryParts = errorSummary.split('/');
   const summaryTag = summaryParts[0];
   const summaryNotFound = summaryParts.includes('path') && summaryParts.includes('not_found');
+  const summaryConflict = summaryParts.includes('path') && summaryParts.includes('conflict');
   const safeTag = typeof tag === 'string' && /^[a-z_]+$/.test(tag) ? tag : /^[a-z_]+$/.test(summaryTag) ? summaryTag : undefined;
   const requiredScope = ['files.metadata.read', 'files.content.read', 'files.content.write', 'files.metadata.write'].includes(details?.error?.required_scope)
     ? details.error.required_scope : undefined;
@@ -78,7 +79,7 @@ function failureFor(response, details) {
   if (missingScope) errorTag = 'missing_scope';
   else if (response.status === 401) errorTag = 'expired';
   else if (nestedTag === 'not_found' || summaryNotFound) errorTag = 'not_found';
-  else if (response.status === 409 && safeTag === 'conflict') {
+  else if (response.status === 409 && (safeTag === 'conflict' || nestedTag === 'conflict' || summaryConflict)) {
     errorTag = 'stale';
     stale = true;
   }

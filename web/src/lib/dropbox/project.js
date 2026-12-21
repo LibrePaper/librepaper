@@ -7,7 +7,10 @@ const encoder = new TextEncoder();
 const decoder = new TextDecoder("utf-8", { fatal: true });
 
 async function jsonResponse(response) {
-  if (!response.ok) throw new Error(`LibrePaper request failed (${response.status})`);
+  if (!response.ok) throw Object.assign(new Error(`LibrePaper request failed (${response.status})`), {
+    status: response.status,
+    ...(response.status === 409 ? { tag: "stale", stale: true } : {}),
+  });
   return response.json();
 }
 

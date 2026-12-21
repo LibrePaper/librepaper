@@ -117,6 +117,8 @@ test("multi-file checked import failures do not blame the first path", async () 
     assert.equal(error.status, 409);
     assert.equal(error.completed, 0);
     assert.equal(error.failedPath, undefined);
+    assert.equal(error.stale, true);
+    assert.equal(error.tag, "stale");
     return true;
   });
 });
