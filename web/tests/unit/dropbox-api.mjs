@@ -1,14 +1,25 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
-import { contentHash, configured } from '../../src/lib/dropbox/api.js';
+import { contentHash, configured, createDropboxClient } from '../../src/lib/dropbox/api.js';
 
 test('Dropbox API remains unconfigured without an app key', () => {
   assert.equal(configured, false);
 });
 
 test('contentHash follows Dropbox block hash encoding', async () => {
-  assert.equal(await contentHash(new Uint8Array()), '5df6e0e2761359d30a8275058e299fcc0381534545f55cf43e41983f5d4c9456');
+  const reference = (bytes) => {
+    const blocks = [];
+    for (let i = 0; i < bytes.length; i += 4 * 1024 * 1024) {
+      blocks.push(createHash('sha256').update(bytes.subarray(i, i + 4 * 1024 * 1024)).digest());
+    }
+    return createHash('sha256').update(Buffer.concat(blocks)).digest('hex');
+  };
+  const empty = new Uint8Array();
+  const multiBlock = Uint8Array.from({ length: 4 * 1024 * 1024 + 19 }, (_, i) => i % 251);
+  assert.equal(await contentHash(empty), reference(empty));
+  assert.equal(await contentHash(multiBlock), reference(multiBlock));
 });
 
 test('OAuth callback is an external script and returns state and code to same origin', async () => {
@@ -19,8 +30,35 @@ test('OAuth callback is an external script and returns state and code to same or
   assert.match(script, /postMessage\([^;]*location\.origin\)/s);
 });
 
-test('Dropbox deletion includes the reviewed file revision as parent_rev', async () => {
-  const api = await readFile(new URL('../../src/lib/dropbox/api.js', import.meta.url), 'utf8');
-  assert.match(api, /files\/delete_v2[\s\S]*?\{ path, parent_rev: rev \}/);
-  assert.match(api, /if \(!path \|\| !rev\)/);
+test('Dropbox client lists recursive relative paths and uses revisions for writes', async (context) => {
+  const originalFetch = globalThis.fetch;
+  context.after(() => { globalThis.fetch = originalFetch; });
+  const calls = [];
+  globalThis.fetch = async (url, options) => {
+    calls.push({ url: String(url), options });
+    if (String(url).endsWith('/files/list_folder')) return Response.json({ entries: [
+      { '.tag': 'file', path_display: '/Root/Sub/Doc.tex', rev: 'r1', content_hash: 'h1' },
+    ], has_more: false });
+    if (String(url).endsWith('/files/upload')) return Response.json({ rev: 'r2', content_hash: 'h2' });
+    if (String(url).endsWith('/files/delete_v2')) return Response.json({ metadata: { '.tag': 'file' } });
+    return new Response(null, { status: 200 });
+  };
+  const client = createDropboxClient('test-token', 'account', Date.now() + 60_000);
+  assert.deepEqual(await client.listFiles('/Root'), [{ path: 'Sub/Doc.tex', rev: 'r1', hash: 'h1' }]);
+  const listArgs = JSON.parse(calls[0].options.body);
+  assert.equal(listArgs.recursive, true);
+  assert.deepEqual(await client.upload('/Root/Sub/Doc.tex', new Uint8Array([1]), 'r1'), { rev: 'r2', hash: 'h2' });
+  const uploadArgs = JSON.parse(calls[1].options.headers['Dropbox-API-Arg']);
+  assert.deepEqual(uploadArgs.mode, { '.tag': 'update', update: 'r1' });
+  await client.remove('/Root/Sub/Doc.tex', 'r2');
+  assert.deepEqual(JSON.parse(calls[2].options.body), { path: '/Root/Sub/Doc.tex', parent_rev: 'r2' });
+});
+
+test('Dropbox client rejects stale download revisions and missing delete revisions', async (context) => {
+  const originalFetch = globalThis.fetch;
+  context.after(() => { globalThis.fetch = originalFetch; });
+  globalThis.fetch = async () => new Response('bytes', { status: 200, headers: { 'Dropbox-API-Result': JSON.stringify({ rev: 'newer' }) } });
+  const client = createDropboxClient('test-token', 'account', Date.now() + 60_000);
+  await assert.rejects(client.download('/doc.tex', 'older'), /revision changed/);
+  await assert.rejects(client.remove('/doc.tex', null), /revision are required/);
 });

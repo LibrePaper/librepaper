@@ -1,6 +1,5 @@
 const APP_KEY = import.meta.env?.VITE_DROPBOX_APP_KEY ?? '';
 const CALLBACK_PATH = '/dropbox-callback.html';
-const TOKEN_LIFETIME_MS = 3 * 60 * 60 * 1000;
 const API = 'https://api.dropboxapi.com/2';
 const CONTENT = 'https://content.dropboxapi.com/2';
 const HASH_BLOCK_SIZE = 4 * 1024 * 1024;
@@ -107,16 +106,20 @@ export async function connect() {
   const tokenData = await tokenResponse.json();
   if (!tokenData.access_token || !Number.isFinite(tokenData.expires_in)) throw new Error('Dropbox returned an invalid access token');
   const token = tokenData.access_token;
-  const expiresAt = Date.now() + Math.min(tokenData.expires_in * 1000, TOKEN_LIFETIME_MS);
+  const expiresAt = Date.now() + tokenData.expires_in * 1000;
   const accountResponse = await request(`${API}/users/get_current_account`, token);
   const account = await accountResponse.json();
   if (!account.account_id) throw new Error('Dropbox returned an invalid account');
+  return createDropboxClient(token, account.account_id, expiresAt);
+}
+
+export function createDropboxClient(token, accountId, expiresAt) {
   let disconnected = false;
   const check = () => {
     if (disconnected || Date.now() >= expiresAt) throw new Error('Dropbox connection expired');
   };
   const client = {
-    accountId: account.account_id,
+    accountId,
     async listFolders(path) {
       check();
       let result = await request(`${API}/files/list_folder`, token, { path: path || '', recursive: false });
