@@ -1,6 +1,8 @@
 import { contentHash } from "./api.js";
 import { authHeaders } from "../api.js";
 import { sha256Hex } from "../digest.js";
+import { kindOf } from "../paths.js";
+import { wordDiff } from "../word-diff.js";
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder("utf-8", { fatal: true });
@@ -19,6 +21,8 @@ export async function projectFiles(slug, key = "") {
   const snapshot = await jsonResponse(await fetch(endpoint(slug, "/project?unsuggested=1"), { headers: authHeaders(key) }));
   const entries = snapshot?.tree?.files;
   const texts = snapshot?.texts;
+  const blockedPaths = new Set((Array.isArray(snapshot?.changes) ? snapshot.changes : [])
+    .map((change) => change?.path).filter((path) => typeof path === "string"));
   if (!entries || typeof entries !== "object" || !texts || typeof texts !== "object") {
     throw new Error("LibrePaper returned an invalid project snapshot");
   }
@@ -27,14 +31,13 @@ export async function projectFiles(slug, key = "") {
     if (entry.kind === "text") {
       const bytes = encoder.encode(texts[path] ?? "");
       if (typeof texts[path] !== "string") throw new Error(`LibrePaper returned no text for ${path}`);
-      files.push({ path, kind: "text", hash: await contentHash(bytes), serverHash: entry.digest, bytes, blocked: false });
+      files.push({ path, kind: "text", hash: await contentHash(bytes), serverHash: entry.digest, bytes, blocked: blockedPaths.has(path) });
     } else if (entry.kind === "asset") {
       const response = await fetch(endpoint(slug, `/assets/${encodeURIComponent(entry.digest)}`), { headers: authHeaders(key) });
       if (!response.ok) throw new Error(`LibrePaper asset download failed (${response.status})`);
       const bytes = new Uint8Array(await response.arrayBuffer());
-      const hash = await contentHash(bytes);
-      if (hash !== entry.digest) throw new Error(`LibrePaper returned a damaged asset: ${path}`);
-      files.push({ path, kind: "asset", hash, serverHash: entry.digest, bytes, blocked: false });
+      if (await sha256Hex(bytes) !== entry.digest) throw new Error(`LibrePaper returned a damaged asset: ${path}`);
+      files.push({ path, kind: "asset", hash: await contentHash(bytes), serverHash: entry.digest, bytes, blocked: false });
     }
   }
   return files.sort((a, b) => a.path.localeCompare(b.path));
@@ -50,6 +53,7 @@ export async function applyChanges(slug, rows, key = "") {
   const dependencies = [];
   const deleteFiles = [];
   const putBinary = [];
+  let rules;
 
   for (const row of imports) {
     if (!row.remote?.bytes) throw new Error(`Dropbox bytes are missing for ${row.path}`);
@@ -66,9 +70,23 @@ export async function applyChanges(slug, rows, key = "") {
         const before = decoder.decode(row.local.bytes);
         const after = decoder.decode(bytes);
         dependencies.push({ path: row.path, file_hash: row.local.serverHash ?? row.local.hash, start: 0, end: 0, exact: "" });
-        if (before !== after) patches.push({ path: row.path, start: 0, end: row.local.bytes.byteLength, exact: before, replacement: after });
+        for (const change of wordDiff(before, after)) {
+          patches.push({
+            path: row.path,
+            start: encoder.encode(before.slice(0, change.fromA)).byteLength,
+            end: encoder.encode(before.slice(0, change.toA)).byteLength,
+            exact: before.slice(change.fromA, change.toA),
+            replacement: after.slice(change.fromB, change.toB),
+          });
+        }
       }
-    } else if (row.remote.kind === "asset") {
+    } else if ((row.remote.kind ?? (await (async () => {
+      if (!rules) {
+        const response = await fetch("/api/config", { headers: authHeaders(key) });
+        rules = await jsonResponse(response);
+      }
+      return kindOf(rules, row.path).kind;
+    })())) === "asset") {
       await jsonResponse(await fetch(endpoint(slug, "/assets"), {
         method: "PUT", headers: authHeaders(key, "application/octet-stream"), body: bytes,
       }));
@@ -85,7 +103,6 @@ export async function applyChanges(slug, rows, key = "") {
 
   const response = await fetch(endpoint(slug, "/source-change"), {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       operation: `v2.${Date.now()}.${crypto.randomUUID().replaceAll("-", "")}`,
       change: { dependencies, patches, create, delete: deleteFiles, put_binary: putBinary },
