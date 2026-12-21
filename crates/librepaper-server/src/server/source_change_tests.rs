@@ -341,6 +341,37 @@ async fn a_push_writes_a_named_label_with_the_author_and_the_account() {
 
 #[tokio::test]
 #[ignore = "requires LIBREPAPER_TEST_POSTGRES_URL"]
+async fn a_dropbox_import_writes_a_named_dropbox_label() {
+    let Some(d) = deployment("sync-dropbox-label").await else {
+        return;
+    };
+    let owner = owner_bearer(&d);
+    let sync = json!({ "provider": "dropbox", "message": "Import Dropbox changes" });
+    let body = edit_body(&operation(), &sha(SOURCE), sync);
+    let (status, value) = source_change(&d, &owner, &body).await;
+    assert_eq!(status, 200, "{value}");
+    assert_eq!(value["label"]["label"], "Import Dropbox changes");
+    assert!(value["recovery"]["label"]
+        .as_str()
+        .is_some_and(|label| label.starts_with("Before Dropbox import ")));
+    let (retry_status, retry) = source_change(&d, &owner, &body).await;
+    assert_eq!(retry_status, 200, "{retry}");
+    assert_eq!(retry["recovery"]["sha"], value["recovery"]["sha"]);
+    assert_eq!(retry["receipt"]["replay"], true);
+
+    let sha_id = uuid::Uuid::parse_str(value["label"]["sha"].as_str().unwrap()).unwrap();
+    let room = d.server.documents.rooms.get(&d.slug).await.unwrap();
+    let row = d
+        .catalog
+        .label(room.document_id, sha_id)
+        .await
+        .unwrap()
+        .expect("the import label was written");
+    assert_eq!(row.reason, "dropbox");
+}
+
+#[tokio::test]
+#[ignore = "requires LIBREPAPER_TEST_POSTGRES_URL"]
 async fn checked_sync_renames_are_conditional_and_hashless_renames_are_operation_scoped() {
     let Some(d) = deployment("sync-rename-precondition").await else {
         return;

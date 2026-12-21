@@ -98,8 +98,8 @@ impl Server {
             Err(_) => return write_json(400, &json!({"error": "the change is malformed"})),
         };
         let invalid = |why: &str| write_json(400, &json!({"error": why}));
-        if input.sync.provider != "cli" {
-            return invalid("sync.provider must be cli");
+        if !matches!(input.sync.provider.as_str(), "cli" | "dropbox") {
+            return invalid("sync.provider must be cli or dropbox");
         }
         if !within(&input.sync.message, SOURCE_MESSAGE_MAX_CHARS) {
             return invalid("sync.message must be 1 to 200 characters");
@@ -141,6 +141,47 @@ impl Server {
                 _ => Err(AgentError::Conflict("document access changed".into())),
             }
         };
+        // Keep a named, replay-safe snapshot of the state immediately before
+        // a manual Dropbox import. The import itself still checks every
+        // reviewed dependency below, so a stale plan is refused atomically.
+        let recovery = if input.sync.provider == "dropbox" {
+            let binding = format!(
+                "dropbox-recovery\0{}\0{}\0{}",
+                room.document_id, principal, input.operation
+            );
+            let bytes = *librepaper_base::digest::Digest::of(binding.as_bytes()).as_bytes();
+            let request_id = uuid::Uuid::from_bytes(bytes[..16].try_into().expect("digest prefix"));
+            let label = format!("Before Dropbox import {}", &request_id.simple().to_string()[..8]);
+            let recovery_room = room.clone();
+            match self
+                .mutate(&auth, |who, _| {
+                    async move {
+                        if who.principal_key() != *principal {
+                            return Err(AgentError::Conflict("document access changed".into()));
+                        }
+                        let authority = who.authority(self.ceiling_for(&who.id)).map_err(|_| {
+                            AgentError::Conflict("document access changed".into())
+                        })?;
+                        recovery_room.take_label(
+                            "dropbox-recovery",
+                            Some(label),
+                            who.attribution(),
+                            &authority,
+                            Some(request_id),
+                        )
+                        .await
+                        .map_err(|error| AgentError::Storage(error.to_string()))
+                    }
+                })
+                .await
+            {
+                Ok(Ok(record)) => Some(json!({"sha": record.id, "label": record.label})),
+                Ok(Err(error)) => return change_refusal(error),
+                Err(refusal) => return access::deny(&refusal),
+            }
+        } else {
+            None
+        };
         let applied = self
             .mutate(&auth, |who, _| {
                 async move {
@@ -176,7 +217,7 @@ impl Server {
             .await;
         match applied {
             Ok(Ok(receipt)) => {
-                write_json(200, &json!({"label": receipt.label, "receipt": receipt}))
+                write_json(200, &json!({"label": receipt.label, "receipt": receipt, "recovery": recovery}))
             }
             Ok(Err(error)) => change_refusal(error),
             Err(refusal) => access::deny(&refusal),
