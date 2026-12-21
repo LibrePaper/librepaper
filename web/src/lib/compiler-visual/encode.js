@@ -29,17 +29,8 @@ export function encode(project, file, from, to, text, run) {
   const left = source.slice(source.lastIndexOf("\n", from - 1) + 1, from);
   const right = /^[^\r\n]*/.exec(source.slice(to))[0];
   if (format === "quarto") {
-    // Keep bare ampersands in prose. Only disarm a character reference
-    // when the insertion supplies its opening ampersand or closing semicolon.
-    const line = left + encoded + right;
-    const start = left.length;
-    encoded = encoded.replace(/[&;]/g, (char, offset) => {
-      const at = start + offset;
-      if (char === "&" && /^&(?:[a-z][a-z0-9]*|#(?:\d+|x[0-9a-f]+));/i.test(line.slice(at))) return "\\&";
-      if (char === ";" && /(?:^|[^\\])(?:\\\\)*&(?:[a-z][a-z0-9]*|#(?:\d+|x[0-9a-f]+))$/i.test(line.slice(0, at)) &&
-          line.lastIndexOf("&", at) < start) return "\\;";
-      return char;
-    });
+    encoded = escapeQuartoReferences(left, encoded, right);
+    if (encoded == null) return null;
   }
   const line = left + encoded + right;
   const escaped = escapeParagraphStart(line, format);
@@ -47,6 +38,33 @@ export function encode(project, file, from, to, text, run) {
       left + source.slice(from, to) + right) return encoded;
   if (!escaped.startsWith(left) || !escaped.endsWith(right) || !encoded) return null;
   return escaped.slice(left.length, escaped.length - right.length);
+}
+
+// Scan from the last ampersand before the edit. A reference can cross
+// either edge, and a deletion can join its opening and closing fragments.
+function escapeQuartoReferences(left, insert, right) {
+  const start = left.length;
+  const end = start + insert.length;
+  const scanFrom = left.lastIndexOf("&");
+  if (scanFrom < 0 && !insert.includes("&")) return insert;
+  const offset = scanFrom < 0 ? start : scanFrom;
+  const line = left + insert + right;
+  let escaped = "";
+  let cursor = start;
+  for (const match of line.slice(offset).matchAll(/&(?:[a-z][a-z0-9]*|#(?:\d+|x[0-9a-f]+));/gi)) {
+    const amp = offset + match.index;
+    const semi = amp + match[0].length - 1;
+    if (amp >= end) break;
+    if (semi < start) continue;
+    let before = amp;
+    while (line[before - 1] === "\\") before--;
+    if ((amp - before) % 2) continue;
+    const escapeAt = amp >= start ? amp : semi < end ? semi : null;
+    if (escapeAt == null) return null;
+    escaped += line.slice(cursor, escapeAt) + "\\";
+    cursor = escapeAt;
+  }
+  return escaped + line.slice(cursor, end);
 }
 
 export function formatFor(project, file) {

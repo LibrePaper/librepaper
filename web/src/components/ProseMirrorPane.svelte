@@ -11,7 +11,7 @@
   import { VERBS } from "../lib/annotating.js";
   import { rankEntries, entryLabel, entryDetail } from "../lib/bibliography.js";
 
-  let { binding, format, spellcheck = false, project, subscribeProject = null, isActive = () => true, bibliography = [], keys = "default", review = null, recoveryDraft = null, quartoResults = null, resultsFiles = null, resolved = null, onCaret = () => {}, onEditInSource = null, canEditInSource = false, peers = [], onPresence = () => {}, onvisual = undefined } = $props();
+  let { binding, format, spellcheck = false, project, subscribeProject = null, isActive = () => true, bibliography = [], keys = "default", review = null, recoveryDraft = null, quartoResults = null, resultsFiles = null, resolved = null, onCaret = () => {}, onEditInSource = null, canEditInSource = false, peers = [], onPresence = () => {}, onvisual = undefined, onCompilerVisualUnavailable = undefined } = $props();
   // Capture the handle at mount. An outgoing keyed pane keeps its identity
   // even if Svelte updates its props before teardown.
   const mountedBinding = untrack(() => binding);
@@ -272,10 +272,16 @@
   }
 
   onMount(() => {
-    let disposed = false, switching = false;
+    let disposed = false;
+    const q2 = q2VisualFormat(format);
+    function switchToSource() {
+      if (disposed || !isActive(token)) return;
+      if (q2) onCompilerVisualUnavailable?.();
+      onvisual?.(false);
+    }
     const paper = host;
-    async function start(legacy = false) {
-      const appHost = compiler && !legacy ? null : await import("../lib/prosemirror-v2/host.js");
+    async function start() {
+      const appHost = compiler ? null : await import("../lib/prosemirror-v2/host.js");
       const create = appHost ? appHost.createAppEditor : (await import("../lib/compiler-visual/host.js")).createCompilerEditor;
       if (disposed || !host || !isActive(token)) return;
       let live = getEditSnapshot();
@@ -294,17 +300,13 @@
       if (recoveryDraft?.kind && !recoveryDraft.stale && recoveryDraft.baseSource !== currentSource) {
         onRecovery(fileId, { ...recoveryDraft, stale: true, reason: "source-changed" });
       }
-      const previous = legacy ? editor : null;
-      const focus = previous?.view.hasFocus();
-      const selection = previous?.getSource() === currentSource
-        ? previous.getSourceSelection() ?? readSourceSelection(currentSource)
-        : readSourceSelection(currentSource);
+      const selection = readSourceSelection(currentSource);
       annotationDismissedFor = null;
       searchOpen = false;
       const options = {
         source: currentSource, format, project, subscribeProject, vim: keys === "vim",
         quartoResults: currentQuartoResults(), resolved,
-        ...(q2VisualFormat(format) && { getQuartoResults: resultsFor }),
+        ...(q2 && { getQuartoResults: resultsFor }),
         review, recoveryDraft,
         initialSourceSelection: selection,
         labels, onChange: plan => {
@@ -338,23 +340,9 @@
         onUndo: () => isActive(token) && Boolean(getEditSnapshot()) && (getVisualHistory()?.undo() ?? false),
         onRedo: () => isActive(token) && Boolean(getEditSnapshot()) && (getVisualHistory()?.redoVisual() ?? false),
       };
-      if (previous) {
-        editor = null;
-        previous.destroy();
-      }
       editor = create(host, { ...options,
         active: () => !disposed && isActive(token),
-        onSource: () => {
-          if (disposed || !isActive(token) || switching) return;
-          if (q2VisualFormat(format) && !legacy) {
-            switching = true;
-            void start(true).catch(() => {
-              if (!disposed && isActive(token)) onvisual?.(false);
-            });
-          } else {
-            onvisual?.(false);
-          }
-        },
+        onSource: switchToSource,
       });
       // Browser fixtures inspect both editors through the same mounted binding.
       paper.visualEditor = { getSource: editor.getSource, view: editor.view };
@@ -367,12 +355,13 @@
       const document = host.ownerDocument;
       // A rename replaces a focused editor node. Another control may have
       // taken focus while the new format was loading.
-      if (focus || (restoreVisualFocus && document.activeElement === document.body && isActive(token))) {
+      if (restoreVisualFocus && document.activeElement === document.body && isActive(token)) {
         editor.focus();
       }
       updateNativeCopyAvailability();
     }
-    void start();
+    if (q2) void start().catch(switchToSource);
+    else void start();
     return () => {
       disposed = true;
       const selection = editor?.getSourceSelection();

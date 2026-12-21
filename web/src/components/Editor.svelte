@@ -1003,7 +1003,10 @@
     onChangeSelect: (id) => onchangeselect?.(id),
     onAnnotate: (which) => onannotate?.(which, selection()),
   });
-  const useProseMirror = $derived(visual && editable && fileTarget && supportsFormat(documentFormat(fileTarget.path)));
+  let compilerVisualUnavailableFor = $state.raw(null);
+  const compilerVisualUnavailable = $derived(Boolean(fileTarget && compilerVisualUnavailableFor === fileTarget));
+  const useProseMirror = $derived(visual && editable && fileTarget && !compilerVisualUnavailable
+    && supportsFormat(documentFormat(fileTarget.path)));
 
   $effect(() => {
     const activeSession = session;
@@ -3016,14 +3019,23 @@
       onEditInSource={onEditInSource}
       canEditInSource={Boolean(onEditInSource) && !tracked && !suggestOnly}
       {onvisual}
+      onCompilerVisualUnavailable={() => { compilerVisualUnavailableFor = boundTarget; }}
       peers={remoteVisualPeers}
       onPresence={visualSelectionChanged}
     />
   {/key}
 {/if}
-{#if editorToolbar && !useProseMirror && view && onvisual}
+{#if !useProseMirror && (compilerVisualUnavailable || (editorToolbar && view && onvisual))}
   <div class="source-toolbar">
-    <FormattingToolbar {onvisual} />
+    {#if editorToolbar && view && onvisual}
+      <FormattingToolbar onvisual={enabled => {
+        if (enabled) compilerVisualUnavailableFor = null;
+        onvisual(enabled);
+      }} />
+    {/if}
+    {#if compilerVisualUnavailable}
+      <p class="compiler-visual-warning" role="status">{m.editor_quarto_visual_unavailable()}</p>
+    {/if}
   </div>
 {/if}
 <div class="editorhost" bind:this={host} style:display={useProseMirror ? "none" : undefined}></div>
@@ -3041,3 +3053,12 @@
 <!-- A pending change is painted by `.change-added`, `.change-removed` and
      `.change-selected` in `styles/librepaper.css`, beside the rest of the
      review. -->
+
+<style>
+  .compiler-visual-warning {
+    margin: 0;
+    padding: .4rem .75rem;
+    color: var(--color-text-secondary);
+    font-size: var(--panel-meta-size);
+  }
+</style>

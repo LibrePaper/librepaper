@@ -1041,6 +1041,7 @@
   "editor_bibliography_unavailable": "Bibliografía no disponible: {reason}",
   "editor_bibliography_not_bibtex": "La bibliografía de este documento no es un archivo BibTeX. Añada un archivo .bib a su bibliografía para importar referencias.",
   "editor_cut_changed": "El código fuente cambió antes de terminar «Cortar». Seleccione el texto de nuevo.",
+  "editor_quarto_visual_unavailable": "El modo visual no está disponible para este documento Quarto. Puedes editarlo en modo código fuente.",
   "editor_parser_not_loaded": "no se pudo cargar el analizador",
   "editor_paste_changed": "El código fuente cambió antes de terminar «Pegar». Inténtelo de nuevo.",
   "editor_problems_both": [

@@ -112,6 +112,61 @@ async function interactions(page) {
   console.log(JSON.stringify({ q2RemoteMainMs: performance.now() - remoteStart }));
 }
 
+async function vimKeys(page) {
+  const marker = "Alpha 😀 bravo and charlie.";
+  const source = marker + "\n";
+  const paper = await open(page, "quarto", source, project, { keys: "vim" });
+  const status = page.locator(".pm-app-vim-status");
+  const head = () => page.evaluate(() => window.editorComponent().activeSelection().head);
+  const press = key => page.keyboard.press(key);
+  const expectStatus = text => status.filter({ hasText: text }).waitFor();
+  const setKeys = keys => page.evaluate(keys => window.editorComponent().$set({ keys }), keys);
+  const offset = "Alpha 😀".length;
+  await expectStatus("Vim: NORMAL");
+  await clickText(paper.locator("p"), marker, offset);
+  assert.equal(await head(), offset);
+
+  await press("h");
+  assert.equal(await head(), offset - "😀".length);
+  await press("l");
+  assert.equal(await head(), offset);
+  await press("q");
+  await expectStatus(/Unsupported Vim command:.*q/);
+  assert.equal(await read(page), source);
+
+  await press("i");
+  await expectStatus("Vim: INSERT");
+  await press("x");
+  const inserted = source.slice(0, offset) + "x" + source.slice(offset);
+  assert.equal(await read(page), inserted);
+  await press("Escape");
+  await expectStatus("Vim: NORMAL");
+  assert.equal(await head(), offset);
+  await press("h");
+  assert.equal(await head(), offset - "😀".length);
+  assert.equal(await read(page), inserted);
+
+  await press("u");
+  await paper.getByText(marker, { exact: true }).waitFor();
+  assert.equal(await read(page), source);
+  await press("Control+r");
+  await paper.getByText(inserted.trimEnd(), { exact: true }).waitFor();
+  assert.equal(await read(page), inserted);
+
+  await setKeys("default");
+  await status.waitFor({ state: "detached" });
+  const shown = inserted.trimEnd();
+  await clickText(paper.locator("p"), shown, offset + 1);
+  await press("h");
+  const plain = inserted.slice(0, offset + 1) + "h" + inserted.slice(offset + 1);
+  assert.equal(await read(page), plain);
+  await setKeys("vim");
+  await expectStatus("Vim: NORMAL");
+  await press("h");
+  assert.equal(await head(), offset + 1);
+  assert.equal(await read(page), plain);
+}
+
 async function editOverlay(page, pencil, source, before, after) {
   await pencil.click();
   const dialog = page.locator("dialog.pmv2-source-overlay[open]");
@@ -124,17 +179,26 @@ async function editOverlay(page, pencil, source, before, after) {
   return expected;
 }
 
-async function legacyFallback(page) {
+async function sourceFallback(page) {
   const source = "## Fallback fixture\n\nPlain stable prose.\n\n**outer *inner prose***\n";
   const before = await page.evaluate(() => window.q2WorkerPosts);
   await page.evaluate(({ source, testFiles }) =>
     window.mountCustomPaper("quarto", source, "default", { testFiles }), { source, testFiles: project });
-  const legacy = page.locator(".pmv2-content:not(.compiler-visual)");
-  await legacy.waitFor({ state: "visible" });
+  const sourceEditor = page.locator(".cm-content[contenteditable=true]");
+  const warning = page.getByRole("status").filter({ hasText: "Visual mode is unavailable for this Quarto document." });
+  await sourceEditor.waitFor({ state: "visible" });
+  await warning.waitFor({ state: "visible" });
   assert.ok(await page.evaluate(before => window.q2WorkerPosts > before, before), "Q2 tried the unsupported input");
-  assert.equal(await read(page), source, "the legacy fallback preserves every source byte");
-  await legacy.locator("p").filter({ hasText: "inner prose" }).waitFor();
-  await edit(page, legacy, source, "p", "Plain stable prose.", 5);
+  assert.equal(await read(page), source, "switching to Source preserves every source byte");
+
+  const attempted = await page.evaluate(() => window.q2WorkerPosts);
+  const line = sourceEditor.locator(".cm-line").filter({ hasText: "Plain stable prose." });
+  await clickText(line, "Plain stable prose.", 5);
+  await page.keyboard.type("X");
+  assert.equal(await read(page), source.replace("Plain stable", "PlainX stable"));
+  assert.ok(await warning.isVisible(), "the warning stays visible while editing in Source");
+  assert.equal(await page.locator(".pmv2-content").count(), 0, "editing does not remount Visual");
+  assert.equal(await page.evaluate(() => window.q2WorkerPosts), attempted, "editing in Source does not retry Visual");
 }
 
 async function htmlTargetAndKnitr(page) {
@@ -643,7 +707,8 @@ export async function checkQ2Visual(page, mode) {
   if (mode !== "bench") {
     await scenario(page, "artifact", artifact);
     await scenario(page, "editing", interactions);
-    await scenario(page, "legacy fallback", legacyFallback);
+    await scenario(page, "Vim keys", vimKeys);
+    await scenario(page, "Source fallback", sourceFallback);
     await scenario(page, "includes and saved results", includedAndSaved);
     await scenario(page, "explicit HTML and legacy knitr", htmlTargetAndKnitr);
   }

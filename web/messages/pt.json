@@ -1041,6 +1041,7 @@
   "editor_bibliography_unavailable": "Bibliografia indisponível: {reason}",
   "editor_bibliography_not_bibtex": "A bibliografia deste documento não é um arquivo BibTeX. Adicione um arquivo .bib à bibliografia para importar referências.",
   "editor_cut_changed": "O código-fonte mudou antes de Recortar terminar. Selecione o texto novamente.",
+  "editor_quarto_visual_unavailable": "O modo visual não está disponível para este documento Quarto. Você pode editá-lo no modo código-fonte.",
   "editor_parser_not_loaded": "não foi possível carregar o analisador",
   "editor_paste_changed": "O código-fonte mudou antes de Colar terminar. Tente novamente.",
   "editor_problems_both": [

@@ -1041,6 +1041,7 @@
   "editor_bibliography_unavailable": "Bibliographie indisponible : {reason}",
   "editor_bibliography_not_bibtex": "La bibliographie de ce document n'est pas un fichier BibTeX. Ajoutez un fichier .bib à sa bibliographie pour importer des références.",
   "editor_cut_changed": "La source a changé avant la fin de l’action « Couper ». Sélectionnez à nouveau le texte.",
+  "editor_quarto_visual_unavailable": "Le mode visuel est indisponible pour ce document Quarto. Vous pouvez modifier le texte source.",
   "editor_parser_not_loaded": "l’analyseur n’a pas pu être chargé",
   "editor_paste_changed": "La source a changé avant la fin de l’action « Coller ». Réessayez.",
   "editor_problems_both": [

@@ -1041,6 +1041,7 @@
   "editor_bibliography_unavailable": "参考文献を利用できません：{reason}",
   "editor_bibliography_not_bibtex": "このドキュメントの参考文献はBibTeXファイルではありません。参考文献を取り込むには、.bibファイルを追加してください。",
   "editor_cut_changed": "切り取りが完了する前にソースが変更されました。もう一度テキストを選択してください。",
+  "editor_quarto_visual_unavailable": "この Quarto ドキュメントではビジュアルモードを使用できません。ソースで編集できます。",
   "editor_parser_not_loaded": "パーサーを読み込めませんでした",
   "editor_paste_changed": "貼り付けが完了する前にソースが変更されました。もう一度お試しください。",
   "editor_problems_both": [

@@ -1041,6 +1041,7 @@
   "editor_bibliography_unavailable": "Bibliography unavailable: {reason}",
   "editor_bibliography_not_bibtex": "This document's bibliography is not a BibTeX file. Add a .bib file to its bibliography to import references.",
   "editor_cut_changed": "The source changed before Cut finished. Select the text again.",
+  "editor_quarto_visual_unavailable": "Visual mode is unavailable for this Quarto document. You can edit it in Source.",
   "editor_parser_not_loaded": "the parser could not be loaded",
   "editor_paste_changed": "The source changed before Paste finished. Try again.",
   "editor_problems_both": [

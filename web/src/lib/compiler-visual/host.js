@@ -21,6 +21,7 @@ import { surface } from "./surface.js";
 import { insertPlan } from "./insert.js";
 import { formatPlan, toolbarState, pendingHeading, isMarkCommand } from "./format.js";
 import { createSearch } from "../prosemirror-shared/search.js";
+import { visualVim } from "../prosemirror-shared/vim.js";
 import { visualShortcuts } from "./shortcuts.js";
 import "katex/dist/katex.min.css";
 import "../prosemirror-v2/render.css";
@@ -41,6 +42,7 @@ function includesFile(entry, file, texts) {
 export function createCompilerEditor(host, {
   source, format, project, subscribeProject, labels, initialSourceSelection, review,
   onChange, onUndo, onRedo, onSelect, onSource, onSearch, active, onRejectedDraft, recoveryDraft, quartoResults = null, getQuartoResults = null,
+  vim = false, onMode, onUnsupported,
 }) {
   let disposed = false, running = false, generation = 0, timer;
   let locked = true, typing = null;
@@ -330,7 +332,20 @@ export function createCompilerEditor(host, {
   const detachIme = ime.attach(pane.view.dom);
   const stop = subscribeProject?.(() => { interrupt(); refresh(); });
   refresh();
+  function makeVim() {
+    return visualVim({
+      onUndo: () => { interrupt(); if (active()) onUndo(); },
+      onRedo: () => { interrupt(); if (active()) onRedo(); },
+      onSearch, onMode, onUnsupported, blockEdits: false,
+    });
+  }
+  let vimPlugin = vim ? makeVim() : null;
   const editor = {
+    setVim(enabled) {
+      if (Boolean(enabled) === Boolean(vimPlugin)) return;
+      vimPlugin = enabled ? makeVim() : null;
+      if (!enabled) onMode?.("insert");
+    },
     find: createSearch(pane.view),
     setReview: ime.setReview, setPresence: pane.setPresence,
     refreshQuartoResults() { if (q2) refresh(); },
@@ -415,6 +430,11 @@ export function createCompilerEditor(host, {
       pane.destroy();
     },
   };
-  pane.view.setProps({ handleKeyDown: visualShortcuts(editor.command, onSearch) });
+  const shortcuts = visualShortcuts(editor.command, onSearch);
+  pane.view.setProps({
+    handleKeyDown(view, event) {
+      return vimPlugin?.props.handleKeyDown?.call(vimPlugin, view, event) || shortcuts(view, event);
+    },
+  });
   return editor;
 }

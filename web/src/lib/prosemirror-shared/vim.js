@@ -239,7 +239,7 @@ function innerWord(doc, pos) {
 }
 
 /** A small, source-aware Vim keymap for the ProseMirror visual surface. */
-export function visualVim({ onUndo, onRedo, onSearch, onMode, onUnsupported }) {
+export function visualVim({ onUndo, onRedo, onSearch, onMode, onUnsupported, blockEdits = true }) {
   let mode = "normal";
   let countText = "";
   let pending = "";
@@ -292,6 +292,19 @@ export function visualVim({ onUndo, onRedo, onSearch, onMode, onUnsupported }) {
       selection = textSelectionAt(view.state.doc, target, direction);
     }
     dispatchSelection(view, selection);
+    return true;
+  };
+  const horizontal = (view, direction, count) => {
+    const { doc, selection } = view.state;
+    if (selection instanceof NodeSelection) {
+      dispatchSelection(view, Selection.near(doc.resolve(direction < 0 ? selection.from : selection.to), direction));
+      return true;
+    }
+    const { $head } = selection;
+    let pos = $head.pos;
+    const edge = direction < 0 ? $head.start() : $head.end();
+    for (let i = 0; i < count && pos !== edge; i++) pos = snapCaret(doc, pos + direction, direction);
+    if (pos !== $head.pos) dispatchSelection(view, textSelectionAt(doc, pos, direction));
     return true;
   };
   const topOrBottom = (view, bottom) => {
@@ -357,7 +370,11 @@ export function visualVim({ onUndo, onRedo, onSearch, onMode, onUnsupported }) {
         }
         if (pending === "d") {
           pending = ""; preferredX = null;
-          if (event.key === "d") { event.preventDefault(); return deleteLogicalBlock(view, node => { register = node; }); }
+          if (event.key === "d") {
+            event.preventDefault();
+            if (!blockEdits || !deleteLogicalBlock(view, node => { register = node; })) unsupported("dd");
+            return true;
+          }
           unsupported("d" + event.key, "d" + event.key); event.preventDefault(); return true;
         }
         pending = "";
@@ -377,6 +394,8 @@ export function visualVim({ onUndo, onRedo, onSearch, onMode, onUnsupported }) {
             const $head = view.state.selection.$head;
             setCaret(view, $head.end(), -1); announceMode("insert"); event.preventDefault(); return true;
           }
+          case "h": return horizontal(view, -1, count);
+          case "l": return horizontal(view, 1, count);
           case "j": return vertical(view, 1, count, event.shiftKey);
           case "k": return vertical(view, -1, count, event.shiftKey);
           case "J": return vertical(view, 1, count, true);
@@ -397,7 +416,8 @@ export function visualVim({ onUndo, onRedo, onSearch, onMode, onUnsupported }) {
             const $head = view.state.selection.$head; setCaret(view, $head.end(), -1); event.preventDefault(); return true;
           }
           default:
-            if (event.key.length === 1 || ["Backspace", "Delete", "Tab"].includes(event.key)) {
+            if (event.key.length === 1 || ["Backspace", "Delete", "Tab"].includes(event.key) ||
+                (!blockEdits && event.key === "Enter")) {
               event.preventDefault(); unsupported(event.key); return true;
             }
             return false;

@@ -807,6 +807,7 @@ export function surface(host, { onEdit, onHiddenComment = null, objectClipboard 
       (!partial && from === to && text && emptyCellRun(snapshot, view.state.doc.resolve(from), intervals));
     if (!r) return false;
     const old = snapshot.texts[r.file];
+    const { $head } = view.state.selection;
     const replacementEnd = from + text.length;
     // The browser's diff can retain part of the selection as an unchanged
     // prefix or suffix. Minimize the write without moving the DOM caret.
@@ -826,14 +827,20 @@ export function surface(host, { onEdit, onHiddenComment = null, objectClipboard 
     if (undo) {
       if (undo.source !== old || old.slice(a, b) !== undo.insert ||
           view.state.doc.textBetween(from, to) !== undo.char) return false;
-    } else if ([a,b].some(i => /[\uDC00-\uDFFF]/.test(old[i] ?? "")) ||
-        old.slice(r.from,r.to) !== view.state.doc.textBetween(r.lo,r.hi)) return false;
+    } else {
+      if (/[\uDC00-\uDFFF]/.test(old[a] ?? "") || /[\uDC00-\uDFFF]/.test(old[b] ?? "")) return false;
+      const start = $head.start();
+      const literal = $head.parent.isTextblock && r.lo >= start && r.hi <= $head.end()
+        ? $head.parent.textBetween(r.lo - start, r.hi - start)
+        : doc.textBetween(r.lo, r.hi);
+      if (old.slice(r.from, r.to) !== literal) return false;
+    }
     if (!text && from === r.lo && to === r.hi &&
         (r.marks.length > 1 || r.protectEmpty || r.origin === "argument")) return false;
     const insert = encode(snapshot, r.file, a, b, text, r);
     if (insert == null) return false;
     const tr = view.state.tr;
-    const { storedMarks, selection: { $head } } = view.state;
+    const { storedMarks } = view.state;
     const heading = r.from === r.to && !$head.parent.content.size && /^h([1-6])$/.exec($head.parent.type.name);
     const style = r.origin !== "q2-title" && from === to && insert === text && (heading
       ? headingEnvelope(formatFor(snapshot, r.file), old, a, text, Number(heading[1]))
@@ -925,29 +932,51 @@ export function surface(host, { onEdit, onHiddenComment = null, objectClipboard 
     return range;
   }
   let pencilDoc, pencilJumps, pencils;
+  // ProseMirror reuses unchanged blocks. Remember blocks without any
+  // potential widgets so ordinary typing doesn't revisit their inline nodes.
+  let blocksWithoutPencils = new WeakSet(), pencilFile;
   function pencilDecorations(state) {
     if (locked || disposed || !snapshot || !onJump || !jumps.length) return DecorationSet.empty;
-    if (pencilDoc === state.doc && pencilJumps === jumps) return pencils;
+    const file = snapshot.active || snapshot.main;
+    if (pencilJumps !== jumps || pencilFile !== file) {
+      blocksWithoutPencils = new WeakSet();
+      pencilFile = file;
+    } else if (pencilDoc === state.doc) return pencils;
     const targets = [];
     const counts = new Map();
     const seenObjects = new Set();
-    state.doc.descendants((node, pos) => {
+    const callPencils = /\.typ$/i.test(file);
+    function collect(node, pos) {
       const rich = node.type === schema.nodes.richBlock || node.type === schema.nodes.richInline ||
         node.type === schema.nodes.pre;
       const lockedText = node.type === schema.nodes.locked && node.attrs.jump && node.attrs.text.trim();
       const sourceObject = node.marks.find(mark => mark.type === schema.marks.sourceObject);
-      if (!rich && !lockedText && !sourceObject) return;
+      if (!rich && !lockedText && !sourceObject) return false;
       const id = sourceObject?.attrs.id ?? (rich ? node.attrs.jump : node.attrs.id);
       if (sourceObject) {
-        if (seenObjects.has(id)) return;
+        if (seenObjects.has(id)) return true;
         seenObjects.add(id);
       }
-      const sourceKind = jumps[id]?.sourceObject;
-      const range = jumpRange(jumps[id], { pencil: true, callOnly: Boolean(lockedText) });
-      if (!range) return;
+      const jump = jumps[id];
+      const sourceKind = jump?.sourceObject;
+      // Plain locked runs only support Typst call pencils. Rebasing can
+      // shift or remove a jump but cannot change its file or kind.
+      if (!rich && !sourceObject && (jump?.file !== file || (!callPencils && !sourceKind && !jump.math)))
+        return false;
+      const range = jumpRange(jump, { pencil: true, callOnly: Boolean(lockedText) });
+      if (!range) return true;
       const key = `${range.file}:${range.from}:${range.to}`;
       counts.set(key, (counts.get(key) || 0) + 1);
       targets.push({ id, pos, key, block: node.isBlock, sourceKind, callOnly: Boolean(lockedText) });
+      return true;
+    }
+    state.doc.forEach((block, pos) => {
+      if (blocksWithoutPencils.has(block)) return;
+      let candidate = collect(block, pos);
+      block.descendants((node, offset) => {
+        if (collect(node, pos + 1 + offset)) candidate = true;
+      });
+      if (!candidate) blocksWithoutPencils.add(block);
     });
     const decorations = targets.filter(({ key }) => counts.get(key) === 1)
       .map(({ id, pos, block, sourceKind, callOnly }) => Decoration.widget(pos, () => {

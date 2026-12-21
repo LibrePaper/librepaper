@@ -69,7 +69,7 @@ For Q-2-3, Q-2-55 and Q-2-56 the adapter can reorder simple attributes on the re
 
 When Q2 reports Q-2-62, the patched browser path can retry parsed R fences containing only numeric `fig.height` and `fig.width` options. The HTML draft omits these execution settings and pads the header to preserve source offsets. The edit overlay, saved output matching and local CLI retain the original source. The retry costs an extra compiler request.
 
-Q2 Visual is opt-in for Quarto documents. If the Q2 path cannot provide the Visual editor, it can fall back to the existing Quarto Visual editor. Unsupported browser Preview drafts use the established renderer. Local execution and exact export, including PDF, continue through the existing CLI paths. Ordinary Markdown continues through its existing application route.
+Q2 Visual is opt-in for Quarto documents. If Q2 cannot provide an editable projection, the editor opens Source with a warning and preserves the document. Select Visual again to retry. Builds without the Q2 Visual flag keep the existing Quarto editor. Unsupported browser Preview drafts use the established renderer. Local execution and exact export, including PDF, continue through the existing CLI paths. Ordinary Markdown continues through its existing application route.
 
 ## Reproduce edits in two deployed Reader sessions
 
